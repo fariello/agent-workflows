@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,9 +22,9 @@ from pathlib import Path
 from agent_workflows import agent_schema
 from agent_workflows.result_types import CommandResult, Diagnostic
 
-# Reuses tests.conformance_matrix.run_cli_inproc (which passes cwd and pins NO_COLOR/COLUMNS)
+# Reuses tests.support.run_cli_inproc (which passes cwd and pins NO_COLOR/COLUMNS)
 # rather than forking a subprocess harness.
-from tests.conformance_matrix import REPO_ROOT, run_cli_inproc as run_cli
+from tests.support import REPO_ROOT, clone_template_git_repo, run_cli_inproc as run_cli
 from tests.record_builder import RecordBuilder
 
 
@@ -297,7 +296,7 @@ class IndexCheckSubprocessTests(unittest.TestCase):
     # ----------------------------------------------------------------------------------
 
     def test_all_clean_fixture_agent_and_json(self):
-        subprocess.run(["git", "init"], cwd=self.root, capture_output=True, check=True)
+        clone_template_git_repo(self.root, with_commit=False)
         _create_fixture_repo(self.root, mode="clean")
 
         # (a) --agent: rc == 0, exactly one line, validate_agent_record [], target == "all", exit == 0, outcome == "conforms"
@@ -329,7 +328,7 @@ class IndexCheckSubprocessTests(unittest.TestCase):
         self.assertNotIn("human_rendered", data)
 
     def test_all_partial_stale_fixture(self):
-        subprocess.run(["git", "init"], cwd=self.root, capture_output=True, check=True)
+        clone_template_git_repo(self.root, with_commit=False)
         _create_fixture_repo(self.root, mode="clean")
         plans_md = self.root / ".aw" / "records" / "plans" / "INDEX.md"
         plans_md.write_text("# Old plans index\n\n# Extra\n", encoding="utf-8")
@@ -366,16 +365,12 @@ class IndexCheckSubprocessTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 repo_all = self.root / f"all_{mode}"
                 repo_all.mkdir(parents=True, exist_ok=True)
-                subprocess.run(
-                    ["git", "init"], cwd=repo_all, capture_output=True, check=True
-                )
+                clone_template_git_repo(repo_all, with_commit=False)
                 _create_fixture_repo(repo_all, mode="clean")
 
                 repo_single = self.root / f"single_{mode}"
                 repo_single.mkdir(parents=True, exist_ok=True)
-                subprocess.run(
-                    ["git", "init"], cwd=repo_single, capture_output=True, check=True
-                )
+                clone_template_git_repo(repo_single, with_commit=False)
                 _create_fixture_repo(repo_single, mode="clean")
 
                 if mode == "partial_stale":
@@ -406,7 +401,7 @@ class IndexCheckSubprocessTests(unittest.TestCase):
                 self.assertEqual(res_all.stdout, expected_stdout)
 
     def test_all_repo_relative_diagnostic_locations(self):
-        subprocess.run(["git", "init"], cwd=self.root, capture_output=True, check=True)
+        clone_template_git_repo(self.root, with_commit=False)
         _create_fixture_repo(self.root, mode="clean")
         (self.root / "README.md").write_text(
             "Citing RSCH-zzzzzz here.\n", encoding="utf-8"

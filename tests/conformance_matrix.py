@@ -38,8 +38,6 @@ goldens do not flake across supported CPython versions.
 from __future__ import annotations
 
 import atexit
-import contextlib
-import io
 import json
 import os
 import re
@@ -49,7 +47,7 @@ import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from agent_workflows import runner_shared, set_records
 from agent_workflows.command_surface import (
@@ -59,6 +57,7 @@ from agent_workflows.command_surface import (
     get_all_declarations,
 )
 from tests.record_builder import RecordBuilder
+from tests.support import RunResult, _pinned_env, run_cli_inproc
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GOLDEN_DIR = Path(__file__).resolve().parent / "fixtures" / "conformance_goldens"
@@ -759,59 +758,8 @@ USAGE_ERROR_FLAG = "--this-flag-does-not-exist"
 
 
 # --------------------------------------------------------------------------------------------------
-# Subprocess runner
+# Subprocess runner (RunResult, _pinned_env, and run_cli_inproc are re-exported from tests.support)
 # --------------------------------------------------------------------------------------------------
-
-
-@dataclass
-class RunResult:
-    argv: List[str]
-    returncode: int
-    stdout: str
-    stderr: str
-
-
-def _pinned_env(
-    *,
-    force_color: bool = False,
-    no_color: bool = False,
-    ascii_only: bool = False,
-    columns: str = "80",
-    env_overrides: Optional[Dict[str, str]] = None,
-) -> Dict[str, str]:
-    """Build a deterministic environment.
-
-    Pins ``COLUMNS`` and TERM so Python-version-dependent argparse help/usage width
-    and color do not flake across CPython versions. By default color is OFF
-    (NO_COLOR unset only when ``force_color`` is requested).
-    """
-    env = dict(os.environ)
-    env.pop("FORCE_COLOR", None)
-    env.pop("NO_COLOR", None)
-    env.pop("AW_ASCII_ONLY", None)
-    env.pop("FORCE_ASCII", None)
-    for _zkey in ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID"):
-        env.pop(_zkey, None)
-    env["COLUMNS"] = columns
-    env["TERM"] = "xterm-256color"
-    env["PYTHONIOENCODING"] = "utf-8"
-    if force_color:
-        env["FORCE_COLOR"] = "1"
-    if no_color:
-        env["NO_COLOR"] = "1"
-    if ascii_only:
-        env["AW_ASCII_ONLY"] = "1"
-
-    # Always pin PYTHONPATH to REPO_ROOT (prepended to any existing value) so
-    # subprocesses launched with cwd outside this checkout import this worktree's package (F-13).
-    existing_pp = env.get("PYTHONPATH", "")
-    env["PYTHONPATH"] = (
-        f"{REPO_ROOT}{os.pathsep}{existing_pp}" if existing_pp else str(REPO_ROOT)
-    )
-
-    if env_overrides:
-        env.update(env_overrides)
-    return env
 
 
 def run_cli(
@@ -850,79 +798,6 @@ def run_cli(
     return RunResult(
         argv=list(argv), returncode=proc.returncode, stdout=out, stderr=err
     )
-
-
-def run_cli_inproc(
-    argv: Sequence[str],
-    *,
-    cwd: Optional[Path | str] = None,
-    force_color: bool = False,
-    no_color: bool = False,
-    ascii_only: bool = False,
-    columns: str = "80",
-    encoding: str = "utf-8",
-    env_overrides: Optional[Dict[str, str]] = None,
-) -> RunResult:
-    """Execute ``agent_workflows.cli.main(argv)`` in-process with a pinned env and captured I/O.
-
-    Saves and restores ``os.getcwd()`` with ``os.chdir`` in a ``finally`` block, applies the
-    same environment ``_pinned_env`` builds via save-and-restore of ``os.environ``, redirects
-    stdout/stderr to ``io.StringIO``, calls ``agent_workflows.cli.main(argv)``, maps
-    ``SystemExit`` to an integer return code, and resets ``sys.argv``.
-    """
-    from agent_workflows import cli
-
-    old_cwd = os.getcwd()
-    old_env = dict(os.environ)
-    old_argv = list(sys.argv)
-    old_stdin = sys.stdin
-
-    effective_cwd = str(REPO_ROOT) if cwd is None else str(cwd)
-    try:
-        pinned = _pinned_env(
-            force_color=force_color,
-            no_color=no_color,
-            ascii_only=ascii_only,
-            columns=columns,
-            env_overrides=env_overrides,
-        )
-        os.environ.clear()
-        os.environ.update(pinned)
-
-        os.chdir(effective_cwd)
-        sys.argv = ["agent_workflows", *argv]
-        sys.stdin = io.StringIO("")
-
-        out = io.StringIO()
-        err = io.StringIO()
-        code: Optional[int | Any] = None
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            try:
-                code = cli.main(list(argv))
-            except SystemExit as exc:
-                code = exc.code
-
-        if code is None:
-            returncode = 0
-        elif isinstance(code, int):
-            returncode = code
-        else:
-            returncode = 1
-
-        out_str = out.getvalue().replace("\r\n", "\n")
-        err_str = err.getvalue().replace("\r\n", "\n")
-        return RunResult(
-            argv=list(argv), returncode=returncode, stdout=out_str, stderr=err_str
-        )
-    finally:
-        sys.stdin = old_stdin
-        try:
-            os.chdir(old_cwd)
-        except Exception:
-            pass
-        os.environ.clear()
-        os.environ.update(old_env)
-        sys.argv = old_argv
 
 
 def run_cli_tty(

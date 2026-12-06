@@ -3375,7 +3375,7 @@ class UntooledStatusRemediationTests(unittest.TestCase):
         drift = check_engine.check_status_untooled(self.repo_root)
         self.assertEqual([d.rule for d in drift], ["check.status-untooled"])
 
-        res = support.run_cli(
+        res = support.run_cli_inproc(
             "set", "reviewed", "ut0001", "--yes", "--no-commit", cwd=self.repo_root
         )
         self.assertEqual(res.returncode, 0)
@@ -3388,7 +3388,7 @@ class UntooledStatusRemediationTests(unittest.TestCase):
     def test_untooled_true_same_status_writes_same_status_token(self):
         """Case (b): True same-status (HEAD == staged): aw set --message note writes same-status token."""
         plan_path = self._create_committed_plan("ut0002", status="reviewed")
-        res = support.run_cli(
+        res = support.run_cli_inproc(
             "set",
             "reviewed",
             "ut0002",
@@ -3427,7 +3427,7 @@ class UntooledStatusRemediationTests(unittest.TestCase):
                 message="initial.",
                 overwrite=True,
             )
-            res = support.run_cli(
+            res = support.run_cli_inproc(
                 "set",
                 "reviewed",
                 "ut0003",
@@ -3450,13 +3450,13 @@ class UntooledStatusRemediationTests(unittest.TestCase):
         self._hand_edit_mirror_status(plan_path, "reviewed")
         support.git(self.repo_root, "add", str(plan_path))
 
-        res1 = support.run_cli(
+        res1 = support.run_cli_inproc(
             "set", "reviewed", "ut0004", "--yes", "--no-commit", cwd=self.repo_root
         )
         self.assertEqual(res1.returncode, 0)
 
         # Second run without committing
-        res2 = support.run_cli(
+        res2 = support.run_cli_inproc(
             "set", "reviewed", "ut0004", "--yes", "--no-commit", cwd=self.repo_root
         )
         self.assertEqual(res2.returncode, 0)
@@ -3475,7 +3475,7 @@ class UntooledStatusRemediationTests(unittest.TestCase):
         drift = check_engine.check_status_untooled(self.repo_root)
         self.assertEqual([d.rule for d in drift], ["check.status-untooled"])
 
-        res = support.run_cli(
+        res = support.run_cli_inproc(
             "set", "not-executed", "ut0005", "--yes", "--no-commit", cwd=self.repo_root
         )
         self.assertEqual(res.returncode, 0)
@@ -4029,7 +4029,7 @@ class TestDryRunMachineDisposition(StatusSetTestBase):
             "noop01",
             status="reviewed",
         )
-        res = support.run_cli(
+        res = support.run_cli_inproc(
             "ipd",
             "set",
             "reviewed",
@@ -4060,7 +4060,7 @@ class TestDryRunMachineDisposition(StatusSetTestBase):
             "upd01",
             status="draft",
         )
-        res = support.run_cli(
+        res = support.run_cli_inproc(
             "ipd",
             "set",
             "reviewed",
@@ -4103,7 +4103,7 @@ class TestDryRunMachineDisposition(StatusSetTestBase):
             "mix01",
             status="draft",
         )
-        res = support.run_cli(
+        res = support.run_cli_inproc(
             "ipd",
             "set",
             "reviewed",
@@ -4147,7 +4147,7 @@ class TestDryRunMachineDisposition(StatusSetTestBase):
             "crossp",
             status="draft",
         )
-        res_dry = support.run_cli(
+        res_dry = support.run_cli_inproc(
             "ipd",
             "set",
             "reviewed",
@@ -4159,7 +4159,7 @@ class TestDryRunMachineDisposition(StatusSetTestBase):
         self.assertEqual(res_dry.returncode, 0)
         dry_payload = json.loads(res_dry.stdout)
 
-        res_app = support.run_cli(
+        res_app = support.run_cli_inproc(
             "ipd",
             "set",
             "reviewed",
@@ -4205,7 +4205,7 @@ class TestDryRunMachineDisposition(StatusSetTestBase):
         )
 
         # 1. Typed noop
-        res_t_noop = support.run_cli(
+        res_t_noop = support.run_cli_inproc(
             "backlog",
             "set",
             "open",
@@ -4223,7 +4223,7 @@ class TestDryRunMachineDisposition(StatusSetTestBase):
         self.assertFalse(p_t_noop["data"]["items"][0]["changed"])
 
         # 2. Untyped noop
-        res_u_noop = support.run_cli(
+        res_u_noop = support.run_cli_inproc(
             "set",
             "open",
             "bk0001",
@@ -4240,7 +4240,7 @@ class TestDryRunMachineDisposition(StatusSetTestBase):
         self.assertFalse(p_u_noop["data"]["items"][0]["changed"])
 
         # 3. Typed transition (open -> parked)
-        res_t_upd = support.run_cli(
+        res_t_upd = support.run_cli_inproc(
             "backlog",
             "set",
             "parked",
@@ -4258,7 +4258,7 @@ class TestDryRunMachineDisposition(StatusSetTestBase):
         self.assertTrue(p_t_upd["data"]["items"][0]["changed"])
 
         # 4. Untyped transition (open -> parked)
-        res_u_upd = support.run_cli(
+        res_u_upd = support.run_cli_inproc(
             "set",
             "parked",
             "bk0001",
@@ -4282,7 +4282,7 @@ class TestDryRunMachineDisposition(StatusSetTestBase):
             "agset",
             status="reviewed",
         )
-        res = support.run_cli(
+        res = support.run_cli_inproc(
             "ipd",
             "set",
             "reviewed",
@@ -4317,7 +4317,7 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
         )
         initial_plan_text = plan_file.read_text(encoding="utf-8")
 
-        res = support.run_cli(
+        res = support.run_cli_inproc(
             "backlog", "set", "graduated", "bk0001", "--yes", cwd=self.repo_root
         )
         self.assertEqual(
@@ -4371,7 +4371,7 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
         rcpt1.parent.mkdir(parents=True, exist_ok=True)
         rcpt1.write_text('{"schema_version": 2, "plan_id": "pl0002"}')
 
-        res1 = support.run_cli(
+        res1 = support.run_cli_inproc(
             "backlog",
             "set",
             "graduated",
@@ -4425,7 +4425,7 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
         rcpt2 = ipd_lifecycle.receipt_path_for(self.repo_root, "pl0004")
         rcpt2.write_text('{"schema_version": 2, "plan_id": "pl0004"}')
 
-        res2 = support.run_cli(
+        res2 = support.run_cli_inproc(
             "backlog",
             "set",
             "--status",
@@ -4480,7 +4480,7 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
         rcpt3 = ipd_lifecycle.receipt_path_for(self.repo_root, "pl0006")
         rcpt3.write_text('{"schema_version": 2, "plan_id": "pl0006"}')
 
-        res3 = support.run_cli(
+        res3 = support.run_cli_inproc(
             "specs",
             "set",
             "--status",
@@ -4577,7 +4577,7 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
         self.assertTrue(res_before.passing)
         self.assertEqual(res_before.disposition, "conforming")
 
-        res = support.run_cli(
+        res = support.run_cli_inproc(
             "backlog",
             "set",
             "graduated",
@@ -4628,7 +4628,7 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
         rcpt.write_text('{"schema_version": 2, "plan_id": "pl0008"}')
 
         # Run under --agent
-        res_agent = support.run_cli(
+        res_agent = support.run_cli_inproc(
             "backlog",
             "set",
             "graduated",
@@ -4694,7 +4694,7 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
         rcpt_j.parent.mkdir(parents=True, exist_ok=True)
         rcpt_j.write_text('{"schema_version": 2, "plan_id": "pl0011"}')
 
-        res_json = support.run_cli(
+        res_json = support.run_cli_inproc(
             "backlog",
             "set",
             "graduated",
@@ -4738,7 +4738,7 @@ class TestScopePathCitationRewriteSetter(StatusSetTestBase):
         support.git(self.repo_root, "add", "-A")
         support.git(self.repo_root, "commit", "-m", "init")
 
-        res = support.run_cli(
+        res = support.run_cli_inproc(
             "backlog",
             "set",
             "graduated",

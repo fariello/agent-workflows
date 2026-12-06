@@ -32,22 +32,9 @@ class UnitConflictSendbackTests(unittest.TestCase):
         support.declare_execution_role(self)
 
     def _repo(self, root: pathlib.Path, branch: str = "main") -> pathlib.Path:
-        repo = root / "repo"
-        repo.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "init", "-q", "-b", branch], cwd=repo, check=True)
-        subprocess.run(
-            ["git", "config", "user.email", "test@example.invalid"],
-            cwd=repo,
-            check=True,
+        return support.clone_template_git_repo(
+            root / "repo", with_commit=True, branch=branch
         )
-        subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
-        subprocess.run(
-            ["git", "config", "commit.gpgsign", "false"], cwd=repo, check=True
-        )
-        (repo / "base.txt").write_text("base\n", encoding="utf-8")
-        subprocess.run(["git", "add", "base.txt"], cwd=repo, check=True)
-        subprocess.run(["git", "commit", "-qm", "base"], cwd=repo, check=True)
-        return repo
 
     def _lane(self, repo: pathlib.Path, id6: str, *, path: str, body: str):
         from agent_workflows import worktree_lease
@@ -285,17 +272,8 @@ class DriverConflictSendbackTests(unittest.TestCase):
     def _setup_driver_fixture(
         self, td: str, id6: str = "wir001", retry_budget: int = 2
     ) -> tuple[pathlib.Path, pathlib.Path, dict, dict]:
-        repo = pathlib.Path(td) / "repo"
-        repo.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
-        subprocess.run(
-            ["git", "config", "user.email", "test@example.invalid"],
-            cwd=repo,
-            check=True,
-        )
-        subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
-        subprocess.run(
-            ["git", "config", "commit.gpgsign", "false"], cwd=repo, check=True
+        repo = support.clone_template_git_repo(
+            pathlib.Path(td) / "repo", with_commit=False, branch="main"
         )
         (repo / ".gitignore").write_text(
             ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
@@ -858,15 +836,8 @@ class DriverConflictSendbackTests(unittest.TestCase):
         case (e)'s unconcluded commit_isolated resolution, while the full three-condition check catches it."""
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
-            repo = root / "repo"
-            repo.mkdir(parents=True, exist_ok=True)
-            subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
-            subprocess.run(
-                ["git", "config", "user.email", "t@e.i"], cwd=repo, check=True
-            )
-            subprocess.run(["git", "config", "user.name", "T"], cwd=repo, check=True)
-            subprocess.run(
-                ["git", "config", "commit.gpgsign", "false"], cwd=repo, check=True
+            repo = support.clone_template_git_repo(
+                root / "repo", with_commit=False, branch="main"
             )
             (repo / "clash.txt").write_text("base\n", encoding="utf-8")
             subprocess.run(["git", "add", "clash.txt"], cwd=repo, check=True)
@@ -939,6 +910,116 @@ class DriverConflictSendbackTests(unittest.TestCase):
                 consummated,
                 "Condition (iii) fails: merge is still in progress / main not ancestor",
             )
+
+
+class CloneTemplateGitRepoTests(unittest.TestCase):
+    """Behavioral tests for tests.support.clone_template_git_repo (IPD 49sem-geh94 E-02 / V-02)."""
+
+    def _host_git_config_path(self) -> pathlib.Path:
+        common = subprocess.run(
+            ["git", "rev-parse", "--git-common-dir"],
+            cwd=support.REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        common_path = pathlib.Path(common)
+        if not common_path.is_absolute():
+            common_path = (support.REPO_ROOT / common_path).resolve()
+        return common_path / "config"
+
+    def test_isolation_between_clones_and_template(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            repo_a = support.clone_template_git_repo(root / "a", with_commit=True)
+            repo_b = support.clone_template_git_repo(root / "b", with_commit=True)
+
+            (repo_a / "only_a.txt").write_text("alpha\n", encoding="utf-8")
+            subprocess.run(["git", "add", "only_a.txt"], cwd=repo_a, check=True)
+            subprocess.run(
+                ["git", "commit", "-qm", "commit in a"], cwd=repo_a, check=True
+            )
+
+            self.assertTrue((repo_a / "only_a.txt").is_file())
+            self.assertFalse((repo_b / "only_a.txt").exists())
+            head_a = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=repo_a, text=True
+            ).strip()
+            head_b = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=repo_b, text=True
+            ).strip()
+            self.assertNotEqual(head_a, head_b)
+
+            top_a = subprocess.check_output(
+                ["git", "rev-parse", "--show-toplevel"], cwd=repo_a, text=True
+            ).strip()
+            top_b = subprocess.check_output(
+                ["git", "rev-parse", "--show-toplevel"], cwd=repo_b, text=True
+            ).strip()
+            self.assertEqual(pathlib.Path(top_a).resolve(), repo_a.resolve())
+            self.assertEqual(pathlib.Path(top_b).resolve(), repo_b.resolve())
+
+    def test_with_commit_and_branch_variants_and_host_config_untouched(self) -> None:
+        host_cfg = self._host_git_config_path()
+        host_cfg_before = host_cfg.read_bytes()
+
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            for branch in ("main", "master"):
+                for with_commit in (True, False):
+                    with self.subTest(branch=branch, with_commit=with_commit):
+                        dest = root / f"repo_{branch}_{with_commit}"
+                        repo = support.clone_template_git_repo(
+                            dest, with_commit=with_commit, branch=branch
+                        )
+                        self.assertEqual(repo, dest)
+
+                        cur_branch = subprocess.check_output(
+                            ["git", "symbolic-ref", "--short", "HEAD"],
+                            cwd=repo,
+                            text=True,
+                        ).strip()
+                        self.assertEqual(cur_branch, branch)
+
+                        status = subprocess.check_output(
+                            ["git", "status", "--porcelain"], cwd=repo, text=True
+                        )
+                        self.assertEqual(status, "")
+
+                        head_res = subprocess.run(
+                            ["git", "rev-parse", "--verify", "-q", "HEAD"],
+                            cwd=repo,
+                            capture_output=True,
+                            text=True,
+                        )
+                        if with_commit:
+                            self.assertEqual(head_res.returncode, 0)
+                        else:
+                            self.assertEqual(head_res.returncode, 1)
+
+                        email = subprocess.check_output(
+                            ["git", "config", "--local", "user.email"],
+                            cwd=repo,
+                            text=True,
+                        ).strip()
+                        name = subprocess.check_output(
+                            ["git", "config", "--local", "user.name"],
+                            cwd=repo,
+                            text=True,
+                        ).strip()
+                        self.assertEqual(email, "test@example.com")
+                        self.assertEqual(name, "Test")
+
+            # Existing files in dest are preserved when cloning into a non-empty directory.
+            preexisting = root / "preexisting"
+            preexisting.mkdir()
+            (preexisting / "keep.txt").write_text("keep\n", encoding="utf-8")
+            support.clone_template_git_repo(preexisting, with_commit=False)
+            self.assertEqual(
+                (preexisting / "keep.txt").read_text(encoding="utf-8"), "keep\n"
+            )
+
+        self.assertEqual(host_cfg.read_bytes(), host_cfg_before)
 
 
 if __name__ == "__main__":

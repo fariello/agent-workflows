@@ -8,11 +8,13 @@
 from __future__ import annotations
 
 import argparse
+import atexit
 import contextlib
 import io
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -34,8 +36,7 @@ from agent_workflows import runner_shared
 from agent_workflows import runner_stop
 from agent_workflows import orchestrate_isolation
 from tests import support
-from tests.repo_template import copy_template_repo
-from tests.support import REPO_ROOT
+from tests.support import REPO_ROOT, clone_template_git_repo
 from tests.record_builder import RecordBuilder, assert_field
 
 # Scrub AW_CONFIG_DIR so unittest without conftest does not leak ambient agent config
@@ -141,7 +142,7 @@ class DriverTests(unittest.TestCase):
     def test_atomic_state_and_set_session_continuity(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            repo = copy_template_repo(root / "repo")
+            repo = clone_template_git_repo(root / "repo", with_commit=False)
             (repo / ".gitignore").write_text(
                 ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
             )
@@ -259,7 +260,7 @@ class ReviewPlanRoutingTests(unittest.TestCase):
     def test_to_review_plans_invoke_plan_review_and_share_session(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            repo = copy_template_repo(root / "repo")
+            repo = clone_template_git_repo(root / "repo", with_commit=False)
             (repo / ".gitignore").write_text(
                 ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
             )
@@ -404,7 +405,7 @@ class SelectorResolutionTests(unittest.TestCase):
     def test_dynamic_plan_discovery_without_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            repo = copy_template_repo(root / "repo")
+            repo = clone_template_git_repo(root / "repo", with_commit=False)
 
             p1 = RecordBuilder(repo).plan(
                 title="First",
@@ -448,7 +449,7 @@ class SelectorResolutionTests(unittest.TestCase):
     def test_default_start_command_invocation(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            repo = copy_template_repo(root / "repo")
+            repo = clone_template_git_repo(root / "repo", with_commit=False)
             _write_conforming_plan(repo, id6="tst001", slug="test", when="2026-08-24")
             subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
             subprocess.run(["git", "commit", "-qm", "plan"], cwd=repo, check=True)
@@ -1209,13 +1210,7 @@ class CrashedStepOutcomeRecoveryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             root = Path(t)
             repo, run_dir, state = _crashed_run_fixture(root, outcome="absent")
-            for args in (
-                ["init", "-q"],
-                ["config", "user.email", "t@example.invalid"],
-                ["config", "user.name", "t"],
-                ["commit", "-q", "--allow-empty", "-m", "fixture"],
-            ):
-                subprocess.run(["git", *args], cwd=repo, check=True)
+            clone_template_git_repo(repo, with_commit=True)
             sha = subprocess.run(
                 ["git", "rev-parse", "HEAD"],
                 cwd=repo,
@@ -1723,7 +1718,7 @@ class StallWatchdogTests(unittest.TestCase):
     def test_stall_watchdog_terminates_silent_child_and_marks_interrupted(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            repo = copy_template_repo(root / "repo")
+            repo = clone_template_git_repo(root / "repo", with_commit=False)
             (repo / ".gitignore").write_text(
                 ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
             )
@@ -1807,7 +1802,7 @@ class StallWatchdogTests(unittest.TestCase):
     def test_stall_watchdog_does_not_trip_on_active_child(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            repo = copy_template_repo(root / "repo")
+            repo = clone_template_git_repo(root / "repo", with_commit=False)
             (repo / ".gitignore").write_text(
                 ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
             )
@@ -2083,7 +2078,7 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
     def test_full_auto_reviews_approves_and_executes_plan(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            repo = copy_template_repo(root / "repo")
+            repo = clone_template_git_repo(root / "repo", with_commit=False)
             (repo / ".gitignore").write_text(
                 ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
             )
@@ -2198,7 +2193,7 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
     def test_without_full_auto_stops_at_reviewed(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            repo = copy_template_repo(root / "repo")
+            repo = clone_template_git_repo(root / "repo", with_commit=False)
             (repo / ".gitignore").write_text(
                 ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
             )
@@ -2839,7 +2834,7 @@ class OrchestratorNotAgentExecutedTests(unittest.TestCase):
 
     def test_kind_is_parsed_into_record_and_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
-            repo = copy_template_repo(Path(temp) / "repo")
+            repo = clone_template_git_repo(Path(temp) / "repo", with_commit=False)
             self._make_set(repo)
             discovered = driver.discover_plans(repo)
             self.assertEqual(discovered["orc001"].kind, "orchestrator")
@@ -3097,17 +3092,33 @@ def _write_conforming_plan(
 _CONFORMING_PLAN = _conforming_plan_text(id6=None)
 
 
+_CONFORMING_PLAN_REPO_TEMPLATES: dict[str, tuple[Path, Path]] = {}
+
+
 def _init_repo_with_conforming_plan(repo: Path, id6: str = "slf001") -> Path:
     """Create a git repo (with .aw/state gitignored) holding one approved, lint-conforming plan."""
-    copy_template_repo(repo)
-    # Match a production install's ignore set: run state, worktrees, and receipts are gitignored.
-    (repo / ".gitignore").write_text(
-        ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-    )
-    plan = _write_conforming_plan(repo, id6=id6, slug="demo")
-    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-    subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
-    return plan
+    cached = _CONFORMING_PLAN_REPO_TEMPLATES.get(id6)
+    if cached is None or not (cached[0] / ".git").is_dir():
+        tmp_root = Path(tempfile.mkdtemp(prefix=f"aw-oc-conforming-{id6}-"))
+        atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+        tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False)
+        # Match a production install's ignore set: run state, worktrees, and receipts are gitignored.
+        (tpl / ".gitignore").write_text(
+            ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
+        )
+        tpl_plan = _write_conforming_plan(tpl, id6=id6, slug="demo")
+        c_env = support.clean_git_env()
+        subprocess.run(["git", "add", "-A"], cwd=tpl, env=c_env, check=True)
+        subprocess.run(
+            ["git", "commit", "-qm", "initial"], cwd=tpl, env=c_env, check=True
+        )
+        cached = (tpl, tpl_plan.relative_to(tpl))
+        _CONFORMING_PLAN_REPO_TEMPLATES[id6] = cached
+
+    tpl_repo, rel_plan = cached
+    repo.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(tpl_repo, repo, symlinks=True, dirs_exist_ok=True)
+    return repo / rel_plan
 
 
 class SelfFinalizeHelperTests(unittest.TestCase):
@@ -3697,7 +3708,7 @@ class SpecEditReportBehavioralTests(unittest.TestCase):
 
     def test_execute_item_spec_edits_report_declared_and_undeclared(self):
         with tempfile.TemporaryDirectory() as temp:
-            repo = copy_template_repo(Path(temp) / "repo")
+            repo = clone_template_git_repo(Path(temp) / "repo", with_commit=False)
             (repo / ".gitignore").write_text(
                 ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
             )
@@ -5006,7 +5017,7 @@ class TestIsolatedTurnPromptPointsAtTheLane(unittest.TestCase):
 
 def _repo_with_statuses(root: Path, statuses: dict) -> Path:
     """A git repo holding one conforming plan per (id6 -> status) entry. No commit needed to read."""
-    repo = copy_template_repo(root / "repo")
+    repo = clone_template_git_repo(root / "repo", with_commit=False)
     (repo / ".gitignore").write_text(
         ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
     )
@@ -5431,7 +5442,7 @@ class HostIntegrateVerbTests(unittest.TestCase):
                 )
 
             with tempfile.TemporaryDirectory() as td:
-                repo = copy_template_repo(Path(td) / "repo")
+                repo = clone_template_git_repo(Path(td) / "repo", with_commit=False)
                 with mock.patch.object(runner_shared, "reintegrate_lane", spy):
                     if expect_host == "driver-subcommand":
                         rc = driver.main([*argv, "--repo", os.fspath(repo)])
@@ -5500,7 +5511,7 @@ class HostIntegrateVerbTests(unittest.TestCase):
         )
 
         with tempfile.TemporaryDirectory() as td:
-            repo = copy_template_repo(Path(td) / "repo")
+            repo = clone_template_git_repo(Path(td) / "repo", with_commit=False)
 
             out_buf = io.StringIO()
             err_buf = io.StringIO()
@@ -8214,22 +8225,9 @@ class StartupAttentionIntegrityReportTests(unittest.TestCase):
                     "- Cohesion rationale: not required"
                 ),
             )
-            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            clone_template_git_repo(root, with_commit=False)
             subprocess.run(["git", "add", "-A"], cwd=root, check=True)
-            subprocess.run(
-                [
-                    "git",
-                    "-c",
-                    "user.name=t",
-                    "-c",
-                    "user.email=t@t",
-                    "commit",
-                    "-qm",
-                    "init",
-                ],
-                cwd=root,
-                check=True,
-            )
+            subprocess.run(["git", "commit", "-qm", "init"], cwd=root, check=True)
 
             original_report = getattr(
                 runner_shared, "report_invalid_board_at_run_start", None
@@ -8319,7 +8317,7 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
     def test_case1_deferred_reattempt_close_reaches_done_and_main_clean(self):
         """Case 1 (E-02): eligible deferred re-attempt close lands in done, wrote_in=coordinator_worktree, main clean."""
         with tempfile.TemporaryDirectory() as temp:
-            repo = copy_template_repo(Path(temp) / "repo")
+            repo = clone_template_git_repo(Path(temp) / "repo", with_commit=False)
             (repo / ".gitignore").write_text(
                 ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
             )
@@ -8378,7 +8376,7 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
     def test_case2_deferred_reattempt_failure_arm_leaves_main_clean(self):
         """Case 2 (E-02): rejecting hook leaves main clean without half-move residue."""
         with tempfile.TemporaryDirectory() as temp:
-            repo = copy_template_repo(Path(temp) / "repo")
+            repo = clone_template_git_repo(Path(temp) / "repo", with_commit=False)
             (repo / ".gitignore").write_text(
                 ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
             )
@@ -8440,7 +8438,7 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
     def test_case3_deferred_reattempt_no_double_close_when_already_closed(self):
         """Case 3 (E-02): already-closed item skips close performer completely."""
         with tempfile.TemporaryDirectory() as temp:
-            repo = copy_template_repo(Path(temp) / "repo")
+            repo = clone_template_git_repo(Path(temp) / "repo", with_commit=False)
             (repo / ".gitignore").write_text(
                 ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
             )
@@ -8499,7 +8497,7 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
         rebuilding on the new tip succeeds and preserves the peer commit as an ancestor.
         """
         with tempfile.TemporaryDirectory() as temp:
-            repo = copy_template_repo(Path(temp) / "repo")
+            repo = clone_template_git_repo(Path(temp) / "repo", with_commit=False)
             (repo / ".gitignore").write_text(
                 ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
             )
@@ -8588,7 +8586,7 @@ class TestDeferredReattemptBacklogCloseCoordinatorWorktree(
     def test_case4b_record_only_raced_arm_fails_to_land_close(self):
         """E-07 proving test: a record-only RACED arm fails to land the close."""
         with tempfile.TemporaryDirectory() as temp:
-            repo = copy_template_repo(Path(temp) / "repo")
+            repo = clone_template_git_repo(Path(temp) / "repo", with_commit=False)
             (repo / ".gitignore").write_text(
                 ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
             )
@@ -8733,7 +8731,7 @@ class SelectorFlagRegistrationTests(unittest.TestCase):
         from agent_workflows import cli
 
         with tempfile.TemporaryDirectory() as tmp:
-            repo = copy_template_repo(Path(tmp) / "repo")
+            repo = clone_template_git_repo(Path(tmp) / "repo", with_commit=False)
             (repo / ".gitignore").write_text(
                 ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
             )

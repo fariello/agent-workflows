@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import re
-import subprocess
 
 from agent_workflows import (
     agent_schema,
@@ -19,7 +18,7 @@ from agent_workflows import (
     run_ledger_store,
     runner_shared,
 )
-from tests.support import run_cli
+from tests.support import clone_template_git_repo, run_cli_inproc as run_cli
 
 
 SAMPLE_WORKFLOW = {
@@ -31,13 +30,7 @@ SAMPLE_WORKFLOW = {
 
 def _create_scratch_repo(path: Path) -> Path:
     (path / ".aw" / "records").mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        ["git", "init"],
-        cwd=str(path),
-        check=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+    clone_template_git_repo(path, with_commit=False)
     return path
 
 
