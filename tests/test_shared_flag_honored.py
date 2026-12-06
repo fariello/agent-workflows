@@ -83,6 +83,10 @@ SECTION_1_3_EXEMPT_LEAVES: Dict[str, str] = {
     "agy integrate": "Forwarded driver leaf: canonical driver invocation forwarding to Antigravity runner.",
     "agy sessions": "Forwarded driver leaf: delegates argv verbatim to agy_sessions parser.",
     "agy view": "Forwarded driver leaf: delegates argv verbatim to agy_view parser.",
+    "kiro runipd": "Forwarded driver leaf: delegates argv verbatim to Kiro CLI V3 runner parser.",
+    "kiro prompt": "Forwarded driver leaf: delegates argv verbatim to Kiro CLI V3 prompt parser.",
+    "kiro review": "Forwarded driver leaf: canonical driver invocation forwarding to Kiro CLI V3 runner.",
+    "kiro integrate": "Forwarded driver leaf: canonical driver invocation forwarding to Kiro CLI V3 runner.",
     "__complete": "Internal shell completion hook: machine-only suppressed leaf.",
 }
 

@@ -249,19 +249,27 @@ Instead of repeating `--model <provider/model> --variant high` on every run, sav
 once as a named profile and use it:
 
 ```bash
-aw oc profile add                # interactive: pick a model, name it, confirm (nothing implicit)
-aw run as gem <selector>         # launch an IPD with that profile
-aw run ipd <selector>            # launch with your configured default runner and profile
+aw oc profile add                                                        # interactive OpenCode profile
+aw kiro profile add kiro-fast --model claude-sonnet-4 --effort medium --yes  # Kiro CLI V3 profile
+aw run as gem <selector>                                                 # launch an IPD with that profile
+aw run ipd <selector>                                                    # launch with your configured default runner and profile
 ```
 
 Profiles are USER-LOCAL (`~/.config/agent-workflows/runner-profiles.json`), never committed, and
-hold only structured launch fields: no arguments string, no command, no environment, and no place
-for a credential. A profile is never created for you and never becomes the default implicitly:
+hold only structured launch fields (`runner`, `model`, `variant`, `effort`, `agent`, `validate`,
+`verify_with`, and `execution_profile`): no arguments string, no command, no environment, and no
+place for a credential. A profile is never created for you and never becomes the default implicitly:
 `aw setup` offers the interview once with a question that defaults to No, and `--yes` and
-noninteractive runs write nothing. Explicit `--model` / `--variant` / `--agent` still win, per
-field, so overriding one field keeps the rest of the profile. A run freezes its resolved launch
-identity at start, so editing or deleting a profile never changes a run already in flight. See
-[Runner profiles](docs/runner-profiles.md).
+noninteractive runs write nothing. Explicit `--model` / `--variant` / `--effort` / `--agent` still
+win, per field, so overriding one field keeps the rest of the profile. A run freezes its resolved
+launch identity at start, so editing or deleting a profile never changes a run already in flight.
+
+**Capability-gated Kiro CLI V3 runner (`aw kiro`):** `aw kiro` (`run`, `review`, `runipd`,
+`prompt`, `integrate`, `profile`) and `--host kiro` expose the Kiro CLI V3 queue and ad-hoc prompt
+driver alongside `aw oc` and `aw agy`. Live Kiro dispatch stays refused fail-closed on Kiro CLI 2.x
+or unprobed installations until an operator runs the live V3 qualification probe against an
+authorized Kiro CLI V3 binary and sets `AW_KIRO_QUALIFICATION_REGISTRY`; inspect live capability
+status with `aw host capabilities`. See [Runner profiles](docs/runner-profiles.md).
 
 ### Run analytics (local, offline, and never shared without you asking)
 

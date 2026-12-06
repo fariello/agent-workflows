@@ -675,13 +675,13 @@ class KiroHostCapabilityGateTests(unittest.TestCase):
                 hcr.is_kiro_v3_qualified(loaded, "3.0.0", now=now_dt).qualified
             )
 
-    def test_host_cmd_refuses_unqualified_kiro_and_preserves_default_hosts(
+    def test_host_cmd_refuses_unqualified_kiro_and_includes_kiro_in_default_hosts(
         self,
     ) -> None:
         self.assertEqual(
-            host_cmd.DEFAULT_HOSTS, ("opencode", "antigravity", "scripted")
+            host_cmd.DEFAULT_HOSTS, ("opencode", "antigravity", "kiro", "scripted")
         )
-        self.assertNotIn("kiro", host_cmd.DEFAULT_HOSTS)
+        self.assertIn("kiro", host_cmd.DEFAULT_HOSTS)
 
         # Scrub ambient AW_KIRO_QUALIFICATION_REGISTRY so this test stays deterministic
         # even on machines where an operator has qualified Kiro CLI V3.
@@ -724,7 +724,8 @@ class KiroHostCapabilityGateTests(unittest.TestCase):
                 )
             )
 
-            # Default hosts remain completely unaffected (0 findings, no kiro)
+            # Default hosts report opencode, antigravity, kiro, and scripted honestly:
+            # existing hosts remain clean while unqualified kiro reports its execute refusal.
             buf_def = io.StringIO()
             ns_def = argparse.Namespace(
                 host=None, agent=True, json=False, no_color=True, dir=None
@@ -733,9 +734,21 @@ class KiroHostCapabilityGateTests(unittest.TestCase):
                 rc_def = host_cmd.run_capabilities(ns_def)
             self.assertEqual(rc_def, 0)
             def_rec = json.loads(buf_def.getvalue().strip())
-            self.assertEqual(def_rec["findings"], 0)
-            self.assertEqual(
-                def_rec["evidence"], ["opencode", "antigravity", "scripted"]
+            self.assertEqual(def_rec["exit"], 0)
+            for host_name in ("opencode", "antigravity", "kiro", "scripted"):
+                self.assertIn(host_name, def_rec["evidence"])
+            non_kiro_diags = [
+                d
+                for d in def_rec.get("diagnostics", [])
+                if not str(d.get("location", "")).startswith("kiro:")
+            ]
+            self.assertEqual(non_kiro_diags, [])
+            self.assertTrue(
+                any(
+                    d.get("location") == "kiro:execute"
+                    and d.get("rule") == hsp.RUN_HOST_CAPABILITY
+                    for d in def_rec.get("diagnostics", [])
+                )
             )
 
 

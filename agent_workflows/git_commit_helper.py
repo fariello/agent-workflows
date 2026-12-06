@@ -83,8 +83,14 @@ NONINTERACTIVE_ENV = "AW_NONINTERACTIVE"
 # Closed set of recognized runner labels for the AW-Runner trailer.
 RUNNER_OC_RUN = "aw oc run"
 RUNNER_AGY_RUN = "aw agy run"
+RUNNER_KIRO_RUN = "aw kiro run"
 RUNNER_AW_COMMIT = "aw commit"
-KNOWN_RUNNERS: Tuple[str, ...] = (RUNNER_OC_RUN, RUNNER_AGY_RUN, RUNNER_AW_COMMIT)
+KNOWN_RUNNERS: Tuple[str, ...] = (
+    RUNNER_OC_RUN,
+    RUNNER_AGY_RUN,
+    RUNNER_KIRO_RUN,
+    RUNNER_AW_COMMIT,
+)
 
 # A trailer token, per `git-interpret-trailers`: "there can be no whitespace before or inside the
 # <key>, but any number of regular space and tab characters are allowed between the <key> and the

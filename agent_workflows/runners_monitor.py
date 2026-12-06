@@ -150,8 +150,21 @@ def extract_journey_info(run_dir: Path) -> tuple[str, str, str, str, int, str]:
             )
             queue = s_data.get("queue", [])
             host_cap = s_data.get("host_capabilities", {})
-            if isinstance(host_cap, dict) and host_cap.get("product"):
-                host = str(host_cap["product"]).lower()
+            if isinstance(host_cap, dict):
+                if host_cap.get("product"):
+                    host = str(host_cap["product"]).lower()
+                elif host_cap.get("host"):
+                    host = str(host_cap["host"]).lower()
+            if host == "unknown":
+                drv = s_data.get("driver", {})
+                if isinstance(drv, dict) and drv.get("id"):
+                    from agent_workflows.runner_shared import (
+                        host_labels_for_driver_id,
+                    )
+
+                    lbl = host_labels_for_driver_id(drv["id"])
+                    if lbl is not None and lbl.argv_tokens:
+                        host = lbl.argv_tokens[0]
         except Exception:
             pass
 
@@ -246,7 +259,14 @@ def classify_activity(
             or (proc.arguments and proc.arguments[0] == "git")
         ):
             git_procs.append(proc)
-        elif comm in ("agy", "antigravity", "opencode", "claude"):
+        elif comm in (
+            "agy",
+            "antigravity",
+            "opencode",
+            "claude",
+            "kiro-cli",
+            "kiro",
+        ) or exe in ("kiro-cli", "kiro"):
             agent_procs.append(proc)
         else:
             is_aw = False
@@ -328,6 +348,8 @@ def classify_activity(
             return "agent turn (antigravity/gemini LLM)"
         if "opencode" in agent_name:
             return "agent turn (opencode LLM)"
+        if "kiro" in agent_name:
+            return "agent turn (kiro LLM)"
         return f"agent turn ({agent_name})"
 
     return "idle / coordinating"

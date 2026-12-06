@@ -31,10 +31,11 @@ from typing import Any, Dict, List
 
 from agent_workflows import host_sandbox_profile as hsp
 
-#: Hosts these verbs will report on when no host is named. Deliberately the two runner hosts
-#: this repository actually drives, not `host_adapters.ALL_ADAPTER_HOSTS`: a capability report
-#: for a host nobody runs would be noise, and the report is per-installation anyway.
-DEFAULT_HOSTS = ("opencode", "antigravity", "scripted")
+#: Hosts these verbs will report on when no host is named. Deliberately the runner hosts
+#: this repository drives (plus the scripted control), not `host_adapters.ALL_ADAPTER_HOSTS`:
+#: a capability report for an unimplemented adapter would be noise. Kiro reports its real
+#: registry-backed qualification state honestly (refusing unqualified or V2 installations).
+DEFAULT_HOSTS = ("opencode", "antigravity", "kiro", "scripted")
 
 
 def _capability_rows(caps: hsp.HostSandboxCapabilities) -> List[Dict[str, Any]]:

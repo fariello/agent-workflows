@@ -7805,6 +7805,248 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Verification posture: 'on', 'off', or 'unset' (reverts to shipped host default).",
     )
 
+    # kirorunner Order 04 (36gad-muc32, spec 72zaw-gop28 R-07): the `kiro` (alias `kiro-cli`)
+    # host group surfaces the capability-gated Kiro CLI V3 queue runner, ad-hoc prompt driver,
+    # thin review/integrate aliases, and launch profile management.
+    p_kiro = sub.add_parser(
+        "kiro",
+        aliases=["kiro-cli"],
+        parents=[common],
+        help="Kiro CLI V3 host tooling (capability-gated). 'aw kiro runipd' runs the restartable IPD review/execute driver; 'aw kiro prompt' runs an ad-hoc streaming prompt turn. Alias: 'aw kiro-cli'.",
+        description=(
+            "Everything specific to the capability-gated Kiro CLI V3 host, grouped under one noun. "
+            "`aw kiro runipd` (alias `run`) is the restartable multi-IPD queue driver; `aw kiro prompt` "
+            "runs an ad-hoc prompt turn with live streaming output, optional session continuation, and "
+            "optional Turn-2 skeptical audit (`--audit`, `--verify-only`); `aw kiro review` and "
+            "`aw kiro integrate` are thin aliases onto the driver; `aw kiro profile` manages Kiro launch "
+            "profiles. Live Kiro dispatch requires current V3 qualification evidence and refuses V2 or "
+            "unqualified installations fail-closed."
+        ),
+    )
+    kiro_sub = p_kiro.add_subparsers(dest="kiro_command")
+    p_kiro_runipd = kiro_sub.add_parser(
+        "runipd",
+        aliases=["run"],
+        help="Restartable non-interactive Kiro CLI V3 driver for reviewing/executing IPDs.",
+        add_help=False,
+        description=(
+            "Run the capability-gated Kiro CLI V3 IPD driver. It freezes a queue from your selector, "
+            "then reviews or executes each item in isolated worktrees with fail-closed containment. "
+            "ALL arguments after `runipd` are forwarded verbatim to the driver, so consult "
+            "`aw kiro runipd --help` for the real flag set: this wrapper deliberately declares none "
+            "of them, keeping the CLI and driver in step."
+        ),
+    )
+    p_kiro_runipd.add_argument(
+        "runipd_args",
+        nargs=argparse.REMAINDER,
+        help="Arguments forwarded verbatim to the Kiro V3 queue driver (start/resume/status/report ...).",
+    )
+    p_kiro_prompt = kiro_sub.add_parser(
+        "prompt",
+        help="Run an ad-hoc prompt turn through Kiro CLI V3 with live streaming and optional session continuation.",
+        add_help=False,
+        description=(
+            "Run an inline, file-backed, or stdin prompt through Kiro CLI V3 with live streaming output, "
+            "optional same-directory session continuation (--session), optional isolated worktree "
+            "execution, repeatable --add-dir allowlisting, and optional Turn-2 skeptical audit "
+            "(--audit/--verify or --verify-only/--audit-only). ALL arguments after `prompt` are "
+            "forwarded verbatim to the Kiro prompt driver; see `aw kiro prompt --help`."
+        ),
+    )
+    p_kiro_prompt.add_argument(
+        "prompt_args",
+        nargs=argparse.REMAINDER,
+        help="Arguments forwarded verbatim to the Kiro ad-hoc prompt driver.",
+    )
+    p_kiro_review = kiro_sub.add_parser(
+        "review",
+        help="Review IPDs awaiting review (thin alias of 'aw kiro runipd <selector> --action review'; "
+        "with no selector it sweeps every IPD whose next legal action is review).",
+        add_help=False,
+        description=(
+            "Review the IPDs that are awaiting review using Kiro CLI V3. Spelled out, this is "
+            "exactly `aw kiro runipd <selector> --action review`, and with no selector it is exactly "
+            "`aw kiro runipd reviews --action review`. It adds nothing of its own: every flag, gate, "
+            "exit code, and run record is the driver's."
+        ),
+    )
+    p_kiro_review.add_argument(
+        "review_args",
+        nargs=argparse.REMAINDER,
+        help="Optional selector, then any driver flag, forwarded verbatim.",
+    )
+    p_kiro_integrate = kiro_sub.add_parser(
+        "integrate",
+        help="Re-integrate an already verified lane with NO agent turn (thin alias of "
+        "'aw kiro runipd integrate <id6>').",
+        add_help=False,
+        description=(
+            "Merge a lane that already finished, verified and finalized but failed to integrate. "
+            "Spelled out, this is exactly `aw kiro runipd integrate <id6>`, and it adds nothing of "
+            "its own: every flag, refusal, exit code and record is the driver's."
+        ),
+    )
+    p_kiro_integrate.add_argument(
+        "integrate_args",
+        nargs=argparse.REMAINDER,
+        help="The id6, then any driver flag, forwarded verbatim.",
+    )
+
+    p_kiro_profile = kiro_sub.add_parser(
+        "profile",
+        aliases=["profiles"],
+        parents=[common],
+        help="Manage named Kiro launch profiles (add/list/show/remove/default/validate-default).",
+        description=(
+            "Create and manage named Kiro CLI V3 launch profiles (model, effort, custom agent, "
+            "and verification defaults). Profiles are stored in your user-local runner-profiles.json. "
+            "Profile names share a single namespace across runners."
+        ),
+    )
+    p_kiro_profile.set_defaults(profile_runner="kiro")
+    kiro_profile_sub = p_kiro_profile.add_subparsers(dest="kiro_profile_command")
+
+    p_kirop_add = kiro_profile_sub.add_parser(
+        "add",
+        parents=[common],
+        help="Create a Kiro profile (noninteractive only: NAME --model <model> --yes).",
+        description=(
+            "Create a named Kiro CLI V3 profile. Noninteractive only: supply NAME, --model and --yes. "
+            "Optionally configure --effort, --kiro-agent, --validate or --no-validate. An existing name "
+            "is never silently overwritten; pass --replace to overwrite it. Kiro profiles do not "
+            "support OpenCode's --variant."
+        ),
+    )
+    p_kirop_add.set_defaults(profile_runner="kiro")
+    p_kirop_add.add_argument(
+        "name",
+        nargs="?",
+        help="Profile name (lowercase letters/digits/hyphens, e.g. kiro-fast).",
+    )
+    p_kirop_add.add_argument(
+        "--model",
+        help="Kiro model identifier (required; flat IDs such as claude-sonnet-4 or auto are accepted).",
+    )
+    p_kirop_add.add_argument(
+        "--effort",
+        help="Optional Kiro reasoning effort level (passed verbatim via --effort).",
+    )
+    p_kirop_add.add_argument(
+        "--kiro-agent",
+        dest="kiro_agent",
+        help="Optional Kiro custom-agent name (spelled --kiro-agent because --agent selects machine output).",
+    )
+    p_kirop_add.add_argument(
+        "--validate",
+        dest="validate",
+        action="store_true",
+        default=None,
+        help="Enable verification default for this profile.",
+    )
+    p_kirop_add.add_argument(
+        "--no-validate",
+        dest="validate",
+        action="store_false",
+        help="Disable verification default for this profile.",
+    )
+    p_kirop_add.add_argument(
+        "--replace",
+        action="store_true",
+        help="Overwrite an existing profile of this name (required; there is no silent overwrite).",
+    )
+    p_kirop_add.add_argument(
+        "--yes",
+        action="store_true",
+        help="Confirm noninteractive creation (required).",
+    )
+    p_kirop_add.add_argument(
+        "--set-default",
+        action="store_true",
+        help="Also make this profile the default Kiro profile (never implied).",
+    )
+
+    p_kirop_list = kiro_profile_sub.add_parser(
+        "list",
+        aliases=["ls"],
+        parents=[common],
+        help="List Kiro profiles with model, effort, agent, and default status.",
+        description=(
+            "List your Kiro profiles. Human table on a TTY, aw.agent/v1 JSONL "
+            "with --agent, structured JSON with --json. An empty list is a clean result, not an error."
+        ),
+    )
+    p_kirop_list.set_defaults(profile_runner="kiro")
+
+    p_kirop_show = kiro_profile_sub.add_parser(
+        "show",
+        parents=[common],
+        help="Show one Kiro profile and its stored fields.",
+        description="Show one Kiro profile: its stored fields and effective launch configuration.",
+    )
+    p_kirop_show.set_defaults(profile_runner="kiro")
+    p_kirop_show.add_argument("name", help="Profile name.")
+
+    p_kirop_remove = kiro_profile_sub.add_parser(
+        "remove",
+        aliases=["rm"],
+        parents=[common],
+        help="Remove a Kiro profile; removing the default requires an explicit decision.",
+        description=(
+            "Remove a Kiro profile. If it is the default for Kiro, you must decide "
+            "explicitly: --clear-default drops the default, or --replacement NAME points it elsewhere."
+        ),
+    )
+    p_kirop_remove.set_defaults(profile_runner="kiro")
+    p_kirop_remove.add_argument("name", help="Profile name.")
+    p_kirop_remove.add_argument(
+        "--clear-default",
+        action="store_true",
+        help="Also clear the runner default when this profile is it.",
+    )
+    p_kirop_remove.add_argument(
+        "--replacement",
+        help="Point the runner default at this profile instead of clearing it.",
+    )
+    p_kirop_remove.add_argument(
+        "--yes",
+        action="store_true",
+        help="Required without a TTY to confirm the removal.",
+    )
+
+    p_kirop_default = kiro_profile_sub.add_parser(
+        "default",
+        parents=[common],
+        help="Set or clear the default Kiro profile (used when you name none).",
+        description=(
+            "Set the default Kiro profile, or clear it with --clear. The default applies only "
+            "when an invocation names no profile."
+        ),
+    )
+    p_kirop_default.set_defaults(profile_runner="kiro")
+    p_kirop_default.add_argument(
+        "name", nargs="?", help="Profile name (omit with --clear)."
+    )
+    p_kirop_default.add_argument(
+        "--clear", action="store_true", help="Clear the default Kiro profile."
+    )
+
+    p_kirop_vd = kiro_profile_sub.add_parser(
+        "validate-default",
+        parents=[common],
+        help="Set or unset the host-neutral defaults.validate verification posture (on/off/unset).",
+        description=(
+            "Set or unset the host-neutral defaults.validate setting. Applies to every host and to "
+            "any profile that does not set its own validate posture."
+        ),
+    )
+    p_kirop_vd.set_defaults(profile_runner="kiro")
+    p_kirop_vd.add_argument(
+        "state",
+        choices=["on", "off", "unset"],
+        help="Verification posture: 'on', 'off', or 'unset' (reverts to shipped host default).",
+    )
+
     # cliverbs Order 01 (38xan-quv61) E-03: host-neutral top-level `aw profile` management
     # (spec `12com-duv52` R-08). Reuses the shared profile handlers with `profile_runner=None` and
     # owns cross-host settings (`default-runner`, `set-state`, `clear-state`) that do not belong
@@ -7847,10 +8089,10 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_prof_add = profile_sub.add_parser(
         "add",
         parents=[common],
-        help="Create a launch profile for --host <oc|agy>.",
+        help="Create a launch profile for --host <oc|agy|kiro>.",
         description=(
-            "Create a named launch profile for the host given by --host (oc/opencode or "
-            "agy/antigravity). Behaves as `aw <host> profile add` once --host is resolved."
+            "Create a named launch profile for the host given by --host (oc/opencode, "
+            "agy/antigravity, or kiro/kiro-cli). Behaves as `aw <host> profile add` once --host is resolved."
         ),
     )
     p_prof_add.set_defaults(profile_runner=None)
@@ -7862,7 +8104,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_prof_add.add_argument(
         "--host",
         default=None,
-        help="Target runner host (oc/opencode or agy/antigravity; required).",
+        help="Target runner host (oc/opencode, agy/antigravity, or kiro/kiro-cli; required).",
     )
     p_prof_add.add_argument(
         "--model",
@@ -7873,9 +8115,14 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Provider-specific variant/reasoning effort (OpenCode only).",
     )
     p_prof_add.add_argument(
+        "--effort",
+        help="Reasoning effort level (Kiro only).",
+    )
+    p_prof_add.add_argument(
         "--oc-agent",
+        "--kiro-agent",
         dest="oc_agent",
-        help="OpenCode agent to launch with (spelled --oc-agent because --agent selects machine output).",
+        help="Host agent to launch with (spelled --oc-agent/--kiro-agent because --agent selects machine output).",
     )
     p_prof_add.add_argument(
         "--validate",
@@ -7960,16 +8207,17 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_prof_dr = profile_sub.add_parser(
         "default-runner",
         parents=[common],
-        help="Set or clear default_runner (oc/opencode or agy/antigravity).",
+        help="Set or clear default_runner (oc/opencode, agy/antigravity, or kiro/kiro-cli).",
         description=(
-            "Set default_runner in runner-profiles.json, or clear it with --clear."
+            "Set default_runner in runner-profiles.json (oc/opencode, agy/antigravity, or "
+            "kiro/kiro-cli), or clear it with --clear."
         ),
     )
     p_prof_dr.set_defaults(profile_runner=None)
     p_prof_dr.add_argument(
         "host",
         nargs="?",
-        help="Runner host (oc/opencode or agy/antigravity; omit with --clear).",
+        help="Runner host (oc/opencode, agy/antigravity, or kiro/kiro-cli; omit with --clear).",
     )
     p_prof_dr.add_argument(
         "--clear",
@@ -24649,6 +24897,7 @@ def _oc_profile_out(args, result, data: Optional[Dict[str, Any]] = None) -> int:
 _RUNNER_DISPLAY = {
     "oc": "OpenCode",
     "agy": "Antigravity",
+    "kiro": "Kiro",
 }
 
 
@@ -24770,7 +25019,8 @@ def _oc_profile_add(args) -> int:
     name = getattr(args, "name", None)
     model = getattr(args, "model", None)
     variant = getattr(args, "variant", None)
-    oc_agent = getattr(args, "oc_agent", None)
+    effort = getattr(args, "effort", None)
+    oc_agent = getattr(args, "kiro_agent", None) or getattr(args, "oc_agent", None)
     validate = getattr(args, "validate", None)
     replace = bool(getattr(args, "replace", False))
     assume_yes = bool(getattr(args, "yes", False))
@@ -24824,6 +25074,7 @@ def _oc_profile_add(args) -> int:
             "runner": target_runner,
             "model": model,
             **({"variant": variant} if variant else {}),
+            **({"effort": effort} if effort else {}),
             **({"agent": oc_agent} if oc_agent else {}),
             **({"validate": validate} if validate is not None else {}),
         },
@@ -24852,10 +25103,10 @@ def _oc_profile_add(args) -> int:
     for line in wiz.preview_lines(name, profile):
         print(line)
     print()
-    if target_runner == "oc":
-        print(f"Saved. Use it with: aw oc run as {name}")
+    if target_runner in ("oc", "kiro"):
+        print(f"Saved. Use it with: aw {target_runner} run as {name}")
         if set_default:
-            print(f"{name!r} is now the default OpenCode profile.")
+            print(f"{name!r} is now the default {host_display} profile.")
     else:
         print(f"Saved profile {name!r}.")
         if set_default:
@@ -24924,6 +25175,9 @@ def _oc_profile_list(args) -> int:
         elif runner == "oc":
             next_cmd = "aw oc profile add gem"
             next_desc = "create one with the model selector"
+        elif runner == "kiro":
+            next_cmd = "aw kiro profile add fast --model claude-sonnet-4 --yes"
+            next_desc = "create one with --model/--yes"
         else:
             next_cmd = "aw agy profile add quiet"
             next_desc = "create one with --model/--yes"
@@ -25938,6 +26192,22 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         from agent_workflows.runners import agy
 
         return agy.main_prompt(list(argv_list[2:]))
+    if (
+        len(argv_list) >= 2
+        and argv_list[0] in ("kiro", "kiro-cli")
+        and argv_list[1] in ("runipd", "run")
+    ):
+        from agent_workflows.runners import kiro
+
+        return kiro.main(list(argv_list[2:]))
+    if (
+        len(argv_list) >= 2
+        and argv_list[0] in ("kiro", "kiro-cli")
+        and argv_list[1] == "prompt"
+    ):
+        from agent_workflows.runners import kiro
+
+        return kiro.main_prompt(list(argv_list[2:]))
     # runprofile Order 04 (95fox-tew89) E-01/E-02: `aw run as <profile> ...` / `aw run ipd ...` forward
     # their tail VERBATIM to the resolved host runner's own parser, exactly as the two host blocks
     # above do, and for the same two reasons. FIRST, the driver's parser must own every flag and its
@@ -25983,7 +26253,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
     # shim ran. Composition tested, not assumed.
     if (
         len(argv_list) >= 2
-        and argv_list[0] in ("oc", "opencode", "agy", "antigravity")
+        and argv_list[0] in ("oc", "opencode", "agy", "antigravity", "kiro", "kiro-cli")
         and argv_list[1] == "review"
     ):
         forwarded = expand_host_review_argv(list(argv_list[2:]))
@@ -25991,6 +26261,10 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             from agent_workflows.runners import oc
 
             return oc.main(forwarded)
+        if argv_list[0] in ("kiro", "kiro-cli"):
+            from agent_workflows.runners import kiro
+
+            return kiro.main(forwarded)
         from agent_workflows.runners import agy
 
         return agy.main(forwarded)
@@ -26002,7 +26276,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
     # `aw oc integrate X` cannot behave differently from `aw oc runipd integrate X`.
     if (
         len(argv_list) >= 2
-        and argv_list[0] in ("oc", "opencode", "agy", "antigravity")
+        and argv_list[0] in ("oc", "opencode", "agy", "antigravity", "kiro", "kiro-cli")
         and argv_list[1] == "integrate"
     ):
         forwarded = expand_host_integrate_argv(list(argv_list[2:]))
@@ -26010,6 +26284,10 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             from agent_workflows.runners import oc
 
             return oc.main(forwarded)
+        if argv_list[0] in ("kiro", "kiro-cli"):
+            from agent_workflows.runners import kiro
+
+            return kiro.main(forwarded)
         from agent_workflows.runners import agy
 
         return agy.main(forwarded)
@@ -26831,6 +27109,47 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             return _run_oc_profile(args, profile_cmd)
         return _show_family_help(
             parser, "agy", "aw agy runipd status <run-id>", term, context
+        )
+    if args.command in ("kiro", "kiro-cli"):
+        kiro_cmd = getattr(args, "kiro_command", None)
+        if kiro_cmd in ("runipd", "run"):
+            from agent_workflows.runners import kiro
+
+            forwarded = list(getattr(args, "runipd_args", []) or [])
+            if getattr(args, "agent", False) and "--as-agent" not in forwarded:
+                forwarded.append("--as-agent")
+            return kiro.main(forwarded)
+        if kiro_cmd == "prompt":
+            from agent_workflows.runners import kiro
+
+            return kiro.main_prompt(list(getattr(args, "prompt_args", []) or []))
+        if kiro_cmd == "review":
+            from agent_workflows.runners import kiro
+
+            return kiro.main(
+                expand_host_review_argv(list(getattr(args, "review_args", []) or []))
+            )
+        if kiro_cmd == "integrate":
+            from agent_workflows.runners import kiro
+
+            return kiro.main(
+                expand_host_integrate_argv(
+                    list(getattr(args, "integrate_args", []) or [])
+                )
+            )
+        if kiro_cmd in ("profile", "profiles"):
+            profile_cmd = getattr(args, "kiro_profile_command", None)
+            if profile_cmd is None:
+                return _show_family_help(
+                    parser,
+                    "kiro",
+                    "aw kiro profile list | aw kiro profile add fast --model claude-sonnet-4 --yes",
+                    term,
+                    context,
+                )
+            return _run_oc_profile(args, profile_cmd)
+        return _show_family_help(
+            parser, "kiro", "aw kiro runipd status <run-id>", term, context
         )
     # cliverbs Order 01 (38xan-quv61) E-03: host-neutral top-level `aw profile`
     if args.command in ("profile", "profiles"):

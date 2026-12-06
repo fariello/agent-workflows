@@ -1173,6 +1173,11 @@ def load_run_summary(run_dir: Path, repo_root: Path = Path(".")) -> RunSummary |
                     or lower_driver_parts[-2:] == ("runners", "agy.py")
                 ):
                     driver_name = "Antigravity"
+                elif "kiro_runipd" in lower_driver_path or lower_driver_parts[-2:] == (
+                    "runners",
+                    "kiro.py",
+                ):
+                    driver_name = "Kiro"
                 else:
                     driver_name = Path(norm_driver_path).stem
 

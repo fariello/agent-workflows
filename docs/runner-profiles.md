@@ -122,15 +122,16 @@ flag set, see `aw oc run --help`.
 
 ## Precedence: exactly what wins
 
-Per FIELD (`model`, `variant`, `agent`), highest first:
+Per FIELD (`model`, `variant`, `effort`, `agent`), highest first:
 
-1. An explicit `--model` / `--variant` / `--agent` on the command line.
+1. An explicit `--model` / `--variant` / `--effort` / `--agent` (or `--kiro-agent`) on the command line.
 2. The profile you named with `as <profile>`.
-3. The per-runner default profile (`aw oc profile default gem`).
+3. The per-runner default profile (`aw oc profile default gem` or `aw kiro profile default kiro-fast`).
 4. The host's own default (no argument is passed at all).
 
 Resolution is PER FIELD, which is the part people get wrong: `aw run as gem --variant max` uses
-`gem`'s model and agent and only replaces its variant. An explicit flag never discards the rest
+`gem`'s model and agent and only replaces its variant, and `aw run as kiro-fast --effort high` keeps
+`kiro-fast`'s model and agent while overriding its effort. An explicit flag never discards the rest
 of the profile, and a stored value never overrides an explicit flag.
 
 For `validate` (whether an independent verifier turn runs) the chain is a TRI-STATE, and an
@@ -139,12 +140,13 @@ absent level falls through rather than reading as false:
 1. An explicit `--validate` / `--no-validate`.
 2. The profile's own `validate`.
 3. The store's `defaults.validate`.
-4. The shipped default for the host that is running, which is off on opencode and on on
-   antigravity.
+4. The shipped default for the host that is running, which is off on OpenCode (`oc`) and on on
+   Antigravity (`agy`) and Kiro (`kiro`).
 
-Tier 4 is PER HOST because the two shipped hosts want opposite postures: `aw oc run` does not
-verify unless you ask, and `aw agy run` verifies unless you decline. Nothing you configure changes
-that floor; it only applies when no flag, no profile, and no `defaults.validate` said anything.
+Tier 4 is PER HOST because shipped hosts have different verification postures: `aw oc run` does not
+verify unless you ask, while `aw agy run` and `aw kiro run` verify unless you decline. Nothing you
+configure changes that floor; it only applies when no flag, no profile, and no `defaults.validate`
+said anything.
 
 This exists because verification is worth different amounts on different models. A profile whose
 model rarely benefits can record `validate: false` while a cheaper one records `true`, instead of
@@ -212,6 +214,25 @@ The equivalent stored JSON form uses `defaults.validate`:
 ```
 
 That tier sits below a profile's own `validate` and above each host's shipped posture, so it is the way to turn verification on or off everywhere without naming a profile.
+
+### Kiro CLI V3 profiles (capability-gated)
+
+Manage Kiro CLI V3 launch profiles with `aw kiro profile` (`add`, `list`, `show`, `remove`, `default`, `validate-default`) or host-neutral `aw profile add <name> --host kiro ...`.
+
+```bash
+aw kiro profile add kiro-fast --model claude-sonnet-4 --effort medium --yes
+aw kiro profile default kiro-fast
+aw run as kiro-fast <selector>
+aw kiro run as kiro-fast <selector>
+aw review --host kiro <selector>
+```
+
+Kiro profiles follow four host-specific rules:
+
+- **Model grammar**: Kiro accepts flat native model identifiers such as `claude-sonnet-4` or `auto` (as well as `/`-separated identifiers) without relaxing OpenCode's `provider/model` requirement.
+- **Distinct `effort` field**: Kiro profiles support `effort` (validated as a single shell-safe token and passed verbatim to `kiro-cli --effort`, surviving frozen profile replay) and `agent` (custom Kiro agent name). Kiro profiles refuse `variant`, and OpenCode (`oc`) and Antigravity (`agy`) profiles refuse `effort`.
+- **Verification default**: Kiro ships with `validate_default=True`, so an independent fresh-session verifier turn runs unless disabled by `--no-validate`, `--no-verify`, a profile's `validate: false`, or `defaults.validate: false`.
+- **Capability gate and `PATH` exclusion**: Live Kiro dispatch requires a separately authorized Kiro CLI V3 installation that has passed an operator-run live V3 qualification probe (pointing `AW_KIRO_QUALIFICATION_REGISTRY` at the saved registry). Kiro CLI 2.x and unqualified installations are refused fail-closed before a run is created; inspect current status with `aw host capabilities` or `aw host capabilities kiro`. Kiro (`kiro-cli`) is also excluded from Tier-5 single-host `PATH` auto-detection so machines with Kiro CLI 2.x installed alongside `opencode` or `agy` do not trigger false multi-host refusals. Select Kiro explicitly via `--host kiro`, `--as <kiro-profile>`, `AW_HOST=kiro`, `states`, or `default_runner`.
 
 ## Verifying with a different model
 
@@ -308,18 +329,19 @@ Verb-first commands resolve the host runner and profile name with this precedenc
 1. Explicit `--as <profile>`: selects that profile and its host runner. An explicit `--host` that
    disagrees with the profile's runner is refused. `AW_HOST` is ignored because the named profile
    fixes its host.
-2. Explicit `--host <oc|opencode|agy|antigravity>`, then the `AW_HOST` environment variable (an
+2. Explicit `--host <oc|opencode|agy|antigravity|kiro|kiro-cli>`, then the `AW_HOST` environment variable (an
    empty value counts as unset; an unknown value is refused rather than ignored). If the state's
    configured profile runs on that host, that state profile applies; otherwise that host's
    per-runner default profile applies.
 3. The per-state binding in `states[<state>]`: selects that profile and its host runner.
 4. `default_runner`: selects that host and its per-runner default profile, if any.
-5. Single-host `PATH` detection: checks for `opencode` (`oc`) and `agy` (`agy`) on `PATH`. If
-   exactly one binary is present, that host is selected (provenance `path-detected`). If both or
+5. Single-host `PATH` detection: checks for `opencode` (`oc`) and `agy` (`agy`) on `PATH` (`kiro-cli`
+   is intentionally excluded so unqualified Kiro CLI 2.x binaries never break single-host auto-detection).
+   If exactly one binary is present, that host is selected (provenance `path-detected`). If both or
    neither binaries are present, the command exits 2 and names the concrete fixes (`--host`,
    `AW_HOST`, `aw profile default-runner <host>`, or `aw profile set-state <state> <profile>`).
 
-Per-field values (`model`, `variant`, `agent`, `validate`, `verify_with`, `execution_profile`)
+Per-field values (`model`, `variant`, `effort`, `agent`, `validate`, `verify_with`, `execution_profile`)
 still resolve through the single `runner_profiles.resolve` chain after the runner and profile name
 are selected.
 
@@ -347,7 +369,7 @@ aw profile set-state review gem                          # bind workflow state t
 aw profile clear-state review                            # clear workflow state binding
 ```
 
-`aw oc profile` and `aw agy profile` keep their existing host-scoped leaves unchanged. Removing a
+`aw oc profile`, `aw agy profile`, and `aw kiro profile` provide host-scoped profile leaves. Removing a
 profile referenced by any `states` entry requires `--clear-default` or `--replacement <profile>`,
 following the same explicit-decision rule as a per-runner default.
 
@@ -448,7 +470,7 @@ The file is `runner-profiles.json` in your user configuration directory
 - Writes are ATOMIC: the whole new document is validated first, then replaced in one operation.
   An interrupted or invalid write leaves your previous file byte for byte unchanged.
 
-A profile holds only structured launch fields: `runner`, `model`, `variant`, `agent`, `validate`,
+A profile holds only structured launch fields: `runner`, `model`, `variant`, `effort`, `agent`, `validate`,
 `verify_with`, and `execution_profile`. It is NOT a command, an argv fragment, a shell string, an
 environment mapping, an executable path, a prompt, a permission set, or a place for a token or an API
 key. Every one of those keys is refused by name, and any unrecognized key is refused too.
@@ -459,8 +481,8 @@ convenience file into a secret store. There is no field through which a secret c
 so there is none to leak.
 
 Repository-shared profiles do not exist in this version, for the disclosure reason above.
-Both OpenCode (`oc`) and Antigravity (`agy`) are registered dispatch adapters; adding another host
-requires its own adapter rather than a widened schema.
+OpenCode (`oc`), Antigravity (`agy`), and capability-gated Kiro CLI V3 (`kiro`) are registered
+dispatch adapters; adding another host requires its own adapter rather than a widened schema.
 
 ## Durability: a running run does not change under you
 

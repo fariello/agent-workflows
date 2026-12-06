@@ -34,7 +34,11 @@ from agent_workflows import (
     run_viewer,
     runner_shared,
 )
-from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
+from agent_workflows.runners import (
+    agy as agy_runipd,
+    kiro as kiro_runipd,
+    oc as oc_runipd,
+)
 
 SCRIPTED_HOST_LABELS = runner_shared.HostLabels(
     id="scripted",
@@ -491,6 +495,7 @@ class ThirdHostInitializationAndLimitTests(unittest.TestCase):
         host_runner_map = {
             runner_shared.OC_HOST_LABELS.id: (oc_runipd, "opencode"),
             runner_shared.AGY_HOST_LABELS.id: (agy_runipd, "agy"),
+            runner_shared.KIRO_HOST_LABELS.id: (kiro_runipd, "kiro"),
         }
 
         discovered_labels = [
@@ -510,12 +515,56 @@ class ThirdHostInitializationAndLimitTests(unittest.TestCase):
             )
             module, expected_gen_host = host_runner_map[labels.id]
             repo = self._create_conforming_repo(self.root / f"repo-{labels.id}")
-            args = module.build_parser().parse_args(
-                ["start", "tst001", "--repo", str(repo), "--prepare-only"]
-            )
             out, err = io.StringIO(), io.StringIO()
-            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                run_dir = module.initialize_run(args)
+            if module is kiro_runipd:
+                import os
+                from unittest import mock
+                from agent_workflows import host_capability_registry as hcr
+                from tests.fake_kiro_cli import (
+                    FakeKiroScenario,
+                    install_fake_kiro_cli,
+                )
+
+                fake = install_fake_kiro_cli(
+                    self.root / f"fake-{labels.id}",
+                    FakeKiroScenario(version="3.2.0"),
+                )
+                reg = hcr.HostCapabilityRegistry()
+                qual_dir = self.root / f"qual-{labels.id}"
+                qual_dir.mkdir(parents=True, exist_ok=True)
+                args = module.build_parser().parse_args(
+                    [
+                        "start",
+                        "tst001",
+                        "--repo",
+                        str(repo),
+                        "--kiro",
+                        str(fake.executable),
+                        "--prepare-only",
+                    ]
+                )
+                with (
+                    mock.patch.dict(
+                        os.environ,
+                        {"KIRO_API_KEY": "kiro_fixture_hostdedup_token"},
+                        clear=False,
+                    ),
+                    contextlib.redirect_stdout(out),
+                    contextlib.redirect_stderr(err),
+                ):
+                    qual_report = hcr.qualify_kiro_v3(
+                        qual_dir,
+                        registry=reg,
+                        executable=str(fake.executable),
+                    )
+                    self.assertTrue(qual_report.qualified, qual_report.reasons)
+                    run_dir = module.initialize_run(args, registry=reg)
+            else:
+                args = module.build_parser().parse_args(
+                    ["start", "tst001", "--repo", str(repo), "--prepare-only"]
+                )
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    run_dir = module.initialize_run(args)
 
             state = runner_shared.load_state(run_dir)
             driver = state["driver"]
@@ -593,6 +642,8 @@ class HostLabelsDriverIdResolverAndConsumerTests(unittest.TestCase):
             ("antigravity", runner_shared.AGY_HOST_LABELS),
             ("agy", runner_shared.AGY_HOST_LABELS),
             ("runagy", runner_shared.AGY_HOST_LABELS),
+            ("kiro_runipd", runner_shared.KIRO_HOST_LABELS),
+            ("kiro", runner_shared.KIRO_HOST_LABELS),
         ]
         for driver_id, expected_labels in expected:
             with self.subTest(driver_id=driver_id):
@@ -652,14 +703,26 @@ class HostLabelsDriverIdResolverAndConsumerTests(unittest.TestCase):
             run_dashboard._run_host({"driver": {"id": "runagy"}}, []),
             "agy",
         )
+        self.assertEqual(
+            run_dashboard._run_host({"driver": {"id": "kiro_runipd"}}, []),
+            "kiro",
+        )
+        self.assertEqual(
+            run_dashboard._run_host({"driver": {"id": "kiro"}}, []),
+            "kiro",
+        )
 
-        # Misrouting fix: prefix matches ("octopus", "agyx") must NOT route to oc/agy
+        # Misrouting fix: prefix matches ("octopus", "agyx", "kirox") must NOT route to oc/agy/kiro
         self.assertEqual(
             run_dashboard._run_host({"driver": {"id": "octopus"}}, []),
             "unknown",
         )
         self.assertEqual(
             run_dashboard._run_host({"driver": {"id": "agyx"}}, []),
+            "unknown",
+        )
+        self.assertEqual(
+            run_dashboard._run_host({"driver": {"id": "kirox"}}, []),
             "unknown",
         )
 
@@ -738,4 +801,4 @@ class HostLabelsDriverIdResolverAndConsumerTests(unittest.TestCase):
                 for v in vars(runner_shared).values()
                 if isinstance(v, runner_shared.HostLabels)
             ]
-            self.assertEqual(len(discovered_after), 2)
+            self.assertEqual(len(discovered_after), 3)

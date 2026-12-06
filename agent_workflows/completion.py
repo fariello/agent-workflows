@@ -99,6 +99,7 @@ _COMMAND_ALIASES: Dict[str, str] = {
     "restore-title": "reset-title",
     "opencode": "oc",
     "antigravity": "agy",
+    "kiro-cli": "kiro",
 }
 
 
@@ -285,6 +286,7 @@ def _attach_delegated_subtrees(
 
     oc_tree: Optional[Dict[str, Any]] = None
     agy_tree: Optional[Dict[str, Any]] = None
+    kiro_tree: Optional[Dict[str, Any]] = None
 
     def _get_oc_tree() -> Dict[str, Any]:
         nonlocal oc_tree
@@ -301,6 +303,14 @@ def _attach_delegated_subtrees(
 
             agy_tree = walk(agy.build_parser())
         return agy_tree
+
+    def _get_kiro_tree() -> Dict[str, Any]:
+        nonlocal kiro_tree
+        if kiro_tree is None:
+            from agent_workflows.runners import kiro
+
+            kiro_tree = walk(kiro.build_parser())
+        return kiro_tree
 
     def _attach_runner(
         runipd_path: Tuple[str, ...],
@@ -341,11 +351,14 @@ def _attach_delegated_subtrees(
     _attach_runner(
         ("agy", "runipd"), ("agy", "review"), ("agy", "integrate"), _get_agy_tree
     )
+    _attach_runner(
+        ("kiro", "runipd"), ("kiro", "review"), ("kiro", "integrate"), _get_kiro_tree
+    )
 
     for path in (("run", "as"), ("run", "ipd")):
         node = _ready(path)
         if node is not None:
-            for get_rt in (_get_oc_tree, _get_agy_tree):
+            for get_rt in (_get_oc_tree, _get_agy_tree, _get_kiro_tree):
                 rtree = get_rt()
                 _merge_flag_metadata(node, rtree)
                 start_node = rtree.get("subcommands", {}).get("start")
@@ -360,16 +373,16 @@ def _attach_delegated_subtrees(
             },
             {
                 "flag": "--host",
-                "help": "Override the runner host (oc or agy).",
+                "help": "Override the runner host (oc, agy, or kiro).",
             },
         ],
-        "flag_choices": {"--host": ["agy", "oc"]},
+        "flag_choices": {"--host": ["agy", "kiro", "oc"]},
         "flag_takes_value": ["--as", "--host"],
     }
     for path in (("review",), ("exec",), ("plan",)):
         node = _ready(path)
         if node is not None:
-            for get_rt in (_get_oc_tree, _get_agy_tree):
+            for get_rt in (_get_oc_tree, _get_agy_tree, _get_kiro_tree):
                 rtree = get_rt()
                 _merge_flag_metadata(node, rtree)
                 start_node = rtree.get("subcommands", {}).get("start")
@@ -380,6 +393,12 @@ def _attach_delegated_subtrees(
     simple_delegates: Tuple[
         Tuple[Tuple[str, ...], Callable[[], argparse.ArgumentParser]], ...
     ] = (
+        (
+            ("kiro", "prompt"),
+            lambda: __import__(
+                "agent_workflows.runners.kiro", fromlist=["build_prompt_parser"]
+            ).build_prompt_parser(),
+        ),
         (
             ("agy", "sessions"),
             lambda: __import__(
@@ -1657,7 +1676,7 @@ def _is_status_position(words: List[str], cword: int) -> Optional[str]:
                     ):
                         return words[i + 1]
                 return "plans"
-            if cmd in ("oc", "opencode", "agy", "antigravity"):
+            if cmd in ("oc", "opencode", "agy", "antigravity", "kiro", "kiro-cli"):
                 if len(words) > 2 and words[2] in ("run", "runipd", "runagy", "review"):
                     return "all"
                 return None
@@ -1849,11 +1868,11 @@ def complete_query(
         except Exception:
             return []
 
-    # 2c. `aw oc integrate <lane>` / `aw agy integrate <lane>` -> lane ids + branches.
+    # 2c. `aw oc|agy|kiro integrate <lane>` -> lane ids + branches.
     if (
         cword >= 3
         and len(words) > 2
-        and words[1] in ("oc", "opencode", "agy", "antigravity")
+        and words[1] in ("oc", "opencode", "agy", "antigravity", "kiro", "kiro-cli")
         and words[2] == "integrate"
     ):
         try:

@@ -265,7 +265,7 @@ class TestKiroQualificationAdmissionAndLabels:
         assert kiro_runner.KIRO_HOST_LABELS.argv_tokens == ("kiro",)
         assert kiro_runner.KIRO_HOST_LABELS.argv_subcommands == ("run", "runipd")
         assert kiro_runner.KIRO_HOST_LABELS.product == "Kiro"
-        assert not hasattr(runner_shared, "KIRO_HOST_LABELS")
+        assert runner_shared.KIRO_HOST_LABELS is kiro_runner.KIRO_HOST_LABELS
 
     def test_v2_and_unqualified_and_expired_kiro_refused_before_run_creation(
         self, tmp_path: Path

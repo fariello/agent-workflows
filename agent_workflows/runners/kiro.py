@@ -31,6 +31,7 @@ from agent_workflows import (
     host_runner,
     host_sandbox_profile,
     lane_containment,
+    runner_profiles,
     runner_shared,
     runner_shutdown,
     runner_stop,
@@ -89,26 +90,8 @@ from agent_workflows.runner_shared import (
 from agent_workflows.term import should_unicode
 from agent_workflows.worktree_lease import worktrees_root
 
-#: Kiro host labels defined locally during IPD `92tab-hes52` so the two-host
-#: registry closure in `tests/test_hostdedup_third_host.py` remains green until
-#: child `36gad-muc32` promotes `KIRO_HOST_LABELS` onto `runner_shared.py`.
-KIRO_HOST_LABELS = runner_shared.HostLabels(
-    id="kiro_runipd",
-    command="aw kiro run",
-    review_command="aw kiro review",
-    argv_tokens=("kiro",),
-    argv_subcommands=("run", "runipd"),
-    product="Kiro",
-    report_title="# Kiro IPD Driver Execution Report:",
-    shell_tool="execute_bash",
-    emits_launch_identity=False,
-    full_auto_actor="aw kiro run --full-auto",
-    dependency_block_recovery=(
-        "resolve the named cause, then re-queue with "
-        "`aw kiro runipd resume --repo <repo> --retry-incomplete <run-id>`; "
-        "a bare `resume` does NOT re-queue a dependency-blocked item"
-    ),
-)
+#: Canonical Kiro host labels defined in `runner_shared.py` (`72zaw-gop28` R-07, `36gad-muc32` E-04).
+KIRO_HOST_LABELS = runner_shared.KIRO_HOST_LABELS
 
 DEFAULT_KIRO_EXECUTABLE = "kiro-cli"
 DEFAULT_TIMEOUT = "480m"
@@ -2068,6 +2051,56 @@ def _extract_kiro_agent_and_sanitize_args(
     return kiro_agent, sanitized
 
 
+def resolve_launch_profile(
+    args: argparse.Namespace,
+    *,
+    kiro_agent: str | None = None,
+    validate_tristate: bool | None = None,
+) -> runner_profiles.ResolvedLaunch:
+    """Resolve Kiro launch profile fields once before any durable run side effect (`72zaw-gop28` R-07).
+
+    Delegates precedence (`explicit > named profile > per-runner default > host default`)
+    to `agent_workflows.runner_profiles.resolve`, preserving Kiro's exact `--effort`, `--model`,
+    `--agent`, `validate`, and `execution_profile` fields for frozen replay.
+    """
+    try:
+        cfg = runner_profiles.load()
+        return runner_profiles.resolve(
+            cfg,
+            runner="kiro",
+            profile=getattr(args, "profile", None),
+            model=getattr(args, "model", None),
+            agent=kiro_agent,
+            effort=getattr(args, "effort", None),
+            validate=validate_tristate,
+        )
+    except runner_profiles.RunnerProfileError as exc:
+        raise DriverError(f"runner profile: {exc}") from exc
+
+
+def launch_profile_record(
+    resolved: runner_profiles.ResolvedLaunch,
+) -> dict[str, Any]:
+    """Build the durable frozen `options.launch_profile` provenance snapshot."""
+    record: dict[str, Any] = {
+        "requested": resolved.requested_profile,
+        "applied": resolved.applied_profile,
+        "runner": resolved.runner,
+        "config_source": resolved.config_source,
+        "config_present": resolved.config_present,
+        "config_digest": resolved.config_digest,
+        "model": resolved.model,
+        "variant": resolved.variant,
+        "agent": resolved.agent,
+        "effort": resolved.effort,
+        "validate": resolved.validate,
+        "provenance": dict(resolved.provenance),
+    }
+    if resolved.execution_profile is not None:
+        record["execution_profile"] = resolved.execution_profile
+    return record
+
+
 def initialize_run(
     args: argparse.Namespace,
     *,
@@ -2075,13 +2108,25 @@ def initialize_run(
     version_runner: Any = None,
     now: Any = None,
 ) -> Path:
-    """Validate Kiro V3 qualification fail-closed, then freeze a durable run via `initialize_run_core`."""
-    kiro_bin = resolve_kiro(
-        getattr(args, "kiro_executable", None) or getattr(args, "kiro", None)
+    """Validate Kiro profile and V3 qualification fail-closed, then freeze a durable run via `initialize_run_core`."""
+    runner_shared.refuse_contradictory_verification_flags(args)
+    kiro_agent, init_args = _extract_kiro_agent_and_sanitize_args(args)
+    validate_tristate = _verification_flag_tristate(init_args)
+    resolved_launch = resolve_launch_profile(
+        init_args,
+        kiro_agent=kiro_agent,
+        validate_tristate=validate_tristate,
     )
-    add_dirs = runner_shared.normalize_add_dirs(getattr(args, "add_dirs", None))
-    sandbox_requested = bool(getattr(args, "sandbox", False))
-    execution_profile = getattr(args, "execution_profile", None)
+
+    kiro_bin = resolve_kiro(
+        getattr(init_args, "kiro_executable", None) or getattr(init_args, "kiro", None)
+    )
+    add_dirs = runner_shared.normalize_add_dirs(getattr(init_args, "add_dirs", None))
+    sandbox_requested = bool(getattr(init_args, "sandbox", False))
+    execution_profile = (
+        getattr(init_args, "execution_profile", None)
+        or resolved_launch.execution_profile
+    )
 
     if sandbox_requested and add_dirs:
         raise DriverError(
@@ -2116,26 +2161,23 @@ def initialize_run(
         except (HardModeUnavailableError, SandboxProfileError) as exc:
             raise DriverError(str(exc)) from exc
 
-    kiro_agent, init_args = _extract_kiro_agent_and_sanitize_args(args)
-    validate_tristate = _verification_flag_tristate(init_args)
-    # Fail-safe verification ON by default (spec 72zaw-gop28 D-5 / R-07).
-    validate_enabled = True if validate_tristate is None else bool(validate_tristate)
-
-    raw_model = getattr(init_args, "model", None)
+    validate_enabled = bool(resolved_launch.validate)
+    cli_model = getattr(init_args, "model", None)
+    resolved_model = resolved_launch.model
     raw_review_effort = getattr(init_args, "review_effort", None)
     timeout_val = getattr(init_args, "timeout", DEFAULT_TIMEOUT) or DEFAULT_TIMEOUT
 
     host_options: dict[str, Any] = {
         "kiro_executable": kiro_bin,
-        "model": raw_model,
-        "explicit_model": raw_model,
-        "effort": getattr(init_args, "effort", None),
+        "model": resolved_model,
+        "explicit_model": resolved_model,
+        "effort": resolved_launch.effort,
         **(
             {"review_effort": raw_review_effort}
             if raw_review_effort is not None
             else {}
         ),
-        "agent": kiro_agent,
+        "agent": resolved_launch.agent,
         "mode": getattr(init_args, "mode", None),
         "sandbox": sandbox_requested,
         "require_mcp_startup": bool(getattr(init_args, "require_mcp_startup", False)),
@@ -2143,6 +2185,7 @@ def initialize_run(
         "add_dirs": add_dirs,
         "validate": validate_enabled,
         "no_verify": not validate_enabled,
+        "launch_profile": launch_profile_record(resolved_launch),
         **(
             {"execution_profile": str(execution_profile)}
             if execution_profile is not None
@@ -2150,8 +2193,12 @@ def initialize_run(
         ),
         runner_shared.COST_ATTRIBUTION_KEY: runner_shared.cost_attribution_record(
             host="kiro",
-            model=raw_model or "kiro-default",
-            model_source="cli-argument" if raw_model else "host-default",
+            model=resolved_model or "kiro-default",
+            model_source=(
+                "cli-argument"
+                if cli_model
+                else ("runner-profile" if resolved_model else "host-default")
+            ),
             resolve_card=False,
         ),
     }

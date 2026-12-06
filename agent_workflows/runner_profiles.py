@@ -290,6 +290,12 @@ STATE_ALIASES: Mapping[str, str] = MappingProxyType({"plan": "graduate"})
 
 #: Host executable names checked by :func:`resolve_for_state` during single-host `PATH` fallback
 #: (spec `12com-duv52` R-07). Keys are canonical runner names.
+#:
+#: Kiro (`kiro-cli`) is DELIBERATELY excluded here (spec `72zaw-gop28` D-6): this module is pure
+#: stdlib and does not probe binary versions, so auto-detecting `kiro-cli` on `PATH` would trigger
+#: multi-host refusal or V2 dispatch on machines carrying an unqualified V2 `kiro-cli` alongside
+#: `oc` or `agy`. Kiro is selected explicitly via `--host kiro`, `--as <kiro-profile>`,
+#: `AW_HOST=kiro`, `states`, or `default_runner`.
 HOST_BINARIES: Dict[str, str] = {
     "oc": "opencode",
     "agy": "agy",
@@ -352,6 +358,7 @@ ALLOWED_PROFILE_KEYS: frozenset = frozenset(
         "model",
         "variant",
         "agent",
+        "effort",
         "validate",
         "verify_with",
         "execution_profile",
@@ -464,29 +471,31 @@ class RunnerSpec(NamedTuple):
     aliases: Tuple[str, ...]
     supports_variant: bool
     supports_agent: bool
+    supports_effort: bool
     validate_default: bool
 
 
-#: Canonical runner name -> spec. Version 1 registers TWO rows, whose fields are MEASURED from
-#: each driver rather than assumed:
+#: Canonical runner name -> spec. Registered rows are MEASURED from each driver rather than
+#: assumed:
 #:
-#: * ``oc`` (OpenCode): accepts `--model`, `--variant` and `--agent` (`oc_runipd.run_opencode`
-#:   appends exactly those three), and verification defaults OFF (`--validate` is a
-#:   `BooleanOptionalAction` with `default=False`, and the verifier turn is gated on it).
-#: * ``agy`` (Antigravity): accepts `--model` ONLY (`agy_runipd`'s child argv appends only
-#:   `--model` and its parser declares only `--model`), so `supports_variant`/`supports_agent`
-#:   are False and `parse_profile` refuses a stored profile carrying either; and verification
-#:   defaults ON (that driver gates its verifier on `not no_verify`, and `--no-verify` is a
-#:   `store_true`, so a bare run verifies).
+#: * ``oc`` (OpenCode): accepts `--model`, `--variant` and `--agent` (`runners/oc.py` appends
+#:   exactly those three), and verification defaults OFF (`--validate` defaults False).
+#: * ``agy`` (Antigravity): accepts `--model` ONLY (`runners/agy.py` declares only `--model` for
+#:   profile launch), so `supports_variant`/`supports_agent`/`supports_effort` are False; and
+#:   verification defaults ON (`--no-verify` is `store_true`, so a bare run verifies).
+#: * ``kiro`` (Kiro CLI V3): accepts `--model`, `--agent`, and `--effort` (distinct from OpenCode
+#:   `variant`, per spec `72zaw-gop28` D-5 / `36gad-muc32` OQ-01), does not support `variant`,
+#:   and verification defaults ON (fail-closed verification posture).
 #:
-#: The two rows' OPPOSITE `validate_default` values are the reason this is a per-host field and
-#: not a module global: one constant cannot describe both hosts.
+#: Opposite `validate_default` values are the reason this is a per-host field and not a module
+#: global: one constant cannot describe all hosts.
 RUNNER_REGISTRY: Dict[str, RunnerSpec] = {
     "oc": RunnerSpec(
         name="oc",
         aliases=("opencode",),
         supports_variant=True,
         supports_agent=True,
+        supports_effort=False,
         validate_default=False,
     ),
     "agy": RunnerSpec(
@@ -494,6 +503,15 @@ RUNNER_REGISTRY: Dict[str, RunnerSpec] = {
         aliases=("antigravity",),
         supports_variant=False,
         supports_agent=False,
+        supports_effort=False,
+        validate_default=True,
+    ),
+    "kiro": RunnerSpec(
+        name="kiro",
+        aliases=("kiro-cli",),
+        supports_variant=False,
+        supports_agent=True,
+        supports_effort=True,
         validate_default=True,
     ),
 }
@@ -557,6 +575,7 @@ class LaunchProfile:
     validate: Optional[bool] = None
     verify_with: Optional[str] = None
     execution_profile: Optional[str] = None
+    effort: Optional[str] = None
 
     def to_document(self) -> Dict[str, Any]:
         """Return the JSON object for this profile, omitting absent optional fields."""
@@ -566,6 +585,8 @@ class LaunchProfile:
             out["variant"] = self.variant
         if self.agent is not None:
             out["agent"] = self.agent
+        if self.effort is not None:
+            out["effort"] = self.effort
         if self.validate is not None:
             out["validate"] = self.validate
         if self.verify_with is not None:
@@ -724,6 +745,10 @@ class ResolvedLaunch(NamedTuple):
     #: THIS IS A REQUEST, NOT A GUARANTEE. Whether it can be honored is decided by the HOST's
     #: executed sandbox probe at launch time, which raises rather than degrading when it cannot.
     execution_profile: Optional[str] = None
+    #: The resolved reasoning effort token for hosts that support `--effort` (e.g., `kiro`),
+    #: preserved verbatim through frozen profile replay (`72zaw-gop28` R-07, `36gad-muc32` OQ-01).
+    #: Defaulted so existing construction sites keep working unchanged.
+    effort: Optional[str] = None
 
 
 #: Provenance vocabulary, one value per resolved field. Closed set so a report can render it.
@@ -892,7 +917,7 @@ def validate_model(value: Any, *, runner: Optional[str] = None) -> str:
         raise ProfileSchemaError(f"model is longer than {MAX_MODEL_LEN} characters")
     allow_flat = False
     if runner is not None:
-        allow_flat = canonical_runner(runner) == "agy"
+        allow_flat = canonical_runner(runner) in ("agy", "kiro")
     if allow_flat:
         if not FLAT_MODEL_RE.match(value):
             raise ProfileSchemaError(
@@ -1014,6 +1039,13 @@ def parse_profile(name: str, raw: Any) -> LaunchProfile:
             raise ProfileSchemaError(
                 f"profile {name!r}: runner {runner!r} does not support an agent"
             )
+    effort = raw.get("effort")
+    if effort is not None:
+        effort = _validate_field("effort", effort)
+        if not spec.supports_effort:
+            raise ProfileSchemaError(
+                f"profile {name!r}: runner {runner!r} does not support a reasoning effort"
+            )
     validate = _validate_tristate(f"profile {name!r} 'validate'", raw.get("validate"))
     verify_with = raw.get("verify_with")
     if verify_with is not None:
@@ -1047,6 +1079,7 @@ def parse_profile(name: str, raw: Any) -> LaunchProfile:
         validate=validate,
         verify_with=verify_with,
         execution_profile=execution_profile,
+        effort=effort,
     )
 
 
@@ -1694,6 +1727,7 @@ def resolve(
     model: Optional[str] = None,
     variant: Optional[str] = None,
     agent: Optional[str] = None,
+    effort: Optional[str] = None,
     validate: Optional[bool] = None,
     verify_with: Optional[str] = None,
     generic: bool = False,
@@ -1815,6 +1849,11 @@ def resolve(
             f"runner {resolved_runner!r} does not support an agent, so an explicit agent "
             f"cannot be honored; omit it"
         )
+    if effort is not None and not resolved_spec.supports_effort:
+        raise ProfileSchemaError(
+            f"runner {resolved_runner!r} does not support a reasoning effort, so an explicit "
+            f"effort cannot be honored; omit it"
+        )
 
     # ---- per-field launch values ------------------------------------------------------------
     def pick(
@@ -1844,6 +1883,18 @@ def resolve(
         applied.agent if applied is not None else None,
         "agent",
     )
+    validated_effort = _validate_field("effort", effort) if effort is not None else None
+    if validated_effort is not None:
+        resolved_effort: Optional[str] = validated_effort
+        provenance["effort"] = PROVENANCE_EXPLICIT
+    elif applied is not None and applied.effort is not None:
+        resolved_effort = applied.effort
+        provenance["effort"] = applied_provenance
+    elif resolved_spec.supports_effort:
+        resolved_effort = None
+        provenance["effort"] = PROVENANCE_HOST_DEFAULT
+    else:
+        resolved_effort = None
 
     # ---- validate: the tri-state chain, explicit flag FIRST ---------------------------------
     explicit_validate = _validate_tristate("validate", validate)
@@ -1944,6 +1995,7 @@ def resolve(
         provenance=MappingProxyType(dict(provenance)),
         verify_with=resolved_verify_with,
         execution_profile=resolved_execution_profile,
+        effort=resolved_effort,
     )
 
 
@@ -1955,6 +2007,7 @@ def resolve_for_state(
     profile: Optional[str] = None,
     model: Optional[str] = None,
     variant: Optional[str] = None,
+    effort: Optional[str] = None,
     env: Optional[Mapping[str, str]] = None,
     which: Optional[Callable[[str], Optional[str]]] = None,
 ) -> ResolvedLaunch:
@@ -2078,6 +2131,7 @@ def resolve_for_state(
         profile=chosen_profile,
         model=model,
         variant=variant,
+        effort=effort,
     )
     updated_prov = dict(base.provenance)
     updated_prov["runner"] = runner_provenance

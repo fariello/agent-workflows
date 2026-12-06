@@ -61,6 +61,9 @@ OUT_OF_RANGE_DECLARATION_ALLOWLIST: Dict[str, str] = {
     "agy runipd": (
         "Antigravity driver run execution command admitting exit 3 for human gate / needs-input."
     ),
+    "kiro runipd": (
+        "Kiro CLI V3 driver run execution command admitting exit 3 for human gate / needs-input."
+    ),
 }
 
 

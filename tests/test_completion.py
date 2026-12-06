@@ -3771,7 +3771,7 @@ class VerbFirstCompletionTests(unittest.TestCase):
                 self.assertIn("--prepare-only", flags)
 
                 host_choices = completion.complete_query(["aw", verb, "--host", ""], 3)
-                self.assertEqual(host_choices, ["agy", "oc"])
+                self.assertEqual(host_choices, ["agy", "kiro", "oc"])
 
                 status_vals = completion.complete_query(
                     ["aw", verb, "--not-status", "a"], 3

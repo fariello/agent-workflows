@@ -441,6 +441,17 @@ def opencode_argv_fields(profile: rp.LaunchProfile) -> List[str]:
     return fields
 
 
+def kiro_argv_fields(profile: rp.LaunchProfile) -> List[str]:
+    """The Kiro CLI V3 flags this profile expands to (`--model`, `--effort`, `--agent`)."""
+
+    fields: List[str] = ["--model", profile.model]
+    if profile.effort:
+        fields += ["--effort", profile.effort]
+    if profile.agent:
+        fields += ["--agent", profile.agent]
+    return fields
+
+
 def preview_lines(name: str, profile: rp.LaunchProfile) -> List[str]:
     """The exact preview block: stored fields, then the equivalent launch configuration.
 
@@ -454,9 +465,19 @@ def preview_lines(name: str, profile: rp.LaunchProfile) -> List[str]:
         f"Profile {name!r} will be stored as:",
         f"  runner:  {profile.runner}",
         f"  model:   {profile.model}",
-        f"  variant: {profile.variant if profile.variant else '(provider default)'}",
-        f"  agent:   {profile.agent if profile.agent else '(none)'}",
     ]
+    if profile.runner == "kiro":
+        lines.append(
+            f"  effort:  {profile.effort if profile.effort else '(host default)'}"
+        )
+        lines.append(
+            f"  agent:   {profile.agent if profile.agent else '(lane-local policy)'}"
+        )
+    else:
+        lines.append(
+            f"  variant: {profile.variant if profile.variant else '(provider default)'}"
+        )
+        lines.append(f"  agent:   {profile.agent if profile.agent else '(none)'}")
     if profile.validate is not None:
         lines.append(f"  validate: {profile.validate}")
     if profile.runner == "agy":
@@ -464,6 +485,12 @@ def preview_lines(name: str, profile: rp.LaunchProfile) -> List[str]:
             "",
             "Antigravity effect (applies only as defaults.profiles.agy; only validate changes a run):",
             "  The driver launches runners.agy.DEFAULT_MODEL; execution_profile is ignored on this host.",
+        ]
+    elif profile.runner == "kiro":
+        lines += [
+            "",
+            "Equivalent Kiro CLI V3 launch fields (requires current V3 qualification):",
+            f"  kiro-cli chat --v3 {' '.join(kiro_argv_fields(profile))}",
         ]
     else:
         lines += [
@@ -475,7 +502,7 @@ def preview_lines(name: str, profile: rp.LaunchProfile) -> List[str]:
 
 
 #: Field labels inside the preview block, emphasized so the VALUES stand out from the scaffolding.
-_PREVIEW_FIELDS = ("runner:", "model:", "variant:", "agent:", "validate:")
+_PREVIEW_FIELDS = ("runner:", "model:", "variant:", "effort:", "agent:", "validate:")
 
 
 def emit_preview(io: WizardIO, name: str, profile: rp.LaunchProfile) -> None:
@@ -713,7 +740,7 @@ def profile_dict(name: str, profile: rp.LaunchProfile) -> Mapping[str, Any]:
     field for one (`runner_profiles.FORBIDDEN_PROFILE_KEYS`).
     """
 
-    return {
+    out: dict[str, Any] = {
         "name": name,
         "runner": profile.runner,
         "model": profile.model,
@@ -724,3 +751,8 @@ def profile_dict(name: str, profile: rp.LaunchProfile) -> Mapping[str, Any]:
         if profile.runner == "oc"
         else None,
     }
+    if profile.runner == "kiro" or profile.effort is not None:
+        out["effort"] = profile.effort
+    if profile.runner == "kiro":
+        out["kiro_args"] = kiro_argv_fields(profile)
+    return out

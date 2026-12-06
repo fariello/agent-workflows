@@ -140,8 +140,10 @@ KNOWN_STATE_KEYS: frozenset[str] = (
 DRIVER_GENERATIONS: dict[str, str] = {
     "oc.py": "oc_runipd",
     "agy.py": "agy_runipd",
+    "kiro.py": "kiro_runipd",
     "oc_runipd.py": "oc_runipd",
     "agy_runipd.py": "agy_runipd",
+    "kiro_runipd.py": "kiro_runipd",
     "runipd.py": "runipd",
     "ipdrunner.py": "ipdrunner",
 }
@@ -157,6 +159,7 @@ _GENERATION_HOSTS: dict[str, str] = {
     "runipd": "opencode",
     "ipdrunner": "opencode",
     "agy_runipd": "agy",
+    "kiro_runipd": "kiro",
     "scripted": "scripted",
 }
 
@@ -166,6 +169,11 @@ FIXTURE_ONLY_SOURCES: dict[str, str] = {
     "agy": (
         "zero Agy runs in the measured corpus; the Agy adapter is validated against "
         "agy_runipd's code and synthetic fixtures only, never an observed Agy run"
+    ),
+    "kiro": (
+        "zero live Kiro CLI V3 runs in the measured corpus; the Kiro adapter is validated "
+        "against runners/kiro.py and offline fake-CLI fixtures only until an operator runs "
+        "a live V3 qualification probe and live Kiro runs exist"
     ),
     "ledger": "ledger.jsonl present in zero of the measured runs",
     "telemetry": (

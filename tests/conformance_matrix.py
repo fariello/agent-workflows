@@ -190,6 +190,7 @@ RUNNABLE_ARGV: Dict[str, List[str]] = {
         str(REPO_ROOT / "tests/fixtures/workflow-src/plan-review")
     ],
     "agy profile show": ["non-existent"],
+    "kiro profile show": ["non-existent"],
     "oc profile show": ["non-existent"],
     "profile show": ["non-existent"],
     "upgrade-test env": ["dummy"],
@@ -382,6 +383,26 @@ MUTATION_EXEMPTION_REGISTRY: Dict[str, Exemption] = {
         reason="Requires state positional argument.",
     ),
     "agy runipd": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires plan or queue positional arguments; does not accept bare --agent.",
+    ),
+    "kiro prompt": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires prompt text or --file argument; does not accept bare --agent.",
+    ),
+    "kiro profile remove": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires name positional argument.",
+    ),
+    "kiro profile validate-default": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires state positional argument.",
+    ),
+    "kiro runipd": Exemption(
         reason_kind="arg_fixture_needed",
         citation="positional argument required",
         reason="Requires plan or queue positional arguments; does not accept bare --agent.",

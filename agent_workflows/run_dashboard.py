@@ -887,15 +887,17 @@ def _run_host(state: Mapping[str, Any], formats: Iterable[str]) -> str:
     )
     if opts.get("opencode"):
         return "oc"
+    if opts.get("kiro_executable") or opts.get("kiro"):
+        return "kiro"
     ca: Mapping[str, Any] = (
         opts["cost_attribution"]
         if isinstance(opts.get("cost_attribution"), Mapping)
         else {}
     )
-    if ca.get("host") in ("oc", "agy"):
+    if ca.get("host") in ("oc", "agy", "kiro"):
         return str(ca["host"])
     for f in formats:
-        if f in ("oc", "agy"):
+        if f in ("oc", "agy", "kiro"):
             return f
     return "unknown"
 

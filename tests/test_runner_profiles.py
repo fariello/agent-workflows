@@ -371,9 +371,10 @@ class RunnerCanonicalizationTests(unittest.TestCase):
     checked on the second.
 
     THE PROPERTY IS THAT THE SET IS CLOSED, not that it holds a particular row. `hostdefault-01`
-    added `agy`, which MOVED `agy`/`antigravity` from the refused side to the accepted side; the
-    refusal rows are what stop a future runtime from widening the accepted host set, so `codex`,
-    `claude` and `kiro` stay as rows naming hosts this module makes NO parity claim about.
+    added `agy`, which MOVED `agy`/`antigravity` from the refused side to the accepted side, and
+    `kirorunner` (`36gad-muc32`, spec `72zaw-gop28` R-07) added `kiro`/`kiro-cli`; the refusal rows
+    are what stop a future runtime from widening the accepted host set, so `codex`, `claude` and
+    `hermes` stay as rows naming hosts this module makes NO parity claim about.
     """
 
     #: (case, the input value, the expected canonical name or None if it must be REFUSED, whether the
@@ -426,6 +427,22 @@ class RunnerCanonicalizationTests(unittest.TestCase):
             "case folding on the newer row too",
         ),
         (
+            "the third registered host",
+            "kiro",
+            "kiro",
+            True,
+            "`kirorunner` (`36gad-muc32`, spec `72zaw-gop28` R-07) registers Kiro CLI V3 with "
+            "explicit `supports_agent=True`, `supports_effort=True`, `supports_variant=False`, "
+            "and `validate_default=True`",
+        ),
+        (
+            "the third host's alias",
+            "kiro-cli",
+            "kiro",
+            True,
+            "the Kiro CLI executable alias canonicalizes to `kiro`",
+        ),
+        (
             "an unregistered host",
             "codex",
             None,
@@ -443,11 +460,10 @@ class RunnerCanonicalizationTests(unittest.TestCase):
         ),
         (
             "a third unregistered host",
-            "kiro",
+            "hermes",
             None,
             False,
-            "and a third, chosen because these three are the hosts most likely to be added "
-            "carelessly by a future contributor who only needs a name to store",
+            "and a third, chosen because these three are hosts without registered runner profiles",
         ),
         (
             "an empty string",
@@ -3954,10 +3970,15 @@ class SourceAuditTests(unittest.TestCase):
         #   3. IT IS A REQUEST, NOT A CAPABILITY CLAIM. The host's EXECUTED probe stays the authority
         #      on whether it can be honored and RAISES rather than degrading, so a stored value cannot
         #      cause an unsandboxed run to be believed sandboxed.
+        # `effort` was ADDED by `kirorunner` Order 04 (`36gad-muc32`, spec `72zaw-gop28` R-07 / D-5)
+        # and is listed here deliberately: it is a single bounded shell-safe token validated by
+        # `FIELD_RE` (identical to `variant` and `agent`), accepted only on hosts whose registry row
+        # declares `supports_effort=True` (`kiro`), and disjoint from `FORBIDDEN_PROFILE_KEYS`.
         self.assertEqual(
             sorted(RP.ALLOWED_PROFILE_KEYS),
             [
                 "agent",
+                "effort",
                 "execution_profile",
                 "model",
                 "runner",

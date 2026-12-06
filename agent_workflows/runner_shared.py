@@ -40900,6 +40900,26 @@ AGY_HOST_LABELS = HostLabels(
     ),
 )
 
+#: The Kiro CLI V3 host's canonical labels (`72zaw-gop28` R-07, `36gad-muc32` E-04).
+#: Re-exported by `agent_workflows/runners/kiro.py` so `runner_shared.py` stays driver-independent.
+KIRO_HOST_LABELS = HostLabels(
+    id="kiro_runipd",
+    command="aw kiro run",
+    review_command="aw kiro review",
+    argv_tokens=("kiro",),
+    argv_subcommands=("run", "runipd"),
+    product="Kiro",
+    report_title="# Kiro IPD Driver Execution Report:",
+    shell_tool="execute_bash",
+    emits_launch_identity=False,
+    full_auto_actor="aw kiro run --full-auto",
+    dependency_block_recovery=(
+        "resolve the named cause, then re-queue with "
+        "`aw kiro runipd resume --repo <repo> --retry-incomplete <run-id>`; "
+        "a bare `resume` does NOT re-queue a dependency-blocked item"
+    ),
+)
+
 
 def host_labels_for_driver_id(driver_id: str | None) -> HostLabels | None:
     """Return the HostLabels descriptor a recorded driver.id denotes, or None.
