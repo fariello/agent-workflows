@@ -104,6 +104,7 @@ flowchart LR
   - Carrier: 38mas-yip75
 - `aw check meta` validation of `oq_*` events is already provided by the loader changes of child `95dor-gud91` (metadata-log open-question events), because `aw check meta` replays every log through `artifact_meta.validate_event`.
   - Carrier: 95dor-gud91
+  - Carrier-Evidence: .aw/records/plans/executed/20261206-runneroq-03-95dor-gud91-store-open-questions-as-oq-events-in-artifact-metadata-logs.ipd.md
 
 ## Scope check
 
