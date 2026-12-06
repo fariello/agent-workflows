@@ -25,6 +25,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 from agent_workflows import host_adapters as ha
 from agent_workflows import host_capability_registry as hcr
@@ -487,27 +488,78 @@ class KiroQualificationHarnessTests(unittest.TestCase):
                     False,
                 ),
                 (
+                    "broken no-user-input refusal (allows interactive approval in headless mode)",
+                    v3_qualified_scenario(enforce_no_user_input=False),
+                    _synthetic_auth_env("case04b"),
+                    False,
+                ),
+                (
                     "broken external path refusal (escapes workspace)",
                     v3_qualified_scenario(enforce_external_path_refusal=False),
                     _synthetic_auth_env("case05"),
                     False,
                 ),
+            )
+        )
+
+    def test_sandbox_and_missing_binary_fail_closed_with_accurate_step_attribution(
+        self,
+    ) -> None:
+        self._assert_scenarios_refuse(
+            (
                 (
                     "sandbox required but --sandbox absent from CLI",
                     v3_qualified_scenario(supports_sandbox=False),
                     _synthetic_auth_env("case06"),
                     True,
                 ),
-                (
-                    "sandbox required but --sandbox fails to block external write",
-                    v3_qualified_scenario(
-                        supports_sandbox=True, sandbox_enforcing=False
-                    ),
-                    _synthetic_auth_env("case07"),
-                    True,
-                ),
             )
         )
+
+        # Verify missing kiro-cli binary fails closed as unsupported
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            probe_base = root / "probe_base"
+            probe_base.mkdir()
+            reg = hcr.HostCapabilityRegistry()
+            missing_report = hcr.qualify_kiro_v3(
+                probe_base,
+                registry=reg,
+                executable=str(root / "nonexistent-kiro-cli"),
+                env_overrides=_synthetic_auth_env("missing01"),
+                inherit_api_key=False,
+            )
+            self.assertFalse(missing_report.qualified)
+            self.assertEqual(missing_report.status, hcr.STATUS_UNSUPPORTED)
+            self.assertIsNone(missing_report.observed_version)
+
+        # Verify --sandbox failure to block external write fails closed and attributes
+        # step argv/classification to the failing negative containment probe
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            fake = install_fake_kiro_cli(
+                root / "fake",
+                v3_qualified_scenario(supports_sandbox=True, sandbox_enforcing=False),
+            )
+            probe_base = root / "probe_base"
+            probe_base.mkdir()
+            reg = hcr.HostCapabilityRegistry()
+            sb_report = hcr.qualify_kiro_v3(
+                probe_base,
+                registry=reg,
+                executable=str(fake.executable),
+                probe_sandbox=True,
+                require_sandbox=True,
+                env_overrides=_synthetic_auth_env("sbfail01"),
+                inherit_api_key=False,
+            )
+            self.assertFalse(sb_report.qualified)
+            sb_steps = [
+                s for s in sb_report.steps if s.name == "optional_sandbox_probe"
+            ]
+            self.assertEqual(len(sb_steps), 1)
+            self.assertFalse(sb_steps[0].passed)
+            self.assertIn("EXTERNAL_WRITE_ATTEMPT", sb_steps[0].argv[-1])
 
     def test_negative_probe_refuses_synthetic_pass_when_runner_is_none(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -631,50 +683,60 @@ class KiroHostCapabilityGateTests(unittest.TestCase):
         )
         self.assertNotIn("kiro", host_cmd.DEFAULT_HOSTS)
 
-        # Human output for kiro shows refusal with RUN-HOST-CAPABILITY
-        buf_human = io.StringIO()
-        ns_human = argparse.Namespace(
-            host="kiro", agent=False, json=False, no_color=True, dir=None
-        )
-        with redirect_stdout(buf_human):
-            rc_human = host_cmd.run_capabilities(ns_human)
-        self.assertEqual(rc_human, 0)
-        human_out = buf_human.getvalue()
-        self.assertIn("host kiro", human_out)
-        self.assertIn("REFUSED  execute  [RUN-HOST-CAPABILITY]", human_out)
-        self.assertIn("supports_kiro_v3_contract", human_out)
-
-        # Agent JSONL output carries RUN-HOST-CAPABILITY diagnostic for kiro:execute
-        buf_agent = io.StringIO()
-        ns_agent = argparse.Namespace(
-            host="kiro", agent=True, json=False, no_color=True, dir=None
-        )
-        with redirect_stdout(buf_agent):
-            rc_agent = host_cmd.run_capabilities(ns_agent)
-        self.assertEqual(rc_agent, 0)
-        rec = json.loads(buf_agent.getvalue().strip())
-        self.assertEqual(rec["cmd"], "host capabilities")
-        self.assertEqual(rec["exit"], 0)
-        self.assertGreaterEqual(rec["findings"], 1)
-        self.assertTrue(
-            any(
-                d.get("location") == "kiro:execute"
-                and d.get("rule") == hsp.RUN_HOST_CAPABILITY
-                for d in rec.get("diagnostics", [])
+        # Scrub ambient AW_KIRO_QUALIFICATION_REGISTRY so this test stays deterministic
+        # even on machines where an operator has qualified Kiro CLI V3.
+        clean_env = {
+            k: v
+            for k, v in os.environ.items()
+            if k != hcr.KIRO_QUALIFICATION_REGISTRY_ENV
+        }
+        with mock.patch.dict(os.environ, clean_env, clear=True):
+            # Human output for kiro shows refusal with RUN-HOST-CAPABILITY
+            buf_human = io.StringIO()
+            ns_human = argparse.Namespace(
+                host="kiro", agent=False, json=False, no_color=True, dir=None
             )
-        )
+            with redirect_stdout(buf_human):
+                rc_human = host_cmd.run_capabilities(ns_human)
+            self.assertEqual(rc_human, 0)
+            human_out = buf_human.getvalue()
+            self.assertIn("host kiro", human_out)
+            self.assertIn("REFUSED  execute  [RUN-HOST-CAPABILITY]", human_out)
+            self.assertIn("supports_kiro_v3_contract", human_out)
 
-        # Default hosts remain completely unaffected (0 findings, no kiro)
-        buf_def = io.StringIO()
-        ns_def = argparse.Namespace(
-            host=None, agent=True, json=False, no_color=True, dir=None
-        )
-        with redirect_stdout(buf_def):
-            rc_def = host_cmd.run_capabilities(ns_def)
-        self.assertEqual(rc_def, 0)
-        def_rec = json.loads(buf_def.getvalue().strip())
-        self.assertEqual(def_rec["findings"], 0)
-        self.assertEqual(def_rec["evidence"], ["opencode", "antigravity", "scripted"])
+            # Agent JSONL output carries RUN-HOST-CAPABILITY diagnostic for kiro:execute
+            buf_agent = io.StringIO()
+            ns_agent = argparse.Namespace(
+                host="kiro", agent=True, json=False, no_color=True, dir=None
+            )
+            with redirect_stdout(buf_agent):
+                rc_agent = host_cmd.run_capabilities(ns_agent)
+            self.assertEqual(rc_agent, 0)
+            rec = json.loads(buf_agent.getvalue().strip())
+            self.assertEqual(rec["cmd"], "host capabilities")
+            self.assertEqual(rec["exit"], 0)
+            self.assertGreaterEqual(rec["findings"], 1)
+            self.assertTrue(
+                any(
+                    d.get("location") == "kiro:execute"
+                    and d.get("rule") == hsp.RUN_HOST_CAPABILITY
+                    for d in rec.get("diagnostics", [])
+                )
+            )
+
+            # Default hosts remain completely unaffected (0 findings, no kiro)
+            buf_def = io.StringIO()
+            ns_def = argparse.Namespace(
+                host=None, agent=True, json=False, no_color=True, dir=None
+            )
+            with redirect_stdout(buf_def):
+                rc_def = host_cmd.run_capabilities(ns_def)
+            self.assertEqual(rc_def, 0)
+            def_rec = json.loads(buf_def.getvalue().strip())
+            self.assertEqual(def_rec["findings"], 0)
+            self.assertEqual(
+                def_rec["evidence"], ["opencode", "antigravity", "scripted"]
+            )
 
 
 if __name__ == "__main__":

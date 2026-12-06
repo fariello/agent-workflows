@@ -3088,10 +3088,12 @@ def qualify_kiro_v3(
                     name="optional_sandbox_probe",
                     capability=KIRO_CAP_SANDBOX,
                     passed=sandbox_supported,
-                    argv=sb_pos_argv,
-                    exit_code=sbp_rc,
+                    argv=sb_pos_argv
+                    if (sandbox_supported or not sbp_ok)
+                    else sb_neg_argv,
+                    exit_code=sbp_rc if (sandbox_supported or not sbp_ok) else sbn_rc,
                     classification=sbp_cls.classification
-                    if sbp_ok
+                    if (sandbox_supported or not sbp_ok)
                     else sbn_cls.classification,
                     diagnostic_evidence=sb_diag,
                     was_redacted=sbp_red or sbn_red,
