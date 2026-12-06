@@ -4675,21 +4675,39 @@ def _abbrev_readiness(readiness: Optional[str]) -> str:
     return _READINESS_ABBREV.get(rd.lower(), rd[:9])
 
 
-#: Canonical columnar table column keys in default display order.
+#: Canonical columnar table column keys in default display order (identity-first, state-immediate, metrics-right).
 TABLE_COLUMNS: Tuple[str, ...] = (
+    "type",
+    "setid",
+    "n",
+    "id",
     "status",
     "run",
-    "type",
-    "blocks",
     "priority",
+    "blocks",
     "readiness",
     "oqs",
     "exec",
     "valid",
     "date",
-    "setid",
+    "deps",
+)
+
+#: Default column order under `--long`: moves Path right before Deps so long paths do not push Status/Run off-screen.
+TABLE_COLUMNS_LONG: Tuple[str, ...] = (
+    "type",
     "n",
     "id",
+    "status",
+    "run",
+    "priority",
+    "blocks",
+    "readiness",
+    "oqs",
+    "exec",
+    "valid",
+    "date",
+    "path",
     "deps",
 )
 
@@ -4741,13 +4759,16 @@ TABLE_COLUMN_ALIASES: Dict[str, str] = {
 
 def parse_table_columns(
     raw: str | Sequence[str] | None,
+    *,
+    long: bool = False,
 ) -> Optional[Tuple[str, ...]]:
     """Parse `--cols` / `--columns` specifications into canonical column keys.
 
     Accepts comma-separated and/or repeated values (case-insensitive):
-    - Explicit list: ``status,run,type,setid,id`` -> exact selected columns in order.
+    - Explicit list: ``type,setid,id,status,run`` -> exact selected columns in order.
     - Relative adjustments from the default set: ``-oqs,-exec,-valid`` or ``+path``.
-    - Keywords ``all`` / ``default`` expand to :data:`TABLE_COLUMNS`.
+    - Keywords ``all`` / ``default`` expand to :data:`TABLE_COLUMNS` (or
+      :data:`TABLE_COLUMNS_LONG` when ``long=True``).
 
     Raises ``ValueError`` on unknown column names or an empty resulting column set.
     """
@@ -4766,6 +4787,8 @@ def parse_table_columns(
     if not tokens:
         return None
 
+    base_cols = TABLE_COLUMNS_LONG if long else TABLE_COLUMNS
+
     def _resolve_col(name: str) -> str:
         low = name.strip().lower()
         mapped = TABLE_COLUMN_ALIASES.get(low)
@@ -4775,7 +4798,7 @@ def parse_table_columns(
         return mapped
 
     all_relative = all(t.startswith(("-", "~", "+")) for t in tokens)
-    selected: List[str] = list(TABLE_COLUMNS) if all_relative else []
+    selected: List[str] = list(base_cols) if all_relative else []
 
     for tok in tokens:
         if tok.startswith(("-", "~")):
@@ -4788,7 +4811,7 @@ def parse_table_columns(
         else:
             low = tok.lower()
             if low in ("all", "default"):
-                for col in TABLE_COLUMNS:
+                for col in base_cols:
                     if col not in selected:
                         selected.append(col)
             else:
@@ -4841,14 +4864,11 @@ def _render_table_row(
     st_marker = term.format_lifecycle_marker(resolved, width=2, style=colored)
     st_col = st_marker + T.pad_visible(st_styled, 8)
 
+    base_cols = TABLE_COLUMNS_LONG if long else TABLE_COLUMNS
     active_cols = (
         tuple(columns)
         if columns is not None
-        else (
-            TABLE_COLUMNS
-            if runs_mode
-            else tuple(c for c in TABLE_COLUMNS if c != "run")
-        )
+        else (base_cols if runs_mode else tuple(c for c in base_cols if c != "run"))
     )
     include_run = "run" in active_cols
 
@@ -5528,9 +5548,10 @@ def render_table(
 ) -> str:
     """Render items in a compact columnar table for interactive/TTY viewing.
 
-    Default columns: Status, Run (dynamically sized to visible run states), Type, Blocks,
-    Priority, Readiness, OQs, Exec, Valid, Date, SetID (or Path with ``long=True``), N, ID, Deps.
-    Pass ``columns`` (from :func:`parse_table_columns`) to display a chosen subset/order.
+    Default columns: Type, SetID, N, ID, Status, Run (dynamically sized to visible run states),
+    Priority, Blocks, Readiness, OQs, Exec, Valid, Date, Deps (under ``long=True``, Path moves
+    just before Deps). Pass ``columns`` (from :func:`parse_table_columns`) to display a chosen
+    subset/order.
     """
     if term is None:
         term = T.Term(color=True)
@@ -5549,14 +5570,11 @@ def render_table(
         except Exception:
             pass
 
+    base_cols = TABLE_COLUMNS_LONG if long else TABLE_COLUMNS
     active_cols: Tuple[str, ...] = (
         tuple(columns)
         if columns is not None
-        else (
-            TABLE_COLUMNS
-            if runs_mode
-            else tuple(c for c in TABLE_COLUMNS if c != "run")
-        )
+        else (base_cols if runs_mode else tuple(c for c in base_cols if c != "run"))
     )
     include_run = "run" in active_cols
 
@@ -6990,7 +7008,10 @@ def _run_with_scan_once(
     selectors_arg = getattr(args, "selectors", None) or []
 
     try:
-        selected_columns = parse_table_columns(getattr(args, "columns", None))
+        selected_columns = parse_table_columns(
+            getattr(args, "columns", None),
+            long=bool(getattr(args, "long", False)),
+        )
     except ValueError as exc:
         if ctx.is_agent or ctx.is_json:
             res = CommandResult(

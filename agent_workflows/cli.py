@@ -7331,9 +7331,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         metavar="COLS",
         help=(
             "Select table columns to display (comma-separated or repeated). "
-            "Valid columns: status, run (alias: runner), type, blocks, priority, "
-            "readiness, oqs, exec, valid, date, setid, path, n, id, deps. "
-            "Pass an explicit list (e.g. --cols status,run,type,setid,id) or relative "
+            "Valid columns: type, setid, n, id, status, run (alias: runner), "
+            "priority, blocks, readiness, oqs, exec, valid, date, deps, path. "
+            "Pass an explicit list (e.g. --cols type,setid,id,status,run) or relative "
             "removals/additions (e.g. --cols=-oqs,-exec,-valid or --cols ~oqs,~exec)."
         ),
     )

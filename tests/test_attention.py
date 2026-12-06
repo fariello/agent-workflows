@@ -682,7 +682,7 @@ class StaleResearchReclassifyTests(unittest.TestCase):
                 self.assertEqual(att.run(args_col), 0)
             stripped = re.sub(r"\033\[[0-9;]*m", "", buf_col.getvalue())
             self.assertIn(
-                "Status   Run Type     Blocks Priority Readiness OQs Exec Valid Date     ",
+                "Type     SetID  N  ID       Status   Run Priority Blocks Readiness OQs Exec Valid Date     Deps",
                 stripped,
             )
             self.assertTrue(
@@ -777,9 +777,7 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
         self.assertIn("\033[1;38;5;45mrunnerlayer\033[0m", colored_out)
         self.assertIn("\033[1;38;5;45m34saw-rug18\033[0m", colored_out)
         self.assertIn("\033[38;5;45m◕\033[0m \033[1;38;5;45mopen\033[0m", colored_out)
-        self.assertIn(
-            "open\033[0m     \033[38;5;244m-\033[0m   backlog   ", colored_out
-        )
+        self.assertIn("backlog  \033[1;38;5;45mrunnerlayer\033[0m", colored_out)
         self.assertNotIn("\033[1;38;5;33m", colored_out)
 
         # Plain output (default includes compact Run column matching colored render_board)
@@ -791,35 +789,35 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
         lines = [line for line in stripped.splitlines() if line.strip()]
         self.assertEqual(
             lines[0],
-            "  Status   Run Type     Blocks Priority Readiness OQs Exec Valid Date     SetID       N  ID          Deps",
+            "Type     SetID       N  ID            Status   Run Priority Blocks Readiness OQs Exec Valid Date     Deps",
         )
         self.assertEqual(
             lines[1],
-            "◕ open     -   backlog   2.0.0 medium   -           -    -     - 20260903 runnerlayer 01 34saw-rug18 -",
+            "backlog  runnerlayer 01 34saw-rug18 ◕ open     -   medium    2.0.0 -           -    -     - 20260903 -",
         )
         self.assertEqual(
             lines[2],
-            "◕ open     -   backlog   2.0.0 medium   -           -    -     - 20260904 rununbound  01 17jif-paj90 -",
+            "backlog  rununbound  01 17jif-paj90 ◕ open     -   medium    2.0.0 -           -    -     - 20260904 -",
         )
         self.assertEqual(
             lines[3],
-            "◑ reviewed -   plan          - -        -           -    -     - 20260829 runprofile  02 83goj-huj21 -",
+            "plan     runprofile  02 83goj-huj21 ◑ reviewed -   -             - -           -    -     - 20260829 -",
         )
         self.assertEqual(
             lines[4],
-            "◕ approved -   plan      2.0.0 -        -           -    -     - 20260829 rununify    00 25fuk-xir76 -",
+            "plan     rununify    00 25fuk-xir76 ◕ approved -   -         2.0.0 -           -    -     - 20260829 -",
         )
         self.assertEqual(
             lines[5],
-            "◑ reviewed -   plan      2.0.0 -        go-pend?    -    -     - 20260830 runcodes    01 68nec-ber27 -",
+            "plan     runcodes    01 68nec-ber27 ◑ reviewed -   -         2.0.0 go-pend?    -    -     - 20260830 -",
         )
         self.assertEqual(
             lines[6],
-            "◔ to-revie -   plan      2.0.0 -        -           -    -     - 20260904 revsweep    01 91kat-jer88 -",
+            "plan     revsweep    01 91kat-jer88 ◔ to-revie -   -         2.0.0 -           -    -     - 20260904 -",
         )
         self.assertEqual(
             lines[7],
-            "▶ implmntg -   spec      2.0.0 -        -           -    -     - 20260829 62zek-fof27 01 62zek-fof27 -",
+            "spec     62zek-fof27 01 62zek-fof27 ▶ implmntg -   -         2.0.0 -           -    -     - 20260829 -",
         )
         self.assertEqual(
             lines[8],
@@ -854,10 +852,10 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
         lines_oq = [line for line in out_oq.splitlines() if line.strip()]
         self.assertEqual(
             lines_oq[0],
-            "  Status   Run Type     Blocks Priority Readiness OQs Exec Valid Date     SetID N  ID     Deps",
+            "Type     SetID N  ID       Status   Run Priority Blocks Readiness OQs Exec Valid Date     Deps",
         )
         self.assertIn(
-            "◔ to-revie -   plan          - -        -         2/3    -     - -        p     -  1      -",
+            "plan     p     -  1      ◔ to-revie -   -             - -         2/3    -     - -        -",
             lines_oq[1],
         )
 
@@ -905,13 +903,13 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
             ),
         ]
         out_prio = att.render_table(
-            items_prio, [], show_all=True, term=att.T.Term(color=False)
+            items_prio, [], show_all=True, term=att.T.Term(color=False), run_map={}
         )
         lines_prio = [line for line in out_prio.splitlines() if line.strip()][1:]
-        self.assertEqual(lines_prio[0].split()[-4], "c")
-        self.assertEqual(lines_prio[1].split()[-4], "b")
-        self.assertEqual(lines_prio[2].split()[-4], "d")
-        self.assertEqual(lines_prio[3].split()[-4], "a")
+        self.assertEqual(lines_prio[0].split()[1], "c")
+        self.assertEqual(lines_prio[1].split()[1], "b")
+        self.assertEqual(lines_prio[2].split()[1], "d")
+        self.assertEqual(lines_prio[3].split()[1], "a")
 
         # Name sorting
         items_names = [
@@ -944,12 +942,12 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
             ),
         ]
         out_names = att.render_table(
-            items_names, [], show_all=True, term=att.T.Term(color=False)
+            items_names, [], show_all=True, term=att.T.Term(color=False), run_map={}
         )
         lines_names = [line for line in out_names.splitlines() if line.strip()][1:]
-        self.assertEqual(lines_names[0].split()[-4], "a-item")
-        self.assertEqual(lines_names[1].split()[-4], "m-item")
-        self.assertEqual(lines_names[2].split()[-4], "z-item")
+        self.assertEqual(lines_names[0].split()[1], "a-item")
+        self.assertEqual(lines_names[1].split()[1], "m-item")
+        self.assertEqual(lines_names[2].split()[1], "z-item")
 
         # Numbered items sort by N before ID6
         items_num = [
@@ -995,17 +993,17 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
             ),
         ]
         out_num = att.render_table(
-            items_num, [], show_all=True, term=att.T.Term(color=False)
+            items_num, [], show_all=True, term=att.T.Term(color=False), run_map={}
         )
         lines_num = [line for line in out_num.splitlines() if line.strip()][1:]
-        self.assertEqual(lines_num[0].split()[-3], "00")
-        self.assertEqual(lines_num[1].split()[-3], "01")
-        self.assertEqual(lines_num[2].split()[-3], "04")
-        self.assertEqual(lines_num[3].split()[-3], "06")
-        self.assertEqual(lines_num[0].split()[-2], "22quq-giw62")
-        self.assertEqual(lines_num[1].split()[-2], "37god-baq45")
-        self.assertEqual(lines_num[2].split()[-2], "64yor-yes38")
-        self.assertEqual(lines_num[3].split()[-2], "34roz-bib41")
+        self.assertEqual(lines_num[0].split()[2], "00")
+        self.assertEqual(lines_num[1].split()[2], "01")
+        self.assertEqual(lines_num[2].split()[2], "04")
+        self.assertEqual(lines_num[3].split()[2], "06")
+        self.assertEqual(lines_num[0].split()[3], "22quq-giw62")
+        self.assertEqual(lines_num[1].split()[3], "37god-baq45")
+        self.assertEqual(lines_num[2].split()[3], "64yor-yes38")
+        self.assertEqual(lines_num[3].split()[3], "34roz-bib41")
 
 
 class AttentionFilteringTests(unittest.TestCase):
@@ -1550,14 +1548,16 @@ class ExecValidAndDepsColumnsTests(unittest.TestCase):
             items, [], show_all=True, term=att.T.Term(color=False), id_map=id_map
         )
         lines = [line for line in plain.splitlines() if line.strip()][1:]
-        self.assertIn("   -    -     - -        p0", lines[0])
+        self.assertIn("plan     p0", lines[0])
+        self.assertIn("   -    -     - -        -", lines[0])
         self.assertTrue(lines[0].endswith("-"))
-        self.assertIn(" 0/2   0/2 -        p1", lines[1])
+        self.assertIn("plan     p1", lines[1])
+        self.assertIn(" 0/2   0/2 -        -", lines[1])
         self.assertTrue(lines[1].endswith("-"))
-        self.assertIn(" 1/2   0/2 -        p2", lines[2])
-        self.assertTrue(lines[2].endswith("78yow-woc65, 23cok-mih99"))
-        self.assertIn(" 2/2   2/2 -        p3", lines[3])
-        self.assertTrue(lines[3].endswith("56pah-vup83"))
+        self.assertIn("plan     p2", lines[2])
+        self.assertIn(" 1/2   0/2 -        78yow-woc65, 23cok-mih99", lines[2])
+        self.assertIn("plan     p3", lines[3])
+        self.assertIn(" 2/2   2/2 -        56pah-vup83", lines[3])
 
         colored = att.render_table(
             items, [], show_all=True, term=att.T.Term(color=True), id_map=id_map
@@ -1626,16 +1626,20 @@ class ExecValidAndDepsColumnsTests(unittest.TestCase):
         )
         lines_on = plain_on.splitlines()
         # Run column sizes dynamically to the widest visible run state ('executed' = 8 chars + 2-char glyph gutter)
-        self.assertTrue(lines_on[0].startswith("  Status     Run      Type"))
+        self.assertTrue(
+            lines_on[0].startswith(
+                "Type     SetID N  ID       Status     Run      Priority"
+            )
+        )
         self.assertIn("Run = Active runner state", plain_on)
         row1 = [ln for ln in lines_on if "111111" in ln][0]
-        self.assertIn("approved ● running  plan", row1)
+        self.assertIn("111111 ◕ approved ● running  -", row1)
         row2 = [ln for ln in lines_on if "222222" in ln][0]
-        self.assertIn("to-revie ⇪ queued   plan", row2)
+        self.assertIn("222222 ◔ to-revie ⇪ queued   -", row2)
         row3 = [ln for ln in lines_on if "333333" in ln][0]
-        self.assertIn("draft    ✓ executed plan", row3)
+        self.assertIn("333333 ○ draft    ✓ executed -", row3)
         row4 = [ln for ln in lines_on if "444444" in ln][0]
-        self.assertIn("draft      -        plan", row4)
+        self.assertIn("444444 ○ draft      -        -", row4)
 
         colored_r = att.render_table(
             r_items,
@@ -2529,7 +2533,7 @@ class SharedLifecycleResolverTests(unittest.TestCase):
         self.assertIn(f"{glyph_prefix}{glyph}\033[0m", row)
         self.assertIn(f"{prefix}approved\033[0m", row)
         self.assertIn(f"{prefix}aaa111\033[0m", row)
-        self.assertIn("approved\033[0m \033[38;5;244m-\033[0m   plan ", row)
+        self.assertTrue(row.startswith("plan     "))
         self.assertNotIn(f"\033[1;38;5;{att._TREE_COLOR_256}mplan", row)
 
         expected = {
@@ -3111,7 +3115,8 @@ class StatusAndReadinessColumnCollisionTests(unittest.TestCase):
         )
         line_ing = [ln for ln in rows.splitlines() if "aaaaaa" in ln][0]
         line_ed = [ln for ln in rows.splitlines() if "bbbbbb" in ln][0]
-        self.assertNotEqual(line_ing.split()[1], line_ed.split()[1])
+        # Status word follows Type, SetID, N, ID, glyph (token index 5)
+        self.assertNotEqual(line_ing.split()[5], line_ed.split()[5])
         self.assertNotIn("implemen ", line_ing)
 
         rows_r = att.render_table(
@@ -5030,6 +5035,13 @@ class TestAttentionDefaultRunColumnAndColsFlag(unittest.TestCase):
 
         self.assertEqual(att.parse_table_columns(["default"]), att.TABLE_COLUMNS)
         self.assertEqual(att.parse_table_columns(["all"]), att.TABLE_COLUMNS)
+        self.assertEqual(
+            att.parse_table_columns(["default"], long=True), att.TABLE_COLUMNS_LONG
+        )
+        reduced_long = att.parse_table_columns(["-oqs"], long=True)
+        assert reduced_long is not None
+        self.assertNotIn("oqs", reduced_long)
+        self.assertEqual(reduced_long[-2:], ("path", "deps"))
 
         with self.assertRaises(ValueError) as ctx:
             att.parse_table_columns(["status,boguscol"])
@@ -5062,8 +5074,10 @@ class TestAttentionDefaultRunColumnAndColsFlag(unittest.TestCase):
             items, [], show_all=True, term=att.T.Term(color=False), run_map={}
         )
         idle_lines = idle_out.splitlines()
-        self.assertTrue(idle_lines[0].startswith("  Status   Run Type"))
-        self.assertIn("approved -   plan", idle_lines[1])
+        self.assertTrue(
+            idle_lines[0].startswith("Type     SetID N  ID       Status   Run Priority")
+        )
+        self.assertIn("111111 ◕ approved -   -", idle_lines[1])
 
         # Active with 'running' (7 chars): Run column expands only to fit 'running' (9 chars total with glyph)
         active_out = att.render_table(
@@ -5074,9 +5088,27 @@ class TestAttentionDefaultRunColumnAndColsFlag(unittest.TestCase):
             run_map={"111111": "running"},
         )
         active_lines = active_out.splitlines()
-        self.assertTrue(active_lines[0].startswith("  Status     Run     Type"))
-        self.assertIn("approved ● running plan", active_lines[1])
-        self.assertIn("draft      -       plan", active_lines[2])
+        self.assertTrue(
+            active_lines[0].startswith(
+                "Type     SetID N  ID       Status     Run     Priority"
+            )
+        )
+        self.assertIn("111111 ◕ approved ● running -", active_lines[1])
+        self.assertIn("222222 ○ draft      -       -", active_lines[2])
+
+        # Under --long, Path moves right before Deps so Status and Run stay near the left edge
+        long_out = att.render_table(
+            items,
+            [],
+            show_all=True,
+            long=True,
+            term=att.T.Term(color=False),
+            run_map={"111111": "running"},
+        )
+        long_hdr = long_out.splitlines()[0]
+        self.assertTrue(long_hdr.startswith("Type     N  ID       Status     Run"))
+        self.assertLess(long_hdr.index("Status"), long_hdr.index("Path"))
+        self.assertLess(long_hdr.index("Path"), long_hdr.index("Deps"))
 
     def test_cli_cols_flag_no_runs_and_unknown_column_exit_2(self) -> None:
         from agent_workflows import cli

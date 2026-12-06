@@ -68,7 +68,7 @@ class AttentionPriorityBlockerTests(unittest.TestCase):
         # the Blocking column renders the resolved release version or 'next'
         self.assertRegex(
             out,
-            r"open\s+-\s+backlog\s+(?:2\.0\.0|next)\s+-\s+-\s+-\s+-\s+-\s+-\s+a\s+-\s+aaa111",
+            r"backlog\s+a\s+-\s+aaa111\s+\S+\s+open\s+-\s+-\s+(?:2\.0\.0|next)\s+-\s+-\s+-\s+-\s+-",
         )
 
         raw = attention.render_board([item], [], show_all=True, term=T.Term(color=True))
@@ -78,13 +78,13 @@ class AttentionPriorityBlockerTests(unittest.TestCase):
         out_noblock = self._colored([_item(".aw/records/backlog/open/a.backlog.md")])
         self.assertRegex(
             out_noblock,
-            r"open\s+-\s+backlog\s+-\s+-\s+-\s+-\s+-\s+-\s+-\s+a\s+-\s+aaa111",
+            r"backlog\s+a\s+-\s+aaa111\s+\S+\s+open\s+-\s+-\s+-\s+-\s+-\s+-\s+-\s+-",
         )
 
     def test_table_header_present_colored(self):
         out = self._colored([_item(".aw/records/backlog/open/a.backlog.md")])
         self.assertIn(
-            "Status   Run Type     Blocks Priority Readiness OQs Exec Valid Date     SetID N  ID     Deps",
+            "Type     SetID N  ID       Status   Run Priority Blocks Readiness OQs Exec Valid Date     Deps",
             out,
         )
         self.assertIn("Deps", out)
@@ -170,7 +170,7 @@ class PlanReleaseBlockerSurfacingTests(unittest.TestCase):
         )
         self.assertRegex(
             out,
-            r"draft\s+-\s+plan\s+(?:2\.0\.0|next)\s+-\s+-\s+-\s+-\s+-\s+20260101\s+demo\s+01\s+pl0001",
+            r"plan\s+demo\s+01\s+pl0001\s+\S+\s+draft\s+-\s+-\s+(?:2\.0\.0|next)\s+-\s+-\s+-\s+-\s+20260101",
         )
 
 
