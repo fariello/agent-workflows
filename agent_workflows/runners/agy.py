@@ -81,7 +81,7 @@ from agent_workflows.render_stream import (
     get_active_statusline,
     item_statusline,
     open_or_reuse_statusline,
-    print_final_statusline,
+    print_final_statusline as print_final_statusline,
     render_run_summary_table,
     install_exit_signal_handler,
     statusline_action_for_item,
@@ -648,7 +648,7 @@ from agent_workflows.runner_shared import (
 # 4.1, 87ric-cus70 OQ-02 Option B, backlog 20cab-ger68). Filed as `91qok-tuc80`; oc's duplicate is deleted in the same
 # commit, so the `except ToolIdentityError` below now catches a raise from either path.
 from agent_workflows.runner_shared import (
-    ToolIdentityError,
+    ToolIdentityError as ToolIdentityError,
     assert_child_tool_identity as assert_child_tool_identity,
     pinned_child_env,
     pinned_module_argv,
@@ -3329,21 +3329,15 @@ def observe_host_model(
         return None
 
 
-def execute_item(
-    run_dir: Path,
-    state: dict[str, Any],
-    item: dict[str, Any],
-    recovery: bool,
-    tracker: StreamTracker | None = None,
-) -> None:
-    """Execute a single queue item via runner_shared.execute_item_core.
-
-    Verification is governed by state options and not no_verify.
-    """
+def _build_host_queue_binding() -> runner_shared.HostQueueBinding:
+    """Build this driver's per-call HostQueueBinding with late-bound module collaborators."""
 
     def _spawn_executor(
+        state: dict[str, Any],
+        run_dir: Path,
+        item: dict[str, Any],
         prompt_path: Path,
-        work_dir: Path | None,
+        work_dir: Path | str | None,
         tracker: Any,
         plan_path: Path,
         attempt_no: int,
@@ -3360,7 +3354,7 @@ def execute_item(
                 item,
                 prompt_path,
                 attempt_no,
-                work_dir=work_dir,
+                work_dir=Path(work_dir) if work_dir is not None else None,
                 host="agy",
                 binary=opts.get("agy_executable") or opts.get("agy") or "agy",
                 model=opts.get("explicit_model") or opts.get("model"),
@@ -3380,14 +3374,17 @@ def execute_item(
             use_continue=use_continue,
             log_suffix="",
             label_suffix="",
-            work_dir=work_dir,
+            work_dir=str(work_dir) if work_dir is not None else None,
             tracker=tracker,
         )
 
     def _spawn_verifier(
+        state: dict[str, Any],
+        run_dir: Path,
+        item: dict[str, Any],
         v_prompt_file: Path,
         current_plan_path: Path,
-        work_dir: Path | None,
+        work_dir: Path | str | None,
         tracker: Any,
         attempt_no: int,
     ) -> tuple[int, str | None, Path, list[str]]:
@@ -3401,11 +3398,57 @@ def execute_item(
             use_continue=False,
             log_suffix="verify",
             label_suffix="verification",
-            work_dir=work_dir,
+            work_dir=str(work_dir) if work_dir is not None else None,
             tracker=tracker,
             telemetry_phase=runner_shared.TELEMETRY_PHASE_VALIDATE,
         )
 
+    def _spawn_followup(req: runner_shared.FollowupTurnRequest) -> Any:
+        return runner_shared.resume_via_launcher(
+            run_agy_turn,
+            (
+                req.state,
+                req.run_dir,
+                req.item,
+                req.prompt_path,
+                req.attempt_no,
+            ),
+            {
+                "session_id": req.session_id,
+                "use_continue": req.use_continue,
+                "log_suffix": req.log_suffix,
+                "label_suffix": req.label_suffix,
+                "work_dir": req.work_dir,
+                "tracker": req.tracker,
+            },
+        )
+
+    return runner_shared.HostQueueBinding(
+        host_labels=runner_shared.AGY_HOST_LABELS,
+        host_key="agy",
+        driver_label="antigravity",
+        runner_label="agy",
+        spawn_executor=_spawn_executor,
+        spawn_verifier=_spawn_verifier,
+        spawn_followup=_spawn_followup,
+        observe_host_model=observe_host_model,
+        driver_module=sys.modules[__name__],
+        raw_launcher=run_agy_turn,
+    )
+
+
+def execute_item(
+    run_dir: Path,
+    state: dict[str, Any],
+    item: dict[str, Any],
+    recovery: bool,
+    tracker: StreamTracker | None = None,
+) -> None:
+    """Execute a single queue item via runner_shared.execute_item_core.
+
+    Verification is governed by state options and not no_verify.
+    """
+    binding = _build_host_queue_binding()
     pal = Palette(should_color(sys.stdout))
     with item_statusline(
         run_dir,
@@ -3413,20 +3456,14 @@ def execute_item(
         item,
         pal=pal,
         tracker=tracker,
-        runner="agy",
+        runner=binding.runner_label,
     ):
         runner_shared.execute_item_core(
             run_dir,
             state,
             item,
             recovery,
-            host_labels=runner_shared.AGY_HOST_LABELS,
-            spawn_executor=_spawn_executor,
-            spawn_verifier=_spawn_verifier,
-            raw_launcher=run_agy_turn,
-            run_suite_check=run_suite_check,
-            process_backlog_close=process_backlog_close,
-            driver_module=sys.modules[__name__],
+            binding=binding,
             tracker=tracker,
         )
 
@@ -3489,729 +3526,16 @@ def run_queue(
     package_root: Path | str | None = None,
     invocation_start_mono: float | None = None,
 ) -> int:
-    state = load_state(run_dir)
-    # bkclose (12mer-tig48) E-06, symmetric with `oc_runipd`: publish the live ledger for the shutdown
-    # report BEFORE any turn starts. NO `signal.signal` registration: it is owned by `runstop` Phase 5
-    # (`13tig-nuq61`) and guarded by four executed plans (see the ownership note in `oc_runipd`).
-    register_signal_report(run_dir, state)
-    # streamfmt (78jim-foc28) E-06, the MIRROR of the oc twin: both display options are written through
-    # ONE `save_state`, because that call site count is pinned per runner by
-    # `tests/test_runner_shared.py::WrapperTests::test_no_call_site_was_rewritten`. `None` means the
-    # operator did not pass the flag, so the frozen value stands.
-    display_options = {
-        key: value
-        for key, value in (
-            ("output_mode", output_mode),
-            ("verbosity", None if verbosity is None else int(verbosity)),
-        )
-        if value is not None
-    }
-    if display_options:
-        state.setdefault("options", {}).update(display_options)
-        save_state(run_dir, state)
-    reconcile_interrupted(run_dir, state)
-    if requeue_interrupted(run_dir, state):
-        save_state(run_dir, state)
-    if retry_incomplete:
-        for item in state["queue"]:
-            # runstop 77jas-ceg78 (E-04, spec R19): `--retry-incomplete` is the SECOND route into the
-            # requeue and would otherwise re-run a force-interrupted item that `requeue_interrupted`
-            # just refused, since its status set includes `interrupted`. Gated on the SAME predicate so
-            # the two routes cannot disagree (kept symmetric with `oc_runipd`).
-            if runner_stop.is_indeterminate(item):
-                continue
-            # artdispatch 66cad-wek13 (E-08): exclude a skip entry from requeue so a correctly skipped item
-            # is not flipped to queued and executed.
-            if item.get("action") == "skip":
-                continue
-            if item["status"] in {
-                "interrupted",
-                "substantially-complete",
-                "partial",
-                "failed-safely",
-                "blocked",
-                "dependency-blocked",
-                "fail-gate",
-                "fail-begin",
-                "fail-lane",
-                "fail-verify",
-                "fail-depend",
-                "fail-merge",
-                "not-run",
-                "failed",
-                # driverfin-03 (82nuk-gez99): a fail-closed integration outcome is retryable once the base
-                # is clean / the conflict is resolved on the preserved lane branch.
-                "integration-blocked",
-                "merge-conflict",
-                # integpath-03 (`23cok-mih99`): a DEFERRED integration can outlive its run (an interrupt or
-                # a crash between the deferral and the next loop iteration), and it is by definition
-                # non-terminal, so a resume must be able to pick it up. Listed here rather than left to
-                # the ladder alone because the ladder only runs inside a live dispatch loop.
-                "integration-deferred",
-                # `22yeh-vuq95` renamed all four. BOTH vocabularies are listed because this set is matched
-                # against a status read from a DURABLE run directory: the pre-rename spellings keep an
-                # already-stranded item recoverable, and the canonical ones cover every new run.
-                "merge-needs-human",
-                "merge-refused",
-                "merge-retry",
-                "merge-unchecked",
-            }:
-                # integpath-04 (`44wux-qiz50`) E-03/E-04, symmetric with `oc_runipd`: REMEMBER the status
-                # being overwritten, because the integration pass must follow the indeterminate refusal
-                # below and by then `item["status"]` no longer says the item was `integration-blocked`.
-                # The pass selects on durable lane facts plus this recorded prior disposition, and
-                # E-04's hold-back restores exactly this value rather than inventing one.
-                runner_shared.remark_attended_on_requeue(item)
-                runner_shared._archive_prior_stopped(item)
-                item["requeue_from_status"] = item["status"]
-                item["status"] = "queued"
-                item["recovery_next"] = True
-        save_state(run_dir, state)
-
-    # runstop 77jas-ceg78 (E-04, spec R19/A6): REFUSE the resume outright when the queue still holds an
-    # indeterminate item, exiting NONZERO and naming the item, its state, and the reconciliation
-    # required. Kept symmetric with `oc_runipd.run_queue` (orchestrator CID-3).
-    refusal_rc = runner_shared.refuse_unresolved_indeterminate_resume(
+    """Execute the queue through runner_shared.run_queue_core using Antigravity's HostQueueBinding."""
+    return runner_shared.run_queue_core(
         run_dir,
-        state,
-        host_cmd="aw agy run",
-        save_state=save_state,
-        write_report=write_report,
-    )
-    if refusal_rc is not None:
-        return refusal_rc
-
-    # integpath-04 (`44wux-qiz50`) E-03/E-04, symmetric with `oc_runipd.run_queue` (CID-3): MERGE
-    # ALREADY-VERIFIED LANES INSTEAD OF RE-DISPATCHING THEM.
-    #
-    # PLACEMENT, stated exactly because it is the substance: AFTER the indeterminate refusal above (that
-    # refusal `return 1`s before anything starts, and main must not be mutated during a resume the
-    # driver is about to decline) and BEFORE the dispatch loop below (once an item is dispatched its
-    # lane has already been attempt-scoped into a second branch and the finished one abandoned). The
-    # requeue above dispatches nothing, so this is still strictly before any turn; what it does mean is
-    # that the pass selects on durable lane facts and `requeue_from_status`, not on `status`.
-    #
-    # No second lock (this is inside `locked_run` already), no flag, and it cannot abort the resume.
-    #
-    # NO STATE RELOAD AND NO `register_signal_report` REFRESH HERE, for the reason the oc twin records:
-    # the pass mutates THIS `state` dict and persists it, so the in-memory view is already current and
-    # the published reporter reference is the same object; a reload would also add a sixth
-    # `register_signal_report` site to a function whose five are pinned as a measured invariant.
-    _integrate_stranded_lanes(run_dir, state)
-
-    tracker = StreamTracker()
-    tracker.seed_from_state(state)
-    state["_tracker"] = tracker
-    if invocation_start_mono is None:
-        invocation_start_mono = time.monotonic()
-    state["_invocation_start_mono"] = invocation_start_mono
-
-    # runstop 35rur-kez78: the observed level-1/2 wind-down and the set in flight, kept symmetric with
-    # `oc_runipd.run_queue` (orchestrator CID-3).
-    wind_down: runner_stop.WindDown | None = None
-    current_setid: str | None = None
-    previous_id6: str | None = None
-    integration_progressed = False
-    # Recorded EXACTLY ONCE, whichever boundary the loop exits at (kept symmetric with `oc_runipd`).
-    stop_recorded = False
-    # runstop 37ker-yiy32: True once a level-3 stop cut the running TURN at an observed safe checkpoint
-    # (level 3 stops INSIDE a turn, unlike levels 1-2), so the deliberate-stop exit contract applies.
-    rounds_used = int(state.get("question_rounds_used", 0))
-    stopped_at_checkpoint = False
-    while True:
-        # runstop 82say-nef23: the BETWEEN-ITEM cooperative checkpoint (spec `62zek-fof27` R7), the exact
-        # counterpart of the `oc_runipd` site. runstop 35rur-kez78 acts on it for level 1
-        # (stop-after-call, R20/A1) and level 2 (stop-after-set, R20/A4).
-        level = runner_stop.poll_stop(run_dir)
-        state = load_state(run_dir)
-        state["_invocation_start_mono"] = invocation_start_mono
-        # bkclose (12mer-tig48) E-06: `state` is REBOUND on every reload, so refresh the handler's
-        # published reference or a signal would report from a pre-turn snapshot.
-        register_signal_report(run_dir, state)
-        wind_down = _observe_between_turn_stop(run_dir, level, current_setid, wind_down)
-        if runner_shared.restart_on_new_code_if_needed(
-            run_dir,
-            state,
-            host_labels=runner_shared.AGY_HOST_LABELS,
-            previous_id6=previous_id6,
-            made_progress=(previous_id6 is not None) or integration_progressed,
-            stop_level=level,
-            replace=replace,
-            package_root=package_root,
-        ) in ("restart", "limit-reached"):
-            break
-        integration_progressed = False
-        if state.get("runaway_escalation"):
-            break
-        # qchan-10 (48jup-fez64) E-03: ensure receiver is running or take over if holder exited
-        with contextlib.suppress(Exception):
-            from agent_workflows.notify import telegram as notify_telegram
-
-            notify_telegram.ensure_receiver(
-                run_dir, repo=Path(state.get("repo") or Path.cwd())
-            )
-        from agent_workflows import question_inbox
-
-        with contextlib.suppress(Exception):
-            question_inbox.ingest_answers_file(run_dir, state)
-        # qchan-04 (86das-vup34) E-01: consume answers at dispatch checkpoints before cascade and selection
-        if runner_shared.consume_answers(run_dir, state):
-            save_state(run_dir, state)
-            state = load_state(run_dir)
-            register_signal_report(run_dir, state)
-        # qchan-09 (47qut-giz22) E-03: dispatch notifications for parked questions and acknowledgements
-        with contextlib.suppress(Exception):
-            from agent_workflows.notify import core as notify_core
-
-            notify_core.dispatch_checkpoint(
-                run_dir, state, Path(state.get("repo") or Path.cwd())
-            )
-        # 65buj-xek44 E-04 (symmetric with oc_runipd): cascade FIRST, so an item whose prerequisite
-        # reached a non-success terminal state is marked `dependency-blocked` (transitively) instead
-        # of stalling the queue, while independent items keep running.
-        if cascade_dependency_blocked(
-            state,
-            run_dir,
-            recovery_hint=runner_shared.AGY_HOST_LABELS.dependency_block_recovery,
-        ):
-            save_state(run_dir, state)
-            state = load_state(run_dir)
-        # integpath-03 (`23cok-mih99`) E-03: RUNG 1, the exact counterpart of the `oc_runipd` site. Re-attempt
-        # every DEFERRED integration at the top of the loop, where it costs nothing: the loop already
-        # reloads state and already cascades, so the previous item's completion IS the retry trigger.
-        # Ordered AFTER the cascade for the same reason as on the oc host: `integration-deferred` is not
-        # terminal, so the cascade spares a deferred item's dependents, and an integration landing here
-        # promotes the item BEFORE selection asks what depends on it.
-        deferred_before = {
-            it.get("id6") for it in runner_shared.deferred_integration_items(state)
-        }
-        if deferred_before:
-            retry_deferred_integrations(run_dir, state)
-            save_state(run_dir, state)
-            state = load_state(run_dir)
-            # rununify Order 08 (`14cuf-wip63`) E-03: REFRESH the shutdown reporter's published
-            # reference, because the line above REBOUND `state` to a fresh dict. Without this, a
-            # SIGINT arriving after a deferred integration re-attempt reports the PRE-reload
-            # snapshot: the item shows as still `integration-deferred` when it has in fact just
-            # integrated. `oc_runipd.run_queue`'s counterpart has always had this call
-            # and states the invariant in the comment above its first `register_signal_report(run_dir, state)`
-            # call: "`register_signal_report` is called again after each state reload so the report
-            # never runs off a stale snapshot". This host omitted it at BOTH ladder reload points;
-            # that omission was a DEFECT, not a host difference, and no test covered it.
-            register_signal_report(run_dir, state)
-            if any(
-                it.get("id6") in deferred_before and it.get("status") == "executed"
-                for it in state.get("queue", [])
-            ):
-                integration_progressed = True
-        runner_shared.update_awaiting_upstream(state)
-        queued = [item for item in state["queue"] if item["status"] == "queued"]
-        if not queued and not runner_shared.deferred_integration_items(state):
-            # runstop 35rur-kez78 (E-03, OQ-01): the FINAL-set boundary. A level-2 stop on the last set
-            # drains the queue and leaves HERE, so the deliberate stop must still be recorded (spec
-            # R21) or it would be indistinguishable from an ordinary finish.
-            if wind_down is not None and not stop_recorded:
-                _record_deliberate_stop(run_dir, state, wind_down)
-                stop_recorded = True
-            drain_act = runner_shared.drain_parked_questions(
-                run_dir,
-                state,
-                labels=runner_shared.AGY_HOST_LABELS,
-                rounds_used=rounds_used,
-                save_state=save_state,
-                append_jsonl=append_jsonl,
-            )
-            if drain_act == "continue":
-                rounds_used += 1
-                state = load_state(run_dir)
-                continue
-            runner_shared.report_parked_drain_summary(run_dir, state)
-            break
-        runnable = None
-        # 65buj-xek44 E-04: DECLARED EDGES are authoritative; Set/Order only breaks ties among nodes that
-        # are ALREADY ready (spec 76hik-sih74 5.4 rules 3-5).
-        # qchan-04 (86das-vup34) E-02: dispatch_sort_key prioritizes answered items ahead of not-yet-started items
-        by_id = {entry["id6"]: entry for entry in state["queue"]}
-        for item in sorted(
-            queued, key=lambda it: runner_shared.dispatch_sort_key(it, by_id)
-        ):
-            satisfied, _ = dependency_status(item, state)
-            if satisfied:
-                runnable = item
-                break
-        # runstop 35rur-kez78: consent to START only, never a reordering. Out-of-boundary items stay
-        # `queued` (spec R22), which for level 2 can mean ending with runnable work outstanding.
-        if (
-            wind_down is not None
-            and runnable is not None
-            and not wind_down.permits(runnable.get("setid"))
-        ):
-            if not stop_recorded:
-                _record_deliberate_stop(run_dir, state, wind_down)
-                stop_recorded = True
-            break
-        if runnable is None:
-            # runstop 35rur-kez78: during a wind-down the remainder is `queued` because the OPERATOR
-            # stopped, not because its dependencies are unmet; relabelling it `dependency-blocked`
-            # would be a fabricated disposition (spec R22).
-            if wind_down is not None:
-                if not stop_recorded:
-                    _record_deliberate_stop(run_dir, state, wind_down)
-                    stop_recorded = True
-                break
-            # integpath-03 (`23cok-mih99`) E-04/E-05: RUNGS 2 AND 3, the exact counterpart of the `oc_runipd`
-            # site, with `runnable is None` as the trigger because that condition already means "there
-            # is nothing else I could dispatch instead" - covering both the last-item case and the
-            # all-deferred case a last-item test would miss. The bounded poll and the timeout-bounded,
-            # TTY-suppressed ask are the SHARED ladder's; `ask=True` is safe unconditionally because it
-            # resolves `is_interactive_run` itself. Per OQ-03 any item still deferred afterwards is
-            # resolved to terminal with its lane preserved: a run must not end on a non-disposition.
-            if runner_shared.deferred_integration_items(state):
-                retry_deferred_integrations(run_dir, state, poll=True, ask=True)
-                save_state(run_dir, state)
-                state = load_state(run_dir)
-                # rununify Order 08 (`14cuf-wip63`) E-03: the SECOND of the two ladder reloads this host
-                # was missing, matching the `register_signal_report` call after
-                # `retry_deferred_integrations(run_dir, state, poll=True, ask=True)` in
-                # `oc_runipd.run_queue`. Rungs 2/3 can BLOCK for a long time (a
-                # bounded poll plus a timeout-bounded ask), so this is precisely the window in which
-                # an operator is most likely to interrupt, and reporting a pre-reload snapshot here
-                # would describe the run as it was before the poll rather than as it is.
-                register_signal_report(run_dir, state)
-                if runner_shared.deferred_integration_items(state):
-                    runner_shared.resolve_exhausted_deferrals(
-                        run_dir,
-                        state,
-                        save_state=save_state,
-                        append_jsonl=append_jsonl,
-                    )
-                    save_state(run_dir, state)
-                if [it for it in state["queue"] if it["status"] == "queued"]:
-                    continue
-            peer_wait = runner_shared.wait_for_peer_prerequisites(
-                run_dir,
-                state,
-                queued,
-                append_jsonl=append_jsonl,
-            )
-            if peer_wait.released:
-                state = load_state(run_dir)
-                register_signal_report(run_dir, state)
-                continue
-            if peer_wait.stopped:
-                # 83zir-fec33 verify fix: a BETWEEN-TURN stop (levels 1-2) is honored by the loop's own
-                # checkpoint on the next pass, which becomes a wind-down and exits. A level-3/4 stop
-                # is NOT turned into a wind-down by `_observe_between_turn_stop` (it returns None for
-                # it), so a bare `continue` re-entered the drain arm, re-waited, and spun forever
-                # (measured: 51 wait calls in 30s, never exiting). With no turn in flight there is
-                # nothing to interrupt, so stop the run here like a checkpoint stop: the remainder
-                # stays `queued` (spec R22), nothing is labelled.
-                if runner_stop.poll_stop(run_dir) in runner_stop.BETWEEN_TURN_LEVELS:
-                    continue
-                stopped_at_checkpoint = True
-                break
-            drain_act = runner_shared.drain_parked_questions(
-                run_dir,
-                state,
-                labels=runner_shared.AGY_HOST_LABELS,
-                rounds_used=rounds_used,
-                save_state=save_state,
-                append_jsonl=append_jsonl,
-            )
-            if drain_act == "continue":
-                rounds_used += 1
-                state = load_state(run_dir)
-                continue
-            # depblock 01 (`50fog-jax22`) E-02/E-04: CLASSIFY BEFORE LABELLING, through the SAME shared
-            # predicate `oc_runipd`'s counterpart arm calls. This host owns its own `run_queue` and so
-            # its own copy of this loop, which is exactly why the classification itself must live in
-            # `runner_shared`: a fix to the rule reaches both hosts, and neither can quietly re-fork it.
-            for item in queued:
-                _, missing, why = dependency_status_detailed(item, state)
-                verdict = classify_drain_block(
-                    item,
-                    state,
-                    missing,
-                    why,
-                    terminal_states=TERMINAL_STATES,
-                    success_states=EXECUTION_SUCCESS_STATES,
-                    review_success_states=SUCCESS_STATES,
-                    parse_token=parse_dependency_token,
-                )
-                if verdict.transient:
-                    # WRITE NO STATUS: the item stays `queued` for the next invocation, and the record
-                    # plus event keep it from exiting the run silently statusless.
-                    if runner_shared.waits_on_awaiting_human(item, state):
-                        upstream_ids = runner_shared.find_awaiting_human_upstream(
-                            item, state
-                        )
-                        up_str = ", ".join(upstream_ids) or "upstream"
-                        parked_hint = f"item left queued: prerequisite {up_str} is parked awaiting answers; answer with 'aw runs answer'"
-                    else:
-                        parked_hint = None
-                    record_transient_dependency_wait(
-                        run_dir,
-                        item,
-                        verdict,
-                        unsatisfied=missing,
-                        reasons=why,
-                        append_jsonl=append_jsonl,
-                        recovery_hint=parked_hint,
-                    )
-                    continue
-                item["status"] = "fail-depend"
-                item["unsatisfied_dependencies"] = missing
-                # revgate Order 03 (98det-qay16) E-04: ADDITIVE companion keys; the flat
-                # `unsatisfied_dependencies` list[str] keeps its exact shape for existing consumers.
-                item["unsatisfied_dependency_reasons"] = why
-                item["dependency_block_recovery"] = (
-                    runner_shared.AGY_HOST_LABELS.dependency_block_recovery
-                )
-                append_jsonl(
-                    run_dir / "events.jsonl",
-                    {
-                        "at": utc_now(),
-                        "event": "dependency-blocked",
-                        "id6": item["id6"],
-                        "dependencies": missing,
-                        # Additive: the flat `dependencies` list above is unchanged.
-                        "reasons": why,
-                        "recovery": (
-                            runner_shared.AGY_HOST_LABELS.dependency_block_recovery
-                        ),
-                        # depblock 01 (`50fog-jax22`): the classification that justified the terminal label.
-                        "block_class": verdict.verdict,
-                        "block_detail": verdict.detail,
-                    },
-                )
-            save_state(run_dir, state)
-            runner_shared.report_parked_drain_summary(run_dir, state)
-            break
-
-        recovery = bool(runnable.pop("recovery_next", False))
-        update_execution_order(state, runnable)
-        # orchretire-03 (`74son-qip74`) E-07: THE DISPATCH BRANCH THAT ACTS ON `orchestrate`, which sharing the
-        # DECIDER (E-04) does not accomplish on its own. Verified at HEAD `844d195c`: the token
-        # `orchestrate` appeared nowhere in this module outside the unrelated `orchestrate_isolation`
-        # import, `execute_item` derived only `is_review = action == "review"`, and this loop called
-        # `execute_item` UNCONDITIONALLY. So without this branch `aw agy run` spends a full agent turn
-        # AUTHORING against an approved orchestrator whose coordination role the runner has superseded --
-        # and every object-identity parity test on the decider still PASSES, because the decider was never
-        # the missing piece. Proven by sabotage: removing this branch fails the agy dispatch tests while
-        # the decider-identity assertion keeps passing.
-        #
-        # The OUTCOME is the SAME shared function `oc_runipd` calls, never a second copy: `74son-qip74`'s gate
-        # forbids forking the retire/reconsider/terminate logic into this module; no live guard asserts
-        # this anti-re-fork discipline (`tests/test_runner_refork_guard.py` was deleted in `19313eed`).
-        if runnable.get("action") == "orchestrate":
-            runner_shared.record_startup_first_execution(
-                run_dir,
-                state,
-                save_state=save_state,
-                append_jsonl_fn=append_jsonl,
-            )
-            dispatch_orchestrator_item(
-                Path(state["repo"]),
-                run_dir,
-                state,
-                runnable,
-                actor=driver_actor(state),
-                terminal_states=TERMINAL_STATES,
-                success_states=EXECUTION_SUCCESS_STATES,
-                recovery_hint=runner_shared.AGY_HOST_LABELS.dependency_block_recovery,
-                host="agy",
-                process_backlog_close=process_backlog_close,
-            )
-            save_state(run_dir, state)
-            continue
-        if runner_shared.skip_dispatch_if_already_landed(
-            Path(state["repo"]),
-            run_dir,
-            state,
-            runnable,
-            save_state=save_state,
-            append_jsonl=append_jsonl,
-        ):
-            save_state(run_dir, state)
-            continue
-        if runner_shared.refuse_undispatchable_typed_entry(
-            Path(state["repo"]),
-            run_dir,
-            state,
-            runnable,
-            save_state=save_state,
-            append_jsonl=append_jsonl,
-        ):
-            save_state(run_dir, state)
-            continue
-        if runner_shared.hold_attended_if_unattended(
-            run_dir, state, runnable, save_state=save_state, append_jsonl=append_jsonl
-        ):
-            save_state(run_dir, state)
-            continue
-        # runstop 35rur-kez78: the set now in flight, recorded BEFORE the turn so a stop requested during
-        # it is observed at the next checkpoint with this set already captured.
-        current_setid = runnable.get("setid")
-        previous_id6 = runnable["id6"]
-        runner_shared.record_startup_first_execution(
-            run_dir,
-            state,
-            save_state=save_state,
-            append_jsonl_fn=append_jsonl,
-        )
-        try:
-            execute_item(run_dir, state, runnable, recovery=recovery, tracker=tracker)
-        except ToolIdentityError as exc:
-            # 87ric-cus70 OQ-02 Option B, backlog 20cab-ger68, plan 56sez-hen74: a tool-identity mismatch fails ONLY
-            # the item (fail-gate with named refusal `tool-identity-mismatch`) instead of aborting the
-            # whole run. Must precede the generic item-local `except DriverError` below
-            # (ToolIdentityError subclasses DriverError) so the dedicated handler labels the item
-            # `fail-gate` rather than `failed-safely`. Independent items continue. Mirrors oc_runipd.
-            runner_shared.fail_item_on_tool_identity(
-                run_dir,
-                state,
-                runnable,
-                exc,
-                save_state=save_state,
-                append_jsonl=append_jsonl,
-                host_labels=runner_shared.AGY_HOST_LABELS,
-            )
-            with contextlib.suppress(Exception):
-                from agent_workflows import tab_status as _tab_status
-
-                _tab_status.refresh_active_failure(state)
-        except KeyboardInterrupt:
-            # laneorphan-01 (`72voq-qan62`) E-05: PRESERVE-AND-RECORD before the interrupt propagates,
-            # so the run does not leak lanes (which wedged the next run at allocation) and does not
-            # destroy any lane holding work. Wired into this EXISTING teardown path; NO signal handler
-            # is registered here (`runstop` Phase 5 `13tig-nuq61` owns SIGINT/SIGTERM registration).
-            if "just-terminate-no-cleanup" in str(sys.exc_info()[1] or ""):
-                save_state(run_dir, state)
-            else:
-                state = load_state(run_dir)
-                try:
-                    lanes = reclaim_lanes_on_interrupt(
-                        Path(state["repo"]), run_dir, state, reason="interrupt"
-                    )
-                    save_state(run_dir, state)
-                    print_lane_interrupt_report(lanes)
-                except KeyboardInterrupt:
-                    # E-10: a SECOND interrupt while reclaiming. The operator is trying harder to stop, so
-                    # never prompt again and finish the automatic content-based decision unattended. The
-                    # preservation half must still run: it is what keeps work from being lost.
-                    disable_lane_prompt()
-                    with contextlib.suppress(Exception):
-                        lanes = reclaim_lanes_on_interrupt(
-                            Path(state["repo"]),
-                            run_dir,
-                            state,
-                            interactive=False,
-                            reason="repeated-interrupt",
-                        )
-                        save_state(run_dir, state)
-                        print_lane_interrupt_report(lanes)
-                except Exception:
-                    pass
-            raise
-        except runner_stop.StopNowForce:
-            # runstop 77jas-ceg78 (E-01/E-03, spec A2): the current TURN was interrupted IMMEDIATELY, so the
-            # RUN stops here. The item is already recorded as INDETERMINATE and the child reaped
-            # through the shared `clean_shutdown`; remaining items keep `queued` (spec R22), and
-            # nothing is marked executed, complete, or successful on this path.
-            stopped_at_checkpoint = True
-            state = load_state(run_dir)
-            break
-        except runner_stop.StopAtCheckpoint:
-            # runstop 37ker-yiy32 (E-02, spec A3): the current TURN stopped at an observed safe checkpoint,
-            # so the RUN stops here. The item is already recorded with KNOWN certainty and the child
-            # reaped through `clean_shutdown`; remaining queued items are left `queued` (spec R22).
-            stopped_at_checkpoint = True
-            state = load_state(run_dir)
-            break
-        except DriverError as exc:
-            runnable["status"] = "failed-safely"
-            runnable["driver_error"] = str(exc)
-            save_state(run_dir, state)
-            append_jsonl(
-                run_dir / "events.jsonl",
-                {
-                    "at": utc_now(),
-                    "event": "ipd-driver-error",
-                    "id6": runnable["id6"],
-                    "error": str(exc),
-                },
-            )
-            print(f"IPD {runnable['id6']} failed safely: {exc}", file=sys.stderr)
-            with contextlib.suppress(Exception):
-                from agent_workflows import tab_status as _tab_status
-
-                _tab_status.refresh_active_failure(state)
-        else:
-            with contextlib.suppress(Exception):
-                from agent_workflows import tab_status as _tab_status
-
-                _tab_status.refresh_active_failure(state)
-            # reaskscore-03 (`86cun-tej34`) E-04/E-06: the EXACT MIRROR of the oc seam. A turn that provably
-            # attempted nothing is re-dispatched once within the frozen `--retry-budget` instead of
-            # taking its whole Set down with a terminal `partial`.
-            #
-            # INSIDE the dispatch loop and on the `try`'s `else`, so it runs when and only when
-            # `execute_item` RETURNED; and BEFORE the next iteration's `cascade_dependency_blocked`,
-            # which is what makes the retry able to rescue the siblings at all. The pre-loop
-            # `--retry-incomplete` block carries the requeue SHAPE but is the wrong PLACE: it inspects
-            # statuses left by a previous invocation and never sees an in-run turn. See the longer note
-            # at the oc call site.
-            runner_shared.handle_zero_work_retry(
-                repo=Path(state["repo"]),
-                run_dir=run_dir,
-                state=state,
-                item=runnable,
-                host_labels=runner_shared.AGY_HOST_LABELS,
-                save_state=save_state,
-                append_jsonl=append_jsonl,
-            )
-
-    state = load_state(run_dir)
-    # dirtygates Order 05 (`51dec-bug42`) E-11/E-06: RETIRE THE REVIEW SWEEP LANE, once, HERE - the mirror of
-    # the oc twin. Coordinator-owned because ONE tree serves every review of the run, so a per-item
-    # teardown would destroy the lane the next review needs; and this also closes the gap finding F-12
-    # measured, that `teardown_isolation_worktree`'s sole call site per host is gated on
-    # `driver_finalize`'s return code, which a review never produces. It CLASSIFIES BEFORE DESTROYING
-    # through the shared spec-R5.5 gate, so a stranded review's lane is PRESERVED with its work.
-    with contextlib.suppress(Exception):
-        runner_shared.retire_review_sweep_lane(
-            Path(state["repo"]), run_dir, state, save_state=save_state
-        )
-        state = load_state(run_dir)
-    with contextlib.suppress(Exception):
-        runner_shared.reclaim_run_lanes(Path(state["repo"]), run_dir, state)
-        save_state(run_dir, state)
-        state = load_state(run_dir)
-    write_report(run_dir, state)
-    pal = Palette(should_color(sys.stdout), use_unicode=should_unicode(sys.stdout))
-    exit_reason = None
-    if wind_down is not None:
-        exit_reason = f"STOPPED (Level {wind_down.level}: {runner_stop.LEVEL_NAMES.get(wind_down.level, 'wind-down')})"
-    elif stopped_at_checkpoint:
-        exit_reason = "STOPPED (at checkpoint)"
-    elif state.get("runaway_escalation"):
-        esc = state["runaway_escalation"]
-        p = esc.get("parked", 0)
-        d = esc.get("dispatched", 0)
-        r = esc.get("ratio", 0.0)
-        exit_reason = (
-            f"RUNAWAY ESCALATION ({p} of {d} dispatched items parked, ratio {r:.2f})"
-        )
-    if exit_reason:
-        state["exit_reason"] = exit_reason
-        save_state(run_dir, state)
-    with contextlib.suppress(Exception):
-        from agent_workflows.notify import core as notify_core
-
-        notify_core.dispatch_checkpoint(
-            run_dir, state, Path(state.get("repo") or Path.cwd())
-        )
-    with contextlib.suppress(Exception):
-        from agent_workflows.notify import telegram as notify_telegram
-
-        notify_telegram.stop_receiver()
-    print(
-        render_run_summary_table(
-            state,
-            run_dir,
-            tracker=tracker,
-            pal=pal,
-            exit_reason=exit_reason,
-            driver_label="antigravity",
-            use_unicode=should_unicode(sys.stdout),
-        )
-    )
-    in_queue_id6s = [
-        str(it["id6"])
-        for it in state.get("queue", [])
-        if isinstance(it, dict) and it.get("id6")
-    ]
-    # specvis 93gar-yeh27 E-03: the PRIMARY end-of-run site for this host, from the SAME shared
-    # `report_run_spec_edits` the OpenCode driver calls. The report's computation and wording are
-    # defined once (in `oc_runipd`/`render_stream`); only the SITE is per-driver.
-    report_run_spec_edits(state)
-    report_driver_committed_reviews(state)
-    report_discarded_user_config(run_dir)
-    report_discarded_aw_home(run_dir)
-    # runnoop Order 03 (`16nix-red33`) E-03: THE CLOSING DISPOSITION SUMMARY, the exact mirror of the oc
-    # twin and printed UNCONDITIONALLY, including for a run that acted on nothing - the case that
-    # previously closed with a sentence reading as a failed launch beneath a table saying COMPLETED.
-    # Unconditional follows `announce_run_order`'s established precedent; the block sits at the END and
-    # is self-contained (this plan's OQ-01) because readers pipe runner output through `tail`. Placed
-    # BEFORE the continuity footer, since that footer is session plumbing rather than the answer to
-    # "what did this run do?". The wording and the remedy table come from the pure
-    # `run_selection_policy` module, imported DIRECTLY by this host, and `refusal_of_item` is
-    # `orchprobe` `47sav-zer94`'s ONE reader, so a recorded refusal's own remedy is SOURCED, not copied.
-    for _summary_line in render_disposition_summary(
-        state.get("queue", []),
-        refusal_reader=refusal_of_item,
-        in_queue_id6s=in_queue_id6s,
-    ):
-        print(_summary_line)
-    if state.get("lanes_summary"):
-        print(state["lanes_summary"])
-    hint = render_continuation_hint(state, run_dir)
-    print(hint)
-    report_red_ci_warning(state)
-    from agent_workflows import review_basis as _review_basis
-
-    _review_basis.report_stale_bases(
-        state.get("repo") or Path.cwd(),
-        host="agy",
-        run_id=str(state.get("run_id") or ""),
-    )
-    state["_summary_table_printed"] = True
-    # bkclose (12mer-tig48) E-06/E-07: the NORMAL-exit half, through the SAME idempotent shared routine the
-    # signal handlers use, so the two paths cannot drift and whichever fires first suppresses the
-    # other. Ledger BEFORE print (an uncatchable kill still leaves the answer on disk).
-    register_signal_report(run_dir, state)
-    emit_shutdown_report()
-    run_options = state.get("options") or {}
-    print_final_statusline(
-        state,
-        run_dir,
-        tracker=tracker,
-        pal=pal,
-        runner="agy",
-        model=run_options.get("model"),
-        variant=run_options.get("variant"),
-    )
-    with contextlib.suppress(Exception):
-        from agent_workflows import term as _term_bell
-
-        _term_bell.ring_bell()
-    with contextlib.suppress(Exception):
-        from agent_workflows import tab_status as _tab_status
-
-        _tab_status.mark_active_finished(
-            state, paused=runner_shared.parked_question_count(state) > 0
-        )
-    # runstop 35rur-kez78 (E-05): the same deliberate-stop exit contract as `oc_runipd` (spec A1/A4 need
-    # 0; the plain predicate returns 1 because a stop leaves items `queued`). Statuses are never
-    # rewritten to manufacture the 0, and a run item that genuinely failed still exits nonzero.
-    # runstop 37ker-yiy32: a level-3 stop is equally DELIBERATE and takes the same contract. Its own item
-    # is `interrupted`, not a success state, so the run still exits nonzero for it - deliberately;
-    # only items the stop never STARTED are excused, exactly as for levels 1-2.
-    #
-    # runnoop 49bah-vox50 (E-02): the SAME action-aware bar as `oc_runipd`, through the SAME shared
-    # projection, so the two hosts cannot disagree about whether a run succeeded. See the longer note
-    # at the OpenCode site and the call-site classification at `runner_shared.SUCCESS_STATES`: a
-    # `reviewed`-but-unapproved EXECUTE item is never dispatched and must not exit 0, while a
-    # `reviewed` REVIEW item still must. No status is rewritten and `queued` passes through verbatim.
-    #
-    # 21put-nem55/38tom-dom94: wire the exit code to spec 76hik-sih74 5.6's run aggregate via `runner_shared.run_exit_code`.
-    # `run_evidence.aggregate_run_exit` now decides the run's exit code from the higher-fidelity
-    # `aggregated_run_items` projection, preserving the deliberate-stop concession and action-aware
-    # success bar while making exit 3 reachable when a human gate stopped the run.
-    return runner_shared.run_exit_code(
-        state["queue"],
-        stopped=wind_down is not None or stopped_at_checkpoint,
-        state=state,
+        binding=_build_host_queue_binding(),
+        retry_incomplete=retry_incomplete,
+        output_mode=output_mode,
+        verbosity=verbosity,
+        replace=replace,
+        package_root=package_root,
+        invocation_start_mono=invocation_start_mono,
     )
 
 
