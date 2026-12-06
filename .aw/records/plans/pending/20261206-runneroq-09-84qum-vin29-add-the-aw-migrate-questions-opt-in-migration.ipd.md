@@ -17,15 +17,15 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Migration engine
 
-- [ ] E-01 Create `agent_workflows/question_migration.py` with `scan(repo, *, include_terminal=False, project_context=None)` and the deterministic legacy-to-v2 mapping `legacy_to_v2(entry, *, artifact_id, set_id)` (`95cah-bic45` R-07).
+- [x] E-01 Create `agent_workflows/question_migration.py` with `scan(repo, *, include_terminal=False, project_context=None)` and the deterministic legacy-to-v2 mapping `legacy_to_v2(entry, *, artifact_id, set_id)` (`95cah-bic45` R-07).
   - Depends on: none
   - Expected outcome:
     - The module starts with `from __future__ import annotations` (Python 3.9+ compatibility) and resolves `project_context` via `agent_workflows/meta_cli.py::meta_context(Path(repo))` when omitted, supporting all records backends.
     - Add `agent_workflows/open_questions.py::parse_legacy_open_questions_full(text)` beside `agent_workflows/open_questions.py::parse_legacy_open_questions` (child `93gim-xeb44`, SQLite open-questions index). It shares the exact section and heading rules of `parse_legacy_open_questions` (including numbered `## <N>. Open questions`, `## Resolved questions`, and `### OQ-`/`### RQ-` headings per `agent_workflows/attention.py::_OQ_SECTION_RE` and `_OQ_HEADING_RE`), parses multiline indented continuations on `- <Field>:` bullets, and returns per entry: question identifier (`qid`), `heading`, non-metadata body prose (`body_prose`, excluding the structured `- Blocking:`, `- Status:`, `- Owner:`, `- Resolution or deferral rationale:`, `- Finding:`, `- Carrier:`, `- Carrier-Evidence:`, and `- Carrier-Declined:` bullets so structured fields are not duplicated in `subject_and_purpose`), `blocking`, `status`, `owner`, `finding_ids` (split on commas, semicolons, and whitespace matching `agent_workflows/check_engine.py::_blocking_escalated_finding_ids`), `carrier` (valid canonical IDs from `agent_workflows/ipd_schema.py::parse_carrier_ids`, recording any malformed tokens as migration warnings rather than failing the payload), `carrier_evidence` (backtick-stripped, validated as a safe repo-relative Portable Operating System Interface (POSIX) path, omitting and warning if invalid), `carrier_declined`, and `rationale`.
     - `scan` discovers records exclusively through `agent_workflows/artifact_meta.py::query(types=("ipd", "spec", "backlog", "research"), project_context=ctx)` (no new directory walk) and identifies existing `(artifact_id, qid)` `v2` pairs through `agent_workflows/artifact_meta.py::open_question_rows(fmt="v2", project_context=ctx)` (child `93gim-xeb44`, because `artifact_meta.query` does not populate `State.open_questions`). For each record with an existing `.md` file at `records_root / state.path`, `scan` parses legacy entries with `parse_legacy_open_questions_full` and skips any `(artifact_id, qid)` already present in `v2`. Each record is classified `terminal` when `state.status in agent_workflows/artifact_meta.py::terminal_statuses_for(state.type)` (child `95dor-gud91`, metadata-log open-question events) and `active` otherwise. Terminal entries are counted and reported, and included in `planned` only when `include_terminal` is true. Records missing a `.md` body or marked invalid (`res.incomplete`) are reported in `skipped` / `warnings` without aborting preview.
     - `legacy_to_v2` returns the exact mapping of spec `95cah-bic45` R-07: `schema: "aw.question/v2"`, `qid`, `artifact_id`, `set_id: set_id or ""`, `question_kind: "free_text"`, `options: []`, `evidence: []`, `evidence_none_reason: "Migrated from legacy Markdown Open questions section; no structured evidence list was recorded."`, `recommendation: None`, `recommendation_strength: "none"`, `recommendation_absence_reason: "Migrated from legacy Markdown Open questions section; no structured recommendation was recorded."`, `uncertainty: None`, `allow_free_text: True`, `subject_and_purpose` holding the heading text plus any non-metadata `body_prose`, and `blocking` (missing or unparseable `Blocking:` maps to `True`, matching `agent_workflows/plan_readiness.py::has_unresolved_blocking_question`), `owner`, `finding_ids`, `carrier`, `carrier_evidence`, and `carrier_declined` (omitted when absent). American National Standards Institute (ANSI) escapes and disallowed control characters are stripped via `agent_workflows/term.py::strip_ansi` and `agent_workflows/question_schema.py::strip_disallowed_control_chars`, and any text field exceeding the `aw.question/v2` length limits (`subject_and_purpose` 2000, `owner` 120, `carrier_declined` 400) is deterministically truncated with the suffix `" ... [truncated; full text in Markdown body]"` (fitting within the limit, while the full original text remains untouched in `.md`) and recorded as a warning. Every mapped payload passes `agent_workflows/question_schema.py::validate_question_v2(payload, scope="artifact")`.
-  - Execution state: pending
-- [ ] E-02 Add `preview(repo, *, include_terminal=False, project_context=None)`, `compute_preview_token(...)`, and `apply(repo, *, preview_token, include_terminal=False, project_context=None)` to `agent_workflows/question_migration.py` (`95cah-bic45` R-07).
+  - Execution state: performed
+- [x] E-02 Add `preview(repo, *, include_terminal=False, project_context=None)`, `compute_preview_token(...)`, and `apply(repo, *, preview_token, include_terminal=False, project_context=None)` to `agent_workflows/question_migration.py` (`95cah-bic45` R-07).
   - Depends on: E-01
   - Expected outcome:
     - `preview` is strictly read-only and returns counts by record type (`ipd`, `spec`, `backlog`, `research`), by `active`/`terminal`, by `open`/`resolved`/`deferred`, any warnings (truncations, malformed `Carrier` tokens, blocking-deferred entries that will stay `open`), a `next_command`, and a state-bound `preview_token`.
@@ -38,11 +38,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       - A non-blocking (`blocking=False`) `deferred` entry appends `oq_defer` with `resolution_source="migration"` (required by spec `95cah-bic45` R-07 and child `95dor-gud91` E-03/E-04 for terminal logs), `trigger` set to the recorded deferral rationale (sanitized and deterministically truncated to `<= 400` characters if needed; when empty or blank, `"Migrated from legacy Markdown Open questions section; no deferral trigger was recorded."`), and any parsed `carrier`/`carrier_evidence`/`carrier_declined` fields.
       - A `deferred` entry with `blocking=True` appends `oq_open` ONLY (no `oq_defer`, because spec `95cah-bic45` R-03 and child `95dor-gud91` E-02 unconditionally refuse deferring a blocking question) and increments a `kept_open` counter with a diagnostic warning.
     - No `.md` file is opened for writing. A second `preview` after `apply` plans zero items (`status="ok"`, `idempotent_noop=True`), and `apply` with its fresh token exits 0 and appends nothing.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: CLI
 
-- [ ] E-03 Register `aw migrate questions` in `agent_workflows/cli.py` and declare it in `agent_workflows/command_surface.py::COMMAND_INVENTORY` (`95cah-bic45` R-07).
+- [x] E-03 Register `aw migrate questions` in `agent_workflows/cli.py` and declare it in `agent_workflows/command_surface.py::COMMAND_INVENTORY` (`95cah-bic45` R-07).
   - Depends on: E-02
   - Expected outcome:
     - Under `migrate_sub` in `agent_workflows/cli.py::_build_parser`, register subcommand `questions` with `parents=[common]` (automatically inheriting `--agent`, `--json`, `--fields`, `--verbose`, `--color`/`--no-color`, `--interactive`/`--no-interactive`, `--bell`/`--no-bell`, and `--title-style` so `tests/test_fields_flag_reach.py` and `tests/test_verbose_flag_reach.py` pass). Put `--preview`/`--dry-run` (default, `dest="questions_preview"`) and `--apply` (`dest="questions_apply"`) in a mutually exclusive group, add `--preview-token TOKEN` (`dest="questions_preview_token"`), `--include-terminal` (`dest="questions_include_terminal"`), and `agent_workflows/cli.py::_add_commit_flags`, so a group-level `aw migrate --apply questions` cannot enable apply (matching `agent_workflows/cli.py::_run_migrate_artifact_ids`) and `tests/test_cli_dest_shadowing.py` passes. Update the `migrate` group help string and `agent_workflows/cli.py::_DESCRIPTIONS["migrate"]` to list `questions` alongside `artifact-ids` and state that bare `aw migrate` never runs opt-in `questions` migration.
@@ -53,8 +53,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       - All paths emitted in `--agent`/`--json` records are repo-relative (`agent_workflows/agent_schema.py::normalize_repo_path`) with zero absolute paths in stdout.
     - Add `agent_workflows/cli.py::_DESCRIPTIONS["migrate questions"]` and a `CommandDeclaration` in `agent_workflows/command_surface.py::COMMAND_INVENTORY` copying `migrate artifact-ids` (`command_class="mutation"`, `human_recipe="preview"`, `agent_record_kind="result"`, `mutation_gate="confirmation"`, `empty_error_renderer="renderer_boundary"`, `exit_contract=(0, 1, 2)`, `legacy_flags=("--preview", "--dry-run", "--apply", "--preview-token", "--include-terminal", "--commit", "--no-commit", "--agent", "--json")`).
     - `agent_workflows/completion.py::introspect_cli_tree` auto-discovers `migrate questions` from `cli._build_parser()` (edit `completion.py` only if needed; otherwise acknowledge with `--scope-ack` at finalize). Because `aw migrate questions` has no required arguments and runs read-only preview on bare invocation, it neither changes `REQUIRED_LEAVES` in `tests/test_usage_refusal_agent_record.py` nor needs an exemption in `tests/conformance_matrix.py`: it enters `MUTATION_UNIVERSE` directly and passes `tests/test_agent_surface_conformance.py`, `tests/test_command_surface_declarations.py`, and `tests/test_exit_contract_conformance.py` live.
-  - Execution state: pending
-- [ ] E-04 Add behavioral tests in `tests/test_migrate_questions.py` (`95cah-bic45` R-07).
+  - Execution state: performed
+- [x] E-04 Add behavioral tests in `tests/test_migrate_questions.py` (`95cah-bic45` R-07).
   - Depends on: E-03
   - Expected outcome:
     - A seeded temporary repository holds: an active plan with `open`, `resolved` (including one with empty resolution text and one with a historical local path exercising `migration_import=True`), and `deferred` legacy questions (one non-blocking with `Finding:`, `Carrier:`, `Carrier-Evidence:`, and `Carrier-Declined:`, plus one `blocking: yes` deferred entry); an active spec with a numbered `## 6. Open questions` heading, multiline rationale, and an over-400-char `defer_trigger` plus an over-2000-char legacy entry; an active backlog item and an active research record with one question each; and an executed plan with an `open`, a `resolved`, and a `deferred` legacy question.
@@ -67,13 +67,13 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       - The executed plan's log is unchanged by default; with `--include-terminal`, its `open`, `resolved`, and `deferred` entries migrate with `overrides: ["allow-terminal-oq-migration"]` and `resolution_source: "migration"`, and a staged commit of that log passes `check.meta-log-append` (`agent_workflows/hooks/meta_log_append_gate.py::check`).
       - A second preview plans zero items (`idempotent_noop`, `outcome == "clean"`), and a second apply with the fresh token exits 0 and appends nothing.
     - No test inspects production source text or pins docstrings (`GUIDING_PRINCIPLES.md` P16).
-  - Execution state: pending
-- [ ] E-05 Run the preview on this repository and record the observed counts in the plan's evidence, without applying (`95cah-bic45` R-07).
+  - Execution state: performed
+- [x] E-05 Run the preview on this repository and record the observed counts in the plan's evidence, without applying (`95cah-bic45` R-07).
   - Depends on: E-04
   - Expected outcome:
     - `aw migrate questions` (preview only) on this repository exits 0, prints observed active and terminal counts by record type and status plus a token, and changes no file (`git status --porcelain` is unchanged before and after).
     - Applying the migration to this repository is not part of this child; it is a separate decision for the maintainer.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -158,26 +158,171 @@ N/A. This child implements spec `95cah-bic45` R-07 as written. The spec does not
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Covers `95cah-bic45` AC-06 (scan, multiline legacy parser, and bounded deterministic mapping). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_migrate_questions.py` output showing passing tests that `scan` discovers all four record types (`ipd`, `spec`, `backlog`, `research`) via `artifact_meta.query` (including a numbered `## 6. Open questions` spec heading and multiline bullets), classifies the executed plan as `terminal`, skips a `qid` already present in `open_question_rows(fmt="v2")`, strips structured bullets from `subject_and_purpose`, filters `Carrier` via `parse_carrier_ids`, deterministically truncates over-limit fields with the Markdown-body suffix, and produces exact R-07 `legacy_to_v2` payloads (including `owner`, `finding_ids`, and `carrier*`) that pass `validate_question_v2`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    Ran `python3 -m pytest -o addopts="" -q tests/test_migrate_questions.py` (`test_scan_and_legacy_to_v2_covers_all_types_bounds_and_warnings` verifies all 4 types via `artifact_meta.query`, numbered `## 6. Open questions`, multiline bullets, terminal classification, skipping existing `v2` QID `OQ-06`, stripping structured bullets, `parse_carrier_ids` filtering with warning, invalid `Carrier-Evidence` omission, deterministic truncation of over-limit fields with `" ... [truncated; full text in Markdown body]"`, ANSI/control stripping, missing `.md` body skip/warning, and `validate_question_v2` pass on every payload):
+    ```text
+    .....                                                                    [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    5 passed in 2.11s
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Covers `95cah-bic45` AC-06 (preview invariance, token, pre-validated apply, `migration_import=True`, idempotence). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_migrate_questions.py` output showing passing tests that: preview leaves every file in the tree byte-identical; apply with no token, a wrong token, a `.md`-stale token, and a log-stale token each exit 2 with a fresh token and write nothing; apply with the fresh token appends `oq_open` plus `oq_resolve` (`resolution_source: "migration"`, handling empty resolution text) and non-blocking `oq_defer` (`resolution_source: "migration"`, handling empty/over-400 `defer_trigger`), keeps a blocking `deferred` entry `open` with a warning, accepts a historical local path via `migration_import=True`, leaves every `.md` body byte-identical, and makes a second preview plan zero items and a second apply exit 0 appending nothing.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    Ran `python3 -m pytest -o addopts="" -q tests/test_migrate_questions.py` (`test_preview_invariance_token_staleness_apply_and_idempotence` and `test_prevalidation_fails_closed_with_zero_writes` verify byte-identical preview tree hashing, exit 2 with fresh token and zero writes on missing/wrong/`.md`-stale/log-stale tokens, fail-closed exit 1 with zero writes on pre-validation error, `oq_open`/`oq_resolve`/`oq_defer` with `resolution_source: "migration"` and empty/over-400 fallbacks and truncations, blocking `deferred` kept `open`, `migration_import=True` accepting `/opt/legacy-ci/builds/run-42.log`, byte-identical `.md` bodies, and idempotent second preview and apply):
+    ```text
+    .....                                                                    [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    5 passed in 2.11s
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Covers `95cah-bic45` AC-06 (CLI, `--agent`/`--json` conformance, commit scoping, and terminal handling). Paste the actual output of both whole-CLI Required tests pytest commands (`tests/test_migrate_questions.py`, `tests/test_usage_refusal_agent_record.py`, `tests/test_command_surface_declarations.py`, `tests/test_completion.py`, `tests/test_cli_dest_shadowing.py`, `tests/test_fields_flag_reach.py`, `tests/test_verbose_flag_reach.py`, `tests/test_agent_surface_conformance.py`, `tests/test_exit_contract_conformance.py`, `tests/test_conformance_matrix_structure.py`) with their `N passed` lines, confirming: `aw migrate questions` prints counts and the next command (with schema-valid `aw.agent/v1` preview/apply/refusal records and zero absolute paths in stdout); group-level `aw migrate --apply questions` previews only; non-project directory exits 2 (`cannot-run`); `--apply` without `--commit` leaves logs uncommitted while `--apply --commit` commits ONLY the changed metadata logs; the executed plan's log is unchanged without `--include-terminal`; and with `--include-terminal` its `open`/`resolved`/`deferred` events carry `allow-terminal-oq-migration` and `resolution_source: "migration"` and a staged commit passes `check.meta-log-append`. Paste `aw migrate questions --help`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    1) `python3 -m pytest -o addopts="" -q tests/test_migrate_questions.py tests/test_usage_refusal_agent_record.py tests/test_command_surface_declarations.py tests/test_completion.py tests/test_cli_dest_shadowing.py tests/test_fields_flag_reach.py tests/test_verbose_flag_reach.py`:
+    ```text
+    ........................................................................ [ 26%]
+    ........................................................................ [ 53%]
+    ........................................................................ [ 80%]
+    ...................................................                      [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    267 passed in 18.12s
+    ```
+    2) `python3 -m pytest -o addopts="" -q tests/test_agent_surface_conformance.py tests/test_exit_contract_conformance.py tests/test_conformance_matrix_structure.py`:
+    ```text
+    ........................................................................ [ 46%]
+    ........................................................................ [ 92%]
+    ............                                                             [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    156 passed in 21.56s
+    ```
+    3) `aw migrate questions --help`:
+    ```text
+    usage: agent-workflows migrate questions [-h] [--no-color | --color]
+                                             [--no-interactive | --interactive]
+                                             [--no-bell | --bell]
+                                             [--title-style {short,medium,long,none}]
+                                             [--agent] [--json] [--fields FIELDS]
+                                             [--verbose] [--preview | --apply]
+                                             [--preview-token TOKEN]
+                                             [--include-terminal] [--commit |
+                                             --no-commit]
+
+    Opt-in migration copying legacy Markdown Open questions entries into
+    structured aw.question/v2 metadata-log events (oq_open, oq_resolve, oq_defer).
+    Previews by default with counts and a state-bound --preview-token; pass
+    --apply --preview-token <token> to write metadata logs without editing
+    Markdown bodies. Leaves terminal artifacts untouched unless --include-terminal
+    is passed.
+
+    options:
+      -h, --help            show this help message and exit
+      --no-color            Disable ANSI color (also honored via NO_COLOR).
+      --color               Force ANSI color on even when stdout is not a terminal
+                            (beats NO_COLOR).
+      --no-interactive      Disable interactive prompting (declining confirmations
+                            and taking non-interactive defaults).
+      --interactive         Force interactive prompting on even when streams are
+                            non-interactive.
+      --no-bell             Disable terminal bell alerts on attention-worthy
+                            events.
+      --bell                Force terminal bell alerts on (overrides config
+                            bell=false).
+      --title-style {short,medium,long,none}
+                            Runner window title style outside Zellij: short ('▶
+                            aw'), medium ('▶ aw <repo>', default), long ('▶ aw
+                            <host> run <repo>'), or none (disable tab and window
+                            title updates).
+      --agent               Machine-readable output (aw.agent/v1 JSONL).
+      --json                Emit full structured JSON representation.
+      --fields FIELDS       Comma-separated field projection for --agent output
+                            (envelope fields are preserved).
+      --verbose             Include full nested diagnostics, change details, and
+                            evidence dictionaries.
+      --preview, --dry-run  Scan legacy Open questions sections read-only and
+                            print counts plus a state-bound --preview-token
+                            (default).
+      --apply               Append migrated aw.question/v2 events to metadata logs
+                            without editing Markdown bodies (requires --preview-
+                            token).
+      --preview-token TOKEN
+                            State-bound preview token returned by a prior preview
+                            run; required with --apply.
+      --include-terminal    Also migrate legacy Open questions on terminal
+                            artifacts using allow-terminal-oq-migration.
+      --commit              Commit the change this command made (path-scoped, no
+                            push); required to commit non-interactively.
+      --no-commit           Do NOT offer to commit the change this command made.
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Covers `95cah-bic45` AC-06 (`aw oq check` on migrated records). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_migrate_questions.py` output showing a passing test that every migrated log in the seeded repository (including active and `--include-terminal` records) passes `aw oq check` (when child `15dat-bor18` has landed) or direct `open_questions.load_question_record` + `question_schema.validate_question_v2` / `validate_resolution_v2` validation (when `15dat-bor18` has not yet landed).
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    Child `15dat-bor18` (`aw oq`) has landed; both `test_preview_invariance_token_staleness_apply_and_idempotence` and `test_include_terminal_override_meta_log_append_gate_and_scoped_commit` run `aw oq check` (exit 0) AND direct `open_questions.load_question_record` + `question_schema.validate_question_v2` / `validate_resolution_v2` checks across every migrated active and `--include-terminal` record:
+    ```text
+    .....                                                                    [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    5 passed in 2.11s
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Covers `95cah-bic45` AC-06 (preview on this repository and full child validation). Paste the actual `aw migrate questions` output on this repository with its observed counts and token, and `git status --porcelain` output captured before and after showing no change. Also paste `python3 -m mypy agent_workflows/question_migration.py agent_workflows/open_questions.py agent_workflows/cli.py agent_workflows/command_surface.py` exiting 0 and the core-tier `python3 -m pytest` summary line.
   - Observed evidence:
-  - Result: pending
+    1) Read-only preview on this repository with `git status --porcelain` before and after:
+    ```text
+    === BEFORE ===
+     M agent_workflows/cli.py
+     M agent_workflows/command_surface.py
+     M agent_workflows/open_questions.py
+    ?? agent_workflows/question_migration.py
+    ?? tests/test_migrate_questions.py
+    === PREVIEW ===
+    AW migrate questions
+    ! PREVIEW  Preview: 25 legacy open question(s) across 12 artifact(s) ready to migrate; discovered (active=25, terminal=3193); planned (ipd=6, spec=19, backlog=0, research=0; open=5, resolved=17, deferred=3). Legacy Markdown bodies are not edited or deleted.
+
+    Findings:
+      Issue: migrate.questions.warning [WARNING]
+      - .aw/records/meta
+        1. 10naf-vim64.jsonl [WARNING]
+        2. 50wuq-buw14.jsonl [WARNING]
+        3. 62zek-fof27.jsonl [WARNING]
+        Fix: Run with --json or --verbose for full warning text; Markdown bodies remain untouched.
+
+
+    Would change:
+      modify  .aw/records/meta (append 25 migrated open question(s) across 12 metadata log(s) without editing Markdown bodies)
+
+    Evidence
+      active  25   terminal  3193   planned  25   planned_artifacts  12   terminal_skipped  3193   already_v2  0   kept_open  0
+      ipd  6   spec  19   backlog  0   research  0
+      open  5   resolved  17   deferred  3
+      preview_token  7848ce021c089f508b91680ca28ebf46a87a975849c02d2259ec0f12686b599f   include_terminal  False   zero_body_edits  True
+
+    Next  aw migrate questions --apply --preview-token 7848ce021c089f508b91680ca28ebf46a87a975849c02d2259ec0f12686b599f
+    Agent output: --agent
+    === AFTER ===
+     M agent_workflows/cli.py
+     M agent_workflows/command_surface.py
+     M agent_workflows/open_questions.py
+    ?? agent_workflows/question_migration.py
+    ?? tests/test_migrate_questions.py
+    ```
+    2) `python3 -m mypy agent_workflows/question_migration.py agent_workflows/open_questions.py agent_workflows/cli.py agent_workflows/command_surface.py`:
+    ```text
+    Success: no issues found in 4 source files
+    ```
+    3) Core-tier test suite (`aw suite`, running `python3 -m pytest` with 6 workers):
+    ```text
+    3891 passed, 1 skipped, 11 warnings in 81.17s (0:01:21)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

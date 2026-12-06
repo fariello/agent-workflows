@@ -704,7 +704,8 @@ _DESCRIPTIONS = {
         "Run pending AW migrations in order (layout first when a legacy .agents/ tree exists, "
         "then metadata). Executes by default; pass --dry-run to preview, --commit/--no-commit "
         "for the layout step, and --force/--force-worktree for the metadata step. Bare migrate "
-        "never enables opt-in id10 artifact ID issuance; use 'aw migrate artifact-ids' for that."
+        "never enables opt-in id10 artifact ID issuance (use 'aw migrate artifact-ids') and never "
+        "runs opt-in legacy open-question migration (use 'aw migrate questions')."
     ),
     "migrate metadata": (
         "Migrate legacy metadata records to the v2 event-log format. Executes by default; "
@@ -721,6 +722,13 @@ _DESCRIPTIONS = {
         ".aw/config/project.json. Previews by default with fail-closed prerequisite checks and "
         "a state-bound --preview-token; pass --apply --preview-token <token> to enable id10 "
         "issuance or --pause to revert future mints to id6 without rewriting legacy records."
+    ),
+    "migrate questions": (
+        "Opt-in migration copying legacy Markdown Open questions entries into structured "
+        "aw.question/v2 metadata-log events (oq_open, oq_resolve, oq_defer). Previews by "
+        "default with counts and a state-bound --preview-token; pass --apply --preview-token "
+        "<token> to write metadata logs without editing Markdown bodies. Leaves terminal "
+        "artifacts untouched unless --include-terminal is passed."
     ),
     # worksequence 80bup-tip78 E-01/E-04: `next` is the canonical name; the three historical spellings are
     # aliases of it. `--order-by` is what makes the name honest: without it the view is a SET sorted
@@ -7080,7 +7088,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_migrate_group = sub.add_parser(
         "migrate",
         parents=[common],
-        help="Run pending AW migrations in order (layout then metadata; pass --dry-run to preview), or invoke a subcommand (`metadata`, `layout`, `artifact-ids`).",
+        help="Run pending AW migrations in order (layout then metadata; pass --dry-run to preview), or invoke a subcommand (`metadata`, `layout`, `artifact-ids`, `questions`; bare migrate never runs opt-in `artifact-ids` or `questions`).",
     )
     # Use distinct dest names on the group so `layout`'s own `--dry-run`/`--apply` defaults never
     # overwrite the group-level flags when argparse merges subparser namespaces.
@@ -7232,6 +7240,40 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="State-bound preview token returned by a prior preview run; required with --apply.",
     )
     _add_commit_flags(p_migrate_artifact_ids)
+
+    p_migrate_questions = migrate_sub.add_parser(
+        "questions",
+        parents=[common],
+        help="Opt-in preview-token migration of legacy Markdown Open questions into structured aw.question/v2 metadata-log events.",
+    )
+    p_migrate_oq_mode = p_migrate_questions.add_mutually_exclusive_group()
+    p_migrate_oq_mode.add_argument(
+        "--preview",
+        "--dry-run",
+        dest="questions_preview",
+        action="store_true",
+        help="Scan legacy Open questions sections read-only and print counts plus a state-bound --preview-token (default).",
+    )
+    p_migrate_oq_mode.add_argument(
+        "--apply",
+        dest="questions_apply",
+        action="store_true",
+        help="Append migrated aw.question/v2 events to metadata logs without editing Markdown bodies (requires --preview-token).",
+    )
+    p_migrate_questions.add_argument(
+        "--preview-token",
+        dest="questions_preview_token",
+        default=None,
+        metavar="TOKEN",
+        help="State-bound preview token returned by a prior preview run; required with --apply.",
+    )
+    p_migrate_questions.add_argument(
+        "--include-terminal",
+        dest="questions_include_terminal",
+        action="store_true",
+        help="Also migrate legacy Open questions on terminal artifacts using allow-terminal-oq-migration.",
+    )
+    _add_commit_flags(p_migrate_questions)
 
     # worksequence 80bup-tip78 E-01: `next` is the CANONICAL name and `attention`/`att`/`todo` are its
     # aliases (the relationship is inverted from the original, where `attention` was canonical). All
@@ -25163,6 +25205,223 @@ def _run_migrate_artifact_ids(
     return rc
 
 
+def _run_migrate_questions(
+    args: argparse.Namespace, term: Term, *, context: Optional[Any] = None
+) -> int:
+    """Execute read-only preview or token-gated ``--apply`` for ``aw migrate questions``."""
+    from agent_workflows import project_context as _proj_ctx
+    from agent_workflows import question_migration as _qmig
+    from agent_workflows.renderers import emit_usage_refusal, get_renderer
+    from agent_workflows.result_types import (
+        Change,
+        CommandResult,
+        Diagnostic,
+        Evidence,
+        NextAction,
+        select_output,
+    )
+
+    repo_path = Path(os.getcwd())
+    ctx = context if context is not None else select_output(args)
+
+    refusal = _proj_ctx.nonsurveyable_root_refusal(
+        "migrate questions", repo_path, explicit_dir=False
+    )
+    if not refusal.may_proceed:
+        next_cmd = (
+            refusal.next_action_command
+            if refusal.next_action is not None
+            else "aw init"
+        )
+        if ctx.is_agent or ctx.is_json:
+            return emit_usage_refusal(
+                "migrate questions",
+                refusal.summary,
+                next_cmd,
+                ctx,
+            )
+        msg = (
+            refusal.human_message or refusal.summary or "not an agent-workflows project"
+        )
+        sys.stderr.write(msg + "\n")
+        return 2
+
+    # Read ONLY this subparser's own dests so group-level `aw migrate --apply questions`
+    # never enables apply.
+    apply_mode = bool(getattr(args, "questions_apply", False))
+    preview_token = getattr(args, "questions_preview_token", None)
+    include_terminal = bool(getattr(args, "questions_include_terminal", False))
+
+    report = _qmig.run(
+        repo_path,
+        apply_mode=apply_mode,
+        preview_token=preview_token,
+        include_terminal=include_terminal,
+    )
+
+    if report.exit_code == 2:
+        if ctx.is_agent or ctx.is_json:
+            return emit_usage_refusal(
+                "migrate questions",
+                report.summary,
+                report.next_command,
+                ctx,
+            )
+        sys.stderr.write(
+            f"aw migrate questions: {report.summary}\nNext  {report.next_command}\n"
+        )
+        return 2
+
+    from agent_workflows import artifact_core as _art_core
+
+    def _diag_location(msg: str) -> str:
+        first_tok = msg.split(" ", 1)[0].rstrip(":") if msg else ""
+        if first_tok and _art_core.is_valid_artifact_id(first_tok):
+            return f".aw/records/meta/{first_tok}.jsonl"
+        return ".aw/records/meta"
+
+    diagnostics: List[Diagnostic] = []
+    for err_msg in report.errors:
+        diagnostics.append(
+            Diagnostic(
+                location=_diag_location(err_msg),
+                rule="migrate.questions.validation",
+                detail=err_msg,
+                severity="error",
+                fix="Inspect the invalid legacy entry and re-run 'aw migrate questions'.",
+            )
+        )
+    for warn_msg in report.warnings:
+        diagnostics.append(
+            Diagnostic(
+                location=_diag_location(warn_msg),
+                rule="migrate.questions.warning",
+                detail=warn_msg,
+                severity="warning",
+                fix="Run with --json or --verbose for full warning text; Markdown bodies remain untouched.",
+            )
+        )
+
+    changes: List[Change] = []
+    if report.action == "preview" and report.ok and report.planned_count > 0:
+        changes.append(
+            Change(
+                kind="modify",
+                path=".aw/records/meta",
+                detail=(
+                    f"append {report.planned_count} migrated open question(s) across "
+                    f"{report.planned_artifacts} metadata log(s) without editing Markdown bodies"
+                ),
+                applied=False,
+            )
+        )
+    elif report.changed:
+        if len(report.changed_meta_logs) <= 25:
+            for rel_log in report.changed_meta_logs:
+                changes.append(
+                    Change(
+                        kind="modify",
+                        path=rel_log,
+                        detail="appended migrated aw.question/v2 event(s)",
+                        applied=True,
+                    )
+                )
+        else:
+            changes.append(
+                Change(
+                    kind="modify",
+                    path=".aw/records/meta",
+                    detail=(
+                        f"appended migrated aw.question/v2 events to "
+                        f"{len(report.changed_meta_logs)} metadata log(s)"
+                    ),
+                    applied=True,
+                )
+            )
+
+    evidence: List[Evidence] = [
+        Evidence(
+            key="counts",
+            value={
+                "active": report.counts_by_scope["active"],
+                "terminal": report.counts_by_scope["terminal"],
+                "planned": report.planned_count,
+                "planned_artifacts": report.planned_artifacts,
+                "terminal_skipped": report.terminal_skipped_count,
+                "already_v2": report.already_v2_count,
+                "kept_open": report.kept_open_count,
+            },
+            status="verified",
+        ),
+        Evidence(
+            key="by_type",
+            value=dict(report.counts_by_type),
+            status="verified",
+        ),
+        Evidence(
+            key="by_status",
+            value=dict(report.counts_by_status),
+            status="verified",
+        ),
+    ]
+    if report.action == "apply" and report.changed:
+        evidence.append(
+            Evidence(
+                key="operations",
+                value=dict(report.ops_counts),
+                status="verified" if report.ok else "fail",
+            )
+        )
+    else:
+        evidence.append(
+            Evidence(
+                key="preview",
+                value={
+                    "preview_token": report.preview_token or "",
+                    "include_terminal": report.include_terminal,
+                    "zero_body_edits": True,
+                },
+                status="verified" if report.ok else "fail",
+            )
+        )
+
+    next_actions = (
+        [NextAction(command=report.next_command)] if report.next_command else []
+    )
+
+    res = CommandResult(
+        command="migrate questions",
+        status=report.status,
+        exit_code=report.exit_code,
+        summary=report.summary,
+        diagnostics=diagnostics,
+        changes=changes,
+        evidence=evidence,
+        next_actions=next_actions,
+        data=report.to_data_dict(),
+        verified=True,
+        complete=True,
+        applied=report.applied,
+        repo_root=repo_path,
+    )
+    rc = get_renderer(ctx).emit(res, ctx)
+
+    if report.ok and report.changed and report.changed_meta_log_paths:
+        scope_note = " (including terminal)" if report.include_terminal else ""
+        commit_msg = (
+            f"records(oq): migrate {report.planned_count} legacy open question(s)"
+            f"{scope_note}"
+        )
+        _offer_records_commit(
+            args,
+            repo_path,
+            paths=[str(p) for p in report.changed_meta_log_paths],
+            message=commit_msg,
+        )
+
+    return rc
+
+
 def _records_root_git_dirty(repo_path: Path) -> str:
     """Return `git status --porcelain -- <records_root>` output (empty when clean)."""
     import subprocess as _sp
@@ -27308,6 +27567,8 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             return _run_migrate_layout(args, term)
         if mig_sub == "artifact-ids":
             return _run_migrate_artifact_ids(args, term, context=context)
+        if mig_sub == "questions":
+            return _run_migrate_questions(args, term, context=context)
         return _run_migrate_bare(args, term, context=context)
     if args.command == "install":
         return _run_install(args, term, context=context)

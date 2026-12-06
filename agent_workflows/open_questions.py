@@ -38,6 +38,7 @@ __all__ = [
     "load_question_record",
     "next_qid",
     "parse_legacy_open_questions",
+    "parse_legacy_open_questions_full",
     "unified_open_questions",
 ]
 
@@ -60,6 +61,11 @@ _LEGACY_OQ_RESOLUTION_RESOLVED_RE = re.compile(
 )
 _LEGACY_NEXT_H2_RE = re.compile(r"(?m)^##\s+")
 _LEGACY_RESOLVED_WORD_RE = re.compile(r"\bRESOLVED\b", re.IGNORECASE)
+_LEGACY_STRUCTURED_BULLET_RE = re.compile(
+    r"^-[ \t]*(Blocking|Status|Owner|Resolution(?:\s+or\s+deferral\s+rationale)?|Finding|Carrier|Carrier-Evidence|Carrier-Declined):[ \t]*(.*)$",
+    re.IGNORECASE,
+)
+_FINDING_SPLIT_RE = re.compile(r"[,;\s]+")
 _SUMMARY_MAX_LEN = 160
 
 
@@ -543,6 +549,224 @@ def parse_legacy_open_questions(text: str) -> List[Dict[str, Any]]:
                 if m_o:
                     cur_owner = m_o.group(1).strip()
                     cur_has_owner = True
+
+    _flush()
+    return list(deduped.values())
+
+
+def parse_legacy_open_questions_full(text: str) -> List[Dict[str, Any]]:
+    """Parse full legacy Markdown ``### OQ-`` / ``### RQ-`` entries for ``aw migrate questions``.
+
+    Shares the exact section, heading, status, and fail-closed blocking rules of
+    :func:`parse_legacy_open_questions` (including numbered ``## <N>. Open questions`` and
+    ``## Resolved questions`` headings). Parses multiline indented continuations on structured
+    ``- <Field>:`` bullets and excludes those structured metadata bullets from ``body_prose``
+    so migrated ``subject_and_purpose`` payloads do not duplicate structured fields.
+    """
+    if not text:
+        return []
+    span = _find_legacy_oq_section_span(text)
+    if span is None:
+        return []
+    start_idx, end_idx = span
+    next_h2 = _LEGACY_NEXT_H2_RE.search(text[end_idx:])
+    if next_h2:
+        section_text = text[start_idx : end_idx + next_h2.start()]
+    else:
+        section_text = text[start_idx:]
+
+    sec_lower = section_text.lower()
+    if "oq-" not in sec_lower and "rq-" not in sec_lower:
+        return []
+
+    from agent_workflows import ipd_schema as _ipd_schema
+
+    deduped: Dict[str, Dict[str, Any]] = {}
+    in_section = False
+    cur_qid: Optional[str] = None
+    cur_heading = ""
+    cur_status = "open"
+    cur_explicit_status = False
+    cur_raw_blocking: Optional[str] = None
+    field_lines: Dict[str, List[str]] = {}
+    body_lines: List[str] = []
+    active_field: Optional[str] = None
+    active_indent = 0
+    pending_blanks: List[str] = []
+
+    def _join_field(key: str, sep: str = "\n") -> str:
+        lines = field_lines.get(key)
+        if not lines:
+            return ""
+        return sep.join(lines).strip()
+
+    def _flush() -> None:
+        nonlocal \
+            cur_qid, \
+            cur_heading, \
+            cur_status, \
+            cur_explicit_status, \
+            cur_raw_blocking, \
+            field_lines, \
+            body_lines, \
+            active_field, \
+            active_indent, \
+            pending_blanks
+        if cur_qid is not None:
+            blocking = cur_raw_blocking != "no"
+            owner = _join_field("owner")
+            rationale = _join_field("rationale")
+            carrier_declined = _join_field("carrier_declined")
+            entry_warnings: List[str] = []
+
+            raw_finding = _join_field("finding", sep=" ")
+            finding_ids: List[str] = []
+            seen_findings: set[str] = set()
+            if raw_finding:
+                for token in _FINDING_SPLIT_RE.split(raw_finding):
+                    tok = token.strip().strip(".`")
+                    if tok and tok not in seen_findings:
+                        seen_findings.add(tok)
+                        finding_ids.append(tok)
+
+            raw_carrier = _join_field("carrier", sep=", ")
+            good_carriers, bad_carriers = _ipd_schema.parse_carrier_ids(raw_carrier)
+            if bad_carriers:
+                entry_warnings.append(
+                    f"ignored malformed Carrier token(s): {', '.join(bad_carriers)}"
+                )
+
+            raw_carrier_ev = _join_field("carrier_evidence", sep=" ")
+            carrier_evidence = ""
+            if raw_carrier_ev:
+                unquoted_ev = raw_carrier_ev.strip().strip("`").strip()
+                if unquoted_ev:
+                    ev_violations: List[str] = []
+                    cleaned_ev = _qschema._validate_carrier_evidence(
+                        unquoted_ev, ev_violations
+                    )
+                    if cleaned_ev is not None and not ev_violations:
+                        carrier_evidence = cleaned_ev
+                    else:
+                        entry_warnings.append(
+                            "omitted invalid Carrier-Evidence "
+                            f"({'; '.join(ev_violations) or 'invalid path'})"
+                        )
+
+            body_prose = "\n".join(body_lines).strip()
+            deduped[cur_qid] = {
+                "qid": cur_qid,
+                "heading": cur_heading,
+                "body_prose": body_prose,
+                "blocking": blocking,
+                "status": cur_status,
+                "owner": owner,
+                "finding_ids": finding_ids,
+                "carrier": list(good_carriers),
+                "carrier_evidence": carrier_evidence,
+                "carrier_declined": carrier_declined,
+                "rationale": rationale,
+                "warnings": entry_warnings,
+            }
+
+        cur_qid = None
+        cur_heading = ""
+        cur_status = "open"
+        cur_explicit_status = False
+        cur_raw_blocking = None
+        field_lines = {}
+        body_lines = []
+        active_field = None
+        active_indent = 0
+        pending_blanks = []
+
+    for line in section_text.splitlines():
+        if line.startswith("## "):
+            _flush()
+            in_section = bool(_LEGACY_OQ_SECTION_RE.match(line.strip()))
+            continue
+        if not in_section:
+            continue
+        if line.startswith("### "):
+            _flush()
+            m_h = _LEGACY_OQ_HEADING_RE.match(line.strip())
+            if m_h:
+                cur_qid = m_h.group(1)
+                rest = m_h.group(2)
+                cur_heading = rest.strip()
+                if cur_qid.upper().startswith("RQ-") or _LEGACY_RESOLVED_WORD_RE.search(
+                    rest
+                ):
+                    cur_status = "resolved"
+                else:
+                    cur_status = "open"
+                cur_explicit_status = False
+            continue
+        if cur_qid is None:
+            continue
+
+        stripped = line.strip()
+        m_field = _LEGACY_STRUCTURED_BULLET_RE.match(stripped)
+        if m_field:
+            pending_blanks.clear()
+            raw_label = m_field.group(1).strip().lower()
+            raw_val = m_field.group(2).strip()
+            if raw_label.startswith("resolution"):
+                canon = "rationale"
+            elif raw_label == "carrier-evidence":
+                canon = "carrier_evidence"
+            elif raw_label == "carrier-declined":
+                canon = "carrier_declined"
+            else:
+                canon = raw_label
+            active_field = canon
+            active_indent = len(line) - len(line.lstrip(" \t"))
+            field_lines.setdefault(canon, [])
+            if raw_val:
+                field_lines[canon].append(raw_val)
+
+            if canon == "status" and not cur_explicit_status:
+                m_s = _LEGACY_OQ_STATUS_RE.match(stripped)
+                if m_s:
+                    status_val = m_s.group(1).lower().strip("[]().,")
+                    if status_val in ("resolved", "closed", "done", "answered"):
+                        cur_status = "resolved"
+                    elif status_val == "deferred":
+                        cur_status = "deferred"
+                    elif status_val in ("open", "pending", "unresolved"):
+                        cur_status = "open"
+                    cur_explicit_status = True
+            elif canon == "blocking":
+                if cur_raw_blocking is None:
+                    cur_raw_blocking = raw_val.lower()
+                if not cur_explicit_status and _LEGACY_OQ_BLOCKING_RESOLVED_RE.search(
+                    line
+                ):
+                    cur_status = "resolved"
+            elif canon == "rationale":
+                if not cur_explicit_status and _LEGACY_OQ_RESOLUTION_RESOLVED_RE.search(
+                    line
+                ):
+                    cur_status = "resolved"
+            continue
+
+        if active_field is not None:
+            if not stripped:
+                pending_blanks.append("")
+                continue
+            cur_indent = len(line) - len(line.lstrip(" \t"))
+            if cur_indent > active_indent:
+                if pending_blanks and field_lines.get(active_field):
+                    field_lines[active_field].extend(pending_blanks)
+                pending_blanks.clear()
+                field_lines.setdefault(active_field, []).append(stripped)
+                continue
+            if body_lines and pending_blanks:
+                body_lines.extend(pending_blanks)
+            pending_blanks.clear()
+            active_field = None
+
+        body_lines.append(line)
 
     _flush()
     return list(deduped.values())
