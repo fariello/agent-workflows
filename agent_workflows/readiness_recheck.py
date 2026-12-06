@@ -155,7 +155,7 @@ def _run_stale_findings(
     declared_id6 = PR._declared_id6(text)
     if not declared_id6:
         return (), False, "no `- Id:` bullet, so no review record can be matched", []
-    stale = RF.stale_escalated_findings(repo_root, declared_id6, text)
+    stale = RF.stale_escalated_findings(repo_root, declared_id6, text, plan_path=path)
     if not stale:
         return (), False, "", []
     if not apply:

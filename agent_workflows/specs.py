@@ -19,7 +19,7 @@ import datetime as _dt
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 from agent_workflows import artifact_core as core
 from agent_workflows import attention_contract as A
@@ -856,6 +856,121 @@ def _today() -> str:
 # --------------------------------------------------------------------------------------
 
 
+def _check_spec_v2_open_questions(
+    path: Path,
+    text: str,
+    *,
+    repo_root: Path,
+    existing_drift: Sequence[core.Drift],
+) -> List[core.Drift]:
+    """Validate malformed metadata logs and ``v2`` open questions for one spec (spec 95cah-bic45 R-06).
+
+    Grandfathered legacy Markdown open questions on specs are deliberately ignored here so
+    existing specs produce zero new diagnostics.
+    """
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import artifact_naming as _naming
+    from agent_workflows import ipd_lint as _lint
+    from agent_workflows import open_questions as _oq
+    from agent_workflows import question_schema as _qschema
+
+    loc = drift_location(path)
+    spec_id = _meta.read_mirror_id6(text) or _meta.read_loose_id(text)
+    if not spec_id:
+        parts = _naming.identity_parts(path.name)
+        if parts and parts[3]:
+            spec_id = parts[3]
+    if not spec_id or not core.is_valid_artifact_id(spec_id):
+        return []
+
+    candidates, owner = _resolve_spec_roots(path, repo_root=repo_root)
+    log_rr: Optional[Path] = None
+    for rr in candidates:
+        if (rr / "meta" / f"{spec_id}.jsonl").is_file():
+            log_rr = rr
+            break
+    if log_rr is None:
+        return []
+
+    eff_repo = owner if owner is not None else repo_root
+    ctx = _records_context(log_rr, eff_repo)
+    out: List[core.Drift] = []
+
+    # (a) Detect malformed oq_* or other metadata-log entries via include_invalid=True.
+    try:
+        qres = _meta.query(id6=spec_id, include_invalid=True, project_context=ctx)
+    except Exception as exc:
+        if not any(
+            d.location == loc and d.rule == "attention.unreadable"
+            for d in existing_drift
+        ):
+            out.append(
+                core.Drift(
+                    loc,
+                    "spec.oq-invalid-log",
+                    f"malformed metadata log for {spec_id}: {exc}",
+                )
+            )
+        return out
+
+    for st in qres.rows:
+        if getattr(st, "valid", 1) == 0 or getattr(st, "defect", None):
+            defect = str(getattr(st, "defect", None) or "invalid metadata log")
+            if not any(
+                d.location == loc and d.rule == "attention.unreadable"
+                for d in existing_drift
+            ):
+                out.append(
+                    core.Drift(
+                        loc,
+                        "spec.oq-invalid-log",
+                        f"malformed metadata log for {spec_id}: {defect}",
+                    )
+                )
+            return out
+
+    # (b) Validate format=="v2" open questions only (leaving legacy Markdown untouched).
+    unified = _oq.unified_open_questions(
+        eff_repo, path, text, artifact_id=spec_id, project_context=ctx
+    )
+    v2_oqs = [oq for oq in unified if oq.get("format") == "v2"]
+    if not v2_oqs:
+        return out
+
+    for oq in v2_oqs:
+        qid = str(oq.get("id") or "OQ")
+        src = str(oq.get("source_path") or "").strip()
+        label = f"{qid} ({src})" if src else qid
+        rec = _oq.load_question_record(eff_repo, spec_id, qid, project_context=ctx)
+        if rec is not None:
+            q_verdict = _qschema.validate_question_v2(rec.question, scope="artifact")
+            if not q_verdict.ok:
+                for violation in q_verdict.violations:
+                    out.append(
+                        core.Drift(
+                            loc,
+                            "spec.oq-invalid-payload",
+                            f"{label}: {violation}",
+                        )
+                    )
+            if rec.resolution is not None:
+                r_verdict = _qschema.validate_resolution_v2(rec.resolution)
+                if not r_verdict.ok:
+                    for violation in r_verdict.violations:
+                        out.append(
+                            core.Drift(
+                                loc,
+                                "spec.oq-invalid-resolution",
+                                f"{label}: {violation}",
+                            )
+                        )
+
+    for diag in _lint.check_open_questions_list(v2_oqs):
+        out.append(core.Drift(loc, diag.code, diag.message))
+
+    return out
+
+
 def run_check(args) -> int:
     from agent_workflows.artifact_types import EXIT_CANNOT_RUN
     from agent_workflows.project_context import (
@@ -921,7 +1036,13 @@ def run_check(args) -> int:
                     )
                 )
                 continue
-            drift.extend(validate_spec(p, text, repo_root=repo_root))
+            spec_drift = validate_spec(p, text, repo_root=repo_root)
+            drift.extend(spec_drift)
+            drift.extend(
+                _check_spec_v2_open_questions(
+                    p, text, repo_root=repo_root, existing_drift=spec_drift
+                )
+            )
             drift.extend(prose_dash_advisories(p, text))
 
     exit_code = core.drift_exit_code(drift)

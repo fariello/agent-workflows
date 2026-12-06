@@ -109,6 +109,7 @@ __all__ = [
     "review_contract_diff",
     "review_staleness_from_texts",
     "review_staleness_index",
+    "unresolved_blocking_questions",
 ]
 
 # ------------------------------------------------------------------------------------------------
@@ -377,6 +378,27 @@ def _open_question_blocks(text: str) -> List[List[str]]:
     return blocks
 
 
+def _block_is_unresolved_blocking(block: Sequence[str]) -> bool:
+    """Fail-closed predicate for one legacy Markdown ``### OQ-NN:`` block."""
+    blocking: Optional[str] = None
+    status: Optional[str] = None
+    for line in block[1:]:
+        m = _OQ_FIELD_RE.match(line.strip())
+        if not m:
+            continue
+        field = m.group(1).strip().lower()
+        value = m.group(2).strip().lower()
+        if field == "blocking" and blocking is None:
+            blocking = value
+        elif field == "status" and status is None:
+            status = value
+    if blocking is None or status is None:
+        return True  # unparseable -> treat as blocking
+    if blocking not in _schema.OQ_BLOCKING_VALUES:
+        return True  # unrecognized -> treat as blocking
+    return blocking == "yes" and status != "resolved"
+
+
 def has_unresolved_blocking_question(text: str) -> bool:
     """Whether the plan carries an UNRESOLVED BLOCKING open question, decided MECHANICALLY.
 
@@ -388,25 +410,91 @@ def has_unresolved_blocking_question(text: str) -> bool:
     BLOCKING. A question we cannot read is not a question we may assume was answered.
     """
     for block in _open_question_blocks(text):
-        blocking: Optional[str] = None
-        status: Optional[str] = None
-        for line in block[1:]:
-            m = _OQ_FIELD_RE.match(line.strip())
-            if not m:
-                continue
-            field = m.group(1).strip().lower()
-            value = m.group(2).strip().lower()
-            if field == "blocking" and blocking is None:
-                blocking = value
-            elif field == "status" and status is None:
-                status = value
-        if blocking is None or status is None:
-            return True  # unparseable -> treat as blocking
-        if blocking not in _schema.OQ_BLOCKING_VALUES:
-            return True  # unrecognized -> treat as blocking
-        if blocking == "yes" and status != "resolved":
+        if _block_is_unresolved_blocking(block):
             return True
     return False
+
+
+def _strip_legacy_heading_prefix(heading: str) -> str:
+    """Strip a leading ``### OQ-NN:`` heading prefix when present, leaving the title text."""
+    stripped = (heading or "").strip()
+    m = _OQ_HEADING_RE.match(stripped)
+    if m:
+        return m.group(2).strip()
+    return stripped
+
+
+def unresolved_blocking_questions(
+    repo_root: Any,
+    path: Any,
+    text: str,
+) -> List[Tuple[str, str]]:
+    """Return ``(qid, heading)`` for every unresolved blocking question across ``v2`` and ``legacy``.
+
+    For ``v2`` entries (from ``open_questions.unified_open_questions``), a question is unresolved
+    blocking when ``Blocking == "yes"`` and ``Status != "resolved"``. For non-superseded legacy
+    entries, preserves :func:`has_unresolved_blocking_question`'s strict fail-closed semantics
+    (missing or unrecognized ``Blocking``/``Status`` counts as blocking), while allowing a ``v2``
+    entry (including a ``resolved`` one) on the same ``qid`` to supersede and clear the legacy block.
+    """
+    from agent_workflows import open_questions as _oq
+
+    unified = _oq.unified_open_questions(repo_root, path, text or "")
+    v2_qids: Set[str] = {
+        str(oq.get("id") or "").strip()
+        for oq in unified
+        if oq.get("format") == "v2" and str(oq.get("id") or "").strip()
+    }
+
+    results: List[Tuple[str, str]] = []
+    seen_legacy_qids: Set[str] = set()
+
+    # Evaluate legacy Markdown `## Open questions` / `### OQ-NN:` blocks with strict fail-closed
+    # parsing, skipping any qid superseded by a v2 entry.
+    for block in _open_question_blocks(text or ""):
+        heading = _OQ_HEADING_RE.match(block[0].rstrip())
+        qid = heading.group(1) if heading else "OQ"
+        title = heading.group(2).strip() if heading else block[0].strip()
+        if qid in v2_qids:
+            continue
+        seen_legacy_qids.add(qid)
+        if _block_is_unresolved_blocking(block):
+            results.append((qid, title))
+
+    # Evaluate any additional legacy entries returned by unified_open_questions (for example spec
+    # or backlog fallback entries under numbered `## 10. Open questions` or `### RQ-`), plus all
+    # v2 entries.
+    for oq in unified:
+        fmt = oq.get("format")
+        qid = str(oq.get("id") or "OQ").strip() or "OQ"
+        blocking = str(oq.get("Blocking") or "").strip().lower()
+        status = str(oq.get("Status") or "").strip().lower()
+        if fmt == "v2":
+            if blocking == "yes" and status != "resolved":
+                results.append((qid, str(oq.get("heading") or "").strip()))
+            continue
+        if qid in v2_qids or qid in seen_legacy_qids:
+            continue
+        if (
+            not blocking
+            or not status
+            or blocking not in _schema.OQ_BLOCKING_VALUES
+            or (blocking == "yes" and status != "resolved")
+        ):
+            results.append(
+                (qid, _strip_legacy_heading_prefix(str(oq.get("heading") or "")))
+            )
+
+    return results
+
+
+def _format_blocking_questions(items: Sequence[Tuple[str, str]]) -> str:
+    """Format ``(qid, heading)`` pairs into a human-readable comma-separated summary."""
+    formatted: List[str] = []
+    for qid, heading in items:
+        h = (heading or "").strip()
+        formatted.append(f"{qid}: {h}" if h else qid)
+    return ", ".join(formatted)
 
 
 def _is_gate_review_log_event(ev: Mapping[str, Any]) -> bool:
@@ -462,13 +550,9 @@ def _log_event_verdict_approves(ev: Mapping[str, Any]) -> bool:
     return False
 
 
-def _load_plan_log_state_and_history(
-    plan_path: Path, text: str
-) -> Tuple[bool, Optional[Any], Sequence[Mapping[str, Any]]]:
-    """Resolve companion log `(has_log, state, events)` for `plan_path`."""
+def _plan_repo_root(plan_path: Path) -> Path:
+    """Derive the owning repository root from ``plan_path``."""
     from agent_workflows import artifact_core as _core
-    from agent_workflows import artifact_meta as _meta
-    from agent_workflows import artifact_naming as _naming
     from agent_workflows import project_context as _proj_ctx
 
     resolved = Path(plan_path).resolve()
@@ -476,6 +560,18 @@ def _load_plan_log_state_and_history(
     if owner_root is None:
         cand = _core.repo_root_of(resolved)
         owner_root = resolved.parent if cand == resolved else cand
+    return owner_root
+
+
+def _load_plan_log_state_and_history(
+    plan_path: Path, text: str
+) -> Tuple[bool, Optional[Any], Sequence[Mapping[str, Any]]]:
+    """Resolve companion log `(has_log, state, events)` for `plan_path`."""
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import artifact_naming as _naming
+
+    resolved = Path(plan_path).resolve()
+    owner_root = _plan_repo_root(resolved)
 
     cand_id6 = _meta.read_mirror_id6(text) or _meta.read_loose_id(text)
     if not cand_id6:
@@ -545,6 +641,7 @@ def is_plan_review_approved(plan_path: Path) -> bool:
     except OSError:
         return False
 
+    repo_root = _plan_repo_root(path)
     has_log, log_state, log_events = _load_plan_log_state_and_history(path, text)
     if has_log:
         if log_state is None:
@@ -556,7 +653,11 @@ def is_plan_review_approved(plan_path: Path) -> bool:
                 return False
             if not any(_is_gate_review_log_event(ev) for ev in log_events):
                 return False
-            return val in _schema.READINESS_APPROVABLE
+            if val not in _schema.READINESS_APPROVABLE:
+                return False
+            if unresolved_blocking_questions(repo_root, path, text):
+                return False
+            return True
         if not log_events:
             return False
         newest_ev = log_events[-1]
@@ -564,7 +665,7 @@ def is_plan_review_approved(plan_path: Path) -> bool:
             return False
         if not _log_event_verdict_approves(newest_ev):
             return False
-        if has_unresolved_blocking_question(text):
+        if unresolved_blocking_questions(repo_root, path, text):
             return False
         return True
 
@@ -574,7 +675,11 @@ def is_plan_review_approved(plan_path: Path) -> bool:
         # must first be ATTESTED: a field no review produced asserts a clearance that never happened.
         if not history_has_review_record(text):
             return False
-        return readiness in _schema.READINESS_APPROVABLE
+        if readiness not in _schema.READINESS_APPROVABLE:
+            return False
+        if unresolved_blocking_questions(repo_root, path, text):
+            return False
+        return True
     if readiness_field_present(text):
         # PRESENT but out-of-vocab (`read_readiness` normalizes that to None). Refuse OUTRIGHT: the
         # review tried to record a readiness and we cannot tell what it meant, so falling back to
@@ -597,7 +702,7 @@ def is_plan_review_approved(plan_path: Path) -> bool:
         return False
     if not history_verdict_approves(newest):
         return False
-    if has_unresolved_blocking_question(text):
+    if unresolved_blocking_questions(repo_root, path, text):
         return False
     return True
 
@@ -1039,12 +1144,16 @@ def approval_refusals(
             pass
 
     # (3) Blocking open questions - the ONLY overridable half.
-    if not allow_open_questions and has_unresolved_blocking_question(plan_text):
-        refusals.append(
-            "an unresolved BLOCKING open question remains ({0}). Resolve it, or pass "
-            "--allow-open-questions to approve over it (the override is recorded in the "
-            "artifact's history).".format(_blocking_question_ids(plan_text) or "OQ")
-        )
+    if not allow_open_questions:
+        blocking_items = unresolved_blocking_questions(repo_root, path, plan_text)
+        if blocking_items:
+            refusals.append(
+                "an unresolved BLOCKING open question remains ({0}). Resolve it, or pass "
+                "--allow-open-questions to approve over it (the override is recorded in the "
+                "artifact's history).".format(
+                    _format_blocking_questions(blocking_items) or "OQ"
+                )
+            )
 
     return refusals
 
@@ -1215,17 +1324,18 @@ def recheck_conditions(
     snap = _read_readiness_and_review(repo_root, path, plan_text)
     id6 = snap.id6 or ""
 
-    # ---- Condition 1: an unresolved BLOCKING open question (the shipped, blocking-only predicate).
-    blocking = has_unresolved_blocking_question(plan_text)
+    # ---- Condition 1: an unresolved BLOCKING open question (unified v2 + legacy predicate).
+    blocking_items = unresolved_blocking_questions(repo_root, path, plan_text)
+    blocking = bool(blocking_items)
     if blocking:
-        ids = _blocking_question_ids(plan_text) or "OQ"
+        ids = _format_blocking_questions(blocking_items) or "OQ"
         c1_reason = (
-            "an unresolved BLOCKING open question remains ({0}); `has_unresolved_blocking_question` "
-            "-> True".format(ids)
+            "an unresolved BLOCKING open question remains ({0}); `unresolved_blocking_questions` "
+            "-> {1}".format(ids, len(blocking_items))
         )
     else:
         c1_reason = (
-            "no unresolved BLOCKING open question; `has_unresolved_blocking_question` -> False "
+            "no unresolved BLOCKING open question; `unresolved_blocking_questions` -> empty "
             "(a NON-blocking open question is deliberately not counted, per the maintainer's "
             "2026-09-10 ruling on 39vic-bis53 OQ-01)"
         )

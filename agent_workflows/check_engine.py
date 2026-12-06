@@ -12466,9 +12466,11 @@ def evaluate_review_finding_escalation(
 
     if open_questions is None:
         try:
-            from agent_workflows import ipd_lint as _lint
+            from agent_workflows import open_questions as _oq
 
-            open_questions = _lint.parse(plan_text).open_questions
+            open_questions = _oq.unified_open_questions(
+                repo_root, plan_path, plan_text, artifact_id=plan_id6
+            )
         except Exception:
             open_questions = []
     escalated = _blocking_escalated_finding_ids(open_questions)
@@ -12664,9 +12666,11 @@ def evaluate_review_decision_escalation(
 
     if open_questions is None:
         try:
-            from agent_workflows import ipd_lint as _lint
+            from agent_workflows import open_questions as _oq
 
-            open_questions = _lint.parse(plan_text).open_questions
+            open_questions = _oq.unified_open_questions(
+                repo_root, plan_path, plan_text, artifact_id=plan_id6
+            )
         except Exception:
             open_questions = []
     # Any blocking open question at all counts as escalation here, deliberately UNLIKE the Order 02
@@ -13226,7 +13230,8 @@ def find_obligations_carried_by(
     """Find all outstanding obligations in pending plans that name `id6` as a Carrier.
 
     Iterates pending plans the way check_durable_carrier does.
-    Uses substring pre-filter on `id6` before parsing.
+    Checks unified (v2 metadata-log and legacy Markdown) open questions even when `id6`
+    does not appear in the Markdown body, so v2 carriers stored only in metadata logs are found.
     Obligations are collected from _deferred_section_obligations + _question_obligations.
     Keeps rows whose parse_carrier_ids good tokens include `id6` and that carry no
     Carrier-Evidence or Carrier-Declined.
@@ -13234,67 +13239,67 @@ def find_obligations_carried_by(
     """
     out: List[CarriedObligation] = []
     try:
-        from agent_workflows import ipd_lint as _lint
+        from agent_workflows import artifact_meta as _meta
+        from agent_workflows import open_questions as _oq
 
-        for p in _iter_type_files(
-            repo_root, "plans", include_untracked=include_untracked
-        ):
-            if "pending" not in p.parts:
-                continue
-            try:
-                text = p.read_text(encoding="utf-8")
-            except OSError:
-                continue
-            if id6 not in text:
-                continue
-
-            try:
-                doc = _lint.parse(text)
-                open_questions = doc.open_questions
-                plan_id6 = (doc.meta_fields.get("Id") or "").strip()
-            except Exception:
-                open_questions = []
-                plan_id6 = ""
-
-            if not plan_id6:
-                from agent_workflows import artifact_meta as _meta
+        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+            for p in _iter_type_files(
+                repo_root, "plans", include_untracked=include_untracked
+            ):
+                if "pending" not in p.parts:
+                    continue
+                try:
+                    text = p.read_text(encoding="utf-8")
+                except OSError:
+                    continue
 
                 plan_id6 = (
                     _meta.read_mirror_id6(text)
                     or _meta_declared_id6(_meta.read_text(text, record_type="ipd"))
                     or p.name[:6]
                 )
-
-            lines = text.splitlines()
-            obligations = _deferred_section_obligations(text) + _question_obligations(
-                open_questions, plan_text=text
-            )
-            for ob in obligations:
-                fields = ob.fields or {}
-                if (fields.get(_S.CARRIER_DECLINED_FIELD) or "").strip():
-                    continue
-                if (fields.get(_S.CARRIER_EVIDENCE_FIELD) or "").strip():
-                    continue
-                raw_carrier = (fields.get(_S.CARRIER_FIELD) or "").strip()
-                if not raw_carrier:
-                    continue
-                good, _bad = _S.parse_carrier_ids(raw_carrier)
-                if id6 in good:
-                    line_no = ob.line
-                    row_text = ""
-                    if 0 < line_no <= len(lines):
-                        row_text = lines[line_no - 1].strip()
-                    if not row_text and ob.kind == "question":
-                        row_text = (fields.get("heading") or ob.locator).strip()
-                    out.append(
-                        CarriedObligation(
-                            plan_path=p,
-                            plan_id6=plan_id6,
-                            locator=ob.locator,
-                            line_no=line_no,
-                            row_text=row_text,
-                        )
+                try:
+                    open_questions = _oq.unified_open_questions(
+                        repo_root, p, text, artifact_id=plan_id6
                     )
+                except Exception:
+                    open_questions = []
+
+                deferred_obs = (
+                    _deferred_section_obligations(text) if id6 in text else []
+                )
+                question_obs = _question_obligations(open_questions, plan_text=text)
+                obligations = deferred_obs + question_obs
+                if not obligations:
+                    continue
+
+                lines = text.splitlines()
+                for ob in obligations:
+                    fields = ob.fields or {}
+                    if (fields.get(_S.CARRIER_DECLINED_FIELD) or "").strip():
+                        continue
+                    if (fields.get(_S.CARRIER_EVIDENCE_FIELD) or "").strip():
+                        continue
+                    raw_carrier = (fields.get(_S.CARRIER_FIELD) or "").strip()
+                    if not raw_carrier:
+                        continue
+                    good, _bad = _S.parse_carrier_ids(raw_carrier)
+                    if id6 in good:
+                        line_no = ob.line
+                        row_text = ""
+                        if 0 < line_no <= len(lines):
+                            row_text = lines[line_no - 1].strip()
+                        if not row_text and ob.kind == "question":
+                            row_text = (fields.get("heading") or ob.locator).strip()
+                        out.append(
+                            CarriedObligation(
+                                plan_path=p,
+                                plan_id6=plan_id6,
+                                locator=ob.locator,
+                                line_no=line_no,
+                                row_text=row_text,
+                            )
+                        )
     except Exception:
         return []
     return out
@@ -13558,9 +13563,9 @@ def evaluate_durable_carrier(
     drift: List[_core.Drift] = []
     if open_questions is None:
         try:
-            from agent_workflows import ipd_lint as _lint
+            from agent_workflows import open_questions as _oq
 
-            open_questions = _lint.parse(plan_text).open_questions
+            open_questions = _oq.unified_open_questions(repo_root, plan_path, plan_text)
         except Exception:
             open_questions = []
     obligations = _deferred_section_obligations(plan_text) + _question_obligations(
@@ -13772,8 +13777,16 @@ def evaluate_carrier_ungated(
         )
         parsed = None
         if open_questions is None:
-            parsed = _lint.parse(plan_text, state=st_obj)
-            open_questions = parsed.open_questions
+            from agent_workflows import open_questions as _oq
+
+            open_questions = _oq.unified_open_questions(
+                repo_root,
+                plan_path,
+                plan_text,
+                artifact_id=getattr(st_obj, "id6", None)
+                if st_obj is not None
+                else None,
+            )
 
         if not open_questions:
             return drift

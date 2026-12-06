@@ -1505,28 +1505,53 @@ class StaleFinding(NamedTuple):
         )
 
 
-def _resolved_escalated_questions(plan_text: str) -> Dict[str, Tuple[str, str]]:
+def _resolved_escalated_questions(
+    plan_text: str,
+    *,
+    repo_root: Any = None,
+    subject_id6: Optional[str] = None,
+    plan_path: Optional[Any] = None,
+) -> Dict[str, Tuple[str, str]]:
     """Map ``finding_id`` -> ``(question_id, status)`` for every question carrying a `- Finding:` ref.
 
     EVERY such question is returned, resolved or not, because the caller must distinguish "resolved,
     so the finding is stale" from "still open, so it is NOT stale" and a pre-filtered map cannot
     express the negative case.
 
-    Reuses ``plan_readiness._open_question_blocks`` rather than re-parsing the section: that parser
-    already bounds the `## Open questions` section and already defines the `### OQ-NN:` block shape,
-    and a second encoding of it is how two consumers end up disagreeing about the same plan.
+    When ``repo_root`` is supplied, reads unified ``v2`` + ``legacy`` open questions through
+    ``open_questions.unified_open_questions`` (preserving exact finding-ID case). When
+    ``repo_root`` is ``None``, reuses ``plan_readiness._open_question_blocks`` over ``plan_text``.
     """
+    out: Dict[str, Tuple[str, str]] = {}
+    if repo_root is not None:
+        from agent_workflows import open_questions as _oq
+
+        unified = _oq.unified_open_questions(
+            repo_root, plan_path, plan_text or "", artifact_id=subject_id6
+        )
+        for oq in unified:
+            qid = str(oq.get("id") or "").strip()
+            if not qid:
+                continue
+            raw_finding = str(oq.get("Finding") or oq.get("finding") or "").strip()
+            if not raw_finding:
+                continue
+            status = str(oq.get("Status") or oq.get("status") or "").strip().lower()
+            for tok in re.split(r"[,;\s]+", raw_finding):
+                if tok and re.match(r"^[A-Za-z][A-Za-z0-9_-]*$", tok):
+                    out[tok] = (qid, status)
+        return out
+
     from agent_workflows import ipd_schema as _sch
     from agent_workflows import plan_readiness as _pr
 
-    out: Dict[str, Tuple[str, str]] = {}
     for block in _pr._open_question_blocks(plan_text):
         heading = _sch.OQ_HEADING_RE.match(block[0].rstrip())
         if not heading:
             continue
         qid = heading.group(1)
         finding_ids: List[str] = []
-        status: Optional[str] = None
+        status_val: Optional[str] = None
         for line in block[1:]:
             m = _OQ_FINDING_REF_RE.match(line.strip())
             if m:
@@ -1535,15 +1560,20 @@ def _resolved_escalated_questions(plan_text: str) -> Dict[str, Tuple[str, str]]:
                         finding_ids.append(tok)
                 continue
             m2 = re.match(r"(?i)^-[ \t]*Status:[ \t]?(.*)$", line.strip())
-            if m2 and status is None:
-                status = m2.group(1).strip().lower()
+            if m2 and status_val is None:
+                status_val = m2.group(1).strip().lower()
         for fid in finding_ids:
-            out[fid] = (qid, status or "")
+            out[fid] = (qid, status_val or "")
     return out
 
 
 def stale_escalated_findings(
-    repo_root, subject_id6: str, plan_text: str, threshold: Optional[str] = None
+    repo_root,
+    subject_id6: str,
+    plan_text: str,
+    threshold: Optional[str] = None,
+    *,
+    plan_path: Optional[Any] = None,
 ) -> Tuple[StaleFinding, ...]:
     """Every finding that still BLOCKS while the question it was escalated as is RESOLVED.
 
@@ -1563,7 +1593,12 @@ def stale_escalated_findings(
     wanted = (subject_id6 or "").strip()
     if not wanted:
         return ()
-    refs = _resolved_escalated_questions(plan_text or "")
+    refs = _resolved_escalated_questions(
+        plan_text or "",
+        repo_root=repo_root,
+        subject_id6=wanted,
+        plan_path=plan_path,
+    )
     if not refs:
         return ()
     out: List[StaleFinding] = []

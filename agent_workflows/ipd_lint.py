@@ -29,6 +29,7 @@ from typing import (
     FrozenSet,
     Iterable,
     List,
+    Mapping,
     NamedTuple,
     Optional,
     Sequence,
@@ -1560,24 +1561,42 @@ def check_gate_contract(doc: ParsedDoc) -> List[Diagnostic]:
     return []
 
 
-def check_open_questions(doc: ParsedDoc) -> List[Diagnostic]:
+def _oq_label(oq: Mapping[str, Any]) -> str:
+    """Render an open-question label, including its metadata log path for ``v2`` entries."""
+    qid = str(oq.get("id", "OQ") or "OQ")
+    if oq.get("format") == "v2":
+        source_path = str(oq.get("source_path") or "").strip()
+        if source_path:
+            return f"{qid} ({source_path})"
+    return qid
+
+
+def check_open_questions_list(
+    open_questions: Sequence[Mapping[str, Any]],
+) -> List[Diagnostic]:
+    """Run structural and blocking-open checks over a list of unified open-question dicts."""
     diags: List[Diagnostic] = []
-    for oq in doc.open_questions:
-        blocking = oq.get("Blocking", "")
-        status = oq.get("Status", "")
-        has_rationale = bool(oq.get("Resolution or deferral rationale", "").strip())
-        has_owner = (
-            bool(oq.get("Owner", "").strip())
-            and oq.get("Owner", "").strip().lower() != "none"
+    for oq in open_questions:
+        blocking = str(oq.get("Blocking", ""))
+        status = str(oq.get("Status", ""))
+        has_rationale = bool(
+            str(oq.get("Resolution or deferral rationale", "")).strip()
         )
+        owner = str(oq.get("Owner", "")).strip()
+        has_owner = bool(owner) and owner.lower() != "none"
+        label = _oq_label(oq)
+        try:
+            line = int(oq.get("line", "0") or 0)
+        except (TypeError, ValueError):
+            line = 0
         err = S.open_question_error(blocking, status, has_rationale, has_owner)
         if err:
             diags.append(
                 Diagnostic(
-                    int(oq.get("line", "0")),
+                    line,
                     1,
                     C_OQ,
-                    "{0}: {1}".format(oq.get("id", "OQ"), err),
+                    "{0}: {1}".format(label, err),
                 )
             )
         # askme: an UNRESOLVED BLOCKING question is refused at EVERY checkpoint, not only at
@@ -1600,15 +1619,19 @@ def check_open_questions(doc: ParsedDoc) -> List[Diagnostic]:
         elif blocking == "yes" and status == "open":
             diags.append(
                 Diagnostic(
-                    int(oq.get("line", "0")),
+                    line,
                     1,
                     C_OQ,
                     "{0}: BLOCKING question is still 'open'. Ask the human and record the answer "
                     "(run `/askme`, then set 'Status: resolved' with a rationale). If it does not "
-                    "actually block, set 'Blocking: no'.".format(oq.get("id", "OQ")),
+                    "actually block, set 'Blocking: no'.".format(label),
                 )
             )
     return diags
+
+
+def check_open_questions(doc: ParsedDoc) -> List[Diagnostic]:
+    return check_open_questions_list(doc.open_questions)
 
 
 def check_size(doc: ParsedDoc) -> List[Diagnostic]:
@@ -2291,13 +2314,17 @@ def check_checkpoint(
     if checkpoint == "pre-execution":
         for oq in doc.open_questions:
             if oq.get("Blocking") == "yes" and oq.get("Status") == "open":
+                try:
+                    oq_line = int(oq.get("line", "0") or 0)
+                except (TypeError, ValueError):
+                    oq_line = 0
                 diags.append(
                     Diagnostic(
-                        int(oq.get("line", "0")),
+                        oq_line,
                         1,
                         C_CHECKPOINT,
                         "{0}: unresolved blocking question at pre-execution".format(
-                            oq.get("id", "OQ")
+                            _oq_label(oq)
                         ),
                     )
                 )
@@ -3551,6 +3578,41 @@ def _lint_file_impl(
     # consume the already-parsed document instead of re-parsing the same text.
     tracked_state, tracked_ctx = _lookup_tracked_state(path)
     doc = parse(text, state=tracked_state, path=path)
+
+    # Populate unified v2 + legacy open questions once before lint_text (spec 95cah-bic45 R-06),
+    # keeping pure lint_text I/O-free while updating check_open_questions, check_checkpoint,
+    # _merge_review_escalation, and _merge_durable_carrier together.
+    oq_repo_root: Optional[Path] = None
+    try:
+        cand_root = _plan_repo_root(path)
+        if cand_root is not None and (
+            tracked_ctx is not None
+            or (cand_root / ".aw").is_dir()
+            or (cand_root / ".agents").is_dir()
+            or (cand_root / "records").is_dir()
+        ):
+            oq_repo_root = cand_root
+    except Exception:
+        oq_repo_root = None
+
+    if oq_repo_root is not None:
+        try:
+            from agent_workflows import open_questions as _oq
+
+            unified_oqs = _oq.unified_open_questions(
+                oq_repo_root,
+                path,
+                text,
+                artifact_id=(
+                    getattr(tracked_state, "id6", None)
+                    if tracked_state is not None
+                    else None
+                ),
+                project_context=tracked_ctx,
+            )
+            doc = doc._replace(open_questions=unified_oqs)
+        except Exception:
+            pass
 
     _history_cache: Dict[str, Optional[List[Dict[str, Any]]]] = {}
 

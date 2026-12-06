@@ -38,6 +38,7 @@ __all__ = [
     "load_question_record",
     "next_qid",
     "parse_legacy_open_questions",
+    "unified_open_questions",
 ]
 
 _OQ_NUMBER_RE = re.compile(r"\AOQ-([0-9]{2,})\Z", re.ASCII)
@@ -545,3 +546,293 @@ def parse_legacy_open_questions(text: str) -> List[Dict[str, Any]]:
 
     _flush()
     return list(deduped.values())
+
+
+def _legacy_entries_from_text(text: str) -> List[Dict[str, str]]:
+    """Return legacy Markdown open-question dicts in ``ipd_lint.parse`` shape with ``format`` and ``heading``."""
+    if not text:
+        return []
+    lines = text.splitlines()
+    out: List[Dict[str, str]] = []
+    try:
+        from agent_workflows import ipd_lint as _lint
+
+        parsed = _lint.parse(text)
+        raw_oqs = parsed.open_questions
+    except Exception:
+        raw_oqs = []
+
+    if raw_oqs:
+        for oq in raw_oqs:
+            entry: Dict[str, str] = {str(k): str(v) for k, v in oq.items()}
+            try:
+                lno = int(entry.get("line", "0") or 0)
+            except (TypeError, ValueError):
+                lno = 0
+            heading = (entry.get("heading") or "").strip()
+            if not heading and 0 < lno <= len(lines):
+                heading = lines[lno - 1].strip()
+            entry["heading"] = heading
+            entry["format"] = "legacy"
+            out.append(entry)
+        return out
+
+    # Fallback for specs and backlog items whose legacy Markdown uses numbered H2 headings
+    # (for example `## 10. Open questions`) or `### RQ-` headings.
+    for row in parse_legacy_open_questions(text):
+        out.append(
+            {
+                "id": str(row.get("qid") or ""),
+                "line": "0",
+                "Blocking": "yes" if row.get("blocking") else "no",
+                "Status": str(row.get("status") or "open"),
+                "Owner": str(row.get("owner") or ""),
+                "Resolution or deferral rationale": "",
+                "Finding": "",
+                "Carrier": "",
+                "Carrier-Evidence": "",
+                "Carrier-Declined": "",
+                "heading": str(row.get("summary") or ""),
+                "format": "legacy",
+            }
+        )
+    return out
+
+
+def _resolve_artifact_id_for_oq(
+    artifact_path: Optional[Union[str, Path]],
+    text: str,
+    *,
+    artifact_id: Optional[str],
+    ctx: Any,
+    records_root: Path,
+) -> Optional[str]:
+    """Resolve the canonical artifact id from explicit id, text mirror/bullet, path, or metadata index."""
+    if artifact_id is not None:
+        cleaned = str(artifact_id).strip()
+        if cleaned:
+            return cleaned
+
+    if text:
+        mirror_id = _meta.read_mirror_id6(text)
+        if mirror_id:
+            return mirror_id
+        loose_id = _meta.read_loose_id(text)
+        if loose_id:
+            return loose_id
+
+    if artifact_path is not None:
+        from agent_workflows import artifact_naming as _naming
+
+        p = Path(artifact_path)
+        parts = _naming.identity_parts(p.name)
+        if parts and parts[3]:
+            return parts[3]
+
+        try:
+            rel_candidates: List[str] = []
+            try:
+                rel_candidates.append(
+                    p.resolve().relative_to(records_root.resolve()).as_posix()
+                )
+            except Exception:
+                pass
+            rel_candidates.append(str(artifact_path).replace("\\", "/"))
+            with _meta.ephemeral_if_uninitialized():
+                for cand in rel_candidates:
+                    resolved_rel = _meta.resolve(cand, project_context=ctx)
+                    if resolved_rel:
+                        rparts = _naming.identity_parts(Path(resolved_rel).name)
+                        if rparts and rparts[3]:
+                            return rparts[3]
+                        qres = _meta.query(path=resolved_rel, project_context=ctx)
+                        if qres.rows and qres.rows[0].id6:
+                            return str(qres.rows[0].id6)
+        except Exception:
+            pass
+
+    return None
+
+
+def _v2_rationale_text(status: str, resolution: Optional[Mapping[str, Any]]) -> str:
+    """Format the non-empty resolution or deferral rationale text for a ``v2`` question."""
+    if not resolution:
+        return ""
+    if status == "resolved":
+        answer = str(resolution.get("answer") or "").strip()
+        reason = str(resolution.get("reason") or "").strip()
+        if answer and reason and reason != answer:
+            return f"{answer}; {reason}"
+        return answer or reason
+    if status == "deferred":
+        return str(resolution.get("defer_trigger") or "").strip()
+    return ""
+
+
+def _v2_record_to_gate_dict(
+    qid: str,
+    rec: QuestionRecord,
+    *,
+    source_path: str,
+) -> Dict[str, str]:
+    """Convert one replayed ``v2`` ``QuestionRecord`` into the shared gate dict shape."""
+    state_entry = rec.state
+    active_payload = rec.question
+    status = str(state_entry.get("status") or "open")
+    blocking = "yes" if bool(state_entry.get("blocking")) else "no"
+    subj = str(active_payload.get("subject_and_purpose") or "")
+    heading = next((ln.strip() for ln in subj.splitlines() if ln.strip()), "")
+    finding_ids = [
+        str(fid).strip()
+        for fid in (active_payload.get("finding_ids") or ())
+        if str(fid).strip()
+    ]
+    carriers = [
+        str(cid).strip()
+        for cid in (active_payload.get("carrier") or ())
+        if str(cid).strip()
+    ]
+    return {
+        "id": qid,
+        "line": "0",
+        "Blocking": blocking,
+        "Status": status,
+        "Owner": str(active_payload.get("owner") or ""),
+        "Resolution or deferral rationale": _v2_rationale_text(status, rec.resolution),
+        "Finding": ", ".join(finding_ids),
+        "Carrier": ", ".join(carriers),
+        "Carrier-Evidence": str(active_payload.get("carrier_evidence") or ""),
+        "Carrier-Declined": str(active_payload.get("carrier_declined") or ""),
+        "heading": heading,
+        "format": "v2",
+        "source_path": source_path,
+    }
+
+
+def unified_open_questions(
+    repo_root: Optional[Union[str, Path]],
+    artifact_path: Optional[Union[str, Path]],
+    text: str,
+    *,
+    artifact_id: Optional[str] = None,
+    project_context: Any = None,
+) -> List[Dict[str, str]]:
+    """Return unified ``v2`` (metadata-log) and ``legacy`` (Markdown) open questions for an artifact.
+
+    Returns dicts in the shape ``ipd_lint.parse(...).open_questions`` produces today, plus
+    ``format`` (``"v2"`` or ``"legacy"``), ``heading``, and (for ``v2``) ``source_path``
+    (the repo-relative metadata log path). A ``v2`` entry replaces a ``legacy`` entry sharing
+    the same ``qid``. Never raises when ``repo_root`` or the metadata log is absent.
+    """
+    legacy_entries = _legacy_entries_from_text(text or "")
+    if repo_root is None and project_context is None:
+        return legacy_entries
+
+    try:
+        eff_repo = (
+            Path(repo_root)
+            if repo_root is not None
+            else Path(getattr(project_context, "repo_root", "."))
+        )
+        ctx = _resolve_context(eff_repo, project_context)
+        records_root = Path(ctx.logical_roots["records"])
+    except Exception:
+        return legacy_entries
+
+    art_id = _resolve_artifact_id_for_oq(
+        artifact_path,
+        text or "",
+        artifact_id=artifact_id,
+        ctx=ctx,
+        records_root=records_root,
+    )
+    if not art_id:
+        return legacy_entries
+
+    log_abs = records_root / "meta" / f"{art_id}.jsonl"
+    if not log_abs.is_file():
+        return legacy_entries
+
+    from agent_workflows import agent_schema as _agent_schema
+
+    default_source_path = _agent_schema.normalize_repo_path(log_abs, eff_repo)
+
+    v2_qids: List[str] = []
+    source_paths_by_qid: Dict[str, str] = {}
+    fallback_records: Optional[Dict[str, QuestionRecord]] = None
+
+    try:
+        with _meta.ephemeral_if_uninitialized():
+            rows = _meta.open_question_rows(
+                artifact_id=art_id,
+                fmt="v2",
+                project_context=ctx,
+            )
+        for row in rows:
+            qid = str(row.get("qid") or "").strip()
+            if not qid:
+                continue
+            v2_qids.append(qid)
+            raw_sp = str(row.get("source_path") or "").strip()
+            source_paths_by_qid[qid] = (
+                _agent_schema.normalize_repo_path(raw_sp, eff_repo)
+                if raw_sp
+                else default_source_path
+            )
+    except Exception:
+        try:
+            with _meta.ephemeral_if_uninitialized():
+                events = _meta.history(art_id, project_context=ctx)
+            fallback_records = _replay_oq_history(events)
+            v2_qids = sorted(fallback_records.keys())
+            for qid in v2_qids:
+                source_paths_by_qid[qid] = default_source_path
+        except Exception:
+            return legacy_entries
+
+    if not v2_qids:
+        return legacy_entries
+
+    v2_entries: List[Dict[str, str]] = []
+    for qid in v2_qids:
+        rec: Optional[QuestionRecord] = None
+        if fallback_records is not None:
+            rec = fallback_records.get(qid)
+        else:
+            try:
+                with _meta.ephemeral_if_uninitialized():
+                    rec = load_question_record(
+                        eff_repo, art_id, qid, project_context=ctx
+                    )
+            except Exception:
+                rec = None
+        if rec is None:
+            continue
+        v2_entries.append(
+            _v2_record_to_gate_dict(
+                qid,
+                rec,
+                source_path=source_paths_by_qid.get(qid, default_source_path),
+            )
+        )
+
+    if not v2_entries:
+        return legacy_entries
+
+    v2_by_qid = {entry["id"]: entry for entry in v2_entries}
+    merged: List[Dict[str, str]] = []
+    emitted_v2: set[str] = set()
+    for leg in legacy_entries:
+        qid = str(leg.get("id") or "")
+        if qid in v2_by_qid:
+            if qid not in emitted_v2:
+                merged.append(v2_by_qid[qid])
+                emitted_v2.add(qid)
+        else:
+            merged.append(leg)
+    for entry in v2_entries:
+        qid = str(entry.get("id") or "")
+        if qid not in emitted_v2:
+            merged.append(entry)
+            emitted_v2.add(qid)
+    return merged
