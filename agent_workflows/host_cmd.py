@@ -77,6 +77,8 @@ def _describe_host(host: str) -> Dict[str, Any]:
         "host": host,
         "platform": caps.platform,
         "sandbox_mechanism": caps.sandbox_mechanism,
+        "host_version": caps.host_version,
+        "qualification_status": caps.host_qualification_status,
         "capabilities": _capability_rows(caps),
         "actions": _action_rows(caps, host),
         "probe_notes": dict(caps.probe_notes),
@@ -85,13 +87,16 @@ def _describe_host(host: str) -> Dict[str, Any]:
 
 def _write_human(report: Dict[str, Any], out: Any) -> None:
     """Render one host's report as plain aligned text."""
-    out.write(
-        "host {0}  platform={1}  sandbox_mechanism={2}\n".format(
-            report["host"],
-            report["platform"] or "?",
-            report["sandbox_mechanism"] or "none",
-        )
+    header = "host {0}  platform={1}  sandbox_mechanism={2}".format(
+        report["host"],
+        report["platform"] or "?",
+        report["sandbox_mechanism"] or "none",
     )
+    if report.get("host_version"):
+        header += "  version={0}".format(report["host_version"])
+    if report.get("qualification_status"):
+        header += "  qualification={0}".format(report["qualification_status"])
+    out.write(header + "\n")
     for row in report["capabilities"]:
         mark = "yes" if row["supported"] else "NO"
         tag = " (runner-safety)" if row["runner_safety"] else ""
@@ -104,8 +109,10 @@ def _write_human(report: Dict[str, Any], out: Any) -> None:
             out.write("    ALLOWED  {0}\n".format(row["action"]))
         else:
             out.write(
-                "    REFUSED  {0}  missing: {1}\n".format(
-                    row["action"], ", ".join(row["missing"])
+                "    REFUSED  {0}  [{1}]  missing: {2}\n".format(
+                    row["action"],
+                    hsp.RUN_HOST_CAPABILITY,
+                    ", ".join(row["missing"]),
                 )
             )
         if row["unrepresented"]:
@@ -121,34 +128,74 @@ def _emit(
 ) -> int:
     """Emit the report through the shared renderer boundary (agent/JSON) or as text."""
     from agent_workflows.renderers import get_renderer
-    from agent_workflows.result_types import CommandResult, Evidence, select_output
+    from agent_workflows.result_types import (
+        CommandResult,
+        Diagnostic,
+        Evidence,
+        select_output,
+    )
 
     ctx = select_output(args)
     if ctx.is_agent or ctx.is_json:
+        evidence_items: List[Evidence] = []
+        diagnostics: List[Diagnostic] = []
+        for r in reports:
+            refused_actions = sorted(
+                row["action"] for row in r["actions"] if not row["satisfied"]
+            )
+            ev_value: Dict[str, Any] = {
+                "platform": r["platform"],
+                "sandbox_mechanism": r["sandbox_mechanism"],
+                "supported": sorted(
+                    row["capability"] for row in r["capabilities"] if row["supported"]
+                ),
+                "allowed_actions": sorted(
+                    row["action"] for row in r["actions"] if row["satisfied"]
+                ),
+                "refused_actions": refused_actions,
+            }
+            if r.get("host_version") is not None:
+                ev_value["host_version"] = r["host_version"]
+            if r.get("qualification_status") is not None:
+                ev_value["qualification_status"] = r["qualification_status"]
+            evidence_items.append(
+                Evidence(key=r["host"], value=ev_value, status="clean")
+            )
+            if r.get("qualification_status") is not None:
+                qual_label = str(r["qualification_status"])
+                if r.get("host_version"):
+                    qual_label = f"{qual_label} ({r['host_version']})"
+                evidence_items.append(
+                    Evidence(
+                        key=f"{r['host']}:qualification",
+                        value=qual_label,
+                        status="clean",
+                    )
+                )
+            for row in r["actions"]:
+                if not row["satisfied"]:
+                    missing_str = ", ".join(row["missing"])
+                    diagnostics.append(
+                        Diagnostic(
+                            location=f"{r['host']}:{row['action']}",
+                            rule=hsp.RUN_HOST_CAPABILITY,
+                            detail=hsp.format_host_capability_finding(
+                                host=r["host"],
+                                capability=missing_str,
+                                item=r["host"],
+                                action=row["action"],
+                            ),
+                            severity="warning",
+                        )
+                    )
+
         res = CommandResult(
             command=command,
             status="clean",
             exit_code=0,
             summary=summary,
-            evidence=[
-                Evidence(
-                    key=r["host"],
-                    value={
-                        "platform": r["platform"],
-                        "sandbox_mechanism": r["sandbox_mechanism"],
-                        "supported": sorted(
-                            row["capability"]
-                            for row in r["capabilities"]
-                            if row["supported"]
-                        ),
-                        "allowed_actions": sorted(
-                            row["action"] for row in r["actions"] if row["satisfied"]
-                        ),
-                    },
-                    status="clean",
-                )
-                for r in reports
-            ],
+            diagnostics=diagnostics,
+            evidence=evidence_items,
             data={
                 "hosts": reports,
                 "action_classes": list(hsp.ACTION_CLASSES),

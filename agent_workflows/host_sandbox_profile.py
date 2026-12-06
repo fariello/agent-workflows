@@ -187,8 +187,10 @@ __all__ = [
     "CAP_FRESH_VERIFIER_SESSION",
     "CAP_DENY_TCP_PORT",
     "CAP_EGRESS_FILTERING",
+    "CAP_KIRO_V3_CONTRACT",
     "RUNNER_SAFETY_CAPABILITIES",
     "UNREPRESENTED_SPEC_CAPABILITIES",
+    "HOST_ACTION_CAPABILITY_REQUIREMENTS",
     "probe_runner_safety_capabilities",
     "forced_runner_safety_verdicts",
     "memoized_runner_safety_verdicts",
@@ -259,11 +261,15 @@ class HostSandboxCapabilities:
     supports_fresh_verifier_session: bool = False
     supports_deny_tcp_port: bool = False
     supports_egress_filtering: bool = False
+    supports_kiro_v3_contract: bool = False
 
     platform: str = ""
     # Which rung of the ladder was PROVEN by an executed probe: "landlock" | "bwrap" |
     # "userns" | None. Named so the published guarantee can say what was verified.
     sandbox_mechanism: Optional[str] = None
+    # Observed CLI version and qualification status for registry-gated hosts (e.g. kiro).
+    host_version: Optional[str] = None
+    host_qualification_status: Optional[str] = None
     # Human-readable record of what each probe actually did, for durable snapshotting.
     probe_notes: Dict[str, str] = field(default_factory=dict)
 
@@ -654,6 +660,7 @@ CAP_COMMIT_GATEWAY = "supports_commit_gateway"
 CAP_FRESH_VERIFIER_SESSION = "supports_fresh_verifier_session"
 CAP_DENY_TCP_PORT = "supports_deny_tcp_port"
 CAP_EGRESS_FILTERING = "supports_egress_filtering"
+CAP_KIRO_V3_CONTRACT = "supports_kiro_v3_contract"
 
 RUNNER_SAFETY_CAPABILITIES: Tuple[str, ...] = (
     CAP_COMMIT_GATEWAY,
@@ -1612,9 +1619,80 @@ def _probe_structured_tool_events(host: str) -> Tuple[bool, str]:
         _PROBING_STRUCTURED_TOOL_EVENTS = False
 
 
+def _probe_kiro_v3_contract(
+    plat: str,
+    running_platform: str,
+    *,
+    registry: Any = None,
+    version_runner: Any = None,
+    now: Any = None,
+) -> Tuple[bool, str, Optional[str], str]:
+    """Fail-closed Kiro CLI V3 qualification probe (spec 72zaw-gop28 R-01, R-05).
+
+    Returns `(qualified, note, observed_version, qualification_status)`.
+    Never infers support from installed files, V2 versions (including 2.21.0),
+    or static adapter rows.
+    """
+    from agent_workflows import host_capability_registry as _hcr
+
+    observed_version = _hcr.detect_host_version("kiro", runner=version_runner)
+    if observed_version is None:
+        return (
+            False,
+            "kiro-cli binary not found or version could not be detected (status=unsupported)",
+            None,
+            _hcr.STATUS_UNSUPPORTED,
+        )
+
+    if not _hcr.is_kiro_v3_version(observed_version):
+        return (
+            False,
+            f"observed kiro-cli {observed_version} is below V3 (status=unsupported); "
+            "Kiro CLI 2.x is refused until a V3 CLI passes qualification probes",
+            observed_version,
+            _hcr.STATUS_UNSUPPORTED,
+        )
+
+    if plat != running_platform and registry is None:
+        return (
+            False,
+            f"cannot probe Kiro CLI V3 qualification for {plat!r} from {running_platform!r} "
+            "(status=unverified)",
+            observed_version,
+            _hcr.STATUS_UNVERIFIED,
+        )
+
+    load_note: Optional[str] = None
+    if registry is None:
+        reg, load_note = _hcr.load_kiro_qualification_registry()
+    else:
+        reg = registry
+
+    target_os = "linux" if plat.startswith("linux") else plat
+    verdict = _hcr.is_kiro_v3_qualified(
+        reg,
+        observed_version,
+        os_name=target_os,
+        now=now,
+    )
+    reason_text = "; ".join(verdict.reasons)
+    if load_note and not verdict.qualified:
+        reason_text = f"{load_note}; {reason_text}"
+    return (
+        verdict.qualified,
+        f"{reason_text} (status={verdict.status})",
+        observed_version,
+        verdict.status,
+    )
+
+
 def detect_host_capabilities(
     host: str,
     platform_name: Optional[str] = None,
+    *,
+    kiro_registry: Any = None,
+    kiro_version_runner: Any = None,
+    now: Any = None,
 ) -> HostSandboxCapabilities:
     """The 87xez-fut48 Layer 4 capability snapshot for `host`, fail-closed by default.
 
@@ -1645,6 +1723,19 @@ def detect_host_capabilities(
     plat = (platform_name or sys.platform or "").lower()
     caps = HostSandboxCapabilities(platform=plat)
     running_platform = (sys.platform or "").lower()
+
+    if host.strip().lower() == "kiro":
+        kiro_ok, kiro_note, kiro_ver, kiro_status = _probe_kiro_v3_contract(
+            plat,
+            running_platform,
+            registry=kiro_registry,
+            version_runner=kiro_version_runner,
+            now=now,
+        )
+        caps.supports_kiro_v3_contract = kiro_ok
+        caps.host_version = kiro_ver
+        caps.host_qualification_status = kiro_status
+        caps.probe_notes[CAP_KIRO_V3_CONTRACT] = kiro_note
 
     try:
         # Session resume is platform-independent (reading an argv list, not a kernel sandbox or
@@ -2208,6 +2299,15 @@ ACTION_CAPABILITY_REQUIREMENTS: Dict[str, ActionRequirement] = {
 }
 
 
+# Host-scoped additional capability requirements (spec 72zaw-gop28 R-01).
+# Keeps host-neutral ACTION_CAPABILITY_REQUIREMENTS unchanged for existing hosts
+# (opencode, antigravity, scripted) while refusing unqualified/V2 Kiro execute
+# actions fail-closed with RUN-HOST-CAPABILITY.
+HOST_ACTION_CAPABILITY_REQUIREMENTS: Dict[Tuple[str, str], Tuple[str, ...]] = {
+    ("kiro", ACTION_EXECUTE): (CAP_KIRO_V3_CONTRACT,),
+}
+
+
 class UnknownActionError(ValueError):
     """An unknown action class was named.
 
@@ -2261,8 +2361,15 @@ def check_action_capabilities(
             "Refusing to guess a requirement set: defaulting an unknown action would let a "
             "mutating action inherit the read-only policy."
         )
+    host_extra = HOST_ACTION_CAPABILITY_REQUIREMENTS.get(
+        (host.strip().lower(), action), ()
+    )
+    required_caps: List[str] = list(requirement.required)
+    for extra_cap in host_extra:
+        if extra_cap not in required_caps:
+            required_caps.append(extra_cap)
     missing = tuple(
-        name for name in requirement.required if not getattr(capabilities, name, False)
+        name for name in required_caps if not getattr(capabilities, name, False)
     )
     return ActionCapabilityVerdict(
         host=host,
