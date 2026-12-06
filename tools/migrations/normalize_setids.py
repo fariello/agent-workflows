@@ -315,6 +315,36 @@ def _rewrite_string_paths(
     return basename_re.sub(lambda m: basename_map[m.group(0)], val)
 
 
+def _rewrite_nested_paths(
+    obj: Any,
+    basename_re: re.Pattern[str],
+    basename_map: Mapping[str, str],
+) -> Tuple[Any, bool]:
+    if isinstance(obj, str):
+        upd = basename_re.sub(lambda m: basename_map[m.group(0)], obj)
+        return upd, upd != obj
+    if isinstance(obj, list):
+        changed = False
+        out = []
+        for item in obj:
+            new_item, item_changed = _rewrite_nested_paths(
+                item, basename_re, basename_map
+            )
+            if item_changed:
+                changed = True
+            out.append(new_item)
+        return (out, True) if changed else (obj, False)
+    if isinstance(obj, dict):
+        changed = False
+        for k, v in list(obj.items()):
+            new_v, v_changed = _rewrite_nested_paths(v, basename_re, basename_map)
+            if v_changed:
+                obj[k] = new_v
+                changed = True
+        return obj, changed
+    return obj, False
+
+
 def _rewrite_meta_event(
     ev: Dict[str, Any],
     set_map: Mapping[str, str],
@@ -358,34 +388,13 @@ def _rewrite_meta_event(
                 changed = True
 
         if basename_re is not None:
-            for lkey in ("scope_paths", "evidence", "carrier_evidence"):
-                lval = fields.get(lkey)
-                if isinstance(lval, str):
-                    upd = _rewrite_string_paths(lval, basename_re, basename_map)
-                    if upd != lval:
-                        fields[lkey] = upd
-                        changed = True
-                elif isinstance(lval, list):
-                    new_list = [
-                        _rewrite_string_paths(x, basename_re, basename_map)
-                        if isinstance(x, str)
-                        else x
-                        for x in lval
-                    ]
-                    if new_list != lval:
-                        fields[lkey] = new_list
-                        changed = True
-
-            oos = fields.get("out_of_scope_paths")
-            if isinstance(oos, list):
-                for entry in oos:
-                    if isinstance(entry, dict) and isinstance(entry.get("path"), str):
-                        upd = _rewrite_string_paths(
-                            entry["path"], basename_re, basename_map
-                        )
-                        if upd != entry["path"]:
-                            entry["path"] = upd
-                            changed = True
+            for k, v in list(fields.items()):
+                if k in ("id", "type", "status", "set"):
+                    continue
+                new_v, v_changed = _rewrite_nested_paths(v, basename_re, basename_map)
+                if v_changed:
+                    fields[k] = new_v
+                    changed = True
 
     return changed
 

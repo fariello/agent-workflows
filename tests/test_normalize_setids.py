@@ -123,6 +123,7 @@ def _init_v2_repo(tmp_path: Path) -> Path:
                     "priority": "medium",
                     "work_kind": "bug",
                     "graduated_to": ["ab12cd"],
+                    "close_evidence": f".aw/records/{plan_rel}",
                 },
             }
         )
@@ -227,6 +228,12 @@ def test_normalize_setids_then_convert_id10_clean_end_to_end(tmp_path: Path) -> 
         assert len(sid) <= 14
         if aid_old == "ef34gh":
             assert ev0["fields"]["graduated_to"] == [new_auth_set]
+            expected_plan_name = (
+                f"20261101-{new_auth_set}-01-{id_map['ab12cd']}-auth-timeout-fix.ipd.md"
+            )
+            assert ev0["fields"]["close_evidence"] == (
+                f".aw/records/plans/executed/{expected_plan_name}"
+            )
 
     # Verify aw index rebuild and aw check meta pass with zero drift.
     idx = subprocess.run(
