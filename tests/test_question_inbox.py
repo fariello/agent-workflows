@@ -232,15 +232,18 @@ def test_question_schema_roundtrip_and_hash(tmp_path: Path) -> None:
     # Verify sha256 artifact hash matches main checkout at park time
     expected_hash = hashlib.sha256(plan.read_bytes()).hexdigest()
     raw_data = json.loads(q_path.read_text(encoding="utf-8"))
-    assert raw_data["schema"] == "aw.question/v1"
+    assert raw_data["schema"] == "aw.question/v2"
+    assert question_schema.validate_question_v2(raw_data, scope="run").ok is True
+    assert raw_data["qid"] == "01-inb001-a1-q-cache-backend"
     assert raw_data["question_id"] == "01-inb001-a1-q-cache-backend"
     assert raw_data["run_id"] == "run-20261017T220000Z-000001"
+    assert raw_data["artifact_id"] == "inb001"
     assert raw_data["artifact_id6"] == "inb001"
     assert raw_data["artifact_path"] == str(plan.relative_to(repo).as_posix())
     assert raw_data["artifact_hash"] == expected_hash
-    assert raw_data["gates_verdict"] is True
-    assert raw_data["text"] == "Which cache backend should we use?"
-    assert raw_data["options"] == ["Redis", "Memcached"]
+    assert raw_data["blocking"] is True
+    assert raw_data["subject_and_purpose"] == "Which cache backend should we use?"
+    assert question_schema.option_labels(raw_data) == ["Redis", "Memcached"]
     assert raw_data["allow_free_text"] is True
     assert raw_data["evidence"] == ["plan.ipd.md", "settings.py"]
     assert raw_data["action"] == "execute"
@@ -256,7 +259,7 @@ def test_question_schema_roundtrip_and_hash(tmp_path: Path) -> None:
     # Single item read
     single_q = question_inbox.read_question(run_dir, "01-inb001-a1-q-cache-backend")
     assert single_q is not None
-    assert single_q["text"] == "Which cache backend should we use?"
+    assert single_q["subject_and_purpose"] == "Which cache backend should we use?"
 
 
 def test_question_no_overwrite_and_qid_validation(tmp_path: Path) -> None:
@@ -294,7 +297,7 @@ def test_question_no_overwrite_and_qid_validation(tmp_path: Path) -> None:
 
     # Content unchanged
     assert (
-        question_inbox.read_question(run_dir, "02-inb002-a1-q1")["text"]
+        question_inbox.read_question(run_dir, "02-inb002-a1-q1")["subject_and_purpose"]
         == "Initial question"
     )
 
@@ -875,8 +878,12 @@ def test_park_wiring_in_scripted_run(tmp_path: Path) -> None:
     q_file = run_dir / "questions" / f"{qid}.json"
     assert q_file.is_file()
     q_data = json.loads(q_file.read_text(encoding="utf-8"))
+    assert q_data["schema"] == "aw.question/v2"
     assert q_data["status"] == "open"
-    assert q_data["text"] == "Which database engine should be used for user records?"
+    assert (
+        q_data["subject_and_purpose"]
+        == "Which database engine should be used for user records?"
+    )
 
     # open-questions.md exists and contains the heading
     proj_file = run_dir / set_records.OPEN_QUESTIONS_FILE
@@ -1324,3 +1331,337 @@ def test_question_inbox_v2_reexports_and_fingerprint_parity() -> None:
         spy.assert_called_once_with(
             v2["subject_and_purpose"], ["Keep strict", "Allow partial"]
         )
+
+
+def test_write_question_v2_roundtrip_legacy_normalization_and_refusal(
+    tmp_path: Path,
+) -> None:
+    """V-02: write_question stores valid v2 payloads, normalizes legacy v1, and refuses invalid v2 before creating any file."""
+    repo = _create_test_repo(tmp_path)
+    plan = _create_plan_file(repo, "inb020", setid="qinb", order=1)
+    run_dir = repo / ".aw" / "records" / "runs" / "run-v2-inbox"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    item: dict[str, Any] = {
+        "position": 1,
+        "id6": "inb020",
+        "set": "qinb",
+        "action": "execute",
+        "configured_file": str(plan),
+        "repo": str(repo),
+        "run_id": "run-v2-inbox",
+    }
+
+    # 1. Malformed v2 payload raises ValueError BEFORE creating any file in questions/
+    bad_v2 = {
+        "schema": "aw.question/v2",
+        "qid": "q-bad",
+        "artifact_id": "inb020",
+        "set_id": "qinb",
+        "question_kind": "choice",
+        "subject_and_purpose": "Pick storage engine.",
+        "evidence": ["storage.py"],
+        "options": [
+            {"label": "SQLite", "description": "Embedded file database."},
+            {"label": "Postgres", "description": "Server database."},
+        ],
+        "recommendation": {
+            "option": 1,
+            "reason": "Zero external daemon.",
+            "strength": "bogus-strength",
+        },
+        "blocking": True,
+    }
+    with pytest.raises(ValueError, match="recommendation.strength"):
+        question_inbox.write_question(run_dir, item, bad_v2, attempt=1, repo=repo)
+    q_dir = run_dir / "questions"
+    assert not q_dir.exists() or list(q_dir.iterdir()) == []
+
+    # 2. Valid native v2 worker payload (using qid) writes aw.question/v2 passing scope="run"
+    good_v2 = dict(
+        bad_v2,
+        qid="q-storage",
+        recommendation={
+            "option": 1,
+            "reason": "Zero external daemon.",
+            "strength": "strong",
+        },
+        uncertainty="Write concurrency under 20 workers is unmeasured.",
+    )
+    q_path = question_inbox.write_question(run_dir, item, good_v2, attempt=1, repo=repo)
+    assert q_path.name == "01-inb020-a1-q-storage.json"
+    stored = json.loads(q_path.read_text(encoding="utf-8"))
+    assert stored["schema"] == "aw.question/v2"
+    assert stored["qid"] == "01-inb020-a1-q-storage"
+    assert stored["question_id"] == "01-inb020-a1-q-storage"
+    assert stored["artifact_id"] == "inb020"
+    assert stored["artifact_id6"] == "inb020"
+    assert stored["set_id"] == "qinb"
+    verdict = question_schema.validate_question_v2(stored, scope="run")
+    assert verdict.ok is True, verdict.violations
+
+    # 3. Legacy v1 caller dict normalizes cleanly into aw.question/v2 on disk
+    v1_path = question_inbox.write_question(
+        run_dir,
+        item,
+        {
+            "question_id": "q-legacy",
+            "text": "Keep legacy fallback?",
+            "options": ["Yes", "No"],
+            "gates_verdict": False,
+        },
+        attempt=1,
+        repo=repo,
+    )
+    stored_v1 = json.loads(v1_path.read_text(encoding="utf-8"))
+    assert stored_v1["schema"] == "aw.question/v2"
+    assert stored_v1["blocking"] is False
+    assert stored_v1["subject_and_purpose"] == "Keep legacy fallback?"
+    assert question_schema.validate_question_v2(stored_v1, scope="run").ok is True
+
+
+def test_read_question_v2_write_answer_and_projection_on_v2(tmp_path: Path) -> None:
+    """V-02: read_question_v2 handles hand-written v1 files; write_answer records v2 label (rejects bool); write_projection renders v2."""
+    repo = _create_test_repo(tmp_path)
+    plan = _create_plan_file(repo, "inb021", setid="qinb", order=1)
+    run_dir = repo / ".aw" / "records" / "runs" / "run-v2-read-ans"
+    (run_dir / "questions").mkdir(parents=True, exist_ok=True)
+
+    # Hand-written legacy v1 file in an old run directory
+    v1_file_data = {
+        "schema": "aw.question/v1",
+        "question_id": "01-inb021-a1-q-old",
+        "run_id": "run-v2-read-ans",
+        "artifact_id6": "inb021",
+        "artifact_path": plan.relative_to(repo).as_posix(),
+        "artifact_hash": hashlib.sha256(plan.read_bytes()).hexdigest(),
+        "fingerprint": question_inbox.question_fingerprint(
+            "Old v1 question?", ["Alpha", "Beta"]
+        ),
+        "gates_verdict": False,
+        "text": "Old v1 question?",
+        "options": ["Alpha", "Beta"],
+        "option_details": ["First choice.", "Second choice."],
+        "allow_free_text": True,
+        "evidence": ["old_spec.md"],
+        "action": "execute",
+        "created_at": "2026-10-17T00:00:00+00:00",
+        "status": "open",
+        "position": 1,
+    }
+    (run_dir / "questions" / "01-inb021-a1-q-old.json").write_text(
+        json.dumps(v1_file_data), encoding="utf-8"
+    )
+    raw_v1 = question_inbox.read_question(run_dir, "01-inb021-a1-q-old")
+    assert raw_v1 is not None and raw_v1["schema"] == "aw.question/v1"
+    v2_from_v1 = question_inbox.read_question_v2(raw_v1)
+    assert v2_from_v1["schema"] == "aw.question/v2"
+    assert v2_from_v1["subject_and_purpose"] == "Old v1 question?"
+    assert v2_from_v1["blocking"] is False
+    assert v2_from_v1["question_id"] == "01-inb021-a1-q-old"
+    assert v2_from_v1["artifact_id6"] == "inb021"
+    assert v2_from_v1["position"] == 1
+    assert v2_from_v1["options"] == [
+        {"label": "Alpha", "description": "First choice."},
+        {"label": "Beta", "description": "Second choice."},
+    ]
+
+    # Native v2 file written directly (even without legacy text/artifact_id6)
+    v2_qid = "01-inb021-a1-q-new"
+    v2_record = {
+        "schema": "aw.question/v2",
+        "qid": v2_qid,
+        "question_id": v2_qid,
+        "run_id": "run-v2-read-ans",
+        "artifact_id": "inb021",
+        "set_id": "qinb",
+        "question_kind": "choice",
+        "subject_and_purpose": "Choose caching tier for v2 inbox.",
+        "evidence": ["cache.py"],
+        "options": [
+            {"label": "Redis", "description": "Shared memory store."},
+            {"label": "SQLite", "description": "Local disk store."},
+        ],
+        "recommendation": {
+            "option": 1,
+            "reason": "Supports multi-process sharing.",
+            "strength": "medium",
+        },
+        "uncertainty": None,
+        "blocking": True,
+        "allow_free_text": True,
+        "artifact_path": plan.relative_to(repo).as_posix(),
+        "artifact_hash": hashlib.sha256(plan.read_bytes()).hexdigest(),
+        "action": "execute",
+        "created_at": "2026-12-06T00:00:00+00:00",
+        "status": "open",
+    }
+    (run_dir / "questions" / f"{v2_qid}.json").write_text(
+        json.dumps(v2_record), encoding="utf-8"
+    )
+    assert question_inbox.read_question_v2(v2_record) == v2_record
+
+    # write_projection renders v2 subject_and_purpose and artifact_id
+    proj = question_inbox.write_projection(run_dir)
+    assert proj is not None
+    proj_text = proj.read_text(encoding="utf-8")
+    assert f"## {v2_qid}" in proj_text
+    assert "Choose caching tier for v2 inbox." in proj_text
+    assert "inb021" in proj_text
+
+    # write_answer rejects bool choice
+    bool_res = question_inbox.write_answer(
+        run_dir,
+        v2_qid,
+        choice=True,
+        channel="cli",
+        sender="tester",
+        actor="human",
+    )
+    assert bool_res.status == "rejected"
+
+    # write_answer(choice=0) records clean option label string, never a dict repr
+    ok_res = question_inbox.write_answer(
+        run_dir,
+        v2_qid,
+        choice=0,
+        channel="cli",
+        sender="tester",
+        actor="human",
+    )
+    assert ok_res.status == "recorded"
+    assert ok_res.answer is not None
+    assert ok_res.answer["answer"] == "Redis"
+    assert "{" not in ok_res.answer["answer"]
+    assert ok_res.answer["applied_to"] == [
+        {"question_id": v2_qid, "artifact_id6": "inb021"}
+    ]
+
+
+def test_group_questions_mixed_v1_v2_collapse_and_attributes(tmp_path: Path) -> None:
+    """V-03: Mixed v1 and v2 files for the same question collapse into one QuestionGroup with v2 and clean legacy attributes."""
+    repo = _create_test_repo(tmp_path)
+    p1 = _create_plan_file(repo, "mix001", setid="runneroq", order=1)
+    p2 = _create_plan_file(repo, "mix002", setid="runneroq", order=2)
+    run_dir = repo / ".aw" / "records" / "runs" / "run-mixed-v1-v2"
+    (run_dir / "questions").mkdir(parents=True, exist_ok=True)
+
+    q_text = "Which cache backend should the worker use?"
+    v1_file = {
+        "schema": "aw.question/v1",
+        "question_id": "01-mix001-a1-q-cache",
+        "run_id": "run-mixed-v1-v2",
+        "artifact_id6": "mix001",
+        "artifact_path": p1.relative_to(repo).as_posix(),
+        "artifact_hash": hashlib.sha256(p1.read_bytes()).hexdigest(),
+        "gates_verdict": False,
+        "text": q_text,
+        "options": ["Redis", "Memcached"],
+        "option_details": ["Persistent store.", "In-memory only."],
+        "allow_free_text": True,
+        "evidence": ["v1_evidence.md"],
+        "action": "execute",
+        "created_at": "2026-10-17T00:00:00+00:00",
+        "status": "open",
+    }
+    (run_dir / "questions" / "01-mix001-a1-q-cache.json").write_text(
+        json.dumps(v1_file), encoding="utf-8"
+    )
+
+    v2_item = {
+        "position": 2,
+        "id6": "mix002",
+        "set": "runneroq",
+        "action": "execute",
+        "configured_file": str(p2),
+        "repo": str(repo),
+        "run_id": "run-mixed-v1-v2",
+    }
+    v2_payload = {
+        "schema": "aw.question/v2",
+        "qid": "q-cache",
+        "artifact_id": "mix002",
+        "set_id": "runneroq",
+        "question_kind": "choice",
+        "subject_and_purpose": q_text,
+        "evidence": ["v2_evidence.md"],
+        "options": [
+            {"label": "Redis", "description": "Supports persistence and snapshots."},
+            {"label": "Memcached", "description": "Volatile LRU cache only."},
+        ],
+        "recommendation": {
+            "option": 1,
+            "reason": "Supports persistence across restarts.",
+            "strength": "strong",
+        },
+        "uncertainty": "Memory footprint on large runs is unmeasured.",
+        "blocking": True,
+        "allow_free_text": True,
+    }
+    question_inbox.write_question(run_dir, v2_item, v2_payload, attempt=1, repo=repo)
+
+    groups = question_inbox.group_open_questions(run_dir, None)
+    assert len(groups) == 1
+    grp = groups[0]
+    assert len(grp.members) == 2
+    assert grp.subject_and_purpose == q_text
+    assert grp.text == q_text
+    assert grp.options == ["Redis", "Memcached"]
+    assert grp.options_v2 == v2_payload["options"]
+    assert grp.option_details == [
+        "Supports persistence and snapshots.",
+        "Volatile LRU cache only.",
+    ]
+    assert grp.recommendation_obj == v2_payload["recommendation"]
+    assert grp.recommendation == "Redis: Supports persistence across restarts."
+    assert "{" not in grp.recommendation
+    assert grp.recommendation_strength == "strong"
+    assert grp.uncertainty == "Memory footprint on large runs is unmeasured."
+    assert grp.set_id == "runneroq"
+    assert grp.schema == "aw.question/v2"
+    assert sorted(grp.evidence) == ["v1_evidence.md", "v2_evidence.md"]
+
+    by_qid = {m.question_id: m for m in grp.members}
+    assert by_qid["01-mix001-a1-q-cache"].blocking is False
+    assert by_qid["02-mix002-a1-q-cache"].blocking is True
+
+    # Pure v1 record with gates_verdict=False preserves schema=v1 and m.blocking=False
+    v1_only_groups = question_inbox.group_questions([v1_file])
+    assert len(v1_only_groups) == 1
+    assert v1_only_groups[0].schema == "aw.question/v1"
+    assert v1_only_groups[0].members[0].blocking is False
+    assert v1_only_groups[0].blocking is False
+
+    # Pure v2 free_text record has options=None and clean absence reason
+    ft_groups = question_inbox.group_questions(
+        [
+            {
+                "schema": "aw.question/v2",
+                "qid": "01-mix002-a1-q-ft",
+                "question_id": "01-mix002-a1-q-ft",
+                "artifact_id": "mix002",
+                "set_id": "runneroq",
+                "question_kind": "free_text",
+                "subject_and_purpose": "Provide release note headline.",
+                "evidence": ["CHANGELOG.md"],
+                "options": [],
+                "recommendation": None,
+                "recommendation_strength": "none",
+                "recommendation_absence_reason": "Editorial preference belongs to maintainer.",
+                "uncertainty": None,
+                "blocking": True,
+                "allow_free_text": True,
+            }
+        ]
+    )
+    assert len(ft_groups) == 1
+    ft_grp = ft_groups[0]
+    assert ft_grp.question_kind == "free_text"
+    assert ft_grp.options is None
+    assert ft_grp.options_v2 == []
+    assert ft_grp.recommendation_obj is None
+    assert ft_grp.recommendation == "Editorial preference belongs to maintainer."
+    assert (
+        ft_grp.recommendation_absence_reason
+        == "Editorial preference belongs to maintainer."
+    )
+    assert ft_grp.recommendation_strength == "none"

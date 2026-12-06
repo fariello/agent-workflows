@@ -954,3 +954,42 @@ def test_pinned_child_env_and_conformance_harness_strip_zellij_vars(
     assert rec["cmd"] == "reset-title"
     assert rec["environment"] == "terminal"
     assert rec["changed"] is False
+
+
+def test_v2_blocking_actionable_and_nonblocking_ignored() -> None:
+    """V-04: _item_has_actionable_unresolved_question treats v2 blocking=True as actionable and blocking=False as non-actionable."""
+    v2_blocking_item = {
+        "id6": "41vow-paz55",
+        "status": "partial",
+        "questions": [
+            {
+                "schema": "aw.question/v2",
+                "qid": "q1",
+                "artifact_id": "41vow-paz55",
+                "subject_and_purpose": "Blocking v2 question.",
+                "blocking": True,
+            }
+        ],
+    }
+    v2_nonblocking_item = {
+        "id6": "41vow-paz55",
+        "status": "partial",
+        "questions": [
+            {
+                "schema": "aw.question/v2",
+                "qid": "q2",
+                "artifact_id": "41vow-paz55",
+                "subject_and_purpose": "Non-blocking v2 question.",
+                "blocking": False,
+            }
+        ],
+    }
+    assert tab_status._item_has_actionable_unresolved_question(v2_blocking_item) is True
+    assert tab_status.queue_has_pending_question({"queue": [v2_blocking_item]}) is True
+    assert (
+        tab_status._item_has_actionable_unresolved_question(v2_nonblocking_item)
+        is False
+    )
+    assert (
+        tab_status.queue_has_pending_question({"queue": [v2_nonblocking_item]}) is False
+    )

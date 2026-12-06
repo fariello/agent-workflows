@@ -801,7 +801,7 @@ def test_receiver_start_of_run_drain(
             question={
                 "question_id": qid_drain,
                 "text": "Drain test?",
-                "options": ["Proceed"],
+                "options": ["Proceed", "Abort"],
             },
             attempt=1,
             repo=tmp_path,
@@ -1154,3 +1154,69 @@ def test_end_to_end_scripted_run(
         final_item = final_state["queue"][0]
         assert final_item["status"] == "executed"
         assert turn_count == 2
+
+
+def test_build_outbound_batch_raw_v2_question_dicts(tmp_path: Path) -> None:
+    """V-04: notify.core.build_outbound_batch handles raw aw.question/v2 dicts (choice and free_text)."""
+    v2_choice = {
+        "schema": "aw.question/v2",
+        "qid": "01-ntf001-a1-q-cache",
+        "artifact_id": "ntf001",
+        "set_id": "runneroq",
+        "question_kind": "choice",
+        "subject_and_purpose": "Choose cache backend for notifications.",
+        "evidence": ["notify/core.py"],
+        "options": [
+            {"label": "Redis", "description": "Shared memory store."},
+            {"label": "SQLite", "description": "Local embedded file."},
+        ],
+        "recommendation": {
+            "option": 1,
+            "reason": "Shared across workers.",
+            "strength": "strong",
+        },
+        "uncertainty": None,
+        "blocking": True,
+        "allow_free_text": True,
+    }
+    v2_free_text = {
+        "schema": "aw.question/v2",
+        "qid": "02-ntf002-a1-q-note",
+        "artifact_id": "ntf002",
+        "set_id": "runneroq",
+        "question_kind": "free_text",
+        "subject_and_purpose": "Provide operator summary note.",
+        "evidence": ["README.md"],
+        "options": [],
+        "recommendation": None,
+        "recommendation_strength": "none",
+        "recommendation_absence_reason": "Operator wording choice.",
+        "uncertainty": None,
+        "blocking": True,
+        "allow_free_text": True,
+    }
+
+    batch = notify_core.build_batch(
+        "run-v2-notify",
+        [v2_choice, v2_free_text],
+        mode="full",
+        caps=notify_core.Caps(max_text=4096),
+        repo=tmp_path,
+    )
+    assert batch.question_count == 2
+    assert len(batch.questions) == 2
+
+    q_choice = batch.questions[0]
+    assert q_choice.question_id == "01-ntf001-a1-q-cache"
+    assert q_choice.text == "Choose cache backend for notifications."
+    assert q_choice.options == ["Redis", "SQLite"]
+    assert (
+        q_choice.answer_command == "aw runs answer run-v2-notify 01-ntf001-a1-q-cache"
+    )
+
+    q_ft = batch.questions[1]
+    assert q_ft.question_id == "02-ntf002-a1-q-note"
+    assert q_ft.text == "Provide operator summary note."
+    assert q_ft.options is None
+    assert "Choose cache backend for notifications." in batch.message
+    assert "Provide operator summary note." in batch.message

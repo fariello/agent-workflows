@@ -180,7 +180,7 @@ def test_dispatch_checkpoint_rings_once_per_new_open_question_without_external_c
         question_inbox.write_question(
             run_dir,
             {"id6": "abc123", "plan": str(plan_path.relative_to(repo))},
-            {"question_id": oq_id, "question": text, "blocking": True},
+            {"question_id": oq_id, "text": text, "blocking": True},
             attempt=1,
             repo=repo,
         )
