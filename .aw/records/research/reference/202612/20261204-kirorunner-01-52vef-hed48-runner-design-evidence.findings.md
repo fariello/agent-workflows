@@ -1,6 +1,6 @@
 ---
 id: 52vef-hed48
-status: todo
+status: reference
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/52vef-hed48.jsonl; use `aw show 52vef-hed48`; agents read .aw/AGENT_QUICKSTART.md -->
 # Kiro CLI V3 runner design evidence
