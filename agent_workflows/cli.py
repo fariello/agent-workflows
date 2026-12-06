@@ -7400,7 +7400,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     )
     p_ocp_add.add_argument(
         "--model",
-        help="Exact provider/model identifier (required for the noninteractive form).",
+        help="Exact provider/model identifier (required when not using the interactive wizard).",
     )
     p_ocp_add.add_argument(
         "--variant",
@@ -7430,9 +7430,14 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Overwrite an existing profile of this name (required; there is no silent overwrite).",
     )
     p_ocp_add.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and preview what would be stored without writing the profile store.",
+    )
+    p_ocp_add.add_argument(
         "--yes",
         action="store_true",
-        help="Confirm the noninteractive form (required without a TTY; never sets a default).",
+        help="Compatibility flag (no longer required; explicit profile add writes directly unless --dry-run is passed).",
     )
     p_ocp_add.add_argument(
         "--set-default",
@@ -7487,9 +7492,14 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Point the runner default at this profile instead of clearing it.",
     )
     p_ocp_remove.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and preview the removal without writing the profile store.",
+    )
+    p_ocp_remove.add_argument(
         "--yes",
         action="store_true",
-        help="Required without a TTY to confirm the removal.",
+        help="Compatibility flag (no longer required; profile remove writes directly unless --dry-run is passed).",
     )
 
     p_ocp_default = oc_profile_sub.add_parser(
@@ -7677,9 +7687,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_agyp_add = agy_profile_sub.add_parser(
         "add",
         parents=[common],
-        help="Create an Antigravity profile (noninteractive only: NAME --model <provider/model> --yes).",
+        help="Create an Antigravity profile (NAME --model <model>).",
         description=(
-            "Create a named Antigravity profile. Noninteractive only: supply NAME, --model and --yes. "
+            "Create a named Antigravity profile by supplying NAME and --model (pass --dry-run to preview). "
             "Optionally configure --validate or --no-validate. An existing name is never silently "
             "overwritten; pass --replace to overwrite it. Note that Antigravity profiles do not "
             "support variant or agent."
@@ -7714,9 +7724,14 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Overwrite an existing profile of this name (required; there is no silent overwrite).",
     )
     p_agyp_add.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and preview what would be stored without writing the profile store.",
+    )
+    p_agyp_add.add_argument(
         "--yes",
         action="store_true",
-        help="Confirm noninteractive creation (required).",
+        help="Compatibility flag (no longer required; explicit profile add writes directly unless --dry-run is passed).",
     )
     p_agyp_add.add_argument(
         "--set-default",
@@ -7767,9 +7782,14 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Point the runner default at this profile instead of clearing it.",
     )
     p_agyp_remove.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and preview the removal without writing the profile store.",
+    )
+    p_agyp_remove.add_argument(
         "--yes",
         action="store_true",
-        help="Required without a TTY to confirm the removal.",
+        help="Compatibility flag (no longer required; profile remove writes directly unless --dry-run is passed).",
     )
 
     p_agyp_default = agy_profile_sub.add_parser(
@@ -7956,9 +7976,14 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Overwrite an existing profile of this name (required; there is no silent overwrite).",
     )
     p_kirop_add.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and preview what would be stored without writing the profile store.",
+    )
+    p_kirop_add.add_argument(
         "--yes",
         action="store_true",
-        help="Confirm noninteractive creation (required).",
+        help="Compatibility flag (no longer required; explicit profile add writes directly unless --dry-run is passed).",
     )
     p_kirop_add.add_argument(
         "--set-default",
@@ -8009,9 +8034,14 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Point the runner default at this profile instead of clearing it.",
     )
     p_kirop_remove.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and preview the removal without writing the profile store.",
+    )
+    p_kirop_remove.add_argument(
         "--yes",
         action="store_true",
-        help="Required without a TTY to confirm the removal.",
+        help="Compatibility flag (no longer required; profile remove writes directly unless --dry-run is passed).",
     )
 
     p_kirop_default = kiro_profile_sub.add_parser(
@@ -8108,7 +8138,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     )
     p_prof_add.add_argument(
         "--model",
-        help="Exact model identifier (required for the noninteractive form).",
+        help="Exact model identifier (required when not using the interactive wizard).",
     )
     p_prof_add.add_argument(
         "--variant",
@@ -8143,9 +8173,14 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Overwrite an existing profile of this name (required; there is no silent overwrite).",
     )
     p_prof_add.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and preview what would be stored without writing the profile store.",
+    )
+    p_prof_add.add_argument(
         "--yes",
         action="store_true",
-        help="Confirm the noninteractive form (required without a TTY; never sets a default).",
+        help="Compatibility flag (no longer required; explicit profile add writes directly unless --dry-run is passed).",
     )
     p_prof_add.add_argument(
         "--set-default",
@@ -8175,9 +8210,14 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Repoint any per-runner default or state binding to this profile.",
     )
     p_prof_remove.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and preview the removal without writing the profile store.",
+    )
+    p_prof_remove.add_argument(
         "--yes",
         action="store_true",
-        help="Required without a TTY to confirm the removal.",
+        help="Compatibility flag (no longer required; profile remove writes directly unless --dry-run is passed).",
     )
 
     p_prof_default = profile_sub.add_parser(
@@ -25148,13 +25188,13 @@ def _run_oc_profile(args, verb: str) -> int:
 
 
 def _oc_profile_add(args) -> int:
-    """`aw [oc|agy] profile add [NAME]`: wizard on TTY (oc only), or complete noninteractive definition.
+    """`aw [oc|agy|kiro] profile add [NAME]`: direct flag-driven save (with --dry-run preview) or TTY wizard.
 
-    THE TWO FORMS ARE DELIBERATELY DISJOINT. Interactive means a TTY and no `--model`; the wizard
-    prompts for whatever is missing, including the name. Noninteractive requires `--model` AND
-    `--yes`, because a script that half-specifies a launch profile should fail loudly rather than
-    have a model chosen for it. Without a TTY an incomplete invocation refuses (exit 2) and writes
-    nothing: it does not fall back to a guess, and it does not block on a prompt no one can answer.
+    Passing `--model` never forces an interactive session to become non-interactive: on a TTY,
+    supplying `--model` without `NAME` prompts only for the missing name, while supplying both
+    `NAME` and `--model` writes directly without requiring a redundant `--yes` confirmation
+    (use `--dry-run` to preview without writing). Existing profiles are never silently
+    overwritten; `--replace` is still required to overwrite an existing name.
     """
 
     from agent_workflows import runner_profile_wizard as wiz
@@ -25182,51 +25222,50 @@ def _oc_profile_add(args) -> int:
     oc_agent = getattr(args, "kiro_agent", None) or getattr(args, "oc_agent", None)
     validate = getattr(args, "validate", None)
     replace = bool(getattr(args, "replace", False))
-    assume_yes = bool(getattr(args, "yes", False))
+    dry_run = bool(getattr(args, "dry_run", False))
     set_default = bool(getattr(args, "set_default", False))
-    interactive = _term_mod.is_interactive()
+    is_machine = bool(getattr(args, "agent", False) or getattr(args, "json", False))
+    interactive = _term_mod.is_interactive() and not is_machine
 
     if model is None:
-        # ---- interactive form ---------------------------------------------------------------
+        if dry_run:
+            return _oc_profile_error(
+                args,
+                "add",
+                "--dry-run requires NAME and --model. Nothing was written.",
+            )
         if target_runner != "oc":
             return _oc_profile_error(
                 args,
                 "add",
-                f"aw {target_runner} profile add is noninteractive only: "
-                "supply NAME --model <provider/model> --yes. Nothing was written.",
+                f"aw {target_runner} profile add requires NAME and --model <model>. "
+                "Nothing was written.",
             )
         if not interactive:
             return _oc_profile_error(
                 args,
                 "add",
-                "no TTY and no --model: the noninteractive form needs at least "
-                "'--model <provider/model> --yes'. Nothing was written.",
-            )
-        if assume_yes:
-            return _oc_profile_error(
-                args,
-                "add",
-                "--yes needs the complete noninteractive form (--model <provider/model>); "
-                "it cannot pre-confirm answers the wizard has not asked yet.",
+                "no TTY and no --model: supply NAME and --model <provider/model>. "
+                "Nothing was written.",
             )
         io = wiz.WizardIO(ask=input, emit=lambda line: print(line), save=rp.save)
         result = wiz.run_wizard(io, name, replace=replace)
         return 0 if result.saved else 1
 
-    # ---- noninteractive form ----------------------------------------------------------------
-    if not name:
-        return _oc_profile_error(
-            args, "add", "a profile NAME is required with --model."
-        )
-    if not assume_yes:
-        return _oc_profile_error(
-            args,
-            "add",
-            "--yes is required for the noninteractive form (it is the confirmation the wizard "
-            "would otherwise ask for). Nothing was written.",
-        )
-
     cfg = rp.load()
+    if not name:
+        if interactive:
+            io = wiz.WizardIO(ask=input, emit=lambda line: print(line), save=rp.save)
+            try:
+                name = wiz.ask_profile_name(io, cfg, replace=replace)
+            except wiz.WizardCancelled as exc:
+                print(f"Cancelled: {exc}. Nothing was written.")
+                return 1
+        else:
+            return _oc_profile_error(
+                args, "add", "a profile NAME is required with --model."
+            )
+
     profile = rp.parse_profile(
         name,
         {
@@ -25243,6 +25282,33 @@ def _oc_profile_add(args) -> int:
     new_cfg = rp.add_profile(cfg, name, profile, replace=replace)
     if set_default:
         new_cfg = rp.set_default_profile(new_cfg, name)
+
+    if dry_run:
+        store_display = _oc_profile_store_display(rp.store_path())
+        data = {
+            "profile": dict(wiz.profile_dict(name, profile)),
+            "store": store_display,
+            "default_profile": new_cfg.default_profile_for(target_runner),
+            "replaced": bool(cfg.profiles.get(name)),
+            "dry_run": True,
+        }
+        summary = f"would save profile {name!r} ({profile.model})"
+        if set_default:
+            summary += f"; would set as default {host_display} profile"
+        result = _oc_profile_result(
+            "add", "preview", 0, summary, data, runner=profile_runner
+        )
+        rc = _oc_profile_out(args, result)
+        if rc != -1:
+            return rc
+        for line in wiz.preview_lines(name, profile):
+            print(line)
+        print()
+        if set_default:
+            print(f"Would set {name!r} as the default {host_display} profile.")
+        print("Dry run: nothing was written.")
+        return 0
+
     # ONE atomic write for the profile AND any accepted default (E-04).
     path = rp.save(new_cfg)
 
@@ -25251,6 +25317,7 @@ def _oc_profile_add(args) -> int:
         "store": _oc_profile_store_display(path),
         "default_profile": new_cfg.default_profile_for(target_runner),
         "replaced": bool(cfg.profiles.get(name)),
+        "dry_run": False,
     }
     summary = f"saved profile {name!r} ({profile.model})"
     if set_default:
@@ -25329,17 +25396,17 @@ def _oc_profile_list(args) -> int:
         from agent_workflows.result_types import NextAction
 
         if runner is None:
-            next_cmd = "aw profile add gem --host oc --model <provider/model> --yes"
+            next_cmd = "aw profile add gem --host oc --model <provider/model>"
             next_desc = "create a launch profile"
         elif runner == "oc":
             next_cmd = "aw oc profile add gem"
             next_desc = "create one with the model selector"
         elif runner == "kiro":
-            next_cmd = "aw kiro profile add fast --model claude-sonnet-4 --yes"
-            next_desc = "create one with --model/--yes"
+            next_cmd = "aw kiro profile add fast --model claude-sonnet-4"
+            next_desc = "create one with --model"
         else:
-            next_cmd = "aw agy profile add quiet"
-            next_desc = "create one with --model/--yes"
+            next_cmd = "aw agy profile add quiet --model <model>"
+            next_desc = "create one with --model"
         term.empty_result(
             summary="no runner profiles configured",
             next_action=NextAction(command=next_cmd, description=next_desc),
@@ -25463,11 +25530,12 @@ def _oc_profile_show(args) -> int:
 
 
 def _oc_profile_remove(args) -> int:
-    """`aw [oc|agy] profile remove NAME`: removing a REFERENCED default or state requires an explicit decision.
+    """`aw [oc|agy|kiro] profile remove NAME`: removing a REFERENCED default or state requires an explicit decision.
 
     `runner_profiles.remove_profile` owns that rule and raises when the caller has not decided, so
     this verb only surfaces the choice; it never picks one. Silently dropping the reference would
-    leave the user's unqualified runs quietly on the host default model.
+    leave the user's unqualified runs quietly on the host default model. Explicit removal executes
+    directly without requiring a redundant `--yes` confirmation (pass `--dry-run` to preview).
     """
 
     from agent_workflows import runner_profiles as rp
@@ -25477,29 +25545,13 @@ def _oc_profile_remove(args) -> int:
     name = args.name
     clear_default = bool(getattr(args, "clear_default", False))
     replacement = getattr(args, "replacement", None)
-    assume_yes = bool(getattr(args, "yes", False))
-    interactive = _term_mod.is_interactive()
-
-    if not assume_yes and not interactive:
-        return _oc_profile_error(
-            args,
-            "remove",
-            f"refusing to remove {name!r} without a TTY: pass --yes to confirm. "
-            "Nothing was changed.",
-        )
+    dry_run = bool(getattr(args, "dry_run", False))
 
     cfg = rp.load()
-    profile = cfg.get(
-        name
-    )  # existence check first, so the confirmation names a real profile
+    profile = cfg.get(name)  # existence check first, so errors name a real profile
     err = _guard_profile_runner(args, "remove", name, profile)
     if err is not None:
         return err
-    if not assume_yes:
-        term = Term(color=False if getattr(args, "no_color", False) else None)
-        if not _confirm(term, f"Remove profile {name!r}?", False):
-            print("Nothing was changed.")
-            return 1
 
     target_runner = profile.runner if profile_runner is None else profile_runner
     host_display = _RUNNER_DISPLAY.get(target_runner, target_runner)
@@ -25507,12 +25559,38 @@ def _oc_profile_remove(args) -> int:
     new_cfg = rp.remove_profile(
         cfg, name, clear_default=clear_default, replacement=replacement
     )
+
+    if dry_run:
+        data: Dict[str, Any] = {
+            "removed": name,
+            "store": _oc_profile_store_display(rp.store_path()),
+            "default_profile": new_cfg.default_profile_for(target_runner),
+            "remaining": sorted(new_cfg.profiles),
+            "dry_run": True,
+        }
+        if profile_runner is None:
+            data["states"] = dict(new_cfg.states)
+        result = _oc_profile_result(
+            "remove",
+            "preview",
+            0,
+            f"would remove profile {name!r}",
+            data,
+            runner=profile_runner,
+        )
+        rc = _oc_profile_out(args, result)
+        if rc != -1:
+            return rc
+        print(f"Dry run: would remove profile {name!r}. Nothing was written.")
+        return 0
+
     path = rp.save(new_cfg)
-    data: Dict[str, Any] = {
+    data = {
         "removed": name,
         "store": _oc_profile_store_display(path),
         "default_profile": new_cfg.default_profile_for(target_runner),
         "remaining": sorted(new_cfg.profiles),
+        "dry_run": False,
     }
     if profile_runner is None:
         data["states"] = dict(new_cfg.states)

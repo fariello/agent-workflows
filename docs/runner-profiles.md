@@ -21,9 +21,9 @@ aw profile list                   # see profiles across all hosts, defaults, and
 aw profile set-state review gem   # bind a workflow state to a profile
 ```
 
-Nothing is ever written without your confirmation, and no profile is created or made default
-for you. If you have no profiles, every command behaves exactly as it did before this feature
-existed.
+No profile is created or made default behind your back, and `--dry-run` lets you preview any
+direct `add` or `remove` command before writing. If you have no profiles, every command behaves
+exactly as it did before this feature existed.
 
 ## Creating a profile
 
@@ -55,19 +55,24 @@ touches your providers or credentials. Refreshing OpenCode's own model list rema
 `q`, `quit`, `cancel`, `abort`, an empty required answer, EOF, and Ctrl-C all abandon the
 interview, and an abandoned interview writes nothing at all.
 
-### Noninteractively (scripts)
+### Direct flags (interactive or scripts)
 
 ```bash
-aw oc profile add sol --model openai/gpt-5.6-sol --variant medium --yes
+aw oc profile add sol --model openai/gpt-5.6-sol --variant medium
+aw oc profile add sol --model openai/gpt-5.6-sol --variant medium --dry-run
 ```
 
-The noninteractive form is deliberately all-or-nothing: it requires a NAME, a `--model`, and
-`--yes`. A half-specified profile refuses (exit 2) rather than having a model chosen for it, and
-without a TTY an incomplete invocation refuses instead of blocking on a prompt no one can
-answer.
+When you pass `--model`, `add` writes directly without requiring a redundant `--yes` confirmation
+(existing scripts that pass `--yes` keep working as a no-op). Use `--dry-run` to validate and
+preview the change without writing `runner-profiles.json`.
+
+Passing `--model` does not force an interactive session to become noninteractive: on a TTY,
+omitting `NAME` prompts only for the profile name, whereas without a TTY an incomplete invocation
+refuses (exit 2) instead of blocking on a prompt no one can answer.
 
 Optional flags: `--variant`, `--oc-agent` (spelled that way because `--agent` selects
-machine-readable output), `--replace` to overwrite an existing name, and `--set-default`.
+machine-readable output), `--replace` to overwrite an existing name, `--set-default`, and
+`--dry-run`.
 
 ### During `aw setup`
 
@@ -178,7 +183,7 @@ Profile names share one flat namespace across all runners. A profile name is uni
 Antigravity accepts no `--profile` flag and has no `as <profile>` clause, and it ignores `execution_profile`. Today the driver launches its own built-in default model, so a profile's `model` field does not select the launched model; a profile reaches an antigravity run only as that host's default profile, where its `validate` field sets the verification posture:
 
 ```bash
-aw agy profile add agy-quiet --model google/gemini-3-pro --no-validate --set-default --yes
+aw agy profile add agy-quiet --model google/gemini-3-pro --no-validate --set-default
 ```
 
 The equivalent stored JSON form:
@@ -220,7 +225,7 @@ That tier sits below a profile's own `validate` and above each host's shipped po
 Manage Kiro CLI V3 launch profiles with `aw kiro profile` (`add`, `list`, `show`, `remove`, `default`, `validate-default`) or host-neutral `aw profile add <name> --host kiro ...`.
 
 ```bash
-aw kiro profile add kiro-fast --model claude-sonnet-4 --effort medium --yes
+aw kiro profile add kiro-fast --model claude-sonnet-4 --effort medium
 aw kiro profile default kiro-fast
 aw run as kiro-fast <selector>
 aw kiro run as kiro-fast <selector>
@@ -358,15 +363,15 @@ The single-host `PATH` fallback applies only to verb-first state routing (`resol
 Use `aw profile` to inspect and manage profiles across all runners without naming a host prefix:
 
 ```bash
-aw profile list                                          # all runners, defaults, default_runner, states
-aw profile show opus                                     # inspect any profile across hosts
-aw profile add gem --host oc --model vendor/model --yes  # create a profile for a host
-aw profile remove gem --clear-default --yes              # clear or --replacement for defaults/states
-aw profile default gem                                   # set per-runner default (uses profile's runner)
-aw profile default --clear --host oc                     # clear one runner's default profile
-aw profile default-runner oc                             # set default_runner (or --clear)
-aw profile set-state review gem                          # bind workflow state to a profile
-aw profile clear-state review                            # clear workflow state binding
+aw profile list                                    # all runners, defaults, default_runner, states
+aw profile show opus                               # inspect any profile across hosts
+aw profile add gem --host oc --model vendor/model  # create a profile (pass --dry-run to preview)
+aw profile remove gem --clear-default              # clear or --replacement for defaults/states
+aw profile default gem                             # set per-runner default (uses profile's runner)
+aw profile default --clear --host oc               # clear one runner's default profile
+aw profile default-runner oc                       # set default_runner (or --clear)
+aw profile set-state review gem                    # bind workflow state to a profile
+aw profile clear-state review                      # clear workflow state binding
 ```
 
 `aw oc profile`, `aw agy profile`, and `aw kiro profile` provide host-scoped profile leaves. Removing a
@@ -538,7 +543,7 @@ can still repair by hand is never written over.
 | You want | Run |
 | --- | --- |
 | Create a profile interactively | `aw oc profile add` |
-| Create one from a script | `aw oc profile add gem --model provider/model --yes` |
+| Create one with direct flags | `aw oc profile add gem --model provider/model` (add `--dry-run` to preview) |
 | Run an IPD with a profile | `aw run as gem <selector>` |
 | Run with your default runner and profile | `aw run ipd <selector>` |
 | Run naming OpenCode explicitly | `aw oc run as gem <selector>` |

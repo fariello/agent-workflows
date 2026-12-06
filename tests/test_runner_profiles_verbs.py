@@ -1035,5 +1035,179 @@ class TestAgyRealAdapterDispatch(_IsolatedStoreTestCase):
             self.assertNotIn("launch_profile", state2["options"])
 
 
+class TestProfileAddRemoveDirectAndDryRunUX(_IsolatedStoreTestCase):
+    """Direct flag execution without mandatory --yes, --dry-run preview, and interactive --model."""
+
+    def test_replace_across_hosts_and_set_default_without_yes(self) -> None:
+        # Seed an oc profile named 'gem' (not oc's default)
+        rc, out, err = _run_cli(
+            [
+                "profile",
+                "add",
+                "gem",
+                "--host",
+                "oc",
+                "--model",
+                _OC_FLASH,
+                "--variant",
+                "high",
+            ]
+        )
+        self.assertEqual(rc, 0, f"stderr={err}")
+        loaded = rp.load(self.store_path)
+        self.assertEqual(loaded.profiles["gem"].runner, "oc")
+        self.assertEqual(loaded.profiles["gem"].variant, "high")
+
+        # Dry-run replacing 'gem' onto agy previews without mutating the store
+        orig_bytes = self.store_path.read_bytes()
+        rc, out, err = _run_cli(
+            [
+                "profile",
+                "add",
+                "gem",
+                "--host",
+                "agy",
+                "--model",
+                _AGY_GEM,
+                "--replace",
+                "--set-default",
+                "--dry-run",
+            ]
+        )
+        self.assertEqual(rc, 0, f"stderr={err}")
+        self.assertIn("Dry run: nothing was written.", out)
+        self.assertIn("Would set 'gem' as the default Antigravity profile.", out)
+        self.assertEqual(self.store_path.read_bytes(), orig_bytes)
+
+        # Same dry-run in --agent mode emits a schema-valid preview record with applied=False
+        rc, out, err = _run_cli(
+            [
+                "profile",
+                "add",
+                "gem",
+                "--host",
+                "agy",
+                "--model",
+                _AGY_GEM,
+                "--replace",
+                "--set-default",
+                "--dry-run",
+                "--agent",
+            ]
+        )
+        self.assertEqual(rc, 0, f"stderr={err}")
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile add")
+        self.assertEqual(rec["outcome"], "preview")
+        self.assertIs(rec.get("applied"), False)
+        self.assertEqual(self.store_path.read_bytes(), orig_bytes)
+
+        # Executing without --yes applies the cross-host replacement and sets agy default
+        rc, out, err = _run_cli(
+            [
+                "profile",
+                "add",
+                "gem",
+                "--host",
+                "agy",
+                "--model",
+                _AGY_GEM,
+                "--replace",
+                "--set-default",
+            ]
+        )
+        self.assertEqual(rc, 0, f"stderr={err}")
+        updated = rp.load(self.store_path)
+        self.assertEqual(updated.profiles["gem"].runner, "agy")
+        self.assertEqual(updated.profiles["gem"].model, _AGY_GEM)
+        self.assertIsNone(updated.profiles["gem"].variant)
+        self.assertEqual(updated.default_profile_for("agy"), "gem")
+
+        # Dry-run without --replace still refuses an existing profile (exit 2)
+        rc, out, err = _run_cli(
+            [
+                "profile",
+                "add",
+                "gem",
+                "--host",
+                "agy",
+                "--model",
+                _AGY_OPUS,
+                "--dry-run",
+            ]
+        )
+        self.assertEqual(rc, 2)
+        self.assertIn("already exists", err)
+
+    def test_interactive_tty_with_model_and_missing_name_prompts_instead_of_refusing(
+        self,
+    ) -> None:
+        from agent_workflows import term as term_mod
+
+        with (
+            mock.patch.object(term_mod, "is_interactive", return_value=True),
+            mock.patch("builtins.input", return_value="gem") as mock_input,
+        ):
+            rc, out, err = _run_cli(
+                [
+                    "profile",
+                    "add",
+                    "--host",
+                    "agy",
+                    "--model",
+                    _AGY_GEM,
+                    "--set-default",
+                ]
+            )
+        self.assertEqual(rc, 0, f"stdout={out} stderr={err}")
+        self.assertTrue(mock_input.called)
+        loaded = rp.load(self.store_path)
+        self.assertEqual(loaded.profiles["gem"].runner, "agy")
+        self.assertEqual(loaded.profiles["gem"].model, _AGY_GEM)
+        self.assertEqual(loaded.default_profile_for("agy"), "gem")
+
+        # Non-TTY with --model and no NAME still refuses cleanly (exit 2)
+        with mock.patch.object(term_mod, "is_interactive", return_value=False):
+            rc, out, err = _run_cli(
+                ["profile", "add", "--host", "agy", "--model", _AGY_OPUS]
+            )
+        self.assertEqual(rc, 2)
+        self.assertIn("NAME is required", err)
+
+    def test_remove_without_yes_and_dry_run_preview(self) -> None:
+        self._seed_two_host_profiles()
+        orig_bytes = self.store_path.read_bytes()
+
+        # Dry-run remove previews in human and --agent modes without writing
+        rc, out, err = _run_cli(["profile", "remove", "agy-alt", "--dry-run"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        self.assertIn("Dry run: would remove profile 'agy-alt'.", out)
+        self.assertEqual(self.store_path.read_bytes(), orig_bytes)
+
+        rc, out, err = _run_cli(
+            ["profile", "remove", "agy-alt", "--dry-run", "--agent"]
+        )
+        self.assertEqual(rc, 0, f"stderr={err}")
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile remove")
+        self.assertEqual(rec["outcome"], "preview")
+        self.assertIs(rec.get("applied"), False)
+        self.assertEqual(self.store_path.read_bytes(), orig_bytes)
+
+        # Direct remove without --yes removes unreferenced profile
+        rc, out, err = _run_cli(["profile", "remove", "agy-alt"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        self.assertNotIn("agy-alt", rp.load(self.store_path).profiles)
+
+        # Compatibility: --yes is still accepted as a no-op on both add and remove
+        rc, out, err = _run_cli(
+            ["oc", "profile", "add", "compat", "--model", _OC_FLASH, "--yes"]
+        )
+        self.assertEqual(rc, 0, f"stderr={err}")
+        rc, out, err = _run_cli(["oc", "profile", "remove", "compat", "--yes"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        self.assertNotIn("compat", rp.load(self.store_path).profiles)
+
+
 if __name__ == "__main__":
     unittest.main()

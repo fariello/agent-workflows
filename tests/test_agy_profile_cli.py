@@ -176,20 +176,34 @@ class TestAgyProfileWritePath(AgyProfileCliTestBase):
 class TestAgyProfileAddRefusals(AgyProfileCliTestBase):
     """E-08: Add-form refusal tests covering noninteractive contract and store unchanged."""
 
-    def test_01_refusal_add_without_yes_store_absent(self):
-        """Add without --yes exits 2 and store remains absent."""
+    def test_01_add_without_yes_writes_directly_and_dry_run_leaves_store_absent(self):
+        """Add with --dry-run previews without writing; direct add without --yes succeeds."""
+        code, out, err = _run_cli(
+            [
+                "agy",
+                "profile",
+                "add",
+                "quiet",
+                "--model",
+                "google/gemini-3-pro",
+                "--dry-run",
+            ]
+        )
+        self.assertEqual(code, 0, f"stderr: {err}")
+        self.assertIn("Dry run: nothing was written.", out)
+        self.assertFalse(self.store_path.exists())
+
         code, out, err = _run_cli(
             ["agy", "profile", "add", "quiet", "--model", "google/gemini-3-pro"]
         )
-        self.assertEqual(code, 2)
-        self.assertIn("--yes is required", err)
-        self.assertFalse(self.store_path.exists())
+        self.assertEqual(code, 0, f"stderr: {err}")
+        self.assertTrue(self.store_path.exists())
 
     def test_02_refusal_add_without_model_store_absent(self):
         """Add without --model exits 2 and store remains absent."""
-        code, out, err = _run_cli(["agy", "profile", "add", "quiet", "--yes"])
+        code, out, err = _run_cli(["agy", "profile", "add", "quiet"])
         self.assertEqual(code, 2)
-        self.assertIn("noninteractive only", err)
+        self.assertIn("requires NAME and --model", err)
         self.assertFalse(self.store_path.exists())
 
     def test_03_refusal_existing_name_without_replace_store_byte_identical(self):
