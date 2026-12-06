@@ -32,7 +32,8 @@ from agent_workflows import (
     project_context,
     project_schema,
 )
-from agent_workflows.migrations import chain, m0001_discover, m0001_preflight
+from agent_workflows.migrations import chain
+from tools.migrations import m0001_discover, m0001_preflight
 
 SAMPLE_ID10 = "43bim-tox82"
 SAMPLE_ID10_FILENAME = "20261204-gamma-01-43bim-tox82-x.ipd.md"

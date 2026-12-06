@@ -12,8 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from agent_workflows import artifact_meta, layout_migration
-from agent_workflows.migrations import m0001_metadata_v2
+from agent_workflows import artifact_meta
+from tools.migrations import layout_migration
+from tools.migrations import m0001_metadata_v2
 
 pytestmark = pytest.mark.core
 

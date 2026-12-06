@@ -25,12 +25,16 @@ from agent_workflows import (
     artifact_core,
     artifact_meta,
     artifact_naming,
-    layout_migration,
     plans,
     project_context,
     review_findings,
 )
-from agent_workflows.migrations import m0001_describe, m0001_discover, m0001_renames
+from tools.migrations import (
+    layout_migration,
+    m0001_describe,
+    m0001_discover,
+    m0001_renames,
+)
 
 FIVE_RECORD_TYPES: Tuple[str, ...] = ("ipd", "backlog", "release", "spec", "prompt")
 REMAINING_RECORD_TYPES: Tuple[str, ...] = ("research", "walkthrough", "roadmap")
@@ -60,7 +64,7 @@ def _legacy_loader() -> Any:
     """The schema-1 (bullet-block) loader, which lives in `m0001_metadata_v2` after the cutover.
 
     Imported lazily: `m0001_metadata_v2` imports this module at load time."""
-    from agent_workflows.migrations import m0001_metadata_v2
+    from tools.migrations import m0001_metadata_v2
 
     return m0001_metadata_v2
 

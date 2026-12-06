@@ -113,7 +113,10 @@ def validate(
 # ---------------------------------------------------------------------------
 
 PROMPT_PATH: Path = (
-    Path(__file__).resolve().parent.parent / "data" / "short-description-prompt.md"
+    Path(__file__).resolve().parents[2]
+    / "agent_workflows"
+    / "data"
+    / "short-description-prompt.md"
 )
 _PROMPT_VERSION_RE = re.compile(r"^prompt-version:\s*(\d+)\s*$")
 _OPEN_DELIM = "<<<RECORD"

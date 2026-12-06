@@ -9228,7 +9228,6 @@ def handle_pending_migrations_after_install(
     Returns True when all checked migrations succeeded or were safely skipped; False if an
     attempted migration refused or failed.
     """
-    from agent_workflows import layout_migration as _lm
     from agent_workflows import term as _term_mod
     from agent_workflows.migrations import chain as _mig_chain
 
@@ -9268,12 +9267,16 @@ def handle_pending_migrations_after_install(
         if should_run:
             try:
                 mig.run(repo_root, apply=True)
-            except (_lm.PreflightGateError, _lm.MigrationError) as exc:
-                t.status(
-                    "fail",
-                    f"{repo_root}: migration {mig.number:04d} {mig.name} failed: {exc}",
-                )
-                return False
+            except Exception as exc:
+                if isinstance(exc, _mig_chain.ToolsMigrationUnavailableError) or type(
+                    exc
+                ).__name__ in ("PreflightGateError", "MigrationError"):
+                    t.status(
+                        "fail",
+                        f"{repo_root}: migration {mig.number:04d} {mig.name} failed: {exc}",
+                    )
+                    return False
+                raise
             t.status(
                 "ok",
                 f"{repo_root}: applied migration {mig.number:04d} {mig.name}.",

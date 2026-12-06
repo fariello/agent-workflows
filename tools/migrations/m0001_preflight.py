@@ -22,11 +22,11 @@ from typing import Any, Dict, Iterator, List, Optional, Sequence, Set, Tuple, Un
 
 from agent_workflows import (
     ipd_lifecycle,
-    layout_migration,
     platform_lock,
     project_context,
     runner_shared,
 )
+from tools.migrations import layout_migration
 
 logger = logging.getLogger(__name__)
 

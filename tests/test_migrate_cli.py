@@ -547,3 +547,23 @@ def test_bare_migrate_ignores_preserved_agents_skills_in_modern_aw_repo(
     assert not (
         repo / ".aw" / "state" / "durable" / "migrations" / "retention_manifest.json"
     ).exists()
+
+
+def test_load_tools_migration_fails_closed_when_tools_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Wheel-mode simulation: load_tools_migration raises ToolsMigrationUnavailableError cleanly."""
+    import importlib
+
+    real_import = importlib.import_module
+
+    def _blocked_import(name: str, package: str | None = None):
+        if name == "tools.migrations.layout_migration":
+            raise ModuleNotFoundError("No module named 'tools'", name="tools")
+        return real_import(name, package)
+
+    monkeypatch.setattr(importlib, "import_module", _blocked_import)
+    with pytest.raises(chain.ToolsMigrationUnavailableError) as exc_info:
+        chain.load_tools_migration("layout_migration")
+    assert "layout_migration" in str(exc_info.value)
+    assert "tools/migrations/migrate_repo.py" in str(exc_info.value)

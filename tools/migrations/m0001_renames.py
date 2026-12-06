@@ -49,12 +49,11 @@ from agent_workflows import (
     artifact_naming,
     artifact_refs,
     config as _aw_config,
-    layout_migration,
     project_context,
     record_history,
     research_contract,
 )
-from agent_workflows.migrations import m0001_discover
+from tools.migrations import layout_migration, m0001_discover
 
 # --------------------------------------------------------------------------------------
 # Generic scan roots and structural non-record exclusions (no repository constants)

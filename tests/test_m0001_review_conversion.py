@@ -21,12 +21,8 @@ from typing import Any, Dict, List, Tuple
 import pytest
 
 from agent_workflows import artifact_meta, cli, review_findings
-from agent_workflows.migrations import (
-    chain,
-    m0001_convert,
-    m0001_metadata_v2,
-    m0001_verify,
-)
+from agent_workflows.migrations import chain
+from tools.migrations import m0001_convert, m0001_metadata_v2, m0001_verify
 
 pytestmark = pytest.mark.core
 

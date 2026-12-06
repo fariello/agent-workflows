@@ -15,16 +15,9 @@ from typing import Dict, List
 
 import pytest
 
-from agent_workflows import (
-    artifact_core,
-    artifact_naming,
-    layout_migration,
-)
-from agent_workflows.migrations import (
-    m0001_discover,
-    m0001_metadata_v2,
-    m0001_renames,
-)
+from agent_workflows import artifact_core, artifact_naming
+from tools.migrations import layout_migration
+from tools.migrations import m0001_discover, m0001_metadata_v2, m0001_renames
 
 pytestmark = pytest.mark.core
 

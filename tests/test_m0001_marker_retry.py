@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Tuple
 import pytest
 
 from agent_workflows import commit_lock, git_commit_helper
-from agent_workflows.migrations import m0001_metadata_v2
+from tools.migrations import m0001_metadata_v2
 
 pytestmark = pytest.mark.core
 

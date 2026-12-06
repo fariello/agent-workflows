@@ -27,7 +27,7 @@ from agent_workflows import (
     runner_shared,
     selectors,
 )
-from agent_workflows.migrations import m0001_describe
+from tools.migrations import m0001_describe
 from tests import migration_corpus as mc
 
 pytestmark = pytest.mark.core
@@ -1785,7 +1785,7 @@ def test_inline_short_description_skipped_in_dry_run_and_counted_as_inline_kept(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Dry run leaves inline-described records out of describe_all, makes zero runner calls for them, and counts inline_kept."""
-    from agent_workflows.migrations import m0001_metadata_v2
+    from tools.migrations import m0001_metadata_v2
 
     repo = tmp_path / "repo_inline_mixed"
     _init_git_repo(repo)

@@ -23,11 +23,12 @@ from agent_workflows import (
     attention,
     cli,
     ipd_lifecycle,
-    layout_migration,
     project_context,
     runner_shared,
 )
-from agent_workflows.migrations import chain, m0001_metadata_v2, m0001_verify
+from tools.migrations import layout_migration
+from agent_workflows.migrations import chain
+from tools.migrations import m0001_metadata_v2, m0001_verify
 from tests import migration_corpus
 
 pytestmark = pytest.mark.core

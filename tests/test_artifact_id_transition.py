@@ -35,7 +35,7 @@ from agent_workflows import (
     project_context,
     runner_shared,
 )
-from agent_workflows.migrations import artifact_ids as mig_artifact_ids
+from tools.migrations import artifact_ids as mig_artifact_ids
 from tests.record_builder import RecordBuilder
 from tests.test_migrate_cli import (
     _commit_all,

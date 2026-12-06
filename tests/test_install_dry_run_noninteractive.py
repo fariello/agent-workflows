@@ -21,7 +21,7 @@ from agent_workflows.install_wizard import (
     ProjectPolicy,
     collect_policy_interactive,
 )
-from agent_workflows.layout_migration import MigrationManager
+from tools.migrations.layout_migration import MigrationManager
 from agent_workflows.term import Term
 from tests.support import init_repo
 

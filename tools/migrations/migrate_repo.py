@@ -26,6 +26,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
 CONVERTER_SCRIPT = Path(__file__).resolve().parent / "convert_id6_to_id10.py"
 
 UNTRACKED_COPY_RELS: tuple[str, ...] = (
@@ -363,36 +367,29 @@ def migrate_one_repo(
 
         # Stage 1: layout migration (only when legacy .agents/ non-skills entries exist).
         if _has_legacy_agents(work_repo):
+            from tools.migrations import layout_migration as _lm
+
             target_backend = (
                 backend
                 if backend in ("repository", "companion", "home")
                 else "repository"
             )
-            p1 = _run(
-                [
-                    "aw",
-                    "migrate",
-                    "layout",
-                    "--no-interactive",
-                    "--target-backend",
-                    target_backend,
-                    "--rename-to-grammar",
-                    "--leftovers",
-                    "remove",
-                    "-y",
-                    "--commit",
-                ],
-                cwd=work_repo,
-                log_lines=log_lines,
-                label="Stage 1: aw migrate layout",
-            )
-            if p1.returncode != 0:
+            log_lines.append("\n=== Stage 1: tools.migrations.layout_migration ===")
+            try:
+                mgr = _lm.MigrationManager(target_repo=str(work_repo))
+                mgr.execute_migration(
+                    target_backend=target_backend,
+                    leftover_disposition="remove",
+                    rename_to_grammar=True,
+                )
+            except Exception as exc:
+                log_lines.append(f"FAIL layout_migration: {exc}")
                 res.stage1 = "FAIL"
                 res.status = "FAIL"
-                res.notes.append(f"layout exit={p1.returncode}")
+                res.notes.append(f"layout error: {exc}")
                 return res
             _commit_if_dirty(
-                work_repo, "chore(aw): finalize layout leftovers", log_lines
+                work_repo, "chore(aw): migrate legacy layout to .aw/", log_lines
             )
             res.stage1 = "OK"
         else:
@@ -435,39 +432,70 @@ def migrate_one_repo(
         proj_after = _read_json_dict(work_repo / ".aw/config/project.json")
         cur_schema = proj_after.get("metadata_schema")
         if not (isinstance(cur_schema, int) and cur_schema >= 2):
-            m_cmd = ["aw", "migrate", "metadata", "--apply", "--no-leak-gate"]
-            if describe_model:
-                m_cmd.extend(["--describe-model", describe_model])
-            else:
-                m_cmd.extend(["--describe-fallback", "title"])
-            p3 = _run(
-                m_cmd,
-                cwd=work_repo,
-                log_lines=log_lines,
-                label="Stage 3: aw migrate metadata",
+            from tools.migrations import layout_migration as _lm
+            from tools.migrations import m0001_describe as _m0001_describe
+            from tools.migrations import m0001_metadata_v2 as _m0001
+
+            log_lines.append("\n=== Stage 3: tools.migrations.m0001_metadata_v2 ===")
+            describer = (
+                _m0001_describe.Describer(model=describe_model)
+                if describe_model
+                else _m0001_describe.Describer(fallback="title")
             )
-            combined_p3 = (p3.stdout or "") + "\n" + (p3.stderr or "")
             live_has_sidecar = (live_repo / ".aw/records/history.jsonl").is_file() or (
                 live_comp is not None
                 and (live_comp / "records/history.jsonl").is_file()
             )
-            if (
-                p3.returncode != 0
-                and "SIDECAR: expected history sidecar missing" in combined_p3
-                and not live_has_sidecar
-            ):
-                p3 = _run(
-                    [*m_cmd, "--force"],
-                    cwd=work_repo,
-                    log_lines=log_lines,
-                    label="Stage 3: aw migrate metadata (--force for genuinely absent sidecar)",
+            try:
+                m_report = _m0001.run(
+                    work_repo,
+                    apply=True,
+                    no_leak_gate=True,
+                    describer=describer,
                 )
-                if p3.returncode == 0:
-                    res.notes.append("sidecar-forced")
-            if p3.returncode != 0:
+                log_lines.append(
+                    f"m0001 status={m_report.get('status')} "
+                    f"converted={(m_report.get('conversion') or {}).get('converted_count')}"
+                )
+            except (_lm.PreflightGateError, _lm.MigrationError) as exc:
+                err_text = str(exc)
+                log_lines.append(f"m0001 refused: {err_text}")
+                if (
+                    "SIDECAR: expected history sidecar missing" in err_text
+                    and not live_has_sidecar
+                ):
+                    log_lines.append(
+                        "\n=== Stage 3: tools.migrations.m0001_metadata_v2 (--force for genuinely absent sidecar) ==="
+                    )
+                    try:
+                        m_report = _m0001.run(
+                            work_repo,
+                            apply=True,
+                            force=True,
+                            no_leak_gate=True,
+                            describer=describer,
+                        )
+                        log_lines.append(
+                            f"m0001 forced status={m_report.get('status')} "
+                            f"converted={(m_report.get('conversion') or {}).get('converted_count')}"
+                        )
+                        res.notes.append("sidecar-forced")
+                    except Exception as exc2:
+                        log_lines.append(f"m0001 forced failed: {exc2}")
+                        res.stage3 = "FAIL"
+                        res.status = "FAIL"
+                        res.notes.append(f"m0001 error: {exc2}")
+                        return res
+                else:
+                    res.stage3 = "FAIL"
+                    res.status = "FAIL"
+                    res.notes.append(f"m0001 error: {err_text}")
+                    return res
+            except Exception as exc:
+                log_lines.append(f"m0001 failed: {exc}")
                 res.stage3 = "FAIL"
                 res.status = "FAIL"
-                res.notes.append(f"m0001 exit={p3.returncode}")
+                res.notes.append(f"m0001 error: {exc}")
                 return res
             res.stage3 = "OK"
         else:

@@ -18,7 +18,7 @@ from typing import Any, Dict
 
 from agent_workflows import attention, cli, engine, storage
 from agent_workflows.clean_delta import CleanDeltaManager, UnsupportedHostError
-from agent_workflows.layout_migration import (
+from tools.migrations.layout_migration import (
     CleanupError,
     MigrationError,
     MigrationManager,

@@ -10236,11 +10236,12 @@ def _split_brain_guard(term: Term, repo_root: Path, args) -> str:
         "Consolidate now with 'aw migrate-layout' (moves .agents/ content into .aw/)?",
         default=True,
     ):
-        from agent_workflows.layout_migration import (
-            MigrationManager,
-            PreflightGateError,
-            StaleInputError,
-        )
+        from agent_workflows.migrations import chain as _mig_chain
+
+        _lm = _mig_chain.load_tools_migration("layout_migration")
+        MigrationManager = _lm.MigrationManager
+        PreflightGateError = _lm.PreflightGateError
+        StaleInputError = _lm.StaleInputError
 
         mgr = MigrationManager(target_repo=str(repo_root))
         try:
@@ -10571,11 +10572,12 @@ def _handle_legacy_migration(
     keep_legacy = getattr(args, "keep_legacy", False)
 
     if to_aw:
-        from agent_workflows.layout_migration import (
-            MigrationManager,
-            PreflightGateError,
-            StaleInputError,
-        )
+        from agent_workflows.migrations import chain as _mig_chain
+
+        _lm = _mig_chain.load_tools_migration("layout_migration")
+        MigrationManager = _lm.MigrationManager
+        PreflightGateError = _lm.PreflightGateError
+        StaleInputError = _lm.StaleInputError
 
         mgr = MigrationManager(target_repo=str(repo_root))
         try:
@@ -10621,11 +10623,12 @@ def _handle_legacy_migration(
     )
 
     if should_migrate:
-        from agent_workflows.layout_migration import (
-            MigrationManager,
-            PreflightGateError,
-            StaleInputError,
-        )
+        from agent_workflows.migrations import chain as _mig_chain
+
+        _lm = _mig_chain.load_tools_migration("layout_migration")
+        MigrationManager = _lm.MigrationManager
+        PreflightGateError = _lm.PreflightGateError
+        StaleInputError = _lm.StaleInputError
 
         mgr = MigrationManager(target_repo=str(repo_root))
         try:
@@ -22958,11 +22961,12 @@ def _run_migrate_layout(args: argparse.Namespace, term: Term) -> int:
     from pathlib import Path
 
     from agent_workflows import layout_inventory as inv_mod
-    from agent_workflows.layout_migration import (
-        MigrationError,
-        MigrationManager,
-        is_stale_tool_litter,
-    )
+    from agent_workflows.migrations import chain as _mig_chain
+
+    _lm = _mig_chain.load_tools_migration("layout_migration")
+    MigrationError = _lm.MigrationError
+    MigrationManager = _lm.MigrationManager
+    is_stale_tool_litter = _lm.is_stale_tool_litter
 
     raw_dir = getattr(args, "dir", None)
     repo_path = Path(raw_dir).expanduser().resolve() if raw_dir else Path(os.getcwd())
@@ -23561,7 +23565,9 @@ def _print_metadata_migration_report(
 
     census = report.get("census")
     if census:
-        from agent_workflows.migrations import m0001_verify as _m0001_verify
+        from agent_workflows.migrations import chain as _mig_chain
+
+        _m0001_verify = _mig_chain.load_tools_migration("m0001_verify")
 
         for ln in _m0001_verify.format_census(census).splitlines():
             term.line(ln)
@@ -23619,9 +23625,10 @@ def _run_migrate_metadata(
     args: argparse.Namespace, term: Term, *, context: Optional[Any] = None
 ) -> int:
     """Execute or dry-run `aw migrate metadata` through `chain.MIGRATIONS` (E-01)."""
-    from agent_workflows import layout_migration as _lm
     from agent_workflows.migrations import chain as _chain
-    from agent_workflows.migrations import m0001_describe as _m0001_describe
+
+    _lm = _chain.load_tools_migration("layout_migration")
+    _m0001_describe = _chain.load_tools_migration("m0001_describe")
     from agent_workflows.renderers import get_renderer
     from agent_workflows.result_types import (
         CommandResult,
@@ -23868,7 +23875,9 @@ def _run_migrate_artifact_ids(
     args: argparse.Namespace, term: Term, *, context: Optional[Any] = None
 ) -> int:
     """Execute preview, explicit ``--apply``, or ``--pause`` for ``aw migrate artifact-ids``."""
-    from agent_workflows.migrations import artifact_ids as _artifact_ids
+    from agent_workflows.migrations import chain as _mig_chain
+
+    _artifact_ids = _mig_chain.load_tools_migration("artifact_ids")
     from agent_workflows.renderers import emit_usage_refusal, get_renderer
     from agent_workflows.result_types import (
         Change,
@@ -24086,9 +24095,10 @@ def _run_migrate_bare(
 ) -> int:
     """Execute or dry-run every pending migration step in order for bare `aw migrate` (E-02)."""
     import contextlib as _contextlib
-    from agent_workflows import layout_migration as _lm
     from agent_workflows.migrations import chain as _chain
-    from agent_workflows.migrations import m0001_discover as _m0001_discover
+
+    _lm = _chain.load_tools_migration("layout_migration")
+    _m0001_discover = _chain.load_tools_migration("m0001_discover")
     from agent_workflows.renderers import AgentRenderer, get_renderer
     from agent_workflows.result_types import (
         CommandResult,

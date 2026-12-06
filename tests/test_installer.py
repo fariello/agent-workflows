@@ -4479,7 +4479,7 @@ class SplitBrainLayoutGuardTests(unittest.TestCase):
         with mock.patch("sys.stdin.isatty", return_value=True):
             with mock.patch("agent_workflows.cli._prompt_yes_no", side_effect=[True]):
                 with mock.patch(
-                    "agent_workflows.layout_migration.MigrationManager"
+                    "tools.migrations.layout_migration.MigrationManager"
                 ) as MockMgr:
 
                     def fake_migrate(**kwargs):
@@ -4637,7 +4637,7 @@ class InstallLeftoverDispositionThreadingTests(unittest.TestCase):
             with self.subTest(site="to_aw", leftovers=requested):
                 repo = self._legacy_repo(f"to-aw-{requested}")
                 with mock.patch(
-                    "agent_workflows.layout_migration.MigrationManager"
+                    "tools.migrations.layout_migration.MigrationManager"
                 ) as MockMgr:
                     CLI._handle_legacy_migration(
                         repo, self._args(to_aw=True, leftovers=requested), self.term
@@ -4657,7 +4657,7 @@ class InstallLeftoverDispositionThreadingTests(unittest.TestCase):
                         "agent_workflows.cli._ask_policy", return_value=True
                     ):
                         with mock.patch(
-                            "agent_workflows.layout_migration.MigrationManager"
+                            "tools.migrations.layout_migration.MigrationManager"
                         ) as MockMgr:
                             CLI._handle_legacy_migration(
                                 repo, self._args(leftovers=requested), self.term
@@ -4678,7 +4678,7 @@ class InstallLeftoverDispositionThreadingTests(unittest.TestCase):
                 buf = io.StringIO()
                 term_buf = Term(color=False, stream=buf)
                 with mock.patch(
-                    "agent_workflows.layout_migration.MigrationManager"
+                    "tools.migrations.layout_migration.MigrationManager"
                 ) as MockMgr:
                     with mock.patch(
                         "agent_workflows.cli._report_leftover_removal"
@@ -4756,11 +4756,11 @@ class InstallLeftoverDispositionThreadingTests(unittest.TestCase):
 
     def test_legacy_migration_fail_soft_on_preflight_gate_error(self):
         """PreflightGateError during migration does not traceback and keeps legacy layout fail-soft (E-04)."""
-        from agent_workflows.layout_migration import PreflightGateError
+        from tools.migrations.layout_migration import PreflightGateError
 
         repo = self._legacy_repo("fail_soft_repo")
         with mock.patch(
-            "agent_workflows.layout_migration.MigrationManager.execute_migration",
+            "tools.migrations.layout_migration.MigrationManager.execute_migration",
             side_effect=PreflightGateError("Migration plan invalid"),
         ):
             # Should not raise PreflightGateError, but return True (kept legacy)
@@ -4777,7 +4777,7 @@ class InstallLeftoverDispositionThreadingTests(unittest.TestCase):
                         "agent_workflows.cli._prompt_yes_no", side_effect=[True]
                     ):
                         with mock.patch(
-                            "agent_workflows.layout_migration.MigrationManager"
+                            "tools.migrations.layout_migration.MigrationManager"
                         ) as MockMgr:
 
                             def fake_migrate(**kwargs):
@@ -4816,7 +4816,7 @@ class InstallLeftoverDefaultRemoveTests(InstallLeftoverDispositionThreadingTests
 
     def test_safety_case_a_staged_never_committed_survives_remove(self):
         """(a) A staged-never-committed leftover survives remove (E-03)."""
-        from agent_workflows.layout_migration import MigrationManager
+        from tools.migrations.layout_migration import MigrationManager
 
         repo = self._legacy_repo("safety_a")
         git(repo, "add", "-A")
@@ -4845,7 +4845,7 @@ class InstallLeftoverDefaultRemoveTests(InstallLeftoverDispositionThreadingTests
         self,
     ):
         """(b) A committed leftover with an uncommitted edit survives remove with edit intact (E-03)."""
-        from agent_workflows.layout_migration import MigrationManager
+        from tools.migrations.layout_migration import MigrationManager
 
         repo = self._committed_legacy_repo("safety_b")
         (repo / ".agents" / "README.md").write_text(
@@ -4870,7 +4870,7 @@ class InstallLeftoverDefaultRemoveTests(InstallLeftoverDispositionThreadingTests
 
     def test_safety_case_b2_committed_leftover_with_staged_edit_survives_remove(self):
         """(b2) A committed leftover with a staged edit survives remove with edit intact (E-03)."""
-        from agent_workflows.layout_migration import MigrationManager
+        from tools.migrations.layout_migration import MigrationManager
 
         repo = self._committed_legacy_repo("safety_b2")
         (repo / ".agents" / "README.md").write_text("# Staged edit\n", encoding="utf-8")
@@ -4894,7 +4894,7 @@ class InstallLeftoverDefaultRemoveTests(InstallLeftoverDispositionThreadingTests
 
     def test_control_case_c_clean_committed_leftover_is_removed(self):
         """(c) A clean committed leftover is removed by remove (E-03)."""
-        from agent_workflows.layout_migration import MigrationManager
+        from tools.migrations.layout_migration import MigrationManager
 
         repo = self._committed_legacy_repo("control_c")
         head_rev = git(repo, "rev-parse", "HEAD").stdout.strip()
@@ -4917,7 +4917,7 @@ class InstallLeftoverDefaultRemoveTests(InstallLeftoverDispositionThreadingTests
 
     def test_control_case_d_untracked_file_survives(self):
         """(d) An untracked file under .agents/ survives remove (E-03)."""
-        from agent_workflows.layout_migration import MigrationManager
+        from tools.migrations.layout_migration import MigrationManager
 
         repo = self._committed_legacy_repo("control_d")
         untracked = repo / ".agents" / "plans" / "untracked" / "notes.txt"
@@ -4935,7 +4935,7 @@ class InstallLeftoverDefaultRemoveTests(InstallLeftoverDispositionThreadingTests
 
     def test_control_case_e_skills_assess_survives_byte_identical(self):
         """(e) .agents/skills/assess/SKILL.md survives byte-identical under remove (E-03)."""
-        from agent_workflows.layout_migration import MigrationManager
+        from tools.migrations.layout_migration import MigrationManager
 
         repo = self._committed_legacy_repo("control_e")
         skill_p = repo / ".agents" / "skills" / "assess" / "SKILL.md"
@@ -4953,7 +4953,7 @@ class InstallLeftoverDefaultRemoveTests(InstallLeftoverDispositionThreadingTests
     def test_backup_case_m_tarball_created_and_verified(self):
         """(m) After remove, the tarball exists under leftover-backups, is gitignored, and members match (E-11)."""
         import tarfile
-        from agent_workflows.layout_migration import MigrationManager
+        from tools.migrations.layout_migration import MigrationManager
 
         repo = self._committed_legacy_repo("backup_m")
         mgr = MigrationManager(str(repo))
@@ -4995,7 +4995,7 @@ class InstallLeftoverDefaultRemoveTests(InstallLeftoverDispositionThreadingTests
 
     def test_backup_case_n_remove_with_nothing_removable_writes_no_tarball(self):
         """(n) A remove with nothing removable writes no tarball (E-11)."""
-        from agent_workflows.layout_migration import MigrationManager
+        from tools.migrations.layout_migration import MigrationManager
 
         repo = self._legacy_repo("backup_n")
         git(repo, "add", "-A")
@@ -5015,7 +5015,7 @@ class InstallLeftoverDefaultRemoveTests(InstallLeftoverDispositionThreadingTests
 
     def test_backup_case_o_backup_failure_prevents_deletion(self):
         """(o) When backup fails, deletion is aborted, leftover survives, and backup_error is set (E-11)."""
-        from agent_workflows.layout_migration import MigrationManager
+        from tools.migrations.layout_migration import MigrationManager
 
         repo = self._committed_legacy_repo("backup_o")
         mgr = MigrationManager(str(repo))
@@ -5156,7 +5156,7 @@ class InstallLeftoverDefaultRemoveTests(InstallLeftoverDispositionThreadingTests
         output = buf.getvalue()
         self.assertIn("Remove 1 leftover legacy file (backed up first)? [Y/n]", output)
         self.assertTrue((repo / ".agents" / "README.md").is_file())
-        from agent_workflows.layout_migration import MigrationManager
+        from tools.migrations.layout_migration import MigrationManager
 
         mgr = MigrationManager(str(repo))
         tx = mgr._load_transaction() or {}

@@ -16,15 +16,10 @@ from typing import Any, Dict, List
 
 import pytest
 
-from agent_workflows import (
-    artifact_meta,
-    attention_contract,
-    cli,
-    git_commit_helper,
-    layout_migration,
-)
-from agent_workflows.migrations import (
-    chain,
+from agent_workflows import artifact_meta, attention_contract, cli, git_commit_helper
+from tools.migrations import layout_migration
+from agent_workflows.migrations import chain
+from tools.migrations import (
     m0001_convert,
     m0001_describe,
     m0001_metadata_v2,
@@ -774,7 +769,7 @@ def test_no_leak_gate_allows_legacy_history_handle_during_apply(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Explicit no_leak_gate=True bypasses event-writer leak refusal on legacy history lines."""
-    from agent_workflows.migrations import m0001_describe
+    from tools.migrations import m0001_describe
 
     repo = _init_git_repo(tmp_path, monkeypatch, name="leak_legacy_hist")
     rec = repo / ".aw" / "records"
@@ -812,7 +807,7 @@ def test_mismatched_filename_and_body_id_resolves_offline_description(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """When filename id6 and body - Id: differ, offline fallback descriptions still resolve."""
-    from agent_workflows.migrations import m0001_describe
+    from tools.migrations import m0001_describe
 
     repo = _init_git_repo(tmp_path, monkeypatch, name="mismatch_id_desc")
     rec = repo / ".aw" / "records"
@@ -844,7 +839,7 @@ def test_legacy_narrative_headers_and_annotated_order_preserve_verbatim(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Narrative review/walkthrough/roadmap bullets, spec Roadmap/Depends on, and annotated Order migrate cleanly."""
-    from agent_workflows.migrations import m0001_describe
+    from tools.migrations import m0001_describe
 
     repo = _init_git_repo(tmp_path, monkeypatch, name="legacy_narrative_order")
     rec = repo / ".aw" / "records"
@@ -946,7 +941,7 @@ def test_annotated_date_tail_shared_prefix_warning_and_digit_slug_verify(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """m0001 accepts trailing text after parenthetical Date notes, shared legacy prefix warnings, and digit-bearing 6-char slugs."""
-    from agent_workflows.migrations import m0001_describe
+    from tools.migrations import m0001_describe
 
     repo = _init_git_repo(tmp_path, monkeypatch, name="date_tail_prefix_round2")
     rec = repo / ".aw" / "records"
@@ -1006,7 +1001,7 @@ def test_legacy_prompt_yaml_frontmatter_and_research_custom_yaml_migrate_cleanly
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Legacy prompts with YAML frontmatter and research files with custom/quoted YAML fields migrate cleanly."""
-    from agent_workflows.migrations import m0001_describe
+    from tools.migrations import m0001_describe
 
     repo = _init_git_repo(tmp_path, monkeypatch, name="prompt_yaml_research_custom")
     rec = repo / ".aw" / "records"
@@ -1072,7 +1067,7 @@ def test_roundtrip_accepts_replaced_self_setid_and_nested_candidate_spec_status(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Step-6 round-trip verification accepts LLM-replaced self-setids and nested specs/candidates draft fallback."""
-    from agent_workflows.migrations import m0001_describe, m0001_renames
+    from tools.migrations import m0001_describe, m0001_renames
 
     repo = _init_git_repo(tmp_path, monkeypatch, name="verify_self_setid_nested_spec")
     rec = repo / ".aw" / "records"
@@ -1139,7 +1134,7 @@ def test_roundtrip_replaces_shared_id6_set_across_backlog_plan_review_and_gradua
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A backlog+plan+review group sharing the backlog id6 as SetID gets ONE shared mnemonic SetID."""
-    from agent_workflows.migrations import m0001_describe, m0001_renames
+    from tools.migrations import m0001_describe, m0001_renames
 
     repo = _init_git_repo(tmp_path, monkeypatch, name="shared_id6_set_group")
     rec = repo / ".aw" / "records"

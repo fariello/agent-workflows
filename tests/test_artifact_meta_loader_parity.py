@@ -21,7 +21,7 @@ import pytest
 
 from agent_workflows import artifact_meta as meta
 from agent_workflows import status_set
-from agent_workflows.migrations import m0001_metadata_v2
+from tools.migrations import m0001_metadata_v2
 
 pytestmark = pytest.mark.core
 

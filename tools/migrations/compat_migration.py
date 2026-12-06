@@ -55,7 +55,7 @@ from pathlib import Path
 from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Sequence, Tuple
 
 from agent_workflows import engine
-from agent_workflows.layout_migration import MigrationManager
+from tools.migrations.layout_migration import MigrationManager
 
 
 # ==================================================================================================

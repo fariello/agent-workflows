@@ -16,8 +16,9 @@ from typing import Any, Dict, List
 
 import pytest
 
-from agent_workflows import artifact_meta, layout_migration
-from agent_workflows.migrations import m0001_convert, m0001_metadata_v2, m0001_verify
+from agent_workflows import artifact_meta
+from tools.migrations import layout_migration
+from tools.migrations import m0001_convert, m0001_metadata_v2, m0001_verify
 
 pytestmark = pytest.mark.core
 

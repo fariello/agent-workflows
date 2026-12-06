@@ -20,14 +20,9 @@ from typing import Dict
 
 import pytest
 
-from agent_workflows import (
-    attention,
-    cli,
-    layout_inventory,
-    layout_migration,
-    project_context,
-)
-from agent_workflows.layout_migration import MigrationError, PreflightGateError
+from agent_workflows import attention, cli, layout_inventory, project_context
+from tools.migrations import layout_migration
+from tools.migrations.layout_migration import MigrationError, PreflightGateError
 
 
 @pytest.fixture(autouse=True)

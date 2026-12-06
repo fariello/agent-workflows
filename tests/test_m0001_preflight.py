@@ -15,13 +15,10 @@ from pathlib import Path
 
 import pytest
 
-from agent_workflows import (
-    ipd_lifecycle,
-    layout_migration,
-    platform_lock,
-    runner_shared,
-)
-from agent_workflows.migrations import chain, m0001_metadata_v2, m0001_preflight
+from agent_workflows import ipd_lifecycle, platform_lock, runner_shared
+from tools.migrations import layout_migration
+from agent_workflows.migrations import chain
+from tools.migrations import m0001_metadata_v2, m0001_preflight
 
 pytestmark = pytest.mark.core
 

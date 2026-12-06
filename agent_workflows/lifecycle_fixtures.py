@@ -41,9 +41,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from agent_workflows import compat_migration as cm
 from agent_workflows import engine
 from agent_workflows import host_capability_registry as hcr
+from agent_workflows.migrations import chain as _migration_chain
+
+
+def _cm() -> Any:
+    return _migration_chain.load_tools_migration("compat_migration")
+
 
 # ==================================================================================================
 # Fixture registry
@@ -176,8 +181,8 @@ def seed_legacy_tree(target_repo: Path) -> None:
     (wf / "index.md").write_text("# legacy workflows\n", encoding="utf-8")
 
 
-def _migrator(env: IsolatedEnv) -> cm.CompatMigrator:
-    return cm.CompatMigrator(str(env.target_repo))
+def _migrator(env: IsolatedEnv) -> Any:
+    return _cm().CompatMigrator(str(env.target_repo))
 
 
 def _snapshot_tree(root: Path) -> Dict[str, str]:
@@ -204,6 +209,7 @@ def _sha(p: Path) -> str:
 
 
 def run_clean_install(env: IsolatedEnv) -> FixtureOutcome:
+    cm = _cm()
     mig = _migrator(env)
     preview = mig.preview()
     mig.apply(preview)
@@ -226,6 +232,7 @@ def run_clean_install(env: IsolatedEnv) -> FixtureOutcome:
 
 
 def run_legacy_update(env: IsolatedEnv) -> FixtureOutcome:
+    cm = _cm()
     # A real legacy starting state: an old .agents/workflows tree, no .aw layout. The update
     # regenerates the current adapter set from that legacy base and then reruns as a no-op.
     seed_legacy_tree(env.target_repo)
@@ -249,6 +256,7 @@ def run_legacy_update(env: IsolatedEnv) -> FixtureOutcome:
 
 
 def run_partial_state(env: IsolatedEnv) -> FixtureOutcome:
+    cm = _cm()
     # Produce a GENUINE interrupted migration via the reused engine's fault injection, then
     # detect it as PARTIAL and resume it to completion.
     env.activate_aw_home()
@@ -274,6 +282,7 @@ def run_partial_state(env: IsolatedEnv) -> FixtureOutcome:
 
 
 def run_customized_file(env: IsolatedEnv) -> FixtureOutcome:
+    cm = _cm()
     mig = _migrator(env)
     mig.apply()  # get to CURRENT
     # Pick a generated file, register it as human-owned, then edit it.
@@ -310,6 +319,7 @@ def run_customized_file(env: IsolatedEnv) -> FixtureOutcome:
 
 
 def run_interrupted_update(env: IsolatedEnv) -> FixtureOutcome:
+    cm = _cm()
     # An interrupted update is the recover path of a genuine partial migration; recovery
     # completes it without record loss.
     env.activate_aw_home()
@@ -335,6 +345,7 @@ def run_interrupted_update(env: IsolatedEnv) -> FixtureOutcome:
 
 
 def run_rollback(env: IsolatedEnv) -> FixtureOutcome:
+    cm = _cm()
     mig = _migrator(env)
     mig.apply()  # install first
     rb = cm.CompatRollback(str(env.target_repo))
@@ -354,6 +365,7 @@ def run_rollback(env: IsolatedEnv) -> FixtureOutcome:
 
 
 def run_downgrade_warning(env: IsolatedEnv) -> FixtureOutcome:
+    cm = _cm()
     mig = _migrator(env)
     mig.apply()
     rb = cm.CompatRollback(str(env.target_repo))
@@ -387,6 +399,7 @@ def run_downgrade_warning(env: IsolatedEnv) -> FixtureOutcome:
 
 
 def run_no_network(env: IsolatedEnv) -> FixtureOutcome:
+    cm = _cm()
     # The compiler/adapter path is stdlib-only and never touches the network. We prove the
     # install completes offline by disabling socket connections for the duration of the run;
     # any network attempt would raise, failing the fixture.

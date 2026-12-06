@@ -12,13 +12,15 @@ from typing import Tuple
 
 import pytest
 
-from agent_workflows import artifact_meta, layout_migration
+from agent_workflows import artifact_meta
+from tools.migrations import layout_migration
 from agent_workflows.hooks import (
     backlog_blocking_close_gate,
     executed_transition_gate,
     status_untooled_gate,
 )
-from agent_workflows.migrations import chain, m0001_metadata_v2
+from agent_workflows.migrations import chain
+from tools.migrations import m0001_metadata_v2
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core

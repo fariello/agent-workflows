@@ -20,18 +20,22 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Uni
 from agent_workflows import (
     artifact_meta,
     artifact_naming,
-    layout_migration,
     leak_sanitizer,
     project_context,
 )
-from agent_workflows.migrations import m0001_convert, m0001_discover, m0001_renames
+from tools.migrations import (
+    layout_migration,
+    m0001_convert,
+    m0001_discover,
+    m0001_renames,
+)
 
 
 def _legacy_loader() -> Any:
     """The schema-1 (bullet-block) loader, which lives in `m0001_metadata_v2` after the cutover.
 
     Imported lazily: `m0001_metadata_v2` imports this module at load time."""
-    from agent_workflows.migrations import m0001_metadata_v2
+    from tools.migrations import m0001_metadata_v2
 
     return m0001_metadata_v2
 

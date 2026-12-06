@@ -17,7 +17,7 @@ from typing import Dict
 import pytest
 
 from agent_workflows import artifact_core, artifact_meta
-from agent_workflows.migrations import m0001_discover, m0001_metadata_v2, m0001_verify
+from tools.migrations import m0001_discover, m0001_metadata_v2, m0001_verify
 from tests import migration_corpus
 
 pytestmark = pytest.mark.core

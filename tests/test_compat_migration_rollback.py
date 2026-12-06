@@ -32,9 +32,9 @@ from pathlib import Path
 
 from tests import support
 
-from agent_workflows import compat_migration as cm
+from tools.migrations import compat_migration as cm
 from agent_workflows import engine
-from agent_workflows.layout_migration import MigrationError
+from tools.migrations.layout_migration import MigrationError
 
 
 # ==================================================================================================

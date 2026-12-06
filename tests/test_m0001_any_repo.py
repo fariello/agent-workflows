@@ -29,7 +29,8 @@ from agent_workflows import (
     project_context,
     selectors,
 )
-from agent_workflows.migrations import chain, m0001_metadata_v2, m0001_verify
+from agent_workflows.migrations import chain
+from tools.migrations import m0001_metadata_v2, m0001_verify
 from tests import migration_corpus as mc
 from tests import support
 

@@ -35,12 +35,12 @@ from agent_workflows import (
     artifact_naming,
     git_commit_helper,
     ipd_lifecycle,
-    layout_migration,
     project_context,
     record_history,
 )
-from agent_workflows.migrations import (
-    chain,
+from agent_workflows.migrations import chain
+from tools.migrations import (
+    layout_migration,
     m0001_convert,
     m0001_describe,
     m0001_discover,

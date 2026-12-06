@@ -26,7 +26,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_workflows.layout_migration import (
+from tools.migrations.layout_migration import (
     MigrationManager,
     _apply_grammar_facet,
     _grammar_facet_for,

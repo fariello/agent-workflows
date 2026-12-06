@@ -34,13 +34,21 @@ REQUIRED_BROWSER_ASSETS = (
     "agent_workflows/run_dashboard_assets/dashboard.js",
 )
 
-#: Protected analytics and layout modules that must ship in both distributions (PR-001).
+#: Protected analytics, layout inventory, and runtime schema-guard modules that must ship in both distributions (PR-001).
 PROTECTED_MODULES = (
     "agent_workflows/run_dashboard.py",
     "agent_workflows/run_analytics_html.py",
     "agent_workflows/run_analytics_report.py",
-    "agent_workflows/layout_migration.py",
     "agent_workflows/layout_inventory.py",
+    "agent_workflows/migrations/chain.py",
+)
+
+#: One-time migration modules extracted to tools/migrations/ that MUST NOT ship in wheel or sdist.
+EXCLUDED_MIGRATION_MODULES = (
+    "agent_workflows/layout_migration.py",
+    "agent_workflows/compat_migration.py",
+    "agent_workflows/migrations/artifact_ids.py",
+    "agent_workflows/migrations/m0001_metadata_v2.py",
 )
 
 
@@ -128,12 +136,27 @@ class WheelPackagingDistributionTests(unittest.TestCase):
         print(f"observed wheel asset sizes: {sizes}")
 
     def test_wheel_ships_protected_analytics_and_layout_modules_by_name(self):
-        """E-01 / PR-001: Assert the four protected modules ship by name in the wheel."""
+        """E-01 / PR-001: Assert protected modules ship by name in the wheel."""
         missing = [m for m in PROTECTED_MODULES if m not in self.names]
         self.assertEqual(
             missing,
             [],
             f"protected modules missing from the wheel: {missing}",
+        )
+
+    def test_wheel_excludes_extracted_one_time_migrations(self):
+        """One-time migration modules live in tools/migrations/ and must not ship in the wheel."""
+        leaked = [
+            n
+            for n in self.names
+            if n in EXCLUDED_MIGRATION_MODULES
+            or n.startswith("agent_workflows/migrations/m0001_")
+            or n.startswith("tools/migrations/")
+        ]
+        self.assertEqual(
+            leaked,
+            [],
+            f"one-time migration module(s) unexpectedly shipped in wheel: {leaked}",
         )
 
     def test_declared_assets_match_the_module(self):
@@ -292,6 +315,21 @@ class SdistPackagingDistributionTests(unittest.TestCase):
             f"protected modules missing from the sdist: {missing}",
         )
         print(f"sdist protected modules verified: {PROTECTED_MODULES}")
+
+    def test_sdist_excludes_extracted_one_time_migrations(self):
+        """One-time migration modules live in tools/migrations/ and must not ship in the sdist."""
+        leaked = [
+            n
+            for n in self.names
+            if n in EXCLUDED_MIGRATION_MODULES
+            or n.startswith("agent_workflows/migrations/m0001_")
+            or n.startswith("tools/migrations/")
+        ]
+        self.assertEqual(
+            leaked,
+            [],
+            f"one-time migration module(s) unexpectedly shipped in sdist: {leaked}",
+        )
 
     def test_sdist_ships_bundled_system_data_tree(self):
         """E-04: Sdist ships the bundled system data tree."""

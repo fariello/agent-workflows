@@ -72,9 +72,7 @@ from agent_workflows import (
 from agent_workflows import (
     review_findings as _review_findings,
 )
-from agent_workflows.migrations import (
-    m0001_convert as _m0001_convert,
-)
+from tools.migrations import m0001_convert as _m0001_convert
 
 RECORD_FORMAT = "log"
 DEFAULT_WHEN = "2026-08-24"

@@ -377,7 +377,7 @@ def test_benchmark_reports_record() -> None:
 
 
 def test_compat_migration_versioning() -> None:
-    from agent_workflows.compat_migration import _version_lt, _version_tuple
+    from tools.migrations.compat_migration import _version_lt, _version_tuple
 
     assert _version_tuple("1.2.3") == (1, 2, 3)
     assert _version_lt("1.2.0", "1.2.3") is True

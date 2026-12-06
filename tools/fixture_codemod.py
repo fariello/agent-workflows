@@ -49,7 +49,7 @@ from agent_workflows import plan_readiness as _plan_readiness  # noqa: E402
 from agent_workflows import prompts as _prompts_mod  # noqa: E402
 from agent_workflows import research_contract as _research_contract  # noqa: E402
 from agent_workflows import review_findings as _review_findings  # noqa: E402
-from agent_workflows.migrations import m0001_convert as _m0001_convert  # noqa: E402
+from tools.migrations import m0001_convert as _m0001_convert  # noqa: E402
 from tests import record_builder as _record_builder  # noqa: E402
 
 # --------------------------------------------------------------------------------------

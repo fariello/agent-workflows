@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from agent_workflows import artifact_core, artifact_meta
-from agent_workflows.migrations import m0001_metadata_v2
+from tools.migrations import m0001_metadata_v2
 from tests import migration_corpus as mc
 
 pytestmark = pytest.mark.core

@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_workflows.layout_migration import (
+from tools.migrations.layout_migration import (
     MigrationManager,
 )
 from agent_workflows.project_registry import register_or_update_project
@@ -931,7 +931,7 @@ class Order04MigrationSafetyTests(unittest.TestCase):
         src.write_text("SOURCE\n", encoding="utf-8")
         dst = self.repo / "dst.md"
         dst.write_text("FOREIGN pre-existing content\n", encoding="utf-8")
-        from agent_workflows.layout_migration import MigrationError
+        from tools.migrations.layout_migration import MigrationError
 
         with self.assertRaises(MigrationError):
             mgr._perform_move(src, dst, was_tracked=False)
@@ -965,7 +965,7 @@ class Order04MigrationSafetyTests(unittest.TestCase):
     def test_perform_move_mutation_probe(self):
         """Falsifiable: the pre-fix behavior (unconditional clobber) would DESTROY the foreign
         destination; the guard prevents it."""
-        from agent_workflows.layout_migration import MigrationError
+        from tools.migrations.layout_migration import MigrationError
 
         mgr = MigrationManager(target_repo=str(self.repo), aw_home=self.aw_home)
         src = self.repo / "s4.md"
@@ -1052,7 +1052,7 @@ class Order04MigrationSafetyTests(unittest.TestCase):
         implementation fails this, because by the time the rename is reached the original bytes are
         already gone.
         """
-        from agent_workflows import layout_migration
+        from tools.migrations import layout_migration
 
         mgr = MigrationManager(target_repo=str(self.repo), aw_home=self.aw_home)
         mgr.config_dir.mkdir(parents=True, exist_ok=True)
@@ -1182,7 +1182,7 @@ class StaleToolLitterSweepTests(unittest.TestCase):
 
     def test_is_stale_tool_litter_predicate(self):
         """E-01 & V-01: pure helper classifies repo-relative paths as stale-tool litter or non-litter."""
-        from agent_workflows import layout_migration
+        from tools.migrations import layout_migration
 
         # Create litter fixtures
         pyc_file = (

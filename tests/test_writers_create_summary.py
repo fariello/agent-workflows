@@ -27,7 +27,7 @@ from agent_workflows import command_surface as _cs
 from agent_workflows import ipd_lint as _ipd_lint
 from agent_workflows import prompts as _prompts
 from agent_workflows import research_cmd as _research_cmd
-from agent_workflows.migrations import m0001_metadata_v2 as _m0001
+from tools.migrations import m0001_metadata_v2 as _m0001
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core

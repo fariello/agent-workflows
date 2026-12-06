@@ -27,6 +27,35 @@ class MetadataSchemaError(RuntimeError):
     """
 
 
+class ToolsMigrationUnavailableError(RuntimeError):
+    """Raised when an extracted one-time migration engine under tools/migrations/ is absent."""
+
+
+def load_tools_migration(module_name: str) -> Any:
+    """Lazily import ``tools.migrations.<module_name>`` when running from a source checkout.
+
+    One-time migration engines live outside the shipped ``agent_workflows`` package under
+    ``tools/migrations/``. When invoked from a built wheel without ``tools/``, raises
+    ``ToolsMigrationUnavailableError`` directing the operator to ``tools/migrations/migrate_repo.py``.
+    """
+    import importlib
+    import sys
+
+    repo_root = Path(__file__).resolve().parents[2]
+    if (repo_root / "tools" / "migrations").is_dir():
+        root_str = str(repo_root)
+        if root_str not in sys.path:
+            sys.path.insert(0, root_str)
+    try:
+        return importlib.import_module(f"tools.migrations.{module_name}")
+    except ModuleNotFoundError as exc:
+        raise ToolsMigrationUnavailableError(
+            f"One-time migration module {module_name!r} is not shipped in the installed "
+            "agent-workflows package; run the standalone driver from the source checkout: "
+            "python3 tools/migrations/migrate_repo.py <repo>"
+        ) from exc
+
+
 @dataclass(frozen=True)
 class Migration:
     """One step in the numbered metadata migration chain."""
@@ -366,7 +395,7 @@ def _m0001_run(
     include_paths: Optional[Sequence[str]] = None,
     no_leak_gate: bool = False,
 ) -> Any:
-    from agent_workflows.migrations import m0001_metadata_v2
+    m0001_metadata_v2 = load_tools_migration("m0001_metadata_v2")
 
     return m0001_metadata_v2.run(
         repo,
