@@ -643,25 +643,41 @@ def validate_kiro_resume_worktree(
         for entry in queue:
             if not isinstance(entry, Mapping):
                 continue
-            owner_wt = entry.get("kiro_session_worktree") or entry.get("lane_worktree")
-            if not owner_wt:
-                continue
-            entry_sessions: set[str] = set()
-            if isinstance(entry.get("session_id"), str) and entry["session_id"]:
-                entry_sessions.add(str(entry["session_id"]))
-            for att in entry.get("attempts") or ():
-                if isinstance(att, Mapping):
-                    att_sid = att.get("session_id")
-                    if isinstance(att_sid, str) and att_sid:
-                        entry_sessions.add(att_sid)
-            if sid in entry_sessions:
-                owner_resolved = str(Path(str(owner_wt)).expanduser().resolve())
+            entry_owner_wt = entry.get("kiro_session_worktree") or entry.get(
+                "lane_worktree"
+            )
+            if (
+                isinstance(entry.get("session_id"), str)
+                and entry["session_id"] == sid
+                and entry_owner_wt
+            ):
+                owner_resolved = str(Path(str(entry_owner_wt)).expanduser().resolve())
                 if owner_resolved != target_dir:
                     raise DriverError(
                         f"Refusing cross-worktree Kiro --resume-id reuse: session {sid!r} "
                         f"is bound to lane {owner_resolved!r}, not {target_dir!r} "
                         "(spec 72zaw-gop28 R-03)."
                     )
+            for att in entry.get("attempts") or ():
+                if not isinstance(att, Mapping):
+                    continue
+                att_sid = att.get("session_id")
+                if not isinstance(att_sid, str) or att_sid != sid:
+                    continue
+                if att.get("session_invalidated_by_switch"):
+                    raise DriverError(
+                        f"Refusing cross-host Kiro --resume-id reuse: session {sid!r} "
+                        "was invalidated by a host or model switch (spec 72zaw-gop28 R-03)."
+                    )
+                owner_wt = att.get("worktree") or entry_owner_wt
+                if owner_wt:
+                    owner_resolved = str(Path(str(owner_wt)).expanduser().resolve())
+                    if owner_resolved != target_dir:
+                        raise DriverError(
+                            f"Refusing cross-worktree Kiro --resume-id reuse: session {sid!r} "
+                            f"is bound to lane {owner_resolved!r}, not {target_dir!r} "
+                            "(spec 72zaw-gop28 R-03)."
+                        )
 
 
 def materialize_kiro_lane_policy(
@@ -1137,6 +1153,30 @@ def _build_redaction_policy(
         secrets_list.append(api_key)
     return host_capability_registry.build_kiro_redaction_policy(
         extra_secrets=secrets_list
+    )
+
+
+def _augment_policy_with_secret_scanner(base: RedactionPolicy) -> RedactionPolicy:
+    """Augment `base` with canonical secret-scanner regex rules when boundary redaction flags a leak."""
+    patterns: list[str | re.Pattern[str]] = list(base.patterns)
+    try:
+        from agent_workflows import security_hardening as _sh
+
+        scanner = _sh._load_scan_secrets()
+        for rule in getattr(scanner, "RULES", ()):
+            if (
+                len(rule) >= 3
+                and rule[1] == "secret"
+                and isinstance(rule[2], re.Pattern)
+            ):
+                patterns.append(rule[2])
+    except Exception:
+        pass
+    return RedactionPolicy(
+        patterns=patterns,
+        sensitive_keys=list(base.sensitive_keys),
+        mask=base.mask,
+        custom_hook=base.custom_hook,
     )
 
 
@@ -1708,11 +1748,20 @@ def run_kiro_turn(
     final_stdout = redacted_worker.stdout
     final_stderr = redacted_worker.stderr
 
-    # If the secondary security_hardening check flagged any residual leak, scrub it from disk too.
+    # If the secondary security_hardening check flagged any residual leak, scrub with
+    # canonical secret-scanner rules while preserving JSONL line structure.
+    effective_redaction_policy = redaction_policy
     if hasattr(boundary_result, "ok") and not getattr(boundary_result, "ok", True):
         any_redacted = True
-        final_stdout, _ = _redact_kiro_text(final_stdout, redaction_policy)
-        final_stderr, _ = _redact_kiro_text(final_stderr, redaction_policy)
+        effective_redaction_policy = _augment_policy_with_secret_scanner(
+            redaction_policy
+        )
+        scrubbed_lines: list[str] = []
+        for line in final_stdout.splitlines(keepends=True):
+            scrubbed_line, _ = _redact_kiro_jsonl_line(line, effective_redaction_policy)
+            scrubbed_lines.append(scrubbed_line)
+        final_stdout = "".join(scrubbed_lines)
+        final_stderr, _ = _redact_kiro_text(final_stderr, effective_redaction_policy)
         log_path.write_text(final_stdout, encoding="utf-8")
 
     if final_stderr.strip():
@@ -1727,7 +1776,7 @@ def run_kiro_turn(
         interrupted=interrupted,
     )
     safe_error_msg, err_redacted = _redact_kiro_text(
-        classification.error_message, redaction_policy
+        classification.error_message, effective_redaction_policy
     )
     if err_redacted:
         any_redacted = True
@@ -2157,10 +2206,19 @@ def handle_audit_command(args: argparse.Namespace) -> int:
     kiro_bin = resolve_kiro(
         getattr(args, "kiro_executable", None) or getattr(args, "kiro", None)
     )
+    sandbox_requested = bool(getattr(args, "sandbox", False))
+    preflight_kiro_qualification(
+        executable=kiro_bin,
+        require_sandbox=sandbox_requested,
+        require_isolated_auth=True,
+        require_api_key=True,
+        env=os.environ,
+        item_id=str(getattr(args, "target", None) or "kiro-audit"),
+    )
     options: dict[str, Any] = {
         "kiro_executable": kiro_bin,
         "auto": True,
-        "sandbox": bool(getattr(args, "sandbox", False)),
+        "sandbox": sandbox_requested,
     }
     if getattr(args, "model", None):
         options["model"] = args.model
@@ -2694,11 +2752,20 @@ def main(argv: list[str] | None = None) -> int:
                         )
                     )
                     if switched:
+                        state.setdefault("options", {})["explicit_model"] = state[
+                            "options"
+                        ].get("model")
+                        state["kiro_session_worktrees"] = {}
                         save_state(run_dir, state)
                         if switch_notice:
                             print(f"kiro_runipd: {switch_notice}", file=sys.stderr)
+                    elif getattr(args, "model", None) is not None:
+                        state = load_state(run_dir)
+                        state.setdefault("options", {})["explicit_model"] = args.model
+                        save_state(run_dir, state)
                     for opt_key, attr_name in (
                         ("stall_timeout", "stall_timeout"),
+                        ("effort", "effort"),
                         ("review_effort", "review_effort"),
                         ("max_items_per_session", "max_items_per_session"),
                         ("kiro_executable", "kiro_executable"),
@@ -2721,7 +2788,7 @@ def main(argv: list[str] | None = None) -> int:
 
                     state = load_state(run_dir)
                     resume_opts = state.get("options", {}) or {}
-                    preflight_kiro_qualification(
+                    resume_caps, _resume_verdict = preflight_kiro_qualification(
                         executable=resolve_kiro(
                             resume_opts.get("kiro_executable")
                             or resume_opts.get("kiro")
@@ -2732,6 +2799,13 @@ def main(argv: list[str] | None = None) -> int:
                         env=os.environ,
                         item_id="kiro-resume",
                     )
+                    state["host_capabilities"] = {
+                        "host": "kiro",
+                        "observed_at": utc_now(),
+                        "descriptor": resume_caps.to_dict(),
+                    }
+                    state.setdefault("kiro_session_worktrees", {})
+                    save_state(run_dir, state)
 
                     install_stop_triggers(run_dir)
                     with locked_run(run_dir):
@@ -2968,6 +3042,12 @@ def main_prompt(argv: list[str] | None = None) -> int:
             audit_only=bool(args.audit_only),
             has_prompt_input=has_prompt_input,
         )
+        if args.use_continue:
+            raise DriverError(
+                "Kiro CLI V3 requires an explicit --session <SESSION_ID> (--resume-id) bound "
+                "to the same directory; bare --continue is not supported (refusing fail-closed "
+                "rather than launching an unrelated fresh session)."
+            )
         if (
             args.timeout is not None
             and lane_containment.parse_host_ceiling_seconds(args.timeout) is None

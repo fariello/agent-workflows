@@ -1513,3 +1513,362 @@ class TestKiroContainmentSessionSecurityAndRedaction:
         requeued = kiro_runner.requeue_interrupted(run_dir, st)
         assert requeued == ["kir407"]
         assert st["queue"][0]["status"] == "queued"
+
+    def test_main_prompt_refuses_bare_continue_fail_closed(
+        self, tmp_path: Path, qualified_v3_registry_path: Path
+    ) -> None:
+        repo = tmp_path / "repo-cont"
+        _init_git_repo(repo)
+        install = install_fake_kiro_cli(tmp_path / "fake-cont", v3_qualified_scenario())
+
+        with mock.patch.dict(
+            os.environ,
+            _clean_kiro_env(registry_path=qualified_v3_registry_path),
+            clear=True,
+        ):
+            rc1 = kiro_runner.main_prompt(
+                [
+                    "Follow up",
+                    "--continue",
+                    "--repo",
+                    str(repo),
+                    "--kiro",
+                    str(install.executable),
+                    "--quiet",
+                ]
+            )
+            rc2 = kiro_runner.main_prompt(
+                [
+                    "--verify-only",
+                    "--continue",
+                    "--repo",
+                    str(repo),
+                    "--kiro",
+                    str(install.executable),
+                    "--quiet",
+                ]
+            )
+        assert rc1 == 2
+        assert rc2 == 2
+        assert [
+            inv
+            for inv in install.read_invocations()
+            if len(inv["argv"]) > 1 and inv["argv"][1] == "chat"
+        ] == []
+
+    def test_handle_audit_command_refuses_unqualified_kiro_before_creating_run_or_worktree(
+        self, tmp_path: Path
+    ) -> None:
+        repo = tmp_path / "repo-audit-refuse"
+        _init_git_repo(repo)
+        _add_approved_plan(repo, id6="kir408", order=1, slug="audit-refuse")
+        v2_install = install_fake_kiro_cli(
+            tmp_path / "fake-v2-audit", v2_local_2_21_0_scenario()
+        )
+        parser = kiro_runner.build_parser()
+        args = parser.parse_args(["audit", "kir408", "--repo", str(repo)])
+        setattr(args, "kiro_executable", str(v2_install.executable))
+
+        runs_root = repo / ".aw" / "state" / "runs"
+        worktrees_dir = repo / ".aw" / "worktrees"
+        with mock.patch.dict(
+            os.environ, _clean_kiro_env(registry_path=None), clear=True
+        ):
+            with pytest.raises(kiro_runner.DriverError, match="RUN-HOST-CAPABILITY"):
+                kiro_runner.handle_audit_command(args)
+
+        assert not runs_root.exists() or not list(runs_root.iterdir())
+        assert not worktrees_dir.exists() or not list(worktrees_dir.iterdir())
+
+    def test_secondary_boundary_redaction_scrubs_non_kiro_secret_patterns(
+        self, tmp_path: Path, qualified_v3_registry_path: Path
+    ) -> None:
+        repo = tmp_path / "repo-sec-redact"
+        _init_git_repo(repo)
+        # GitHub PAT format caught by canonical scan_secrets.RULES, outside _DEFAULT_KIRO_SECRET_PATTERNS.
+        gh_pat = "ghp_" + "AbCdEf0123456789GhIjKlMnOpQrStUvWxYz"
+
+        install = install_fake_kiro_cli(
+            tmp_path / "fake-pat",
+            v3_qualified_scenario(
+                echo_secret_literal=gh_pat,
+                scripted_turns=[{"session_id": "kiro-pat-ses"}],
+            ),
+        )
+        run_dir = tmp_path / "run-pat"
+        (run_dir / "logs").mkdir(parents=True)
+        prompt_file = tmp_path / "prompt.md"
+        prompt_file.write_text("Run turn\n", encoding="utf-8")
+        state: dict[str, Any] = {
+            "run_id": "run-pat",
+            "repo": str(repo),
+            "options": {
+                "kiro_executable": str(install.executable),
+                "output_mode": "quiet",
+            },
+            "queue": [
+                {
+                    "id6": "kir409",
+                    "setid": "kirotest",
+                    "position": 1,
+                    "order": 1,
+                    "action": "execute",
+                    "status": "running",
+                    "attempts": [{"number": 1}],
+                }
+            ],
+        }
+        item = state["queue"][0]
+
+        with mock.patch.dict(
+            os.environ,
+            _clean_kiro_env(registry_path=qualified_v3_registry_path),
+            clear=True,
+        ):
+            rc, sid, log_path, _argv = kiro_runner.run_kiro_turn(
+                state,
+                run_dir,
+                item,
+                prompt_file,
+                1,
+                work_dir=str(repo),
+            )
+            kiro_runner.save_state(run_dir, state)
+
+        assert rc == 0
+        assert sid == "kiro-pat-ses"
+        assert item["last_kiro_classification"]["was_redacted"] is True
+        for p in run_dir.rglob("*"):
+            if p.is_file():
+                assert gh_pat not in p.read_text(
+                    encoding="utf-8", errors="replace"
+                ), f"Secret leaked into {p}"
+        assert "[REDACTED]" in log_path.read_text(encoding="utf-8")
+        stderr_log = log_path.with_suffix(".stderr.log")
+        assert stderr_log.is_file()
+        assert "[REDACTED]" in stderr_log.read_text(encoding="utf-8")
+
+    def test_validate_resume_worktree_checks_attempt_worktree_and_invalidated_session(
+        self, tmp_path: Path, qualified_v3_registry_path: Path
+    ) -> None:
+        repo = tmp_path / "repo-att-wt"
+        _init_git_repo(repo)
+        wt_a = tmp_path / "wt-a"
+        wt_b = tmp_path / "wt-b"
+        wt_a.mkdir()
+        wt_b.mkdir()
+
+        install = install_fake_kiro_cli(tmp_path / "fake-att", v3_qualified_scenario())
+        run_dir = tmp_path / "run-att"
+        (run_dir / "logs").mkdir(parents=True)
+        prompt_file = tmp_path / "prompt.md"
+        prompt_file.write_text("Resume turn\n", encoding="utf-8")
+
+        item = {
+            "id6": "kir410",
+            "setid": "kirotest",
+            "position": 1,
+            "action": "execute",
+        }
+        state_att_wt: dict[str, Any] = {
+            "run_id": "run-att",
+            "repo": str(repo),
+            "options": {
+                "kiro_executable": str(install.executable),
+                "output_mode": "quiet",
+            },
+            "queue": [
+                {
+                    "id6": "kir410",
+                    "attempts": [
+                        {"number": 1, "session_id": "ses-att-a", "worktree": str(wt_a)}
+                    ],
+                }
+            ],
+        }
+        state_invalidated: dict[str, Any] = {
+            "run_id": "run-att",
+            "repo": str(repo),
+            "options": {
+                "kiro_executable": str(install.executable),
+                "output_mode": "quiet",
+            },
+            "queue": [
+                {
+                    "id6": "kir410",
+                    "attempts": [
+                        {
+                            "number": 1,
+                            "session_id": "ses-old-host",
+                            "worktree": str(wt_a),
+                            "session_invalidated_by_switch": True,
+                        }
+                    ],
+                }
+            ],
+        }
+
+        with mock.patch.dict(
+            os.environ,
+            _clean_kiro_env(registry_path=qualified_v3_registry_path),
+            clear=True,
+        ):
+            with pytest.raises(
+                kiro_runner.DriverError, match="cross-worktree Kiro --resume-id reuse"
+            ):
+                kiro_runner.run_kiro_turn(
+                    state_att_wt,
+                    run_dir,
+                    item,
+                    prompt_file,
+                    2,
+                    session_id="ses-att-a",
+                    work_dir=str(wt_b),
+                )
+            with pytest.raises(
+                kiro_runner.DriverError, match="invalidated by a host or model switch"
+            ):
+                kiro_runner.run_kiro_turn(
+                    state_invalidated,
+                    run_dir,
+                    item,
+                    prompt_file,
+                    2,
+                    session_id="ses-old-host",
+                    work_dir=str(wt_a),
+                )
+
+        assert [
+            inv
+            for inv in install.read_invocations()
+            if len(inv["argv"]) > 1 and inv["argv"][1] == "chat"
+        ] == []
+
+    def test_resume_applies_model_effort_and_cross_host_capability_refresh(
+        self, tmp_path: Path, qualified_v3_registry_path: Path
+    ) -> None:
+        repo = tmp_path / "repo-res-opts"
+        _init_git_repo(repo)
+        _add_approved_plan(
+            repo, id6="kir411", order=1, slug="resume-opts", scope_paths="src/r.txt"
+        )
+        install = install_fake_kiro_cli(tmp_path / "fake-res", v3_qualified_scenario())
+
+        run_id = "run-res-opts"
+        args = _start_args(
+            repo,
+            ["kir411"],
+            kiro_executable=install.executable,
+            run_id=run_id,
+            no_verify=True,
+        )
+        with mock.patch.dict(
+            os.environ,
+            _clean_kiro_env(registry_path=qualified_v3_registry_path),
+            clear=True,
+        ):
+            run_dir = kiro_runner.initialize_run(args)
+
+        # Simulate a prior agy-originated state (stale explicit_model & non-Kiro host_capabilities)
+        st = kiro_runner.load_state(run_dir)
+        st["driver"]["id"] = "agy_runipd"
+        st["options"]["model"] = "gemini-old"
+        st["options"]["explicit_model"] = "gemini-old"
+        st["host_capabilities"] = {
+            "host": "antigravity",
+            "observed_at": "2026-12-06T00:00:00Z",
+            "descriptor": hsp.HostSandboxCapabilities(
+                platform="linux",
+                supports_fresh_verifier_session=True,
+                supports_kiro_v3_contract=False,
+            ).to_dict(),
+        }
+        st["kiro_session_worktrees"] = {"stale-ses": str(tmp_path / "stale-wt")}
+        kiro_runner.save_state(run_dir, st)
+
+        install.update_scenario(
+            v3_qualified_scenario(
+                scripted_turns=[
+                    {
+                        "session_id": "kiro-resumed-1",
+                        "write_files": {
+                            "src/r.txt": "resumed\n",
+                            _lane_outcome_relpath(
+                                run_id, 1, "kir411"
+                            ): _executor_outcome_json(run_id, 1, "kir411", "kirotest"),
+                        },
+                    }
+                ]
+            )
+        )
+
+        def _fake_driver_finalize(
+            lane_repo: Path,
+            plan_path: Path,
+            id6: str,
+            actor: str,
+            message: str,
+            *,
+            run_id: str | None = None,
+        ) -> tuple[int, str]:
+            del plan_path, actor, message, run_id
+            subprocess.run(["git", "add", "src"], cwd=lane_repo, check=True)
+            subprocess.run(
+                ["git", "commit", "-qm", f"deliver {id6}"], cwd=lane_repo, check=True
+            )
+            return 0, "finalized"
+
+        with (
+            mock.patch.dict(
+                os.environ,
+                _clean_kiro_env(registry_path=qualified_v3_registry_path),
+                clear=True,
+            ),
+            mock.patch.object(kiro_runner, "driver_begin", return_value=(0, "ok")),
+            mock.patch.object(
+                kiro_runner, "driver_finalize", side_effect=_fake_driver_finalize
+            ),
+            mock.patch.object(
+                kiro_runner,
+                "run_suite_check",
+                return_value=runner_shared.SuiteCheckResult(
+                    True, 0, "1 passed", "1 passed", "", 1.0, 0.1
+                ),
+            ),
+        ):
+            rc = kiro_runner.main(
+                [
+                    "resume",
+                    run_id,
+                    "--repo",
+                    str(repo),
+                    "--kiro",
+                    str(install.executable),
+                    "--model",
+                    "kiro-sonnet-v3",
+                    "--effort",
+                    "high",
+                    "--quiet",
+                ]
+            )
+
+        assert rc == 0
+        final_st = kiro_runner.load_state(run_dir)
+        assert final_st["queue"][0]["status"] == "executed"
+        assert final_st["host_capabilities"]["host"] == "kiro"
+        assert (
+            final_st["host_capabilities"]["descriptor"]["supports_kiro_v3_contract"]
+            is True
+        )
+        assert "stale-ses" not in final_st["kiro_session_worktrees"]
+
+        chat_invs = [
+            inv
+            for inv in install.read_invocations()
+            if len(inv["argv"]) > 1 and inv["argv"][1] == "chat"
+        ]
+        assert len(chat_invs) == 1
+        argv = chat_invs[0]["argv"]
+        assert "--model" in argv and argv[argv.index("--model") + 1] == "kiro-sonnet-v3"
+        assert "--effort" in argv and argv[argv.index("--effort") + 1] == "high"
+        assert "gemini-old" not in argv
