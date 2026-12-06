@@ -114,6 +114,7 @@ from agent_workflows.render_stream import (
     refusal_of_item as refusal_of_item,
     Statusline,
     StreamTracker,
+    extract_stream_event_model,
     get_active_statusline,
     item_statusline,
     open_or_reuse_statusline,
@@ -3485,6 +3486,11 @@ def run_opencode(
                             # unwinds into the existing `except BaseException` below, which already
                             # routes to the shared reaper, so no second teardown path exists (spec R5).
                             raise runner_stop.StopAtCheckpoint(checkpoint_observer)
+                        if not statusline.model:
+                            live_model = extract_stream_event_model(line)
+                            if live_model:
+                                statusline.update_model(live_model)
+                                state["_observed_model"] = live_model
                         display_repo_root = state.get("repo") or agent_dir
                         if output_mode == "raw":
                             sys.stdout.write(line)

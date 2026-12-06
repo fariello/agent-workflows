@@ -78,6 +78,7 @@ from agent_workflows.run_selection_policy import (
 from agent_workflows import artifact_meta as _artifact_meta
 
 from agent_workflows.render_stream import (
+    extract_stream_event_model,
     get_active_statusline,
     item_statusline,
     open_or_reuse_statusline,
@@ -3020,18 +3021,11 @@ def run_agy_turn(
                             parsed_event = json.loads(raw_line)
                         except (ValueError, TypeError):
                             parsed_event = None
-                        if (
-                            isinstance(parsed_event, dict)
-                            and parsed_event.get("event") == "init"
-                            and isinstance(parsed_event.get("init"), dict)
-                            and not statusline.model
-                        ):
-                            raw_init_model = parsed_event["init"].get("model")
-                            if (
-                                isinstance(raw_init_model, str)
-                                and raw_init_model.strip()
-                            ):
-                                statusline.update_model(raw_init_model.strip())
+                        if isinstance(parsed_event, dict) and not statusline.model:
+                            live_model = extract_stream_event_model(parsed_event)
+                            if live_model:
+                                statusline.update_model(live_model)
+                                state["_observed_model"] = live_model
                         if (
                             isinstance(parsed_event, dict)
                             and parsed_event.get("event") == "result"

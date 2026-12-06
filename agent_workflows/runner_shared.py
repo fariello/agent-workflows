@@ -44661,6 +44661,129 @@ def _initialize_run_core_once(
 
     loaded_code_rec = loaded_code_record(repo)
 
+    effective_host_options = dict(host_options)
+    if (
+        getattr(args, "profile", None) is None
+        and getattr(args, "model", None) is None
+        and requested_action is None
+    ):
+        inferred_actions = {
+            str(it.get("action") or "").strip().lower()
+            for it in queue
+            if isinstance(it, Mapping)
+            and str(it.get("action") or "").strip().lower()
+            not in ("", "skip", "orchestrate")
+        }
+        if len(inferred_actions) == 1:
+            single_action = next(iter(inferred_actions))
+            try:
+                from agent_workflows import runner_profiles as _rp
+
+                _cfg = _rp.load()
+                _state_prof = _rp.state_profile_for_action(
+                    _cfg, cli_host, single_action
+                )
+                if _state_prof:
+                    _canon_host = _rp.canonical_runner(cli_host)
+                    _raw_agent = getattr(args, "agent", None)
+                    _eff_agent = (
+                        _raw_agent
+                        if isinstance(_raw_agent, str) and _canon_host in ("oc", "kiro")
+                        else None
+                    )
+                    _resolved = _rp.resolve(
+                        _cfg,
+                        runner=_canon_host,
+                        profile=_state_prof,
+                        variant=getattr(args, "variant", None)
+                        if _canon_host == "oc"
+                        else None,
+                        effort=getattr(args, "effort", None)
+                        if _canon_host == "kiro"
+                        else None,
+                        agent=_eff_agent,
+                        validate=getattr(args, "validate", None)
+                        if _canon_host in ("oc", "agy", "kiro")
+                        else None,
+                    )
+                    effective_host_options["model"] = _resolved.model
+                    if _canon_host == "agy":
+                        effective_host_options["explicit_model"] = _resolved.model
+                        effective_host_options[COST_ATTRIBUTION_KEY] = (
+                            cost_attribution_record(
+                                host="agy",
+                                model=_resolved.model,
+                                model_source="runner-profile",
+                                resolve_card=False,
+                            )
+                        )
+                        if getattr(args, "validate", None) is None and not getattr(
+                            args, "no_verify", False
+                        ):
+                            effective_host_options["no_verify"] = not bool(
+                                _resolved.validate
+                            )
+                    elif _canon_host == "oc":
+                        effective_host_options["variant"] = _resolved.variant
+                        effective_host_options["agent"] = _resolved.agent
+                        if isinstance(
+                            effective_host_options.get("launch_profile"), dict
+                        ):
+                            lp = dict(effective_host_options["launch_profile"])
+                            lp.update(
+                                {
+                                    "requested": _resolved.requested_profile,
+                                    "applied": _resolved.applied_profile,
+                                    "model": _resolved.model,
+                                    "variant": _resolved.variant,
+                                    "agent": _resolved.agent,
+                                    "validate": _resolved.validate,
+                                    "provenance": dict(_resolved.provenance),
+                                }
+                            )
+                            effective_host_options["launch_profile"] = lp
+                        effective_host_options[COST_ATTRIBUTION_KEY] = (
+                            cost_attribution_record(
+                                host="oc",
+                                model=_resolved.model,
+                                model_source=(_resolved.provenance or {}).get(
+                                    "model", "profile"
+                                ),
+                                agent=_resolved.agent,
+                            )
+                        )
+                    elif _canon_host == "kiro":
+                        effective_host_options["effort"] = _resolved.effort
+                        effective_host_options["agent"] = _resolved.agent
+                        if isinstance(
+                            effective_host_options.get("launch_profile"), dict
+                        ):
+                            lp = dict(effective_host_options["launch_profile"])
+                            lp.update(
+                                {
+                                    "requested": _resolved.requested_profile,
+                                    "applied": _resolved.applied_profile,
+                                    "model": _resolved.model,
+                                    "effort": _resolved.effort,
+                                    "agent": _resolved.agent,
+                                    "validate": _resolved.validate,
+                                    "provenance": dict(_resolved.provenance),
+                                }
+                            )
+                            effective_host_options["launch_profile"] = lp
+                        effective_host_options[COST_ATTRIBUTION_KEY] = (
+                            cost_attribution_record(
+                                host="kiro",
+                                model=_resolved.model,
+                                model_source=(_resolved.provenance or {}).get(
+                                    "model", "profile"
+                                ),
+                                resolve_card=False,
+                            )
+                        )
+            except Exception:
+                pass
+
     state = {
         "schema_version": SCHEMA_VERSION,
         "run_id": run_id,
@@ -44729,7 +44852,7 @@ def _initialize_run_core_once(
                 else {}
             ),
             "fix_it_caps": _config.policy_fix_it_caps(repo),
-            **host_options,
+            **effective_host_options,
         },
         "driver": {
             "id": (
@@ -59191,7 +59314,9 @@ def run_queue_core(
         tracker=tracker,
         pal=pal,
         runner=binding.runner_label,
-        model=launch_model_for_role(run_options, role="execute")[0] or None,
+        model=launch_model_for_role(run_options, role="execute")[0]
+        or state.get("_observed_model")
+        or None,
         variant=run_options.get("variant"),
     )
     with contextlib.suppress(Exception):

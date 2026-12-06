@@ -1485,23 +1485,26 @@ class TestCwdBadgeAndOptionARunId:
         assert 124.0 <= elapsed <= 127.0
 
     def test_make_badge_and_statusline_show_runner_when_model_is_none(self) -> None:
-        """Top-border badge renders the runner identity even when model is None."""
+        """Top-border badge renders runner + explicit 'model not detected' when model is None."""
         for raw_runner, expected_label in (
             ("agy", "agy"),
             ("oc", "opencode"),
             ("kiro", "kiro"),
         ):
             for use_unicode in (True, False):
+                sep = " › " if use_unicode else " > "
                 c_badge, p_badge = rs.make_badge(
                     raw_runner, None, use_unicode=use_unicode, color=True
                 )
-                assert p_badge == f" {expected_label} "
+                assert p_badge == f" {expected_label}{sep}model not detected "
                 assert rs._strip_ansi(c_badge) == p_badge
                 assert "\033[1;38;5;51m" in c_badge
+                assert "\033[1;38;5;203mmodel not detected" in c_badge
 
-        # Backlog graduation (action=plan) with model=None still displays runner + run_id
+        # Backlog graduation (action=plan) with model=None shows runner + 'model not detected' + run_id
         for width in (64, 100, 140):
             for use_unicode in (True, False):
+                sep = " › " if use_unicode else " > "
                 lines = rs.format_statusline_lines(
                     now_ts=1700000000.0,
                     run_start_ts=1700000000.0 - 100.0,
@@ -1522,11 +1525,67 @@ class TestCwdBadgeAndOptionARunId:
                     width=width,
                 )
                 top_plain = rs._strip_ansi(lines[0])
-                assert " agy " in top_plain, f"width={width}: {top_plain!r}"
+                assert " agy" in top_plain, f"width={width}: {top_plain!r}"
+                if width >= 100:
+                    assert f" agy{sep}model not detected " in top_plain
                 assert "run-20261206T151758Z-481270" in top_plain
                 widths = [_T.visible_width(line) for line in lines]
                 assert len(set(widths)) == 1
                 assert widths[0] == width
+
+    def test_extract_stream_event_model_across_hosts(self) -> None:
+        """extract_stream_event_model gleans model IDs from agy, opencode, and kiro JSONL events."""
+        import json as _json
+
+        assert (
+            rs.extract_stream_event_model(
+                {"event": "init", "init": {"model": "gemini-4-neon-high"}}
+            )
+            == "gemini-4-neon-high"
+        )
+        assert (
+            rs.extract_stream_event_model(
+                {"event": "step_update", "step_update": {"model": "gemini-4-neon-high"}}
+            )
+            == "gemini-4-neon-high"
+        )
+        assert (
+            rs.extract_stream_event_model(
+                _json.dumps(
+                    {
+                        "type": "step_finish",
+                        "part": {
+                            "providerID": "google",
+                            "modelID": "gemini-3.8-flash",
+                        },
+                    }
+                )
+            )
+            == "google/gemini-3.8-flash"
+        )
+        assert (
+            rs.extract_stream_event_model(
+                {
+                    "info": {
+                        "model": {
+                            "providerID": "anthropic",
+                            "modelID": "claude-opus-5.5",
+                        }
+                    }
+                }
+            )
+            == "anthropic/claude-opus-5.5"
+        )
+        assert (
+            rs.extract_stream_event_model(
+                _json.dumps(
+                    {"type": "session", "metadata": {"model": "claude-sonnet-4"}}
+                )
+            )
+            == "claude-sonnet-4"
+        )
+        assert rs.extract_stream_event_model("not json") is None
+        assert rs.extract_stream_event_model({}) is None
 
     def test_item_statusline_and_final_statusline_resolve_model_from_cost_attribution(
         self,

@@ -54,6 +54,7 @@ from agent_workflows.render_stream import (
     activity_for_item,
     completed_work_count,
     dispatchable_work_total,
+    extract_stream_event_model,
     install_exit_signal_handler,
     item_statusline,
     open_or_reuse_statusline,
@@ -1619,6 +1620,12 @@ def run_kiro_turn(
                                     breach_watch.__enter__()
                         if checkpoint_observer.observe(safe_line):
                             raise runner_stop.StopAtCheckpoint(checkpoint_observer)
+
+                        if not statusline.model:
+                            live_model = extract_stream_event_model(safe_line)
+                            if live_model:
+                                statusline.update_model(live_model)
+                                state["_observed_model"] = live_model
 
                         display_repo_root = state.get("repo") or agent_dir
                         if output_mode == "raw":

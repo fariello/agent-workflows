@@ -1673,30 +1673,115 @@ def render_capped_box(
     return "\n".join([top, *rows, bot])
 
 
+MODEL_NOT_DETECTED_LABEL = "model not detected"
+
+
+def _extract_model_value(val: Any, provider_hint: Any = None) -> str | None:
+    """Normalize a raw model field (string or provider/model dict) from a host stream event."""
+    if isinstance(val, str):
+        cleaned = val.strip()
+        if not cleaned:
+            return None
+        if (
+            isinstance(provider_hint, str)
+            and provider_hint.strip()
+            and "/" not in cleaned
+        ):
+            return f"{provider_hint.strip()}/{cleaned}"
+        return cleaned
+    if isinstance(val, Mapping):
+        prov = (
+            val.get("providerID")
+            or val.get("provider_id")
+            or val.get("provider")
+            or provider_hint
+        )
+        for key in ("modelID", "model_id", "id", "name", "model"):
+            raw = val.get(key)
+            if isinstance(raw, str) and raw.strip():
+                return _extract_model_value(raw, provider_hint=prov)
+    return None
+
+
+def extract_stream_event_model(event: Mapping[str, Any] | str | None) -> str | None:
+    """Extract a model identifier from one live host JSONL event (agy, opencode, or kiro)."""
+    if event is None:
+        return None
+    if isinstance(event, str):
+        raw = event.strip()
+        if not raw or not raw.startswith("{"):
+            return None
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            return None
+        if not isinstance(parsed, Mapping):
+            return None
+        ev: Mapping[str, Any] = parsed
+    elif isinstance(event, Mapping):
+        ev = event
+    else:
+        return None
+
+    top_prov = ev.get("providerID") or ev.get("provider_id") or ev.get("provider")
+    for key in ("model", "modelID", "model_id"):
+        found = _extract_model_value(ev.get(key), provider_hint=top_prov)
+        if found:
+            return found
+
+    for container_key in (
+        "init",
+        "part",
+        "info",
+        "step_update",
+        "result",
+        "metadata",
+        "message",
+    ):
+        sub = ev.get(container_key)
+        if not isinstance(sub, Mapping):
+            continue
+        sub_prov = (
+            sub.get("providerID")
+            or sub.get("provider_id")
+            or sub.get("provider")
+            or top_prov
+        )
+        for key in ("model", "modelID", "model_id"):
+            found = _extract_model_value(sub.get(key), provider_hint=sub_prov)
+            if found:
+                return found
+    return None
+
+
 def resolve_statusline_model(
     options: Mapping[str, Any] | None,
     *,
     role: str = "execute",
+    state: Mapping[str, Any] | None = None,
 ) -> str | None:
     """Resolve the active display model from frozen run options across all hosts and actions.
 
     Delegates to ``runner_shared.launch_model_for_role`` so statuslines honor ``options["model"]``,
     ``options["explicit_model"]``, ``options["cost_attribution"]["model"]`` (e.g. host-default
-    OpenCode runs), and verifier-role overrides consistently instead of reading raw ``options.get("model")``.
+    OpenCode runs), verifier-role overrides, and live-observed stream models consistently.
     """
-    if not isinstance(options, Mapping):
-        return None
-    try:
-        from agent_workflows import runner_shared
+    if isinstance(options, Mapping):
+        try:
+            from agent_workflows import runner_shared
 
-        model, _source = runner_shared.launch_model_for_role(options, role=role)
-        if model and model.strip():
-            return model.strip()
-    except Exception:
-        pass
-    raw = options.get("model") or options.get("explicit_model")
-    if isinstance(raw, str) and raw.strip():
-        return raw.strip()
+            model, _source = runner_shared.launch_model_for_role(options, role=role)
+            if model and model.strip():
+                return model.strip()
+        except Exception:
+            pass
+        raw = options.get("model") or options.get("explicit_model")
+        if isinstance(raw, str) and raw.strip():
+            return raw.strip()
+    if isinstance(state, Mapping):
+        obs = state.get("_observed_model")
+        if isinstance(obs, str) and obs.strip():
+            return obs.strip()
     return None
 
 
@@ -1713,8 +1798,8 @@ def make_badge(
     """Generate badge for statusbar top border with specified divider style.
 
     Supported divider styles: 'chevron' (default), 'dot', 'slash', 'colon', 'bullet'.
-    When ``model`` is None or empty, renders a runner-only badge so the active host
-    identity (``agy``/``opencode``/``kiro``) remains visible.
+    When ``model`` is None or empty and ``runner`` is known, renders an explicit
+    ``model not detected`` warning label so missing model detection is never hidden.
     Returns (colored_badge, plain_badge).
     """
     tier = _effective_color_depth(color, depth=depth)
@@ -1747,7 +1832,7 @@ def make_badge(
     if r_name and m_name:
         plain = f" {r_name}{p_div}{m_name}{v_str} "
     elif r_name:
-        plain = f" {r_name}{v_str} "
+        plain = f" {r_name}{p_div}{MODEL_NOT_DETECTED_LABEL}{v_str} "
     else:
         plain = f" {m_name}{v_str} "
     if not styled:
@@ -1755,6 +1840,7 @@ def make_badge(
 
     c_runner = _sgr256(51, bold=True, depth=tier)
     c_model = _sgr256(215, bold=True, depth=tier)
+    c_missing = _sgr256(203, bold=True, depth=tier)
     c_variant = _sgr256(183, bold=True, depth=tier)
     c_bdr = _sgr256(67, depth=tier)
 
@@ -1762,7 +1848,10 @@ def make_badge(
     if r_name and m_name:
         colored = f" {c_runner}{r_name}{c_bdr}{p_div}{c_model}{m_name}{c_bdr}{c_v_str} "
     elif r_name:
-        colored = f" {c_runner}{r_name}{c_bdr}{c_v_str} "
+        colored = (
+            f" {c_runner}{r_name}{c_bdr}{p_div}"
+            f"{c_missing}{MODEL_NOT_DETECTED_LABEL}{c_bdr}{c_v_str} "
+        )
     else:
         colored = f" {c_model}{m_name}{c_bdr}{c_v_str} "
     return colored, plain
@@ -2895,8 +2984,8 @@ def print_final_statusline(
                 last_item = queue[0]
 
     options = state.get("options") if state else {}
-    if not model and options:
-        model = resolve_statusline_model(options, role="execute")
+    if not model:
+        model = resolve_statusline_model(options, role="execute", state=state)
     if not variant and options:
         variant = options.get("variant")
 
@@ -3188,7 +3277,7 @@ def item_statusline(
         runner=runner,
         model=model
         if model is not None
-        else resolve_statusline_model(options, role="execute"),
+        else resolve_statusline_model(options, role="execute", state=state),
         variant=variant if variant is not None else options.get("variant"),
         run_dir=run_dir,
         state=state,

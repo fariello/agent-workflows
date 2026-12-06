@@ -1268,6 +1268,38 @@ class TestActionStateProfileAndLiveStatuslineModel(_IsolatedStoreTestCase):
             self.assertEqual(st["options"]["model"], _AGY_GEM)
             self.assertEqual(st["options"]["explicit_model"], _AGY_GEM)
 
+            # Direct `aw agy run <backlog-id6>` WITHOUT `--action plan` ALSO infers the graduate state profile
+            with mock.patch.object(
+                agy_models,
+                "resolve_agy_default_model",
+                return_value=(None, "host-default"),
+            ):
+                out_buf_inf = io.StringIO()
+                err_buf_inf = io.StringIO()
+                with redirect_stdout(out_buf_inf), redirect_stderr(err_buf_inf):
+                    rc_inf = agy_runner.main(
+                        [
+                            "--repo",
+                            str(repo),
+                            "--prepare-only",
+                            "bkl001",
+                        ]
+                    )
+            self.assertEqual(
+                rc_inf,
+                0,
+                f"stdout={out_buf_inf.getvalue()} stderr={err_buf_inf.getvalue()}",
+            )
+            run_dirs_inf = sorted(
+                p
+                for p in runs_dir.iterdir()
+                if p.is_dir() and p.name.startswith("run-")
+            )
+            newest_inf = [p for p in run_dirs_inf if p not in run_dirs][0]
+            st_inf = json.loads((newest_inf / "state.json").read_text(encoding="utf-8"))
+            self.assertEqual(st_inf["options"]["model"], _AGY_GEM)
+            self.assertEqual(st_inf["options"]["explicit_model"], _AGY_GEM)
+
             # Rebind graduate state to an oc profile: direct `aw agy run --action plan` ignores it
             cfg2 = rp.set_state_profile(cfg, "graduate", "oc-rev")
             rp.save(cfg2, self.store_path)
@@ -1297,7 +1329,7 @@ class TestActionStateProfileAndLiveStatuslineModel(_IsolatedStoreTestCase):
                 for p in runs_dir.iterdir()
                 if p.is_dir() and p.name.startswith("run-")
             )
-            newest = [p for p in run_dirs2 if p != run_dirs[0]][0]
+            newest = [p for p in run_dirs2 if p not in run_dirs_inf][0]
             st2 = json.loads((newest / "state.json").read_text(encoding="utf-8"))
             self.assertIsNone(st2["options"]["model"])
 
@@ -1355,7 +1387,9 @@ class TestActionStateProfileAndLiveStatuslineModel(_IsolatedStoreTestCase):
                 stream=buf,
             ) as sl:
                 self.assertIsNone(sl.model)
-                self.assertIn(" agy ", sl.render_line().splitlines()[0])
+                self.assertIn(
+                    "agy › model not detected", sl.render_line().splitlines()[0]
+                )
                 out_buf = io.StringIO()
                 err_buf = io.StringIO()
                 with redirect_stdout(out_buf), redirect_stderr(err_buf):
@@ -1371,9 +1405,23 @@ class TestActionStateProfileAndLiveStatuslineModel(_IsolatedStoreTestCase):
                 self.assertEqual(rc, 0, f"stderr={err_buf.getvalue()}")
                 self.assertEqual(conv_id, "conv-12345678")
                 self.assertEqual(sl.model, "gemini-4-neon-high")
+                self.assertEqual(state.get("_observed_model"), "gemini-4-neon-high")
                 self.assertIn(
                     "agy › gemini-4-neon-high", sl.render_line().splitlines()[0]
                 )
+
+            final_buf = io.StringIO()
+            rs.print_final_statusline(
+                state,
+                run_dir,
+                pal=rs.Palette(False, use_unicode=True),
+                runner="agy",
+                stream=final_buf,
+                width=120,
+            )
+            self.assertIn(
+                "agy › gemini-4-neon-high", final_buf.getvalue().splitlines()[0]
+            )
 
 
 if __name__ == "__main__":
