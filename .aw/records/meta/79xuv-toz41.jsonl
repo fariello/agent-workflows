@@ -4,3 +4,6 @@
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-06T16:31:53.450399+00:00","message":"set Scope-Paths to .aw/records/plans/pending/20261206-runneroq-00-79xuv-toz41-deliver-structured-aw-question-v2-open-questions-and-the-run.ipd.md","op":"note","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-06T16:34:04.341790+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":5,"v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-06T16:34:04.341790+00:00","message":"set Item-Dependencies to none","op":"note","seq":6,"v":1}
+{"actor":{"model":"uri/its_direct/pt3-claude-opus-5.5-1m-us","tool":"aw oc run"},"append":7,"at":"2026-12-06T16:37:11.638955+00:00","coverage":"pass","coverage_fingerprint":"aa884da3e33d27a5cb41a4beae480d0f6a9c72fea5b8aa42a01548afe636b66b","message":"fingerprint aa884da3e33d, model uri/its_direct/pt3-claude-opus-5.5-1m-us","op":"coverage","seq":7,"v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-06T16:37:19.111845+00:00","from":"draft","message":"status set to to-review","op":"transition","seq":8,"to":"to-review","v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-06T16:37:19.111845+00:00","fields":{"from_spec":"95cah-bic45"},"op":"set","seq":9,"v":1}
