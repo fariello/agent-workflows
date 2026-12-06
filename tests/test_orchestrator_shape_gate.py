@@ -567,7 +567,7 @@ class TestOrchestratorProbeFormatting(unittest.TestCase):
         formatted = rs.format_orchestrator_probe_refusal(
             rs.OC_HOST_LABELS, ["96fub-git25"], color=True
         )
-        bold_yellow_id6 = "\033[1;33m1u4olp\033[0m"
+        bold_yellow_id6 = "\033[1;33m96fub-git25\033[0m"
         # Highlighted in finding
         self.assertIn(f"reports that {bold_yellow_id6} carries", formatted)
         # Highlighted in remedy step 1
@@ -585,8 +585,8 @@ class TestOrchestratorProbeFormatting(unittest.TestCase):
         formatted = rs.format_orchestrator_probe_refusal(
             rs.OC_HOST_LABELS, ["96fub-git25", "92xef-fiz79"], color=True
         )
-        bold_yellow_1 = "\033[1;33m1u4olp\033[0m"
-        bold_yellow_2 = "\033[1;33mxhr0dj\033[0m"
+        bold_yellow_1 = "\033[1;33m96fub-git25\033[0m"
+        bold_yellow_2 = "\033[1;33m92xef-fiz79\033[0m"
         self.assertIn(
             f"reports that {bold_yellow_1}, {bold_yellow_2} carry work", formatted
         )
@@ -605,7 +605,7 @@ class TestOrchestratorProbeFormatting(unittest.TestCase):
                 f"\n\nType '{rs.PROBE_CONFIRM_PHRASE}' to launch anyway, anything else to refuse: "
             )
         )
-        bold_yellow_id6 = "\033[1;33m1u4olp\033[0m"
+        bold_yellow_id6 = "\033[1;33m96fub-git25\033[0m"
         self.assertIn(bold_yellow_id6, prompt_text)
 
     def test_enforce_orchestrator_probe_gate_color_integration(self):

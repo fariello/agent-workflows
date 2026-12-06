@@ -572,7 +572,7 @@ class ZeroDispatchOutcomeRegressionFenceTests(_DepthTestBase):
         item = _item(
             position=1,
             id6="test01",
-            setid="80hip-cic19",
+            setid="demost",
             action="execute",
             status="reviewed",
             verification_status="verified",
@@ -598,7 +598,7 @@ class ZeroDispatchOutcomeRegressionFenceTests(_DepthTestBase):
         # Per-artifact row is unchanged
         self.assertEqual(
             _row(lines, "│  01 │"),
-            "│  01 │  01 │ test01 │ 80hip-cic19 │ execute │ ◑ reviewed │ verified │        - │     - │       - │      - │       - │         - │",
+            "│  01 │  01 │ test01 │ demost │ execute │ ◑ reviewed │ verified │        - │     - │       - │      - │       - │         - │",
         )
 
         # Totals row is unchanged

@@ -775,7 +775,7 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
         stripped = re.sub(r"\033\[[0-9;]*m", "", colored_out)
         self.assertIn("\033[1;38;5;45m20260903\033[0m", colored_out)
         self.assertIn("\033[1;38;5;45mrunnerlayer\033[0m", colored_out)
-        self.assertIn("\033[1;38;5;45mcnwy8g\033[0m", colored_out)
+        self.assertIn("\033[1;38;5;45m34saw-rug18\033[0m", colored_out)
         self.assertIn("\033[38;5;45m◕\033[0m \033[1;38;5;45mopen\033[0m", colored_out)
         self.assertIn("open\033[0m     backlog   ", colored_out)
         self.assertNotIn("\033[1;38;5;33m", colored_out)
@@ -789,7 +789,7 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
         lines = [line for line in stripped.splitlines() if line.strip()]
         self.assertEqual(
             lines[0],
-            "  Status   Type     Blocks Priority Readiness OQs Exec Valid Date     SetID       N  ID     Deps",
+            "  Status   Type     Blocks Priority Readiness OQs Exec Valid Date     SetID       N  ID          Deps",
         )
         self.assertEqual(
             lines[1],
@@ -817,7 +817,7 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
         )
         self.assertEqual(
             lines[7],
-            "▶ implmntg spec      2.0.0 -        -           -    -     - 20260829 62zek-fof27      01 62zek-fof27 -",
+            "▶ implmntg spec      2.0.0 -        -           -    -     - 20260829 62zek-fof27 01 62zek-fof27 -",
         )
         self.assertEqual(
             lines[8],
@@ -1563,9 +1563,9 @@ class ExecValidAndDepsColumnsTests(unittest.TestCase):
         self.assertIn("\033[38;5;244m0/2\033[0m", colored)
         self.assertIn("\033[1;38;5;214m1/2\033[0m", colored)
         self.assertIn("\033[1;38;5;40m2/2\033[0m", colored)
-        self.assertIn("\033[1;38;5;46m29wvmj\033[0m", colored)
-        self.assertIn("\033[1;38;5;45m51vw4y\033[0m", colored)
-        self.assertIn("\033[38;5;39m6sb3yu\033[0m", colored)
+        self.assertIn("\033[1;38;5;46m78yow-woc65\033[0m", colored)
+        self.assertIn("\033[1;38;5;45m23cok-mih99\033[0m", colored)
+        self.assertIn("\033[38;5;39m56pah-vup83\033[0m", colored)
         self.assertIn("\033[1;38;5;45mbk1111\033[0m", colored)
         self.assertIn("\033[1mOQs\033[0m = Open Questions", colored)
 

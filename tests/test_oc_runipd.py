@@ -8110,9 +8110,9 @@ class StartupAttentionIntegrityReportTests(unittest.TestCase):
                 )
             out_color = stream_color.getvalue()
             self.assertIn("attention.lane-stranded", out_color)
-            self.assertIn("aw/lane/\033[1;33m9o83cr\033[0m", out_color)
-            self.assertIn("plan \033[1;33m9o83cr\033[0m", out_color)
-            self.assertIn("aw oc integrate \033[1;33m9o83cr\033[0m", out_color)
+            self.assertIn("aw/lane/\033[1;33m99vep-riv91\033[0m", out_color)
+            self.assertIn("plan \033[1;33m99vep-riv91\033[0m", out_color)
+            self.assertIn("aw oc integrate \033[1;33m99vep-riv91\033[0m", out_color)
 
         # 2. Info-only findings are silent at run start
         with tempfile.TemporaryDirectory() as tmp:

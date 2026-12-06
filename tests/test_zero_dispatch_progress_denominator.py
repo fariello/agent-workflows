@@ -157,7 +157,7 @@ class ZeroDispatchProgressDenominatorTests(unittest.TestCase):
             _item(
                 position=1,
                 id6="test01",
-                setid="80hip-cic19",
+                setid="demost",
                 action="execute",
                 status="reviewed",
                 verification_status="verified",

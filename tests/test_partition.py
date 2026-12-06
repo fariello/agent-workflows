@@ -1619,7 +1619,7 @@ def test_cli_partition_ineligible_aggregated_diagnostics(
         item_dependencies="none",
     )
 
-    monkeypatch.setattr("sys.stdin", io.StringIO("53fis-fih56\n44nfmd\n"))
+    monkeypatch.setattr("sys.stdin", io.StringIO("53fis-fih56\n63yik-sac66\n"))
     code = cli.main(
         [
             "partition",
@@ -1742,7 +1742,7 @@ def test_partition_id6_highlighting_with_color(
     assert code == 2
     err_text = stderr_buf.getvalue()
     # id6 must be bold highlighted
-    assert "\033[1mr20rid\033[0m" in err_text
+    assert "\033[1m53fis-fih56\033[0m" in err_text
     # Error label must be bold red
     assert colored_term.colorize("Error:", "red", "bold") in err_text
     # Remedy command and flag must be cyan

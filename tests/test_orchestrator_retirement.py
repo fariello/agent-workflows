@@ -570,7 +570,7 @@ class MembershipReadsThePlansTree(SyntheticSetCase):
                 "clianx",
                 "rstodo",
                 "agyrun",
-                "59qex-pef48",
+                "awreleases",
                 "ocsync",
                 "awuiux",
                 "detrun",

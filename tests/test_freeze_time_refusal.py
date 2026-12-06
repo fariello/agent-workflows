@@ -810,12 +810,12 @@ class TestFreezeRefusalColorStyling(unittest.TestCase):
             msg_colored = str(cm_colored.exception)
             self.assertIn("[RUN-DEPENDENCY-UNSATISFIABLE]", msg_colored)
             self.assertIn(
-                "\033[1;33m36sifo\033[0m requires executed:\033[1;36mnwcf8j\033[0m",
+                "\033[1;33m76tix-qaq65\033[0m requires executed:\033[1;36m78tem-cud62\033[0m",
                 msg_colored,
             )
-            self.assertIn("\033[1;36mnwcf8j\033[0m is absent", msg_colored)
-            self.assertIn("ipd \033[1;33m36sifo\033[0m at", msg_colored)
-            self.assertIn("then: aw agy run \033[1;33m36sifo\033[0m", msg_colored)
+            self.assertIn("\033[1;36m78tem-cud62\033[0m is absent", msg_colored)
+            self.assertIn("ipd \033[1;33m76tix-qaq65\033[0m at", msg_colored)
+            self.assertIn("then: aw agy run \033[1;33m76tix-qaq65\033[0m", msg_colored)
 
             with self.assertRaises(runner_shared.DriverError) as cm_plain:
                 runner_shared.enforce_freeze_time_refusal(

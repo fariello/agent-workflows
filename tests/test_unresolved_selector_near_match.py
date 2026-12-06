@@ -32,7 +32,7 @@ def _repo(tmp_path: Path) -> Path:
 
 def test_truncated_backlog_id6_suggests_full_id6(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
-    msg = runner_shared.describe_unresolved_plan_selector(repo, "ufawp")
+    msg = runner_shared.describe_unresolved_plan_selector(repo, "48yam-hav9")
     assert "is a backlog item" not in msg
     assert "not an IPD plan" not in msg
     assert "Did you mean: 48yam-hav98 (backlog item)?" in msg
@@ -57,7 +57,7 @@ def test_truncated_backlog_id6_through_the_run_cli(tmp_path: Path) -> None:
             "--action",
             "plan",
             "--prepare-only",
-            "ufawp",
+            "48yam-hav9",
         ],
         cwd=repo,
         capture_output=True,

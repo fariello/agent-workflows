@@ -340,7 +340,7 @@ class CheckEngineSpecCriteriaTests(unittest.TestCase):
             spec_paths = [
                 p
                 for p in res.stdout.splitlines()
-                if "40guz-bip54" in p and p.endswith(".spec.md")
+                if "uonrjg" in p and p.endswith(".spec.md")
             ]
         except Exception:
             self.skipTest(
@@ -442,9 +442,7 @@ class CheckEngineSpecCriteriaTests(unittest.TestCase):
             # Uncovered set from detail/observed
             expected_uncovered = {"A1", "A4", "A6", "A19", "A21"}
             # Check criteria in 40guz-bip54
-            spec_matches = list(
-                (repo / ".aw" / "records").rglob("*40guz-bip54*.spec.md")
-            )
+            spec_matches = list((repo / ".aw" / "records").rglob("*uonrjg*.spec.md"))
             self.assertEqual(len(spec_matches), 1, spec_matches)
             spec_text = spec_matches[0].read_text(encoding="utf-8")
             criteria = check_engine.parse_spec_acceptance_criteria(spec_text)

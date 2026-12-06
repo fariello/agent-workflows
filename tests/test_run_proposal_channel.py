@@ -2077,7 +2077,7 @@ class TestProposalSummaryTruncation(unittest.TestCase):
         self.assertFalse(slug.endswith("-"))
 
     def test_slug_preserves_token_ending_exactly_at_max_chars(self) -> None:
-        exact_slug = "proposal-from-12puh-nes79-create-and-execute-a-detailed"
+        exact_slug = "proposal-from-trc001-create-and-execute-a-detailed"
         self.assertEqual(len(exact_slug), 50)
         result = runner_shared._truncate_proposal_slug(
             f"{exact_slug}-followup-plan", max_chars=50

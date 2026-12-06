@@ -206,7 +206,7 @@ def _spec_5_5_owner_problems_scan(
         # does not resolve via selectors.resolve to exactly one path for plans or backlog
         backticked_tokens = re.findall(r"`([^`]+)`", notes_cell)
         for token in backticked_tokens:
-            if artifact_core.ID6_RE.match(token):
+            if artifact_core.is_valid_artifact_id(token):
                 p_res = selectors.resolve(
                     repo_root, "plans", token, allow=frozenset({selectors.MATCH_ID6})
                 )
@@ -220,7 +220,10 @@ def _spec_5_5_owner_problems_scan(
                     )
 
         # (c) for every Notes cell matching Order (\d\d), `(<id6>)`
-        for m in re.finditer(r"Order\s+(\d\d),\s*`([0-9a-z]{6})`", notes_cell):
+        for m in re.finditer(
+            r"Order\s+(\d\d),\s*`([1-9][0-9][a-z]{3}-[a-z]{3}[1-9][0-9]|[0-9a-z]{6})`",
+            notes_cell,
+        ):
             order_num_str = m.group(1)
             cited_id = m.group(2)
             p_res = selectors.resolve(

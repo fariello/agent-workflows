@@ -943,7 +943,7 @@ class _DynamicRepoFixture(unittest.TestCase):
             when="2026-08-28",
             slug="child-one",
             order=1,
-            id6="24yir-dig71",
+            id6="b12345",
             status="to-review",
             set="tabcomp (tabs)",
             body="## Goal\n\nx",
@@ -1045,7 +1045,7 @@ class CompleteQueryTests(_DynamicRepoFixture):
             "a plan id6 in a plan target slot",
             ["aw", "ipd", "lint", "b"],
             3,
-            (("equals", ["24yir-dig71"]),),
+            (("equals", ["b12345"]),),
             "pinned EXACTLY because the value must be a BARE id6, not the filename or path that "
             "`selectors.resolve_selectors` actually returns",
         ),
@@ -1226,7 +1226,7 @@ class CompleteQueryTests(_DynamicRepoFixture):
             "plan id6 under ipd dependencies set",
             ["aw", "ipd", "dependencies", "set", "b"],
             4,
-            (("equals", ["24yir-dig71"]),),
+            (("equals", ["b12345"]),),
             "plan selector under ipd dependencies set completes plan id6s",
         ),
         (
@@ -1431,7 +1431,7 @@ class DunderCompleteProtocolTests(_DynamicRepoFixture):
             "an artifact position",
             3,
             ["aw", "ipd", "lint", "b"],
-            ["24yir-dig71"],
+            ["b12345"],
             "pinned exactly: the wire must carry a BARE id6, since a path would be inserted "
             "verbatim into the user's command line",
         ),

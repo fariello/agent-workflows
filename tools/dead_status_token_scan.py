@@ -69,7 +69,7 @@ AMBIGUOUS: frozenset[str] = frozenset({"blocked", "partial"})
 
 #: Exemption marker regex requiring a 6-character alphanumeric artifact id6 and justification.
 EXEMPT_MARKER_REGEX: re.Pattern[str] = re.compile(
-    r"#\s*aw:\s*dead-status-token-exempt\s+([0-9a-z]{6})\s+(\S.*)"
+    r"#\s*aw:\s*dead-status-token-exempt\s+([1-9][0-9][b-df-hj-kmnp-tv-z][aeiou][b-df-hj-kmnp-tv-z]-[b-df-hj-kmnp-tv-z][aeiou][b-df-hj-kmnp-tv-z][1-9][0-9]|[0-9a-z]{6})\s+(\S.*)"
 )
 
 #: Raw marker pattern to detect un-cited or malformed marker attempts.

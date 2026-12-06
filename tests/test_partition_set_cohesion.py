@@ -2114,8 +2114,8 @@ def test_render_set_block_bubbles_colors_and_same_set_cause_dedup() -> None:
     assert "├─ " in rendered_color
     assert "╰─" in rendered_color
     # Root blocker highlighted in yellow+bold, blocked members in cyan+bold
-    assert "\033[33;1m9ifwdx\033[0m" in rendered_color
-    assert "\033[36;1mp06t7i\033[0m" in rendered_color
+    assert "\033[33;1m34pis-dup46\033[0m" in rendered_color
+    assert "\033[36;1m15vom-fum68\033[0m" in rendered_color
     # Active external root blocker suggests waiting / --include-active, not --with-dependencies
     assert "--include-active" in rendered_color
     assert "--with-dependencies" not in rendered_color
