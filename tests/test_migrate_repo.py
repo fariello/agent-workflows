@@ -66,6 +66,13 @@ def _make_schema1_repo(base: Path) -> Path:
         "# Research\n\nNo command writes `INDEX.json` or `INDEX.md`.\n",
         encoding="utf-8",
     )
+    (res_dir / "20260719-1200-01-legacy-analysis.md").write_text(
+        "# Legacy Analysis\n\nUnstructured legacy research without frontmatter.\n",
+        encoding="utf-8",
+    )
+    wa_misplaced = repo / ".aw" / "records" / "assess-architecture" / "20260709-191306"
+    wa_misplaced.mkdir(parents=True)
+    (wa_misplaced / "report.md").write_text("# Old report\n", encoding="utf-8")
     _git(repo, "add", ".")
     _git(repo, "commit", "-m", "initial schema-1 target")
     return repo
@@ -125,11 +132,23 @@ class TestMigrateRepoDriver(unittest.TestCase):
             self.assertEqual(cfg["artifact_ids"]["issuance_mode"], "id10")
             self.assertFalse((clone / ".aw/records/meta/ab12cd.jsonl").exists())
             meta_files = list((clone / ".aw/records/meta").glob("*.jsonl"))
-            self.assertEqual(len(meta_files), 1)
-            self.assertIn("-", meta_files[0].stem)
-            # Legacy docs stub removed and stale pre-v2 research README refreshed.
+            self.assertEqual(len(meta_files), 2)
+            for mf in meta_files:
+                self.assertIn("-", mf.stem)
+            # Legacy docs stub removed, misplaced workflow-artifacts relocated, bare research normalized,
+            # and stale pre-v2 research README refreshed.
             self.assertIn("VALID", proc.stdout)
             self.assertFalse((clone / ".aw/records/docs").exists())
+            self.assertFalse((clone / ".aw/records/assess-architecture").exists())
+            self.assertTrue(
+                (
+                    clone
+                    / ".aw/workflow-artifacts/assess-architecture/20260709-191306/report.md"
+                ).is_file()
+            )
+            res_findings = list((clone / ".aw/records/research").glob("*.findings.md"))
+            self.assertEqual(len(res_findings), 1)
+            self.assertIn("status: active", res_findings[0].read_text(encoding="utf-8"))
             refreshed = (clone / ".aw/records/research/README.md").read_text(
                 encoding="utf-8"
             )

@@ -317,6 +317,180 @@ def _cleanup_legacy_record_scaffolding(
                 "cleanup: rewrote legacy .agents/comms/ paths in records/comms/README.md"
             )
 
+    # 3. Relocate misplaced workflow-artifact run directories (`assess-*`, `release-review`)
+    # that an older layout migrator copied under `records/` instead of `.aw/workflow-artifacts/`.
+    run_dir_re = re.compile(r"^\d{8}-\d{6}$")
+    for child in sorted(records_root.iterdir()):
+        if not child.is_dir():
+            continue
+        if not (child.name.startswith("assess-") or child.name == "release-review"):
+            continue
+        sub_entries = [p for p in child.iterdir() if not p.name.startswith(".")]
+        if sub_entries and all(
+            p.is_dir() and run_dir_re.match(p.name) for p in sub_entries
+        ):
+            wa_dst = work_repo / ".aw" / "workflow-artifacts" / child.name
+            wa_dst.parent.mkdir(parents=True, exist_ok=True)
+            if not wa_dst.exists():
+                shutil.move(str(child), str(wa_dst))
+                log_lines.append(
+                    f"cleanup: relocated misplaced workflow-artifacts dir records/{child.name} -> .aw/workflow-artifacts/{child.name}"
+                )
+
+
+def _normalize_legacy_research_post_m0001(
+    work_repo: Path,
+    work_comp: Path | None,
+    log_lines: list[str],
+) -> None:
+    """Normalize legacy pre-contract research files (missing .<kind>.md, missing/non-canonical status, root reference docs)."""
+    records_root = (
+        work_comp / "records" if work_comp is not None else work_repo / ".aw/records"
+    )
+    research_dir = records_root / "research"
+    meta_dir = records_root / "meta"
+    if not (research_dir.is_dir() and meta_dir.is_dir()):
+        return
+
+    from agent_workflows import artifact_meta, artifact_naming, research_contract
+
+    promote_queue: list[tuple[str, str]] = []
+    for p in sorted(research_dir.rglob("*.md")):
+        if p.name == "README.md" or any(part.endswith(".data") for part in p.parts):
+            continue
+        try:
+            text = p.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        fm = artifact_meta.front_matter_mapping(text) or {}
+        rec_id = str(fm.get("id") or "").strip()
+        if not rec_id:
+            m_pfx = artifact_naming.parse_clustered_prefix(p.name)
+            if m_pfx is not None:
+                rec_id = m_pfx.group("id6")
+        if not rec_id:
+            continue
+        log_path = meta_dir / f"{rec_id}.jsonl"
+        if not log_path.is_file():
+            continue
+
+        events = [
+            json.loads(ln)
+            for ln in log_path.read_text(encoding="utf-8").splitlines()
+            if ln.strip()
+        ]
+        if not events or not isinstance(events[0], dict):
+            continue
+        ckpt_fields = events[0].get("fields")
+        if not isinstance(ckpt_fields, dict):
+            continue
+
+        log_changed = False
+        file_changed = False
+        cur_path = p
+
+        # 1. Ensure canonical `.<kind>.md` suffix on legacy bare `.md` or `.research.md` files.
+        parsed_rn, rn_err = research_contract.parse_name(
+            cur_path.name, repo_root=work_repo
+        )
+        if parsed_rn is None:
+            err_msg = getattr(rn_err, "message", str(rn_err)) if rn_err else ""
+            new_kind: str | None = None
+            new_name: str | None = None
+            if cur_path.name.endswith(".research.md"):
+                new_kind = "research-report"
+                new_name = cur_path.name[: -len(".research.md")] + ".research-report.md"
+            elif "must include a '.<kind>' suffix" in err_msg:
+                new_kind = "findings"
+                new_name = cur_path.name[: -len(".md")] + ".findings.md"
+            if new_name and new_kind:
+                dst = cur_path.with_name(new_name)
+                if not dst.exists():
+                    cur_path.rename(dst)
+                    old_rel = cur_path.relative_to(records_root).as_posix()
+                    new_rel = dst.relative_to(records_root).as_posix()
+                    cur_path = dst
+                    ckpt_fields["research_kind"] = new_kind
+                    # Update the latest path-bearing event so meta.path-drift stays clean.
+                    for ev in reversed(events):
+                        if isinstance(ev, dict) and ev.get("path") == old_rel:
+                            ev["path"] = new_rel
+                            break
+                    else:
+                        events[0]["path"] = new_rel
+                    log_changed = True
+                    log_lines.append(
+                        f"normalize: renamed legacy research {old_rel} -> {new_rel}"
+                    )
+
+        # 2. Ensure non-prompt research docs have a canonical status in log + YAML mirror.
+        eff_kind = str(ckpt_fields.get("research_kind") or "")
+        if not eff_kind:
+            parsed_now, _ = research_contract.parse_name(
+                cur_path.name, repo_root=work_repo
+            )
+            if parsed_now is not None and parsed_now.kind:
+                eff_kind = parsed_now.kind
+                ckpt_fields["research_kind"] = eff_kind
+                log_changed = True
+
+        if eff_kind != "research-prompt":
+            cur_status = ckpt_fields.get("status")
+            needs_status_fix = False
+            if cur_status in (None, ""):
+                needs_status_fix = True
+            else:
+                norm = research_contract.normalize_status(str(cur_status))
+                if not norm.ok:
+                    needs_status_fix = True
+            if needs_status_fix:
+                rel_parts = cur_path.relative_to(records_root).parts
+                if len(rel_parts) >= 3 and rel_parts[1] in ("reference", "archive"):
+                    new_status = rel_parts[1]
+                else:
+                    new_status = "active"
+                ckpt_fields["status"] = new_status
+                log_changed = True
+                # Rewrite two-key YAML mirror (`id:` + `status:`).
+                fm_match = re.match(r"\A---\n(.*?)\n---\n", text, flags=re.DOTALL)
+                if fm_match:
+                    body = text[fm_match.end() :]
+                    text = f"---\nid: {rec_id}\nstatus: {new_status}\n---\n{body}"
+                    file_changed = True
+                log_lines.append(
+                    f"normalize: set legacy research {rec_id} status -> {new_status}"
+                )
+
+        if log_changed:
+            log_path.write_text(
+                "".join(artifact_meta.encode_event(ev) for ev in events),
+                encoding="utf-8",
+            )
+        if file_changed:
+            cur_path.write_text(text, encoding="utf-8")
+
+        final_status = str(ckpt_fields.get("status") or "")
+        rel_parts = cur_path.relative_to(records_root).parts
+        if final_status in ("reference", "archive") and (
+            len(rel_parts) < 3 or rel_parts[1] != final_status
+        ):
+            promote_queue.append((rec_id, final_status))
+
+    if promote_queue:
+        _run(
+            ["aw", "index", "rebuild"],
+            cwd=work_repo,
+            log_lines=log_lines,
+            label="Stage 3.5: index rebuild before research promote",
+        )
+        for rec_id, target_tier in promote_queue:
+            _run(
+                ["aw", "research", "promote", rec_id, "--to", target_tier, "--apply"],
+                cwd=work_repo,
+                log_lines=log_lines,
+                label=f"Stage 3.5: promote {rec_id} -> {target_tier}",
+            )
+
 
 def _prepare_scratch_clone(
     live_repo: Path,
@@ -639,6 +813,12 @@ def migrate_one_repo(
                 res.status = "FAIL"
                 res.notes.append(f"m0001 error: {exc}")
                 return res
+            _normalize_legacy_research_post_m0001(work_repo, work_comp, log_lines)
+            _commit_if_dirty(
+                work_repo,
+                "chore(migrate): normalize legacy research facets and statuses",
+                log_lines,
+            )
             if work_comp is not None and (work_comp / ".git").exists():
                 _commit_if_dirty(
                     work_comp,
