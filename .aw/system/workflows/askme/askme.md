@@ -226,7 +226,35 @@ below for how to write each answer to the record.
 
 ## Record project decisions
 
-For a question raised in a record's `## Open questions` section:
+Manage structured `aw.question/v2` artifact questions (specification
+`95cah-bic45`) in the artifact's append-only metadata log with the `aw oq`
+command-line interface (CLI) rather than editing metadata logs by hand:
+
+- Create a new structured artifact question with
+  `aw oq add <artifact-id> --from-json <file|->` using a JavaScript Object
+  Notation (JSON) `aw.question/v2` payload.
+- Record an answer to an open or deferred structured question with
+  `aw oq resolve <artifact-id> <qid> --answer <text> [--reason <text>] --by user --source askme`.
+  Record the chosen option and only reasons the user typed. When `--by user`
+  omits `--reason`, `aw oq resolve` writes `"No reason was given."`. When
+  `--by evidence` is used, supply a non-empty citation of the approved
+  decision rule in `--reason`; `aw oq resolve` refuses `--by evidence`
+  without a rule citation. Never overwrite the original question event, and
+  persist each answer before asking the next question.
+- Rewrite an open structured question after a clarification request with
+  `aw oq revise <artifact-id> <qid> --from-json <file|->` (supply
+  `--blocking-change-reason <text>` if `blocking` changes from `true` to
+  `false`).
+- Defer a non-blocking open structured question with
+  `aw oq defer <artifact-id> <qid> --trigger <text>`.
+- In non-interactive, `--agent`, or `--json` invocations, pass `--yes` to
+  confirm mutating `aw oq` calls (`add`, `resolve`, `revise`, and `defer`).
+  Mutating `aw oq` calls also accept `--commit` or `--no-commit`.
+
+Legacy path for existing Markdown `## Open questions` entries (and for
+repositories where `aw oq` is not installed; use `aw migrate questions` as the
+opt-in command to migrate legacy Markdown entries into structured metadata-log
+events):
 
 - Set `- Status: resolved` only after a definite answer or evidence-based
   resolution.
@@ -241,12 +269,6 @@ For a question raised in a record's `## Open questions` section:
   When the field is empty, write the `RESOLVED ...` text alone.
 - Preserve the original `- Blocking:` value.
 - Record the answer before asking the next question.
-
-For a structured `aw.question/v2` question stored in a record's metadata log
-(spec `95cah-bic45`), record the resolution with `aw oq resolve` using the
-same rules: record the chosen option and only reasons the user typed (or
-`"No reason was given."`), never overwrite the original question event, and
-persist each answer before asking the next question.
 
 For a repository-wide decision, also update `DECISIONS.md` when appropriate.
 For a project decision without an existing record, use the repository's

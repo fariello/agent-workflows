@@ -401,7 +401,7 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
 
     @pytest.mark.slow
     def test_installer_delivers_askme_ste100_and_runner_format_separation(self):
-        """Assert installer delivers askme.md with ASD-STE100, naive-user restatement, and live-vs-runner rules."""
+        """Assert installer delivers askme.md with ASD-STE100, naive-user restatement, R-08 rules, and aw oq instructions."""
         with tempfile.TemporaryDirectory() as td:
             repo = init_repo(Path(td) / "target")
 
@@ -427,6 +427,18 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 "Live interactive agents must not emit the runner's box-drawing prompt format",
                 installed_words,
             )
+            self.assertIn("never repeat an unchecked premise", installed_words)
+            self.assertIn("can reasonably be measured", installed_words)
+            self.assertIn(
+                "A complaint or clarification request is not a decision.",
+                installed_words,
+            )
+            self.assertIn("aw oq add", installed_words)
+            self.assertIn("aw oq resolve", installed_words)
+            self.assertIn("aw oq revise", installed_words)
+            self.assertIn("aw oq defer", installed_words)
+            self.assertIn("aw migrate questions", installed_words)
+            self.assertIn('"No reason was given."', installed_words)
 
 
 if __name__ == "__main__":

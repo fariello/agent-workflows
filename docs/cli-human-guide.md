@@ -117,6 +117,9 @@ in your own scripts for "the command could not run at all".
 | Bounded output with a continuation hint | `aw find plans --agent --limit 20` |
 | Launch an IPD with a saved model alias | `aw run as gem <selector>` |
 | Run the test suite with tree-keyed caching (core tier by default, or --thorough) | `aw suite` |
+| List blocking open questions across the repository | `aw oq list --blocking` |
+| Show open questions for one artifact in the box format | `aw oq show <id>` |
+| Preview migrating legacy Markdown open questions | `aw migrate questions` |
 
 ## Naming a model once instead of on every run
 
@@ -137,3 +140,90 @@ By default, `aw suite` runs the core test tier (under 30s wall time budget on 6 
 The cache key (`digest`) is a SHA-256 over the working-tree git tree (including tracked edits and untracked non-ignored files), the normalized argv after the interpreter (excluding `-n`), `sys.version` and `sys.executable`, the sorted `name==version` installed distributions, and behavior-changing environment variables (`PYTEST_ADDOPTS`, `PYTHONPATH`, `AW_NO_REEXEC`, `NO_COLOR`, `FORCE_COLOR`, `TERM`, and `AW_EXECUTION_ROLE`; inspect with `aw suite --explain`). Because the normalized argv is part of the key, core and thorough results never collide. State outside the key (wall clock, network, or `.aw/state`) is bounded by default marker deselection (`slow` and `livecorpus`), per-test `AW_HOME`/`XDG_CONFIG_HOME` sandboxing, and the 14-day record expiry; pass `--no-cache` to force a fresh run and update the stored entry. A cached failure is advisory for `aw suite` only and never reaches a runner gate (every gate failure and gate re-check is always an observed live run).
 
 Cache misses serialize across all runs on the machine using a slot lock under `AW_SUITE_LOCK_DIR` (defaults to `$XDG_RUNTIME_DIR/agent-workflows` or `/tmp/agent-workflows-<uid>`). The number of slots defaults to `max(1, cpus // 6)` and can be configured with `AW_SUITE_SLOTS`. When all slots are busy, `aw suite` prints periodic waiting lines showing holder pids and elapsed wait time. Waiting never fails a suite: if the wait exceeds `AW_SUITE_SLOT_TIMEOUT` (default 3600s), `aw suite` prints a warning and runs anyway without a slot. While waiting or running a suite inside a driver turn, `aw suite` touches a machine-wide heartbeat file every 60 seconds to signal ongoing progress to the runner stall watchdog; turns configured with a `--stall-timeout` below 60s are not protected by this heartbeat.
+
+## Open questions
+
+An open question (OQ) records an unresolved decision attached to a repository
+artifact (plan, specification, backlog item, or research record) or raised by
+an autonomous runner turn. Structured questions use the `aw.question/v2`
+JavaScript Object Notation (JSON) schema and are stored as append-only events
+in the artifact's existing metadata log (`.aw/records/meta/<artifact-id>.jsonl`),
+with a rebuildable `open_questions` index table in `.aw/state/index.db`.
+
+Manage structured open questions with the seven `aw oq` subcommands (each
+supports `--agent` and `--json`; mutating commands require `--yes` in
+non-interactive, `--agent`, or `--json` mode and accept `--commit` or
+`--no-commit`):
+
+- `aw oq add <artifact-id> --from-json <file|-> [--qid OQ-NN]`: validate an
+  `aw.question/v2` payload and append an `oq_open` event to the artifact's
+  metadata log.
+- `aw oq revise <artifact-id> <qid> --from-json <file|-> [--blocking-change-reason <text>]`:
+  append a revised `aw.question/v2` payload (`oq_revise`) for an open question
+  while keeping the prior event intact. Changing `blocking` from `true` to
+  `false` requires `--blocking-change-reason`.
+- `aw oq list [--set <set-id>] [--id <artifact-id>] [--status open|resolved|deferred|all] [--blocking] [--format v2|legacy|all]`:
+  query indexed structured (`v2`) and legacy Markdown questions directly from
+  the SQLite `open_questions` table.
+- `aw oq show <artifact-id> [<qid>] [--all]`: load full question details from
+  the metadata log (or legacy Markdown) and display each question in the shared
+  bordered box.
+- `aw oq resolve <artifact-id> <qid> --answer <text> [--reason <text>] [--by user|evidence] [--source cli|askme|runner]`:
+  append an `oq_resolve` event. When `--by user` omits `--reason`, the command
+  records `"No reason was given."`. When `--by evidence` is used, `--reason`
+  must cite an approved decision rule.
+- `aw oq defer <artifact-id> <qid> --trigger <text> [--carrier <id>...] [--carrier-evidence <path>] [--carrier-declined <reason>]`:
+  append an `oq_defer` event for a non-blocking open question with a revisit
+  trigger. Blocking questions cannot be deferred.
+- `aw oq check [<artifact-id>]`: validate structured `v2` open questions across
+  the repository or for one artifact, exiting `0` when clean and `1` on
+  findings.
+
+### Runner question box
+
+Runners (`aw oc run`, `aw agy run`, `aw runs answer`) and `aw oq show` display
+structured questions in one shared rounded box:
+
+```text
+╭─ Question 1 of 2: Set: billing ID: 42kef-min10 QID: OQ-01 ───────────────╮
+│ Subject and purpose: Choose the invoice export format for the billing    │
+│ report plan before execution starts.                                     │
+├─ Evidence ───────────────────────────────────────────────────────────────┤
+│ - Existing exports in src/reports/ write comma-separated values (CSV).   │
+├─ Options ────────────────────────────────────────────────────────────────┤
+│ Option 1: Export CSV files.                                              │
+│     Matches existing reports and needs no new dependency.                │
+│ Option 2: Export JSON Lines files.                                       │
+│     Preserves nested fields but requires a new downstream parser.        │
+├─ Recommendation (strong) ────────────────────────────────────────────────┤
+│ Choose Option 1: Export CSV files. Existing consumers already read CSV.  │
+╰──────────────────────────────────────────────────────────────────────────╯
+Enter an option number, type your own decision, or ask for clarification.
+Answer:
+```
+
+When a question carries material unknowns, the box includes an `Uncertainty`
+section before the bottom border; otherwise that section is omitted. When
+`NO_COLOR` is set, `--no-color` is passed, `TERM=dumb`, or stdout is not a
+terminal without `FORCE_COLOR`, ANSI styling is omitted. When the terminal
+encoding cannot represent Unicode box-drawing characters (or `AW_ASCII_ONLY=1`
+or `FORCE_ASCII=1` is set), the box falls back to plain ASCII borders (`+`,
+`-`, `|`). Live interactive chat agents do not use this box format.
+
+### Migrating legacy Markdown open questions (`aw migrate questions`)
+
+Existing Markdown `## Open questions` sections remain readable as-is. To copy
+them into structured `aw.question/v2` metadata-log events without editing
+Markdown bodies, run the opt-in migration command:
+
+1. Run `aw migrate questions` (preview is the default; `--preview` and
+   `--dry-run` are aliases) to inspect counts by active versus terminal
+   directory and obtain a state-bound `--preview-token`.
+2. Run `aw migrate questions --apply --preview-token <token>` (optionally with
+   `--commit`) to append migrated events to active artifact metadata logs.
+
+Terminal artifacts (`executed/`, `superseded/`, `not-executed/`, `done/`,
+`implemented/`, and terminal research records) are left untouched by default.
+Pass `--include-terminal` only when you explicitly intend to append migrated
+events to terminal logs. Re-running the migration after applying is an
+idempotent no-op.
