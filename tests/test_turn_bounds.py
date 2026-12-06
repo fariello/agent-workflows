@@ -161,10 +161,12 @@ def test_dead_child_not_reaped_twice() -> None:
     watch = lane_containment.TurnBoundWatch(
         reap=lambda bound, timeout: reap_calls.append(bound),
         is_alive=lambda: False,
-        max_turn_timeout=0.05,
+        max_turn_timeout=0.02,
     )
     with watch:
-        time.sleep(0.2)
+        assert watch._thread is not None
+        watch._thread.join(timeout=2.0)
+        assert not watch._thread.is_alive()
 
     assert reap_calls == []
     assert watch.fired is None
@@ -221,7 +223,7 @@ def test_constants_names_defaults_and_zero_disable() -> None:
     )
     assert watch_zero.enabled is False
     with watch_zero:
-        time.sleep(0.05)
+        assert watch_zero._thread is None
     assert zero_calls == []
 
     # Disposition vocabulary check against shipped terminal states in runner_shared

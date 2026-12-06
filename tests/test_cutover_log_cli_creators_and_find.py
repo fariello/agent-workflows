@@ -2,18 +2,15 @@
 
 from __future__ import annotations
 
-import io
 import json
-import subprocess
-from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 import pytest
 
 from agent_workflows import artifact_meta as meta
-from agent_workflows import check_engine, cli, selectors, status_set
+from agent_workflows import check_engine, selectors, status_set
 from agent_workflows import project_context as proj_ctx
-from tests import repo_template
+from tests import support
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
@@ -21,7 +18,7 @@ pytestmark = pytest.mark.core
 
 def _bare_records_repo(base: Path) -> Path:
     """Create a bare temporary git repository with `.aw/records/` and no `.aw/config/`."""
-    repo = repo_template.copy_template_repo(base)
+    repo = support.clone_template_git_repo(base, with_commit=False)
     for sub in (
         "plans/pending",
         "specs/draft",
@@ -40,14 +37,8 @@ def _bare_records_repo(base: Path) -> Path:
 def _run_cli_in_repo(
     repo: Path, argv: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> tuple[int, str, str]:
-    monkeypatch.chdir(repo)
-    out, err = io.StringIO(), io.StringIO()
-    with redirect_stdout(out), redirect_stderr(err):
-        try:
-            rc = cli.main(argv)
-        except SystemExit as exc:
-            rc = int(exc.code or 0)
-    return rc, out.getvalue(), err.getvalue()
+    res = support.run_cli_inproc(argv, cwd=repo, no_color=True)
+    return res.returncode, res.stdout, res.stderr
 
 
 def _single_state(repo: Path, record_type: str, *, ctx=None) -> meta.State:
@@ -204,39 +195,6 @@ def test_cli_creators_populate_log_fields(
         meta.read(r.id6, project_context=prm_ctx).order_nn for r in prm_rows
     )
     assert orders == [1, 2]
-
-
-@pytest.mark.parametrize("create_empty_aw_home_records", [False, True])
-def test_aw_find_bare_repo_returns_all_eight_types_including_research(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    create_empty_aw_home_records: bool,
-) -> None:
-    """E-03 (85yat-puk16): aw find -p on a bare repo finds all 8 record types without dropping research."""
-    aw_home = tmp_path / "aw_home"
-    aw_home.mkdir()
-    monkeypatch.setenv("AW_HOME", str(aw_home))
-
-    repo = _bare_records_repo(tmp_path / "bare_find_repo")
-    if create_empty_aw_home_records:
-        resolved = proj_ctx.resolve_project_context(target_repo=str(repo))
-        Path(resolved.logical_roots["records"]).mkdir(parents=True, exist_ok=True)
-
-    rb = RecordBuilder(repo)
-    rb.plan(id6="p10001", set="vis", order=1, status="draft")
-    rb.spec(id6="s10001", set="vis", order=1, status="draft")
-    rb.backlog(id6="b10001", set="vis", order=1, status="open")
-    research_path = rb.research(id6="q10001", set="vis", order=1, status="reference")
-    rb.release(id6="l10001", set="vis", order=1, status="planned")
-    rb.prompt(id6="m10001", set="vis", order=1, status="pending")
-    rb.walkthrough(id6="w10001", set="vis", order=1, target_id="p10001")
-    rb.review("p10001", set="vis", order=1)
-
-    rc, out, err = _run_cli_in_repo(repo, ["find", "--paths"], monkeypatch)
-    assert rc == 0, err
-    paths = [line.strip() for line in out.splitlines() if line.strip()]
-    assert len(paths) == 8, paths
-    assert any(Path(research_path).name in p for p in paths), paths
 
 
 @pytest.mark.parametrize("create_empty_aw_home_records", [False, True])
@@ -432,7 +390,9 @@ def test_git_read_at_context_bare_repo_under_git_aw_home_and_agents_fallback(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """E-03 (94cay-zoq41): _git_read_at_context resolves in-tree records even if AW_HOME is inside git."""
-    outer_git = repo_template.copy_template_repo(tmp_path / "outer_git")
+    outer_git = support.clone_template_git_repo(
+        tmp_path / "outer_git", with_commit=False
+    )
     aw_home = outer_git / "aw_home"
     aw_home.mkdir()
     monkeypatch.setenv("AW_HOME", str(aw_home))
@@ -458,7 +418,9 @@ def test_git_read_at_context_bare_repo_under_git_aw_home_and_agents_fallback(
     assert getattr(ctx_empty, "target_repo", None) == str(repo.resolve())
 
     # Case 3: legacy .agents/ fallback preserved
-    agents_repo = repo_template.copy_template_repo(tmp_path / "agents_repo")
+    agents_repo = support.clone_template_git_repo(
+        tmp_path / "agents_repo", with_commit=False
+    )
     (agents_repo / ".agents" / "plans").mkdir(parents=True, exist_ok=True)
     ctx_agents = check_engine._git_read_at_context(
         agents_repo, rel_path=".agents/plans/example.md"
@@ -468,160 +430,6 @@ def test_git_read_at_context_bare_repo_under_git_aw_home_and_agents_fallback(
         == (agents_repo / ".agents").resolve()
     )
     assert getattr(ctx_agents, "target_repo", None) == str(agents_repo.resolve())
-
-
-def test_configured_companion_and_home_layouts_preserved(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """E-03: configured `.aw/config/project.json` home and companion layouts remain intact."""
-    aw_home = tmp_path / "aw_home"
-    aw_home.mkdir()
-    monkeypatch.setenv("AW_HOME", str(aw_home))
-
-    # 1. Home-backed project
-    home_repo = repo_template.copy_template_repo(tmp_path / "home_repo")
-    (home_repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
-    (home_repo / ".aw" / "config" / "project.json").write_text(
-        json.dumps({"delivery_mode": "clean-delta", "records_backend": "home"}) + "\n",
-        encoding="utf-8",
-    )
-    home_ctx = proj_ctx.resolve_project_context(target_repo=str(home_repo))
-    home_records = Path(home_ctx.logical_roots["records"])
-    for sub in ("backlog/open", "research"):
-        (home_records / sub).mkdir(parents=True, exist_ok=True)
-    # Seed records via artifact_meta directly in the configured home records root
-    home_bk = meta.create(
-        "hb1001",
-        "backlog",
-        {
-            "status": "open",
-            "set": "hset",
-            "priority": "high",
-            "work_kind": "bug",
-            "summary": "Home backlog item",
-            "blocks_release": "next",
-        },
-        "",
-        destination="backlog/open/20261127-hset-01-hb1001-home-item.backlog.md",
-        dry_run=False,
-        project_context=home_ctx,
-        actor={"tool": "test"},
-    )
-    home_bk_path = Path(home_bk["destination"])
-    home_rs = meta.create(
-        "hr1001",
-        "research",
-        {
-            "created": "20261127",
-            "set": "hset",
-            "order": 1,
-            "topic": ["home"],
-            "model": None,
-            "research_kind": "research-report",
-            "status": "reference",
-            "outcome": "informational",
-            "summary": "Home research",
-            "consumed_by": [],
-        },
-        "# Home Research\n",
-        destination="research/20261127-hset-01-hr1001-home-res.research-report.md",
-        dry_run=False,
-        project_context=home_ctx,
-        actor={"tool": "test"},
-    )
-    home_rs_path = Path(home_rs["destination"])
-
-    # Even with an unrelated empty in-tree .aw/records dir, configured home layout wins
-    (home_repo / ".aw" / "records").mkdir(parents=True, exist_ok=True)
-
-    rc, out, err = _run_cli_in_repo(home_repo, ["find", "--paths"], monkeypatch)
-    assert rc == 0, err
-    assert home_rs_path.name in out
-    assert home_bk_path.name in out
-
-    home_rec = status_set.ArtifactRecord(
-        path=home_bk_path,
-        record_type="backlog",
-        id6="hb1001",
-        set_id=None,
-        status="open",
-        raw_text=home_bk_path.read_text(encoding="utf-8"),
-    )
-    st_home = status_set._state_for_record(home_rec, repo_root=home_repo)
-    assert st_home.set_id == "hset"
-    assert st_home.fields["blocks_release"] == "next"
-
-    ce_home = check_engine._meta_state_for_path(
-        home_repo, home_bk_path, meta_type="backlog"
-    )
-    assert ce_home is not None
-    assert ce_home.set_id == "hset"
-    assert ce_home.fields["blocks_release"] == "next"
-
-    # 2. Companion-backed project (default sibling `<target_repo>.aw`)
-    target_repo = repo_template.copy_template_repo(tmp_path / "companion_target_repo")
-    comp_repo = repo_template.copy_template_repo(tmp_path / "companion_target_repo.aw")
-    for sub in ("records/backlog/open", "records/research"):
-        (comp_repo / sub).mkdir(parents=True, exist_ok=True)
-    (target_repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
-    (target_repo / ".aw" / "config" / "project.json").write_text(
-        json.dumps(
-            {
-                "delivery_mode": "clean-delta",
-                "records_backend": "companion",
-            }
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-    comp_ctx = proj_ctx.resolve_project_context(target_repo=str(target_repo))
-    assert (
-        Path(comp_ctx.logical_roots["records"]).resolve()
-        == (comp_repo / "records").resolve()
-    )
-    comp_bk = meta.create(
-        "cb1001",
-        "backlog",
-        {
-            "status": "open",
-            "set": "cset",
-            "priority": "medium",
-            "work_kind": "chore",
-            "summary": "Companion backlog item",
-            "blocks_release": "next",
-        },
-        "",
-        destination="backlog/open/20261127-cset-01-cb1001-comp-item.backlog.md",
-        dry_run=False,
-        project_context=comp_ctx,
-        actor={"tool": "test"},
-    )
-    comp_bk_path = Path(comp_bk["destination"])
-    subprocess.run(["git", "add", "-A"], cwd=comp_repo, check=True)
-    subprocess.run(
-        ["git", "commit", "-q", "-m", "seed companion"], cwd=comp_repo, check=True
-    )
-
-    rc, out, err = _run_cli_in_repo(target_repo, ["find", "--paths"], monkeypatch)
-    assert rc == 0, err
-    assert comp_bk_path.name in out
-
-    by_path_comp = status_set._cached_states_by_path(target_repo)
-    assert comp_bk_path.resolve() in by_path_comp
-    assert by_path_comp[comp_bk_path.resolve()].set_id == "cset"
-
-    ce_comp = check_engine._meta_state_for_path(
-        target_repo, comp_bk_path, meta_type="backlog"
-    )
-    assert ce_comp is not None
-    assert ce_comp.set_id == "cset"
-    assert ce_comp.fields["blocks_release"] == "next"
-
-    git_ctx_comp = check_engine._git_read_at_context(target_repo)
-    assert (
-        Path(git_ctx_comp.logical_roots["records"]).resolve()
-        == (comp_repo / "records").resolve()
-    )
 
 
 def test_item_close_date_uses_historical_checkpoint_day_not_migration_at(

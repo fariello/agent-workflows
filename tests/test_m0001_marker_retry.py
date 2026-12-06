@@ -17,6 +17,7 @@ import pytest
 
 from agent_workflows import commit_lock, git_commit_helper
 from tools.migrations import m0001_metadata_v2
+from tests import support
 
 pytestmark = pytest.mark.core
 
@@ -47,12 +48,7 @@ def _init_git_repo(
     monkeypatch.setenv("HOME", str(aw_home))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(aw_home / "xdg"))
 
-    repo = tmp_path / name
-    repo.mkdir(parents=True, exist_ok=True)
-    _git(repo, "init", "-q")
-    _git(repo, "config", "user.name", "Test User")
-    _git(repo, "config", "user.email", "test@example.com")
-    _git(repo, "config", "commit.gpgsign", "false")
+    repo = support.clone_template_git_repo(tmp_path / name, with_commit=False)
     (repo / ".aw" / "records").mkdir(parents=True, exist_ok=True)
     (repo / ".aw" / ".gitignore").write_text(_DEFAULT_GITIGNORE, encoding="utf-8")
     return repo
@@ -160,8 +156,9 @@ def test_non_record_hook_rewrite_refreshes_marker_and_succeeds_on_attempt_2(
         "attempt = len(attempt_file.read_text(encoding='utf-8').splitlines()) + 1 if attempt_file.exists() else 1\n"
         "with attempt_file.open('a', encoding='utf-8') as fh:\n"
         "    fh.write(f'{attempt}\\n')\n"
+        "from agent_workflows import cli as _aw_cli\n"
         "for gate in ('ipd-executed-gate', 'ipd-status-untooled-gate'):\n"
-        "    rc = subprocess.run([sys.executable, '-m', 'agent_workflows', gate]).returncode\n"
+        "    rc = _aw_cli.main([gate])\n"
         "    if rc != 0:\n"
         "        raise SystemExit(rc)\n"
         "if attempt == 1:\n"
@@ -212,8 +209,9 @@ def test_record_path_hook_rewrite_fails_closed_on_attempt_2(
         "attempt = len(attempt_file.read_text(encoding='utf-8').splitlines()) + 1 if attempt_file.exists() else 1\n"
         "with attempt_file.open('a', encoding='utf-8') as fh:\n"
         "    fh.write(f'{attempt}\\n')\n"
+        "from agent_workflows import cli as _aw_cli\n"
         "for gate in ('ipd-executed-gate', 'ipd-status-untooled-gate'):\n"
-        "    rc = subprocess.run([sys.executable, '-m', 'agent_workflows', gate]).returncode\n"
+        "    rc = _aw_cli.main([gate])\n"
         "    if rc != 0:\n"
         "        raise SystemExit(rc)\n"
         "if attempt == 1:\n"
@@ -264,8 +262,9 @@ def test_missing_marker_fails_closed_on_attempt_2(
         "    p = Path('tests/sample_citations.py')\n"
         "    p.write_text(p.read_text(encoding='utf-8') + '# formatted\\n', encoding='utf-8')\n"
         "    raise SystemExit(1)\n"
+        "from agent_workflows import cli as _aw_cli\n"
         "for gate in ('ipd-executed-gate', 'ipd-status-untooled-gate'):\n"
-        "    rc = subprocess.run([sys.executable, '-m', 'agent_workflows', gate]).returncode\n"
+        "    rc = _aw_cli.main([gate])\n"
         "    if rc != 0:\n"
         "        raise SystemExit(rc)\n",
     )
@@ -315,8 +314,9 @@ def test_post_step_4a_tampered_record_fails_closed_on_attempt_2(
         "    p = Path('tests/sample_citations.py')\n"
         "    p.write_text(p.read_text(encoding='utf-8') + '# formatted\\n', encoding='utf-8')\n"
         "    raise SystemExit(1)\n"
+        "from agent_workflows import cli as _aw_cli\n"
         "for gate in ('ipd-executed-gate', 'ipd-status-untooled-gate'):\n"
-        "    rc = subprocess.run([sys.executable, '-m', 'agent_workflows', gate]).returncode\n"
+        "    rc = _aw_cli.main([gate])\n"
         "    if rc != 0:\n"
         "        raise SystemExit(rc)\n",
     )

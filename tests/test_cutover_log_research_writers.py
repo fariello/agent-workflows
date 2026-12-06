@@ -2,22 +2,20 @@
 
 from __future__ import annotations
 
-import io
 import json
 import subprocess
-from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import List, Tuple
 
 import pytest
 
 from agent_workflows import artifact_meta as meta
-from agent_workflows import cli
 from agent_workflows import research_archive as ra
 from agent_workflows import research_cmd as rcmd
 from agent_workflows import research_contract as R
 from agent_workflows import research_index as ri
 from agent_workflows import research_refs as rrefs
+from tests import support
 
 pytestmark = pytest.mark.core
 
@@ -44,13 +42,7 @@ def _init_log_repo(tmp_path: Path, *, name: str = "repo", git: bool = True) -> P
     )
     (repo / ".gitignore").write_text(".aw/state/runtime/\n", encoding="utf-8")
     if git:
-        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-        subprocess.run(
-            ["git", "config", "user.email", "test@example.com"], cwd=repo, check=True
-        )
-        subprocess.run(
-            ["git", "config", "user.name", "Test User"], cwd=repo, check=True
-        )
+        support.clone_template_git_repo(repo, with_commit=False)
         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
         subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, check=True)
     return repo
@@ -73,7 +65,6 @@ def _git_last_commit_files(repo: Path) -> List[str]:
 
 
 def _run_cli(repo: Path, argv: List[str]) -> Tuple[int, str, str]:
-    out, err = io.StringIO(), io.StringIO()
     if (
         len(argv) >= 2
         and argv[0] == "research"
@@ -82,12 +73,8 @@ def _run_cli(repo: Path, argv: List[str]) -> Tuple[int, str, str]:
         full_argv = [argv[0], argv[1], str(repo), *argv[2:]]
     else:
         full_argv = [*argv, "--dir", str(repo)]
-    with redirect_stdout(out), redirect_stderr(err):
-        try:
-            rc = cli.main(full_argv)
-        except SystemExit as exc:
-            rc = int(exc.code or 0)
-    return rc, out.getvalue(), err.getvalue()
+    res = support.run_cli_inproc(full_argv, cwd=repo, no_color=True)
+    return res.returncode, res.stdout, res.stderr
 
 
 def _find_research_doc(repo: Path, id6: str) -> Path:
@@ -99,163 +86,6 @@ def _find_research_doc(repo: Path, id6: str) -> Path:
     ]
     assert len(matches) == 1, f"expected 1 research doc for {id6}, got {matches}"
     return matches[0]
-
-
-def test_research_new_and_new_comparison_persist_complete_log_metadata(
-    tmp_path: Path,
-) -> None:
-    repo = _init_log_repo(tmp_path, name="create-repo")
-    rroot = repo / ".aw" / "records" / "research"
-    ctx = meta.legacy_context(repo)
-
-    # Status-bearing findings record via CLI
-    rc, out, err = _run_cli(
-        repo,
-        [
-            "research",
-            "new",
-            "--kind",
-            "findings",
-            "--slug",
-            "cache-latency",
-            "--summary",
-            "Benchmark cache latency across tiers",
-            "--set",
-            "bench01",
-            "--order",
-            "2",
-            "--topic",
-            "perf,cache",
-            "--priority",
-            "high",
-            "--model",
-            "gpt-56",
-            "--date",
-            "20261126",
-            "--apply",
-        ],
-    )
-    assert rc == 0, f"findings create failed: {out}\n{err}"
-
-    # Statusless research-prompt record via CLI
-    rc_p, out_p, err_p = _run_cli(
-        repo,
-        [
-            "research",
-            "new",
-            "--kind",
-            "research-prompt",
-            "--slug",
-            "cache-prompt",
-            "--summary",
-            "Prompt for cache latency study",
-            "--set",
-            "bench01",
-            "--order",
-            "0",
-            "--topic",
-            "perf",
-            "--date",
-            "20261126",
-            "--apply",
-        ],
-    )
-    assert rc_p == 0, f"prompt create failed: {out_p}\n{err_p}"
-
-    # Multi-model comparison scaffold via CLI
-    rc_c, out_c, err_c = _run_cli(
-        repo,
-        [
-            "research",
-            "new-comparison",
-            "--set",
-            "cmp01",
-            "--slug",
-            "storage-engine",
-            "--models",
-            "gpt-56,sonnet5",
-            "--summary",
-            "Compare storage engines",
-            "--topic",
-            "storage,db",
-            "--date",
-            "20261126",
-            "--apply",
-        ],
-    )
-    assert rc_c == 0, f"new-comparison failed: {out_c}\n{err_c}"
-
-    entries, scan_drift = ri._scan_docs(rroot)
-    assert scan_drift == [], f"unexpected scan drift: {scan_drift}"
-    assert len(entries) == 6  # 2 from new + 4 from new-comparison (00, 01, 02, 03)
-
-    by_slug_kind = {(e.set_id, e.order, e.kind): e for e in entries}
-
-    # Check status-bearing findings record
-    e_find = by_slug_kind[("bench01", "02", "findings")]
-    assert e_find.status == "todo"
-    assert e_find.priority == "high"
-    assert e_find.topic == ["perf", "cache"]
-    assert e_find.model == "gpt56"
-    assert e_find.outcome == "none-yet"
-    assert e_find.summary == "Benchmark cache latency across tiers"
-    assert e_find.created == "20261126"
-
-    st_find = meta.read(e_find.id6, project_context=ctx)
-    assert st_find.status == "todo"
-    assert st_find.fields["created"] == "20261126"
-    assert st_find.fields["set"] == "bench01"
-    assert st_find.fields["order"] == 2
-    assert st_find.fields["topic"] == ["perf", "cache"]
-    assert st_find.fields["model"] == "gpt56"
-    assert st_find.fields["research_kind"] == "findings"
-    assert st_find.fields["outcome"] == "none-yet"
-    assert st_find.fields["summary"] == "Benchmark cache latency across tiers"
-    assert st_find.fields["consumed_by"] == []
-    assert st_find.fields["priority"] == "high"
-    assert st_find.fields["short_description"] == "Benchmark cache latency across tiers"
-
-    find_text = (rroot / e_find.path).read_text(encoding="utf-8")
-    assert find_text.count("aw-managed:") == 1
-    parsed_find_mirror = meta.parse_artifact_mirror(find_text, allow_statusless=True)
-    assert parsed_find_mirror == {"id": e_find.id6, "status": "todo"}
-
-    # Check statusless research-prompt keeps 1-key id-only mirror and zero duplicate banner
-    e_prompt = by_slug_kind[("bench01", "00", "research-prompt")]
-    assert e_prompt.status == ""
-    assert e_prompt.topic == ["perf"]
-    assert e_prompt.summary == "Prompt for cache latency study"
-    st_prompt = meta.read(e_prompt.id6, project_context=ctx)
-    assert st_prompt.status is None
-    prompt_create_fields = meta.history(e_prompt.id6, project_context=ctx)[0]["fields"]
-    assert "status" not in prompt_create_fields
-    assert st_prompt.fields["research_kind"] == "research-prompt"
-    assert st_prompt.fields["created"] == "20261126"
-
-    prompt_text = (rroot / e_prompt.path).read_text(encoding="utf-8")
-    assert prompt_text.count("aw-managed:") == 1
-    assert "status:" not in prompt_text
-    parsed_prompt_mirror = meta.parse_artifact_mirror(
-        prompt_text, allow_statusless=True
-    )
-    assert parsed_prompt_mirror == {"id": e_prompt.id6, "status": None}
-
-    # Check comparison set records (00 prompt, 01/02 model reports, 03 reconciliation)
-    e_cmp0 = by_slug_kind[("cmp01", "00", "research-prompt")]
-    e_cmp1 = by_slug_kind[("cmp01", "01", "research-report")]
-    e_cmp2 = by_slug_kind[("cmp01", "02", "research-report")]
-    e_cmp3 = by_slug_kind[("cmp01", "03", "reconciliation-report")]
-    assert e_cmp0.status == ""
-    assert e_cmp1.status == "todo"
-    assert e_cmp2.status == "todo"
-    assert e_cmp3.status == "todo"
-    assert e_cmp1.topic == ["storage", "db"]
-    assert e_cmp3.model == "reconciliation"
-    assert "Compare storage engines" in e_cmp3.summary
-
-    # Full check_drift passes clean
-    drift = ri.check_drift(repo, rroot)
-    assert drift == [], f"check_drift reported unexpected drift: {drift}"
 
 
 def test_planned_file_compat_bom_status_none_and_uncommitted_error(

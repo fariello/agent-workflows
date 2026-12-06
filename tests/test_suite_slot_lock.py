@@ -69,7 +69,7 @@ _WORKER_SCRIPT = textwrap.dedent("""
         if release_file is not None:
             deadline = time.monotonic() + hold_duration
             while not release_file.exists() and time.monotonic() < deadline:
-                time.sleep(0.02)
+                time.sleep(0.005)
         else:
             time.sleep(hold_duration)
         exit_mono = time.monotonic()
@@ -97,7 +97,7 @@ _WORKER_SCRIPT = textwrap.dedent("""
             except (platform_lock.LockBusy, OSError):
                 if time.monotonic() >= lock_deadline:
                     raise
-                time.sleep(0.02)
+                time.sleep(0.005)
 """)
 
 _HB_SECS = 5.0 if sys.platform == "win32" else 4.0
@@ -130,14 +130,7 @@ _CONTROL_CHILD_CODE = textwrap.dedent(f"""
 
 
 def _make_fake_agent_repo(root: Path):
-    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-    subprocess.run(["git", "config", "user.name", "Test User"], cwd=root, check=True)
-    subprocess.run(
-        ["git", "config", "user.email", "test@example.com"], cwd=root, check=True
-    )
-    subprocess.run(
-        ["git", "commit", "--allow-empty", "-qm", "init"], cwd=root, check=True
-    )
+    support.clone_template_git_repo(root, with_commit=True)
 
     worktree = root / "worktree"
     worktree.mkdir(parents=True, exist_ok=True)
@@ -162,7 +155,7 @@ def test_two_subprocesses_serialize_and_print_waiting_line(tmp_path: Path):
     env_base = os.environ.copy()
     env_base["AW_SUITE_LOCK_DIR"] = str(lock_dir)
     env_base["AW_SUITE_SLOTS"] = "1"
-    env_base["AW_SUITE_SLOT_POLL_INTERVAL"] = "0.05"
+    env_base["AW_SUITE_SLOT_POLL_INTERVAL"] = "0.01"
     env_base["PYTHONPATH"] = str(_REPO_ROOT)
     env_base.pop("AW_SUITE_SLOT_HELD", None)
 
@@ -186,7 +179,7 @@ def test_two_subprocesses_serialize_and_print_waiting_line(tmp_path: Path):
 
     deadline = time.monotonic() + 10.0
     while not started1.exists() and time.monotonic() < deadline:
-        time.sleep(0.02)
+        time.sleep(0.005)
     assert started1.exists(), "p1 did not start in time"
 
     # Subprocess 2: attempts to acquire slot, must wait until p1 releases
@@ -197,7 +190,7 @@ def test_two_subprocesses_serialize_and_print_waiting_line(tmp_path: Path):
             _WORKER_SCRIPT,
             str(log_file),
             "w2",
-            "0.2",
+            "0.01",
             "",
             "",
             str(waiting2),
@@ -211,7 +204,7 @@ def test_two_subprocesses_serialize_and_print_waiting_line(tmp_path: Path):
     try:
         deadline = time.monotonic() + 10.0
         while not waiting2.exists() and time.monotonic() < deadline:
-            time.sleep(0.02)
+            time.sleep(0.005)
         assert waiting2.exists(), "p2 did not start waiting in time"
     finally:
         release1.write_text("release", encoding="utf-8")
@@ -254,7 +247,7 @@ def test_two_slots_concurrent_and_third_waits(tmp_path: Path):
     env_base = os.environ.copy()
     env_base["AW_SUITE_LOCK_DIR"] = str(lock_dir)
     env_base["AW_SUITE_SLOTS"] = "2"
-    env_base["AW_SUITE_SLOT_POLL_INTERVAL"] = "0.05"
+    env_base["AW_SUITE_SLOT_POLL_INTERVAL"] = "0.01"
     env_base["PYTHONPATH"] = str(_REPO_ROOT)
     env_base.pop("AW_SUITE_SLOT_HELD", None)
 
@@ -295,7 +288,7 @@ def test_two_slots_concurrent_and_third_waits(tmp_path: Path):
     while (
         not started1.exists() or not started2.exists()
     ) and time.monotonic() < deadline:
-        time.sleep(0.02)
+        time.sleep(0.005)
     assert started1.exists() and started2.exists(), "p1 or p2 did not start in time"
 
     p3 = subprocess.Popen(
@@ -305,7 +298,7 @@ def test_two_slots_concurrent_and_third_waits(tmp_path: Path):
             _WORKER_SCRIPT,
             str(log_file),
             "w3",
-            "0.2",
+            "0.01",
             "",
             "",
             str(waiting3),
@@ -319,7 +312,7 @@ def test_two_slots_concurrent_and_third_waits(tmp_path: Path):
     try:
         deadline = time.monotonic() + 10.0
         while not waiting3.exists() and time.monotonic() < deadline:
-            time.sleep(0.02)
+            time.sleep(0.005)
         assert waiting3.exists(), "p3 did not start waiting in time"
     finally:
         release1.write_text("release", encoding="utf-8")
@@ -385,14 +378,14 @@ def test_slot_timeout_runs_anyway_with_warning(tmp_path: Path):
     )
     deadline = time.monotonic() + 5.0
     while not started1.exists() and time.monotonic() < deadline:
-        time.sleep(0.02)
+        time.sleep(0.005)
     assert started1.exists(), "p1 did not start in time"
 
     env2 = env_base.copy()
     env2["AW_SUITE_SLOT_TIMEOUT"] = "0.6"
     env2["AW_SUITE_SLOT_POLL_INTERVAL"] = "0.03"
     p2 = subprocess.Popen(
-        [sys.executable, "-c", _WORKER_SCRIPT, str(log_file), "w2", "0.2"],
+        [sys.executable, "-c", _WORKER_SCRIPT, str(log_file), "w2", "0.01"],
         env=env2,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -474,16 +467,18 @@ def test_heartbeat_observer_lifecycle_and_nonexistent_dir(tmp_path: Path):
         assert obs2.poll() is False
 
         suite_cache.touch_heartbeat("run-test-2", "def456", env=env)
+        hb_path = suite_cache.heartbeat_path("run-test-2", "def456", env=env)
+        assert hb_path is not None and hb_path.exists()
+        st = hb_path.stat()
+        os.utime(hb_path, (st.st_atime - 2.0, st.st_mtime - 2.0))
         assert obs2.poll() is True
         assert obs2.poll() is False
 
-        time.sleep(0.05)
         suite_cache.touch_heartbeat("run-test-2", "def456", env=env)
         assert obs2.poll() is True
 
         suite_cache.remove_heartbeat_file("run-test-2", "def456", env=env)
-        hb_path = suite_cache.heartbeat_path("run-test-2", "def456", env=env)
-        assert hb_path is not None and not hb_path.exists()
+        assert not hb_path.exists()
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX SIGKILL recovery test only")
@@ -497,7 +492,7 @@ def test_dead_holder_frees_slot_despite_leftover_file(tmp_path: Path):
     env_base = os.environ.copy()
     env_base["AW_SUITE_LOCK_DIR"] = str(lock_dir)
     env_base["AW_SUITE_SLOTS"] = "1"
-    env_base["AW_SUITE_SLOT_POLL_INTERVAL"] = "0.05"
+    env_base["AW_SUITE_SLOT_POLL_INTERVAL"] = "0.01"
     env_base["PYTHONPATH"] = str(_REPO_ROOT)
     env_base.pop("AW_SUITE_SLOT_HELD", None)
 
@@ -518,7 +513,7 @@ def test_dead_holder_frees_slot_despite_leftover_file(tmp_path: Path):
     )
     deadline = time.monotonic() + 5.0
     while not started1.exists() and time.monotonic() < deadline:
-        time.sleep(0.02)
+        time.sleep(0.005)
     assert started1.exists(), "p1 did not start in time"
 
     holder_file = lock_dir / "suite-slot-0.holder.json"
@@ -531,7 +526,7 @@ def test_dead_holder_frees_slot_despite_leftover_file(tmp_path: Path):
     assert holder_file.exists()
 
     p2 = subprocess.Popen(
-        [sys.executable, "-c", _WORKER_SCRIPT, str(log_file), "w2", "0.2"],
+        [sys.executable, "-c", _WORKER_SCRIPT, str(log_file), "w2", "0.01"],
         env=env_base,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

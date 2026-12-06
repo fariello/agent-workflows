@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-import time
+import threading
 from pathlib import Path
 
 
@@ -171,36 +171,39 @@ def test_stall_watchdog_pre_reap_progress_check() -> None:
     proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(10)"])
     try:
         checked = []
+        first_checked = threading.Event()
+        reaped = []
+        reaped_event = threading.Event()
 
         def checker() -> bool:
             checked.append(True)
+            first_checked.set()
             return (
                 len(checked) == 1
             )  # First check returns True (spares reap), second False
 
-        reaped = []
+        def on_reap(p: subprocess.Popen) -> None:
+            reaped.append(p)
+            reaped_event.set()
+
         watchdog = runner_shared.StallWatchdog(
             proc,
-            timeout=0.2,
-            check_interval=0.05,
-            reaper=lambda p: reaped.append(p),
+            timeout=0.08,
+            check_interval=0.01,
+            reaper=on_reap,
             progress_checker=checker,
         )
 
         with watchdog:
-            # Wait until watchdog hits timeout once and checks progress
-            deadline = time.monotonic() + 3.0
-            while not checked and time.monotonic() < deadline:
-                time.sleep(0.02)
+            # Wait deterministically for watchdog's first progress_checker call
+            assert first_checked.wait(timeout=3.0), "watchdog never called checker"
             # progress_checker returned True, so watchdog touched and did not reap
             assert not watchdog.stalled
             assert len(reaped) == 0
             assert len(checked) >= 1
 
             # Next timeout window: checker returns False, watchdog reaps
-            deadline = time.monotonic() + 3.0
-            while not watchdog.stalled and time.monotonic() < deadline:
-                time.sleep(0.02)
+            assert reaped_event.wait(timeout=3.0), "watchdog never reaped"
             assert watchdog.stalled
             assert len(reaped) == 1
     finally:
@@ -226,27 +229,40 @@ def test_progress_poller_with_agy_observer(tmp_path: Path) -> None:
     )
     observer.background_tasks_active = True
 
+    idle_polled = threading.Event()
+    orig_poll = observer.poll
+
+    def _observed_poll() -> bool:
+        res = orig_poll()
+        if not res:
+            idle_polled.set()
+        return res
+
+    observer.poll = _observed_poll  # type: ignore[method-assign]
+
     touches = []
+    touched = threading.Event()
+
+    def _on_touch() -> None:
+        touches.append("touch")
+        touched.set()
+
     poller = stall_progress.ProgressPoller(
         observer,
-        touch_callbacks=(lambda: touches.append("touch"),),
+        touch_callbacks=(_on_touch,),
         interval=0.05,
     )
 
     with poller:
-        time.sleep(0.05)
+        assert idle_polled.wait(timeout=2.0), "poller never ran an idle tick"
         assert len(touches) == 0
 
         # Append new step
         with transcript.open("a", encoding="utf-8") as f:
             f.write(json.dumps({"step_index": 1}) + "\n")
 
-        # Wait for poller tick
-        for _ in range(20):
-            if touches:
-                break
-            time.sleep(0.05)
-
+        # Wait deterministically for poller callback
+        assert touched.wait(timeout=2.0), "poller never fired touch callback"
         assert len(touches) > 0
 
 

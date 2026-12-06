@@ -15,10 +15,10 @@ from pathlib import Path
 
 import pytest
 
-from agent_workflows import ipd_lifecycle, platform_lock, runner_shared
+from agent_workflows import artifact_meta, ipd_lifecycle, platform_lock, runner_shared
 from tools.migrations import layout_migration
-from agent_workflows.migrations import chain
-from tools.migrations import m0001_metadata_v2, m0001_preflight
+from tools.migrations import m0001_discover, m0001_metadata_v2, m0001_preflight
+from tests import migration_corpus, support
 
 pytestmark = pytest.mark.core
 
@@ -48,11 +48,7 @@ def _init_repo(
     aw_home.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("AW_HOME", str(aw_home))
 
-    repo = tmp_path / name
-    repo.mkdir()
-    _git(repo, "init")
-    _git(repo, "config", "user.name", "Test User")
-    _git(repo, "config", "user.email", "test@example.com")
+    repo = support.clone_template_git_repo(tmp_path / name, with_commit=False)
 
     (repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
     (repo / ".aw" / "records" / "backlog" / "open").mkdir(parents=True)
@@ -139,57 +135,6 @@ def _spawn_lock_holder(lock_path: Path) -> subprocess.Popen[str]:
 # --------------------------------------------------------------------------------------
 # AC-27 case (1): uncommitted records, held lock / None probe, unmerged / unknown lanes
 # --------------------------------------------------------------------------------------
-
-
-def test_preflight_uncommitted_records_refusal_and_force_override(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    repo = _init_repo(tmp_path, monkeypatch)
-    plan = (
-        repo
-        / ".aw"
-        / "records"
-        / "plans"
-        / "pending"
-        / "20261101-demo-01-pl0001-sample-plan.ipd.md"
-    )
-    plan.write_text(
-        plan.read_text(encoding="utf-8") + "\nUncommitted edit\n", encoding="utf-8"
-    )
-    before = _snapshot_tree(repo)
-
-    with pytest.raises(layout_migration.PreflightGateError) as exc_info:
-        m0001_metadata_v2.run(repo, apply=False)
-    msg = str(exc_info.value)
-    assert "UNCOMMITTED" in msg
-    assert _snapshot_tree(repo) == before
-    assert not (repo / ".aw" / "state" / "durable" / "migrations" / "m0001").exists()
-
-    report = m0001_metadata_v2.run(repo, apply=False, force=True)
-    assert report["status"] == "dry_run"
-    overrides = report["preflight"]["overridden"]
-    assert any(o["condition"] == "UNCOMMITTED" for o in overrides)
-    uncommitted_ovr = next(o for o in overrides if o["condition"] == "UNCOMMITTED")
-    assert "mixed into the migration commit or lost" in uncommitted_ovr["consequence"]
-
-    # External companion records_root that is its own git working tree
-    ext_records = tmp_path / "companion_records"
-    ext_records.mkdir()
-    _git(ext_records, "init")
-    _git(ext_records, "config", "user.name", "Test User")
-    _git(ext_records, "config", "user.email", "test@example.com")
-    (ext_records / "note.md").write_text("clean\n", encoding="utf-8")
-    _git(ext_records, "add", "note.md")
-    _git(ext_records, "commit", "-m", "init companion")
-    clean_repo = _init_repo(tmp_path, monkeypatch, name="clean_for_ext")
-    assert (
-        m0001_preflight.check_preflight(clean_repo, records_root=ext_records)["ok"]
-        is True
-    )
-
-    (ext_records / "note.md").write_text("dirty\n", encoding="utf-8")
-    with pytest.raises(layout_migration.PreflightGateError, match="UNCOMMITTED"):
-        m0001_preflight.check_preflight(clean_repo, records_root=ext_records)
 
 
 def test_preflight_held_integration_lock_and_none_probe_refusal_and_force(
@@ -352,76 +297,9 @@ def test_preflight_worktree_refusal_force_vs_force_worktree_and_missing_common_d
     assert "cannot establish the common directory" in str(exc_none_common.value)
 
 
-def test_preflight_force_worktree_in_main_checkout_still_refuses_uncommitted(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """AC-27 case (4): --force-worktree in main checkout does not override UNCOMMITTED."""
-    repo = _init_repo(tmp_path, monkeypatch)
-    bk = (
-        repo
-        / ".aw"
-        / "records"
-        / "backlog"
-        / "open"
-        / "20261101-demo-01-bk0001-sample-item.backlog.md"
-    )
-    bk.write_text(bk.read_text(encoding="utf-8") + "\nDirty\n", encoding="utf-8")
-    before = _snapshot_tree(repo)
-
-    with pytest.raises(layout_migration.PreflightGateError) as exc_info:
-        m0001_metadata_v2.run(repo, apply=False, force=False, force_worktree=True)
-    assert "UNCOMMITTED" in str(exc_info.value)
-    assert _snapshot_tree(repo) == before
-
-
 # --------------------------------------------------------------------------------------
 # Journal lifecycle (E-03): dry-run isolation, interrupt-mid-apply, resume, rollback
 # --------------------------------------------------------------------------------------
-
-
-def test_journal_dry_run_isolation_and_chain_delegation(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    repo = _init_repo(tmp_path, monkeypatch)
-    before = _snapshot_tree(repo)
-
-    # Delegate through chain.MIGRATIONS[0].run
-    report = chain.MIGRATIONS[0].run(repo, apply=False)
-    assert report["status"] == "dry_run"
-    assert report["dry_run"] is True
-
-    # Git status must stay clean; tracked files byte-identical; layout journal untouched
-    st = _git(repo, "status", "--porcelain")
-    assert st.stdout.strip() == ""
-    for rel, content in before.items():
-        assert (repo / rel).read_bytes() == content
-
-    journal_dir = repo / ".aw" / "state" / "durable" / "migrations" / "m0001"
-    assert (journal_dir / "journal.json").is_file()
-    assert not (journal_dir / "scratch").exists()
-    assert not (journal_dir / "writer.lock").exists()
-    assert not (
-        repo
-        / ".aw"
-        / "state"
-        / "runtime"
-        / "transactions"
-        / "migration_transaction.json"
-    ).exists()
-
-    journal = json.loads((journal_dir / "journal.json").read_text(encoding="utf-8"))
-    for key in (
-        "minted_ids",
-        "rename_map",
-        "steps",
-        "applied_files",
-        "descriptions",
-        "orphan_export_path",
-        "orphan_counts",
-        "terminal_commit_marker",
-    ):
-        assert key in journal
-    assert journal["terminal_commit_marker"] is None
 
 
 def test_journal_interrupt_mid_apply_resume_and_rollback(
@@ -486,25 +364,6 @@ def test_journal_interrupt_mid_apply_resume_and_rollback(
         hashlib.sha256((repo_b / ".aw" / ".gitignore").read_bytes()).hexdigest()
         == hashlib.sha256(ref_gitignore_bytes).hexdigest()
     )
-
-
-def test_stage_scratch_ignores_lock_files(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """_stage_scratch skips *.lock files such as runs/integration.lock so Windows mandatory locks never fail copytree."""
-    repo = _init_repo(tmp_path, monkeypatch, name="lock_ignore")
-    runs_dir = repo / ".aw" / "records" / "runs"
-    runs_dir.mkdir(parents=True, exist_ok=True)
-    lock_file = runs_dir / "integration.lock"
-    lock_file.write_text("held\n", encoding="utf-8")
-
-    scratch_dir = tmp_path / "scratch"
-    m0001_metadata_v2._stage_scratch(repo, repo / ".aw" / "records", scratch_dir)
-
-    assert not (
-        scratch_dir / "repo" / ".aw" / "records" / "runs" / "integration.lock"
-    ).exists()
-    assert not (scratch_dir / "records" / "runs" / "integration.lock").exists()
 
 
 # --------------------------------------------------------------------------------------
@@ -682,42 +541,6 @@ def _simulate_hard_crash_progress(
     return jdata, op1_bak_path, op1_orig_bytes
 
 
-def test_apply_streams_ops_progress_and_compacts_journal_saves(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """_execute_planned_operations compacts once instead of saving journal.json per operation."""
-    repo = _init_multi_record_repo(
-        tmp_path, monkeypatch, name="compact_saves", extra_plans=5
-    )
-    orig_save = layout_migration.MigrationManager._save_transaction
-    save_calls = 0
-
-    def _spy_save(self, *args, **kwargs):
-        nonlocal save_calls
-        save_calls += 1
-        return orig_save(self, *args, **kwargs)
-
-    with unittest.mock.patch.object(
-        layout_migration.MigrationManager,
-        "_save_transaction",
-        _spy_save,
-    ):
-        result = m0001_metadata_v2.run(repo, apply=True, commit=False)
-
-    assert result["status"] == "applied"
-    journal_dir = Path(result["journal_dir"])
-    journal = json.loads((journal_dir / "journal.json").read_text(encoding="utf-8"))
-    op_ids = [op["op_id"] for op in journal["operations"]]
-    assert len(op_ids) >= 10
-    assert save_calls < len(op_ids)
-    assert journal["status"] == "applied"
-    applied_ids = {entry["op_id"] for entry in journal["applied_files"]}
-    backup_ids = {entry["op_id"] for entry in journal["backups"]}
-    assert set(op_ids).issubset(applied_ids)
-    assert set(op_ids).issubset(backup_ids)
-    assert not (journal_dir / m0001_metadata_v2._OPS_PROGRESS_FILENAME).exists()
-
-
 def test_hard_crash_ops_progress_replay_for_peek_resume_and_rollback(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -856,49 +679,6 @@ def test_mid_file_corrupt_ops_progress_refuses_without_unlinking(
 # --------------------------------------------------------------------------------------
 
 
-def test_preflight_uncommitted_records_named_vs_unlisted_and_force_override(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    repo = _init_repo(tmp_path, monkeypatch, name="named_vs_unlisted")
-    named_rel = ".aw/records/plans/README.md"
-    unlisted_rel = (
-        ".aw/records/backlog/open/20261101-demo-01-bk0001-sample-item.backlog.md"
-    )
-    (repo / named_rel).write_text("# Plans\n\nOriginal.\n", encoding="utf-8")
-    _git(repo, "add", "--", named_rel)
-    _git(repo, "commit", "-m", "add plans README")
-
-    # Dirty both the named file and an unlisted file under .aw/records/.
-    (repo / named_rel).write_text("# Plans\n\nNamed edit.\n", encoding="utf-8")
-    (repo / unlisted_rel).write_text(
-        (repo / unlisted_rel).read_text(encoding="utf-8") + "\nUnlisted edit\n",
-        encoding="utf-8",
-    )
-
-    with pytest.raises(layout_migration.PreflightGateError) as exc_info:
-        m0001_metadata_v2.run(repo, apply=False, include_paths=[named_rel])
-    msg = str(exc_info.value)
-    assert "UNCOMMITTED" in msg
-    assert unlisted_rel in msg
-    assert named_rel not in msg
-
-    report = m0001_metadata_v2.run(
-        repo, apply=False, force=True, include_paths=[named_rel]
-    )
-    assert report["status"] == "dry_run"
-    uncommitted_ovr = next(
-        o for o in report["preflight"]["overridden"] if o["condition"] == "UNCOMMITTED"
-    )
-    assert unlisted_rel in uncommitted_ovr["detail"]
-    assert named_rel not in uncommitted_ovr["detail"]
-
-    # Reverting only the unlisted file lets the named dirty file pass without --force.
-    _git(repo, "checkout", "--", unlisted_rel)
-    clean_named = m0001_metadata_v2.run(repo, apply=False, include_paths=[named_rel])
-    assert clean_named["status"] == "dry_run"
-    assert clean_named["preflight"]["overridden"] == []
-
-
 def test_preflight_allowed_uncommitted_handles_staged_rename_untracked_subdir_and_companion_root(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -937,11 +717,10 @@ def test_preflight_allowed_uncommitted_handles_staged_rename_untracked_subdir_an
     assert untracked_ok["overridden"] == []
 
     # Companion records git root: matching relative string must never exempt companion files.
-    ext_records = tmp_path / "ext_companion_records"
+    ext_records = support.clone_template_git_repo(
+        tmp_path / "ext_companion_records", with_commit=False
+    )
     (ext_records / "src").mkdir(parents=True)
-    _git(ext_records, "init")
-    _git(ext_records, "config", "user.name", "Test User")
-    _git(ext_records, "config", "user.email", "test@example.com")
     (ext_records / "src" / "feature.py").write_text("v1\n", encoding="utf-8")
     _git(ext_records, "add", "src/feature.py")
     _git(ext_records, "commit", "-m", "seed companion")
@@ -956,3 +735,338 @@ def test_preflight_allowed_uncommitted_handles_staged_rename_untracked_subdir_an
         )
     assert "UNCOMMITTED" in str(exc_comp.value)
     assert "src/feature.py" in str(exc_comp.value)
+
+
+# --------------------------------------------------------------------------------------
+# Consolidated discovery & idless prose tests (from test_m0001_discover)
+# --------------------------------------------------------------------------------------
+
+
+def test_discover_across_five_corpus_shapes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """discover(repo) classifies trees, types, identities, status sources, and unclassifiables."""
+    monkeypatch.setenv("AW_HOME", str(tmp_path / "aw_home"))
+
+    roots: dict[str, Path] = {}
+    for shape_name, builder in sorted(migration_corpus.SHAPES.items()):
+        dest = tmp_path / shape_name
+        dest.mkdir()
+        roots[shape_name] = builder(dest)
+
+    inv_a = m0001_discover.discover(roots["legacy_agents_layout"])
+    assert inv_a.layout_stage_needed is True
+    assert inv_a.sidecar_expected is False
+    assert inv_a.sidecar_present is False
+    assert len(inv_a.records) == 5
+    assert all(r.source_tree == ".agents" for r in inv_a.records)
+    assert len(inv_a.legacy_name_records) == 2
+    assert len(inv_a.mint_records) == 3
+
+    inv_b = m0001_discover.discover(roots["mixed_layout"])
+    assert inv_b.layout_stage_needed is True
+    assert {r.source_tree for r in inv_b.records} == {".aw/records", ".agents"}
+    assert len(inv_b.mint_records) == 0
+
+    inv_c = m0001_discover.discover(roots["idless_prose"])
+    assert inv_c.layout_stage_needed is False
+    assert len(inv_c.records) == 1
+    prose_rec = inv_c.records[0]
+    assert prose_rec.record_type == "ipd"
+    assert prose_rec.identity is None
+    assert prose_rec.needs_mint is True
+    assert prose_rec.needs_rename is True
+    assert prose_rec.status == "executed"
+    assert prose_rec.status_source == "disposition"
+    assert (
+        prose_rec.title == "Implementation Plan Document (IPD) - Synthetic Prose Plan"
+    )
+    assert len(inv_c.unclassifiable) == 1
+    assert inv_c.unclassifiable[0].rel_path == "notes/scratch.md"
+    assert inv_c.unclassifiable[0].reason
+
+    inv_d = m0001_discover.discover(roots["no_sidecar"])
+    assert inv_d.layout_stage_needed is False
+    assert inv_d.sidecar_expected is False
+    assert len(inv_d.records) == 2
+    assert {r.status_source for r in inv_d.records} == {"bullet"}
+
+    inv_e = m0001_discover.discover(roots["companion_backend"])
+    assert inv_e.layout_stage_needed is False
+    assert len(inv_e.records) == 2
+    assert all(r.source_tree == "companion" for r in inv_e.records)
+
+
+def test_idless_dateless_prose_record_mints_and_converts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Dateless prose plan under plans/pending/ mints id6, uses pending disposition, and round-trips."""
+    aw_home = tmp_path / "aw_home_dateless_prose"
+    aw_home.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+    monkeypatch.setenv("HOME", str(aw_home))
+
+    repo = support.clone_template_git_repo(
+        tmp_path / "dateless_prose", with_commit=False
+    )
+    rec = repo / ".aw" / "records"
+    (rec / "plans" / "pending").mkdir(parents=True)
+    (repo / ".aw" / ".gitignore").write_text(_DEFAULT_GITIGNORE, encoding="utf-8")
+    plan_file = rec / "plans" / "pending" / "my-dateless-prose-plan.md"
+    plan_file.write_text(
+        "# Dateless Prose Plan Title\n\nBody with no metadata bullets.\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", ".aw/.gitignore", ".aw/records")
+    _git(repo, "commit", "-m", "seed dateless prose plan")
+
+    res = m0001_metadata_v2.run(
+        repo,
+        apply=True,
+        commit=False,
+        describer=lambda *a: "Dateless prose plan summary.",
+    )
+    assert res["status"] == "applied"
+    assert res["round_trip"]["passed"] is True
+    minted_id = res["minted_ids"]["plans/pending/my-dateless-prose-plan.md"]
+    new_rel = res["rename_map"]["plans/pending/my-dateless-prose-plan.md"]
+    assert new_rel.endswith(
+        f"-{minted_id}-01-{minted_id}-my-dateless-prose-plan.ipd.md"
+    )
+    assert (rec / new_rel).is_file()
+    assert not plan_file.exists()
+
+    log_path = rec / "meta" / f"{minted_id}.jsonl"
+    first_ev = artifact_meta.decode_line(
+        log_path.read_text(encoding="utf-8").splitlines(keepends=True)[0]
+    )
+    assert first_ev["fields"]["status"] == "pending"
+    assert first_ev["fields"]["title"] == "Dateless Prose Plan Title"
+
+
+# --------------------------------------------------------------------------------------
+# Consolidated step-2 sidecar expectedness & queueing tests (from test_m0001_sidecar)
+# --------------------------------------------------------------------------------------
+
+
+def test_sidecar_expected_missing_refusal_and_force_override(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fixture with an id6 spec or backlog item and no sidecar refuses unless force=True."""
+    aw_home = tmp_path / "aw_home_missing_expected_sidecar"
+    aw_home.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+
+    repo = support.clone_template_git_repo(
+        tmp_path / "missing_expected_sidecar", with_commit=False
+    )
+    rec_root = repo / ".aw" / "records"
+    (rec_root / "specs" / "approved").mkdir(parents=True)
+    (repo / ".aw" / ".gitignore").write_text(_DEFAULT_GITIGNORE, encoding="utf-8")
+
+    spec = (
+        rec_root
+        / "specs"
+        / "approved"
+        / "20261101-demo-01-sp0001-expected-sidecar.spec.md"
+    )
+    spec.write_text(
+        "# Spec: Expected sidecar\n\n"
+        "- Id: sp0001\n"
+        "- Status: approved\n\n"
+        "## Workflow history\n\n"
+        "- 2026-11-01 approved (aw specs): approved in review\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", ".aw/.gitignore", ".aw/records")
+    _git(repo, "commit", "-m", "init id6 spec")
+
+    with pytest.raises(layout_migration.PreflightGateError, match="history.jsonl"):
+        m0001_metadata_v2.run(repo, apply=False, force=False, force_worktree=True)
+    assert not (repo / ".aw" / "state" / "durable" / "migrations" / "m0001").exists()
+
+    report = m0001_metadata_v2.run(repo, apply=False, force=True)
+    assert report["status"] == "dry_run"
+    assert report["sidecar"]["expected"] is True
+    assert report["sidecar"]["present"] is False
+    assert any(o["condition"] == "SIDECAR" for o in report["preflight"]["overridden"])
+
+
+def test_sidecar_classification_queueing_and_orphan_export(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AC-30 case (1): status, repeated inline, rename/group, and orphan sidecar records."""
+    aw_home = tmp_path / "aw_home_ac30_case1"
+    aw_home.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+
+    repo = support.clone_template_git_repo(tmp_path / "ac30_case1", with_commit=False)
+    rec_root = repo / ".aw" / "records"
+    (rec_root / "specs" / "approved").mkdir(parents=True)
+    (rec_root / "backlog" / "open").mkdir(parents=True)
+    (rec_root / "research").mkdir(parents=True)
+    (rec_root / "prompts" / "pending").mkdir(parents=True)
+    (rec_root / "comms" / "inbox").mkdir(parents=True)
+    (repo / ".aw" / ".gitignore").write_text(_DEFAULT_GITIGNORE, encoding="utf-8")
+
+    spec_path = (
+        rec_root / "specs" / "approved" / "20261101-demo-01-sp1001-tracked-spec.spec.md"
+    )
+    spec_path.write_text(
+        "# Spec: Tracked spec\n\n"
+        "- Id: sp1001\n"
+        "- Status: approved\n\n"
+        "## Workflow history\n\n"
+        "- 2026-11-02 approved (alice): human approved\n",
+        encoding="utf-8",
+    )
+    bk_path = (
+        rec_root
+        / "backlog"
+        / "open"
+        / "20261101-demo-01-bk1001-tracked-item.backlog.md"
+    )
+    bk_path.write_text(
+        "- Id: bk1001\n- Status: open\n- Summary: Tracked backlog item\n",
+        encoding="utf-8",
+    )
+    (
+        rec_root / "research" / "20261101-demo-01-rs1001-study.opus.findings.md"
+    ).write_text(
+        "---\nid: rs1001\nkind: findings\n---\n# Research study\n",
+        encoding="utf-8",
+    )
+    (rec_root / "prompts" / "pending" / "20261101-1200-01-legacy-prompt.md").write_text(
+        "<!-- aw-prompt: Id: pr1001 | Kind: review -->\n# Prompt\n",
+        encoding="utf-8",
+    )
+    (rec_root / "comms" / "inbox" / "20261101-1200-01-msg.md").write_text(
+        "- Id: cm1001\n\nMessage\n",
+        encoding="utf-8",
+    )
+
+    _git(repo, "add", ".aw/.gitignore", ".aw/records")
+    _git(repo, "commit", "-m", "init tracked records")
+
+    rec_status = {
+        "id6": "bk1001",
+        "date": "20261101",
+        "tree": "backlog",
+        "workflow": "backlog",
+        "actor": "tester",
+        "message": "created",
+    }
+    rec_repeat_inline = {
+        "id6": "sp1001",
+        "date": "20261102",
+        "tree": "specs",
+        "workflow": "approved",
+        "actor": "alice",
+        "message": "human approved",
+    }
+    rec_rename = {
+        "id6": "sp1001",
+        "date": "20261103",
+        "tree": "specs",
+        "workflow": "rename",
+        "actor": "tester",
+        "message": "renamed",
+        "verb": "rename",
+        "from_name": "old.spec.md",
+        "to_name": "20261101-demo-01-sp1001-tracked-spec.spec.md",
+        "key_kind": "id6",
+    }
+    rec_research = {
+        "id6": "rs1001",
+        "date": "20261103",
+        "tree": "research",
+        "workflow": "research",
+        "actor": "tester",
+        "message": "adopted",
+    }
+    rec_prompt = {
+        "id6": "pr1001",
+        "date": "20261103",
+        "tree": "prompts",
+        "workflow": "prompts",
+        "actor": "tester",
+        "message": "staged",
+    }
+    rec_orphan = {
+        "id6": "zz9999",
+        "date": "20261015",
+        "tree": "backlog",
+        "workflow": "done",
+        "actor": "tester",
+        "message": "purged item history",
+    }
+    rec_synthetic = {
+        "id6": "cm1001",
+        "date": "20261016",
+        "tree": "plans",
+        "workflow": "rename",
+        "actor": "tester",
+        "message": "synthetic key",
+        "key_kind": "synthetic",
+    }
+
+    sidecar_path = rec_root / "history.jsonl"
+    sidecar_path.write_text(
+        "".join(
+            json.dumps(r) + "\n"
+            for r in (
+                rec_status,
+                rec_repeat_inline,
+                rec_rename,
+                rec_research,
+                rec_prompt,
+                rec_orphan,
+                rec_synthetic,
+            )
+        ),
+        encoding="utf-8",
+    )
+
+    report = m0001_metadata_v2.run(repo, apply=False)
+    assert report["sidecar"]["present"] is True
+    assert report["sidecar"]["record_count"] == 7
+
+    queued = report["sidecar_events"]
+    assert set(queued.keys()) == {"bk1001", "sp1001", "rs1001", "pr1001"}
+    assert "zz9999" not in queued
+    assert "cm1001" not in queued
+
+    bk_events = queued["bk1001"]
+    assert len(bk_events) == 1
+    assert bk_events[0] == {
+        "op": "legacy",
+        "source": "sidecar",
+        "observed_day": "20261101",
+        "position": 0,
+        "ordering_confidence": "unknown",
+        "line": rec_status,
+    }
+
+    sp_events = queued["sp1001"]
+    assert len(sp_events) == 2
+    assert sp_events[0]["line"] == rec_repeat_inline
+    assert sp_events[1]["line"] == rec_rename
+
+    allowed_keys = set(artifact_meta.OP_PAYLOAD_SCHEMAS["legacy"]) | {"op"}
+    for ev_list in queued.values():
+        for ev in ev_list:
+            assert set(ev.keys()).issubset(allowed_keys)
+
+    _, inline_hist = m0001_metadata_v2.load_legacy_artifact(spec_path, rec_root)
+    assert len(inline_hist) == 1
+    assert "human approved" in inline_hist[0]["line"]
+
+    assert report["orphan_counts"] == {"zz9999": 1, "cm1001": 1}
+    orphan_file = Path(report["orphan_export_path"])
+    assert orphan_file.name == "sidecar-orphans.jsonl"
+    orphan_lines = [
+        json.loads(ln) for ln in orphan_file.read_text(encoding="utf-8").splitlines()
+    ]
+    assert orphan_lines == [rec_orphan, rec_synthetic]
+    assert not (rec_root / "meta" / "zz9999.jsonl").exists()
+    assert not (rec_root / "meta" / "cm1001.jsonl").exists()

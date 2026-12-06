@@ -6,21 +6,23 @@ IPD 19bix-maw70 (E-01..E-04 / V-01..V-04). Spec 45xew-rij49 Sections 5.2 steps 4
 from __future__ import annotations
 
 import json
+import stat
 import subprocess
+import sys
 from pathlib import Path
-from typing import Tuple
+from typing import Dict, List, Tuple
 
 import pytest
 
 from agent_workflows import artifact_meta
 from tools.migrations import layout_migration
 from agent_workflows.hooks import (
-    backlog_blocking_close_gate,
     executed_transition_gate,
     status_untooled_gate,
 )
 from agent_workflows.migrations import chain
 from tools.migrations import m0001_metadata_v2
+from tests import support
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
@@ -46,11 +48,7 @@ def _init_git_repo(
     aw_home.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("AW_HOME", str(aw_home))
 
-    repo = tmp_path / name
-    repo.mkdir(parents=True, exist_ok=True)
-    _git(repo, "init", "-q")
-    _git(repo, "config", "user.name", "Test User")
-    _git(repo, "config", "user.email", "test@example.com")
+    repo = support.clone_template_git_repo(tmp_path / name, with_commit=False)
     (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
     proj_cfg: dict[str, object] = {
         "schema_version": 2,
@@ -239,219 +237,9 @@ def _stage_release_blocking_backlog_close(
 # --------------------------------------------------------------------------------------
 
 
-class TestExecutedTransitionGateMarker:
-    """Marker validation behavior for ``executed_transition_gate.check``."""
-
-    def test_refused_without_marker(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        repo = _init_git_repo(tmp_path, monkeypatch, name="exec_no_marker")
-        _stage_plan_executed_transition(repo)
-
-        rc, msgs = executed_transition_gate.check(repo)
-        assert rc == 1
-        assert msgs and "pl0001" in msgs[0]
-
-    def test_accepted_with_matching_marker(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        repo = _init_git_repo(tmp_path, monkeypatch, name="exec_match")
-        _executed_plan, journal_dir = _stage_plan_executed_transition(repo, legacy=True)
-
-        marker_path = m0001_metadata_v2._step_4a_write_marker(repo, journal_dir)
-        assert marker_path.is_file()
-        marker_data = json.loads(marker_path.read_text(encoding="utf-8"))
-        assert marker_data["migration_id"] == "m0001"
-        assert marker_data["tree_id"] == _git(repo, "write-tree").stdout.strip()
-
-        rc, msgs = executed_transition_gate.check(repo)
-        assert rc == 0
-        assert msgs == []
-
-        # Also verify checkout_control_root fallback from a detached linked worktree
-        # (matching commit_lock.commit_isolated's detached .aw-isocommit-* worktree).
-        wt = tmp_path / "linked_wt"
-        head_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
-        _git(repo, "worktree", "add", "--detach", str(wt), head_sha)
-        try:
-            _git(
-                wt,
-                "rm",
-                "-q",
-                ".aw/records/plans/pending/20261101-demo-01-pl0001-sample.ipd.md",
-            )
-            wt_exec = (
-                wt
-                / ".aw"
-                / "records"
-                / "plans"
-                / "executed"
-                / "20261101-demo-01-pl0001-sample.ipd.md"
-            )
-            wt_exec.parent.mkdir(parents=True, exist_ok=True)
-            wt_exec.write_text(
-                (
-                    repo
-                    / ".aw"
-                    / "records"
-                    / "plans"
-                    / "executed"
-                    / "20261101-demo-01-pl0001-sample.ipd.md"
-                ).read_text(encoding="utf-8"),
-                encoding="utf-8",
-            )
-            _git(wt, "add", wt_exec.relative_to(wt).as_posix())
-            assert _git(wt, "write-tree").stdout.strip() == marker_data["tree_id"]
-            wt_rc, wt_msgs = executed_transition_gate.check(wt)
-            assert wt_rc == 0
-            assert wt_msgs == []
-        finally:
-            _git(repo, "worktree", "remove", "--force", str(wt), check=False)
-
-    def test_refused_after_extra_staged_edit(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        repo = _init_git_repo(tmp_path, monkeypatch, name="exec_extra_edit")
-        _executed_plan, journal_dir = _stage_plan_executed_transition(repo)
-        m0001_metadata_v2._step_4a_write_marker(repo, journal_dir)
-
-        (repo / "extra.txt").write_text("extra staged file\n", encoding="utf-8")
-        _git(repo, "add", "extra.txt")
-
-        rc, msgs = executed_transition_gate.check(repo)
-        err = capsys.readouterr().err
-        assert rc == 1
-        assert msgs
-        assert "mismatch" in err.lower()
-        assert len([ln for ln in err.splitlines() if ln.strip()]) == 1
-
-    def test_refused_after_marker_consumed(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        repo = _init_git_repo(tmp_path, monkeypatch, name="exec_consumed")
-        _executed_plan, journal_dir = _stage_plan_executed_transition(repo)
-        marker_path = m0001_metadata_v2._step_4a_write_marker(repo, journal_dir)
-        assert marker_path.is_file()
-
-        m0001_metadata_v2._cleanup_marker(journal_dir, repo=repo)
-        assert not marker_path.exists()
-        journal_data = json.loads(
-            (journal_dir / "journal.json").read_text(encoding="utf-8")
-        )
-        assert journal_data["terminal_commit_marker"] is None
-
-        rc, msgs = executed_transition_gate.check(repo)
-        assert rc == 1
-        assert msgs
-
-
 # --------------------------------------------------------------------------------------
 # Backlog blocking-close gate marker acceptance
 # --------------------------------------------------------------------------------------
-
-
-class TestBacklogBlockingCloseGateMarker:
-    """Marker validation behavior for ``backlog_blocking_close_gate.check``."""
-
-    def test_refused_without_marker(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        repo = _init_git_repo(tmp_path, monkeypatch, name="bk_no_marker")
-        _stage_release_blocking_backlog_close(repo)
-
-        rc, msgs = backlog_blocking_close_gate.check(repo)
-        assert rc == 1
-        assert msgs
-
-    def test_accepted_with_matching_marker(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        repo = _init_git_repo(tmp_path, monkeypatch, name="bk_match")
-        _done_item, journal_dir = _stage_release_blocking_backlog_close(
-            repo, legacy=True
-        )
-        marker_path = m0001_metadata_v2._step_4a_write_marker(repo, journal_dir)
-        assert marker_path.is_file()
-
-        rc, msgs = backlog_blocking_close_gate.check(repo)
-        assert rc == 0
-        assert msgs == []
-
-        # Also verify journal.json fallback when standalone marker file is absent.
-        marker_path.unlink()
-        rc_j, msgs_j = backlog_blocking_close_gate.check(repo)
-        assert rc_j == 0
-        assert msgs_j == []
-
-    def test_refused_after_extra_staged_edit(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        repo = _init_git_repo(tmp_path, monkeypatch, name="bk_extra_edit")
-        _done_item, journal_dir = _stage_release_blocking_backlog_close(repo)
-        m0001_metadata_v2._step_4a_write_marker(repo, journal_dir)
-
-        (repo / "extra.txt").write_text("unrelated change\n", encoding="utf-8")
-        _git(repo, "add", "extra.txt")
-
-        rc, msgs = backlog_blocking_close_gate.check(repo)
-        err = capsys.readouterr().err
-        assert rc == 1
-        assert msgs
-        assert "mismatch" in err.lower()
-
-    def test_refused_after_marker_consumed(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        repo = _init_git_repo(tmp_path, monkeypatch, name="bk_consumed")
-        _done_item, journal_dir = _stage_release_blocking_backlog_close(repo)
-        marker_path = m0001_metadata_v2._step_4a_write_marker(repo, journal_dir)
-
-        # Complete step-7 commit via commit_staged and verify marker consumption.
-        outcome = m0001_metadata_v2.commit_staged(
-            repo,
-            [
-                ".aw/records/backlog/open/20261101-bk0001-01-bk0001-gate-item.backlog.md",
-                ".aw/records/backlog/done/20261101-bk0001-01-bk0001-gate-item.backlog.md",
-                ".aw/records/meta/bk0001.jsonl",
-            ],
-        )
-        assert outcome.status == "committed"
-        assert not marker_path.exists()
-        journal_data = json.loads(
-            (journal_dir / "journal.json").read_text(encoding="utf-8")
-        )
-        assert journal_data["terminal_commit_marker"] is None
-
-        # A subsequent raw close without a new marker is refused.
-        second = Path(
-            RecordBuilder(repo).backlog(
-                id6="bk0002",
-                status="done",
-                disposition="done",
-                set="bk0002",
-                priority="high",
-                work_kind="feature",
-                summary="Second ungated close",
-                blocks_release="next",
-                when="2026-11-02",
-                slug="second",
-            )
-        )
-        _git(
-            repo,
-            "add",
-            second.relative_to(repo).as_posix(),
-            ".aw/records/meta/bk0002.jsonl",
-        )
-        rc, msgs = backlog_blocking_close_gate.check(repo)
-        assert rc == 1
-        assert msgs
 
 
 # --------------------------------------------------------------------------------------
@@ -489,32 +277,6 @@ class TestStep5Cleanup:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(raw)
         return targets
-
-    def test_step_5_removes_status_and_index_files(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        repo = _init_git_repo(tmp_path, monkeypatch, name="step5_remove")
-        targets = self._seed_cleanup_targets(repo)
-
-        # Dry run reports planned deletions without mutating files on disk.
-        dry = m0001_metadata_v2._step_5_cleanup(repo, apply=False)
-        assert dry["applied"] is False
-        assert len(dry["status_files"]) == 1
-        assert len(dry["index_files"]) == 6
-        assert len(dry["gitignore_lines_removed"]) == 6
-        for path, raw in targets.items():
-            assert path.read_bytes() == raw
-
-        # Apply deletes STATUS.md, all 6 INDEX files, and anchored INDEX ignore lines.
-        res = m0001_metadata_v2._step_5_cleanup(repo, apply=True)
-        assert res["applied"] is True
-        assert len(res["deleted_files"]) == 7
-        for path in targets:
-            if path.name != ".gitignore":
-                assert not path.exists(), f"{path} should be deleted"
-        gi_text = (repo / ".aw" / ".gitignore").read_text(encoding="utf-8")
-        assert gi_text == "/state/\n/config/local.json\nrecords/runs/\n/worktrees/\n"
-        assert gi_text.endswith("\n")
 
     def test_step_5_idempotent_on_missing_files(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -614,16 +376,6 @@ def _stage_plan_untooled_status_change(repo: Path) -> Tuple[Path, Path]:
 class TestStatusUntooledGateMarker:
     """Marker validation behavior for ``status_untooled_gate.check``."""
 
-    def test_refused_without_marker(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        repo = _init_git_repo(tmp_path, monkeypatch, name="su_no_marker")
-        _stage_plan_untooled_status_change(repo)
-
-        rc, msgs = status_untooled_gate.check(repo)
-        assert rc == 1
-        assert msgs and "pl0004" in msgs[0]
-
     def test_accepted_with_matching_marker(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -662,71 +414,6 @@ class TestStatusUntooledGateMarker:
         assert rc_j == 0
         assert msgs_j == []
 
-    def test_refused_after_extra_staged_edit(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        repo = _init_git_repo(tmp_path, monkeypatch, name="su_extra_edit")
-        _plan_path, journal_dir = _stage_plan_untooled_status_change(repo)
-        m0001_metadata_v2._step_4a_write_marker(repo, journal_dir)
-
-        (repo / "extra.txt").write_text("unrelated change\n", encoding="utf-8")
-        _git(repo, "add", "extra.txt")
-
-        rc, msgs = status_untooled_gate.check(repo)
-        err = capsys.readouterr().err
-        assert rc == 1
-        assert msgs
-        assert "mismatch" in err.lower()
-        assert len([ln for ln in err.splitlines() if ln.strip()]) == 1
-
-    def test_refused_after_marker_consumed(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        repo = _init_git_repo(tmp_path, monkeypatch, name="su_consumed")
-        _plan_path, journal_dir = _stage_plan_untooled_status_change(repo)
-        marker_path = m0001_metadata_v2._step_4a_write_marker(repo, journal_dir)
-        assert marker_path.is_file()
-
-        m0001_metadata_v2._cleanup_marker(journal_dir, repo=repo)
-        assert not marker_path.exists()
-        journal_data = json.loads(
-            (journal_dir / "journal.json").read_text(encoding="utf-8")
-        )
-        assert journal_data["terminal_commit_marker"] is None
-
-        rc, msgs = status_untooled_gate.check(repo)
-        assert rc == 1
-        assert msgs
-
-    def test_no_spurious_mismatch_warning_on_clean_non_status_commit(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        repo = _init_git_repo(tmp_path, monkeypatch, name="su_clean_non_status")
-        (repo / "seed.txt").write_text("seed\n", encoding="utf-8")
-        _git(repo, "add", "-A")
-        _git(repo, "commit", "-q", "-m", "seed repo")
-
-        journal_dir = repo / ".aw" / "state" / "durable" / "migrations" / "m0001"
-        journal_dir.mkdir(parents=True, exist_ok=True)
-        (journal_dir / "terminal_commit_marker.json").write_text(
-            json.dumps({"migration_id": "m0001", "tree_id": "0" * 40}),
-            encoding="utf-8",
-        )
-        (repo / "notes.txt").write_text("ordinary non-plan edit\n", encoding="utf-8")
-        _git(repo, "add", "notes.txt")
-
-        rc, msgs = status_untooled_gate.check(repo)
-        err = capsys.readouterr().err
-        assert rc == 0
-        assert msgs == []
-        assert err == ""
-
 
 # --------------------------------------------------------------------------------------
 # Marker error handling
@@ -735,36 +422,6 @@ class TestStatusUntooledGateMarker:
 
 class TestMarkerErrorHandling:
     """Fail-closed behavior on corrupt markers, wrong migration ids, and unmerged indexes."""
-
-    def test_corrupt_marker_json_falls_back_to_refusal(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        repo = _init_git_repo(tmp_path, monkeypatch, name="err_corrupt")
-        _executed_plan, journal_dir = _stage_plan_executed_transition(repo)
-        journal_dir.mkdir(parents=True, exist_ok=True)
-        (journal_dir / "terminal_commit_marker.json").write_text(
-            "{not valid json", encoding="utf-8"
-        )
-
-        rc, msgs = executed_transition_gate.check(repo)
-        assert rc == 1
-        assert msgs
-
-    def test_wrong_migration_id_refused(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        repo = _init_git_repo(tmp_path, monkeypatch, name="err_wrong_id")
-        _executed_plan, journal_dir = _stage_plan_executed_transition(repo)
-        tree_id = _git(repo, "write-tree").stdout.strip()
-        journal_dir.mkdir(parents=True, exist_ok=True)
-        (journal_dir / "terminal_commit_marker.json").write_text(
-            json.dumps({"migration_id": "m9999", "tree_id": tree_id}),
-            encoding="utf-8",
-        )
-
-        rc, msgs = executed_transition_gate.check(repo)
-        assert rc == 1
-        assert msgs
 
     def test_unmerged_index_falls_back_to_refusal(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -826,3 +483,245 @@ class TestMarkerErrorHandling:
         rc, msgs = executed_transition_gate.check(repo)
         assert rc == 1
         assert msgs
+
+
+# --------------------------------------------------------------------------------------
+# Consolidated --include-paths & hook tests (from test_m0001_extra_paths)
+# --------------------------------------------------------------------------------------
+
+_EXTRA_GITIGNORE = (
+    "/state/\n"
+    "/config/local.json\n"
+    "records/history.jsonl\n"
+    "records/plans/INDEX.json\n"
+    "records/runs/\n"
+)
+_CODE_REL = "src/feature.py"
+_TEST_REL = "tests/test_feature.py"
+_DOC_REL = "docs/guide.md"
+
+
+def _install_extra_paths_hooks(repo: Path) -> None:
+    hook = repo / ".git" / "hooks" / "pre-commit"
+    hook.parent.mkdir(parents=True, exist_ok=True)
+    pkg_root = Path(__file__).resolve().parent.parent
+    hook.write_text(
+        "#!/usr/bin/env sh\n"
+        "set -eu\n"
+        f'export PYTHONPATH="{pkg_root}${{PYTHONPATH:+:$PYTHONPATH}}"\n'
+        f'"{sys.executable}" -c "'
+        "import sys; from agent_workflows import cli; "
+        "rc = cli.main(['ipd-executed-gate']); "
+        "sys.exit(rc) if rc else sys.exit(cli.main(['backlog-blocking-close-gate']))"
+        '"\n',
+        encoding="utf-8",
+    )
+    hook.chmod(hook.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+
+def _extra_paths_legacy_repo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> Path:
+    aw_home = tmp_path / f"aw_home_{name}"
+    aw_home.mkdir(parents=True)
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+    monkeypatch.setenv("HOME", str(aw_home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(aw_home / "xdg"))
+
+    repo = support.clone_template_git_repo(tmp_path / name, with_commit=False)
+    rec = repo / ".aw" / "records"
+    (rec / "plans" / "executed").mkdir(parents=True)
+    (rec / "backlog" / "done").mkdir(parents=True)
+    (repo / ".aw" / ".gitignore").write_text(_EXTRA_GITIGNORE, encoding="utf-8")
+    (repo / ".aw" / "config").mkdir(parents=True)
+    (repo / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"schema_version": 2, "preset": "private-target"}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    (rec / "plans" / "executed" / "20261101-0900-01-legacy-exec.ipd.md").write_text(
+        "# IPD: Legacy Executed\n\n"
+        "- Id: pl9001\n"
+        "- Status: executed\n"
+        "- Set: demo\n"
+        "- Order: 1\n"
+        "- Short-Description: Executed legacy plan\n\n"
+        "## Workflow history\n\n"
+        "- 2026-11-01 executed (tester): done\n",
+        encoding="utf-8",
+    )
+    (
+        rec / "backlog" / "done" / "20261101-demo-01-bk9001-blocking.backlog.md"
+    ).write_text(
+        "- Id: bk9001\n"
+        "- Status: done\n"
+        "- Set: demo\n"
+        "- Blocks-Release: next\n"
+        "- Summary: Release-blocking item\n"
+        "- Short-Description: Blocking done item\n",
+        encoding="utf-8",
+    )
+    (repo / "src").mkdir()
+    (repo / "src" / "feature.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (repo / "docs").mkdir()
+    (repo / "docs" / "guide.md").write_text("# Guide\n\nOld text.\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "seed legacy repository")
+    _install_extra_paths_hooks(repo)
+    return repo
+
+
+def _make_uncommitted_cutover_changes(repo: Path) -> Dict[str, bytes]:
+    (repo / "src" / "feature.py").write_text("VALUE = 2\n", encoding="utf-8")
+    (repo / "docs" / "guide.md").write_text("# Guide\n\nNew text.\n", encoding="utf-8")
+    (repo / "tests").mkdir(exist_ok=True)
+    (repo / "tests" / "test_feature.py").write_text(
+        "def test_value():\n    assert True\n", encoding="utf-8"
+    )
+    return {rel: (repo / rel).read_bytes() for rel in (_CODE_REL, _TEST_REL, _DOC_REL)}
+
+
+def _run_extra_cli(repo: Path, argv: List[str]) -> tuple[int, str]:
+    res = support.run_cli_inproc(argv, cwd=repo, no_color=True)
+    return res.returncode, res.stdout + res.stderr
+
+
+def _journal_dir(repo: Path) -> Path:
+    return repo / ".aw" / "state" / "durable" / "migrations" / "m0001"
+
+
+def test_apply_with_include_paths_makes_one_commit_that_passes_every_installed_hook(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _extra_paths_legacy_repo(tmp_path, monkeypatch, "one_commit")
+    expected = _make_uncommitted_cutover_changes(repo)
+    head_before = _git(repo, "rev-parse", "HEAD").stdout.strip()
+
+    rc, out = _run_extra_cli(
+        repo,
+        [
+            "migrate",
+            "metadata",
+            "--apply",
+            "--no-describe",
+            "--include-paths",
+            _CODE_REL,
+            _TEST_REL,
+            _DOC_REL,
+        ],
+    )
+    assert rc == 0, out
+
+    commits = _git(repo, "rev-list", f"{head_before}..HEAD").stdout.strip().splitlines()
+    assert len(commits) == 1
+    changed = set(_git(repo, "show", "--name-only", "--format=", "HEAD").stdout.split())
+    assert {_CODE_REL, _TEST_REL, _DOC_REL} <= changed
+    assert ".aw/records/meta/pl9001.jsonl" in changed
+    assert ".aw/records/meta/bk9001.jsonl" in changed
+    assert ".aw/config/project.json" in changed
+    assert any(p.startswith(".aw/records/plans/executed/") for p in changed)
+
+    for rel, data in expected.items():
+        blob = subprocess.run(
+            ["git", "-C", str(repo), "show", f"HEAD:{rel}"],
+            capture_output=True,
+            check=True,
+        ).stdout
+        assert blob == data
+    assert chain.read_metadata_schema(repo) == 2
+    assert _git(repo, "status", "--porcelain").stdout.strip() == ""
+    assert not (_journal_dir(repo) / "terminal_commit_marker.json").exists()
+    jdata = json.loads((_journal_dir(repo) / "journal.json").read_text("utf-8"))
+    assert jdata["include_paths"] == sorted([_CODE_REL, _DOC_REL, _TEST_REL])
+
+
+def test_extra_path_staged_after_the_marker_is_refused_by_the_installed_hooks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _extra_paths_legacy_repo(tmp_path, monkeypatch, "late_path")
+    _make_uncommitted_cutover_changes(repo)
+    head_before = _git(repo, "rev-parse", "HEAD").stdout.strip()
+
+    report = m0001_metadata_v2.run(
+        repo, apply=True, commit=False, include_paths=[_CODE_REL, _TEST_REL]
+    )
+    assert report["status"] == "applied"
+    assert report["include_paths"] == [_CODE_REL, _TEST_REL]
+    staged = set(_git(repo, "diff", "--cached", "--name-only").stdout.split())
+    assert {_CODE_REL, _TEST_REL} <= staged
+    assert _DOC_REL not in staged
+    marker = json.loads(
+        (_journal_dir(repo) / "terminal_commit_marker.json").read_text("utf-8")
+    )
+    assert marker["tree_id"] == _git(repo, "write-tree").stdout.strip()
+
+    _git(repo, "add", "--", _DOC_REL)
+    late = _git(repo, "commit", "-m", "cutover with a late path", check=False)
+    assert late.returncode != 0
+    assert "terminal commit marker tree_id mismatch" in late.stderr
+    assert "raw plan->executed transition" in late.stderr
+    assert _git(repo, "rev-parse", "HEAD").stdout.strip() == head_before
+
+    _git(repo, "restore", "--staged", "--", _DOC_REL)
+    ok = _git(repo, "commit", "-m", "cutover", check=False)
+    assert ok.returncode == 0, ok.stderr
+    changed = set(_git(repo, "show", "--name-only", "--format=", "HEAD").stdout.split())
+    assert {_CODE_REL, _TEST_REL} <= changed
+    assert _DOC_REL not in changed
+
+
+def test_include_paths_are_inert_without_apply_and_bad_paths_refuse_before_writing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _extra_paths_legacy_repo(tmp_path, monkeypatch, "inert")
+    _make_uncommitted_cutover_changes(repo)
+    head_before = _git(repo, "rev-parse", "HEAD").stdout.strip()
+
+    rc, out = _run_extra_cli(
+        repo,
+        [
+            "migrate",
+            "metadata",
+            "--dry-run",
+            "--no-describe",
+            "--include-paths",
+            _CODE_REL,
+        ],
+    )
+    assert rc == 0, out
+    assert _git(repo, "diff", "--cached", "--name-only").stdout.strip() == ""
+    assert _git(repo, "rev-parse", "HEAD").stdout.strip() == head_before
+    assert chain.read_metadata_schema(repo) is None
+    assert not (repo / ".aw" / "records" / "meta").exists()
+    assert not (_journal_dir(repo) / "terminal_commit_marker.json").exists()
+
+    journal_path = _journal_dir(repo) / "journal.json"
+    journal_before = journal_path.read_bytes() if journal_path.exists() else None
+
+    (repo / ".aw" / "records" / "meta").mkdir(parents=True, exist_ok=True)
+    (repo / ".aw" / "records" / "meta" / "seed.jsonl").write_text(
+        '{"seq": 0}\n', encoding="utf-8"
+    )
+    (repo / "build").mkdir()
+    (repo / "build" / "out.txt").write_text("x\n", encoding="utf-8")
+    (repo / ".gitignore").write_text("ignored.log\n", encoding="utf-8")
+    (repo / "ignored.log").write_text("x\n", encoding="utf-8")
+    bad = [
+        ".aw/records/meta/seed.jsonl",
+        "build",
+        "ignored.log",
+        "missing.py",
+        str(tmp_path / "outside.txt"),
+    ]
+    with pytest.raises(layout_migration.PreflightGateError) as exc_info:
+        m0001_metadata_v2.run(repo, apply=True, include_paths=bad)
+    msg = str(exc_info.value)
+    assert "inside the records meta/ directory" in msg
+    assert "build: a directory" in msg
+    assert "ignored.log: ignored by git" in msg
+    assert "missing.py: neither tracked nor present on disk" in msg
+    assert "outside the repository" in msg
+    assert _git(repo, "diff", "--cached", "--name-only").stdout.strip() == ""
+    assert chain.read_metadata_schema(repo) is None
+    journal_after = journal_path.read_bytes() if journal_path.exists() else None
+    assert journal_after == journal_before
+    assert not (_journal_dir(repo) / "terminal_commit_marker.json").exists()

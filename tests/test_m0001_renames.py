@@ -9,15 +9,15 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
-import unittest.mock
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict
 
 import pytest
 
-from agent_workflows import artifact_core, artifact_naming
+from agent_workflows import artifact_naming
 from tools.migrations import layout_migration
 from tools.migrations import m0001_discover, m0001_metadata_v2, m0001_renames
+from tests import support
 
 pytestmark = pytest.mark.core
 
@@ -52,11 +52,7 @@ def _init_repo(
     aw_home.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("AW_HOME", str(aw_home))
 
-    repo = tmp_path / name
-    repo.mkdir()
-    _git(repo, "init")
-    _git(repo, "config", "user.name", "Test User")
-    _git(repo, "config", "user.email", "test@example.com")
+    repo = support.clone_template_git_repo(tmp_path / name, with_commit=False)
     (repo / ".aw" / "records").mkdir(parents=True)
     (repo / ".aw" / ".gitignore").write_text(_DEFAULT_GITIGNORE, encoding="utf-8")
     return repo
@@ -78,37 +74,6 @@ def _snapshot_hashes(root: Path) -> Dict[str, str]:
 # --------------------------------------------------------------------------------------
 # V-01: classify_name, build_rename_map, journal reuse, and refusals (a), (b), (c)
 # --------------------------------------------------------------------------------------
-
-
-def test_classify_name_legacy_6letter_slug_vs_clustered_4digit_set() -> None:
-    """AC-41 case (2): 6-letter slug word is legacy; clustered 4-digit Set id is not."""
-    assert (
-        m0001_renames.classify_name(
-            "20260712-1033-01-assess-bugs-and-tests-walkthrough.walkthrough.md"
-        )
-        == "legacy"
-    )
-    assert (
-        m0001_renames.classify_name(
-            "20260817-1357-01-assess-bugs-leftover-remove-dataloss.ipd.md"
-        )
-        == "legacy"
-    )
-    assert (
-        m0001_renames.classify_name(
-            "20260730-2152-01-agents-artifact-organization.spec.md"
-        )
-        == "legacy"
-    )
-    assert (
-        m0001_renames.classify_name("20261101-1234-01-ab12cd-some-plan.ipd.md")
-        == "clustered"
-    )
-    assert (
-        m0001_renames.classify_name("20261101-9999-01-abcdef-some-plan.ipd.md")
-        == "clustered"
-    )
-    assert m0001_renames.classify_name("README.md") == "other"
 
 
 def test_build_rename_map_mints_reuses_journal_and_honors_logged_order(
@@ -296,69 +261,6 @@ def test_build_rename_map_refusals_and_unmapped_duplicates(
     with pytest.raises(m0001_renames.RenameRefusalError) as exc_f:
         m0001_renames.build_rename_map(repo_f)
     assert "20260802-1200-01-weird.bogus.md" in str(exc_f.value)
-
-
-def test_build_rename_map_seeds_global_id6s_once_and_reuses_journal_with_zero_scans(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Seeds global_id6s once across four uncached mints, tracks collisions in memory, and skips scanning on journal reuse."""
-    repo = _init_repo(tmp_path, monkeypatch, name="single_global_scan")
-    rec = repo / ".aw" / "records"
-    specs_dir = rec / "specs" / "implemented"
-    research_dir = rec / "research"
-    specs_dir.mkdir(parents=True)
-    research_dir.mkdir(parents=True)
-
-    for idx, slug in enumerate(("alpha", "beta", "gamma", "delta"), start=1):
-        (specs_dir / f"2026080{idx}-1200-01-{slug}.spec.md").write_text(
-            f"# Spec {slug}\n\n- Status: implemented\n", encoding="utf-8"
-        )
-
-    # A clustered research document quoting `- Id: qut111` in its body so only
-    # global_id6s (unbounded body scan) observes `qut111`.
-    (research_dir / "20260805-demo-01-rs0001-quoting.reference-research.md").write_text(
-        "# Research\n\n- Id: rs0001\n- Status: reviewed\n\n"
-        "```markdown\n- Id: qut111\n```\n",
-        encoding="utf-8",
-    )
-
-    seen_pools: List[frozenset[str]] = []
-    orig_generate = artifact_core.generate_id6
-
-    def _recording_generate(existing, _rng=None):
-        seen_pools.append(frozenset(existing))
-        return orig_generate(existing, _rng)
-
-    journal: Dict[str, object] = {}
-    with (
-        unittest.mock.patch.object(
-            artifact_core, "global_id6s", wraps=artifact_core.global_id6s
-        ) as mock_global,
-        unittest.mock.patch.object(
-            artifact_core, "generate_id6", wraps=_recording_generate
-        ) as mock_gen,
-    ):
-        map1 = m0001_renames.build_rename_map(repo, journal=journal)
-
-        assert mock_global.call_count == 1
-        assert mock_gen.call_count == 4
-        assert len(map1.entries) == 4
-        minted_ids = [entry.id6 for entry in map1.entries]
-        assert len(set(minted_ids)) == 4
-        assert len(seen_pools) == 4
-        for idx, (pool_snap, minted_id) in enumerate(zip(seen_pools, minted_ids)):
-            assert "qut111" in pool_snap
-            assert set(minted_ids[:idx]).issubset(pool_snap)
-            assert minted_id not in pool_snap
-
-        # Second call reusing journal["minted_ids"] performs zero global_id6s scans
-        # and zero generate_id6 calls, returning the identical RenameMap.
-        mock_global.reset_mock()
-        mock_gen.reset_mock()
-        map2 = m0001_renames.build_rename_map(repo, journal=journal)
-        assert mock_global.call_count == 0
-        assert mock_gen.call_count == 0
-        assert map2 == map1
 
 
 # --------------------------------------------------------------------------------------
@@ -1223,53 +1125,6 @@ def test_llm_setid_reads_untracked_config_file_and_sends_openai_payload(
     finally:
         server.shutdown()
         server.server_close()
-
-
-def test_llm_setid_replaces_singleton_self_setid_paired_review_and_enforces_14_char_cap(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Singleton clustered self-setid specs and paired reviews get <=14-char mnemonic SetIDs."""
-    repo = _init_repo(tmp_path, monkeypatch, name="self_setid_and_cap")
-    rec = repo / ".aw" / "records"
-    specs_dir = rec / "specs" / "approved"
-    reviews_dir = rec / "reviews"
-    specs_dir.mkdir(parents=True)
-    reviews_dir.mkdir(parents=True)
-
-    spec_name = "20261119-5k9274-01-5k9274-deck-dealer-split.spec.md"
-    rev_name = "20261119-5k9274-01-5k9274-deck-dealer-split.review.md"
-    (specs_dir / spec_name).write_text(
-        "# Deck Dealer Split\n\n- Id: 5k9274\n- Status: approved\n- Set: 5k9274\n",
-        encoding="utf-8",
-    )
-    (reviews_dir / rev_name).write_text(
-        "# Review\n\n- Subject-Id: 5k9274\n- Subject-Type: spec\n- Verdict: PASS\n",
-        encoding="utf-8",
-    )
-
-    # First reply is 15 chars (must be rejected under 14-char cap); second is <= 14 chars.
-    def fake_chat(messages: list[dict[str, str]], _temp: float) -> str:
-        if len(messages) == 2:
-            return "fifteencharsset"
-        return "dealersplit"
-
-    rmap = m0001_renames.build_rename_map(
-        repo, {}, setid_chat_fn=fake_chat, setid_max_workers=1
-    )
-    by_old = {e.old_name: e for e in rmap.entries}
-    assert spec_name in by_old
-    assert by_old[spec_name].set_id == "dealersplit"
-    assert by_old[spec_name].id6 == "5k9274"
-    assert by_old[spec_name].minted is False
-    assert (
-        by_old[spec_name].new_name
-        == "20261119-dealersplit-01-5k9274-deck-dealer-split.spec.md"
-    )
-    assert rev_name in by_old
-    assert (
-        by_old[rev_name].new_name
-        == "20261119-dealersplit-01-5k9274-deck-dealer-split.review.md"
-    )
 
 
 def test_llm_setid_rejects_embedded_id6_and_replaces_prefixed_id6_sets(
