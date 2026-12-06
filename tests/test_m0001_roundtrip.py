@@ -1217,3 +1217,57 @@ def test_roundtrip_replaces_shared_id6_set_across_backlog_plan_review_and_gradua
     assert pl_fields["set"] == "filterrunsval"
     # From-Backlog remains the artifact id6 (not rewritten to the SetID).
     assert pl_fields["from_backlog"] == "xshjlg"
+
+
+def test_roundtrip_resolves_graduated_to_plan_id6_to_plan_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Legacy backlog Graduated-To naming a plan's id6 resolves to that plan's SetID."""
+    repo = _init_git_repo(tmp_path, monkeypatch, name="graduated_to_plan_id")
+    rec = repo / ".aw" / "records"
+    (rec / "backlog" / "done").mkdir(parents=True)
+    (rec / "plans" / "executed").mkdir(parents=True)
+
+    (
+        rec
+        / "backlog"
+        / "done"
+        / "20261124-pytestpath-01-mux2cz-fix-pythonpath.backlog.md"
+    ).write_text(
+        "# Backlog: Fix pythonpath\n\n"
+        "- Id: mux2cz\n"
+        "- Status: done\n"
+        "- Graduated-To: f7wvxe\n"
+        "- Set: pytestpath\n\n"
+        "## Problem\nFix pytest path.\n",
+        encoding="utf-8",
+    )
+    (
+        rec
+        / "plans"
+        / "executed"
+        / "20261124-pytestpath-01-f7wvxe-fix-pythonpath.ipd.md"
+    ).write_text(
+        "# IPD: Fix pythonpath\n\n"
+        "- Id: f7wvxe\n"
+        "- Status: executed\n"
+        "- From-Backlog: mux2cz\n"
+        "- Set: pytestpath\n"
+        "- Order: 1\n\n"
+        "## Goal\nBody.\n",
+        encoding="utf-8",
+    )
+    _commit_all(repo, "seed backlog with plan id6 in Graduated-To")
+
+    describer = m0001_describe.Describer(fallback="title")
+    applied = m0001_metadata_v2.run(
+        repo,
+        apply=True,
+        force=True,
+        commit=False,
+        describer=describer,
+        no_leak_gate=True,
+    )
+    assert applied["status"] == "applied"
+    bl_fields = _read_jsonl(rec / "meta" / "mux2cz.jsonl")[0]["fields"]
+    assert bl_fields["graduated_to"] == ["pytestpath"]

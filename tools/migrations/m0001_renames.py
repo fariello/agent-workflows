@@ -489,6 +489,26 @@ def _build_research_clustered_name(
     resolved_model = model_from_name or model_from_field
     eff_slug = artifact_core.kebab_slug(slug, 60, "record")
 
+    # Legacy bare-`.md` research files whose slug ends with a multi-word canonical research kind
+    # (for example `...-research-prompt.md` or `...-reference-research.md`) get that
+    # canonical `.<kind>.md` suffix so `research_contract.parse_name` and `aw check meta`
+    # accept them without manual renaming. Single-word kinds like `notes` are skipped so
+    # ordinary slugs such as `survey-notes.md` stay untouched.
+    if resolved_kind is None and unknown_suffix is None:
+        multi_word_kinds = sorted(
+            (k for k in research_contract.KINDS if "-" in k),
+            key=len,
+            reverse=True,
+        )
+        for cand_kind in multi_word_kinds:
+            suffix = f"-{cand_kind}"
+            if eff_slug.endswith(suffix) and len(eff_slug) > len(suffix):
+                resolved_kind = cand_kind
+                eff_slug = artifact_core.kebab_slug(
+                    eff_slug[: -len(suffix)], 60, "record"
+                )
+                break
+
     if resolved_kind is not None:
         new_name = research_contract.format_name(
             research_contract.ResearchName(

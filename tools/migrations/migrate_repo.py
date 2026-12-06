@@ -249,20 +249,62 @@ def _cleanup_legacy_record_scaffolding(
                     "cleanup: removed obsolete legacy records/docs/README.md stub"
                 )
 
-    # 2. Refresh stale pre-v2 `records/research/README.md` when it still carries backticked INDEX refs.
-    res_readme = records_root / "research" / "README.md"
-    tmpl_readme = (
-        work_repo / ".aw/system/workflows/templates/agents-docs-research-README.md"
+    # 2. Refresh stale pre-v2 stock record-tree READMEs that still reference `.agents/`,
+    # backticked INDEX files, or `MIGRATION-MANIFEST.json`.
+    tmpl_dir = work_repo / ".aw/system/workflows/templates"
+    readme_templates: dict[str, str] = {
+        "plans/README.md": "plans-README.md",
+        "plans/executed/README.md": "plans-executed-README.md",
+        "plans/not-executed/README.md": "plans-not-executed-README.md",
+        "plans/pending/README.md": "plans-pending-README.md",
+        "plans/reusable/README.md": "plans-reusable-README.md",
+        "plans/superseded/README.md": "plans-superseded-README.md",
+        "prompts/README.md": "prompts-README.md",
+        "prompts/executed/README.md": "prompts-executed-README.md",
+        "prompts/not-executed/README.md": "prompts-not-executed-README.md",
+        "prompts/pending/README.md": "prompts-pending-README.md",
+        "prompts/reusable/README.md": "prompts-reusable-README.md",
+        "prompts/superseded/README.md": "prompts-superseded-README.md",
+        "research/README.md": "agents-docs-research-README.md",
+        "specs/README.md": "agents-docs-specs-README.md",
+        "walkthroughs/README.md": "agents-docs-walkthroughs-README.md",
+        "prompt-library/README.md": "agents-docs-prompts-README.md",
+    }
+    stale_markers = (
+        ".agents/",
+        "`INDEX.json`",
+        "`INDEX.md`",
+        "`records/plans/INDEX.json`",
+        "MIGRATION-MANIFEST.json",
     )
-    if res_readme.is_file() and tmpl_readme.is_file():
+    for rel_readme, tmpl_name in readme_templates.items():
+        dst_readme = records_root / rel_readme
+        src_tmpl = tmpl_dir / tmpl_name
+        if not (dst_readme.is_file() and src_tmpl.is_file()):
+            continue
         try:
-            cur_text = res_readme.read_text(encoding="utf-8")
+            cur_text = dst_readme.read_text(encoding="utf-8")
         except OSError:
-            cur_text = ""
-        if "`INDEX.json`" in cur_text or "`INDEX.md`" in cur_text:
-            shutil.copy2(tmpl_readme, res_readme)
+            continue
+        if any(marker in cur_text for marker in stale_markers):
+            shutil.copy2(src_tmpl, dst_readme)
             log_lines.append(
-                "cleanup: refreshed records/research/README.md from v2 template"
+                f"cleanup: refreshed records/{rel_readme} from {tmpl_name}"
+            )
+
+    comms_readme = records_root / "comms" / "README.md"
+    if comms_readme.is_file():
+        try:
+            comms_text = comms_readme.read_text(encoding="utf-8")
+        except OSError:
+            comms_text = ""
+        if ".agents/comms/" in comms_text:
+            updated = comms_text.replace(
+                ".agents/comms/local/", ".aw/records/comms/untracked/"
+            ).replace(".agents/comms/", ".aw/records/comms/")
+            comms_readme.write_text(updated, encoding="utf-8")
+            log_lines.append(
+                "cleanup: rewrote legacy .agents/comms/ paths in records/comms/README.md"
             )
 
 

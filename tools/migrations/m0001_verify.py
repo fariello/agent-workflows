@@ -722,6 +722,7 @@ def verify_round_trip(
         new_rel: old_rel for old_rel, new_rel in (rename_map or {}).items()
     }
     replaced_id_sets = m0001_renames.replaced_id_sets_from_rename_map(rename_map)
+    plan_id_to_set, known_plan_sets = m0001_convert.build_plan_id_to_set_map(post_root)
     renamed_new_rels = set(reverse_rename.keys())
 
     preexisting_dup_pairs: Set[Tuple[str, int]] = set()
@@ -984,7 +985,9 @@ def verify_round_trip(
                     errors.append(f"scope_paths mismatch for {rel_path}")
             elif key == "Graduated-To":
                 gt_list = artifact_meta.parse_graduated_to(val)
-                expected_gt = [replaced_id_sets.get(e, e) for e in gt_list]
+                expected_gt = m0001_convert.resolve_graduated_to(
+                    gt_list, replaced_id_sets, plan_id_to_set, known_plan_sets
+                )
                 if expected_gt and state.fields.get("graduated_to") != expected_gt:
                     errors.append(f"graduated_to mismatch for {rel_path}")
             elif key in ("topic", "consumed-by"):

@@ -1063,6 +1063,48 @@ def canonical_legacy_status(art_type: str, token: Optional[str]) -> Optional[str
     return normalized
 
 
+def build_plan_id_to_set_map(
+    records_root: Path,
+) -> Tuple[Dict[str, str], Set[str]]:
+    """Return ``({plan_id: plan_set}, known_plan_sets)`` from clustered plan filenames."""
+    id_to_set: Dict[str, str] = {}
+    known_sets: Set[str] = set()
+    plans_dir = records_root / "plans"
+    if not plans_dir.is_dir():
+        return id_to_set, known_sets
+    for p in sorted(plans_dir.rglob("*.ipd.md")):
+        m = artifact_naming.parse_clustered_prefix(p.name)
+        if m is None:
+            continue
+        sid = m.group("set")
+        pid = m.group("id6")
+        if sid:
+            known_sets.add(sid)
+            if pid:
+                id_to_set[pid] = sid
+    return id_to_set, known_sets
+
+
+def resolve_graduated_to(
+    gt_list: Sequence[str],
+    replaced_id_sets: Optional[Mapping[str, str]],
+    plan_id_to_set: Optional[Mapping[str, str]],
+    known_plan_sets: Optional[Set[str]],
+) -> List[str]:
+    """Normalize legacy Graduated-To entries (replaced id-sets and plan id6s -> plan SetIDs)."""
+    out: List[str] = []
+    seen: Set[str] = set()
+    known = known_plan_sets or set()
+    for raw in gt_list:
+        tok = replaced_id_sets.get(raw, raw) if replaced_id_sets else raw
+        if plan_id_to_set and tok not in known and tok in plan_id_to_set:
+            tok = plan_id_to_set[tok]
+        if tok not in seen:
+            seen.add(tok)
+            out.append(tok)
+    return out
+
+
 def _coerce_list_value(raw_val: Any, *, split_commas: bool) -> List[str]:
     """Convert a metadata value to a list of stripped non-empty strings."""
     if isinstance(raw_val, list):
@@ -1332,6 +1374,8 @@ def build_record_log(
     mint_pool: Optional[Set[str]] = None,
     no_leak_gate: bool = False,
     replaced_id_sets: Optional[Mapping[str, str]] = None,
+    plan_id_to_set: Optional[Mapping[str, str]] = None,
+    known_plan_sets: Optional[Set[str]] = None,
 ) -> Tuple[str, str, List[Dict[str, Any]], Dict[str, Any]]:
     """Build the migrated event log (``append`` 0) for one record.
 
@@ -1507,8 +1551,9 @@ def build_record_log(
         if key == "Graduated-To":
             gt_list = artifact_meta.parse_graduated_to(val)
             if gt_list:
-                if replaced_id_sets:
-                    gt_list = [replaced_id_sets.get(e, e) for e in gt_list]
+                gt_list = resolve_graduated_to(
+                    gt_list, replaced_id_sets, plan_id_to_set, known_plan_sets
+                )
                 fields["graduated_to"] = gt_list
             continue
         if key in ("topic", "consumed-by"):
@@ -2123,6 +2168,7 @@ def convert_records(
         new_rel: old_rel for old_rel, new_rel in (rename_map or {}).items()
     }
     replaced_id_sets = m0001_renames.replaced_id_sets_from_rename_map(rename_map)
+    plan_id_to_set, known_plan_sets = build_plan_id_to_set_map(resolved_records)
     at_ts = migration_at or _utc_now_rfc3339()
     resolved_repo = (
         Path(repo_root)
@@ -2191,6 +2237,8 @@ def convert_records(
             mint_pool=mint_pool,
             no_leak_gate=no_leak_gate,
             replaced_id_sets=replaced_id_sets,
+            plan_id_to_set=plan_id_to_set,
+            known_plan_sets=known_plan_sets,
         )
         if id6 in seen_id6s:
             raise layout_migration.MigrationError(

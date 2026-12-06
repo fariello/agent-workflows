@@ -1303,3 +1303,25 @@ def test_llm_setid_rejects_embedded_id6_and_replaces_prefixed_id6_sets(
         by_old[old_name].new_name
         == "20261128-runrootreg-01-oef89t-run-root-registry.spec.md"
     )
+
+
+def test_bare_research_slug_ending_in_canonical_kind_gets_kind_suffix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Legacy bare-.md research files ending in -research-prompt or -reference-research get canonical .<kind>.md."""
+    from agent_workflows import research_contract
+
+    repo = _init_repo(tmp_path, monkeypatch, name="bare_research_kind_slug")
+    res_dir = repo / ".aw" / "records" / "research"
+    res_dir.mkdir(parents=True)
+    p1 = "20260713-1254-01-opencode-runtime-research-prompt.md"
+    p2 = "20260713-1319-01-opencode-runtime-reference-research.md"
+    (res_dir / p1).write_text("# Deep-research prompt\n", encoding="utf-8")
+    (res_dir / p2).write_text("# Reference research\n", encoding="utf-8")
+
+    rmap = m0001_renames.build_rename_map(repo)
+    by_old = {e.old_name: e for e in rmap.entries}
+    parsed1, err1 = research_contract.parse_name(by_old[p1].new_name, repo_root=repo)
+    parsed2, err2 = research_contract.parse_name(by_old[p2].new_name, repo_root=repo)
+    assert err1 is None and parsed1 is not None and parsed1.kind == "research-prompt"
+    assert err2 is None and parsed2 is not None and parsed2.kind == "reference-research"
