@@ -1355,5 +1355,99 @@ class EgressFilteringProbeTests(unittest.TestCase):
         self.assertIn("denied loopback TCP was reached", note)
 
 
+class KiroDriverProbeTests(unittest.TestCase):
+    """92tab-hes52 E-02/E-05: verify Kiro driver probes in host_sandbox_profile."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cm = hsp.memoized_runner_safety_verdicts()
+        cm.__enter__()
+        cls.addClassCleanup(cm.__exit__, None, None, None)
+
+    def test_kiro_capture_turn_argv_carries_v3_stream_and_resume_id_without_forbidden_flags(
+        self,
+    ):
+        argv = hsp._capture_turn_argv("kiro", force=True)
+        self.assertTrue(argv, "Kiro turn argv capture must return a non-empty list")
+        self.assertIn("chat", argv)
+        self.assertIn("--v3", argv)
+        self.assertIn("--no-interactive", argv)
+        self.assertIn("--output-format", argv)
+        fmt_idx = argv.index("--output-format")
+        self.assertEqual(argv[fmt_idx + 1], "stream-json")
+        self.assertIn("--resume-id", argv)
+        res_idx = argv.index("--resume-id")
+        self.assertEqual(argv[res_idx + 1], "ses-probe-sentinel")
+        for forbidden in ("--dir", "--workdir", "--trust-all-tools", "-a"):
+            self.assertNotIn(forbidden, argv)
+
+    def test_kiro_session_resume_and_structured_tool_event_probes_pass(self):
+        ok_res, note_res = hsp._probe_session_resume("kiro")
+        self.assertTrue(ok_res, note_res)
+        self.assertIn("--resume-id ses-probe-sentinel", note_res)
+
+        ok_rend, note_rend = hsp._probe_host_event_renderer("kiro")
+        self.assertTrue(ok_rend, note_rend)
+        self.assertIn("execute_bash", note_rend)
+
+        ok_stream, note_stream = hsp._probe_host_stream_argv("kiro")
+        self.assertTrue(ok_stream, note_stream)
+        self.assertIn("--output-format stream-json", note_stream)
+
+        ok_ste, note_ste = hsp._probe_structured_tool_events("kiro")
+        self.assertTrue(ok_ste, note_ste)
+
+    def test_kiro_renderer_distinguishes_tool_nontool_and_unparseable_lines(self):
+        from agent_workflows import render_stream
+        from agent_workflows.runners import kiro as kiro_runner
+
+        pal = render_stream.Palette(False)
+        tool_line = json.dumps(
+            {
+                "type": "tool_use",
+                "tool": "execute_bash",
+                "status": "completed",
+                "input": {"command": "pytest -q"},
+            }
+        )
+        rendered = kiro_runner.render_kiro_event(tool_line, pal)
+        self.assertIsNotNone(rendered)
+        assert rendered is not None
+        self.assertIn("execute_bash", rendered)
+
+        nontool_line = json.dumps({"type": "session", "sessionId": "ses-1"})
+        self.assertIsNone(kiro_runner.render_kiro_event(nontool_line, pal))
+
+        self.assertEqual(
+            kiro_runner.render_kiro_event("not json at all", pal), "  not json at all"
+        )
+
+    def test_unqualified_or_v2_kiro_still_refuses_execute_despite_driver_probes(self):
+        from agent_workflows import host_capability_registry as hcr
+
+        empty_reg = hcr.HostCapabilityRegistry()
+        for host_name in ("kiro", "kiro_runipd"):
+            with self.subTest(host=host_name):
+                caps = detect_host_capabilities(
+                    host_name,
+                    kiro_registry=empty_reg,
+                    kiro_version_runner=lambda _cmd: (0, "kiro-cli 2.21.0\n", ""),
+                )
+                self.assertTrue(caps.supports_session_resume)
+                self.assertTrue(caps.emits_structured_tool_events)
+                self.assertFalse(caps.supports_kiro_v3_contract)
+                preflight = hsp.preflight_host_capabilities(
+                    hsp.ACTION_EXECUTE,
+                    caps,
+                    host=host_name,
+                    item="kir001",
+                )
+                self.assertFalse(preflight.ok)
+                self.assertEqual(preflight.finding_code, hsp.RUN_HOST_CAPABILITY)
+                self.assertIn(hsp.CAP_KIRO_V3_CONTRACT, preflight.verdict.missing)
+                self.assertIn("aw kiro run kir001", preflight.message)
+
+
 if __name__ == "__main__":
     unittest.main()

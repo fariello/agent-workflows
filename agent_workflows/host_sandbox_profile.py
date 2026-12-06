@@ -1282,6 +1282,14 @@ _HOST_ARGV_CACHE: Dict[str, List[str]] = {}
 _CAPTURING_TURN_ARGV: bool = False
 
 
+def _canonical_capability_host(host: str) -> str:
+    """Normalize driver-id spellings (e.g. 'kiro_runipd') to their canonical capability host."""
+    norm = host.strip().lower()
+    if norm == "kiro_runipd":
+        return "kiro"
+    return norm
+
+
 def _capture_turn_argv(host: str, force: bool = False) -> List[str]:
     """Capture the full turn argv for `host` at the Popen seam in a throwaway temp repo.
 
@@ -1296,46 +1304,71 @@ def _capture_turn_argv(host: str, force: bool = False) -> List[str]:
     rather than invisible.
     """
     global _CAPTURING_TURN_ARGV
-    if host in _HOST_ARGV_CACHE and not force:
-        return list(_HOST_ARGV_CACHE[host])
+    canonical_host = _canonical_capability_host(host)
+    if canonical_host in _HOST_ARGV_CACHE and not force:
+        return list(_HOST_ARGV_CACHE[canonical_host])
     if _CAPTURING_TURN_ARGV:
         return []
     _CAPTURING_TURN_ARGV = True
     try:
-        # Mandatory function-local imports: runners.oc imports host_sandbox_profile at module level (F-04).
-        from agent_workflows.runners import agy as _agy, oc as _oc
+        # Mandatory function-local per-host imports: runners import host_sandbox_profile at module level (F-04).
+        invoker: Callable[[Dict[str, Any], Path, Dict[str, Any], Path, Path, str], Any]
+        if canonical_host == "opencode":
+            from agent_workflows.runners import oc as _oc
 
-        invokers: Dict[
-            str,
-            Callable[[Dict[str, Any], Path, Dict[str, Any], Path, Path, str], Any],
-        ] = {
-            "opencode": lambda state,
-            run_dir,
-            item,
-            plan,
-            prompt,
-            sentinel: _oc.run_opencode(
-                state, run_dir, item, plan, prompt, 1, resume_session=sentinel
-            ),
-            "antigravity": lambda state,
-            run_dir,
-            item,
-            plan,
-            prompt,
-            sentinel: _agy.run_agy_turn(
-                state,
-                run_dir,
-                item,
-                prompt,
-                1,
-                session_id=sentinel,
-                use_continue=False,
-            ),
-        }
-        if host not in invokers:
+            def invoker(
+                state: Dict[str, Any],
+                run_dir: Path,
+                item: Dict[str, Any],
+                plan: Path,
+                prompt: Path,
+                sentinel: str,
+            ) -> Any:
+                return _oc.run_opencode(
+                    state, run_dir, item, plan, prompt, 1, resume_session=sentinel
+                )
+        elif canonical_host == "antigravity":
+            from agent_workflows.runners import agy as _agy
+
+            def invoker(
+                state: Dict[str, Any],
+                run_dir: Path,
+                item: Dict[str, Any],
+                plan: Path,
+                prompt: Path,
+                sentinel: str,
+            ) -> Any:
+                return _agy.run_agy_turn(
+                    state,
+                    run_dir,
+                    item,
+                    prompt,
+                    1,
+                    session_id=sentinel,
+                    use_continue=False,
+                )
+        elif canonical_host == "kiro":
+            from agent_workflows.runners import kiro as _kiro
+
+            def invoker(
+                state: Dict[str, Any],
+                run_dir: Path,
+                item: Dict[str, Any],
+                plan: Path,
+                prompt: Path,
+                sentinel: str,
+            ) -> Any:
+                return _kiro.run_kiro_turn(
+                    state,
+                    run_dir,
+                    item,
+                    prompt,
+                    1,
+                    session_id=sentinel,
+                    use_continue=False,
+                )
+        else:
             return []
-
-        invoker = invokers[host]
         sentinel = "ses-probe-sentinel"
         captured: Dict[str, List[str]] = {}
         real_popen = subprocess.Popen
@@ -1376,9 +1409,11 @@ def _capture_turn_argv(host: str, force: bool = False) -> List[str]:
                 "repo": str(repo),
                 "set_sessions": {},
                 "session_turn_counts": {},
+                "kiro_session_worktrees": {sentinel: str(repo.resolve())},
                 "options": {
                     "opencode": str(dummy_exe),
                     "agy_executable": str(dummy_exe),
+                    "kiro_executable": str(dummy_exe),
                 },
                 "queue": [],
             }
@@ -1405,7 +1440,7 @@ def _capture_turn_argv(host: str, force: bool = False) -> List[str]:
 
         argv = captured.get("argv", [])
         if argv:
-            _HOST_ARGV_CACHE[host] = argv
+            _HOST_ARGV_CACHE[canonical_host] = argv
         return list(argv)
     finally:
         _CAPTURING_TURN_ARGV = False
@@ -1435,16 +1470,18 @@ def _probe_session_resume(host: str) -> Tuple[bool, str]:
         return False, "re-entrant probe suppressed"
     _PROBING_SESSION_RESUME = True
     try:
+        canonical_host = _canonical_capability_host(host)
         resume_flags: Dict[str, str] = {
             "opencode": "--session",
             "antigravity": "--conversation",
+            "kiro": "--resume-id",
         }
-        if host not in resume_flags:
+        if canonical_host not in resume_flags:
             return False, f"no resume argv builder is known for host {host!r}"
 
-        flag = resume_flags[host]
+        flag = resume_flags[canonical_host]
         sentinel = "ses-probe-sentinel"
-        argv = _capture_turn_argv(host)
+        argv = _capture_turn_argv(canonical_host)
         if flag in argv:
             idx = argv.index(flag)
             if idx + 1 < len(argv) and argv[idx + 1] == sentinel:
@@ -1476,61 +1513,66 @@ def _probe_host_event_renderer(host: str) -> Tuple[bool, str]:
     try:
         import json
         from agent_workflows import render_stream as _rs
-        from agent_workflows.runners import agy as _agy
 
+        canonical_host = _canonical_capability_host(host)
         pal = _rs.Palette(False)
-        specs: Dict[
-            str,
-            Tuple[
-                Dict[str, Any],
-                Dict[str, Any],
-                Callable[[str, Any], Optional[str]],
-                str,
-                str,
-            ],
-        ] = {
-            "opencode": (
-                {
-                    "type": "tool_use",
-                    "part": {
-                        "tool": "bash",
-                        "state": {
-                            "status": "completed",
-                            "input": {"command": "pytest -q"},
-                            "metadata": {},
-                        },
+        tool_spec: Dict[str, Any]
+        nontool_spec: Dict[str, Any]
+        render_fn: Callable[[str, Any], Optional[str]]
+        tool_needle: str
+        label: str
+        if canonical_host == "opencode":
+            tool_spec = {
+                "type": "tool_use",
+                "part": {
+                    "tool": "bash",
+                    "state": {
+                        "status": "completed",
+                        "input": {"command": "pytest -q"},
+                        "metadata": {},
                     },
                 },
-                {"type": "totally_unknown", "part": {}},
-                _rs.render_event,
-                "bash",
-                "canonical opencode tool event",
-            ),
-            "antigravity": (
-                {
-                    "event": "step_update",
-                    "step_update": {
-                        "state": "DONE",
-                        "step_type": "tool",
-                        "tool_info": {
-                            "name": "run_command",
-                            "parameters": {"CommandLine": "pytest -q"},
-                        },
-                    },
-                },
-                {
-                    "event": "step_update",
-                    "step_update": {"state": "DONE", "step_type": "thinking"},
-                },
-                _agy.render_agy_event,
-                "bash",
-                "canonical antigravity tool event",
-            ),
-        }
-        if host not in specs:
-            return False, f"no event renderer is known for host {host!r}"
+            }
+            nontool_spec = {"type": "totally_unknown", "part": {}}
+            render_fn = _rs.render_event
+            tool_needle = "bash"
+            label = "canonical opencode tool event"
+        elif canonical_host == "antigravity":
+            from agent_workflows.runners import agy as _agy
 
-        tool_spec, nontool_spec, render_fn, tool_needle, label = specs[host]
+            tool_spec = {
+                "event": "step_update",
+                "step_update": {
+                    "state": "DONE",
+                    "step_type": "tool",
+                    "tool_info": {
+                        "name": "run_command",
+                        "parameters": {"CommandLine": "pytest -q"},
+                    },
+                },
+            }
+            nontool_spec = {
+                "event": "step_update",
+                "step_update": {"state": "DONE", "step_type": "thinking"},
+            }
+            render_fn = _agy.render_agy_event
+            tool_needle = "bash"
+            label = "canonical antigravity tool event"
+        elif canonical_host == "kiro":
+            from agent_workflows.runners import kiro as _kiro
+
+            tool_spec = {
+                "type": "tool_use",
+                "tool": "execute_bash",
+                "status": "completed",
+                "input": {"command": "pytest -q"},
+            }
+            nontool_spec = {"type": "session", "sessionId": "ses-probe-sentinel"}
+            render_fn = _kiro.render_kiro_event
+            tool_needle = "execute_bash"
+            label = "canonical kiro tool event"
+        else:
+            return False, f"no event renderer is known for host {host!r}"
         tool_event = json.dumps(tool_spec)
         rendered_tool = render_fn(tool_event, pal)
         if not rendered_tool or tool_needle not in rendered_tool:
@@ -1564,16 +1606,18 @@ def _probe_host_stream_argv(host: str) -> Tuple[bool, str]:
     Verifies that the host's own turn builder requests a structured stream.
     Reuses captured argv from _capture_turn_argv to avoid re-driving a full turn.
     """
+    canonical_host = _canonical_capability_host(host)
     expected_flags: Dict[str, Tuple[str, str]] = {
         "opencode": ("--format", "json"),
         "antigravity": ("--output-format", "stream-json"),
+        "kiro": ("--output-format", "stream-json"),
     }
-    if host not in expected_flags:
+    if canonical_host not in expected_flags:
         return False, f"no structured stream argv builder is known for host {host!r}"
 
-    flag, val = expected_flags[host]
+    flag, val = expected_flags[canonical_host]
     try:
-        argv = _capture_turn_argv(host)
+        argv = _capture_turn_argv(canonical_host)
         if flag in argv:
             idx = argv.index(flag)
             if idx + 1 < len(argv) and argv[idx + 1] == val:
@@ -1723,8 +1767,9 @@ def detect_host_capabilities(
     plat = (platform_name or sys.platform or "").lower()
     caps = HostSandboxCapabilities(platform=plat)
     running_platform = (sys.platform or "").lower()
+    canonical_host = _canonical_capability_host(host)
 
-    if host.strip().lower() == "kiro":
+    if canonical_host == "kiro":
         kiro_ok, kiro_note, kiro_ver, kiro_status = _probe_kiro_v3_contract(
             plat,
             running_platform,
@@ -1742,7 +1787,7 @@ def detect_host_capabilities(
         # host-identity assertion) and decided by executed attempt. It is placed before the
         # platform gates so asking about cross-platform hosts (e.g. darwin or win32) returns True
         # for capable runner hosts rather than claiming neither host can resume (PR-303 / F-11).
-        res_ok, res_note = _probe_session_resume(host)
+        res_ok, res_note = _probe_session_resume(canonical_host)
         caps.supports_session_resume = res_ok
         caps.probe_notes["supports_session_resume"] = res_note
 
@@ -1751,12 +1796,12 @@ def detect_host_capabilities(
         # executed attempt. Placed before the platform gates so asking about cross-platform hosts
         # (e.g. darwin or win32) returns True for capable runner hosts rather than claiming neither
         # host emits structured tool events off-platform (51sik-rib72 E-05 / F-04 / PR-007).
-        ste_ok, ste_note = _probe_structured_tool_events(host)
+        ste_ok, ste_note = _probe_structured_tool_events(canonical_host)
         caps.emits_structured_tool_events = ste_ok
         caps.probe_notes["emits_structured_tool_events"] = ste_note
     finally:
         if not _CAPTURING_TURN_ARGV:
-            _HOST_ARGV_CACHE.pop(host, None)
+            _HOST_ARGV_CACHE.pop(canonical_host, None)
 
     if plat == running_platform:
         # Platform-independent runner-safety guarantees: decided by an executed attempt (or
@@ -2362,7 +2407,7 @@ def check_action_capabilities(
             "mutating action inherit the read-only policy."
         )
     host_extra = HOST_ACTION_CAPABILITY_REQUIREMENTS.get(
-        (host.strip().lower(), action), ()
+        (_canonical_capability_host(host), action), ()
     )
     required_caps: List[str] = list(requirement.required)
     for extra_cap in host_extra:
@@ -2498,11 +2543,12 @@ def preflight_host_capabilities(
     # singular; a host missing three guarantees would otherwise need three runs to discover
     # them, so the slot is filled with the comma-joined set and the singular case is
     # byte-identical to the spec's example.
+    display_host = "kiro" if host.strip().lower() == "kiro_runipd" else host
     return HostCapabilityPreflight(
         ok=False,
         verdict=verdict,
         message=format_host_capability_finding(
-            host=host,
+            host=display_host,
             capability=", ".join(verdict.missing),
             item=item,
             action=action,
