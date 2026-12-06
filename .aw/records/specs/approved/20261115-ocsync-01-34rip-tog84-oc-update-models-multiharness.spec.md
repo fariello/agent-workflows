@@ -1,6 +1,6 @@
 ---
 id: 34rip-tog84
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/34rip-tog84.jsonl; use `aw show 34rip-tog84`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Multi-harness model discovery and default selection for `aw oc update-models`
