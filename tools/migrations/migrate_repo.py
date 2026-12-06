@@ -187,6 +187,85 @@ def _commit_if_dirty(repo: Path, msg: str, log_lines: list[str]) -> bool:
     return p_ci.returncode == 0
 
 
+def _aw_commit_dirty(repo: Path, msg: str, log_lines: list[str]) -> bool:
+    """Commit all current working-tree changes via `aw commit --no-plan` using explicit paths."""
+    proc = subprocess.run(
+        ["git", "-C", str(repo), "status", "--porcelain", "-z", "-uall"],
+        capture_output=True,
+        check=True,
+    )
+    paths = [
+        entry[3:].decode("utf-8")
+        for entry in proc.stdout.split(b"\x00")
+        if entry and len(entry) > 3
+    ]
+    if not paths:
+        return True
+    p_ci = _run(
+        ["aw", "commit", "--no-plan", "-m", msg, "--", *paths],
+        cwd=repo,
+        log_lines=log_lines,
+        label=f"aw commit ({msg})",
+    )
+    return p_ci.returncode == 0
+
+
+def _cleanup_legacy_record_scaffolding(
+    work_repo: Path,
+    work_comp: Path | None,
+    log_lines: list[str],
+) -> None:
+    """Remove obsolete legacy `.agents/docs/` stub and refresh pre-v2 research README template."""
+    records_root = (
+        work_comp / "records" if work_comp is not None else work_repo / ".aw/records"
+    )
+    if not records_root.is_dir():
+        return
+
+    # 1. Remove obsolete legacy `records/docs/README.md` stub (only if it is the sole file in `docs/`).
+    docs_dir = records_root / "docs"
+    if docs_dir.is_dir():
+        entries = list(docs_dir.iterdir())
+        if (
+            len(entries) == 1
+            and entries[0].name == "README.md"
+            and entries[0].is_file()
+        ):
+            try:
+                first_line = next(
+                    (
+                        ln.strip()
+                        for ln in entries[0].read_text(encoding="utf-8").splitlines()
+                        if ln.strip()
+                    ),
+                    "",
+                )
+            except OSError:
+                first_line = ""
+            if first_line == "# .agents/docs/":
+                entries[0].unlink()
+                docs_dir.rmdir()
+                log_lines.append(
+                    "cleanup: removed obsolete legacy records/docs/README.md stub"
+                )
+
+    # 2. Refresh stale pre-v2 `records/research/README.md` when it still carries backticked INDEX refs.
+    res_readme = records_root / "research" / "README.md"
+    tmpl_readme = (
+        work_repo / ".aw/system/workflows/templates/agents-docs-research-README.md"
+    )
+    if res_readme.is_file() and tmpl_readme.is_file():
+        try:
+            cur_text = res_readme.read_text(encoding="utf-8")
+        except OSError:
+            cur_text = ""
+        if "`INDEX.json`" in cur_text or "`INDEX.md`" in cur_text:
+            shutil.copy2(tmpl_readme, res_readme)
+            log_lines.append(
+                "cleanup: refreshed records/research/README.md from v2 template"
+            )
+
+
 def _prepare_scratch_clone(
     live_repo: Path,
     scratch_dir: Path,
@@ -315,6 +394,7 @@ def migrate_one_repo(
     describe_model: str | None,
     allow_dirty: bool,
     keep_scratch: bool,
+    commit_id10: bool = False,
 ) -> RepoResult:
     live_repo = live_repo.resolve()
     cohort, backend, _schema = _detect_cohort(live_repo)
@@ -421,6 +501,7 @@ def migrate_one_repo(
             res.status = "FAIL"
             res.notes.append(f"install exit={p2.returncode}")
             return res
+        _cleanup_legacy_record_scaffolding(work_repo, work_comp, log_lines)
         _commit_if_dirty(work_repo, "chore(aw): refresh framework install", log_lines)
         if work_comp is not None and (work_comp / ".git").exists():
             _commit_if_dirty(
@@ -497,6 +578,12 @@ def migrate_one_repo(
                 res.status = "FAIL"
                 res.notes.append(f"m0001 error: {exc}")
                 return res
+            if work_comp is not None and (work_comp / ".git").exists():
+                _commit_if_dirty(
+                    work_comp,
+                    "chore(migrate): apply m0001 metadata-v2 companion migration",
+                    log_lines,
+                )
             res.stage3 = "OK"
         else:
             res.stage3 = "skip"
@@ -576,6 +663,16 @@ def migrate_one_repo(
                         "chore(aw): convert companion artifact IDs from id6 to id10",
                         log_lines,
                     )
+                elif live and commit_id10 and (work_comp / ".git").exists():
+                    if not _aw_commit_dirty(
+                        work_comp,
+                        "chore(migrate): convert companion artifact IDs from id6 to id10",
+                        log_lines,
+                    ):
+                        res.stage5 = "FAIL"
+                        res.status = "FAIL"
+                        res.notes.append("companion id10 aw commit failed")
+                        return res
             else:
                 c_cmd = [
                     sys.executable,
@@ -624,6 +721,16 @@ def migrate_one_repo(
                     "chore(aw): convert artifact IDs from id6 to id10",
                     log_lines,
                 )
+            elif commit_id10:
+                if not _aw_commit_dirty(
+                    work_repo,
+                    "chore(migrate): convert artifact IDs from id6 to id10",
+                    log_lines,
+                ):
+                    res.stage5 = "FAIL"
+                    res.status = "FAIL"
+                    res.notes.append("id10 aw commit failed")
+                    return res
             res.stage5 = "OK"
         else:
             res.stage5 = "skip"
@@ -722,6 +829,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Keep passing scratch clones on disk for inspection (failed clones are always kept).",
     )
+    parser.add_argument(
+        "--commit-id10",
+        action="store_true",
+        help="When running with --live, commit Stage 5 id6 -> id10 changes via aw commit --no-plan.",
+    )
     return parser.parse_args(argv)
 
 
@@ -738,6 +850,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             describe_model=args.describe_model,
             allow_dirty=args.allow_dirty,
             keep_scratch=args.keep_scratch,
+            commit_id10=args.commit_id10,
         )
         results.append(r)
 

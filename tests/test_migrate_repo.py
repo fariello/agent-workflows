@@ -55,6 +55,17 @@ def _make_schema1_repo(base: Path) -> Path:
         "# IPD: Demo Plan\n\n- Id: ab12cd\n- Status: executed\n- Set: demo\n- Order: 1\n\n## Goal\nBody.\n",
         encoding="utf-8",
     )
+    docs_dir = repo / ".aw" / "records" / "docs"
+    docs_dir.mkdir(parents=True)
+    (docs_dir / "README.md").write_text(
+        "# .agents/docs/\n\nLegacy stub.\n", encoding="utf-8"
+    )
+    res_dir = repo / ".aw" / "records" / "research"
+    res_dir.mkdir(parents=True)
+    (res_dir / "README.md").write_text(
+        "# Research\n\nNo command writes `INDEX.json` or `INDEX.md`.\n",
+        encoding="utf-8",
+    )
     _git(repo, "add", ".")
     _git(repo, "commit", "-m", "initial schema-1 target")
     return repo
@@ -116,6 +127,14 @@ class TestMigrateRepoDriver(unittest.TestCase):
             meta_files = list((clone / ".aw/records/meta").glob("*.jsonl"))
             self.assertEqual(len(meta_files), 1)
             self.assertIn("-", meta_files[0].stem)
+            # Legacy docs stub removed and stale pre-v2 research README refreshed.
+            self.assertIn("VALID", proc.stdout)
+            self.assertFalse((clone / ".aw/records/docs").exists())
+            refreshed = (clone / ".aw/records/research/README.md").read_text(
+                encoding="utf-8"
+            )
+            self.assertNotIn("`INDEX.json`", refreshed)
+            self.assertNotIn("`INDEX.md`", refreshed)
 
 
 if __name__ == "__main__":

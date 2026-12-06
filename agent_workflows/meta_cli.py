@@ -1068,6 +1068,8 @@ def _check_disposition_drift(
         if not expected:
             return None
         actual = rel_parts[1] if len(rel_parts) >= 3 else ""
+        if st.type == "spec" and actual == "candidates" and eff_status == "draft":
+            return None
         if actual != expected:
             return (
                 f"disposition directory {actual or '<root>'!r} disagrees with "

@@ -772,3 +772,42 @@ def test_prompts_untracked_lane_is_excluded_from_orphan_check(
     assert not any(
         r.get("kind") == "item" and r.get("rule") == "meta.invalid-record" for r in recs
     )
+
+
+def test_specs_candidates_draft_has_no_disposition_drift(tmp_path: Path) -> None:
+    """Draft specs staged under specs/candidates/ do not trigger meta.disposition-drift."""
+    repo = _init_repo(tmp_path, "specs_candidates")
+    cand_dir = repo / ".aw" / "records" / "specs" / "candidates" / "topic-a" / "model-x"
+    cand_dir.mkdir(parents=True, exist_ok=True)
+    spec_rel = "specs/candidates/topic-a/model-x/20261205-candset-01-ca1001-candidate-draft.spec.md"
+    (repo / ".aw" / "records" / spec_rel).write_text(
+        "---\nid: ca1001\nstatus: draft\n---\n\n# Candidate Spec\n",
+        encoding="utf-8",
+    )
+    _write_log(
+        repo,
+        "ca1001",
+        [
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 1,
+                "at": "2026-12-05T12:00:00Z",
+                "actor": {"tool": "test"},
+                "op": "create",
+                "path": spec_rel,
+                "fields": {
+                    "id": "ca1001",
+                    "type": "spec",
+                    "status": "draft",
+                    "set": "candset",
+                    "order": 1,
+                },
+            }
+        ],
+    )
+
+    rc, out, _ = _run_check_meta(repo, "--agent")
+    recs = _parse_jsonl(out)
+    assert rc == 0, out
+    assert _finding_rules(recs) == []
