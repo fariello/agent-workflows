@@ -865,6 +865,13 @@ class TestThirdHostQueueAndTurnDispatch:
         resolved = runner_shared._resolve_host_labels(state)
         assert resolved.command == "aw acme run"
         assert resolved.id == "acme_runipd"
+        assert runner_shared.host_command_for_state(state) == "aw acme run"
+        # A third-host id containing the substring "oc" must not be misclassified as OpenCode.
+        assert (
+            runner_shared.host_command_for_state({"driver": {"id": "local_runipd"}})
+            == "aw local run"
+        )
+        assert runner_shared.host_command_for_state({}) == "aw <agy|oc> run"
 
 
 class TestCrossHostResumeSessionClearing:

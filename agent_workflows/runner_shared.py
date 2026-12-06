@@ -45513,14 +45513,12 @@ def _record_deliberate_stop(
 
 
 def host_command_for_state(state: Mapping[str, Any]) -> str:
-    """Return the operator CLI prefix (`aw agy run` or `aw oc run`) for a run state."""
+    """Return the operator CLI prefix (for example `aw agy run` or `aw oc run`) for a run state."""
 
-    driver = state.get("driver") if isinstance(state, Mapping) else None
-    driver_id = str(driver.get("id", "") if isinstance(driver, Mapping) else "").lower()
-    if "agy" in driver_id:
-        return "aw agy run"
-    if "oc" in driver_id:
-        return "aw oc run"
+    if isinstance(state, Mapping):
+        detected = _detect_state_host(state)
+        if detected is not None:
+            return _resolve_host_labels(state).command
     return "aw <agy|oc> run"
 
 
