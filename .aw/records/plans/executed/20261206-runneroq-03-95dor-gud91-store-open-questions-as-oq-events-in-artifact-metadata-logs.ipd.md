@@ -1,6 +1,6 @@
 ---
 id: 95dor-gud91
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/95dor-gud91.jsonl; use `aw show 95dor-gud91`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Store open questions as oq events in artifact metadata logs
