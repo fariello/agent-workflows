@@ -2,3 +2,5 @@
 {"actor":{"tool":"aw ipd sync"},"append":2,"at":"2026-12-06T16:31:23.652617+00:00","fields":{"highest_e_allocated":"10"},"op":"set","seq":2,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-06T16:31:53.450399+00:00","fields":{"scope_paths":[".aw/records/plans/pending/20261206-runneroq-00-79xuv-toz41-deliver-structured-aw-question-v2-open-questions-and-the-run.ipd.md"]},"op":"set","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-06T16:31:53.450399+00:00","message":"set Scope-Paths to .aw/records/plans/pending/20261206-runneroq-00-79xuv-toz41-deliver-structured-aw-question-v2-open-questions-and-the-run.ipd.md","op":"note","seq":4,"v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-06T16:34:04.341790+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":5,"v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-06T16:34:04.341790+00:00","message":"set Item-Dependencies to none","op":"note","seq":6,"v":1}
