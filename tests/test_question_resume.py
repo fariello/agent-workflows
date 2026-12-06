@@ -2253,3 +2253,266 @@ class TestQuestionResume:
             ]
         )
         assert "Direct v2 prompt context." in direct_notice
+
+    @pytest.mark.core
+    def test_consume_answers_preflight_parked_v2_multi_and_stale(
+        self, tmp_path: Path
+    ) -> None:
+        """V-03 (95cah-bic45 AC-05): consume_answers resolves parked v2 preflight questions (including slugged QIDs and multi-question logs) via oq_resolve and marks stale logs answer-stale."""
+        import argparse
+
+        from agent_workflows import artifact_meta, meta_cli, open_questions
+        from agent_workflows.migrations import chain as _chain
+
+        repo = _create_test_repo(tmp_path)
+        _chain.write_metadata_schema(repo, 2)
+        subprocess.run(["git", "add", "."], cwd=repo, check=True)
+        subprocess.run(
+            ["git", "commit", "-qm", "stamp metadata v2"], cwd=repo, check=True
+        )
+
+        # Create two plans via RecordBuilder so each has a tracked metadata log
+        p1 = RecordBuilder(repo).plan(
+            title="Resume V2 Multi Plan",
+            when="2026-12-06",
+            plan_role="child",
+            status="approved",
+            set="runneroq",
+            order=1,
+            id6="v2r001",
+            slug="resume-v2-multi",
+            priority="medium",
+            work_kind="feature",
+            scope_paths="README.md",
+            body="## Detailed Implementation Checklist (TODO)\n- [ ] E-01 Task\n- [ ] V-01 Verify",
+        )
+        p2 = RecordBuilder(repo).plan(
+            title="Resume V2 Stale Plan",
+            when="2026-12-06",
+            plan_role="child",
+            status="approved",
+            set="runneroq",
+            order=2,
+            id6="v2r002",
+            slug="resume-v2-stale",
+            priority="medium",
+            work_kind="feature",
+            scope_paths="README.md",
+            body="## Detailed Implementation Checklist (TODO)\n- [ ] E-01 Task\n- [ ] V-01 Verify",
+        )
+        assert isinstance(p1, Path) and isinstance(p2, Path)
+
+        ctx = meta_cli.meta_context(repo)
+        # Add two v2 questions to v2r001 (one slugged QID 'cache-ttl', one 'OQ-02')
+        open_questions.add_question(
+            repo,
+            "v2r001",
+            {
+                "schema": "aw.question/v2",
+                "qid": "cache-ttl",
+                "artifact_id": "v2r001",
+                "set_id": "runneroq",
+                "question_kind": "choice",
+                "subject_and_purpose": "Choose cache TTL for parked resume test.",
+                "evidence": ["cache.py defaults to 60s."],
+                "options": [
+                    {"label": "60 seconds", "description": "Matches current default."},
+                    {"label": "300 seconds", "description": "Fewer reloads."},
+                ],
+                "recommendation": {
+                    "option": 1,
+                    "reason": "Keeps staleness bounded.",
+                    "strength": "medium",
+                },
+                "uncertainty": None,
+                "blocking": True,
+                "allow_free_text": True,
+                "owner": "test author",
+            },
+            actor="test-author",
+            project_context=ctx,
+        )
+        open_questions.add_question(
+            repo,
+            "v2r001",
+            {
+                "schema": "aw.question/v2",
+                "qid": "OQ-02",
+                "artifact_id": "v2r001",
+                "set_id": "runneroq",
+                "question_kind": "free_text",
+                "subject_and_purpose": "Specify secondary fallback directory.",
+                "evidence": [],
+                "evidence_none_reason": "No fallback directory exists yet.",
+                "options": [],
+                "recommendation": None,
+                "recommendation_strength": "none",
+                "recommendation_absence_reason": "Operator environment choice.",
+                "uncertainty": None,
+                "blocking": True,
+                "allow_free_text": True,
+                "owner": "test author",
+            },
+            actor="test-author",
+            project_context=ctx,
+        )
+        open_questions.add_question(
+            repo,
+            "v2r002",
+            {
+                "schema": "aw.question/v2",
+                "qid": "OQ-01",
+                "artifact_id": "v2r002",
+                "set_id": "runneroq",
+                "question_kind": "choice",
+                "subject_and_purpose": "Choose rollout mode for stale test.",
+                "evidence": ["deploy.py supports both modes."],
+                "options": [
+                    {"label": "Canary", "description": "10% rollout first."},
+                    {"label": "Direct", "description": "Full rollout."},
+                ],
+                "recommendation": {
+                    "option": 1,
+                    "reason": "Lower risk.",
+                    "strength": "strong",
+                },
+                "uncertainty": None,
+                "blocking": True,
+                "allow_free_text": True,
+                "owner": "test author",
+            },
+            actor="test-author",
+            project_context=ctx,
+        )
+        subprocess.run(["git", "add", "."], cwd=repo, check=True)
+        subprocess.run(
+            ["git", "commit", "-qm", "add v2 resume fixtures"], cwd=repo, check=True
+        )
+
+        p1_md_before = p1.read_bytes()
+        head_before = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=repo, text=True
+        ).strip()
+
+        args = argparse.Namespace(
+            repo=str(repo),
+            selectors=["pending"],
+            prepare_only=False,
+            unattended=True,
+        )
+        with mock.patch(
+            "agent_workflows.runner_shared.enforce_freeze_time_refusal",
+            return_value=None,
+        ):
+            run_dir = runner_shared.initialize_run_core(
+                args,
+                host="oc",
+                driver_path=None,
+                host_options={},
+                labels=runner_shared.OC_HOST_LABELS,
+                expand_selectors_fn=lambda _m, _s, **_k: ["v2r001", "v2r002"],
+                enforce_dependency_preflight_fn=lambda _r, _p: None,
+                run_order_rationale_fn=lambda _q, _s: [],
+                announce_run_order_fn=lambda _r, _s: None,
+                write_report_fn=lambda _r, _s: None,
+            )
+
+        state = runner_shared.load_state(run_dir)
+        questions = question_inbox.read_questions(run_dir)
+        q_v1_slug = next(
+            q
+            for q in questions
+            if q["artifact_id6"] == "v2r001" and q["oq_id"] == "cache-ttl"
+        )
+        q_v1_oq2 = next(
+            q
+            for q in questions
+            if q["artifact_id6"] == "v2r001" and q["oq_id"] == "OQ-02"
+        )
+        q_v2_stale = next(q for q in questions if q["artifact_id6"] == "v2r002")
+
+        # Write answers to answers/<qid>.json as `aw runs answer` does
+        assert question_inbox.write_answer(
+            run_dir,
+            q_v1_slug["question_id"],
+            choice=1,
+            channel="cli",
+            sender="tester",
+            actor="human",
+        ).recorded
+        ans_oq2 = question_inbox.write_answer(
+            run_dir,
+            q_v1_oq2["question_id"],
+            answer="cache/fallback",
+            channel="cli",
+            sender="tester",
+            actor="human",
+        )
+        assert ans_oq2.recorded and ans_oq2.path is not None
+        # Add an explicit reason to OQ-02's answer file to verify reason forwarding
+        ans_oq2_data = json.loads(ans_oq2.path.read_text(encoding="utf-8"))
+        ans_oq2_data["reason"] = "Matches ops standard."
+        ans_oq2.path.write_text(json.dumps(ans_oq2_data, indent=2), encoding="utf-8")
+
+        assert question_inbox.write_answer(
+            run_dir,
+            q_v2_stale["question_id"],
+            choice=0,
+            channel="cli",
+            sender="tester",
+            actor="human",
+        ).recorded
+
+        # Mutate v2r002's metadata log after parking so its answer becomes stale
+        log_v2 = repo / ".aw" / "records" / "meta" / "v2r002.jsonl"
+        artifact_meta.append(
+            "v2r002",
+            [{"op": "note", "message": "concurrent log update"}],
+            project_context=ctx,
+            actor={"tool": "test"},
+        )
+        log_v2_before_consume = log_v2.read_bytes()
+
+        requeued = runner_shared.consume_answers(run_dir, state)
+        assert requeued == ["v2r001"]
+
+        # Both v2 questions on v2r001 resolved sequentially via oq_resolve; .md untouched
+        assert p1.read_bytes() == p1_md_before
+        rec_slug = open_questions.load_question_record(
+            repo, "v2r001", "cache-ttl", project_context=ctx
+        )
+        rec_oq2 = open_questions.load_question_record(
+            repo, "v2r001", "OQ-02", project_context=ctx
+        )
+        assert rec_slug is not None and rec_slug.state["status"] == "resolved"
+        assert rec_slug.resolution is not None
+        assert rec_slug.resolution["answer"] == "300 seconds"
+        assert rec_slug.resolution["reason"] == "No reason was given."
+        assert rec_slug.resolution["resolution_source"] == "runner"
+
+        assert rec_oq2 is not None and rec_oq2.state["status"] == "resolved"
+        assert rec_oq2.resolution is not None
+        assert rec_oq2.resolution["answer"] == "cache/fallback"
+        assert rec_oq2.resolution["reason"] == "Matches ops standard."
+        assert rec_oq2.resolution["resolution_source"] == "runner"
+
+        # Commits touched only v2r001's metadata log
+        changed_files = subprocess.check_output(
+            ["git", "diff", "--name-only", head_before, "HEAD"],
+            cwd=repo,
+            text=True,
+        ).splitlines()
+        assert changed_files == [".aw/records/meta/v2r001.jsonl"]
+
+        # Stale v2r002: marked answer-stale, stayed parked, no write to metadata log
+        assert log_v2.read_bytes() == log_v2_before_consume
+        item2 = next(it for it in state["queue"] if it["id6"] == "v2r002")
+        assert item2["status"] == runner_shared.AWAITING_HUMAN_STATUS
+        q_v2_after = question_inbox.read_question(run_dir, q_v2_stale["question_id"])
+        assert q_v2_after is not None
+        assert q_v2_after["status"] == question_inbox.QUESTION_STATUS_STALE
+        events = _read_events(run_dir)
+        assert any(
+            e.get("event") == "answer-stale" and e.get("id6") == "v2r002"
+            for e in events
+        )

@@ -1135,3 +1135,681 @@ def test_safe_oq_author_strips_local_handle_and_consume_restores_on_commit_failu
         if line.strip()
     ]
     assert any(e.get("event") == "answer-commit-failed" for e in events)
+
+
+class _FakeTTYInput:
+    """Fake TTY stdin stream that feeds scripted byte lines without an OS fd."""
+
+    def __init__(self, lines: list[bytes]) -> None:
+        self._lines = list(lines)
+
+    def isatty(self) -> bool:
+        return True
+
+    def read(self, _n: int = 4096) -> bytes:
+        if self._lines:
+            return self._lines.pop(0)
+        return b""
+
+
+class _FakeTTYOutput(io.StringIO):
+    """Fake TTY stderr stream capturing rendered box output."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+def _sample_v2_choice_payload(
+    artifact_id: str,
+    qid: str = "OQ-01",
+    *,
+    set_id: str = "runneroq",
+    blocking: bool = True,
+    subject_and_purpose: str = (
+        "Plan adds structured open questions.\n"
+        "Choose which storage backend holds the cache."
+    ),
+    options: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
+    return {
+        "schema": "aw.question/v2",
+        "qid": qid,
+        "artifact_id": artifact_id,
+        "set_id": set_id,
+        "question_kind": "choice",
+        "subject_and_purpose": subject_and_purpose,
+        "evidence": ["agent_workflows/artifact_meta.py indexes logs in SQLite."],
+        "options": options
+        or [
+            {
+                "label": "Keep single SQLite file",
+                "description": "Stores open_questions alongside existing index tables with zero new files.",
+            },
+            {
+                "label": "Create separate database",
+                "description": "Adds a second cache file and extra file handles on shared storage.",
+            },
+        ],
+        "recommendation": {
+            "option": 1,
+            "reason": "Avoids extra filesystem metadata RPCs on shared storage.",
+            "strength": "strong",
+        },
+        "uncertainty": None,
+        "blocking": blocking,
+        "allow_free_text": True,
+        "owner": "test author",
+    }
+
+
+def _sample_v2_free_text_payload(
+    artifact_id: str,
+    qid: str = "OQ-02",
+    *,
+    set_id: str = "runneroq",
+    blocking: bool = False,
+) -> dict[str, Any]:
+    return {
+        "schema": "aw.question/v2",
+        "qid": qid,
+        "artifact_id": artifact_id,
+        "set_id": set_id,
+        "question_kind": "free_text",
+        "subject_and_purpose": "Name the optional label prefix for audit exports.",
+        "evidence": [],
+        "evidence_none_reason": "No existing export prefix convention exists in this repository.",
+        "options": [],
+        "recommendation": None,
+        "recommendation_strength": "none",
+        "recommendation_absence_reason": "Naming preference is purely up to the operator.",
+        "uncertainty": "Changing the prefix later requires updating downstream filters.",
+        "blocking": blocking,
+        "allow_free_text": True,
+        "owner": "test author",
+    }
+
+
+def _add_and_commit_v2_question(
+    repo: Path,
+    artifact_id: str,
+    payload: dict[str, Any],
+) -> Path:
+    from agent_workflows import meta_cli, open_questions
+
+    ctx = meta_cli.meta_context(repo)
+    open_questions.add_question(
+        repo,
+        artifact_id,
+        payload,
+        actor="test-author",
+        project_context=ctx,
+    )
+    log_path = repo / ".aw" / "records" / "meta" / f"{artifact_id}.jsonl"
+    subprocess.run(["git", "add", str(log_path)], cwd=repo, check=True)
+    subprocess.run(
+        ["git", "commit", "-qm", f"add v2 question {artifact_id} {payload['qid']}"],
+        cwd=repo,
+        check=True,
+    )
+    return log_path
+
+
+@pytest.mark.core
+def test_v2_preflight_collection_precedence_blocking_and_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-01 (95cah-bic45 AC-05): collect_preflight_questions reads v2 + legacy, enforces v2 precedence, filters --blocking-only, and falls back to log replay."""
+    from agent_workflows import artifact_meta, meta_cli, open_questions
+
+    repo = _create_test_repo(tmp_path)
+    p1 = _create_plan_with_oqs(
+        repo,
+        "v2c001",
+        setid="runneroq",
+        order=1,
+        oqs=[
+            # OQ-01 also exists as an open v2 question -> legacy must be skipped
+            {
+                "id": "OQ-01",
+                "title": "Legacy duplicate of open v2 OQ-01",
+                "blocking": True,
+                "status": "open",
+            },
+            # OQ-03 exists only as legacy -> must be kept
+            {
+                "id": "OQ-03",
+                "title": "Legacy-only question",
+                "blocking": False,
+                "status": "open",
+                "rationale": "Legacy detail context.",
+            },
+            # OQ-04 exists as a resolved v2 question -> legacy must be skipped
+            {
+                "id": "OQ-04",
+                "title": "Legacy duplicate of resolved v2 OQ-04",
+                "blocking": True,
+                "status": "open",
+            },
+        ],
+    )
+    p_v2_blocking = _sample_v2_choice_payload("v2c001", "OQ-01", blocking=True)
+    p_v2_nonblocking = _sample_v2_free_text_payload("v2c001", "OQ-02", blocking=False)
+    p_v2_resolved = _sample_v2_free_text_payload("v2c001", "OQ-04", blocking=True)
+    _add_and_commit_v2_question(repo, "v2c001", p_v2_blocking)
+    _add_and_commit_v2_question(repo, "v2c001", p_v2_nonblocking)
+    log_path = _add_and_commit_v2_question(repo, "v2c001", p_v2_resolved)
+
+    ctx = meta_cli.meta_context(repo)
+    open_questions.resolve_question(
+        repo,
+        "v2c001",
+        "OQ-04",
+        answer="Already settled",
+        reason="Settled before preflight.",
+        resolved_by="user",
+        resolution_source="cli",
+        actor="test-author",
+        project_context=ctx,
+    )
+    subprocess.run(["git", "add", str(log_path)], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "resolve OQ-04"], cwd=repo, check=True)
+
+    queue = [
+        {
+            "position": 1,
+            "id6": "v2c001",
+            "setid": "runneroq",
+            "configured_file": str(p1.relative_to(repo)),
+        }
+    ]
+    log_rel = ".aw/records/meta/v2c001.jsonl"
+    log_hash = runner_shared.sha256_file(log_path)
+
+    all_qs = runner_shared.collect_preflight_questions(repo, queue, blocking_only=False)
+    by_qid = {q.oq_id: q for q in all_qs}
+    assert set(by_qid.keys()) == {"OQ-01", "OQ-02", "OQ-03"}
+
+    q1 = by_qid["OQ-01"]
+    assert q1.format == "v2"
+    assert q1.blocking is True
+    assert q1.log_path == log_rel
+    assert q1.artifact_hash == log_hash
+    assert q1.set_id == "runneroq"
+    assert q1.line == 0
+    assert q1.payload is not None
+    assert q1.payload["subject_and_purpose"] == p_v2_blocking["subject_and_purpose"]
+    assert q1.text == p_v2_blocking["subject_and_purpose"]
+    assert q1.heading == "Plan adds structured open questions."
+
+    q2 = by_qid["OQ-02"]
+    assert q2.format == "v2"
+    assert q2.blocking is False
+    assert q2.log_path == log_rel
+    assert q2.artifact_hash == log_hash
+    assert q2.payload is not None
+    assert (
+        q2.payload["evidence_none_reason"] == p_v2_nonblocking["evidence_none_reason"]
+    )
+
+    q3 = by_qid["OQ-03"]
+    assert q3.format == "legacy"
+    assert q3.blocking is False
+    assert q3.log_path == ""
+    assert q3.payload is None
+    assert q3.artifact_hash == runner_shared.sha256_file(p1)
+
+    # --blocking-only filters both v2 and legacy
+    blocking_qs = runner_shared.collect_preflight_questions(
+        repo, queue, blocking_only=True
+    )
+    assert [(q.oq_id, q.format) for q in blocking_qs] == [("OQ-01", "v2")]
+
+    # Missing/unreadable SQLite cache falls back cleanly to metadata log replay
+    index_db = repo / ".aw" / "state" / "index.db"
+    if index_db.exists():
+        index_db.unlink()
+    monkeypatch.setattr(
+        artifact_meta,
+        "open_question_rows",
+        lambda *_a, **_kw: (_ for _ in ()).throw(
+            RuntimeError("sqlite cache unreadable")
+        ),
+    )
+    fallback_qs = runner_shared.collect_preflight_questions(
+        repo, queue, blocking_only=False
+    )
+    fb_by_qid = {q.oq_id: q for q in fallback_qs}
+    assert set(fb_by_qid.keys()) == {"OQ-01", "OQ-02", "OQ-03"}
+    assert fb_by_qid["OQ-01"].format == "v2"
+    assert fb_by_qid["OQ-01"].log_path == log_rel
+    assert fb_by_qid["OQ-01"].artifact_hash == log_hash
+    assert fb_by_qid["OQ-02"].format == "v2"
+    assert fb_by_qid["OQ-03"].format == "legacy"
+
+
+@pytest.mark.core
+def test_v2_preflight_display_grouping_and_choice_number_mapping(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-02 (95cah-bic45 AC-05): v2 and legacy render in the shared box, identical v2 questions group via question_fingerprint_v2, and '1' maps to option[0].label."""
+    from agent_workflows import meta_cli, open_questions
+
+    repo = _create_test_repo(tmp_path)
+    _create_plan_with_oqs(
+        repo,
+        "v2d001",
+        setid="runneroq",
+        order=1,
+        oqs=[
+            {
+                "id": "OQ-03",
+                "title": "Legacy retention window",
+                "blocking": False,
+                "status": "open",
+                "rationale": "Choose retention days for old logs.",
+            }
+        ],
+    )
+    _create_plan_with_oqs(
+        repo,
+        "v2d002",
+        setid="runneroq",
+        order=2,
+        oqs=[],
+    )
+
+    shared_subject = "Choose cache storage backend shared by both plans."
+    _add_and_commit_v2_question(
+        repo,
+        "v2d001",
+        _sample_v2_choice_payload(
+            "v2d001", "OQ-01", blocking=True, subject_and_purpose=shared_subject
+        ),
+    )
+    _add_and_commit_v2_question(
+        repo,
+        "v2d002",
+        _sample_v2_choice_payload(
+            "v2d002", "OQ-01", blocking=True, subject_and_purpose=shared_subject
+        ),
+    )
+    _add_and_commit_v2_question(
+        repo,
+        "v2d001",
+        _sample_v2_free_text_payload("v2d001", "OQ-02", blocking=False),
+    )
+
+    fake_in = _FakeTTYInput(
+        [
+            b"1\n",  # Group 1 (grouped v2 choice across v2d001 + v2d002) -> option 1 label
+            b"audit-v2\n",  # Group 2 (v2 free_text on v2d001) -> free text
+            b"keep 30 days\n",  # Group 3 (legacy on v2d001) -> legacy markdown
+        ]
+    )
+    fake_err = _FakeTTYOutput()
+    monkeypatch.setattr("sys.stdin", fake_in)
+    monkeypatch.setattr("sys.stderr", fake_err)
+    monkeypatch.setattr("select.select", lambda r, _w, _x, _t=None: (r, [], []))
+
+    args = argparse.Namespace(
+        repo=str(repo),
+        selectors=["pending"],
+        prepare_only=False,
+        blocking_only=False,
+        question_timeout=60,
+        output_mode="clean",
+        verbosity=0,
+        yes=True,
+    )
+    with mock.patch(
+        "agent_workflows.runner_shared.enforce_freeze_time_refusal", return_value=None
+    ):
+        runner_shared.initialize_run_core(
+            args,
+            host="oc",
+            driver_path=None,
+            host_options={},
+            labels=runner_shared.OC_HOST_LABELS,
+            expand_selectors_fn=lambda _m, _s, **_k: ["v2d001", "v2d002"],
+            enforce_dependency_preflight_fn=lambda _r, _p: None,
+            run_order_rationale_fn=lambda _q, _s: [],
+            announce_run_order_fn=lambda _r, _s: None,
+            write_report_fn=lambda _r, _s: None,
+        )
+
+    shown = fake_err.getvalue()
+    # 4 questions across 2 plans collapse into 3 distinct groups via question_fingerprint_v2
+    assert "Question 1 of 3" in shown
+    assert "Question 2 of 3" in shown
+    assert "Question 3 of 3" in shown
+    assert "Affects 2 items:" in shown
+    assert "QID: OQ-01" in shown
+    assert "QID: OQ-02" in shown
+    assert "QID: OQ-03" in shown
+    assert "No existing export prefix convention exists in this repository." in shown
+    assert "Naming preference is purely up to the operator." in shown
+    assert (
+        "Enter an option number, type your own decision, or ask for clarification."
+        in shown
+    )
+    assert "Type your decision or ask for clarification." in shown
+    assert shown.count("\nAnswer: ") == 3
+
+    # Verify typing '1' recorded option[0]['label'] on BOTH artifacts
+    ctx = meta_cli.meta_context(repo)
+    for aid in ("v2d001", "v2d002"):
+        rec = open_questions.load_question_record(
+            repo, aid, "OQ-01", project_context=ctx
+        )
+        assert rec is not None
+        assert rec.state["status"] == "resolved"
+        assert rec.resolution is not None
+        assert rec.resolution["answer"] == "Keep single SQLite file"
+        assert rec.resolution["reason"] == "No reason was given."
+        assert rec.resolution["resolution_source"] == "runner"
+
+    rec2 = open_questions.load_question_record(
+        repo, "v2d001", "OQ-02", project_context=ctx
+    )
+    assert rec2 is not None and rec2.resolution is not None
+    assert rec2.resolution["answer"] == "audit-v2"
+
+
+@pytest.mark.core
+def test_v2_preflight_record_persistence_mixed_plan_and_guards(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """V-03 (95cah-bic45 AC-05): v2 answers write oq_resolve without touching .md, mixed plans avoid hash collisions, stale/double-resolve return False, and commit failure rolls back the log."""
+    from agent_workflows import artifact_meta, meta_cli, open_questions
+    from agent_workflows import git_commit_helper as _gch
+
+    repo = _create_test_repo(tmp_path)
+
+    # 1. v2-only plan: .md bytes stay unchanged and commit touches only the metadata log
+    p_v2only = _create_plan_with_oqs(repo, "v2p002", setid="runneroq", order=1, oqs=[])
+    _add_and_commit_v2_question(
+        repo, "v2p002", _sample_v2_choice_payload("v2p002", "OQ-01", blocking=True)
+    )
+    v2only_md_before = p_v2only.read_bytes()
+
+    monkeypatch.setattr("sys.stdin", _FakeTTYInput([b"2\n"]))
+    monkeypatch.setattr("sys.stderr", _FakeTTYOutput())
+    monkeypatch.setattr("select.select", lambda r, _w, _x, _t=None: (r, [], []))
+
+    args = argparse.Namespace(
+        repo=str(repo),
+        selectors=["pending"],
+        prepare_only=False,
+        blocking_only=False,
+        question_timeout=60,
+        output_mode="clean",
+        verbosity=0,
+        yes=True,
+    )
+    with mock.patch(
+        "agent_workflows.runner_shared.enforce_freeze_time_refusal", return_value=None
+    ):
+        runner_shared.initialize_run_core(
+            args,
+            host="oc",
+            driver_path=None,
+            host_options={},
+            labels=runner_shared.OC_HOST_LABELS,
+            expand_selectors_fn=lambda _m, _s, **_k: ["v2p002"],
+            enforce_dependency_preflight_fn=lambda _r, _p: None,
+            run_order_rationale_fn=lambda _q, _s: [],
+            announce_run_order_fn=lambda _r, _s: None,
+            write_report_fn=lambda _r, _s: None,
+        )
+
+    assert p_v2only.read_bytes() == v2only_md_before
+    committed_files = subprocess.check_output(
+        ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"],
+        cwd=repo,
+        text=True,
+    ).splitlines()
+    assert committed_files == [".aw/records/meta/v2p002.jsonl"]
+
+    ctx = meta_cli.meta_context(repo)
+    rec_only = open_questions.load_question_record(
+        repo, "v2p002", "OQ-01", project_context=ctx
+    )
+    assert rec_only is not None and rec_only.resolution is not None
+    assert rec_only.resolution["answer"] == "Create separate database"
+    assert rec_only.resolution["reason"] == "No reason was given."
+    assert rec_only.resolution["resolved_by"] == "user"
+    assert rec_only.resolution["resolution_source"] == "runner"
+
+    # 2. Mixed plan holding two v2 questions (blocking + non-blocking) and one legacy question
+    p_mixed = _create_plan_with_oqs(
+        repo,
+        "v2p001",
+        setid="runneroq",
+        order=2,
+        oqs=[
+            {
+                "id": "OQ-03",
+                "title": "Legacy formatting mode",
+                "blocking": False,
+                "status": "open",
+            }
+        ],
+    )
+    _add_and_commit_v2_question(
+        repo, "v2p001", _sample_v2_choice_payload("v2p001", "OQ-01", blocking=True)
+    )
+    _add_and_commit_v2_question(
+        repo, "v2p001", _sample_v2_free_text_payload("v2p001", "OQ-02", blocking=False)
+    )
+    head_before_mixed = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=repo, text=True
+    ).strip()
+
+    monkeypatch.setattr(
+        "sys.stdin",
+        _FakeTTYInput([b"1\n", b"pref-x\n", b"legacy answer\n"]),
+    )
+    monkeypatch.setattr("sys.stderr", _FakeTTYOutput())
+    with mock.patch(
+        "agent_workflows.runner_shared.enforce_freeze_time_refusal", return_value=None
+    ):
+        runner_shared.initialize_run_core(
+            args,
+            host="oc",
+            driver_path=None,
+            host_options={},
+            labels=runner_shared.OC_HOST_LABELS,
+            expand_selectors_fn=lambda _m, _s, **_k: ["v2p001"],
+            enforce_dependency_preflight_fn=lambda _r, _p: None,
+            run_order_rationale_fn=lambda _q, _s: [],
+            announce_run_order_fn=lambda _r, _s: None,
+            write_report_fn=lambda _r, _s: None,
+        )
+
+    r1 = open_questions.load_question_record(
+        repo, "v2p001", "OQ-01", project_context=ctx
+    )
+    r2 = open_questions.load_question_record(
+        repo, "v2p001", "OQ-02", project_context=ctx
+    )
+    assert r1 is not None and r1.state["status"] == "resolved"
+    assert (
+        r1.resolution is not None
+        and r1.resolution["answer"] == "Keep single SQLite file"
+    )
+    assert r2 is not None and r2.state["status"] == "resolved"
+    assert r2.resolution is not None and r2.resolution["answer"] == "pref-x"
+    assert "- Status: resolved" in p_mixed.read_text(encoding="utf-8")
+    assert "legacy answer" in p_mixed.read_text(encoding="utf-8")
+
+    touched_in_mixed = set(
+        subprocess.check_output(
+            ["git", "diff", "--name-only", head_before_mixed, "HEAD"],
+            cwd=repo,
+            text=True,
+        ).splitlines()
+    )
+    assert touched_in_mixed == {
+        ".aw/records/meta/v2p001.jsonl",
+        p_mixed.relative_to(repo).as_posix(),
+    }
+
+    # 3. Stale-hash refusal, double-resolve refusal, and rollback on commit failure
+    _create_plan_with_oqs(repo, "v2p003", setid="runneroq", order=3, oqs=[])
+    log_p3 = _add_and_commit_v2_question(
+        repo, "v2p003", _sample_v2_choice_payload("v2p003", "OQ-01", blocking=True)
+    )
+    stale_hash = runner_shared.sha256_file(log_p3)
+    artifact_meta.append(
+        "v2p003",
+        [{"op": "note", "message": "concurrent metadata edit"}],
+        project_context=ctx,
+        actor={"tool": "test"},
+    )
+    bytes_after_edit = log_p3.read_bytes()
+
+    # Stale hash -> returns False and writes nothing
+    assert (
+        runner_shared.record_oq_answer(
+            repo,
+            ".aw/records/meta/v2p003.jsonl",
+            "OQ-01",
+            answer="Keep single SQLite file",
+            who="maintainer",
+            channel="aw oc run pre-flight",
+            date="2026-12-06",
+            expected_hash=stale_hash,
+            fmt="v2",
+            artifact_id="v2p003",
+        )
+        is False
+    )
+    assert log_p3.read_bytes() == bytes_after_edit
+
+    # Valid hash resolves once
+    fresh_hash = runner_shared.sha256_file(log_p3)
+    assert (
+        runner_shared.record_oq_answer(
+            repo,
+            ".aw/records/meta/v2p003.jsonl",
+            "OQ-01",
+            answer="Keep single SQLite file",
+            who="maintainer",
+            channel="aw oc run pre-flight",
+            date="2026-12-06",
+            expected_hash=fresh_hash,
+            fmt="v2",
+            artifact_id="v2p003",
+        )
+        is True
+    )
+    bytes_after_resolve = log_p3.read_bytes()
+
+    # Double-resolve -> returns False and writes nothing
+    assert (
+        runner_shared.record_oq_answer(
+            repo,
+            ".aw/records/meta/v2p003.jsonl",
+            "OQ-01",
+            answer="Create separate database",
+            who="maintainer",
+            channel="aw oc run pre-flight",
+            date="2026-12-06",
+            expected_hash=runner_shared.sha256_file(log_p3),
+            fmt="v2",
+            artifact_id="v2p003",
+        )
+        is False
+    )
+    assert log_p3.read_bytes() == bytes_after_resolve
+
+    # Rollback on commit failure for v2 metadata log
+    _create_plan_with_oqs(repo, "v2p004", setid="runneroq", order=4, oqs=[])
+    log_p4 = _add_and_commit_v2_question(
+        repo, "v2p004", _sample_v2_choice_payload("v2p004", "OQ-01", blocking=True)
+    )
+    log_p4_before = log_p4.read_bytes()
+    monkeypatch.setattr("sys.stdin", _FakeTTYInput([b"1\n"]))
+    monkeypatch.setattr("sys.stderr", _FakeTTYOutput())
+    with (
+        mock.patch(
+            "agent_workflows.runner_shared.enforce_freeze_time_refusal",
+            return_value=None,
+        ),
+        mock.patch.object(
+            _gch,
+            "offer_commit",
+            return_value=_gch.CommitOutcome("error", None, (), "hook rejected"),
+        ),
+    ):
+        runner_shared.initialize_run_core(
+            args,
+            host="oc",
+            driver_path=None,
+            host_options={},
+            labels=runner_shared.OC_HOST_LABELS,
+            expand_selectors_fn=lambda _m, _s, **_k: ["v2p004"],
+            enforce_dependency_preflight_fn=lambda _r, _p: None,
+            run_order_rationale_fn=lambda _q, _s: [],
+            announce_run_order_fn=lambda _r, _s: None,
+            write_report_fn=lambda _r, _s: None,
+        )
+    assert log_p4.read_bytes() == log_p4_before
+
+
+@pytest.mark.core
+def test_v2_preflight_non_interactive_parks_valid_v2_record(tmp_path: Path) -> None:
+    """V-05 (95cah-bic45 AC-05): Non-interactive preflight parks v2 questions as schema-valid aw.question/v2 records pointing at the metadata log."""
+    from agent_workflows import question_schema
+
+    repo = _create_test_repo(tmp_path)
+    _create_plan_with_oqs(repo, "v2k001", setid="runneroq", order=1, oqs=[])
+    log_path = _add_and_commit_v2_question(
+        repo, "v2k001", _sample_v2_choice_payload("v2k001", "OQ-01", blocking=True)
+    )
+    expected_log_hash = runner_shared.sha256_file(log_path)
+
+    args = argparse.Namespace(
+        repo=str(repo),
+        selectors=["pending"],
+        prepare_only=False,
+        unattended=True,
+    )
+    with mock.patch(
+        "agent_workflows.runner_shared.enforce_freeze_time_refusal", return_value=None
+    ):
+        run_dir = runner_shared.initialize_run_core(
+            args,
+            host="oc",
+            driver_path=None,
+            host_options={},
+            labels=runner_shared.OC_HOST_LABELS,
+            expand_selectors_fn=lambda _m, _s, **_k: ["v2k001"],
+            enforce_dependency_preflight_fn=lambda _r, _p: None,
+            run_order_rationale_fn=lambda _q, _s: [],
+            announce_run_order_fn=lambda _r, _s: None,
+            write_report_fn=lambda _r, _s: None,
+        )
+
+    parked_list = question_inbox.read_questions(run_dir)
+    assert len(parked_list) == 1
+    parked = parked_list[0]
+
+    verdict = question_schema.validate_question_v2(parked, scope="run")
+    assert verdict.ok, f"parked record failed validation: {verdict.violations}"
+    assert parked["schema"] == "aw.question/v2"
+    assert parked["format"] == "v2"
+    assert parked["oq_id"] == "OQ-01"
+    assert parked["artifact_path"] == ".aw/records/meta/v2k001.jsonl"
+    assert parked["artifact_hash"] == expected_log_hash
+    assert parked["options"][0]["label"] == "Keep single SQLite file"
+
+    # Offline answers.md renders the parked v2 question with its structured sections
+    state = runner_shared.load_state(run_dir)
+    ans_md = question_inbox.write_answers_file(
+        run_dir, state, resume_command=f"aw oc resume {run_dir.name}"
+    )
+    assert ans_md is not None and ans_md.is_file()
+    ans_md_text = ans_md.read_text(encoding="utf-8")
+    assert "Keep single SQLite file" in ans_md_text
+    assert "Recommendation (strong)" in ans_md_text

@@ -23517,7 +23517,7 @@ PREFLIGHT_QUESTION_TIMEOUT: float = 300.0
 
 
 class PreflightQuestion(NamedTuple):
-    """An open question collected from an artifact in the resolved queue (spec 21bis-mex58 R1.1, qchan-07 21deb-ney65 E-01)."""
+    """An open question collected from an artifact in the resolved queue (spec 21bis-mex58 R1.1, qchan-07 21deb-ney65 E-01; spec 95cah-bic45 R-06)."""
 
     artifact_id6: str
     artifact_path: str
@@ -23531,9 +23531,15 @@ class PreflightQuestion(NamedTuple):
     # `Resolution or deferral rationale`. Measured 2026-11-12: the prompt showed the heading alone
     # ("old untracked data under Research/"), which is a title, not a question anyone can answer.
     detail: str = ""
+    format: str = "legacy"
+    payload: Mapping[str, Any] | None = None
+    set_id: str = ""
+    log_path: str = ""
 
     @property
     def text(self) -> str:
+        if self.format == "v2" and self.payload:
+            return str(self.payload.get("subject_and_purpose") or self.heading)
         return question_display_text(self.heading, self.detail)
 
 
@@ -23570,16 +23576,134 @@ def _oq_detail(oq: Mapping[str, Any]) -> str:
     return "\n\n".join(lines)
 
 
+def _first_non_empty_line(text: Any) -> str:
+    """Return the first stripped non-empty line of ``text``, or ``""``."""
+    if not isinstance(text, str):
+        return ""
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped:
+            return stripped
+    return ""
+
+
+def _resolve_v2_meta_log_path(repo: Path, artifact_id: str) -> str:
+    """Return the repo-relative (or POSIX absolute) metadata log path for ``artifact_id``."""
+    try:
+        from agent_workflows import meta_cli as _meta_cli
+
+        ctx = _meta_cli.meta_context(repo)
+        log_abs = (
+            Path(ctx.logical_roots["records"]) / "meta" / f"{artifact_id}.jsonl"
+        ).resolve()
+        try:
+            return log_abs.relative_to(repo.resolve()).as_posix()
+        except ValueError:
+            return log_abs.as_posix()
+    except Exception:
+        return ""
+
+
+def _preflight_target_path(q_obj: PreflightQuestion) -> str:
+    """Return the file modified by answering ``q_obj`` (metadata log for v2, Markdown for legacy)."""
+    if q_obj.format == "v2" and q_obj.log_path:
+        return q_obj.log_path
+    return q_obj.artifact_path
+
+
+def _resolve_target_full_path(repo: Path, rel_or_abs: str) -> Path:
+    """Resolve a repo-relative or absolute target path against ``repo``."""
+    cand = Path(rel_or_abs)
+    return cand.resolve() if cand.is_absolute() else (repo / cand).resolve()
+
+
+def _resolve_preflight_answer(q_obj: PreflightQuestion, raw_answer: str) -> str:
+    """Map a 1-based option index to its option label for v2 choice questions; preserve free text otherwise."""
+    ans_clean = raw_answer.strip()
+    if q_obj.format == "v2" and q_obj.payload:
+        q_kind = str(q_obj.payload.get("question_kind") or "choice")
+        raw_opts = q_obj.payload.get("options")
+        if (
+            q_kind != "free_text"
+            and isinstance(raw_opts, Sequence)
+            and not isinstance(raw_opts, (str, bytes))
+            and len(raw_opts) > 0
+            and ans_clean.isascii()
+            and ans_clean.isdigit()
+        ):
+            idx = int(ans_clean)
+            if 1 <= idx <= len(raw_opts):
+                opt = raw_opts[idx - 1]
+                if isinstance(opt, Mapping) and opt.get("label") is not None:
+                    return str(opt["label"])
+                return str(opt)
+    return ans_clean
+
+
+def _replay_v2_oq_records_fallback(
+    id6: str,
+    log_abs: Path,
+    ctx: Any,
+    records_root: Path,
+) -> dict[str, Any]:
+    """Replay v2 open-question records from the artifact's metadata log without trusting disk SQLite."""
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import open_questions as _oq
+
+    events: list[dict[str, Any]] | None = None
+    try:
+        with _meta.force_in_memory_cache():
+            events = _meta.history(id6, project_context=ctx)
+    except Exception:
+        events = None
+
+    if events is None:
+        raw_lines = [
+            ln for ln in log_abs.read_text(encoding="utf-8").splitlines() if ln.strip()
+        ]
+        decoded = [_meta.decode_line(ln) for ln in raw_lines]
+        if not decoded:
+            return {}
+        decoded.sort(key=lambda e: int(e.get("seq", 0)))
+        first = decoded[0]
+        art_type = ""
+        if isinstance(first.get("fields"), Mapping):
+            art_type = str(first["fields"].get("type") or "")
+        if not art_type and isinstance(first.get("state"), Mapping):
+            art_type = str(first["state"].get("type") or "")
+        if not art_type:
+            art_type = "ipd"
+        _meta.replay(id6, art_type, decoded, records_root=records_root)
+        events = decoded
+
+    return _oq._replay_oq_history(events)
+
+
 def collect_preflight_questions(
     repo: Path | str,
     queue: Sequence[Mapping[str, Any]],
     *,
     blocking_only: bool = False,
 ) -> list[PreflightQuestion]:
-    """Collect open questions across the resolved queue (spec 21bis-mex58 R1.1, R1.2, qchan-07 21deb-ney65 E-01)."""
+    """Collect open questions across the resolved queue (spec 21bis-mex58 R1.1, R1.2; spec 95cah-bic45 R-06)."""
     repo_path = Path(repo).resolve()
     result: list[PreflightQuestion] = []
-    from agent_workflows import ipd_lint, ipd_schema
+    from agent_workflows import (
+        artifact_meta as _meta,
+        ipd_lint,
+        ipd_schema,
+        meta_cli as _meta_cli,
+        open_questions as _oq,
+    )
+
+    ctx: Any = None
+    records_root: Path | None = None
+    try:
+        ctx = _meta_cli.meta_context(repo_path)
+        records_root = Path(ctx.logical_roots["records"])
+    except Exception:
+        ctx = None
+        records_root = None
 
     for item in queue:
         if not isinstance(item, Mapping):
@@ -23614,6 +23738,137 @@ def collect_preflight_questions(
         except ValueError:
             rel_art_path = str(art_path)
 
+        item_set_id = str(item.get("set") or item.get("setid") or "").strip()
+
+        # 1. Collect structured v2 open questions from SQLite open_questions table (fallback: metadata log replay).
+        v2_qids_all: set[str] = set()
+        if ctx is not None and records_root is not None and id6:
+            log_abs = records_root / "meta" / f"{id6}.jsonl"
+            if log_abs.is_file():
+                try:
+                    rel_log_path = log_abs.resolve().relative_to(repo_path).as_posix()
+                except ValueError:
+                    rel_log_path = log_abs.resolve().as_posix()
+                try:
+                    log_hash = sha256_file(log_abs)
+                except Exception:
+                    log_hash = ""
+
+                v2_for_item: list[PreflightQuestion] = []
+                used_sqlite = False
+                try:
+                    all_v2_rows = _meta.open_question_rows(
+                        artifact_id=id6, fmt="v2", project_context=ctx
+                    )
+                    open_v2_rows = _meta.open_question_rows(
+                        artifact_id=id6,
+                        status="open",
+                        fmt="v2",
+                        project_context=ctx,
+                    )
+                    v2_qids_all = {
+                        str(r.get("qid") or "").strip()
+                        for r in all_v2_rows
+                        if r.get("qid")
+                    }
+                    for row in open_v2_rows:
+                        qid = str(row.get("qid") or "").strip()
+                        if not qid:
+                            continue
+                        payload = _oq.load_question(
+                            repo_path, id6, qid, project_context=ctx
+                        )
+                        if not isinstance(payload, Mapping):
+                            continue
+                        is_blocking = bool(
+                            payload.get("blocking", row.get("blocking", True))
+                        )
+                        if blocking_only and not is_blocking:
+                            continue
+                        heading_v2 = (
+                            _first_non_empty_line(payload.get("subject_and_purpose"))
+                            or qid
+                        )
+                        q_set_id = str(
+                            payload.get("set_id")
+                            or row.get("set_id")
+                            or item_set_id
+                            or ""
+                        ).strip()
+                        v2_for_item.append(
+                            PreflightQuestion(
+                                artifact_id6=id6,
+                                artifact_path=rel_art_path,
+                                oq_id=qid,
+                                heading=heading_v2,
+                                blocking=is_blocking,
+                                line=0,
+                                artifact_hash=log_hash,
+                                detail="",
+                                format="v2",
+                                payload=dict(payload),
+                                set_id=q_set_id,
+                                log_path=rel_log_path,
+                            )
+                        )
+                    used_sqlite = True
+                except Exception:
+                    v2_for_item = []
+                    v2_qids_all = set()
+
+                if not used_sqlite:
+                    try:
+                        records = _replay_v2_oq_records_fallback(
+                            id6, log_abs, ctx, records_root
+                        )
+                        v2_qids_all = set(records.keys())
+                        for qid in sorted(records.keys()):
+                            rec = records[qid]
+                            if str(rec.state.get("status") or "").lower() != "open":
+                                continue
+                            payload = rec.question
+                            if not isinstance(payload, Mapping):
+                                continue
+                            is_blocking = bool(
+                                payload.get("blocking", rec.state.get("blocking", True))
+                            )
+                            if blocking_only and not is_blocking:
+                                continue
+                            heading_v2 = (
+                                _first_non_empty_line(
+                                    payload.get("subject_and_purpose")
+                                )
+                                or qid
+                            )
+                            q_set_id = str(
+                                payload.get("set_id")
+                                or rec.state.get("set_id")
+                                or item_set_id
+                                or ""
+                            ).strip()
+                            v2_for_item.append(
+                                PreflightQuestion(
+                                    artifact_id6=id6,
+                                    artifact_path=rel_art_path,
+                                    oq_id=qid,
+                                    heading=heading_v2,
+                                    blocking=is_blocking,
+                                    line=0,
+                                    artifact_hash=log_hash,
+                                    detail="",
+                                    format="v2",
+                                    payload=dict(payload),
+                                    set_id=q_set_id,
+                                    log_path=rel_log_path,
+                                )
+                            )
+                    except Exception:
+                        v2_for_item = []
+                        v2_qids_all = set()
+
+                result.extend(v2_for_item)
+
+        # 2. Collect legacy Markdown open questions, skipping any qid superseded by a v2 row.
         art_hash = sha256_file(art_path)
         lines = text.splitlines()
         doc = ipd_lint.parse(text)
@@ -23623,12 +23878,15 @@ def collect_preflight_questions(
             if status != "open":
                 continue
 
+            oq_id = str(oq.get("id") or "").strip()
+            if oq_id and oq_id in v2_qids_all:
+                continue
+
             blocking_str = str(oq.get("Blocking") or "").strip().lower()
             is_blocking = blocking_str == "yes" or blocking_str.startswith("yes")
             if blocking_only and not is_blocking:
                 continue
 
-            oq_id = str(oq.get("id") or "").strip()
             line_str = oq.get("line")
             try:
                 line_num = int(line_str) if line_str is not None else 0
@@ -23656,6 +23914,10 @@ def collect_preflight_questions(
                     line=line_num,
                     artifact_hash=art_hash,
                     detail=_oq_detail(oq),
+                    format="legacy",
+                    payload=None,
+                    set_id=item_set_id,
+                    log_path="",
                 )
             )
 
@@ -23846,22 +24108,79 @@ def record_oq_answer(
     date: str,
     expected_hash: str | None = None,
     artifact_hash: str | None = None,
+    fmt: str = "legacy",
+    reason: str = "",
+    artifact_id: str = "",
 ) -> bool:
-    """Rewrite only the specified open question block in the artifact durably (spec 21bis-mex58 R1.5, R1.7, 21deb-ney65 E-03).
+    """Persist one open-question answer durably (spec 21bis-mex58 R1.5, R1.7; spec 95cah-bic45 R-06).
 
+    For ``fmt == "v2"``:
+    - Verifies ``expected_hash`` against the artifact's metadata log SHA-256.
+    - Appends an ``oq_resolve`` event via ``open_questions.resolve_question`` with
+      ``resolved_by="user"`` and ``resolution_source="runner"`` (recording
+      ``"No reason was given."`` when ``reason`` is empty).
+    - Catches ``ValueError`` (for example, already resolved or unknown QID), writes nothing,
+      and returns ``False``.
+
+    For ``fmt == "legacy"``:
     - Status: open -> - Status: resolved
     - Resolution or deferral rationale: RESOLVED <date> by <who> via <channel>: <answer> (appended to any existing rationale)
     - Blocking: and - Owner: unchanged
     Refuses and leaves file untouched if artifact hash differs from expected hash or block is not open.
     """
     repo_path = Path(repo).resolve()
+    exp_hash = expected_hash or artifact_hash
+
+    if fmt == "v2":
+        from agent_workflows import meta_cli as _meta_cli
+        from agent_workflows import open_questions as _oq
+
+        ctx = _meta_cli.meta_context(repo_path)
+        eff_artifact_id = artifact_id.strip()
+        if path:
+            file_p = Path(path)
+            full_path = (
+                file_p if file_p.is_absolute() else (repo_path / file_p).resolve()
+            )
+            if not eff_artifact_id and full_path.suffix == ".jsonl":
+                eff_artifact_id = full_path.stem
+        elif eff_artifact_id:
+            full_path = (
+                Path(ctx.logical_roots["records"]) / "meta" / f"{eff_artifact_id}.jsonl"
+            ).resolve()
+        else:
+            return False
+
+        if not eff_artifact_id or not full_path.is_file():
+            return False
+
+        if exp_hash:
+            curr_hash = sha256_file(full_path)
+            if curr_hash != exp_hash:
+                return False
+
+        try:
+            _oq.resolve_question(
+                repo_path,
+                eff_artifact_id,
+                oq_id,
+                answer=answer,
+                reason=reason,
+                resolved_by="user",
+                resolution_source="runner",
+                actor=who,
+                project_context=ctx,
+            )
+        except (ValueError, FileNotFoundError, OSError):
+            return False
+        return True
+
     file_p = Path(path)
     full_path = file_p if file_p.is_absolute() else (repo_path / file_p).resolve()
 
     if not full_path.is_file():
         return False
 
-    exp_hash = expected_hash or artifact_hash
     if exp_hash:
         curr_hash = sha256_file(full_path)
         if curr_hash != exp_hash:
@@ -30647,6 +30966,42 @@ def ring_bell_on_first_park(
         return False
 
 
+def _resolve_consume_answer_target(
+    repo: Path,
+    item: Mapping[str, Any],
+    q_data: Mapping[str, Any],
+) -> tuple[str, str, Path | None]:
+    """Resolve ``(format, target_path, full_path)`` for a parked answer in ``consume_answers``."""
+    q_fmt = str(q_data.get("format") or "legacy")
+    if q_fmt == "v2":
+        rel_art_path = str(q_data.get("artifact_path") or "").strip()
+        if not rel_art_path:
+            art_id_v2 = str(
+                q_data.get("artifact_id")
+                or q_data.get("artifact_id6")
+                or item.get("id6")
+                or ""
+            ).strip()
+            if art_id_v2:
+                rel_art_path = _resolve_v2_meta_log_path(repo, art_id_v2)
+    else:
+        rel_art_path = str(
+            q_data.get("artifact_path") or item.get("artifact_path") or ""
+        ).strip()
+        if not rel_art_path:
+            try:
+                art_p = queue_artifact_path(repo, item)
+                try:
+                    rel_art_path = art_p.relative_to(repo).as_posix()
+                except ValueError:
+                    rel_art_path = art_p.resolve().as_posix()
+            except Exception:
+                rel_art_path = ""
+
+    art_full = _resolve_target_full_path(repo, rel_art_path) if rel_art_path else None
+    return q_fmt, rel_art_path, art_full
+
+
 def consume_answers(
     run_dir: Path | str,
     state: dict[str, Any],
@@ -30777,27 +31132,11 @@ def consume_answers(
                 continue
             ans = answers_by_qid[qid]
             q_data = item_questions.get(qid) or {}
-            rel_art_path = q_data.get("artifact_path") or item.get("artifact_path")
-            if not rel_art_path:
-                try:
-                    art_p = queue_artifact_path(repo, item)
-                    try:
-                        rel_art_path = art_p.relative_to(repo).as_posix()
-                    except ValueError:
-                        rel_art_path = art_p.resolve().as_posix()
-                except Exception:
-                    rel_art_path = ""
+            _q_fmt, _rel_art_path, art_full = _resolve_consume_answer_target(
+                repo, item, q_data
+            )
 
             expected_hash = ans.get("artifact_hash")
-            if rel_art_path:
-                art_cand = Path(rel_art_path)
-                art_full = (
-                    art_cand.resolve()
-                    if art_cand.is_absolute()
-                    else (repo / art_cand).resolve()
-                )
-            else:
-                art_full = None
             actual_hash = None
             if art_full and art_full.is_file():
                 try:
@@ -30839,39 +31178,37 @@ def consume_answers(
                 if ans is None:
                     continue
                 q_data = item_questions.get(qid) or {}
-                rel_art_path = q_data.get("artifact_path") or item.get("artifact_path")
-                if not rel_art_path:
-                    try:
-                        art_p = queue_artifact_path(repo, item)
-                        try:
-                            rel_art_path = art_p.relative_to(repo).as_posix()
-                        except ValueError:
-                            rel_art_path = art_p.resolve().as_posix()
-                    except Exception:
-                        rel_art_path = ""
-
-                if rel_art_path:
-                    art_cand = Path(rel_art_path)
-                    art_full = (
-                        art_cand.resolve()
-                        if art_cand.is_absolute()
-                        else (repo / art_cand).resolve()
+                q_fmt, rel_art_path, art_full = _resolve_consume_answer_target(
+                    repo, item, q_data
+                )
+                expected_hash = ans.get("artifact_hash")
+                if q_fmt == "v2":
+                    oq_id = str(
+                        q_data.get("oq_id")
+                        or q_data.get("qid")
+                        or q_data.get("question_id")
+                        or ""
                     )
                 else:
-                    art_full = None
-                expected_hash = ans.get("artifact_hash")
-                oq_id = (
-                    q_data.get("oq_id")
-                    or q_data.get("question_id")
-                    or q_data.get("qid")
-                    or ""
-                )
-                if not oq_id.startswith("OQ-") and "OQ-" in str(qid):
-                    m_oq = re.search(r"OQ-[A-Za-z0-9_-]+", str(qid))
-                    if m_oq:
-                        oq_id = m_oq.group(0)
+                    oq_id = (
+                        q_data.get("oq_id")
+                        or q_data.get("question_id")
+                        or q_data.get("qid")
+                        or ""
+                    )
+                    if not oq_id.startswith("OQ-") and "OQ-" in str(qid):
+                        m_oq = re.search(r"OQ-[A-Za-z0-9_-]+", str(qid))
+                        if m_oq:
+                            oq_id = m_oq.group(0)
 
+                art_id_for_record = str(
+                    q_data.get("artifact_id")
+                    or q_data.get("artifact_id6")
+                    or item.get("id6")
+                    or ""
+                ).strip()
                 ans_text = str(ans.get("answer") or "")
+                ans_reason = str(ans.get("reason") or "")
                 who = _safe_oq_author(ans.get("sender") or ans.get("who"))
                 channel = str(ans.get("channel") or "aw runs answer")
                 ans_date = str(ans.get("answered_at") or utc_now()[:10])
@@ -30890,6 +31227,9 @@ def consume_answers(
                     expected_hash=sha256_file(art_full)
                     if (art_full and art_full.is_file())
                     else expected_hash,
+                    fmt=q_fmt,
+                    reason=ans_reason,
+                    artifact_id=art_id_for_record,
                 )
                 if not recorded:
                     item_commit_failed = True
@@ -44290,34 +44630,70 @@ def _initialize_run_core_once(
         if preflight_qs and is_interactive_run(args):
             artifacts_affected = {q.artifact_id6 for q in preflight_qs}
             from agent_workflows import git_commit_helper as _gch
-            from agent_workflows import question_inbox
+            from agent_workflows import question_inbox, question_schema
 
             host_lbl = _resolve_host_labels(host=host, labels=labels).id
             user_who = "maintainer"
             channel_str = f"aw {host} run pre-flight"
             today_date = utc_now()[:10]
 
-            q_records = []
+            q_records: list[dict[str, Any]] = []
             for q in preflight_qs:
-                fp = question_fingerprint(q.heading, ())
                 q_item = q_item_map.get(q.artifact_id6) or {}
-                q_set_id = str(q_item.get("set") or q_item.get("setid") or "")
-                q_records.append(
-                    {
-                        "fingerprint": fp,
-                        "question_id": q.oq_id,
-                        "artifact_id6": q.artifact_id6,
-                        "set_id": q_set_id,
-                        "action": "preflight",
-                        "blocking": q.blocking,
-                        "text": q.text,
-                        "options": [],
-                        "allow_free_text": True,
-                        "artifact_path": q.artifact_path,
-                        "artifact_hash": q.artifact_hash,
-                        "preflight_obj": q,
-                    }
-                )
+                if q.format == "v2" and q.payload:
+                    v2_payload = dict(q.payload)
+                    fp = question_schema.question_fingerprint_v2(v2_payload)
+                    q_set_id = str(
+                        v2_payload.get("set_id")
+                        or q.set_id
+                        or q_item.get("set")
+                        or q_item.get("setid")
+                        or ""
+                    )
+                    q_rec: dict[str, Any] = dict(v2_payload)
+                    q_rec.update(
+                        {
+                            "schema": question_schema.QUESTION_SCHEMA_V2,
+                            "qid": str(v2_payload.get("qid") or q.oq_id),
+                            "artifact_id": str(
+                                v2_payload.get("artifact_id") or q.artifact_id6
+                            ),
+                            "set_id": q_set_id,
+                            "fingerprint": fp,
+                            "question_id": q.oq_id,
+                            "artifact_id6": q.artifact_id6,
+                            "artifact_path": q.artifact_path,
+                            "artifact_hash": q.artifact_hash,
+                            "action": "preflight",
+                            "oq_id": q.oq_id,
+                            "format": "v2",
+                            "blocking": q.blocking,
+                            "preflight_obj": q,
+                        }
+                    )
+                    q_records.append(q_rec)
+                else:
+                    fp = question_fingerprint(q.heading, ())
+                    q_set_id = str(
+                        q.set_id or q_item.get("set") or q_item.get("setid") or ""
+                    )
+                    q_records.append(
+                        {
+                            "fingerprint": fp,
+                            "question_id": q.oq_id,
+                            "artifact_id6": q.artifact_id6,
+                            "set_id": q_set_id,
+                            "action": "preflight",
+                            "blocking": q.blocking,
+                            "text": q.text,
+                            "options": [],
+                            "allow_free_text": True,
+                            "artifact_path": q.artifact_path,
+                            "artifact_hash": q.artifact_hash,
+                            "oq_id": q.oq_id,
+                            "preflight_obj": q,
+                        }
+                    )
 
             preflight_state = {"repo": str(repo), "queue": queue}
             groups = question_inbox.group_questions(q_records, state=preflight_state)
@@ -44338,7 +44714,7 @@ def _initialize_run_core_once(
                 )
 
             current_hashes: dict[str, str] = {
-                q.artifact_path: q.artifact_hash for q in preflight_qs
+                _preflight_target_path(q): q.artifact_hash for q in preflight_qs
             }
 
             interrupted = False
@@ -44381,7 +44757,9 @@ def _initialize_run_core_once(
                     paths_to_commit: list[str] = []
                     pre_edit_snaps = _snapshot_files(
                         [
-                            (repo / m.raw["preflight_obj"].artifact_path).resolve()
+                            _resolve_target_full_path(
+                                repo, _preflight_target_path(m.raw["preflight_obj"])
+                            )
                             for m in g.members
                             if m.raw.get("preflight_obj") is not None
                         ]
@@ -44389,24 +44767,32 @@ def _initialize_run_core_once(
 
                     for m in g.members:
                         q_obj = m.raw.get("preflight_obj")
+                        if q_obj is None:
+                            continue
                         owning_item = q_item_map.get(m.artifact_id6)
-                        exp_hash = current_hashes.get(
-                            q_obj.artifact_path, q_obj.artifact_hash
-                        )
+                        target_path = _preflight_target_path(q_obj)
+                        exp_hash = current_hashes.get(target_path, q_obj.artifact_hash)
+                        member_answer = _resolve_preflight_answer(q_obj, ans_clean)
                         recorded = record_oq_answer(
                             repo,
-                            q_obj.artifact_path,
+                            target_path,
                             q_obj.oq_id,
-                            answer=ans_clean,
+                            answer=member_answer,
                             who=user_who,
                             channel=channel_str,
                             date=today_date,
                             expected_hash=exp_hash,
+                            fmt=q_obj.format,
+                            reason="",
+                            artifact_id=q_obj.artifact_id6,
                         )
                         if recorded:
                             recorded_members.append((m, q_obj))
-                            if q_obj.artifact_path not in paths_to_commit:
-                                paths_to_commit.append(q_obj.artifact_path)
+                            target_full = _resolve_target_full_path(repo, target_path)
+                            if target_full.is_file():
+                                current_hashes[target_path] = sha256_file(target_full)
+                            if target_path not in paths_to_commit:
+                                paths_to_commit.append(target_path)
                         else:
                             if owning_item:
                                 unanswered_preflight.append((owning_item, q_obj))
@@ -44451,7 +44837,7 @@ def _initialize_run_core_once(
                                     flush=True,
                                 )
                                 for p in paths_to_commit:
-                                    full_p = (repo / p).resolve()
+                                    full_p = _resolve_target_full_path(repo, p)
                                     if full_p.is_file():
                                         current_hashes[p] = sha256_file(full_p)
                             else:
@@ -44481,6 +44867,10 @@ def _initialize_run_core_once(
                             )
                     else:
                         _restore_snapshots(pre_edit_snaps)
+                        for p in paths_to_commit:
+                            full_p = _resolve_target_full_path(repo, p)
+                            if full_p.is_file():
+                                current_hashes[p] = sha256_file(full_p)
                         print(
                             f"[{g.group_id}] reverted uncommitted pre-flight edit(s) after commit failure",
                             file=sys.stderr,
@@ -44529,7 +44919,7 @@ def _initialize_run_core_once(
     )
 
     if unanswered_preflight:
-        from agent_workflows import question_inbox
+        from agent_workflows import question_inbox, question_schema
 
         item_unanswered_map: dict[str, list[PreflightQuestion]] = {}
         for itm, q in unanswered_preflight:
@@ -44548,21 +44938,51 @@ def _initialize_run_core_once(
             for q in qs_for_item:
                 if q.blocking:
                     has_blocking = True
-                q_payload = {
-                    "question_id": q.oq_id,
-                    "text": q.text,
-                    "artifact_id6": q.artifact_id6,
-                    "artifact_path": q.artifact_path,
-                    "artifact_hash": q.artifact_hash,
-                    "gates_verdict": q.blocking,
-                    "action": "preflight",
-                    "oq_id": q.oq_id,
-                    "blocking": q.blocking,
-                }
+                if q.format == "v2" and q.payload:
+                    q_payload: dict[str, Any] = dict(q.payload)
+                    q_set_id = str(
+                        q.set_id
+                        or q.payload.get("set_id")
+                        or itm.get("set")
+                        or itm.get("setid")
+                        or ""
+                    )
+                    q_payload.update(
+                        {
+                            "schema": question_schema.QUESTION_SCHEMA_V2,
+                            "question_id": q.oq_id,
+                            "oq_id": q.oq_id,
+                            "artifact_id": q.artifact_id6,
+                            "artifact_id6": q.artifact_id6,
+                            "set_id": q_set_id,
+                            "artifact_path": q.log_path,
+                            "artifact_hash": q.artifact_hash,
+                            "action": "preflight",
+                            "format": "v2",
+                            "blocking": q.blocking,
+                            "gates_verdict": q.blocking,
+                        }
+                    )
+                    itm_for_write = (
+                        {**itm, "artifact_path": q.log_path} if q.log_path else itm
+                    )
+                else:
+                    q_payload = {
+                        "question_id": q.oq_id,
+                        "text": q.text,
+                        "artifact_id6": q.artifact_id6,
+                        "artifact_path": q.artifact_path,
+                        "artifact_hash": q.artifact_hash,
+                        "gates_verdict": q.blocking,
+                        "action": "preflight",
+                        "oq_id": q.oq_id,
+                        "blocking": q.blocking,
+                    }
+                    itm_for_write = itm
                 try:
                     q_file = question_inbox.write_question(
                         run_dir,
-                        itm,
+                        itm_for_write,
                         q_payload,
                         repo=repo,
                     )
