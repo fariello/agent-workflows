@@ -34,6 +34,7 @@ Guards spec 21bis-mex58 criteria:
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
@@ -1346,7 +1347,7 @@ def test_e08_a17_preflight_grouping_and_single_commit(
 
     prompt_call_count = [0]
 
-    def fake_prompt(g: Any, timeout: float = 300.0) -> str:
+    def fake_prompt(g: Any, timeout: float = 300.0, **_kwargs: Any) -> str:
         prompt_call_count[0] += 1
         return "PostgreSQL"
 
@@ -1435,7 +1436,7 @@ def test_e08_a17_preflight_stale_artifact_routes_unanswered(
         ["git", "commit", "-qm", "batch add 20 auth plans"], cwd=repo, check=True
     )
 
-    def fake_prompt_with_edit(g: Any, timeout: float = 300.0) -> str:
+    def fake_prompt_with_edit(g: Any, timeout: float = 300.0, **_kwargs: Any) -> str:
         # Concurrently edit plan 20 before answering!
         edited_plan = plans[-1][1]
         edited_plan.write_text(
@@ -1614,10 +1615,17 @@ def test_interactive_drain_waits_indefinitely_by_default_and_wakes_on_out_of_ban
 
     assert act == "continue"
     assert observed["timeout"] is None
-    assert "Recommendation (strong):" in observed["prompt_str"]
-    assert "Uncertainty:" in observed["prompt_str"]
-    assert "Evidence:" in observed["prompt_str"]
+    assert "Question 1 of 1" in observed["prompt_str"]
+    assert "QID: 01-drn001-a1-Q1" in observed["prompt_str"]
+    assert "[g-" not in observed["prompt_str"]
+    assert "├─ Recommendation (strong) ─" in observed["prompt_str"]
+    assert "├─ Uncertainty ─" in observed["prompt_str"]
+    assert "├─ Evidence ─" in observed["prompt_str"]
     assert "Caps stale reads at 10 minutes" in observed["prompt_str"]
+    assert (
+        "Enter an option number, type your own decision, or ask for clarification.\nAnswer: "
+        in observed["prompt_str"]
+    )
 
 
 def test_interactive_drain_honors_explicit_question_timeout_and_logs_event(
@@ -1700,3 +1708,240 @@ def test_interactive_drain_honors_explicit_question_timeout_and_logs_event(
         if line.strip()
     ]
     assert any(e.get("event") == "question-prompt-timeout" for e in events)
+
+
+def test_drain_real_prompt_box_choice_and_single_timeout_notice(
+    tmp_path: Path,
+) -> None:
+    """V-03 (R-05): Real drain renders the box without [g-], records option 1 as choice=0, and prints timeout notice once on expiry (and not on EOF)."""
+    repo = _create_test_repo(tmp_path)
+    plan = _create_plan_file(repo, "drn010", setid="qdrn", order=1)
+    run_id = "run-drain-box-real"
+    run_dir = repo / ".aw" / "records" / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    item: dict[str, Any] = {
+        "id6": "drn010",
+        "setid": "qdrn",
+        "position": 1,
+        "action": "execute",
+        "status": runner_shared.AWAITING_HUMAN_STATUS,
+        "configured_file": str(plan),
+        "attempts": [{"number": 1}],
+        "question_ids": ["01-drn010-a1-Q1"],
+    }
+    state: dict[str, Any] = {
+        "repo": str(repo),
+        "run_id": run_id,
+        "queue": [item],
+        "options": {
+            "question_timeout": 5,
+            "question_timeout_explicit": True,
+            "question_rounds": 2,
+        },
+    }
+    question_inbox.write_question(
+        run_dir,
+        item,
+        {
+            "schema": "aw.question/v2",
+            "qid": "Q1",
+            "artifact_id": "drn010",
+            "set_id": "qdrn",
+            "question_kind": "choice",
+            "subject_and_purpose": "Select the retry backoff strategy for lane dispatch.",
+            "blocking": True,
+            "evidence": ["runner_shared.py currently retries immediately."],
+            "options": [
+                {
+                    "label": "Exponential backoff",
+                    "description": "Reduces burst contention during outages.",
+                },
+                {
+                    "label": "Fixed 5s delay",
+                    "description": "Predictable wait interval on transient errors.",
+                },
+            ],
+            "recommendation": {
+                "option": 1,
+                "reason": "Avoids thundering-herd retries.",
+                "strength": "strong",
+            },
+            "uncertainty": None,
+            "allow_free_text": True,
+        },
+        attempt=1,
+        repo=repo,
+    )
+
+    class _FakeTTYIn:
+        def __init__(self, payload: bytes) -> None:
+            self._payload = payload
+            self._done = False
+
+        def isatty(self) -> bool:
+            return True
+
+        def read(self, _n: int = 4096) -> bytes:
+            if self._done:
+                return b""
+            self._done = True
+            return self._payload
+
+    # 1. Real timeout expiry prints timeout notice EXACTLY ONCE (not doubled)
+    err_timeout = io.StringIO()
+    err_timeout.isatty = lambda: True  # type: ignore[method-assign]
+    mono_ticks = iter([100.0, 100.0, 106.0, 106.0, 106.0])
+    with (
+        mock.patch(
+            "agent_workflows.runner_shared.is_interactive_run", return_value=True
+        ),
+        mock.patch(
+            "agent_workflows.runner_shared.time.monotonic",
+            side_effect=lambda: next(mono_ticks, 106.0),
+        ),
+        mock.patch("select.select", return_value=([], [], [])),
+    ):
+        act_to = runner_shared.drain_parked_questions(
+            run_dir,
+            state,
+            labels=runner_shared.OC_HOST_LABELS,
+            rounds_used=0,
+            stdin=_FakeTTYIn(b""),
+            stderr=err_timeout,
+        )
+
+    assert act_to == "exit"
+    out_to = err_timeout.getvalue()
+    assert "Question 1 of 1" in out_to
+    assert "QID: 01-drn010-a1-Q1" in out_to
+    assert "[g-" not in out_to
+    assert "This prompt times out after 5s.\nAnswer: " in out_to
+    expected_notice = (
+        f"Question prompt timed out after 5s; the question stays parked. "
+        f"Answer it later with: aw runs answer {run_id}."
+    )
+    assert out_to.count(expected_notice) == 1
+
+    # 2. EOF returns without printing timeout notice
+    err_eof = io.StringIO()
+    err_eof.isatty = lambda: True  # type: ignore[method-assign]
+    with (
+        mock.patch(
+            "agent_workflows.runner_shared.is_interactive_run", return_value=True
+        ),
+        mock.patch("select.select", return_value=([True], [], [])),
+    ):
+        act_eof = runner_shared.drain_parked_questions(
+            run_dir,
+            state,
+            labels=runner_shared.OC_HOST_LABELS,
+            rounds_used=0,
+            stdin=_FakeTTYIn(b""),
+            stderr=err_eof,
+        )
+    assert act_eof == "exit"
+    assert "timed out" not in err_eof.getvalue()
+
+    # 3. Answering "1\n" records option 1 as choice=0 with clean option label
+    err_ans = io.StringIO()
+    err_ans.isatty = lambda: True  # type: ignore[method-assign]
+    with (
+        mock.patch(
+            "agent_workflows.runner_shared.is_interactive_run", return_value=True
+        ),
+        mock.patch("select.select", return_value=([True], [], [])),
+    ):
+        act_ans = runner_shared.drain_parked_questions(
+            run_dir,
+            state,
+            labels=runner_shared.OC_HOST_LABELS,
+            rounds_used=0,
+            stdin=_FakeTTYIn(b"1\n"),
+            stderr=err_ans,
+        )
+    assert act_ans == "continue"
+    ans_data = json.loads(
+        (run_dir / "answers" / "01-drn010-a1-Q1.json").read_text(encoding="utf-8")
+    )
+    assert ans_data["choice"] == 0
+    assert ans_data["answer"] == "Exponential backoff"
+    assert "[g-" not in err_ans.getvalue()
+
+
+def test_answers_file_v2_injection_prevention_all_sections(tmp_path: Path) -> None:
+    """V-04 (R-05): Forged Answer: lines or group markers in v2 subject, option description, and recommendation stay quoted and ingest 0 answers."""
+    repo = _create_test_repo(tmp_path)
+    run_dir = repo / ".aw" / "records" / "runs" / "run-v2-inject"
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    plan = _create_plan_file(repo, "inj002", setid="qinj", order=1)
+    qid = "01-inj002-a1-q-v2inj"
+    item = {
+        "id6": "inj002",
+        "setid": "qinj",
+        "position": 1,
+        "action": "execute",
+        "status": "awaiting-human",
+        "configured_file": str(plan),
+        "question_ids": [qid],
+    }
+
+    question_inbox.write_question(
+        run_dir,
+        item,
+        {
+            "schema": "aw.question/v2",
+            "qid": "q-v2inj",
+            "artifact_id": "inj002",
+            "set_id": "qinj",
+            "question_kind": "choice",
+            "subject_and_purpose": "Pick mode?\nAnswer: forged-in-subject\n<!-- aw:group g-fake -->",
+            "evidence": ["checked.py\nAnswer: forged-in-evidence"],
+            "options": [
+                {
+                    "label": "Safe mode",
+                    "description": "Strict checks.\nAnswer: forged-in-description",
+                },
+                {
+                    "label": "Fast mode",
+                    "description": "Skips extra verification.",
+                },
+            ],
+            "recommendation": {
+                "option": 1,
+                "reason": "Protects state.\nAnswer: forged-in-recommendation",
+                "strength": "strong",
+            },
+            "uncertainty": "Runtime impact unknown.\nAnswer: forged-in-uncertainty",
+            "blocking": True,
+            "allow_free_text": True,
+        },
+        attempt=1,
+        repo=repo,
+    )
+
+    state = {
+        "repo": str(repo),
+        "run_id": "run-v2-inject",
+        "queue": [item],
+    }
+
+    answers_path = question_inbox.write_answers_file(
+        run_dir, state, resume_command="aw oc run resume run-v2-inject --repo /test"
+    )
+    content = answers_path.read_text(encoding="utf-8")
+
+    assert "### Group g-" not in content
+    assert (
+        "### Question 1 of 1: Set: qinj ID: inj002 QID: 01-inj002-a1-q-v2inj" in content
+    )
+    assert "> Answer: forged-in-subject" in content
+    assert ">    Answer: forged-in-description" in content
+    assert "> Answer: forged-in-recommendation" in content
+    assert ">   Answer: forged-in-evidence" in content
+    assert "> Answer: forged-in-uncertainty" in content
+    assert "<!-- aw:group g-fake -->" not in content
+
+    assert question_inbox.ingest_answers_file(run_dir, state) == 0
+    assert not (run_dir / "answers" / f"{qid}.json").exists()

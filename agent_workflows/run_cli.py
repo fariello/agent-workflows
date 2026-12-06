@@ -536,13 +536,17 @@ def _run_answer(args: argparse.Namespace) -> int:
     interactive_mode = term.is_interactive() and not is_machine
 
     if not interactive_mode:
+        from agent_workflows import question_render
+
         groups_to_list: list[tuple[Path, question_inbox.QuestionGroup]] = []
+        state_by_run_dir: dict[Path, Any] = {}
         if run_dir is not None:
             st = (
                 runner_shared.load_state(run_dir)
                 if (run_dir / "state.json").is_file()
                 else None
             )
+            state_by_run_dir[run_dir] = st
             g_list = question_inbox.group_open_questions(run_dir, st)
             if group_arg:
                 g_list = [g for g in g_list if g.group_id == group_arg]
@@ -561,6 +565,7 @@ def _run_answer(args: argparse.Namespace) -> int:
                     if (r_dir / "state.json").is_file()
                     else None
                 )
+                state_by_run_dir[r_dir] = st
                 g_list = question_inbox.group_open_questions(r_dir, st)
                 if group_arg:
                     g_list = [g for g in g_list if g.group_id == group_arg]
@@ -601,20 +606,40 @@ def _run_answer(args: argparse.Namespace) -> int:
             _print_human("no open questions found")
             return 1
 
-        for r_dir, g in groups_to_list:
-            clean_text = _clean_worker_text(g.text)
-            raisers_str = f"{len(g.members)} raiser(s): {', '.join(g.raisers)}"
-            _print_human(
-                f"[{r_dir.name}] [{g.group_id}] ({raisers_str}, unblocks {g.unblock_count}):"
+        total_list = len(groups_to_list)
+        last_run_dir: Optional[Path] = None
+        for idx, (r_dir, g) in enumerate(groups_to_list, 1):
+            if r_dir != last_run_dir:
+                _print_human(f"Run: {r_dir.name}")
+                last_run_dir = r_dir
+            st_for_run = state_by_run_dir.get(r_dir)
+            repo_for_run = (
+                st_for_run.get("repo") if isinstance(st_for_run, Mapping) else None
             )
-            _print_human(f"  {clean_text}")
-            if g.options:
-                _print_human("  Options:")
-                for idx, opt in enumerate(g.options, 1):
-                    _print_human(f"    {idx}. {_clean_worker_text(opt)}")
+            q_v2 = question_inbox.group_to_question_v2(
+                g, state=st_for_run, repo=repo_for_run
+            )
+            affects = (
+                question_inbox.format_group_affects(
+                    g, state=st_for_run, repo=repo_for_run
+                )
+                if len(g.members) > 1
+                else None
+            )
+            _print_human(
+                question_render.render_question_box(
+                    q_v2,
+                    position=idx,
+                    total=total_list,
+                    stream=sys.stdout,
+                    affects=affects,
+                )
+            )
         return 0
 
     # Interactive form: term.is_interactive() is True and no answer flag was given
+    from agent_workflows import question_render
+
     runs_to_process: list[tuple[Path, str | None]] = []
     if run_dir is not None:
         runs_to_process = [(run_dir, None)]
@@ -648,15 +673,31 @@ def _run_answer(args: argparse.Namespace) -> int:
                 g for g in groups if any(m.question_id == qid_arg for m in g.members)
             ]
 
-        for g in groups:
+        total_groups = len(groups)
+        repo_for_run = st.get("repo") if isinstance(st, Mapping) else None
+        for idx, g in enumerate(groups, 1):
             options = g.options
             allow_free_text = g.allow_free_text
-            raisers_str = f"{len(g.members)} raiser(s): {', '.join(g.raisers)}"
+            q_v2 = question_inbox.group_to_question_v2(g, state=st, repo=repo_for_run)
+            affects = (
+                question_inbox.format_group_affects(g, state=st, repo=repo_for_run)
+                if len(g.members) > 1
+                else None
+            )
+            has_opts = (
+                bool(q_v2.get("options")) and q_v2.get("question_kind") != "free_text"
+            )
 
             _print_human(
-                f"\n--- Question Group: {g.group_id} ({raisers_str}, unblocks {g.unblock_count}) ---"
+                "\n"
+                + question_render.render_question_box(
+                    q_v2,
+                    position=idx,
+                    total=total_groups,
+                    stream=sys.stdout,
+                    affects=affects,
+                )
             )
-            _print_human(question_inbox.format_question_group_for_terminal(g))
 
             existing_answers: list[tuple[str, dict[str, Any]]] = []
             for m in g.members:
@@ -698,10 +739,17 @@ def _run_answer(args: argparse.Namespace) -> int:
                         continue
                     confirmed_replace = True
 
+            _print_human(
+                question_render.render_answer_hint(
+                    allow_free_text=bool(q_v2.get("allow_free_text", True)),
+                    timeout=None,
+                    has_options=has_opts,
+                )
+            )
             prompt_label = (
                 "Replacement answer (Enter to skip): "
                 if (existing_answers and (replace_flag or confirmed_replace))
-                else "Answer (Enter to skip): "
+                else "Answer: "
             )
 
             while True:

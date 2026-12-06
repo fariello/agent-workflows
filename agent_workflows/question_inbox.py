@@ -236,44 +236,431 @@ class QuestionGroup:
         )
 
 
+class ArtifactContext(NamedTuple):
+    """Resolved display metadata for one artifact referenced by a QuestionGroupMember."""
+
+    set_id: str
+    artifact_id: str
+    title: str
+    artifact_type: str
+    rel_path: str
+
+
+_HEADING_TYPE_PREFIX_RE = re.compile(
+    r"^(?:IPD|Spec|Specification|Backlog|Research|Release):\s*", re.IGNORECASE
+)
+_FILENAME_PARTS_RE = re.compile(
+    r"^[0-9]{8}-(?P<set_id>[A-Za-z0-9_-]+)-[0-9]{2,}-(?P<aid>[A-Za-z0-9-]+?)(?:-(?P<slug>.+))?$"
+)
+
+
+def _infer_artifact_type_from_path(rel_path: str) -> str:
+    low = rel_path.lower().replace("\\", "/")
+    if low.endswith(".ipd.md") or "/plans/" in f"/{low}":
+        return "ipd"
+    if low.endswith(".spec.md") or "/specs/" in f"/{low}":
+        return "spec"
+    if low.endswith(".backlog.md") or "/backlog/" in f"/{low}":
+        return "backlog"
+    if low.endswith(".research.md") or "/research/" in f"/{low}":
+        return "research"
+    if low.endswith(".release.md") or "/releases/" in f"/{low}":
+        return "release"
+    return ""
+
+
+def _extract_heading_title(path: Path) -> str:
+    try:
+        with path.open("r", encoding="utf-8", errors="replace") as handle:
+            in_frontmatter = False
+            for idx, raw_line in enumerate(handle):
+                if idx > 80:
+                    break
+                stripped = raw_line.strip()
+                if idx == 0 and stripped == "---":
+                    in_frontmatter = True
+                    continue
+                if in_frontmatter:
+                    if stripped == "---":
+                        in_frontmatter = False
+                    continue
+                if stripped.startswith("# "):
+                    heading = stripped[2:].strip()
+                    heading = _HEADING_TYPE_PREFIX_RE.sub("", heading).strip()
+                    if heading:
+                        return heading
+    except OSError:
+        return ""
+    return ""
+
+
+def _parse_filename_fallbacks(rel_path: str, artifact_id: str) -> tuple[str, str]:
+    """Return ``(set_id_guess, title_guess)`` from a conforming artifact filename."""
+    name = Path(rel_path).name
+    for suffix in (
+        ".ipd.md",
+        ".spec.md",
+        ".backlog.md",
+        ".research.md",
+        ".release.md",
+        ".md",
+    ):
+        if name.lower().endswith(suffix):
+            name = name[: -len(suffix)]
+            break
+    if artifact_id and f"-{artifact_id}-" in name:
+        prefix, slug = name.split(f"-{artifact_id}-", 1)
+        title_guess = slug.replace("-", " ").strip()
+        prefix_parts = prefix.split("-")
+        set_guess = ""
+        if len(prefix_parts) >= 3 and prefix_parts[0].isdigit():
+            cand = "-".join(prefix_parts[1:-1]).strip()
+            if cand and cand != artifact_id:
+                set_guess = cand
+        return set_guess, title_guess
+    match = _FILENAME_PARTS_RE.match(name)
+    if match:
+        cand_set = (match.group("set_id") or "").strip()
+        cand_aid = (match.group("aid") or "").strip()
+        slug = (match.group("slug") or "").strip()
+        set_guess = "" if cand_set == cand_aid else cand_set
+        return set_guess, slug.replace("-", " ").strip()
+    return "", ""
+
+
+def _to_repo_relative(raw_path: str, repo_path: Path | None) -> str:
+    if not raw_path:
+        return ""
+    p = Path(raw_path)
+    if repo_path is not None and p.is_absolute():
+        try:
+            return p.resolve().relative_to(repo_path).as_posix()
+        except ValueError:
+            return p.as_posix()
+    return raw_path.replace("\\", "/")
+
+
+def resolve_group_artifact_context(
+    group: Any,
+    *,
+    state: Mapping[str, Any] | None = None,
+    repo: Path | str | None = None,
+) -> list[ArtifactContext]:
+    """Resolve ``(set_id, artifact_id, title, artifact_type, rel_path)`` for each group member.
+
+    Consults the member's raw record, ``state["queue"]``, and ``.aw/records/meta/<id>.jsonl``
+    via ``agent_workflows.artifact_meta`` when present, falling back to Markdown ``# `` headings
+    and filename conventions. Never raises on missing or malformed files.
+    """
+    repo_path: Path | None = None
+    if repo is not None:
+        try:
+            repo_path = Path(repo).resolve()
+        except OSError:
+            repo_path = None
+    elif isinstance(state, Mapping) and state.get("repo"):
+        try:
+            repo_path = Path(str(state["repo"])).resolve()
+        except OSError:
+            repo_path = None
+
+    queue_by_id: dict[str, Mapping[str, Any]] = {}
+    if isinstance(state, Mapping) and isinstance(state.get("queue"), Sequence):
+        for entry in state["queue"]:
+            if isinstance(entry, Mapping):
+                eid = str(entry.get("id6") or entry.get("artifact_id") or "").strip()
+                if eid:
+                    queue_by_id[eid] = entry
+
+    group_set_id = str(getattr(group, "set_id", "") or "").strip()
+    members = getattr(group, "members", None) or []
+    contexts: list[ArtifactContext] = []
+
+    for member in members:
+        raw = getattr(member, "raw", None)
+        raw_map: Mapping[str, Any] = (
+            raw
+            if isinstance(raw, Mapping)
+            else (member if isinstance(member, Mapping) else {})
+        )
+        artifact_id = str(
+            getattr(member, "artifact_id6", "")
+            or raw_map.get("artifact_id")
+            or raw_map.get("artifact_id6")
+            or ""
+        ).strip()
+        q_entry = queue_by_id.get(artifact_id)
+
+        set_id = str(
+            raw_map.get("set_id")
+            or (
+                (q_entry.get("set") or q_entry.get("setid"))
+                if q_entry is not None
+                else ""
+            )
+            or group_set_id
+            or ""
+        ).strip()
+        raw_rel = str(
+            raw_map.get("artifact_path")
+            or (
+                (q_entry.get("configured_file") or q_entry.get("artifact_path"))
+                if q_entry is not None
+                else ""
+            )
+            or ""
+        ).strip()
+        rel_path = _to_repo_relative(raw_rel, repo_path)
+        title = str(
+            raw_map.get("title")
+            or (q_entry.get("title") if q_entry is not None else "")
+            or ""
+        ).strip()
+        artifact_type = str(
+            raw_map.get("artifact_type")
+            or (
+                (q_entry.get("artifact_type") or q_entry.get("type"))
+                if q_entry is not None
+                else ""
+            )
+            or ""
+        ).strip()
+
+        if repo_path is not None and artifact_id:
+            try:
+                from agent_workflows import artifact_meta as _meta
+
+                ctx = _meta.legacy_context(repo_path)
+                records_root = Path(ctx.logical_roots["records"])
+                meta_file = records_root / "meta" / f"{artifact_id}.jsonl"
+                if meta_file.is_file():
+                    st = _meta.read(artifact_id, project_context=ctx)
+                    if not set_id and st.set_id:
+                        set_id = str(st.set_id).strip()
+                    if not title and st.title:
+                        title = str(st.title).strip()
+                    if not artifact_type and st.type:
+                        artifact_type = str(st.type).strip()
+                    if not rel_path and st.path:
+                        rel_path = _to_repo_relative(
+                            str((records_root / st.path).resolve()), repo_path
+                        )
+            except Exception:
+                pass
+
+        disk_path: Path | None = None
+        if raw_rel:
+            p_raw = Path(raw_rel)
+            if p_raw.is_absolute():
+                disk_path = p_raw
+            elif repo_path is not None:
+                disk_path = repo_path / p_raw
+        elif rel_path and repo_path is not None:
+            disk_path = repo_path / rel_path
+
+        if not title and disk_path is not None and disk_path.is_file():
+            title = _extract_heading_title(disk_path)
+
+        if not artifact_type and rel_path:
+            artifact_type = _infer_artifact_type_from_path(rel_path)
+
+        if (not set_id or not title) and rel_path:
+            fn_set, fn_title = _parse_filename_fallbacks(rel_path, artifact_id)
+            if not set_id and fn_set:
+                set_id = fn_set
+            if not title and fn_title:
+                title = fn_title
+
+        contexts.append(
+            ArtifactContext(
+                set_id=set_id,
+                artifact_id=artifact_id,
+                title=title,
+                artifact_type=artifact_type,
+                rel_path=rel_path,
+            )
+        )
+
+    return contexts
+
+
+def format_group_affects(
+    group: Any,
+    *,
+    state: Mapping[str, Any] | None = None,
+    repo: Path | str | None = None,
+) -> list[str]:
+    """Format ``"<set-id or none>/<id> (<title>)"`` labels for multi-member groups."""
+    contexts = resolve_group_artifact_context(group, state=state, repo=repo)
+    labels: list[str] = []
+    seen: set[str] = set()
+    for ctx in contexts:
+        set_disp = ctx.set_id or "none"
+        aid_disp = ctx.artifact_id or "unknown"
+        entry = (
+            f"{set_disp}/{aid_disp} ({ctx.title})"
+            if ctx.title
+            else f"{set_disp}/{aid_disp}"
+        )
+        if entry not in seen:
+            seen.add(entry)
+            labels.append(entry)
+    return labels
+
+
+def group_to_question_v2(
+    group: Any,
+    *,
+    state: Mapping[str, Any] | None = None,
+    repo: Path | str | None = None,
+) -> dict[str, Any]:
+    """Convert a ``QuestionGroup`` to an ``aw.question/v2`` dict via ``read_question_v2``.
+
+    Reads the primary member's raw record through ``read_question_v2`` when present,
+    falling back cleanly to the group's attributes when ``members`` is empty or raw
+    content is absent.
+    """
+    members = getattr(group, "members", None) or []
+    primary = next(
+        (
+            m
+            for m in members
+            if isinstance(getattr(m, "raw", None), Mapping)
+            and m.raw.get("schema") == QUESTION_SCHEMA
+        ),
+        members[0] if members else None,
+    )
+
+    contexts = (
+        resolve_group_artifact_context(group, state=state, repo=repo) if members else []
+    )
+    primary_ctx = contexts[0] if contexts else None
+    if primary is not None and contexts:
+        for m, ctx in zip(members, contexts):
+            if m is primary:
+                primary_ctx = ctx
+                break
+
+    raw_primary = getattr(primary, "raw", None) if primary is not None else None
+    if isinstance(raw_primary, Mapping) and (
+        raw_primary.get("schema") == QUESTION_SCHEMA
+        or "subject_and_purpose" in raw_primary
+        or "text" in raw_primary
+    ):
+        v2 = read_question_v2(raw_primary)
+        if not v2.get("qid"):
+            v2["qid"] = str(
+                v2.get("question_id")
+                or getattr(primary, "question_id", "")
+                or getattr(group, "oq_id", "")
+                or ""
+            )
+        if not v2.get("artifact_id"):
+            v2["artifact_id"] = str(
+                v2.get("artifact_id6")
+                or getattr(primary, "artifact_id6", "")
+                or getattr(group, "artifact_id6", "")
+                or ""
+            )
+        if not v2.get("set_id"):
+            v2["set_id"] = str(
+                getattr(group, "set_id", "")
+                or (primary_ctx.set_id if primary_ctx else "")
+                or ""
+            )
+        group_evidence = list(getattr(group, "evidence", None) or [])
+        if group_evidence and not v2.get("evidence"):
+            v2["evidence"] = group_evidence
+            v2.pop("evidence_none_reason", None)
+        elif group_evidence and len(group_evidence) > len(v2.get("evidence") or []):
+            v2["evidence"] = group_evidence
+        return v2
+
+    # Fallback when members is empty or member.raw carries no question body
+    raw_opts_v2 = getattr(group, "options_v2", None)
+    if raw_opts_v2:
+        options_v2: list[dict[str, str]] = [dict(o) for o in raw_opts_v2]
+    else:
+        opts = getattr(group, "options", None) or []
+        details = getattr(group, "option_details", None) or []
+        options_v2 = [
+            {
+                "label": str(opt),
+                "description": str(details[idx]) if idx < len(details) else "",
+            }
+            for idx, opt in enumerate(opts)
+        ]
+
+    q_kind = str(
+        getattr(group, "question_kind", None)
+        or ("choice" if options_v2 else "free_text")
+    )
+    evidence = list(getattr(group, "evidence", None) or [])
+    rec_obj = getattr(group, "recommendation_obj", None)
+    rec_strength = getattr(group, "recommendation_strength", None)
+    rec_absence = getattr(group, "recommendation_absence_reason", None)
+    if rec_obj is None and not rec_absence:
+        rec_text = getattr(group, "recommendation", None)
+        rec_absence = (
+            str(rec_text) if rec_text else question_schema.V1_NO_RECOMMENDATION_REASON
+        )
+
+    v2_fallback: dict[str, Any] = {
+        "schema": QUESTION_SCHEMA,
+        "qid": str(
+            (getattr(primary, "question_id", "") if primary is not None else "")
+            or getattr(group, "oq_id", "")
+            or ""
+        ),
+        "artifact_id": str(
+            (getattr(primary, "artifact_id6", "") if primary is not None else "")
+            or getattr(group, "artifact_id6", "")
+            or ""
+        ),
+        "set_id": str(
+            getattr(group, "set_id", "")
+            or (primary_ctx.set_id if primary_ctx else "")
+            or ""
+        ),
+        "question_kind": q_kind,
+        "subject_and_purpose": str(
+            getattr(group, "subject_and_purpose", None)
+            or getattr(group, "text", "")
+            or ""
+        ),
+        "evidence": evidence,
+        "options": options_v2,
+        "recommendation": dict(rec_obj) if isinstance(rec_obj, Mapping) else None,
+        "recommendation_strength": str(
+            rec_strength or question_schema.RECOMMENDATION_STRENGTH_NONE
+        ),
+        "uncertainty": getattr(group, "uncertainty", None),
+        "blocking": bool(getattr(group, "blocking", True)),
+        "allow_free_text": bool(getattr(group, "allow_free_text", True)),
+    }
+    if not evidence:
+        v2_fallback["evidence_none_reason"] = question_schema.V1_NO_EVIDENCE_REASON
+    if v2_fallback["recommendation"] is None:
+        v2_fallback["recommendation_absence_reason"] = str(
+            rec_absence or question_schema.V1_NO_RECOMMENDATION_REASON
+        )
+    return v2_fallback
+
+
 def format_question_group_for_terminal(group: Any) -> str:
-    """Render a QuestionGroup with all askme context (options, details, recommendation, uncertainty, evidence)."""
-    from agent_workflows import term
+    """Render a QuestionGroup in the shared bordered question box (spec 95cah-bic45 R-05)."""
+    from agent_workflows import question_render
 
-    lines: list[str] = [term.strip_ansi(str(getattr(group, "text", "") or ""))]
-    opts = getattr(group, "options", None) or []
-    opt_details = getattr(group, "option_details", None) or []
-    if opts:
-        lines.append("")
-        lines.append("Options:")
-        for idx, opt in enumerate(opts, 1):
-            lines.append(f"  {idx}. {term.strip_ansi(str(opt))}")
-            if idx - 1 < len(opt_details) and str(opt_details[idx - 1]).strip():
-                lines.append(
-                    f"     {term.strip_ansi(str(opt_details[idx - 1]).strip())}"
-                )
-
-    rec = getattr(group, "recommendation", None)
-    rec_str = getattr(group, "recommendation_strength", None)
-    if rec:
-        strength_lbl = f" ({term.strip_ansi(str(rec_str))})" if rec_str else ""
-        lines.append("")
-        lines.append(f"Recommendation{strength_lbl}: {term.strip_ansi(str(rec))}")
-
-    unc = getattr(group, "uncertainty", None)
-    if unc:
-        lines.append(f"Uncertainty: {term.strip_ansi(str(unc))}")
-
-    ev_list = getattr(group, "evidence", None) or []
-    if ev_list:
-        lines.append("")
-        lines.append("Evidence:")
-        for ev in ev_list:
-            ev_clean = term.strip_ansi(str(ev)).strip()
-            if ev_clean:
-                lines.append(f"  - {ev_clean}")
-
-    return "\n".join(lines)
+    q_v2 = group_to_question_v2(group)
+    affects = (
+        format_group_affects(group) if len(getattr(group, "members", [])) > 1 else None
+    )
+    return question_render.render_question_box(
+        q_v2,
+        position=1,
+        total=1,
+        affects=affects,
+    )
 
 
 class GroupAnswerResult(NamedTuple):
@@ -1729,7 +2116,7 @@ def write_group_answer(
 
 
 def _clean_worker_text_for_answers_file(text: str) -> str:
-    """Clean worker-authored text for answers.md: strip ANSI and control characters."""
+    """Clean worker-authored text for answers.md: strip ANSI, control chars, and comment markers."""
     from agent_workflows import term
 
     s = term.strip_ansi(str(text))
@@ -1739,7 +2126,30 @@ def _clean_worker_text_for_answers_file(text: str) -> str:
             ord(ch) >= 32 and ord(ch) != 127 and unicodedata.category(ch) != "Cc"
         ):
             cleaned.append(ch)
-    return "".join(cleaned)
+    return "".join(cleaned).replace("<!--", "&lt;!--")
+
+
+def _clean_single_line_for_answers_file(text: Any) -> str:
+    """Sanitize a metadata value onto one line safe for answers.md headers and bullets."""
+    cleaned = _clean_worker_text_for_answers_file("" if text is None else str(text))
+    return " ".join(cleaned.replace("\n", " ").replace("\t", " ").split())
+
+
+def _quote_worker_lines_for_answers_file(
+    text: str,
+    *,
+    first_prefix: str = "",
+    cont_prefix: str = "",
+) -> list[str]:
+    """Sanitize worker-authored text and prefix every emitted line with ``> ``."""
+    cleaned = _clean_worker_text_for_answers_file(text)
+    raw_lines = cleaned.splitlines() if cleaned else [""]
+    out: list[str] = []
+    for idx, raw_line in enumerate(raw_lines):
+        prefix = first_prefix if idx == 0 else cont_prefix
+        combined = f"{prefix}{raw_line}"
+        out.append(f"> {combined}" if combined else ">")
+    return out
 
 
 def write_answers_file(
@@ -1748,12 +2158,19 @@ def write_answers_file(
     *,
     resume_command: str,
 ) -> Path:
-    """Write <run_dir>/answers.md atomically (spec 21bis-mex58 R5.1, R5.2, E-03)."""
+    """Write <run_dir>/answers.md atomically with aw.question/v2 sections (spec 95cah-bic45 R-05)."""
+    from agent_workflows import question_render
+
     run_dir = Path(run_dir).resolve()
     groups = group_open_questions(run_dir, state)
 
     run_id = str(
         (state.get("run_id") if isinstance(state, Mapping) else None) or run_dir.name
+    )
+    repo_p = (
+        Path(str(state["repo"])).resolve()
+        if isinstance(state, Mapping) and state.get("repo")
+        else None
     )
     distinct_count = len(groups)
     all_artifacts = sorted({art for g in groups for art in g.raisers})
@@ -1769,7 +2186,7 @@ def write_answers_file(
         "",
         "## How to answer",
         "",
-        "Edit this file and fill in the `Answer:` line for any question group below, or run:",
+        "Edit this file and fill in the `Answer:` line for any question below (option number, free-text decision, or clarification request), or run:",
         f"  aw runs answer {run_id}",
         "",
         "To resume the run after editing answers:",
@@ -1779,51 +2196,134 @@ def write_answers_file(
         "",
     ]
 
-    for g in groups:
+    for idx, g in enumerate(groups, 1):
+        q_v2 = group_to_question_v2(g, state=state, repo=repo_p)
+        contexts = resolve_group_artifact_context(g, state=state, repo=repo_p)
+
+        set_disp = _clean_single_line_for_answers_file(q_v2.get("set_id")) or "none"
+        art_disp = (
+            _clean_single_line_for_answers_file(
+                q_v2.get("artifact_id") or q_v2.get("artifact_id6")
+            )
+            or "none"
+        )
+        qid_disp = (
+            _clean_single_line_for_answers_file(
+                q_v2.get("qid") or q_v2.get("question_id") or q_v2.get("oq_id")
+            )
+            or "none"
+        )
+
         lines.append(f"<!-- aw:group {g.group_id} -->")
-        lines.append(f"### Group {g.group_id}")
+        lines.append(
+            f"### Question {idx} of {distinct_count}: Set: {set_disp} ID: {art_disp} QID: {qid_disp}"
+        )
         lines.append("")
-        qids_str = ", ".join(m.question_id for m in g.members)
-        lines.append(f"- Question IDs: {qids_str}")
-        lines.append(f"- Raisers ({len(g.raisers)}): {', '.join(g.raisers)}")
+        if contexts:
+            lines.append("- Artifacts affected:")
+            for ctx in contexts:
+                c_set = _clean_single_line_for_answers_file(ctx.set_id) or "none"
+                c_id = _clean_single_line_for_answers_file(ctx.artifact_id) or "unknown"
+                c_title = _clean_single_line_for_answers_file(ctx.title) or "unknown"
+                c_type = (
+                    _clean_single_line_for_answers_file(ctx.artifact_type) or "unknown"
+                )
+                c_path = _clean_single_line_for_answers_file(ctx.rel_path) or "unknown"
+                lines.append(
+                    f"  - Set: {c_set} | ID: {c_id} | Title: {c_title} | Type: {c_type} | Path: {c_path}"
+                )
         lines.append(f"- Unblocks: {g.unblock_count} item(s)")
-        if g.options:
-            lines.append("- Options:")
-            opt_details = g.option_details or []
-            for idx, opt in enumerate(g.options, 1):
-                clean_opt = _clean_worker_text_for_answers_file(opt)
-                lines.append(f"  {idx}. {clean_opt}")
-                if idx - 1 < len(opt_details) and str(opt_details[idx - 1]).strip():
-                    clean_det = _clean_worker_text_for_answers_file(
-                        opt_details[idx - 1]
-                    )
-                    lines.append(f"     {clean_det}")
-        if g.recommendation:
-            strength_lbl = (
-                f" ({_clean_worker_text_for_answers_file(g.recommendation_strength)})"
-                if g.recommendation_strength
-                else ""
-            )
-            lines.append(
-                f"- Recommendation{strength_lbl}: {_clean_worker_text_for_answers_file(g.recommendation)}"
-            )
-        if g.uncertainty:
-            lines.append(
-                f"- Uncertainty: {_clean_worker_text_for_answers_file(g.uncertainty)}"
-            )
-        if g.evidence:
-            lines.append("- Evidence:")
-            for ev in g.evidence:
-                clean_ev = _clean_worker_text_for_answers_file(ev)
-                if clean_ev:
-                    lines.append(f"  - {clean_ev}")
         lines.append("")
 
-        # Quoted worker text: every line prefixed `> `
-        cleaned_text = _clean_worker_text_for_answers_file(g.text)
-        text_lines = cleaned_text.splitlines() if cleaned_text else [""]
-        for tl in text_lines:
-            lines.append(f"> {tl}" if tl else ">")
+        # Subject and purpose (every worker line prefixed `> `)
+        lines.append("#### Subject and purpose")
+        lines.append("")
+        subject = str(q_v2.get("subject_and_purpose") or g.text or "")
+        lines.extend(_quote_worker_lines_for_answers_file(subject))
+        lines.append("")
+
+        # Evidence (or evidence_none_reason)
+        lines.append("#### Evidence")
+        lines.append("")
+        raw_ev = q_v2.get("evidence")
+        ev_items = (
+            [str(ev) for ev in raw_ev if str(ev).strip()]
+            if isinstance(raw_ev, Sequence) and not isinstance(raw_ev, (str, bytes))
+            else []
+        )
+        if ev_items:
+            for ev in ev_items:
+                lines.extend(
+                    _quote_worker_lines_for_answers_file(
+                        ev, first_prefix="- ", cont_prefix="  "
+                    )
+                )
+        else:
+            ev_none = str(
+                q_v2.get("evidence_none_reason") or "No repository evidence recorded."
+            )
+            lines.extend(_quote_worker_lines_for_answers_file(ev_none))
+        lines.append("")
+
+        # Options (omitted for free_text or empty options)
+        q_kind = str(q_v2.get("question_kind") or "").strip()
+        raw_opts = q_v2.get("options")
+        opts_list: list[tuple[str, str]] = []
+        if isinstance(raw_opts, Sequence) and not isinstance(raw_opts, (str, bytes)):
+            for opt in raw_opts:
+                if isinstance(opt, Mapping):
+                    lbl = str(opt.get("label") or "").strip()
+                    desc = str(opt.get("description") or "").strip()
+                else:
+                    lbl = str(opt).strip()
+                    desc = ""
+                if lbl:
+                    opts_list.append((lbl, desc))
+        has_options = q_kind != "free_text" and bool(opts_list)
+        if has_options:
+            lines.append("#### Options")
+            lines.append("")
+            for opt_idx, (opt_label, opt_desc) in enumerate(opts_list, 1):
+                lines.extend(
+                    _quote_worker_lines_for_answers_file(
+                        opt_label, first_prefix=f"{opt_idx}. ", cont_prefix="   "
+                    )
+                )
+                if opt_desc:
+                    lines.extend(
+                        _quote_worker_lines_for_answers_file(
+                            opt_desc, first_prefix="   ", cont_prefix="   "
+                        )
+                    )
+            lines.append("")
+
+        # Recommendation (<strength>)
+        rec_strength, rec_body = question_render.format_recommendation_parts(q_v2)
+        clean_strength = _clean_single_line_for_answers_file(rec_strength) or "none"
+        lines.append(f"#### Recommendation ({clean_strength})")
+        lines.append("")
+        lines.extend(_quote_worker_lines_for_answers_file(rec_body))
+        lines.append("")
+
+        # Optional Uncertainty (only when non-empty after stripping)
+        raw_unc = q_v2.get("uncertainty")
+        unc_clean = (
+            _clean_worker_text_for_answers_file(str(raw_unc)).strip()
+            if raw_unc is not None
+            else ""
+        )
+        if unc_clean:
+            lines.append("#### Uncertainty")
+            lines.append("")
+            lines.extend(_quote_worker_lines_for_answers_file(str(raw_unc)))
+            lines.append("")
+
+        hint = question_render.render_answer_hint(
+            allow_free_text=bool(q_v2.get("allow_free_text", True)),
+            timeout=None,
+            has_options=has_options,
+        )
+        lines.append(hint)
         lines.append("")
         lines.append("Answer: ")
         lines.append("")

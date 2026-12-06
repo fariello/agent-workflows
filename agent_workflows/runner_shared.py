@@ -23671,6 +23671,11 @@ def prompt_for_free_text(
     read_chunk: Any = None,
     poll_callback: Callable[[], bool] | None = None,
     poll_interval: float = 1.0,
+    position: int = 1,
+    total: int = 1,
+    affects: Sequence[str] | None = None,
+    run_id: str | None = None,
+    announce_timeout: bool = True,
 ) -> str | None:
     """Prompt for free-text answer with optional monotonic timeout, never using input() or readline() (spec 21bis-mex58 R1.3, E-02).
 
@@ -23679,7 +23684,8 @@ def prompt_for_free_text(
     - Loops on select.select (never input/readline), reading with os.read.
     - When `timeout` is None (interactive drain with no remaining runnable work), waits until
       the human answers, `poll_callback` signals an out-of-band answer or stop, or EOF/Ctrl-C.
-    - When `timeout` is a positive number and expires, prints a clear timeout notice and returns None.
+    - When `timeout` is a positive number and expires, prints a clear timeout notice (when
+      `announce_timeout` is True) and returns None.
     - Returns stripped text before newline, None on empty answer (SKIP), None on timeout/poll-wake/EOF.
     - Caps collected answer at 4000 characters and decodes UTF-8 with replacement.
     """
@@ -23697,19 +23703,28 @@ def prompt_for_free_text(
         prompt_str = question
     elif hasattr(question, "members") and hasattr(question, "group_id"):
         from agent_workflows import question_inbox as _qi
+        from agent_workflows import question_render as _qr
 
-        members_len = len(getattr(question, "members", []))
-        unblock_cnt = getattr(question, "unblock_count", 0)
-        asked_by = ", ".join(
-            f"{getattr(m, 'artifact_id6', '')} {getattr(m, 'question_id', '')}".strip()
-            for m in getattr(question, "members", [])
+        q_v2 = _qi.group_to_question_v2(question)
+        eff_affects = affects
+        if eff_affects is None and len(getattr(question, "members", [])) > 1:
+            eff_affects = _qi.format_group_affects(question)
+        box = _qr.render_question_box(
+            q_v2,
+            position=position,
+            total=total,
+            stream=stream_err,
+            affects=eff_affects,
         )
-        asked_line = f"Asked by: {asked_by}\n" if asked_by else ""
-        body_block = _qi.format_question_group_for_terminal(question)
-        prompt_str = (
-            f"\n[{question.group_id}] ({members_len} raiser(s), unblocks {unblock_cnt}):\n"
-            f"{asked_line}\n{body_block}\n\nAnswer: "
+        has_opts = (
+            bool(q_v2.get("options")) and q_v2.get("question_kind") != "free_text"
         )
+        hint = _qr.render_answer_hint(
+            allow_free_text=bool(q_v2.get("allow_free_text", True)),
+            timeout=timeout,
+            has_options=has_opts,
+        )
+        prompt_str = f"\n{box}\n{hint}\nAnswer: "
     elif hasattr(question, "heading"):
         art_id = getattr(question, "artifact_id6", "")
         oq_id = getattr(question, "oq_id", "")
@@ -23718,6 +23733,17 @@ def prompt_for_free_text(
         prompt_str = f"\n[{art_id}] {oq_id}{block_lbl}: {question.text}\n> "
     else:
         prompt_str = str(question)
+
+    def _emit_timeout_notice() -> None:
+        if announce_timeout and timeout is not None:
+            from agent_workflows import question_render as _qr
+
+            with contextlib.suppress(Exception):
+                print(
+                    f"\n{_qr.render_timeout_notice(timeout, run_id=run_id)}",
+                    file=stream_err,
+                    flush=True,
+                )
 
     mark_active_startup_first_question()
     from agent_workflows import tab_status as _tab_status
@@ -23744,6 +23770,7 @@ def prompt_for_free_text(
             if deadline is not None:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0.0:
+                    _emit_timeout_notice()
                     return None
                 wait_for = (
                     min(tick, max(0.0, remaining))
@@ -23762,6 +23789,7 @@ def prompt_for_free_text(
 
             if not ready:
                 if deadline is not None and poll_callback is None:
+                    _emit_timeout_notice()
                     return None
                 continue
 
@@ -31246,15 +31274,19 @@ def drain_parked_questions(
         distinct_count = len(groups)
         all_artifacts = sorted({art for g in groups for art in g.raisers})
         stream_err = sys.stderr if stderr is None else stderr
+        from agent_workflows import question_render
+
         try:
             print(
                 f"\nParked questions at drain: {distinct_count} distinct question(s) across {len(all_artifacts)} artifact(s):",
                 file=stream_err,
                 flush=True,
             )
-            for g in groups:
+            for idx, g in enumerate(groups, 1):
+                primary_art = g.members[0].artifact_id6 if g.members else "unknown"
+                primary_qid = g.members[0].question_id if g.members else "none"
                 print(
-                    f"  • [{g.group_id}] unblocks {g.unblock_count} item(s) (raisers: {', '.join(g.raisers)})",
+                    f"  • Question {idx} of {distinct_count} ({primary_art} {primary_qid}): unblocks {g.unblock_count} item(s) (artifacts: {', '.join(g.raisers)})",
                     file=stream_err,
                     flush=True,
                 )
@@ -31285,15 +31317,32 @@ def drain_parked_questions(
 
         from agent_workflows import runner_stop as _runner_stop
 
-        for g in groups:
+        for idx, g in enumerate(groups, 1):
             if interrupted or stop_requested:
                 break
 
-            body_block = question_inbox.format_question_group_for_terminal(g)
-            prompt_str = (
-                f"\n[{g.group_id}] ({len(g.members)} raiser(s), unblocks {g.unblock_count}):\n"
-                f"{body_block}\n\nAnswer: "
+            q_v2 = question_inbox.group_to_question_v2(g, state=state, repo=repo_p)
+            affects = (
+                question_inbox.format_group_affects(g, state=state, repo=repo_p)
+                if len(g.members) > 1
+                else None
             )
+            box = question_render.render_question_box(
+                q_v2,
+                position=idx,
+                total=distinct_count,
+                stream=stream_err,
+                affects=affects,
+            )
+            has_opts = (
+                bool(q_v2.get("options")) and q_v2.get("question_kind") != "free_text"
+            )
+            hint = question_render.render_answer_hint(
+                allow_free_text=bool(q_v2.get("allow_free_text", True)),
+                timeout=q_timeout,
+                has_options=has_opts,
+            )
+            prompt_str = f"\n{box}\n{hint}\nAnswer: "
 
             group_qids = [m.question_id for m in g.members if m.question_id]
 
@@ -31322,6 +31371,8 @@ def drain_parked_questions(
                     stdin=stdin,
                     stderr=stderr,
                     poll_callback=_drain_poll,
+                    run_id=run_id,
+                    announce_timeout=False,
                 )
             except (KeyboardInterrupt, SystemExit):
                 interrupted = True
@@ -31332,9 +31383,11 @@ def drain_parked_questions(
 
             if answered_out_of_band:
                 recorded_anything = True
+                primary_art = g.members[0].artifact_id6 if g.members else "unknown"
+                primary_qid = g.members[0].question_id if g.members else "none"
                 with contextlib.suppress(Exception):
                     print(
-                        f"\n  ✓ Answer received out-of-band for [{g.group_id}]; resuming.",
+                        f"\n  ✓ Answer received out-of-band for Question {idx} of {distinct_count} ({primary_art} {primary_qid}); resuming.",
                         file=stream_err,
                         flush=True,
                     )
@@ -31347,7 +31400,7 @@ def drain_parked_questions(
             ):
                 with contextlib.suppress(Exception):
                     print(
-                        f"\n  [question prompt timed out after {int(round(q_timeout))}s; question remains parked]",
+                        f"\n{question_render.render_timeout_notice(q_timeout, run_id=run_id)}",
                         file=stream_err,
                         flush=True,
                     )
@@ -44247,11 +44300,14 @@ def _initialize_run_core_once(
             q_records = []
             for q in preflight_qs:
                 fp = question_fingerprint(q.heading, ())
+                q_item = q_item_map.get(q.artifact_id6) or {}
+                q_set_id = str(q_item.get("set") or q_item.get("setid") or "")
                 q_records.append(
                     {
                         "fingerprint": fp,
                         "question_id": q.oq_id,
                         "artifact_id6": q.artifact_id6,
+                        "set_id": q_set_id,
                         "action": "preflight",
                         "blocking": q.blocking,
                         "text": q.text,
@@ -44263,16 +44319,20 @@ def _initialize_run_core_once(
                     }
                 )
 
-            groups = question_inbox.group_questions(q_records, state={"queue": queue})
+            preflight_state = {"repo": str(repo), "queue": queue}
+            groups = question_inbox.group_questions(q_records, state=preflight_state)
+            total_groups = len(groups)
 
             print(
-                f"\nPre-flight open questions: {len(groups)} distinct question(s) across {len(artifacts_affected)} artifact(s):",
+                f"\nPre-flight open questions: {total_groups} distinct question(s) across {len(artifacts_affected)} artifact(s):",
                 file=sys.stderr,
                 flush=True,
             )
-            for g in groups:
+            for idx, g in enumerate(groups, 1):
+                primary_art = g.members[0].artifact_id6 if g.members else "unknown"
+                primary_qid = g.members[0].question_id if g.members else "none"
                 print(
-                    f"  • [{g.group_id}] unblocks {g.unblock_count} item(s) (raisers: {', '.join(g.raisers)})",
+                    f"  • Question {idx} of {total_groups} ({primary_art} {primary_qid}): unblocks {g.unblock_count} item(s) (artifacts: {', '.join(g.raisers)})",
                     file=sys.stderr,
                     flush=True,
                 )
@@ -44282,7 +44342,7 @@ def _initialize_run_core_once(
             }
 
             interrupted = False
-            for g in groups:
+            for idx, g in enumerate(groups, 1):
                 if interrupted:
                     for m in g.members:
                         q_obj = m.raw.get("preflight_obj")
@@ -44291,8 +44351,21 @@ def _initialize_run_core_once(
                             unanswered_preflight.append((owning_item, q_obj))
                     continue
 
+                affects = (
+                    question_inbox.format_group_affects(
+                        g, state=preflight_state, repo=repo
+                    )
+                    if len(g.members) > 1
+                    else None
+                )
                 try:
-                    ans_text = prompt_for_free_text(g, timeout=q_timeout)
+                    ans_text = prompt_for_free_text(
+                        g,
+                        timeout=q_timeout,
+                        position=idx,
+                        total=total_groups,
+                        affects=affects,
+                    )
                 except (KeyboardInterrupt, SystemExit):
                     interrupted = True
                     for m in g.members:

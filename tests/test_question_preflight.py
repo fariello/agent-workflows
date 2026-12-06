@@ -602,7 +602,7 @@ def test_a18_and_a28_sweep_sitting_and_events(tmp_path: Path):
     # Answers count: first 4 answer, 5th raises KeyboardInterrupt
     ans_count = [0]
 
-    def fake_prompt(q, timeout=300.0):
+    def fake_prompt(q, timeout=300.0, **_kwargs):
         ans_count[0] += 1
         if ans_count[0] <= 4:
             return f"Answer for {getattr(q, 'oq_id', '')}"
@@ -910,10 +910,144 @@ def test_preflight_prompt_shows_the_whole_question(tmp_path: Path):
             is None
         )
     shown = err.getvalue()
+    assert "Question 1 of 1" in shown
+    assert "ID: art010" in shown
+    assert "QID: OQ-01" in shown
+    assert "[g-" not in shown
+    assert "Asked by:" not in shown
     assert "Options: (a) move it to tmp/" in shown
     assert "Recommendation: (a)." in shown
-    assert "Asked by: art010 OQ-01" in shown
-    assert shown.rstrip().endswith("Answer:")
+    assert "Type your decision or ask for clarification." in shown
+    assert "\nAnswer: " in shown
+    assert (
+        shown.count(
+            "Question prompt timed out after 0s; the question stays parked. Answer it later with: aw runs answer."
+        )
+        == 1
+    )
+
+
+def test_prompt_for_free_text_timeout_notice_branches_and_non_timeout_silence() -> None:
+    """V-03: prompt_for_free_text prints timeout notice once on expiry and never on EOF, poll-wake, or select error."""
+
+    class _MockTTY:
+        def __init__(self, chunk: bytes = b"") -> None:
+            self._chunk = chunk
+
+        def isatty(self) -> bool:
+            return True
+
+        def read(self, _n: int = 4096) -> bytes:
+            return self._chunk
+
+    grp = question_inbox.group_questions(
+        [
+            {
+                "schema": "aw.question/v2",
+                "qid": "01-pre001-a1-q1",
+                "question_id": "01-pre001-a1-q1",
+                "artifact_id": "pre001",
+                "set_id": "runneroq",
+                "question_kind": "choice",
+                "subject_and_purpose": "Choose rollout strategy.",
+                "evidence": ["deploy.py"],
+                "options": [
+                    {"label": "Canary", "description": "Roll out to 10% first."},
+                    {
+                        "label": "All at once",
+                        "description": "Update every node together.",
+                    },
+                ],
+                "recommendation": {
+                    "option": 1,
+                    "reason": "Limits blast radius.",
+                    "strength": "strong",
+                },
+                "uncertainty": None,
+                "blocking": True,
+                "allow_free_text": True,
+            }
+        ]
+    )[0]
+
+    # 1. Timeout via remaining <= 0.0 branch prints notice once
+    err_rem = io.StringIO()
+    err_rem.isatty = lambda: True  # type: ignore[method-assign]
+    mono = iter([10.0, 25.0])
+    with mock.patch("time.monotonic", side_effect=lambda: next(mono, 25.0)):
+        res_rem = runner_shared.prompt_for_free_text(
+            grp,
+            timeout=10.0,
+            stdin=_MockTTY(),
+            stderr=err_rem,
+            position=1,
+            total=2,
+            run_id="run-pre-1",
+        )
+    assert res_rem is None
+    out_rem = err_rem.getvalue()
+    assert "Question 1 of 2" in out_rem
+    assert "QID: 01-pre001-a1-q1" in out_rem
+    assert "[g-" not in out_rem
+    assert (
+        out_rem.count(
+            "Question prompt timed out after 10s; the question stays parked. Answer it later with: aw runs answer run-pre-1."
+        )
+        == 1
+    )
+
+    # 2. Timeout via not-ready select branch with announce_timeout=False stays silent
+    err_suppressed = io.StringIO()
+    err_suppressed.isatty = lambda: True  # type: ignore[method-assign]
+    with mock.patch("select.select", return_value=([], [], [])):
+        res_sup = runner_shared.prompt_for_free_text(
+            grp,
+            timeout=10.0,
+            stdin=_MockTTY(),
+            stderr=err_suppressed,
+            announce_timeout=False,
+        )
+    assert res_sup is None
+    assert "timed out" not in err_suppressed.getvalue()
+
+    # 3. Poll callback wake prints no timeout notice
+    err_poll = io.StringIO()
+    err_poll.isatty = lambda: True  # type: ignore[method-assign]
+    res_poll = runner_shared.prompt_for_free_text(
+        grp,
+        timeout=10.0,
+        stdin=_MockTTY(),
+        stderr=err_poll,
+        poll_callback=lambda: True,
+    )
+    assert res_poll is None
+    assert "timed out" not in err_poll.getvalue()
+
+    # 4. EOF prints no timeout notice
+    err_eof = io.StringIO()
+    err_eof.isatty = lambda: True  # type: ignore[method-assign]
+    with mock.patch("select.select", return_value=([True], [], [])):
+        res_eof = runner_shared.prompt_for_free_text(
+            grp,
+            timeout=10.0,
+            stdin=_MockTTY(b""),
+            stderr=err_eof,
+        )
+    assert res_eof is None
+    assert "timed out" not in err_eof.getvalue()
+
+    # 5. Select error prints no timeout notice
+    err_sel = io.StringIO()
+    err_sel.isatty = lambda: True  # type: ignore[method-assign]
+    with mock.patch("select.select", side_effect=OSError("bad fd")):
+        res_sel = runner_shared.prompt_for_free_text(
+            grp,
+            timeout=10.0,
+            stdin=_MockTTY(),
+            stderr=err_sel,
+        )
+    assert res_sel is None
+    assert "timed out" not in err_sel.getvalue()
 
 
 def test_safe_oq_author_strips_local_handle_and_consume_restores_on_commit_failure(

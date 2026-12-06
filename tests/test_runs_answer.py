@@ -244,7 +244,17 @@ def test_runs_answer_interactive_and_ansi_stripped(tmp_path: Path) -> None:
     )
     assert proc.returncode == 0
     # Both recorded
-    assert proc.stdout.count("recorded") == 2
+    assert proc.stdout.count("Answer: recorded") == 2
+    assert "Question 1 of 2" in proc.stdout
+    assert "Question 2 of 2" in proc.stdout
+    assert "QID: 01-ans001-a1-q1-db" in proc.stdout
+    assert "QID: 01-ans001-a1-q2-ansi" in proc.stdout
+    assert "[g-" not in proc.stdout
+    assert "--- Question Group:" not in proc.stdout
+    assert (
+        "Enter an option number, type your own decision, or ask for clarification."
+        in proc.stdout
+    )
 
     # Verify both answers exist on disk
     ans1_file = run_dir / "answers" / f"{qid1}.json"
@@ -1228,13 +1238,33 @@ def test_runs_answer_v2_json_payload_and_choice_recording(tmp_path: Path) -> Non
     assert q_entry["blocking"] is True
     assert q_entry["schema"] == "aw.question/v2"
 
-    # 2. Interactive option "1" converts 1-based user input to 0-based choice=0 with clean option label
+    # 1b. Human non-TTY list mode prints Run context and shared question box with no [g-
+    proc_list = _run_cli(repo, ["runs", "answer", run_id])
+    assert proc_list.returncode == 0, proc_list.stdout + proc_list.stderr
+    assert f"Run: {run_id}" in proc_list.stdout
+    assert "Question 1 of 1: Set: runneroq ID: ans020 QID:" in proc_list.stdout
+    assert f"QID: {qid}" in proc_list.stdout
+    assert "[g-" not in proc_list.stdout
+    assert "Option 1: PostgreSQL" in proc_list.stdout
+    assert (
+        "Choose Option 1: PostgreSQL. Supports concurrent writers." in proc_list.stdout
+    )
+
+    # 2. Interactive option "1" prints box + hint + Answer: and records choice=0 with clean option label
     proc_int = _run_cli(
         repo,
         ["runs", "answer", run_id, "--interactive"],
         input_str="1\n",
     )
     assert proc_int.returncode == 0, proc_int.stdout + proc_int.stderr
+    assert "Question 1 of 1" in proc_int.stdout
+    assert f"QID: {qid}" in proc_int.stdout
+    assert "[g-" not in proc_int.stdout
+    assert "--- Question Group:" not in proc_int.stdout
+    assert (
+        "Enter an option number, type your own decision, or ask for clarification.\nAnswer: "
+        in proc_int.stdout
+    )
     ans_data = json.loads((run_dir / "answers" / f"{qid}.json").read_text("utf-8"))
     assert ans_data["choice"] == 0
     assert ans_data["answer"] == "PostgreSQL"

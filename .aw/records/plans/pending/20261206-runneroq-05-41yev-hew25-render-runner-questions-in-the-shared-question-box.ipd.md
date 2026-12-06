@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: The renderer
 
-- [ ] E-01 Create `agent_workflows/question_render.py` with `render_question_box(question, *, position, total, stream=None, width=None, affects=None) -> str`, which draws the layout of `95cah-bic45` R-05 for one `aw.question/v2` dict.
+- [x] E-01 Create `agent_workflows/question_render.py` with `render_question_box(question, *, position, total, stream=None, width=None, affects=None) -> str`, which draws the layout of `95cah-bic45` R-05 for one `aw.question/v2` dict.
   - Depends on: none
   - Expected outcome:
     - The module starts with `from __future__ import annotations` (for Python 3.9+ compatibility per `pyproject.toml`). It reads `set_id` (displaying `none` when empty or `None`), `artifact_id` (falling back to `artifact_id6`), and `qid` (falling back to `question_id`).
@@ -27,19 +27,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - When the full header text exceeds `box_width - 6` columns, the top border keeps only `Question <N> of <M>` and the `Set: ... ID: ... QID: ...` metadata goes on a wrapped continuation line at the top of the box body.
     - `affects` accepts `Sequence[str] | None` (pre-formatted item labels such as `"<set-id>/<id> (<title>)"`); when it has more than one non-empty entry, it adds a wrapped `Affects <K> items: <entry1>, <entry2>, ...` row at the top of the body (after any header-overflow line and before `Subject and purpose:`), sanitizing each entry through `strip_ansi` and `strip_disallowed_control_chars`.
     - The renderer never prints a `g-<fingerprint>` group ID.
-  - Execution state: pending
-- [ ] E-02 Add styling, encoding fallback, answer hint, and timeout notice helpers to `agent_workflows/question_render.py` (`95cah-bic45` R-05).
+  - Execution state: performed
+- [x] E-02 Add styling, encoding fallback, answer hint, and timeout notice helpers to `agent_workflows/question_render.py` (`95cah-bic45` R-05).
   - Depends on: E-01
   - Expected outcome:
     - Color and bold emphasis route through `agent_workflows/term.py::should_color` and `agent_workflows/term.py::Term` (`Term(target_stream, color=term.should_color(target_stream)).colorize(..., "bold")`, defaulting `target_stream` to `sys.stdout`). When enabled, `Subject and purpose:` and each `Option <k>:` prefix are bold (applied without disturbing `visible_width` row padding); borders and labels carry the structure without styling. When `term.should_color(target_stream)` is false, the output contains no American National Standards Institute (ANSI) escape sequence.
     - When `agent_workflows/term.py::should_unicode(target_stream)` is false (including `AW_ASCII_ONLY=1` / `FORCE_ASCII=1`) or `target_stream.encoding` cannot encode `╭─╮│├┤╰╯` (checked via `"╭─╮│├┤╰╯".encode(enc)`, catching `(UnicodeEncodeError, LookupError)`), borders fall back to American Standard Code for Information Interchange (ASCII): corners and divider ends `+`, horizontal `-`, vertical `|`.
     - `render_answer_hint(*, allow_free_text: bool = True, timeout: float | None = None, has_options: bool = True) -> str` returns the line printed above `Answer: `: when `has_options` is true and `allow_free_text` is true, `"Enter an option number, type your own decision, or ask for clarification."`; when `has_options` is true and `allow_free_text` is false, `"Enter an option number."`; when `has_options` is false, `"Type your decision or ask for clarification."`; appending `" This prompt times out after <N>s."` (with `<N> = int(round(timeout))`) whenever `timeout is not None and timeout > 0`.
     - `render_timeout_notice(seconds: float, *, run_id: str | None = None) -> str` returns `"Question prompt timed out after <N>s; the question stays parked. Answer it later with: aw runs answer <run-id>."` when `run_id` is non-empty, and `"Question prompt timed out after <N>s; the question stays parked. Answer it later with: aw runs answer."` when `run_id` is `None` or empty (for preflight prompts where no run directory exists yet).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Wire the display paths
 
-- [ ] E-03 Replace `agent_workflows/question_inbox.py::format_question_group_for_terminal` callers and opaque `[g-...]` headers with the box renderer in `agent_workflows/runner_shared.py::prompt_for_free_text`, `agent_workflows/runner_shared.py::drain_parked_questions`, the preflight loop in `agent_workflows/runner_shared.py`, and `agent_workflows/run_cli.py` (`aw runs answer` interactive and human list modes) (`95cah-bic45` R-05).
+- [x] E-03 Replace `agent_workflows/question_inbox.py::format_question_group_for_terminal` callers and opaque `[g-...]` headers with the box renderer in `agent_workflows/runner_shared.py::prompt_for_free_text`, `agent_workflows/runner_shared.py::drain_parked_questions`, the preflight loop in `agent_workflows/runner_shared.py`, and `agent_workflows/run_cli.py` (`aw runs answer` interactive and human list modes) (`95cah-bic45` R-05).
   - Depends on: E-02
   - Expected outcome:
     - Add one shared helper (for example `agent_workflows/question_inbox.py::resolve_group_artifact_context`) that extracts `(set_id, artifact_id, title, artifact_type, rel_path)` for each `QuestionGroupMember` from the member's raw record, `state["queue"]`, and `.aw/records/meta/<id>.jsonl` (via `agent_workflows/artifact_meta.py` when present, falling back to `# ` heading / filename suffix when no metadata log exists, and never raising on missing files), and formats `affects` strings `"<set-id or none>/<id> (<title>)"` (omitting `(<title>)` if unknown) for multi-member groups.
@@ -50,15 +50,15 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - In `agent_workflows/run_cli.py` (`aw runs answer`), interactive mode removes the `--- Question Group: g-... ---` header, prints `render_question_box(..., stream=sys.stdout)` and `render_answer_hint(..., timeout=None)` via `agent_workflows/run_cli.py::_print_human`, and prompts with `"Answer: "` (or `"Replacement answer (Enter to skip): "` when replacing an existing answer); human non-TTY / `--list` mode also prints `Run: <run-id>` context and renders each group via `render_question_box(..., stream=sys.stdout)` instead of `[g-...]` flat text.
     - `agent_workflows/question_inbox.py::format_question_group_for_terminal` stays as a thin wrapper calling `render_question_box` with `position=1, total=1`, so any remaining caller gets the box.
     - A 1-based option number typed by the human is still passed to `agent_workflows/question_inbox.py::write_answer` as a 0-based `choice`.
-  - Execution state: pending
-- [ ] E-04 Render `aw.question/v2` sections in `agent_workflows/question_inbox.py::write_answers_file` while preserving `ingest_answers_file` compatibility and answer-injection safety (`95cah-bic45` R-05, offline `<run_dir>/answers.md`).
+  - Execution state: performed
+- [x] E-04 Render `aw.question/v2` sections in `agent_workflows/question_inbox.py::write_answers_file` while preserving `ingest_answers_file` compatibility and answer-injection safety (`95cah-bic45` R-05, offline `<run_dir>/answers.md`).
   - Depends on: E-03
   - Expected outcome:
     - Each group keeps its leading `<!-- aw:group <group_id> -->` HTML routing comment unchanged, replaces the visible `### Group g-...` heading with a human-readable heading (`### Question <N> of <M>: Set: <set-id or none> ID: <artifact-id> QID: <qid>`), lists artifact context resolved via E-03's shared helper (Set, ID, title, type, repo-relative path for each affected artifact), and then renders labeled sections in order: `Subject and purpose`, `Evidence` (or `evidence_none_reason`), `Options` (numbered from 1 with descriptions; omitted for `free_text`), `Recommendation (<strength>)` (matching E-01's non-doubled `"Choose"` and `null` rules), and `Uncertainty` only when non-empty after stripping, followed by guidance that the answer may be an option number, free text, or a clarification request, and the trailing `Answer: ` line.
     - Every worker-authored text line across all v2 sections (`subject_and_purpose`, `evidence[]`, `evidence_none_reason`, `options[].label`/`.description`, `recommendation.reason`/`recommendation_absence_reason`, `uncertainty`) is sanitized with `_clean_worker_text_for_answers_file` and quoted with a `> ` prefix (so every line of `Subject and purpose` begins with `> ` as `tests/test_question_drain.py::test_answers_file_injection_prevention` expects, `found_quoted` in `agent_workflows/question_inbox.py::ingest_answers_file` is guaranteed true before the trailing `Answer: ` line, and no worker-authored field can forge an unquoted `Answer:` line or `<!-- aw:group ... -->` marker).
     - `agent_workflows/question_inbox.py::ingest_answers_file` reads edited `answers.md` files unchanged and records zero answers on an unmodified file even when worker text embeds `Answer:` lines.
-  - Execution state: pending
-- [ ] E-05 Add behavioral tests in `tests/test_question_render.py` and extend and update `tests/test_question_drain.py`, `tests/test_question_inbox.py`, `tests/test_runs_answer.py`, and `tests/test_question_preflight.py` (`95cah-bic45` R-05).
+  - Execution state: performed
+- [x] E-05 Add behavioral tests in `tests/test_question_render.py` and extend and update `tests/test_question_drain.py`, `tests/test_question_inbox.py`, `tests/test_runs_answer.py`, and `tests/test_question_preflight.py` (`95cah-bic45` R-05).
   - Depends on: E-04
   - Expected outcome:
     - Renderer tests in `tests/test_question_render.py` call `render_question_box`, `render_answer_hint`, and `render_timeout_notice` directly with fake streams and environment patches (using table-driven accumulate tests with `case` and `why` columns for data-driven matrices per `GUIDING_PRINCIPLES.md` P16) and assert exact output for: a full `choice` question; a `free_text` question (no `Options` section); `recommendation.option` as both 1-based `int` and exact `str` label; `recommendation: null`; absent and whitespace-only `uncertainty` (no divider); empty `evidence` with `evidence_none_reason`; a grouped question with three members (`Affects 3 items:`); a 72-column width with a long run-scoped `QID` (header overflow, borders aligned); width clamping below 72 and above 120; embedded `\n` and `\t` in body and header text; ANSI-injected and control-character text (stripped); wide Unicode / CJK text and overlong single words (aligned by `term.visible_width`); `NO_COLOR=1`, `FORCE_COLOR=1`, `TERM=dumb`, and a TTY stream (bold present only when `should_color` is true); ASCII-only stream encoding plus `AW_ASCII_ONLY=1` (ASCII borders); `"Choose"` not doubled; `render_answer_hint` across choice/free-text/`allow_free_text=False`/timeout modes; and `render_timeout_notice` with and without `run_id`.
@@ -66,7 +66,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - Drain (`tests/test_question_drain.py`), `aw runs answer` (`tests/test_runs_answer.py`), and preflight (`tests/test_question_preflight.py`) tests assert that the printed prompts (and `aw runs answer` human list output) contain the box header (`Question 1 of`, `QID:`) and the hint, never contain `[g-`, print the timeout notice exactly once on expiry (for both real drain and preflight timeouts, and not on EOF/poll-wake), and record option 1 as `choice: 0`. Pre-existing flat-format assertions in `tests/test_question_preflight.py` (`Asked by: art010 OQ-01`, `endswith("Answer:")`) and `tests/test_question_drain.py` (`Recommendation (strong):`, `Uncertainty:`, `Evidence:`) are updated to match the box layout and timeout notice.
     - `answers.md` tests in `tests/test_question_inbox.py` and `tests/test_question_drain.py` cover a v2 round-trip (writing labeled v2 sections and artifact context, filling `Answer:` lines, and asserting `ingest_answers_file` records them) plus injection prevention (worker-authored `Answer:` lines inside `subject_and_purpose`, `options[].description`, and `recommendation.reason` remain quoted and produce 0 ingested answers on an unmodified file).
     - No test reads production source text or pins docstrings (`GUIDING_PRINCIPLES.md` P16).
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -149,26 +149,113 @@ N/A. This child implements spec `95cah-bic45` R-05 as written. User documentatio
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Covers `95cah-bic45` AC-04 (layout). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_question_render.py` output showing passing tests for the full `choice` layout, `free_text` (no `Options` divider), `recommendation.option` as both 1-based `int` and exact `str` label (plus `"Choose"` not doubled), `recommendation: null`, empty `evidence` with `evidence_none_reason`, omitted uncertainty (absent and whitespace-only), `Affects 3 items:`, 72-column header overflow with a long `QID`, width clamping (`< 72` and `> 120`), embedded `\n` and `\t`, ANSI-injected and control-character text, overlong words, and CJK text, each asserting equal `term.visible_width` on every row and zero raw `\t`. Paste one rendered box from a test (printed with `-s`) so a reviewer can see the layout.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    Ran `python3 -m pytest -o addopts="" -q -s tests/test_question_render.py` (exit 0):
+    ```text
+    ╭─ Question 3 of 4: Set: runneroq ID: 41yev-hew25 QID: OQ-01 ──────────────────────────────────────╮
+    │ Subject and purpose: This plan updates runner question prompts. Choose the cache backend for     │
+    │ storing session state across restarts.                                                           │
+    ├─ Evidence ───────────────────────────────────────────────────────────────────────────────────────┤
+    │ - agent_workflows/cache.py currently keeps session state in memory only.                         │
+    │ - Benchmarks measured 12 ms median read latency on local SQLite.                                 │
+    ├─ Options ────────────────────────────────────────────────────────────────────────────────────────┤
+    │ Option 1: SQLite file cache                                                                      │
+    │     Persists across restarts with zero external services.                                        │
+    │ Option 2: In-memory dictionary                                                                   │
+    │     Fastest access, but state resets on every restart.                                           │
+    ├─ Recommendation (strong) ────────────────────────────────────────────────────────────────────────┤
+    │ Choose Option 1: SQLite file cache. Persists state without adding an external daemon.            │
+    ├─ Uncertainty ────────────────────────────────────────────────────────────────────────────────────┤
+    │ Concurrent write contention above 16 lanes is unmeasured.                                        │
+    ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+    6 passed in 0.21s
+    ```
+    Passing tests in `tests/test_question_render.py`: `test_full_choice_question_layout_and_section_order`, `test_render_question_box_layout_matrix` (14 accumulate rows covering `free_text`, `recommendation.option` as `int` and `str`, non-doubled `"Choose"`, `recommendation: null`, empty `evidence` with `evidence_none_reason`, whitespace-only `uncertainty`, standalone `set_id`, `Affects 3 items:`, 72-col header overflow, width clamping `< 72` and `> 120`, embedded `\n`/`\t`, ANSI/control-char stripping, CJK and overlong words with per-row `term.visible_width` and zero-tab assertions), and `test_render_question_box_default_terminal_width_fallback`.
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Covers `95cah-bic45` AC-04 (color and encoding). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_question_render.py` output showing passing tests that bold escapes appear only when `term.should_color` is true (TTY stream, and `FORCE_COLOR=1`), that no ANSI escape appears under `NO_COLOR=1`, `TERM=dumb`, and a non-TTY stream, that both an ASCII-only stream encoding and `AW_ASCII_ONLY=1` produce `+`, `-`, and `|` borders, that `render_answer_hint` returns the exact texts across `choice` (`allow_free_text=True`/`False`), `free_text` (`has_options=False`), and `timeout` modes, and that `render_timeout_notice` returns the exact texts both with a `run_id` and with `run_id=None`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    Ran `python3 -m pytest -o addopts="" -q -s tests/test_question_render.py` (exit 0; `6 passed in 0.21s`). Passing tests covering E-02: `test_render_question_box_color_and_encoding_matrix` (8 accumulate rows covering UTF-8 TTY with `xterm-256color`, non-TTY with `FORCE_COLOR=1`, `NO_COLOR=1`, `TERM=dumb`, plain non-TTY, `ascii` stream encoding, `latin-1` stream encoding `str.encode` fallback, and `AW_ASCII_ONLY=1`), `test_render_answer_hint_matrix` (6 accumulate rows covering `choice` with `allow_free_text=True`/`False`, `free_text`, and `timeout` modes), and `test_render_timeout_notice_matrix` (3 accumulate rows covering non-empty `run_id`, `run_id=None`, and empty `run_id`).
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Covers `95cah-bic45` AC-04 (runner drain, preflight, and `aw runs answer` paths). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_question_drain.py tests/test_question_preflight.py tests/test_runs_answer.py` output showing passing tests that the drain prompt, a preflight group prompt, and the `aw runs answer` interactive and human-list outputs each contain `Question 1 of` and `QID:`, never contain `[g-`, end interactive prompts with the hint and `Answer: `, print the timeout notice exactly once on expiry (for drain and preflight, and not on EOF or poll-wake), and record option 1 as `choice: 0`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    Ran `python3 -m pytest -o addopts="" -q tests/test_question_drain.py tests/test_question_preflight.py tests/test_runs_answer.py` (exit 0):
+    ```text
+    ...................................................                      [100%]
+    51 passed in 23.35s
+    ```
+    Passing tests covering E-03: `tests/test_question_drain.py::test_interactive_drain_waits_indefinitely_by_default_and_wakes_on_out_of_band_answer`, `tests/test_question_drain.py::test_drain_real_prompt_box_choice_and_single_timeout_notice`, `tests/test_question_preflight.py::test_preflight_prompt_shows_the_whole_question`, `tests/test_question_preflight.py::test_prompt_for_free_text_timeout_notice_branches_and_non_timeout_silence`, `tests/test_runs_answer.py::test_runs_answer_interactive_and_ansi_stripped`, and `tests/test_runs_answer.py::test_runs_answer_v2_json_payload_and_choice_recording`.
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Covers `95cah-bic45` AC-04 (`answers.md`). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_question_inbox.py tests/test_question_drain.py` output showing passing tests for: (1) a v2 round-trip where `write_answers_file` writes the `<!-- aw:group ... -->` marker, human-readable `### Question` heading (no `### Group g-`), artifact context (Set, ID, title, type, relative path), `> `-quoted v2 sections, and `Answer: ` line, and `ingest_answers_file` records the filled answers unchanged; and (2) injection prevention (`test_answers_file_injection_prevention` plus worker-authored `Answer:` lines inside v2 `subject_and_purpose`, `options[].description`, and `recommendation.reason` producing 0 ingested answers on an unmodified file). Paste the generated `answers.md` text for one group.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    Ran `python3 -m pytest -o addopts="" -q tests/test_question_inbox.py tests/test_question_drain.py` (exit 0):
+    ```text
+    ......................................                                   [100%]
+    38 passed in 9.84s
+    ```
+    Passing tests covering E-04: `tests/test_question_inbox.py::test_answers_file_v2_round_trip_and_artifact_context`, `tests/test_question_drain.py::test_answers_file_injection_prevention`, `tests/test_question_drain.py::test_answers_file_ingestion`, and `tests/test_question_drain.py::test_answers_file_v2_injection_prevention_all_sections`.
+    Generated `answers.md` group section from `test_answers_file_v2_round_trip_and_artifact_context`:
+    ```markdown
+    <!-- aw:group g-78d73c03990b56e9 -->
+    ### Question 1 of 1: Set: runneroq ID: ansv21 QID: 01-ansv21-a1-q-storage
+
+    - Artifacts affected:
+      - Set: runneroq | ID: ansv21 | Title: Meta Title One | Type: ipd | Path: .aw/records/plans/pending/20261017-runneroq-01-ansv21-plan.ipd.md
+      - Set: runneroq | ID: ansv22 | Title: Test Plan ansv22 | Type: ipd | Path: .aw/records/plans/pending/20261017-runneroq-02-ansv22-plan.ipd.md
+    - Unblocks: 2 item(s)
+
+    #### Subject and purpose
+
+    > This plan updates run state storage. Choose the persistence format.
+
+    #### Evidence
+
+    > - state.json is currently rewritten on every queue step.
+    > - SQLite cache rebuild takes 180 ms on this repo.
+
+    #### Options
+
+    > 1. JSON file
+    >    Human-readable and simple to diff.
+    > 2. SQLite table
+    >    Atomic updates across concurrent readers.
+
+    #### Recommendation (strong)
+
+    > Choose Option 2: SQLite table. Eliminates whole-file rewrite contention.
+
+    #### Uncertainty
+
+    > Lock behavior over NFS has not been measured.
+
+    Enter an option number, type your own decision, or ask for clarification.
+
+    Answer:
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Covers `95cah-bic45` AC-04 (whole child). Paste the actual output of the Required tests pytest command with its `N passed` line, naming the passing tests for the renderer (E-01, E-02), the terminal paths and updated pre-existing assertions (E-03), and `answers.md` (E-04). Paste `python3 -m mypy agent_workflows/question_render.py agent_workflows/question_inbox.py agent_workflows/runner_shared.py agent_workflows/run_cli.py` exiting 0 and the core-tier `python3 -m pytest` summary line.
   - Observed evidence:
-  - Result: pending
+    1. Required tests: `python3 -m pytest -o addopts="" -q tests/test_question_render.py tests/test_question_drain.py tests/test_question_inbox.py tests/test_runs_answer.py tests/test_question_preflight.py` (exit 0):
+       ```text
+       ........................................................................ [ 97%]
+       ..                                                                       [100%]
+       74 passed in 26.05s
+       ```
+       Named passing tests: renderer (`test_full_choice_question_layout_and_section_order`, `test_render_question_box_layout_matrix`, `test_render_question_box_default_terminal_width_fallback`, `test_render_question_box_color_and_encoding_matrix`, `test_render_answer_hint_matrix`, `test_render_timeout_notice_matrix`), terminal paths and updated pre-existing assertions (`test_interactive_drain_waits_indefinitely_by_default_and_wakes_on_out_of_band_answer`, `test_drain_real_prompt_box_choice_and_single_timeout_notice`, `test_preflight_prompt_shows_the_whole_question`, `test_prompt_for_free_text_timeout_notice_branches_and_non_timeout_silence`, `test_runs_answer_interactive_and_ansi_stripped`, `test_runs_answer_v2_json_payload_and_choice_recording`), and `answers.md` (`test_answers_file_v2_round_trip_and_artifact_context`, `test_answers_file_injection_prevention`, `test_answers_file_ingestion`, `test_answers_file_v2_injection_prevention_all_sections`).
+    2. Type check: `python3 -m mypy agent_workflows/question_render.py agent_workflows/question_inbox.py agent_workflows/runner_shared.py agent_workflows/run_cli.py` (exit 0):
+       ```text
+       Success: no issues found in 4 source files
+       ```
+    3. Core-tier full suite: `aw suite` (exit 0):
+       ```text
+       3845 passed, 1 skipped, 11 warnings in 78.48s (0:01:18)
+       ```
+  - Result: pass
 
 ## Approval and execution gate
 

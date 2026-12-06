@@ -1665,3 +1665,170 @@ def test_group_questions_mixed_v1_v2_collapse_and_attributes(tmp_path: Path) -> 
         == "Editorial preference belongs to maintainer."
     )
     assert ft_grp.recommendation_strength == "none"
+
+
+def test_answers_file_v2_round_trip_and_artifact_context(tmp_path: Path) -> None:
+    """V-04 (R-05): write_answers_file renders v2 sections, artifact context, and > quoting; ingest_answers_file reads edited answers unchanged."""
+    repo = _create_test_repo(tmp_path)
+    p1 = _create_plan_file(repo, "ansv21", setid="runneroq", order=1)
+    p2 = _create_plan_file(repo, "ansv22", setid="runneroq", order=2)
+
+    # Create a real metadata log for ansv21 to verify artifact_meta title/type lookup;
+    # leave ansv22 without a meta log to verify Markdown heading fallback.
+    meta_dir = repo / ".aw" / "records" / "meta"
+    meta_dir.mkdir(parents=True, exist_ok=True)
+    meta_event = {
+        "actor": {"tool": "test"},
+        "append": 1,
+        "at": "2026-12-06T12:00:00+00:00",
+        "fields": {
+            "id": "ansv21",
+            "order": 1,
+            "plan_role": "child",
+            "priority": "medium",
+            "set": "runneroq",
+            "short_description": "Meta-backed plan.",
+            "status": "approved",
+            "title": "Meta Title One",
+            "type": "ipd",
+            "work_kind": "feature",
+        },
+        "message": "created.",
+        "op": "create",
+        "path": f"plans/pending/{p1.name}",
+        "seq": 1,
+        "v": 1,
+    }
+    (meta_dir / "ansv21.jsonl").write_text(
+        json.dumps(meta_event) + "\n", encoding="utf-8"
+    )
+
+    run_id = "run-v2-answers-rt"
+    run_dir = repo / ".aw" / "records" / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    shared_q = {
+        "schema": "aw.question/v2",
+        "qid": "q-storage",
+        "set_id": "runneroq",
+        "question_kind": "choice",
+        "subject_and_purpose": "This plan updates run state storage. Choose the persistence format.",
+        "evidence": [
+            "state.json is currently rewritten on every queue step.",
+            "SQLite cache rebuild takes 180 ms on this repo.",
+        ],
+        "options": [
+            {
+                "label": "JSON file",
+                "description": "Human-readable and simple to diff.",
+            },
+            {
+                "label": "SQLite table",
+                "description": "Atomic updates across concurrent readers.",
+            },
+        ],
+        "recommendation": {
+            "option": 2,
+            "reason": "Eliminates whole-file rewrite contention.",
+            "strength": "strong",
+        },
+        "uncertainty": "Lock behavior over NFS has not been measured.",
+        "blocking": True,
+        "allow_free_text": True,
+    }
+    item1 = {
+        "id6": "ansv21",
+        "setid": "runneroq",
+        "position": 1,
+        "action": "execute",
+        "status": "awaiting-human",
+        "configured_file": str(p1),
+        "repo": str(repo),
+        "run_id": run_id,
+        "question_ids": ["01-ansv21-a1-q-storage"],
+    }
+    item2 = {
+        "id6": "ansv22",
+        "setid": "runneroq",
+        "position": 2,
+        "action": "execute",
+        "status": "awaiting-human",
+        "configured_file": str(p2),
+        "repo": str(repo),
+        "run_id": run_id,
+        "question_ids": ["02-ansv22-a1-q-storage"],
+    }
+    question_inbox.write_question(
+        run_dir, item1, {**shared_q, "artifact_id": "ansv21"}, attempt=1, repo=repo
+    )
+    question_inbox.write_question(
+        run_dir, item2, {**shared_q, "artifact_id": "ansv22"}, attempt=1, repo=repo
+    )
+
+    state = {"repo": str(repo), "run_id": run_id, "queue": [item1, item2]}
+    answers_path = question_inbox.write_answers_file(
+        run_dir, state, resume_command=f"aw oc run resume {run_id} --repo {repo}"
+    )
+    content = answers_path.read_text(encoding="utf-8")
+    print("\n" + content)
+
+    # Check wrapper also renders the box cleanly
+    groups = question_inbox.group_open_questions(run_dir, state)
+    assert len(groups) == 1
+    box_out = question_inbox.format_question_group_for_terminal(groups[0])
+    assert "Question 1 of 1" in box_out
+    assert "QID: 01-ansv21-a1-q-storage" in box_out
+    assert "[g-" not in box_out
+
+    # Check answers.md structure
+    assert f"<!-- aw:group {groups[0].group_id} -->" in content
+    assert "### Group g-" not in content
+    assert (
+        "### Question 1 of 1: Set: runneroq ID: ansv21 QID: 01-ansv21-a1-q-storage"
+        in content
+    )
+    assert (
+        "Title: Meta Title One | Type: ipd | Path: .aw/records/plans/pending/"
+        in content
+    )
+    assert (
+        "Title: Test Plan ansv22 | Type: ipd | Path: .aw/records/plans/pending/"
+        in content
+    )
+    assert "#### Subject and purpose" in content
+    assert (
+        "> This plan updates run state storage. Choose the persistence format."
+        in content
+    )
+    assert "#### Evidence" in content
+    assert "> - state.json is currently rewritten on every queue step." in content
+    assert "#### Options" in content
+    assert "> 1. JSON file" in content
+    assert ">    Human-readable and simple to diff." in content
+    assert "#### Recommendation (strong)" in content
+    assert (
+        "> Choose Option 2: SQLite table. Eliminates whole-file rewrite contention."
+        in content
+    )
+    assert "#### Uncertainty" in content
+    assert "> Lock behavior over NFS has not been measured." in content
+    assert (
+        "Enter an option number, type your own decision, or ask for clarification."
+        in content
+    )
+
+    # Unmodified file ingests 0 answers
+    assert question_inbox.ingest_answers_file(run_dir, state) == 0
+
+    # Filling Answer: line ingests for both grouped members
+    edited = content.replace("Answer: \n", "Answer: SQLite table\n")
+    answers_path.write_text(edited, encoding="utf-8")
+    assert question_inbox.ingest_answers_file(run_dir, state) == 1
+
+    for qid in ("01-ansv21-a1-q-storage", "02-ansv22-a1-q-storage"):
+        ans_file = run_dir / "answers" / f"{qid}.json"
+        assert ans_file.is_file()
+        ans = json.loads(ans_file.read_text(encoding="utf-8"))
+        assert ans["answer"] == "SQLite table"
+        assert ans["channel"] == "answers-file"
+        assert ans["actor"] == "human"
