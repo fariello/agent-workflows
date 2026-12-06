@@ -1445,6 +1445,102 @@ def write_answer(
         )
 
 
+def refresh_question_artifact_hash(
+    run_dir: Path | str,
+    qid: str,
+    new_hash: str,
+    *,
+    reopen_if_stale: bool = False,
+    reason: str = "",
+) -> bool:
+    """Update a question's (and any recorded answer's) ``artifact_hash`` atomically.
+
+    Used when a benign non-substantive update (such as sibling ``- Carrier-Evidence:``
+    lines appended to a parked plan) changed the raw file hash without altering any
+    substantive plan text. When ``reopen_if_stale`` is True and the question was
+    marked ``stale``, restores ``status`` to ``open`` so the recorded answer can be
+    consumed on resume.
+    """
+    run_dir = Path(run_dir).resolve()
+    if not new_hash:
+        return False
+    try:
+        q_file = resolve_question_path(run_dir, qid)
+    except ValueError:
+        return False
+    if not q_file.is_file():
+        return False
+
+    answers_dir = run_dir / "answers"
+    answers_dir.mkdir(parents=True, exist_ok=True)
+    lock_file = answers_dir / f"{qid}.lock"
+
+    with FileLock(str(lock_file)):
+        try:
+            q_data = json.loads(q_file.read_text(encoding="utf-8"))
+        except Exception:
+            return False
+        if not isinstance(q_data, dict):
+            return False
+
+        old_hash = q_data.get("artifact_hash")
+        old_status = q_data.get("status")
+        q_data["artifact_hash"] = new_hash
+        if reopen_if_stale and old_status == QUESTION_STATUS_STALE:
+            q_data["status"] = QUESTION_STATUS_OPEN
+            q_data.pop("status_reason", None)
+
+        tmp_q = q_file.parent / f".tmp_{qid}_{os.getpid()}_{time.time_ns()}.json"
+        try:
+            with tmp_q.open("w", encoding="utf-8") as handle:
+                handle.write(json.dumps(q_data, indent=2) + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(str(tmp_q), str(q_file))
+        finally:
+            if tmp_q.exists():
+                tmp_q.unlink()
+
+        ans_file = answers_dir / f"{qid}.json"
+        if ans_file.is_file():
+            try:
+                ans_data = json.loads(ans_file.read_text(encoding="utf-8"))
+                if isinstance(ans_data, dict):
+                    ans_data["artifact_hash"] = new_hash
+                    tmp_a = (
+                        answers_dir
+                        / f".tmp_ans_{qid}_{os.getpid()}_{time.time_ns()}.json"
+                    )
+                    try:
+                        with tmp_a.open("w", encoding="utf-8") as handle:
+                            handle.write(json.dumps(ans_data, indent=2) + "\n")
+                            handle.flush()
+                            os.fsync(handle.fileno())
+                        os.replace(str(tmp_a), str(ans_file))
+                    finally:
+                        if tmp_a.exists():
+                            tmp_a.unlink()
+            except Exception:
+                pass
+
+        _append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": utc_now(),
+                "event": "question-hash-refreshed",
+                "question_id": qid,
+                "old_hash": old_hash,
+                "new_hash": new_hash,
+                "reopened": bool(
+                    reopen_if_stale and old_status == QUESTION_STATUS_STALE
+                ),
+                "reason": reason,
+            },
+        )
+        write_projection(run_dir)
+    return True
+
+
 def set_question_status(
     run_dir: Path | str,
     qid: str,
@@ -2326,6 +2422,39 @@ def write_answers_file(
         lines.append(hint)
         lines.append("")
         lines.append("Answer: ")
+        lines.append("")
+
+    stale_qs = [
+        q
+        for q in read_questions(run_dir)
+        if isinstance(q, Mapping) and q.get("status") == QUESTION_STATUS_STALE
+    ]
+    if stale_qs:
+        lines.append("## Stale questions (artifact modified since question parked)")
+        lines.append("")
+        lines.append(
+            "These questions were marked stale because the target artifact changed after "
+            "the question was raised; their answers were not applied automatically."
+        )
+        lines.append("")
+        for sq in stale_qs:
+            sq_id = (
+                _clean_single_line_for_answers_file(
+                    sq.get("question_id") or sq.get("qid")
+                )
+                or "unknown"
+            )
+            sq_art = (
+                _clean_single_line_for_answers_file(
+                    sq.get("artifact_id6") or sq.get("artifact_id")
+                )
+                or "unknown"
+            )
+            sq_reason = (
+                _clean_single_line_for_answers_file(sq.get("status_reason"))
+                or "artifact hash mismatch"
+            )
+            lines.append(f"- `{sq_id}` (artifact `{sq_art}`): {sq_reason}")
         lines.append("")
 
     target_file = run_dir / "answers.md"

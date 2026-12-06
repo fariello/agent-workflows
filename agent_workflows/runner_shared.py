@@ -30869,6 +30869,40 @@ def report_parked_drain_summary(run_dir: Path | str, state: Mapping[str, Any]) -
         msg = f"{len(parked)} item(s) parked awaiting answers; {len(waiting)} waiting on them ({target})"
         print(f"  • {msg}")
 
+        from agent_workflows import question_inbox as _qi
+
+        stale_ids: list[str] = []
+        for it in parked:
+            qids = list(it.get("question_ids") or [])
+            if not qids:
+                continue
+            has_open_gating = False
+            has_stale_gating = False
+            for qid in qids:
+                q_data = _qi.read_question(p_run_dir, str(qid)) or {}
+                is_gating = bool(
+                    q_data.get("blocking", q_data.get("gates_verdict", True))
+                )
+                if not is_gating:
+                    continue
+                q_st = q_data.get("status")
+                if q_st == _qi.QUESTION_STATUS_STALE:
+                    has_stale_gating = True
+                elif q_st in (None, _qi.QUESTION_STATUS_OPEN):
+                    has_open_gating = True
+            if has_stale_gating and not has_open_gating:
+                stale_ids.append(str(it.get("id6") or "unknown"))
+        if stale_ids:
+            run_id_disp = str(state.get("run_id") or p_run_dir.name)
+            print(
+                f"  ! {len(stale_ids)} parked item(s) have STALE answers "
+                f"(artifact modified since question parked): {', '.join(stale_ids)}"
+            )
+            print(
+                f"    Stale answers are not applied automatically; inspect "
+                f"'aw runs show {run_id_disp}' or '{target}'."
+            )
+
 
 def parked_question_count(state: dict[str, Any] | None) -> int:
     """Return the number of OPEN gating questions across queue items whose status is awaiting-human.
@@ -30964,6 +30998,68 @@ def ring_bell_on_first_park(
             },
         )
         return False
+
+
+_CARRIER_EVIDENCE_LINE_RE = re.compile(
+    rb"(?m)^[ \t]*-[ \t]+Carrier-Evidence:[^\n]*(?:\n|$)"
+)
+
+
+def _is_carrier_evidence_only_drift(
+    repo: Path, art_full: Path, expected_hash: str
+) -> bool:
+    """True when ``art_full`` changed since ``expected_hash`` ONLY by ``- Carrier-Evidence:`` lines.
+
+    When sibling child plans execute while a plan is parked ``awaiting-human``, the runner
+    automatically appends ``- Carrier-Evidence: <executed-plan>`` rows to the parked plan
+    on ``main``. That bookkeeping edit must not falsely invalidate the human's answer as
+    ``answer-stale``. Any other edit (or missing file) returns ``False``.
+    """
+    if (
+        not expected_hash
+        or not art_full.is_file()
+        or not art_full.name.endswith(".ipd.md")
+    ):
+        return False
+    try:
+        rel_posix = art_full.resolve().relative_to(repo.resolve()).as_posix()
+        cur_bytes = art_full.read_bytes()
+    except Exception:
+        return False
+
+    try:
+        log_proc = subprocess.run(
+            ["git", "log", "-n", "20", "--format=%H", "--", rel_posix],
+            cwd=str(repo),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except Exception:
+        return False
+    if log_proc.returncode != 0:
+        return False
+
+    cur_stripped = _CARRIER_EVIDENCE_LINE_RE.sub(b"", cur_bytes)
+    for sha in log_proc.stdout.splitlines():
+        sha = sha.strip()
+        if not sha:
+            continue
+        try:
+            show_proc = subprocess.run(
+                ["git", "show", f"{sha}:{rel_posix}"],
+                cwd=str(repo),
+                capture_output=True,
+                check=False,
+            )
+        except Exception:
+            continue
+        if show_proc.returncode != 0:
+            continue
+        blob = show_proc.stdout
+        if hashlib.sha256(blob).hexdigest() == expected_hash:
+            return _CARRIER_EVIDENCE_LINE_RE.sub(b"", blob) == cur_stripped
+    return False
 
 
 def _resolve_consume_answer_target(
@@ -31112,6 +31208,36 @@ def consume_answers(
             q_data = item_questions.get(qid) or {}
             is_stale = q_data.get("status") == question_inbox.QUESTION_STATUS_STALE
             ans = answers_by_qid.get(qid)
+            if ans is not None and is_stale:
+                # Recover automatically if a prior run marked the question stale solely
+                # because sibling `- Carrier-Evidence:` lines were appended on main.
+                _q_fmt_s, _rel_s, art_full_s = _resolve_consume_answer_target(
+                    repo, item, q_data
+                )
+                exp_s = str(
+                    ans.get("artifact_hash") or q_data.get("artifact_hash") or ""
+                )
+                if (
+                    art_full_s
+                    and art_full_s.is_file()
+                    and exp_s
+                    and _is_carrier_evidence_only_drift(repo, art_full_s, exp_s)
+                ):
+                    try:
+                        cur_hash_s = sha256_file(art_full_s)
+                    except Exception:
+                        cur_hash_s = None
+                    if cur_hash_s and question_inbox.refresh_question_artifact_hash(
+                        run_dir,
+                        qid,
+                        cur_hash_s,
+                        reopen_if_stale=True,
+                        reason="carrier-evidence-only-drift",
+                    ):
+                        q_data["status"] = question_inbox.QUESTION_STATUS_OPEN
+                        q_data["artifact_hash"] = cur_hash_s
+                        ans["artifact_hash"] = cur_hash_s
+                        is_stale = False
             if ans is not None and not is_stale:
                 has_any_answer = True
             else:
@@ -31143,6 +31269,36 @@ def consume_answers(
                     actual_hash = sha256_file(art_full)
                 except Exception:
                     actual_hash = None
+
+            if (
+                actual_hash is not None
+                and expected_hash
+                and actual_hash != expected_hash
+                and art_full
+                and _is_carrier_evidence_only_drift(repo, art_full, str(expected_hash))
+            ):
+                question_inbox.refresh_question_artifact_hash(
+                    run_dir,
+                    qid,
+                    actual_hash,
+                    reopen_if_stale=False,
+                    reason="carrier-evidence-only-drift",
+                )
+                ans["artifact_hash"] = actual_hash
+                q_data["artifact_hash"] = actual_hash
+                append_jsonl(
+                    run_dir / "events.jsonl",
+                    {
+                        "at": utc_now(),
+                        "event": "answer-hash-refreshed",
+                        "id6": item.get("id6"),
+                        "question_id": qid,
+                        "old_hash": expected_hash,
+                        "new_hash": actual_hash,
+                        "reason": "carrier-evidence-only-drift",
+                    },
+                )
+                expected_hash = actual_hash
 
             if actual_hash is None or actual_hash != expected_hash:
                 item_has_stale = True

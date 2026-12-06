@@ -26,9 +26,34 @@ class ConformanceInprocTests(unittest.TestCase):
 
     def test_parity_version(self) -> None:
         """Assert run_cli_inproc matches run_cli for --version."""
+        import subprocess
+
+        import agent_workflows
+
         argv = ["--version"]
-        res_sub = run_cli(argv)
-        res_inp = run_cli_inproc(argv)
+        # Clear any stale cached __version__ resolved at worker boot (which can lag if a
+        # concurrent runner advances main during a long test suite) and retry once if HEAD
+        # moves in the narrow window between the subprocess and in-process calls.
+        for attempt in range(2):
+            head_before = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            ).stdout.strip()
+            agent_workflows.__dict__.pop("__version__", None)
+            res_sub = run_cli(argv)
+            res_inp = run_cli_inproc(argv)
+            head_after = subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            ).stdout.strip()
+            if head_before == head_after or attempt == 1:
+                break
         self.assertEqual(res_inp.returncode, res_sub.returncode)
         self.assertEqual(res_inp.stdout, res_sub.stdout)
         self.assertEqual(res_inp.stderr, res_sub.stderr)

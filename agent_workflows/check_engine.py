@@ -469,7 +469,7 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # a weaker stated contract.
     #
     # I-07 IS THE RIGHT HOME AND THE FIT WAS VERIFIED, NOT ASSUMED: read at
-    # `.aw/records/specs/to-review/20260828-agentadhere0-01-32fex-teh78-agent-adherence-invariant-catalog.spec.md` Section 3 ("Invariant catalog"),
+    # `.aw/records/specs/implemented/20260828-agentadhere0-01-32fex-teh78-agent-adherence-invariant-catalog.spec.md` Section 3 ("Invariant catalog"),
     # I-07 is "Release-gate preservation", assurance class "Repository invariant", and its control
     # column already names `evaluate_blocking_close` plus `check.blocking-item-closed-without-gate`,
     # `check.from-backlog-gate-mismatch` and `check.orphaned-live-blocker`.
