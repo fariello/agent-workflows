@@ -25193,19 +25193,56 @@ def _oc_profile_list(args) -> int:
                 for st, prof_name in sorted(cfg.states.items()):
                     sys.stdout.write(f"  {st} -> {prof_name}\n")
         return 0
-    rows = [
-        [
-            entry["name"] + (" *" if entry["is_default"] else ""),
-            entry["runner"],
-            entry["model"],
-            entry["variant"] or "-",
-            entry["agent"] or "-",
+    if runner == "kiro":
+        rows = [
+            [
+                entry["name"] + (" *" if entry["is_default"] else ""),
+                entry["runner"],
+                entry["model"],
+                entry.get("effort") or "-",
+                entry["agent"] or "-",
+            ]
+            for entry in entries
         ]
-        for entry in entries
-    ]
-    sys.stdout.write(
-        term.format_table(["NAME", "RUNNER", "MODEL", "VARIANT", "AGENT"], rows) + "\n"
-    )
+        sys.stdout.write(
+            term.format_table(["NAME", "RUNNER", "MODEL", "EFFORT", "AGENT"], rows)
+            + "\n"
+        )
+    elif runner is None and any(
+        entry["runner"] == "kiro" or entry.get("effort") for entry in entries
+    ):
+        rows = [
+            [
+                entry["name"] + (" *" if entry["is_default"] else ""),
+                entry["runner"],
+                entry["model"],
+                entry["variant"] or "-",
+                entry.get("effort") or "-",
+                entry["agent"] or "-",
+            ]
+            for entry in entries
+        ]
+        sys.stdout.write(
+            term.format_table(
+                ["NAME", "RUNNER", "MODEL", "VARIANT", "EFFORT", "AGENT"], rows
+            )
+            + "\n"
+        )
+    else:
+        rows = [
+            [
+                entry["name"] + (" *" if entry["is_default"] else ""),
+                entry["runner"],
+                entry["model"],
+                entry["variant"] or "-",
+                entry["agent"] or "-",
+            ]
+            for entry in entries
+        ]
+        sys.stdout.write(
+            term.format_table(["NAME", "RUNNER", "MODEL", "VARIANT", "AGENT"], rows)
+            + "\n"
+        )
     if runner is None:
         footer_lines: List[str] = []
         for r, def_name in sorted(cfg.default_profiles.items()):
@@ -25517,12 +25554,14 @@ def _profile_validate_default(args) -> int:
 
     res_oc = rp.resolve(new_cfg, runner="oc")
     res_agy = rp.resolve(new_cfg, runner="agy")
+    res_kiro = rp.resolve(new_cfg, runner="kiro")
 
     data = {
         "validate_default": new_cfg.validate,
         "resolved": {
             "oc": res_oc.validate,
             "agy": res_agy.validate,
+            "kiro": res_kiro.validate,
         },
         "store": _oc_profile_store_display(path),
     }
@@ -25554,6 +25593,9 @@ def _profile_validate_default(args) -> int:
     )
     print(
         f"  Antigravity: {'on' if res_agy.validate else 'off'} ({res_agy.provenance['validate']})"
+    )
+    print(
+        f"  Kiro:        {'on' if res_kiro.validate else 'off'} ({res_kiro.provenance['validate']})"
     )
     return 0
 

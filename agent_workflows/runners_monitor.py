@@ -344,11 +344,16 @@ def classify_activity(
 
     if agent_procs:
         agent_name = agent_procs[0].name.lower()
+        agent_exe = (
+            os.path.basename(agent_procs[0].cmdline[0]).lower()
+            if agent_procs[0].cmdline
+            else agent_name
+        )
         if "agy" in agent_name or "antigravity" in agent_name:
             return "agent turn (antigravity/gemini LLM)"
         if "opencode" in agent_name:
             return "agent turn (opencode LLM)"
-        if "kiro" in agent_name:
+        if "kiro" in agent_name or "kiro" in agent_exe:
             return "agent turn (kiro LLM)"
         return f"agent turn ({agent_name})"
 

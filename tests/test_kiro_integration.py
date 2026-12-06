@@ -300,7 +300,7 @@ class KiroRunnerProfilesTests(unittest.TestCase):
                 self.assertEqual(show_payload["data"]["profile"]["effort"], "high")
                 self.assertTrue(show_payload["data"]["profile"]["is_default"])
 
-                # List profiles
+                # List profiles (JSON and human table exposing EFFORT)
                 buf_list = io.StringIO()
                 with contextlib.redirect_stdout(buf_list):
                     rc_list = cli.main(["kiro", "profile", "list", "--json"])
@@ -308,6 +308,13 @@ class KiroRunnerProfilesTests(unittest.TestCase):
                 list_payload = json.loads(buf_list.getvalue())
                 self.assertEqual(list_payload["data"]["count"], 1)
                 self.assertEqual(list_payload["data"]["profiles"][0]["effort"], "high")
+
+                buf_list_human = io.StringIO()
+                with contextlib.redirect_stdout(buf_list_human):
+                    rc_list_human = cli.main(["kiro", "profile", "list", "--no-color"])
+                self.assertEqual(rc_list_human, 0)
+                self.assertIn("EFFORT", buf_list_human.getvalue())
+                self.assertIn("high", buf_list_human.getvalue())
 
                 # Host-neutral aw profile add --host kiro --effort
                 buf_neu = io.StringIO()
@@ -330,6 +337,34 @@ class KiroRunnerProfilesTests(unittest.TestCase):
                 self.assertEqual(rc_neu, 0, buf_neu.getvalue())
                 self.assertEqual(
                     json.loads(buf_neu.getvalue())["data"]["profile"]["effort"], "low"
+                )
+
+                buf_all_human = io.StringIO()
+                with contextlib.redirect_stdout(buf_all_human):
+                    rc_all_human = cli.main(["profile", "list", "--no-color"])
+                self.assertEqual(rc_all_human, 0)
+                self.assertIn("EFFORT", buf_all_human.getvalue())
+                self.assertIn("low", buf_all_human.getvalue())
+
+                # validate-default reports resolved Kiro posture in JSON and human output
+                buf_vd_off = io.StringIO()
+                with contextlib.redirect_stdout(buf_vd_off):
+                    rc_vd_off = cli.main(
+                        ["kiro", "profile", "validate-default", "off", "--json"]
+                    )
+                self.assertEqual(rc_vd_off, 0)
+                vd_off_payload = json.loads(buf_vd_off.getvalue())
+                self.assertFalse(vd_off_payload["data"]["resolved"]["kiro"])
+
+                buf_vd_unset = io.StringIO()
+                with contextlib.redirect_stdout(buf_vd_unset):
+                    rc_vd_unset = cli.main(
+                        ["kiro", "profile", "validate-default", "unset"]
+                    )
+                self.assertEqual(rc_vd_unset, 0)
+                self.assertIn(
+                    f"Kiro:        on ({rp.PROVENANCE_SHIPPED})",
+                    buf_vd_unset.getvalue(),
                 )
 
                 # Remove default profile requires explicit --clear-default
@@ -528,6 +563,12 @@ class KiroDispatchCliAndCompletionTests(unittest.TestCase):
                     rc_plan = cli.main(["plan", "--host", "kiro", "kint01"])
                     self.assertEqual(rc_plan, 0)
                     self.assertEqual(seen[-1], ["kint01", "--action", "plan"])
+
+                    # default_runner=kiro routes unqualified `aw run ipd` to _dispatch_kiro
+                    rp.save(rp.set_default_runner(cfg, "kiro"))
+                    rc_ipd = cli.main(["run", "ipd", "kint01", "--prepare-only"])
+                    self.assertEqual(rc_ipd, 0)
+                    self.assertEqual(seen[-1], ["kint01", "--prepare-only"])
 
     def test_aw_kiro_cli_preparse_forwarding_all_subcommands(self) -> None:
         seen_main: list[list[str]] = []
@@ -729,6 +770,18 @@ class KiroObservabilityAttributionAndCapabilitiesTests(unittest.TestCase):
         )
         self.assertEqual(activity, "agent turn (kiro LLM)")
 
+        # Wrapper invocation where comm is python3 but executable basename is kiro-cli
+        kiro_wrapper = pwatch.Process(
+            pid=102,
+            ppid=100,
+            name="python3",
+            cmdline=["/usr/local/bin/kiro-cli", "chat", "--v3", "--no-interactive"],
+        )
+        wrapper_activity = runners_monitor.classify_activity(
+            100, {100, 102}, {100: runner_proc, 102: kiro_wrapper}, host="kiro"
+        )
+        self.assertEqual(wrapper_activity, "agent turn (kiro LLM)")
+
         with tempfile.TemporaryDirectory() as td:
             run_dir = Path(td)
             (run_dir / "state.json").write_text(
@@ -745,6 +798,21 @@ class KiroObservabilityAttributionAndCapabilitiesTests(unittest.TestCase):
                 runners_monitor.extract_journey_info(run_dir)
             )
             self.assertEqual(host, "kiro")
+
+            # Fallback to driver.id via runner_shared.host_labels_for_driver_id when host_capabilities absent
+            (run_dir / "state.json").write_text(
+                json.dumps(
+                    {
+                        "driver": {"id": "kiro_runipd"},
+                        "queue": ["kint01"],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            _step2, _setid2, _id6_2, _action2, _attempt2, host_fallback = (
+                runners_monitor.extract_journey_info(run_dir)
+            )
+            self.assertEqual(host_fallback, "kiro")
 
     def test_git_commit_helper_accepts_kiro_runner_trailer_and_keeps_allowlist_closed(
         self,
