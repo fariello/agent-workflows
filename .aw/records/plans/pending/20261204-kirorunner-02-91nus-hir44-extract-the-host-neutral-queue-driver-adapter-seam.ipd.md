@@ -1,6 +1,6 @@
 ---
 id: 91nus-hir44
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/91nus-hir44.jsonl; use `aw show 91nus-hir44`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Extract the host-neutral queue-driver adapter seam

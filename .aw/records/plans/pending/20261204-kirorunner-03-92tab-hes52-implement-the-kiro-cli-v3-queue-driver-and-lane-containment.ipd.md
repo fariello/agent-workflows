@@ -1,6 +1,6 @@
 ---
 id: 92tab-hes52
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/92tab-hes52.jsonl; use `aw show 92tab-hes52`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Implement the Kiro CLI V3 queue driver and lane containment

@@ -1,6 +1,6 @@
 ---
 id: 12vif-had28
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/12vif-had28.jsonl; use `aw show 12vif-had28`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deliver the Kiro CLI V3 runner

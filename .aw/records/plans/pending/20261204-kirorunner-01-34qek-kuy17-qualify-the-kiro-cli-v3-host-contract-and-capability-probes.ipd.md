@@ -1,6 +1,6 @@
 ---
 id: 34qek-kuy17
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/34qek-kuy17.jsonl; use `aw show 34qek-kuy17`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Qualify the Kiro CLI V3 host contract and capability probes
