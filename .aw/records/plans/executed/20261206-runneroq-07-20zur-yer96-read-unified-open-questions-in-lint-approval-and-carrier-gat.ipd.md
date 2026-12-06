@@ -1,6 +1,6 @@
 ---
 id: 20zur-yer96
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/20zur-yer96.jsonl; use `aw show 20zur-yer96`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Read unified open questions in lint, approval, and carrier gates
