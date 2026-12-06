@@ -63,6 +63,14 @@ def resolve_agy_default_model(
         model = data.get("model")
         if isinstance(model, str) and model.strip():
             return model.strip(), "settings.json"
+        if isinstance(model, dict):
+            for nested_key in ("name", "id", "default"):
+                nested_val = model.get(nested_key)
+                if isinstance(nested_val, str) and nested_val.strip():
+                    return nested_val.strip(), "settings.json"
+        default_model = data.get("defaultModel")
+        if isinstance(default_model, str) and default_model.strip():
+            return default_model.strip(), "settings.json"
 
     return None, "host-default"
 

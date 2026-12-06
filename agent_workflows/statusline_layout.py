@@ -1050,7 +1050,7 @@ def render_option2_statusline_lines(
     run_w = _T.visible_width(run_p)
     side_avail = max(0, inner_w - (run_w + 2 if run_w else 0))
 
-    if model:
+    if model or (runner and str(runner).strip()):
         full_id_c, full_id_p = make_badge(
             runner=runner,
             model=model,
@@ -1060,10 +1060,13 @@ def render_option2_statusline_lines(
             color=color_enabled,
             depth=tier,
         )
-        full_id_p = f"{c_h}{full_id_p}"
-        full_id_c = (
-            f"{bdr_color}{c_h}{full_id_c}{bdr_color}" if color_enabled else full_id_p
-        )
+        if full_id_p:
+            full_id_p = f"{c_h}{full_id_p}"
+            full_id_c = (
+                f"{bdr_color}{c_h}{full_id_c}{bdr_color}"
+                if color_enabled
+                else full_id_p
+            )
     else:
         full_id_c, full_id_p = "", ""
 

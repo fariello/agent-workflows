@@ -59191,7 +59191,7 @@ def run_queue_core(
         tracker=tracker,
         pal=pal,
         runner=binding.runner_label,
-        model=run_options.get("model"),
+        model=launch_model_for_role(run_options, role="execute")[0] or None,
         variant=run_options.get("variant"),
     )
     with contextlib.suppress(Exception):

@@ -84,6 +84,25 @@ class AgyModelsTests(unittest.TestCase):
             self.assertIsNone(model)
             self.assertEqual(source, "host-default")
 
+    def test_resolve_agy_default_model_nested_dict_and_default_model_key(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            home = Path(tmpdir)
+            settings_file = home / ".gemini" / "antigravity-cli" / "settings.json"
+            settings_file.parent.mkdir(parents=True, exist_ok=True)
+            settings_file.write_text(
+                '{"model": {"name": "gemini-4-neon-high"}}', encoding="utf-8"
+            )
+            model, source = agy_models.resolve_agy_default_model(env={}, home=home)
+            self.assertEqual(model, "gemini-4-neon-high")
+            self.assertEqual(source, "settings.json")
+
+            settings_file.write_text(
+                '{"defaultModel": "claude-opus-5-5-medium"}', encoding="utf-8"
+            )
+            model2, source2 = agy_models.resolve_agy_default_model(env={}, home=home)
+            self.assertEqual(model2, "claude-opus-5-5-medium")
+            self.assertEqual(source2, "settings.json")
+
 
 class AgyRunIpdModelFlagTests(unittest.TestCase):
     def test_model_flag_omitted_when_not_explicitly_passed(self):

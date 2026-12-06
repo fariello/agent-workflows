@@ -1999,6 +1999,35 @@ def resolve(
     )
 
 
+def state_profile_for_action(
+    cfg: ProfileConfig,
+    runner: str,
+    action: Optional[str],
+) -> Optional[str]:
+    """Return the configured per-state profile for ``action`` if it runs on ``runner``.
+
+    Maps runner action names (``plan``/``graduate``, ``review``, ``execute``, ``validate``)
+    onto ``cfg.states`` so direct host invocations such as ``aw agy run --action plan``
+    honor a matching same-host state binding identically to ``aw plan --host agy``.
+    Returns ``None`` when ``action`` is absent/unmapped, has no state binding, or points
+    at a profile owned by a different runner.
+    """
+    if not action or not cfg.states:
+        return None
+    raw = str(action).strip().lower()
+    canonical_state = STATE_ALIASES.get(raw, raw)
+    if canonical_state not in STATE_NAMES:
+        return None
+    prof_name = cfg.states.get(canonical_state)
+    if not prof_name:
+        return None
+    target_runner = canonical_runner(runner)
+    prof = cfg.profiles.get(prof_name)
+    if prof is not None and prof.runner == target_runner:
+        return prof_name
+    return None
+
+
 def resolve_for_state(
     cfg: ProfileConfig,
     state: str,

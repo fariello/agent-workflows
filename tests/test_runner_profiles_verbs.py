@@ -1209,5 +1209,172 @@ class TestProfileAddRemoveDirectAndDryRunUX(_IsolatedStoreTestCase):
         self.assertNotIn("compat", rp.load(self.store_path).profiles)
 
 
+class TestActionStateProfileAndLiveStatuslineModel(_IsolatedStoreTestCase):
+    """Direct host `--action plan` honors matching state profile and agy init updates live Statusline."""
+
+    def test_state_profile_for_action_and_direct_agy_plan_resolution(self) -> None:
+        from agent_workflows import agy_models
+        from agent_workflows.runners import agy as agy_runner
+        from tests.record_builder import RecordBuilder
+        from tests.repo_template import copy_template_repo
+
+        cfg = self._seed_two_host_profiles()
+        cfg = rp.set_state_profile(cfg, "graduate", "agy-alt")
+        rp.save(cfg, self.store_path)
+
+        # Helper maps 'plan' -> 'graduate' only for matching runner
+        self.assertEqual(rp.state_profile_for_action(cfg, "agy", "plan"), "agy-alt")
+        self.assertIsNone(rp.state_profile_for_action(cfg, "oc", "plan"))
+        self.assertIsNone(rp.state_profile_for_action(cfg, "agy", None))
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = copy_template_repo(Path(td) / "repo")
+            RecordBuilder(repo).backlog(
+                id6="bkl001",
+                set_name="pubrun",
+                slug="demo-backlog",
+                status="open",
+                title="Backlog: Demo backlog item",
+            )
+            with mock.patch.object(
+                agy_models,
+                "resolve_agy_default_model",
+                return_value=(None, "host-default"),
+            ):
+                out_buf = io.StringIO()
+                err_buf = io.StringIO()
+                with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                    rc = agy_runner.main(
+                        [
+                            "--repo",
+                            str(repo),
+                            "--action",
+                            "plan",
+                            "--prepare-only",
+                            "bkl001",
+                        ]
+                    )
+            self.assertEqual(
+                rc, 0, f"stdout={out_buf.getvalue()} stderr={err_buf.getvalue()}"
+            )
+            runs_dir = repo / ".aw" / "records" / "runs"
+            run_dirs = sorted(
+                p
+                for p in runs_dir.iterdir()
+                if p.is_dir() and p.name.startswith("run-")
+            )
+            self.assertEqual(len(run_dirs), 1)
+            st = json.loads((run_dirs[0] / "state.json").read_text(encoding="utf-8"))
+            self.assertEqual(st["options"]["model"], _AGY_GEM)
+            self.assertEqual(st["options"]["explicit_model"], _AGY_GEM)
+
+            # Rebind graduate state to an oc profile: direct `aw agy run --action plan` ignores it
+            cfg2 = rp.set_state_profile(cfg, "graduate", "oc-rev")
+            rp.save(cfg2, self.store_path)
+            with mock.patch.object(
+                agy_models,
+                "resolve_agy_default_model",
+                return_value=(None, "host-default"),
+            ):
+                out_buf2 = io.StringIO()
+                err_buf2 = io.StringIO()
+                with redirect_stdout(out_buf2), redirect_stderr(err_buf2):
+                    rc2 = agy_runner.main(
+                        [
+                            "--repo",
+                            str(repo),
+                            "--action",
+                            "plan",
+                            "--prepare-only",
+                            "bkl001",
+                        ]
+                    )
+            self.assertEqual(
+                rc2, 0, f"stdout={out_buf2.getvalue()} stderr={err_buf2.getvalue()}"
+            )
+            run_dirs2 = sorted(
+                p
+                for p in runs_dir.iterdir()
+                if p.is_dir() and p.name.startswith("run-")
+            )
+            newest = [p for p in run_dirs2 if p != run_dirs[0]][0]
+            st2 = json.loads((newest / "state.json").read_text(encoding="utf-8"))
+            self.assertIsNone(st2["options"]["model"])
+
+    def test_agy_turn_updates_active_statusline_model_from_init_event(self) -> None:
+        import stat
+        import sys as _sys
+        from agent_workflows import render_stream as rs
+        from agent_workflows.runners import agy as agy_runner
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            fake_agy = root / "fake-agy.py"
+            fake_agy.write_text(
+                f"#!{_sys.executable}\n"
+                "import json\n"
+                'print(json.dumps({"event": "init", "conversation_id": "conv-12345678", '
+                '"init": {"model": "gemini-4-neon-high"}}), flush=True)\n'
+                'print(json.dumps({"event": "result", "result": {"status": "SUCCESS"}}), flush=True)\n',
+                encoding="utf-8",
+            )
+            fake_agy.chmod(fake_agy.stat().st_mode | stat.S_IXUSR)
+
+            run_dir = root / "run-20261206T151758Z-111111"
+            run_dir.mkdir(parents=True)
+            prompt_path = run_dir / "prompt.md"
+            prompt_path.write_text("demo prompt\n", encoding="utf-8")
+            item = {
+                "position": 1,
+                "id6": "21viy-far27",
+                "setid": "pubrun-scripts",
+                "action": "plan",
+                "from_backlog": True,
+                "status": "running",
+            }
+            state = {
+                "run_id": "run-20261206T151758Z-111111",
+                "repo": str(root),
+                "options": {
+                    "agy_executable": str(fake_agy),
+                    "model": None,
+                    "explicit_model": None,
+                    "output_mode": "clean",
+                    "timeout": "1m",
+                    "stall_timeout": 30.0,
+                },
+                "queue": [item],
+            }
+            buf = io.StringIO()
+            with rs.item_statusline(
+                run_dir,
+                state,
+                item,
+                pal=rs.Palette(False, use_unicode=True),
+                runner="agy",
+                stream=buf,
+            ) as sl:
+                self.assertIsNone(sl.model)
+                self.assertIn(" agy ", sl.render_line().splitlines()[0])
+                out_buf = io.StringIO()
+                err_buf = io.StringIO()
+                with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                    rc, conv_id, _log_path, _err = agy_runner.run_agy_turn(
+                        state,
+                        run_dir,
+                        item,
+                        prompt_path=prompt_path,
+                        attempt_no=1,
+                        session_id=None,
+                        use_continue=False,
+                    )
+                self.assertEqual(rc, 0, f"stderr={err_buf.getvalue()}")
+                self.assertEqual(conv_id, "conv-12345678")
+                self.assertEqual(sl.model, "gemini-4-neon-high")
+                self.assertIn(
+                    "agy › gemini-4-neon-high", sl.render_line().splitlines()[0]
+                )
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1813,11 +1813,15 @@ def resolve_launch_profile(args: argparse.Namespace) -> runner_profiles.Resolved
     (DECISION 18-10kok-jaw79-D3).
     """
 
-    requested = getattr(args, "profile", None)
     raw_agent = getattr(args, "agent", None)
     eff_agent = raw_agent if isinstance(raw_agent, str) else None
     try:
         cfg = runner_profiles.load()
+        requested = getattr(
+            args, "profile", None
+        ) or runner_profiles.state_profile_for_action(
+            cfg, "oc", getattr(args, "action", None)
+        )
         return runner_profiles.resolve(
             cfg,
             runner="oc",
@@ -1859,10 +1863,15 @@ def resolve_launch_pair(
     eff_agent = raw_agent if isinstance(raw_agent, str) else None
     try:
         cfg = runner_profiles.load()
+        requested_profile = getattr(
+            args, "profile", None
+        ) or runner_profiles.state_profile_for_action(
+            cfg, "oc", getattr(args, "action", None)
+        )
         executor = runner_profiles.resolve(
             cfg,
             runner="oc",
-            profile=getattr(args, "profile", None),
+            profile=requested_profile,
             model=getattr(args, "model", None),
             variant=getattr(args, "variant", None),
             agent=eff_agent,
@@ -3369,7 +3378,11 @@ def run_opencode(
                             is_verifier=use_verifier_launch,
                         ),
                         runner="opencode",
-                        model=options.get(model_key),
+                        model=runner_shared.launch_model_for_role(
+                            options,
+                            role="verify" if use_verifier_launch else "execute",
+                        )[0]
+                        or None,
                         variant=options.get(variant_key),
                         run_dir=run_dir,
                         state=state,

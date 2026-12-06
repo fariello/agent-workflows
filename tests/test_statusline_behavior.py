@@ -1483,3 +1483,100 @@ class TestCwdBadgeAndOptionARunId:
         )
         elapsed = now_m - resolved
         assert 124.0 <= elapsed <= 127.0
+
+    def test_make_badge_and_statusline_show_runner_when_model_is_none(self) -> None:
+        """Top-border badge renders the runner identity even when model is None."""
+        for raw_runner, expected_label in (
+            ("agy", "agy"),
+            ("oc", "opencode"),
+            ("kiro", "kiro"),
+        ):
+            for use_unicode in (True, False):
+                c_badge, p_badge = rs.make_badge(
+                    raw_runner, None, use_unicode=use_unicode, color=True
+                )
+                assert p_badge == f" {expected_label} "
+                assert rs._strip_ansi(c_badge) == p_badge
+                assert "\033[1;38;5;51m" in c_badge
+
+        # Backlog graduation (action=plan) with model=None still displays runner + run_id
+        for width in (64, 100, 140):
+            for use_unicode in (True, False):
+                lines = rs.format_statusline_lines(
+                    now_ts=1700000000.0,
+                    run_start_ts=1700000000.0 - 100.0,
+                    item_start_ts=1700000000.0 - 50.0,
+                    last_act_ts=1700000000.0 - 5.0,
+                    current_idx=0,
+                    total_items=1,
+                    setid="pubrun-scripts",
+                    id6="21viy-far27",
+                    action="plan",
+                    artifact_kind="backlog",
+                    runner="agy",
+                    model=None,
+                    run_id="run-20261206T151758Z-481270",
+                    cwd="/tmp/demo-repo",
+                    pal=rs.Palette(True, use_unicode=use_unicode),
+                    use_unicode=use_unicode,
+                    width=width,
+                )
+                top_plain = rs._strip_ansi(lines[0])
+                assert " agy " in top_plain, f"width={width}: {top_plain!r}"
+                assert "run-20261206T151758Z-481270" in top_plain
+                widths = [_T.visible_width(line) for line in lines]
+                assert len(set(widths)) == 1
+                assert widths[0] == width
+
+    def test_item_statusline_and_final_statusline_resolve_model_from_cost_attribution(
+        self,
+    ) -> None:
+        """item_statusline and print_final_statusline fall back to cost_attribution.model."""
+        import io as _io
+
+        state = {
+            "run_id": "run-20261206T151758Z-999999",
+            "repo": "/tmp/demo-repo",
+            "options": {
+                "model": None,
+                "output_mode": "clean",
+                "cost_attribution": {
+                    "model": "google/gemini-3.8-flash",
+                    "model_source": "opencode.json",
+                },
+            },
+            "queue": [
+                {
+                    "id6": "21viy-far27",
+                    "setid": "pubrun-scripts",
+                    "action": "plan",
+                    "from_backlog": True,
+                    "status": "running",
+                }
+            ],
+        }
+        item = state["queue"][0]
+        buf = _io.StringIO()
+        with rs.item_statusline(
+            None,
+            state,
+            item,
+            pal=rs.Palette(False, use_unicode=True),
+            runner="opencode",
+            stream=buf,
+        ) as sl:
+            assert sl.model == "google/gemini-3.8-flash"
+            top_line = sl.render_line().splitlines()[0]
+            assert "opencode › gemini-3.8-flash" in top_line
+
+        final_buf = _io.StringIO()
+        rs.print_final_statusline(
+            state,
+            None,
+            pal=rs.Palette(False, use_unicode=True),
+            runner="opencode",
+            stream=final_buf,
+            width=120,
+        )
+        final_top = final_buf.getvalue().splitlines()[0]
+        assert "opencode › gemini-3.8-flash" in final_top

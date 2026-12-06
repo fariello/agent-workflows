@@ -1673,9 +1673,36 @@ def render_capped_box(
     return "\n".join([top, *rows, bot])
 
 
+def resolve_statusline_model(
+    options: Mapping[str, Any] | None,
+    *,
+    role: str = "execute",
+) -> str | None:
+    """Resolve the active display model from frozen run options across all hosts and actions.
+
+    Delegates to ``runner_shared.launch_model_for_role`` so statuslines honor ``options["model"]``,
+    ``options["explicit_model"]``, ``options["cost_attribution"]["model"]`` (e.g. host-default
+    OpenCode runs), and verifier-role overrides consistently instead of reading raw ``options.get("model")``.
+    """
+    if not isinstance(options, Mapping):
+        return None
+    try:
+        from agent_workflows import runner_shared
+
+        model, _source = runner_shared.launch_model_for_role(options, role=role)
+        if model and model.strip():
+            return model.strip()
+    except Exception:
+        pass
+    raw = options.get("model") or options.get("explicit_model")
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()
+    return None
+
+
 def make_badge(
     runner: str,
-    model: str,
+    model: str | None = None,
     variant: str | None = None,
     divider_style: str = "chevron",
     use_unicode: bool = True,
@@ -1686,13 +1713,18 @@ def make_badge(
     """Generate badge for statusbar top border with specified divider style.
 
     Supported divider styles: 'chevron' (default), 'dot', 'slash', 'colon', 'bullet'.
+    When ``model`` is None or empty, renders a runner-only badge so the active host
+    identity (``agy``/``opencode``/``kiro``) remains visible.
     Returns (colored_badge, plain_badge).
     """
     tier = _effective_color_depth(color, depth=depth)
     styled = tier != _T.DEPTH_NONE
 
-    r_name = format_runner_name(runner)
+    r_name = format_runner_name(runner) if runner else ""
     m_name = format_model_name(model)
+    if not r_name and not m_name:
+        return "", ""
+
     if use_unicode:
         div_map = {
             "dot": " · ",
@@ -1712,7 +1744,12 @@ def make_badge(
     p_div = div_map.get(divider_style, div_map["chevron"])
 
     v_str = f" ({variant})" if variant else ""
-    plain = f" {r_name}{p_div}{m_name}{v_str} "
+    if r_name and m_name:
+        plain = f" {r_name}{p_div}{m_name}{v_str} "
+    elif r_name:
+        plain = f" {r_name}{v_str} "
+    else:
+        plain = f" {m_name}{v_str} "
     if not styled:
         return plain, plain
 
@@ -1722,7 +1759,12 @@ def make_badge(
     c_bdr = _sgr256(67, depth=tier)
 
     c_v_str = f" {c_variant}({variant}){c_bdr}" if variant else ""
-    colored = f" {c_runner}{r_name}{c_bdr}{p_div}{c_model}{m_name}{c_bdr}{c_v_str} "
+    if r_name and m_name:
+        colored = f" {c_runner}{r_name}{c_bdr}{p_div}{c_model}{m_name}{c_bdr}{c_v_str} "
+    elif r_name:
+        colored = f" {c_runner}{r_name}{c_bdr}{c_v_str} "
+    else:
+        colored = f" {c_model}{m_name}{c_bdr}{c_v_str} "
     return colored, plain
 
 
@@ -2429,6 +2471,15 @@ class Statusline:
         with self._lock:
             self.stop_level = level
 
+    def update_model(self, model: str | None, *, variant: str | None = None) -> None:
+        """Update the displayed model (and optional variant) on the live statusline."""
+        with self._lock:
+            if model is not None:
+                self.model = model
+            if variant is not None:
+                self.variant = variant
+            self.redraw()
+
     def update_item(
         self,
         current_idx: int,
@@ -2845,7 +2896,7 @@ def print_final_statusline(
 
     options = state.get("options") if state else {}
     if not model and options:
-        model = options.get("model")
+        model = resolve_statusline_model(options, role="execute")
     if not variant and options:
         variant = options.get("variant")
 
@@ -3135,7 +3186,9 @@ def item_statusline(
         artifact_kind=statusline_artifact_kind_for_item(item),
         activity=activity_for_item(dict(item)),
         runner=runner,
-        model=model if model is not None else options.get("model"),
+        model=model
+        if model is not None
+        else resolve_statusline_model(options, role="execute"),
         variant=variant if variant is not None else options.get("variant"),
         run_dir=run_dir,
         state=state,

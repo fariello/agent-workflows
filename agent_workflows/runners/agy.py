@@ -2228,10 +2228,15 @@ def initialize_run(args: argparse.Namespace) -> Path:
     cli_model = getattr(args, "model", None)
     try:
         cfg = runner_profiles.load()
+        requested_profile = getattr(
+            args, "profile", None
+        ) or runner_profiles.state_profile_for_action(
+            cfg, "agy", getattr(args, "action", None)
+        )
         resolved = runner_profiles.resolve(
             cfg,
             runner="agy",
-            profile=getattr(args, "profile", None),
+            profile=requested_profile,
             model=cli_model,
             validate=verification_flag_tristate(args),
         )
@@ -2976,7 +2981,10 @@ def run_agy_turn(
                             item, telemetry_phase=telemetry_phase
                         ),
                         runner="agy",
-                        model=options.get("model"),
+                        model=runner_shared.launch_model_for_role(
+                            options, role="execute"
+                        )[0]
+                        or None,
                         variant=options.get("variant"),
                         run_dir=run_dir,
                         state=state,
@@ -3012,6 +3020,18 @@ def run_agy_turn(
                             parsed_event = json.loads(raw_line)
                         except (ValueError, TypeError):
                             parsed_event = None
+                        if (
+                            isinstance(parsed_event, dict)
+                            and parsed_event.get("event") == "init"
+                            and isinstance(parsed_event.get("init"), dict)
+                            and not statusline.model
+                        ):
+                            raw_init_model = parsed_event["init"].get("model")
+                            if (
+                                isinstance(raw_init_model, str)
+                                and raw_init_model.strip()
+                            ):
+                                statusline.update_model(raw_init_model.strip())
                         if (
                             isinstance(parsed_event, dict)
                             and parsed_event.get("event") == "result"

@@ -1551,7 +1551,10 @@ def run_kiro_turn(
                             item, telemetry_phase=telemetry_phase
                         ),
                         runner="kiro",
-                        model=options.get("model"),
+                        model=runner_shared.launch_model_for_role(
+                            options, role="execute"
+                        )[0]
+                        or None,
                         variant=options.get("effort"),
                         run_dir=run_dir,
                         state=state,
@@ -2065,10 +2068,15 @@ def resolve_launch_profile(
     """
     try:
         cfg = runner_profiles.load()
+        requested_profile = getattr(
+            args, "profile", None
+        ) or runner_profiles.state_profile_for_action(
+            cfg, "kiro", getattr(args, "action", None)
+        )
         return runner_profiles.resolve(
             cfg,
             runner="kiro",
-            profile=getattr(args, "profile", None),
+            profile=requested_profile,
             model=getattr(args, "model", None),
             agent=kiro_agent,
             effort=getattr(args, "effort", None),
