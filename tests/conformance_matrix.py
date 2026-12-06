@@ -446,6 +446,21 @@ MUTATION_EXEMPTION_REGISTRY: Dict[str, Exemption] = {
         citation="positional argument required",
         reason="Requires selector positional argument.",
     ),
+    "ipd scope add": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires selector and paths positional arguments.",
+    ),
+    "ipd scope remove": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires selector and paths positional arguments.",
+    ),
+    "ipd scope set": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires selector and paths positional arguments.",
+    ),
     "ipd finalize": Exemption(
         reason_kind="arg_fixture_needed",
         citation="positional argument required",

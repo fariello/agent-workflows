@@ -2667,6 +2667,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Optional one-line short description (stored as Short-Description).",
     )
     p_ipd_scaffold.add_argument(
+        "--scope-paths",
+        dest="scope_paths",
+        default=None,
+        help="Comma-separated repo-relative paths or pathspecs this plan may change "
+        "(or 'grandfathered'). Omit to initialize the draft scaffold placeholder.",
+    )
+    p_ipd_scaffold.add_argument(
         "--apply", action="store_true", help="Write the file (default is preview only)."
     )
     p_ipd_scaffold.add_argument(
@@ -2870,6 +2877,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         choices=["bug", "feature", "chore", "security", "followup"],
         help="Set the plan's Work-Kind (bug|feature|chore|security|followup). Persists on a no-op transition.",
+    )
+    p_ipd_set.add_argument(
+        "--scope-paths",
+        dest="scope_paths",
+        default=None,
+        help="Set the plan's Scope-Paths (comma-separated repo-relative paths/pathspecs, or "
+        "'grandfathered'). Validated before writing; persists on a no-op transition.",
     )
     p_ipd_set.add_argument(
         "--by-human", action="store_true", help="Attest human approval."
@@ -3090,6 +3104,125 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "removal of the same edge idempotent. It suppresses only that one condition, not other "
         "errors (a malformed edge, an unmatched selector, or a malformed existing statement still "
         "fail).",
+    )
+
+    p_ipd_scope = ipd_sub.add_parser(
+        "scope",
+        parents=[common],
+        help="Manage a plan's declared Scope-Paths (e.g. 'aw ipd scope set <id6> path/a.py path/b.py').",
+        description=(
+            "Set, add to, or remove entries from a plan's metadata-logged `scope_paths` allowlist "
+            "of repo-relative paths or pathspecs. Every path is validated against the IPD scope "
+            "grammar before writing and persists on a same-status no-op transition."
+        ),
+    )
+    p_ipd_scope_sub = p_ipd_scope.add_subparsers(dest="ipd_scope_command")
+    p_ipd_scope_set = p_ipd_scope_sub.add_parser(
+        "set",
+        parents=[common],
+        help="Replace a plan's declared Scope-Paths with one or more repo-relative paths/pathspecs.",
+        description=(
+            "Replace a plan's `scope_paths` metadata field with the given repo-relative paths or "
+            "pathspecs (space- or comma-separated), or the 'grandfathered' sentinel. Refuses empty "
+            "values, scaffold TODO placeholders, absolute paths, '..' segments, and overly broad "
+            "root-level globs before writing."
+        ),
+    )
+    p_ipd_scope_set.add_argument(
+        "selector", help="Plan selector (id6, setid, or filename)."
+    )
+    p_ipd_scope_set.add_argument(
+        "paths",
+        nargs="+",
+        help="One or more repo-relative paths/pathspecs (space- or comma-separated), or 'grandfathered'.",
+    )
+    p_ipd_scope_set.add_argument(
+        "--dir", default=None, help="Repo root (default: current directory)."
+    )
+    p_ipd_scope_set.add_argument(
+        "--message", "-m", default=None, help="History record message."
+    )
+    p_ipd_scope_set.add_argument(
+        "--actor", default=None, help="Actor recorded in the history entry."
+    )
+    p_ipd_scope_set.add_argument(
+        "--dry-run", action="store_true", help="Preview without writing."
+    )
+    p_ipd_scope_set.add_argument(
+        "--yes", "-y", action="store_true", help="Confirm mutation without prompting."
+    )
+
+    p_ipd_scope_add = p_ipd_scope_sub.add_parser(
+        "add",
+        parents=[common],
+        help="Append one or more repo-relative paths/pathspecs to a plan's Scope-Paths.",
+        description=(
+            "Append repo-relative paths or pathspecs to a plan's `scope_paths` metadata field, "
+            "preserving existing entries and deduplicating in order. Replaces an uninitialized "
+            "scaffold TODO placeholder cleanly; refuses to mix real paths with 'grandfathered'."
+        ),
+    )
+    p_ipd_scope_add.add_argument(
+        "selector", help="Plan selector (id6, setid, or filename)."
+    )
+    p_ipd_scope_add.add_argument(
+        "paths",
+        nargs="+",
+        help="One or more repo-relative paths/pathspecs to add (space- or comma-separated).",
+    )
+    p_ipd_scope_add.add_argument(
+        "--dir", default=None, help="Repo root (default: current directory)."
+    )
+    p_ipd_scope_add.add_argument(
+        "--message", "-m", default=None, help="History record message."
+    )
+    p_ipd_scope_add.add_argument(
+        "--actor", default=None, help="Actor recorded in the history entry."
+    )
+    p_ipd_scope_add.add_argument(
+        "--dry-run", action="store_true", help="Preview without writing."
+    )
+    p_ipd_scope_add.add_argument(
+        "--yes", "-y", action="store_true", help="Confirm mutation without prompting."
+    )
+
+    p_ipd_scope_remove = p_ipd_scope_sub.add_parser(
+        "remove",
+        parents=[common],
+        help="Remove one or more paths/pathspecs from a plan's Scope-Paths, leaving the rest intact.",
+        description=(
+            "Drop the named repo-relative paths or pathspecs from a plan's `scope_paths` metadata "
+            "field. Refuses to leave Scope-Paths empty; pass --if-present to treat an absent path "
+            "as a clean no-op."
+        ),
+    )
+    p_ipd_scope_remove.add_argument(
+        "selector", help="Plan selector (id6, setid, or filename)."
+    )
+    p_ipd_scope_remove.add_argument(
+        "paths",
+        nargs="+",
+        help="One or more repo-relative paths/pathspecs to remove (space- or comma-separated).",
+    )
+    p_ipd_scope_remove.add_argument(
+        "--dir", default=None, help="Repo root (default: current directory)."
+    )
+    p_ipd_scope_remove.add_argument(
+        "--message", "-m", default=None, help="History record message."
+    )
+    p_ipd_scope_remove.add_argument(
+        "--actor", default=None, help="Actor recorded in the history entry."
+    )
+    p_ipd_scope_remove.add_argument(
+        "--dry-run", action="store_true", help="Preview without writing."
+    )
+    p_ipd_scope_remove.add_argument(
+        "--yes", "-y", action="store_true", help="Confirm mutation without prompting."
+    )
+    p_ipd_scope_remove.add_argument(
+        "--if-present",
+        action="store_true",
+        help="Downgrade an absent-path error to a notice and clean no-op.",
     )
 
     # ipdgates Order 03 (44xay-vis40): `aw ipd begin` fail-closed execution-start receipt.
@@ -6459,6 +6592,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         metavar="PATH[=NOTE]",
         help="Forwarded to `aw ipd finalize` on a delegated plan->executed transition: acknowledge a "
         "declared-but-unmodified Scope-Paths path (repeatable).",
+    )
+    p_set.add_argument(
+        "--scope-paths",
+        dest="scope_paths",
+        default=None,
+        help="Set a plan's Scope-Paths (comma-separated repo-relative paths/pathspecs, or "
+        "'grandfathered'). Validated before writing; persists on a no-op transition.",
     )
     p_set.add_argument(
         "--gate-kind",
@@ -26795,6 +26935,23 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
                 parser,
                 "ipd dependencies",
                 "aw ipd dependencies set <id6> <edge...>",
+                term,
+                context,
+            )
+        if ipd_cmd == "scope":
+            from agent_workflows import status_set
+
+            scope_cmd = getattr(args, "ipd_scope_command", None)
+            if scope_cmd == "set":
+                return status_set.run_scope_set_command(args, term=term)
+            if scope_cmd == "add":
+                return status_set.run_scope_add_command(args, term=term)
+            if scope_cmd == "remove":
+                return status_set.run_scope_remove_command(args, term=term)
+            return _show_family_help(
+                parser,
+                "ipd scope",
+                "aw ipd scope set <id6> <path...>",
                 term,
                 context,
             )

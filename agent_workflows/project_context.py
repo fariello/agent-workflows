@@ -22,7 +22,7 @@ import sys
 import tempfile
 import types
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
 
 from agent_workflows.project_schema import (
     DELIVERY_MODES,
@@ -268,18 +268,22 @@ def validate_physical_git_policy(
 _WARNED_LEGACY_XDG_AW_HOMES: set[str] = set()
 
 
-def _check_path_security(path_str: str, label: str) -> str:
+def _check_path_security(path_str: Union[str, os.PathLike[str]], label: str) -> str:
     """Validate path against path traversal attacks."""
-    if ".." in path_str.replace("\\", "/").split("/"):
+    raw = os.fspath(path_str) if isinstance(path_str, os.PathLike) else str(path_str)
+    if ".." in raw.replace("\\", "/").split("/"):
         raise PathSecurityError(
-            f"Path security error in {label}: traversal '..' detected in {path_str}"
+            f"Path security error in {label}: traversal '..' detected in {raw}"
         )
-    return _canonical_path(path_str)
+    return _canonical_path(raw)
 
 
-def _resolve_aw_home_path(raw_path: str, label: str) -> str:
+def _resolve_aw_home_path(raw_path: Union[str, os.PathLike[str]], label: str) -> str:
     """Expand env vars and '~' for AW_HOME while enforcing traversal checks before and after."""
-    raw = raw_path.strip()
+    raw_str = (
+        os.fspath(raw_path) if isinstance(raw_path, os.PathLike) else str(raw_path)
+    )
+    raw = raw_str.strip()
     if ".." in raw.replace("\\", "/").split("/"):
         raise PathSecurityError(
             f"Path security error in {label}: traversal '..' detected in {raw}"
@@ -2071,8 +2075,8 @@ def _watched_context_paths(
 
 
 def resolve_project_context(
-    target_repo: Optional[str] = None,
-    aw_home: Optional[str] = None,
+    target_repo: Optional[Union[str, os.PathLike[str]]] = None,
+    aw_home: Optional[Union[str, os.PathLike[str]]] = None,
     delivery_mode: Optional[str] = None,
     records_backend: Optional[str] = None,
     enabled_hosts: Optional[List[str]] = None,
@@ -2161,8 +2165,8 @@ def resolve_project_context(
 
 
 def _resolve_project_context_uncached(
-    target_repo: Optional[str] = None,
-    aw_home: Optional[str] = None,
+    target_repo: Optional[Union[str, os.PathLike[str]]] = None,
+    aw_home: Optional[Union[str, os.PathLike[str]]] = None,
     delivery_mode: Optional[str] = None,
     records_backend: Optional[str] = None,
     enabled_hosts: Optional[List[str]] = None,

@@ -24,16 +24,18 @@ table is pure in-memory state. No network or model calls.
 from __future__ import annotations
 
 from contextlib import contextmanager
+import errno
 import json
 import os
 import re
+import shutil
 import socket
 import sqlite3
 import stat
 import subprocess
 import time
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 # The gitignored in-repo layout for per-lane worktrees (matches the `.aw/worktrees/<node>` path the
 # manifest compiler synthesizes in ipd_set_plan.node_to_lane_request).
@@ -1246,8 +1248,112 @@ def allocate_worktree(
     )
 
 
+_NFS_RETRY_ERRNOS = frozenset(
+    e
+    for e in (
+        errno.ENOTEMPTY,
+        errno.EBUSY,
+        errno.EACCES,
+        errno.EPERM,
+        getattr(errno, "ESTALE", None),
+    )
+    if e is not None
+)
+
+
+def rmtree_with_nfs_retry(
+    path: Path,
+    *,
+    max_attempts: int = 5,
+    base_delay: float = 0.25,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> None:
+    """Recursively remove ``path``, retrying transient NFS ``ENOTEMPTY``/``EBUSY``/``ESTALE`` errors.
+
+    On NFS mounts, unlinking a directory tree immediately after closing open handles (such as
+    ``git worktree remove`` deleting ``.git/worktrees/<lane>`` or background tools releasing
+    files) frequently leaves transient ``.nfs*`` silly-rename files that raise ``ENOTEMPTY`` on
+    ``rmdir``. Retrying with linear backoff clears the directory once handles settle.
+    """
+    target = Path(path)
+    if not target.exists() and not target.is_symlink():
+        return
+    attempts = max(1, int(max_attempts))
+    for attempt in range(1, attempts + 1):
+        try:
+            if target.is_symlink() or target.is_file():
+                target.unlink()
+            else:
+                shutil.rmtree(target)
+            return
+        except FileNotFoundError:
+            return
+        except OSError as exc:
+            if exc.errno in _NFS_RETRY_ERRNOS and attempt < attempts:
+                sleep_fn(base_delay * attempt)
+                continue
+            raise
+
+
+def is_registered_git_worktree(repo_root: Path, worktree_path: Path) -> bool:
+    """True iff ``worktree_path`` is an existing directory that is both a live git worktree
+    (``git rev-parse --is-inside-work-tree`` == ``true``) and registered in ``git worktree list``.
+
+    Queries git directly (never a memoized cache) so a half-deleted directory left behind after an
+    NFS ``ENOTEMPTY`` teardown (whose ``.git`` file points at a deleted ``.git/worktrees/<lane>``)
+    returns ``False`` instead of being mistaken for a usable lane.
+    """
+    wt = Path(worktree_path)
+    if not wt.is_dir():
+        return False
+    rc_inside, out_inside, _err_inside = _git(
+        wt, ["rev-parse", "--is-inside-work-tree"]
+    )
+    if rc_inside != 0 or out_inside.strip().lower() != "true":
+        return False
+    rc_list, out_list, _err_list = _git(repo_root, ["worktree", "list", "--porcelain"])
+    if rc_list != 0:
+        return False
+    try:
+        target_real = os.path.realpath(str(wt))
+    except OSError:
+        target_real = str(wt)
+    for line in out_list.splitlines():
+        if not line.startswith("worktree "):
+            continue
+        reg_raw = line[len("worktree ") :].strip()
+        if not reg_raw:
+            continue
+        try:
+            reg_real = os.path.realpath(reg_raw)
+        except OSError:
+            reg_real = reg_raw
+        if reg_real == target_real:
+            return True
+    return False
+
+
+def _is_nfs_teardown_residual_error(err: str) -> bool:
+    """True when ``git worktree remove`` failed with an NFS-style residual directory error."""
+    low = (err or "").lower()
+    return any(
+        needle in low
+        for needle in (
+            "directory not empty",
+            "failed to delete",
+            "enotempty",
+            "device or resource busy",
+            "stale file handle",
+        )
+    )
+
+
 def teardown_worktree(
-    repo_root: Path, handle: WorktreeHandle, *, force: bool = True
+    repo_root: Path,
+    handle: WorktreeHandle,
+    *,
+    force: bool = True,
+    sleep_fn: Callable[[float], None] = time.sleep,
 ) -> None:
     """Remove a lane's git worktree and delete its per-lane branch. Fail-loud on the worktree removal
     itself (a leaked worktree would keep a path claimed).
@@ -1273,11 +1379,41 @@ def teardown_worktree(
         args.append("--force")
     rc, _out, err = _git(repo_root, args)
     if rc != 0:
-        raise WorktreeError(
-            "git worktree remove failed for lane {0!r}: {1}".format(
-                handle.lane_id, err.strip()
-            )
+        # On NFS checkouts, `git worktree remove` frequently deletes `.git/worktrees/<lane>`
+        # first and then fails deleting the working directory with `Directory not empty`
+        # (`ENOTEMPTY`). When `force` is set and either git reported that residual-delete
+        # failure or the path is no longer a registered git worktree, retry recursive cleanup
+        # with backoff and prune stale worktree metadata so the branch and `.owners/*.json`
+        # do not leak.
+        wt_path = Path(handle.path)
+        can_retry_cleanup = force and (
+            _is_nfs_teardown_residual_error(err)
+            or not is_registered_git_worktree(repo_root, wt_path)
         )
+        if can_retry_cleanup:
+            try:
+                rmtree_with_nfs_retry(wt_path, sleep_fn=sleep_fn)
+            except OSError as rm_exc:
+                raise WorktreeError(
+                    "git worktree remove failed for lane {0!r}: {1} "
+                    "(NFS fallback rmtree also failed: {2})".format(
+                        handle.lane_id, err.strip(), rm_exc
+                    )
+                ) from rm_exc
+            _git(repo_root, ["worktree", "prune"])
+            if wt_path.exists():
+                raise WorktreeError(
+                    "git worktree remove failed for lane {0!r}: {1} "
+                    "(path still exists after fallback cleanup)".format(
+                        handle.lane_id, err.strip()
+                    )
+                )
+        else:
+            raise WorktreeError(
+                "git worktree remove failed for lane {0!r}: {1}".format(
+                    handle.lane_id, err.strip()
+                )
+            )
     _git(repo_root, ["branch", "-D", handle.branch])
     clear_lane_owner(repo_root, handle.lane_id)
 

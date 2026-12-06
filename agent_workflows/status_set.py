@@ -1119,6 +1119,36 @@ def plan_priority_work_kind_problems(
     return problems
 
 
+def plan_scope_paths_problems(
+    state: Any,
+    *,
+    scope_paths: str | Sequence[str] | None = None,
+    require_present: bool = False,
+) -> list[str]:
+    """Why a plan's ``Scope-Paths`` does not clear a forward lifecycle gate. Empty means clear.
+
+    ``scope_paths`` is an override about to be written in the same call; it takes precedence over
+    the cached state's value. Uses the same ``ipd_schema.parse_scope_paths`` predicate the lint
+    gate enforces so the setter and linter agree. ``grandfathered`` passes here as advisory-
+    satisfied, matching ``plan_priority_work_kind_problems``.
+    """
+    fields = getattr(state, "fields", None)
+    field_map = fields if isinstance(fields, Mapping) else {}
+    effective: Any = (
+        scope_paths if scope_paths is not None else field_map.get("scope_paths")
+    )
+    if effective is None:
+        return ["Scope-Paths is missing"] if require_present else []
+    if isinstance(effective, str):
+        formatted = effective
+    elif isinstance(effective, Sequence):
+        formatted = ", ".join(str(x) for x in effective)
+    else:
+        formatted = str(effective)
+    _paths, _grand, errors = _ipd_schema.parse_scope_paths(formatted)
+    return list(errors)
+
+
 def validate_transition_allowed(
     rec: ArtifactRecord,
     target_status: str,
@@ -1415,6 +1445,32 @@ def validate_transition_allowed(
                 f"set them with `aw ipd set {norm_status} {target_id} --priority ... --work-kind ...`."
             )
             return False, "\n".join(lines)
+
+    if rec.record_type == "plans" and norm_status in (
+        "to-review",
+        "reviewed",
+        "approved",
+        "auto-approved",
+    ):
+        _cur_plan_status = (
+            normalize_target_status(rec.status or "draft", "plans").strip().lower()
+        )
+        if _cur_plan_status != norm_status:
+            _scope_problems = plan_scope_paths_problems(
+                _state_for_record(rec, repo_root),
+                scope_paths=getattr(args, "scope_paths", None),
+                require_present=(norm_status in _ipd_schema.READY_TO_EXECUTE),
+            )
+            if _scope_problems:
+                target_id = rec.id6 or rec.path.name
+                lines = [f"refusing to set {norm_status} for plan {target_id}:"]
+                for prob in _scope_problems:
+                    lines.append(f"  - {prob}")
+                lines.append(
+                    f"Declare repo-relative paths with `aw ipd scope set {target_id} <paths...>` "
+                    f"or `aw ipd set {norm_status} {target_id} --scope-paths <paths>`."
+                )
+                return False, "\n".join(lines)
 
     if rec.record_type == "backlog":
         from agent_workflows import attention_contract as _ac
@@ -2224,6 +2280,13 @@ def _prepare_status_change(
     idep = getattr(args, "item_dependencies", None)
     if idep is not None:
         _set("item_dependencies", idep)
+
+    raw_sp = getattr(args, "scope_paths", None)
+    if raw_sp is not None:
+        canonical_sp, sp_err = _ipd_schema.canonical_scope_paths(raw_sp)
+        if sp_err is not None or canonical_sp is None:
+            raise ValueError(f"invalid scope_paths value: {sp_err}")
+        _set("scope_paths", canonical_sp)
 
     prio = getattr(args, "priority", None)
     if prio is not None:
@@ -3859,6 +3922,16 @@ def run_set_command(
             term.status(
                 "fail",
                 f"aw set: --priority must be one of {sorted(_backlog_mod.PRIORITIES)}",
+            )
+            return 2
+
+    _sp_val = getattr(args, "scope_paths", None)
+    if _sp_val is not None:
+        _sp_canon, _sp_err = _ipd_schema.canonical_scope_paths(_sp_val)
+        if _sp_err is not None or _sp_canon is None:
+            term.status(
+                "fail",
+                f"aw set: invalid --scope-paths value: {_sp_err}",
             )
             return 2
 
@@ -6095,6 +6168,343 @@ def run_dependencies_remove_command(
             default_message=(
                 f"removed Item-Dependencies edge(s) {', '.join(wanted)}; "
                 f"remaining {canonical_value_opt}"
+            ),
+        )
+        if rc != 0:
+            rc_final = rc
+    return rc_final
+
+
+def read_scope_paths_value(state: Any) -> str | None:
+    """The plan's raw ``Scope-Paths`` value from ``artifact_meta.State``, or None when absent."""
+    fields = getattr(state, "fields", None)
+    if not isinstance(fields, Mapping):
+        return None
+    val = fields.get("scope_paths")
+    if val is None:
+        return None
+    if isinstance(val, str):
+        return val
+    if isinstance(val, Sequence):
+        parts = [str(entry).strip() for entry in val if str(entry).strip()]
+        return ", ".join(parts) if parts else None
+    return str(val)
+
+
+def _write_scope_paths(
+    args: argparse.Namespace,
+    repo_root: Path,
+    term: Term,
+    rec: ArtifactRecord,
+    canonical_paths: list[str],
+    *,
+    default_message: str,
+) -> int:
+    """Persist one plan's canonical ``Scope-Paths`` list through ``run_set_command``.
+
+    Mirrors ``_write_item_dependencies``: drives a same-status (no-op) transition carrying
+    ``scope_paths=canonical_paths`` so persistence-on-no-op, metadata-log writing, and history
+    receipt recording are inherited from the single status_set writer.
+    """
+    current = (rec.status or "draft").strip()
+    scope_args = argparse.Namespace(
+        args=[current, str(rec.path)],
+        dir=str(repo_root),
+        message=getattr(args, "message", None) or default_message,
+        scope_paths=canonical_paths,
+        dry_run=getattr(args, "dry_run", False),
+        yes=True,
+        actor=getattr(args, "actor", None),
+        agent=getattr(args, "agent", False),
+        json=getattr(args, "json", False),
+        format=getattr(args, "format", None),
+    )
+    return run_set_command(
+        [current, str(rec.path)],
+        scoped_type="plans",
+        repo_root=repo_root,
+        args=scope_args,
+        term=term,
+    )
+
+
+def run_scope_set_command(
+    args: argparse.Namespace,
+    repo_root: Path | None = None,
+    term: Term | None = None,
+) -> int:
+    """`aw ipd scope set <selector> <path...>` — replace a plan's ``scope_paths`` list."""
+    from agent_workflows.project_context import resolve_verb_repo_root
+
+    if term is None:
+        term = Term()
+    if repo_root is None:
+        repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
+
+    selector = getattr(args, "selector", None)
+    if not selector:
+        term.status("fail", "aw ipd scope set: a plan selector is required.")
+        return 2
+
+    raw_paths = list(getattr(args, "paths", None) or [])
+    canonical_paths, err = _ipd_schema.canonical_scope_paths(raw_paths)
+    if err is not None or canonical_paths is None:
+        term.status(
+            "fail",
+            f"aw ipd scope set: invalid Scope-Paths value: {err}. "
+            "Refusing before making changes.",
+        )
+        return 2
+
+    all_records = inventory_all_artifacts(repo_root)
+    matches = match_selector(selector, all_records, repo_root, scoped_type="plans")
+    if not matches:
+        term.status("fail", f"No plans artifact matched '{selector}'.")
+        return 2
+    plan_matches = [m for m in matches if m.record_type == "plans"]
+    if not plan_matches:
+        term.status(
+            "fail",
+            f"Selector '{selector}' did not resolve to a plan; "
+            "`aw ipd scope set` only applies to IPDs.",
+        )
+        return 2
+
+    joined_display = ", ".join(canonical_paths)
+    rc_final = 0
+    for rec in plan_matches:
+        rc = _write_scope_paths(
+            args,
+            repo_root,
+            term,
+            rec,
+            canonical_paths,
+            default_message=f"set Scope-Paths to {joined_display}",
+        )
+        if rc != 0:
+            rc_final = rc
+    return rc_final
+
+
+def run_scope_add_command(
+    args: argparse.Namespace,
+    repo_root: Path | None = None,
+    term: Term | None = None,
+) -> int:
+    """`aw ipd scope add <selector> <path...>` — append paths to a plan's ``scope_paths`` list."""
+    from agent_workflows.project_context import resolve_verb_repo_root
+
+    if term is None:
+        term = Term()
+    if repo_root is None:
+        repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
+
+    selector = getattr(args, "selector", None)
+    if not selector:
+        term.status("fail", "aw ipd scope add: a plan selector is required.")
+        return 2
+
+    raw_paths = list(getattr(args, "paths", None) or [])
+    to_add, err = _ipd_schema.canonical_scope_paths(raw_paths)
+    if err is not None or to_add is None:
+        term.status(
+            "fail",
+            f"aw ipd scope add: invalid Scope-Paths value: {err}. "
+            "Refusing before making changes.",
+        )
+        return 2
+    if to_add == [_ipd_schema.SCOPE_PATHS_GRANDFATHERED]:
+        term.status(
+            "fail",
+            "aw ipd scope add: 'grandfathered' is a sentinel, not a path to add; "
+            "use `aw ipd scope set <selector> grandfathered` instead. "
+            "Refusing before making changes.",
+        )
+        return 2
+
+    all_records = inventory_all_artifacts(repo_root)
+    matches = match_selector(selector, all_records, repo_root, scoped_type="plans")
+    if not matches:
+        term.status("fail", f"No plans artifact matched '{selector}'.")
+        return 2
+    plan_matches = [m for m in matches if m.record_type == "plans"]
+    if not plan_matches:
+        term.status(
+            "fail",
+            f"Selector '{selector}' did not resolve to a plan; "
+            "`aw ipd scope add` only applies to IPDs.",
+        )
+        return 2
+
+    rc_final = 0
+    for rec in plan_matches:
+        present_raw = read_scope_paths_value(_state_for_record(rec, repo_root))
+        if not present_raw or _ipd_schema.is_todo_scope_placeholder(present_raw):
+            existing: list[str] = []
+        else:
+            existing_parsed, is_gf, cerr = _ipd_schema.parse_scope_paths(present_raw)
+            if is_gf:
+                term.status(
+                    "fail",
+                    f"{rec.path.name}: existing Scope-Paths is 'grandfathered' and cannot be "
+                    "mixed with real paths; replace it with `aw ipd scope set`.",
+                )
+                rc_final = 2
+                continue
+            if cerr:
+                term.status(
+                    "fail",
+                    f"{rec.path.name}: existing Scope-Paths is malformed ({'; '.join(cerr)}); "
+                    "repair it with `aw ipd scope set` before adding paths.",
+                )
+                rc_final = 2
+                continue
+            existing = list(dict.fromkeys(existing_parsed))
+
+        added = [p for p in to_add if p not in existing]
+        merged = existing + added
+        if not added and not (
+            not present_raw or _ipd_schema.is_todo_scope_placeholder(present_raw)
+        ):
+            term.status(
+                "info",
+                f"{rec.path.name}: Scope-Paths already declares {', '.join(to_add)}; no changes.",
+            )
+            continue
+
+        rc = _write_scope_paths(
+            args,
+            repo_root,
+            term,
+            rec,
+            merged,
+            default_message=f"added Scope-Paths {', '.join(added or to_add)}",
+        )
+        if rc != 0:
+            rc_final = rc
+    return rc_final
+
+
+def run_scope_remove_command(
+    args: argparse.Namespace,
+    repo_root: Path | None = None,
+    term: Term | None = None,
+) -> int:
+    """`aw ipd scope remove <selector> <path...>` — drop paths from a plan's ``scope_paths`` list."""
+    from agent_workflows.project_context import resolve_verb_repo_root
+
+    if term is None:
+        term = Term()
+    if repo_root is None:
+        repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
+
+    selector = getattr(args, "selector", None)
+    if not selector:
+        term.status("fail", "aw ipd scope remove: a plan selector is required.")
+        return 2
+
+    raw_paths = list(getattr(args, "paths", None) or [])
+    wanted, err = _ipd_schema.canonical_scope_paths(raw_paths)
+    if err is not None or wanted is None:
+        term.status(
+            "fail",
+            f"aw ipd scope remove: invalid Scope-Paths value: {err}. "
+            "Refusing before making changes.",
+        )
+        return 2
+    if wanted == [_ipd_schema.SCOPE_PATHS_GRANDFATHERED]:
+        term.status(
+            "fail",
+            "aw ipd scope remove: 'grandfathered' is a sentinel, not a removable path; "
+            "use `aw ipd scope set <selector> <paths...>` to replace it. "
+            "Refusing before making changes.",
+        )
+        return 2
+
+    all_records = inventory_all_artifacts(repo_root)
+    matches = match_selector(selector, all_records, repo_root, scoped_type="plans")
+    if not matches:
+        term.status("fail", f"No plans artifact matched '{selector}'.")
+        return 2
+    plan_matches = [m for m in matches if m.record_type == "plans"]
+    if not plan_matches:
+        term.status(
+            "fail",
+            f"Selector '{selector}' did not resolve to a plan; "
+            "`aw ipd scope remove` only applies to IPDs.",
+        )
+        return 2
+
+    if_present = bool(getattr(args, "if_present", False))
+    rc_final = 0
+    for rec in plan_matches:
+        present_raw = read_scope_paths_value(_state_for_record(rec, repo_root))
+        if not present_raw or _ipd_schema.is_todo_scope_placeholder(present_raw):
+            term.status(
+                "fail",
+                f"{rec.path.name}: Scope-Paths has no declared paths to remove "
+                "(set paths with `aw ipd scope set`).",
+            )
+            rc_final = 2
+            continue
+        existing_parsed, is_gf, cerr = _ipd_schema.parse_scope_paths(present_raw)
+        if is_gf:
+            term.status(
+                "fail",
+                f"{rec.path.name}: Scope-Paths is 'grandfathered'; replace it with "
+                "`aw ipd scope set` instead of removing individual paths.",
+            )
+            rc_final = 2
+            continue
+        if cerr:
+            term.status(
+                "fail",
+                f"{rec.path.name}: existing Scope-Paths is malformed ({'; '.join(cerr)}); "
+                "repair it with `aw ipd scope set` before removing paths.",
+            )
+            rc_final = 2
+            continue
+
+        present = list(dict.fromkeys(existing_parsed))
+        absent = [p for p in wanted if p not in present]
+        if absent:
+            names = ", ".join(absent)
+            if if_present:
+                term.status(
+                    "info",
+                    f"{rec.path.name}: path(s) not present, nothing to remove "
+                    f"(--if-present): {names}",
+                )
+            else:
+                term.status(
+                    "fail",
+                    f"{rec.path.name}: Scope-Paths does not declare {names}; "
+                    "nothing removed. Pass --if-present to treat an absent path as a no-op.",
+                )
+                rc_final = 2
+                continue
+
+        remaining = [p for p in present if p not in wanted]
+        if remaining == present:
+            continue
+        if not remaining:
+            term.status(
+                "fail",
+                f"{rec.path.name}: removing {', '.join(wanted)} would leave Scope-Paths empty; "
+                "declare at least one repo-relative path or replace via `aw ipd scope set`.",
+            )
+            rc_final = 2
+            continue
+
+        rc = _write_scope_paths(
+            args,
+            repo_root,
+            term,
+            rec,
+            remaining,
+            default_message=(
+                f"removed Scope-Paths {', '.join(wanted)}; "
+                f"remaining {', '.join(remaining)}"
             ),
         )
         if rc != 0:

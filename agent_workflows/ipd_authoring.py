@@ -592,6 +592,16 @@ def run_scaffold(args: argparse.Namespace) -> int:
         if stripped_summary:
             short_description = stripped_summary
 
+    raw_scope_paths = getattr(args, "scope_paths", None)
+    scope_paths_field: object = (
+        "TODO (comma-separated repo-relative paths or pathspecs)"
+    )
+    if raw_scope_paths is not None:
+        parsed_scope, scope_err = S.canonical_scope_paths(raw_scope_paths)
+        if scope_err is not None or parsed_scope is None:
+            return _refuse_scaffold(f"--scope-paths: {scope_err}", ctx)
+        scope_paths_field = parsed_scope
+
     when = date.today().strftime("%Y-%m-%d")
     # History records record UTC per spec 45xew-rij49 Section 4.2b (reusing artifact_core.utc_history_date,
     # added by 34sip-fob64 E-01); human-facing names (- Date: and filename prefixes) remain machine-local
@@ -608,7 +618,7 @@ def run_scaffold(args: argparse.Namespace) -> int:
         "order": order,
         "work_kind": work_kind,
         "priority": priority,
-        "scope_paths": "TODO (comma-separated repo-relative paths or pathspecs)",
+        "scope_paths": scope_paths_field,
         "item_dependencies": "unresolved",
         "author": author,
         "highest_e_allocated": "01",

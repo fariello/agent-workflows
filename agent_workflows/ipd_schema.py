@@ -26,7 +26,17 @@ from __future__ import annotations
 
 import datetime
 import re
-from typing import Dict, FrozenSet, List, NamedTuple, Optional, Sequence, Tuple
+from typing import (
+    Any,
+    Dict,
+    FrozenSet,
+    List,
+    NamedTuple,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+)
 
 from agent_workflows import artifact_core as _core
 from agent_workflows import backlog as _backlog
@@ -785,6 +795,16 @@ def _scope_path_entry_error(entry: str) -> Optional[str]:
     return None
 
 
+def is_todo_scope_placeholder(value: Any) -> bool:
+    """True when a ``scope_paths`` value (string or list) still carries a scaffold ``TODO`` placeholder."""
+    if isinstance(value, str):
+        s = value.strip()
+        return s == "TODO" or s.startswith(("TODO ", "TODO(", "TODO:"))
+    if isinstance(value, (list, tuple)):
+        return any(is_todo_scope_placeholder(item) for item in value)
+    return False
+
+
 def parse_scope_paths(value: str) -> Tuple[List[str], bool, List[str]]:
     """Parse a `Scope-Paths` metadata value.
 
@@ -801,7 +821,7 @@ def parse_scope_paths(value: str) -> Tuple[List[str], bool, List[str]]:
     # pathspecs)`) is NOT a path. Before this, it parsed as one relative entry and passed the
     # ready-to-execute gate, so a plan approved with the placeholder still in place linted clean. The
     # test is the leading `TODO` token, the marker every scaffold placeholder in this module uses.
-    if v == "TODO" or v.startswith("TODO ") or v.startswith("TODO("):
+    if is_todo_scope_placeholder(v):
         return (
             [],
             False,
@@ -827,6 +847,28 @@ def parse_scope_paths(value: str) -> Tuple[List[str], bool, List[str]]:
         if err:
             errors.append(err)
     return paths, False, errors
+
+
+def canonical_scope_paths(
+    value: Union[str, Sequence[str]],
+) -> Tuple[Optional[List[str]], Optional[str]]:
+    """Validate and canonicalize a ``Scope-Paths`` value into its metadata-log ``list[str]`` form.
+
+    Accepts either a comma-separated string or a sequence of space/comma-separated tokens. Returns
+    ``(canonical_list, None)`` on success (``["grandfathered"]`` for the sentinel, or a
+    deduplicated order-preserving list of repo-relative paths/pathspecs), or ``(None, error)`` on
+    any grammar violation or scaffold ``TODO`` placeholder. Pure.
+    """
+    if isinstance(value, str):
+        raw = value
+    else:
+        raw = ", ".join(str(tok) for tok in value if tok is not None)
+    paths, is_grandfathered, errors = parse_scope_paths(raw)
+    if errors:
+        return None, "; ".join(errors)
+    if is_grandfathered:
+        return [SCOPE_PATHS_GRANDFATHERED], None
+    return list(dict.fromkeys(paths)), None
 
 
 def parse_plan_priority(value: str) -> Tuple[Optional[str], bool, Optional[str]]:

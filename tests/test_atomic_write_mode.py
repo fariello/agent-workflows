@@ -250,7 +250,17 @@ def test_plan_preserve_mode_on_rewrite(repo_and_home: tuple[Path, Path]) -> None
     res_set = run_aw(
         repo,
         home,
-        ["ipd", "set", "to-review", plan_id, "--no-commit", "-m", "rewrite plan"],
+        [
+            "ipd",
+            "set",
+            "to-review",
+            plan_id,
+            "--scope-paths",
+            "agent_workflows/example.py",
+            "--no-commit",
+            "-m",
+            "rewrite plan",
+        ],
     )
     assert (
         res_set.returncode == 0

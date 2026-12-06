@@ -81,6 +81,11 @@ def derive_history_writing_surface() -> tuple[list[str], dict[str, str]]:
                 "edits dependency metadata field rather than artifact lifecycle status "
                 "(verified by driving that it appends same-status history via run_set_command)"
             )
+        elif name == "ipd scope set":
+            skipped[name] = (
+                "edits scope_paths metadata field rather than artifact lifecycle status "
+                "(verified by driving that it appends same-status history via run_set_command)"
+            )
         else:
             exercised.append(name)
 

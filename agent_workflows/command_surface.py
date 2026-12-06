@@ -2292,6 +2292,37 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--json", "--agent"),
         exit_contract=(0, 1, 2),
     ),
+    # --- ipd scope_paths setters ---
+    CommandDeclaration(
+        command="ipd scope set",
+        command_class="mutation",
+        human_recipe="status",
+        agent_record_kind="result",
+        mutation_gate="none",
+        empty_error_renderer="renderer_boundary",
+        legacy_flags=("--json", "--agent"),
+        exit_contract=(0, 1, 2),
+    ),
+    CommandDeclaration(
+        command="ipd scope add",
+        command_class="mutation",
+        human_recipe="status",
+        agent_record_kind="result",
+        mutation_gate="none",
+        empty_error_renderer="renderer_boundary",
+        legacy_flags=("--json", "--agent"),
+        exit_contract=(0, 1, 2),
+    ),
+    CommandDeclaration(
+        command="ipd scope remove",
+        command_class="mutation",
+        human_recipe="status",
+        agent_record_kind="result",
+        mutation_gate="none",
+        empty_error_renderer="renderer_boundary",
+        legacy_flags=("--json", "--agent"),
+        exit_contract=(0, 1, 2),
+    ),
     # --- host runner groups (the `opencode`/`antigravity` spellings are aliases) ---
     # These forward argv verbatim to the packaged drivers (`add_help=False` +
     # `argparse.REMAINDER`), so the driver's own parser owns help and exit codes. Declared as

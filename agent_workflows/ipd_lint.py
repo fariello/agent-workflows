@@ -2512,6 +2512,14 @@ def _read_formatted_state_meta(
     return doc.meta_fields.get(meta_key)
 
 
+_SCOPE_PLACEHOLDER_STATUSES = frozenset(
+    ("to-review", "reviewed", "approved", "auto-approved")
+)
+_SCOPE_PLACEHOLDER_CHECKPOINTS = frozenset(
+    ("review-finalize", "review-readiness", "pre-execution")
+)
+
+
 def check_scope_paths(
     doc: ParsedDoc,
     checkpoint: str,
@@ -2527,15 +2535,38 @@ def check_scope_paths(
     (non-blocking); a plan declaring a REAL allowlist is validated against the Section 4.5 grammar
     (malformed = BLOCKING). Terminal-dir records never reach this function (they short-circuit to
     the `legacy` disposition in `lint_text`), so grandfathered terminal plans are unaffected.
+
+    An explicit scaffold ``TODO`` placeholder in ``scope_paths`` is ALSO blocking once a plan
+    leaves ``draft`` (``to-review``, ``reviewed``, ``approved``, ``auto-approved``) or is linted
+    at ``review-finalize`` / ``review-readiness`` / ``pre-execution``, so a freshly scaffolded
+    plan cannot pass review and human approval only to fail at execution launch.
     """
     blocking: List[Diagnostic] = []
     advisory: List[Diagnostic] = []
     status = _read_state_status(state, doc, fence_guard=_fence_guard) or ""
-    if not _scope_paths_gate_applies(checkpoint, status):
-        return blocking, advisory
     value = _read_formatted_state_meta(
         state, "scope_paths", doc, S.META_SCOPE_PATHS, fence_guard=_fence_guard
     )
+    if not _scope_paths_gate_applies(checkpoint, status):
+        if (
+            value is not None
+            and (
+                checkpoint in _SCOPE_PLACEHOLDER_CHECKPOINTS
+                or status in _SCOPE_PLACEHOLDER_STATUSES
+            )
+            and S.is_todo_scope_placeholder(value)
+        ):
+            blocking.append(
+                Diagnostic(
+                    0,
+                    0,
+                    C_SCOPE_PATHS,
+                    "Scope-Paths: Scope-Paths is still the scaffold placeholder; declare the "
+                    "repo-relative paths this plan may change (use `aw ipd scope set <id> <paths...>` "
+                    "or `aw ipd set <status> <id> --scope-paths <paths>`)",
+                )
+            )
+        return blocking, advisory
     if value is None:
         blocking.append(
             Diagnostic(
@@ -2543,7 +2574,8 @@ def check_scope_paths(
                 0,
                 C_SCOPE_PATHS,
                 "Scope-Paths is required at the ready-to-execute gate: declare a comma-separated "
-                "allowlist of repo-relative paths/pathspecs, or the sentinel 'grandfathered'",
+                "allowlist of repo-relative paths/pathspecs (via `aw ipd scope set <id> <paths...>`), "
+                "or the sentinel 'grandfathered'",
             )
         )
         return blocking, advisory

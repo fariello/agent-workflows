@@ -4378,32 +4378,65 @@ def acquire_review_sweep_lane(
     diverged lane) is returned rather than raised: a stale tree is a reportable condition, not a reason
     to abandon a review.
     """
+    from agent_workflows import worktree_lease
+
     existing = review_sweep_lane_handle(state)
     if existing is not None and Path(existing.path).is_dir():
-        refresh = refresh_sweep_lane(repo, existing)
-        record = dict(review_sweep_lane_record(state) or {})
-        record["turns"] = int(record.get("turns", 0)) + 1
-        record["last_refresh"] = refresh.reason
-        record["last_refresh_refreshed"] = refresh.refreshed
-        if refresh.head:
-            record["head"] = refresh.head
-            if refresh.refreshed:
-                record["base_commit"] = refresh.head
-        state[REVIEW_SWEEP_LANE_KEY] = record
+        existing_path = Path(existing.path)
+        if worktree_lease.is_registered_git_worktree(repo, existing_path):
+            refresh = refresh_sweep_lane(repo, existing)
+            record = dict(review_sweep_lane_record(state) or {})
+            record["turns"] = int(record.get("turns", 0)) + 1
+            record["last_refresh"] = refresh.reason
+            record["last_refresh_refreshed"] = refresh.refreshed
+            if refresh.head:
+                record["head"] = refresh.head
+                if refresh.refreshed:
+                    record["base_commit"] = refresh.head
+            state[REVIEW_SWEEP_LANE_KEY] = record
+            save_state(run_dir, state)
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "review-sweep-lane-refreshed",
+                    "lane_id": existing.lane_id,
+                    "branch": existing.branch,
+                    "refreshed": refresh.refreshed,
+                    "detail": refresh.reason,
+                    "head": refresh.head,
+                },
+            )
+            return (review_sweep_lane_handle(state) or existing), refresh
+
+        # Dangling/broken sweep lane directory (e.g. after an NFS ENOTEMPTY teardown deleted
+        # `.git/worktrees/<lane>` while leaving `.aw/worktrees/review-sweep-...` on disk).
+        # Remove the stale directory and prune git worktree metadata before reallocating so
+        # subsequent reviewer turns never launch inside a non-git directory.
+        cleanup_error: str | None = None
+        try:
+            worktree_lease.rmtree_with_nfs_retry(existing_path)
+        except OSError as exc:
+            cleanup_error = str(exc)
+        worktree_lease._git(repo, ["worktree", "prune"])
+        worktree_lease.clear_lane_owner(repo, existing.lane_id)
+        state.pop(REVIEW_SWEEP_LANE_KEY, None)
         save_state(run_dir, state)
         append_jsonl(
             run_dir / "events.jsonl",
             {
                 "at": utc_now(),
-                "event": "review-sweep-lane-refreshed",
+                "event": "review-sweep-lane-dangling-reclaimed",
                 "lane_id": existing.lane_id,
                 "branch": existing.branch,
-                "refreshed": refresh.refreshed,
-                "detail": refresh.reason,
-                "head": refresh.head,
+                "worktree": str(existing_path),
+                "cleanup_error": cleanup_error,
+                "detail": (
+                    "existing sweep lane directory is not a registered git worktree; "
+                    "reclaimed and reallocating fresh sweep lane"
+                ),
             },
         )
-        return (review_sweep_lane_handle(state) or existing), refresh
 
     handle = allocate_review_sweep_worktree(repo, str(state.get("run_id") or ""))
     state[REVIEW_SWEEP_LANE_KEY] = {
