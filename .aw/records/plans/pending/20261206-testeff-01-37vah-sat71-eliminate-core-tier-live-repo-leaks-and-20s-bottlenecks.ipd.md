@@ -100,6 +100,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Carrier-Evidence: .aw/records/plans/executed/20261206-testeff-02-49sem-geh94-add-shared-in-process-cli-and-template-git-repo-helpers-and.ipd.md
 - Cutover/migration test retirement and consolidation: owned by Set `testeff` Order 03 (`23qaj-keg13`).
   - Carrier: 23qaj-keg13
+  - Carrier-Evidence: .aw/records/plans/executed/20261206-testeff-03-23qaj-keg13-retire-and-consolidate-redundant-cutover-migration-tests-and.ipd.md
 - Pruning `tests/slow_allowlist.txt` and whole-Set runtime verification: owned by Set `testeff` Order 04 (`80jiy-yox90`), coordinated by orchestrator `67zox-yed93`.
   - Carrier: 80jiy-yox90
 
