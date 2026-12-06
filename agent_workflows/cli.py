@@ -9454,19 +9454,22 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
 
     p_prompts = sub.add_parser(
         "prompts",
+        aliases=["prompt"],
         parents=[common],
-        help="Owner verbs for the staged prompts tree: 'new' mints a prompt, 'set' transitions status.",
+        help="Owner verbs for the staged prompts tree: 'new' mints a prompt, 'set' transitions status, 'run' executes one.",
         formatter_class=_AlphaHelpFormatter,
         epilog=(
             "EXAMPLES\n"
-            "  aw prompts new --prompt-kind research --slug token-compression\n"
-            "  aw prompts new --prompt-kind research --slug token-compression --apply\n"
-            "  aw prompts new --prompt-kind research --slug token-compression --set tokenwork --apply\n"
-            "  aw prompts set executed <id6>\n"
-            '  aw prompts set superseded <id6> --message "superseded by new work"\n'
+            "  aw prompt new --prompt-kind research --slug token-compression\n"
+            "  aw prompt new --prompt-kind research --slug token-compression --apply\n"
+            "  aw prompt run <id6> --host kiro\n"
+            "  aw prompt run <id6> --as <profile> --isolate-worktree --mark-executed\n"
+            "  aw prompt set executed <id6>\n"
+            '  aw prompt set superseded <id6> --message "superseded by new work"\n'
             "\n"
             "SAFETY & DEFAULTS\n"
-            "  Dry-run by default: nothing is written without --apply.\n"
+            "  Dry-run by default on 'new': nothing is written without --apply.\n"
+            "  'run' leaves a tracked prompt's status unchanged unless --mark-executed is passed.\n"
             "  A minted prompt is NEVER staged or committed; that stays a deliberate act.\n"
             "\n"
             "OUTPUT & EXITS\n"
@@ -9474,9 +9477,11 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "  Agent mode: --agent emits aw.agent/v1 JSONL.\n"
         ),
         description=(
-            "Owner verbs for the operational prompt STAGING tree in .aw/records/prompts/: 'new' mints a "
-            "conforming staged prompt (derived filename + the single leading `aw-prompt` metadata comment) "
-            "into pending/, and 'set' transitions a staged prompt's status across lifecycle directories."
+            "Owner verbs for the operational prompt STAGING tree in .aw/records/prompts/ "
+            "(singular 'aw prompt' and plural 'aw prompts' are identical): 'new' mints a "
+            "conforming staged prompt into pending/, 'set' transitions status across lifecycle "
+            "directories, and 'run' executes a tracked prompt (or ad-hoc file/text/stdin) on the "
+            "configured runner."
         ),
     )
     prompts_sub = p_prompts.add_subparsers(dest="prompts_command")
@@ -9590,6 +9595,160 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Rewrite citing Scope-Paths in pending plans when relocating (default: off).",
     )
     _add_commit_flags(p_prompts_set)
+
+    p_prompts_run = prompts_sub.add_parser(
+        "run",
+        parents=[common],
+        help="Run a tracked .prompt.md record (by id6/path) or ad-hoc prompt on the configured runner.",
+        description=(
+            "Execute a tracked staged prompt from .aw/records/prompts/ (resolved by id6, filename, "
+            "or path, with front-matter and aw-managed/aw-prompt headers stripped cleanly) or an "
+            "ad-hoc prompt (--file, --text, or '-') via the configured runner (opencode, agy, or "
+            "kiro). Leaves a tracked prompt's status unchanged unless --mark-executed is passed."
+        ),
+    )
+    p_prompts_run.add_argument(
+        "target",
+        nargs="?",
+        default=None,
+        help="Tracked prompt selector (id6, filename, or path), a file path, or '-' for stdin.",
+    )
+    p_prompts_run.add_argument(
+        "-f",
+        "--file",
+        dest="file",
+        default=None,
+        help="Read prompt text from a file path.",
+    )
+    p_prompts_run.add_argument(
+        "--text",
+        dest="text",
+        default=None,
+        help="Inline prompt text to run directly.",
+    )
+    p_prompts_run.add_argument(
+        "--dir",
+        "--repo",
+        dest="dir",
+        default=None,
+        help="Target repository root (default: current directory).",
+    )
+    p_prompts_run.add_argument(
+        "--host",
+        default=None,
+        help="Runner host override (oc|opencode, agy|antigravity, kiro|kiro-cli).",
+    )
+    p_prompts_run.add_argument(
+        "--as",
+        dest="profile",
+        default=None,
+        help="Named runner profile from runner-profiles.json.",
+    )
+    p_prompts_run.add_argument(
+        "--model",
+        default=None,
+        help="Model identifier override.",
+    )
+    p_prompts_run.add_argument(
+        "--variant",
+        default=None,
+        help="Model variant / reasoning level override.",
+    )
+    p_prompts_run.add_argument(
+        "--effort",
+        default=None,
+        help="Reasoning effort override (low|medium|high).",
+    )
+    p_prompts_run.add_argument(
+        "--isolate-worktree",
+        dest="isolate_worktree",
+        action="store_true",
+        help="Execute in a temporary isolated git worktree (torn down if clean; preserved if changes exist).",
+    )
+    p_prompts_run.add_argument(
+        "--add-dir",
+        dest="add_dir",
+        action="append",
+        default=None,
+        metavar="DIR",
+        help="Authorize an additional external directory outside the repository root (repeatable).",
+    )
+    p_prompts_run.add_argument(
+        "--sandbox",
+        action="store_true",
+        help="Enable Kiro CLI V3 --sandbox when dispatching on kiro.",
+    )
+    p_prompts_run.add_argument(
+        "--audit",
+        "--verify",
+        dest="audit",
+        action="store_true",
+        help="Run a Turn-2 skeptical verification audit in the same session after Turn 1 succeeds.",
+    )
+    p_prompts_run.add_argument(
+        "--verify-only",
+        "--audit-only",
+        dest="verify_only",
+        action="store_true",
+        help="Skip Turn 1 and run only the Turn-2 audit on an existing session (--session or -c).",
+    )
+    p_prompts_run.add_argument(
+        "--session",
+        default=None,
+        help="Continue an existing runner session ID.",
+    )
+    p_prompts_run.add_argument(
+        "-c",
+        "--continue",
+        dest="continue_session",
+        action="store_true",
+        help="Continue the most recent runner session.",
+    )
+    p_prompts_run.add_argument(
+        "--timeout",
+        default=None,
+        help="Per-turn timeout duration (e.g. 480m, 120s, 300).",
+    )
+    p_prompts_run.add_argument(
+        "--stall-timeout",
+        dest="stall_timeout",
+        type=float,
+        default=None,
+        help="Seconds without stream output before stalling.",
+    )
+    p_prompts_run.add_argument(
+        "--quiet",
+        action="store_true",
+        help="Suppress per-event live stream lines.",
+    )
+    p_prompts_run.add_argument(
+        "--raw",
+        action="store_true",
+        help="Stream raw JSON events verbatim.",
+    )
+    p_prompts_run.add_argument(
+        "--mark-executed",
+        dest="mark_executed",
+        action="store_true",
+        help="On clean exit 0 for a pending tracked prompt, transition it to 'executed' via aw prompt set.",
+    )
+    p_prompts_run.add_argument(
+        "--allow-terminal",
+        dest="allow_terminal",
+        action="store_true",
+        help="Allow re-running a tracked prompt that is already in a terminal status.",
+    )
+    p_prompts_run.add_argument(
+        "--message",
+        "-m",
+        default=None,
+        help="Optional history message when --mark-executed transitions the prompt.",
+    )
+    p_prompts_run.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Resolve prompt and runner and print the launch plan without executing.",
+    )
 
     # awinbox Order 01 (61soy-seh38): the ONE tooled crossing from the gitignored `.aw/inbox/` raw-drop
     # lane into a typed records tree. Registered as a TOP-LEVEL verb rather than under a family
@@ -27388,8 +27547,16 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
                 args=args,
                 term=term,
             )
+        if prompt_cmd == "run":
+            from agent_workflows import prompt_run
+
+            return prompt_run.run_prompt_command(args, term=term)
         return _show_family_help(
-            parser, "prompts", "aw prompts new --slug <slug>", term, context
+            parser,
+            "prompts",
+            "aw prompt new --slug <slug> | aw prompt run <id6>",
+            term,
+            context,
         )
     if args.command == "research":
         research_cmd = getattr(args, "research_command", None)

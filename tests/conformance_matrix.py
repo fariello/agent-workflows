@@ -552,6 +552,11 @@ MUTATION_EXEMPTION_REGISTRY: Dict[str, Exemption] = {
         citation="positional argument required",
         reason="Requires args positional arguments.",
     ),
+    "prompts run": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="prompt target or --file/--text required",
+        reason="Requires a prompt selector, --file, --text, or --verify-only with session.",
+    ),
     "research add-model": Exemption(
         reason_kind="arg_fixture_needed",
         citation="positional argument required",

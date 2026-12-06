@@ -18407,16 +18407,47 @@ def populate_manifest_backlog(manifest: dict[str, Any], repo: Path) -> dict[str,
     return backlog_dict
 
 
+def resolve_prompt_item(repo: Path, item_id6: str) -> Path | None:
+    """Resolve a tracked prompt id6 under `.aw/records/prompts/` to its Path, or None."""
+    from agent_workflows import prompt_run as _prompt_run
+
+    try:
+        tp = _prompt_run.resolve_tracked_prompt(repo, item_id6)
+    except ValueError:
+        return None
+    return tp.path if tp is not None else None
+
+
+def populate_manifest_prompts(manifest: dict[str, Any], repo: Path) -> dict[str, Any]:
+    """Populate manifest['prompts'] lazily from tracked prompts under `.aw/records/prompts/`."""
+    if "prompts" in manifest:
+        return manifest["prompts"]
+    from agent_workflows import prompt_run as _prompt_run
+
+    prompts_dict: dict[str, Any] = {}
+    for tp in _prompt_run.discover_tracked_prompts(repo):
+        prompts_dict[tp.id6] = {
+            "file": tp.rel_path,
+            "status": tp.status,
+            "set": tp.set_id,
+            "prompt_kind": tp.prompt_kind,
+        }
+    manifest["prompts"] = prompts_dict
+    return prompts_dict
+
+
 def lookup_manifest_artifact(
     manifest: dict[str, Any], repo: Path, id6: str
 ) -> tuple[str, dict[str, Any]]:
-    """Look up an artifact across plans, specs, and backlog maps, populating lazily if needed (artdispatch 45fob-suf16 E-03)."""
+    """Look up an artifact across plans, specs, backlog, and prompts maps, populating lazily if needed."""
     if "plans" in manifest and id6 in manifest["plans"]:
         return "ipd", manifest["plans"][id6]
     if "specs" in manifest and id6 in manifest["specs"]:
         return "spec", manifest["specs"][id6]
     if "backlog" in manifest and id6 in manifest["backlog"]:
         return "backlog", manifest["backlog"][id6]
+    if "prompts" in manifest and id6 in manifest["prompts"]:
+        return "prompt", manifest["prompts"][id6]
     if "specs" not in manifest:
         populate_manifest_specs(manifest, repo)
         if id6 in manifest.get("specs", {}):
@@ -18425,6 +18456,10 @@ def lookup_manifest_artifact(
         populate_manifest_backlog(manifest, repo)
         if id6 in manifest.get("backlog", {}):
             return "backlog", manifest["backlog"][id6]
+    if "prompts" not in manifest:
+        populate_manifest_prompts(manifest, repo)
+        if id6 in manifest.get("prompts", {}):
+            return "prompt", manifest["prompts"][id6]
     raise DriverError(f"No manifest entry found for artifact '{id6}'")
 
 
@@ -19405,6 +19440,16 @@ def expand_selectors(
                     expanded.append(id6)
                     seen.add(id6)
 
+        if "prompt" in effective:
+            populate_manifest_prompts(manifest, effective_repo)
+            from agent_workflows import run_selection_policy as _policy
+
+            for id6, pr_info in manifest.get("prompts", {}).items():
+                act = _policy.runner_action("prompt", pr_info.get("status", ""))
+                if act != "skip" and id6 not in seen:
+                    expanded.append(id6)
+                    seen.add(id6)
+
         if "ipd" in effective:
             _is_actionable = manifest_entry_is_sweepable
             # 1. Walk sets in manifest in defined order
@@ -19447,6 +19492,18 @@ def expand_selectors(
         for fc in (file_cand, repo_file_cand):
             try:
                 if fc.is_file():
+                    if fc.name.endswith(".prompt.md"):
+                        from agent_workflows import prompt_run as _prompt_run
+
+                        tp = _prompt_run.resolve_tracked_prompt(
+                            repo or Path.cwd(), str(fc.resolve())
+                        )
+                        if tp is not None:
+                            populate_manifest_prompts(
+                                manifest, Path(repo) if repo is not None else Path(".")
+                            )
+                            matched_file_id = tp.id6
+                            break
                     rec = parse_plan_file(fc.resolve(), repo or Path.cwd())
                     if rec:
                         matched_file_id = rec.id6
@@ -19485,6 +19542,14 @@ def expand_selectors(
             ).paths
         ):
             populate_manifest_backlog(manifest, effective_repo)
+            candidates = [norm_id]
+        elif (
+            norm_id is not None
+            and _sel.resolve(
+                effective_repo, "prompts", norm_id, allow=frozenset({_sel.MATCH_ID6})
+            ).paths
+        ):
+            populate_manifest_prompts(manifest, effective_repo)
             candidates = [norm_id]
         elif sel_str in sets:
             matched_set = sel_str
@@ -19548,8 +19613,10 @@ def expand_selectors(
         for id6 in candidates:
             if id6 in seen:
                 continue
-            is_non_plan = (manifest.get("specs") and id6 in manifest["specs"]) or (
-                manifest.get("backlog") and id6 in manifest["backlog"]
+            is_non_plan = (
+                (manifest.get("specs") and id6 in manifest["specs"])
+                or (manifest.get("backlog") and id6 in manifest["backlog"])
+                or (manifest.get("prompts") and id6 in manifest["prompts"])
             )
             if is_non_plan:
                 expanded.append(id6)
@@ -26582,6 +26649,8 @@ def enforce_freeze_time_refusal(
                 setter = f"aw specs set <status> {styled_id6}"
             elif atype == "backlog":
                 setter = f"aw backlog set <status> {styled_id6}"
+            elif atype == "prompt":
+                setter = f"aw prompt set <status> {styled_id6}"
             else:
                 setter = f"aw set <status> {styled_id6}"
             findings.append(
@@ -26598,12 +26667,29 @@ def enforce_freeze_time_refusal(
                 f"  Problem: artifact file '{rel_path}' does not exist on disk.\n"
                 f"  Next:    repair it, run aw check all {styled_id6}, then: aw {host} run {styled_id6}"
             )
-        elif atype not in ("ipd", "spec", "backlog"):
+        elif atype not in ("ipd", "spec", "backlog", "prompt"):
             findings.append(
                 f"[RUN-STRUCTURE-PREFLIGHT] {atype} {styled_id6} ({rel_path}) in status {status} violates RUN-TYPE-UNKNOWN:\n"
                 f"  Problem: unrecognized artifact type '{atype}'.\n"
                 f"  Next:    repair it, run aw check all {styled_id6}, then: aw {host} run {styled_id6}"
             )
+        elif atype == "prompt":
+            try:
+                from agent_workflows import prompt_run as _prompt_run
+
+                raw_prompt = abs_path.read_text(encoding="utf-8", errors="replace")
+                if not _prompt_run.strip_prompt_record_headers(raw_prompt).strip():
+                    findings.append(
+                        f"[RUN-STRUCTURE-PREFLIGHT] prompt {styled_id6} ({rel_path}) in status {status} violates PROMPT-EMPTY:\n"
+                        f"  Problem: prompt body is empty after stripping headers.\n"
+                        f"  Next:    add prompt instructions to {rel_path}, then: aw {host} run {styled_id6}"
+                    )
+            except Exception as exc:
+                findings.append(
+                    f"[RUN-STRUCTURE-PREFLIGHT] prompt {styled_id6} ({rel_path}) in status {status} violates PROMPT-READ-ERROR:\n"
+                    f"  Problem: {exc}\n"
+                    f"  Next:    repair it, run aw check prompts {styled_id6}, then: aw {host} run {styled_id6}"
+                )
         elif atype == "ipd":
             if not _policy.is_in_terminal_directory(str(abs_path)):
                 if action in ("review", "execute", "orchestrate"):
@@ -40287,6 +40373,37 @@ def build_backlog_production_prompt(
     return "\n".join(lines)
 
 
+def build_tracked_prompt_execution_prompt(
+    item: dict[str, Any],
+    state: dict[str, Any],
+    run_dir: Path,
+    prompt_file: Path,
+    repo: Path,
+    lane_root: Path | None = None,
+) -> str:
+    """Build the clean turn prompt for executing a tracked `.prompt.md` item in the queue runner."""
+    from agent_workflows import lane_containment
+    from agent_workflows import prompt_run as _prompt_run
+
+    raw = prompt_file.read_text(encoding="utf-8", errors="replace")
+    body = _prompt_run.strip_prompt_record_headers(raw).strip()
+    rel_prompt = _project_lane_artifact_path(prompt_file, repo, lane_root)
+    item_id6 = str(item.get("id6") or "").strip()
+    parts = [
+        f"# Tracked prompt execution: {item_id6} ({rel_prompt})",
+        "",
+        f"Execute the instructions from tracked prompt `{item_id6}` (`{rel_prompt}`) below.",
+        "Do NOT modify the prompt file itself unless explicitly asked. Do NOT push to remote.",
+        "",
+        "---",
+        "",
+        body,
+    ]
+    if lane_root is not None:
+        parts.extend(["", lane_containment.isolation_notice(lane_root)])
+    return "\n".join(parts) + "\n"
+
+
 def resolve_prior_lane(
     item: dict[str, Any],
 ) -> tuple[str | None, str | None, str | None]:
@@ -43908,7 +44025,9 @@ def _initialize_run_core_once(
                         rereview_candidates.append((id6, st, kind))
                 else:
                     st = item_info.get("status") or (
-                        "to-review" if atype == "spec" else "open"
+                        "to-review"
+                        if atype == "spec"
+                        else ("pending" if atype == "prompt" else "open")
                     )
                     uncited = (
                         _policy.implementing_spec_needs_plan(repo, id6)
@@ -44077,9 +44196,11 @@ def _initialize_run_core_once(
                 )
                 queue.append(q_entry)
             else:
-                # artdispatch 45fob-suf16 E-03: Typed non-plan artifact (spec or backlog)
+                # artdispatch 45fob-suf16 E-03: Typed non-plan artifact (spec, backlog, or prompt)
                 status = item_info.get("status") or (
-                    "to-review" if atype == "spec" else "open"
+                    "to-review"
+                    if atype == "spec"
+                    else ("pending" if atype == "prompt" else "open")
                 )
                 setid = item_info.get("set", "")
                 if initial_session and setid:
@@ -48435,6 +48556,12 @@ def reconcile_disposition(
                 return "executed", outcome
             return "fail-gate", outcome
 
+    if queue_entry_type(item) == "prompt":
+        outcome = read_recorded_outcome(run_dir, item)
+        if exit_code == 0:
+            return "executed", outcome
+        return "fail-gate", outcome
+
     # runrecon-02 (`45gaj-raq34`) E-02: the outcome read and the bucket/outcome precedence are now the two
     # SHARED helpers above, so the CRASH path (`reconcile_interrupted`) honors the same rules from the
     # same code rather than from a second copy. The behavior here is unchanged: the rungs the helper
@@ -50226,9 +50353,10 @@ def execute_item_core(
     is_production = action == "plan"
     is_spec_production = is_production and queue_entry_type(item) == "spec"
     is_backlog_production = is_production and queue_entry_type(item) == "backlog"
-    if (is_review or is_spec_production or is_backlog_production) and queue_entry_type(
-        item
-    ) in ("spec", "backlog"):
+    is_prompt_execution = action == "execute" and queue_entry_type(item) == "prompt"
+    if (
+        is_review or is_spec_production or is_backlog_production or is_prompt_execution
+    ) and queue_entry_type(item) in ("spec", "backlog", "prompt"):
         plan_path = queue_artifact_path(repo, item)
     else:
         plan_path = queue_plan_path_for(repo, item)
@@ -50260,7 +50388,7 @@ def execute_item_core(
     # vanished literal Scope-Paths under .aw/records/. Fails open on exception. Placed before
     # build_prompt/write_prompt to avoid orphan prompt files on refusal (F-9).
     scope_target_check_error: str | None = None
-    if action == "execute":
+    if action == "execute" and not is_prompt_execution:
         try:
             from agent_workflows import check_engine as _check
 
@@ -50427,7 +50555,7 @@ def execute_item_core(
 
     routing = (
         None
-        if (is_review or is_production)
+        if (is_review or is_production or is_prompt_execution)
         else route_recovery_turn(run_dir, state, item, recovery)
     )
     if is_review:
@@ -50454,6 +50582,13 @@ def execute_item_core(
                 build_backlog_production_prompt(item, state, run_dir, plan_path, repo),
                 item,
                 recovery,
+            ),
+            state,
+        )
+    elif is_prompt_execution:
+        prompt_text = apply_operator_prompt_wrappers(
+            build_tracked_prompt_execution_prompt(
+                item, state, run_dir, plan_path, repo
             ),
             state,
         )
@@ -50722,7 +50857,12 @@ def execute_item_core(
     wt_handle = None
     work_dir: str | None = None
 
-    if self_finalize and not is_review and not is_production:
+    if (
+        self_finalize
+        and not is_review
+        and not is_production
+        and not is_prompt_execution
+    ):
         base = evaluate_clean_base_for_launch(repo, shared_tree=not isolate)
         decision = clean_base_launch_decision(
             base,
@@ -50963,7 +51103,7 @@ def execute_item_core(
             )
             return
 
-    if (is_spec_production or is_backlog_production) and isolate:
+    if (is_spec_production or is_backlog_production or is_prompt_execution) and isolate:
         fix_it_res = try_adopt_fix_it_lane(
             repo=repo,
             run_dir=run_dir,
@@ -51131,7 +51271,12 @@ def execute_item_core(
             if dropped:
                 continued_plan_ids = continued_plan_ids - dropped
 
-    if self_finalize and not is_review and not is_production:
+    if (
+        self_finalize
+        and not is_review
+        and not is_production
+        and not is_prompt_execution
+    ):
         actor = driver_actor(state, labels=host_labels)
         assert_child_tool_identity(run_dir / "events.jsonl", cwd=repo)
         run_id_val = str(state.get("run_id") or "") or None
@@ -51699,7 +51844,9 @@ def execute_item_core(
                 },
             )
         save_state(run_dir, state)
-    if work_dir and (is_spec_production or is_backlog_production):
+    if work_dir and (
+        is_spec_production or is_backlog_production or is_prompt_execution
+    ):
         lane_root = Path(work_dir)
         try:
             lane_art_path = queue_artifact_path(lane_root, item)
@@ -51729,6 +51876,13 @@ def execute_item_core(
                     ),
                     item,
                     recovery,
+                ),
+                state,
+            )
+        elif is_prompt_execution:
+            prompt_text = apply_operator_prompt_wrappers(
+                build_tracked_prompt_execution_prompt(
+                    item, state, run_dir, lane_art_path, repo, lane_root=lane_root
                 ),
                 state,
             )
@@ -52214,7 +52368,7 @@ def execute_item_core(
                 )
 
         # fixfirst-07 (18fuk-faj77) E-02 & E-03: detect untooled status changes and hook-skipping commits in lane
-        if not is_review and not is_production:
+        if not is_review and not is_production and not is_prompt_execution:
             lane_path = Path(work_dir) if work_dir else repo
             lane_base = attempt.get("lane_starting_head") or attempt.get(
                 "starting_head"
@@ -52689,7 +52843,12 @@ def execute_item_core(
                 for q in q_v_exec.get("questions", [])
                 if isinstance(q, Mapping) and q.get("gates_verdict") is True
             ]
-            if not is_review and not is_production and gating_questions:
+            if (
+                not is_review
+                and not is_production
+                and not is_prompt_execution
+                and gating_questions
+            ):
                 disposition = AWAITING_HUMAN_STATUS
                 attempt["disposition"] = AWAITING_HUMAN_STATUS
                 item["status"] = AWAITING_HUMAN_STATUS
@@ -52995,6 +53154,7 @@ def execute_item_core(
             if (
                 not is_review
                 and not is_production
+                and not is_prompt_execution
                 and disposition
                 in (
                     "executed",
@@ -53601,7 +53761,7 @@ def execute_item_core(
         item["last_outcome"] = outcome
         item["verification_status"] = verify_disp
 
-        if not is_review and not is_production:
+        if not is_review and not is_production and not is_prompt_execution:
             defect_verdict = validate_defect_report(outcome)
             reask_session = attempt.get("session_id")
             warranted, reask_reason = defect_reask_is_warranted(
@@ -53730,7 +53890,12 @@ def execute_item_core(
         # THE ORIGINAL EXECUTOR `exit_code` IS PASSED, never the re-ask's `reask_rc`: the fallback branch
         # keys on it, and the re-ask's exit code is a different fact already recorded separately as
         # `attempt["defect_reask_exit_code"]`.
-        if not is_review and not is_production and attempt.get("defect_reasked"):
+        if (
+            not is_review
+            and not is_production
+            and not is_prompt_execution
+            and attempt.get("defect_reasked")
+        ):
             rescore_receipt = lane_containment.read_collection_receipt(
                 run_dir, item, attempt_no
             )
@@ -53874,7 +54039,7 @@ def execute_item_core(
                 ),
                 file=sys.stderr,
             )
-        elif zero_work.attempted_nothing:
+        elif zero_work.attempted_nothing and not is_prompt_execution:
             disposition = "fail-gate" if is_review else "fail-verify"
             attempt["disposition"] = disposition
             item["status"] = disposition
@@ -53905,6 +54070,7 @@ def execute_item_core(
         elif (
             not is_review
             and not is_production
+            and not is_prompt_execution
             and canonical_terminal_status(disposition) == "fail-verify"
             and refusal_of_item(item) is None
         ):
@@ -53933,6 +54099,7 @@ def execute_item_core(
             self_finalize
             and not is_review
             and not is_production
+            and not is_prompt_execution
             and not zero_work.attempted_nothing
             and disposition
             in (
@@ -56665,6 +56832,73 @@ def execute_item_core(
                                     },
                                 )
                     save_state(run_dir, state)
+        elif is_prompt_execution:
+            # Tracked `.prompt.md` execution: without a `## Run contract` (backlog 24qim-bev60),
+            # host exit 0 proves transport completion only (`verification_status="unavailable"`).
+            # Tear down an isolated lane if empty, or preserve it cleanly if the prompt turn
+            # produced changes (never auto-merging unverified edits onto main).
+            attempt["verification_status"] = "unavailable"
+            item["verification_status"] = "unavailable"
+            if wt_handle is not None:
+                decision = lane_containment.teardown_lane_if_classified(
+                    repo=repo,
+                    handle=wt_handle,
+                    run_dir=run_dir,
+                    item=item,
+                )
+                if decision.torn_down:
+                    wt_handle = None
+                else:
+                    lane_containment.record_lane_preserved(
+                        run_dir=run_dir,
+                        item=item,
+                        handle=wt_handle,
+                        reason=decision.reason,
+                        reason_codes=decision.reason_codes,
+                        detail=decision.inventory.as_dict(),
+                    )
+                    print(
+                        pal(
+                            f"  ! Prompt {item['id6']} lane preserved at {wt_handle.path} "
+                            f"(branch {wt_handle.branch}): {decision.reason}",
+                            "cyan",
+                        )
+                    )
+            if exit_code == 0:
+                disposition = "executed"
+                attempt["disposition"] = "executed"
+                item["status"] = "executed"
+                append_jsonl(
+                    run_dir / "events.jsonl",
+                    {
+                        "at": utc_now(),
+                        "event": "prompt-execution-finished",
+                        "id6": item["id6"],
+                        "attempt": attempt_no,
+                        "verification_status": "unavailable",
+                    },
+                )
+                print(
+                    pal(
+                        f"  Next: aw prompt set executed {item['id6']}",
+                        "dim",
+                    )
+                )
+            else:
+                disposition = "fail-gate"
+                attempt["disposition"] = "fail-gate"
+                item["status"] = "fail-gate"
+                append_jsonl(
+                    run_dir / "events.jsonl",
+                    {
+                        "at": utc_now(),
+                        "event": "prompt-execution-failed",
+                        "id6": item["id6"],
+                        "attempt": attempt_no,
+                        "exit_code": exit_code,
+                    },
+                )
+            save_state(run_dir, state)
 
         # IN-LANE RETIREMENT (see `RETIRED_STATUS`): the turn moved its plan to `superseded/` or
         # `not-executed/` and earned integration (verifier or suite). There is NOTHING TO FINALIZE -
@@ -63898,6 +64132,18 @@ def queue_artifact_path(repo: Path, item: "Mapping[str, Any]") -> Path:
         if found is not None:
             return found
         raise DriverError(f"Backlog item '{id6}' not found in {repo}")
+    if atype == "prompt":
+        cfg = str(item.get("configured_file") or "").strip()
+        if cfg:
+            cand = Path(cfg)
+            if not cand.is_absolute():
+                cand = (repo / cand).resolve()
+            if cand.is_file():
+                return cand
+        found_pr = resolve_prompt_item(repo, id6)
+        if found_pr is not None:
+            return found_pr
+        raise DriverError(f"Prompt '{id6}' not found in {repo}")
     raise DriverError(f"Unsupported artifact_type '{atype}' for queue entry '{id6}'")
 
 
