@@ -1,6 +1,6 @@
 ---
 id: 79xuv-toz41
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/79xuv-toz41.jsonl; use `aw show 79xuv-toz41`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deliver structured aw.question/v2 open questions and the runner question box
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Coordinate Set `runneroq`, which implements approved spec `95cah-bic45` (standardized open questions and runner prompt). The spec replaces free-form Markdown `## Open questions` entries and the run inbox's `aw.question/v1` records with one structured schema, `aw.question/v2`, stored as events in each artifact's metadata log, indexed in the local SQLite cache, shown to humans in one bordered box, managed with a new `aw oq` command group, read by every gate and runner, and optionally migrated from legacy Markdown. This orchestrator holds no implementation work: ten child plans deliver it in dependency order, and this plan only confirms each child reached `executed`. The Set also delivers the schema, naive-user context, box, timeout-notice, and free-text-hint parts of backlog items `14maq-vav20` and `41den-soc33`; their clarification re-ask loop stays with `14maq-vav20`.
+Coordinate Set `runneroq`, which implements specification `95cah-bic45` ("Standardized structured open questions and runner prompt format", status `implementing`). The specification replaces free-form Markdown `## Open questions` entries and the run inbox's `aw.question/v1` records with one structured open-question (OQ) schema, `aw.question/v2`, stored as events in each artifact's metadata log, indexed in the local SQLite cache, shown to humans in one bordered box, managed with a new `aw oq` command-line interface (CLI) group, read by every gate and runner, and optionally migrated from legacy Markdown. This orchestrator implementation plan document (IPD) holds no implementation work: ten child plans deliver it in dependency order, and this plan only confirms each child reached `executed`. The Set also delivers the schema, naive-user context, box, timeout-notice, and free-text-hint parts of backlog items `14maq-vav20` and `41den-soc33`; their clarification re-ask loop stays with `14maq-vav20`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -76,7 +76,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | 09 | `84qum-vin29` | `20261206-runneroq-09-84qum-vin29-add-the-aw-migrate-questions-opt-in-migration.ipd.md` | `aw migrate questions` (`95cah-bic45` R-07, AC-06). | 03, 04 |
 | 10 | `84tic-jej38` | `20261206-runneroq-10-84tic-jej38-align-askme-and-documentation-and-run-whole-set-validation.ipd.md` | askme alignment, docs, whole-Set validation (`95cah-bic45` R-01, R-08, AC-07). | 01 to 09 |
 
-Each dependency is recorded as an `executed:<id6>` edge in the child's `item_dependencies`. No child depends on the spec's status, because the spec moves from `approved` to `implementing` while the Set runs.
+Each dependency is recorded as an `executed:<id6>` edge in the child's `item_dependencies`. No child depends on the spec's status, because spec `95cah-bic45` remains at `implementing` while the Set runs and moves to `implemented` only after Set completion.
 
 ```mermaid
 flowchart LR
@@ -114,20 +114,20 @@ flowchart LR
 
 ## Cross-IPD validation
 
-- The `question_schema` validator from `26mew-ziv99` is the only validator the run inbox uses; no second copy of the schema rules exists in `runner_shared.py` or `question_inbox.py`. Owner: `41vow-paz55`
-- `artifact_meta.validate_event` validates `oq_*` payloads through `question_schema` from `26mew-ziv99`. Owner: `95dor-gud91`
-- The `open_questions` table is filled from the `State.open_questions` replay added by `95dor-gud91`. Owner: `93gim-xeb44`
-- The box renderer reads the `v2` dict produced by `question_inbox.read_question_v2` from `41vow-paz55`. Owner: `41yev-hew25`
-- `aw oq list` reads `artifact_meta.open_question_rows` from `93gim-xeb44`, and `aw oq show` uses the renderer from `41yev-hew25`. Owner: `15dat-bor18`
+- The `agent_workflows/question_schema.py` validator from `26mew-ziv99` is the only validator the run inbox uses; no second copy of the schema rules exists in `agent_workflows/runner_shared.py` or `agent_workflows/question_inbox.py`. Owner: `41vow-paz55`
+- `agent_workflows/artifact_meta.py::validate_event` validates `oq_*` payloads through `agent_workflows/question_schema.py` from `26mew-ziv99`. Owner: `95dor-gud91`
+- The `open_questions` table is filled from `projection_data["open_questions"]` emitted during `agent_workflows/artifact_meta.py::replay` (keeping `State.open_questions` from `95dor-gud91` prose-free so `rev_log_states.state_json` stays compact). Owner: `93gim-xeb44`
+- The box renderer reads the `v2` dict produced by `agent_workflows/question_inbox.py::read_question_v2` from `41vow-paz55`. Owner: `41yev-hew25`
+- `aw oq list` reads `agent_workflows/artifact_meta.py::open_question_rows` from `93gim-xeb44`, and `aw oq show` uses `agent_workflows/question_render.py::render_question_box` from `41yev-hew25`. Owner: `15dat-bor18`
 - The gate adapter applies the same `v2`-over-`legacy` rule as the `open_questions` table from `93gim-xeb44`. Owner: `20zur-yer96`
-- Preflight answers are written with `open_questions.resolve_question` from `95dor-gud91` and shown with the renderer from `41yev-hew25`. Owner: `38mas-yip75`
-- Migrated events pass the writer's terminal rule and the `allow-terminal-oq-migration` override from `95dor-gud91`. Owner: `84qum-vin29`
-- The whole Set passes `make test-all`, `aw check`, `aw check meta`, `aw oq check`, and the spec trace check together. Owner: `84tic-jej38`
+- Preflight answers are written with `agent_workflows/open_questions.py::resolve_question` from `95dor-gud91` and shown with `agent_workflows/question_render.py::render_question_box` from `41yev-hew25`. Owner: `38mas-yip75`
+- Migrated events read existing `v2` question identifiers from `agent_workflows/artifact_meta.py::open_question_rows(fmt="v2")` (`93gim-xeb44`) and pass `migration_import=True`, the writer's terminal rule, `overrides: ["allow-terminal-oq-migration"]`, and `resolution_source: "migration"` from `95dor-gud91`. Owner: `84qum-vin29`
+- The whole Set passes `make test-all` (or `aw suite --thorough`), `python3 -m mypy agent_workflows`, `aw check`, `aw check meta`, `aw specs check`, `aw oq check`, `aw index rebuild`, `aw attention --format json`, read-only `aw migrate questions`, `aw sanitize --agent`, and non-vacuous `agent_workflows/production_checks.py::_compute_spec_trace_coverage` / `spec_uncited_trace_ids` together. Owner: `84tic-jej38`
 
 ## Deferred / out of scope (with reason)
 
-- Treating a clarification request typed at a runner prompt as a re-ask.
-  - Carrier-Declined: spec `95cah-bic45` R-05 requires only the hint; the re-ask loop is tracked by backlog `14maq-vav20`.
+- Treating a clarification request typed at a runner prompt as a re-ask (spec `95cah-bic45` R-05 requires only the hint; the re-ask loop is tracked by open backlog `14maq-vav20`).
+  - Carrier: 14maq-vav20
 - Applying `aw migrate questions` to this repository.
   - Carrier-Declined: spec `95cah-bic45` R-07 makes the migration opt-in; no plan applies it.
 
@@ -199,4 +199,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: orchestration only.
 
-Execute only after human approval and after `aw ipd coverage 79xuv-toz41` records that every parent obligation is child-covered. This plan has no `item_dependencies`; each child carries its own `executed:<id6>` edges. Scope fence (declared in `.aw/records/meta/79xuv-toz41.jsonl`): `.aw/records/plans/pending/20261206-runneroq-00-79xuv-toz41-deliver-structured-aw-question-v2-open-questions-and-the-run.ipd.md`; justify any edit outside it with `--scope-reason` at finalize. Hard-MUST honesty rule: paste the actual command output for every verification claimed in the `V-*` items; never claim a child executed without checking it on disk. Commit only scoped changes with `aw commit 79xuv-toz41 -- <paths>`. Do not push. Under a managed runner, the runner retires this orchestrator once every child in `## Child IPDs, sequence, and dependencies` is `executed` on disk; outside a managed runner lane, finalize only through `aw ipd finalize 79xuv-toz41 --actor <agent/model> --message <summary> --apply` after every child is `executed` and every validation item passes.
+Execute only after human approval and after `aw ipd coverage 79xuv-toz41` records that every parent obligation is child-covered. This plan has no `item_dependencies`; each child carries its own `executed:<id6>` edges. Scope fence (declared in `.aw/records/meta/79xuv-toz41.jsonl`): `.aw/records/plans/pending/20261206-runneroq-00-79xuv-toz41-deliver-structured-aw-question-v2-open-questions-and-the-run.ipd.md`; justify any edit outside it with `--scope-reason` (and any declared-but-unmodified path with `--scope-ack`) at finalize. Hard-MUST honesty rule: paste the actual command output for every verification claimed in the `V-*` items; never claim a child executed without checking it on disk. Commit only scoped changes with `aw commit 79xuv-toz41 -- <paths>`. Do not push. Under a managed runner, the runner retires this orchestrator once every child in `## Child IPDs, sequence, and dependencies` is `executed` on disk; outside a managed runner lane, finalize only through `aw ipd finalize 79xuv-toz41 --actor <agent/model> --message <summary> --apply` after every child is `executed` and every validation item passes.
