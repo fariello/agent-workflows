@@ -1,6 +1,6 @@
 ---
 id: 38mas-yip75
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/38mas-yip75.jsonl; use `aw show 38mas-yip75`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Collect and resolve v2 open questions in runner preflight
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Make the runners (`aw oc run`, `aw agy run`, and any host that uses `runner_shared.run_queue_core`, such as `aw kiro run`) ask and record structured `v2` open questions (spec `95cah-bic45` R-06). Before the queue starts, the runner's preflight step asks the human the open questions of every queued artifact. Today `runner_shared.collect_preflight_questions` reads only Markdown `## Open questions` sections, and `runner_shared.record_oq_answer` writes the answer back by rewriting the Markdown block. After this child, preflight collects `v2` questions from the SQLite `open_questions` table (child `93gim-xeb44`) and loads each payload from the artifact's metadata log; it shows them through the box renderer (child `41yev-hew25`); and it records each answer as an `oq_resolve` event (child `95dor-gud91`) with `"No reason was given."` when the human gives no reason. Legacy Markdown questions keep the existing path.
+Make the shipped host runners (`aw oc run`, `aw agy run`, and `aw kiro run`, all sharing `agent_workflows/runner_shared.py::initialize_run_core` for preflight and `agent_workflows/runner_shared.py::consume_answers` during `run_queue_core` for resume) ask and record structured `v2` open questions (specification `95cah-bic45` R-06). Before the queue starts, the runner's preflight step in `initialize_run_core` asks the human the open questions of every queued artifact. Today `agent_workflows/runner_shared.py::collect_preflight_questions` reads only legacy Markdown `## Open questions` sections, and `agent_workflows/runner_shared.py::record_oq_answer` writes each answer back by rewriting the Markdown block. After this Implementation Plan Document (IPD) executes, preflight collects `v2` questions from the SQLite `open_questions` table (implemented by child `93gim-xeb44`) and loads each payload from the artifact's metadata log; renders them through the shared box renderer (implemented by child `41yev-hew25`); records each answer as an `oq_resolve` event (implemented by child `95dor-gud91`) with `"No reason was given."` when the human gives no reason; and preserves valid `aw.question/v2` records (schema from child `26mew-ziv99`, inbox support from child `41vow-paz55`) when parking unanswered questions for later resume. Legacy Markdown questions keep the existing path.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,100 +17,105 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Collection
 
-- [ ] E-01 Extend `runner_shared.PreflightQuestion` and `runner_shared.collect_preflight_questions` to collect `v2` questions (`95cah-bic45` R-06).
+- [ ] E-01 Extend `agent_workflows/runner_shared.py::PreflightQuestion` and `agent_workflows/runner_shared.py::collect_preflight_questions` to collect `v2` questions (`95cah-bic45` R-06).
   - Depends on: none
   - Expected outcome:
-    - `PreflightQuestion` gains `format: str = "legacy"`, `payload: Mapping[str, Any] | None = None`, and `set_id: str = ""` with defaults, so every existing constructor call keeps working.
-    - For each queued artifact, `collect_preflight_questions` reads `artifact_meta.open_question_rows(artifact_id=<id>, status="open", fmt="v2")` and, for each row, loads the payload with `open_questions.load_question`. It builds a `PreflightQuestion` with `format="v2"`, `oq_id=<qid>`, `heading` from the first line of `subject_and_purpose`, `blocking` from the payload, `line=0`, `artifact_hash` set to the SHA-256 of the metadata log, `detail=""`, and the payload.
-    - Legacy entries are still collected from Markdown as today, but a legacy entry whose `qid` also has a `v2` row is skipped, matching the table rule.
-    - `--blocking-only` filters both formats. When the cache cannot be read, the function falls back to replaying the artifact's log through `artifact_meta` and never raises.
+    - `PreflightQuestion` gains `format: str = "legacy"`, `payload: Mapping[str, Any] | None = None`, `set_id: str = ""`, and `log_path: str = ""` with defaults (repo-relative `.aw/records/meta/<id>.jsonl` for `v2`, `""` for `legacy`), so every existing constructor call keeps working. Its `text` property returns `str(self.payload.get("subject_and_purpose") or self.heading)` when `self.format == "v2"` and `self.payload` is present, and preserves `question_display_text(self.heading, self.detail)` for `legacy`.
+    - For each queued artifact, `collect_preflight_questions` obtains `ctx = meta_cli.meta_context(repo)` (from `agent_workflows/meta_cli.py`), reads `agent_workflows/artifact_meta.py::open_question_rows(artifact_id=<id>, status="open", fmt="v2", project_context=ctx)`, and for each row loads the payload with `agent_workflows/open_questions.py::load_question(repo, <id>, <qid>, project_context=ctx)`. It builds a `PreflightQuestion` with `format="v2"`, `oq_id=<qid>` (the question identifier, QID), `heading` from the first non-empty line of `subject_and_purpose`, `blocking` from the payload, `line=0`, `log_path` set to the repo-relative metadata log path, `artifact_hash` set to the SHA-256 (Secure Hash Algorithm 256-bit) digest of that metadata log, `detail=""`, `set_id` from the payload or artifact metadata, and `payload`.
+    - Legacy entries are still collected from Markdown as today, but a legacy entry whose `qid` also has a `v2` row (including resolved/deferred `v2` rows in `open_question_rows(artifact_id=<id>, fmt="v2", project_context=ctx)`) is skipped, matching the table precedence rule.
+    - `--blocking-only` filters both formats. When the SQLite cache cannot be read or is missing, the function falls back to replaying the artifact's metadata log through `agent_workflows/artifact_meta.py` (passing `project_context=ctx`) and never raises.
   - Execution state: pending
 
 ### Task group 2: Display and recording
 
-- [ ] E-02 Show preflight groups through the box renderer and carry the `v2` payload into the group records (`95cah-bic45` R-05, R-06).
+- [ ] E-02 Carry complete `v2` payloads into preflight group records and reuse the shared box renderer (`95cah-bic45` R-05, R-06).
   - Depends on: E-01
   - Expected outcome:
-    - The preflight block in `runner_shared` that builds `q_records` passes, for a `v2` question, the payload fields the renderer needs (`subject_and_purpose`, `evidence`, `options`, `recommendation`, `uncertainty`, `set_id`) and uses `question_schema.question_fingerprint_v2` (child `26mew-ziv99`) for the fingerprint, so identical `v2` questions across artifacts group together.
-    - The prompt is `question_render.render_question_box(...)` with `Question <k> of <n>`, followed by `render_answer_hint(...)` and `Answer: `. A legacy question is converted with `question_schema.normalize_v1_question` before rendering, so both formats show the same layout.
-    - For a `v2` `choice` question, an option number typed by the human is recorded as that option's label in `answer`; any other text is recorded as free text.
+    - In `agent_workflows/runner_shared.py::_initialize_run_core_once`, the preflight block that builds `q_records` passes, for a `v2` question, the complete `aw.question/v2` payload fields (`schema: "aw.question/v2"`, `qid`, `artifact_id`, `set_id`, `question_kind`, `subject_and_purpose`, `evidence`, `evidence_none_reason`, `options`, `recommendation`, `recommendation_strength`, `recommendation_absence_reason`, `uncertainty`, `allow_free_text`, `blocking`) alongside the envelope keys (`question_id`, `artifact_id6`, `artifact_path`, `oq_id`, `preflight_obj`), and computes `fingerprint` via `agent_workflows/question_schema.py::question_fingerprint_v2(payload)` (child `26mew-ziv99`) so identical `v2` questions across queued artifacts group together.
+    - Reuse the shared box renderer wiring added by prerequisite child `41yev-hew25` (`agent_workflows/question_render.py::render_question_box` with `Question <k> of <n>`, `render_answer_hint`, and `Answer: ` inside `prompt_for_free_text` / the preflight loop) without duplicating renderer calls, ensuring both `v2` questions and legacy questions (converted via `agent_workflows/question_schema.py::normalize_v1_question`) render the same box layout.
+    - For a `v2` `choice` question (non-empty `options`), when the human enters a 1-based option number `1 <= n <= len(options)`, map the recorded `answer` to `options[n - 1]["label"]`; record any other non-empty text as free text.
   - Execution state: pending
-- [ ] E-03 Make `runner_shared.record_oq_answer` write `oq_resolve` for `v2` questions at both call sites (preflight and the resume path that applies `aw runs answer` replies) (`95cah-bic45` R-06).
+- [ ] E-03 Make `agent_workflows/runner_shared.py::record_oq_answer` write `oq_resolve` for `v2` questions and wire both call sites (`_initialize_run_core_once` preflight and `consume_answers` resume) (`95cah-bic45` R-06).
   - Depends on: E-02
   - Expected outcome:
-    - `record_oq_answer` gains `fmt: str = "legacy"`, `reason: str = ""`, and `artifact_id: str = ""`. For `fmt == "v2"` it checks `expected_hash` against the current metadata log hash (refusing on mismatch, as the Markdown path does), then calls `open_questions.resolve_question(..., answer=answer, reason=reason, resolved_by="user", resolution_source="runner")`, which records `"No reason was given."` when `reason` is empty. It returns `False` and writes nothing when the question is no longer `open`.
+    - `record_oq_answer` gains `fmt: str = "legacy"`, `reason: str = ""`, and `artifact_id: str = ""`. For `fmt == "v2"` it computes `ctx = meta_cli.meta_context(repo)`, checks `expected_hash` against the current metadata log SHA-256 (refusing and returning `False` on mismatch, as the Markdown path does), then calls `agent_workflows/open_questions.py::resolve_question(repo, artifact_id, oq_id, answer=answer, reason=reason, resolved_by="user", resolution_source="runner", actor=who, project_context=ctx)`, which records `"No reason was given."` when `reason` is empty. If `resolve_question` raises `ValueError` (for example, the question is already resolved or not `open`), catch it, write nothing, and return `False`.
     - For `fmt == "legacy"` the existing Markdown rewrite is unchanged.
-    - Both call sites pass `fmt`, `artifact_id`, and the log path for a `v2` question, and add the log path (not the `.md` path) to the path-scoped commit list, so the preflight commit and the resume commit contain only the logs they changed.
-    - The resume path reads `format` from the parked question record (written by the preflight sweep when it parks an unanswered `v2` question) and defaults to `legacy` for records written before this child.
+    - In the preflight sweep (`_initialize_run_core_once`), define per-question `target_path = q.log_path if q.format == "v2" else q.artifact_path` and use `target_path` consistently for `current_hashes` keying and post-write refresh, `pre_edit_snaps` rollback snapshots, `record_oq_answer`, and `paths_to_commit`, so a single plan holding both `v2` and legacy questions does not collide on hash keys, rolls back the metadata log on commit failure, and commits only the changed logs and legacy `.md` files.
+    - In the resume path (`agent_workflows/runner_shared.py::consume_answers`), read `q_fmt = str(q_data.get("format") or "legacy")` (defaulting to `"legacy"` for pre-existing parked records). For `q_fmt == "v2"`, resolve the target log file from `q_data.get("artifact_path")` (falling back to the artifact's `.aw/records/meta/<artifact_id>.jsonl` via `meta_cli.meta_context(repo)`), verify staleness in the outer loop against that log's SHA-256, snapshot and commit that log path, read `oq_id` directly from `q_data.get("oq_id") or q_data.get("qid") or q_data.get("question_id")` without rewriting slugged QIDs through the legacy `OQ-` regex, and pass `fmt="v2"`, `artifact_id`, and `reason=str(ans.get("reason") or "")` to `record_oq_answer` (preserving the post-staleness `sha256_file(art_full)` pass so multiple `v2` questions on the same artifact log apply sequentially).
   - Execution state: pending
-- [ ] E-04 Add behavioral tests in `tests/test_question_preflight.py`, `tests/test_question_resume.py`, and a new `tests/test_open_questions_runner_hosts.py` (`95cah-bic45` R-06).
+- [ ] E-04 Add behavioral tests (following `GUIDING_PRINCIPLES.md` P16: test outcomes and side effects, never source inspection) in `tests/test_question_preflight.py`, `tests/test_question_resume.py`, and a new `tests/test_open_questions_runner_hosts.py` (`95cah-bic45` R-06).
   - Depends on: E-03
   - Expected outcome:
-    - Preflight tests build a temporary repository with a queued plan holding two `v2` questions (one blocking) and one legacy question, drive the preflight sweep with a fake TTY stream, and assert: the collected list (format, ids, blocking), the `--blocking-only` filter, the rendered box header, the `oq_resolve` event with `resolution_source: "runner"` and `reason: "No reason was given."`, the unchanged `.md` bytes for the plan, the legacy Markdown rewrite for the legacy question, and a commit containing only the log and the legacy `.md`.
-    - A stale-hash test edits the log between collection and recording and asserts `record_oq_answer` returns `False` and writes nothing.
-    - Resume tests park an unanswered `v2` preflight question, write an `answers/<qid>.json` reply as `aw runs answer` does, resume, and assert the `oq_resolve` event.
-    - `tests/test_open_questions_runner_hosts.py` runs one queue with a `v2` question through `runner_shared.run_queue_core` for each host binding in `agent_workflows/runners/` (`oc`, `agy`, and `kiro`), with the agent subprocess faked so no model is called, and asserts the same `oq_resolve` event on every host.
+    - Preflight tests build a temporary repository with a queued plan holding two `v2` questions (one blocking, one non-blocking) and one legacy question, drive `initialize_run_core` preflight with a fake teletypewriter (TTY) stream, and assert: the collected list (format, IDs, blocking), the `--blocking-only` filter, the rendered box header and answer hint, 1-based choice option-number mapping to option label, the `oq_resolve` event with `resolution_source: "runner"` and `reason: "No reason was given."`, unchanged `.md` bytes for the `v2`-only changes, the legacy Markdown rewrite for the legacy question, and a commit containing only the metadata log and the legacy `.md`.
+    - A stale-hash test edits the metadata log between collection and recording and asserts `record_oq_answer` returns `False` and writes nothing; a double-resolve test asserts a second call on an already-resolved `v2` question returns `False` and writes nothing.
+    - Resume tests park an unanswered `v2` preflight question (plus a multi-question or stale-log case), write an `answers/<qid>.json` reply as `aw runs answer` does, invoke `consume_answers`, and assert the `oq_resolve` event and log-only commit (and `answer-stale` with no write when the log changed).
+    - `tests/test_open_questions_runner_hosts.py` runs one queue with a `v2` question through each shipped host binding's `initialize_run` entry point (`agent_workflows/runners/oc.py::initialize_run`, `agent_workflows/runners/agy.py::initialize_run`, and `agent_workflows/runners/kiro.py::initialize_run` with Kiro CLI qualification and TTY input faked so no model or external CLI process starts) and asserts the same `oq_resolve` event on every host.
   - Execution state: pending
-- [ ] E-05 Confirm parked unanswered `v2` preflight questions keep their `v2` payload in the run inbox (`95cah-bic45` R-06).
+- [ ] E-05 Confirm parked unanswered `v2` preflight questions keep their valid `aw.question/v2` payload in the run inbox (`95cah-bic45` R-06).
   - Depends on: E-04
   - Expected outcome:
-    - When a preflight `v2` question is not answered (timeout, skip, or non-interactive run), the record the sweep parks in `<run_dir>/questions/` is a valid `aw.question/v2` record (child `41vow-paz55`) carrying the payload, `format: "v2"`, the `artifact_id`, and the log hash, so `aw runs answer` and `answers.md` show the same box and the resume path in E-03 can record it.
-    - A test in `tests/test_question_preflight.py` runs a non-interactive preflight and asserts the parked record validates through `question_schema.validate_question_v2(scope="run")`.
+    - In `_initialize_run_core_once`'s parking loop for `unanswered_preflight`, when `q.format == "v2"` build the record passed to `agent_workflows/question_inbox.py::write_question` from `dict(q.payload)` merged with the run envelope (`schema: "aw.question/v2"`, `question_id: q.oq_id`, `oq_id: q.oq_id`, `artifact_id: q.artifact_id6`, `artifact_id6: q.artifact_id6`, `set_id: q.set_id`, `artifact_path: q.log_path`, `artifact_hash: q.artifact_hash`, `action: "preflight"`, `format: "v2"`, `blocking: q.blocking`, `gates_verdict: q.blocking`) so the parked record validates under `question_schema.validate_question_v2(scope="run")` (children `26mew-ziv99` and `41vow-paz55`), `aw runs answer` and `answers.md` render the same box, and `consume_answers` in E-03 records the answer against the metadata log.
+    - A test in `tests/test_question_preflight.py` runs a non-interactive preflight and asserts the parked record validates through `agent_workflows/question_schema.py::validate_question_v2(..., scope="run")` and preserves `format: "v2"`, `artifact_path: q.log_path`, and `artifact_hash`.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
-- `runner_shared.collect_preflight_questions(repo, queue, *, blocking_only=False)` reads each queued artifact's text, parses it with `ipd_lint.parse`, and returns `PreflightQuestion` tuples for `Status: open` entries, with `artifact_hash` from `runner_shared.sha256_file`.
-- `runner_shared.PreflightQuestion` is a `NamedTuple` whose last field (`detail`) already has a default.
-- `runner_shared.record_oq_answer(repo, path, oq_id, *, answer, who, channel, date, expected_hash=None, artifact_hash=None)` refuses on a hash mismatch and rewrites one Markdown block. It is called from the preflight sweep and from the resume path that applies answers parked in a run.
-- The preflight sweep builds `q_records` with `question_fingerprint(q.heading, ())`, groups them with `question_inbox.group_questions`, prompts with `prompt_for_free_text`, and commits changed paths with `git_commit_helper.offer_commit`.
-- `runners/oc.py`, `runners/agy.py`, and `runners/kiro.py` all call `runner_shared.run_queue_core`. `tests/test_question_preflight.py::test_host_flag_parity` checks the preflight flags on `oc` and `agy`.
+- `agent_workflows/runner_shared.py::collect_preflight_questions(repo, queue, *, blocking_only=False)` reads each queued artifact's text, parses it with `agent_workflows/ipd_lint.py::parse`, and returns `PreflightQuestion` tuples for `Status: open` entries, with `artifact_hash` from `agent_workflows/runner_shared.py::sha256_file`.
+- `agent_workflows/runner_shared.py::PreflightQuestion` is a `NamedTuple` whose last field (`detail`) already has a default, and whose `text` property calls `question_display_text(self.heading, self.detail)`.
+- `agent_workflows/runner_shared.py::record_oq_answer(repo, path, oq_id, *, answer, who, channel, date, expected_hash=None, artifact_hash=None)` refuses on a hash mismatch and rewrites one Markdown block. It is called from two places: the preflight sweep inside `agent_workflows/runner_shared.py::_initialize_run_core_once` (invoked by `initialize_run_core`) and the resume path inside `agent_workflows/runner_shared.py::consume_answers` (invoked during `run_queue_core`).
+- The preflight sweep in `_initialize_run_core_once` builds `q_records`, groups them with `agent_workflows/question_inbox.py::group_questions`, prompts with `prompt_for_free_text` (wired to `question_render.render_question_box` by prerequisite child `41yev-hew25`), tracks hashes in `current_hashes` and rollback snapshots in `pre_edit_snaps`, commits changed paths with `agent_workflows/git_commit_helper.py::offer_commit`, and parks unanswered questions into `<run_dir>/questions/` via `question_inbox.write_question`.
+- `agent_workflows/runners/oc.py::initialize_run`, `agent_workflows/runners/agy.py::initialize_run`, and `agent_workflows/runners/kiro.py::initialize_run` all delegate run initialization and preflight to `agent_workflows/runner_shared.py::initialize_run_core`, and their run loops call `agent_workflows/runner_shared.py::run_queue_core` (which calls `consume_answers`). `tests/test_question_preflight.py::test_host_flag_parity` checks the preflight flags on `oc` and `agy`.
 - Cite code by SYMBOL (`module.function`) or by a quoted content string, with a line number only appended to one of those and never alone: an offset expires before this plan executes (advisory `IPD-C801`).
 
 ## Findings
 
 | # | Finding | Consequence for this plan |
 |---|---|---|
-| F-1 | All host runners share `run_queue_core`, so preflight code exists once. | One change covers every host; the host test proves it per binding. |
-| F-2 | A `v2` answer changes the metadata log, not the `.md` file. | The stale-check hash and the commit path list must use the log. |
-| F-3 | Parked preflight questions are answered later through the resume path. | That path must carry `format` and use the same `v2` recording. |
+| F-1 | All shipped host runners (`oc`, `agy`, `kiro`) delegate preflight to `runner_shared.initialize_run_core` (`_initialize_run_core_once`) and resume answer application to `runner_shared.consume_answers`. | Updating `runner_shared.py` covers every host; the per-host test drives each host's `initialize_run` binding to prove parity without starting any model process. |
+| F-2 | A `v2` answer modifies `.aw/records/meta/<id>.jsonl`, not the `.md` file, and a single plan may hold both `v2` and legacy questions during migration. | `PreflightQuestion` needs `log_path`; `current_hashes`, `pre_edit_snaps`, `record_oq_answer`, and `paths_to_commit` must key on `target_path` (`log_path` for `v2`, `artifact_path` for `legacy`) so mixed plans never collide or skip rollback. |
+| F-3 | Parked preflight questions are answered later through `consume_answers`, which checks `artifact_hash` staleness before applying answers sequentially. | Parked `v2` records must carry the full `aw.question/v2` payload plus `format: "v2"`, `artifact_path: q.log_path`, and the log SHA-256 so staleness checks, snapshots, `oq_resolve` writes, and commits all target the metadata log. |
 
 ## Proposed changes (ordered, validatable)
 
 ```mermaid
 sequenceDiagram
-    participant Run as run_queue_core (oc, agy, kiro)
+    participant Host as initialize_run (oc, agy, kiro)
+    participant Init as initialize_run_core
     participant Col as collect_preflight_questions
     participant DB as open_question_rows (index.db)
     participant Log as meta/<id>.jsonl
     participant Box as question_render
     participant Rec as record_oq_answer
-    Run->>Col: queue
+    participant Res as consume_answers (resume)
+    Host->>Init: queue + options
+    Init->>Col: queue (meta_context(repo))
     Col->>DB: open v2 rows per artifact
-    Col->>Log: load_question (payload)
-    Col-->>Run: PreflightQuestion (v2 and legacy)
-    Run->>Box: render_question_box + hint
-    Box-->>Run: answer text
-    Run->>Rec: fmt=v2, expected log hash
+    Col->>Log: load_question (payload + log_path)
+    Col-->>Init: PreflightQuestion (v2 and legacy)
+    Init->>Box: render_question_box + hint (41yev-hew25)
+    Box-->>Init: answer text (or park aw.question/v2)
+    Init->>Rec: fmt=v2, log_path, expected log hash
     Rec->>Log: open_questions.resolve_question (oq_resolve, source runner)
-    Run->>Run: offer_commit(log paths only)
+    Init->>Init: offer_commit(target_path: log paths / legacy .md)
+    Res->>Rec: parked format=v2, log_path, answer + reason
+    Rec->>Log: open_questions.resolve_question (oq_resolve, source runner)
 ```
 
-1. Collect `v2` questions (E-01).
-2. Render them through the box and group by `v2` fingerprint (E-02).
-3. Record answers as `oq_resolve` at both call sites (E-03).
-4. Add preflight, resume, and per-host tests (E-04).
-5. Keep parked `v2` preflight questions valid in the run inbox (E-05).
+1. Collect `v2` questions with `log_path` and `meta_context(repo)` (E-01).
+2. Carry full `v2` payloads into `q_records`, group by `question_fingerprint_v2`, reuse `41yev-hew25`'s box renderer, and map choice numbers to option labels (E-02).
+3. Record `v2` answers via `open_questions.resolve_question` in `record_oq_answer` and wire `target_path` and `format` at both `_initialize_run_core_once` and `consume_answers` (E-03).
+4. Add preflight, resume, and per-host behavioral tests (E-04).
+5. Preserve full `aw.question/v2` records when parking unanswered `v2` preflight questions (E-05).
 
 ## Deferred / out of scope (with reason)
 
-- Treating a clarification request typed at the prompt as a re-ask is tracked by backlog `14maq-vav20`; spec `95cah-bic45` R-05 requires only that the hint invites one.
+- Treating a clarification request typed at the prompt as a re-ask is tracked by backlog item `14maq-vav20` (re-ask follow-up loop); specification `95cah-bic45` R-05 requires only that the hint invites one.
   - Carrier-Declined: spec `95cah-bic45` R-05 requires the hint line only; the re-ask loop is backlog `14maq-vav20`.
 
 ## Scope check
 
 - Over-scope: none.
-- Under-scope: none. Both runner functions named by spec `95cah-bic45` R-06 and every host that shares the runner layer are covered.
+- Under-scope: none. Both runner paths named by specification `95cah-bic45` R-06 (`initialize_run_core` preflight and `consume_answers` resume in `agent_workflows/runner_shared.py`) and every shipped host binding (`oc`, `agy`, `kiro`) are covered.
 
 ## Required tests / validation
 
@@ -120,7 +125,7 @@ sequenceDiagram
 
 ## Spec / documentation sync
 
-N/A. This child implements spec `95cah-bic45` R-06 (runner part) as written.
+N/A. This child implements specification `95cah-bic45` R-06 (runner preflight and resume part) as written; end-user and operator documentation updates are owned by Set `runneroq` child `84tic-jej38`.
 
 ## Open questions
 
@@ -129,30 +134,30 @@ N/A. This child implements spec `95cah-bic45` R-06 (runner part) as written.
 - Blocking: no
 - Status: resolved
 - Owner: plan author
-- Resolution or deferral rationale: The SHA-256 of the artifact's metadata log, because a `v2` answer changes only the log. An unrelated append (for example a status transition) also changes the hash and refuses the answer; this matches the Markdown path, which refuses on any edit, and the human can re-answer with `aw oq resolve`. RESOLVED 2026-12-06 by evidence: `runner_shared.record_oq_answer` (refuses when `sha256_file` differs from `expected_hash`).
+- Resolution or deferral rationale: The SHA-256 of the artifact's metadata log, because a `v2` answer changes only the log. An unrelated append (for example a status transition) also changes the hash and refuses the answer; this matches the Markdown path, which refuses on any edit, and the human can re-answer with `aw oq resolve`. RESOLVED 2026-12-06 by evidence: `agent_workflows/runner_shared.py::record_oq_answer` (refuses when `sha256_file` differs from `expected_hash`).
 
 ## Validation and cross-check (verify before reporting done)
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Covers `95cah-bic45` AC-05 (preflight collection). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_question_preflight.py` output showing passing tests that `collect_preflight_questions` returns both `v2` questions and the legacy one with the correct `format`, `oq_id`, and `blocking`; that `--blocking-only` keeps only the blocking ones; that a legacy entry sharing a `qid` with a `v2` row is skipped; and that a missing cache falls back to log replay.
+  - Required evidence: Covers `95cah-bic45` AC-05 (preflight collection). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_question_preflight.py` output showing passing tests that `collect_preflight_questions` returns both `v2` questions (with `log_path`, metadata log SHA-256, full `payload`, and non-truncated `.text`) and the legacy one with the correct `format`, `oq_id`, and `blocking`; that `--blocking-only` keeps only the blocking ones; that a legacy entry sharing a `qid` with a `v2` row is skipped; and that a missing cache falls back to log replay via `meta_context(repo)`.
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: Covers `95cah-bic45` AC-05 (preflight display). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_question_preflight.py` output showing passing tests that the preflight prompt for a `v2` question and for a legacy question both contain the box header `Question 1 of` and `QID:`, the hint, and `Answer: `; that two identical `v2` questions on two artifacts form one group; and that typing `1` on a `choice` question records the first option's label as the answer.
+  - Required evidence: Covers `95cah-bic45` AC-05 (preflight display). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_question_preflight.py` output showing passing tests that the preflight prompt for a `v2` question (with full payload fields including `evidence_none_reason` / `recommendation_absence_reason` when present) and for a legacy question both contain the box header `Question 1 of` and `QID:`, the hint, and `Answer: `; that two identical `v2` questions on two artifacts form one group via `question_fingerprint_v2`; and that typing `1` on a `choice` question records the first option's label as the answer.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
-  - Required evidence: Covers `95cah-bic45` AC-05 (answer persistence and `"No reason was given."`). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_question_preflight.py tests/test_question_resume.py` output showing passing tests that a preflight answer appends one `oq_resolve` with `resolution_source: "runner"` and `reason: "No reason was given."`; that the plan's `.md` bytes are unchanged; that the legacy question is rewritten in Markdown as before; that the commit contains only the log and the legacy `.md`; that a stale log hash makes `record_oq_answer` return `False` with no write; and that the resume path records a parked `v2` answer as `oq_resolve`.
+  - Required evidence: Covers `95cah-bic45` AC-05 (answer persistence and `"No reason was given."`). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_question_preflight.py tests/test_question_resume.py` output showing passing tests that a preflight answer appends one `oq_resolve` with `resolution_source: "runner"` and `reason: "No reason was given."`; that the plan's `.md` bytes are unchanged for `v2` answers; that a mixed plan holding both `v2` and legacy questions resolves both without hash collision, rewrites the legacy question in Markdown, and commits only the metadata log and the legacy `.md`; that a stale log hash or already-resolved `v2` question makes `record_oq_answer` return `False` with no write; and that `consume_answers` records a parked `v2` answer as `oq_resolve` (committing only the log, and marking `answer-stale` if the log changed).
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
-  - Required evidence: Covers `95cah-bic45` AC-05 (shipped hosts). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_open_questions_runner_hosts.py` output showing one passing test per host binding (`oc`, `agy`, `kiro`), each asserting the same `oq_resolve` event, with no model process started.
+  - Required evidence: Covers `95cah-bic45` AC-05 (shipped hosts). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_open_questions_runner_hosts.py` output showing one passing test per shipped host binding (`oc`, `agy`, `kiro` via each host's `initialize_run`), each asserting the same `oq_resolve` event, with no model or external CLI process started.
   - Observed evidence:
   - Result: pending
 - [ ] V-05 validates E-05
-  - Required evidence: Covers `95cah-bic45` AC-05 (parked `v2` preflight questions). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_question_preflight.py` output showing a passing test that a non-interactive preflight parks the `v2` question as a record that `question_schema.validate_question_v2(scope="run")` accepts, with `format: "v2"` and the log hash. Also paste the Required tests pytest output with its `N passed` line naming the collection (E-01), display (E-02), recording (E-03), and host (E-04) tests, `python3 -m mypy agent_workflows/runner_shared.py` exiting 0, and the core-tier `python3 -m pytest` summary line.
+  - Required evidence: Covers `95cah-bic45` AC-05 (parked `v2` preflight questions). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_question_preflight.py` output showing a passing test that a non-interactive preflight parks the `v2` question as a record that `question_schema.validate_question_v2(..., scope="run")` accepts, with `format: "v2"`, `artifact_path` set to the metadata log path, and the log SHA-256. Also paste the Required tests pytest output with its `N passed` line naming the collection (E-01), display (E-02), recording (E-03), and host (E-04) tests, `python3 -m mypy agent_workflows/runner_shared.py` exiting 0, and the core-tier `python3 -m pytest` summary line.
   - Observed evidence:
   - Result: pending
 
@@ -161,4 +166,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after human approval and after children `95dor-gud91`, `93gim-xeb44`, and `41yev-hew25` reach `executed` (`item_dependencies: executed:95dor-gud91, executed:93gim-xeb44, executed:41yev-hew25`). Scope fence (declared in `.aw/records/meta/38mas-yip75.jsonl`): `agent_workflows/runner_shared.py`, `tests/test_question_preflight.py`, `tests/test_question_resume.py`, `tests/test_open_questions_runner_hosts.py`; justify any edit outside these paths with `--scope-reason` at finalize. Hard-MUST honesty rule: paste the actual command output for every test and type-check claimed in the `V-*` items; never claim success you did not run. Commit only scoped changes with `aw commit 38mas-yip75 -- <paths>`. Do not push. Under a managed runner lane, leave lifecycle finalization to the runner after recording evidence and committing; outside a managed runner lane, finalize only through `aw ipd finalize 38mas-yip75 --actor <agent/model> --message <summary> --apply` after every validation item passes.
+Execute only after human approval and after prerequisite children `95dor-gud91` (`oq_*` metadata log events and `open_questions.py`), `93gim-xeb44` (SQLite `open_questions` projection), and `41yev-hew25` (shared box renderer in runner prompts) reach `executed` (`item_dependencies: executed:95dor-gud91, executed:93gim-xeb44, executed:41yev-hew25`). Scope fence (declared in `.aw/records/meta/38mas-yip75.jsonl`): `agent_workflows/runner_shared.py`, `tests/test_question_preflight.py`, `tests/test_question_resume.py`, `tests/test_open_questions_runner_hosts.py`; justify any edit outside these paths with `--scope-reason` (and `--scope-ack` where required) at finalize. Hard-MUST honesty rule: paste the actual command output for every test and type-check claimed in the `V-*` items; never claim success you did not run. Commit only scoped changes with `aw commit 38mas-yip75 -- <paths>`. Do not push. Under a managed runner lane, leave lifecycle finalization to the runner after recording evidence and committing; outside a managed runner lane, finalize only through `aw ipd finalize 38mas-yip75 --actor <agent/model> --message <summary> --apply` after every validation item passes.
