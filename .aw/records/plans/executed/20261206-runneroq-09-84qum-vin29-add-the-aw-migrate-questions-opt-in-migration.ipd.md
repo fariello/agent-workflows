@@ -1,6 +1,6 @@
 ---
 id: 84qum-vin29
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/84qum-vin29.jsonl; use `aw show 84qum-vin29`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add the aw migrate questions opt-in migration
