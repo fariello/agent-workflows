@@ -65,7 +65,7 @@ arguments (the shim then omits the arguments line); or write a short clause that
 | assess-edge-cases | .aw/system/workflows/assess/assess.md | .aw/system/workflows/assess/lenses/edge-cases.md | Assess edge cases and failure modes and propose an IPD. |
 | assess-bugs | .aw/system/workflows/assess/assess.md | .aw/system/workflows/assess/lenses/bugs.md | Assess for bugs/correctness defects and propose an IPD. |
 | assess-reliability | .aw/system/workflows/assess/assess.md | .aw/system/workflows/assess/lenses/reliability.md | Assess reliability/resilience/fault-tolerance and propose an IPD. |
-| assess-testing | .aw/system/workflows/assess/assess.md | .aw/system/workflows/assess/lenses/testing.md | Assess testing rigor and completeness and propose an IPD. |
+| assess-testing | .aw/system/workflows/assess/assess.md | .aw/system/workflows/assess/lenses/testing.md | Assess testing rigor, completeness, and efficiency (retire, consolidate, optimize for detection) and propose an IPD. |
 | assess-architecture | .aw/system/workflows/assess/assess.md | .aw/system/workflows/assess/lenses/architecture.md | Assess architecture and extensibility and propose an IPD. |
 | assess-api-design | .aw/system/workflows/assess/assess.md | .aw/system/workflows/assess/lenses/api-design.md | Assess public API/contract design and propose an IPD. |
 | assess-data-modeling | .aw/system/workflows/assess/assess.md | .aw/system/workflows/assess/lenses/data-modeling.md | Assess object and data-modeling quality and propose an IPD. |
