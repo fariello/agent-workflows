@@ -1,6 +1,6 @@
 ---
 id: 12vif-had28
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/12vif-had28.jsonl; use `aw show 12vif-had28`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deliver the Kiro CLI V3 runner
@@ -10,6 +10,9 @@ status: approved
 Coordinate the Kiro CLI (command-line interface) V3 runner Set (`kirorunner`, implementing spec `72zaw-gop28`, `Spec: Kiro CLI V3 runner host`) so capability qualification, the shared queue-driver seam, the Kiro driver, and public integration complete in a safe dependency order without creating a third orchestration fork.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 - [ ] E-02 CONFIRM 34qek-kuy17 REACHED executed
   - Depends on: none
