@@ -540,21 +540,26 @@ class TestProbePayloadLiveCorpus(unittest.TestCase):
             "\nThis orchestrator must migrate the database before any child runs.\n"
         )
 
+        def _insert_after_heading(text: str, heading: str, addition: str) -> str | None:
+            pattern = re.compile(rf"(?m)^({re.escape(heading)}[^\n]*)$")
+            updated, count = pattern.subn(
+                lambda m: m.group(1) + addition, text, count=1
+            )
+            return updated if count else None
+
         # b1: hazard in Cross-IPD validation and Goal
         b1_cross_app, b1_cross_moved = 0, 0
         b1_goal_app, b1_goal_moved = 0, 0
         for _name, t in orchs:
             d0 = rs.probe_cache_digest(t)
-            if "## Cross-IPD validation" in t:
+            t_cross = _insert_after_heading(t, "## Cross-IPD validation", hazard)
+            if t_cross is not None:
                 b1_cross_app += 1
-                t_cross = t.replace(
-                    "## Cross-IPD validation", "## Cross-IPD validation" + hazard
-                )
                 if rs.probe_cache_digest(t_cross) != d0:
                     b1_cross_moved += 1
-            if "## Goal" in t:
+            t_goal = _insert_after_heading(t, "## Goal", hazard)
+            if t_goal is not None:
                 b1_goal_app += 1
-                t_goal = t.replace("## Goal", "## Goal" + hazard)
                 if rs.probe_cache_digest(t_goal) != d0:
                     b1_goal_moved += 1
 
@@ -563,19 +568,18 @@ class TestProbePayloadLiveCorpus(unittest.TestCase):
         b2_def_app, b2_def_moved = 0, 0
         for _name, t in orchs:
             d0 = rs.probe_cache_digest(t)
-            if "## Open questions" in t:
+            t_oq = _insert_after_heading(
+                t, "## Open questions", "\nShould we ask something?\n"
+            )
+            if t_oq is not None:
                 b2_oq_app += 1
-                t_oq = t.replace(
-                    "## Open questions", "## Open questions\nShould we ask something?\n"
-                )
                 if rs.probe_cache_digest(t_oq) != d0:
                     b2_oq_moved += 1
-            if "## Deferred / out of scope" in t:
+            t_def = _insert_after_heading(
+                t, "## Deferred / out of scope", "\n- Some deferred obligation\n"
+            )
+            if t_def is not None:
                 b2_def_app += 1
-                t_def = t.replace(
-                    "## Deferred / out of scope",
-                    "## Deferred / out of scope\n- Some deferred obligation\n",
-                )
                 if rs.probe_cache_digest(t_def) != d0:
                     b2_def_moved += 1
 
