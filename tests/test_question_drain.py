@@ -1496,7 +1496,7 @@ def test_e08_a17_preflight_stale_artifact_routes_unanswered(
     qs = question_inbox.read_questions(run_dir)
     routed = [q for q in qs if q["artifact_id6"] == stale_id]
     assert len(routed) == 1
-    assert routed[0]["text"] == "Select auth provider?"
+    assert routed[0]["subject_and_purpose"] == "Select auth provider?"
 
     # Queue status for 20th item is awaiting-human
     state = runner_shared.load_state(run_dir)
@@ -1537,18 +1537,29 @@ def test_interactive_drain_waits_indefinitely_by_default_and_wakes_on_out_of_ban
         run_dir,
         item,
         {
-            "question_id": "Q1",
-            "text": "Should the cache expire entries after 10 minutes or stay warm until invalidated?",
-            "artifact_id6": "drn001",
-            "gates_verdict": True,
+            "schema": "aw.question/v2",
+            "qid": "Q1",
+            "artifact_id": "drn001",
+            "set_id": "qdrn",
+            "question_kind": "choice",
+            "subject_and_purpose": "Should the cache expire entries after 10 minutes or stay warm until invalidated?",
+            "blocking": True,
             "evidence": ["cache.py: CacheStore currently has no TTL"],
-            "options": ["10-minute TTL", "Manual invalidation only"],
-            "option_details": [
-                "Caps stale reads at 10 minutes with a small miss-rate cost.",
-                "Zero extra misses, but stale data persists until explicitly cleared.",
+            "options": [
+                {
+                    "label": "10-minute TTL",
+                    "description": "Caps stale reads at 10 minutes with a small miss-rate cost.",
+                },
+                {
+                    "label": "Manual invalidation only",
+                    "description": "Zero extra misses, but stale data persists until explicitly cleared.",
+                },
             ],
-            "recommendation": "10-minute TTL prevents unbounded stale entries.",
-            "recommendation_strength": "strong",
+            "recommendation": {
+                "option": "10-minute TTL",
+                "reason": "Prevents unbounded stale entries.",
+                "strength": "strong",
+            },
             "uncertainty": "Peak cache miss latency has not been benchmarked.",
         },
         attempt=1,

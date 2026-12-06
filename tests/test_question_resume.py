@@ -2126,3 +2126,130 @@ class TestQuestionResume:
             and "question status is not open" in e.get("reason", "")
             for e in events
         )
+
+    def test_v2_resume_gating_answer_notice_and_upstream_summaries(
+        self, tmp_path: Path
+    ) -> None:
+        """V-04: Resume gating honors v2 blocking=False, delivers v2 subject_and_purpose to build_answer_notice and awaiting_upstream."""
+        repo = _create_test_repo(tmp_path)
+        p1 = _create_plan_file(repo, "v2u001", setid="runneroq", order=1)
+        p2 = _create_plan_file(repo, "v2u002", setid="runneroq", order=2)
+        run_id = "run-v2-resume"
+        run_dir = repo / ".aw" / "records" / "runs" / run_id
+        run_dir.mkdir(parents=True, exist_ok=True)
+
+        item1: dict[str, Any] = {
+            "position": 1,
+            "id6": "v2u001",
+            "set": "runneroq",
+            "action": "execute",
+            "status": runner_shared.AWAITING_HUMAN_STATUS,
+            "configured_file": str(p1),
+            "repo": str(repo),
+            "run_id": run_id,
+        }
+        q1_payload = {
+            "schema": "aw.question/v2",
+            "qid": "q-blk",
+            "artifact_id": "v2u001",
+            "set_id": "runneroq",
+            "question_kind": "choice",
+            "subject_and_purpose": "Choose primary storage format for v2 resume test.",
+            "evidence": ["storage.py"],
+            "options": [
+                {"label": "JSONL", "description": "Append-only line log."},
+                {"label": "SQLite", "description": "Local database file."},
+            ],
+            "recommendation": {
+                "option": 1,
+                "reason": "Append-only matches metadata store.",
+                "strength": "strong",
+            },
+            "uncertainty": None,
+            "blocking": True,
+            "allow_free_text": True,
+        }
+        q2_payload = {
+            "schema": "aw.question/v2",
+            "qid": "q-nonblk",
+            "artifact_id": "v2u001",
+            "set_id": "runneroq",
+            "question_kind": "free_text",
+            "subject_and_purpose": "Optional naming preference for helper module.",
+            "evidence": ["helpers.py"],
+            "options": [],
+            "recommendation": None,
+            "recommendation_strength": "none",
+            "recommendation_absence_reason": "Purely stylistic preference.",
+            "uncertainty": None,
+            "blocking": False,
+            "allow_free_text": True,
+        }
+        q1_path = question_inbox.write_question(
+            run_dir, item1, q1_payload, attempt=1, repo=repo
+        )
+        q2_path = question_inbox.write_question(
+            run_dir, item1, q2_payload, attempt=1, repo=repo
+        )
+        qid1, qid2 = q1_path.stem, q2_path.stem
+        item1["question_ids"] = [qid1, qid2]
+        item1["questions"] = [q1_payload, q2_payload]
+
+        item2: dict[str, Any] = {
+            "position": 2,
+            "id6": "v2u002",
+            "set": "runneroq",
+            "action": "execute",
+            "status": "queued",
+            "configured_file": str(p2),
+            "dependencies": ["executed:v2u001"],
+        }
+        state: dict[str, Any] = {
+            "repo": str(repo),
+            "run_id": run_id,
+            "queue": [item1, item2],
+        }
+
+        # Upstream summary reads v2 subject_and_purpose
+        runner_shared.update_awaiting_upstream(state)
+        assert item2.get("awaiting_upstream") == {
+            "v2u001": [
+                "Choose primary storage format for v2 resume test.",
+                "Optional naming preference for helper module.",
+            ]
+        }
+
+        # Answer only blocking q1; non-blocking q2 remains unanswered -> item1 resumes
+        ans_res = question_inbox.write_answer(
+            run_dir,
+            qid1,
+            choice=0,
+            channel="cli",
+            sender="tester",
+            actor="human",
+        )
+        assert ans_res.recorded
+        requeued = runner_shared.consume_answers(run_dir, state)
+        assert requeued == ["v2u001"]
+        assert item1["status"] == "queued"
+        assert item1["resume_with_answers"] is True
+
+        ans_pending = item1["answers_pending"]
+        notice = runner_shared.build_answer_notice(ans_pending)
+        assert "Choose primary storage format for v2 resume test." in notice
+        assert "JSONL" in notice
+        assert "Optional naming preference for helper module." in notice
+        assert "(unanswered)" in notice
+
+        # build_answer_notice also accepts a direct v2 record dict with subject_and_purpose
+        direct_notice = runner_shared.build_answer_notice(
+            [
+                {
+                    "question_id": qid1,
+                    "subject_and_purpose": "Direct v2 prompt context.",
+                    "answer": "JSONL",
+                    "channel": "cli",
+                }
+            ]
+        )
+        assert "Direct v2 prompt context." in direct_notice

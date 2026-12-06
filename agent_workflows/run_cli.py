@@ -575,21 +575,26 @@ def _run_answer(args: argparse.Namespace) -> int:
 
         exit_code = 0 if groups_to_list else 1
         if is_machine:
-            qs_payload = [
-                {
-                    "run_id": r_dir.name,
-                    "group_id": g.group_id,
-                    "raisers": g.raisers,
-                    "unblock_count": g.unblock_count,
-                    "question_id": g.members[0].question_id if g.members else "",
-                    "question_ids": [m.question_id for m in g.members],
-                    "text": g.text,
-                    "options": g.options,
-                    "allow_free_text": g.allow_free_text,
-                    "gates_verdict": any(m.blocking for m in g.members),
-                }
-                for r_dir, g in groups_to_list
-            ]
+            qs_payload = []
+            for r_dir, g in groups_to_list:
+                is_blocking = any(m.blocking for m in g.members)
+                qs_payload.append(
+                    {
+                        "run_id": r_dir.name,
+                        "group_id": g.group_id,
+                        "raisers": g.raisers,
+                        "unblock_count": g.unblock_count,
+                        "question_id": g.members[0].question_id if g.members else "",
+                        "question_ids": [m.question_id for m in g.members],
+                        "text": g.text,
+                        "subject_and_purpose": g.subject_and_purpose,
+                        "options": g.options,
+                        "allow_free_text": g.allow_free_text,
+                        "gates_verdict": is_blocking,
+                        "blocking": is_blocking,
+                        "schema": g.schema,
+                    }
+                )
             return _emit_answer_record(args, exit_code=exit_code, questions=qs_payload)
 
         if not groups_to_list:

@@ -1158,3 +1158,84 @@ def test_runs_answer_interactive_existing_answer_skip_confirm_and_replace(
     ans_after_flag = json.loads(ans_path.read_text(encoding="utf-8"))
     assert ans_after_flag["answer"] == "LFU"
     assert ans_after_flag["choice"] == 1
+
+
+def test_runs_answer_v2_json_payload_and_choice_recording(tmp_path: Path) -> None:
+    """V-04: aw runs answer --json emits both legacy and v2 keys; option 1 records choice=0 and clean option label."""
+    repo = _create_test_repo(tmp_path)
+    plan = _create_plan_file(repo, "ans020", setid="runneroq", order=1)
+    run_id = "run-20261206T200000Z-000020"
+    run_dir = repo / ".aw" / "records" / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    runner_shared.save_state(
+        run_dir,
+        {"run_id": run_id, "repo": str(repo), "queue": []},
+    )
+
+    item: dict[str, Any] = {
+        "position": 1,
+        "id6": "ans020",
+        "set": "runneroq",
+        "action": "execute",
+        "configured_file": str(plan),
+        "repo": str(repo),
+        "run_id": run_id,
+    }
+    q_path = question_inbox.write_question(
+        run_dir,
+        item,
+        {
+            "schema": "aw.question/v2",
+            "qid": "q-backend",
+            "artifact_id": "ans020",
+            "set_id": "runneroq",
+            "question_kind": "choice",
+            "subject_and_purpose": "Select backend storage for v2 run answer test.",
+            "evidence": ["storage.py"],
+            "options": [
+                {"label": "PostgreSQL", "description": "Managed relational DB."},
+                {"label": "SQLite", "description": "Single-file local DB."},
+            ],
+            "recommendation": {
+                "option": 1,
+                "reason": "Supports concurrent writers.",
+                "strength": "strong",
+            },
+            "uncertainty": None,
+            "blocking": True,
+            "allow_free_text": True,
+        },
+        attempt=1,
+        repo=repo,
+    )
+    qid = q_path.stem
+
+    # 1. --json listing includes both legacy and v2 keys
+    proc_json = _run_cli(repo, ["runs", "answer", run_id, "--json"])
+    assert proc_json.returncode == 0, proc_json.stdout + proc_json.stderr
+    payload = json.loads(proc_json.stdout)
+    assert len(payload["questions"]) == 1
+    q_entry = payload["questions"][0]
+    assert q_entry["question_id"] == qid
+    assert q_entry["text"] == "Select backend storage for v2 run answer test."
+    assert (
+        q_entry["subject_and_purpose"]
+        == "Select backend storage for v2 run answer test."
+    )
+    assert q_entry["options"] == ["PostgreSQL", "SQLite"]
+    assert q_entry["allow_free_text"] is True
+    assert q_entry["gates_verdict"] is True
+    assert q_entry["blocking"] is True
+    assert q_entry["schema"] == "aw.question/v2"
+
+    # 2. Interactive option "1" converts 1-based user input to 0-based choice=0 with clean option label
+    proc_int = _run_cli(
+        repo,
+        ["runs", "answer", run_id, "--interactive"],
+        input_str="1\n",
+    )
+    assert proc_int.returncode == 0, proc_int.stdout + proc_int.stderr
+    ans_data = json.loads((run_dir / "answers" / f"{qid}.json").read_text("utf-8"))
+    assert ans_data["choice"] == 0
+    assert ans_data["answer"] == "PostgreSQL"
+    assert "{" not in ans_data["answer"]

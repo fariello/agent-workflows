@@ -257,35 +257,58 @@ class TestE01RunnerSharedDualFormat:
     def test_validate_questions_accepts_id10_and_legacy_and_rejects_malformed(
         self,
     ) -> None:
-        base_q = {
+        base_v2_q: dict[str, Any] = {
+            "schema": "aw.question/v2",
+            "qid": "q-scope",
+            "set_id": "artifact-ids",
+            "question_kind": "free_text",
+            "subject_and_purpose": "Should this runner accept dual-format IDs?",
+            "blocking": True,
+            "evidence": ["spec 76yeh-wib20 AC-1"],
+            "options": [],
+            "recommendation": None,
+            "recommendation_strength": "none",
+            "recommendation_absence_reason": "Operator preference on dual-format handling.",
+            "uncertainty": None,
+        }
+        v_id10 = runner_shared.validate_questions(
+            {"questions": [dict(base_v2_q, artifact_id=ID10_PRIMARY)]},
+            item_id6=ID10_PRIMARY,
+        )
+        assert not v_id10.is_malformed
+        assert len(v_id10.questions) == 1
+        assert v_id10.questions[0]["artifact_id"] == ID10_PRIMARY
+
+        v_legacy = runner_shared.validate_questions(
+            {"questions": [dict(base_v2_q, artifact_id=ID6_LEGACY)]},
+            item_id6=ID6_LEGACY,
+        )
+        assert not v_legacy.is_malformed
+        assert len(v_legacy.questions) == 1
+        assert v_legacy.questions[0]["artifact_id"] == ID6_LEGACY
+
+        # Legacy v1 shape with dual-format artifact_id6 also normalizes cleanly
+        base_v1_q = {
             "question_id": "q-scope",
             "text": "Should this runner accept dual-format IDs?",
             "gates_verdict": True,
             "evidence": ["spec 76yeh-wib20 AC-1"],
         }
-        v_id10 = runner_shared.validate_questions(
-            {"questions": [dict(base_q, artifact_id6=ID10_PRIMARY)]},
+        v_v1_id10 = runner_shared.validate_questions(
+            {"questions": [dict(base_v1_q, artifact_id6=ID10_PRIMARY)]},
             item_id6=ID10_PRIMARY,
         )
-        assert not v_id10.is_malformed
-        assert len(v_id10.questions) == 1
-        assert v_id10.questions[0]["artifact_id6"] == ID10_PRIMARY
-
-        v_legacy = runner_shared.validate_questions(
-            {"questions": [dict(base_q, artifact_id6=ID6_LEGACY)]},
-            item_id6=ID6_LEGACY,
-        )
-        assert not v_legacy.is_malformed
-        assert len(v_legacy.questions) == 1
+        assert not v_v1_id10.is_malformed
+        assert v_v1_id10.questions[0]["artifact_id"] == ID10_PRIMARY
 
         for bad_id in ("03bim-tox82", "43BIM-TOX82", f"{ID10_PRIMARY}\n", "not_valid"):
             v_bad = runner_shared.validate_questions(
-                {"questions": [dict(base_q, artifact_id6=bad_id)]},
+                {"questions": [dict(base_v2_q, artifact_id=bad_id)]},
                 item_id6=ID10_PRIMARY,
             )
             assert v_bad.is_malformed
-            assert "artifact_id6" in v_bad.violations[0]
-            assert "valid artifact ID" in v_bad.violations[0]
+            assert "artifact_id" in v_bad.violations[0]
+            assert "valid canonical artifact ID" in v_bad.violations[0]
             assert "must be a valid 6-char id6" not in v_bad.violations[0]
 
     def test_highlight_known_id6_contexts_highlights_full_id10_and_legacy(self) -> None:

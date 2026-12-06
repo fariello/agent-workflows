@@ -19,7 +19,13 @@ from typing import Any, Protocol, runtime_checkable
 import unicodedata
 import warnings
 
-from agent_workflows import leak_sanitizer, question_inbox, render_stream, term
+from agent_workflows import (
+    leak_sanitizer,
+    question_inbox,
+    question_schema,
+    render_stream,
+    term,
+)
 from agent_workflows.notify import config, registry
 
 #: Tracks open question IDs that have already triggered a terminal bell per run_dir,
@@ -237,17 +243,18 @@ def build_batch(
             count += max(1, len(q.member_qids)) if q.group_id else 1
         elif isinstance(q, dict):
             count += 1
-            qid = str(q.get("question_id") or "")
+            qid = str(q.get("question_id") or q.get("qid") or "")
             raw_opts = q.get("options")
+            opt_labels = question_schema.option_labels(q)
             opts = (
-                [str(x) for x in raw_opts]
-                if isinstance(raw_opts, (list, tuple))
+                opt_labels
+                if isinstance(raw_opts, (list, tuple)) and len(opt_labels) > 0
                 else None
             )
             norm_questions.append(
                 OutboundQuestion(
                     question_id=qid,
-                    text=str(q.get("text") or ""),
+                    text=str(q.get("subject_and_purpose") or q.get("text") or ""),
                     options=opts,
                     allow_free_text=bool(q.get("allow_free_text", True)),
                     answer_command=f"aw runs answer {run_id} {qid}",
@@ -542,7 +549,11 @@ def dispatch_checkpoint(
     # so local/Zellij users get a `[!]` badge without configuring Telegram/webhooks).
     with contextlib.suppress(Exception):
         open_qs = question_inbox.read_open_questions(run_dir)
-        open_qids = {str(q["question_id"]) for q in open_qs if q.get("question_id")}
+        open_qids = {
+            str(q.get("question_id") or q.get("qid"))
+            for q in open_qs
+            if (q.get("question_id") or q.get("qid"))
+        }
         if open_qids:
             run_key = str(run_dir)
             already_rung = _BELL_RUNG_QIDS.setdefault(run_key, set())
@@ -585,7 +596,8 @@ def dispatch_checkpoint(
     uncovered = [
         q
         for q in question_inbox.read_open_questions(run_dir)
-        if q.get("question_id") and q.get("question_id") not in covered
+        if (q.get("question_id") or q.get("qid"))
+        and (q.get("question_id") or q.get("qid")) not in covered
     ]
     # (entry for build_batch, member qids, group id or None, representative qid)
     entries: list[tuple[Any, list[str], str | None, str]] = []
@@ -594,7 +606,7 @@ def dispatch_checkpoint(
         if member_qids:
             entries.append((g, member_qids, g.group_id, g.oq_id))
     for q in uncovered:
-        qid = str(q["question_id"])
+        qid = str(q.get("question_id") or q.get("qid") or "")
         entries.append((q, [qid], None, qid))
 
     def _sent_rows(

@@ -26,7 +26,8 @@ from agent_workflows import question_schema, set_records
 QID_PATTERN = question_schema.RUN_QID_PATTERN
 QID_RE = question_schema.RUN_QID_RE
 
-QUESTION_SCHEMA = "aw.question/v1"
+QUESTION_SCHEMA_V1 = "aw.question/v1"
+QUESTION_SCHEMA = question_schema.QUESTION_SCHEMA_V2
 ANSWER_SCHEMA = "aw.answer/v1"
 
 QUESTION_STATUS_OPEN = "open"
@@ -152,10 +153,21 @@ class QuestionGroup:
         recommendation_strength: str | None = None,
         uncertainty: str | None = None,
         evidence: list[str] | None = None,
+        *,
+        subject_and_purpose: str | None = None,
+        question_kind: str | None = None,
+        options_v2: list[dict[str, str]] | None = None,
+        recommendation_obj: dict[str, Any] | None = None,
+        recommendation_absence_reason: str | None = None,
+        set_id: str = "",
+        schema: str = QUESTION_SCHEMA_V1,
     ) -> None:
         self.group_id = group_id
         self.fingerprint = fingerprint
-        self.text = text
+        self.subject_and_purpose = (
+            subject_and_purpose if subject_and_purpose is not None else text
+        )
+        self.text = text if text else self.subject_and_purpose
         self.options = options
         self.allow_free_text = allow_free_text
         self.members = [
@@ -168,6 +180,24 @@ class QuestionGroup:
         self.recommendation_strength = recommendation_strength or None
         self.uncertainty = uncertainty or None
         self.evidence = list(evidence) if evidence else []
+        self.question_kind = (
+            question_kind
+            if question_kind is not None
+            else ("choice" if options else "free_text")
+        )
+        self.options_v2: list[dict[str, str]] = (
+            [dict(o) for o in options_v2] if options_v2 else []
+        )
+        self.recommendation_obj: dict[str, Any] | None = (
+            dict(recommendation_obj)
+            if isinstance(recommendation_obj, Mapping)
+            else None
+        )
+        self.recommendation_absence_reason: str | None = (
+            recommendation_absence_reason or None
+        )
+        self.set_id = str(set_id or "")
+        self.schema = str(schema or QUESTION_SCHEMA_V1)
 
     @property
     def raisers(self) -> list[str]:
@@ -334,6 +364,59 @@ def _append_jsonl(path: Path, payload: Mapping[str, Any]) -> None:
     runner_shared.append_jsonl(path, payload)
 
 
+_READ_QUESTION_V2_ENVELOPE_KEYS: tuple[str, ...] = (
+    "question_id",
+    "run_id",
+    "artifact_id6",
+    "artifact_path",
+    "artifact_hash",
+    "fingerprint",
+    "action",
+    "created_at",
+    "status",
+    "oq_id",
+    "format",
+    "position",
+)
+
+_V2_CONTENT_KEYS: tuple[str, ...] = (
+    "question_kind",
+    "subject_and_purpose",
+    "evidence",
+    "evidence_none_reason",
+    "options",
+    "recommendation",
+    "recommendation_strength",
+    "recommendation_absence_reason",
+    "uncertainty",
+    "blocking",
+    "allow_free_text",
+    "owner",
+    "finding_ids",
+    "carrier",
+    "carrier_evidence",
+    "carrier_declined",
+)
+
+
+def read_question_v2(record: Mapping[str, Any]) -> dict[str, Any]:
+    """Return an ``aw.question/v2`` dict for a stored v2 or legacy v1 run-inbox record.
+
+    Returns a copy unchanged when ``record.get("schema") == QUESTION_SCHEMA``.
+    Otherwise normalizes the legacy v1 record via ``question_schema.normalize_v1_question``
+    and merges the run-envelope keys. Never raises on a v1 record.
+    """
+    if not isinstance(record, Mapping):
+        raise TypeError("record must be a mapping")
+    if record.get("schema") == QUESTION_SCHEMA:
+        return dict(record)
+    normalized = question_schema.normalize_v1_question(record)
+    for key in _READ_QUESTION_V2_ENVELOPE_KEYS:
+        if key in record:
+            normalized[key] = record[key]
+    return normalized
+
+
 def write_question(
     run_dir: Path | str,
     item: Mapping[str, Any],
@@ -342,17 +425,22 @@ def write_question(
     attempt: int | None = None,
     repo: Path | None = None,
 ) -> Path:
-    """Write questions/<qid>.json at the moment an item parks (spec 21bis-mex58 R9.1, E-01).
+    """Write ``questions/<qid>.json`` in ``aw.question/v2`` at park time (spec 95cah-bic45 R-02).
+
+    Accepts both v2 payloads and legacy v1 caller dicts (normalizing genuine v1 dicts
+    first via ``question_schema.normalize_v1_question``). Validates the assembled payload
+    through ``question_schema.validate_question_v2(payload, scope="run")`` BEFORE creating
+    any temp file or calling ``os.link``; raises ``ValueError`` listing every violation if
+    invalid, leaving ``questions/`` untouched.
 
     Uses O_EXCL semantics: creates a temp file then links it to the final name.
-    If the question file already exists, FileExistsError is raised and the original
+    If the question file already exists, ``FileExistsError`` is raised and the original
     file remains untouched.
     """
     from agent_workflows import runner_shared
 
     run_dir = Path(run_dir).resolve()
     questions_dir = run_dir / "questions"
-    questions_dir.mkdir(parents=True, exist_ok=True)
 
     position = int(item.get("position", 1))
     id6 = str(item.get("id6") or "").strip().lower()
@@ -374,7 +462,7 @@ def write_question(
     else:
         attempt_val = 1
 
-    worker_qid = str(question.get("question_id") or "").strip()
+    worker_qid = str(question.get("qid") or question.get("question_id") or "").strip()
     if is_valid_qid(worker_qid):
         qid = worker_qid
     else:
@@ -450,57 +538,74 @@ def write_question(
         artifact_hash = runner_shared.sha256_file(art_path)
 
     run_id = str(item.get("run_id") or run_dir.name)
-    fingerprint = question.get("fingerprint")
-    if not fingerprint:
-        fingerprint = runner_shared.question_fingerprint(
-            str(question.get("text", "")),
-            question.get("options"),
-        )
-
-    gates_verdict = bool(question.get("gates_verdict", True))
-    text = str(question.get("text", "")).strip()
-    raw_opts = question.get("options")
-    options = list(raw_opts) if raw_opts is not None else None
-    allow_free_text = bool(question.get("allow_free_text", True))
-    evidence = list(question.get("evidence", []))
     action = str(question.get("action") or item.get("action", "execute"))
     created_at = str(question.get("created_at") or utc_now())
 
-    payload = {
-        "schema": QUESTION_SCHEMA,
+    # Normalize genuine legacy v1 caller dicts; pass v2 (or explicit non-v1 schema) directly.
+    raw_schema = question.get("schema")
+    if (
+        raw_schema in (None, QUESTION_SCHEMA_V1)
+        and "subject_and_purpose" not in question
+        and "text" in question
+    ):
+        source: dict[str, Any] = question_schema.normalize_v1_question(question)
+    else:
+        source = dict(question)
+
+    raw_set_id = source.get("set_id")
+    if raw_set_id is not None and not isinstance(raw_set_id, str):
+        effective_set_id: Any = raw_set_id
+    else:
+        effective_set_id = (
+            str(raw_set_id)
+            if raw_set_id
+            else str(item.get("set") or item.get("setid") or "")
+        )
+
+    payload: dict[str, Any] = {
+        "schema": source["schema"] if "schema" in source else QUESTION_SCHEMA,
+        "qid": qid,
         "question_id": qid,
-        "run_id": run_id,
+        "artifact_id": id6,
         "artifact_id6": id6,
+        "set_id": effective_set_id,
+        "run_id": run_id,
         "artifact_path": rel_art_path,
         "artifact_hash": artifact_hash,
-        "fingerprint": fingerprint,
-        "gates_verdict": gates_verdict,
-        "text": text,
-        "options": options,
-        "allow_free_text": allow_free_text,
-        "evidence": evidence,
         "action": action,
         "created_at": created_at,
         "status": QUESTION_STATUS_OPEN,
     }
+    for key in _V2_CONTENT_KEYS:
+        if key in source:
+            payload[key] = source[key]
+    if question.get("fingerprint"):
+        payload["fingerprint"] = str(question["fingerprint"])
     if question.get("oq_id"):
         payload["oq_id"] = str(question["oq_id"])
-    if question.get("option_details"):
-        payload["option_details"] = list(question["option_details"])
-    if question.get("recommendation"):
-        payload["recommendation"] = str(question["recommendation"]).strip()
-    if question.get("recommendation_strength"):
-        payload["recommendation_strength"] = (
-            str(question["recommendation_strength"]).strip().lower()
-        )
-    if question.get("uncertainty"):
-        payload["uncertainty"] = str(question["uncertainty"]).strip()
+    if question.get("format"):
+        payload["format"] = str(question["format"])
 
+    verdict = question_schema.validate_question_v2(payload, scope="run")
+    if not verdict.ok or verdict.clean is None:
+        raise ValueError(
+            "Invalid aw.question/v2 payload: " + "; ".join(verdict.violations)
+        )
+
+    final_payload = dict(verdict.clean)
+    final_payload["artifact_id6"] = id6
+    if not final_payload.get("fingerprint"):
+        final_payload["fingerprint"] = question_fingerprint(
+            final_payload["subject_and_purpose"],
+            final_payload["options"],
+        )
+
+    questions_dir.mkdir(parents=True, exist_ok=True)
     # Write temp file and link atomically with O_EXCL semantics
     tmp_path = questions_dir / f".tmp_{qid}_{os.getpid()}_{time.time_ns()}"
     try:
         with tmp_path.open("w", encoding="utf-8") as handle:
-            handle.write(json.dumps(payload, indent=2) + "\n")
+            handle.write(json.dumps(final_payload, indent=2) + "\n")
             handle.flush()
             os.fsync(handle.fileno())
         os.link(str(tmp_path), str(target_file))
@@ -733,26 +838,25 @@ def write_answer(
         return AnswerResult(status="rejected", reason=reason)
 
     # 5. Validate choice and allow_free_text
-    options = q_data.get("options")
+    opt_labels = question_schema.option_labels(q_data)
     allow_free_text = q_data.get("allow_free_text", True)
 
     effective_answer = answer
     if choice is not None:
-        if not isinstance(choice, int):
+        if isinstance(choice, bool) or not isinstance(choice, int):
             reason = f"choice must be an integer index, got {type(choice).__name__}"
             _record_rejection(
                 run_dir, qid, reason, actor, channel, sender, answer, choice
             )
             return AnswerResult(status="rejected", reason=reason)
-        if options is None or not (0 <= choice < len(options)):
-            count = len(options) if options is not None else 0
-            reason = f"choice index {choice} outside options (count: {count})"
+        if not (0 <= choice < len(opt_labels)):
+            reason = f"choice index {choice} outside options (count: {len(opt_labels)})"
             _record_rejection(
                 run_dir, qid, reason, actor, channel, sender, answer, choice
             )
             return AnswerResult(status="rejected", reason=reason)
         if effective_answer is None or not str(effective_answer).strip():
-            effective_answer = options[choice]
+            effective_answer = opt_labels[choice]
     else:
         if not allow_free_text:
             reason = "free-text answer not allowed when allow_free_text is false"
@@ -865,7 +969,11 @@ def write_answer(
             effective_applied_to = [
                 {
                     "question_id": qid,
-                    "artifact_id6": str(q_data_locked.get("artifact_id6", "")),
+                    "artifact_id6": str(
+                        q_data_locked.get("artifact_id6")
+                        or q_data_locked.get("artifact_id")
+                        or ""
+                    ),
                 }
             ]
         ans_record = {
@@ -1041,13 +1149,22 @@ def write_projection(run_dir: Path | str) -> Path | None:
                     try:
                         q_data = json.loads(q_file.read_text(encoding="utf-8"))
                         if isinstance(q_data, dict):
-                            qid = q_data.get("question_id", q_file.stem)
-                            art_id6 = q_data.get("artifact_id6")
+                            qid = (
+                                q_data.get("question_id")
+                                or q_data.get("qid")
+                                or q_file.stem
+                            )
+                            art_id6 = q_data.get("artifact_id") or q_data.get(
+                                "artifact_id6"
+                            )
+                            q_context = q_data.get("subject_and_purpose") or q_data.get(
+                                "text", ""
+                            )
                             records.append(
                                 {
                                     "kind": "question_raised",
                                     "question_id": qid,
-                                    "context": q_data.get("text", ""),
+                                    "context": q_context,
                                     "affected_nodes": [art_id6] if art_id6 else [],
                                     "timestamp": q_data.get("created_at", ""),
                                     "actor": "worker",
@@ -1131,25 +1248,35 @@ def group_questions(
     if not records:
         return []
 
-    # 1. Normalize each record into a common dict representation
+    # 1. Normalize each record into the v2 representation
     norm_records: list[dict[str, Any]] = []
     for r in records:
         if isinstance(r, Mapping):
-            q_id = str(r.get("question_id") or r.get("oq_id") or "")
-            art_id6 = str(r.get("artifact_id6") or "")
-            action = str(r.get("action") or "execute")
-            art_hash = str(r.get("artifact_hash") or "")
-            text = str(r.get("text") or r.get("heading") or "")
-            raw_opts = r.get("options")
-            options = list(raw_opts) if raw_opts is not None else None
-            allow_free = bool(r.get("allow_free_text", True))
-            fp = r.get("fingerprint")
-            pos = int(r.get("position", 0))
+            v2 = read_question_v2(r)
+            q_id = str(v2.get("question_id") or v2.get("qid") or v2.get("oq_id") or "")
+            art_id6 = str(v2.get("artifact_id") or v2.get("artifact_id6") or "")
+            action = str(v2.get("action") or "execute")
+            art_hash = str(v2.get("artifact_hash") or "")
+            text = str(v2.get("subject_and_purpose") or r.get("heading") or "")
+            opt_labels = question_schema.option_labels(v2)
+            options = opt_labels if opt_labels else None
+            allow_free = bool(v2.get("allow_free_text", True))
+            blocking = bool(v2.get("blocking", True))
+            fp = v2.get("fingerprint")
+            pos = int(v2.get("position", 0))
+            raw_schema = str(r.get("schema") or QUESTION_SCHEMA_V1)
         else:
             q_id = str(
-                getattr(r, "question_id", None) or getattr(r, "oq_id", None) or ""
+                getattr(r, "question_id", None)
+                or getattr(r, "qid", None)
+                or getattr(r, "oq_id", None)
+                or ""
             )
-            art_id6 = str(getattr(r, "artifact_id6", None) or "")
+            art_id6 = str(
+                getattr(r, "artifact_id", None)
+                or getattr(r, "artifact_id6", None)
+                or ""
+            )
             action = str(
                 getattr(r, "action", None)
                 or (
@@ -1159,15 +1286,41 @@ def group_questions(
                 )
             )
             art_hash = str(getattr(r, "artifact_hash", None) or "")
-            text = str(getattr(r, "text", None) or getattr(r, "heading", None) or "")
+            text = str(
+                getattr(r, "subject_and_purpose", None)
+                or getattr(r, "text", None)
+                or getattr(r, "heading", None)
+                or ""
+            )
             raw_opts = getattr(r, "options", None)
-            options = list(raw_opts) if raw_opts is not None else None
+            opt_labels = question_schema.option_labels({"options": raw_opts})
+            options = opt_labels if opt_labels else None
             allow_free = bool(getattr(r, "allow_free_text", True))
+            blocking = bool(getattr(r, "blocking", getattr(r, "gates_verdict", True)))
             fp = getattr(r, "fingerprint", None)
             pos = int(getattr(r, "position", 0))
+            raw_schema = str(getattr(r, "schema", None) or QUESTION_SCHEMA_V1)
+            v2 = {
+                "schema": QUESTION_SCHEMA,
+                "qid": q_id,
+                "artifact_id": art_id6,
+                "set_id": str(getattr(r, "set_id", None) or ""),
+                "question_kind": "choice" if options else "free_text",
+                "subject_and_purpose": text,
+                "options": [
+                    {"label": lbl, "description": lbl} for lbl in (options or [])
+                ],
+                "blocking": blocking,
+                "allow_free_text": allow_free,
+                "recommendation": None,
+                "recommendation_strength": question_schema.RECOMMENDATION_STRENGTH_NONE,
+                "recommendation_absence_reason": None,
+                "uncertainty": getattr(r, "uncertainty", None),
+                "evidence": list(getattr(r, "evidence", None) or []),
+            }
 
         if not fp:
-            fp = runner_shared.question_fingerprint(text, options)
+            fp = question_fingerprint(text, v2.get("options"))
 
         if pos <= 0 and q_id:
             m_pos = re.match(r"^(\d+)-", q_id)
@@ -1176,7 +1329,7 @@ def group_questions(
 
         norm_text = runner_shared._normalize_question_text(text)
         if options is not None:
-            norm_opts = tuple(
+            norm_opts: tuple[str, ...] | None = tuple(
                 runner_shared._normalize_question_text(opt) for opt in options
             )
         else:
@@ -1185,6 +1338,8 @@ def group_questions(
         norm_records.append(
             {
                 "record": r,
+                "v2": v2,
+                "raw_schema": raw_schema,
                 "question_id": q_id,
                 "artifact_id6": art_id6,
                 "action": action,
@@ -1192,6 +1347,7 @@ def group_questions(
                 "text": text,
                 "options": options,
                 "allow_free_text": allow_free,
+                "blocking": blocking,
                 "fingerprint": fp,
                 "norm_text": norm_text,
                 "norm_opts": norm_opts,
@@ -1256,11 +1412,38 @@ def group_questions(
     # 6. Construct QuestionGroup objects
     groups: list[QuestionGroup] = []
     for gid, member_dicts in group_items_map.items():
-        first = member_dicts[0]
-        fp = first["fingerprint"]
-        text = first["text"]
-        options = first["options"]
-        allow_free = first["allow_free_text"]
+        # Prefer a native v2 member as representative when a group mixes v1 and v2 records
+        # so richer v2 fields (options_v2, recommendation_obj, set_id) are preserved.
+        rep = next(
+            (m for m in member_dicts if m["raw_schema"] == QUESTION_SCHEMA),
+            member_dicts[0],
+        )
+        rep_v2: Mapping[str, Any] = rep["v2"]
+        fp = rep["fingerprint"]
+        subject_and_purpose = str(rep_v2.get("subject_and_purpose") or rep["text"])
+        text = subject_and_purpose
+        rep_question_kind = str(
+            rep_v2.get("question_kind") or ("choice" if rep["options"] else "free_text")
+        )
+        raw_opts_v2 = rep_v2.get("options") or []
+        rep_options_v2: list[dict[str, str]] = [
+            {
+                "label": str(o.get("label") or ""),
+                "description": str(o.get("description") or ""),
+            }
+            for o in raw_opts_v2
+            if isinstance(o, Mapping)
+        ]
+        opt_labels = question_schema.option_labels(rep_v2)
+        options = (
+            opt_labels
+            if (opt_labels or rep_question_kind != "free_text") and opt_labels
+            else None
+        )
+        rep_opt_details = (
+            [o["description"] for o in rep_options_v2] if rep_options_v2 else None
+        )
+        allow_free = rep["allow_free_text"]
 
         members = []
         for m in member_dicts:
@@ -1273,6 +1456,7 @@ def group_questions(
             kw["action"] = m["action"]
             kw["artifact_hash"] = m["artifact_hash"]
             kw["position"] = pos_by_id.get(m["artifact_id6"], m["position"])
+            kw["blocking"] = m["blocking"]
             kw["raw"] = rec_dict
             members.append(QuestionGroupMember(**kw))
 
@@ -1300,32 +1484,63 @@ def group_questions(
         else:
             unblock_count = len(raisers)
 
-        rep_raw = first.get("record")
-        rep_opt_details = (
-            list(rep_raw.get("option_details"))
-            if isinstance(rep_raw, Mapping) and rep_raw.get("option_details")
-            else None
-        )
-        rep_rec = (
-            str(rep_raw.get("recommendation")).strip()
-            if isinstance(rep_raw, Mapping) and rep_raw.get("recommendation")
-            else None
-        )
-        rep_rec_strength = (
-            str(rep_raw.get("recommendation_strength")).strip()
-            if isinstance(rep_raw, Mapping) and rep_raw.get("recommendation_strength")
-            else None
-        )
+        raw_rec_obj = rep_v2.get("recommendation")
+        rep_rec_obj: dict[str, Any] | None = None
+        rep_rec_absence: str | None = None
+        rep_rec_str: str | None = None
+        rep_rec_strength: str | None = None
+
+        if isinstance(raw_rec_obj, Mapping):
+            rep_rec_obj = dict(raw_rec_obj)
+            opt_ref = rep_rec_obj.get("option")
+            if (
+                isinstance(opt_ref, int)
+                and not isinstance(opt_ref, bool)
+                and 1 <= opt_ref <= len(rep_options_v2)
+            ):
+                opt_display = rep_options_v2[opt_ref - 1]["label"]
+            else:
+                opt_display = str(opt_ref or "").strip()
+            reason_display = str(rep_rec_obj.get("reason") or "").strip()
+            if opt_display and reason_display and opt_display != reason_display:
+                rep_rec_str = f"{opt_display}: {reason_display}"
+            else:
+                rep_rec_str = reason_display or opt_display or None
+            rep_rec_strength = (
+                str(
+                    rep_rec_obj.get("strength")
+                    or rep_v2.get("recommendation_strength")
+                    or ""
+                ).strip()
+                or None
+            )
+        else:
+            raw_abs = rep_v2.get("recommendation_absence_reason")
+            rep_rec_absence = str(raw_abs).strip() if raw_abs is not None else None
+            if not rep_rec_absence:
+                rep_rec_absence = None
+            rep_rec_str = (
+                None
+                if rep_rec_absence == question_schema.V1_NO_RECOMMENDATION_REASON
+                else rep_rec_absence
+            )
+            rep_rec_strength = (
+                str(rep_v2.get("recommendation_strength") or "").strip() or None
+            )
+
+        raw_unc = rep_v2.get("uncertainty")
         rep_unc = (
-            str(rep_raw.get("uncertainty")).strip()
-            if isinstance(rep_raw, Mapping) and rep_raw.get("uncertainty")
+            str(raw_unc).strip()
+            if raw_unc is not None and str(raw_unc).strip()
             else None
         )
+        rep_set_id = str(rep_v2.get("set_id") or "")
+        rep_schema = rep["raw_schema"]
+
         rep_evidence: list[str] = []
         seen_ev: set[str] = set()
         for item_nr in member_dicts:
-            raw_r = item_nr.get("record")
-            evs = raw_r.get("evidence") if isinstance(raw_r, Mapping) else None
+            evs = item_nr["v2"].get("evidence")
             if isinstance(evs, (list, tuple)):
                 for ev in evs:
                     ev_s = str(ev).strip()
@@ -1343,10 +1558,17 @@ def group_questions(
                 members=members,
                 unblock_count=unblock_count,
                 option_details=rep_opt_details,
-                recommendation=rep_rec,
+                recommendation=rep_rec_str,
                 recommendation_strength=rep_rec_strength,
                 uncertainty=rep_unc,
                 evidence=rep_evidence,
+                subject_and_purpose=subject_and_purpose,
+                question_kind=rep_question_kind,
+                options_v2=rep_options_v2,
+                recommendation_obj=rep_rec_obj,
+                recommendation_absence_reason=rep_rec_absence,
+                set_id=rep_set_id,
+                schema=rep_schema,
             )
         )
 
@@ -1393,9 +1615,10 @@ def group_open_questions(
                 if not qids and item.get("questions"):
                     # Fallback to questions list
                     qids = [
-                        q.get("question_id")
+                        q.get("question_id") or q.get("qid")
                         for q in item["questions"]
-                        if isinstance(q, Mapping) and q.get("question_id")
+                        if isinstance(q, Mapping)
+                        and (q.get("question_id") or q.get("qid"))
                     ]
                 for qid in qids:
                     if not qid:

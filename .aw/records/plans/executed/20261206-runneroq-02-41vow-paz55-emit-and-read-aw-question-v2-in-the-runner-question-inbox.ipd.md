@@ -1,6 +1,6 @@
 ---
 id: 41vow-paz55
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/41vow-paz55.jsonl; use `aw show 41vow-paz55`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Emit and read aw.question/v2 in the runner question inbox
@@ -17,18 +17,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Worker contract
 
-- [ ] E-01 Replace the v1 worker question template in `agent_workflows/runner_shared.py::questions_schema_literal` and the surrounding worker prompt instructions in `agent_workflows/runner_shared.py` (`build_review_prompt` and `build_execute_prompt`) with `aw.question/v2`, and make `agent_workflows/runner_shared.py::validate_questions` delegate each entry to `agent_workflows/question_schema.py::validate_question_v2` with `scope="worker"` (`95cah-bic45` R-02).
+- [x] E-01 Replace the v1 worker question template in `agent_workflows/runner_shared.py::questions_schema_literal` and the surrounding worker prompt instructions in `agent_workflows/runner_shared.py` (`build_review_prompt` and `build_execute_prompt`) with `aw.question/v2`, and make `agent_workflows/runner_shared.py::validate_questions` delegate each entry to `agent_workflows/question_schema.py::validate_question_v2` with `scope="worker"` (`95cah-bic45` R-02).
   - Depends on: none
   - Expected outcome:
     - `questions_schema_literal` shows every v2 field from `95cah-bic45` R-02 (`schema`, `qid`, `artifact_id`, `set_id`, `question_kind`, `subject_and_purpose`, `evidence`, `options` as `{label, description}` objects, `recommendation` as `{option, reason, strength}`, `uncertainty`, `blocking`, `allow_free_text`) with limits taken from `agent_workflows/question_schema.py` constants, and states that `uncertainty` may be `null` and that `recommendation` may be `null` only with `recommendation_strength: "none"` and a `recommendation_absence_reason`.
     - The worker prompt instructions adjacent to `questions_schema_literal` in both the review prompt builder (`agent_workflows/runner_shared.py`, where `gates_verdict: true`, `text`, and `option_details` are currently named) and the execute prompt builder (`agent_workflows/runner_shared.py`, where `text` and `option_details` are currently named) are updated to name `blocking: true`, `subject_and_purpose`, `options` (`label`/`description`), `recommendation` (`option`/`reason`/`strength`), and `uncertainty`, so workers do not receive contradictory v1 and v2 field instructions in the same prompt.
     - `validate_questions` keeps its signature, `QuestionsVerdict` return type, never-raise contract, `QUESTIONS_MAX_COUNT = 20` cap, `artifact_id == item_id6` check, and duplicate-`qid` check, and recognizes a single-question dict carrying either v2 keys (`qid`, `subject_and_purpose`, `artifact_id`, `blocking`) or v1 `QUESTION_REQUIRED_KEYS`. It normalizes genuine v1 entries (`schema == "aw.question/v1"`, or missing `schema` with `"text"` present and `"subject_and_purpose"` absent) through `agent_workflows/question_schema.py::normalize_v1_question` before calling `validate_question_v2(entry, scope="worker")`, while passing v2 entries (or entries with an explicit non-v1 `schema`) directly to `validate_question_v2` so malformed v2 entries are never masked by v1 normalization.
     - Each clean entry carries `fingerprint = question_inbox.question_fingerprint(entry["subject_and_purpose"], entry["options"])` (which matches `question_schema.question_fingerprint_v2(entry)` while respecting test monkeypatches on `runner_shared.question_fingerprint`). `agent_workflows/runner_shared.py::_raw_outcome_has_gating_question` treats an entry as gating when `entry.get("blocking", entry.get("gates_verdict")) is not False` (so `{"blocking": False}` without `gates_verdict` returns `False`).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Inbox storage and reading
 
-- [ ] E-02 Make `agent_workflows/question_inbox.py::write_question` store `aw.question/v2` files, add `agent_workflows/question_inbox.py::read_question_v2(record)`, and update `write_answer` and `write_projection` for v2 records (`95cah-bic45` R-02).
+- [x] E-02 Make `agent_workflows/question_inbox.py::write_question` store `aw.question/v2` files, add `agent_workflows/question_inbox.py::read_question_v2(record)`, and update `write_answer` and `write_projection` for v2 records (`95cah-bic45` R-02).
   - Depends on: E-01
   - Expected outcome:
     - `QUESTION_SCHEMA` becomes `"aw.question/v2"`, and `QUESTION_SCHEMA_V1 = "aw.question/v1"` names the legacy value.
@@ -37,8 +37,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - `read_questions`, `read_open_questions`, and `read_question` keep returning the raw stored dicts so callers that only read the envelope keep working.
     - `write_answer` extracts option label strings via `question_schema.option_labels(q_data)` (and rejects `isinstance(choice, bool)`) so `choice=<int>` with `answer=None` records the option's label string rather than a raw Python dict repr.
     - `write_projection` (`open-questions.md`) reads `q_data.get("subject_and_purpose") or q_data.get("text", "")`, `q_data.get("artifact_id") or q_data.get("artifact_id6")`, and `q_data.get("question_id") or q_data.get("qid") or q_file.stem`, so v2 question files render full context and affected artifact IDs in `open-questions.md`.
-  - Execution state: pending
-- [ ] E-03 Make `agent_workflows/question_inbox.py::group_questions`, `group_open_questions`, and `QuestionGroup` work from the v2 form returned by `read_question_v2` (`95cah-bic45` R-02).
+  - Execution state: performed
+- [x] E-03 Make `agent_workflows/question_inbox.py::group_questions`, `group_open_questions`, and `QuestionGroup` work from the v2 form returned by `read_question_v2` (`95cah-bic45` R-02).
   - Depends on: E-02
   - Expected outcome:
     - `group_open_questions` reads `q.get("question_id") or q.get("qid")` in its fallback over `item["questions"]`.
@@ -46,8 +46,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - Each `QuestionGroupMember` carries `question_id` (from `question_id` or `qid`), `artifact_id6` (from `artifact_id` or `artifact_id6`), and `blocking` (from the normalized v2 boolean, so a v1 record with `gates_verdict: false` correctly reports `m.blocking == False` instead of defaulting to `True`).
     - `QuestionGroup` gains `subject_and_purpose`, `question_kind`, `options_v2` (the `{label, description}` list), `recommendation_obj` (the v2 dict or `None`), `recommendation_absence_reason`, `set_id`, and `schema` (from the representative raw record, defaulting to `QUESTION_SCHEMA_V1` when absent). Existing attributes stay populated from the v2 values so the current terminal renderer, `aw runs answer`, and notification code keep working until child `41yev-hew25` (shared box renderer) switches them: `text = subject_and_purpose`, `options = option_labels(v2)` (or `None` when `question_kind == "free_text"` and no options), `option_details = [opt["description"] for opt in options_v2]` (or `None`), `recommendation` as a clean string (`f"{opt}: {reason}"` for a v2 object recommendation, or `recommendation_absence_reason` / `None` when `None`, never `str(dict)`), `recommendation_strength`, `uncertainty`, and `evidence`.
     - Mixed v1 and v2 files in one run directory with the same question text and option labels collapse into one `QuestionGroup`.
-  - Execution state: pending
-- [ ] E-04 Update every remaining v1-key reader across `agent_workflows/runner_shared.py`, `agent_workflows/run_cli.py`, `agent_workflows/tab_status.py`, and `agent_workflows/notify/core.py` to accept both v1 and v2 shapes (`95cah-bic45` R-02).
+  - Execution state: performed
+- [x] E-04 Update every remaining v1-key reader across `agent_workflows/runner_shared.py`, `agent_workflows/run_cli.py`, `agent_workflows/tab_status.py`, and `agent_workflows/notify/core.py` to accept both v1 and v2 shapes (`95cah-bic45` R-02).
   - Depends on: E-03
   - Expected outcome:
     - Execute and review park paths in `agent_workflows/runner_shared.py` (`gating_questions` and `review_gating_questions` filters) check `q.get("blocking", q.get("gates_verdict")) is True` instead of `q.get("gates_verdict") is True`, and `question-write-failed` event logging reads `gq.get("qid") or gq.get("question_id")`, so v2 blocking questions actually park execute and review turns.
@@ -55,14 +55,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - `agent_workflows/run_cli.py` (`aw runs answer --json` and `--agent` payloads) keeps its existing keys (`question_id`, `text`, `options`, `allow_free_text`, `gates_verdict`) and adds `subject_and_purpose`, `blocking`, and `schema` (with `blocking == gates_verdict == any(m.blocking for m in g.members)` and `schema` from `g.schema`), and preserves 1-based user option input converted to 0-based `choice` for `question_inbox.write_answer`.
     - `agent_workflows/notify/core.py::build_outbound_batch` raw-dict branch reads `question_id` from `q.get("question_id") or q.get("qid") or ""`, `text` from `q.get("subject_and_purpose") or q.get("text") or ""`, and `options` via `question_schema.option_labels(q)` (preserving `None` when `q.get("options")` is `None` or empty `[]`).
     - `agent_workflows/tab_status.py::_item_has_actionable_unresolved_question` (which already checks `q.get("blocking") or q.get("gates_verdict")`) is verified to treat v2 `blocking: true` as actionable and v2 `blocking: false` (without `gates_verdict`) as non-actionable.
-  - Execution state: pending
-- [ ] E-05 Add and update behavioral tests across `tests/test_question_carrier.py` (worker validation and prompts), `tests/test_question_inbox.py` (write, read, `write_answer`, `write_projection`, group), `tests/test_question_parking.py` (execute and review parking on v2 `blocking`), `tests/test_question_drain.py` and `tests/test_question_resume.py` (resume gating and answer notice text), `tests/test_runs_answer.py` (JSON payload and `--choice` on v2), `tests/test_tab_status.py`, `tests/test_notify_telegram.py`, and `tests/test_artifact_id_runners_and_commit.py` (`95cah-bic45` R-02).
+  - Execution state: performed
+- [x] E-05 Add and update behavioral tests across `tests/test_question_carrier.py` (worker validation and prompts), `tests/test_question_inbox.py` (write, read, `write_answer`, `write_projection`, group), `tests/test_question_parking.py` (execute and review parking on v2 `blocking`), `tests/test_question_drain.py` and `tests/test_question_resume.py` (resume gating and answer notice text), `tests/test_runs_answer.py` (JSON payload and `--choice` on v2), `tests/test_tab_status.py`, `tests/test_notify_telegram.py`, and `tests/test_artifact_id_runners_and_commit.py` (`95cah-bic45` R-02).
   - Depends on: E-04
   - Expected outcome:
     - Tests drive the real functions and command-line interface (CLI) and assert outputs. Coverage includes: a valid v2 worker outcome (and single-dict v2 outcome); a v1 worker outcome accepted through normalization; a malformed v2 entry refused with a field-naming violation without being masked by v1 normalization; updated execute and review prompt text matching v2; a v2 file write and refusal of a malformed v2 payload before creating any file in `questions/`; `write_answer(choice=0)` on a v2 question recording the option label string (not a dict repr); `write_projection` writing v2 `subject_and_purpose` and `artifact_id` into `open-questions.md`; a hand-written v1 file in an old run directory read via `read_question_v2` without error; mixed v1/v2 grouping into one `QuestionGroup` with non-dict-repr `recommendation` string and accurate v1 `gates_verdict: false` -> `m.blocking == False`; execute and review turns parking on v2 `blocking: true` and not parking on `blocking: false`; resume gating and `build_answer_notice` carrying v2 `subject_and_purpose`; `aw runs answer --json` emitting both legacy and v2 keys; `notify.core.build_outbound_batch` with raw v2 dicts; and `tab_status` with v2 `blocking: true` and `false`.
     - Pre-existing v1 assertions in `tests/test_question_carrier.py` and `tests/test_question_inbox.py` (such as `schema == "aw.question/v1"`, `q["gates_verdict"]`, v1 length constants, and `questions_schema_literal` checks) are updated to v2 while dedicated v1-compatibility tests pin v1 read and worker-normalization support.
     - Existing `tests/test_notify_groups.py` tests pass unchanged. No test reads production source text or pins docstrings (`GUIDING_PRINCIPLES.md` P16).
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -144,26 +144,66 @@ N/A. This child implements spec `95cah-bic45` R-02 as written. The worker-facing
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Covers `95cah-bic45` AC-01 (worker `questions[]`). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_question_carrier.py` output showing passing tests for: a valid v2 worker outcome (list and single dict); a v1 worker outcome accepted through normalization; a malformed v2 entry with a bad strength refused with a violation naming `recommendation.strength` (not masked by v1 normalization); an `artifact_id` mismatch refused; a duplicate `qid` refused; `_raw_outcome_has_gating_question` returning `False` for `{"blocking": False}` and `True` for `{"blocking": True}`; and `questions_schema_literal` plus execute/review prompt text naming v2 fields (`subject_and_purpose`, `blocking`) rather than stale v1 `gates_verdict`/`option_details`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```text
+    $ python3 -m pytest -o addopts="" -q tests/test_question_carrier.py
+    ...................................                                      [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    35 passed in 6.38s
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Covers `95cah-bic45` AC-01 (v2 write, `write_answer`, `write_projection`, and v1 read compatibility). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_question_inbox.py` output showing passing tests that: (1) `write_question` writes a v2 worker entry (using `qid`) as a file whose `schema` is `aw.question/v2` and whose fields pass `question_schema.validate_question_v2(scope="run")`, (2) `write_question` normalizes a legacy v1 caller dict cleanly, (3) a malformed v2 payload raises `ValueError` before any file is created (assert `questions/` has no new file), (4) `read_question_v2` returns a v2 dict for a hand-written `aw.question/v1` file without raising, (5) `write_answer(..., choice=0)` on a v2 question records the option label string (not a dict repr) and rejects `choice=True`, and (6) `write_projection` writes the v2 `subject_and_purpose` and `artifact_id` into `open-questions.md`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```text
+    $ python3 -m pytest -o addopts="" -q tests/test_question_inbox.py
+    ................                                                         [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    16 passed in 5.04s
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Covers `95cah-bic45` AC-01 (fingerprint normalized across v1 and v2). Paste the actual `python3 -m pytest -o addopts="" -q tests/test_question_inbox.py tests/test_notify_groups.py` output showing: a run directory holding one v1 file and one v2 file for the same question and option labels produces exactly one `QuestionGroup`; the group exposes both the v2 attributes (`subject_and_purpose`, `options_v2`, `recommendation_obj`, `set_id`, `schema`) and clean legacy attributes (`text`, `options`, `option_details`, non-dict-repr `recommendation`); a v1 member with `gates_verdict: false` exposes `m.blocking == False`; and `tests/test_notify_groups.py` passes unchanged.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    ```text
+    $ python3 -m pytest -o addopts="" -q tests/test_question_inbox.py tests/test_notify_groups.py
+    ..........................                                               [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    26 passed in 8.04s
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste the actual `python3 -m pytest -o addopts="" -q tests/test_question_parking.py tests/test_question_drain.py tests/test_question_resume.py tests/test_runs_answer.py tests/test_tab_status.py tests/test_notify_telegram.py` output showing: execute and review turns park on a v2 `blocking: true` question and do not park on `blocking: false`; resume gating treats a v2 `blocking: false` question as non-gating and delivers v2 `subject_and_purpose` into `build_answer_notice` and upstream `awaiting_upstream` summaries; `aw runs answer --json` on a run holding a v2 question emits `question_id`, `text`, `options`, `gates_verdict`, `subject_and_purpose`, `blocking`, and `schema`; option number 1 is recorded as `choice: 0` with the option label string; `notify.core.build_outbound_batch` handles raw v2 question dicts cleanly; and `tab_status` treats v2 `blocking: true` as actionable and `blocking: false` as non-actionable.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    ```text
+    $ python3 -m pytest -o addopts="" -q tests/test_question_parking.py tests/test_question_drain.py tests/test_question_resume.py tests/test_runs_answer.py tests/test_tab_status.py tests/test_notify_telegram.py
+    ........................................................................ [ 83%]
+    ..............                                                           [100%]
+    86 passed, 3 warnings in 116.45s (0:01:56)
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Covers `95cah-bic45` AC-01 (whole child). Paste the actual output of the full Required tests pytest command with its `N passed` line, `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/question_inbox.py agent_workflows/run_cli.py agent_workflows/tab_status.py agent_workflows/notify/core.py` exiting 0, and the core-tier `python3 -m pytest` summary line.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -q tests/test_question_carrier.py tests/test_question_inbox.py tests/test_question_drain.py tests/test_question_resume.py tests/test_question_parking.py tests/test_runs_answer.py tests/test_tab_status.py tests/test_notify_telegram.py tests/test_notify_groups.py tests/test_artifact_id_runners_and_commit.py
+    ........................................................................ [ 38%]
+    ........................................................................ [ 76%]
+    .............................................                            [100%]
+    189 passed, 3 warnings in 133.25s (0:02:13)
+
+    $ python3 -m mypy agent_workflows/runner_shared.py agent_workflows/question_inbox.py agent_workflows/run_cli.py agent_workflows/tab_status.py agent_workflows/notify/core.py
+    Success: no issues found in 5 source files
+
+    $ aw suite
+    3974 passed, 1 skipped, 11 warnings in 141.42s (0:02:21)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

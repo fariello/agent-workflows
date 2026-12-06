@@ -1354,3 +1354,182 @@ def test_agy_parks_without_permission_config_a15_a39(tmp_path: Path) -> None:
     assert item.get("preserved_lane_id") is not None
     assert len(item.get("questions", [])) == 1
     print("A39 Antigravity parked successfully without permission configuration.")
+
+
+def test_v2_blocking_parks_execute_and_review_and_nonblocking_does_not_park(
+    tmp_path: Path,
+) -> None:
+    """V-04: Execute and review turns park on aw.question/v2 blocking=True and do not park on blocking=False."""
+    repo = _create_test_repo(tmp_path)
+    p_exec_blk = _create_plan_file(repo, "v2e001", setid="runneroq", order=1)
+    p_exec_nb = _create_plan_file(repo, "v2e002", setid="runneroq", order=2)
+    p_rev_blk = _create_plan_file(
+        repo, "v2r001", setid="runneroq", order=3, status="to-review", action="review"
+    )
+    p_rev_nb = _create_plan_file(
+        repo, "v2r002", setid="runneroq", order=4, status="to-review", action="review"
+    )
+    fake_bin = _make_fake_agent_script(tmp_path)
+
+    run_dir = repo / ".aw" / "records" / "runs" / "run-v2-park"
+    for sub in ("outcomes", "prompts"):
+        (run_dir / sub).mkdir(parents=True, exist_ok=True)
+
+    def _v2_q(qid: str, aid: str, subj: str, blocking: bool) -> dict[str, Any]:
+        return {
+            "schema": "aw.question/v2",
+            "qid": qid,
+            "artifact_id": aid,
+            "set_id": "runneroq",
+            "question_kind": "choice",
+            "subject_and_purpose": subj,
+            "evidence": ["spec 95cah-bic45 R-02"],
+            "options": [
+                {"label": "Option A", "description": "First choice."},
+                {"label": "Option B", "description": "Second choice."},
+            ],
+            "recommendation": {
+                "option": 1,
+                "reason": "Option A matches spec.",
+                "strength": "strong",
+            },
+            "uncertainty": None,
+            "blocking": blocking,
+            "allow_free_text": True,
+        }
+
+    payload_map = {
+        "v2e001": {
+            "commit": "partial work for v2e001",
+            "outcome": {
+                "disposition": "partial",
+                "defect_report": {"state": "none-found", "findings": []},
+                "questions": [
+                    _v2_q("q-exec-blk", "v2e001", "Blocking execute question?", True)
+                ],
+                "pushed": False,
+            },
+        },
+        "v2e002": {
+            "commit": "complete work for v2e002",
+            "outcome": {
+                "disposition": "executed",
+                "defect_report": {"state": "none-found", "findings": []},
+                "questions": [
+                    _v2_q("q-exec-nb", "v2e002", "Advisory execute question?", False)
+                ],
+                "pushed": False,
+            },
+        },
+        "v2r001": {
+            "commit": "review notes for v2r001",
+            "outcome": {
+                "disposition": "reviewed",
+                "defect_report": {"state": "none-found", "findings": []},
+                "questions": [
+                    _v2_q("q-rev-blk", "v2r001", "Blocking review question?", True)
+                ],
+                "pushed": False,
+            },
+        },
+        "v2r002": {
+            "commit": "review notes for v2r002",
+            "outcome": {
+                "disposition": "reviewed",
+                "defect_report": {"state": "none-found", "findings": []},
+                "questions": [
+                    _v2_q("q-rev-nb", "v2r002", "Advisory review question?", False)
+                ],
+                "pushed": False,
+            },
+        },
+    }
+
+    it_eb: dict[str, Any] = {
+        "id6": "v2e001",
+        "setid": "runneroq",
+        "position": 1,
+        "action": "execute",
+        "status": "queued",
+        "configured_file": str(p_exec_blk),
+        "attempts": [],
+    }
+    it_enb: dict[str, Any] = {
+        "id6": "v2e002",
+        "setid": "runneroq",
+        "position": 2,
+        "action": "execute",
+        "status": "queued",
+        "configured_file": str(p_exec_nb),
+        "attempts": [],
+    }
+    it_rb: dict[str, Any] = {
+        "id6": "v2r001",
+        "setid": "runneroq",
+        "position": 3,
+        "action": "review",
+        "review_handler": "plan-review",
+        "status": "queued",
+        "configured_file": str(p_rev_blk),
+        "attempts": [],
+    }
+    it_rnb: dict[str, Any] = {
+        "id6": "v2r002",
+        "setid": "runneroq",
+        "position": 4,
+        "action": "review",
+        "review_handler": "plan-review",
+        "status": "queued",
+        "configured_file": str(p_rev_nb),
+        "attempts": [],
+    }
+
+    state: dict[str, Any] = {
+        "repo": str(repo),
+        "run_id": "run-v2-park",
+        "queue": [it_eb, it_enb, it_rb, it_rnb],
+        "options": {
+            "no_verify": True,
+            "validate": False,
+            "self_finalize": False,
+            "isolate_review": True,
+            "output_mode": "quiet",
+            "opencode": str(fake_bin),
+        },
+    }
+    runner_shared.save_state(run_dir, state)
+
+    with (
+        mock.patch.dict(os.environ, {"FAKE_PAYLOAD_MAP_JSON": json.dumps(payload_map)}),
+        coordinator_role(),
+    ):
+        oc_runipd.execute_item(run_dir, state, it_eb, recovery=False)
+        oc_runipd.execute_item(run_dir, state, it_enb, recovery=False)
+        oc_runipd.execute_item(run_dir, state, it_rb, recovery=False)
+        oc_runipd.execute_item(run_dir, state, it_rnb, recovery=False)
+
+    # Execute blocking parks with v2 file in questions/; non-blocking does not park
+    assert it_eb["status"] == runner_shared.AWAITING_HUMAN_STATUS
+    assert it_eb["question_ids"] == ["01-v2e001-a1-q-exec-blk"]
+    stored_exec = json.loads(
+        (run_dir / "questions" / "01-v2e001-a1-q-exec-blk.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert stored_exec["schema"] == "aw.question/v2"
+    assert stored_exec["blocking"] is True
+    assert it_enb["status"] != runner_shared.AWAITING_HUMAN_STATUS
+    assert not (run_dir / "questions" / "02-v2e002-a1-q-exec-nb.json").exists()
+
+    # Review blocking parks with v2 file in questions/; non-blocking does not park
+    assert it_rb["status"] == runner_shared.AWAITING_HUMAN_STATUS
+    assert it_rb["question_ids"] == ["03-v2r001-a1-q-rev-blk"]
+    stored_rev = json.loads(
+        (run_dir / "questions" / "03-v2r001-a1-q-rev-blk.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert stored_rev["schema"] == "aw.question/v2"
+    assert stored_rev["blocking"] is True
+    assert it_rnb["status"] != runner_shared.AWAITING_HUMAN_STATUS
+    assert not (run_dir / "questions" / "04-v2r002-a1-q-rev-nb.json").exists()

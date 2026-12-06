@@ -169,6 +169,7 @@ from typing import (
 # module level). A module-level binding is required because `ID6_RE` is compiled at import time;
 # function-local `_core` imports cannot serve it.
 from agent_workflows import artifact_core as _core
+from agent_workflows import question_schema as _question_schema
 from agent_workflows import runner_profiles
 
 # hostdedup Order 01 (`54zay-qid96`): `runner_shutdown` and `platform_lock` are reached through
@@ -7732,7 +7733,11 @@ def build_answer_notice(
         if not isinstance(ans, Mapping):
             continue
         q_text = (
-            ans.get("question_text") or ans.get("text") or ans.get("question") or ""
+            ans.get("question_text")
+            or ans.get("subject_and_purpose")
+            or ans.get("text")
+            or ans.get("question")
+            or ""
         )
         q_text_redacted = _redact_absolute_paths(str(q_text).strip())
         qid = ans.get("question_id", "")
@@ -30483,9 +30488,10 @@ def update_awaiting_upstream(state: dict[str, Any]) -> None:
             if prereq is not None and prereq.get("status") == AWAITING_HUMAN_STATUS:
                 q_list = prereq.get("questions") or []
                 texts = [
-                    str(q.get("text", ""))
+                    str(q.get("subject_and_purpose") or q.get("text") or "")
                     for q in q_list
-                    if isinstance(q, Mapping) and "text" in q
+                    if isinstance(q, Mapping)
+                    and ("subject_and_purpose" in q or "text" in q)
                 ]
                 upstream[prereq_id6] = texts
         if upstream:
@@ -30694,9 +30700,12 @@ def consume_answers(
                     # Fallback to item["questions"]
                     q_data = {}
                     for q_obj in item.get("questions") or []:
-                        if isinstance(q_obj, Mapping) and (
-                            q_obj.get("question_id") == qid
-                            or f"{int(item.get('position', 1)):02d}-{item.get('id6')}-a{int(item.get('current_attempt', 1))}-{q_obj.get('question_id')}"
+                        if not isinstance(q_obj, Mapping):
+                            continue
+                        obj_qid = q_obj.get("question_id") or q_obj.get("qid")
+                        if obj_qid and (
+                            obj_qid == qid
+                            or f"{int(item.get('position', 1)):02d}-{item.get('id6')}-a{int(item.get('current_attempt', 1))}-{obj_qid}"
                             == qid
                         ):
                             q_data = dict(q_obj)
@@ -30723,7 +30732,9 @@ def consume_answers(
             if ans is not None and not is_stale:
                 has_any_answer = True
             else:
-                is_gating = bool(q_data.get("gates_verdict", True))
+                is_gating = bool(
+                    q_data.get("blocking", q_data.get("gates_verdict", True))
+                )
                 if is_gating:
                     has_unanswered_gating = True
 
@@ -30821,7 +30832,12 @@ def consume_answers(
                 else:
                     art_full = None
                 expected_hash = ans.get("artifact_hash")
-                oq_id = q_data.get("oq_id") or q_data.get("question_id") or ""
+                oq_id = (
+                    q_data.get("oq_id")
+                    or q_data.get("question_id")
+                    or q_data.get("qid")
+                    or ""
+                )
                 if not oq_id.startswith("OQ-") and "OQ-" in str(qid):
                     m_oq = re.search(r"OQ-[A-Za-z0-9_-]+", str(qid))
                     if m_oq:
@@ -30979,10 +30995,11 @@ def consume_answers(
         for qid in qids:
             ans = answers_by_qid.get(qid)
             q_data = item_questions.get(qid) or {}
+            q_text = q_data.get("subject_and_purpose") or q_data.get("text", "")
             if ans is not None:
                 ans_record = dict(ans)
-                ans_record["text"] = q_data.get("text", "")
-                ans_record["question_text"] = q_data.get("text", "")
+                ans_record["text"] = q_text
+                ans_record["question_text"] = q_text
                 applied_answers.append(ans_record)
                 append_jsonl(
                     run_dir / "events.jsonl",
@@ -30999,8 +31016,8 @@ def consume_answers(
                 applied_answers.append(
                     {
                         "question_id": qid,
-                        "text": q_data.get("text", ""),
-                        "question_text": q_data.get("text", ""),
+                        "text": q_text,
+                        "question_text": q_text,
                         "answer": None,
                         "unanswered": True,
                         "channel": None,
@@ -32142,38 +32159,62 @@ QUESTION_REQUIRED_KEYS: tuple[str, ...] = (
     "gates_verdict",
     "evidence",
 )
+QUESTION_V2_REQUIRED_KEYS: tuple[str, ...] = (
+    "qid",
+    "subject_and_purpose",
+    "artifact_id",
+    "blocking",
+)
 
-_QUESTION_ID_RE: re.Pattern[str] = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
-QUESTION_TEXT_MAX_LENGTH: int = 6000
-QUESTION_EVIDENCE_MAX_COUNT: int = 10
-QUESTION_EVIDENCE_ITEM_MAX_LENGTH: int = 500
-QUESTION_OPTIONS_MIN_COUNT: int = 2
-QUESTION_OPTIONS_MAX_COUNT: int = 8
-QUESTION_OPTION_MAX_LENGTH: int = 120
-QUESTION_OPTION_DETAIL_MAX_LENGTH: int = 500
-QUESTION_RECOMMENDATION_MAX_LENGTH: int = 1000
-QUESTION_UNCERTAINTY_MAX_LENGTH: int = 1000
-QUESTION_RECOMMENDATION_STRENGTHS: frozenset[str] = frozenset(
-    {"very weak", "weak", "medium", "strong", "very strong", "none"}
+_QUESTION_ID_RE: re.Pattern[str] = _question_schema.WORKER_QID_RE
+QUESTION_TEXT_MAX_LENGTH: int = _question_schema.MAX_SUBJECT_AND_PURPOSE_LENGTH
+QUESTION_EVIDENCE_MAX_COUNT: int = _question_schema.MAX_EVIDENCE_ITEMS
+QUESTION_EVIDENCE_ITEM_MAX_LENGTH: int = _question_schema.MAX_EVIDENCE_ITEM_LENGTH
+QUESTION_OPTIONS_MIN_COUNT: int = _question_schema.MIN_OPTIONS_COUNT
+QUESTION_OPTIONS_MAX_COUNT: int = _question_schema.MAX_OPTIONS_COUNT
+QUESTION_OPTION_MAX_LENGTH: int = _question_schema.MAX_OPTION_LABEL_LENGTH
+QUESTION_OPTION_DETAIL_MAX_LENGTH: int = _question_schema.MAX_OPTION_DESCRIPTION_LENGTH
+QUESTION_RECOMMENDATION_MAX_LENGTH: int = (
+    _question_schema.MAX_RECOMMENDATION_REASON_LENGTH
+)
+QUESTION_UNCERTAINTY_MAX_LENGTH: int = _question_schema.MAX_UNCERTAINTY_LENGTH
+QUESTION_RECOMMENDATION_STRENGTHS: frozenset[str] = (
+    _question_schema.RECOMMENDATION_STRENGTHS
+    | {_question_schema.RECOMMENDATION_STRENGTH_NONE}
 )
 QUESTIONS_MAX_COUNT: int = 20
 
 
-def questions_schema_literal(artifact_id6: str = "id6") -> str:
-    """The questions field as it appears inside an outcome-JSON literal."""
+def questions_schema_literal(artifact_id6: str = "id6", set_id: str = "") -> str:
+    """The questions field (aw.question/v2) as it appears inside an outcome-JSON literal."""
+    qs = _question_schema
     return (
         f'  "{QUESTIONS_KEY}": [\n'
         f"    {{\n"
-        f'      "question_id": "terse-local-id",\n'
-        f'      "text": "plain-language question for the human following askme Compose a question the user can answer: subject & purpose, current situation, and exact decision needed; explain every term and ID before or after naming it (max {QUESTION_TEXT_MAX_LENGTH} chars)",\n'
-        f'      "artifact_id6": "{artifact_id6}",\n'
-        f'      "gates_verdict": true,\n'
-        f'      "evidence": ["prior artifact or repo evidence consulted (max {QUESTION_EVIDENCE_MAX_COUNT} items, each <= {QUESTION_EVIDENCE_ITEM_MAX_LENGTH} chars)"],\n'
-        f'      "options": ["short choice 1", "short choice 2 (optional, {QUESTION_OPTIONS_MIN_COUNT}-{QUESTION_OPTIONS_MAX_COUNT} items, each <= {QUESTION_OPTION_MAX_LENGTH} chars)"],\n'
-        f'      "option_details": ["plain-language meaning, costs, and consequences of choice 1 (optional, same count/order as options, each <= {QUESTION_OPTION_DETAIL_MAX_LENGTH} chars)", "meaning and consequences of choice 2"],\n'
-        f'      "recommendation": "which option you favor and the factual reason why (optional, <= {QUESTION_RECOMMENDATION_MAX_LENGTH} chars)",\n'
-        f'      "recommendation_strength": "medium",\n'
-        f'      "uncertainty": "unknowns that could change the answer (optional, <= {QUESTION_UNCERTAINTY_MAX_LENGTH} chars)",\n'
+        f'      "schema": "{qs.QUESTION_SCHEMA_V2}",\n'
+        f'      "qid": "terse-local-id",\n'
+        f'      "artifact_id": "{artifact_id6}",\n'
+        f'      "set_id": "{set_id}",\n'
+        f'      "question_kind": "choice",\n'
+        f'      "subject_and_purpose": "Brief restatement of what this artifact is, the current situation, and the exact decision needed in plain language (max {qs.MAX_SUBJECT_AND_PURPOSE_LENGTH} chars)",\n'
+        f'      "evidence": ["Verified repository fact or measurement consulted ({qs.MIN_EVIDENCE_ITEMS}-{qs.MAX_EVIDENCE_ITEMS} items, each <= {qs.MAX_EVIDENCE_ITEM_LENGTH} chars; [] requires evidence_none_reason <= {qs.MAX_EVIDENCE_NONE_REASON_LENGTH} chars)"],\n'
+        f'      "options": [\n'
+        f"        {{\n"
+        f'          "label": "Short choice 1 (<= {qs.MAX_OPTION_LABEL_LENGTH} chars; {qs.MIN_OPTIONS_COUNT}-{qs.MAX_OPTIONS_COUNT} items for choice, [] for free_text)",\n'
+        f'          "description": "Plain-language meaning, costs, limitations, and consequences of choice 1 (<= {qs.MAX_OPTION_DESCRIPTION_LENGTH} chars)"\n'
+        f"        }},\n"
+        f"        {{\n"
+        f'          "label": "Short choice 2 (<= {qs.MAX_OPTION_LABEL_LENGTH} chars)",\n'
+        f'          "description": "Plain-language meaning, costs, limitations, and consequences of choice 2 (<= {qs.MAX_OPTION_DESCRIPTION_LENGTH} chars)"\n'
+        f"        }}\n"
+        f"      ],\n"
+        f'      "recommendation": {{\n'
+        f'        "option": 1,\n'
+        f'        "reason": "Factual reason favoring option 1 (<= {qs.MAX_RECOMMENDATION_REASON_LENGTH} chars); or set recommendation to null only with recommendation_strength \'none\' and a non-empty recommendation_absence_reason (<= {qs.MAX_RECOMMENDATION_ABSENCE_REASON_LENGTH} chars)",\n'
+        f'        "strength": "medium"\n'
+        f"      }},\n"
+        f'      "uncertainty": "Material unknowns that could change the answer (<= {qs.MAX_UNCERTAINTY_LENGTH} chars), or null if none",\n'
+        f'      "blocking": true,\n'
         f'      "allow_free_text": true\n'
         f"    }}\n"
         f"  ],"
@@ -32781,13 +32822,62 @@ class QuestionsVerdict(NamedTuple):
         return self.verdict == QUESTIONS_VERDICT_MALFORMED
 
 
-def validate_questions(outcome: Any, *, item_id6: str) -> QuestionsVerdict:
-    """Validate the questions field tolerantly and NEVER raise.
+def _sanitize_v2_question_entry(entry: dict[str, Any]) -> dict[str, Any]:
+    """Sanitize front-matter bullet patterns in text fields of a validated v2 worker entry."""
+    out = dict(entry)
+    if isinstance(out.get("subject_and_purpose"), str):
+        out["subject_and_purpose"] = sanitize_front_matter_text(
+            out["subject_and_purpose"]
+        )
+    if isinstance(out.get("evidence"), list):
+        out["evidence"] = [
+            sanitize_front_matter_text(ev) if isinstance(ev, str) else ev
+            for ev in out["evidence"]
+        ]
+    if isinstance(out.get("evidence_none_reason"), str):
+        out["evidence_none_reason"] = sanitize_front_matter_text(
+            out["evidence_none_reason"]
+        )
+    if isinstance(out.get("options"), list):
+        sanitized_opts: list[dict[str, str]] = []
+        for opt in out["options"]:
+            if isinstance(opt, Mapping):
+                sanitized_opts.append(
+                    {
+                        "label": sanitize_front_matter_text(str(opt["label"])),
+                        "description": sanitize_front_matter_text(
+                            str(opt["description"])
+                        ),
+                    }
+                )
+        out["options"] = sanitized_opts
+    rec = out.get("recommendation")
+    if isinstance(rec, Mapping):
+        rec_copy = dict(rec)
+        if isinstance(rec_copy.get("option"), str):
+            rec_copy["option"] = sanitize_front_matter_text(rec_copy["option"])
+        if isinstance(rec_copy.get("reason"), str):
+            rec_copy["reason"] = sanitize_front_matter_text(rec_copy["reason"])
+        out["recommendation"] = rec_copy
+    if isinstance(out.get("recommendation_absence_reason"), str):
+        out["recommendation_absence_reason"] = sanitize_front_matter_text(
+            out["recommendation_absence_reason"]
+        )
+    if isinstance(out.get("uncertainty"), str):
+        out["uncertainty"] = sanitize_front_matter_text(out["uncertainty"])
+    return out
 
-    Accepts either the whole outcome dict, a questions list, or a single question dict.
-    Returns :class:`QuestionsVerdict`.
+
+def validate_questions(outcome: Any, *, item_id6: str) -> QuestionsVerdict:
+    """Validate the questions field against aw.question/v2 (scope='worker') and NEVER raise.
+
+    Accepts either the whole outcome dict, a questions list, or a single question dict
+    (carrying either v2 keys or legacy v1 keys). Genuine v1 entries are normalized through
+    ``question_schema.normalize_v1_question`` before validation; v2 entries (and entries with
+    an explicit non-v1 ``schema``) are validated directly so malformed v2 entries are never
+    masked by v1 normalization. Returns :class:`QuestionsVerdict`.
     """
-    from agent_workflows import artifact_core as _core
+    from agent_workflows import question_inbox as _qi
 
     raw: Any = None
     if isinstance(outcome, Mapping):
@@ -32799,7 +32889,9 @@ def validate_questions(outcome: Any, *, item_id6: str) -> QuestionsVerdict:
                     questions=(),
                     violations=(),
                 )
-        elif any(k in outcome for k in QUESTION_REQUIRED_KEYS):
+        elif any(k in outcome for k in QUESTION_V2_REQUIRED_KEYS) or any(
+            k in outcome for k in QUESTION_REQUIRED_KEYS
+        ):
             raw = [outcome]
         else:
             return QuestionsVerdict(
@@ -32855,234 +32947,58 @@ def validate_questions(outcome: Any, *, item_id6: str) -> QuestionsVerdict:
             continue
 
         entry_dict = dict(entry)
-        entry_violations: list[str] = []
+        raw_schema = entry_dict.get("schema")
+        is_v1 = raw_schema == _qi.QUESTION_SCHEMA_V1 or (
+            "schema" not in entry_dict
+            and "text" in entry_dict
+            and "subject_and_purpose" not in entry_dict
+        )
 
-        # 1. question_id
-        qid = entry_dict.get("question_id")
-        if qid is None or not isinstance(qid, str):
-            entry_violations.append(
-                f"question entry at index {idx} missing required string 'question_id'"
-            )
-        elif not _QUESTION_ID_RE.match(qid):
-            entry_violations.append(
-                f"question entry at index {idx} 'question_id' {qid!r} invalid; "
-                f"must match [A-Za-z0-9._-]{{1,40}}"
-            )
-        elif qid in seen_question_ids:
-            entry_violations.append(
-                f"question entry at index {idx} duplicate 'question_id' {qid!r}; "
-                "already seen in this outcome"
-            )
+        if is_v1:
+            candidate = _question_schema.normalize_v1_question(entry_dict)
         else:
-            seen_question_ids.add(qid)
+            candidate = entry_dict
 
-        # 2. text
-        q_text = entry_dict.get("text")
-        if q_text is None or not isinstance(q_text, str):
-            entry_violations.append(
-                f"question entry at index {idx} missing required string 'text'"
-            )
-        elif len(q_text) > QUESTION_TEXT_MAX_LENGTH:
-            entry_violations.append(
-                f"question entry at index {idx} 'text' exceeds {QUESTION_TEXT_MAX_LENGTH} "
-                f"characters ({len(q_text)})"
-            )
-        elif not q_text.strip():
-            entry_violations.append(
-                f"question entry at index {idx} 'text' must not be empty"
-            )
+        verdict_v2 = _question_schema.validate_question_v2(candidate, scope="worker")
+        entry_violations = [
+            f"question entry at index {idx}: {v}" for v in verdict_v2.violations
+        ]
 
-        # 3. artifact_id6
-        art_id6 = entry_dict.get("artifact_id6")
-        if art_id6 is None or not isinstance(art_id6, str):
-            entry_violations.append(
-                f"question entry at index {idx} missing required string 'artifact_id6'"
-            )
-        elif not _core.is_valid_artifact_id(art_id6):
-            entry_violations.append(
-                f"question entry at index {idx} 'artifact_id6' {art_id6!r} invalid; "
-                "must be a valid artifact ID (canonical id10 or 6-char id6)"
-            )
-        elif art_id6 != item_id6:
-            entry_violations.append(
-                f"question entry at index {idx} 'artifact_id6' mismatch: "
-                f"got {art_id6!r}, expected {item_id6!r}"
-            )
-
-        # 4. gates_verdict
-        gates_verdict = entry_dict.get("gates_verdict")
-        if gates_verdict is None or not isinstance(gates_verdict, bool):
-            entry_violations.append(
-                f"question entry at index {idx} missing required boolean 'gates_verdict'"
-            )
-
-        # 5. evidence
-        evidence = entry_dict.get("evidence")
-        if evidence is None or not isinstance(evidence, (list, tuple)):
-            entry_violations.append(
-                f"question entry at index {idx} missing required list 'evidence'"
-            )
-        else:
-            if len(evidence) > QUESTION_EVIDENCE_MAX_COUNT:
+        # Cross-entry duplicate qid check (on structurally valid worker qid)
+        cand_qid = candidate.get("qid")
+        if isinstance(cand_qid, str) and _question_schema.WORKER_QID_RE.match(cand_qid):
+            if cand_qid in seen_question_ids:
                 entry_violations.append(
-                    f"question entry at index {idx} 'evidence' exceeds {QUESTION_EVIDENCE_MAX_COUNT} "
-                    f"items ({len(evidence)})"
-                )
-            for ev_idx, ev in enumerate(evidence):
-                if not isinstance(ev, str):
-                    entry_violations.append(
-                        f"question entry at index {idx} 'evidence' item {ev_idx} must be a string, "
-                        f"got {type(ev).__name__}"
-                    )
-                elif len(ev) > QUESTION_EVIDENCE_ITEM_MAX_LENGTH:
-                    entry_violations.append(
-                        f"question entry at index {idx} 'evidence' item {ev_idx} exceeds "
-                        f"{QUESTION_EVIDENCE_ITEM_MAX_LENGTH} characters ({len(ev)})"
-                    )
-
-        # 6. options (optional)
-        options = entry_dict.get("options")
-        if options is not None:
-            if not isinstance(options, (list, tuple)):
-                entry_violations.append(
-                    f"question entry at index {idx} 'options' must be a list of strings"
+                    f"question entry at index {idx}: duplicate 'qid' {cand_qid!r}; "
+                    "already seen in this outcome"
                 )
             else:
-                if not (
-                    QUESTION_OPTIONS_MIN_COUNT
-                    <= len(options)
-                    <= QUESTION_OPTIONS_MAX_COUNT
-                ):
-                    entry_violations.append(
-                        f"question entry at index {idx} 'options' count must be between "
-                        f"{QUESTION_OPTIONS_MIN_COUNT} and {QUESTION_OPTIONS_MAX_COUNT}, "
-                        f"got {len(options)}"
-                    )
-                for opt_idx, opt in enumerate(options):
-                    if not isinstance(opt, str):
-                        entry_violations.append(
-                            f"question entry at index {idx} 'options' item {opt_idx} must be a string, "
-                            f"got {type(opt).__name__}"
-                        )
-                    elif len(opt) > QUESTION_OPTION_MAX_LENGTH:
-                        entry_violations.append(
-                            f"question entry at index {idx} 'options' item {opt_idx} exceeds "
-                            f"{QUESTION_OPTION_MAX_LENGTH} characters ({len(opt)})"
-                        )
+                seen_question_ids.add(cand_qid)
 
-        # 7. allow_free_text (optional)
-        allow_free_text = entry_dict.get("allow_free_text")
-        if allow_free_text is not None and not isinstance(allow_free_text, bool):
+        # artifact_id must match item_id6 (on structurally valid artifact_id)
+        cand_aid = candidate.get("artifact_id")
+        if (
+            isinstance(cand_aid, str)
+            and _core.is_valid_artifact_id(cand_aid)
+            and cand_aid != item_id6
+        ):
             entry_violations.append(
-                f"question entry at index {idx} 'allow_free_text' must be a boolean"
+                f"question entry at index {idx}: 'artifact_id' mismatch: "
+                f"got {cand_aid!r}, expected {item_id6!r}"
             )
 
-        # 8. Optional askme composition fields (option_details, recommendation, recommendation_strength, uncertainty)
-        option_details = entry_dict.get("option_details")
-        if option_details is not None:
-            if not isinstance(option_details, (list, tuple)):
-                entry_violations.append(
-                    f"question entry at index {idx} 'option_details' must be a list of strings"
-                )
-            else:
-                if options is not None and len(option_details) != len(options):
-                    entry_violations.append(
-                        f"question entry at index {idx} 'option_details' length ({len(option_details)}) "
-                        f"must match 'options' length ({len(options)})"
-                    )
-                for od_idx, od in enumerate(option_details):
-                    if not isinstance(od, str):
-                        entry_violations.append(
-                            f"question entry at index {idx} 'option_details' item {od_idx} must be a string, "
-                            f"got {type(od).__name__}"
-                        )
-                    elif len(od) > QUESTION_OPTION_DETAIL_MAX_LENGTH:
-                        entry_violations.append(
-                            f"question entry at index {idx} 'option_details' item {od_idx} exceeds "
-                            f"{QUESTION_OPTION_DETAIL_MAX_LENGTH} characters ({len(od)})"
-                        )
-
-        recommendation = entry_dict.get("recommendation")
-        if recommendation is not None:
-            if not isinstance(recommendation, str):
-                entry_violations.append(
-                    f"question entry at index {idx} 'recommendation' must be a string"
-                )
-            elif len(recommendation) > QUESTION_RECOMMENDATION_MAX_LENGTH:
-                entry_violations.append(
-                    f"question entry at index {idx} 'recommendation' exceeds "
-                    f"{QUESTION_RECOMMENDATION_MAX_LENGTH} characters ({len(recommendation)})"
-                )
-
-        recommendation_strength = entry_dict.get("recommendation_strength")
-        if recommendation_strength is not None:
-            if not isinstance(recommendation_strength, str):
-                entry_violations.append(
-                    f"question entry at index {idx} 'recommendation_strength' must be a string"
-                )
-            elif (
-                recommendation_strength.strip().lower()
-                not in QUESTION_RECOMMENDATION_STRENGTHS
-            ):
-                entry_violations.append(
-                    f"question entry at index {idx} 'recommendation_strength' {recommendation_strength!r} "
-                    f"must be one of {sorted(QUESTION_RECOMMENDATION_STRENGTHS)}"
-                )
-
-        uncertainty = entry_dict.get("uncertainty")
-        if uncertainty is not None:
-            if not isinstance(uncertainty, str):
-                entry_violations.append(
-                    f"question entry at index {idx} 'uncertainty' must be a string"
-                )
-            elif len(uncertainty) > QUESTION_UNCERTAINTY_MAX_LENGTH:
-                entry_violations.append(
-                    f"question entry at index {idx} 'uncertainty' exceeds "
-                    f"{QUESTION_UNCERTAINTY_MAX_LENGTH} characters ({len(uncertainty)})"
-                )
-
-        if entry_violations:
+        if entry_violations or not verdict_v2.ok or verdict_v2.clean is None:
             all_violations.extend(entry_violations)
             continue
 
-        clean_entry: dict[str, Any] = {
-            "question_id": str(qid),
-            "text": sanitize_front_matter_text(str(q_text).strip()),
-            "artifact_id6": str(art_id6),
-            "gates_verdict": bool(gates_verdict),
-            "evidence": [
-                sanitize_front_matter_text(str(ev).strip()) for ev in evidence
-            ],
-        }
-        if options is not None:
-            clean_entry["options"] = [
-                sanitize_front_matter_text(str(opt).strip()) for opt in options
-            ]
-        if option_details is not None:
-            clean_entry["option_details"] = [
-                sanitize_front_matter_text(str(od).strip()) for od in option_details
-            ]
-        if recommendation is not None and recommendation.strip():
-            clean_entry["recommendation"] = sanitize_front_matter_text(
-                recommendation.strip()
-            )
-        if recommendation_strength is not None and recommendation_strength.strip():
-            clean_entry["recommendation_strength"] = (
-                recommendation_strength.strip().lower()
-            )
-        if uncertainty is not None and uncertainty.strip():
-            clean_entry["uncertainty"] = sanitize_front_matter_text(uncertainty.strip())
-        if allow_free_text is not None:
-            clean_entry["allow_free_text"] = bool(allow_free_text)
-        else:
-            clean_entry["allow_free_text"] = True
+        clean_entry = _sanitize_v2_question_entry(dict(verdict_v2.clean))
 
         if "fingerprint" in entry_dict and entry_dict["fingerprint"] is not None:
             clean_entry["proposed_fingerprint"] = str(entry_dict["fingerprint"])
 
-        clean_entry["fingerprint"] = question_fingerprint(
-            clean_entry["text"],
-            clean_entry.get("options"),
+        clean_entry["fingerprint"] = _qi.question_fingerprint(
+            clean_entry["subject_and_purpose"],
+            clean_entry["options"],
         )
         valid_questions.append(clean_entry)
 
@@ -33110,7 +33026,7 @@ def _raw_outcome_has_gating_question(outcome: Any) -> bool:
     for entry in raw:
         if not isinstance(entry, Mapping):
             return True
-        if entry.get("gates_verdict") is not False:
+        if entry.get("blocking", entry.get("gates_verdict")) is not False:
             return True
     return False
 
@@ -40103,8 +40019,11 @@ def build_review_prompt(
     )
     lane_containment.prepare_lane_submission_dir(paths)
     item_id6 = str(item.get("id6") or "id6")
+    item_setid = str(item.get("setid") or item.get("set") or "")
     q_schema = (
-        "{\n" + questions_schema_literal(artifact_id6=item_id6).rstrip(",") + "\n}"
+        "{\n"
+        + questions_schema_literal(artifact_id6=item_id6, set_id=item_setid).rstrip(",")
+        + "\n}"
     )
     return (
         command
@@ -40114,15 +40033,18 @@ def build_review_prompt(
         f"When a material question is the HUMAN'S to decide under the askme three-way sort "
         f"(see `.aw/system/workflows/askme/askme.md` 'Establish facts before asking', "
         f"'Compose a question the user can answer', and 'Check before sending'), "
-        f"record it in `questions[]` in {paths.prompt_outcome} using the exact entry schema "
-        f"below (`gates_verdict: true` parks a blocking question as `awaiting-human`). "
+        f"record it in `questions[]` in {paths.prompt_outcome} using the exact `aw.question/v2` "
+        f"entry schema below (`blocking: true` parks a blocking question as `awaiting-human`). "
         f"Write every question in clear, plain, jargon-free language assuming the human has not "
         f"opened the repository and does not know internal IDs (`id6`, `E-*`, `V-*`, `OQ-*`): "
         f"explain every artifact, step, or term in plain language before or right after naming its "
-        f"ID; state subject and purpose, current situation, and exact decision needed in `text`; "
-        f"keep each `options` label <= {QUESTION_OPTION_MAX_LENGTH} chars and put each option's "
-        f"meaning, costs, and consequences in `option_details`; include `recommendation`, "
-        f"`recommendation_strength` (`very weak`..`very strong` or `none`), and `uncertainty`. "
+        f"ID; state subject and purpose, current situation, and exact decision needed in "
+        f"`subject_and_purpose`; give each entry in `options` a `label` "
+        f"(<= {QUESTION_OPTION_MAX_LENGTH} chars) and a `description` covering its plain-language "
+        f'meaning, costs, and consequences (or `question_kind: "free_text"` with `options: []`); '
+        f"populate `recommendation` (`option`, `reason`, `strength` in `very weak`..`very strong`, "
+        f'or `null` with `recommendation_strength: "none"` and `recommendation_absence_reason`) '
+        f"and `uncertainty` (or `null` when none). "
         f"Exit normally; never prompt and never wait:\n"
         f"{q_schema}\n\n" + REVIEW_FOREGROUND_RULE
     )
@@ -43445,13 +43367,17 @@ When a material question is the HUMAN'S to decide under the askme three-way sort
 `.aw/system/workflows/askme/askme.md` 'Establish facts before asking', 'Compose a question
 the user can answer', and 'Check before sending'), record it in `questions[]`
 (which supersedes `deferred_question_ids`), finish all independent work, and exit normally;
-never prompt and never wait. Every entry in `questions[]` MUST follow `.aw/system/workflows/askme/askme.md`:
+never prompt and never wait. Every entry in `questions[]` MUST use `aw.question/v2` (`blocking: true`
+parks a blocking question as `awaiting-human`) and follow `.aw/system/workflows/askme/askme.md`:
 write in clear, plain, jargon-free language assuming the human has not opened the repository
 and does not know internal IDs (`id6`, `E-*`, `V-*`, `OQ-*`); explain every artifact, step,
 or term before or right after naming its ID; state subject and purpose, current situation,
-and exact decision needed in `text`; put each option's plain-language meaning, costs, and
-consequences in `option_details`; and populate `recommendation`, `recommendation_strength`
-(`very weak`..`very strong` or `none`), and `uncertainty`. A question resolved from evidence
+and exact decision needed in `subject_and_purpose`; give each entry in `options` a `label`
+and a `description` covering its plain-language meaning, costs, and consequences (or
+`question_kind: "free_text"` with `options: []`); and populate `recommendation` (`option`,
+`reason`, `strength` in `very weak`..`very strong`, or `null` with
+`recommendation_strength: "none"` and `recommendation_absence_reason`) and `uncertainty`
+(or `null` when none). A question resolved from evidence
 still gets a `D-*` row in the decisions/questions register.
 Continue every independent part of this IPD despite an emergent question.
 If the IPD itself says it needs a human present while it runs (for example it must ask the
@@ -43498,7 +43424,7 @@ Before exiting, write valid JSON to {outcome} with at least:
   "incomplete_requirements": [],
 {defect_report_schema_literal()}
 {proposal_schema_literal()}
-{questions_schema_literal()}
+{questions_schema_literal(artifact_id6=str(item["id6"]), set_id=str(setid))}
   "partial_work_location": null,
   "recommended_next_action": "...",
   "pushed": false
@@ -52964,7 +52890,8 @@ def execute_item_core(
             gating_questions = [
                 q
                 for q in q_v_exec.get("questions", [])
-                if isinstance(q, Mapping) and q.get("gates_verdict") is True
+                if isinstance(q, Mapping)
+                and q.get("blocking", q.get("gates_verdict")) is True
             ]
             if (
                 not is_review
@@ -53000,7 +52927,7 @@ def execute_item_core(
                                 "at": utc_now(),
                                 "event": "question-write-failed",
                                 "id6": item.get("id6"),
-                                "question_id": gq.get("question_id"),
+                                "question_id": gq.get("qid") or gq.get("question_id"),
                                 "error": str(q_err),
                             },
                         )
@@ -54599,7 +54526,8 @@ def execute_item_core(
                 [
                     q
                     for q in q_v_review.get("questions", [])
-                    if isinstance(q, Mapping) and q.get("gates_verdict") is True
+                    if isinstance(q, Mapping)
+                    and q.get("blocking", q.get("gates_verdict")) is True
                 ]
                 if q_v_review.get("verdict") == QUESTIONS_VERDICT_VALID
                 else []
@@ -54766,7 +54694,7 @@ def execute_item_core(
                                 "at": utc_now(),
                                 "event": "question-write-failed",
                                 "id6": item.get("id6"),
-                                "question_id": gq.get("question_id"),
+                                "question_id": gq.get("qid") or gq.get("question_id"),
                                 "error": str(q_err),
                             },
                         )
