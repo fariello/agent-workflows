@@ -1,6 +1,6 @@
 ---
 id: 15dat-bor18
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/15dat-bor18.jsonl; use `aw show 15dat-bor18`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add the aw oq command group
