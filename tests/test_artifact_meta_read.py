@@ -1214,7 +1214,7 @@ def test_loader_version_bump_rebuilds_preexisting_rev_mirrors_cache(tmp_path: Pa
     conn.close()
 
     # Re-opening with the bumped LOADER_VERSION must rebuild index.db and drop the old row.
-    assert meta.LOADER_VERSION == "log_v3"
+    assert meta.LOADER_VERSION == "log_v4"
     conn2 = meta.open_cache(records_root, state_root)
     try:
         rows = conn2.execute("SELECT * FROM rev_mirrors").fetchall()

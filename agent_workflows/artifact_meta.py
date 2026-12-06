@@ -55,6 +55,7 @@ if TYPE_CHECKING:
     from agent_workflows import ipd_lifecycle as _ipd_life
     from agent_workflows import ipd_schema as _ipd_schema
     from agent_workflows import leak_sanitizer as _leak
+    from agent_workflows import open_questions as _open_questions
     from agent_workflows import plans as _plans
     from agent_workflows import platform_lock as _lock
     from agent_workflows import question_schema as _qschema
@@ -69,6 +70,7 @@ else:
     _ipd_life = _lazy_module("agent_workflows.ipd_lifecycle")
     _ipd_schema = _lazy_module("agent_workflows.ipd_schema")
     _leak = _lazy_module("agent_workflows.leak_sanitizer")
+    _open_questions = _lazy_module("agent_workflows.open_questions")
     _plans = _lazy_module("agent_workflows.plans")
     _lock = _lazy_module("agent_workflows.platform_lock")
     _qschema = _lazy_module("agent_workflows.question_schema")
@@ -1763,6 +1765,13 @@ def _oq_recommendation_strength(question: Mapping[str, Any]) -> str:
     return _qschema.RECOMMENDATION_STRENGTH_NONE
 
 
+def _oq_summary(text: Any, *, max_len: int = 160) -> str:
+    """Collapse open-question prose to one line and truncate to ``max_len`` characters."""
+    if not isinstance(text, str):
+        return ""
+    return " ".join(text.split())[:max_len]
+
+
 def replay(
     id6: str,
     artifact_type: str,
@@ -1863,6 +1872,7 @@ def replay(
     gates_row: Optional[Dict[str, Any]] = None
     actors_map: Dict[str, Dict[str, Any]] = {}
     oq_states: Dict[str, Dict[str, Any]] = {}
+    oq_summaries: Dict[str, str] = {}
 
     current_fields: Dict[str, Any] = {}
     current_status: Optional[str] = None
@@ -2168,6 +2178,9 @@ def replay(
                     "set_id": str(q_payload.get("set_id", "")),
                     "payload_digest": _oq_payload_digest(q_payload),
                 }
+                oq_summaries[qid] = _oq_summary(
+                    q_payload.get("subject_and_purpose", "")
+                )
 
             elif op == "oq_revise":
                 qid = ev["qid"]
@@ -2210,6 +2223,9 @@ def replay(
                     "set_id": str(q_payload.get("set_id", "")),
                     "payload_digest": _oq_payload_digest(q_payload),
                 }
+                oq_summaries[qid] = _oq_summary(
+                    q_payload.get("subject_and_purpose", "")
+                )
 
             elif op == "oq_resolve":
                 qid = ev["qid"]
@@ -2436,6 +2452,30 @@ def replay(
             "gate_summary": gs,
         }
 
+    open_questions_rows: List[Dict[str, Any]] = []
+    eff_oq_set_id = state.set_id or ""
+    eff_oq_status = state.status or ""
+    for oq_qid, oq_entry in oq_states.items():
+        open_questions_rows.append(
+            {
+                "artifact_id": id6,
+                "qid": oq_qid,
+                "set_id": eff_oq_set_id,
+                "artifact_type": state.type,
+                "artifact_status": eff_oq_status,
+                "format": "v2",
+                "status": oq_entry["status"],
+                "blocking": 1 if oq_entry["blocking"] else 0,
+                "recommendation_strength": oq_entry.get("recommendation_strength")
+                or "none",
+                "created_at": oq_entry.get("created_at"),
+                "resolved_at": oq_entry.get("resolved_at"),
+                "resolved_by": oq_entry.get("resolved_by"),
+                "summary": oq_summaries.get(oq_qid, ""),
+                "source_seq": oq_entry["active_seq"],
+            }
+        )
+
     projection_data: Dict[str, Any] = {
         "scope_paths": sp_list,
         "scope_exceptions": se_list,
@@ -2446,6 +2486,7 @@ def replay(
         "gates": [gates_row] if gates_row else [],
         "reviews": reviews_rows,
         "coverage": coverage_rows,
+        "open_questions": open_questions_rows,
         "actors": list(actors_map.values()),
         "events": [
             {
@@ -2922,9 +2963,11 @@ LAYOUT_VERSION = "layout_v1"
 #: `idx_artifacts_path`.
 #: "log_v3" (96wev-not32): validates v2 `.md` mirrors before writing `rev_mirrors` and joins
 #: `rev_mirrors` with `rev_log_states` in `read_at`, rebuilding pre-existing caches.
-LOADER_VERSION = "log_v3"
+#: "log_v4" (93gim-xeb44): adds the rebuildable `open_questions` table and its three indexes
+#: for unified `v2` and `legacy` open questions, and reconciles `body_metrics.oqs`/`rqs`.
+LOADER_VERSION = "log_v4"
 
-# The cache table set (4.5a core + 68guy-yox20 body/citation/staleness projections): 30 tables
+# The cache table set (4.5a core + 68guy-yox20 body/citation/staleness + 93gim-xeb44 open_questions): 31 tables
 CACHE_TABLES_4_5A: Tuple[str, ...] = (
     "actors",
     "artifact_paths",
@@ -2941,6 +2984,7 @@ CACHE_TABLES_4_5A: Tuple[str, ...] = (
     "ipd",
     "lineage",
     "meta",
+    "open_questions",
     "prompt",
     "release",
     "release_gates",
@@ -3230,6 +3274,24 @@ def generate_schema(registry: Optional[Dict[str, Dict[str, FieldDef]]] = None) -
             reasons_json TEXT NOT NULL,
             question_ids_json TEXT NOT NULL
         );""",
+            """CREATE TABLE IF NOT EXISTS open_questions (
+            artifact_id TEXT NOT NULL,
+            qid TEXT NOT NULL,
+            set_id TEXT NOT NULL DEFAULT '',
+            artifact_type TEXT NOT NULL,
+            artifact_status TEXT NOT NULL,
+            format TEXT NOT NULL,
+            status TEXT NOT NULL,
+            blocking INTEGER NOT NULL,
+            recommendation_strength TEXT NOT NULL DEFAULT 'none',
+            created_at TEXT,
+            resolved_at TEXT,
+            resolved_by TEXT,
+            summary TEXT NOT NULL DEFAULT '',
+            source_path TEXT NOT NULL,
+            source_seq INTEGER,
+            PRIMARY KEY (artifact_id, qid)
+        );""",
             # Indexes
             "CREATE INDEX IF NOT EXISTS idx_artifacts_path ON artifacts(path);",
             "CREATE INDEX IF NOT EXISTS idx_artifacts_status ON artifacts(status);",
@@ -3244,6 +3306,9 @@ def generate_schema(registry: Optional[Dict[str, Dict[str, FieldDef]]] = None) -
             "CREATE INDEX IF NOT EXISTS idx_events_id6_op ON events(id6, op);",
             "CREATE INDEX IF NOT EXISTS idx_reviews_subject_kind_seq ON reviews(subject_id6, review_kind, seq);",
             "CREATE INDEX IF NOT EXISTS idx_artifact_paths_path ON artifact_paths(path);",
+            "CREATE INDEX IF NOT EXISTS idx_open_questions_status_blocking ON open_questions(status, blocking);",
+            "CREATE INDEX IF NOT EXISTS idx_open_questions_set_status ON open_questions(set_id, status);",
+            "CREATE INDEX IF NOT EXISTS idx_open_questions_artifact ON open_questions(artifact_id);",
         ]
     )
     ddl = "\n\n".join(statements)
@@ -4638,8 +4703,65 @@ def _compute_digest(path: Path) -> str:
     return h.hexdigest()
 
 
+def _compute_oq_rel_prefix(records_root: Path, scan_repo: Optional[Path]) -> str:
+    """Return the repo-relative POSIX prefix for ``records_root``, or ``""``."""
+    repo_dir = scan_repo
+    if repo_dir is None:
+        repo_dir = _proj_ctx.record_owner_root(records_root)
+        if (
+            repo_dir is None
+            and records_root.name == "records"
+            and records_root.parent.name in (".aw", ".agents")
+        ):
+            repo_dir = records_root.parent.parent
+    return _records_rel_prefix(records_root, repo_dir) if repo_dir is not None else ""
+
+
+def _oq_source_path(path_str: str, rel_prefix: str) -> str:
+    """Convert a cache-stored path into a repo-relative POSIX ``open_questions.source_path``."""
+    p_norm = path_str.replace("\\", "/")
+    if p_norm.startswith("@repo/"):
+        return p_norm[len("@repo/") :]
+    return f"{rel_prefix}/{p_norm}" if rel_prefix else p_norm
+
+
+_LEGACY_OQ_INDEXED_TYPES: FrozenSet[str] = frozenset(("ipd", "spec", "backlog"))
+
+
+def _sync_body_metrics_oq_counts(
+    conn: sqlite3.Connection,
+    artifact_id: str,
+    *,
+    only_if_present: bool = False,
+) -> None:
+    """Recompute ``body_metrics.oqs`` and ``rqs`` for ``artifact_id`` from ``open_questions``.
+
+    When ``only_if_present`` is True (for record types whose legacy Markdown questions are not
+    indexed in ``open_questions``, such as ``research``/``release``/``prompt``), leave
+    ``body_metrics`` untouched if ``open_questions`` has no rows for ``artifact_id``.
+    """
+    row = conn.execute(
+        """SELECT
+               COUNT(*),
+               COALESCE(SUM(CASE WHEN status IN ('open', 'deferred') THEN 1 ELSE 0 END), 0),
+               COALESCE(SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END), 0)
+           FROM open_questions
+           WHERE artifact_id = ?""",
+        (artifact_id,),
+    ).fetchone()
+    total = int(row[0] or 0) if row else 0
+    if only_if_present and total == 0:
+        return
+    oqs = int(row[1] or 0) if row else 0
+    rqs = int(row[2] or 0) if row else 0
+    conn.execute(
+        "UPDATE body_metrics SET oqs = ?, rqs = ? WHERE id6 = ?",
+        (oqs, rqs, artifact_id),
+    )
+
+
 def _delete_artifact_projection(conn: sqlite3.Connection, id6: str) -> None:
-    """Remove all cached projection rows for ``id6``."""
+    """Remove all cached projection rows for ``id6`` (preserving ``legacy`` open questions)."""
     conn.execute("DELETE FROM artifacts WHERE id6 = ?", (id6,))
     for t in SUPPORTED_TYPES:
         conn.execute(f'DELETE FROM "{t}" WHERE id6 = ?', (id6,))
@@ -4654,6 +4776,10 @@ def _delete_artifact_projection(conn: sqlite3.Connection, id6: str) -> None:
     conn.execute("DELETE FROM events WHERE id6 = ?", (id6,))
     conn.execute("DELETE FROM field_changes WHERE id6 = ?", (id6,))
     conn.execute("DELETE FROM reviews WHERE subject_id6 = ?", (id6,))
+    conn.execute(
+        "DELETE FROM open_questions WHERE artifact_id = ? AND format = 'v2'",
+        (id6,),
+    )
 
 
 def _project_artifact_body(
@@ -4662,8 +4788,10 @@ def _project_artifact_body(
     file_id6: Optional[str],
     st: os.stat_result,
     text_s: str,
+    *,
+    oq_source_path: Optional[str] = None,
 ) -> None:
-    """Project Markdown body metrics and outgoing research citations for ``path_str``.
+    """Project Markdown body metrics, legacy open questions, and outgoing research citations.
 
     Runs inside ``_load_sources`` on already-decoded text whenever a tracked artifact or
     walkthrough Markdown file is added or modified, inheriting ``files`` table
@@ -4677,7 +4805,14 @@ def _project_artifact_body(
         p_norm.startswith("backlog/") or "/backlog/" in p_norm
     )
 
-    oqs, rqs = _attention_mod.count_question_stats(text_s)
+    legacy_oqs: List[Dict[str, Any]] = []
+    if is_plan or is_spec or is_backlog:
+        legacy_oqs = _open_questions.parse_legacy_open_questions(text_s)
+        oqs = sum(1 for r in legacy_oqs if r["status"] in ("open", "deferred"))
+        rqs = sum(1 for r in legacy_oqs if r["status"] == "resolved")
+    else:
+        oqs, rqs = _attention_mod.count_question_stats(text_s)
+
     if is_plan:
         exec_prog, valid_prog = _attention_mod._extract_checklist_progress(text_s)
     else:
@@ -4710,6 +4845,71 @@ def _project_artifact_body(
         ),
     )
 
+    if is_plan or is_spec or is_backlog:
+        eff_oq_src = oq_source_path if oq_source_path is not None else p_norm
+        if file_id6:
+            conn.execute(
+                "DELETE FROM open_questions WHERE (artifact_id = ? OR source_path = ?) AND format = 'legacy'",
+                (file_id6, eff_oq_src),
+            )
+            v2_qids = {
+                r[0]
+                for r in conn.execute(
+                    "SELECT qid FROM open_questions WHERE artifact_id = ? AND format = 'v2'",
+                    (file_id6,),
+                ).fetchall()
+            }
+            if legacy_oqs:
+                art_row = conn.execute(
+                    "SELECT type, status, set_id FROM artifacts WHERE id6 = ?",
+                    (file_id6,),
+                ).fetchone()
+                default_art_type = (
+                    "ipd" if is_plan else ("spec" if is_spec else "backlog")
+                )
+                art_type = art_row[0] if art_row and art_row[0] else default_art_type
+                art_status = (art_row[1] if art_row and art_row[1] else "") or ""
+                art_set_id = (art_row[2] if art_row and art_row[2] else "") or ""
+                to_insert = [
+                    (
+                        file_id6,
+                        rec["qid"],
+                        art_set_id,
+                        art_type,
+                        art_status,
+                        "legacy",
+                        rec["status"],
+                        1 if rec["blocking"] else 0,
+                        "none",
+                        None,
+                        None,
+                        None,
+                        rec["summary"],
+                        eff_oq_src,
+                        None,
+                    )
+                    for rec in legacy_oqs
+                    if rec["qid"] not in v2_qids
+                ]
+                if to_insert:
+                    conn.executemany(
+                        """INSERT OR REPLACE INTO open_questions (
+                            artifact_id, qid, set_id, artifact_type, artifact_status,
+                            format, status, blocking, recommendation_strength,
+                            created_at, resolved_at, resolved_by,
+                            summary, source_path, source_seq
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        to_insert,
+                    )
+            _sync_body_metrics_oq_counts(conn, file_id6)
+        else:
+            conn.execute(
+                "DELETE FROM open_questions WHERE source_path = ? AND format = 'legacy'",
+                (eff_oq_src,),
+            )
+    elif is_research and file_id6:
+        _sync_body_metrics_oq_counts(conn, file_id6, only_if_present=True)
+
     conn.execute("DELETE FROM research_citations WHERE citer_path = ?", (path_str,))
     if is_plan or is_spec or is_backlog:
         targets = set(_res_contract.iter_id6_citations(text_s))
@@ -4736,6 +4936,7 @@ def _load_sources(
         if repo_root is not None
         else _scan_repo_root(None, records_root)
     )
+    oq_rel_prefix = _compute_oq_rel_prefix(records_root, scan_repo)
     pre_reads: Dict[str, Tuple[os.stat_result, str, bytes]] = {}
     for item in changed_sources:
         p_s = item["path"]
@@ -4847,6 +5048,33 @@ def _load_sources(
                 conn.execute(
                     "DELETE FROM research_citations WHERE citer_path = ?", (path_str,)
                 )
+                oq_src = _oq_source_path(path_str, oq_rel_prefix)
+                if prior_role == "log" or (
+                    path_str.startswith("meta/") and path_str.endswith(".jsonl")
+                ):
+                    if id6:
+                        conn.execute(
+                            "DELETE FROM open_questions WHERE artifact_id = ? AND format = 'v2'",
+                            (id6,),
+                        )
+                        has_md = conn.execute(
+                            "SELECT 1 FROM files WHERE id6 = ? AND file_role IN ('artifact', 'walkthrough') LIMIT 1",
+                            (id6,),
+                        ).fetchone()
+                        if not has_md:
+                            conn.execute(
+                                "DELETE FROM open_questions WHERE artifact_id = ?",
+                                (id6,),
+                            )
+                        else:
+                            _sync_body_metrics_oq_counts(conn, id6)
+                elif prior_role in ("artifact", "walkthrough"):
+                    conn.execute(
+                        "DELETE FROM open_questions WHERE source_path = ? AND format = 'legacy'",
+                        (oq_src,),
+                    )
+                    if id6:
+                        _sync_body_metrics_oq_counts(conn, id6)
                 if prior_role == "review":
                     rf = conn.execute(
                         "SELECT subject_id6, review_ref FROM review_files WHERE path = ?",
@@ -5091,6 +5319,57 @@ def _load_sources(
                             ),
                         )
 
+                    oq_log_src = _oq_source_path(path_str, oq_rel_prefix)
+                    conn.execute(
+                        "DELETE FROM open_questions WHERE artifact_id = ? AND format = 'v2'",
+                        (id6,),
+                    )
+                    oq_rows = proj.get("open_questions") or []
+                    if oq_rows:
+                        conn.executemany(
+                            """INSERT OR REPLACE INTO open_questions (
+                                artifact_id, qid, set_id, artifact_type, artifact_status,
+                                format, status, blocking, recommendation_strength,
+                                created_at, resolved_at, resolved_by,
+                                summary, source_path, source_seq
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                            [
+                                (
+                                    oq_r["artifact_id"],
+                                    oq_r["qid"],
+                                    oq_r["set_id"],
+                                    oq_r["artifact_type"],
+                                    oq_r["artifact_status"],
+                                    oq_r["format"],
+                                    oq_r["status"],
+                                    oq_r["blocking"],
+                                    oq_r["recommendation_strength"],
+                                    oq_r["created_at"],
+                                    oq_r["resolved_at"],
+                                    oq_r["resolved_by"],
+                                    oq_r["summary"],
+                                    oq_log_src,
+                                    oq_r["source_seq"],
+                                )
+                                for oq_r in oq_rows
+                            ],
+                        )
+                        v2_qids = [oq_r["qid"] for oq_r in oq_rows]
+                        placeholders = ", ".join("?" for _ in v2_qids)
+                        conn.execute(
+                            f"DELETE FROM open_questions WHERE artifact_id = ? AND format = 'legacy' AND qid IN ({placeholders})",
+                            (id6, *v2_qids),
+                        )
+                    conn.execute(
+                        "UPDATE open_questions SET artifact_status = ?, set_id = ?, artifact_type = ? WHERE artifact_id = ?",
+                        (state.status or "", state.set_id or "", state.type, id6),
+                    )
+                    _sync_body_metrics_oq_counts(
+                        conn,
+                        id6,
+                        only_if_present=(state.type not in _LEGACY_OQ_INDEXED_TYPES),
+                    )
+
                     conn.execute(
                         """INSERT OR REPLACE INTO files (
                             path, file_role, id6, size, mtime_ns, content_digest, loaded_at, load_error
@@ -5109,6 +5388,8 @@ def _load_sources(
 
                 except Exception as exc:
                     err_msg = str(exc)
+                    if id6:
+                        _sync_body_metrics_oq_counts(conn, id6, only_if_present=True)
                     conn.execute(
                         """INSERT OR REPLACE INTO files (
                             path, file_role, id6, size, mtime_ns, content_digest, loaded_at, load_error
@@ -5253,7 +5534,14 @@ def _load_sources(
                         load_error,
                     ),
                 )
-                _project_artifact_body(conn, path_str, file_id6, st, text_s)
+                _project_artifact_body(
+                    conn,
+                    path_str,
+                    file_id6,
+                    st,
+                    text_s,
+                    oq_source_path=_oq_source_path(path_str, oq_rel_prefix),
+                )
                 if load_error is not None and file_id6:
                     conn.execute(
                         """INSERT OR IGNORE INTO artifacts (
@@ -7303,6 +7591,138 @@ def body_metrics_batch(
                     out[bm.path] = bm
                 elif bm.id6 is not None and bm.id6 not in out:
                     out[bm.id6] = bm
+        return out
+    finally:
+        if should_close:
+            conn.close()
+
+
+def open_question_rows(
+    *,
+    status: Optional[str] = None,
+    blocking: Optional[bool] = None,
+    set_id: Optional[str] = None,
+    artifact_id: Optional[str] = None,
+    fmt: Optional[str] = None,
+    project_context: Any = None,
+) -> List[Dict[str, Any]]:
+    """Return indexed ``open_questions`` rows matching the supplied filters.
+
+    Syncs cache freshness through the standard read path so unchanged files incur zero
+    re-reads. ``status="all"`` or ``None`` and ``fmt="all"`` or ``None`` are unfiltered;
+    ``blocking`` accepts ``True``, ``False``, or ``None``.
+    """
+    ctx = project_context or _proj_ctx.resolve_project_context()
+    records_root = Path(ctx.logical_roots["records"])
+    state_root = _meta_state_root(ctx)
+    scan_repo = _scan_repo_root(ctx, records_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
+    try:
+        _maybe_check_freshness(
+            conn,
+            records_root,
+            state_root,
+            project_context=ctx,
+            repo_root=scan_repo,
+            cache_key=cache_key,
+        )
+        clauses: List[str] = []
+        params: List[Any] = []
+        if status is not None and status != "all":
+            clauses.append("status = ?")
+            params.append(status)
+        if blocking is not None:
+            clauses.append("blocking = ?")
+            params.append(1 if blocking else 0)
+        if set_id is not None:
+            clauses.append("set_id = ?")
+            params.append(set_id)
+        if artifact_id is not None:
+            clauses.append("artifact_id = ?")
+            params.append(artifact_id)
+        if fmt is not None and fmt != "all":
+            clauses.append("format = ?")
+            params.append(fmt)
+        where_sql = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+        rows = conn.execute(
+            f"""SELECT artifact_id, qid, set_id, artifact_type, artifact_status,
+                       format, status, blocking, recommendation_strength,
+                       created_at, resolved_at, resolved_by,
+                       summary, source_path, source_seq
+                FROM open_questions{where_sql}
+                ORDER BY artifact_id, qid""",
+            params,
+        ).fetchall()
+        return [
+            {
+                "artifact_id": r[0],
+                "qid": r[1],
+                "set_id": r[2],
+                "artifact_type": r[3],
+                "artifact_status": r[4],
+                "format": r[5],
+                "status": r[6],
+                "blocking": bool(r[7]),
+                "recommendation_strength": r[8],
+                "created_at": r[9],
+                "resolved_at": r[10],
+                "resolved_by": r[11],
+                "summary": r[12],
+                "source_path": r[13],
+                "source_seq": r[14],
+            }
+            for r in rows
+        ]
+    finally:
+        if should_close:
+            conn.close()
+
+
+def open_question_counts(
+    id6s: Collection[str],
+    *,
+    project_context: Any = None,
+) -> Dict[str, Dict[str, str]]:
+    """Return per-artifact ``v2`` open-question statuses keyed as ``{artifact_id: {qid: status}}``.
+
+    Reads ``format = 'v2'`` rows from ``open_questions`` via the standard read path without
+    requiring a warm ``body_metrics`` row. Returns ``{}`` immediately when ``id6s`` is empty.
+    """
+    keys: Tuple[str, ...] = (
+        (id6s,) if isinstance(id6s, str) else tuple(dict.fromkeys(k for k in id6s if k))
+    )
+    if not keys:
+        return {}
+
+    ctx = project_context or _proj_ctx.resolve_project_context()
+    records_root = Path(ctx.logical_roots["records"])
+    state_root = _meta_state_root(ctx)
+    scan_repo = _scan_repo_root(ctx, records_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
+    try:
+        _maybe_check_freshness(
+            conn,
+            records_root,
+            state_root,
+            project_context=ctx,
+            repo_root=scan_repo,
+            cache_key=cache_key,
+        )
+        out: Dict[str, Dict[str, str]] = {}
+        for idx in range(0, len(keys), _SQLITE_IN_CHUNK_SIZE):
+            chunk = keys[idx : idx + _SQLITE_IN_CHUNK_SIZE]
+            placeholders = ", ".join("?" for _ in chunk)
+            rows = conn.execute(
+                f"""SELECT artifact_id, qid, status
+                    FROM open_questions
+                    WHERE format = 'v2' AND artifact_id IN ({placeholders})
+                    ORDER BY artifact_id, qid""",
+                chunk,
+            ).fetchall()
+            for art_id, qid, st in rows:
+                out.setdefault(str(art_id), {})[str(qid)] = str(st)
         return out
     finally:
         if should_close:

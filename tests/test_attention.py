@@ -5165,3 +5165,121 @@ class TestAttentionDefaultRunColumnAndColsFlag(unittest.TestCase):
                 rc_bad = att.run(args_bad)
             self.assertEqual(rc_bad, 2)
             self.assertIn("notacol", err_buf.getvalue())
+
+
+class TestEnrichBodyMetricsV2OpenQuestionsFallback(unittest.TestCase):
+    """Verify `_enrich_body_metrics` merges v2 over legacy OQs on cache miss without double-counting."""
+
+    def test_cache_miss_deduplicates_shadowed_v2_qid_matching_warm_cache(self) -> None:
+        from agent_workflows import artifact_meta as meta
+        from agent_workflows import open_questions as oq
+        from agent_workflows import question_schema as qschema
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td).resolve()
+            recs = repo / ".aw" / "records"
+            (recs / "meta").mkdir(parents=True, exist_ok=True)
+            (recs / "plans" / "pending").mkdir(parents=True, exist_ok=True)
+            cfg = repo / ".aw" / "config"
+            cfg.mkdir(parents=True, exist_ok=True)
+            (cfg / "project.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "metadata_schema": 2,
+                        "preset": "private-target",
+                        "role": "target",
+                        "placements": {
+                            "system": "target-tracked",
+                            "config_project": "target-tracked",
+                            "config_local": "target-ignored",
+                            "state_durable": "target-tracked",
+                            "state_runtime": "target-ignored",
+                            "records": "target-tracked",
+                        },
+                        "records_backend": "repository",
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            ctx = meta.legacy_context(repo)
+
+            plan_rel = "plans/pending/20261206-demo-01-pln099-fallback.ipd.md"
+            mirror = meta.render_in_file_mirror("pln099", "ipd", "draft")
+            (recs / plan_rel).write_text(
+                f"{mirror}\n# IPD: Fallback\n\n## Open questions\n\n"
+                "### OQ-01: Shadowed legacy open\n- Blocking: yes\n- Status: open\n- Owner: a\n\n"
+                "### OQ-02: Legacy open\n- Blocking: no\n- Status: open\n- Owner: b\n",
+                encoding="utf-8",
+            )
+            ev = {
+                "v": 1,
+                "seq": 1,
+                "append": 1,
+                "at": "2026-12-06T12:00:00Z",
+                "actor": {"tool": "test"},
+                "op": "create",
+                "path": plan_rel,
+                "fields": {
+                    "id": "pln099",
+                    "type": "ipd",
+                    "status": "draft",
+                    "title": "Fallback",
+                    "set": "demo",
+                    "order": 1,
+                },
+            }
+            (recs / "meta" / "pln099.jsonl").write_bytes(
+                meta.encode_event(ev).encode("utf-8")
+            )
+            oq.add_question(
+                repo,
+                "pln099",
+                {
+                    "schema": qschema.QUESTION_SCHEMA_V2,
+                    "qid": "OQ-01",
+                    "artifact_id": "pln099",
+                    "set_id": "demo",
+                    "question_kind": "choice",
+                    "subject_and_purpose": "Choose retry policy for fallback test.",
+                    "evidence": ["Measured 3 retries suffice."],
+                    "options": [
+                        {"label": "Three retries", "description": "Fast fail."},
+                        {"label": "Five retries", "description": "Slower fail."},
+                    ],
+                    "recommendation": {
+                        "option": 1,
+                        "reason": "Three retries suffice.",
+                        "strength": "strong",
+                    },
+                    "uncertainty": None,
+                    "blocking": True,
+                    "allow_free_text": True,
+                    "owner": "plan author",
+                },
+                actor="test",
+                project_context=ctx,
+            )
+            oq.resolve_question(
+                repo,
+                "pln099",
+                "OQ-01",
+                answer="Three retries",
+                resolved_by="user",
+                resolution_source="cli",
+                actor="test",
+                project_context=ctx,
+            )
+
+            items, _drift, state_by_rel = att._scan_db_first(repo)
+            warm = att._enrich_body_metrics(repo, items, state_by_rel, ctx)
+            warm_by_id = {it.id: (it.oqs, it.rqs) for it in warm}
+            self.assertEqual(warm_by_id["pln099"], (1, 1))
+
+            # Force cache-miss path in _enrich_body_metrics
+            with mock.patch.object(meta, "body_metrics_batch", return_value={}):
+                cold = att._enrich_body_metrics(repo, items, state_by_rel, ctx)
+            cold_by_id = {it.id: (it.oqs, it.rqs) for it in cold}
+            self.assertEqual(cold_by_id["pln099"], (1, 1))
+            self.assertEqual(cold_by_id, warm_by_id)
