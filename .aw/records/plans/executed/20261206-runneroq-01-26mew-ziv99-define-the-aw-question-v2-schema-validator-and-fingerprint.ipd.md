@@ -1,6 +1,6 @@
 ---
 id: 26mew-ziv99
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/26mew-ziv99.jsonl; use `aw show 26mew-ziv99`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Define the aw.question/v2 schema validator and fingerprint
