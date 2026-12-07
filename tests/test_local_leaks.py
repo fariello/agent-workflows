@@ -104,6 +104,7 @@ class ThisRepoTests(unittest.TestCase):
     literals from fragments and now contains one verbatim.
     """
 
+    @pytest.mark.livecorpus
     def test_this_repo_working_tree_is_clean(self):
         """Kept separate: scans THE WHOLE tracked tree, not a fixture. Must never be sampled."""
         fails, _warns = ll.run(REPO_ROOT)
