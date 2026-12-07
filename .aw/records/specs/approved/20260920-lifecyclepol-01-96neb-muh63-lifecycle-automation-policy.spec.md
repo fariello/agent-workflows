@@ -43,8 +43,9 @@ policy's INVENTORY without weakening or re-deciding R-5.
 
 THIS SPEC AUTHORIZES NO CODE CHANGE. It is a design contract produced by plan `70pim-wob95` from backlog
 item `82nuy-jaw33`, and nothing in it licenses an implementation. A later executor reading this document
-has no permission to build from it: implementation is a follow-on Set, graduated from this spec once a
-human has approved it, and that Set's plans are where scope, sequencing and tests are decided.
+has no permission to build from it. A human approved this spec on 2026-10-24 (recorded in
+`.aw/records/meta/96neb-muh63.jsonl`), and implementation remains a separate follow-on Set graduated from
+this spec; that Set's plans decide scope, sequencing, and tests.
 
 The sentence above is load-bearing rather than ceremonial. Section 3 documents behavior that exists
 today and Sections 4 through 7 describe behavior that does not, and the two are easy to conflate when
@@ -326,8 +327,8 @@ EXHAUSTIVENESS SEARCH AT ITS OWN HEAD rather than trusting this list either.
 Two further `pinned_module_argv(` sites are NOT lifecycle-status writes and are excluded deliberately:
 `runner_shared.perform_coordinator_proposal_file` runs `aw ipd scaffold` and `aw backlog new` (CREATION
 of an artifact at its initial status, not a transition), and `release_readiness` runs read-only
-`sanitize`/`ipd lint`. Whether artifact CREATION by automation belongs on the policy surface is not
-decided by this spec; it is recorded as OQ-06 (Section 5.7).
+`sanitize`/`ipd lint`. Open question OQ-06 (Section 5.7) closed on the 2026-10-24 approval of this spec,
+adopting the recommendation that automated artifact creation is out of scope for this spec.
 
 ## 4. Condition vocabulary: which conditions are POLICY and which are INVARIANT
 
@@ -394,11 +395,13 @@ Merging them would put a queue-shaping flag in reach of a lifecycle gate.
 
 Each answer names the open question it came from. NO ANSWER HERE IS THIS SPEC'S OWN AUTHORITY: two were
 resolved by the maintainer on 2026-09-08 and are transcribed; one was resolved by the maintainer on
-2026-09-10; two carry the plan's reviewed RECOMMENDATION and are flagged as unattested (Section 5.6).
+2026-09-10; the remaining two (OQ-03 and OQ-05) were attested by the maintainer's 2026-10-24 `--by-human`
+approval of this spec (Section 5.6).
 
 ### 5.1 Question 1: is the policy keyed per-TRANSITION, per-ARTIFACT-TYPE, or both?
 
-FROM OQ-03 (status `open`, owner maintainer; the recommendation, not an attested ruling).
+FROM OQ-03 (status `closed`, owner maintainer; the maintainer attested the reviewed recommendation on
+2026-10-24 via `--by-human` approval of this spec, Sections 5.6 and 5.7).
 
 ANSWER: BOTH, keyed on the `(artifact-type, transition)` PAIR, written `<type>:<old>-><new>`.
 
@@ -500,7 +503,8 @@ THREE MECHANISMS ALREADY IMPLEMENT IT, so the ruling records existing behavior:
 
 ### 5.5 Question 5: does the policy govern retirement and reversal?
 
-FROM OQ-05 (status `open`, owner maintainer; the recommendation, not an attested ruling).
+FROM OQ-05 (status `closed`, owner maintainer; the maintainer attested the reviewed recommendation on
+2026-10-24 via `--by-human` approval of this spec, Sections 5.6 and 5.7).
 
 ANSWER: YES, IN SCOPE, with the two halves distinguished because they differ in risk.
 
@@ -527,31 +531,35 @@ its own spec section or its own spec.
 | 3 (default) | OQ-01, commit `0f0eb2b4` | YES, 2026-09-08 |
 | 2 (override direction) | OQ-02, commit `0f0eb2b4` | YES, 2026-09-08 |
 | 4 (distinguishability) | OQ-04, `/askme` | YES, 2026-09-10 |
-| 1 (key shape) | OQ-03, `open` | NO. This is the plan's reviewed recommendation |
-| 5 (retirement/reversal scope) | OQ-05, `open` | NO. This is the plan's reviewed recommendation |
+| 1 (key shape) | OQ-03, `closed` | YES, 2026-10-24 (spec approval via `aw set --by-human`; adopted the reviewed recommendation) |
+| 5 (retirement/reversal scope) | OQ-05, `closed` | YES, 2026-10-24 (spec approval via `aw set --by-human`; adopted the reviewed recommendation) |
 
-THIS TABLE IS WHY THE SPEC IS NOT YET `approved`. Two of the five answers are
-proposals. Approving this spec is the act that attests them, and it is the maintainer's
-(`--by-human`); nothing in this document may be read as that attestation having happened.
+All five answers are attested by the maintainer: OQ-01 and OQ-02 on 2026-09-08, OQ-04 on 2026-09-10, and
+OQ-03 and OQ-05 on 2026-10-24 via `--by-human` approval of this spec (recorded in
+`.aw/records/meta/96neb-muh63.jsonl`). Open question OQ-06 closed on the same 2026-10-24 approval
+(Section 5.7).
 
 ### 5.7 Open questions carried by this spec
 
-Each has owner `maintainer`. None is `Blocking: yes` for REVIEW, because each has a recorded
-recommendation an implementation could follow; each is closed either by the maintainer's approval
-attestation of this spec (which then adopts the recommendation) or by an explicit ruling recorded here.
+All three open questions had owner `maintainer`, carried recorded recommendations, and were closed on
+2026-10-24 by the maintainer's `--by-human` approval of specification `96neb-muh63` (recorded in
+`.aw/records/meta/96neb-muh63.jsonl`), which adopted each recommendation.
 
-* OQ-03 (key shape). Recommendation: the `(artifact-type, transition)` pair (5.1). Closes on approval.
-* OQ-05 (retirement and reversal scope). Recommendation: both in scope, reversal permissive by default
-  (5.5). Closes on approval. Note 3.10 A-3 and A-4 are automated REVERSALS already happening, which
-  strengthens the case for in-scope.
-* OQ-06 (raised by the 2026-10-15 spec review, finding SR-004). Does the policy govern automated
-  artifact CREATION (`aw ipd scaffold`, `aw backlog new` performed by
+* OQ-03 (key shape). Status: `closed` (2026-10-24, spec approval via `aw set --by-human`). Adopted
+  disposition: the policy is keyed on the `(artifact-type, transition)` pair (Section 5.1).
+* OQ-05 (retirement and reversal scope). Status: `closed` (2026-10-24, spec approval via
+  `aw set --by-human`). Adopted disposition: both retirement and reversal are in scope, with reversal
+  permissive by default (Section 5.5). Supporting note: Section 3.10 rows `A-3` and `A-4` are automated
+  reversals already happening, which strengthens the case for keeping reversal in scope.
+* OQ-06 (automated artifact creation). Status: `closed` (2026-10-24, spec approval via
+  `aw set --by-human`; raised by the 2026-10-15 spec review, finding `SR-004`). Question: does the
+  policy govern automated artifact creation (`aw ipd scaffold`, `aw backlog new` performed by
   `runner_shared.perform_coordinator_proposal_file`), or only transitions between existing statuses?
-  Recommendation: OUT of scope for this spec, because creation writes an initial status and asserts no
-  advance, and creation is already attributed by actor; revisit if a creation route is found that
-  writes a status past the type's initial one. Closing evidence: a maintainer ruling, or approval of
-  this spec (which adopts the recommendation). Until closed, the implementing Set MUST NOT add
-  creation to the policy surface on its own authority.
+  Adopted disposition: automated artifact creation (`aw ipd scaffold`, `aw backlog new` performed by
+  `runner_shared.perform_coordinator_proposal_file`) is out of scope for this spec because creation
+  writes an initial status, asserts no advance, and is already attributed by actor. The implementing
+  Set must not add artifact creation to the policy surface under this spec. Revisit this topic only if
+  a creation route is found that writes a status past the type's initial one.
 
 ## 6. The policy surface
 
