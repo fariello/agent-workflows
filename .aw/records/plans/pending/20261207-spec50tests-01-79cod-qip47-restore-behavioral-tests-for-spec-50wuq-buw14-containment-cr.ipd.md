@@ -1,6 +1,6 @@
 ---
 id: 79cod-qip47
-status: reviewed
+status: auto-approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/79cod-qip47.jsonl; use `aw show 79cod-qip47`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral tests for spec 50wuq-buw14 containment criteria
