@@ -1,6 +1,6 @@
 ---
 id: 92tiq-rig61
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/92tiq-rig61.jsonl; use `aw show 92tiq-rig61`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Finish spec 43hub-hab25 role CLI, R-6b fallback, R-7 test, docs, and spec amendments
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Orchestrate the three child plans in Set `rolefinish` that close every remaining gap from backlog item `98kes-mej24` and spec `43hub-hab25`: exposing `runner_profiles.set_role` through `aw profile set-role` and `aw profile clear-role` with schema version 3 role writes (`77daj-nez85`), implementing OpenCode R-6b model-unavailable-at-launch warning, fallback, and run-state recording (`63jod-top59`), and adding the R-7 coverage-retention test, `docs/runner-profiles.md` roles documentation, and spec `43hub-hab25` amendments (`96yih-ruc33`). This orchestrator holds coordination only and performs no code, test, documentation, or spec edits of its own.
+Orchestrate the three child plans in Set `rolefinish` that close every remaining gap from backlog item `98kes-mej24` and spec `43hub-hab25`: exposing `runner_profiles.set_role` through host-neutral Command-Line Interface (CLI) commands `aw profile set-role` and `aw profile clear-role` with schema version 3 role writes (`77daj-nez85`), implementing OpenCode R-6b model-unavailable-at-launch warning, fallback, and run-state recording (`63jod-top59`), and adding the R-7 coverage-retention test, `docs/runner-profiles.md` roles documentation, and spec `43hub-hab25` amendments (`96yih-ruc33`). This orchestrator holds coordination only and performs no code, test, documentation, or spec edits of its own.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -48,11 +48,11 @@ flowchart TD
 
 ## Completion criteria (the whole Set is done only when)
 
-- `aw profile set-role` and `aw profile clear-role` invoke `runner_profiles.set_role`, bump `schema_version` to 3 when writing a role binding, show role bindings in `aw profile list`, and pass CLI, command-surface, conformance, and completion tests. Owner: `77daj-nez85`.
+- `aw profile set-role` and `aw profile clear-role` invoke `runner_profiles.set_role`, bump `schema_version` to 3 when writing a role binding, report role bindings in `aw profile list` (human `role bindings:` footer and `--json` `data.roles`, with a valid compact `aw.agent/v1` envelope in `--agent` mode), and pass CLI, command-surface, conformance, and completion tests. Owner: `77daj-nez85`.
 - OpenCode turns encountering a launch-time unavailable model warn on stderr, record `model-unavailable-fallback` in `events.jsonl` and `state.json`, fall back once without mutating frozen `state["options"]`, and complete without failing the run when the fallback succeeds. Owner: `63jod-top59`.
 - Behavioral tests in `tests/test_coverage_record.py` prove spec `43hub-hab25` R-7 / A-9 coverage-verdict retention across a model preference change while preserving the answering model attribution. Owner: `96yih-ruc33`.
-- `docs/runner-profiles.md` documents the top-level `roles` map, `roles["verify"]` tier 4 precedence, `aw profile set-role`/`clear-role`, schema version 3 behavior, and R-6b fallback with zero em or en dashes. Owner: `96yih-ruc33`.
-- Spec `43hub-hab25` accurately reflects current module paths, `roles["verify"]` routing, `coverage_record.py`, `SCHEMA_VERSION = 3`, R-6b fallback, R-7 test coverage, and `aw profile set-role`/`clear-role`, with a dated amendment note recorded in `.aw/records/meta/43hub-hab25.jsonl`. Owner: `96yih-ruc33`.
+- `docs/runner-profiles.md` documents the top-level `roles` map, `roles["verify"]` tier 4 precedence (reconciled across OpenCode and Antigravity audit turns), `aw profile set-role`/`clear-role`/`list` output, `remove_profile` refusal for role-referenced profiles, schema version 3 behavior, and R-6b fallback with zero em or en dashes. Owner: `96yih-ruc33`.
+- Spec `43hub-hab25` accurately reflects current module paths, `roles["verify"]` routing, `coverage_record.py`, `SCHEMA_VERSION = 3`, R-6b fallback, R-7 test coverage, and `aw profile set-role`/`clear-role`, passes `aw specs check 43hub-hab25` with zero errors or dash notices, and carries a dated amendment note recorded in `.aw/records/meta/43hub-hab25.jsonl`. Owner: `96yih-ruc33`.
 
 ## Cross-IPD validation
 
@@ -79,9 +79,9 @@ flowchart TD
 ## Required tests / validation
 
 This orchestrator runs no tests of its own. Whole-Set test and check ownership rests with the children:
-- Profile CLI, schema v3 role write bump, command-surface, conformance, and completion tests plus bare `python3 -m pytest`: owned by `77daj-nez85`.
-- OpenCode R-6b model-unavailable fallback behavioral tests (`tests/test_model_unavailable_fallback.py`, `tests/test_oc_runipd.py`) plus bare `python3 -m pytest`: owned by `63jod-top59`.
-- R-7 coverage retention test (`tests/test_coverage_record.py`), combined targeted suite across all Set test modules, `aw specs check`, `aw check`, `aw sanitize --agent`, dash check on `docs/runner-profiles.md`, and final whole-Set bare `python3 -m pytest`: owned by `96yih-ruc33`.
+- Profile CLI, schema version 3 role write bump, command-surface, conformance, and completion tests plus bare `python3 -m pytest` (core behavioral regression tier): owned by `77daj-nez85`.
+- OpenCode R-6b model-unavailable fallback behavioral tests (`tests/test_model_unavailable_fallback.py`, `tests/test_oc_runipd.py`, confirming `0 deselected` and `0 failed`) plus bare `python3 -m pytest` (core behavioral regression tier): owned by `63jod-top59`.
+- R-7 coverage retention test (`tests/test_coverage_record.py`), combined targeted suite across all Set test modules (confirming `0 deselected` and `0 failed`), `aw specs check 43hub-hab25`, `aw check specs --agent`, `aw check meta --agent`, `aw sanitize --agent`, dash check on `docs/runner-profiles.md`, and bare `python3 -m pytest` (core behavioral regression tier): owned by `96yih-ruc33`.
 
 ## Open questions
 
@@ -119,7 +119,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 This orchestrator is `to-review` and requires `/plan-review` followed by explicit human approval before execution. An executing agent must not self-approve and must not hand-write a `Readiness` field.
 
 Execution contract:
-- Execute children honoring dependencies: `77daj-nez85` and `63jod-top59` in parallel or either order, then `96yih-ruc33`.
-- This orchestrator declares only its own plan file in `Scope-Paths` and performs no edits to code, tests, docs, or specs.
-
-Post-gate lifecycle move: under `aw oc run` or `aw agy run`, the runner retires this orchestrator automatically to `executed` once `77daj-nez85`, `63jod-top59`, and `96yih-ruc33` all read `executed` on disk (do not run `aw ipd finalize` on it inside a runner lane). When retired by hand, verify `V-01` through `V-03` with pasted evidence, confirm `aw ipd lint --phase pre-transition` conforms, and run `aw ipd finalize 92tiq-rig61 --actor <actor> -m "<summary>" --apply`.
+- Open questions: all open questions are resolved (`OQ-01` resolved); no blocking decision remains before execution.
+- Child sequencing: execute children honoring dependencies (`77daj-nez85` and `63jod-top59` in parallel or either order, then `96yih-ruc33`).
+- Scope fence: this orchestrator declares only its own plan file in `scope_paths` (inspected with `aw show 92tiq-rig61`) and performs no edits to code, tests, docs, or specs. Commit any manual retirement changes only through path-scoped `aw commit 92tiq-rig61 -- <paths>` (never `git add -A`, `-a`, or `git push`), and verify `git diff --cached --name-only` before any raw commit fallback and after any failed hook.
+- Lifecycle ownership (conditional): under `aw oc run` or `aw agy run`, the runner retires this orchestrator automatically to `executed` once `77daj-nez85`, `63jod-top59`, and `96yih-ruc33` all read `executed` on disk; inside a managed worker lane (`AW_EXECUTION_ROLE=worker`), do not run `aw ipd begin` or `aw ipd finalize` (both refuse with `AW-LIFECYCLE-ROLE-001`). When retired by hand outside a runner lane, paste actual command output verifying `V-01` through `V-03` on disk (never claim a child is `executed` without verifying it), confirm `aw ipd lint --phase pre-transition` conforms, and run `aw ipd finalize 92tiq-rig61 --actor <actor> -m "<summary>" --apply`. Never hand-run `git mv` to `executed/`.
