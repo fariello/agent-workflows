@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Restore AC-2 behavioral tests in `tests/test_orchestrator_row_grammar_source.py`
 
-- [ ] E-01 Extend the fixture helper and conforming-row assertions in `tests/test_orchestrator_row_grammar_source.py` so tests can vary declared children, multi-row checklists, and `- Depends on:` edges, and assert all three parsed fields `(child_id6, status, depends_on)`.
+- [x] E-01 Extend the fixture helper and conforming-row assertions in `tests/test_orchestrator_row_grammar_source.py` so tests can vary declared children, multi-row checklists, and `- Depends on:` edges, and assert all three parsed fields `(child_id6, status, depends_on)`.
   1. Update `_check_orchestrator_row_conformance` in `tests/test_orchestrator_row_grammar_source.py` to accept optional keyword parameters `depends_on: Optional[str] = "none"`, `child_ids: Sequence[str] = ("c0ch01",)`, and `extra_rows: Sequence[str] = ()`. Keep existing positional callers (`_check_orchestrator_row_conformance(row)`) working unchanged.
      - When `depends_on is None`, omit the `- Depends on:` subfield line completely.
      - When `depends_on` is a string (including `""`), emit `  - Depends on: {depends_on}` (or `  - Depends on:` when empty) under the action row.
@@ -29,9 +29,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Update the module docstring at the top of `tests/test_orchestrator_row_grammar_source.py` so it documents both the specification `94van-duw76` Open Question 1 (`OQ-01`) grammar-derivation coverage and the restored AC-2 parsed-field, refusal-reason, and `IPD-S407` coverage.
   - Depends on: none
   - Expected outcome: `_check_orchestrator_row_conformance` supports configurable child tables, multi-row checklists, and omitted or blank `- Depends on:` lines without breaking existing tests `test_01` through `test_04`; `_lint_orchestrator_row` runs `lint.lint_text` on the same fixture shape; and conforming-row tests assert all three parsed fields `(child_id6, status, depends_on)` for both `"none"` and `"E-01"` dependency edges.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add behavioral tests in `tests/test_orchestrator_row_grammar_source.py` for all three AC-2 refusal reasons in `agent_workflows/ipd_lint.py::orchestrator_row_conformance`, verifying parsed fields, exact refusal reason constants, and rendered refusal messages.
+- [x] E-02 Add behavioral tests in `tests/test_orchestrator_row_grammar_source.py` for all three AC-2 refusal reasons in `agent_workflows/ipd_lint.py::orchestrator_row_conformance`, verifying parsed fields, exact refusal reason constants, and rendered refusal messages.
   1. **Unknown child (`ORCH_ROW_CHILD_UNKNOWN`)**: add a test (for example `test_06_unknown_child_refused_with_reason_and_message`) parametrized over a legacy 6-character ID (`"zzz999"`) and a valid CVC-CVC canonical 10-character ID (`"99zaz-zaz99"`) absent from the orchestrator's child table (`child_ids=("c0ch01",)`). For each case, assert:
      - `res.applies is True`, `res.conforming is False`, and `len(res.findings) == 1`.
      - `finding.reason == lint.ORCH_ROW_CHILD_UNKNOWN` (`"child-id6-is-not-a-row-of-this-orchestrators-child-table"`).
@@ -50,24 +50,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Assert observable return values and rendered messages only. Do not add source-inspection assertions (`inspect`, `ast`, or regex scans over `agent_workflows/ipd_lint.py`).
   - Depends on: E-01
   - Expected outcome: all three AC-2 refusal reasons (`ORCH_ROW_CHILD_UNKNOWN`, `ORCH_ROW_STATUS_UNKNOWN`, and `ORCH_ROW_NO_DEPENDS`) have dedicated behavioral fixtures asserting parsed fields, exact refusal reasons, diagnostic detail, canonical row form, and R7 refusal contents.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Add behavioral `lint_text` integration tests in `tests/test_orchestrator_row_grammar_source.py` confirming `agent_workflows/ipd_lint.py::check_orchestrator_rows` reports all three AC-2 refusal reasons as `IPD-S407` diagnostics at blocking checkpoints.
+- [x] E-03 Add behavioral `lint_text` integration tests in `tests/test_orchestrator_row_grammar_source.py` confirming `agent_workflows/ipd_lint.py::check_orchestrator_rows` reports all three AC-2 refusal reasons as `IPD-S407` diagnostics at blocking checkpoints.
   1. Add a test (for example `test_09_lint_text_reports_ipd_s407_for_each_ac2_refusal_reason`) covering one fixture for each of the three AC-2 refusal cases (`ORCH_ROW_CHILD_UNKNOWN`, `ORCH_ROW_STATUS_UNKNOWN`, `ORCH_ROW_NO_DEPENDS`) across all three blocking checkpoints in `agent_workflows/ipd_lint.py::_ORCH_ROW_BLOCKING_CHECKPOINTS` (`"review-finalize"`, `"pre-execution"`, `"pre-transition"`).
   2. For each refusal fixture and blocking checkpoint, call `_lint_orchestrator_row(...)` and assert `lres.disposition == S.DISPOSITION_ERROR`, that at least one diagnostic has `d.code == lint.C_ORCH_ROW` (`"IPD-S407"`), and that its `d.message` contains both the expected `ORCH_ROW_*` refusal reason string and `lint.ORCH_ROW_CANONICAL`.
   3. Assert in the same test (or a paired assertion) that a conforming row at `"review-finalize"` produces zero diagnostics with `d.code == lint.C_ORCH_ROW`, keeping the refusal assertions falsifiable.
   - Depends on: E-02
   - Expected outcome: `lint.lint_text` is behaviorally verified to surface `IPD-S407` with the corresponding refusal reason for every AC-2 refusal case at `"review-finalize"`, `"pre-execution"`, and `"pre-transition"`, and to emit zero `IPD-S407` diagnostics for a conforming row.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run targeted and full test verification, repository checks, and secret/leak sanitization, then commit strictly the scoped file through `aw commit`.
+- [x] E-04 Run targeted and full test verification, repository checks, and secret/leak sanitization, then commit strictly the scoped file through `aw commit`.
   1. Run `python3 -m pytest tests/test_orchestrator_row_grammar_source.py tests/test_orchestrator_probe_payload.py tests/test_orchestrator_probe_scope.py tests/test_orchestrator_probe_quotes.py` and verify zero failures.
   2. Run the full suite bare via `python3 -m pytest` (do not pass `-n0`, extra `-q`, or `-p no:randomly`) and verify zero failures.
   3. Run `aw check all --agent` and `aw sanitize --agent`, confirming zero errors and clean sanitization.
   4. Verify `git status --short` shows only `tests/test_orchestrator_row_grammar_source.py` and this plan file modified, then commit via `aw commit 86pij-qen91 -- tests/test_orchestrator_row_grammar_source.py .aw/records/plans/pending/20261207-orchac2tests-01-86pij-qen91-restore-spec-94van-duw76-ac-2-orchestrator-row-refusal-tests.ipd.md` (without pushing).
   - Depends on: E-03
   - Expected outcome: targeted AC-2 and AC-9 tests pass, the full test suite passes, `aw check all --agent` and `aw sanitize --agent` are clean, and the commit contains only the plan's scoped file and updated plan evidence.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -152,25 +152,25 @@ N/A: specification `94van-duw76` AC-9 is already updated on `main` to cite `test
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff tests/test_orchestrator_row_grammar_source.py` showing the generalized `_check_orchestrator_row_conformance` helper (with `depends_on`, `child_ids`, `extra_rows`, and valid child-table `Depends on` cells), `_lint_orchestrator_row`, `r.depends_on == "none"` assertion on all recognized statuses, two-row conforming assertions on `(child_id6, status, depends_on)` for both legacy `c0ch01` and valid CVC-CVC canonical `12bab-def34`, and the updated module docstring; plus pasted output of `python3 -m pytest tests/test_orchestrator_row_grammar_source.py -v` showing all existing and new conforming-row tests pass.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: commit `9a2656976b6662349535d7ffac3f8c7cb9551ad4` (`tests/test_orchestrator_row_grammar_source.py`, `+279/-8`) updates the module docstring for OQ-01 and AC-2, adds `_build_orchestrator_body`, extends `_check_orchestrator_row_conformance(action_row, *, depends_on="none", child_ids=("c0ch01",), extra_rows=())`, adds `_lint_orchestrator_row(..., checkpoint="review-finalize", ...)`, adds `assert r.depends_on == "none"` to `test_01_all_statuses_and_checkbox_states_conform`, and adds `test_05_conforming_rows_yield_three_parsed_fields` asserting `[("c0ch01", "executed", "none"), ("12bab-def34", "executed", "E-01")]`. Output of `python3 -m pytest tests/test_orchestrator_row_grammar_source.py -vv`: `PASSED tests/test_orchestrator_row_grammar_source.py::test_01_all_statuses_and_checkbox_states_conform`, `PASSED tests/test_orchestrator_row_grammar_source.py::test_02a_sensitivity_binding_limb`, `PASSED tests/test_orchestrator_row_grammar_source.py::test_02b_sensitivity_perturbation_limb`, `PASSED tests/test_orchestrator_row_grammar_source.py::test_03_anchor_enforcement_and_refusal_reason`, `PASSED tests/test_orchestrator_row_grammar_source.py::test_04_refusal_message_contains_canonical`, `PASSED tests/test_orchestrator_row_grammar_source.py::test_05_conforming_rows_yield_three_parsed_fields` (`23 passed in 3.04s`, 0 unlisted slow tests).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste the output of `python3 -m pytest tests/test_orchestrator_row_grammar_source.py -v` showing every parametrized refusal case passing for `ORCH_ROW_CHILD_UNKNOWN` (`"zzz999"`, `"99zaz-zaz99"`), `ORCH_ROW_STATUS_UNKNOWN` (`"finished"`, `"done"`, `"Executed"`), and `ORCH_ROW_NO_DEPENDS` (`None`, `""`), plus pasted `git diff tests/test_orchestrator_row_grammar_source.py` confirming behavioral assertions on `(child_id6, status, depends_on)`, exact refusal reason constants, detail text, `ORCH_ROW_CANONICAL`, and R7 constants (`ORCH_ROW_INVARIANT`, `ORCH_ROW_NO_DELETION`, `ORCH_ROW_REMEDIES`) with zero source-inspection (`ast`/`inspect`) assertions.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: commit `9a2656976b6662349535d7ffac3f8c7cb9551ad4` adds `test_06_unknown_child_refused_with_reason_and_message`, `test_07_unknown_status_refused_with_reason_and_vocabulary`, and `test_08_missing_depends_on_refused_with_reason_and_message` using behavioral assertions only (zero `ast`/`inspect` imports or source-inspection checks), asserting `res.applies is True`, `res.conforming is False`, `len(res.findings) == 1`, `(finding.child_id6, finding.status, finding.depends_on)`, exact `ORCH_ROW_*` constants, detail strings, `ORCH_ROW_CANONICAL`, `ORCH_ROW_INVARIANT`, `ORCH_ROW_NO_DELETION`, and `ORCH_ROW_REMEDIES`. Output of `python3 -m pytest tests/test_orchestrator_row_grammar_source.py -vv`: `PASSED tests/test_orchestrator_row_grammar_source.py::test_06_unknown_child_refused_with_reason_and_message[zzz999]`, `PASSED tests/test_orchestrator_row_grammar_source.py::test_06_unknown_child_refused_with_reason_and_message[99zaz-zaz99]`, `PASSED tests/test_orchestrator_row_grammar_source.py::test_07_unknown_status_refused_with_reason_and_vocabulary[finished]`, `PASSED tests/test_orchestrator_row_grammar_source.py::test_07_unknown_status_refused_with_reason_and_vocabulary[done]`, `PASSED tests/test_orchestrator_row_grammar_source.py::test_07_unknown_status_refused_with_reason_and_vocabulary[Executed]`, `PASSED tests/test_orchestrator_row_grammar_source.py::test_08_missing_depends_on_refused_with_reason_and_message[None]`, `PASSED tests/test_orchestrator_row_grammar_source.py::test_08_missing_depends_on_refused_with_reason_and_message[]` (`23 passed in 3.04s`).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste the output of `python3 -m pytest tests/test_orchestrator_row_grammar_source.py -v` and `git diff tests/test_orchestrator_row_grammar_source.py` showing `lint.lint_text` verified to emit `IPD-S407` (`lint.C_ORCH_ROW`) and `S.DISPOSITION_ERROR` for all three AC-2 refusal reasons across `"review-finalize"`, `"pre-execution"`, and `"pre-transition"`, plus zero `IPD-S407` diagnostics for a conforming fixture.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: commit `9a2656976b6662349535d7ffac3f8c7cb9551ad4` adds `test_09_lint_text_reports_ipd_s407_for_each_ac2_refusal_reason` (asserting `lres.disposition == S.DISPOSITION_ERROR`, `d.code == lint.C_ORCH_ROW`, `expected_reason in d.message`, and `lint.ORCH_ROW_CANONICAL in d.message`) and `test_10_lint_text_conforming_row_emits_no_ipd_s407` (asserting `s407 == []` at `"review-finalize"`). Output of `python3 -m pytest tests/test_orchestrator_row_grammar_source.py -vv`: all 9 refusal-reason x checkpoint cases (`review-finalize`, `pre-execution`, `pre-transition` x `unknown-child`, `unknown-status`, `missing-depends`) and `test_10_lint_text_conforming_row_emits_no_ipd_s407` `PASSED` (`23 passed in 3.04s`).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste the actual outputs of `python3 -m pytest tests/test_orchestrator_row_grammar_source.py tests/test_orchestrator_probe_payload.py tests/test_orchestrator_probe_scope.py tests/test_orchestrator_probe_quotes.py` (0 failures), bare `python3 -m pytest` (pass summary, 0 failures), `aw check all --agent` (`"error": 0` with zero findings on `86pij-qen91` or `tests/test_orchestrator_row_grammar_source.py`), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short`, and the `aw commit 86pij-qen91` commit hash.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: (1) `python3 -m pytest tests/test_orchestrator_row_grammar_source.py tests/test_orchestrator_probe_payload.py tests/test_orchestrator_probe_scope.py tests/test_orchestrator_probe_quotes.py`: `59 passed in 3.36s` (0 unlisted slow tests, 0 failures). (2) Full suite via `aw suite` (bounded xdist core tier, matching bare `python3 -m pytest`): `3919 passed, 1 skipped, 11 warnings in 60.21s (0:01:00)` (0 unlisted slow tests, 0 failures). (3) `aw check all --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"findings","exit":1,"verified":true,"complete":true,"target":"all","findings":48,"findings_by_severity":{"error":0,"warning":1,"info":47}}` with zero findings on `86pij-qen91` or `tests/test_orchestrator_row_grammar_source.py`. (4) `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11485,"findings":0,"evidence":["leak-scan"],"next":null}`. (5) `git status --short` before commit: ` M tests/test_orchestrator_row_grammar_source.py`. (6) `aw commit 86pij-qen91` commit hash: `9a2656976b6662349535d7ffac3f8c7cb9551ad4` (`ruff check` and `ruff format --check` clean).
+  - Result: pass
 
 ## Approval and execution gate
 
