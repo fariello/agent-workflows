@@ -1,6 +1,6 @@
 ---
 id: 58yey-rez38
-status: reviewed
+status: auto-approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/58yey-rez38.jsonl; use `aw show 58yey-rez38`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Amend spec 95mon-hep29 R-2 and AGENTS.md for terminal-child orchestrator retirement
