@@ -2992,6 +2992,13 @@ def build_prompt_parser() -> argparse.ArgumentParser:
         help="Inline prompt text, or '-' to read prompt text from stdin.",
     )
     parser.add_argument(
+        "--text",
+        dest="text",
+        default=None,
+        metavar="TEXT",
+        help="Literal inline prompt text (mutually exclusive with the positional prompt argument and -f/--file).",
+    )
+    parser.add_argument(
         "-f",
         "--file",
         dest="file",
@@ -3095,7 +3102,9 @@ def main_prompt(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        has_prompt_input = args.prompt is not None or args.file is not None
+        has_prompt_input = (
+            args.prompt is not None or args.file is not None or args.text is not None
+        )
         runner_shared.validate_adhoc_prompt_options(
             session_id=args.session,
             use_continue=bool(args.use_continue),
@@ -3120,6 +3129,12 @@ def main_prompt(argv: list[str] | None = None) -> int:
         add_dirs = runner_shared.normalize_add_dirs(args.add_dirs)
         if args.sandbox and add_dirs:
             raise DriverError("Kiro --sandbox cannot be combined with --add-dir.")
+        if args.audit_only:
+            prompt_text = ""
+        else:
+            prompt_text = runner_shared.resolve_adhoc_prompt_text(
+                args.prompt, args.file, text_arg=args.text
+            )
         kiro_bin = resolve_kiro(args.kiro_executable)
         preflight_kiro_qualification(
             executable=kiro_bin,
@@ -3129,12 +3144,6 @@ def main_prompt(argv: list[str] | None = None) -> int:
             env=os.environ,
             item_id="kiro-prompt",
         )
-        if args.audit_only:
-            prompt_text = ""
-        else:
-            prompt_text = runner_shared.resolve_adhoc_prompt_text(
-                args.prompt, args.file
-            )
     except (DriverError, HardModeUnavailableError, SandboxProfileError) as exc:
         print(f"kiro prompt: {exc}", file=sys.stderr)
         return 2

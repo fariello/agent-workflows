@@ -66180,18 +66180,34 @@ def resolve_adhoc_prompt_text(
     prompt_arg: str | None,
     file_arg: str | None,
     stdin_stream: TextIO | None = None,
+    *,
+    text_arg: str | None = None,
 ) -> str:
-    """Resolve one ad-hoc prompt from inline text, a file, or stdin.
+    """Resolve one ad-hoc prompt from inline text, ``--text``, a file, or stdin.
 
-    Enforces single-source input, strips an optional UTF-8 BOM and anchored
-    leading ``<!-- aw-prompt: ... -->`` / ``<!-- aw-managed-prompt: ... -->``
-    metadata comment on file-backed prompts without altering embedded HTML
-    comments in the body, refuses interactive TTY stdin when no source is
-    provided, and rejects empty or whitespace-only text with :class:`DriverError`.
+    Enforces single-source input across positional ``prompt_arg``, ``text_arg``,
+    and ``file_arg``. Treats ``text_arg`` as verbatim literal inline text (even
+    when ``"-"`` or carrying a leading metadata comment, without reading stdin).
+    Strips an optional UTF-8 BOM and anchored leading
+    ``<!-- aw-prompt: ... -->`` / ``<!-- aw-managed-prompt: ... -->`` metadata
+    comment on file-backed prompts without altering embedded HTML comments in
+    the body, refuses interactive TTY stdin when no source is provided, and
+    rejects empty or whitespace-only text with :class:`DriverError`.
     """
-    if prompt_arg is not None and file_arg is not None:
+    provided_sources: list[str] = []
+    if prompt_arg is not None:
+        provided_sources.append(
+            "stdin ('-')" if prompt_arg == "-" else "positional prompt"
+        )
+    if text_arg is not None:
+        provided_sources.append("--text")
+    if file_arg is not None:
+        provided_sources.append("--file")
+    if len(provided_sources) > 1:
+        joined_sources = ", ".join(provided_sources)
         raise DriverError(
-            "Conflicting prompt sources: provide either an inline prompt/'-' or --file, not both."
+            "Conflicting prompt sources: provide at most one of positional prompt/'-', "
+            f"--text, or --file (got {joined_sources})."
         )
 
     if file_arg is not None:
@@ -66205,6 +66221,8 @@ def resolve_adhoc_prompt_text(
         if text.startswith("\ufeff"):
             text = text[1:]
         text = _ADHOC_PROMPT_META_HEADER_RE.sub("", text, count=1)
+    elif text_arg is not None:
+        text = text_arg
     elif prompt_arg == "-":
         stream = sys.stdin if stdin_stream is None else stdin_stream
         if stream is None:
@@ -66217,7 +66235,8 @@ def resolve_adhoc_prompt_text(
         isatty = getattr(stream, "isatty", None)
         if stream is None or (callable(isatty) and isatty()):
             raise DriverError(
-                "No prompt provided: pass inline prompt text, --file PATH, or pipe prompt text on stdin (or '-' to read stdin)."
+                "No prompt provided: pass inline prompt text, --text TEXT, --file PATH, "
+                "or pipe prompt text on stdin (or '-' to read stdin)."
             )
         text = stream.read()
     else:
@@ -66266,7 +66285,7 @@ def validate_adhoc_prompt_options(
         if has_prompt_input:
             raise DriverError(
                 "Conflicting prompt input: --verify-only/--audit-only uses the packaged "
-                "audit prompt and cannot be combined with inline prompt text or --file."
+                "audit prompt and cannot be combined with inline prompt text, --text, or --file."
             )
 
 

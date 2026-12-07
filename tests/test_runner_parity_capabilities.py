@@ -856,13 +856,31 @@ class TestSharedTurn2PromptAudit:
                 ],
                 "cannot be combined with inline prompt",
             ),
+            (
+                [
+                    "--repo",
+                    str(repo),
+                    "--verify-only",
+                    "--session",
+                    "s1",
+                    "--text",
+                    "inline",
+                ],
+                ("cannot be combined with inline prompt", "--text"),
+            ),
         ]
-        for argv, expected_needle in bad_invocations:
+        for argv, expected_needles in bad_invocations:
             out, err = io.StringIO(), io.StringIO()
             with redirect_stdout(out), redirect_stderr(err):
                 rc = target.main_prompt(argv)
             assert rc == 2, f"{host} {argv} returned {rc}: {err.getvalue()}"
-            assert expected_needle in err.getvalue()
+            needles = (
+                (expected_needles,)
+                if isinstance(expected_needles, str)
+                else expected_needles
+            )
+            for needle in needles:
+                assert needle in err.getvalue()
         assert list((repo / ".aw" / "records" / "runs").iterdir()) == []
 
     @pytest.mark.parametrize("host", ["agy", "oc"])

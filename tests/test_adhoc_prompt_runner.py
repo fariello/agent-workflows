@@ -13,6 +13,7 @@ import pytest
 from agent_workflows import (
     agy_models,
     cli,
+    completion,
     lane_containment,
     render_stream,
     run_viewer,
@@ -20,7 +21,11 @@ from agent_workflows import (
     runner_shared,
     runner_stop,
 )
-from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
+from agent_workflows.runners import (
+    agy as agy_runipd,
+    kiro as kiro_runipd,
+    oc as oc_runipd,
+)
 
 
 def _init_git_repo(tmp_path: Path) -> Path:
@@ -120,8 +125,11 @@ class TestResolveAdhocPromptText:
 
         # Interactive TTY with no prompt or file refuses without reading
         tty_stream = _FakeStream("should not be read", tty=True)
-        with pytest.raises(runner_shared.DriverError, match="No prompt provided"):
+        with pytest.raises(
+            runner_shared.DriverError, match="No prompt provided"
+        ) as tty_exc:
             runner_shared.resolve_adhoc_prompt_text(None, None, stdin_stream=tty_stream)
+        assert "--text" in str(tty_exc.value)
         assert tty_stream.read_called is False
 
         # Empty / whitespace-only prompts
@@ -132,6 +140,70 @@ class TestResolveAdhocPromptText:
         only_header.write_text("<!-- aw-prompt: id=abc -->\n   \n", encoding="utf-8")
         with pytest.raises(runner_shared.DriverError, match="empty"):
             runner_shared.resolve_adhoc_prompt_text(None, str(only_header))
+
+    def test_text_arg_verbatim_literal_dash_empty_and_conflicts(
+        self, tmp_path: Path
+    ) -> None:
+        existing = tmp_path / "prompt.md"
+        existing.write_text("file prompt body", encoding="utf-8")
+
+        # Verbatim literal inline text preserves BOM and leading aw-prompt metadata comment.
+        raw_text = "\ufeff<!-- aw-prompt: id=abc123 -->\nKeep literal text.\n"
+        assert (
+            runner_shared.resolve_adhoc_prompt_text(None, None, text_arg=raw_text)
+            == raw_text
+        )
+
+        # Literal '-' via --text never reads stdin, even on a non-TTY stream.
+        non_tty_stream = _FakeStream("stdin should not be read\n", tty=False)
+        assert (
+            runner_shared.resolve_adhoc_prompt_text(
+                None, None, stdin_stream=non_tty_stream, text_arg="-"
+            )
+            == "-"
+        )
+        assert non_tty_stream.read_called is False
+
+        # Empty and whitespace-only --text are refused.
+        for bad_text in ("", "   \n\t  "):
+            with pytest.raises(runner_shared.DriverError, match="empty"):
+                runner_shared.resolve_adhoc_prompt_text(None, None, text_arg=bad_text)
+
+        # Conflicting combinations across positional prompt, --text, and --file.
+        with pytest.raises(runner_shared.DriverError, match="Conflicting") as exc_pt:
+            runner_shared.resolve_adhoc_prompt_text("inline", None, text_arg="via text")
+        assert "--text" in str(exc_pt.value)
+
+        with pytest.raises(runner_shared.DriverError, match="Conflicting") as exc_tf:
+            runner_shared.resolve_adhoc_prompt_text(
+                None, str(existing), text_arg="via text"
+            )
+        assert "--text" in str(exc_tf.value)
+        assert "--file" in str(exc_tf.value)
+
+        with pytest.raises(runner_shared.DriverError, match="Conflicting") as exc_dt:
+            runner_shared.resolve_adhoc_prompt_text("-", None, text_arg="via text")
+        assert "--text" in str(exc_dt.value)
+
+        with pytest.raises(runner_shared.DriverError, match="Conflicting") as exc_all:
+            runner_shared.resolve_adhoc_prompt_text(
+                "inline", str(existing), text_arg="via text"
+            )
+        assert "--text" in str(exc_all.value)
+        assert "--file" in str(exc_all.value)
+
+        # --verify-only conflict message names --text while preserving the existing substring.
+        with pytest.raises(
+            runner_shared.DriverError, match="cannot be combined with inline prompt"
+        ) as exc_audit:
+            runner_shared.validate_adhoc_prompt_options(
+                session_id="s1",
+                use_continue=False,
+                isolate_worktree=False,
+                audit_only=True,
+                has_prompt_input=True,
+            )
+        assert "--text" in str(exc_audit.value)
 
 
 class TestSharedEngineAndSessionContinuation:
@@ -1035,3 +1107,178 @@ class TestHostDriversAndCliParity:
         assert "--isolate-worktree" in agy_help
         assert "--continue" in agy_help
         assert "--effort" in agy_help
+        assert "--text TEXT" in agy_help
+        assert "--text TEXT" in oc_help
+
+        with pytest.raises(SystemExit) as exc_kiro:
+            cli.main(["kiro", "prompt", "--help"])
+        assert exc_kiro.value.code == 0
+        kiro_help = capsys.readouterr().out
+        assert "usage: aw kiro prompt" in kiro_help
+        assert "--text TEXT" in kiro_help
+
+    @pytest.mark.parametrize("host", ["oc", "agy", "kiro"])
+    def test_host_prompt_text_flag_delivery_and_conflicts(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        host: str,
+    ) -> None:
+        repo = _init_git_repo(tmp_path)
+        self._write_profiles(tmp_path, monkeypatch)
+        prompt_file = tmp_path / "from_file.md"
+        prompt_file.write_text("Prompt from file\n", encoding="utf-8")
+        delivered: list[str] = []
+
+        if host == "oc":
+
+            def fake_oc(
+                state: dict[str, Any],
+                run_dir: Path,
+                item: dict[str, Any],
+                plan_path: Path | None = None,
+                prompt_path: Path | None = None,
+                attempt_no: int = 1,
+                **kwargs: Any,
+            ) -> tuple[int, str | None, Path, list[str]]:
+                assert prompt_path is not None
+                delivered.append(prompt_path.read_text(encoding="utf-8"))
+                log_path = runner_shared.attempt_log_path(run_dir, item, attempt_no)
+                log_path.parent.mkdir(parents=True, exist_ok=True)
+                log_path.write_text("", encoding="utf-8")
+                return 0, "ses_oc_text", log_path, ["opencode", "run"]
+
+            monkeypatch.setattr(oc_runipd, "run_opencode", fake_oc)
+        elif host == "agy":
+
+            def fake_agy(
+                state: dict[str, Any],
+                run_dir: Path,
+                item: dict[str, Any],
+                prompt_path: Path,
+                attempt_no: int,
+                session_id: str | None,
+                use_continue: bool,
+                **kwargs: Any,
+            ) -> tuple[int, str | None, Path, list[str]]:
+                delivered.append(prompt_path.read_text(encoding="utf-8"))
+                log_path = runner_shared.attempt_log_path(run_dir, item, attempt_no)
+                log_path.parent.mkdir(parents=True, exist_ok=True)
+                log_path.write_text("", encoding="utf-8")
+                return 0, "conv_agy_text", log_path, ["agy"]
+
+            monkeypatch.setattr(agy_runipd, "run_agy_turn", fake_agy)
+        else:
+            kiro_qual_calls: list[str] = []
+
+            def fake_resolve_kiro(_exe: str | None) -> str:
+                kiro_qual_calls.append("resolve")
+                return "/fake/kiro-cli"
+
+            def fake_preflight_kiro(**_kwargs: Any) -> None:
+                kiro_qual_calls.append("preflight")
+
+            def fake_kiro(
+                state: dict[str, Any],
+                run_dir: Path,
+                item: dict[str, Any],
+                prompt_path: Path,
+                attempt_no: int,
+                **kwargs: Any,
+            ) -> tuple[int, str | None, Path, list[str]]:
+                delivered.append(prompt_path.read_text(encoding="utf-8"))
+                log_path = runner_shared.attempt_log_path(run_dir, item, attempt_no)
+                log_path.parent.mkdir(parents=True, exist_ok=True)
+                log_path.write_text("", encoding="utf-8")
+                return 0, "ses_kiro_text", log_path, ["kiro-cli"]
+
+            monkeypatch.setattr(kiro_runipd, "resolve_kiro", fake_resolve_kiro)
+            monkeypatch.setattr(
+                kiro_runipd, "preflight_kiro_qualification", fake_preflight_kiro
+            )
+            monkeypatch.setattr(kiro_runipd, "run_kiro_turn", fake_kiro)
+
+        runs_root = runner_shared.state_root(repo)
+
+        # Conflicting --text + --file refuses with exit 2 and creates no run dir.
+        rc_tf = cli.main(
+            [
+                host,
+                "prompt",
+                "--repo",
+                str(repo),
+                "--text",
+                "Inline via flag",
+                "--file",
+                str(prompt_file),
+            ]
+        )
+        err_tf = capsys.readouterr().err
+        assert rc_tf == 2
+        assert "Conflicting" in err_tf
+        assert list(runs_root.iterdir()) == []
+
+        # Conflicting --text + positional prompt refuses with exit 2 and creates no run dir.
+        rc_tp = cli.main(
+            [
+                host,
+                "prompt",
+                "--repo",
+                str(repo),
+                "--text",
+                "Inline via flag",
+                "Positional inline",
+            ]
+        )
+        err_tp = capsys.readouterr().err
+        assert rc_tp == 2
+        assert "Conflicting" in err_tp
+        assert list(runs_root.iterdir()) == []
+
+        if host == "kiro":
+            # Kiro --verify-only + --text refuses with exit 2 before qualification or run creation.
+            rc_vo = cli.main(
+                [
+                    "kiro",
+                    "prompt",
+                    "--repo",
+                    str(repo),
+                    "--verify-only",
+                    "--session",
+                    "s1",
+                    "--text",
+                    "inline",
+                ]
+            )
+            err_vo = capsys.readouterr().err
+            assert rc_vo == 2
+            assert "cannot be combined with inline prompt" in err_vo
+            assert "--text" in err_vo
+            assert list(runs_root.iterdir()) == []
+            assert kiro_qual_calls == []
+
+        # Happy-path --text delivery across all three hosts.
+        rc_ok = cli.main(
+            [
+                host,
+                "prompt",
+                "--repo",
+                str(repo),
+                "--text",
+                "<!-- aw-prompt: id=keep -->\nDeliver via --text.",
+            ]
+        )
+        capsys.readouterr()
+        assert rc_ok == 0
+        assert delivered == ["<!-- aw-prompt: id=keep -->\nDeliver via --text."]
+
+    @pytest.mark.parametrize(
+        "host_token", ["oc", "opencode", "agy", "antigravity", "kiro", "kiro-cli"]
+    )
+    def test_host_prompt_tab_completion_includes_text_and_file(
+        self, host_token: str
+    ) -> None:
+        candidates = completion.complete_query(["aw", host_token, "prompt", "--"], 3)
+        assert "--text" in candidates
+        assert "--file" in candidates

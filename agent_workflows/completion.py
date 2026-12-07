@@ -394,6 +394,18 @@ def _attach_delegated_subtrees(
         Tuple[Tuple[str, ...], Callable[[], argparse.ArgumentParser]], ...
     ] = (
         (
+            ("oc", "prompt"),
+            lambda: __import__(
+                "agent_workflows.runners.oc", fromlist=["build_prompt_parser"]
+            ).build_prompt_parser(),
+        ),
+        (
+            ("agy", "prompt"),
+            lambda: __import__(
+                "agent_workflows.runners.agy", fromlist=["build_prompt_parser"]
+            ).build_prompt_parser(),
+        ),
+        (
             ("kiro", "prompt"),
             lambda: __import__(
                 "agent_workflows.runners.kiro", fromlist=["build_prompt_parser"]
