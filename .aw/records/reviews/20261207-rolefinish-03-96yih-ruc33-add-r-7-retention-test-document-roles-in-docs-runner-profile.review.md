@@ -1,0 +1,78 @@
+---
+subject: 96yih-ruc33
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/96yih-ruc33.jsonl; use `aw show 96yih-ruc33`; agents read .aw/AGENT_QUICKSTART.md -->
+# Review findings: ipd 96yih-ruc33
+
+## Subject-Path
+
+.aw/records/plans/pending/20261207-rolefinish-03-96yih-ruc33-add-r-7-retention-test-document-roles-in-docs-runner-profile.ipd.md
+
+## Round 1
+
+Pre-execution plan review conducted 2026-12-07 at `standard` tier against the current repository state. Structural preflight `aw ipd lint --phase author --agent` passed (exit 0, `outcome: clean`, 0 findings). Every cited production module (`agent_workflows/coverage_record.py`, `agent_workflows/runner_shared.py`, `agent_workflows/runner_profiles.py`, `agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/kiro.py`, `agent_workflows/specs.py`, `agent_workflows/cli.py`, `agent_workflows/ipd_lifecycle.py`), documentation file (`docs/runner-profiles.md`), test suite (`tests/test_coverage_record.py`, `tests/test_production_checks_trace.py`, `pyproject.toml`), approved spec (`43hub-hab25`), backlog (`98kes-mej24`), and Set `rolefinish` sibling plans (`92tiq-rig61`, `77daj-nez85`, `63jod-top59`) were verified directly from repository files and narrow read-only inspections. Five findings (`PR-001`..`PR-005`) were identified, all with `Low` overall Remediation Risk, and fixed in place across the plan. Post-revision `aw ipd lint --phase review-finalize --agent` passed (exit 0, `outcome: clean`, 0 findings). Zero blocking open questions remain.
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+|---|---|---|---|
+| `## Goal`, `## Project conventions discovered` | Used `CLI` without expansion and `v3` shorthand; omitted `_date_and_model_from_history` read path | Expands `Command-Line Interface (CLI)` on first use, writes `schema version 3`, and notes `_date_and_model_from_history` | Check P / R1 (`PR-005`) |
+| `E-03`, `## Project conventions discovered`, `## Proposed changes` item 3 | Invoked `aw specs note 43hub-hab25 --message "..."` with bare `id6` selector | Passes explicit file path `.aw/records/specs/approved/20260912-peractionmodel-01-43hub-hab25-per-action-model-selection.spec.md` to `aw specs note` | Check R1 / R2 (`PR-001`) |
+| `E-04`, `## Required tests / validation`, `V-01`, `V-04` | Demanded bare `aw check` pass cleanly, described bare `python3 -m pytest` as the full repository suite, and required test names in `V-01` without `-v` | Replaces bare `aw check` with `aw specs check 43hub-hab25`, `aw check specs --agent`, and `aw check meta --agent`; describes bare `python3 -m pytest` as the core behavioral regression tier; requires `0 deselected` and `0 failed` on targeted run; specifies `python3 -m pytest -v tests/test_coverage_record.py` in `V-01` | Check R2 / R4 (`PR-002`) |
+| `E-02`, `E-03`, `## Proposed changes` items 1-3, `V-02`, `V-03` | Left stale `docs/runner-profiles.md` cross-sections (`L284-299`, `L377-379`, `L519`) and spec `43hub-hab25` Sections 3, 4.2, 6 probe-cache bullet, and 9 COVERAGE summary unaddressed; omitted `ProbeTarget`, `remove_profile` role refusal, `aw profile list` per-mode output, `20jej-fom75` `OQ-05` runtime error reference, and `spec.prose-dash` | Reconciles all `docs/runner-profiles.md` cross-sections and spec `43hub-hab25` Sections 3, 4.2, 4.4, 4.5, 4.6, 6, 7, 9, and 10; specifies `ProbeTarget`, `remove_profile` role refusal, `aw profile list` human/`--json`/`--agent` output, `20jej-fom75` `OQ-05` error text, and zero dashes in amended spec prose | Check R1 / R4 / Check P (`PR-004`, `PR-005`) |
+| `## Approval and execution gate` | Unconditionally instructed `aw ipd begin` before editing and omitted resolved-open-questions, no-hand-`git mv`, and `--scope-reason`/`--scope-ack` rules | Makes both `aw ipd begin` and `aw ipd finalize` conditional on standalone vs worker-lane (`AW_EXECUTION_ROLE=worker`) execution, and adds resolved-open-questions (`OQ-01`), no-hand-`git mv`, and `--scope-reason`/`--scope-ack` clauses | Check R2 / S7 (`PR-003`) |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+|---|---|---|---|---|---|
+| (none) | | | | | |
+
+### Step T
+
+- Checked: `.aw/records/meta/96yih-ruc33.jsonl` (`plan_role: child`, `order: 3`, `set: rolefinish`, `from_backlog: 98kes-mej24`, `from_spec: 43hub-hab25`, `item_dependencies: executed:63jod-top59, executed:77daj-nez85`, 5 `scope_paths` including the plan file, test file, doc file, approved spec file, and spec metadata log), plan file (4 `E-*` items across 4 task groups, 4 `V-*` items).
+
+1. Yes - amends an approved specification (`.aw/records/specs/approved/20260912-peractionmodel-01-43hub-hab25-per-action-model-selection.spec.md`) and updates the user-facing runner-profile contract (`docs/runner-profiles.md`).
+2. No - does not touch code guarding private data, commits, worktree isolation, merges to main, or the sandbox.
+3. No - focused 4-item child plan across 4 task groups and 5 scope paths, cleanly sequenced after Set `rolefinish` siblings `77daj-nez85` and `63jod-top59`.
+4. Yes - `scope_paths` lists all modified files (`tests/test_coverage_record.py`, `docs/runner-profiles.md`, `.aw/records/specs/approved/20260912-peractionmodel-01-43hub-hab25-per-action-model-selection.spec.md`, `.aw/records/meta/43hub-hab25.jsonl`, plus the plan file).
+5. No - modifies only a behavioral test, user documentation, and prose/note amendments on an approved spec without changing runtime code or spec status.
+
+AW-TIER: standard
+
+### Step R1
+
+- Checked: `.aw/records/meta/96yih-ruc33.jsonl`, `agent_workflows/coverage_record.py` (`read`, `is_current`, `write`, `_date_and_model_from_history`), `agent_workflows/runner_shared.py` (`probe_orchestrator`, `ProbeTarget`, `ProbeOutcome`, `PROBE_ANSWER_NO_EXECUTIONS`), `agent_workflows/runner_profiles.py` (`SCHEMA_VERSION`, `SUPPORTED_SCHEMA_VERSIONS`, `ROLE_NAMES`, `PROVENANCE_ROLE_MAP`, `parse_roles`, `_validate_role_reference`, `remove_profile`, `set_role`, `resolve`), `agent_workflows/runners/oc.py` (`resolve_launch_profile`, `resolve_launch_pair`, `_audit_launch_options`, `run_opencode`), `agent_workflows/runners/agy.py` (`_audit_launch_options`, `runner_profiles`), `agent_workflows/runners/kiro.py` (`runner_profiles`), `agent_workflows/specs.py` (`run_note`), `agent_workflows/cli.py:9740-9765`, `docs/runner-profiles.md`, `tests/test_coverage_record.py`, `tests/test_production_checks_trace.py:67-80`, `git show 19313eed7`, executed plans `69qiw-huk95`, `53heq-pic48`, `38xan-quv61`, approved spec `43hub-hab25` (and `aw show 43hub-hab25 --history`), backlog `98kes-mej24`, and Set `rolefinish` siblings `92tiq-rig61`, `77daj-nez85`, `63jod-top59`. Caught `aw specs note` path-vs-id6 bug (`PR-001`), missed doc/spec cross-sections (`PR-004`), and `ProbeTarget` / `OQ-05` citation precision (`PR-005`).
+
+### Step R2
+
+- Checked: `E-01`..`E-04` and `V-01`..`V-04` 1:1 bijection, `scope_paths` fence, `item_dependencies: executed:63jod-top59, executed:77daj-nez85`, `aw ipd lint --phase author --agent` (clean) and `--phase review-finalize --agent` (clean), spec `43hub-hab25` filename date `20260912` (pre-cutover `< 20261001`), execution contract rules (conditional `aw ipd begin` and `aw ipd finalize`, `never push`, resolved open questions, no hand-`git mv`), and command satisfiability (`aw specs note`, `aw check` vs `aw specs check 43hub-hab25` / `aw check specs --agent` / `aw check meta --agent`, pytest `-v` and core tier). Fixed `PR-001`, `PR-002`, `PR-003`.
+
+### Step R3
+
+- Checked: full security and privacy rubric. `tests/test_coverage_record.py` runs in isolated temporary git repositories with zero network or external model calls; `docs/runner-profiles.md` keeps profiles user-local with no credential fields and documents fail-closed load refusals; spec `43hub-hab25` remains `approved` (no self-promotion to `implemented`, preserving the maintainer governance gate); `aw sanitize --agent` runs in `V-04`.
+
+### Step R4
+
+- Checked: engineering rubric (A correctness and metadata-log integrity via `aw specs note`, C reuse of `TestCoverageRecordReadWrite`, `coverage_record`, `runner_shared.probe_orchestrator`, and `aw specs` / `aw check` tooling, D anti-regression preserving `R-1`..`R-9`, `A-1`..`A-12`, and `OQ-01` in `43hub-hab25` and preventing cross-section contradictions in `docs/runner-profiles.md`, E concrete behavioral test assertions and satisfiable validation commands, F KISS, user-facing dash-free prose, and P16 compliance, right-sizing with 4 focused E-items across 5 scope paths, and truthful `## Spec / documentation sync`). Fixed `PR-002`, `PR-004`, `PR-005`.
+
+### Step S5
+
+- Checked: `OQ-01` (`Blocking: no`, `Status: resolved`, grounded in `tests/test_production_checks_trace.py:67-80`), all `PR-001`..`PR-005` findings (all `FIXED`, `Low` overall Remediation Risk), and all `Deferred / out of scope` entries (two carried by prerequisite siblings `77daj-nez85` and `63jod-top59`, two with `- Carrier-Declined:`). No new open questions or self-resolved reviewer decisions arose.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+|---|---|---|---|---|---|---|---|---|
+| PR-001 | HIGH | IN-SCOPE | R1 References / R2 Executability | `agent_workflows/specs.py::run_note:1480-1486`, `agent_workflows/cli.py:9740-9751`, plan `E-03` (`L34`), `## Project conventions discovered` (`L53`), `## Proposed changes` item 3 (`L92`) | `E-03`, `## Project conventions discovered`, and `## Proposed changes` item 3 instructed running `aw specs note 43hub-hab25 --message "..."` with a bare `id6` selector, which exits `2` (`cannot read 43hub-hab25`) because `specs.run_note` passes `args.path` directly to `Path(args.path).read_text(...)` without id6 resolution. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated all three sites to pass the explicit spec path `.aw/records/specs/approved/20260912-peractionmodel-01-43hub-hab25-per-action-model-selection.spec.md` to `aw specs note` (recommendation strength: very strong). |
+| PR-002 | HIGH | IN-SCOPE | R2 Executability / R4 Testing | `aw check --agent` baseline (exit `1` on pre-existing unrelated corpus drift), `aw specs check 43hub-hab25` (exit `0`), `aw check specs --agent` (exit `0`), `aw check meta --agent` (exit `0`), `pyproject.toml:201-227`, `tests/test_coverage_record.py` (no `@pytest.mark.core`), plan `E-04` (`L41-43`), `## Required tests / validation` (`L112-120`), `V-01` (`L140`), `V-04` (`L155`) | Three validation defects: (1) demanding bare `aw check` pass cleanly is unsatisfiable because unrelated pre-existing drift makes bare `aw check` exit `1`; (2) `E-04`, `## Required tests / validation`, and `V-04` described bare `python3 -m pytest` as the full repository suite rather than the `@pytest.mark.core` behavioral regression tier and did not require `0 deselected` on the four-module targeted run (needed because `tests/test_coverage_record.py` is not marked `core`); (3) `V-01` demanded test names from `python3 -m pytest tests/test_coverage_record.py` without `-v`, whereas default `addopts` sets `-q` and hides test names. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Replaced bare `aw check` with `aw specs check 43hub-hab25`, `aw check specs --agent`, and `aw check meta --agent`; described bare `python3 -m pytest` accurately as the core behavioral regression tier and required `0 deselected` and `0 failed` on the targeted run; updated `V-01` to run `python3 -m pytest -v tests/test_coverage_record.py` (recommendation strength: very strong). |
+| PR-003 | HIGH | IN-SCOPE | R2 Executability / S7 Execution Contract | `agent_workflows/ipd_lifecycle.py` (`_emit_worker_role_refusal`, `begin_plan`), `.aw/system/workflows/plan-review/steps/r2-executability.md:59-62`, `.aw/system/workflows/plan-review/steps/s7-finalize.md:31-46`, plan `## Approval and execution gate` (`L166-172`) | Execution contract bullet 1 unconditionally instructed `aw ipd begin 96yih-ruc33 --actor <actor>` before editing files (which refuses with exit `2` / `AW-LIFECYCLE-ROLE-001` inside a runner-managed worker lane), and omitted resolved-open-questions confirmation (`OQ-01`), the prohibition against hand-running `git mv` to `executed/`, and `--scope-reason`/`--scope-ack` discipline. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Made both `aw ipd begin` and `aw ipd finalize` explicitly conditional on standalone vs worker-lane (`AW_EXECUTION_ROLE=worker`) execution, and added resolved-open-questions (`OQ-01`), no-hand-`git mv`, and `--scope-reason`/`--scope-ack` clauses (recommendation strength: very strong). |
+| PR-004 | MEDIUM | IN-SCOPE | R1 References / R4 Correctness & Spec/Doc Sync | `docs/runner-profiles.md:284-299,377-379,519`, `agent_workflows/runners/agy.py::_audit_launch_options:3989-4043`, `agent_workflows/runner_profiles.py::remove_profile:1551-1620`, `.aw/records/specs/approved/20260912-peractionmodel-01-43hub-hab25-per-action-model-selection.spec.md` Sections 3 (`L67`), 4.2 (`L94`), 6 (`L231`), 9 COVERAGE (`L320-322`), sibling plans `77daj-nez85` and `63jod-top59`, plan `E-02` (`L27`), `E-03` (`L34-36`), `## Proposed changes` items 2-3 (`L80-92`), `V-02` (`L145`), `V-03` (`L150`) | Missed cross-section reconciliations in `docs/runner-profiles.md` (`L284-288` claiming Antigravity ignores `verify_with`, `L294-299` naming only `set-state` for schema v3 writes, `L377-379` omitting `remove_profile` refusal on role-referenced profiles, `L519` pre-run error table boundary vs mid-run R-6b fallback, and `aw profile list` human/`--json`/`--agent` output from `77daj-nez85` PR-001) and missed stale sites in spec `43hub-hab25` (Section 3 `oc_runipd.py`, Section 4.2 `"schema_version": 2` example, Section 6 probe-cache bullet, Section 9 COVERAGE summary, and `spec.prose-dash` zero-dash rule). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Reconciled all listed cross-sections in `E-02`, `E-03`, `## Proposed changes` items 2-3, `V-02`, and `V-03`, including Sections 3, 4.2, 6, and 9 COVERAGE of spec `43hub-hab25` and the zero-dash requirement under `spec.prose-dash` (recommendation strength: very strong). |
+| PR-005 | LOW | IN-SCOPE | Check P / Technical Writing & R1 References | `.aw/system/workflows/technical-writing/technical-writing.md` Requirements 1 and 4, `agent_workflows/runner_shared.py::ProbeTarget`, `agent_workflows/coverage_record.py::_date_and_model_from_history:147-165`, `agent_workflows/runner_profiles.py::parse_roles:1113`, plan `## Goal` (`L12`), `## Project conventions discovered` (`L48-49`), `## Proposed changes` items 1-2 (`L75-82`) | `## Goal` used `CLI` without expansion and `## Project conventions discovered` used `v3` shorthand; `## Proposed changes` item 1 omitted `rs.ProbeTarget(...)` construction and `runner_profiles.set_role`/`resolve` steps; `## Project conventions discovered` omitted `_date_and_model_from_history`; and `## Proposed changes` item 2 cited spec `OQ-01` without noting the runtime error text's `20jej-fom75` `OQ-05` reference. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Expanded `Command-Line Interface (CLI)` and `schema version 3`, specified `rs.ProbeTarget` and `runner_profiles` store steps in item 1, noted `_date_and_model_from_history`, and referenced both spec `43hub-hab25` `OQ-01` and runtime `20jej-fom75` `OQ-05` in item 2 (recommendation strength: strong). |
+
+### Decisions
+
+No self-resolved reviewer decisions were needed for this round (`OQ-01` was already resolved by the plan author and verified against `tests/test_production_checks_trace.py:67-80`).
