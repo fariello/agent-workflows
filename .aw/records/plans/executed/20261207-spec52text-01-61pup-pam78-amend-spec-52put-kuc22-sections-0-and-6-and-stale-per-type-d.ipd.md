@@ -1,6 +1,6 @@
 ---
 id: 61pup-pam78
-status: auto-approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/61pup-pam78.jsonl; use `aw show 61pup-pam78`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Amend spec 52put-kuc22 Sections 0 and 6 and stale per-type dispatch refusals
