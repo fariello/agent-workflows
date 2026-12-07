@@ -1,6 +1,6 @@
 ---
 id: 61pup-pam78
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/61pup-pam78.jsonl; use `aw show 61pup-pam78`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Amend spec 52put-kuc22 Sections 0 and 6 and stale per-type dispatch refusals
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Graduate open backlog item `90qug-did78` (`.aw/records/backlog/open/20261025-specaudit-01-90qug-did78-52put-kuc22-stale-text.backlog.md`) by amending stale prose in Sections 0 and 6 of approved specification `52put-kuc22` (`.aw/records/specs/approved/20260904-specreview-01-52put-kuc22-cross-type-review.spec.md`) and removing the remaining stale "per-type dispatch is not built" refusal code and text in `agent_workflows/runner_shared.py`, with behavioral regression tests in `tests/test_typed_queue_entries.py`. This Implementation Plan Document (IPD) carries `From-Spec: 52put-kuc22`, preserves every normative requirement (`R-01` through `R-16`) and the `approved` status of specification `52put-kuc22`, and leaves the follow-on `approved -> implementing -> implemented` lifecycle transition for specification `52put-kuc22` out of scope until this plan is executed.
+Implement the specification amendments and runner refusal-text cleanup handed off by graduated backlog item `90qug-did78` (`.aw/records/backlog/graduated/20261025-specaudit-01-90qug-did78-52put-kuc22-stale-text.backlog.md`), amending stale prose in Sections 0 and 6 of approved specification `52put-kuc22` (`.aw/records/specs/approved/20260904-specreview-01-52put-kuc22-cross-type-review.spec.md`) and removing the remaining stale "per-type dispatch is not built" refusal code and text in `agent_workflows/runner_shared.py`, with behavioral regression tests in `tests/test_typed_queue_entries.py`. This Implementation Plan Document (IPD) carries `From-Spec: 52put-kuc22`, preserves every normative requirement (`R-01` through `R-16`) and the `approved` status of specification `52put-kuc22`, and leaves the follow-on `approved -> implementing -> implemented` lifecycle transition for specification `52put-kuc22` out of scope until this plan is executed.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -67,10 +67,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   1. Run `aw specs check 52put-kuc22` and confirm exit code 0 (`all specs conform`).
   2. Run `python3 -m pytest tests/test_typed_queue_entries.py tests/test_spec_review_attestation.py tests/test_check_engine_test_citation.py tests/test_spec_path_citations.py` and confirm zero failures.
   3. Run the bare full test suite via `python3 -m pytest` (or `aw suite`; never pass `-n0`, extra `-q`, or `-p no:randomly`) and confirm zero failures.
-  4. Run `aw check all --agent` and confirm `"error": 0` with zero findings on `61pup-pam78`, `52put-kuc22`, `90qug-did78`, or any file modified by this plan; run `aw sanitize --agent` and confirm `outcome: clean` (`findings: 0`).
+  4. Run `aw check all --agent` and confirm `"error": 0` in `findings_by_severity` with zero findings on `61pup-pam78`, `52put-kuc22`, `90qug-did78`, or `tests/test_typed_queue_entries.py` and zero new findings on `agent_workflows/runner_shared.py` (the two pre-existing unrelated `info` `check.source-test-citation-dangling` diagnostics in `agent_workflows/runner_shared.py` for historical comments citing `tests/test_orchestrator_probe_cache.py` and `tests/test_suite_baseline.py` are outside scope and expected to remain unchanged, and `aw check all --agent` may exit 1 solely on pre-existing unrelated warnings such as `check.system-layout-missing` on `.aw/system/layout.json`); run `aw sanitize --agent` and confirm `outcome: clean` (`findings: 0`).
   5. Confirm `git status --short` lists only `.aw/records/specs/approved/20260904-specreview-01-52put-kuc22-cross-type-review.spec.md`, `.aw/records/meta/52put-kuc22.jsonl`, `agent_workflows/runner_shared.py`, `tests/test_typed_queue_entries.py`, and this plan file, then commit through `aw commit 61pup-pam78 -- .aw/records/specs/approved/20260904-specreview-01-52put-kuc22-cross-type-review.spec.md .aw/records/meta/52put-kuc22.jsonl agent_workflows/runner_shared.py tests/test_typed_queue_entries.py .aw/records/plans/pending/20261207-spec52text-01-61pup-pam78-amend-spec-52put-kuc22-sections-0-and-6-and-stale-per-type-d.ipd.md` (never push).
   - Depends on: E-03, E-04
-  - Expected outcome: All checks, targeted tests, the bare full test suite, `aw check all --agent`, and `aw sanitize --agent` pass cleanly, and the path-scoped commit contains only the four declared `scope_paths` plus this plan file.
+  - Expected outcome: `aw specs check 52put-kuc22` exits 0, targeted tests and the bare full test suite pass with zero failures, `aw check all --agent` reports `"error": 0` with zero findings on `61pup-pam78`, `52put-kuc22`, `90qug-did78`, or `tests/test_typed_queue_entries.py` and zero new findings on `agent_workflows/runner_shared.py`, `aw sanitize --agent` reports `outcome: clean` (`findings: 0`), and the path-scoped commit contains only the four declared `scope_paths` plus this plan file.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -135,7 +135,7 @@ erDiagram
 1. Spec conformance check: `aw specs check 52put-kuc22` (exit code 0, `all specs conform`).
 2. Targeted runner and citation tests: `python3 -m pytest tests/test_typed_queue_entries.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py tests/test_spec_review_attestation.py tests/test_check_engine_test_citation.py tests/test_spec_path_citations.py` (0 failures).
 3. Full test suite: bare `python3 -m pytest` (or `aw suite`; never pass `-n0`, extra `-q`, or `-p no:randomly`) (0 failures).
-4. Repository conformance and leak checks: `aw check all --agent` (`"error": 0` with zero findings on `61pup-pam78`, `52put-kuc22`, `90qug-did78`, or `agent_workflows/runner_shared.py`) and `aw sanitize --agent` (`outcome: clean`, `findings: 0`).
+4. Repository conformance and leak checks: `aw check all --agent` (`"error": 0` in `findings_by_severity`, zero findings on `61pup-pam78`, `52put-kuc22`, `90qug-did78`, or `tests/test_typed_queue_entries.py`, and zero new findings on `agent_workflows/runner_shared.py`, leaving the two pre-existing unrelated `info` `check.source-test-citation-dangling` diagnostics on historical comments citing `tests/test_orchestrator_probe_cache.py` and `tests/test_suite_baseline.py` unchanged and allowing exit 1 solely on pre-existing unrelated warnings such as `check.system-layout-missing`) and `aw sanitize --agent` (`outcome: clean`, `findings: 0`).
 
 ## Spec / documentation sync
 
@@ -167,7 +167,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste `git diff agent_workflows/runner_shared.py` confirming removal of `describe_spec_selector_refusal`, updated docstrings in `match_spec_selector` and `summarize_graduation_cluster`, and the updated `action not in ACTION_IMPLEMENTED` message in `enforce_requested_action`; plus pasted output of `git grep -n -E "def describe_spec_selector_refusal|per-type DISPATCH|Per-type dispatch.*not built|needs the per-type dispatch" agent_workflows/runner_shared.py` returning zero matches, and pasted output of `git grep -n "describe_spec_selector_refusal" agent_workflows/ tests/` confirming zero call sites or imports.
+  - Required evidence: paste `git diff agent_workflows/runner_shared.py` confirming removal of `describe_spec_selector_refusal`, updated docstrings in `match_spec_selector` and `summarize_graduation_cluster`, and the updated `action not in ACTION_IMPLEMENTED` message in `enforce_requested_action`; plus pasted output of `git grep -n -i -E "def describe_spec_selector_refusal|per-type dispatch|composing a refusal for an unrelated reason" agent_workflows/runner_shared.py` returning zero matches, and pasted output of `git grep -n "describe_spec_selector_refusal" agent_workflows/ tests/` confirming zero call sites or imports.
   - Observed evidence:
   - Result: pending
 
@@ -182,7 +182,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: paste the actual outputs of `aw specs check 52put-kuc22` (exit 0, `all specs conform`), `python3 -m pytest tests/test_typed_queue_entries.py tests/test_spec_review_attestation.py tests/test_check_engine_test_citation.py tests/test_spec_path_citations.py` (0 failures), bare `python3 -m pytest` or `aw suite` (pass summary, 0 failures), `aw check all --agent` (`"error": 0` with zero findings on `61pup-pam78`, `52put-kuc22`, `90qug-did78`, or `agent_workflows/runner_shared.py`), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short` before commit, and the `aw commit 61pup-pam78` commit hash.
+  - Required evidence: paste the actual outputs of `aw specs check 52put-kuc22` (exit 0, `all specs conform`), `python3 -m pytest tests/test_typed_queue_entries.py tests/test_spec_review_attestation.py tests/test_check_engine_test_citation.py tests/test_spec_path_citations.py` (0 failures), bare `python3 -m pytest` or `aw suite` (pass summary, 0 failures), `aw check all --agent` (`"error": 0` in `findings_by_severity`, zero findings on `61pup-pam78`, `52put-kuc22`, `90qug-did78`, or `tests/test_typed_queue_entries.py`, and zero new findings on `agent_workflows/runner_shared.py`, with only the two pre-existing unrelated `info` `check.source-test-citation-dangling` diagnostics on historical comments citing `tests/test_orchestrator_probe_cache.py` and `tests/test_suite_baseline.py` unchanged and allowing exit 1 solely on pre-existing unrelated warnings such as `check.system-layout-missing`), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short` before commit, and the `aw commit 61pup-pam78` commit hash.
   - Observed evidence:
   - Result: pending
 
