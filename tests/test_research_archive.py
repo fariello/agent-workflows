@@ -349,6 +349,8 @@ def _write_kind_doc(
     created,
     kind,
     body: str | None = None,
+    outcome: str = "none-yet",
+    consumed_by: list[str] | None = None,
 ):
     raw_fields = {"status": status} if status == "intake" else None
     eff_status = "todo" if status == "intake" else status
@@ -362,8 +364,9 @@ def _write_kind_doc(
         model="",
         research_kind=kind,
         status=eff_status,
-        outcome="none-yet",
+        outcome=outcome,
         summary="s",
+        consumed_by=consumed_by,
         body=body or "",
         raw_fields=raw_fields,
     )
@@ -398,7 +401,7 @@ class SuggestTriageTests(unittest.TestCase):
             kind="research-report",
             body="## Report\nFindings.",
         )
-        # A stale, UNCITED, non-run-prompt intake doc must NOT be classified (genuinely untriaged).
+        # A recent, UNCITED, non-run-prompt intake doc must NOT be classified (genuinely untriaged).
         _write_kind_doc(
             self.root,
             set_id="lonenote",
@@ -406,7 +409,7 @@ class SuggestTriageTests(unittest.TestCase):
             id6="lone01",
             slug="n",
             status="intake",
-            created="20260804",
+            created=date.today().strftime("%Y%m%d"),
             kind="notes",
         )
         # An executed plan citing the run-set report -> makes rprt01 cited (=> reference).
@@ -913,6 +916,569 @@ class BehavioralParityAndRefusalTests(unittest.TestCase):
         )
         self.assertIsNone(target)
         self.assertIn("this verb does not accept a path selector", err_cmd)
+
+
+class SuggestTriageAC5Tests(unittest.TestCase):
+    """Spec 10naf-vim64 AC-5 / IPD 47vik-tuy16 E-04 behavioral fixture suite."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        _init_git(self.root)
+        cfg = self.root / ".aw" / "config" / "project.json"
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg.write_text('{"metadata_schema": 2}\n', encoding="utf-8")
+        self.rroot = self.root / ".aw" / "records" / "research"
+        self.today = date(2026, 9, 1)
+
+    def tearDown(self):
+        import shutil
+
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def _snapshot_tree(self) -> dict[str, str]:
+        snap: dict[str, str] = {}
+        records_root = self.root / ".aw" / "records"
+        for p in sorted(records_root.rglob("*")):
+            if p.is_file():
+                snap[p.relative_to(self.root).as_posix()] = p.read_text(
+                    encoding="utf-8"
+                )
+        return snap
+
+    def test_ac5_classification_matrix(self):
+        # (a) Cited hot doc -> reference, outcome=adopted, consumed-by=executed citers only
+        # (co-cited by executed plan, implemented spec, done backlog, draft spec, pending plan, README)
+        _write_kind_doc(
+            self.root,
+            set_id="citset",
+            order=0,
+            id6="cit001",
+            slug="cited",
+            status="todo",
+            created="20260825",
+            kind="research-report",
+            body="## Findings\nAdopted body.",
+        )
+        RecordBuilder(self.root).plan(
+            id6="exe001",
+            title="Executed Plan",
+            when="2026-08-26",
+            set="s1",
+            order=1,
+            slug="exec",
+            status="executed",
+            disposition="executed",
+            body="Implements RSCH-cit001.",
+        )
+        RecordBuilder(self.root).spec(
+            id6="imp001",
+            title="Implemented Spec",
+            when="2026-08-26",
+            order=1,
+            slug="impl",
+            status="implemented",
+            body="References RSCH-cit001.",
+        )
+        RecordBuilder(self.root).backlog(
+            id6="don001",
+            title="Done Backlog",
+            when="2026-08-26",
+            status="done",
+            body="Closed via RSCH-cit001.",
+        )
+        RecordBuilder(self.root).spec(
+            id6="drf001",
+            title="Draft Spec",
+            when="2026-08-26",
+            order=2,
+            slug="draft",
+            status="draft",
+            body="Mentions RSCH-cit001 and RSCH-drfcit.",
+        )
+        RecordBuilder(self.root).plan(
+            id6="pnd001",
+            title="Pending Plan",
+            when="2026-08-26",
+            set="s1",
+            order=2,
+            slug="pend",
+            status="approved",
+            disposition="pending",
+            body="Mentions RSCH-cit001 and RSCH-pndcit.",
+        )
+        (self.root / "README.md").write_text(
+            "# Readme\nMentions RSCH-cit001.\n", encoding="utf-8"
+        )
+
+        # (b) Uncited dead end in a run set -> archive with outcome=rejected, consumed-by=[]
+        _write_kind_doc(
+            self.root,
+            set_id="runset",
+            order=0,
+            id6="runp01",
+            slug="prompt",
+            status="reference",
+            created="20260830",
+            kind="research-prompt",
+        )
+        _write_kind_doc(
+            self.root,
+            set_id="runset",
+            order=1,
+            id6="runr01",
+            slug="dead",
+            status="todo",
+            created="20260830",
+            kind="research-report",
+            body="## Report\nUncited dead end in run set.",
+        )
+
+        # (c) Uncited aged dead end outside run set (>= 14d) -> archive, outcome=rejected;
+        # set cohesion holds an aged doc sharing a set with a recent sibling (< 14d).
+        _write_kind_doc(
+            self.root,
+            set_id="oldset",
+            order=0,
+            id6="old001",
+            slug="aged-dead",
+            status="active",
+            created="20260801",
+            kind="notes",
+            body="## Notes\nOld uncited dead end.",
+        )
+        _write_kind_doc(
+            self.root,
+            set_id="mixset",
+            order=0,
+            id6="mixold",
+            slug="older",
+            status="active",
+            created="20260801",
+            kind="notes",
+            body="## Notes\nOld member of mixed-age set.",
+        )
+        _write_kind_doc(
+            self.root,
+            set_id="mixset",
+            order=1,
+            id6="mixnew",
+            slug="newer",
+            status="todo",
+            created="20260828",
+            kind="notes",
+            body="## Notes\nRecent member protects the set.",
+        )
+
+        # (d) Uncited hot doc with explicit outcome="rejected" outside a run set (even recent) -> archive
+        _write_kind_doc(
+            self.root,
+            set_id="rejset",
+            order=0,
+            id6="rej001",
+            slug="explicit-rejected",
+            status="todo",
+            created="20260831",
+            kind="notes",
+            outcome="rejected",
+            body="## Notes\nExplicitly rejected.",
+        )
+
+        # (e) Aged hot docs cited ONLY by draft spec / pending plan, or with draft-only consumed-by -> untouched
+        _write_kind_doc(
+            self.root,
+            set_id="drfset",
+            order=0,
+            id6="drfcit",
+            slug="draft-cited",
+            status="active",
+            created="20260701",
+            kind="notes",
+            body="## Notes\nCited only by draft spec.",
+        )
+        _write_kind_doc(
+            self.root,
+            set_id="pndset",
+            order=0,
+            id6="pndcit",
+            slug="pending-cited",
+            status="active",
+            created="20260701",
+            kind="notes",
+            body="## Notes\nCited only by pending plan.",
+        )
+        _write_kind_doc(
+            self.root,
+            set_id="drfcbs",
+            order=0,
+            id6="drfcb1",
+            slug="draft-consumed-by",
+            status="active",
+            created="20260701",
+            kind="notes",
+            outcome="adopted",
+            consumed_by=["drf001"],
+            body="## Notes\nConsumed-by names draft spec only.",
+        )
+
+        # (f) Existing outcome preserved & consumed-by merged without duplicates;
+        # plus hot doc whose existing consumed-by names an executed plan promoted to reference;
+        # plus uncited aged informational doc preserves outcome="informational" on archive.
+        RecordBuilder(self.root).plan(
+            id6="exe002",
+            title="Second Executed Plan",
+            when="2026-08-26",
+            set="s2",
+            order=1,
+            slug="exec2",
+            status="executed",
+            disposition="executed",
+            body="Cites RSCH-mrg001.",
+        )
+        _write_kind_doc(
+            self.root,
+            set_id="mrgset",
+            order=0,
+            id6="mrg001",
+            slug="merged",
+            status="active",
+            created="20260825",
+            kind="notes",
+            outcome="informational",
+            consumed_by=["exe001", "exe002"],
+            body="## Notes\nExisting informational outcome + overlapping consumed-by.",
+        )
+        _write_kind_doc(
+            self.root,
+            set_id="cbset",
+            order=0,
+            id6="cbx001",
+            slug="exec-consumer",
+            status="active",
+            created="20260825",
+            kind="notes",
+            outcome="none-yet",
+            consumed_by=["exe001"],
+            body="## Notes\nNot textually cited, but consumed-by names executed plan.",
+        )
+        _write_kind_doc(
+            self.root,
+            set_id="infarc",
+            order=0,
+            id6="inf001",
+            slug="aged-info",
+            status="todo",
+            created="20260701",
+            kind="notes",
+            outcome="informational",
+            body="## Notes\nUncited aged doc with informational outcome.",
+        )
+
+        moves = A.suggest_triage(
+            self.root, self.rroot, older_than_days=14.0, today=self.today
+        )
+        by_id = {m.id6: m for m in moves}
+
+        # Check (a)
+        self.assertIn("cit001", by_id)
+        self.assertEqual(by_id["cit001"].new_status, "reference")
+        self.assertEqual(by_id["cit001"].new_outcome, "adopted")
+        self.assertEqual(
+            by_id["cit001"].new_consumed_by, ("don001", "exe001", "imp001")
+        )
+
+        # Check (b)
+        self.assertIn("runr01", by_id)
+        self.assertEqual(by_id["runr01"].new_status, "archive")
+        self.assertEqual(by_id["runr01"].new_outcome, "rejected")
+        self.assertEqual(by_id["runr01"].new_consumed_by, ())
+
+        # Check (c)
+        self.assertIn("old001", by_id)
+        self.assertEqual(by_id["old001"].new_status, "archive")
+        self.assertEqual(by_id["old001"].new_outcome, "rejected")
+        self.assertEqual(by_id["old001"].new_consumed_by, ())
+        self.assertNotIn("mixold", by_id)
+        self.assertNotIn("mixnew", by_id)
+
+        # Check (d)
+        self.assertIn("rej001", by_id)
+        self.assertEqual(by_id["rej001"].new_status, "archive")
+        self.assertEqual(by_id["rej001"].new_outcome, "rejected")
+        self.assertEqual(by_id["rej001"].new_consumed_by, ())
+
+        # Check (e)
+        self.assertNotIn("drfcit", by_id)
+        self.assertNotIn("pndcit", by_id)
+        self.assertNotIn("drfcb1", by_id)
+
+        # Check (f)
+        self.assertIn("mrg001", by_id)
+        self.assertEqual(by_id["mrg001"].new_status, "reference")
+        self.assertEqual(by_id["mrg001"].new_outcome, "informational")
+        self.assertEqual(by_id["mrg001"].new_consumed_by, ("exe001", "exe002"))
+
+        self.assertIn("cbx001", by_id)
+        self.assertEqual(by_id["cbx001"].new_status, "reference")
+        self.assertEqual(by_id["cbx001"].new_outcome, "adopted")
+        self.assertEqual(by_id["cbx001"].new_consumed_by, ("exe001",))
+
+        self.assertIn("inf001", by_id)
+        self.assertEqual(by_id["inf001"].new_status, "archive")
+        self.assertEqual(by_id["inf001"].new_outcome, "informational")
+        self.assertEqual(by_id["inf001"].new_consumed_by, ())
+
+    def test_preview_non_mutation_and_apply_idempotency_and_drift_clean(self):
+        import json as _json
+
+        # One executed-cited hot doc -> reference; one uncited dead end -> archive.
+        _write_kind_doc(
+            self.root,
+            set_id="acset",
+            order=0,
+            id6="ref001",
+            slug="cited",
+            status="todo",
+            created="20260701",
+            kind="research-report",
+            body="## Findings\nAdopted body.",
+        )
+        _write_kind_doc(
+            self.root,
+            set_id="deadst",
+            order=0,
+            id6="arc001",
+            slug="dead",
+            status="active",
+            created="20260701",
+            kind="notes",
+            body="## Notes\nAged dead end.",
+        )
+        RecordBuilder(self.root).plan(
+            id6="plnex1",
+            title="Executed Plan",
+            when="2026-07-05",
+            set="setx",
+            order=1,
+            slug="exec",
+            status="executed",
+            disposition="executed",
+            body="Uses RSCH-ref001.",
+        )
+
+        before = self._snapshot_tree()
+
+        # (g) Preview in human mode: displays status, outcome, consumed-by; zero mutation
+        human_buf = io.StringIO()
+        with patch("sys.stdout", human_buf):
+            rc = A.run_promote(
+                argparse.Namespace(
+                    id=None,
+                    to="reference",
+                    suggest=True,
+                    dir=str(self.root),
+                    apply=False,
+                    json=False,
+                    agent=False,
+                )
+            )
+        self.assertEqual(rc, 0)
+        human_out = human_buf.getvalue()
+        self.assertIn(
+            "ref001 status=reference outcome=adopted consumed-by=[plnex1]", human_out
+        )
+        self.assertIn(
+            "arc001 status=archive outcome=rejected consumed-by=[]", human_out
+        )
+        self.assertIn("preview only; re-run with --suggest --apply to move", human_out)
+        self.assertEqual(self._snapshot_tree(), before)
+
+        # (g) Preview in --json mode: includes status, outcome & consumed_by; zero mutation
+        json_buf = io.StringIO()
+        with patch("sys.stdout", json_buf):
+            rc = A.run_promote(
+                argparse.Namespace(
+                    id=None,
+                    to="reference",
+                    suggest=True,
+                    dir=str(self.root),
+                    apply=False,
+                    json=True,
+                    agent=False,
+                )
+            )
+        self.assertEqual(rc, 0)
+        payload = _json.loads(json_buf.getvalue())
+        self.assertEqual(payload["status"], "preview")
+        moves_data = {m["id6"]: m for m in payload["data"]["moves"]}
+        self.assertEqual(moves_data["ref001"]["status"], "reference")
+        self.assertEqual(moves_data["ref001"]["outcome"], "adopted")
+        self.assertEqual(moves_data["ref001"]["consumed_by"], ["plnex1"])
+        self.assertEqual(moves_data["arc001"]["status"], "archive")
+        self.assertEqual(moves_data["arc001"]["outcome"], "rejected")
+        self.assertEqual(moves_data["arc001"]["consumed_by"], [])
+        self.assertEqual(self._snapshot_tree(), before)
+
+        # (g) Preview in --agent mode: emits valid aw.agent/v1 preview envelope; zero mutation
+        agent_buf = io.StringIO()
+        with patch("sys.stdout", agent_buf):
+            rc = A.run_promote(
+                argparse.Namespace(
+                    id=None,
+                    to="reference",
+                    suggest=True,
+                    dir=str(self.root),
+                    apply=False,
+                    json=False,
+                    agent=True,
+                )
+            )
+        self.assertEqual(rc, 0)
+        agent_payload = _json.loads(agent_buf.getvalue())
+        self.assertEqual(agent_payload["schema"], "aw.agent/v1")
+        self.assertEqual(agent_payload["outcome"], "preview")
+        self.assertFalse(agent_payload["applied"])
+        self.assertEqual(agent_payload["next"], "aw research promote --suggest --apply")
+        self.assertEqual(self._snapshot_tree(), before)
+
+        # (h) Apply in --json mode: writes status, outcome, consumed-by; moves to shards;
+        # passes check_drift cleanly; second suggest_triage is idempotent.
+        apply_buf = io.StringIO()
+        with patch("sys.stdout", apply_buf):
+            rc = A.run_promote(
+                argparse.Namespace(
+                    id=None,
+                    to="reference",
+                    suggest=True,
+                    dir=str(self.root),
+                    apply=True,
+                    json=True,
+                    agent=False,
+                )
+            )
+        self.assertEqual(rc, 0)
+        applied_payload = _json.loads(apply_buf.getvalue())
+        self.assertEqual(applied_payload["status"], "ok")
+        self.assertTrue(applied_payload["complete"])
+        applied_by_id = {m["id6"]: m for m in applied_payload["data"]["moves"]}
+        self.assertEqual(applied_by_id["ref001"]["status"], "reference")
+        self.assertEqual(applied_by_id["ref001"]["outcome"], "adopted")
+        self.assertEqual(applied_by_id["ref001"]["consumed_by"], ["plnex1"])
+        self.assertEqual(applied_by_id["arc001"]["status"], "archive")
+        self.assertEqual(applied_by_id["arc001"]["outcome"], "rejected")
+        self.assertEqual(applied_by_id["arc001"]["consumed_by"], [])
+
+        # Verify files moved into shards and persisted metadata matches
+        ref_moved = list((self.rroot / R.REFERENCE_DIR).rglob("*ref001*.md"))
+        arc_moved = list((self.rroot / R.ARCHIVE_DIR).rglob("*arc001*.md"))
+        self.assertEqual(len(ref_moved), 1)
+        self.assertEqual(len(arc_moved), 1)
+
+        entries, scan_drift = I._scan_docs(self.rroot, repo_root=self.root)
+        self.assertEqual(scan_drift, [])
+        by_id = {e.id6: e for e in entries}
+        self.assertEqual(by_id["ref001"].status, "reference")
+        self.assertEqual(by_id["ref001"].outcome, "adopted")
+        self.assertEqual(by_id["ref001"].consumed_by, ["plnex1"])
+        self.assertEqual(by_id["arc001"].status, "archive")
+        self.assertEqual(by_id["arc001"].outcome, "rejected")
+        self.assertEqual(by_id["arc001"].consumed_by, [])
+
+        # Drift check must report zero provenance, stale-state, or tier findings
+        drift = I.check_drift(self.root, self.rroot)
+        self.assertEqual(drift, [])
+
+        # Idempotent on second call
+        self.assertEqual(A.suggest_triage(self.root, self.rroot), [])
+
+    def test_apply_human_output_surfaces_outcome_and_consumed_by(self):
+        _write_kind_doc(
+            self.root,
+            set_id="humset",
+            order=0,
+            id6="hum001",
+            slug="cited",
+            status="todo",
+            created="20260701",
+            kind="notes",
+            body="## Notes\nBody.",
+        )
+        RecordBuilder(self.root).plan(
+            id6="plnhm1",
+            title="Executed Plan",
+            when="2026-07-05",
+            set="setx",
+            order=1,
+            slug="exec",
+            status="executed",
+            disposition="executed",
+            body="Uses RSCH-hum001.",
+        )
+        buf = io.StringIO()
+        with patch("sys.stdout", buf):
+            rc = A.run_promote(
+                argparse.Namespace(
+                    id=None,
+                    to="reference",
+                    suggest=True,
+                    dir=str(self.root),
+                    apply=True,
+                    json=False,
+                    agent=False,
+                )
+            )
+        self.assertEqual(rc, 0)
+        out = buf.getvalue()
+        self.assertIn(
+            "reference: hum001 outcome=adopted consumed-by=[plnhm1] -> reference/202607/",
+            out,
+        )
+
+    def test_apply_moves_prevalidation_refuses_before_any_mutation(self):
+        doc_ok = _write_kind_doc(
+            self.root,
+            set_id="pvset",
+            order=0,
+            id6="pv0001",
+            slug="ok",
+            status="todo",
+            created="20260701",
+            kind="notes",
+            body="## Notes\nOk doc.",
+        )
+        doc_bad = _write_kind_doc(
+            self.root,
+            set_id="pvset",
+            order=1,
+            id6="pv0002",
+            slug="bad",
+            status="todo",
+            created="20260701",
+            kind="notes",
+            body="## Notes\nBad doc.",
+        )
+        mv_ok, err_ok = A.plan_transition_for_path(self.rroot, doc_ok, "archive")
+        self.assertIsNone(err_ok)
+        mv_bad_base, err_bad = A.plan_transition_for_path(
+            self.rroot, doc_bad, "reference"
+        )
+        self.assertIsNone(err_bad)
+
+        invalid_moves = [
+            mv_bad_base._replace(
+                new_outcome="not-an-outcome", new_consumed_by=("pln001",)
+            ),
+            mv_bad_base._replace(new_outcome="adopted", new_consumed_by=("   ",)),
+            mv_bad_base._replace(
+                new_outcome="adopted", new_consumed_by=("pln001\ninjected",)
+            ),
+            mv_bad_base._replace(new_outcome="adopted", new_consumed_by=()),
+        ]
+        before = self._snapshot_tree()
+        for bad_mv in invalid_moves:
+            with self.assertRaises(RuntimeError):
+                A.apply_moves(self.root, self.rroot, [mv_ok, bad_mv])
+            # Zero mutation on disk or metadata logs even for the preceding valid move
+            self.assertEqual(self._snapshot_tree(), before)
 
 
 if __name__ == "__main__":

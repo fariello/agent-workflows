@@ -17,17 +17,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Executed-citer reverse map and consumer status lookup
 
-- [ ] E-01 Extend `agent_workflows/artifact_meta.py` and `agent_workflows/research_index.py` to return executed citer identifiers per research document and identify executed consumer identifiers:
+- [x] E-01 Extend `agent_workflows/artifact_meta.py` and `agent_workflows/research_index.py` to return executed citer identifiers per research document and identify executed consumer identifiers:
   1. Add `query_research_citers(candidate_ids=None, *, project_context=None) -> Dict[str, List[str]]` in `agent_workflows/artifact_meta.py` adjacent to `query_research_citations`. Join `research_citations` (`rc`) to `artifacts` (`a`) on `a.path = rc.citer_path`, filtering to `a.valid = 1`, non-empty `a.id6`, `COALESCE(a.id_derived, 0) = 0`, and the same executed-artifact predicate as `query_research_citations` (`ipd` with `disposition = 'executed'` or path under `plans/executed/`; `spec` with `status = 'implemented'`; `backlog` with `status = 'done'` or path under `backlog/done/`). Return `{target_id6: sorted(unique_citer_id6s)}`, returning `{}` immediately when `candidate_ids` is supplied and empty, and chunking `IN (...)` filters by `_SQLITE_IN_CHUNK_SIZE`. Keep the SQLite schema and `query_research_citations` unchanged.
   2. Hoist `_EXEC_SCAN_ROOTS` from `cited_by_executed_ids` to module scope in `agent_workflows/research_index.py`, and add `cited_by_executed_map(repo_root, research_root, *, candidate_ids=None) -> Dict[str, List[str]]`. On metadata-v2 repositories (`(records_root / "meta").is_dir()`), delegate to `artifact_meta.query_research_citers(candidate_ids=remaining, project_context=ctx)` inside `scan_once()` and `ephemeral_if_uninitialized()`. On legacy pre-cutover fixtures without `meta/`, scan `_EXEC_SCAN_ROOTS` excluding `research_root`, reuse `_plan_is_executed`, `_spec_is_implemented`, `_backlog_is_done`, and `research_contract.iter_id6_citations`, extract each executed citer's non-derived `id6` from cached `artifact_meta.query` states (or `artifact_meta.read_text(text, record_type=...)` fallback), skip files without a valid non-derived ID (`not st.id_derived` and `_core.is_valid_artifact_id(st.id6)`), and return `{target_id6: sorted(unique_citer_id6s)}`. Keep `cited_by_executed_ids` unchanged in signature and behavior.
   3. Add `executed_consumer_ids(repo_root, *, candidate_ids=None) -> set[str]` in `agent_workflows/research_index.py` returning the non-derived `id6`s of executed `ipd`, `spec`, and `backlog` artifacts (filtered to `candidate_ids` when supplied, returning `set()` immediately when `candidate_ids` is supplied and empty). On metadata-v2 repositories, call `artifact_meta.query(types=("ipd", "spec", "backlog"), id6s=..., project_context=ctx)` (omitting `id6s` when `candidate_ids is None`) inside `scan_once()` and `ephemeral_if_uninitialized()`, skipping rows where `st.id_derived` is true or `st.id6` is empty, and matching executed rows using the concrete state-and-path predicate: `ipd` where `st.disposition == "executed"` or `st.status == "executed"` or `st.path` starts with `"plans/executed/"` or contains `"/plans/executed/"` (do not filter by `disposition="executed"` alone, because metadata-v2 IPDs store `disposition=None`); `spec` where `st.status == "implemented"`; `backlog` where `st.status == "done"` or `st.path` starts with `"backlog/done/"` or contains `"/backlog/done/"`. On legacy fixtures without `meta/`, scan module-level `_EXEC_SCAN_ROOTS` with the same executed predicates and non-derived `id6` extraction as item 2.
   - Depends on: none
   - Expected outcome: Both metadata-v2 and legacy repositories resolve `{research_id6: [executed_citer_id6, ...]}` and `executed_consumer_ids` accurately without schema changes, while excluding draft, pending, open, and non-record citers.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Triage classification, provenance back-fill, and atomic move application
 
-- [ ] E-02 Update `Move`, `apply_moves`, and `suggest_triage` in `agent_workflows/research_archive.py` to compute, pre-validate, and atomically write `outcome` and `consumed_by`, and to propose uncited dead ends outside run sets:
+- [x] E-02 Update `Move`, `apply_moves`, and `suggest_triage` in `agent_workflows/research_archive.py` to compute, pre-validate, and atomically write `outcome` and `consumed_by`, and to propose uncited dead ends outside run sets:
   1. Add two optional defaulted trailing fields to `Move(NamedTuple)`: `new_outcome: Optional[str] = None` and `new_consumed_by: Optional[Tuple[str, ...]] = None`, keeping the four leading fields `(id6, old_path, new_path, new_status)` backward-compatible.
   2. In `apply_moves(repo_root, research_root, moves)`:
      - Before the first `artifact_meta.append` call, pre-validate every `Move`: raise `RuntimeError` if `m.new_outcome is not None` and `m.new_outcome not in R.OUTCOMES`; if `m.new_consumed_by is not None` and any entry is not a non-blank string (`not isinstance(c, str) or not c.strip()`) or fails `attention_contract.refuse_unsafe_descriptive`; or if `m.new_outcome == "adopted"` while `m.new_consumed_by is not None` and `len(m.new_consumed_by) == 0` (preventing `adopted-without-consumer` drift).
@@ -41,29 +41,29 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
        - Otherwise (recent uncited document outside a run set, or document cited only by non-executed artifacts) skip the document.
   - Depends on: E-01
   - Expected outcome: `suggest_triage` produces deterministic `Move` objects with valid `new_outcome` and `new_consumed_by` restricted to executed citers, proposes uncited dead ends both inside and outside run sets while protecting recent and draft-cited documents, and `apply_moves` commits all fields atomically after pre-validation.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Preview and apply output parity and command-line interface (CLI) help update
 
-- [ ] E-03 Update `agent_workflows/research_archive.py::run_promote` and `agent_workflows/cli.py::_build_parser_impl` so `--suggest` previews and `--suggest --apply` confirmations surface `outcome` and `consumed-by` across human, JavaScript Object Notation (`--json`), and `--agent` outputs:
+- [x] E-03 Update `agent_workflows/research_archive.py::run_promote` and `agent_workflows/cli.py::_build_parser_impl` so `--suggest` previews and `--suggest --apply` confirmations surface `outcome` and `consumed-by` across human, JavaScript Object Notation (`--json`), and `--agent` outputs:
   1. In `agent_workflows/research_archive.py::run_promote` under `if getattr(args, "suggest", False)`:
      - In preview mode (`not apply`): include `outcome=<new_outcome>` and `consumed-by=[<ids>]` (comma-space joined, matching `research_cmd.py::_render_list`, using `m.new_consumed_by or ()`) on each human preview line (preserving companion-directory preview lines and the preview-only trailer), and include `"outcome": m.new_outcome` and `"consumed_by": list(m.new_consumed_by or ())` in each move entry of `data["moves"]` for `--json` and `--agent` output.
      - In apply mode (`apply` is True): include `outcome=<new_outcome>` and `consumed-by=[<ids>]` in each human confirmation line, and include `data={"moves": applied_moves}` (with `id6`, `status`, `outcome`, `consumed_by` as `list(m.new_consumed_by or ())`, `source`, `destination`) in the `--json` / `--agent` `CommandResult`.
   2. Update the `--suggest` option help string on `p_research_promote` in `agent_workflows/cli.py::_build_parser_impl` to describe `outcome` and `consumed-by` back-fill and uncited dead-end archive classification.
   - Depends on: E-02
   - Expected outcome: `aw research promote --suggest` clearly shows proposed `status`, `outcome`, and `consumed-by` in human, `--json`, and `--agent` modes without modifying disk, and `--suggest --apply` reports the applied fields accurately.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral tests for spec 10naf-vim64 AC-5
 
-- [ ] E-04 Add behavioral tests in `tests/test_research_index.py` and `tests/test_research_archive.py` covering executed-citer lookup, AC-5 triage classification, provenance back-fill, preview-only safety, and pre-validation guards:
+- [x] E-04 Add behavioral tests in `tests/test_research_index.py` and `tests/test_research_archive.py` covering executed-citer lookup, AC-5 triage classification, provenance back-fill, preview-only safety, and pre-validation guards:
   1. In `tests/test_research_index.py`, add tests for `cited_by_executed_map` (executed plan, implemented spec, and done backlog citers included; pending plan, draft spec, open backlog, and non-record `README.md` excluded; verified on both metadata-v2 and legacy pre-cutover fixtures) and `executed_consumer_ids`.
   2. In `tests/test_research_archive.py`:
      - Update `SuggestTriageTests.setUp` so `lone01` uses a recent creation date (`date.today().strftime("%Y%m%d")`) to preserve the test asserting a genuinely untriaged recent uncited document is not classified.
      - Add an AC-5 fixture suite asserting: (a) cited hot document -> `reference` with `outcome="adopted"` and `consumed-by` containing executed citers only (excluding co-citing draft spec / `README.md`); (b) uncited dead end in a run set -> `archive` with `outcome="rejected"` and `consumed-by=[]`; (c) uncited aged dead end outside a run set (`>= 14` days) -> `archive` with `outcome="rejected"`, while set cohesion holds an aged document sharing a set with a recent sibling; (d) uncited hot document with explicit `outcome="rejected"` outside a run set -> `archive`; (e) hot document cited only by a draft spec or pending plan (even when aged) -> untouched; (f) existing `outcome="informational"`/`"rejected"` preserved and existing `consumed-by` merged without duplicates, plus hot document whose existing `consumed-by` names an executed plan promoted to `reference`; (g) `--suggest` preview in human and `--json`/`--agent` modes displays `status`, `outcome`, and `consumed-by` with zero file or metadata-log mutation; (h) `--suggest --apply` writes `status`, `outcome`, and `consumed-by`, moves files to shards, passes `research_index.check_drift` with zero provenance, stale-state, or tier findings, and is idempotent on a second `suggest_triage` call; (i) `apply_moves` raises `RuntimeError` on invalid `new_outcome`, blank/whitespace or unsafe `new_consumed_by`, or `new_outcome="adopted"` with `new_consumed_by=()` before mutating any file or metadata log.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: Both targeted test modules and the full repository test suite pass with concrete behavioral coverage of every AC-5 requirement and edge case.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -219,25 +219,50 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition; distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: pasted `python3 -m pytest tests/test_research_index.py` output showing passing tests for `cited_by_executed_map` (metadata-v2 and legacy pre-cutover fixtures, executed plans/implemented specs/done backlog included, pending/draft/open/`README.md` excluded) and `executed_consumer_ids` (metadata-v2 including `disposition=None` executed IPDs and legacy pre-cutover fixtures), plus a pasted `python3 -c` invocation against the current repository re-deriving at execution time that `research_index.cited_by_executed_map` returns executed citer lists for hot research documents and excludes any draft-only cited hot document present (at authoring: `62kuv-wej72`), and `executed_consumer_ids` returns executed IPDs on the live metadata-v2 corpus.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest tests/test_research_index.py` (exit 0): `47 passed in 2.16s` (0 unlisted slow tests), including `ExecutedCiterMapAndConsumerIdsTests::test_v2_cited_by_executed_map_and_executed_consumer_ids` (verifying metadata-v2 `disposition=None` executed IPDs, implemented specs, and done backlog citers included; pending/draft/open/`README.md` excluded) and `ExecutedCiterMapAndConsumerIdsTests::test_legacy_pre_cutover_cited_by_executed_map_and_executed_consumer_ids` (legacy pre-cutover fixture without `meta/`).
+    - Live repository `python3 -c` probe (exit 0):
+      ```text
+      hot_count=42 cited_by_exec_count=30 62kuv-wej72_in_cmap=False executed_consumers_count=3349
+        10vuh-zay45: ['89zez-zig66']
+        11juz-gor77: ['61rem-zor80']
+        13sex-rej27: ['43cud-sec96', '52buf-teg82', '67var-beh67']
+        20goj-vug83: ['62pin-xan53']
+        21map-vuz32: ['34fux-siv85', '62pin-xan53']
+      ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: pasted `python3 -m pytest tests/test_research_archive.py` output showing passing tests for `suggest_triage` and `apply_moves` covering: executed-citer `consumed-by` back-fill, `outcome` back-fill and preservation of non-`none-yet` outcomes, existing `consumed-by` merge and executed-consumer promotion, uncited dead-end archive proposals both inside and outside run sets (with 14-day threshold, set cohesion, and `outcome="rejected"`), protection of recent and draft-cited documents, atomic log+move persistence passing `research_index.check_drift` cleanly, idempotency, and `apply_moves` pre-validation refusal on invalid `new_outcome`, blank/unsafe `new_consumed_by`, and `new_outcome="adopted"` with `new_consumed_by=()`.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest tests/test_research_archive.py` (exit 0): `30 passed in 2.15s` (0 unlisted slow tests), and post-format `python3 -m pytest tests/test_research_index.py tests/test_research_archive.py` (exit 0): `77 passed in 2.43s`. Covers `SuggestTriageAC5Tests::test_ac5_classification_matrix`, `test_preview_non_mutation_and_apply_idempotency_and_drift_clean`, `test_apply_human_output_surfaces_outcome_and_consumed_by`, and `test_apply_moves_prevalidation_refuses_before_any_mutation`.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: pasted output of read-only `aw research promote --suggest`, `aw research promote --suggest --json` (re-derived at execution time, showing `outcome` and `consumed_by` keys on emitted move entries if any hot docs qualify on the live repo, or clean no-op output if already triaged), and `aw research promote --help` showing the updated `--suggest` help string, plus `git status --short` confirming zero working-tree mutations from preview runs, and passing `tests/test_research_archive.py` tests asserting human and `--json`/`--agent` preview and apply outputs for both `reference` and `archive` moves.
   - Observed evidence:
-  - Result: pending
+    - `aw research promote --help` (exit 0): `--suggest  Classify hot research documents (executed-cited or executed-consumed -> reference with outcome and consumed-by back-fill; uncited dead ends in run sets, aged sets, or rejected -> archive) and preview the moves; requires --apply to write.`
+    - Read-only `aw research promote --suggest` (exit 0) preview excerpt:
+      ```text
+      --- would set 10vuh-zay45 status=reference outcome=adopted consumed-by=[89zez-zig66] and move to reference/202609/20260903-rununify-01-10vuh-zay45-rununify-set-verdict-residue-disposition.findings.md ---
+      --- would set 11qat-kug50 status=archive outcome=rejected consumed-by=[] and move to archive/202610/20261017-plainlang-03-11qat-kug50-plain-language-reporting.gpt61solmedium.research-report.md ---
+      --- would set 58hat-hup19 status=reference outcome=informational consumed-by=[90puh-qax82, 73mux-bor41, 66dom-few65, 85jeb-hey25, 21viz-yam91, 66foj-rad46, 66ruk-zon49] and move to reference/202610/20261016-testprune-02-58hat-hup19-test-prune-decision-table.assessment.md ---
+      preview only; re-run with --suggest --apply to move
+      ```
+    - Read-only `aw research promote --suggest --json` summary (exit 0): `status=preview total=40 reference=31 archive=9`; `62kuv-wej72_in_moves=False 56qac-pep87_in_moves=False`; `32vev-nob11` proposed as `reference` with `outcome='adopted'`, `consumed_by=['60tuh-rat89', '69cug-tox26', '71reb-has35', '70koy-jic50', '93fik-wus90']`; `sample_ref={'id6': '10vuh-zay45', 'status': 'reference', 'outcome': 'adopted', 'consumed_by': ['89zez-zig66'], ...}`; `sample_arc={'id6': '11qat-kug50', 'status': 'archive', 'outcome': 'rejected', 'consumed_by': [], ...}`.
+    - `git status --short` after preview runs showed only the 6 in-scope modified files and zero mutations to `.aw/records/research/` or `.aw/records/meta/`.
+    - `tests/test_research_archive.py` passed (`30 passed in 2.15s`), asserting human, `--json`, and `--agent` preview and apply outputs for `reference` and `archive` moves.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: pasted output of bare `python3 -m pytest` (no `-n0`, no extra `-q`, no `-p no:randomly`) showing the full repository test suite passing after all E-01 through E-04 changes, including the new `tests/test_research_index.py` and `tests/test_research_archive.py` AC-5 behavioral tests.
   - Observed evidence:
-  - Result: pending
+    - Post-format `aw suite` (bounded xdist runner, exit 0): `3919 passed, 1 skipped, 11 warnings in 63.25s (0:01:03)`.
+    - Bare `python3 -m pytest` (pre-format, 0 test failures; wall-time budget exceeded under host 1-minute load average 5.85 on 12 CPUs): `3919 passed, 1 skipped, 11 warnings in 79.17s (0:01:19)`.
+    - Targeted AC-5 suites (post-format, exit 0): `python3 -m pytest tests/test_research_index.py tests/test_research_archive.py` -> `77 passed in 2.43s`.
+  - Result: pass
 
 ## Approval and execution gate
 

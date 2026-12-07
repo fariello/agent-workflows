@@ -7804,6 +7804,84 @@ def query_research_citations(
             conn.close()
 
 
+def query_research_citers(
+    candidate_ids: Optional[Collection[str]] = None,
+    *,
+    project_context: Any = None,
+) -> Dict[str, List[str]]:
+    """Return ``{target_id6: sorted(unique_citer_id6s)}`` for executed citers of research docs.
+
+    Joins ``research_citations`` to ``artifacts`` on ``citer_path`` using the same executed-artifact
+    predicate as ``query_research_citations`` (executed plans, implemented specs, and done backlog
+    items) while restricting citers to valid records with non-empty, non-derived ``id6`` values.
+    Returns ``{}`` immediately when ``candidate_ids`` is supplied and empty.
+    """
+    cand_tuple: Optional[Tuple[str, ...]] = None
+    if candidate_ids is not None:
+        cand_tuple = (
+            (candidate_ids,)
+            if isinstance(candidate_ids, str)
+            else tuple(sorted(set(c for c in candidate_ids if c)))
+        )
+        if not cand_tuple:
+            return {}
+
+    ctx = project_context or _proj_ctx.resolve_project_context()
+    records_root = Path(ctx.logical_roots["records"])
+    state_root = _meta_state_root(ctx)
+    scan_repo = _scan_repo_root(ctx, records_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
+    try:
+        _maybe_check_freshness(
+            conn,
+            records_root,
+            state_root,
+            project_context=ctx,
+            repo_root=scan_repo,
+            cache_key=cache_key,
+        )
+        base_sql = """SELECT DISTINCT rc.target_id6, a.id6
+                      FROM research_citations rc
+                      JOIN artifacts a ON a.path = rc.citer_path
+                      WHERE a.valid = 1
+                        AND a.id6 IS NOT NULL
+                        AND a.id6 != ''
+                        AND COALESCE(a.id_derived, 0) = 0
+                        AND (
+                            (a.type = 'ipd' AND (
+                                a.disposition = 'executed'
+                                OR a.path LIKE 'plans/executed/%'
+                                OR a.path LIKE '%/plans/executed/%'
+                            ))
+                            OR (a.type = 'spec' AND a.status = 'implemented')
+                            OR (a.type = 'backlog' AND (
+                                a.status = 'done'
+                                OR a.path LIKE 'backlog/done/%'
+                                OR a.path LIKE '%/backlog/done/%'
+                            ))
+                        )"""
+        by_target: Dict[str, Set[str]] = {}
+        if cand_tuple is None:
+            for tid, citer_id in conn.execute(base_sql).fetchall():
+                if tid and citer_id:
+                    by_target.setdefault(str(tid), set()).add(str(citer_id))
+        else:
+            for idx in range(0, len(cand_tuple), _SQLITE_IN_CHUNK_SIZE):
+                chunk = cand_tuple[idx : idx + _SQLITE_IN_CHUNK_SIZE]
+                placeholders = ", ".join("?" for _ in chunk)
+                rows = conn.execute(
+                    f"{base_sql} AND rc.target_id6 IN ({placeholders})", chunk
+                ).fetchall()
+                for tid, citer_id in rows:
+                    if tid and citer_id:
+                        by_target.setdefault(str(tid), set()).add(str(citer_id))
+        return {tid: sorted(citers) for tid, citers in sorted(by_target.items())}
+    finally:
+        if should_close:
+            conn.close()
+
+
 def _open_existing_staleness_db(
     project_context: Any,
 ) -> Tuple[Optional[sqlite3.Connection], bool]:

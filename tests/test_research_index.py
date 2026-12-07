@@ -1270,5 +1270,238 @@ class StatusTierMismatchTests(unittest.TestCase):
         self.assertEqual(drift, [])
 
 
+class ExecutedCiterMapAndConsumerIdsTests(unittest.TestCase):
+    """IPD 47vik-tuy16 E-01: cited_by_executed_map and executed_consumer_ids on v2 and legacy fixtures."""
+
+    def tearDown(self):
+        import shutil
+
+        for root in getattr(self, "_roots", ()):
+            shutil.rmtree(root, ignore_errors=True)
+
+    def _new_root(self) -> Path:
+        root = Path(tempfile.mkdtemp())
+        self._roots = getattr(self, "_roots", [])
+        self._roots.append(root)
+        return root
+
+    def test_v2_cited_by_executed_map_and_executed_consumer_ids(self):
+        root = self._new_root()
+        _stamp_schema_v2(root)
+        rroot = root / _RECORDS_RESEARCH
+        _write(
+            root,
+            set_id="alpha",
+            order=0,
+            id6="doc001",
+            slug="a",
+            status="todo",
+            created="20260801",
+            kind="research-report",
+            body="## Findings\nBody.",
+        )
+        _write(
+            root,
+            set_id="beta",
+            order=0,
+            id6="doc002",
+            slug="b",
+            status="todo",
+            created="20260801",
+            kind="notes",
+            body="## Notes\nBody.",
+        )
+        # Executed citers: executed plan (metadata-v2 with disposition=None in log),
+        # implemented spec, and done backlog item.
+        RecordBuilder(root).plan(
+            id6="pln001",
+            title="Executed Plan",
+            when="2026-08-05",
+            set="setx",
+            order=1,
+            slug="exec",
+            status="executed",
+            disposition="executed",
+            body="Uses RSCH-doc001.",
+        )
+        RecordBuilder(root).spec(
+            id6="spc001",
+            title="Implemented Spec",
+            when="2026-08-05",
+            order=1,
+            slug="impl",
+            status="implemented",
+            body="Adopts RSCH-doc001.",
+        )
+        RecordBuilder(root).backlog(
+            id6="bkl001",
+            title="Done Backlog",
+            when="2026-08-05",
+            status="done",
+            body="Completed with RSCH-doc001.",
+        )
+        # Non-executed citers and non-record README.md must be excluded.
+        RecordBuilder(root).plan(
+            id6="plnpnd",
+            title="Pending Plan",
+            when="2026-08-05",
+            set="setx",
+            order=2,
+            slug="pend",
+            status="approved",
+            disposition="pending",
+            body="Mentions RSCH-doc001 and RSCH-doc002.",
+        )
+        RecordBuilder(root).spec(
+            id6="spcdrf",
+            title="Draft Spec",
+            when="2026-08-05",
+            order=2,
+            slug="draft",
+            status="draft",
+            body="Mentions RSCH-doc001 and RSCH-doc002.",
+        )
+        RecordBuilder(root).backlog(
+            id6="bklopn",
+            title="Open Backlog",
+            when="2026-08-05",
+            status="open",
+            body="Mentions RSCH-doc001 and RSCH-doc002.",
+        )
+        (root / "README.md").write_text(
+            "# Readme\nSee RSCH-doc001 and RSCH-doc002.\n", encoding="utf-8"
+        )
+
+        # Verify metadata-v2 IPD row has disposition=None (the real production shape)
+        # while still matching executed_consumer_ids.
+        ctx = _meta.legacy_context(root)
+        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+            pln_rows = _meta.query(type="ipd", id6="pln001", project_context=ctx).rows
+        self.assertEqual(len(pln_rows), 1)
+        self.assertIsNone(pln_rows[0].disposition)
+
+        citer_map = I.cited_by_executed_map(root, rroot)
+        self.assertEqual(citer_map, {"doc001": ["bkl001", "pln001", "spc001"]})
+        self.assertNotIn("doc002", citer_map)
+        self.assertEqual(
+            I.cited_by_executed_map(root, rroot, candidate_ids=["doc001"]),
+            {"doc001": ["bkl001", "pln001", "spc001"]},
+        )
+        self.assertEqual(
+            I.cited_by_executed_map(root, rroot, candidate_ids=["doc002"]),
+            {},
+        )
+        self.assertEqual(
+            I.cited_by_executed_map(root, rroot, candidate_ids=[]),
+            {},
+        )
+
+        exec_ids = I.executed_consumer_ids(root)
+        self.assertEqual(exec_ids, {"pln001", "spc001", "bkl001"})
+        self.assertEqual(
+            I.executed_consumer_ids(
+                root, candidate_ids=["pln001", "plnpnd", "spcdrf", "bklopn"]
+            ),
+            {"pln001"},
+        )
+        self.assertEqual(I.executed_consumer_ids(root, candidate_ids=[]), set())
+
+    def test_legacy_pre_cutover_cited_by_executed_map_and_executed_consumer_ids(self):
+        root = self._new_root()
+        # Legacy pre-cutover layout without .aw/records/meta/ (schema-2 stamped like
+        # test_staleness_and_research_perf.test_legacy_pre_cutover_fallback_without_meta_dir).
+        _stamp_schema_v2(root)
+        rroot = root / ".agents" / "docs" / "research"
+        rroot.mkdir(parents=True, exist_ok=True)
+        (rroot / "20260801-alpha-00-doc001-a.notes.md").write_text(
+            "---\n"
+            "id: doc001\n"
+            "created: 20260801\n"
+            "set: alpha\n"
+            "order: 00\n"
+            "topic: [t1]\n"
+            "kind: notes\n"
+            "status: todo\n"
+            "outcome: none-yet\n"
+            "summary: s\n"
+            "consumed-by: []\n"
+            "---\n\nBody.\n",
+            encoding="utf-8",
+        )
+        # Executed plan with explicit Id
+        exec_plans = root / ".agents" / "plans" / "executed"
+        exec_plans.mkdir(parents=True, exist_ok=True)
+        (exec_plans / "20260805-setx-01-legp01-exec.ipd.md").write_text(
+            "# Plan\n- Id: legp01\n- Status: executed\n\nUses RSCH-doc001.\n",
+            encoding="utf-8",
+        )
+        # Executed plan WITHOUT an explicit Id (derived-only) must be skipped
+        (exec_plans / "20260805-setx-02-derived-only.md").write_text(
+            "# Legacy plan without id\n- Status: executed\n\nUses RSCH-doc001.\n",
+            encoding="utf-8",
+        )
+        # Pending plan must be excluded
+        pend_plans = root / ".agents" / "plans" / "pending"
+        pend_plans.mkdir(parents=True, exist_ok=True)
+        (pend_plans / "20260805-setx-03-legp02-pend.ipd.md").write_text(
+            "# Pending Plan\n- Id: legp02\n- Status: approved\n\nMentions RSCH-doc001 and RSCH-doc002.\n",
+            encoding="utf-8",
+        )
+        # Implemented spec and draft spec
+        specs_dir = root / ".agents" / "docs" / "specs"
+        specs_dir.mkdir(parents=True, exist_ok=True)
+        (specs_dir / "20260805-setx-01-legs01-impl.spec.md").write_text(
+            "---\nid: legs01\nstatus: implemented\n---\n# Spec\nAdopts RSCH-doc001.\n",
+            encoding="utf-8",
+        )
+        (specs_dir / "20260805-setx-02-legs02-draft.spec.md").write_text(
+            "---\nid: legs02\nstatus: draft\n---\n# Draft\nMentions RSCH-doc001 and RSCH-doc002.\n",
+            encoding="utf-8",
+        )
+        # Done backlog and open backlog
+        done_bkl = root / ".agents" / "backlog" / "done"
+        done_bkl.mkdir(parents=True, exist_ok=True)
+        (done_bkl / "20260805-setx-01-legb01-done.backlog.md").write_text(
+            "---\nid: legb01\nstatus: done\n---\n# Backlog\nUses RSCH-doc001.\n",
+            encoding="utf-8",
+        )
+        open_bkl = root / ".agents" / "backlog" / "open"
+        open_bkl.mkdir(parents=True, exist_ok=True)
+        (open_bkl / "20260805-setx-02-legb02-open.backlog.md").write_text(
+            "---\nid: legb02\nstatus: open\n---\n# Open\nMentions RSCH-doc001 and RSCH-doc002.\n",
+            encoding="utf-8",
+        )
+        # Non-record README.md
+        (root / "README.md").write_text(
+            "# Readme\nMentions RSCH-doc001 and RSCH-doc002.\n", encoding="utf-8"
+        )
+
+        self.assertFalse((root / ".aw" / "records" / "meta").is_dir())
+        citer_map = I.cited_by_executed_map(root, rroot)
+        self.assertEqual(citer_map, {"doc001": ["legb01", "legp01", "legs01"]})
+        self.assertEqual(
+            I.cited_by_executed_map(root, rroot, candidate_ids=["doc001"]),
+            {"doc001": ["legb01", "legp01", "legs01"]},
+        )
+        self.assertEqual(
+            I.cited_by_executed_map(root, rroot, candidate_ids=["doc002"]),
+            {},
+        )
+        self.assertEqual(
+            I.cited_by_executed_map(root, rroot, candidate_ids=[]),
+            {},
+        )
+
+        exec_ids = I.executed_consumer_ids(root)
+        self.assertEqual(exec_ids, {"legp01", "legs01", "legb01"})
+        self.assertEqual(
+            I.executed_consumer_ids(
+                root, candidate_ids=["legp01", "legp02", "legs02", "legb02"]
+            ),
+            {"legp01"},
+        )
+        self.assertEqual(I.executed_consumer_ids(root, candidate_ids=[]), set())
+
+
 if __name__ == "__main__":
     unittest.main()

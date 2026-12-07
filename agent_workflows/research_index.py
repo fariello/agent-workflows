@@ -847,6 +847,54 @@ def _backlog_is_done(path: Path, text: str) -> bool:
     return _am.read_text(text, record_type="backlog").status == "done"
 
 
+_EXEC_SCAN_ROOTS = (
+    ".agents/plans",
+    ".agents/docs",
+    ".agents/backlog",
+    ".aw/records/plans",
+    ".aw/records/specs",
+    ".aw/records/backlog",
+)
+
+
+def _non_derived_state_id6(st: Any) -> Optional[str]:
+    """Return ``st.id6`` when ``st`` carries a valid non-derived artifact ID, else ``None``."""
+    if st is None or getattr(st, "id_derived", False):
+        return None
+    id6 = getattr(st, "id6", None)
+    if id6 and _core.is_valid_artifact_id(str(id6)):
+        return str(id6)
+    return None
+
+
+def _legacy_record_states_by_path(
+    ctx: Any,
+    records_root: Path,
+    rec_types: Tuple[str, ...],
+) -> Dict[str, Dict[Path, Any]]:
+    """Index cached ``artifact_meta.query`` states by resolved path for legacy fixtures."""
+    scan_repo = _am._scan_repo_root(ctx, records_root)
+    records_root_res = records_root.resolve()
+    scan_repo_res = scan_repo.resolve() if scan_repo is not None else None
+    out: Dict[str, Dict[Path, Any]] = {t: {} for t in rec_types}
+    with _am.scan_once(), _am.ephemeral_if_uninitialized():
+        for rec_type in rec_types:
+            target_map = out[rec_type]
+            for st in _am.query(type=rec_type, project_context=ctx).rows:
+                if not st.path:
+                    continue
+                try:
+                    abs_p = Path(
+                        os.path.normpath(
+                            _am.source_path(st.path, records_root_res, scan_repo_res)
+                        )
+                    ).resolve()
+                except Exception:
+                    continue
+                target_map[abs_p] = st
+    return out
+
+
 def cited_by_executed_ids(
     repo_root: Path,
     research_root: Path,
@@ -905,14 +953,6 @@ def cited_by_executed_ids(
                 target_map[abs_p] = st
 
     cited: set = set()
-    _EXEC_SCAN_ROOTS = (
-        ".agents/plans",
-        ".agents/docs",
-        ".agents/backlog",
-        ".aw/records/plans",
-        ".aw/records/specs",
-        ".aw/records/backlog",
-    )
     cand_bytes_re: Optional[re.Pattern[bytes]] = None
     if remaining is not None:
         # Both citation forms in research_contract.iter_id6_citations (RSCH-<id6> and
@@ -1004,6 +1044,255 @@ def cited_by_executed_ids(
             for cid in R.iter_id6_citations(text):
                 cited.add(cid)
     return cited
+
+
+def cited_by_executed_map(
+    repo_root: Path,
+    research_root: Path,
+    *,
+    candidate_ids: Optional[Sequence[str] | set[str]] = None,
+) -> Dict[str, List[str]]:
+    """Return ``{research_id6: sorted(executed_citer_id6s)}`` for executed plan/spec/backlog citers.
+
+    On metadata-v2 repositories (``.aw/records/meta/`` present), delegates to
+    ``artifact_meta.query_research_citers`` with zero disk walks and zero Markdown reads.
+    On legacy pre-cutover fixtures without ``meta/``, scans ``_EXEC_SCAN_ROOTS`` (excluding
+    ``research_root``), checks executed predicates, extracts each executed citer's non-derived
+    ``id6``, and maps each cited research document to its sorted unique executed citer IDs.
+    """
+    remaining: Optional[set[str]] = None
+    if candidate_ids is not None:
+        remaining = (
+            {candidate_ids}
+            if isinstance(candidate_ids, str) and candidate_ids
+            else (
+                {c for c in candidate_ids if c}
+                if not isinstance(candidate_ids, str)
+                else set()
+            )
+        )
+        if not remaining:
+            return {}
+
+    ctx = _am.legacy_context(repo_root)
+    records_root = Path(ctx.logical_roots["records"])
+    if (records_root / "meta").is_dir():
+        with _am.scan_once(), _am.ephemeral_if_uninitialized():
+            return _am.query_research_citers(
+                candidate_ids=remaining, project_context=ctx
+            )
+
+    states_by_type = _legacy_record_states_by_path(
+        ctx, records_root, ("ipd", "spec", "backlog")
+    )
+    by_target: Dict[str, Set[str]] = {}
+    cand_bytes_re: Optional[re.Pattern[bytes]] = None
+    if remaining is not None:
+        cand_bytes_re = re.compile(
+            b"-(?:"
+            + b"|".join(re.escape(c.encode("ascii")) for c in sorted(remaining))
+            + b")"
+        )
+
+    for f in _core.iter_scan_files(repo_root, scan_roots=_EXEC_SCAN_ROOTS):
+        if _under(f, research_root):
+            continue
+        parts = f.parts
+        is_plan = "plans" in parts and f.name.endswith(".md")
+        is_spec = "specs" in parts and f.name.endswith(".md")
+        is_backlog = "backlog" in parts and f.name.endswith(".md")
+        if not (is_plan or is_spec or is_backlog):
+            continue
+        if is_plan and not _plan_is_executed(f, repo_root):
+            continue
+        rec_type = "ipd" if is_plan else ("spec" if is_spec else "backlog")
+        st = states_by_type[rec_type].get(f.resolve())
+        executed = False
+        text: Optional[str] = None
+        if is_plan:
+            executed = True
+        elif is_spec:
+            if st is not None:
+                executed = st.status == "implemented"
+            else:
+                try:
+                    text = f.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError):
+                    continue
+                executed = _spec_is_implemented(text)
+        elif is_backlog:
+            if f.parent.name == "done":
+                executed = True
+            elif st is not None:
+                executed = st.status == "done"
+            else:
+                try:
+                    text = f.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError):
+                    continue
+                executed = _backlog_is_done(f, text)
+        if not executed:
+            continue
+
+        if remaining is not None and text is None and cand_bytes_re is not None:
+            try:
+                raw_bytes = f.read_bytes()
+            except OSError:
+                continue
+            if (
+                b"RSCH-" not in raw_bytes and b".md" not in raw_bytes
+            ) or not cand_bytes_re.search(raw_bytes):
+                continue
+            try:
+                text = raw_bytes.decode("utf-8")
+            except UnicodeDecodeError:
+                continue
+        if text is None:
+            try:
+                text = f.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+
+        if st is not None:
+            citer_id6 = _non_derived_state_id6(st)
+        else:
+            citer_id6 = _non_derived_state_id6(
+                _am.read_text(text, record_type=rec_type)
+            )
+        if not citer_id6:
+            continue
+
+        if remaining is not None and not any(cid in text for cid in remaining):
+            continue
+        for cid in R.iter_id6_citations(text):
+            if remaining is None or cid in remaining:
+                by_target.setdefault(cid, set()).add(citer_id6)
+
+    return {tid: sorted(citers) for tid, citers in sorted(by_target.items())}
+
+
+def executed_consumer_ids(
+    repo_root: Path,
+    *,
+    candidate_ids: Optional[Sequence[str] | set[str]] = None,
+) -> set[str]:
+    """Return non-derived ``id6``s of executed ``ipd``, ``spec``, and ``backlog`` artifacts.
+
+    Optionally restricts lookup to ``candidate_ids`` (returning ``set()`` immediately when
+    ``candidate_ids`` is supplied and empty). On metadata-v2 repositories, queries
+    ``artifact_meta.query`` and checks state-and-path executed predicates (covering metadata-v2
+    IPDs whose ``disposition`` is ``None``). On legacy pre-cutover fixtures without ``meta/``,
+    scans ``_EXEC_SCAN_ROOTS`` using the same executed predicates and non-derived ``id6`` rules.
+    """
+    wanted: Optional[set[str]] = None
+    if candidate_ids is not None:
+        wanted = (
+            {candidate_ids}
+            if isinstance(candidate_ids, str) and candidate_ids
+            else (
+                {c for c in candidate_ids if c}
+                if not isinstance(candidate_ids, str)
+                else set()
+            )
+        )
+        if not wanted:
+            return set()
+
+    ctx = _am.legacy_context(repo_root)
+    records_root = Path(ctx.logical_roots["records"])
+    if (records_root / "meta").is_dir():
+        out: set[str] = set()
+        with _am.scan_once(), _am.ephemeral_if_uninitialized():
+            query_kwargs: Dict[str, Any] = {
+                "types": ("ipd", "spec", "backlog"),
+                "project_context": ctx,
+            }
+            if wanted is not None:
+                query_kwargs["id6s"] = tuple(sorted(wanted))
+            res = _am.query(**query_kwargs)
+            for st in res.rows:
+                if st.id_derived or not st.id6:
+                    continue
+                p = st.path or ""
+                if st.type == "ipd":
+                    is_exec = (
+                        st.disposition == "executed"
+                        or st.status == "executed"
+                        or p.startswith("plans/executed/")
+                        or "/plans/executed/" in p
+                    )
+                elif st.type == "spec":
+                    is_exec = st.status == "implemented"
+                elif st.type == "backlog":
+                    is_exec = (
+                        st.status == "done"
+                        or p.startswith("backlog/done/")
+                        or "/backlog/done/" in p
+                    )
+                else:
+                    is_exec = False
+                if is_exec:
+                    out.add(st.id6)
+        return out
+
+    research_root = R.resolve_research_root(repo_root)
+    states_by_type = _legacy_record_states_by_path(
+        ctx, records_root, ("ipd", "spec", "backlog")
+    )
+    out = set()
+    for f in _core.iter_scan_files(repo_root, scan_roots=_EXEC_SCAN_ROOTS):
+        if _under(f, research_root):
+            continue
+        parts = f.parts
+        is_plan = "plans" in parts and f.name.endswith(".md")
+        is_spec = "specs" in parts and f.name.endswith(".md")
+        is_backlog = "backlog" in parts and f.name.endswith(".md")
+        if not (is_plan or is_spec or is_backlog):
+            continue
+        if is_plan and not _plan_is_executed(f, repo_root):
+            continue
+        rec_type = "ipd" if is_plan else ("spec" if is_spec else "backlog")
+        st = states_by_type[rec_type].get(f.resolve())
+        executed = False
+        text: Optional[str] = None
+        if is_plan:
+            executed = True
+        elif is_spec:
+            if st is not None:
+                executed = st.status == "implemented"
+            else:
+                try:
+                    text = f.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError):
+                    continue
+                executed = _spec_is_implemented(text)
+        elif is_backlog:
+            if f.parent.name == "done":
+                executed = True
+            elif st is not None:
+                executed = st.status == "done"
+            else:
+                try:
+                    text = f.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError):
+                    continue
+                executed = _backlog_is_done(f, text)
+        if not executed:
+            continue
+        if st is not None:
+            citer_id6 = _non_derived_state_id6(st)
+        else:
+            if text is None:
+                try:
+                    text = f.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError):
+                    continue
+            citer_id6 = _non_derived_state_id6(
+                _am.read_text(text, record_type=rec_type)
+            )
+        if citer_id6 and (wanted is None or citer_id6 in wanted):
+            out.add(citer_id6)
+    return out
 
 
 # --------------------------------------------------------------------------------------

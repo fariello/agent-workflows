@@ -5081,7 +5081,11 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_research_promote.add_argument(
         "--suggest",
         action="store_true",
-        help="Classify the stale hot cohort (cited/run -> reference; uncited dead-end -> archive) and preview the moves; requires --apply to write.",
+        help=(
+            "Classify hot research documents (executed-cited or executed-consumed -> reference "
+            "with outcome and consumed-by back-fill; uncited dead ends in run sets, aged sets, "
+            "or rejected -> archive) and preview the moves; requires --apply to write."
+        ),
     )
     p_research_promote.add_argument(
         "--dir", default=None, help="Repo root (default: current directory)."

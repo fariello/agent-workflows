@@ -29,6 +29,7 @@ from typing import Dict, List, NamedTuple, Optional, Tuple
 from agent_workflows import artifact_core as _core
 from agent_workflows import artifact_meta
 from agent_workflows import artifact_rename as _rename
+from agent_workflows import attention_contract
 from agent_workflows import research_contract as R
 from agent_workflows import research_index as RI
 from agent_workflows import research_refs as RF
@@ -41,6 +42,8 @@ class Move(NamedTuple):
     old_path: Path
     new_path: Path
     new_status: str
+    new_outcome: Optional[str] = None
+    new_consumed_by: Optional[Tuple[str, ...]] = None
 
 
 def _shard_subpath(status: str, created: str) -> Optional[str]:
@@ -362,6 +365,32 @@ def apply_moves(repo_root: Path, research_root: Path, moves: List[Move]) -> List
                 raise RuntimeError(
                     f"destination companion directory already exists: {comp_dst}"
                 )
+        if m.new_outcome is not None and m.new_outcome not in R.OUTCOMES:
+            raise RuntimeError(
+                f"invalid outcome '{m.new_outcome}' for {m.id6}: "
+                f"must be one of {sorted(R.OUTCOMES)}"
+            )
+        if m.new_consumed_by is not None:
+            for c in m.new_consumed_by:
+                if not isinstance(c, str) or not c.strip():
+                    raise RuntimeError(
+                        f"invalid consumed-by entry for {m.id6}: "
+                        "entries must be non-blank strings"
+                    )
+                c_err = attention_contract.refuse_unsafe_descriptive(
+                    "aw research promote", f"--consumed-by token '{c}'", c
+                )
+                if c_err:
+                    raise RuntimeError(c_err)
+        if (
+            m.new_outcome == "adopted"
+            and m.new_consumed_by is not None
+            and len(m.new_consumed_by) == 0
+        ):
+            raise RuntimeError(
+                f"invalid triage move for {m.id6}: "
+                "outcome 'adopted' requires a non-empty consumed-by"
+            )
 
     renames: Dict[str, str] = {}
     touched: List[str] = []
@@ -394,9 +423,17 @@ def apply_moves(repo_root: Path, research_root: Path, moves: List[Move]) -> List
         # in-file mirror, then moves the file as a tracked rename.
         meta_id6 = artifact_meta.file_id6(m.old_path, m.id6 or None)
         event["path"] = artifact_meta.stored_path(m.new_path, meta_records, repo_root)
+        events: List[Dict[str, object]] = [event]
+        set_fields: Dict[str, object] = {}
+        if m.new_outcome is not None:
+            set_fields["outcome"] = m.new_outcome
+        if m.new_consumed_by is not None:
+            set_fields["consumed_by"] = list(m.new_consumed_by)
+        if set_fields:
+            events.append({"op": "set", "fields": set_fields})
         res = artifact_meta.append(
             meta_id6,
-            [event],
+            events,
             project_context=meta_ctx,
             actor={"tool": "aw research"},
         )
@@ -861,46 +898,117 @@ def _offer_archive_commit(
     )
 
 
-def suggest_triage(repo_root: Path, research_root: Path) -> List[Move]:
-    """Classify every STALE hot doc into a promotion, reproducing the 2026-08-24 manual pass.
+def _format_consumed_by(values: Optional[Tuple[str, ...]]) -> str:
+    """Format a consumed-by tuple as ``[a, b]`` (or ``[]``), matching ``research_cmd._render_list``."""
+    items = list(values or ())
+    return "[" + ", ".join(items) + "]" if items else "[]"
 
-    A hot (todo/active) doc is STALE when its SET is a RUN prompt-set (structural, E-01) OR it
-    is cited by an EXECUTED artifact (E-02's ``cited_by_executed_ids``). For each stale doc:
-    cited-or-run -> ``reference`` (finished research worth keeping hot-adjacent); an uncited
-    dead-end -> ``archive``. Returns the planned Moves in deterministic (id6) order; writes nothing.
+
+def suggest_triage(
+    repo_root: Path,
+    research_root: Path,
+    *,
+    older_than_days: float = 14.0,
+    today: Optional[date] = None,
+) -> List[Move]:
+    """Classify hot research docs into triage moves with outcome and consumed-by back-fill.
+
+    A hot (todo/active/legacy intake) doc is proposed for ``reference`` when cited by an
+    executed artifact (``cited_by_executed_map``) or when its existing ``consumed-by`` names
+    an executed consumer (``executed_consumer_ids``), merging executed citers into
+    ``consumed-by`` and preserving non-``none-yet`` outcomes (defaulting to ``adopted``).
+    An uncited hot doc (no executed citers, no citation anywhere in the repo, and empty
+    ``consumed-by``) is proposed for ``archive`` with ``outcome="rejected"`` (preserving
+    ``rejected`` or ``informational``) and ``consumed-by=()`` when it belongs to a run
+    prompt set, belongs to an aged cohesive set (all members at least ``older_than_days``
+    old), or already carries ``outcome="rejected"``. Recent untriaged docs and docs cited
+    only by non-executed artifacts are left untouched. Returns planned ``Move`` objects in
+    deterministic ``id6`` order; writes nothing.
     """
 
-    entries, _drift = RI._scan_docs(research_root)
+    entries, _drift = RI._scan_docs(research_root, repo_root=repo_root)
     # rstodo 28fuq-tuh32: normalize the raw status so a legacy `intake` doc is treated as hot `todo`.
     hot = [e for e in entries if R.normalize_status(e.status).value in R.HOT_STATUSES]
     if not hot:
         return []
     run_sets = RI.run_prompt_set_ids(entries)
-    cited_exec = RI.cited_by_executed_ids(repo_root, research_root)
+    cited_exec_map = RI.cited_by_executed_map(
+        repo_root, research_root, candidate_ids={e.id6 for e in hot}
+    )
     all_cited = _collect_all_citations(repo_root, research_root)
+    existing_consumers = {c for e in hot for c in e.consumed_by}
+    exec_consumers = (
+        RI.executed_consumer_ids(repo_root, candidate_ids=existing_consumers)
+        if existing_consumers
+        else set()
+    )
+
+    # Set-cohesion aging rule matching sweep_candidates: a set is aged only when its newest
+    # member is at least older_than_days old.
+    sets: Dict[str, List[RI.DocEntry]] = {}
+    for entry in entries:
+        set_key = f"set:{entry.set_id}" if entry.set_id else f"doc:{entry.id6}"
+        sets.setdefault(set_key, []).append(entry)
+    aged_set_keys: set[str] = set()
+    for set_key, members in sets.items():
+        member_ages: List[float] = []
+        for member in members:
+            try:
+                member_ages.append(_age_days(member.created or member.date, today))
+            except Exception:
+                member_ages.append(0.0)
+        if member_ages and min(member_ages) >= older_than_days:
+            aged_set_keys.add(set_key)
 
     moves: List[Move] = []
     for e in sorted(hot, key=lambda e: e.id6):
-        in_run_set = e.set_id in run_sets
-        cited = (e.id6 in cited_exec) or (e.id6 in all_cited)
-        if not (in_run_set or cited):
-            # Not stale (genuinely untriaged/unrun): leave it alone.
-            continue
-        # Cited or part of a run set -> reference; a run-set-but-uncited dead-end -> archive.
-        new_status = "reference" if cited else "archive"
-        mv, err = plan_transition(research_root, e.id6, new_status)
+        exec_citers = cited_exec_map.get(e.id6, [])
+        has_exec_consumer = any(c in exec_consumers for c in e.consumed_by)
+        if exec_citers or has_exec_consumer:
+            new_status = "reference"
+            new_consumed_by: Tuple[str, ...] = tuple(
+                dict.fromkeys([*e.consumed_by, *exec_citers])
+            )
+            new_outcome = (
+                e.outcome
+                if e.outcome in ("adopted", "informational", "rejected")
+                else "adopted"
+            )
+        else:
+            set_key = f"set:{e.set_id}" if e.set_id else f"doc:{e.id6}"
+            uncited = not exec_citers and e.id6 not in all_cited and not e.consumed_by
+            if uncited and (
+                e.set_id in run_sets
+                or set_key in aged_set_keys
+                or e.outcome == "rejected"
+            ):
+                new_status = "archive"
+                new_outcome = (
+                    e.outcome
+                    if e.outcome in ("rejected", "informational")
+                    else "rejected"
+                )
+                new_consumed_by = ()
+            else:
+                continue
+        mv, err = plan_transition_for_path(
+            research_root, research_root / e.path, new_status
+        )
         if err or mv is None:
             continue
-        moves.append(mv)
+        moves.append(
+            mv._replace(new_outcome=new_outcome, new_consumed_by=new_consumed_by)
+        )
     return moves
 
 
 def run_promote(args: argparse.Namespace) -> int:
     """`aw research promote [<id6>] --to <status>` | `--suggest`.
 
-    With ``--suggest`` (no id6 needed), CLASSIFIES the stale hot cohort (cited/run -> reference;
-    uncited dead-end -> archive) and previews the moves, applying only under ``--apply`` (H2:
-    distrust blind writes). Otherwise a single deliberate ``<id6>`` transition as before.
+    With ``--suggest`` (no id6 needed), CLASSIFIES the stale hot cohort (executed-cited or
+    executed-consumed -> reference with outcome/consumed-by back-fill; uncited dead-end ->
+    archive) and previews the moves, applying only under ``--apply`` (H2: distrust blind
+    writes). Otherwise a single deliberate ``<id6>`` transition as before.
     """
     from agent_workflows.renderers import get_renderer
     from agent_workflows.result_types import CommandResult, NextAction, select_output
@@ -932,6 +1040,8 @@ def run_promote(args: argparse.Namespace) -> int:
                     entry = {
                         "id6": m.id6,
                         "status": m.new_status,
+                        "outcome": m.new_outcome,
+                        "consumed_by": list(m.new_consumed_by or ()),
                         "source": m.old_path.relative_to(research_root).as_posix(),
                         "destination": m.new_path.relative_to(research_root).as_posix(),
                     }
@@ -961,8 +1071,11 @@ def run_promote(args: argparse.Namespace) -> int:
                 )
                 return get_renderer(ctx).emit(res, ctx)
             for m in moves:
+                consumed_display = _format_consumed_by(m.new_consumed_by)
                 print(
-                    f"--- would set {m.id6} status={m.new_status} and move to {m.new_path.relative_to(research_root).as_posix()} ---"
+                    f"--- would set {m.id6} status={m.new_status} "
+                    f"outcome={m.new_outcome} consumed-by={consumed_display} "
+                    f"and move to {m.new_path.relative_to(research_root).as_posix()} ---"
                 )
                 comp = R.companion_dir_for(m.old_path)
                 if comp.is_dir():
@@ -988,17 +1101,32 @@ def run_promote(args: argparse.Namespace) -> int:
             print(f"error: {e}")
             return 2
         if is_agent_or_json:
+            applied_moves = [
+                {
+                    "id6": m.id6,
+                    "status": m.new_status,
+                    "outcome": m.new_outcome,
+                    "consumed_by": list(m.new_consumed_by or ()),
+                    "source": m.old_path.relative_to(research_root).as_posix(),
+                    "destination": m.new_path.relative_to(research_root).as_posix(),
+                }
+                for m in moves
+            ]
             res = CommandResult(
                 status="ok",
                 summary=f"triaged {len(moves)} doc(s)",
                 command="research promote",
                 applied=True,
                 complete=True,
+                data={"moves": applied_moves},
             )
             return get_renderer(ctx).emit(res, ctx)
         for m in moves:
+            consumed_display = _format_consumed_by(m.new_consumed_by)
             print(
-                f"{m.new_status}: {m.id6} -> {m.new_path.relative_to(research_root).as_posix()}"
+                f"{m.new_status}: {m.id6} outcome={m.new_outcome} "
+                f"consumed-by={consumed_display} -> "
+                f"{m.new_path.relative_to(research_root).as_posix()}"
             )
         return 0
 
