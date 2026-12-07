@@ -8,14 +8,18 @@ that writes never touch git.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import io
+import json
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import artifact_meta, specs
+from agent_workflows import artifact_meta, cli, selectors, specs
+from agent_workflows.agent_schema import validate_agent_record
 from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
 FIX = Path(__file__).parent / "fixtures" / "attnview"
@@ -704,6 +708,379 @@ class NoteTests(unittest.TestCase):
                 if ev.get("op") == "note" and ev.get("message") == "daily note"
             ]
             self.assertEqual(len(notes), 2)
+
+
+@contextlib.contextmanager
+def _chdir(target: Path):
+    prev = Path.cwd()
+    os.chdir(target)
+    try:
+        yield
+    finally:
+        os.chdir(prev)
+
+
+class CheckSelectorResolutionTests(unittest.TestCase):
+    """Behavioral tests for `aw specs check` / `aw spec check` id6 selector resolution."""
+
+    def _run_cli(self, argv: list[str]) -> tuple[int, str, str]:
+        out = io.StringIO()
+        err = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = cli.main(argv)
+        return rc, out.getvalue(), err.getvalue()
+
+    def _run_check(self, **kw) -> tuple[int, str, str]:
+        defaults = {
+            "dir": None,
+            "path": None,
+            "agent": False,
+            "json": False,
+            "no_color": True,
+        }
+        defaults.update(kw)
+        out = io.StringIO()
+        err = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = specs.run_check(_args(**defaults))
+        return rc, out.getvalue(), err.getvalue()
+
+    def _seed_spec(
+        self,
+        repo: Path,
+        *,
+        id6: str,
+        slug: str,
+        status: str = "draft",
+        raw_fields: dict[str, str] | None = None,
+    ) -> Path:
+        p = RecordBuilder(repo).spec(
+            id6=id6,
+            title=f"Spec {slug}",
+            slug=slug,
+            when="2026-08-08",
+            status=status,
+            raw_fields=raw_fields,
+            body="## Body\n\ntext",
+            history=["- 2026-08-08 draft (fixture): created."],
+        )
+        assert isinstance(p, Path)
+        return p
+
+    def test_valid_spec_resolved_by_id10_compact_and_legacy_id6(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            self._seed_spec(
+                repo, id6="62zek-fof27", slug="canonical", status="approved"
+            )
+            self._seed_spec(repo, id6="sp1020", slug="legacy-id", status="draft")
+            subdir = repo / "src" / "nested"
+            subdir.mkdir(parents=True)
+
+            for selector in ("62zek-fof27", "62ZEKFOF27", "sp1020"):
+                rc, out, err = self._run_check(dir=str(repo), path=selector)
+                self.assertEqual(rc, 0, f"{selector} human failed: {out!r} {err!r}")
+                self.assertIn("all specs conform. 1 specs checked.", out)
+                self.assertEqual(err, "")
+
+                rc_a, out_a, err_a = self._run_check(
+                    dir=str(repo), path=selector, agent=True
+                )
+                self.assertEqual(rc_a, 0, f"{selector} --agent failed: {out_a!r}")
+                rec = json.loads(out_a.strip())
+                self.assertEqual(validate_agent_record(rec), [])
+                self.assertEqual(rec["outcome"], "clean")
+                self.assertEqual(rec["checked"], 1)
+                self.assertEqual(rec["findings"], 0)
+                self.assertEqual(err_a, "")
+
+                rc_j, out_j, err_j = self._run_check(
+                    dir=str(repo), path=selector, json=True
+                )
+                self.assertEqual(rc_j, 0, f"{selector} --json failed: {out_j!r}")
+                payload = json.loads(out_j)
+                self.assertEqual(payload["status"], "clean")
+                self.assertEqual(payload["data"]["checked"], 1)
+                self.assertEqual(payload["data"]["violations"], 0)
+                self.assertEqual(err_j, "")
+
+            # Alias `aw spec check <id6>` and invocation from a nested subdirectory
+            with _chdir(subdir):
+                rc_alias, out_alias, err_alias = self._run_cli(
+                    ["spec", "check", "62zek-fof27", "--no-color"]
+                )
+                self.assertEqual(
+                    rc_alias, 0, f"alias failed: {out_alias!r} {err_alias!r}"
+                )
+                self.assertIn("all specs conform. 1 specs checked.", out_alias)
+
+                rc_sub, out_sub, err_sub = self._run_cli(
+                    ["specs", "check", "62ZEKFOF27", "--agent"]
+                )
+                self.assertEqual(rc_sub, 0, f"subdir failed: {out_sub!r} {err_sub!r}")
+                sub_rec = json.loads(out_sub.strip())
+                self.assertEqual(validate_agent_record(sub_rec), [])
+                self.assertEqual(sub_rec["outcome"], "clean")
+                self.assertEqual(sub_rec["checked"], 1)
+                self.assertEqual(sub_rec["findings"], 0)
+
+    def test_nonconforming_spec_resolved_by_id6_reports_contract_finding(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            self._seed_spec(
+                repo,
+                id6="50wuq-buw14",
+                slug="broken-status",
+                status="draft",
+                raw_fields={"Status": "frobnicated"},
+            )
+            rc, out, err = self._run_check(dir=str(repo), path="50wuq-buw14")
+            self.assertEqual(rc, 1)
+            self.assertIn("attention.unknown-status", out)
+            self.assertIn(".aw/records/specs/", out)
+            self.assertNotIn("attention.unreadable", out)
+            self.assertNotIn(str(repo), out)
+            self.assertEqual(err, "")
+
+            rc_a, out_a, _ = self._run_check(
+                dir=str(repo), path="50wuq-buw14", agent=True
+            )
+            self.assertEqual(rc_a, 1)
+            rec = json.loads(out_a.strip())
+            self.assertEqual(validate_agent_record(rec), [])
+            self.assertEqual(rec["outcome"], "findings")
+            self.assertEqual(rec["checked"], 1)
+            rules = [diag["rule"] for diag in rec["diagnostics"]]
+            self.assertIn("attention.unknown-status", rules)
+            self.assertNotIn("attention.unreadable", rules)
+            for diag in rec["diagnostics"]:
+                self.assertTrue(diag["location"].startswith(".aw/records/specs/"))
+                self.assertNotIn(str(repo), diag["location"])
+
+    def test_unmatched_and_foreign_type_ids_refuse_at_exit_2(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            self._seed_spec(repo, id6="62zek-fof27", slug="present", status="draft")
+            RecordBuilder(repo).backlog(
+                id6="46jag-zon90",
+                slug="foreign-backlog",
+                status="open",
+                set="specaudit",
+                priority="low",
+                work_kind="bug",
+                summary="backlog item is not a spec",
+                when="2026-10-25",
+                history=["- 2026-10-25 created (fixture): seeded."],
+            )
+
+            for raw_id, norm_id in (
+                ("99baz-qix99", "99baz-qix99"),
+                ("46jag-zon90", "46jag-zon90"),
+                ("46JAGZON90", "46jag-zon90"),
+            ):
+                rc, out, err = self._run_check(dir=str(repo), path=raw_id)
+                self.assertEqual(rc, 2, f"{raw_id} expected exit 2, got {rc}")
+                self.assertEqual(out, "")
+                self.assertIn(f"no spec matched id6 '{norm_id}'", err)
+                self.assertNotIn("attention.unreadable", err)
+
+                rc_a, out_a, err_a = self._run_check(
+                    dir=str(repo), path=raw_id, agent=True
+                )
+                self.assertEqual(rc_a, 2)
+                self.assertEqual(err_a, "")
+                rec = json.loads(out_a.strip())
+                self.assertEqual(validate_agent_record(rec), [])
+                self.assertEqual(rec["kind"], "error")
+                self.assertEqual(rec["outcome"], "cannot-run")
+                self.assertIs(rec["verified"], False)
+                self.assertIs(rec["complete"], False)
+                self.assertEqual(
+                    rec["diagnostics"],
+                    [{"location": norm_id, "rule": "specs.id-not-found"}],
+                )
+                self.assertNotIn("attention.unreadable", out_a)
+
+                rc_j, out_j, err_j = self._run_check(
+                    dir=str(repo), path=raw_id, json=True
+                )
+                self.assertEqual(rc_j, 2)
+                self.assertEqual(err_j, "")
+                payload = json.loads(out_j)
+                self.assertEqual(payload["status"], "cannot-run")
+                self.assertIs(payload["verified"], False)
+                self.assertIs(payload["complete"], False)
+                self.assertIn(f"no spec matched id6 '{norm_id}'", payload["summary"])
+                self.assertNotIn("attention.unreadable", out_j)
+
+    def test_colliding_spec_id_refuses_at_exit_2_without_leaking_root(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d).resolve()
+            self._seed_spec(repo, id6="52zoy-zeg35", slug="first", status="draft")
+            dup = (
+                repo
+                / ".aw"
+                / "records"
+                / "specs"
+                / "approved"
+                / "20260808-dup-01-52zoy-zeg35-second.spec.md"
+            )
+            dup.parent.mkdir(parents=True, exist_ok=True)
+            dup.write_text(
+                "---\nid: 52zoy-zeg35\nstatus: approved\n---\n# Spec: Duplicate\n",
+                encoding="utf-8",
+            )
+            root_str = str(repo)
+
+            rc, out, err = self._run_check(dir=str(repo), path="52zoy-zeg35")
+            self.assertEqual(rc, 2)
+            self.assertEqual(out, "")
+            self.assertIn("collision", err)
+            self.assertIn(".aw/records/specs/", err)
+            self.assertNotIn(root_str, err)
+
+            rc_a, out_a, err_a = self._run_check(
+                dir=str(repo), path="52zoy-zeg35", agent=True
+            )
+            self.assertEqual(rc_a, 2)
+            self.assertEqual(err_a, "")
+            rec = json.loads(out_a.strip())
+            self.assertEqual(validate_agent_record(rec), [])
+            self.assertEqual(rec["kind"], "error")
+            self.assertEqual(rec["outcome"], "cannot-run")
+            self.assertIs(rec["verified"], False)
+            self.assertIs(rec["complete"], False)
+            self.assertEqual(len(rec["diagnostics"]), 2)
+            for diag in rec["diagnostics"]:
+                self.assertEqual(diag["rule"], "specs.id-collision")
+                self.assertTrue(diag["location"].startswith(".aw/records/specs/"))
+                self.assertNotIn(root_str, diag["location"])
+            self.assertNotIn(root_str, out_a)
+
+            rc_j, out_j, err_j = self._run_check(
+                dir=str(repo), path="52zoy-zeg35", json=True
+            )
+            self.assertEqual(rc_j, 2)
+            self.assertEqual(err_j, "")
+            payload = json.loads(out_j)
+            self.assertEqual(payload["status"], "cannot-run")
+            self.assertIs(payload["verified"], False)
+            self.assertIs(payload["complete"], False)
+            self.assertIn("collision", payload["summary"])
+            self.assertIn(".aw/records/specs/", payload["summary"])
+            self.assertNotIn(root_str, payload["summary"])
+            self.assertNotIn(root_str, out_j)
+
+    def test_nonsurveyable_root_refuses_id_lookup_but_keeps_single_file_carve_out(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d).resolve()
+            repo = base / "proj"
+            repo.mkdir()
+            spec_path = self._seed_spec(
+                repo, id6="76hik-sih74", slug="carveout", status="approved"
+            )
+            subdir = repo / "sub"
+            subdir.mkdir()
+            no_proj = base / "outside"
+            no_proj.mkdir()
+
+            # Explicit --dir <subdir> on an ID refuses at exit 2 across human, --agent, --json
+            for mode_kw in ({}, {"agent": True}, {"json": True}):
+                rc, out, err = self._run_check(
+                    dir=str(subdir), path="76hik-sih74", **mode_kw
+                )
+                self.assertEqual(rc, 2, f"subdir {mode_kw}: {out!r} {err!r}")
+                if mode_kw.get("agent"):
+                    rec = json.loads(out.strip())
+                    self.assertEqual(validate_agent_record(rec), [])
+                    self.assertEqual(rec["outcome"], "cannot-run")
+                    self.assertIs(rec["verified"], False)
+                    self.assertIs(rec["complete"], False)
+                elif mode_kw.get("json"):
+                    payload = json.loads(out)
+                    self.assertEqual(payload["status"], "cannot-run")
+                    self.assertIs(payload["verified"], False)
+                    self.assertIs(payload["complete"], False)
+
+            # Directory with no project markers refuses ID lookup at exit 2
+            with _chdir(no_proj):
+                rc_np, out_np, _ = self._run_check(path="76hik-sih74", json=True)
+                self.assertEqual(rc_np, 2)
+                payload_np = json.loads(out_np)
+                self.assertEqual(payload_np["status"], "cannot-run")
+                self.assertIs(payload_np["verified"], False)
+                self.assertIs(payload_np["complete"], False)
+
+            # Single-file carve-out: explicit existing spec path with --dir <subdir> still exits 0
+            rc_file, out_file, err_file = self._run_check(
+                dir=str(subdir), path=str(spec_path)
+            )
+            self.assertEqual(rc_file, 0, f"carve-out failed: {out_file!r} {err_file!r}")
+            self.assertIn("all specs conform. 1 specs checked.", out_file)
+
+    def test_legacy_agents_docs_specs_parity_and_empty_repo_fail_closed(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            legacy_repo = base / "legacy_repo"
+            spec_dir = legacy_repo / ".agents" / "docs" / "specs"
+            spec_dir.mkdir(parents=True)
+            (spec_dir / "20260808-legacy-01-ab12cd-sample.spec.md").write_text(
+                "# Spec: Legacy\n\n"
+                "- Id: ab12cd\n"
+                "- Status: draft\n\n"
+                "## Workflow history\n\n"
+                "- 2026-08-08 draft (tester): created.\n",
+                encoding="utf-8",
+            )
+            empty_repo = base / "empty_repo"
+            empty_repo.mkdir()
+
+            self.assertEqual(selectors.record_dirs(empty_repo, "specs"), [])
+            self.assertEqual(
+                [
+                    p.relative_to(legacy_repo).as_posix()
+                    for p in selectors.record_dirs(legacy_repo, "specs")
+                ],
+                [".agents/docs/specs"],
+            )
+
+            rc, out, err = self._run_check(dir=str(legacy_repo), path="ab12cd")
+            self.assertEqual(rc, 0, f"legacy check failed: {out!r} {err!r}")
+            self.assertIn("all specs conform. 1 specs checked.", out)
+            self.assertEqual(err, "")
+
+    def test_direct_path_precedence_and_unreadable_or_missing_fallback(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            repo = base / "repo"
+            repo.mkdir()
+            self._seed_spec(repo, id6="sp1020", slug="valid", status="approved")
+
+            # Existing file with invalid UTF-8 bytes -> exit 1 attention.unreadable
+            bad_utf8 = base / "bad-utf8.spec.md"
+            bad_utf8.write_bytes(b"\xff\xfe\xfd")
+            rc_u, out_u, _ = self._run_check(dir=str(repo), path=str(bad_utf8))
+            self.assertEqual(rc_u, 1)
+            self.assertIn("attention.unreadable", out_u)
+
+            # Non-existent non-ID explicit path -> exit 1 attention.unreadable
+            rc_m, out_m, _ = self._run_check(dir=str(repo), path="missing.spec.md")
+            self.assertEqual(rc_m, 1)
+            self.assertIn("attention.unreadable", out_m)
+
+            # Existing CWD file whose name matches a 6-character ID takes precedence over id6 lookup
+            cwd_dir = base / "cwd_shadow"
+            cwd_dir.mkdir()
+            shadow = cwd_dir / "sp1020"
+            shadow.write_text(
+                "# Not a valid spec\n\n- Status: frobnicated\n", encoding="utf-8"
+            )
+            with _chdir(cwd_dir):
+                rc_s, out_s, err_s = self._run_check(dir=str(repo), path="sp1020")
+                self.assertEqual(
+                    rc_s, 1, f"expected shadow file check, got {out_s!r} {err_s!r}"
+                )
+                self.assertIn("attention.unknown-status", out_s)
 
 
 if __name__ == "__main__":

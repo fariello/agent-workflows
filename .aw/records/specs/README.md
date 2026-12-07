@@ -99,7 +99,7 @@ log, update the mirror, and relocate the file):
   bump, and may not set `implemented` without a resolvable `--evidence <path>` citation.
 - `aw specs note <path> --message <text>`: append a `note` event to the spec's metadata log without
   changing status.
-- `aw specs check [path]`: validate spec rules fail-closed.
+- `aw specs check [path|id6]`: validate one spec by file path or id6 selector, or validate all specs fail-closed.
 - `aw check meta` / `aw meta repair <id6>`: detect and repair log-to-mirror drift.
 
 `aw attention` surfaces every spec's attention class across the repo. See `aw specs --help`,

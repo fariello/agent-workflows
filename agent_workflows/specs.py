@@ -971,18 +971,175 @@ def _check_spec_v2_open_questions(
     return out
 
 
-def run_check(args) -> int:
+def _emit_check_cannot_run(
+    args: Any,
+    summary: str,
+    *,
+    human_message: Optional[str] = None,
+    diagnostics: Optional[Sequence[Any]] = None,
+    next_actions: Optional[Sequence[Any]] = None,
+) -> int:
+    """Emit a fail-closed EXIT_CANNOT_RUN (exit 2) refusal for `aw specs check`."""
     from agent_workflows.artifact_types import EXIT_CANNOT_RUN
-    from agent_workflows.project_context import (
-        nonsurveyable_root_refusal,
-        resolve_verb_repo_root,
+    from agent_workflows.renderers import get_renderer
+    from agent_workflows.result_types import CommandResult, select_output
+
+    ctx = select_output(args)
+    if ctx.is_agent or ctx.is_json:
+        res = CommandResult(
+            command="specs check",
+            status="cannot-run",
+            exit_code=EXIT_CANNOT_RUN,
+            summary=summary,
+            diagnostics=list(diagnostics or ()),
+            next_actions=list(next_actions or ()),
+            verified=False,
+            complete=False,
+        )
+        return get_renderer(ctx).emit(res, ctx)
+    msg = (
+        human_message if human_message is not None else f"aw specs check: {summary}.\n"
     )
+    if not msg.endswith("\n"):
+        msg += "\n"
+    sys.stderr.write(msg)
+    return EXIT_CANNOT_RUN
+
+
+def _refuse_if_nonsurveyable(args: Any, repo_root: Path) -> Optional[int]:
+    """Return exit 2 after emitting a refusal if ``repo_root`` is not surveyable, else None."""
+    from agent_workflows.project_context import nonsurveyable_root_refusal
+    from agent_workflows.result_types import NextAction
+
+    refusal = nonsurveyable_root_refusal(
+        "specs check", repo_root, explicit_dir=bool(getattr(args, "dir", None))
+    )
+    if refusal.may_proceed:
+        return None
+    next_actions = (
+        [
+            NextAction(
+                command=refusal.next_action.command,
+                description=refusal.next_action.description,
+            )
+        ]
+        if refusal.next_action is not None
+        else []
+    )
+    return _emit_check_cannot_run(
+        args,
+        refusal.summary or "directory is not a surveyable AW project root",
+        human_message=refusal.human_message or "",
+        diagnostics=None,
+        next_actions=next_actions,
+    )
+
+
+def _resolve_check_target(
+    args: Any, repo_root: Path, target: str
+) -> tuple[Optional[List[Path]], Optional[int]]:
+    """Resolve an explicit ``aw specs check <target>`` argument.
+
+    Precedence:
+      1. Existing direct file path (``Path(target).is_file()`` or
+         ``selectors.resolve_path_selector``), bypassing ``nonsurveyable_root_refusal``
+         to preserve the single-file carve-out.
+      2. Artifact ID selector (``core.normalize_artifact_id_lookup`` -> ``MATCH_ID6``),
+         enforcing ``nonsurveyable_root_refusal`` and refusing unmatched or colliding
+         IDs fail-closed at exit 2.
+      3. Non-existent non-ID path fallback (``[Path(target)]``) so missing explicit
+         file paths continue reporting ``attention.unreadable`` at exit 1.
+    """
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import selectors
+    from agent_workflows.result_types import Diagnostic
+
+    direct = Path(target)
+    try:
+        if direct.is_file():
+            return [direct], None
+    except (OSError, ValueError):
+        pass
+
+    try:
+        resolved_path = selectors.resolve_path_selector(repo_root, target)
+    except (OSError, ValueError):
+        resolved_path = None
+    if resolved_path is not None:
+        return [resolved_path], None
+
+    norm_id = core.normalize_artifact_id_lookup(target)
+    if norm_id is not None:
+        refusal_rc = _refuse_if_nonsurveyable(args, repo_root)
+        if refusal_rc is not None:
+            return None, refusal_rc
+
+        with (
+            selectors.scan_once(),
+            _meta.scan_once(),
+            _meta.ephemeral_if_uninitialized(),
+        ):
+            res = selectors.resolve(
+                repo_root,
+                "specs",
+                norm_id,
+                allow=frozenset({selectors.MATCH_ID6}),
+            )
+
+        if len(res.paths) == 1:
+            return list(res.paths), None
+
+        if len(res.paths) == 0:
+            summary = f"no spec matched id6 '{norm_id}'"
+            return (
+                None,
+                _emit_check_cannot_run(
+                    args,
+                    summary,
+                    human_message=f"aw specs check: no spec matched id6 '{norm_id}'.\n",
+                    diagnostics=[
+                        Diagnostic(
+                            location=norm_id,
+                            rule="specs.id-not-found",
+                            detail=summary,
+                            severity="error",
+                        )
+                    ],
+                ),
+            )
+
+        locs = [drift_location(p) for p in res.paths]
+        summary = (
+            f"id6 '{norm_id}' matched multiple specs (collision): {', '.join(locs)}"
+        )
+        return (
+            None,
+            _emit_check_cannot_run(
+                args,
+                summary,
+                human_message=f"aw specs check: {summary}.\n",
+                diagnostics=[
+                    Diagnostic(
+                        location=loc,
+                        rule="specs.id-collision",
+                        detail=summary,
+                        severity="error",
+                    )
+                    for loc in locs
+                ],
+            ),
+        )
+
+    return [direct], None
+
+
+def run_check(args) -> int:
+    from agent_workflows.project_context import resolve_verb_repo_root
     from agent_workflows.renderers import get_renderer
     from agent_workflows.result_types import (
         CommandResult,
         Diagnostic,
         Evidence,
-        NextAction,
         select_output,
     )
 
@@ -990,33 +1147,14 @@ def run_check(args) -> int:
     repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
     target = getattr(args, "path", None)
     if target:
-        paths = [Path(target)]
+        resolved_paths, refusal_rc = _resolve_check_target(args, repo_root, str(target))
+        if refusal_rc is not None:
+            return refusal_rc
+        paths = resolved_paths or []
     else:
-        refusal = nonsurveyable_root_refusal(
-            "specs check", repo_root, explicit_dir=bool(getattr(args, "dir", None))
-        )
-        if not refusal.may_proceed:
-            ctx = select_output(args)
-            if ctx.is_agent or ctx.is_json:
-                res = CommandResult(
-                    command="specs check",
-                    status="cannot-run",
-                    exit_code=2,
-                    summary=refusal.summary,
-                    next_actions=(
-                        [
-                            NextAction(
-                                command=refusal.next_action_command,
-                                description=refusal.next_action_description,
-                            )
-                        ]
-                        if refusal.next_action is not None
-                        else []
-                    ),
-                )
-                return get_renderer(ctx).emit(res, ctx)
-            sys.stderr.write((refusal.human_message or "") + "\n")
-            return EXIT_CANNOT_RUN
+        refusal_rc = _refuse_if_nonsurveyable(args, repo_root)
+        if refusal_rc is not None:
+            return refusal_rc
         paths = _spec_files(repo_root)
     from agent_workflows import artifact_meta as _meta
 

@@ -395,6 +395,12 @@ def _compute_record_dirs(repo_root_str: str, record_type: str) -> tuple[Path, ..
         # Research-specific legacy nesting: record_producers._LEGACY_RECORD_CLASS_SUBPATHS["research"] == "docs/research"
         # is the authority for the subpath and research_contract.resolve_research_root is the authority that research reads it.
         _add(repo_root / ".agents" / "docs" / "research")
+    elif record_type == "specs":
+        # Specs-specific legacy nesting: agent_workflows/layout.py::LEGACY_RECORD_SUBPATH_OVERRIDES["specs"]
+        # ("docs/specs") is the subpath authority, and agent_workflows/specs.py::_spec_files reads
+        # .agents/docs/specs so un-migrated legacy repositories without a retention manifest expose
+        # specs to selector resolution.
+        _add(repo_root / ".agents" / "docs" / "specs")
     return tuple(out)
 
 

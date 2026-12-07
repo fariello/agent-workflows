@@ -793,8 +793,9 @@ _DESCRIPTIONS = {
         "a decision, review, or correction."
     ),
     "specs check": (
-        "Validate one spec (or all specs) against the spec contract (status enum, required "
-        "sections, gate typing) and fail closed on a violation. CI-friendly."
+        "Validate one spec (by file path or id6 selector) or all specs (when omitted) "
+        "against the spec contract (status enum, required sections, gate typing) and fail "
+        "closed on a violation. CI-friendly."
     ),
     "specs migrate": (
         "One-time first-normalization of a legacy/free-form spec status to the bare enum "
@@ -816,8 +817,9 @@ _DESCRIPTIONS = {
         "a decision, review, or correction."
     ),
     "spec check": (
-        "Validate one spec (or all specs) against the spec contract (status enum, required "
-        "sections, gate typing) and fail closed on a violation. CI-friendly."
+        "Validate one spec (by file path or id6 selector) or all specs (when omitted) "
+        "against the spec contract (status enum, required sections, gate typing) and fail "
+        "closed on a violation. CI-friendly."
     ),
     "spec migrate": (
         "One-time first-normalization of a legacy/free-form spec status to the bare enum "
@@ -9524,7 +9526,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         formatter_class=_AlphaHelpFormatter,
         epilog=(
             "EXAMPLES\n"
-            "  aw specs check               # validate all specs against contract\n"
+            "  aw specs check [path|id6]    # validate one spec or all specs against contract\n"
             "  aw specs set reviewed <id6>  # advance spec status to reviewed\n"
             '  aw specs note <id6> "Reviewed with team"  # append history note\n'
             "\n"
@@ -9753,7 +9755,10 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Validate one spec (or all specs) against the contract; fail closed.",
     )
     p_specs_check.add_argument(
-        "path", nargs="?", default=None, help="A spec file (omit to check all)."
+        "path",
+        nargs="?",
+        default=None,
+        help="Spec file path or id6 selector (omit to check all).",
     )
     p_specs_check.add_argument(
         "--dir", default=None, help="Repo root (default: current directory)."
