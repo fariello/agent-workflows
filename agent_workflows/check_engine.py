@@ -1522,6 +1522,39 @@ def check_names(
             require_id6 = False
         if npn.is_conformant(p.name, expected_type=facet, require_id6=require_id6):
             continue
+        # D177 attribution facets (`YYYYMMDD-<set>-<NN>-<id6>-<slug>[.<ace>][.<model>].<type>.md`):
+        # `meta_cli.py` explicitly enforces that filename `ace`/`model` facets match the metadata
+        # log (`meta.filename-d177-drift`). Accept a D177-attributed filename when `parse_attributed`
+        # parses it with the expected type facet AND the artifact's metadata log declares matching
+        # `ace`/`model` fields, while continuing to reject stray unattributed dots in slugs.
+        from agent_workflows import artifact_meta as _meta
+        from agent_workflows import artifact_naming as _naming
+        from agent_workflows import project_context as _proj_ctx
+
+        _attr = _naming.parse_attributed(p.name)
+        if (
+            _attr is not None
+            and _attr.type == facet
+            and (_attr.ace is not None or _attr.model is not None)
+        ):
+            try:
+                _ctx = _proj_ctx.resolve_project_context(str(repo_root))
+                _st = _meta.read(_attr.id6, project_context=_ctx)
+            except Exception:
+                _st = None
+            if _st is not None:
+                _raw_ace = _st.fields.get("ace")
+                _raw_model = _st.fields.get("model")
+                _exp_ace = (
+                    str(_raw_ace).strip() or None if _raw_ace is not None else None
+                )
+                _exp_model = (
+                    str(_raw_model).strip() or None if _raw_model is not None else None
+                )
+                if (_attr.ace or None) == _exp_ace and (
+                    _attr.model or None
+                ) == _exp_model:
+                    continue
         # legacy=True allows a name that FAILS is_conformant but is a RECOGNIZED legacy shape
         # (parse_name non-None) - e.g. hyphenated-date YYYY-MM-DD-<slug>.md. The classic
         # YYYYMMDD-HHMM-NN form is already is_conformant, so it never reaches here. This grandfather

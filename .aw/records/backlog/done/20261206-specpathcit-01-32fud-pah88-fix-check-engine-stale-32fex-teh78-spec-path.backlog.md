@@ -1,6 +1,6 @@
 ---
 id: 32fud-pah88
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/32fud-pah88.jsonl; use `aw show 32fud-pah88`; agents read .aw/AGENT_QUICKSTART.md -->
 
