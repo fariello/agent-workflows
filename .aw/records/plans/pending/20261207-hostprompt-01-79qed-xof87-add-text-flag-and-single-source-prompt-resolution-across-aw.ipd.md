@@ -1,6 +1,6 @@
 ---
 id: 79qed-xof87
-status: reviewed
+status: auto-approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/79qed-xof87.jsonl; use `aw show 79qed-xof87`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add --text flag and single-source prompt resolution across aw host prompt
