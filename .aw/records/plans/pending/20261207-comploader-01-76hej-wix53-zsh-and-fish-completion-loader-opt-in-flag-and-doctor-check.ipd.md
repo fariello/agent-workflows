@@ -1,0 +1,309 @@
+---
+id: 76hej-wix53
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/76hej-wix53.jsonl; use `aw show 76hej-wix53`; agents read .aw/AGENT_QUICKSTART.md -->
+# IPD: Zsh and Fish completion loader, opt-in flag, and doctor check
+
+> Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Goal
+
+Finish the remaining unimplemented scope of backlog item `95buq-cuk76` by adding Zsh (`$fpath` and `compinit`) and Fish (`$fish_complete_path`) completion-loader detection, shell-specific diagnostic reporting with direct fallback commands, an explicit `--enable-loader` opt-in flag on `aw completion install`, and an `aw doctor` completion-loader health check. Bash loader detection and the interactive `~/.bashrc` offer already shipped in executed plan `26cij-zaw10` (`compinert-01`); this implementation plan document (IPD) extends that design across Zsh, Fish, non-interactive opt-in, and `aw doctor` without breaking Bash behavior or the default no-silent-RC-write guarantee.
+
+## Detailed Implementation Checklist (TODO)
+
+Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
+
+### Task group 1: Zsh and Fish loader detection and per-shell RC helpers
+
+- [ ] E-01 Extend `agent_workflows/completion.py` to detect Zsh and Fish completion-loader prerequisites and generalize run-commands (RC) remediation helpers across Bash, Zsh, and Fish:
+  1. Add `probe_zsh_completion_loaded(completion_dir, timeout=_PROBE_TIMEOUT_SECONDS)` running `zsh -ic` to inspect `${+_comps}` (`compinit` state) and `$FPATH` (checking normalized/resolved membership of `completion_dir`), returning `(REACHABLE_YES | REACHABLE_NO | REACHABLE_UNKNOWN, detail)`. Map `FileNotFoundError`, `subprocess.TimeoutExpired`, `OSError`, nonzero exit, or missing probe marker to `REACHABLE_UNKNOWN`.
+  2. Add `probe_fish_completion_loaded(completion_dir, timeout=_PROBE_TIMEOUT_SECONDS)` running `fish -ic` to inspect `$fish_complete_path` (checking normalized/resolved membership of `completion_dir`), returning `(REACHABLE_YES | REACHABLE_NO | REACHABLE_UNKNOWN, detail)` with the same fail-to-`REACHABLE_UNKNOWN` contract.
+  3. Extend `rc_path_for_shell(shell)` so `"zsh"` returns `${ZDOTDIR:-$HOME}/.zshrc` (honoring `ZDOTDIR` when set and non-empty, falling back to `_shell_home() / ".zshrc"`) and `"fish"` returns `${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish`, keeping `"bash"` at `_shell_home() / ".bashrc"` and unsupported shells returning `None`.
+  4. Add read-only advisory helpers `rc_sources_zsh_completion(text, completion_dir=None)` and `rc_sources_fish_completion(text, completion_dir=None)`.
+  5. Extend `completion_framework_status(shell, *, entry_script_candidates=None, probe=None, rc_path=None, completion_dir=None)` to handle `"zsh"` and `"fish"` using their probes, RC paths, and advisory readers (setting `present=True` because Zsh `compinit` and Fish auto-loading are built into the shells, and resolving `completion_dir` via `resolve_completion_dir(shell)` when omitted). Keep unsupported shells returning `REACHABLE_UNKNOWN` and preserve all existing Bash behavior and default parameters.
+  6. Generalize `remediation_snippet(shell="bash", *, fenced=False, completion_dir=None)`, `install_rc_stanza(rc_path, *, consent, dry_run=False, shell="bash", completion_dir=None)`, and `remove_rc_stanza(rc_path, *, dry_run=False, shell=None)` so Bash, Zsh, and Fish each emit their own guarded, idempotent stanza wrapped in `RC_FENCE_OPEN` / `RC_FENCE_CLOSE`, while defaulting `shell="bash"` for backward compatibility. Add `fallback_sourcing_command(shell, completion_dir=None)` and `manual_check_command(shell)`.
+  - Depends on: none
+  - Expected outcome: `agent_workflows/completion.py` reports accurate three-way loader reachability (`yes`, `no`, `unknown`) and shell-specific remediation snippets, fallback commands, and fenced RC install/remove operations for Bash, Zsh, and Fish without breaking any existing Bash API or silently modifying dotfiles.
+  - Execution state: pending
+
+### Task group 2: CLI reporting, direct fallback lines, and `--enable-loader` opt-in flag
+
+- [ ] E-02 Update `agent_workflows/cli.py` to add the explicit `--enable-loader` opt-in flag and shell-aware loader reporting across Bash, Zsh, and Fish:
+  1. Register `--enable-loader` (`action="store_true"`, `default=False`) on the `completion` subparser in `agent_workflows/cli.py::_build_parser`, documenting that it opts into appending the fenced shell-loader stanza during `aw completion install` without requiring an interactive terminal (TTY) prompt.
+  2. Update `agent_workflows/cli.py::_report_completion_effectiveness` to accept `enable_loader: bool = False`, pass `completion_dir=Path(installed_in)` into `completion.completion_framework_status`, use `completion.manual_check_command(shell)` in the `REACHABLE_UNKNOWN` branch (replacing the Bash-only `complete -p aw`), emit shell-accurate warnings for Zsh and Fish when `reachable == REACHABLE_NO` (never printing "start a new shell to pick it up"), print `completion.remediation_snippet(shell=shell, completion_dir=...)`, and print `completion.fallback_sourcing_command(shell, completion_dir=...)` for immediate standalone use in both `present=False` and `reachable == REACHABLE_NO` states.
+  3. Implement `--enable-loader` consent semantics inside `agent_workflows/cli.py::_report_completion_effectiveness` and `_run_completion_install`:
+     - When `enable_loader=False` (default), preserve the existing TTY-only `[y/N]` prompt (`_offer_rc_stanza_write`) where `--yes` and non-TTY never write.
+     - When `enable_loader=True` and `status.reachable == REACHABLE_YES`, do not edit the RC file and report `ok` that the loader is already active.
+     - When `enable_loader=True` and `not status.present` (Bash without an OS `bash-completion` entry script), do not edit the RC file and warn that the OS package must be installed first.
+     - When `enable_loader=True` and `status.present` and `status.reachable in (REACHABLE_NO, REACHABLE_UNKNOWN)`, call `completion.install_rc_stanza(Path(rc_path), consent=True, dry_run=dry_run, shell=shell, completion_dir=Path(installed_in))` directly (working in non-interactive and `--yes` runs, respecting `--dry-run`, reporting `"already"` idempotently, and refusing to create an absent RC file).
+  4. Pass `shell` and `completion_dir` through `agent_workflows/cli.py::_offer_rc_stanza_write` and generalize user-facing messages in `_offer_rc_stanza_write` and `_offer_rc_stanza_removal` so Bash, Zsh, and Fish each name their own shell and RC file. Keep `agent_workflows/cli.py::_configure_completion` passing `offer_rc_write=False` and `enable_loader=False`.
+  - Depends on: E-01
+  - Expected outcome: `aw completion install` accurately diagnoses Bash, Zsh, and Fish loader states, prints copy-pasteable loader and direct fallback commands, supports explicit opt-in RC wiring via `--enable-loader`, and preserves the default no-silent-RC-write contract on every non-consenting path.
+  - Execution state: pending
+
+### Task group 3: `aw doctor` completion-loader health check
+
+- [ ] E-03 Integrate completion-loader health verification into `agent_workflows/doctor.py` and `agent_workflows/check_engine.py`:
+  1. Register `"doctor.completion-loader-inactive": RuleSpec("warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "")` in `agent_workflows/check_engine.py::RULE_REGISTRY`.
+  2. Add `probe_completion_loaders(*, shells=None, is_installed_fn=None, status_fn=None)` in `agent_workflows/doctor.py`. For each shell in `shells or completion.SUPPORTED_SHELLS`, check `is_installed_fn(shell)` (default `completion.is_completion_installed`); skip uninstalled shells without spawning any subprocess. For each installed shell, call `status_fn(shell)` (default `completion.completion_framework_status`), record a structured dict `{"shell", "dropin_dir", "present", "reachable", "detail"}`, and emit a `core.Drift(location="<completion>", rule="doctor.completion-loader-inactive", detail=..., severity="warning", recovery=f"aw completion install --shell {shell}")` only when `status.reachable == completion.REACHABLE_NO`. Emit no drift for `REACHABLE_YES` or `REACHABLE_UNKNOWN`.
+  3. Add `completion_checks: List[Dict[str, Any]] = field(default_factory=list)` to `EnvironmentProbeResult` (and its `to_dict()`), call `probe_completion_loaders()` inside `probe_environment` wrapped in `try/except Exception` so probe errors never break other environment checks, include `doctor.completion-loader-inactive` in `render_human_report`'s `env_findings` filter and render a `Completion:` status line when `env.completion_checks` is non-empty, and include `"completion_checks": list(report.env.completion_checks)` in `inspect_repo`'s `env` `Evidence` payload for human/JSON/agent fact parity.
+  4. Add a `doctor.completion-loader-inactive` branch to `agent_workflows/doctor.py::build_remediation` returning a placeholder-free runnable `command` (`d.recovery` when set, else `"aw completion install"`) and `file_path=None`.
+  - Depends on: E-01, E-02
+  - Expected outcome: `aw doctor` stays zero-overhead and clean when no drop-in completions are installed, reports active/unknown states without false positives, and emits a structured `warning`-severity `doctor.completion-loader-inactive` finding with actionable remediation when an installed drop-in cannot load.
+  - Execution state: pending
+
+### Task group 4: Deterministic tests and documentation sync
+
+- [ ] E-04 Add injected unit, CLI, and `aw doctor` test coverage in `tests/test_completion.py` and `tests/test_doctor.py`:
+  1. In `tests/test_completion.py`, update `FrameworkStatusTests` to keep the unimplemented-shell `REACHABLE_UNKNOWN` assertion on an unsupported shell (such as `"tcsh"`) and add injected state tables covering Zsh (`in_fpath` + `compinit`, missing `fpath`, missing `compinit`, both missing, `ZDOTDIR`, probe failures to `REACHABLE_UNKNOWN`) and Fish (`in fish_complete_path`, absent from `fish_complete_path`, custom `--dir`, probe failures to `REACHABLE_UNKNOWN`).
+  2. In `tests/test_completion.py`, extend `RcStanzaTests`, `CompletionEffectivenessMessageTests`, and `RcWriteOfferTests` to verify Zsh and Fish remediation snippets, fenced install/remove byte-for-byte round trips against fixture `~/.zshrc` and `config.fish`, direct fallback sourcing lines for Bash/Zsh/Fish, shell-specific manual check commands, and every `--enable-loader` branch (non-interactive write on `REACHABLE_NO`, write on `REACHABLE_UNKNOWN` with `present=True`, no-op on `REACHABLE_YES`, refusal on Bash `present=False`, `--dry-run` no-write, idempotent `"already"`, refusal to create absent RC, and default non-consenting `--yes`/non-TTY safety).
+  3. In `tests/test_doctor.py`, add tests covering `probe_completion_loaders`, `probe_environment`, `build_remediation` (including the placeholder-free runnable command check), `render_human_report`, and `inspect_repo` (human, `--json`, and `--agent --verbose` severity `"warning"` parity) across no-dropin-installed (no subprocess spawned, 0 findings), installed + active (`REACHABLE_YES`, 0 findings), installed + unknown (`REACHABLE_UNKNOWN`, 0 findings), and installed + inactive (`REACHABLE_NO`, 1 `warning` finding with rule `doctor.completion-loader-inactive`). Every test must use isolated fixture directories and injected probes or mocked `subprocess.run` and must never touch real dotfiles or read ambient shell state.
+  - Depends on: E-01, E-02, E-03
+  - Expected outcome: All new and existing completion and doctor tests pass deterministically regardless of whether `zsh` or `fish` is installed on the host or what is in the developer's home directory.
+  - Execution state: pending
+
+- [ ] E-05 Update the shell tab-completion documentation in `README.md` to describe Bash, Zsh (`$fpath` and `compinit`), and Fish (`$fish_complete_path`) loader verification during `aw completion install`, the explicit `--enable-loader` opt-in flag (and its no-silent-write default and no-create rule for absent RC files), direct fallback sourcing commands, and the `aw doctor` completion-loader health check. Follow the user-facing prose rule in `AGENTS.md` (no em dashes or en dashes).
+  - Depends on: E-02, E-03
+  - Expected outcome: `README.md` accurately documents the full Bash/Zsh/Fish loader-check contract, `--enable-loader`, and `aw doctor` integration with zero em or en dashes in the added or edited user-facing prose.
+  - Execution state: pending
+
+## Project conventions discovered (Step 0)
+
+- **Shipped Bash foundation (`26cij-zaw10`, `compinert-01`)**: `agent_workflows/completion.py` already ships `FrameworkStatus`, `REACHABLE_YES`, `REACHABLE_NO`, `REACHABLE_UNKNOWN`, `RC_FENCE_OPEN`, `RC_FENCE_CLOSE`, `find_bash_completion_entry_script`, `probe_bash_completion_loaded`, `rc_path_for_shell`, `_read_rc_text`, `rc_has_our_stanza`, `rc_sources_bash_completion`, `completion_framework_status`, `remediation_snippet`, `install_rc_stanza`, `remove_rc_stanza`, and `_strip_fenced_block`. Non-Bash shells currently short-circuit to `REACHABLE_UNKNOWN` in `agent_workflows/completion.py::completion_framework_status` and return `None` from `rc_path_for_shell`.
+- **Single CLI reporter and consent gate**: `agent_workflows/cli.py::_report_completion_effectiveness` is shared by both `agent_workflows/cli.py::_run_completion_install` (`offer_rc_write=True`) and `agent_workflows/cli.py::_configure_completion` (`offer_rc_write=False`). `agent_workflows/cli.py::_offer_rc_stanza_write` and `_offer_rc_stanza_removal` enforce the no-silent-write contract: default-NO TTY prompts, `--yes` never consents, non-TTY never writes, and absent RC files are never created.
+- **Parser vocabulary and completion introspection**: `agent_workflows/cli.py::_build_parser` defines `p_completion` with shared flags (`--shell`, `--dir`, `--dry-run`). Adding `--enable-loader` to `p_completion` automatically propagates it to `agent_workflows/completion.py::introspect_cli_tree`, `complete_query`, and all three generated completion scripts.
+- **Doctor architecture and severity contract**:
+  - `agent_workflows/doctor.py::probe_environment` aggregates host and workspace environment checks (`doctor.version-*`, `doctor.layout-split-brain`, `doctor.stale-build`, `doctor.pypi-update-available`, `doctor.companion-stray-target-records`, `doctor.setup-needed`).
+  - `agent_workflows/check_engine.py::RULE_REGISTRY` registers canonical rule severities (`"error"`, `"warning"`, `"info"`), verified by `tests/test_severity_tier_contract.py`.
+  - `agent_workflows/artifact_core.py::drift_exit_code` returns `0` only when every finding has `severity == "info"` and `1` for `"warning"` or `"error"`.
+  - `tests/test_doctor.py::test_remediation_family_guard` enforces that every non-`None` `Remediation.command` from `doctor.build_remediation` is directly runnable with no `<...>` placeholders.
+  - `conftest.py` unconditionally isolates `AW_HOME`, `XDG_CONFIG_HOME`, and `XDG_DATA_HOME` to a fresh empty temp sandbox around every pytest test, so `is_completion_installed` returns `False` by default in existing doctor tests unless a test installs a fixture drop-in.
+- **Test policy**: `GEMINI.md` forbids code-pinning tests (`inspect`, `ast`, regex over production source). Tests must assert observable behavior, outputs, exit codes, and filesystem side effects, and must never read ambient shell state (`FrameworkStatusTests` contract in `tests/test_completion.py`).
+
+## Findings
+
+| ID | Area | Finding | Impact on this plan |
+| --- | --- | --- | --- |
+| F-01 | `agent_workflows/completion.py` | `completion_framework_status` and `rc_path_for_shell` only implement Bash; Zsh and Fish always return `REACHABLE_UNKNOWN` and `None` respectively. | E-01 adds `probe_zsh_completion_loaded`, `probe_fish_completion_loaded`, Zsh/Fish RC paths (`ZDOTDIR/.zshrc`, `config.fish`), advisory RC readers, and per-shell snippets while preserving Bash defaults. |
+| F-02 | `agent_workflows/completion.py` | `remediation_snippet`, `install_rc_stanza`, and `remove_rc_stanza` hardcode Bash stanza text and wording (`"bash-completion stanza"`). | E-01 adds `shell="bash"` and `completion_dir=None` optional parameters so Bash callers remain unchanged while Zsh and Fish use shell-native guarded stanzas inside the same `RC_FENCE_OPEN` / `RC_FENCE_CLOSE` markers. |
+| F-03 | `agent_workflows/cli.py` | `_report_completion_effectiveness` hardcodes Bash messaging (`"the bash-completion framework"`, `complete -p aw`) and omits direct fallback sourcing commands (`source <dir>/aw`, `source <(aw completion ...)` / `aw completion fish \| source`). | E-02 makes `_report_completion_effectiveness`, `_offer_rc_stanza_write`, and `_offer_rc_stanza_removal` shell-aware and prints the direct fallback command whenever a loader is missing or inactive. |
+| F-04 | `agent_workflows/cli.py` | `p_completion` has no explicit opt-in flag (`--enable-loader`) to apply the loader stanza non-interactively; users automating setups cannot opt in without a TTY. | E-02 adds `--enable-loader` to `p_completion` with explicit consent semantics while keeping `--yes` and default runs non-mutating on RC files. |
+| F-05 | `agent_workflows/doctor.py` & `check_engine.py` | `aw doctor` performs no completion-loader health check; an installed drop-in whose shell loader is inactive goes unreported. | E-03 adds `probe_completion_loaders` to `probe_environment` (zero subprocesses when no drop-in is installed), registers `doctor.completion-loader-inactive` (`warning`), and updates human/JSON/agent outputs and `build_remediation`. |
+| F-06 | `tests/test_completion.py` | `FrameworkStatusTests.test_framework_status_and_predicates` currently asserts `"zsh"` and `"fish"` report `REACHABLE_UNKNOWN` as unimplemented shells. | E-04 updates that assertion to use an unsupported shell (`"tcsh"`) and replaces it with injected Zsh and Fish state tables. |
+
+## Proposed changes (ordered, validatable)
+
+### Architecture and decision flow
+
+The four modified production modules form one pipeline: `agent_workflows/completion.py` owns shell probes, RC path resolution, and fenced stanza operations; `agent_workflows/cli.py` consumes them during `aw completion install|uninstall`; `agent_workflows/doctor.py` consumes them during `probe_environment` and emits rules registered in `agent_workflows/check_engine.py`.
+
+```mermaid
+flowchart LR
+    C["completion.py (probes, RC paths, snippets, stanzas)"]
+    CLI["cli.py (aw completion install/uninstall, --enable-loader)"]
+    DOC["doctor.py (probe_completion_loaders, render, remediation)"]
+    CHK["check_engine.py (RULE_REGISTRY: doctor.completion-loader-inactive)"]
+    CLI --> C
+    DOC --> C
+    DOC --> CHK
+```
+
+During `aw completion install`, after writing the drop-in files, `_report_completion_effectiveness` branches on `FrameworkStatus` and `--enable-loader` as follows:
+
+```mermaid
+flowchart TD
+    S["Run completion_framework_status(shell, completion_dir)"] --> R{"reachable?"}
+    R -->|yes| OK["Print OK and restart-shell tip; no RC edit"]
+    R -->|unknown| U1{"--enable-loader and present?"}
+    U1 -->|no| U2["Print OK + warn could not verify + manual_check_command"]
+    U1 -->|yes| W["install_rc_stanza(consent=True, dry_run)"]
+    R -->|no| P{"present?"}
+    P -->|no| PKG["Print WARN install OS package + fallback_sourcing_command; no RC edit"]
+    P -->|yes| H{"rc_has_stanza?"}
+    H -->|yes| AL["Print WARN + OK RC already carries stanza; no RC edit"]
+    H -->|no| SN["Print WARN + remediation_snippet + fallback_sourcing_command"]
+    SN --> EL{"--enable-loader?"}
+    EL -->|yes| W
+    EL -->|no| TTY{"Interactive TTY and not --yes and not --dry-run?"}
+    TTY -->|yes| PR["Prompt [y/N]; write only on y/yes"]
+    TTY -->|no| SK["Print SKIP; no RC edit"]
+```
+
+### 1. `agent_workflows/completion.py` (E-01)
+
+1. **Path normalization helper**: Add a small internal helper `_norm_dir(path)` that expands `~`, resolves symlinks where possible (`os.path.realpath` after `os.path.expanduser`, falling back to `os.path.normpath`), and strips trailing slashes so `$FPATH` and `$fish_complete_path` membership comparisons do not fail on symlinked homes or trailing slashes.
+2. **Zsh loader probe (`probe_zsh_completion_loaded`)**:
+   - Signature: `probe_zsh_completion_loaded(completion_dir: Path, timeout: float = _PROBE_TIMEOUT_SECONDS) -> Tuple[str, str]`.
+   - Runs `["zsh", "-ic", 'printf "__AW_ZSH_PROBE__=%s|%s\\n" "${+_comps}" "${FPATH-}"']` with `capture_output=True, text=True, timeout=timeout`.
+   - Scans `proc.stdout.splitlines()` in reverse for the last line beginning with `"__AW_ZSH_PROBE__="` to ignore any interactive banner or MOTD lines.
+   - Splits on `"|"` (maxsplit 1): `compinit_loaded = (flag == "1")`, `fpath_entries = [p for p in raw_fpath.split(os.pathsep) if p]` (using `":"` on POSIX via `os.pathsep`).
+   - Returns:
+     - `(REACHABLE_YES, f"{completion_dir} is in $fpath and compinit is loaded")` when both hold.
+     - `(REACHABLE_NO, <specific missing prerequisite>)` when `completion_dir` is absent from `$fpath`, `compinit` is not loaded, or both.
+     - `(REACHABLE_UNKNOWN, <reason>)` on `FileNotFoundError`, `subprocess.TimeoutExpired`, `OSError`, nonzero return code, or missing probe marker.
+3. **Fish loader probe (`probe_fish_completion_loaded`)**:
+   - Signature: `probe_fish_completion_loaded(completion_dir: Path, timeout: float = _PROBE_TIMEOUT_SECONDS) -> Tuple[str, str]`.
+   - Runs `["fish", "-ic", 'printf "__AW_FISH_PROBE__=%s\\n" (string join ":" -- $fish_complete_path)']` with `capture_output=True, text=True, timeout=timeout`.
+   - Scans `proc.stdout.splitlines()` in reverse for the last line beginning with `"__AW_FISH_PROBE__="`.
+   - Splits paths on `":"`, normalizes each entry and `completion_dir`, and checks membership.
+   - Returns `(REACHABLE_YES, ...)` when present, `(REACHABLE_NO, ...)` when absent, and `(REACHABLE_UNKNOWN, ...)` on `FileNotFoundError`, timeout, `OSError`, nonzero exit, or missing probe marker.
+4. **RC path resolution (`rc_path_for_shell`)**:
+   - `"bash"`: `_shell_home() / ".bashrc"` (unchanged).
+   - `"zsh"`: `Path(os.environ["ZDOTDIR"]).expanduser() / ".zshrc"` when `os.environ.get("ZDOTDIR")` is non-empty, else `_shell_home() / ".zshrc"`.
+   - `"fish"`: `Path(os.environ["XDG_CONFIG_HOME"]).expanduser() / "fish" / "config.fish"` when `os.environ.get("XDG_CONFIG_HOME")` is non-empty, else `_shell_home() / ".config" / "fish" / "config.fish"`.
+   - Any other value: `None`.
+5. **Advisory RC readers**:
+   - `rc_sources_zsh_completion(text: Optional[str], completion_dir: Optional[Path] = None) -> bool`: True when `text` contains `RC_FENCE_OPEN`, `"zsh/site-functions"`, or `str(completion_dir)` (when supplied).
+   - `rc_sources_fish_completion(text: Optional[str], completion_dir: Optional[Path] = None) -> bool`: True when `text` contains `RC_FENCE_OPEN`, `"fish_complete_path"`, `"fish/completions"`, or `str(completion_dir)` (when supplied).
+6. **`completion_framework_status` extension**:
+   - Add keyword parameter `completion_dir: Optional[Path] = None`.
+   - For `"bash"`: unchanged behavior (entry-script lookup, probe when present, RC read).
+   - For `"zsh"`: resolve `target_dir = completion_dir if completion_dir is not None else resolve_completion_dir("zsh")`, `resolved_rc = rc_path if rc_path is not None else rc_path_for_shell("zsh")`, read `rc_text`, call `(probe or (lambda: probe_zsh_completion_loaded(target_dir)))()`, and return `FrameworkStatus(shell="zsh", present=True, entry_script=None, reachable=verdict, rc_sources_it=rc_sources_zsh_completion(rc_text, target_dir), rc_path=resolved_rc if rc_text is not None else None, rc_has_stanza=rc_has_our_stanza(rc_text), detail=detail)`.
+   - For `"fish"`: same structure using `resolve_completion_dir("fish")`, `probe_fish_completion_loaded`, and `rc_sources_fish_completion`.
+   - For any unsupported shell: return `FrameworkStatus(shell=shell, present=True, reachable=REACHABLE_UNKNOWN, detail=f"no {shell} completion-framework check is implemented; {shell} loads completions by its own rules")`.
+7. **Per-shell snippets, fallback commands, manual checks, and RC stanza helpers**:
+   - `remediation_snippet(shell: str = "bash", *, fenced: bool = False, completion_dir: Optional[Path] = None) -> str`:
+     - `"bash"`: returns existing `_RC_STANZA_BODY` (unchanged).
+     - `"zsh"`: emits a guarded, idempotent stanza using `typeset -U fpath`, prepending `"${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions"` (or `shlex.quote(str(completion_dir))` when `completion_dir` is an explicit non-default directory) to `$fpath`, and running `autoload -Uz compinit && compinit` so the appended stanza activates even if an earlier `compinit` ran above it in `.zshrc`.
+     - `"fish"`: emits a guarded, idempotent stanza adding the XDG fish completions directory (or custom `completion_dir`) via `if not contains -- $_aw_fish_dir $fish_complete_path; set -gp fish_complete_path $_aw_fish_dir; end`.
+     - Wraps in `RC_FENCE_OPEN` / `RC_FENCE_CLOSE` when `fenced=True`.
+   - `fallback_sourcing_command(shell: str, completion_dir: Optional[Path] = None) -> str`:
+     - `"bash"`: `f"source {target_dir / 'aw'}  # or: source <(aw completion bash)"` (where `target_dir` defaults to `resolve_completion_dir("bash")`).
+     - `"zsh"`: `"source <(aw completion zsh)"`.
+     - `"fish"`: `"aw completion fish | source"`.
+   - `manual_check_command(shell: str) -> str`:
+     - `"bash"`: `"bash -ic 'complete -p aw'"`.
+     - `"zsh"`: `"zsh -ic 'whence -v _aw'"`.
+     - `"fish"`: `"fish -ic 'complete -C \"aw \"'"`.
+   - `install_rc_stanza` and `remove_rc_stanza`: accept `shell: str = "bash"` (and `completion_dir: Optional[Path] = None` on `install_rc_stanza`), use `remediation_snippet(shell=shell, fenced=True, completion_dir=completion_dir)`, and phrase the `detail` message for the target shell (`f"appended the fenced {shell} completion stanza to {rc_path}"` or keeping `"bash-completion"` for Bash if preferred; keep `"removed the fenced"` intact so existing assertions pass). Preserve atomic write-and-replace and never create an absent RC file.
+
+### 2. `agent_workflows/cli.py` (E-02)
+
+1. **`p_completion` flag**: Add `--enable-loader` (`action="store_true"`, `default=False`) to `p_completion` in `_build_parser`, with clear help text explaining that it explicitly opts into appending the fenced loader stanza to the shell's RC file during `aw completion install` (without creating an absent RC file).
+2. **`_run_completion_install`**: Read `enable_loader = bool(getattr(args, "enable_loader", False))` and pass it to `_report_completion_effectiveness`.
+3. **`_report_completion_effectiveness`**:
+   - Pass `completion_dir=Path(installed_in)` to `completion.completion_framework_status(shell, completion_dir=Path(installed_in))`.
+   - In `REACHABLE_YES`: preserve existing `ok` and restart-shell `Next` line; if `enable_loader` was passed, add a concise `ok` note that the shell loader is already active and no RC edit is needed.
+   - In `REACHABLE_UNKNOWN`: print `ok` for the drop-in files and `warn` citing `status.detail` and `completion.manual_check_command(shell)`. If `enable_loader` is True and `getattr(status, "present", False)` is True and `rc_path` is not None, apply `_apply_explicit_rc_stanza_write(term, shell, rc_path=rc_path, dry_run=dry_run, completion_dir=Path(installed_in))` (which calls `install_rc_stanza(..., consent=True, dry_run=dry_run, shell=shell, completion_dir=...)` without prompting).
+   - In `REACHABLE_NO` with `not status.present` (Bash OS package missing): preserve existing Bash package-install warning, also print `completion.fallback_sourcing_command(shell, Path(installed_in))`, and do not edit any RC file even if `enable_loader` is True.
+   - In `REACHABLE_NO` with `status.present`:
+     - Print shell-accurate warning: preserve the existing Bash warning text verbatim; for Zsh explain that `$fpath` / `compinit` is not configured in interactive Zsh (`status.detail`) and restarting Zsh will not load `_aw`; for Fish explain that `$fish_complete_path` does not include `installed_in` (`status.detail`) and restarting Fish will not load `aw.fish`.
+     - If `rc_has_stanza`: print `ok` that `rc_path` already carries the agent-workflows completion stanza and return `{"action": "already"}`.
+     - Print `completion.remediation_snippet(shell=shell, completion_dir=Path(installed_in))` and the direct fallback line from `completion.fallback_sourcing_command(shell, Path(installed_in))`.
+     - If `enable_loader` is True: call `completion.install_rc_stanza(Path(rc_path), consent=True, dry_run=dry_run, shell=shell, completion_dir=Path(installed_in))` and report the outcome (`written`, `already`, `absent`, or `failed`), respecting `dry_run`.
+     - Else if `not dry_run and offer_rc_write`: call `_offer_rc_stanza_write(term, shell, rc_path=rc_path, assume_yes=assume_yes, completion_dir=Path(installed_in))`.
+4. **`_offer_rc_stanza_write` and `_offer_rc_stanza_removal`**: Pass `shell` and `completion_dir` to `install_rc_stanza` and `shell` to `remove_rc_stanza`; replace Bash-only wording in the removal prompt and skip messages with shell-aware wording so Zsh (`~/.zshrc`) and Fish (`config.fish`) are named accurately.
+
+### 3. `agent_workflows/doctor.py` and `agent_workflows/check_engine.py` (E-03)
+
+1. **`agent_workflows/check_engine.py`**: Add `"doctor.completion-loader-inactive": RuleSpec("warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "")` to `RULE_REGISTRY`.
+2. **`agent_workflows/doctor.py::probe_completion_loaders`**:
+   - Signature: `probe_completion_loaders(*, shells: Optional[Sequence[str]] = None, is_installed_fn: Optional[Callable[[str], bool]] = None, status_fn: Optional[Callable[[str], Any]] = None) -> Tuple[List[Dict[str, Any]], List[core.Drift]]`.
+   - For each `shell` in `shells or completion.SUPPORTED_SHELLS`:
+     - If not `(is_installed_fn or completion.is_completion_installed)(shell)`: continue (zero subprocess cost).
+     - Query `status = (status_fn or completion.completion_framework_status)(shell)`.
+     - Record `{"shell": shell, "dropin_dir": str(completion.resolve_completion_dir(shell)), "present": bool(status.present), "reachable": str(status.reachable), "detail": str(status.detail)}`.
+     - If `status.reachable == completion.REACHABLE_NO`:
+       - Build clear `detail` naming `shell`, the drop-in directory, and the exact reason (`status.detail`).
+       - Append `core.Drift(location="<completion>", rule="doctor.completion-loader-inactive", detail=detail, severity="warning", recovery=f"aw completion install --shell {shell}")`.
+3. **Wire into `EnvironmentProbeResult`, `probe_environment`, `render_human_report`, `inspect_repo`, and `build_remediation`**:
+   - Store `completion_checks` on `EnvironmentProbeResult` and include it in `EnvironmentProbeResult.to_dict()` and `inspect_repo`'s `env` `Evidence`.
+   - Call `probe_completion_loaders()` in `probe_environment` inside `try/except Exception`.
+   - Include `d.rule == "doctor.completion-loader-inactive"` in `render_human_report`'s `env_findings` count and print a `Completion:` line under `Environment & Framework` whenever `env.completion_checks` is non-empty.
+   - In `build_remediation`, handle `rule == "doctor.completion-loader-inactive"` with `command = d.recovery if (d.recovery and "<" not in d.recovery and ">" not in d.recovery) else "aw completion install"`, `file_path = None`, and clear summary/detailed fix text mentioning `--enable-loader`.
+
+### 4. Tests and `README.md` (E-04, E-05)
+
+- Follow `tests/test_completion.py` and `tests/test_doctor.py` conventions: table-driven behavior assertions, isolated temporary `HOME`/`XDG_DATA_HOME`/`XDG_CONFIG_HOME` fixtures, injected probes or patched `subprocess.run`, byte-level comparisons proving non-consenting paths never alter dotfiles, and zero ambient-shell reads.
+- Update `README.md` tab-completion prose with no em dashes or en dashes.
+
+## Deferred / out of scope (with reason)
+
+- **Bash loader detection and interactive `~/.bashrc` stanza**: Already shipped in executed plan `26cij-zaw10` (`compinert-01`); preserved and extended rather than reimplemented.
+  - Carrier-Evidence: .aw/records/plans/executed/20260912-compinert-01-26cij-zaw10-report-and-remediate-a-completion-install-that-cannot-take-e.ipd.md
+- **Modifying `aw completion status` output schema**: Deliberate non-goal; neither backlog item `95buq-cuk76` nor the operator scope requests changing `aw completion status`, which remains focused on drop-in staleness and notice-stamp state.
+  - Carrier-Declined: deliberate non-goal outside `95buq-cuk76` scope; no follow-up work is owed.
+- **Creating absent RC files (`~/.bashrc`, `~/.zshrc`, `config.fish`)**: Deliberate safety exclusion; creating a missing startup file can alter which login and interactive files a shell sources (`26cij-zaw10` design invariant).
+  - Carrier-Declined: permanent safety invariant, not deferred work.
+- **Adding loader RC editing to `aw setup` or `aw install`**: Deliberate safety exclusion; `_configure_completion` keeps `offer_rc_write=False` and `enable_loader=False` so repository setup never edits shell RC files.
+  - Carrier-Declined: permanent safety invariant, not deferred work.
+
+## Scope check
+
+- Over-scope: none. Every file in `Scope-Paths` directly implements or tests one of the four remaining deliverables of `95buq-cuk76` (Zsh/Fish loader detection, shell-aware diagnostics with fallbacks, `--enable-loader` opt-in flag, `aw doctor` health check, and user docs).
+- Under-scope: none. Every unimplemented item in `95buq-cuk76` is covered by `E-01` through `E-05`, and every `E-*` item has a matching `V-*` verification step with concrete evidence demands.
+
+## Required tests / validation
+
+1. Targeted completion and doctor suites:
+   - `python3 -m pytest tests/test_completion.py tests/test_doctor.py tests/test_doctor_diagnostic_severity.py tests/test_severity_tier_contract.py`
+2. Full routine test suite (run bare per `GEMINI.md`, without `-n0`, extra `-q`, or `-p no:randomly`):
+   - `python3 -m pytest`
+3. Type check and local leak hygiene:
+   - `python3 -m mypy agent_workflows`
+   - `aw check-local-leaks . --agent`
+4. Prose check on `README.md` diff confirming zero em dashes (`U+2014`) or en dashes (`U+2013`) in edited user-facing lines.
+
+## Spec / documentation sync
+
+- `README.md` (updated in `E-05`): document Zsh and Fish completion-loader checks, direct fallback sourcing commands, `--enable-loader`, and `aw doctor` completion-loader health checks.
+- No standalone specification governs `95buq-cuk76`; this plan graduates directly from backlog item `95buq-cuk76`.
+
+## Open questions
+
+### OQ-01: Should `--enable-loader` apply the guarded RC stanza when `status.present` is True and the shell probe returns `REACHABLE_UNKNOWN`?
+
+- Blocking: no
+- Status: resolved
+- Owner: plan author
+- Resolution or deferral rationale: Resolved to YES (only when `status.present` is True and the RC file already exists). When a user explicitly passes `--enable-loader`, they have directly opted into appending the idempotent, guarded stanza (for example in a container or provisioning script where `zsh` is not yet on `PATH` or an interactive probe timed out). When `status.present` is False (Bash with no system `bash-completion` package), `--enable-loader` refuses to write because there is nothing on disk to source, and when the RC file is absent, `install_rc_stanza` still refuses to create it.
+
+### OQ-02: Should `doctor.completion-loader-inactive` use `warning` severity (exit 1 when an installed drop-in is inactive) and skip uninstalled shells?
+
+- Blocking: no
+- Status: resolved
+- Owner: plan author
+- Resolution or deferral rationale: Resolved from repository evidence (`agent_workflows/check_engine.py::RULE_REGISTRY`, `agent_workflows/doctor.py::probe_environment`, `tests/test_severity_tier_contract.py`, and `conftest.py`). Backlog item `95buq-cuk76` explicitly specifies surfacing a warning when installed drop-ins exist but the shell loader is absent. Registering `doctor.completion-loader-inactive` with canonical `"warning"` severity matches `doctor.companion-stray-target-records`, preserves `"warning"` in `--agent --verbose` and `--json` diagnostics, and skips uninstalled shells with zero subprocess calls so repositories without installed drop-ins (including all pytest runs under `conftest.py`'s XDG sandbox) stay clean with exit 0.
+
+## Validation and cross-check (verify before reporting done)
+
+Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
+
+- [ ] V-01 validates E-01
+  - Required evidence: Paste actual command output from `python3 -m pytest tests/test_completion.py -k "FrameworkStatusTests or RcStanzaTests"` demonstrating passing tests for Bash, Zsh (`$fpath` + `compinit`, `ZDOTDIR`, probe failures to `REACHABLE_UNKNOWN`), and Fish (`$fish_complete_path`, probe failures to `REACHABLE_UNKNOWN`), plus per-shell `remediation_snippet`, `fallback_sourcing_command`, `manual_check_command`, and byte-identical `install_rc_stanza` / `remove_rc_stanza` round trips.
+  - Observed evidence:
+  - Result: pending
+- [ ] V-02 validates E-02
+  - Required evidence: Paste actual command output from `python3 -m pytest tests/test_completion.py -k "CompletionEffectivenessMessageTests or RcWriteOfferTests or CompletionInstallCliTests or SetupCompletionPromptTests"` plus an observed CLI `--help` excerpt from `python3 -m agent_workflows completion --help` showing `--enable-loader` registered on `p_completion` (produced by `agent_workflows/cli.py::_build_parser`, modified in E-02) and confirming non-reachable Zsh/Fish warnings, direct fallback lines, `--enable-loader` opt-in behavior, and non-consenting safety (`--yes`, non-TTY, `--dry-run`, absent RC).
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-03 validates E-03
+  - Required evidence: Paste actual command output from `python3 -m pytest tests/test_doctor.py tests/test_doctor_diagnostic_severity.py tests/test_severity_tier_contract.py` demonstrating that `doctor.completion-loader-inactive` is registered with `"warning"` severity in `agent_workflows/check_engine.py::RULE_REGISTRY`, `doctor.probe_completion_loaders` emits zero findings and spawns zero probes when no drop-in is installed, emits no finding for `REACHABLE_YES` / `REACHABLE_UNKNOWN`, emits one `"warning"` finding with runnable placeholder-free remediation for `REACHABLE_NO`, and preserves fact parity across human, `--json`, and `--agent --verbose` outputs.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-04 validates E-04
+  - Required evidence: Paste actual command output from the full routine test suite `python3 -m pytest`, `python3 -m mypy agent_workflows`, and `aw check-local-leaks . --agent`, confirming zero new test failures, clean type check, and clean leak scan, and confirm that every new test in `tests/test_completion.py` and `tests/test_doctor.py` uses isolated fixture homes and injected/mocked probes (no ambient shell reads or real dotfile touches).
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-05 validates E-05
+  - Required evidence: Paste `git diff -- README.md` showing accurate documentation of Bash/Zsh/Fish loader checks, `--enable-loader`, direct fallback sourcing commands, and `aw doctor` completion-loader health checks, plus command output confirming zero em dashes (`\u2014`) or en dashes (`\u2013`) in added `README.md` lines.
+  - Observed evidence:
+  - Result: pending
+
+
+## Approval and execution gate
+
+- Size assessment: standard
+- Cohesion rationale: not required
+
+Execution contract:
+1. Work in an isolated git worktree, never directly on `main`.
+2. Commit only files changed for this plan, scoped to `Scope-Paths`, using `aw commit 76hej-wix53 -- <paths>` (never raw `git commit`, `git add -A`, or `git push`).
+3. Never write to the real `~/.bashrc`, `~/.zshrc`, or `~/.config/fish/config.fish` while building or validating; use temporary fixture directories and injected probes or mocked `subprocess.run`.
+4. Run the routine suite bare (`python3 -m pytest`) without `-n0`, extra `-q`, or `-p no:randomly`, and paste actual runner output into every `V-*` `Observed evidence` block.
+5. Do not finalize or move this plan to `.aw/records/plans/executed/` until `aw ipd lint --phase pre-transition` reports conforming and every `V-*` item carries concrete pasted evidence.
