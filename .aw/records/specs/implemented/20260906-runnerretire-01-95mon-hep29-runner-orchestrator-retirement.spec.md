@@ -1,6 +1,6 @@
 ---
 id: 95mon-hep29
-status: approved
+status: implemented
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/95mon-hep29.jsonl; use `aw show 95mon-hep29`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Runner-owned orchestrator retirement

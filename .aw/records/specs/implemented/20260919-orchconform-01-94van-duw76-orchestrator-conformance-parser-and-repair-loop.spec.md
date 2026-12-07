@@ -1,6 +1,6 @@
 ---
 id: 94van-duw76
-status: approved
+status: implemented
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/94van-duw76.jsonl; use `aw show 94van-duw76`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Orchestrator conformance: a typed child-tracking checklist, review-time repair, run-time refusal
