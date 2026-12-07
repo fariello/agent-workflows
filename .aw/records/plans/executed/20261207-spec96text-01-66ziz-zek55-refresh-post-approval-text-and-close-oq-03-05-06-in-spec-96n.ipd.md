@@ -1,6 +1,6 @@
 ---
 id: 66ziz-zek55
-status: auto-approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/66ziz-zek55.jsonl; use `aw show 66ziz-zek55`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Refresh post-approval text and close OQ-03/05/06 in spec 96neb-muh63
