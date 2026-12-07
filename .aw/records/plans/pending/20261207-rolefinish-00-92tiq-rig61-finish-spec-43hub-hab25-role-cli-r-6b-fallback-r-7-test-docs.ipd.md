@@ -1,6 +1,6 @@
 ---
 id: 92tiq-rig61
-status: reviewed
+status: auto-approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/92tiq-rig61.jsonl; use `aw show 92tiq-rig61`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Finish spec 43hub-hab25 role CLI, R-6b fallback, R-7 test, docs, and spec amendments
