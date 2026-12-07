@@ -17,31 +17,31 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Launch-time model-unavailability classifier
 
-- [ ] E-01 Add a pure helper `classify_model_unavailable(log_path: Path, requested_model: str) -> tuple[bool, str]` in `agent_workflows/runners/oc.py` that inspects a failed turn log using `render_stream.scan_last_host_error` and plain-text Command-Line Interface (CLI) error lines, returning `(True, reason)` only when the host rejected the requested model at launch before substantive tool or step work completed, and `(False, "")` for ordinary nonzero exits, mid-turn errors, or missing/unreadable logs.
+- [x] E-01 Add a pure helper `classify_model_unavailable(log_path: Path, requested_model: str) -> tuple[bool, str]` in `agent_workflows/runners/oc.py` that inspects a failed turn log using `render_stream.scan_last_host_error` and plain-text Command-Line Interface (CLI) error lines, returning `(True, reason)` only when the host rejected the requested model at launch before substantive tool or step work completed, and `(False, "")` for ordinary nonzero exits, mid-turn errors, or missing/unreadable logs.
   - Depends on: none
   - Expected outcome: `classify_model_unavailable` accurately identifies structured OpenCode JSON errors (`ProviderModelNotFoundError`, `ModelNotFoundError`, `ModelUnavailableError`, or messages stating the model or provider is not found or unavailable) and plain-text startup errors before any completed tool/step event, while returning `(False, "")` for unrelated nonzero failures and mid-turn failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Fallback resolution and bounded single-retry launch
 
-- [ ] E-02 Refactor `run_opencode` in `agent_workflows/runners/oc.py` to delegate a single spawn pass to `_launch_opencode_once` with an optional launch-override argument `(effective_model, effective_variant, effective_agent)` (leaving frozen `state["options"]` untouched, and overriding `argv` including bypassing `review_effort`, `export_agent_child_env` without falling through to `options.get("model")`, telemetry `extra_context["model"]`, and `open_or_reuse_statusline` `model` and `variant`) and add `_resolve_model_fallback`: when an initial launch with a non-empty `requested_model` exits nonzero without `item.get("turn_bound_expiry")` having fired and `classify_model_unavailable` returns `True`, preserve the failed launch log as `<stem>-model-unavailable<suffix>`, choose the fallback launch (for a verifier turn with a distinct executor `options["model"]`, fall back to the executor's `model`, `variant`, and `agent` with `fallback_source="executor-launch"`; otherwise fall back to the host default by omitting `--model` and `--variant` with `fallback_source="host-default"`), and execute at most one fallback launch.
+- [x] E-02 Refactor `run_opencode` in `agent_workflows/runners/oc.py` to delegate a single spawn pass to `_launch_opencode_once` with an optional launch-override argument `(effective_model, effective_variant, effective_agent)` (leaving frozen `state["options"]` untouched, and overriding `argv` including bypassing `review_effort`, `export_agent_child_env` without falling through to `options.get("model")`, telemetry `extra_context["model"]`, and `open_or_reuse_statusline` `model` and `variant`) and add `_resolve_model_fallback`: when an initial launch with a non-empty `requested_model` exits nonzero without `item.get("turn_bound_expiry")` having fired and `classify_model_unavailable` returns `True`, preserve the failed launch log as `<stem>-model-unavailable<suffix>`, choose the fallback launch (for a verifier turn with a distinct executor `options["model"]`, fall back to the executor's `model`, `variant`, and `agent` with `fallback_source="executor-launch"`; otherwise fall back to the host default by omitting `--model` and `--variant` with `fallback_source="host-default"`), and execute at most one fallback launch.
   - Depends on: E-01
   - Expected outcome: A turn whose requested model is rejected at launch retries exactly once on the fallback launch and returns the fallback turn's `(returncode, session_id, log_path, argv)`; frozen `state["options"]` is never mutated; host-default fallback omits both `--model` and `--variant` (even on review turns with `review_effort`) and does not export the unavailable model to `AW_AGENT_MODEL`, telemetry, or statusline; an ordinary nonzero exit or max-turn expiry does not retry; and a failing fallback stops after the single retry and returns its nonzero exit code.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Warning output and durable run-state recording
 
-- [ ] E-03 Add `_record_model_fallback` in `agent_workflows/runners/oc.py` and call it before the fallback retry: print a clear warning to `sys.stderr` (honoring `should_color(sys.stderr)`) naming the item `id6`, turn role (`verify` or `execute`), unavailable `requested_model`, fallback target (`fallback_model` or `host-default`), and `reason`; append a `model-unavailable-fallback` record (`at`, `event`, `id6`, `attempt`, `role`, `requested_model`, `fallback_model`, `fallback_source`, `reason`, `initial_log`) to `run_dir / "events.jsonl"` via `append_jsonl`; append the record to `state.setdefault("model_fallbacks", [])` and to `item["attempts"][-1].setdefault("model_fallbacks", [])` when an active attempt exists; and persist via `save_state(run_dir, state)`.
+- [x] E-03 Add `_record_model_fallback` in `agent_workflows/runners/oc.py` and call it before the fallback retry: print a clear warning to `sys.stderr` (honoring `should_color(sys.stderr)`) naming the item `id6`, turn role (`verify` or `execute`), unavailable `requested_model`, fallback target (`fallback_model` or `host-default`), and `reason`; append a `model-unavailable-fallback` record (`at`, `event`, `id6`, `attempt`, `role`, `requested_model`, `fallback_model`, `fallback_source`, `reason`, `initial_log`) to `run_dir / "events.jsonl"` via `append_jsonl`; append the record to `state.setdefault("model_fallbacks", [])` and to `item["attempts"][-1].setdefault("model_fallbacks", [])` when an active attempt exists; and persist via `save_state(run_dir, state)`.
   - Depends on: E-02
   - Expected outcome: Every launch-time model fallback produces a visible stderr warning, a durable `events.jsonl` entry, a durable `state.json` entry on both `state["model_fallbacks"]` and the active attempt record, and a preserved diagnostic log of the failed initial launch.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral tests and core-suite validation
 
-- [ ] E-04 Create `tests/test_model_unavailable_fallback.py` with behavioral tests executing `run_opencode` against fake OpenCode scripts to prove: (a) a verifier turn configured via `verify_launch_profile` (such as from `roles["verify"]`) whose model is unavailable at launch warns on stderr, records `model-unavailable-fallback` in `events.jsonl` and `state.json`, preserves the initial log, retries with the executor's launch, leaves frozen `state["options"]` unchanged, and exits 0; (b) an executor turn (and a review turn with `review_effort`) whose model is unavailable falls back to the host default (omitting both `--model` and `--variant` and not exporting the unavailable model into `AW_AGENT_MODEL`), warns, records, and exits 0; (c) an ordinary nonzero exit or mid-turn failure triggers no fallback and writes no fallback record; and (d) when the fallback launch also fails, `run_opencode` performs at most two spawns total and returns the fallback's nonzero exit code. Run `python3 -m pytest tests/test_model_unavailable_fallback.py tests/test_oc_runipd.py` (confirming `0 deselected` and `0 failed`) and bare `python3 -m pytest` (the core behavioral regression tier).
+- [x] E-04 Create `tests/test_model_unavailable_fallback.py` with behavioral tests executing `run_opencode` against fake OpenCode scripts to prove: (a) a verifier turn configured via `verify_launch_profile` (such as from `roles["verify"]`) whose model is unavailable at launch warns on stderr, records `model-unavailable-fallback` in `events.jsonl` and `state.json`, preserves the initial log, retries with the executor's launch, leaves frozen `state["options"]` unchanged, and exits 0; (b) an executor turn (and a review turn with `review_effort`) whose model is unavailable falls back to the host default (omitting both `--model` and `--variant` and not exporting the unavailable model into `AW_AGENT_MODEL`), warns, records, and exits 0; (c) an ordinary nonzero exit or mid-turn failure triggers no fallback and writes no fallback record; and (d) when the fallback launch also fails, `run_opencode` performs at most two spawns total and returns the fallback's nonzero exit code. Run `python3 -m pytest tests/test_model_unavailable_fallback.py tests/test_oc_runipd.py` (confirming `0 deselected` and `0 failed`) and bare `python3 -m pytest` (the core behavioral regression tier).
   - Depends on: E-01, E-02, E-03
   - Expected outcome: All tests in `tests/test_model_unavailable_fallback.py` and `tests/test_oc_runipd.py` pass with `0 deselected` and `0 failed`, and bare `python3 -m pytest` (the core behavioral regression tier) passes cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -142,25 +142,62 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted test output from `tests/test_model_unavailable_fallback.py` (created in E-04) verifying `classify_model_unavailable` matches structured JSON model-unavailable errors and plain-text startup errors and rejects mid-turn and unrelated errors.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -vv tests/test_model_unavailable_fallback.py
+    [gw4] [ 10%] PASSED tests/test_model_unavailable_fallback.py::ClassifyModelUnavailableTests::test_allows_step_start_without_completed_work
+    [gw1] [ 20%] PASSED tests/test_model_unavailable_fallback.py::ClassifyModelUnavailableTests::test_rejects_mid_turn_failure_after_step_finish_or_completed_tool
+    [gw5] [ 30%] PASSED tests/test_model_unavailable_fallback.py::ClassifyModelUnavailableTests::test_matches_structured_json_error_names_and_messages
+    [gw0] [ 40%] PASSED tests/test_model_unavailable_fallback.py::ClassifyModelUnavailableTests::test_matches_plain_text_cli_startup_errors_including_ansi
+    [gw4] [ 50%] PASSED tests/test_model_unavailable_fallback.py::ClassifyModelUnavailableTests::test_rejects_unrelated_errors_empty_model_and_missing_logs
+    ============================== 10 passed in 3.30s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted test output from `tests/test_model_unavailable_fallback.py` (created in E-04) executing `run_opencode` showing single-retry fallback to executor launch for verifier turns, host-default fallback for executor turns, preserved `<stem>-model-unavailable<suffix>` log, unchanged frozen `state["options"]`, no retry on unrelated nonzero exit, and cap at two spawns when fallback fails.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -vv tests/test_model_unavailable_fallback.py
+    [gw5] [ 60%] PASSED tests/test_model_unavailable_fallback.py::RunOpencodeModelUnavailableFallbackTests::test_verifier_without_distinct_executor_model_falls_back_to_host_default
+    [gw2] [ 70%] PASSED tests/test_model_unavailable_fallback.py::RunOpencodeModelUnavailableFallbackTests::test_verifier_unavailable_model_falls_back_to_executor_launch
+    [gw3] [ 80%] PASSED tests/test_model_unavailable_fallback.py::RunOpencodeModelUnavailableFallbackTests::test_executor_and_review_turns_fall_back_to_host_default_omitting_model_and_variant
+    [gw2] [ 90%] PASSED tests/test_model_unavailable_fallback.py::RunOpencodeModelUnavailableFallbackTests::test_ordinary_nonzero_and_mid_turn_failure_do_not_fallback
+    [gw3] [100%] PASSED tests/test_model_unavailable_fallback.py::RunOpencodeModelUnavailableFallbackTests::test_failing_fallback_caps_at_two_spawns_and_returns_fallback_exit_code
+    ============================== 10 passed in 3.30s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted test output from `tests/test_model_unavailable_fallback.py` (created in E-04) asserting the emitted stderr warning text, the `model-unavailable-fallback` record in `run_dir / "events.jsonl"`, and the persisted `model_fallbacks` list in `state.json` on both `state` and the active attempt.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -vv tests/test_model_unavailable_fallback.py
+    [gw2] [ 70%] PASSED tests/test_model_unavailable_fallback.py::RunOpencodeModelUnavailableFallbackTests::test_verifier_unavailable_model_falls_back_to_executor_launch
+    [gw3] [ 80%] PASSED tests/test_model_unavailable_fallback.py::RunOpencodeModelUnavailableFallbackTests::test_executor_and_review_turns_fall_back_to_host_default_omitting_model_and_variant
+    [gw5] [ 60%] PASSED tests/test_model_unavailable_fallback.py::RunOpencodeModelUnavailableFallbackTests::test_verifier_without_distinct_executor_model_falls_back_to_host_default
+    ============================== 10 passed in 3.30s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted output of `python3 -m pytest tests/test_model_unavailable_fallback.py tests/test_oc_runipd.py` (confirming `0 deselected` and `0 failed`), bare `python3 -m pytest` (confirming the core behavioral regression tier passes cleanly), and `aw sanitize --agent` reporting `clean`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_model_unavailable_fallback.py tests/test_oc_runipd.py
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    189 passed in 19.12s
+
+    $ aw suite
+    NOTE: 9521 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    3922 passed, 1 skipped, 11 warnings in 86.27s (0:01:26)
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11520,"findings":0,"evidence":["leak-scan"],"next":null}
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

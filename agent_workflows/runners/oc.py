@@ -73,7 +73,7 @@ from agent_workflows.run_selection_policy import (
 # runprofile-03 (`10kok-jaw79`) execution contract item 2 forbids: "Use their resolver; do not fork profile
 # parsing/storage inside oc_runipd.py". Module-level import also lets a test monkeypatch
 # `runner_profiles.store_path` and have this driver see it.
-from agent_workflows import opencode_cli, runner_profiles
+from agent_workflows import opencode_cli, render_stream, runner_profiles
 
 # wtiso-07 (66moy-pap31): the OPTIONAL hardened OS-sandbox profile. Imported for the dispatch
 # seam in `run_opencode` only; when no `execution_profile` is requested the default launch
@@ -2677,7 +2677,217 @@ def observe_opencode_policy(
     )
 
 
-def run_opencode(
+_MODEL_UNAVAILABLE_ERROR_NAMES = frozenset(
+    {
+        "providermodelnotfounderror",
+        "modelnotfounderror",
+        "modelunavailableerror",
+    }
+)
+
+_MODEL_UNAVAILABLE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(
+        r"\b(?:ProviderModelNotFoundError|ModelNotFoundError|ModelUnavailableError)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bmodel\b[^.\n]{0,120}\b(?:"
+        r"not found|does not exist|unavailable|is not available|not available|"
+        r"not supported|cannot be found|no longer available"
+        r")\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:unknown|invalid|unsupported|unavailable)\s+model\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bno\s+such\s+model\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bprovider\b[^.\n]{0,120}\b(?:"
+        r"not found|unavailable|is not available|does not exist|not configured|unknown"
+        r")\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bunknown\s+provider\b",
+        re.IGNORECASE,
+    ),
+)
+
+_MAX_PLAIN_ERROR_LINES = 200
+
+
+def _has_model_unavailable_text(text: str) -> bool:
+    return any(pat.search(text) is not None for pat in _MODEL_UNAVAILABLE_PATTERNS)
+
+
+def classify_model_unavailable(
+    log_path: Path, requested_model: str
+) -> tuple[bool, str]:
+    """Return ``(True, reason)`` when ``log_path`` shows a launch-time model refusal.
+
+    Inspects structured OpenCode JSON error events via
+    :func:`agent_workflows.render_stream.scan_last_host_error` and bounded
+    plain-text CLI error lines. Returns ``(False, "")`` when no model was
+    requested, when the log is missing or unreadable, when substantive work
+    (a completed ``tool_use`` event or a ``step_finish`` event) already
+    occurred in the turn, or when the failure is an unrelated error.
+    """
+    if not isinstance(requested_model, str) or not requested_model.strip():
+        return False, ""
+    if not log_path:
+        return False, ""
+    path = Path(log_path)
+    if not path.is_file():
+        return False, ""
+
+    plain_lines: list[str] = []
+    try:
+        with path.open("r", encoding="utf-8", errors="replace") as handle:
+            for raw_line in handle:
+                stripped = raw_line.strip()
+                if not stripped:
+                    continue
+                if stripped.startswith("{") and stripped.endswith("}"):
+                    try:
+                        event = json.loads(stripped)
+                    except (json.JSONDecodeError, ValueError):
+                        event = None
+                    if isinstance(event, dict):
+                        etype = event.get("type")
+                        if etype == "step_finish":
+                            return False, ""
+                        if etype == "tool_use":
+                            part = event.get("part")
+                            part_state = (
+                                part.get("state") if isinstance(part, dict) else None
+                            )
+                            top_state = event.get("state")
+                            if (
+                                (
+                                    isinstance(part_state, dict)
+                                    and part_state.get("status") == "completed"
+                                )
+                                or (
+                                    isinstance(top_state, dict)
+                                    and top_state.get("status") == "completed"
+                                )
+                                or top_state == "completed"
+                                or event.get("status") == "completed"
+                            ):
+                                return False, ""
+                        continue
+                if len(plain_lines) < _MAX_PLAIN_ERROR_LINES:
+                    cleaned = _strip_ansi(stripped).strip()
+                    if cleaned:
+                        plain_lines.append(cleaned)
+    except OSError:
+        return False, ""
+
+    host_err = render_stream.scan_last_host_error(path)
+    if host_err is not None:
+        err_name, err_msg = host_err
+        name_token = err_name.strip().lower()
+        combined = f"{err_name}: {err_msg}" if err_msg else err_name
+        if name_token in _MODEL_UNAVAILABLE_ERROR_NAMES or _has_model_unavailable_text(
+            combined
+        ):
+            return True, _one_line(combined, 300)
+
+    for plain_line in plain_lines:
+        if _has_model_unavailable_text(plain_line):
+            return True, _one_line(plain_line, 300)
+
+    return False, ""
+
+
+def _resolve_model_fallback(
+    options: Mapping[str, Any],
+    *,
+    verify_launch: bool,
+    requested_model: str,
+    requested_agent: str | None,
+) -> tuple[str | None, str | None, str | None, str]:
+    """Choose the single fallback launch for an unavailable requested model.
+
+    When a verifier turn runs on a separate verifier launch profile and the
+    executor specifies a distinct model, fall back to the executor's launch
+    (``fallback_source="executor-launch"``). Otherwise fall back to the host
+    default by omitting ``--model`` and ``--variant`` while preserving any
+    requested agent (``fallback_source="host-default"``).
+    """
+    exec_model = options.get("model")
+    if (
+        verify_launch
+        and isinstance(exec_model, str)
+        and exec_model.strip()
+        and exec_model.strip() != requested_model.strip()
+    ):
+        return (
+            exec_model,
+            options.get("variant"),
+            options.get("agent"),
+            "executor-launch",
+        )
+    return (None, None, requested_agent, "host-default")
+
+
+def _record_model_fallback(
+    state: dict[str, Any],
+    run_dir: Path,
+    item: dict[str, Any],
+    *,
+    attempt_no: int,
+    role: str,
+    requested_model: str,
+    fallback_model: str | None,
+    fallback_source: str,
+    reason: str,
+    initial_log: Path,
+) -> dict[str, Any]:
+    """Emit the operator warning and durably record a launch-time model fallback.
+
+    Prints a warning to ``sys.stderr`` honoring ``should_color(sys.stderr)``,
+    appends a ``model-unavailable-fallback`` event to ``run_dir / "events.jsonl"``,
+    appends the record to ``state["model_fallbacks"]`` and to the active attempt
+    in ``item["attempts"]`` when present, and persists ``state.json`` via
+    :func:`save_state`.
+    """
+    item_id6 = item.get("id6") or "unknown"
+    fallback_target = fallback_model if fallback_model else "host-default"
+    err_pal = Palette(should_color(sys.stderr))
+    warning_line = (
+        f"  ! WARNING: IPD {item_id6} ({role} turn): requested model {requested_model!r} "
+        f"is unavailable at launch ({reason}); falling back to {fallback_target} "
+        f"({fallback_source})"
+    )
+    print(err_pal(warning_line, "yellow"), file=sys.stderr)
+
+    record: dict[str, Any] = {
+        "at": utc_now(),
+        "event": "model-unavailable-fallback",
+        "id6": item.get("id6"),
+        "attempt": attempt_no,
+        "role": role,
+        "requested_model": requested_model,
+        "fallback_model": fallback_model,
+        "fallback_source": fallback_source,
+        "reason": reason,
+        "initial_log": str(initial_log),
+    }
+    append_jsonl(run_dir / "events.jsonl", record)
+    state.setdefault("model_fallbacks", []).append(dict(record))
+    attempts = item.get("attempts")
+    if isinstance(attempts, list) and attempts and isinstance(attempts[-1], dict):
+        attempts[-1].setdefault("model_fallbacks", []).append(dict(record))
+    save_state(run_dir, state)
+    return record
+
+
+def _launch_opencode_once(
     state: dict[str, Any],
     run_dir: Path,
     item: dict[str, Any],
@@ -2702,6 +2912,7 @@ def run_opencode(
     # See where it is consumed below for why resuming here is safe on an isolated lane.
     resume_session: str | None = None,
     use_continue: bool = False,
+    launch_override: tuple[str | None, str | None, str | None] | None = None,
 ) -> tuple[int, str | None, Path, list[str]]:
     if prompt_path is None:
         raise DriverError("run_opencode requires prompt_path")
@@ -2755,7 +2966,7 @@ def run_opencode(
             recorded_sweep_session = state.get(runner_shared.REVIEW_SWEEP_SESSION_KEY)
         if recorded_sweep_session:
             raw_session = recorded_sweep_session
-        elif options.get("session"):
+        elif options.get("session") and launch_override is None:
             # 55cav-ren87 E-03: The operator's explicit `--session` was bound to the tree the operator ran in,
             # not to this isolated sweep lane. Carrying it into a different tree produces silent exit-0 turns.
             # Refuse loudly, naming both directories, record the refusal, and continue with a fresh session.
@@ -2859,17 +3070,22 @@ def run_opencode(
         if verify_launch
         else ("model", "variant", "agent")
     )
-    if options.get(model_key):
-        argv.extend(["--model", options[model_key]])
-    effective_variant = (
-        options.get("review_effort")
-        if (is_review and not verify_launch and options.get("review_effort"))
-        else options.get(variant_key)
-    )
+    if launch_override is not None:
+        effective_model, effective_variant, effective_agent = launch_override
+    else:
+        effective_model = options.get(model_key)
+        effective_variant = (
+            options.get("review_effort")
+            if (is_review and not verify_launch and options.get("review_effort"))
+            else options.get(variant_key)
+        )
+        effective_agent = options.get(agent_key)
+    if effective_model:
+        argv.extend(["--model", effective_model])
     if effective_variant:
         argv.extend(["--variant", effective_variant])
-    if options.get(agent_key):
-        argv.extend(["--agent", options[agent_key]])
+    if effective_agent:
+        argv.extend(["--agent", effective_agent])
     if options.get("auto", True):
         argv.append("--auto")
 
@@ -3054,11 +3270,17 @@ def run_opencode(
     # agentident (64var-nep99) E-04: export GIT_COMMITTER_NAME, GIT_COMMITTER_EMAIL, AW_AGENT_MODEL,
     # and AW_RUNNER into the agent turn's child env so both `aw commit` and any direct `git commit`
     # inside the turn carry the agent committer identity and runner label.
+    if launch_override is not None:
+        child_env_model = effective_model
+        if not child_env_model:
+            child_env.pop(_gch.AGENT_MODEL_ENV, None)
+    else:
+        child_env_model = options.get(model_key) or options.get("model")
     _gch.export_agent_child_env(
         child_env,
         Path(agent_dir),
         runner=_gch.RUNNER_OC_RUN,
-        model=options.get(model_key) or options.get("model"),
+        model=child_env_model,
     )
 
     # userconfig (33doc-muj44) E-04: contain agent writes to user config via per-turn sandbox.
@@ -3205,9 +3427,9 @@ def run_opencode(
                 telemetry_identity,
                 repo=state.get("repo"),
                 # The launch identity this turn actually used, read from the SAME keys the argv above
-                # was built from, so telemetry records the verifier's model on a verifier turn rather
-                # than the executor's.
-                extra_context={"model": options.get(model_key)},
+                # was built from (or the R-6b fallback override), so telemetry records the model
+                # actually launched rather than an unavailable or executor-only default.
+                extra_context={"model": effective_model},
             ),
             log_path.open("w", encoding="utf-8") as log,
         ):
@@ -3379,12 +3601,22 @@ def run_opencode(
                             is_verifier=use_verifier_launch,
                         ),
                         runner="opencode",
-                        model=runner_shared.launch_model_for_role(
-                            options,
-                            role="verify" if use_verifier_launch else "execute",
-                        )[0]
-                        or None,
-                        variant=options.get(variant_key),
+                        model=(
+                            (effective_model or None)
+                            if launch_override is not None
+                            else (
+                                runner_shared.launch_model_for_role(
+                                    options,
+                                    role="verify" if use_verifier_launch else "execute",
+                                )[0]
+                                or None
+                            )
+                        ),
+                        variant=(
+                            effective_variant
+                            if launch_override is not None
+                            else options.get(variant_key)
+                        ),
                         run_dir=run_dir,
                         state=state,
                     ) as statusline,
@@ -3617,6 +3849,117 @@ def run_opencode(
                 )
                 print(err_pal(warning_line, "yellow"), file=sys.stderr)
     return returncode, extract_session_id(log_path), log_path, argv
+
+
+def run_opencode(
+    state: dict[str, Any],
+    run_dir: Path,
+    item: dict[str, Any],
+    plan_path: Path | None = None,
+    prompt_path: Path | None = None,
+    attempt_no: int = 1,
+    fresh_session: bool = False,
+    log_suffix: str = "",
+    label_suffix: str = "",
+    tracker: StreamTracker | None = None,
+    work_dir: str | None = None,
+    use_verifier_launch: bool = False,
+    telemetry_phase: str = runner_shared.TELEMETRY_PHASE_EXECUTE,
+    resume_session: str | None = None,
+    use_continue: bool = False,
+) -> tuple[int, str | None, Path, list[str]]:
+    """Launch an OpenCode turn with R-6b launch-time model-unavailable fallback.
+
+    Delegates each spawn to :func:`_launch_opencode_once`. When a launch with a
+    non-empty requested model exits nonzero without a turn-bound expiry and
+    :func:`classify_model_unavailable` identifies a launch-time model refusal
+    before substantive tool or step work completed, preserves the failed log as
+    ``<stem>-model-unavailable<suffix>``, warns on stderr, durably records a
+    ``model-unavailable-fallback`` event in ``events.jsonl`` and ``state.json``,
+    and retries at most once on the resolved fallback launch without mutating
+    frozen ``state["options"]``.
+    """
+    returncode, session_id, log_path, argv = _launch_opencode_once(
+        state,
+        run_dir,
+        item,
+        plan_path=plan_path,
+        prompt_path=prompt_path,
+        attempt_no=attempt_no,
+        fresh_session=fresh_session,
+        log_suffix=log_suffix,
+        label_suffix=label_suffix,
+        tracker=tracker,
+        work_dir=work_dir,
+        use_verifier_launch=use_verifier_launch,
+        telemetry_phase=telemetry_phase,
+        resume_session=resume_session,
+        use_continue=use_continue,
+        launch_override=None,
+    )
+    if returncode == 0:
+        return returncode, session_id, log_path, argv
+
+    options = state.get("options", {})
+    verify_launch = use_verifier_launch and bool(options.get("verify_launch_profile"))
+    model_key, agent_key = (
+        ("verify_model", "verify_agent") if verify_launch else ("model", "agent")
+    )
+    raw_requested_model = options.get(model_key)
+    requested_model = (
+        raw_requested_model.strip() if isinstance(raw_requested_model, str) else ""
+    )
+    if not requested_model or item.get("turn_bound_expiry"):
+        return returncode, session_id, log_path, argv
+
+    unavailable, reason = classify_model_unavailable(log_path, requested_model)
+    if not unavailable:
+        return returncode, session_id, log_path, argv
+
+    preserved_log = log_path.with_name(
+        f"{log_path.stem}-model-unavailable{log_path.suffix}"
+    )
+    if log_path.exists():
+        log_path.replace(preserved_log)
+
+    fallback_model, fallback_variant, fallback_agent, fallback_source = (
+        _resolve_model_fallback(
+            options,
+            verify_launch=verify_launch,
+            requested_model=requested_model,
+            requested_agent=options.get(agent_key),
+        )
+    )
+    _record_model_fallback(
+        state,
+        run_dir,
+        item,
+        attempt_no=attempt_no,
+        role="verify" if use_verifier_launch else "execute",
+        requested_model=requested_model,
+        fallback_model=fallback_model,
+        fallback_source=fallback_source,
+        reason=reason,
+        initial_log=preserved_log,
+    )
+    return _launch_opencode_once(
+        state,
+        run_dir,
+        item,
+        plan_path=plan_path,
+        prompt_path=prompt_path,
+        attempt_no=attempt_no,
+        fresh_session=fresh_session,
+        log_suffix=log_suffix,
+        label_suffix=label_suffix,
+        tracker=tracker,
+        work_dir=work_dir,
+        use_verifier_launch=use_verifier_launch,
+        telemetry_phase=telemetry_phase,
+        resume_session=resume_session,
+        use_continue=use_continue,
+        launch_override=(fallback_model, fallback_variant, fallback_agent),
+    )
 
 
 def _build_host_queue_binding() -> runner_shared.HostQueueBinding:
