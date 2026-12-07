@@ -1,6 +1,6 @@
 ---
 id: 66ziz-zek55
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/66ziz-zek55.jsonl; use `aw show 66ziz-zek55`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Refresh post-approval text and close OQ-03/05/06 in spec 96neb-muh63
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Graduate open backlog item `89wog-yoq55` (`.aw/records/backlog/open/20261025-specaudit-01-89wog-yoq55-96neb-muh63-post-approval-text.backlog.md`) by refreshing stale pre-approval prose in approved specification `96neb-muh63` (`.aw/records/specs/approved/20260920-lifecyclepol-01-96neb-muh63-lifecycle-automation-policy.spec.md`) and marking Open Questions (OQs) `OQ-03`, `OQ-05`, and `OQ-06` closed per the maintainer's 2026-10-24 `--by-human` approval recorded in `.aw/records/meta/96neb-muh63.jsonl`. This Implementation Plan Document (IPD) preserves every normative requirement, inventory row, and the `approved` status of specification `96neb-muh63`, and leaves authoring the implementing policy-engine plan Set out of scope per the backlog summary and operator scoping instructions.
+Implement the post-approval prose refresh and open-question closures handed off by graduated backlog item `89wog-yoq55` (`.aw/records/backlog/graduated/20261025-specaudit-01-89wog-yoq55-96neb-muh63-post-approval-text.backlog.md`) for approved specification `96neb-muh63` (`.aw/records/specs/approved/20260920-lifecyclepol-01-96neb-muh63-lifecycle-automation-policy.spec.md`), marking Open Questions (OQs) `OQ-03`, `OQ-05`, and `OQ-06` closed per the maintainer's 2026-10-24 `--by-human` approval recorded in `.aw/records/meta/96neb-muh63.jsonl`. This Implementation Plan Document (IPD) preserves every normative requirement, inventory row, and the `approved` status of specification `96neb-muh63`, and leaves authoring the implementing policy-engine plan Set out of scope per the backlog summary and operator scoping instructions.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -27,7 +27,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Update the `1 (key shape)` table row from `OQ-03, open` and `NO. This is the plan's reviewed recommendation` to `OQ-03, closed` and `YES, 2026-10-24 (spec approval via aw set --by-human; adopted the reviewed recommendation)`.
      - Update the `5 (retirement/reversal scope)` table row from `OQ-05, open` and `NO. This is the plan's reviewed recommendation` to `OQ-05, closed` and `YES, 2026-10-24 (spec approval via aw set --by-human; adopted the reviewed recommendation)`.
      - Replace the paragraph beginning `"THIS TABLE IS WHY THE SPEC IS NOT YET approved"` with post-approval text stating that all five answers are now attested by the maintainer (`OQ-01` and `OQ-02` on 2026-09-08; `OQ-04` on 2026-09-10; `OQ-03` and `OQ-05` on 2026-10-24 via `--by-human` approval recorded in `.aw/records/meta/96neb-muh63.jsonl`), and noting that `OQ-06` closed on the same 2026-10-24 approval (Section 5.7).
-  7. Leave the YAML front matter (`id: 96neb-muh63`, `status: approved`), `## Constrained-by` blocks, Sections 1 through 3.9, Section 4, Section 6, Section 7, Section 8, Section 9, and Section 10 unchanged.
+  7. Leave the YAML front matter (`id: 96neb-muh63`, `status: approved`), `## Constrained-by` blocks, Sections 1 through 3.9, Section 4, Sections 5.2 through 5.4, Section 6, Section 7, Section 8, Section 9, and Section 10 unchanged.
   - Depends on: none
   - Expected outcome: Sections 0, 3.10, 5, 5.1, 5.5, and 5.6 of `.aw/records/specs/approved/20260920-lifecyclepol-01-96neb-muh63-lifecycle-automation-policy.spec.md` accurately reflect the 2026-10-24 `--by-human` approval and contain none of the stale pre-approval phrases (`THIS TABLE IS WHY THE SPEC IS NOT YET`, `flagged as unattested`, `not an attested ruling`, `once a human has approved it`, or `open` on `OQ-03`/`OQ-05`), while all normative requirements and `status: approved` remain unchanged.
   - Execution state: pending
@@ -59,10 +59,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   1. Run `aw specs check 96neb-muh63` and confirm exit code 0 (`all specs conform`).
   2. Run `python3 -m pytest tests/test_check_engine_test_citation.py tests/test_spec_path_citations.py tests/test_spec_citation_anchors.py` and confirm zero failures.
   3. Run the full test suite bare via `python3 -m pytest` (or `aw suite`; never pass `-n0`, extra `-q`, or `-p no:randomly`) and confirm zero failures.
-  4. Run `aw check all --agent` and confirm `"error": 0` with zero findings on `66ziz-zek55`, `96neb-muh63`, or `89wog-yoq55`; run `aw sanitize --agent` and confirm `outcome: clean` (`findings: 0`).
+  4. Run `aw check all --agent` and confirm `"error": 0` in `findings_by_severity` with zero findings on `66ziz-zek55`, `96neb-muh63`, or `89wog-yoq55` (noting `aw check all --agent` may exit 1 solely on pre-existing unrelated warnings such as `check.system-layout-missing` on `.aw/system/layout.json`); run `aw sanitize --agent` and confirm `outcome: clean` (`findings: 0`).
   5. Verify `git status --short` contains only `.aw/records/specs/approved/20260920-lifecyclepol-01-96neb-muh63-lifecycle-automation-policy.spec.md`, `.aw/records/meta/96neb-muh63.jsonl`, and this plan file, then commit via `aw commit 66ziz-zek55 -- .aw/records/specs/approved/20260920-lifecyclepol-01-96neb-muh63-lifecycle-automation-policy.spec.md .aw/records/meta/96neb-muh63.jsonl .aw/records/plans/pending/20261207-spec96text-01-66ziz-zek55-refresh-post-approval-text-and-close-oq-03-05-06-in-spec-96n.ipd.md` (never push).
   - Depends on: E-03
-  - Expected outcome: `aw specs check 96neb-muh63`, targeted spec-citation tests, the bare full test suite, `aw check all --agent`, and `aw sanitize --agent` are clean, and the commit contains only the two declared `scope_paths` plus this plan file.
+  - Expected outcome: `aw specs check 96neb-muh63` exits 0, targeted spec-citation tests and the bare full test suite pass with zero failures, `aw check all --agent` reports `"error": 0` with zero findings on `66ziz-zek55`, `96neb-muh63`, or `89wog-yoq55`, `aw sanitize --agent` reports `outcome: clean` (`findings: 0`), and the commit contains only the two declared `scope_paths` plus this plan file.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -77,7 +77,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | Finding | Source checked | Observed state on `main` | Impact on this plan |
 |---|---|---|---|
-| Spec `96neb-muh63` was approved on 2026-10-24 by the maintainer | `.aw/records/meta/96neb-muh63.jsonl`, `aw show 96neb-muh63` | Status is `approved` under `.aw/records/specs/approved/`, with legacy history line `- 2026-10-24 approved (aw set, --by-human): status set to approved` and review round 1 (`2026-10-15`, `REVIEWED - OPEN QUESTIONS`). | All three post-approval OQ closures and text updates cite the recorded 2026-10-24 `--by-human` approval; `96neb-muh63` stays `approved`. |
+| Spec `96neb-muh63` was approved on 2026-10-24 by the maintainer | `.aw/records/meta/96neb-muh63.jsonl`, `aw show 96neb-muh63` | Status is `approved` under `.aw/records/specs/approved/`, with legacy history line `- 2026-10-24 approved (aw set, --by-human): status set to approved` and review round 1 recorded `2026-10-16` (`REVIEWED - OPEN QUESTIONS`; dated `2026-10-15` in the spec body prose). | All three post-approval OQ closures and text updates cite the recorded 2026-10-24 `--by-human` approval; `96neb-muh63` stays `approved`. |
 | Section 5.6 still declares the spec not yet approved and lists `OQ-03` and `OQ-05` as open and unattested | `.aw/records/specs/approved/20260920-lifecyclepol-01-96neb-muh63-lifecycle-automation-policy.spec.md` (`### 5.6 Attestation status of these five answers`) | Table rows for Question 1 (`OQ-03`) and Question 5 (`OQ-05`) read `open` / `NO. This is the plan's reviewed recommendation`, followed by `"THIS TABLE IS WHY THE SPEC IS NOT YET approved..."`. | Update both table rows and replace the stale paragraph in `E-01`. |
 | Sections 0, 3.10, 5, 5.1, and 5.5 still carry matching pre-approval phrasing | `.aw/records/specs/approved/20260920-lifecyclepol-01-96neb-muh63-lifecycle-automation-policy.spec.md` (`## 0`, `### 3.10`, `## 5`, `### 5.1`, `### 5.5`) | Section 0 says `"once a human has approved it"`; Section 3.10 says automated artifact creation `"is not decided by this spec; it is recorded as OQ-06 (Section 5.7)"`; Section 5 intro says `"two carry the plan's reviewed RECOMMENDATION and are flagged as unattested (Section 5.6)"`; Sections 5.1 and 5.5 still mark `OQ-03` and `OQ-05` `status open` and `"not an attested ruling"`. | Refresh all five passages consistently in `E-01` so no section contradicts Section 5.6 or Section 5.7. |
 | Section 5.7 still lists `OQ-03`, `OQ-05`, and `OQ-06` as open pending approval | `.aw/records/specs/approved/20260920-lifecyclepol-01-96neb-muh63-lifecycle-automation-policy.spec.md` (`### 5.7 Open questions carried by this spec`) | Intro states `"each is closed either by the maintainer's approval attestation..."`; `OQ-03` and `OQ-05` say `"Closes on approval"`; `OQ-06` says `"Until closed, the implementing Set MUST NOT add creation to the policy surface on its own authority."`. | Mark `OQ-03`, `OQ-05`, and `OQ-06` `closed` on 2026-10-24 with adopted recommendations and preserved constraints in `E-02`. |
@@ -134,7 +134,7 @@ stateDiagram-v2
 1. Spec conformance check: `aw specs check 96neb-muh63` (exit code 0, `all specs conform`).
 2. Targeted spec-citation and anchor tests: `python3 -m pytest tests/test_check_engine_test_citation.py tests/test_spec_path_citations.py tests/test_spec_citation_anchors.py` (0 failures).
 3. Full test suite: bare `python3 -m pytest` (or `aw suite`; never pass `-n0`, extra `-q`, or `-p no:randomly`) (0 failures).
-4. Repository conformance and leak checks: `aw check all --agent` (`"error": 0` with zero findings on `66ziz-zek55`, `96neb-muh63`, or `89wog-yoq55`) and `aw sanitize --agent` (`outcome: clean`, `findings: 0`).
+4. Repository conformance and leak checks: `aw check all --agent` (`"error": 0` in `findings_by_severity` with zero findings on `66ziz-zek55`, `96neb-muh63`, or `89wog-yoq55`, allowing exit 1 solely on pre-existing unrelated warnings such as `check.system-layout-missing`) and `aw sanitize --agent` (`outcome: clean`, `findings: 0`).
 
 ## Spec / documentation sync
 
@@ -168,7 +168,7 @@ Specification `96neb-muh63` (`.aw/records/specs/approved/20260920-lifecyclepol-0
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `git diff .aw/records/specs/approved/20260920-lifecyclepol-01-96neb-muh63-lifecycle-automation-policy.spec.md` covering Sections 0, 3.10, 5, 5.1, 5.5, and 5.6 confirming (a) Section 0 reflects the 2026-10-24 approval while keeping `"THIS SPEC AUTHORIZES NO CODE CHANGE."`, (b) Section 3.10 states `OQ-06` closed on 2026-10-24 approval with creation out of scope, (c) Section 5 intro, 5.1, 5.5, and 5.6 record `OQ-03` and `OQ-05` as closed and attested on 2026-10-24, and (d) zero edits to front matter or Sections 4 and 6 through 10; plus pasted output of ``git grep -n -E 'THIS TABLE IS WHY THE SPEC IS NOT YET|flagged as unattested|not an attested ruling|human has approved it|decided by this spec; it is recorded as OQ-06|OQ-03, `open`|OQ-05, `open`' .aw/records/specs/approved/20260920-lifecyclepol-01-96neb-muh63-lifecycle-automation-policy.spec.md`` returning zero matches.
+  - Required evidence: paste `git diff .aw/records/specs/approved/20260920-lifecyclepol-01-96neb-muh63-lifecycle-automation-policy.spec.md` covering Sections 0, 3.10, 5, 5.1, 5.5, and 5.6 confirming (a) Section 0 reflects the 2026-10-24 approval while keeping `"THIS SPEC AUTHORIZES NO CODE CHANGE."`, (b) Section 3.10 states `OQ-06` closed on 2026-10-24 approval with creation out of scope, (c) Section 5 intro, 5.1, 5.5, and 5.6 record `OQ-03` and `OQ-05` as closed and attested on 2026-10-24, and (d) zero edits to front matter or Sections 1 through 3.9, 4, 5.2 through 5.4, and 6 through 10; plus pasted output of ``git grep -n -E 'THIS TABLE IS WHY THE SPEC IS NOT YET|flagged as unattested|not an attested ruling|human has approved it|decided by this spec; it is recorded as OQ-06|OQ-03, `open`|OQ-05, `open`' .aw/records/specs/approved/20260920-lifecyclepol-01-96neb-muh63-lifecycle-automation-policy.spec.md`` returning zero matches.
   - Observed evidence:
   - Result: pending
 
@@ -183,7 +183,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: paste the actual outputs of `aw specs check 96neb-muh63` (exit 0, `all specs conform`), `python3 -m pytest tests/test_check_engine_test_citation.py tests/test_spec_path_citations.py tests/test_spec_citation_anchors.py` (0 failures), bare `python3 -m pytest` or `aw suite` (pass summary, 0 failures), `aw check all --agent` (`"error": 0` with zero findings on `66ziz-zek55`, `96neb-muh63`, or `89wog-yoq55`), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short` before commit, and the `aw commit 66ziz-zek55` commit hash.
+  - Required evidence: paste the actual outputs of `aw specs check 96neb-muh63` (exit 0, `all specs conform`), `python3 -m pytest tests/test_check_engine_test_citation.py tests/test_spec_path_citations.py tests/test_spec_citation_anchors.py` (0 failures), bare `python3 -m pytest` or `aw suite` (pass summary, 0 failures), `aw check all --agent` (`"error": 0` in `findings_by_severity` with zero findings on `66ziz-zek55`, `96neb-muh63`, or `89wog-yoq55`, noting exit 1 is acceptable only on pre-existing unrelated warnings such as `check.system-layout-missing`), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short` before commit, and the `aw commit 66ziz-zek55` commit hash.
   - Observed evidence:
   - Result: pending
 
