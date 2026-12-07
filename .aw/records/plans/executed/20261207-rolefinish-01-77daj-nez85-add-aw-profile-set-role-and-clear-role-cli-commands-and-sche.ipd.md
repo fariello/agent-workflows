@@ -1,6 +1,6 @@
 ---
 id: 77daj-nez85
-status: auto-approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/77daj-nez85.jsonl; use `aw show 77daj-nez85`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw profile set-role and clear-role CLI commands and schema v3 role write bump
