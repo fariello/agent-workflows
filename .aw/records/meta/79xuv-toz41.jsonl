@@ -12,3 +12,6 @@
 {"actor":{"tool":"aw set"},"append":12,"at":"2026-12-06T18:27:30.289920+00:00","from":"to-review","message":"APPROVE WITH REVISIONS APPLIED; PR-001..PR-003","op":"transition","seq":12,"to":"reviewed","v":1}
 {"actor":{"tool":"aw set"},"append":13,"at":"2026-12-06T19:20:30.596725+00:00","from":"reviewed","message":"status set to approved","op":"transition","seq":13,"to":"approved","v":1}
 {"actor":{"tool":"aw set"},"append":13,"at":"2026-12-06T19:20:30.596725+00:00","fields":{"approval":"2026-12-06, recorded via aw ipd set: status set to approved"},"op":"set","seq":14,"v":1}
+{"actor":{"tool":"antigravity/gemini-4-neon-high"},"append":15,"at":"2026-12-07T04:37:04.138969+00:00","from":"approved","message":"All 10 children of Set runneroq executed and validated on main (final child 84tic-jej38 at 0d33fe0e0)","op":"transition","path":"plans/executed/20261206-runneroq-00-79xuv-toz41-deliver-structured-aw-question-v2-open-questions-and-the-run.ipd.md","seq":15,"to":"executed","v":1}
+{"actor":{"tool":"antigravity/gemini-4-neon-high"},"append":15,"at":"2026-12-07T04:37:04.138969+00:00","fields":["approval"],"op":"unset","seq":16,"v":1}
+{"actor":{"tool":"antigravity/gemini-4-neon-high"},"append":15,"at":"2026-12-07T04:37:04.138969+00:00","fields":{"out_of_scope_paths":[],"scope_result":"within","widened_paths":[]},"op":"set","seq":17,"v":1}

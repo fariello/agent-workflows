@@ -1,6 +1,6 @@
 ---
 id: 79xuv-toz41
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/79xuv-toz41.jsonl; use `aw show 79xuv-toz41`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deliver structured aw.question/v2 open questions and the runner question box
