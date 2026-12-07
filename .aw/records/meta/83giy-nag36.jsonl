@@ -3,3 +3,7 @@
 {"actor":{"tool":"aw set"},"append":2,"at":"2026-12-07T14:36:43.457064+00:00","message":"set Scope-Paths to .aw/records/plans/pending/20261207-hostprompt-00-83giy-nag36-close-remaining-aw-host-prompt-gaps-from-spec-76hik-sih74.ipd.md","op":"note","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-07T14:36:53.300091+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-07T14:36:53.300091+00:00","message":"set Item-Dependencies to none","op":"note","seq":5,"v":1}
+{"actor":{"tool":"aw ipd sync"},"append":6,"at":"2026-12-07T14:39:12.426830+00:00","fields":{"highest_e_allocated":"03"},"op":"set","seq":6,"v":1}
+{"actor":{"model":"uri/its_direct/pt3-claude-opus-5.5-1m-us","tool":"aw oc run"},"append":7,"at":"2026-12-07T14:40:20.623092+00:00","coverage":"pass","coverage_fingerprint":"863afd205d2a98fc34b5bcb9edcff9682faa6c5aa522bae22865733c52869970","message":"fingerprint 863afd205d2a, model uri/its_direct/pt3-claude-opus-5.5-1m-us","op":"coverage","seq":7,"v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-07T14:40:42.948846+00:00","from":"draft","message":"Author review-ready orchestrator IPD for backlog 26wog-yab82 (Set hostprompt)","op":"transition","seq":8,"to":"to-review","v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-07T14:40:42.948846+00:00","fields":{"from_spec":"76hik-sih74"},"op":"set","seq":9,"v":1}
