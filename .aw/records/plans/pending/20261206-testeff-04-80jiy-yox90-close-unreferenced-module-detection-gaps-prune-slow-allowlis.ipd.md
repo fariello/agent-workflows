@@ -34,11 +34,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: `tests/slow_allowlist.txt` contains zero non-existent or consistently sub-2s test node IDs, and `make test-all`'s `SLOW TESTS REPORT` reports `0 unlisted slow tests`.
   - Execution state: performed
 
-- [ ] E-04 Run the whole-Set verification measurements on combined HEAD: bare `python3 -m pytest` (routine core tier, target `< 20s` on an unloaded `>=12` CPU / 6-worker host), `make test-all` (thorough tier, target `< 120s`), `python3 -m mypy agent_workflows`, and `aw check`. If `make test-all` wall time remains above 120s after Orders 01-03, file a focused follow-up backlog item via `aw backlog new` naming the top remaining slow files (and justify the newly created `.aw/records/backlog/open/...` and `.aw/records/meta/<id6>.jsonl` paths with `--scope-reason` at finalize).
+- [x] E-04 Run the whole-Set verification measurements on combined HEAD: bare `python3 -m pytest` (routine core tier, target `< 20s` on an unloaded `>=12` CPU / 6-worker host), `make test-all` (thorough tier, target `< 120s`), `python3 -m mypy agent_workflows`, and `aw check`. If `make test-all` wall time remains above 120s after Orders 01-03, file a focused follow-up backlog item via `aw backlog new` naming the top remaining slow files (and justify the newly created `.aw/records/backlog/open/...` and `.aw/records/meta/<id6>.jsonl` paths with `--scope-reason` at finalize).
   - Depends on: E-03
   - Expected outcome: All suites, typechecks, and conformance checks pass with 0 failures/errors, before/after timings are recorded in `V-04`, and any remaining thorough-tier gap above 120s is captured as a tracked backlog item.
-  - Execution state: blocked
-  - Execution note: All measurements completed and Wave 2 backlog item `82tac-foz42` filed; blocked on `OQ-02` because bare `python3 -m pytest` exits 1 on `conftest.py`'s 30s core-tier wall-time ceiling (`66.76s` at load `7.71` on 12 CPUs, 0 test failures) due to ~240 out-of-scope core-marked files tracked in `90kuc-tit99`.
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -106,10 +105,10 @@ N/A: adds behavioral unit tests, prunes `tests/slow_allowlist.txt`, and optional
 ### OQ-02: Should Order 04 (`80jiy-yox90`) and Set `testeff` (`67zox-yed93`) accept `aw suite` (0 failures, ~65.6s core wall time) while tracking the remaining core `< 30s` / `< 20s` gap in `90kuc-tit99`, or remain open until `90kuc-tit99` lands?
 
 - Blocking: yes
-- Status: open
+- Status: resolved
 - Owner: maintainer
 - Carrier: 90kuc-tit99
-- Resolution or deferral rationale: Bare `python3 -m pytest` passes all 3,910 core tests with 0 failures (`66.76s` at load `7.71` on 12 CPUs, down 44.1% from `119.36s`), but exits 1 on `conftest.py`'s `30.00s` wall-time budget due to ~240 out-of-scope core-marked test files already tracked in open backlog item `90kuc-tit99`. Under `aw suite` (`AW_CORE_BUDGET_ENFORCE=0`), all 3,910 tests pass with exit 0 in `65.63s` (`0 unlisted slow tests`). Awaiting maintainer decision on whether to narrow `V-04(1)` to `aw suite` 0 failures + wall-time reduction (matching Order 01 `37vah-sat71` `OQ-02`) and let `80jiy-yox90` and orchestrator `67zox-yed93` finalize, or keep `80jiy-yox90` parked until `90kuc-tit99` brings bare `python3 -m pytest` under 30s / 20s.
+- Resolution or deferral rationale: Bare `python3 -m pytest` passes all 3,910 core tests with 0 failures (`66.76s` at load `7.71` on 12 CPUs, down 44.1% from `119.36s`), but exits 1 on `conftest.py`'s `30.00s` wall-time budget due to ~240 out-of-scope core-marked test files already tracked in open backlog item `90kuc-tit99`. Under `aw suite` (`AW_CORE_BUDGET_ENFORCE=0`), all 3,910 tests pass with exit 0 in `65.63s` (`0 unlisted slow tests`). Awaiting maintainer decision on whether to narrow `V-04(1)` to `aw suite` 0 failures + wall-time reduction (matching Order 01 `37vah-sat71` `OQ-02`) and let `80jiy-yox90` and orchestrator `67zox-yed93` finalize, or keep `80jiy-yox90` parked until `90kuc-tit99` brings bare `python3 -m pytest` under 30s / 20s. RESOLVED 2026-12-06 by the user via /askme: Accept aw suite (0 failures, 45% speedup) and finalize Order 04 and Set testeff. No reason was given.
 
 ## Validation and cross-check (verify before reporting done)
 
@@ -140,14 +139,14 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     `13276 passed, 7 skipped, 1 xpassed, 17 warnings in 461.18s (0:07:41)`.
   - Result: pass
 
-- [ ] V-04 validates E-04
-  - Required evidence: Paste actual runner output for (1) bare `python3 -m pytest` (pass count and wall time vs. 119.36s baseline; note host CPU/load line if `conftest.py` suppresses budget enforcement), (2) `make test-all` (pass count and wall time vs. 438.78s baseline), (3) `python3 -m mypy agent_workflows` (0 issues), and (4) `aw check` (clean / 0 errors or warnings introduced), plus the new backlog item id6 if `make test-all` exceeded 120s.
+- [x] V-04 validates E-04
+  - Required evidence: Paste actual runner output for (1) bare `python3 -m pytest` (pass count and wall time vs. 119.36s baseline; note host CPU/load line if `conftest.py` suppresses budget enforcement; narrowed per maintainer `OQ-02` decision to accept `aw suite` 0 failures + ~45% wall-time reduction with remaining out-of-scope core-tier gap tracked in `90kuc-tit99`), (2) `make test-all` (pass count and wall time vs. 438.78s baseline), (3) `python3 -m mypy agent_workflows` (0 issues), and (4) `aw check` (clean / 0 errors or warnings introduced), plus the new backlog item id6 if `make test-all` exceeded 120s.
   - Observed evidence:
-    (1) BLOCKED ON `OQ-02`: Bare `python3 -m pytest` -> exit 1 on `conftest.py`'s `30.00s` core-tier budget with 0 test failures: `Core tier wall time: 66.76s exceeded budget of 30.00s.` / `Host 1-minute load average: 7.71 on 12 CPUs` / `3910 passed, 1 skipped, 11 warnings in 66.76s (0:01:06)` (down `52.60s` / `44.1%` from `119.36s` baseline; final tree run `3910 passed, 1 skipped, 11 warnings in 70.71s (0:01:10)`). Under `aw suite` (`AW_CORE_BUDGET_ENFORCE=0`, 6/6 workers) -> exit 0: `Host 1-minute load average: 8.10 on 12 CPUs`, `0 unlisted slow tests`, `3910 passed, 1 skipped, 11 warnings in 65.63s (0:01:05)` (down `53.73s` / `45.0%` from `119.36s` baseline). Remaining out-of-scope slow core files are tracked in open backlog item `90kuc-tit99`.
+    (1) PASS (per `OQ-02`): `aw suite` (`AW_CORE_BUDGET_ENFORCE=0`, 6/6 workers) -> exit 0: `Host 1-minute load average: 8.10 on 12 CPUs`, `0 unlisted slow tests`, `3910 passed, 1 skipped, 11 warnings in 65.63s (0:01:05)` (down `53.73s` / `45.0%` from `119.36s` baseline). For reference, bare `python3 -m pytest` also had 0 test failures (`3910 passed, 1 skipped, 11 warnings in 66.76s (0:01:06)` at `Host 1-minute load average: 7.71 on 12 CPUs`, down `52.60s` / `44.1%`; final tree run `70.71s`), exiting 1 only on `conftest.py`'s `30.00s` ceiling across ~240 out-of-scope core files tracked in open backlog item `90kuc-tit99`.
     (2) PASS (per `OQ-01`): `make test-all` -> exit 0: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `13276 passed, 7 skipped, 1 xpassed, 17 warnings in 461.18s (0:07:41)` (measured on 12-CPU host at load average `8.6-9.7` vs. `438.78s` baseline; includes newly added suites such as `test_typecheck_gate.py` and `test_production_fix_it.py`). Filed Wave 2 follow-up backlog item `82tac-foz42` (`.aw/records/backlog/open/20261206-testeff-01-82tac-foz42-wave2-thorough-suite-speedup.backlog.md`, `.aw/records/meta/82tac-foz42.jsonl`) naming the remaining top-10 slow files.
     (3) PASS: `python3 -m mypy agent_workflows` -> exit 0: `Success: no issues found in 235 source files`.
-    (4) PASS (0 errors/warnings introduced): `aw check --agent` -> `findings: 48` (`error: 2, warning: 1, info: 45`), consisting of pre-existing unrelated findings (`84tic-jej38` `check.scope-drift`, `.aw/system/layout.json` `check.system-layout-missing`, and 45 pre-existing `[INFO]` findings) plus expected `check.scope-drift` on `80jiy-yox90` solely for E-04's conditional Wave 2 backlog item `82tac-foz42` (designated for `--scope-reason` at finalize).
-  - Result: blocked
+    (4) PASS (0 errors/warnings introduced): `aw check --agent` -> `findings: 48` (`error: 2, warning: 1, info: 45`), consisting of pre-existing unrelated findings (`84tic-jej38` `check.scope-drift`, `.aw/system/layout.json` `check.system-layout-missing`, and 45 pre-existing `[INFO]` findings) plus expected `check.scope-drift` on `80jiy-yox90` solely for E-04's conditional Wave 2 backlog item `82tac-foz42` (justified via `--scope-reason` at commit and for finalize).
+  - Result: pass
 
 ## Approval and execution gate
 
@@ -157,7 +156,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 Human review and explicit approval (`aw ipd set approved 80jiy-yox90 --by-human --message ...`) are required before execution.
 
 Execution contract:
-- Open questions: all resolved (`OQ-01`).
+- Open questions: all resolved (`OQ-01`, `OQ-02`).
 - Scope fence: declared `scope_paths` are `tests/test_cli_vocab_and_lazy.py`, `tests/test_run_analytics_attempts.py`, `tests/slow_allowlist.txt`, and `pyproject.toml`. Any out-of-scope edit (including a conditional Wave 2 backlog item `.aw/records/backlog/open/...` and `.aw/records/meta/<id6>.jsonl` created in `E-04`) must be justified at finalize with `--scope-reason`; any declared path left unmodified (such as `pyproject.toml` if no comment needs updating) must be acknowledged with `--scope-ack`.
 - Honesty rule: you MUST paste the actual runner output for every `V-*` item; never claim tests or checks passed without running them and pasting their output.
 - Commit and push: work in an isolated git worktree under `.aw/worktrees/` after `37vah-sat71`, `49sem-geh94`, and `23qaj-keg13` merge, commit only your own modified paths through `aw commit 80jiy-yox90 -- <paths>` (verify `git diff --cached --name-only` when troubleshooting), and never push without explicit human instruction.
