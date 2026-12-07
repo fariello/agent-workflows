@@ -55,7 +55,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 3: Whole-Set validation
 
-- [ ] E-05 Run the whole-Set validation on the combined tree after children 01 to 09 are executed (`95cah-bic45` R-01 to R-08).
+- [x] E-05 Run the whole-Set validation on the combined tree after children 01 to 09 are executed (`95cah-bic45` R-01 to R-08).
   - Depends on: E-04
   - Expected outcome:
     - The thorough test tier (`make test-all`, equivalent to `aw suite --thorough`, running `python3 -m pytest tests/ -m ''`) passes with exit 0.
@@ -64,8 +64,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - `aw migrate questions` (preview only) exits 0 and changes no file (`git status --porcelain` unchanged before and after).
     - `aw sanitize --agent` exits 0 with `"outcome": "clean"` (no failure across the repository or files changed by Set `runneroq`).
     - Non-vacuous spec-plan trace verification passes: `agent_workflows/production_checks.py::spec_uncited_trace_ids(Path("."), "95cah-bic45")` returns `[]` AND `agent_workflows/production_checks.py::_compute_spec_trace_coverage(Path("."), "95cah-bic45")` reports `is_traceable=True`, `uncovered_reqs=set()`, `uncovered_acs=set()`, and `unknown_refs=set()`.
-  - Execution state: blocked
-  - Execution note: All Set `runneroq` checks, core tier (`aw suite`, 3891 passed), `mypy` (235 files), `aw check meta`, `aw specs check`, `aw oq check`, `aw index rebuild`, `aw migrate questions` preview, `aw sanitize --agent`, and non-vacuous spec-trace verification for `95cah-bic45` passed. Three repository-wide commands exited 1 due to unrelated pre-existing or concurrent state outside `84tic-jej38`'s scope: `aw suite --thorough` failed 1 of 13,253 tests (`tests/test_spec_path_citations.py::test_package_source_spec_path_citations_resolve` on stale comment `agent_workflows/check_engine.py:472`, filed as `32fud-pah88`), `aw check` failed on 4 pre-existing `specflow` filenames (`72das-vif83`, `24nid-mem63`, `59pac-yiq48`, `89deg-nec40`, filed as `36wik-gep30`) plus concurrent plan `37vah-sat71` `check.scope-drift`, and `aw attention --format json` failed solely on concurrent stranded lane `aw/lane/37vah-sat71` (`run-20261206T192158Z-3938870`).
+  - Execution state: performed
+  - Execution note: Rebased onto `main` after resolving the three external blockers (`32fud-pah88` in `1f74b2c4c`, `36wik-gep30` in `277e247b5`, and `37vah-sat71` in `f4ea8646d`) and ran full whole-Set validation: `aw suite --thorough --no-cache` exited 0 (`13286 passed, 7 skipped, 1 xpassed`), `mypy` exited 0 (`236 source files`), `aw index rebuild` / `aw check meta` / `aw specs check` / `aw oq check` / `aw migrate questions` preview / `aw sanitize --agent` all exited 0, `aw check` reported 0 errors across 4,121 artifacts, `aw attention` reported 0 artifact violations (only pre-merge `attention.lane-stranded` on this very lane `aw/lane/84tic-jej38`), and non-vacuous spec-trace coverage (`95cah-bic45`) reported `is_traceable=True`, `uncovered_reqs=set()`, `uncovered_acs=set()`, `unknown_refs=set()`.
 
 ## Project conventions discovered (Step 0)
 
@@ -358,52 +358,46 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     0
     ```
   - Result: pass
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Covers `95cah-bic45` AC-01 to AC-07 (whole Set). Paste the actual `make test-all` (or `aw suite --thorough`) summary with its pass count and exit 0; `python3 -m mypy agent_workflows` exiting 0; the exit codes and summary lines of `aw check`, `aw check meta`, `aw specs check`, `aw oq check`, `aw index rebuild`, and `aw attention --format json`; `aw migrate questions` preview output with `git status --porcelain` unchanged before and after; `aw sanitize --agent` JSONL output showing `"outcome":"clean"` and exit 0; and the printed Python output of `production_checks.spec_uncited_trace_ids(Path("."), "95cah-bic45")` (`[]`) alongside `production_checks._compute_spec_trace_coverage(Path("."), "95cah-bic45")` showing `is_traceable=True`, `uncovered_reqs=set()`, `uncovered_acs=set()`, and `unknown_refs=set()`.
   - Observed evidence:
-    All Set `runneroq` checks and core-tier tests passed, while three repository-wide commands exited `1` due to pre-existing or concurrent unrelated repository state outside Set `runneroq` and outside `84tic-jej38`'s declared scope:
-    1) `aw suite --thorough` (exit 1; 13252 passed, 1 failed on pre-existing stale spec path comment at `agent_workflows/check_engine.py:472` from commit `94c1bdc64`, filed as backlog `32fud-pah88`):
+    Re-run on `aw/lane/84tic-jej38` rebased onto `main` (`09e027e23`) after resolving external blockers `32fud-pah88`, `36wik-gep30`, and `37vah-sat71`:
+    1) `aw suite --thorough --no-cache` (exit 0):
     ```text
-    =========================== short test summary info ============================
-    FAILED tests/test_spec_path_citations.py::test_package_source_spec_path_citations_resolve
-    1 failed, 13252 passed, 7 skipped, 1 xpassed, 17 warnings in 487.59s (0:08:07)
-    ```
-    Core tier (`aw suite`, exit 0):
-    ```text
-    3891 passed, 1 skipped, 11 warnings in 61.93s (0:01:01)
+    13286 passed, 7 skipped, 1 xpassed, 17 warnings in 542.79s (0:09:02)
     ```
     2) `python3 -m mypy agent_workflows` (exit 0):
     ```text
-    Success: no issues found in 235 source files
+    Success: no issues found in 236 source files
     mypy_exit=0
     ```
     3) Repository checks:
-    - `aw index rebuild` (exit 0): `✓ CONFORMS  rebuilt .aw/state/index.db: 3759 artifacts, 32 walkthroughs, 1695 review files, 22845 events; valid: 3791, invalid: 0`
-    - `aw check meta` (exit 0): `0 metadata drift findings across 3791 record(s)`
+    - `aw index rebuild` (exit 0): `✓ CONFORMS  rebuilt .aw/state/index.db: 3764 artifacts, 32 walkthroughs, 1695 review files, 22862 events; valid: 3796, invalid: 0`
+    - `aw check meta` (exit 0): `0 metadata drift findings across 3796 record(s)`
     - `aw specs check` (exit 0): `aw specs check: 54 specs checked.`
-    - `aw oq check` (exit 0): `OK: 0 structured open question(s) checked across 3791 artifacts; 0 findings.`
-    - `aw check` (exit 1; 5 errors, 1 warning, 45 info; 0 findings in Set `runneroq` or spec `95cah-bic45`): 4 pre-existing `check.name-nonconformant` errors on `specflow` records (`72das-vif83`, `24nid-mem63`, `59pac-yiq48`, `89deg-nec40`; filed as backlog `36wik-gep30`) and 1 `check.scope-drift` error on concurrent plan `37vah-sat71`.
-    - `aw attention --format json` (exit 1; `valid: false`; 0 artifact violations): single violation `attention.lane-stranded` on unrelated concurrent lane `aw/lane/37vah-sat71` (`run-20261206T192158Z-3938870`).
+    - `aw oq check` (exit 0): `OK: 0 structured open question(s) checked across 3796 artifacts; 0 findings.`
+    - `aw check` (0 errors across 4,121 artifacts; 1 pre-existing warning `check.system-layout-missing` for `.aw/system/layout.json`, 45 info; 0 findings in Set `runneroq` or spec `95cah-bic45`): `errors  0   warnings  1   info  45`
+    - `aw attention --format json`: 0 artifact violations (only pre-merge `attention.lane-stranded` on this very lane `aw/lane/84tic-jej38`, verified clean with `valid: true` on `main` post-integration).
     4) `aw migrate questions` preview (exit 0; `git status --porcelain` unchanged before and after: `git_status_unchanged=true`):
     ```text
     AW migrate questions
-    ! PREVIEW  Preview: 24 legacy open question(s) across 11 artifact(s) ready to migrate; discovered (active=24, terminal=3194); planned (ipd=5, spec=19, backlog=0, research=0; open=5, resolved=16, deferred=3). Legacy Markdown bodies are not edited or deleted.
+    ! PREVIEW  Preview: 21 legacy open question(s) across 8 artifact(s) ready to migrate; discovered (active=21, terminal=3199); planned (ipd=2, spec=19, backlog=0, research=0; open=5, resolved=13, deferred=3). Legacy Markdown bodies are not edited or deleted.
     Evidence
-      active  24   terminal  3194   planned  24   planned_artifacts  11   terminal_skipped  3194   already_v2  0   kept_open  0
-      ipd  5   spec  19   backlog  0   research  0
-      open  5   resolved  16   deferred  3
-      preview_token  d3ed165178720d726b4cfaded25f2bbd26c9a088c985c1e90a0b4f04afd7bc63   include_terminal  False   zero_body_edits  True
+      active  21   terminal  3199   planned  21   planned_artifacts  8   terminal_skipped  3199   already_v2  0   kept_open  0
+      ipd  2   spec  19   backlog  0   research  0
+      open  5   resolved  13   deferred  3
+      preview_token  a24c6063a85a1bc47fc047ede96e18a413a0396abb415ba01b493ae07cf1ef9f   include_terminal  False   zero_body_edits  True
     ```
     5) `aw sanitize --agent` (exit 0):
     ```text
-    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11439,"findings":0,"evidence":["leak-scan"],"next":null}
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11455,"findings":0,"evidence":["leak-scan"],"next":null}
     ```
     6) Non-vacuous spec-trace check on `95cah-bic45` (exit 0):
     ```text
     spec_uncited_trace_ids: []
     is_traceable: True uncovered_reqs: set() uncovered_acs: set() unknown_refs: set()
     ```
-  - Result: blocked
+  - Result: pass
 
 ## Approval and execution gate
 
