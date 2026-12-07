@@ -95,6 +95,7 @@ erDiagram
 
 - Implementing `aw profile set-role`/`clear-role`: owned by prerequisite child `77daj-nez85`.
   - Carrier: 77daj-nez85
+  - Carrier-Evidence: .aw/records/plans/executed/20261207-rolefinish-01-77daj-nez85-add-aw-profile-set-role-and-clear-role-cli-commands-and-sche.ipd.md
 - Implementing OpenCode R-6b model-unavailable-at-launch fallback: owned by prerequisite child `63jod-top59`.
   - Carrier: 63jod-top59
 - Promoting spec `43hub-hab25` status to `implemented`: stays `approved` until a maintainer explicitly transitions it with full attestation.

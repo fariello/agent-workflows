@@ -101,6 +101,7 @@ flowchart TD
   - Carrier-Declined: rejected design alternative (see OQ-01), not deferred work.
 - CLI `set-role`/`clear-role` commands: owned by sibling child `77daj-nez85`.
   - Carrier: 77daj-nez85
+  - Carrier-Evidence: .aw/records/plans/executed/20261207-rolefinish-01-77daj-nez85-add-aw-profile-set-role-and-clear-role-cli-commands-and-sche.ipd.md
 - R-7 test, `docs/runner-profiles.md` roles documentation, and spec `43hub-hab25` amendments: owned by sibling child `96yih-ruc33`.
   - Carrier: 96yih-ruc33
 
