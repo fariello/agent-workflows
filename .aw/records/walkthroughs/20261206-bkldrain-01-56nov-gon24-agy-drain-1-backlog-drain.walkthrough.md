@@ -14,9 +14,9 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 - **Baseline commit**: `09e027e23`
 - **Status**: `in-progress`
 - **Scope filter**: all actionable unclaimed backlog items and pending IPDs
-- **Last processed unit**: `95buq-cuk76` / `76hej-wix53` (`comploader`) completed end-to-end; `26yij-fig15` launched in `aw plan`
+- **Last processed unit**: `26yij-fig15` / `47vik-tuy16` (`restriage`) completed end-to-end; Set `rk25gap` (`26wog-yab82`, `88wuz-zar83`) launched in `aw plan`
 - **Active peers observed**: no live peer runs in `aw runs --active`; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
-- **Unpushed commits on `main`**: `13` (before integrating this log update)
+- **Unpushed commits on `main`**: `23` (before integrating this update)
 
 ## 2. Queue Progress Snapshots
 
@@ -26,6 +26,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-07T12:33Z | `562f2da96` | 152 | 0 | 0 | 18 | 0 | 2029 | 0 | 0 |
 | 2026-12-07T13:01Z | `c3711262c` | 92 | 1 | 6 | 18 | 1 (`76hej-wix53`) | 2029 | 0 | 0 |
 | 2026-12-07T13:34Z | `4b7f607b8` | 92 | 0 | 6 | 18 | 0 | 2030 | 0 | 0 |
+| 2026-12-07T14:24Z | `834973a4d` | 91 | 0 | 6 | 18 | 0 | 2031 | 0 | 0 |
 
 ## 3. Unit Ledger Table
 
@@ -47,12 +48,14 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-07T13:00Z | `44tet-deg91`, `66biz-pix20`, `67xud-hiq39`, `64xob-tix17` | backlog (4) | `open` | Already implemented or fixed | Closed citing executed plans `80jiy-yox90` (`91a1f4e64`), `90pak-fox29` (`5bfbcab5d`), `99vep-riv91` (`537d63173`), and `69xaw-mah59` (`c9fb84eec`). | `done` | N/A | triage-57 batch | All four confirmed implemented on `main`. |
 | 2026-12-07T13:00Z | `13jiw-say50`, `43cix-fef32`, `10hah-ric38` | backlog (3) | `open` | Obsolete or superseded | Retired citing executed cutover `45mih-hop53` (`5079765c0`). | `done` | N/A | triage-57 batch | Target plans already executed or pre-cutover F-28 gate retired. |
 | 2026-12-07T13:00Z | `52rus-beg38`, `11nab-voq68`, `36hak-qem43`, `75zax-mib70`, `90bag-vip94` | backlog (5) | `open` | Obsolete or superseded | Closed as duplicates/superseded by live items `90kuc-tit99`, `68tax-veh22`, and Wave 2 `82tac-foz42` (after Set `testeff` `67zox-yed93`). | `done` | N/A | triage-57 batch | Release gate for `11nab-voq68` remains carried by `68tax-veh22`. |
-| 2026-12-07T13:00Z | `24qim-bev60`, `57yam-tuq41`, `74wep-wif87`, `20pic-dex34`, `82xeg-xaz38`, `50gov-zib19` | backlog (6) | `open` | Genuinely blocked on human input | Transitioned to `blocked` with typed gates (`artifact:76hik-sih74`, `artifact:34yef-mak44`, `artifact:54kat-nex28`, `external:maintainer-slash-command-syntax-choice`). | `blocked` | N/A | triage-57 batch | Exact maintainer decisions recorded in each item's history. |
+| 2026-12-07T13:00Z | `24qim-bev60`, `57yam-tuq41`, `74wep-wif87`, `20pic-dex34`, `82xeg-xaz38`, `50gov-zib19` | backlog (6) | `open` | Genuinely blocked on human input | Transitioned to `blocked` with typed gates (`artifact:76hik-sih74`, `artifact:34yef-mak44`, `artifact:54kat-nex28`, `external:maintainer-slash-command-syntax-choice`). | `blocked` | N/A | `c3711262c` | Exact maintainer decisions recorded in each item's history. |
+| 2026-12-07T14:23Z | `26yij-fig15` / `47vik-tuy16` (`restriage`) | backlog + plan | `open` | Relevant and actionable | Graduated via `aw plan 26yij-fig15` -> `47vik-tuy16`, reviewed (`APPROVE WITH REVISIONS APPLIED`), executed & verified via `aw exec 47vik-tuy16 --full-auto`; recorded note on spec `10naf-vim64`. | `done` / `executed` | Yes (backlog); spec `10naf-vim64` stayed `approved` (see Audit) | `834973a4d`; runs `run-20261207T133418Z-1461085`, `run-20261207T135039Z-1473762`, `run-20261207T140037Z-1480749` | Auto-closed `26yij-fig15` in lane; 0 metadata drift. |
 
 ## 4. Missed Auto-Closeout Audit
 
 | ID6 | Type | Expected Trigger | Observed State | Manual Closeout | Root Cause in `aw` | Fix Commit / Backlog ID6 |
 | --- | --- | --- | --- | --- | --- | --- |
+| `10naf-vim64` | spec | Execution of `47vik-tuy16` (final missing AC-5 of `10naf-vim64` via `26yij-fig15`) | Remained `approved` (`aw specs set implementing` refused `[no-handoff]`; `aw specs set implemented` refused `Illegal spec transition approved -> implemented`) | Recorded completion note via `aw specs note` citing `47vik-tuy16` (`834973a4d`) | Backlog-graduated plan `47vik-tuy16` carried `from_backlog=26yij-fig15` without `from_spec=10naf-vim64`, and `aw specs set` provides no `--evidence` path to close a spec whose implementing plans predated `From-Spec:` or came through a backlog item. | Logged for review |
 | `20jof-pid94` | backlog | Set `denypush` execution + `31key-dip44` retirement | Remained `graduated` since 2026-10-03 | Closed `done` citing `34fak-xiv71` | `31key-dip44` was retired `not-executed` and `aw ipd set not-executed` / `superseded` does not re-evaluate or warn about orphaned `graduated` `From-Backlog` parents. | Investigating alongside `20voc-xoc18` |
 | `34quf-far77` | backlog | Execution of superseding plan `70sez-qaf21` | Remained `graduated` since 2026-10-14 | Closed `done` citing `70sez-qaf21` | `72mix-xaq71` was marked `superseded` without transferring `From-Backlog: 34quf-far77` to `70sez-qaf21`, so `evaluate_backlog_close` never saw `34quf-far77`. | Investigating alongside `20voc-xoc18` |
 | `43yez-wux20` | backlog | Execution of `95gav-rag40` and superseding Set `cihealth` | Remained `graduated` since 2026-10-13 | Closed `done` citing `91fig-cok22` | `12mag-rip14` was marked `superseded` without transferring `From-Backlog: 43yez-wux20` to `cihealth` plans. | Investigating alongside `20voc-xoc18` |
