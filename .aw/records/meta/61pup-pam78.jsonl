@@ -2,3 +2,5 @@
 {"actor":{"tool":"aw ipd sync"},"append":2,"at":"2026-12-07T20:07:44.192073+00:00","fields":{"highest_e_allocated":"05"},"op":"set","seq":2,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-07T20:08:10.444087+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-07T20:08:10.444087+00:00","message":"set Item-Dependencies to none","op":"note","seq":4,"v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-07T20:08:20.458382+00:00","from":"draft","message":"Author review-ready IPD 61pup-pam78 for backlog 90qug-did78 (amend spec 52put-kuc22 Sections 0 and 6 and remove stale per-type dispatch refusals in runner_shared.py)","op":"transition","seq":5,"to":"to-review","v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-07T20:08:20.458382+00:00","fields":{"from_spec":"52put-kuc22"},"op":"set","seq":6,"v":1}
