@@ -1,6 +1,6 @@
 ---
 id: 83giy-nag36
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/83giy-nag36.jsonl; use `aw show 83giy-nag36`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Close remaining aw host prompt gaps from spec 76hik-sih74
@@ -61,7 +61,7 @@ flowchart LR
 
 - Rebuilding `aw {oc,agy,kiro} prompt` or `aw prompt run` from scratch: already shipped by `61qef-zed35` and `650402f8b`; this Set addresses only the three remaining gaps.
   - Carrier-Declined: base verbs already exist on `main`; no duplicate implementation is needed.
-- Admitting `--type prompt` on `aw <host> run` and aligning `--type` refusal text with specification `76hik-sih74` Section 2.1: tracked separately in open backlog item `88wuz-zar83`.
+- Admitting `--type prompt` on `aw <host> run` and aligning `--type` refusal text with specification `76hik-sih74` Section 2.1: tracked separately in graduated backlog item `88wuz-zar83` (Set `runtypes`, child `67gir-mun66`).
   - Carrier: 88wuz-zar83
 
 ## Scope check
@@ -75,7 +75,7 @@ This orchestrator runs no tests directly. Child `32wub-tic83` performs whole-Set
 
 ## Open questions
 
-None open. (Child `23qup-qot76` records non-blocking `OQ-01` documenting the default choice of `EXIT_PROMPT_TRANSPORT_OK = 10`.)
+None open on this orchestrator. (Child `23qup-qot76` owns `OQ-01` for maintainer confirmation of the public transport-only exit code integer, defaulting to `EXIT_PROMPT_TRANSPORT_OK = 10`; child `32wub-tic83` reflects the confirmed value.)
 
 ## Validation and cross-check (verify before reporting the Set complete)
 
@@ -99,4 +99,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: orchestration only.
 
-Execute only after human approval and after `aw ipd coverage 83giy-nag36` records that every parent obligation is child-covered. Open questions: none open. Scope fence (declared in `.aw/records/meta/83giy-nag36.jsonl`): `.aw/records/plans/pending/20261207-hostprompt-00-83giy-nag36-close-remaining-aw-host-prompt-gaps-from-spec-76hik-sih74.ipd.md`; do not expand scope casually, and justify any required edit outside the declared paths with `--scope-reason` at finalize. Honesty rule: paste the actual command output for any verification claimed in `V-01`..`V-03`; never claim child execution or test success without verifying it on disk. Commit only scoped changes with `aw commit 83giy-nag36 -- <paths>`; never push. Under a managed runner, the runner retires this orchestrator automatically once all three children in `## Child IPDs, sequence, and dependencies` (`79qed-xof87`, `23qup-qot76`, `32wub-tic83`) are `executed` on disk; outside a managed runner lane, finalize only through `aw ipd finalize 83giy-nag36 --actor <agent/model> --message <summary> --apply` after all three children are `executed` and every validation item passes.
+Execute only after human approval and after `aw ipd coverage 83giy-nag36` records that every parent obligation is child-covered. Open questions: none open on this orchestrator (child `23qup-qot76` owns `OQ-01` on `EXIT_PROMPT_TRANSPORT_OK`). Note for unattended Set execution: child `32wub-tic83` edits the dated preamble snapshot of approved specification `76hik-sih74`, so running Set `hostprompt` unattended requires `--ack-spec-edits <justification>` (specification `76hik-sih74` Section 2.5c). Scope fence (declared in `.aw/records/meta/83giy-nag36.jsonl`): `.aw/records/plans/pending/20261207-hostprompt-00-83giy-nag36-close-remaining-aw-host-prompt-gaps-from-spec-76hik-sih74.ipd.md`; justify any required edit outside declared `scope_paths` with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: paste the actual command output for any verification claimed in `V-01`..`V-03`; never claim child execution or test success without verifying it on disk. Commit only scoped changes with `aw commit 83giy-nag36 -- <paths>`; never push. Under a managed runner, the runner retires this orchestrator automatically once all three children in `## Child IPDs, sequence, and dependencies` (`79qed-xof87`, `23qup-qot76`, `32wub-tic83`) are `executed` on disk; outside a managed runner lane, finalize only through `aw ipd finalize 83giy-nag36 --actor <agent/model> --message <summary> --apply` after all three children are `executed` and every validation item passes (never use a raw `git mv` to `executed/`).
