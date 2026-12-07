@@ -1,6 +1,6 @@
 ---
 id: 67gir-mun66
-status: reviewed
+status: auto-approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/67gir-mun66.jsonl; use `aw show 67gir-mun66`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Admit --type prompt on aw run and align refusal text with spec 76hik-sih74 2.1
