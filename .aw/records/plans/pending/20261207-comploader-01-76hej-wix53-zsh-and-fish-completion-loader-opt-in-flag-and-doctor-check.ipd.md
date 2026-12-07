@@ -1,6 +1,6 @@
 ---
 id: 76hej-wix53
-status: reviewed
+status: auto-approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/76hej-wix53.jsonl; use `aw show 76hej-wix53`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Zsh and Fish completion loader, opt-in flag, and doctor check
