@@ -1,6 +1,6 @@
 ---
 id: 52put-kuc22
-status: approved
+status: implemented
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/52put-kuc22.jsonl; use `aw show 52put-kuc22`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Cross-type review: reviewing specs as first-class review work items
