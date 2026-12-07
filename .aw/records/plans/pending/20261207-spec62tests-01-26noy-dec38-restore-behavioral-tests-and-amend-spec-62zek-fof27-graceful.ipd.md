@@ -1,6 +1,6 @@
 ---
 id: 26noy-dec38
-status: reviewed
+status: auto-approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/26noy-dec38.jsonl; use `aw show 26noy-dec38`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore behavioral tests and amend spec 62zek-fof27 graceful-quit criteria
