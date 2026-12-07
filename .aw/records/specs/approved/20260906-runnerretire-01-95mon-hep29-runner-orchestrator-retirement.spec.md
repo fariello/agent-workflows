@@ -161,8 +161,8 @@ so the asymmetry is known in passing but unfixed.
 flowchart TD
     Start["Evaluate Set on disk"] --> A{"Child table fully authored? (R-3)"}
     A -->|No| R1["Refuse: unauthored rows"]
-    A -->|Yes| B{"All children executed on disk? (R-1, R-2)"}
-    B -->|No: non-success terminal child| T1["Terminate set (R-8)"]
+    A -->|Yes| B{"All children terminal on disk (executed, superseded, or not-executed)? (R-1, R-2)"}
+    B -->|No: child in non-success terminal run state| T1["Terminate set (R-8)"]
     B -->|No: children unfinished| D1["Defer: reconsiderable within run (R-7)"]
     B -->|Yes| C{"Carries work no child covers? (R-12)"}
     C -->|Yes| R2["Refuse unattended or prompt (R-12)"]
@@ -173,9 +173,25 @@ flowchart TD
   every member of the Set as it exists in the plans tree, so a run that completes only the Set's LAST
   outstanding child still retires the orchestrator. The queue remains the source of what to DISPATCH; it
   is not the source of Set membership.
-- R-2 RETIREMENT IS GATED ON EVERY CHILD BEING `executed`. No other state qualifies. In particular
-  `substantially-complete` does NOT (it means finalize refused, see `49niq-guv71`), nor do `fail-gate` (legacy `blocked`, `failed-safely`),
-  `fail-depend` (legacy `dependency-blocked`), `fail-merge` (legacy `merge-needs-human`, `merge-refused`), `fail-verify` (legacy `partial`), `reviewed`, or `approved`.
+- R-2 RETIREMENT IS GATED ON EVERY CHILD HAVING REACHED A TERMINAL ON-DISK IPD STATUS. Amended
+  for terminal-child orchestrator retirement shipped by backlog `69sig-vom95` (commit `65e51ec0`,
+  2026-09-24). A child qualifies for Set retirement only when its on-disk Implementation Plan
+  Document (IPD) status is in the allowlist `ipd_schema.TERMINAL` (`executed`, `superseded`, or
+  `not-executed`), evaluated by `runner_shared.set_retirement_terminal_statuses()`. No non-terminal
+  on-disk IPD status from `ipd_schema.RECOGNIZED_STATUS` (`draft`, `to-review`, `reviewed`,
+  `approved`, `auto-approved`, `reusable`) and no non-success run status (`fail-gate` [legacy
+  `substantially-complete` (meaning finalize refused; see `49niq-guv71`), `blocked`,
+  `failed-safely`], `fail-depend` [legacy `dependency-blocked`], `fail-merge` [legacy
+  `merge-needs-human`, `merge-refused`, `integration-blocked`, `merge-conflict`], `fail-verify`
+  [legacy `partial`], `fail-begin`, `fail-lane`, `not-run` [legacy `not-attempted`], `interrupted`)
+  qualifies. Two invariants shipped by `65e51ec0` MUST hold: (a) an `executed:` dependency edge
+  keeps a separate success-only bar (`runner_shared.EXECUTION_SUCCESS_STATES` and
+  `runner_shared.SET_RETIREMENT_DONE_STATUS == "executed"`) and continues to refuse `superseded` and
+  `not-executed` prerequisites; and (b) `runner_shared.evaluate_set_retirement`'s
+  `RetirementDecision.detail` (logged in run `events.jsonl` and `evidence["eligibility"]["detail"]`)
+  names each child's actual disposition (`executed` versus deliberately retired `superseded` or
+  `not-executed`) rather than asserting every child executed, aligning with `R-4`'s honesty
+  principle.
 - R-3 A SET WHOSE CHILD SET IS NOT FULLY AUTHORED MUST NOT BE RETIRED. Per 2.5. The refusal MUST name
   the reason so it is distinguishable from an unfinished-children refusal.
 - R-4 THE TRANSITION MUST BE HONEST ABOUT WHAT IT IS. The terminal history entry MUST record that the

@@ -5545,5 +5545,114 @@ class OrchestratorRetirementRowAuditAndHonestRecord(RollupTransitionCase):
         )
 
 
+class RetirementDocumentationMatchesCodeTests(unittest.TestCase):
+    """Spec 95mon-hep29 R-2 / R-11: generated AGENTS.md prose, repo AGENTS.md, and fresh installs match terminal-child retirement."""
+
+    _STALE_CLAIMS = (
+        "once every child of its Set is `executed`",
+        "EVERY child being `executed` and on nothing else qualifying",
+        "once every child is `executed`",
+    )
+    _EXPECTED_PHRASES = (
+        "once every child of its Set has reached a TERMINAL status ON DISK (`executed`, `superseded`, or `not-executed`)",
+        "Retirement is gated on EVERY child having reached a TERMINAL status (`executed`, `superseded`, or `not-executed`)",
+        "while an `executed:` dependency edge still requires `executed`",
+        "the runner RETIRES an orchestrator once every child has reached a terminal status (`executed`, `superseded`, or `not-executed`)",
+    )
+    _RETIREMENT_PREFIXES = (
+        "WHAT THE RUNNER DOES FOR YOU",
+        "WHAT RETIREMENT DELIBERATELY REFUSES",
+        "AN ORCHESTRATOR HOLDS ORCHESTRATION, NOT WORK OF ITS OWN",
+    )
+
+    def test_agents_pointer_prose_documents_terminal_child_retirement_for_both_layouts(
+        self,
+    ):
+        """Generated pointer prose matches terminal-child retirement for aw and legacy layouts."""
+        from agent_workflows import engine
+
+        for layout in ("aw", "legacy"):
+            with self.subTest(layout=layout):
+                prose = engine.agents_pointer_prose(target_layout=layout)
+                for phrase in self._EXPECTED_PHRASES:
+                    self.assertIn(
+                        phrase,
+                        prose,
+                        f"layout={layout!r} missing terminal-child retirement phrase",
+                    )
+                for stale in self._STALE_CLAIMS:
+                    self.assertNotIn(
+                        stale,
+                        prose,
+                        f"layout={layout!r} still contains stale executed-only claim: {stale!r}",
+                    )
+                retirement_lines = [
+                    line
+                    for line in prose.splitlines()
+                    if any(line.startswith(p) for p in self._RETIREMENT_PREFIXES)
+                ]
+                self.assertEqual(
+                    len(retirement_lines),
+                    len(self._RETIREMENT_PREFIXES),
+                    f"layout={layout!r} did not emit all three retirement paragraphs",
+                )
+                for line in retirement_lines:
+                    self.assertNotIn(
+                        "\u2014", line, "em dash forbidden in pointer prose"
+                    )
+                    self.assertNotIn(
+                        "\u2013", line, "en dash forbidden in pointer prose"
+                    )
+
+    def test_repo_agents_md_matches_generated_managed_block(self):
+        """This repository's AGENTS.md contains the synchronized aw-layout managed block."""
+        from agent_workflows import engine
+
+        agents_md = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        expected_block = engine.agents_managed_block(target_layout="aw").strip()
+        self.assertIn(
+            expected_block,
+            agents_md,
+            "AGENTS.md managed block is out of sync with engine.agents_managed_block('aw')",
+        )
+
+    def test_fresh_install_writes_terminal_child_retirement_guidance(self):
+        """A fresh aw install writes terminal-child retirement guidance and no stale claims."""
+        from agent_workflows import engine
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            repo = support.init_repo(Path(tmp_dir))
+            proc = support.run_installer(repo)
+            self.assertEqual(
+                proc.returncode,
+                0,
+                f"Installer failed: {proc.stderr}\n{proc.stdout}",
+            )
+            agents_md = (repo / "AGENTS.md").read_text(encoding="utf-8")
+            parsed = engine.parse_aw_block(agents_md)
+            self.assertTrue(
+                parsed.found, "fresh install must write an aw:block into AGENTS.md"
+            )
+            pointer_sections = [s.body for s in parsed.sections if s.slug == "pointer"]
+            self.assertEqual(
+                len(pointer_sections),
+                1,
+                "fresh install must write one aw:pointer section",
+            )
+            pointer_body = pointer_sections[0]
+            for phrase in self._EXPECTED_PHRASES:
+                self.assertIn(
+                    phrase,
+                    pointer_body,
+                    f"fresh install AGENTS.md missing phrase: {phrase!r}",
+                )
+            for stale in self._STALE_CLAIMS:
+                self.assertNotIn(
+                    stale,
+                    pointer_body,
+                    f"fresh install AGENTS.md contains stale claim: {stale!r}",
+                )
+
+
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()
