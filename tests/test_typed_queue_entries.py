@@ -1174,3 +1174,109 @@ class TestNewOrderingAndRefusalCases(unittest.TestCase):
                     self.assertEqual(depth_pln12, 0)
                     order_ipd = runner_shared.simulate_dispatch_order(queue_ipd)
                     self.assertEqual(order_ipd, ["pln012", "pln011"])
+
+
+class TestRunTypeRefusalsAlignedWithSpec(unittest.TestCase):
+    """Verify --type refusals align with spec 76hik-sih74 Section 2.1 on both hosts."""
+
+    def test_reviews_type_prompt_refused_with_spec_aligned_message(self):
+        """reviews --type prompt raises RunFlagRefusal naming prompt and omitting 52zoy-zeg35."""
+        for host_label, mod in _HOSTS:
+            with self.subTest(host=host_label):
+                with tempfile.TemporaryDirectory() as td:
+                    repo = _make_test_repo(Path(td))
+                    cmd = [
+                        "start",
+                        "reviews",
+                        "--repo",
+                        str(repo),
+                        "--prepare-only",
+                        "--unattended",
+                        "--type",
+                        "prompt",
+                    ]
+                    args = mod.build_parser().parse_args(cmd)
+                    with self.assertRaises(RunFlagRefusal) as ctx:
+                        mod.initialize_run(args)
+                    msg = str(ctx.exception)
+                    self.assertIn("needs-review sweep can enumerate only", msg)
+                    self.assertIn("prompt", msg)
+                    self.assertIn("76hik-sih74", msg)
+                    self.assertNotIn("52zoy-zeg35", msg)
+                    runs_root = runner_shared.state_root(repo)
+                    created = list(runs_root.iterdir()) if runs_root.exists() else []
+                    self.assertEqual(created, [])
+
+    def test_non_runnable_record_types_refused_outside_review_sweep(self):
+        """all --type research|release|walkthrough and <plan-id6> --type research refuse cleanly."""
+        cases = (
+            ("all", "research"),
+            ("all", "release"),
+            ("all", "walkthrough"),
+            ("pln001", "research"),
+        )
+        for host_label, mod in _HOSTS:
+            for selector, bad_type in cases:
+                with self.subTest(host=host_label, selector=selector, type=bad_type):
+                    with tempfile.TemporaryDirectory() as td:
+                        repo = _make_test_repo(Path(td))
+                        _write_plan(
+                            repo,
+                            id6="pln001",
+                            setid="s1",
+                            order=1,
+                            status="approved",
+                        )
+                        cmd = [
+                            "start",
+                            selector,
+                            "--repo",
+                            str(repo),
+                            "--prepare-only",
+                            "--unattended",
+                            "--type",
+                            bad_type,
+                        ]
+                        args = mod.build_parser().parse_args(cmd)
+                        with self.assertRaises(RunFlagRefusal) as ctx:
+                            mod.initialize_run(args)
+                        msg = str(ctx.exception)
+                        self.assertIn("76hik-sih74", msg)
+                        self.assertIn("2.1", msg)
+                        self.assertIn(bad_type, msg)
+                        for runnable in ("ipd", "spec", "backlog", "prompt"):
+                            self.assertIn(runnable, msg)
+                        self.assertNotIn("52zoy-zeg35", msg)
+                        self.assertNotIn("plans trees only", msg)
+                        self.assertNotIn(f"reviews --type {bad_type}", msg)
+                        runs_root = runner_shared.state_root(repo)
+                        created = (
+                            list(runs_root.iterdir()) if runs_root.exists() else []
+                        )
+                        self.assertEqual(created, [])
+
+    def test_refuse_unrunnable_selected_types_admits_prompt_and_refuses_non_runnable(
+        self,
+    ):
+        """refuse_unrunnable_selected_types admits prompt and refuses research, release, walkthrough."""
+        empty_selection = runner_shared.TypedSelection(
+            plan_paths=(), all_paths=(), unresolved=()
+        )
+        self.assertIsNone(
+            runner_shared.refuse_unrunnable_selected_types(("prompt",), empty_selection)
+        )
+        for bad_type in ("research", "release", "walkthrough"):
+            with self.subTest(type=bad_type):
+                with self.assertRaises(RunFlagRefusal) as ctx:
+                    runner_shared.refuse_unrunnable_selected_types(
+                        (bad_type,), empty_selection
+                    )
+                msg = str(ctx.exception)
+                self.assertIn(f"--type {bad_type}", msg)
+                self.assertIn("Selected:", msg)
+                self.assertIn("76hik-sih74", msg)
+                self.assertIn("2.1", msg)
+                for runnable in ("ipd", "spec", "backlog", "prompt"):
+                    self.assertIn(runnable, msg)
+                self.assertNotIn("52zoy-zeg35", msg)
+                self.assertNotIn("plan-shaped", msg)

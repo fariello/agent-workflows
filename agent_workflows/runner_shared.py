@@ -18807,9 +18807,8 @@ def resolve_run_types(values: Any) -> tuple[str, ...]:
 def refuse_unsweepable_run_types(types: Any, selectors: Any = None) -> None:
     """REFUSE a type the review sweep cannot enumerate, before any state is written.
 
-    Narrowed (artdispatch 45fob-suf16 E-05) to fire only for a review selector: backlog has no review
-    action in spec 76hik-sih74 3.4, so `reviews --type backlog` stays a refusal, while `all --type backlog`
-    is admitted.
+    Fires only for review selectors (`reviews`, `review`, `to-review`): only `ipd` and `spec`
+    have a review action under specification 76hik-sih74 Sections 2.1, 2.4a, and 3.2 through 3.6.
     """
     if selectors is not None and not is_review_selector(selectors):
         return
@@ -18817,12 +18816,18 @@ def refuse_unsweepable_run_types(types: Any, selectors: Any = None) -> None:
     unsupported = [t for t in (types or ()) if t not in RUN_TYPE_SWEEPABLE]
     if not unsupported:
         return
+    sweepable = ", ".join(t for t in RUN_TYPE_CHOICES if t in RUN_TYPE_SWEEPABLE)
+    non_review_runnable = ", ".join(
+        t
+        for t in RUN_TYPE_CHOICES
+        if t in QUEUEABLE_TYPES and t not in RUN_TYPE_SWEEPABLE
+    )
     raise RunFlagRefusal(
         f"--type {', '.join(unsupported)}: the needs-review sweep can enumerate only "
-        f"{', '.join(sorted(RUN_TYPE_SWEEPABLE))} today. The other types spec 76hik-sih74 2.2 declares "
-        "have no discovery tree wired to this sweep, so accepting one would report a successful "
-        "EMPTY selection rather than telling you it swept nothing. Spec 52zoy-zeg35 (universal artifact "
-        "dispatch) owns the remainder. No work started"
+        f"{sweepable}. Under specification 76hik-sih74 Sections 2.1, 2.4a, and 3.2 through 3.6, "
+        f"only {sweepable} have a review action; select runnable non-review types "
+        f"({non_review_runnable}) with 'all' or named selectors instead of 'reviews'. "
+        "No work started"
     )
 
 
@@ -18911,6 +18916,20 @@ def resolve_selected_artifact_paths(
                     resolved = resolved.resolve()
 
         if resolved is None:
+            if "prompts" in manifest and id6 in manifest["prompts"]:
+                try:
+                    f = manifest["prompts"][id6].get("file", "")
+                    cand = repo / f
+                    if cand.is_file():
+                        resolved = cand.resolve()
+                except Exception:
+                    resolved = None
+            if resolved is None:
+                resolved = resolve_prompt_item(repo, id6)
+                if resolved is not None:
+                    resolved = resolved.resolve()
+
+        if resolved is None:
             unresolved.append(id6)
             continue
         all_paths.append(resolved)
@@ -18922,38 +18941,38 @@ def resolve_selected_artifact_paths(
     )
 
 
-QUEUEABLE_TYPES: frozenset[str] = frozenset({"ipd", "spec", "backlog"})
+QUEUEABLE_TYPES: frozenset[str] = frozenset({"ipd", "spec", "backlog", "prompt"})
 
 
 def refuse_unrunnable_selected_types(types: Any, selection: TypedSelection) -> None:
-    """REFUSE a selection holding an artifact with no queue representation (artdispatch 45fob-suf16 E-05).
+    """REFUSE a selection holding a non-runnable record type (spec 76hik-sih74 Sections 2.1 and 3.6).
 
-    Narrowed to refuse only types that have no queue representation: prompt, research, release, walkthrough.
+    Defense-in-depth backstop after `enforce_mixed_type_gate` for non-runnable record types
+    outside `QUEUEABLE_TYPES` (`research`, `release`, `walkthrough`).
     """
     effective = tuple(types or ())
     unrunnable = [t for t in effective if t not in QUEUEABLE_TYPES]
     if not unrunnable:
         return
     named = ", ".join(p.name for p in selection.all_paths) or "(none resolved)"
+    queueable = ", ".join(t for t in RUN_TYPE_CHOICES if t in QUEUEABLE_TYPES)
+    non_runnable = ", ".join(t for t in RUN_TYPE_CHOICES if t not in QUEUEABLE_TYPES)
     raise RunFlagRefusal(
-        f"--type {', '.join(unrunnable)}: this selection was RESOLVED but cannot be RUN. Selected: "
-        f"{named}. A run queue entry is plan-shaped (the manifest is compiled from the plans trees, "
-        "and the queue builder resolves each entry as an IPD), so queueing a non-plan artifact would "
-        "hand it to code that assumes a plan. Type-scoped SELECTION ships (spec 52put-kuc22 R-15); "
-        "per-type DISPATCH is owned by spec 52zoy-zeg35 (universal artifact dispatch) and is not built. "
-        "The selection above is what `--type` resolved, so you can act on it directly. No work "
-        "started, and nothing durable was created"
+        f"--type {', '.join(unrunnable)}: selected record type(s) cannot be queued. "
+        f"Selected: {named}. Under specification 76hik-sih74 Sections 2.1 and 3.6, "
+        f"aw <host> run queues {queueable}; {non_runnable} are non-runnable record types. "
+        "No work started, and nothing durable was created"
     )
 
 
-RUN_TYPE_ALLOWED_OUTSIDE_REVIEW: frozenset[str] = frozenset({"ipd", "spec", "backlog"})
+RUN_TYPE_ALLOWED_OUTSIDE_REVIEW: frozenset[str] = QUEUEABLE_TYPES
 
 
 def refuse_type_scoping_outside_the_review_sweep(types: Any, selectors: Any) -> None:
-    """REFUSE `--type` on a selector that does not honor it yet (artdispatch 45fob-suf16 E-05).
+    """REFUSE non-runnable record types passed via `--type` outside the review sweep.
 
-    Admits --type spec and --type backlog on `all` and on named selectors. Still refuses
-    prompt, research, release, walkthrough.
+    Admits `ipd`, `spec`, `backlog`, and `prompt` on `all` and named selectors. Refuses
+    `research`, `release`, and `walkthrough` per specification 76hik-sih74 Sections 2.1 and 3.6.
     """
     effective = tuple(types or ())
     if not effective or effective == RUN_TYPE_DEFAULT:
@@ -18963,14 +18982,17 @@ def refuse_type_scoping_outside_the_review_sweep(types: Any, selectors: Any) -> 
     unsupported = [t for t in effective if t not in RUN_TYPE_ALLOWED_OUTSIDE_REVIEW]
     if not unsupported:
         return
+    admitted = ", ".join(
+        t for t in RUN_TYPE_CHOICES if t in RUN_TYPE_ALLOWED_OUTSIDE_REVIEW
+    )
+    non_runnable = ", ".join(
+        t for t in RUN_TYPE_CHOICES if t not in RUN_TYPE_ALLOWED_OUTSIDE_REVIEW
+    )
     raise RunFlagRefusal(
-        f"--type {', '.join(unsupported)} is not honored by this selector. Only the needs-review "
-        "sweep (`reviews`/`review`/`to-review`) is type-scoped today; `all` and a named selector "
-        "resolve against the run manifest, which is compiled from the plans trees only, so a type "
-        "here would be silently ignored rather than applied. Spec 76hik-sih74 2.3's type scoping for "
-        "those selectors is owned by spec 52zoy-zeg35 (universal artifact dispatch). To sweep another "
-        "type's review queue, run: aw <host> run reviews --type "
-        f"{unsupported[0]}. No work started"
+        f"--type {', '.join(unsupported)} names non-runnable record type(s) under "
+        "specification 76hik-sih74 Sections 2.1 and 3.6. Outside 'reviews', aw <host> run "
+        f"admits queueable types: {admitted}. Record types {non_runnable} cannot be "
+        "queued by aw <host> run. No work started"
     )
 
 
@@ -19472,7 +19494,11 @@ def expand_selectors(
                     seen.add(id6)
 
         if not expanded:
-            raise DriverError("No actionable pending IPDs found in repository")
+            if effective == RUN_TYPE_DEFAULT:
+                raise DriverError("No actionable pending IPDs found in repository")
+            raise DriverError(
+                f"No actionable {', '.join(effective)} items found in repository"
+            )
         return expanded
 
     expanded = []
@@ -20465,11 +20491,13 @@ RUN_POLICY_FLAGS: tuple = (
         owner="runner_shared.sweep_review_candidates_for_type",
         help=(
             "Scope selection to one or more artifact types (repeatable; e.g. --type ipd "
-            "--type spec selects the union). When omitted, sweeps select IPDs only: a type "
-            "never joins 'reviews' implicitly. 'reviews' enumerates 'ipd' and 'spec' "
-            "('backlog' has no review action); 'all' and named selectors accept 'ipd', "
-            "'spec', and 'backlog'. Other declared types are refused by name because they "
-            "cannot be queued yet. Cannot be changed on --resume: the frozen value stands."
+            "--type spec --type prompt selects the union). When omitted, sweeps select IPDs "
+            "only: a type never joins 'reviews' or 'all' implicitly. 'all' and named "
+            "selectors accept 'ipd', 'spec', 'backlog', and 'prompt'. 'reviews' enumerates "
+            "'ipd' and 'spec' (the only types with a review action). Non-runnable record "
+            "types ('research', 'release', 'walkthrough') from specification 76hik-sih74 "
+            "Section 2.1 are refused by name. Cannot be changed on --resume: the frozen value "
+            "stands."
         ),
         resume_rule=RESUME_REFUSE,
         choices=RUN_TYPE_CHOICES,
@@ -23145,11 +23173,14 @@ def enforce_no_active_runner_conflict(
     id_to_path: dict[str, Path] = {}
     for p in selected_plan_paths:
         try:
-            rtype = (
-                "spec"
-                if p.name.endswith(".spec.md")
-                else ("backlog" if p.name.endswith(".backlog.md") else "ipd")
-            )
+            if p.name.endswith(".spec.md"):
+                rtype = "spec"
+            elif p.name.endswith(".backlog.md"):
+                rtype = "backlog"
+            elif p.name.endswith(".prompt.md"):
+                rtype = "prompt"
+            else:
+                rtype = "ipd"
             st, _raw = _read_state_for_path(repo, p, record_type=rtype)
             rec_id = (
                 st.id6
@@ -23198,6 +23229,18 @@ def enforce_no_active_runner_conflict(
                             b_path = resolve_backlog_item(repo, id6)
                             if b_path is not None and b_path.is_file():
                                 id_to_path[id6] = b_path.resolve()
+                    except Exception:
+                        pass
+                elif "prompts" in manifest and id6 in manifest["prompts"]:
+                    try:
+                        f = manifest["prompts"][id6].get("file", "")
+                        cand = repo / f
+                        if cand.is_file():
+                            id_to_path[id6] = cand.resolve()
+                        else:
+                            pr_path = resolve_prompt_item(repo, id6)
+                            if pr_path is not None and pr_path.is_file():
+                                id_to_path[id6] = pr_path.resolve()
                     except Exception:
                         pass
 
@@ -23249,6 +23292,11 @@ def enforce_no_active_runner_conflict(
                 cfg = bk_info.get("file", "")
                 st = bk_info.get("status", "open")
                 tree = "backlog"
+            elif manifest and "prompts" in manifest and id6 in manifest["prompts"]:
+                pr_info = manifest["prompts"].get(id6, {})
+                cfg = pr_info.get("file", "")
+                st = pr_info.get("status", "pending")
+                tree = "prompts"
             else:
                 cfg = ""
                 st = "unknown"
@@ -26978,7 +27026,7 @@ def enforce_freeze_time_refusal(
         if (
             (abs_path is None or not abs_path.is_file())
             and id6
-            and atype in ("ipd", "spec", "backlog")
+            and atype in QUEUEABLE_TYPES
         ):
             try:
                 resolved_art = queue_artifact_path(repo, entry).resolve()
@@ -44344,6 +44392,31 @@ def _initialize_run_core_once(
             manifest, args.selectors, repo=repo, types=run_types
         )
 
+        if bool(getattr(args, "types", None)) and not is_status_selector(
+            args.selectors
+        ):
+            matched_ids: list[str] = []
+            mismatched: list[tuple[str, str]] = []
+            for id6 in queue_ids:
+                item_type, _item_info = lookup_manifest_artifact(manifest, repo, id6)
+                if item_type in run_types:
+                    matched_ids.append(id6)
+                else:
+                    mismatched.append((id6, item_type))
+            if not matched_ids:
+                selector_str = " ".join(str(s) for s in args.selectors)
+                requested_str = ", ".join(run_types)
+                mismatched_str = (
+                    ", ".join(f"{mid} ({mtype})" for mid, mtype in mismatched)
+                    or "(none)"
+                )
+                raise DriverError(
+                    f"Selector '{selector_str}' matched no items of requested --type "
+                    f"{requested_str}; matched mismatched item(s): {mismatched_str}. "
+                    "No work started, and nothing durable was created"
+                )
+            queue_ids = matched_ids
+
         if not selector_spec.is_empty and queue_ids:
             filter_paths: list[str] = []
             path_to_id: dict[str, str] = {}
@@ -44405,7 +44478,11 @@ def _initialize_run_core_once(
                         "No items in 'to-review' state found in repository"
                     )
                     if is_review_selector(args.selectors)
-                    else DriverError("No actionable pending IPDs found in repository")
+                    else DriverError(
+                        "No actionable pending IPDs found in repository"
+                        if run_types == RUN_TYPE_DEFAULT
+                        else f"No actionable {', '.join(run_types)} items found in repository"
+                    )
                 )
         else:
             draft_verdict = None
