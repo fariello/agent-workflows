@@ -1,6 +1,6 @@
 ---
 id: 80jiy-yox90
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/80jiy-yox90.jsonl; use `aw show 80jiy-yox90`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Close unreferenced module detection gaps, prune slow_allowlist, and verify Set targets
