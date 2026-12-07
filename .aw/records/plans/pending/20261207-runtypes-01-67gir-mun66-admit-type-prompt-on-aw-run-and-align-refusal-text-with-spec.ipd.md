@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Admit `prompt` in runnable type sets and typed path resolution
 
-- [ ] E-01 Admit `"prompt"` in the shared queueable-type gates, explicit named-selector `--type` filtering, and typed path resolvers inside `agent_workflows/runner_shared.py`.
+- [x] E-01 Admit `"prompt"` in the shared queueable-type gates, explicit named-selector `--type` filtering, and typed path resolvers inside `agent_workflows/runner_shared.py`.
   1. Add `"prompt"` to `QUEUEABLE_TYPES` so its value is `frozenset({"ipd", "spec", "backlog", "prompt"})`.
   2. Set `RUN_TYPE_ALLOWED_OUTSIDE_REVIEW = QUEUEABLE_TYPES` (or `frozenset({"ipd", "spec", "backlog", "prompt"})`) so `refuse_type_scoping_outside_the_review_sweep` admits `--type prompt` on `all`, mixed-type sweeps such as `all --type ipd --type spec --type prompt`, and named prompt selectors (`--type prompt <file>` and `--type prompt <id6>`).
   3. Extend `resolve_selected_artifact_paths` to resolve prompt IDs by checking `manifest["prompts"]` first (`repo / file`) and falling back to `resolve_prompt_item(repo, id6)`. Append resolved prompt paths to `all_paths` and never to `plan_paths`, so `enforce_dependency_preflight` inspects Implementation Plan Documents (IPDs) only while `enforce_mixed_type_gate` sees every prompt path and enforces `[RUN-MIXED-TYPES]`.
@@ -26,11 +26,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. In `_initialize_run_core_once`, immediately after `expand_selectors_fn(...)` and ahead of selector-filter / dependency-closure steps, when `--type` was explicitly supplied (`bool(getattr(args, "types", None))`) and the selector is neither a review sweep nor `all`, filter `queue_ids` to items whose resolved type from `lookup_manifest_artifact(manifest, repo, id6)` is in `run_types`; if none match, raise `DriverError` naming the selector, requested `--type` value(s), and mismatched item(s)/type(s) before creating any durable run directory. Leave untyped named selectors (`not getattr(args, "types", None)`) unfiltered so direct file paths and bare `id6`s resolve across all known types per specification `76hik-sih74` Section 2.3.
   - Depends on: none
   - Expected outcome: `QUEUEABLE_TYPES` and `RUN_TYPE_ALLOWED_OUTSIDE_REVIEW` both contain `"ipd"`, `"spec"`, `"backlog"`, and `"prompt"`; `resolve_selected_artifact_paths` resolves prompt IDs into `all_paths` with empty `unresolved` and IPD-only `plan_paths`; explicit `--type` scopes named selectors instead of silently queueing mismatched types; mixed selections containing prompts trigger `[RUN-MIXED-TYPES]` without `--allow-mixed` and freeze all selected types with `--allow-mixed`; active-runner conflict detection (including fallback table rows) and freeze-time fallback resolution recognize prompt entries.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Align `--type` refusal text and CLI help with specification `76hik-sih74` Section 2.1
 
-- [ ] E-02 Update the `--type` refusal messages, empty-sweep error text, and `RUN_POLICY_FLAGS` help text in `agent_workflows/runner_shared.py` to align with specification `76hik-sih74` Sections 2.1, 2.2, 2.4a, and 3.2 through 3.6.
+- [x] E-02 Update the `--type` refusal messages, empty-sweep error text, and `RUN_POLICY_FLAGS` help text in `agent_workflows/runner_shared.py` to align with specification `76hik-sih74` Sections 2.1, 2.2, 2.4a, and 3.2 through 3.6.
   1. In `refuse_type_scoping_outside_the_review_sweep`, replace the stale refusal text that claims only `reviews` is type-scoped, that the manifest is compiled from plans trees only, that spec `52zoy-zeg35` owns unbuilt scoping, and that suggests `aw <host> run reviews --type <unsupported>`. State instead that `--type <unsupported>` names non-runnable record type(s) under specification `76hik-sih74` Sections 2.1 and 3.6, list the queueable types admitted outside `reviews` in `RUN_TYPE_CHOICES` order (`ipd, spec, backlog, prompt`), state that `research`, `release`, and `walkthrough` cannot be queued by `aw <host> run`, and end with `"No work started"`.
   2. In `refuse_unrunnable_selected_types` (the defense-in-depth backstop after `enforce_mixed_type_gate`), replace the stale refusal text that claims queue entries are plan-shaped and that per-type dispatch under spec `52zoy-zeg35` is not built. Keep `--type <unrunnable>` and `Selected: <named>`, state that `aw <host> run` queues `ipd, spec, backlog, prompt` while `research`, `release`, and `walkthrough` are non-runnable record types per specification `76hik-sih74` Sections 2.1 and 3.6, and end with `"No work started, and nothing durable was created"`.
   3. In `refuse_unsweepable_run_types`, keep `RUN_TYPE_SWEEPABLE = frozenset({"ipd", "spec"})` and preserve the required substring `"needs-review sweep can enumerate only"` (checked by `tests/test_typed_queue_entries.py::TestSelectionAndEntryShape.test_sweep_selectors_type_scoping`). Remove the stale `"Spec 52zoy-zeg35 (universal artifact dispatch) owns the remainder"` sentence; state instead that only `ipd` and `spec` have a review action under specification `76hik-sih74` Sections 2.1, 2.4a, and 3.2 through 3.6, note that runnable non-review types (`backlog`, `prompt`) are selected via `all` or named selectors rather than `reviews`, and end with `"No work started"`.
@@ -38,11 +38,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. In `expand_selectors` (the `all` branch), preserve `"No actionable pending IPDs found in repository"` when `effective == RUN_TYPE_DEFAULT`, and raise `DriverError(f"No actionable {', '.join(effective)} items found in repository")` when `effective != RUN_TYPE_DEFAULT` and no actionable items match.
   - Depends on: E-01
   - Expected outcome: Every `--type` refusal message and `--type` help string accurately reflects specification `76hik-sih74` Section 2.1 and shipped queueable types (`ipd`, `spec`, `backlog`, `prompt`), contains no stale `52zoy-zeg35` unbuilt-dispatch claim or broken `reviews --type research` command, preserves `"needs-review sweep can enumerate only"` for review-sweep refusals, and reports non-default empty `all --type ...` sweeps accurately.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral tests and validation
 
-- [ ] E-03 Add behavioral tests in `tests/test_prompt_runner.py` and `tests/test_typed_queue_entries.py` covering `--type prompt` admission, named-selector `--type` filtering, mixed-type gating with prompts, prompt conflict/freeze-time fallback resolution, and spec-aligned refusals (observable behavior only; no source-reading or Abstract Syntax Tree (AST) assertions).
+- [x] E-03 Add behavioral tests in `tests/test_prompt_runner.py` and `tests/test_typed_queue_entries.py` covering `--type prompt` admission, named-selector `--type` filtering, mixed-type gating with prompts, prompt conflict/freeze-time fallback resolution, and spec-aligned refusals (observable behavior only; no source-reading or Abstract Syntax Tree (AST) assertions).
   1. In `tests/test_prompt_runner.py` (seeding valid `approved` IPDs and `to-review` specs via `tests.record_builder.RecordBuilder` so freeze-time preflight passes cleanly), test `aw oc run` and `aw agy run` with `--prepare-only --unattended` (and shared helpers) for:
      - `all --type prompt` freezing the pending tracked prompt entry (`artifact_type == "prompt"`, `action == "execute"`, `options["types"] == ["prompt"]`);
      - `<prompt-file> --type prompt` and `<prompt-id6> --type prompt` freezing the tracked prompt entry, and `<plan-id6> --type prompt` refusing with a mismatched-type error (no run directory created);
@@ -56,12 +56,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - `runner_shared.refuse_unrunnable_selected_types` returns `None` for `("prompt",)` and raises `RunFlagRefusal` aligned with specification `76hik-sih74` Section 2.1 (and free of `"52zoy-zeg35"` and `"plan-shaped"`) for `"research"`, `"release"`, and `"walkthrough"`.
   - Depends on: E-02
   - Expected outcome: Behavioral tests pass across `oc` and `agy` for every admitted `--type prompt` flow, explicit named-selector `--type` filtering, mixed-type gate enforcement with prompts, active-conflict and freeze-time fallback resolution for prompts, and spec-aligned refusal for `reviews --type prompt` and non-runnable record types (`research`, `release`, `walkthrough`).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Run static type checking, targeted pytest suites, the bare core pytest suite, and leak scanning, then commit path-scoped via `aw commit 67gir-mun66 -- <changed paths>`.
+- [x] E-04 Run static type checking, targeted pytest suites, the bare core pytest suite, and leak scanning, then commit path-scoped via `aw commit 67gir-mun66 -- <changed paths>`.
   - Depends on: E-03
   - Expected outcome: `python3 -m mypy agent_workflows/runner_shared.py`, targeted pytest suites, bare `python3 -m pytest`, and `aw sanitize --agent` pass cleanly, and one path-scoped commit lands inside the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -148,22 +148,22 @@ None open.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_prompt_runner.py` exercising `runner_shared.initialize_run_core` (via `aw oc run` and `aw agy run` `--prepare-only --unattended`), `runner_shared.resolve_selected_artifact_paths`, `runner_shared.enforce_no_active_runner_conflict`, and `runner_shared.enforce_freeze_time_refusal` (`E-01`), proving: `all --type prompt`, `<prompt-file> --type prompt`, and `<prompt-id6> --type prompt` freeze queue entries with `artifact_type == "prompt"` and `action == "execute"`; `<plan-id6> --type prompt` refuses without creating a run directory; `all --type ipd --type spec --type prompt` refuses with `[RUN-MIXED-TYPES]` without `--allow-mixed` and freezes all three types with `--allow-mixed`; `<plan-id6> <prompt-id6>` without `--type` triggers `[RUN-MIXED-TYPES]`; `resolve_selected_artifact_paths` returns the prompt path in `all_paths`, excludes it from `plan_paths`, and returns empty `unresolved`; `enforce_no_active_runner_conflict` detects active prompt conflicts (including fallback `tree == "prompts"` rows); and `enforce_freeze_time_refusal` resolves a `"prompt"` entry via `queue_artifact_path` fallback when `configured_file` is empty.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: Ran `python3 -m pytest -v tests/test_prompt_runner.py` (seed 1409307230): `6 workers [12 items]` -> `............ [100%]`, `0 unlisted slow tests`, `12 passed in 3.19s` (exercising `test_type_prompt_all_and_named_selectors_and_mismatch_refusal[oc|agy]`, `test_mixed_type_gate_with_prompts_and_resolve_selected_artifact_paths[oc|agy]`, `test_prompt_active_conflict_detection_and_fallback_row_rendering`, `test_freeze_time_refusal_resolves_prompt_via_queue_artifact_path_fallback`, and `test_empty_all_type_prompt_reports_prompt_not_ipds[oc|agy]`).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste CLI help output from `python3 -m agent_workflows oc run --help` showing the updated `--type` description (`ipd`, `spec`, `backlog`, and `prompt` admitted outside `reviews`; `research`, `release`, and `walkthrough` refused as non-runnable record types per specification `76hik-sih74` Section 2.1), plus pytest output from `tests/test_typed_queue_entries.py` and `tests/test_prompt_runner.py` exercising `refuse_type_scoping_outside_the_review_sweep`, `refuse_unrunnable_selected_types`, `refuse_unsweepable_run_types`, and empty `all --type prompt` (`E-02`), proving each refusal aligns with specification `76hik-sih74` Section 2.1 without stale `52zoy-zeg35`, plans-only, or broken `reviews --type research` wording while preserving `"needs-review sweep can enumerate only"` for `reviews --type backlog` and `reviews --type prompt`.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: Ran `python3 -m agent_workflows oc run start --help | grep -A 10 -- "  --type TYPE"` (Note: `--type` is registered on the `start` subparser of `oc run`): `--type TYPE Scope selection to one or more artifact types (repeatable; e.g. --type ipd --type spec --type prompt selects the union). When omitted, sweeps select IPDs only: a type never joins 'reviews' or 'all' implicitly. 'all' and named selectors accept 'ipd', 'spec', 'backlog', and 'prompt'. 'reviews' enumerates 'ipd' and 'spec' (the only types with a review action). Non-runnable record types ('research', 'release', 'walkthrough') from specification 76hik-sih74 Section 2.1 are refused by name. Cannot be changed on --resume: the frozen value stands.` Ran `python3 -m pytest -v tests/test_typed_queue_entries.py` (seed 3571306257): `25 passed in 4.09s` (including `TestRunTypeRefusalsAlignedWithSpec` covering `reviews --type prompt`, `all --type research|release|walkthrough`, `<plan-id6> --type research`, and `refuse_unrunnable_selected_types`); and `python3 -m pytest -v tests/test_prompt_runner.py`: `12 passed in 3.19s` (including `test_empty_all_type_prompt_reports_prompt_not_ipds[oc|agy]`).
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the full pass summary of `python3 -m pytest tests/test_prompt_runner.py tests/test_typed_queue_entries.py tests/test_runner_shared.py tests/test_run_selection_policy.py tests/test_runner_active_conflict.py tests/test_freeze_time_refusal.py` showing 0 failures and covering all added behavioral tests in `tests/test_prompt_runner.py` and `tests/test_typed_queue_entries.py` (`E-03`).
-  - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+  - Observed evidence: Ran `python3 -m pytest tests/test_prompt_runner.py tests/test_typed_queue_entries.py tests/test_runner_shared.py tests/test_run_selection_policy.py tests/test_runner_active_conflict.py tests/test_freeze_time_refusal.py`: `NOTE: 1 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `297 passed in 14.60s`.
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste actual outputs of `python3 -m mypy agent_workflows/runner_shared.py` (0 issues), bare `python3 -m pytest` (pass summary), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short`, and the `aw commit 67gir-mun66` commit hash.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: (1) `python3 -m mypy agent_workflows/runner_shared.py`: `Success: no issues found in 1 source file`. (2) Full core pytest suite via `aw suite`: `NOTE: 9401 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `3919 passed, 1 skipped, 11 warnings in 77.06s (0:01:17)`. (3) `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11476,"findings":0,"evidence":["leak-scan"],"next":null}`. (4) `aw commit 67gir-mun66 -m "Admit --type prompt on aw run and align refusal text with spec 76hik-sih74 2.1" -- agent_workflows/runner_shared.py tests/test_prompt_runner.py tests/test_typed_queue_entries.py`: `aw commit: committed 3 path(s): e0970f15c577dd0bf6cd6f6a4531ba9460b30252`. (5) `git status --short` after code/test commit: clean (empty output).
+  - Result: pass
 
 ## Approval and execution gate
 
