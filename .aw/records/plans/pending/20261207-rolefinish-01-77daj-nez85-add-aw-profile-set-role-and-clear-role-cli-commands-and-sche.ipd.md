@@ -1,6 +1,6 @@
 ---
 id: 77daj-nez85
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/77daj-nez85.jsonl; use `aw show 77daj-nez85`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw profile set-role and clear-role CLI commands and schema v3 role write bump
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Expose the existing `runner_profiles.set_role` mutator through host-neutral `aw profile set-role` and `aw profile clear-role` CLI commands, display configured role bindings in `aw profile list`, bump `schema_version` to 3 whenever `set_role` writes a role binding to an older store, and update the stale `roles` consumer claim in `agent_workflows/runner_profiles.py`.
+Expose the existing `runner_profiles.set_role` mutator through host-neutral `aw profile set-role` and `aw profile clear-role` Command-Line Interface (CLI) commands, display configured role bindings in `aw profile list`, bump `schema_version` to 3 whenever `set_role` writes a role binding to an older store, and update the stale `roles` consumer claim in `agent_workflows/runner_profiles.py`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -19,28 +19,28 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 Update `agent_workflows/runner_profiles.py` so `set_role` writes `schema_version=SCHEMA_VERSION` when binding a non-`None` profile (preserving `cfg.schema_version` when clearing a role with `None`), and revise the module docstring paragraph that states nothing consumes `roles` so it accurately reports that `roles["verify"]` is consumed by `agent_workflows/runners/oc.py` (`resolve_launch_pair`) and `agent_workflows/runners/agy.py` (`_audit_launch_options`) while the other five roles remain validated schema entries awaiting consumers.
   - Depends on: none
-  - Expected outcome: Calling `set_role` with a profile name on a loaded v1 or v2 `ProfileConfig` returns a config with `schema_version == 3`; calling `set_role` with `None` preserves `cfg.schema_version`; existing `tests/test_runner_profiles.py` tests pass without modification; and the module docstring matches current repository reality.
+  - Expected outcome: Calling `set_role` with a profile name on a loaded schema version 1 or 2 `ProfileConfig` returns a config with `schema_version == 3`; calling `set_role` with `None` preserves `cfg.schema_version`; existing `tests/test_runner_profiles.py` tests pass without modification; and the module docstring matches current repository reality.
   - Execution state: pending
 
 ### Task group 2: Host-neutral CLI commands and list display
 
-- [ ] E-02 Add `set-role ROLE PROFILE` and `clear-role ROLE` subparsers under `profile_sub` in `agent_workflows/cli.py`, implement `_profile_set_role` and `_profile_clear_role` calling `runner_profiles.set_role`, register both verbs in `_run_oc_profile`, and surface configured `roles` in `_oc_profile_list` (in the host-neutral JSON and `--agent` payload under key `"roles"` and in the human-readable output footer under `role bindings:`).
+- [ ] E-02 Add `set-role ROLE PROFILE` and `clear-role ROLE` subparsers under `profile_sub` in `agent_workflows/cli.py`, implement `_profile_set_role` and `_profile_clear_role` calling `runner_profiles.set_role`, register both verbs in `_run_oc_profile`, update `p_profile` and `p_prof_list` help/description text, and surface configured `roles` in `_oc_profile_list` (under `"roles"` in host-neutral `data`, emitted by `--json`, and in the human-readable output footer under `role bindings:`; `--agent` continues to emit the standard compact `aw.agent/v1` result envelope).
   - Depends on: E-01
-  - Expected outcome: `aw profile set-role <role> <profile>` binds a valid role to an existing profile and saves the store at schema version 3; `aw profile clear-role <role>` removes the role binding idempotently; unknown roles and nonexistent profiles exit 2 with actionable error output and leave the store unchanged; and `aw profile list` reports configured role bindings in human, `--json`, and `--agent` modes.
+  - Expected outcome: `aw profile set-role <role> <profile>` binds a valid role to an existing profile and saves the store at schema version 3; `aw profile clear-role <role>` removes the role binding idempotently; unknown roles and nonexistent profiles exit 2 with actionable error output and leave the store unchanged; `aw profile list` reports configured role bindings in human output (`role bindings:`) and `--json` (`data.roles`), and returns a valid compact `aw.agent/v1` envelope in `--agent` mode.
   - Execution state: pending
 
 ### Task group 3: Command-surface declarations and conformance entries
 
-- [ ] E-03 Declare `"profile set-role"` and `"profile clear-role"` in `agent_workflows/command_surface.py` (`COMMAND_INVENTORY`), add matching `arg_fixture_needed` exemptions in `tests/conformance_matrix.py`, and update the `REQUIRED_LEAVES` count assertion in `tests/test_usage_refusal_agent_record.py` from 91 to 93 with a comment naming the two added leaves.
+- [ ] E-03 Declare `"profile set-role"` and `"profile clear-role"` in `agent_workflows/command_surface.py` (`COMMAND_INVENTORY`), add matching `arg_fixture_needed` exemptions in `tests/conformance_matrix.py`, and increment the `REQUIRED_LEAVES` count assertion in `tests/test_usage_refusal_agent_record.py` by 2 (from 91 to 93 at authoring HEAD, re-derived if concurrent work landed) with a comment naming the two added leaves.
   - Depends on: E-02
   - Expected outcome: `tests/test_command_surface_declarations.py`, `tests/test_conformance_matrix_structure.py`, `tests/test_usage_refusal_agent_record.py`, and `tests/test_completion.py` all pass with zero undeclared leaves and valid `--agent`/`--json` usage-refusal records for both new leaves.
   - Execution state: pending
 
-### Task group 4: Behavioral CLI tests and full-suite validation
+### Task group 4: Behavioral CLI tests and core-suite validation
 
-- [ ] E-04 Add behavioral tests in `tests/test_runner_profiles_verbs.py` covering `aw profile set-role` (human, `--json`, `--agent`, schema version bump to 3 from a v1 or v2 store, exit-2 refusal on unknown role naming `ROLE_NAMES`, exit-2 refusal on dangling profile leaving disk bytes unchanged), `aw profile clear-role` (idempotent removal, exit-2 refusal on unknown role), and `aw profile list` showing role bindings in human and structured output; then run the targeted test modules and bare `python3 -m pytest`.
+- [ ] E-04 Add behavioral tests in `tests/test_runner_profiles_verbs.py` covering `aw profile set-role` (human, `--json`, compact `--agent` envelope, schema version bump to 3 from a schema version 1 or 2 store, exit-2 refusal on unknown role naming `ROLE_NAMES`, exit-2 refusal on dangling profile leaving disk bytes unchanged), `aw profile clear-role` (idempotent removal, exit-2 refusal on unknown role), and `aw profile list` showing role bindings in human output (`role bindings:`), `--json` (`data.roles`), and a clean `--agent` envelope; then run the targeted test modules and bare `python3 -m pytest` (the core behavioral regression tier).
   - Depends on: E-01, E-02, E-03
-  - Expected outcome: All new behavioral tests and existing profile, conformance, and completion tests pass, and bare `python3 -m pytest` passes against the worktree baseline.
+  - Expected outcome: All new behavioral tests and existing profile, conformance, and completion tests pass, and bare `python3 -m pytest` (which includes `@pytest.mark.core`-marked `tests/test_runner_profiles_verbs.py`) passes cleanly.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -58,7 +58,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | F-01 | `runner_profiles.set_role` has zero production CLI callers in `agent_workflows/cli.py`, so operators can populate `roles` only by hand-editing `runner-profiles.json`. | Blocks spec `43hub-hab25` usability and leaves the role map unreachable from `aw profile`. |
 | F-02 | `runner_profiles.set_role` preserves `cfg.schema_version` when writing a role into a v1 or v2 store, unlike `set_state_profile` which bumps to `SCHEMA_VERSION` (3). | An older `aw` reading a store written by `aw profile set-role` would report `unknown field(s) ['roles']` instead of `unsupported schema_version 3 ... Upgrade aw`. |
 | F-03 | `agent_workflows/runner_profiles.py` module docstring still states "NOTHING CONSUMES THE MAP YET", contradicting `agent_workflows/runners/oc.py` (`resolve_launch_pair`) and `agent_workflows/runners/agy.py` (`_audit_launch_options`), both of which consume `roles["verify"]` through `resolve()`. | Misleads maintainers reading the module contract. |
-| F-04 | `_oc_profile_list` emits `states` in host-neutral JSON/agent payloads and human footer lines, but omits `roles`. | Operators running `aw profile list` cannot inspect their configured role bindings. |
+| F-04 | `_oc_profile_list` emits `states` in host-neutral `--json` (`data.states`) and human footer lines, but omits `roles`. | Operators running `aw profile list` cannot inspect their configured role bindings. |
 
 ## Proposed changes (ordered, validatable)
 
@@ -81,14 +81,14 @@ flowchart TD
    - Keep `remove_profile`'s existing `ProfileSchemaError` refusal when a profile is referenced by `roles` unchanged so `tests/test_runner_profiles.py::RolesReferenceIntegrityTests::test_removing_a_profile_a_role_references_cannot_leave_a_dangling_role` remains valid.
 2. **`agent_workflows/cli.py`**:
    - Under `profile_sub` (immediately after `clear-state`), register `set-role` (positional `role`, positional `profile`, `parents=[common]`, `profile_runner=None`) and `clear-role` (positional `role`, `parents=[common]`, `profile_runner=None`).
-   - Implement `_profile_set_role(args)` and `_profile_clear_role(args)` mirroring `_profile_set_state` and `_profile_clear_state`: load via `rp.load()`, validate via `rp.validate_role_name(args.role)`, mutate via `rp.set_role(...)`, save via `rp.save(new_cfg)`, emit `_oc_profile_result("set-role" | "clear-role", "ok", 0, summary, data, runner=None)` with `roles: dict(new_cfg.roles)` and `store: _oc_profile_store_display(path)`, and print `summary + "."` for human output.
+   - Implement `_profile_set_role(args)` and `_profile_clear_role(args)` mirroring `_profile_set_state` and `_profile_clear_state`: load via `rp.load()`, validate via `rp.validate_role_name(args.role)`, mutate via `rp.set_role(...)`, save via `rp.save(new_cfg)`, emit `_oc_profile_result("set-role" | "clear-role", "ok", 0, summary, data, runner=None)` with `data` containing `"role"`, `"profile"`, `"runner"`, `"roles": dict(new_cfg.roles)`, and `"store": _oc_profile_store_display(path)` for `set-role` (and `"role"`, `"roles": dict(new_cfg.roles)`, and `"store": _oc_profile_store_display(path)` for `clear-role`), and print `summary + "."` for human output.
    - Add `"set-role": _profile_set_role` and `"clear-role": _profile_clear_role` to `handlers` in `_run_oc_profile`.
-   - Update `_oc_profile_list` in the host-neutral (`runner is None`) path to include `"roles": dict(cfg.roles)` in `data` and render a `role bindings:` footer block (`  <role> -> <profile> (<runner>)`) whenever `cfg.roles` is non-empty.
-   - Update `p_profile` help and description text to mention role bindings alongside defaults and per-state bindings.
+   - Update `_oc_profile_list` in the host-neutral (`runner is None`) path to include `"roles": dict(cfg.roles)` in `data` (serialized by `--json` under `payload["data"]["roles"]`; `--agent` emits the standard compact `aw.agent/v1` result envelope per `CommandResult.to_agent_record`) and render a `role bindings:` footer block (`  <role> -> <profile> (<runner>)`) whenever `cfg.roles` is non-empty.
+   - Update `p_profile` and `p_prof_list` help and description text to mention role bindings alongside defaults and per-state bindings.
 3. **`agent_workflows/command_surface.py`, `tests/conformance_matrix.py`, and `tests/test_usage_refusal_agent_record.py`**:
    - Add `CommandDeclaration` entries for `"profile set-role"` and `"profile clear-role"` (`command_class="mutation"`, `human_recipe="status"`, `agent_record_kind="result"`, `mutation_gate="none"`, `empty_error_renderer="renderer_boundary"`, `legacy_flags=("--agent", "--json")`, `exit_contract=(0, 2)`).
    - Add matching `Exemption(reason_kind="arg_fixture_needed", ...)` entries to `tests/conformance_matrix.py`.
-   - Update `REQUIRED_LEAVES` count in `tests/test_usage_refusal_agent_record.py` from 91 to 93.
+   - Increment the `REQUIRED_LEAVES` count in `tests/test_usage_refusal_agent_record.py` by 2 (91 to 93 at authoring HEAD; re-derive at execution time if concurrent work landed).
 4. **`tests/test_runner_profiles_verbs.py`**:
    - Add behavioral tests exercising `aw profile set-role`, `aw profile clear-role`, and `aw profile list` across human, `--json`, and `--agent` output modes, including schema v3 bump from a v1/v2 store, older-`aw` upgrade refusal simulation, unknown-role refusal, dangling-profile refusal, and idempotent clear.
 
@@ -112,7 +112,7 @@ flowchart TD
 
 - Targeted suites:
   - `python3 -m pytest tests/test_runner_profiles.py tests/test_runner_profiles_verbs.py tests/test_command_surface_declarations.py tests/test_conformance_matrix_structure.py tests/test_usage_refusal_agent_record.py tests/test_completion.py`
-- Full repository suite (bare, honoring `GEMINI.md` rules: no `-n0`, no extra `-q`, no `-p no:randomly`):
+- Core behavioral regression tier (bare `python3 -m pytest`, the runner merge gate per `CONTRIBUTING.md` and `GEMINI.md` Rule 5; no `-n0`, no extra `-q`, no `-p no:randomly`):
   - `python3 -m pytest`
 - Leak check: `aw sanitize --agent`.
 
@@ -146,7 +146,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Pasted CLI output from `aw profile set-role --help`, `aw profile clear-role --help`, and a live invocation (or test output via `cli.main` from E-04) demonstrating `aw profile set-role`, `aw profile clear-role`, and `aw profile list` showing configured role bindings in human, `--json`, and `--agent` modes.
+  - Required evidence: Pasted CLI output from `aw profile set-role --help`, `aw profile clear-role --help`, and a live invocation (or test output via `cli.main` from E-04) demonstrating `aw profile set-role`, `aw profile clear-role`, and `aw profile list` showing configured role bindings in human output (`role bindings:`) and `--json` (`data.roles`), plus valid compact `aw.agent/v1` result envelopes in `--agent` mode.
   - Observed evidence:
   - Result: pending
 
@@ -156,7 +156,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: Pasted output of `python3 -m pytest tests/test_runner_profiles_verbs.py` (showing the new role CLI tests passing), bare `python3 -m pytest` (showing full-suite pass summary), and `aw sanitize --agent` reporting `clean`.
+  - Required evidence: Pasted output of `python3 -m pytest tests/test_runner_profiles_verbs.py` (showing the new role CLI tests passing), bare `python3 -m pytest` (showing the core behavioral regression tier pass summary), and `aw sanitize --agent` reporting `clean`.
   - Observed evidence:
   - Result: pending
 
@@ -168,9 +168,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 This plan is `to-review` and requires `/plan-review` followed by explicit human approval before execution. An executing agent must not self-approve and must not hand-write a `Readiness` field.
 
 Execution contract:
-- Run `aw ipd begin 77daj-nez85 --actor <actor>` before editing code.
-- Commit only files changed for this plan through `aw commit 77daj-nez85 -- <paths>`; never use `git add -A`, `-a`, or `git push`.
+- Open questions: all open questions are resolved (`OQ-01` and `OQ-02` resolved); no blocking decision remains before execution.
+- Lifecycle ownership (conditional): in a standalone or hand-run session outside a managed worker lane, run `aw ipd begin 77daj-nez85 --actor <actor>` before editing code and finalize with `aw ipd finalize 77daj-nez85 --actor <actor> -m "<summary>" --apply` only after every `E-*` is `performed`, every `V-*` carries pasted evidence and `Result: pass`, and `aw ipd lint --phase pre-transition` conforms. In a runner-managed worker lane (`AW_EXECUTION_ROLE=worker`), do not invoke `aw ipd begin` or `aw ipd finalize` (both refuse with `AW-LIFECYCLE-ROLE-001`); write the required lane-relative outcome JSON and let the driver perform lifecycle transitions from the coordinator role. Never hand-run `git mv` to `executed/`.
+- Commit only files changed for this plan (declared `scope_paths`, inspected with `aw show 77daj-nez85`) through `aw commit 77daj-nez85 -- <paths>`; never use `git add -A`, `-a`, or `git push`. Any authorized out-of-scope edit or unmodified declared path requires explicit `--scope-reason` or `--scope-ack` at finalize.
 - Verify the staged set with `git diff --cached --name-only` before any raw commit fallback and re-verify after any failed hook.
 - Paste actual command output for every `V-*` item above; never claim a test passed without running it.
-
-Post-gate lifecycle move: after every `E-*` is `performed` and every `V-*` carries pasted evidence and `Result: pass`, confirm `aw ipd lint --phase pre-transition` conforms, then finalize with `aw ipd finalize 77daj-nez85 --actor <actor> -m "<summary>" --apply` (do not run `aw ipd finalize` inside a managed worker lane where the driver owns finalization).
