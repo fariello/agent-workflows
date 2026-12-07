@@ -48,15 +48,17 @@ day, which is the point: a spec asserting a live population states something tha
 anyone editing any code. So this row states WHAT THE SWEEP DECIDES and cites the tests that prove it,
 and a reader wanting today's population runs the command.
 
-WHAT IS NOT DONE, stated precisely because the distinction is easy to lose now that the row is green:
-type-scoped SELECTION ships and per-type EXECUTION does not. `aw <host> run reviews --type spec` selects
-the specs awaiting review, and a run then REFUSES to queue them
-(`runner_shared.refuse_unrunnable_selected_types`), because a run queue entry is plan-shaped: the
-manifest is compiled from the plans trees, the queue builder resolves each entry as an IPD, and
-`resolve_plan_path` fails OPEN on a non-plan path, so queueing a spec would hand it to plan-shaped code
-SILENTLY. That refusal names the selection it resolved, so the capability is usable even though the run
-cannot act on it. Spec `52zoy-zeg35` (universal artifact dispatch) owns the remainder and carries its own
-`- Blocks-Release: next`. Section 6 states this limit.
+POST-`artdispatch` STATUS (updated 2026-12-07 by plan `61pup-pam78`): Set `artdispatch` implemented
+specification `52zoy-zeg35` (universal artifact dispatch; marked `implemented` on 2026-10-25 at
+`.aw/records/specs/implemented/20260916-univartsel-01-52zoy-zeg35-universal-artifact-dispatch.spec.md`).
+That change replaced the plans-only queue with typed queue entries so `aw <host> run reviews --type spec`
+selects, queues, and dispatches `to-review` specifications to `/spec-review`. Executed plan `67gir-mun66`
+(commit `e0970f15c`, 2026-12-07) later added `prompt`, setting `runner_shared.QUEUEABLE_TYPES` to
+`frozenset({"ipd", "spec", "backlog", "prompt"})`. That plan also aligned
+`runner_shared.refuse_unrunnable_selected_types` to refuse only non-runnable record types (`research`,
+`release`, and `walkthrough`) per specification `76hik-sih74` Sections 2.1 and 3.6. Every requirement
+(`R-01` through `R-16`) is implemented and the R-15 execution remainder is closed, leaving specification
+`52put-kuc22` ready for its follow-on transition to `implemented`.
 
 WHERE THE RELEASE GATE LIVES NOW, and why it is no longer on this spec. This spec carried
 `- Blocks-Release: next` while its work was outstanding. On 2026-09-13 the maintainer ruled that a release
@@ -66,16 +68,17 @@ it is filed. TWO plans now carry it, because the same ruling split R-15's remain
 | Artifact | Carries | State |
 |---|---|---|
 | `88yeq-jaq70` (`specsweep` Order 01) | R-15's SELECTION half: register `--type` on both runners so a spec sweep is operator-reachable | `executed` 2026-09-23; the gate is discharged with the work |
-| spec `52zoy-zeg35` (universal artifact dispatch) | R-15's EXECUTION half: how the runner dispatches a non-plan artifact | `- Blocks-Release: next`; SUPERSEDED plan `69mon-bof86` on 2026-09-18 and inherited its gate |
+| spec `52zoy-zeg35` (universal artifact dispatch) | R-15's EXECUTION half: how the runner dispatches a non-plan artifact | Superseded plan `69mon-bof86` on 2026-09-18, inherited `- Blocks-Release: next`, and reached `implemented` on 2026-10-25 (`.aw/records/specs/implemented/20260916-univartsel-01-52zoy-zeg35-universal-artifact-dispatch.spec.md`); Set `artdispatch` discharged the execution-half gate |
 
-So clearing this spec's field lost no gate, and the EXECUTION half's carrier has since MOVED. The
-maintainer ruled on 2026-09-13 that the execution half needed DISCUSSION before it was built, so it was
-filed as design-first plan `69mon-bof86`; that discussion produced spec `52zoy-zeg35`, which superseded `69mon-bof86` on
-2026-09-18 per its own OQ-03 and carries `- Blocks-Release: next` forward. A reader chasing the execution
-half must therefore follow `52zoy-zeg35` and not `69mon-bof86`, which is retired in
-`.aw/records/plans/superseded/`. The design-first instruction was honored rather than dropped: it
-produced a spec, which is the discussion the maintainer asked for, instead of an unreviewed
-implementation.
+Clearing this specification's `- Blocks-Release:` field lost no gate, and the execution half's carrier
+later moved and closed. On 2026-09-13, the maintainer ruled that the execution half needed design
+discussion before implementation, so it was filed as design-first plan `69mon-bof86`. That discussion
+produced specification `52zoy-zeg35`, which superseded `69mon-bof86` on 2026-09-18 per its OQ-03 and
+carried `- Blocks-Release: next` forward until Set `artdispatch` discharged that gate when
+specification `52zoy-zeg35` reached `implemented` on 2026-10-25. A reader tracing the execution half
+must therefore follow `52zoy-zeg35` rather than `69mon-bof86`, which is retired in
+`.aw/records/plans/superseded/`. The design-first instruction produced a reviewed specification rather
+than an unreviewed implementation.
 
 THE SPEC IS STILL WORTH REVIEWING AND APPROVING RATHER THAN RETIRING, because it is the contract those
 three executed plans were built against and the two new ones are written against. What review must NOT do
@@ -300,14 +303,14 @@ forks the record is rejected regardless of which workflow shape it picks.
 - **Grandfathering leaves a permanent honest hole.** The specs already past `to-review` without a review
   record never acquire one, so the attestation is a going-forward invariant only. Any consumer that treats
   "has a review record" as a property of all reviewed specs will be wrong about history.
-- **`aw find specs --status` is broken and STILL broken.** It silently ignores its filter, returning every
-  spec for every value. Re-verified 2026-09-13: `--status to-review`, `--status implemented` and an invalid
-  `--status bogusvalue` each return all 32 specs at exit 0. Root cause located: `cli._find_type_records`'s
-  "All other types" branch never consults `explicit_flags.status`, unlike the `plans` and `research`
-  branches which each call a `query(...)` helper, so the defect affects SEVEN record types, not just specs.
-  The executed plan `27xuw-yag50` deliberately AVOIDED the filter rather than fixing it (its D4, the fix being
-  outside its scope) and used `check_engine._iter_spec_records` instead. Anything built on the filter
-  inherits the bug; it is not tracked by any backlog item, which is itself a gap.
+- **`aw find specs --status` defect is closed (fixed 2026-09-27).** On 2026-09-13, `cli._find_type_records`
+  ignored `explicit_flags.status` across seven record types, so `aw find specs --status` returned every
+  specification regardless of the supplied value. Executed plan `27xuw-yag50` avoided that filter in its
+  D4 by calling `check_engine._iter_spec_records` directly. Backlog item `47pen-moc94` fixed the defect
+  via executed plan `65neb-hiq83`
+  (`.aw/records/plans/executed/20260926-fixawfind-01-65neb-hiq83-make-aw-find-honor-status-id-and-set-for-every-record-type-a.ipd.md`,
+  completed 2026-09-27). `aw find specs --status <status>` now filters specifications by status and
+  rejects unrecognized status values with exit code 2.
 - **R-15's operator surface SHIPS, and this bullet used to say the opposite.** It read that the sweep
   "works when called with the spec type, and `--type` is registered on neither host, so no invocation can
   supply one". Executed plan `88yeq-jaq70` registered `--type` on BOTH hosts' `start` and `resume` parsers from
@@ -315,15 +318,15 @@ forks the record is rejected regardless of which workflow shape it picks.
   is now a real invocation. The flag's grammar is still `76hik-sih74` 2.2/2.3's, and `59reh-rip26` still excluded it
   deliberately; what changed is that a later plan took ownership of the row rather than the exclusion
   standing forever.
-- **SELECTING a spec is STILL not RUNNING one, and this is now the whole of R-15's remainder.** The limit
-  did not go away with the flag; it moved from "you cannot ask" to "you can ask and the runner refuses".
-  Measured while filing `69mon-bof86` and re-verified while executing `88yeq-jaq70`: the manifest is compiled from
-  discovered plans only, a queue entry is plan-shaped and its path resolves through the plans tree, and two
-  of the three declared spec actions are not review turns at all (`approved` means author IPDs from the
-  spec, and `implementing` dispatches children and has no dispatch row). A `--type spec` run therefore
-  SELECTS the specs and then refuses to queue them, NAMING what it selected, rather than handing a spec to
-  plan-shaped code - which would fail SILENTLY, because `resolve_plan_path` fails open on a non-plan path.
-  Spec `52zoy-zeg35` owns the remainder. Do not read a green R-15 as "the runner can review a spec".
+- **Per-type execution limit is closed (R-15 remainder shipped).** Previously, `--type spec` selected
+  specifications awaiting review and refused to queue them because queue entries were plans-only. Set
+  `artdispatch` implemented specification `52zoy-zeg35` (marked `implemented` on 2026-10-25 at
+  `.aw/records/specs/implemented/20260916-univartsel-01-52zoy-zeg35-universal-artifact-dispatch.spec.md`)
+  with typed queue entries and `/spec-review` dispatch for `to-review` specifications. Executed plan
+  `67gir-mun66` (commit `e0970f15c`, 2026-12-07) widened `runner_shared.QUEUEABLE_TYPES` to
+  `{"ipd", "spec", "backlog", "prompt"}` and aligned `runner_shared.refuse_unrunnable_selected_types` with
+  specification `76hik-sih74` Sections 2.1 and 3.6. `aw <host> run reviews --type spec` now queues and
+  dispatches `to-review` specifications instead of refusing them.
 - **The attestation is only as strong as the record.** A review record that fails to PARSE is treated as
   BLOCKING, so a malformed record refuses its own spec's approval with a parse code rather than a finding.
   That is intended fail-closed behavior, and it means a careless reviewer can block a maintainer's spec.

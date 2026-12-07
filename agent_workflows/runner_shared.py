@@ -19298,14 +19298,9 @@ def match_spec_selector(
     rejecting a new `"records/specs"` constant in this module. A parallel walk would let the review
     sweep and selector expansion disagree about which specs exist.
 
-    IT REPORTS, IT DOES NOT ENQUEUE, and the distinction is this function's honest limit. A run QUEUE
-    ENTRY is plan-shaped - `build_dynamic_manifest` compiles `discover_plans` alone and
-    `lookup_manifest_artifact` gates manifest access - so returning a spec id6 into the expanded
-    selection would be refused rather than run it. Per-type DISPATCH is owned by spec `52zoy-zeg35`
-    (universal artifact dispatch) 4.1/4.3, which names this exact plans-only queue as "the single
-    structural blocker" and `ACTION_PLAN` as having no consumer. So the caller's obligation is to
-    REFUSE with a message naming the spec, which is what :func:`describe_spec_selector_refusal`
-    composes.
+    `expand_selectors` calls this function ahead of the plan filename-substring fallback. When a
+    match is found, `expand_selectors` calls `populate_manifest_specs` and enqueues
+    `spec_match.id6` for typed dispatch per specification `52zoy-zeg35`.
 
     ``manifest_plans`` supplies the shadowed-plan evidence and may be omitted; None yields an empty
     tuple rather than raising, matching the fail-safe posture of the rest of selector expansion.
@@ -19692,46 +19687,6 @@ def expand_selectors(
     return expanded
 
 
-def describe_spec_selector_refusal(
-    match: SpecSelectorMatch, *, labels: HostLabels
-) -> str:
-    """The refusal for a selector that correctly names a SPEC the runner cannot queue.
-
-    THIS REPLACES A SILENTLY WRONG SUCCESS, which is the point: before this the same token resolved to
-    a PLAN whose filename merely contained the spec's id6, so the operator got a run they did not ask
-    for rather than a message. The message therefore states three things a reader needs - that the
-    token DID resolve, WHAT it resolved to, and WHY that cannot be queued - and it names the plan it
-    declined to run when the old fallback would have picked one, so nobody has to re-derive that.
-
-    It deliberately does NOT offer `--action plan` as the route, because that action is registered and
-    REFUSED (`ACTION_IMPLEMENTED` excludes it) and pointing at it would send an operator to a second
-    refusal. Spec `52zoy-zeg35` is named instead, since it owns the capability.
-    """
-
-    parts = [
-        f"'{match.id6}' is a spec ({match.record.file}), not an IPD plan, so it cannot be queued: a "
-        "run queue entry is plan-shaped (the manifest is compiled from the plans trees and the queue "
-        "builder resolves each entry as an IPD)."
-    ]
-    if match.shadowed_plans:
-        named = ", ".join(match.shadowed_plans)
-        parts.append(
-            f"NOTE: before this branch existed, this token resolved by FILENAME SUBSTRING to "
-            f"plan(s) {named} - a plan ABOUT the spec rather than the spec - so a run you did not "
-            f"ask for would have started. Name that plan explicitly if it is what you meant."
-        )
-    parts.append(
-        "Per-type dispatch (authoring IPDs from an approved spec) is owned by spec 52zoy-zeg35 "
-        "(universal artifact dispatch) and is not built, so no run was started. To see what this "
-        f"source already graduated to, run: aw graduation {match.id6}. To review it instead, run: "
-        f"{labels.review_command} {match.id6}"
-    )
-    cluster_line = summarize_graduation_cluster(match.repo, match.id6)
-    if cluster_line:
-        parts.append(cluster_line)
-    return " ".join(parts)
-
-
 def summarize_graduation_cluster(repo: Path | None, source_id6: str) -> str:
     """ONE LINE naming what ``source_id6`` already graduated to, by CALLING child 01's view.
 
@@ -19747,8 +19702,7 @@ def summarize_graduation_cluster(repo: Path | None, source_id6: str) -> str:
     and spec `76hik-sih74`'s own graduation text says a run "may produce more than one IPD" - and the
     already-implemented case is not mechanically answerable at all (backlog `12cat-yud56`). So this returns
     TEXT for a caller to append; it raises nothing, decides nothing, and applies no `count > 1`
-    judgement. The caller here happens to be composing a refusal for an unrelated reason (the queue is
-    plan-shaped), and this line rides along with it rather than causing it.
+    judgement.
 
     NO CLUSTER LOGIC IS DUPLICATED. It calls `check_engine.graduation_cluster` and reads that
     function's own record fields; the `- From-*` parse, both iterators, and the terminal-status set all
@@ -43051,9 +43005,7 @@ def enforce_requested_action(
     if action not in ACTION_IMPLEMENTED:
         avail = ", ".join(f"--action {a}" for a in sorted(ACTION_IMPLEMENTED))
         raise DriverError(
-            f"--action {action} is not implemented yet. Only {avail} is available; "
-            f"{action}'s per-type legality table (spec 76hik-sih74 2.6) needs the per-type dispatch "
-            "this runner does not have. No run was started."
+            f"--action {action} is not implemented yet. Only {avail} is available. No run was started."
         )
     if illegal:
         detail = ", ".join(

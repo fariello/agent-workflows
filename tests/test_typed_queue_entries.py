@@ -1280,3 +1280,52 @@ class TestRunTypeRefusalsAlignedWithSpec(unittest.TestCase):
                     self.assertIn(runnable, msg)
                 self.assertNotIn("52zoy-zeg35", msg)
                 self.assertNotIn("plan-shaped", msg)
+
+    def test_refuse_unrunnable_selected_types_admits_all_queueable_and_refuses_non_runnable(
+        self,
+    ):
+        """refuse_unrunnable_selected_types admits every queueable type and refuses non-runnable types."""
+        empty_selection = runner_shared.TypedSelection(
+            plan_paths=(), all_paths=(), unresolved=()
+        )
+        for queueable in ("ipd", "spec", "backlog", "prompt"):
+            with self.subTest(queueable=queueable):
+                self.assertIsNone(
+                    runner_shared.refuse_unrunnable_selected_types(
+                        (queueable,), empty_selection
+                    )
+                )
+        for bad_type in ("research", "release", "walkthrough"):
+            with self.subTest(non_runnable=bad_type):
+                with self.assertRaises(RunFlagRefusal) as ctx:
+                    runner_shared.refuse_unrunnable_selected_types(
+                        (bad_type,), empty_selection
+                    )
+                msg = str(ctx.exception)
+                self.assertIn("76hik-sih74", msg)
+                self.assertIn("2.1", msg)
+                self.assertIn("3.6", msg)
+                self.assertNotIn("per-type DISPATCH", msg)
+                self.assertNotIn("52zoy-zeg35", msg)
+
+    def test_enforce_requested_action_unimplemented_fallback_omits_stale_dispatch_claim(
+        self,
+    ):
+        """Unimplemented --action fallback omits stale per-type dispatch claims."""
+        with patch.object(
+            runner_shared,
+            "ACTION_IMPLEMENTED",
+            frozenset({"review", "execute"}),
+        ):
+            with self.assertRaises(DriverError) as ctx:
+                runner_shared.enforce_requested_action(
+                    "plan",
+                    [("s1", "approved", "plan")],
+                    labels=runner_shared.OC_HOST_LABELS,
+                )
+        msg = str(ctx.exception)
+        self.assertIn("--action plan is not implemented yet", msg)
+        self.assertIn("--action execute", msg)
+        self.assertIn("--action review", msg)
+        self.assertNotIn("per-type dispatch", msg.lower())
+        self.assertNotIn("does not have", msg)
