@@ -1,6 +1,6 @@
 ---
 id: 96yih-ruc33
-status: reviewed
+status: auto-approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/96yih-ruc33.jsonl; use `aw show 96yih-ruc33`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add R-7 retention test, document roles in docs/runner-profiles.md, and amend spec 43hub-hab25
