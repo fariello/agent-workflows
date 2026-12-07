@@ -13,12 +13,13 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from agent_workflows import artifact_core as core
 from agent_workflows import attention as attention_mod
 from agent_workflows import (
     check_engine,
+    completion,
     engine,
     leak_sanitizer,
     project_context,
@@ -84,6 +85,7 @@ class EnvironmentProbeResult:
     # "we did not look" from "we looked and learned nothing".
     pypi_latest: Optional[str] = None
     pypi_checked: bool = False
+    completion_checks: List[Dict[str, Any]] = field(default_factory=list)
     drift: List[core.Drift] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -98,6 +100,7 @@ class EnvironmentProbeResult:
             "setup_needed": self.setup_needed,
             "pypi_latest": self.pypi_latest,
             "pypi_checked": self.pypi_checked,
+            "completion_checks": list(self.completion_checks),
             "drift": [
                 {"location": d.location, "rule": d.rule, "detail": d.detail}
                 for d in self.drift
@@ -338,6 +341,57 @@ def probe_git(repo_root: Path) -> GitProbeResult:
     return res
 
 
+def probe_completion_loaders(
+    *,
+    shells: Optional[Sequence[str]] = None,
+    is_installed_fn: Optional[Callable[[str], bool]] = None,
+    status_fn: Optional[Callable[[str], Any]] = None,
+) -> Tuple[List[Dict[str, Any]], List[core.Drift]]:
+    """Verify shell completion-loader reachability for installed drop-in completions.
+
+    Skips uninstalled shells without spawning any subprocess. Emits a ``warning``-severity
+    ``doctor.completion-loader-inactive`` drift only when ``status.reachable == REACHABLE_NO``;
+    emits no drift for ``REACHABLE_YES`` or ``REACHABLE_UNKNOWN``.
+    """
+    checks: List[Dict[str, Any]] = []
+    drifts: List[core.Drift] = []
+    installed_check = is_installed_fn or completion.is_completion_installed
+    query_status = status_fn or completion.completion_framework_status
+
+    for shell in shells if shells is not None else completion.SUPPORTED_SHELLS:
+        if not installed_check(shell):
+            continue
+        dropin_dir = str(completion.resolve_completion_dir(shell))
+        status = query_status(shell)
+        present = bool(getattr(status, "present", False))
+        reachable = str(getattr(status, "reachable", completion.REACHABLE_UNKNOWN))
+        reason = str(getattr(status, "detail", "") or "")
+        checks.append(
+            {
+                "shell": shell,
+                "dropin_dir": dropin_dir,
+                "present": present,
+                "reachable": reachable,
+                "detail": reason,
+            }
+        )
+        if reachable == completion.REACHABLE_NO:
+            detail = (
+                f"{shell} completion drop-in in {dropin_dir} cannot load in an "
+                f"interactive shell ({reason or 'completion loader is inactive'})"
+            )
+            drifts.append(
+                core.Drift(
+                    location="<completion>",
+                    rule="doctor.completion-loader-inactive",
+                    detail=detail,
+                    severity="warning",
+                    recovery=f"aw completion install --shell {shell}",
+                )
+            )
+    return checks, drifts
+
+
 def probe_environment(
     repo_root: Path, *, check_pypi: bool = False
 ) -> EnvironmentProbeResult:
@@ -492,6 +546,14 @@ def probe_environment(
                             severity="warning",
                         )
                     )
+        except Exception:
+            pass
+
+        # comploader Order 01 (76hej-wix53 E-03): check completion-loader health for installed drop-ins.
+        try:
+            comp_checks, comp_drifts = probe_completion_loaders()
+            res.completion_checks = comp_checks
+            res.drift.extend(comp_drifts)
         except Exception:
             pass
 
@@ -1741,6 +1803,26 @@ def build_remediation(d: core.Drift, repo_root: Path) -> Remediation:
             file_path=loc,
         )
 
+    if rule == "doctor.completion-loader-inactive":
+        title = "Installed shell completion drop-in cannot load"
+        cmd = (
+            d.recovery
+            if (d.recovery and "<" not in d.recovery and ">" not in d.recovery)
+            else "aw completion install"
+        )
+        return Remediation(
+            title=title,
+            summary_fix=(
+                f"run '{cmd}' (or pass '--enable-loader' to append the guarded loader stanza)."
+            ),
+            detailed_fix=(
+                f"{detail}. Run '{cmd}' to inspect the loader remediation snippet, or pass "
+                "'--enable-loader' to append the fenced loader stanza to your shell RC file."
+            ),
+            command=cmd,
+            file_path=None,
+        )
+
     if rule == "doctor.companion-stray-target-records":
         title = "Stray target-local .aw/records in companion-mode repository"
         return Remediation(
@@ -1977,6 +2059,7 @@ def render_human_report(report: DoctorReport, term: T.Term) -> str:
         if d.rule.startswith("doctor.version-")
         or d.rule.startswith("doctor.layout-")
         or d.rule == "doctor.companion-stray-target-records"
+        or d.rule == "doctor.completion-loader-inactive"
     ]
     env_count_str = f" ({len(env_findings)} finding(s))" if env_findings else ""
     hdr_env = term.colorize("Environment & Framework", "bold") + (
@@ -2013,6 +2096,17 @@ def render_human_report(report: DoctorReport, term: T.Term) -> str:
         )
     else:
         lines.append(f"  Layout:      {layout_info}")
+    if env.completion_checks:
+        _state_labels = {
+            completion.REACHABLE_YES: "active",
+            completion.REACHABLE_NO: "inactive",
+            completion.REACHABLE_UNKNOWN: "unknown",
+        }
+        comp_summary = ", ".join(
+            f"{entry['shell']}: {_state_labels.get(entry.get('reachable', ''), 'unknown')}"
+            for entry in env.completion_checks
+        )
+        lines.append(f"  Completion:  {comp_summary}")
     if env.setup_needed:
         lines.append(
             f"  Notice:      {term.color256('Initial setup needed (setup-repo action open)', 214)}"
@@ -2328,6 +2422,7 @@ def inspect_repo(
                 # "checked, lookup failed" (True/None) from a real answer (True/"1.2.0").
                 "pypi_checked": report.env.pypi_checked,
                 "pypi_latest": report.env.pypi_latest,
+                "completion_checks": list(report.env.completion_checks),
             },
             status="clean" if not report.env.drift else "findings",
         ),

@@ -10924,6 +10924,14 @@ EXAMPLES
         action="store_true",
         help="Show the drop-in paths that would be written/removed without touching the filesystem.",
     )
+    p_completion.add_argument(
+        "--enable-loader",
+        action="store_true",
+        default=False,
+        help="Explicitly opt into appending the fenced shell-loader stanza to the shell's RC file "
+        "during `aw completion install` without requiring an interactive TTY prompt "
+        "(never creates an absent RC file).",
+    )
 
     # tabcomp Order 02 (80nox-tuj41) E-02: the HIDDEN `__complete` shell callback. help=SUPPRESS keeps it
     # out of `--help` AND out of child 01's static completion output (introspect_cli_tree's
@@ -12946,6 +12954,43 @@ def _resolve_completion_choice(args: argparse.Namespace) -> Optional[str]:
     return _detect_shell() if choice == "auto" else choice
 
 
+def _apply_explicit_rc_stanza_write(
+    term: Term,
+    shell: str,
+    *,
+    rc_path: Any,
+    dry_run: bool,
+    completion_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Apply the fenced RC stanza directly when the user passed ``--enable-loader``."""
+    from agent_workflows import completion as _completion
+
+    try:
+        outcome = _completion.install_rc_stanza(
+            Path(rc_path),
+            consent=True,
+            dry_run=dry_run,
+            shell=shell,
+            completion_dir=completion_dir,
+        )
+    except OSError as exc:
+        term.status("fail", f"could not write {rc_path}: {exc}")
+        return {"action": "failed", "detail": str(exc)}
+
+    action = outcome.get("action")
+    if action == "written":
+        term.status("ok", outcome["detail"])
+        if not dry_run:
+            term.line(
+                f"Next  run `exec {shell}` (or open a new terminal); `aw <TAB>` should complete now."
+            )
+    elif action == "already":
+        term.status("ok", outcome["detail"])
+    elif action == "absent":
+        term.status("warn", outcome["detail"])
+    return outcome
+
+
 def _report_completion_effectiveness(
     term: Term,
     shell: str,
@@ -12954,46 +12999,28 @@ def _report_completion_effectiveness(
     dry_run: bool = False,
     offer_rc_write: bool = False,
     assume_yes: bool = False,
+    enable_loader: bool = False,
     status_obj: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Report whether a just-written drop-in completion can ACTUALLY take effect (compinert E-02/E-03).
 
-    THE DEFECT THIS REPLACES. Both message sites printed an unconditional green `ok` plus "start a
-    new shell to pick it up". When the shell's completion framework is not loaded for interactive
-    non-login shells, BOTH halves of that are false in the way that matters: the files are there,
-    and restarting the shell changes nothing. The maintainer followed that instruction, got nothing,
-    and reasonably concluded the tool was broken (2026-09-12). So the message is a DELIVERABLE here,
-    not cosmetics: this is the whole user-visible contract of the verb.
+    Supports Bash, Zsh, and Fish, prints direct fallback sourcing commands when a loader is missing
+    or inactive, and honors explicit ``--enable-loader`` opt-in without weakening the default
+    no-silent-RC-write guarantee.
 
-    ONE REPORTER FOR BOTH SITES, deliberately. The defect was reachable from the `aw completion
-    install` verb AND from the `aw setup`/`aw install` flow, and fixing one would have left the other
-    lying. A single function means the four cases cannot diverge between them.
-
-    THE FOUR CASES, each saying only what is true:
-      * REACHABLE            -> today's message, unchanged. It was correct in this case all along.
-      * PRESENT NOT REACHABLE -> `warn`, NOT `ok`: the files are written and completion will NOT work
-        until bash-completion is sourced for interactive shells. Prints the exact remediation, and
-        (E-03) OFFERS to append it on a TTY. No "start a new shell" line, because that is the advice
-        that wasted the reporter's time.
-      * ABSENT               -> `warn` naming the PACKAGE to install; an rc line cannot help when
-        there is no framework on the box to source.
-      * UNKNOWN              -> `ok` that the files were written, plus an explicit statement that we
-        could NOT verify it will take effect. Asserting either way from a failed probe would be a
-        measurement we did not make.
-
-    The status label is honest per case because the user's NEXT ACTION differs: burying "this cannot
-    work" in a trailing clause of a green line is exactly how the original message hid the failure.
-
-    Returns the rc-write outcome dict (or `{"action": "n/a"}`) so a caller/test can assert what was
-    written without re-deriving it from stdout.
+    Returns the rc-write outcome dict (or ``{"action": "n/a"}``) so a caller/test can assert what
+    was written without re-deriving it from stdout.
     """
     from agent_workflows import completion as _completion
 
     prefix = "[dry-run] " if dry_run else ""
+    installed_dir = Path(installed_in)
     status = status_obj
     if status is None:
         try:
-            status = _completion.completion_framework_status(shell)
+            status = _completion.completion_framework_status(
+                shell, completion_dir=installed_dir
+            )
         except (
             Exception
         ) as exc:  # a diagnostic must never fail the install it is describing.
@@ -13011,6 +13038,10 @@ def _report_completion_effectiveness(
 
     verdict = getattr(status, "reachable", _completion.REACHABLE_UNKNOWN)
     verb_word = "would be installed" if dry_run else "installed"
+    rc_path = getattr(status, "rc_path", None) or _completion.rc_path_for_shell(shell)
+    stanza_label = (
+        "bash-completion stanza" if shell == "bash" else f"{shell} completion stanza"
+    )
 
     if verdict == _completion.REACHABLE_YES:
         term.status(
@@ -13018,6 +13049,11 @@ def _report_completion_effectiveness(
             f"{prefix}{shell} completion {verb_word} in {installed_in} "
             "(no rc/dotfile modified).",
         )
+        if enable_loader:
+            term.status(
+                "ok",
+                f"{shell} completion loader is already active; no rc edit needed.",
+            )
         if not dry_run:
             if shell == "bash":
                 term.line(
@@ -13036,11 +13072,20 @@ def _report_completion_effectiveness(
             "(no rc/dotfile modified).",
         )
         detail = getattr(status, "detail", "") or "the check could not run"
+        check_cmd = _completion.manual_check_command(shell)
         term.status(
             "warn",
             f"could not verify that {shell} completion will take effect ({detail}). "
-            f"Check with: {shell} -ic 'complete -p aw'",
+            f"Check with: {check_cmd}",
         )
+        if enable_loader and getattr(status, "present", False) and rc_path is not None:
+            return _apply_explicit_rc_stanza_write(
+                term,
+                shell,
+                rc_path=rc_path,
+                dry_run=dry_run,
+                completion_dir=installed_dir,
+            )
         return {"action": "n/a"}
 
     # ---- Not reachable. The files are on disk and completion will NOT work yet. ----
@@ -13058,21 +13103,54 @@ def _report_completion_effectiveness(
             "macOS/Homebrew: `brew install bash-completion@2`), then re-run "
             "`aw completion install`.",
         )
+        fallback_cmd = _completion.fallback_sourcing_command(shell, installed_dir)
+        term.line(f"For immediate use in the current shell: {fallback_cmd}")
+        if enable_loader:
+            term.status(
+                "warn",
+                "not editing your rc file because the bash-completion package must be installed first.",
+            )
         return {"action": "n/a"}
 
-    entry = getattr(status, "entry_script", None) or "the bash-completion entry script"
-    term.status(
-        "warn",
-        f"{entry} exists but is NOT loaded in an interactive non-login shell (a new terminal "
-        f"tab or tmux pane), so NOTHING is completed there - `git` and `ssh` included, not just "
-        f"`aw`. Starting a new {shell} shell will not help; the framework has to be sourced.",
-    )
+    if shell == "bash":
+        entry = (
+            getattr(status, "entry_script", None) or "the bash-completion entry script"
+        )
+        term.status(
+            "warn",
+            f"{entry} exists but is NOT loaded in an interactive non-login shell (a new terminal "
+            f"tab or tmux pane), so NOTHING is completed there - `git` and `ssh` included, not just "
+            f"`aw`. Starting a new {shell} shell will not help; the framework has to be sourced.",
+        )
+    elif shell == "zsh":
+        detail = getattr(status, "detail", "") or "$fpath or compinit is not configured"
+        term.status(
+            "warn",
+            f"zsh completion loader is not configured in interactive zsh ({detail}), so "
+            "restarting zsh will not load `_aw` until `$fpath` includes the completion "
+            "directory and `compinit` runs.",
+        )
+    elif shell == "fish":
+        detail = (
+            getattr(status, "detail", "")
+            or "$fish_complete_path does not include the completion directory"
+        )
+        term.status(
+            "warn",
+            f"$fish_complete_path does not include {installed_in} ({detail}), so "
+            "restarting fish will not load `aw.fish` until that directory is on `$fish_complete_path`.",
+        )
+    else:
+        detail = getattr(status, "detail", "") or "the completion loader is not active"
+        term.status(
+            "warn",
+            f"{shell} completion loader is not active ({detail}); restarting {shell} will not load it.",
+        )
 
-    rc_path = getattr(status, "rc_path", None) or _completion.rc_path_for_shell(shell)
     if getattr(status, "rc_has_stanza", False):
         term.status(
             "ok",
-            f"{rc_path} already carries the agent-workflows bash-completion stanza; "
+            f"{rc_path} already carries the agent-workflows {stanza_label}; "
             "nothing to add there.",
         )
         return {"action": "already"}
@@ -13080,13 +13158,33 @@ def _report_completion_effectiveness(
     term.line()
     term.line(f"Add this to {rc_path} to fix it for every interactive shell:")
     term.line()
-    for line in _completion.remediation_snippet().splitlines():
+    for line in _completion.remediation_snippet(
+        shell=shell, completion_dir=installed_dir
+    ).splitlines():
         term.line(f"    {line}")
     term.line()
+    fallback_cmd = _completion.fallback_sourcing_command(shell, installed_dir)
+    term.line(f"Or for immediate use in the current shell: {fallback_cmd}")
+    term.line()
 
-    if dry_run or not offer_rc_write:
+    if enable_loader and rc_path is not None:
+        return _apply_explicit_rc_stanza_write(
+            term,
+            shell,
+            rc_path=rc_path,
+            dry_run=dry_run,
+            completion_dir=installed_dir,
+        )
+
+    if dry_run or not offer_rc_write or rc_path is None:
         return {"action": "n/a"}
-    return _offer_rc_stanza_write(term, shell, rc_path=rc_path, assume_yes=assume_yes)
+    return _offer_rc_stanza_write(
+        term,
+        shell,
+        rc_path=rc_path,
+        assume_yes=assume_yes,
+        completion_dir=installed_dir,
+    )
 
 
 def _offer_rc_stanza_write(
@@ -13095,6 +13193,7 @@ def _offer_rc_stanza_write(
     *,
     rc_path: Any,
     assume_yes: bool,
+    completion_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Offer to append the fenced remediation stanza, OPT-IN on a TTY only (compinert E-03).
 
@@ -13119,14 +13218,15 @@ def _offer_rc_stanza_write(
     if assume_yes:
         term.status(
             "skip",
-            "--yes does not consent to editing your rc file; paste the snippet above, or run "
-            "`aw completion install` on a terminal to be asked.",
+            "--yes does not consent to editing your rc file; paste the snippet above, pass "
+            "`--enable-loader`, or run `aw completion install` on a terminal to be asked.",
         )
         return {"action": "declined", "detail": "--yes is not consent for an rc write"}
     if not _term_mod.is_interactive():
         term.status(
             "skip",
-            "not a terminal, so nothing was written; paste the snippet above to fix it.",
+            "not a terminal, so nothing was written; paste the snippet above or pass "
+            "`--enable-loader` to fix it.",
         )
         return {"action": "declined", "detail": "non-interactive: no rc write"}
     try:
@@ -13146,7 +13246,12 @@ def _offer_rc_stanza_write(
         return {"action": "declined", "detail": "declined at the prompt"}
 
     try:
-        outcome = _completion.install_rc_stanza(Path(rc_path), consent=True)
+        outcome = _completion.install_rc_stanza(
+            Path(rc_path),
+            consent=True,
+            shell=shell,
+            completion_dir=completion_dir,
+        )
     except OSError as exc:
         term.status("fail", f"could not write {rc_path}: {exc}")
         return {"action": "failed", "detail": str(exc)}
@@ -13173,10 +13278,11 @@ def _offer_rc_stanza_removal(
 ) -> Dict[str, Any]:
     """Offer to remove the fenced rc stanza on uninstall, under the SAME consent rules (E-03).
 
-    THE ASYMMETRY THIS CLOSES. Once install can append to `~/.bashrc`, an uninstall that ignores it
-    leaves the user's login shell carrying a stanza from a tool they just removed, with no command
-    that takes it back. Because the stanza is FENCED (open + close markers), removal deletes a RANGE
-    and needs no knowledge of its wording, so a later release rewording the stanza cannot break it.
+    THE ASYMMETRY THIS CLOSES. Once install can append to `~/.bashrc`, `~/.zshrc`, or `config.fish`,
+    an uninstall that ignores it leaves the user's login shell carrying a stanza from a tool they
+    just removed, with no command that takes it back. Because the stanza is FENCED (open + close
+    markers), removal deletes a RANGE and needs no knowledge of its wording, so a later release
+    rewording the stanza cannot break it.
 
     SAME GATE AS THE WRITE, for the same reason: `--yes` does not consent, a non-TTY writes nothing,
     and the prompt defaults to NO. The rc file is the user's, in both directions. Silence when there
@@ -13195,17 +13301,20 @@ def _offer_rc_stanza_removal(
     except OSError:
         return {"action": "absent"}
 
+    stanza_label = (
+        "bash-completion stanza" if shell == "bash" else f"{shell} completion stanza"
+    )
     if dry_run:
         term.status(
             "ok",
-            f"[dry-run] {rc_path} carries the agent-workflows bash-completion stanza; "
+            f"[dry-run] {rc_path} carries the agent-workflows {stanza_label}; "
             "a real uninstall would offer to remove it.",
         )
         return {"action": "none", "dry_run": True}
     if assume_yes or not _term_mod.is_interactive():
         term.status(
             "skip",
-            f"{rc_path} still carries the agent-workflows bash-completion stanza (the fenced "
+            f"{rc_path} still carries the agent-workflows {stanza_label} (the fenced "
             f"`{_completion.RC_FENCE_OPEN}` block). Left in place: editing your rc file needs an "
             "answer on a terminal, and --yes does not consent. Delete that fenced block to "
             "remove it.",
@@ -13214,7 +13323,7 @@ def _offer_rc_stanza_removal(
     try:
         answer = (
             input(
-                f"  Also remove the bash-completion stanza from {rc_path}? {_yes_no(False, term)} "
+                f"  Also remove the {stanza_label} from {rc_path}? {_yes_no(False, term)} "
             )
             .strip()
             .lower()
@@ -13231,7 +13340,7 @@ def _offer_rc_stanza_removal(
         )
         return {"action": "declined"}
     try:
-        outcome = _completion.remove_rc_stanza(rc_path)
+        outcome = _completion.remove_rc_stanza(rc_path, shell=shell)
     except OSError as exc:
         term.status("fail", f"could not write {rc_path}: {exc}")
         return {"action": "failed", "detail": str(exc)}
@@ -13314,6 +13423,7 @@ def _configure_completion(args: argparse.Namespace, term: Term) -> None:
         shell,
         installed_in=result["dir"],
         offer_rc_write=False,
+        enable_loader=False,
     )
 
 
@@ -26857,6 +26967,7 @@ def _run_completion_install(
     raw_dir = getattr(args, "completion_dir", None)
     target_dir = Path(raw_dir).expanduser() if raw_dir else None
     dry_run = bool(getattr(args, "dry_run", False))
+    enable_loader = bool(getattr(args, "enable_loader", False))
     prefix = "[dry-run] " if dry_run else ""
 
     try:
@@ -26877,6 +26988,7 @@ def _run_completion_install(
                 dry_run=dry_run,
                 offer_rc_write=True,
                 assume_yes=bool(getattr(args, "yes", False)),
+                enable_loader=enable_loader,
             )
         else:
             result = _completion.uninstall_shell_completion(

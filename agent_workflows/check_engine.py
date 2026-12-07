@@ -1121,6 +1121,11 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "doctor.companion-stray-target-records": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
+    # comploader Order 01 (76hej-wix53 E-03): warning when an installed shell completion drop-in
+    # cannot load in an interactive shell because the shell's completion loader is inactive.
+    "doctor.completion-loader-inactive": RuleSpec(
+        "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+    ),
 }
 
 # Compatibility alias so callers inspecting `check_engine.RULE_SPECS` see `RULE_REGISTRY`.

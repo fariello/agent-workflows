@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 import re
 import shutil
@@ -17,6 +18,7 @@ from unittest import mock
 from agent_workflows import artifact_core as core
 from agent_workflows import check_engine
 from agent_workflows import cli
+from agent_workflows import completion
 from agent_workflows import doctor
 from agent_workflows import engine, versioning
 from tests.record_builder import RecordBuilder
@@ -947,6 +949,322 @@ class DoctorRemediationTests(unittest.TestCase):
         # (d) command is None in both
         self.assertIsNone(rem_sentinel.command)
         self.assertIsNone(rem_real.command)
+
+
+class DoctorCompletionLoaderTests(unittest.TestCase):
+    """E-03/E-04: aw doctor completion-loader health check, remediation, and surface parity."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp_root = Path(self._tmp.name)
+        self.home = self.tmp_root / "home"
+        self.home.mkdir()
+        self.xdg_data = self.tmp_root / "xdg-data"
+        self.xdg_config = self.tmp_root / "xdg-config"
+        self._env = mock.patch.dict(
+            os.environ,
+            {
+                "HOME": str(self.home),
+                "XDG_DATA_HOME": str(self.xdg_data),
+                "XDG_CONFIG_HOME": str(self.xdg_config),
+            },
+        )
+        self._env.start()
+        os.environ.pop("ZDOTDIR", None)
+        self.addCleanup(self._env.stop)
+        self.addCleanup(self._tmp.cleanup)
+
+        # Build a clean installed git repository fixture for doctor inspections.
+        self.repo = self.tmp_root / "repo"
+        self.repo.mkdir()
+        _git(self.repo, "init", "-q")
+        _git(self.repo, "config", "user.email", "t@e.com")
+        _git(self.repo, "config", "user.name", "T")
+        (self.repo / ".aw" / "records").mkdir(parents=True)
+        (self.repo / ".aw" / "system").mkdir(parents=True)
+        packaged = versioning.resolve_version(engine.resolve_source_root(None))
+        (self.repo / ".aw" / "system" / "VERSION").write_text(
+            packaged + "\n", encoding="utf-8"
+        )
+        engine.emit_layout_artifacts(self.repo)
+        _git(self.repo, "add", "-A")
+        _git(self.repo, "commit", "-qm", "init")
+
+    def test_rule_registered_with_warning_severity(self) -> None:
+        spec = check_engine.RULE_REGISTRY.get("doctor.completion-loader-inactive")
+        self.assertIsNotNone(spec)
+        assert spec is not None
+        self.assertEqual(spec.severity, "warning")
+
+    def test_probe_completion_loaders_states_and_zero_overhead(self) -> None:
+        # No drop-in installed -> zero probes called, zero findings
+        called = []
+
+        def fail_if_called(shell: str):
+            called.append(shell)
+            raise AssertionError("status_fn must not run when no drop-in is installed")
+
+        checks, drifts = doctor.probe_completion_loaders(
+            is_installed_fn=lambda _sh: False,
+            status_fn=fail_if_called,
+        )
+        self.assertEqual(checks, [])
+        self.assertEqual(drifts, [])
+        self.assertEqual(called, [])
+
+        # Mixed states across bash (active), zsh (inactive), fish (unknown)
+        statuses = {
+            "bash": completion.FrameworkStatus(
+                shell="bash",
+                present=True,
+                reachable=completion.REACHABLE_YES,
+                detail="BASH_COMPLETION_VERSINFO=2",
+            ),
+            "zsh": completion.FrameworkStatus(
+                shell="zsh",
+                present=True,
+                reachable=completion.REACHABLE_NO,
+                detail="compinit is not loaded in an interactive zsh shell",
+            ),
+            "fish": completion.FrameworkStatus(
+                shell="fish",
+                present=True,
+                reachable=completion.REACHABLE_UNKNOWN,
+                detail="no `fish` on PATH to probe",
+            ),
+        }
+        checks, drifts = doctor.probe_completion_loaders(
+            is_installed_fn=lambda _sh: True,
+            status_fn=lambda sh: statuses[sh],
+        )
+        self.assertEqual([c["shell"] for c in checks], ["bash", "zsh", "fish"])
+        for entry in checks:
+            self.assertEqual(
+                set(entry.keys()),
+                {"shell", "dropin_dir", "present", "reachable", "detail"},
+            )
+        self.assertEqual(len(drifts), 1)
+        d = drifts[0]
+        self.assertEqual(d.location, "<completion>")
+        self.assertEqual(d.rule, "doctor.completion-loader-inactive")
+        self.assertEqual(d.severity, "warning")
+        self.assertEqual(d.recovery, "aw completion install --shell zsh")
+        self.assertIn("zsh", d.detail)
+        self.assertIn("compinit is not loaded", d.detail)
+
+    def test_probe_environment_zero_subprocesses_and_error_isolation(self) -> None:
+        # When no drop-in is installed, probe_environment does not spawn shell completion probes.
+        with mock.patch.object(
+            completion,
+            "completion_framework_status",
+            side_effect=AssertionError("must not probe when nothing is installed"),
+        ):
+            env = doctor.probe_environment(self.repo)
+        self.assertEqual(env.completion_checks, [])
+        self.assertEqual(env.to_dict()["completion_checks"], [])
+        self.assertFalse(
+            any(d.rule == "doctor.completion-loader-inactive" for d in env.drift)
+        )
+
+        # Exceptions inside probe_completion_loaders never break other environment checks.
+        with mock.patch.object(
+            doctor, "probe_completion_loaders", side_effect=RuntimeError("probe boom")
+        ):
+            env_err = doctor.probe_environment(self.repo)
+        self.assertEqual(env_err.layout, ".aw")
+        self.assertEqual(env_err.completion_checks, [])
+
+    def test_build_remediation_placeholder_free_runnable_command(self) -> None:
+        d_with_rec = core.Drift(
+            location="<completion>",
+            rule="doctor.completion-loader-inactive",
+            detail="zsh completion drop-in cannot load",
+            severity="warning",
+            recovery="aw completion install --shell zsh",
+        )
+        rem = doctor.build_remediation(d_with_rec, self.repo)
+        self.assertEqual(rem.command, "aw completion install --shell zsh")
+        self.assertIsNone(rem.file_path)
+        self.assertNotIn("<", rem.command)
+        self.assertNotIn(">", rem.command)
+        self.assertIn("--enable-loader", rem.detailed_fix)
+
+        for bad_rec in ("", "aw completion install --shell <shell>"):
+            d_fallback = core.Drift(
+                location="<completion>",
+                rule="doctor.completion-loader-inactive",
+                detail="completion drop-in cannot load",
+                severity="warning",
+                recovery=bad_rec,
+            )
+            rem_fb = doctor.build_remediation(d_fallback, self.repo)
+            self.assertEqual(rem_fb.command, "aw completion install")
+            self.assertIsNone(rem_fb.file_path)
+            self.assertNotIn("<", rem_fb.command)
+            self.assertNotIn(">", rem_fb.command)
+
+    def test_render_human_report_completion_summary_and_env_count(self) -> None:
+        from agent_workflows import term as T
+
+        # Empty completion_checks omits Completion: line
+        report_empty = doctor.DoctorReport(
+            repo_root=self.repo,
+            git=doctor.GitProbeResult(available=True, branch="main"),
+            env=doctor.EnvironmentProbeResult(layout=".aw"),
+            attention=doctor.AttentionProbeResult(),
+            artifacts=doctor.ArtifactsProbeResult(),
+            sanitizer=doctor.SanitizerProbeResult(),
+            all_drift=[],
+        )
+        rendered_empty = doctor.render_human_report(report_empty, T.Term(color=False))
+        self.assertNotIn("Completion:", rendered_empty)
+
+        # Populated completion_checks renders active/inactive/unknown and counts finding under env
+        inactive_drift = core.Drift(
+            location="<completion>",
+            rule="doctor.completion-loader-inactive",
+            detail="zsh completion drop-in cannot load",
+            severity="warning",
+            recovery="aw completion install --shell zsh",
+        )
+        env = doctor.EnvironmentProbeResult(
+            layout=".aw",
+            completion_checks=[
+                {
+                    "shell": "bash",
+                    "dropin_dir": "/tmp/bash",
+                    "present": True,
+                    "reachable": completion.REACHABLE_YES,
+                    "detail": "ok",
+                },
+                {
+                    "shell": "zsh",
+                    "dropin_dir": "/tmp/zsh",
+                    "present": True,
+                    "reachable": completion.REACHABLE_NO,
+                    "detail": "missing compinit",
+                },
+                {
+                    "shell": "fish",
+                    "dropin_dir": "/tmp/fish",
+                    "present": True,
+                    "reachable": completion.REACHABLE_UNKNOWN,
+                    "detail": "no fish",
+                },
+            ],
+            drift=[inactive_drift],
+        )
+        report = doctor.DoctorReport(
+            repo_root=self.repo,
+            git=doctor.GitProbeResult(available=True, branch="main"),
+            env=env,
+            attention=doctor.AttentionProbeResult(),
+            artifacts=doctor.ArtifactsProbeResult(),
+            sanitizer=doctor.SanitizerProbeResult(),
+            all_drift=[inactive_drift],
+        )
+        rendered = doctor.render_human_report(report, T.Term(color=False))
+        self.assertIn("Environment & Framework (1 finding(s))", rendered)
+        self.assertIn(
+            "Completion:  bash: active, zsh: inactive, fish: unknown", rendered
+        )
+
+    def test_inspect_repo_and_cli_parity_across_states(self) -> None:
+        # 1. No drop-in installed -> clean exit 0, empty completion_checks
+        res_none = doctor.inspect_repo(self.repo)
+        self.assertEqual(res_none.exit_code, 0)
+        env_ev = next(e for e in res_none.evidence if e.key == "env")
+        self.assertEqual(env_ev.value["completion_checks"], [])
+
+        # Install a real zsh drop-in inside the isolated fixture XDG_DATA_HOME
+        completion.install_shell_completion("zsh")
+        self.assertTrue(completion.is_completion_installed("zsh"))
+
+        # 2. Installed + REACHABLE_YES -> exit 0, 0 completion findings
+        with mock.patch.object(
+            completion,
+            "completion_framework_status",
+            return_value=completion.FrameworkStatus(
+                shell="zsh",
+                present=True,
+                reachable=completion.REACHABLE_YES,
+                detail="in $fpath and compinit loaded",
+            ),
+        ):
+            res_yes = doctor.inspect_repo(self.repo)
+        self.assertEqual(res_yes.exit_code, 0)
+        env_yes = next(e for e in res_yes.evidence if e.key == "env")
+        self.assertEqual(len(env_yes.value["completion_checks"]), 1)
+        self.assertEqual(env_yes.value["completion_checks"][0]["reachable"], "yes")
+
+        # 3. Installed + REACHABLE_UNKNOWN -> exit 0, 0 completion findings
+        with mock.patch.object(
+            completion,
+            "completion_framework_status",
+            return_value=completion.FrameworkStatus(
+                shell="zsh",
+                present=True,
+                reachable=completion.REACHABLE_UNKNOWN,
+                detail="no `zsh` on PATH to probe",
+            ),
+        ):
+            res_unk = doctor.inspect_repo(self.repo)
+        self.assertEqual(res_unk.exit_code, 0)
+        env_unk = next(e for e in res_unk.evidence if e.key == "env")
+        self.assertEqual(env_unk.value["completion_checks"][0]["reachable"], "unknown")
+
+        # 4. Installed + REACHABLE_NO -> exit 1, warning diagnostic across inspect_repo, --json, --agent --verbose, and human output
+        inactive_status = completion.FrameworkStatus(
+            shell="zsh",
+            present=True,
+            reachable=completion.REACHABLE_NO,
+            detail="compinit is not loaded in an interactive zsh shell",
+        )
+        with mock.patch.object(
+            completion, "completion_framework_status", return_value=inactive_status
+        ):
+            res_no = doctor.inspect_repo(self.repo)
+            self.assertEqual(res_no.exit_code, 1)
+            comp_diags = [
+                d
+                for d in res_no.diagnostics
+                if d.rule == "doctor.completion-loader-inactive"
+            ]
+            self.assertEqual(len(comp_diags), 1)
+            self.assertEqual(comp_diags[0].severity, "warning")
+            self.assertIn("Completion:  zsh: inactive", res_no.data["human_rendered"])
+
+            # CLI --json surface
+            buf_json = io.StringIO()
+            with redirect_stdout(buf_json):
+                rc_json = cli.main(["doctor", "--json", "--dir", str(self.repo)])
+            self.assertEqual(rc_json, 1)
+            data_json = json.loads(buf_json.getvalue())
+
+            # CLI --agent --verbose surface
+            buf_agent = io.StringIO()
+            with redirect_stdout(buf_agent):
+                rc_agent = cli.main(
+                    ["doctor", "--agent", "--verbose", "--dir", str(self.repo)]
+                )
+            self.assertEqual(rc_agent, 1)
+            data_agent = json.loads(buf_agent.getvalue())
+
+            for surface, payload in (("json", data_json), ("agent", data_agent)):
+                diags = [
+                    d
+                    for d in payload.get("diagnostics", [])
+                    if d.get("rule") == "doctor.completion-loader-inactive"
+                ]
+                self.assertEqual(len(diags), 1, surface)
+                self.assertEqual(diags[0]["severity"], "warning", surface)
+                ev_map = {e["key"]: e["value"] for e in payload.get("evidence", [])}
+                self.assertEqual(
+                    ev_map["env"]["completion_checks"][0]["shell"], "zsh", surface
+                )
+                self.assertEqual(
+                    ev_map["env"]["completion_checks"][0]["reachable"], "no", surface
+                )
 
 
 if __name__ == "__main__":

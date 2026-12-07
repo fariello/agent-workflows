@@ -1548,6 +1548,7 @@ class _DropInFixture(unittest.TestCase):
             },
         )
         self._env.start()
+        os.environ.pop("ZDOTDIR", None)
         self.addCleanup(self._env.stop)
         self.addCleanup(self._tmp.cleanup)
 
@@ -2110,14 +2111,23 @@ class CompletionInstallCliTests(_DropInFixture):
             self.home.mkdir()
             custom = row_root / "custom-dir"
             argv = [str(custom) if a == "<CUSTOM>" else a for a in argv]
-            with mock.patch.dict(
-                os.environ,
-                {
-                    "HOME": str(self.home),
-                    "XDG_DATA_HOME": str(self.xdg_data),
-                    "XDG_CONFIG_HOME": str(self.xdg_config),
-                    "SHELL": shell_env,
-                },
+            with (
+                mock.patch.dict(
+                    os.environ,
+                    {
+                        "HOME": str(self.home),
+                        "XDG_DATA_HOME": str(self.xdg_data),
+                        "XDG_CONFIG_HOME": str(self.xdg_config),
+                        "SHELL": shell_env,
+                    },
+                ),
+                mock.patch.object(
+                    completion,
+                    "completion_framework_status",
+                    side_effect=lambda sh, **_kw: completion.FrameworkStatus(
+                        shell=sh, present=True, reachable=completion.REACHABLE_YES
+                    ),
+                ),
             ):
                 if plant_foreign:
                     directory = self.xdg_data / "bash-completion/completions"
@@ -2391,7 +2401,16 @@ class SetupCompletionPromptTests(_DropInFixture):
                 "XDG_CONFIG_HOME": str(self.xdg_config),
                 "SHELL": shell_env,
             }
-            with mock.patch.dict(os.environ, env):
+            with (
+                mock.patch.dict(os.environ, env),
+                mock.patch.object(
+                    completion,
+                    "completion_framework_status",
+                    side_effect=lambda sh, **_kw: completion.FrameworkStatus(
+                        shell=sh, present=True, reachable=completion.REACHABLE_YES
+                    ),
+                ),
+            ):
                 if preinstall:
                     completion.install_shell_completion(preinstall)
                 input_patch = (
@@ -2943,11 +2962,10 @@ class FrameworkStatusTests(unittest.TestCase):
             )
 
         # Shell with no check reports unknown
-        for shell in ("zsh", "fish"):
-            status = completion.completion_framework_status(shell)
-            self.assertEqual(status.reachable, completion.REACHABLE_UNKNOWN, shell)
-            self.assertFalse(status.needs_remediation, shell)
-            self.assertIn(shell, status.detail)
+        status = completion.completion_framework_status("tcsh")
+        self.assertEqual(status.reachable, completion.REACHABLE_UNKNOWN)
+        self.assertFalse(status.needs_remediation)
+        self.assertIn("tcsh", status.detail)
 
         # Status check writes nothing
         with tempfile.TemporaryDirectory() as tmp:
@@ -2966,6 +2984,347 @@ class FrameworkStatusTests(unittest.TestCase):
             )
             self.assertEqual({p: p.read_bytes() for p in (entry, rc)}, before)
             self.assertEqual(sorted(p.name for p in root.iterdir()), before_names)
+
+    def test_zsh_and_fish_framework_status_and_rc_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            home.mkdir()
+            xdg_data = root / "xdg-data"
+            xdg_config = root / "xdg-config"
+            zdotdir = root / "zdot"
+            zdotdir.mkdir()
+
+            # rc_path_for_shell respects HOME, ZDOTDIR, and XDG_CONFIG_HOME
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "HOME": str(home),
+                    "XDG_DATA_HOME": str(xdg_data),
+                    "XDG_CONFIG_HOME": str(xdg_config),
+                },
+            ):
+                os.environ.pop("ZDOTDIR", None)
+                self.assertEqual(completion.rc_path_for_shell("bash"), home / ".bashrc")
+                self.assertEqual(completion.rc_path_for_shell("zsh"), home / ".zshrc")
+                self.assertEqual(
+                    completion.rc_path_for_shell("fish"),
+                    xdg_config / "fish" / "config.fish",
+                )
+                self.assertIsNone(completion.rc_path_for_shell("tcsh"))
+
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "HOME": str(home),
+                    "ZDOTDIR": str(zdotdir),
+                },
+            ):
+                os.environ.pop("XDG_CONFIG_HOME", None)
+                self.assertEqual(
+                    completion.rc_path_for_shell("zsh"), zdotdir / ".zshrc"
+                )
+                self.assertEqual(
+                    completion.rc_path_for_shell("fish"),
+                    home / ".config" / "fish" / "config.fish",
+                )
+
+            # Injected Zsh state table
+            zsh_dir = xdg_data / "zsh" / "site-functions"
+            zsh_rc = zdotdir / ".zshrc"
+            zsh_cases = (
+                (
+                    "zsh active",
+                    (
+                        completion.REACHABLE_YES,
+                        f"{zsh_dir} is in $fpath and compinit is loaded",
+                    ),
+                    "export Z=1\n",
+                    (True, completion.REACHABLE_YES, False, False),
+                ),
+                (
+                    "zsh missing fpath",
+                    (completion.REACHABLE_NO, f"{zsh_dir} is not in $fpath"),
+                    "autoload -Uz compinit && compinit\n",
+                    (True, completion.REACHABLE_NO, False, False),
+                ),
+                (
+                    "zsh missing compinit with site-functions mentioned",
+                    (completion.REACHABLE_NO, "compinit is not loaded"),
+                    'fpath=("$HOME/.local/share/zsh/site-functions" $fpath)\n',
+                    (True, completion.REACHABLE_NO, True, False),
+                ),
+                (
+                    "zsh fenced stanza present",
+                    (completion.REACHABLE_YES, "ok"),
+                    "before\n"
+                    + completion.remediation_snippet(shell="zsh", fenced=True)
+                    + "\n",
+                    (True, completion.REACHABLE_YES, True, True),
+                ),
+                (
+                    "zsh probe unknown",
+                    (completion.REACHABLE_UNKNOWN, "no `zsh` on PATH to probe"),
+                    "export Z=1\n",
+                    (True, completion.REACHABLE_UNKNOWN, False, False),
+                ),
+            )
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "HOME": str(home),
+                    "XDG_DATA_HOME": str(xdg_data),
+                    "ZDOTDIR": str(zdotdir),
+                },
+            ):
+                for case, probe_res, rc_text, expected in zsh_cases:
+                    zsh_rc.write_text(rc_text, encoding="utf-8")
+                    before = zsh_rc.read_bytes()
+                    status = completion.completion_framework_status(
+                        "zsh",
+                        probe=lambda r=probe_res: r,
+                        completion_dir=zsh_dir,
+                    )
+                    got = (
+                        status.present,
+                        status.reachable,
+                        status.rc_sources_it,
+                        status.rc_has_stanza,
+                    )
+                    self.assertEqual(got, expected, case)
+                    self.assertEqual(status.rc_path, zsh_rc, case)
+                    self.assertEqual(zsh_rc.read_bytes(), before, case)
+
+            # Injected Fish state table including custom --dir
+            custom_fish_dir = root / "custom-fish-comp"
+            fish_rc = xdg_config / "fish" / "config.fish"
+            fish_rc.parent.mkdir(parents=True, exist_ok=True)
+            fish_cases = (
+                (
+                    "fish active",
+                    (
+                        completion.REACHABLE_YES,
+                        f"{custom_fish_dir} is in $fish_complete_path",
+                    ),
+                    "# empty\n",
+                    (True, completion.REACHABLE_YES, False, False),
+                ),
+                (
+                    "fish inactive",
+                    (
+                        completion.REACHABLE_NO,
+                        f"{custom_fish_dir} is not in $fish_complete_path",
+                    ),
+                    f"set -gp fish_complete_path {custom_fish_dir}\n",
+                    (True, completion.REACHABLE_NO, True, False),
+                ),
+                (
+                    "fish fenced stanza",
+                    (completion.REACHABLE_YES, "ok"),
+                    completion.remediation_snippet(
+                        shell="fish", fenced=True, completion_dir=custom_fish_dir
+                    )
+                    + "\n",
+                    (True, completion.REACHABLE_YES, True, True),
+                ),
+                (
+                    "fish unknown",
+                    (completion.REACHABLE_UNKNOWN, "no `fish` on PATH to probe"),
+                    "# empty\n",
+                    (True, completion.REACHABLE_UNKNOWN, False, False),
+                ),
+            )
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "HOME": str(home),
+                    "XDG_CONFIG_HOME": str(xdg_config),
+                },
+            ):
+                for case, probe_res, rc_text, expected in fish_cases:
+                    fish_rc.write_text(rc_text, encoding="utf-8")
+                    before = fish_rc.read_bytes()
+                    status = completion.completion_framework_status(
+                        "fish",
+                        probe=lambda r=probe_res: r,
+                        completion_dir=custom_fish_dir,
+                    )
+                    got = (
+                        status.present,
+                        status.reachable,
+                        status.rc_sources_it,
+                        status.rc_has_stanza,
+                    )
+                    self.assertEqual(got, expected, case)
+                    self.assertEqual(status.rc_path, fish_rc, case)
+                    self.assertEqual(fish_rc.read_bytes(), before, case)
+
+    def test_probe_zsh_and_fish_completion_loaded(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            real_dir = root / "site-functions"
+            real_dir.mkdir()
+            link_dir = root / "site-functions-link"
+            link_dir.symlink_to(real_dir)
+
+            # Zsh probe: verify argv, stdin=DEVNULL, symlink/trailing-slash normalization, MOTD noise
+            seen: dict = {}
+
+            def fake_zsh_run(argv, **kwargs):
+                seen["argv"] = argv
+                seen["stdin"] = kwargs.get("stdin")
+                return subprocess.CompletedProcess(
+                    argv,
+                    0,
+                    f"Welcome banner\n__AW_ZSH_PROBE__=1|/usr/share/zsh/functions:{real_dir}/\n",
+                    "",
+                )
+
+            with mock.patch.object(
+                completion.subprocess, "run", side_effect=fake_zsh_run
+            ):
+                verdict, detail = completion.probe_zsh_completion_loaded(link_dir)
+            self.assertEqual(verdict, completion.REACHABLE_YES)
+            self.assertEqual(seen["argv"][:2], ["zsh", "-ic"])
+            self.assertEqual(seen["stdin"], subprocess.DEVNULL)
+            self.assertIn("$fpath", detail)
+            self.assertIn("compinit", detail)
+
+            zsh_output_cases = (
+                (
+                    "missing fpath only",
+                    "__AW_ZSH_PROBE__=1|/usr/share/zsh/functions\n",
+                    completion.REACHABLE_NO,
+                    "$fpath",
+                ),
+                (
+                    "missing compinit only",
+                    f"__AW_ZSH_PROBE__=0|{real_dir}:/usr/share/zsh/functions\n",
+                    completion.REACHABLE_NO,
+                    "compinit",
+                ),
+                (
+                    "both missing",
+                    "__AW_ZSH_PROBE__=0|/usr/share/zsh/functions\n",
+                    completion.REACHABLE_NO,
+                    "compinit",
+                ),
+                (
+                    "malformed flag 2",
+                    f"__AW_ZSH_PROBE__=2|{real_dir}\n",
+                    completion.REACHABLE_UNKNOWN,
+                    "unexpected",
+                ),
+                (
+                    "malformed missing pipe",
+                    "__AW_ZSH_PROBE__=1\n",
+                    completion.REACHABLE_UNKNOWN,
+                    "marker",
+                ),
+                (
+                    "missing marker",
+                    "just some banner text\n",
+                    completion.REACHABLE_UNKNOWN,
+                    "marker",
+                ),
+            )
+            for case, stdout, expected_verdict, needle in zsh_output_cases:
+                with mock.patch.object(
+                    completion.subprocess,
+                    "run",
+                    return_value=subprocess.CompletedProcess(["zsh"], 0, stdout, ""),
+                ):
+                    v, d = completion.probe_zsh_completion_loaded(real_dir)
+                self.assertEqual(v, expected_verdict, case)
+                self.assertIn(needle, d, case)
+
+            for case, exc in (
+                ("no zsh", FileNotFoundError()),
+                ("timeout", subprocess.TimeoutExpired(cmd="zsh", timeout=5)),
+                ("oserror", OSError("boom")),
+            ):
+                with mock.patch.object(completion.subprocess, "run", side_effect=exc):
+                    v, d = completion.probe_zsh_completion_loaded(real_dir)
+                self.assertEqual(v, completion.REACHABLE_UNKNOWN, case)
+                self.assertTrue(d, case)
+
+            with mock.patch.object(
+                completion.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess(["zsh"], 1, "", "err"),
+            ):
+                self.assertEqual(
+                    completion.probe_zsh_completion_loaded(real_dir)[0],
+                    completion.REACHABLE_UNKNOWN,
+                )
+
+            # Fish probe: verify argv, stdin=DEVNULL, normalization, MOTD noise, absent, and errors
+            fish_seen: dict = {}
+
+            def fake_fish_run(argv, **kwargs):
+                fish_seen["argv"] = argv
+                fish_seen["stdin"] = kwargs.get("stdin")
+                return subprocess.CompletedProcess(
+                    argv,
+                    0,
+                    f"Welcome to fish\n__AW_FISH_PROBE__=/usr/share/fish/completions:{real_dir}/\n",
+                    "",
+                )
+
+            with mock.patch.object(
+                completion.subprocess, "run", side_effect=fake_fish_run
+            ):
+                verdict, detail = completion.probe_fish_completion_loaded(link_dir)
+            self.assertEqual(verdict, completion.REACHABLE_YES)
+            self.assertEqual(fish_seen["argv"][:2], ["fish", "-ic"])
+            self.assertEqual(fish_seen["stdin"], subprocess.DEVNULL)
+            self.assertIn("$fish_complete_path", detail)
+
+            with mock.patch.object(
+                completion.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess(
+                    ["fish"],
+                    0,
+                    "__AW_FISH_PROBE__=/usr/share/fish/completions\n",
+                    "",
+                ),
+            ):
+                v, d = completion.probe_fish_completion_loaded(real_dir)
+            self.assertEqual(v, completion.REACHABLE_NO)
+            self.assertIn("$fish_complete_path", d)
+
+            with mock.patch.object(
+                completion.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess(
+                    ["fish"], 0, "no marker\n", ""
+                ),
+            ):
+                self.assertEqual(
+                    completion.probe_fish_completion_loaded(real_dir)[0],
+                    completion.REACHABLE_UNKNOWN,
+                )
+
+            for case, exc in (
+                ("no fish", FileNotFoundError()),
+                ("timeout", subprocess.TimeoutExpired(cmd="fish", timeout=5)),
+                ("oserror", OSError("boom")),
+            ):
+                with mock.patch.object(completion.subprocess, "run", side_effect=exc):
+                    v, d = completion.probe_fish_completion_loaded(real_dir)
+                self.assertEqual(v, completion.REACHABLE_UNKNOWN, case)
+                self.assertTrue(d, case)
+
+            with mock.patch.object(
+                completion.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess(["fish"], 2, "", "err"),
+            ):
+                self.assertEqual(
+                    completion.probe_fish_completion_loaded(real_dir)[0],
+                    completion.REACHABLE_UNKNOWN,
+                )
 
     def test_probe_bash_completion_loaded(self) -> None:
         seen = {}
@@ -3154,6 +3513,119 @@ class RcStanzaTests(unittest.TestCase):
         self.assertEqual(self.rc.read_text(encoding="utf-8"), unterminated)
         self.assertIn("export KEEP=2", self.rc.read_text(encoding="utf-8"))
 
+    def test_zsh_and_fish_snippets_fallbacks_checks_and_roundtrips(self) -> None:
+        # Zsh default and custom --dir snippets
+        zsh_default = completion.remediation_snippet(shell="zsh")
+        self.assertIn("typeset -U fpath", zsh_default)
+        self.assertIn(
+            "${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions", zsh_default
+        )
+        self.assertIn("autoload -Uz compinit && compinit", zsh_default)
+
+        tricky_dir = self.home / "my dir's $comp;dir"
+        zsh_custom = completion.remediation_snippet(
+            shell="zsh", completion_dir=tricky_dir
+        )
+        self.assertIn(shlex.quote(str(tricky_dir)), zsh_custom)
+        self.assertNotIn("XDG_DATA_HOME", zsh_custom)
+
+        # Fish default and custom --dir snippets use native Fish syntax (no POSIX ${VAR:-...})
+        fish_default = completion.remediation_snippet(shell="fish")
+        self.assertIn(
+            'set -l _aw_fish_dir "$HOME/.config/fish/completions"', fish_default
+        )
+        self.assertIn(
+            'if set -q XDG_CONFIG_HOME; and test -n "$XDG_CONFIG_HOME"', fish_default
+        )
+        self.assertIn('set -gp fish_complete_path "$_aw_fish_dir"', fish_default)
+        self.assertNotIn("${", fish_default)
+
+        fish_custom = completion.remediation_snippet(
+            shell="fish", completion_dir=tricky_dir
+        )
+        self.assertIn(completion._fish_word(str(tricky_dir)), fish_custom)
+        self.assertIn("set -l _aw_fish_dir", fish_custom)
+        self.assertNotIn("XDG_CONFIG_HOME", fish_custom)
+
+        # Unsupported shell raises CompletionInstallError
+        with self.assertRaises(completion.CompletionInstallError):
+            completion.remediation_snippet(shell="tcsh")
+        with self.assertRaises(completion.CompletionInstallError):
+            completion.fallback_sourcing_command("tcsh")
+
+        # Direct fallback sourcing commands
+        bash_fb = completion.fallback_sourcing_command("bash", tricky_dir)
+        self.assertIn(shlex.quote(str(tricky_dir / "aw")), bash_fb)
+        self.assertIn("source <(aw completion bash)", bash_fb)
+
+        zsh_fb = completion.fallback_sourcing_command("zsh", tricky_dir)
+        self.assertEqual(
+            zsh_fb,
+            f"fpath=({shlex.quote(str(tricky_dir))} $fpath) && autoload -Uz compinit && compinit",
+        )
+        self.assertNotIn("source <(aw completion zsh)", zsh_fb)
+
+        self.assertEqual(
+            completion.fallback_sourcing_command("fish", tricky_dir),
+            "aw completion fish | source",
+        )
+
+        # Manual check commands
+        self.assertEqual(
+            completion.manual_check_command("bash"), "bash -ic 'complete -p aw'"
+        )
+        self.assertEqual(
+            completion.manual_check_command("zsh"), "zsh -ic 'whence -v _aw'"
+        )
+        self.assertEqual(
+            completion.manual_check_command("fish"), "fish -ic 'complete -C \"aw \"'"
+        )
+        self.assertEqual(
+            completion.manual_check_command("tcsh"), "tcsh -ic 'complete -p aw'"
+        )
+
+        # Byte-for-byte install/remove round trips and shell-accurate detail strings
+        for shell, rc_file, expected_needle in (
+            ("zsh", self.home / ".zshrc", "autoload -Uz compinit && compinit"),
+            ("fish", self.home / "config.fish", "set -gp fish_complete_path"),
+        ):
+            # Absent RC names the shell accurately and refuses to create it
+            absent_out = completion.install_rc_stanza(
+                rc_file, consent=True, shell=shell
+            )
+            self.assertEqual(absent_out["action"], "absent", shell)
+            self.assertFalse(rc_file.exists(), shell)
+            self.assertIn(f"startup files {shell} reads", absent_out["detail"], shell)
+
+            # Write -> verify -> remove byte-for-byte
+            original = f"# existing {shell} config\n"
+            rc_file.write_text(original, encoding="utf-8")
+            before = rc_file.read_bytes()
+            write_out = completion.install_rc_stanza(rc_file, consent=True, shell=shell)
+            self.assertEqual(write_out["action"], "written", shell)
+            self.assertIn(f"fenced {shell} completion stanza", write_out["detail"])
+            body = rc_file.read_text(encoding="utf-8")
+            self.assertIn(completion.RC_FENCE_OPEN, body)
+            self.assertIn(completion.RC_FENCE_CLOSE, body)
+            self.assertIn(expected_needle, body)
+
+            rem_out = completion.remove_rc_stanza(rc_file, shell=shell)
+            self.assertEqual(rem_out["action"], "removed", shell)
+            self.assertIn(
+                f"removed the fenced {shell} completion stanza", rem_out["detail"]
+            )
+            self.assertEqual(rc_file.read_bytes(), before, shell)
+
+        # remove_rc_stanza default shell=None preserves generic "removed the fenced completion stanza"
+        self.rc.write_text("export X=1\n", encoding="utf-8")
+        completion.install_rc_stanza(self.rc, consent=True, shell="bash")
+        rem_default = completion.remove_rc_stanza(self.rc)
+        self.assertIn("removed the fenced completion stanza", rem_default["detail"])
+        self.rc.write_text("export X=1\n", encoding="utf-8")
+        completion.install_rc_stanza(self.rc, consent=True, shell="bash")
+        rem_bash = completion.remove_rc_stanza(self.rc, shell="bash")
+        self.assertIn("removed the fenced bash-completion stanza", rem_bash["detail"])
+
 
 class CompletionEffectivenessMessageTests(_DropInFixture):
     """E-02/E-04: WHAT THE USER IS TOLD, which is where the defect actually lived.
@@ -3283,6 +3755,96 @@ class CompletionEffectivenessMessageTests(_DropInFixture):
         out = buf.getvalue()
         self.assertIn("installed in", out)
         self.assertIn("could not check", out)
+
+        # Bash absent & non-reachable both include direct fallback sourcing command
+        absent_out = self._render(present=False, reachable=completion.REACHABLE_NO)
+        self.assertIn("source /fixture/bash-completion/completions/aw", absent_out)
+        self.assertIn("source <(aw completion bash)", absent_out)
+
+        nonreach_out = self._render(
+            present=True,
+            reachable=completion.REACHABLE_NO,
+            entry_script="/usr/share/bash-completion/bash_completion",
+        )
+        self.assertIn("source /fixture/bash-completion/completions/aw", nonreach_out)
+
+        # Zsh and Fish shell-aware reporting (REACHABLE_NO and REACHABLE_UNKNOWN)
+        zsh_dir = self.xdg_data / "zsh" / "site-functions"
+        buf = io.StringIO()
+        cli._report_completion_effectiveness(
+            Term(stream=buf, color=False),
+            "zsh",
+            installed_in=zsh_dir,
+            offer_rc_write=False,
+            status_obj=completion.FrameworkStatus(
+                shell="zsh",
+                present=True,
+                reachable=completion.REACHABLE_NO,
+                rc_path=self.home / ".zshrc",
+                detail=f"{zsh_dir} is not in $fpath",
+            ),
+        )
+        zsh_out = buf.getvalue()
+        self.assertIn("WARN", zsh_out)
+        self.assertIn("will NOT take effect", zsh_out)
+        self.assertNotIn("start a new zsh shell (or run", zsh_out)
+        self.assertIn("typeset -U fpath", zsh_out)
+        self.assertIn(
+            f"fpath=({shlex.quote(str(zsh_dir))} $fpath) && autoload -Uz compinit && compinit",
+            zsh_out,
+        )
+
+        buf = io.StringIO()
+        cli._report_completion_effectiveness(
+            Term(stream=buf, color=False),
+            "zsh",
+            installed_in=zsh_dir,
+            offer_rc_write=False,
+            status_obj=completion.FrameworkStatus(
+                shell="zsh",
+                present=True,
+                reachable=completion.REACHABLE_UNKNOWN,
+                detail="no `zsh` on PATH to probe",
+            ),
+        )
+        self.assertIn("zsh -ic 'whence -v _aw'", buf.getvalue())
+
+        fish_dir = self.xdg_config / "fish" / "completions"
+        buf = io.StringIO()
+        cli._report_completion_effectiveness(
+            Term(stream=buf, color=False),
+            "fish",
+            installed_in=fish_dir,
+            offer_rc_write=False,
+            status_obj=completion.FrameworkStatus(
+                shell="fish",
+                present=True,
+                reachable=completion.REACHABLE_NO,
+                rc_path=self.xdg_config / "fish" / "config.fish",
+                detail=f"{fish_dir} is not in $fish_complete_path",
+            ),
+        )
+        fish_out = buf.getvalue()
+        self.assertIn("WARN", fish_out)
+        self.assertIn("will NOT take effect", fish_out)
+        self.assertNotIn("start a new fish shell (or run", fish_out)
+        self.assertIn("set -gp fish_complete_path", fish_out)
+        self.assertIn("aw completion fish | source", fish_out)
+
+        buf = io.StringIO()
+        cli._report_completion_effectiveness(
+            Term(stream=buf, color=False),
+            "fish",
+            installed_in=fish_dir,
+            offer_rc_write=False,
+            status_obj=completion.FrameworkStatus(
+                shell="fish",
+                present=True,
+                reachable=completion.REACHABLE_UNKNOWN,
+                detail="no `fish` on PATH to probe",
+            ),
+        )
+        self.assertIn("fish -ic 'complete -C \"aw \"'", buf.getvalue())
 
     def test_end_to_end_verb_and_setup_flow_report_non_reachable_state(self) -> None:
         self.rc = self.home / ".bashrc"
@@ -3464,6 +4026,263 @@ class RcWriteOfferTests(_DropInFixture):
         self.assertEqual(rc, 0, out)
         self.assertNotIn("bashrc", out)
         self.assertEqual(self.rc.read_bytes(), self.before)
+
+        # Zsh and Fish uninstall RC stanza offers use shell-accurate wording and round-trip
+        for shell, rc_path in (
+            ("zsh", self.home / ".zshrc"),
+            ("fish", self.xdg_config / "fish" / "config.fish"),
+        ):
+            rc_path.parent.mkdir(parents=True, exist_ok=True)
+            rc_path.write_text(f"# {shell} init\n", encoding="utf-8")
+            orig = rc_path.read_bytes()
+            completion.install_rc_stanza(rc_path, consent=True, shell=shell)
+            with (
+                mock.patch.object(cli.sys.stdin, "isatty", return_value=True),
+                mock.patch.object(cli, "input", create=True, return_value="y"),
+            ):
+                rc, out = _run(["completion", "uninstall", "--shell", shell])
+            self.assertEqual(rc, 0, out)
+            self.assertIn(f"removed the fenced {shell} completion stanza", out)
+            self.assertEqual(rc_path.read_bytes(), orig)
+
+    def test_enable_loader_flag_all_branches_and_default_safety(self) -> None:
+        zsh_rc = self.home / ".zshrc"
+        zsh_rc.write_text("# zsh\n", encoding="utf-8")
+        zsh_before = zsh_rc.read_bytes()
+
+        fish_rc = self.xdg_config / "fish" / "config.fish"
+        fish_rc.parent.mkdir(parents=True, exist_ok=True)
+        fish_rc.write_text("# fish\n", encoding="utf-8")
+        fish_before = fish_rc.read_bytes()
+
+        # 1. Default non-consenting safety: non-TTY and assume_yes without --enable-loader never edit RC
+        for shell, rc_file, before_bytes in (
+            ("bash", self.rc, self.before),
+            ("zsh", zsh_rc, zsh_before),
+            ("fish", fish_rc, fish_before),
+        ):
+            with (
+                mock.patch.object(
+                    completion,
+                    "completion_framework_status",
+                    return_value=completion.FrameworkStatus(
+                        shell=shell,
+                        present=True,
+                        reachable=completion.REACHABLE_NO,
+                        rc_path=rc_file,
+                        detail="loader inactive",
+                    ),
+                ),
+                mock.patch.object(cli.sys.stdin, "isatty", return_value=False),
+            ):
+                rc, out = _run(["completion", "install", "--shell", shell])
+                self.assertEqual(rc, 0, out)
+                self.assertEqual(rc_file.read_bytes(), before_bytes, shell)
+
+                # Explicit assume_yes=True without enable_loader also never edits RC
+                buf_yes = io.StringIO()
+                outcome_yes = cli._report_completion_effectiveness(
+                    Term(stream=buf_yes, color=False),
+                    shell,
+                    installed_in=completion.resolve_completion_dir(shell),
+                    offer_rc_write=True,
+                    assume_yes=True,
+                    enable_loader=False,
+                )
+                self.assertEqual(outcome_yes["action"], "declined", shell)
+                self.assertEqual(rc_file.read_bytes(), before_bytes, shell)
+
+        # 2. --enable-loader + --dry-run reports without editing RC
+        with (
+            mock.patch.object(
+                completion,
+                "completion_framework_status",
+                return_value=completion.FrameworkStatus(
+                    shell="zsh",
+                    present=True,
+                    reachable=completion.REACHABLE_NO,
+                    rc_path=zsh_rc,
+                    detail="not in $fpath",
+                ),
+            ),
+            mock.patch.object(cli.sys.stdin, "isatty", return_value=False),
+        ):
+            rc, out = _run(
+                [
+                    "completion",
+                    "install",
+                    "--shell",
+                    "zsh",
+                    "--enable-loader",
+                    "--dry-run",
+                ]
+            )
+        self.assertEqual(rc, 0, out)
+        self.assertIn("[dry-run] would append the fenced stanza", out)
+        self.assertEqual(zsh_rc.read_bytes(), zsh_before)
+
+        # 3. --enable-loader on REACHABLE_NO writes non-interactively (and under assume_yes=True) and is idempotent
+        for shell, rc_file, expected_needle in (
+            ("bash", self.rc, "BASH_COMPLETION_VERSINFO"),
+            ("zsh", zsh_rc, "autoload -Uz compinit && compinit"),
+            ("fish", fish_rc, "set -gp fish_complete_path"),
+        ):
+            with (
+                mock.patch.object(
+                    completion,
+                    "completion_framework_status",
+                    return_value=completion.FrameworkStatus(
+                        shell=shell,
+                        present=True,
+                        reachable=completion.REACHABLE_NO,
+                        rc_path=rc_file,
+                        detail="loader inactive",
+                    ),
+                ),
+                mock.patch.object(cli.sys.stdin, "isatty", return_value=False),
+            ):
+                rc, out = _run(
+                    [
+                        "completion",
+                        "install",
+                        "--shell",
+                        shell,
+                        "--enable-loader",
+                    ]
+                )
+            self.assertEqual(rc, 0, out)
+            self.assertIn("appended the fenced", out)
+            text = rc_file.read_text(encoding="utf-8")
+            self.assertIn(completion.RC_FENCE_OPEN, text)
+            self.assertIn(expected_needle, text)
+
+            # Second run (and assume_yes=True + enable_loader=True) is idempotent ("already")
+            after_first = rc_file.read_bytes()
+            with (
+                mock.patch.object(
+                    completion,
+                    "completion_framework_status",
+                    return_value=completion.FrameworkStatus(
+                        shell=shell,
+                        present=True,
+                        reachable=completion.REACHABLE_NO,
+                        rc_path=rc_file,
+                        rc_has_stanza=False,
+                        detail="loader inactive",
+                    ),
+                ),
+                mock.patch.object(cli.sys.stdin, "isatty", return_value=False),
+            ):
+                rc2, out2 = _run(
+                    ["completion", "install", "--shell", shell, "--enable-loader"]
+                )
+                buf_yes_el = io.StringIO()
+                out_yes_el = cli._report_completion_effectiveness(
+                    Term(stream=buf_yes_el, color=False),
+                    shell,
+                    installed_in=completion.resolve_completion_dir(shell),
+                    offer_rc_write=True,
+                    assume_yes=True,
+                    enable_loader=True,
+                )
+            self.assertEqual(rc2, 0, out2)
+            self.assertIn("already carries the fenced stanza", out2)
+            self.assertEqual(out_yes_el["action"], "already", shell)
+            self.assertEqual(rc_file.read_bytes(), after_first)
+
+        # 4. --enable-loader on REACHABLE_YES is a no-op
+        self.rc.write_text("export FOO=1\n", encoding="utf-8")
+        before_yes = self.rc.read_bytes()
+        with (
+            mock.patch.object(
+                completion,
+                "completion_framework_status",
+                return_value=completion.FrameworkStatus(
+                    shell="bash",
+                    present=True,
+                    reachable=completion.REACHABLE_YES,
+                    rc_path=self.rc,
+                ),
+            ),
+            mock.patch.object(cli.sys.stdin, "isatty", return_value=False),
+        ):
+            rc, out = _run(
+                ["completion", "install", "--shell", "bash", "--enable-loader"]
+            )
+        self.assertEqual(rc, 0, out)
+        self.assertIn("already active; no rc edit needed", out)
+        self.assertEqual(self.rc.read_bytes(), before_yes)
+
+        # 5. --enable-loader on Bash present=False refuses to edit RC
+        with (
+            mock.patch.object(
+                completion,
+                "completion_framework_status",
+                return_value=completion.FrameworkStatus(
+                    shell="bash",
+                    present=False,
+                    reachable=completion.REACHABLE_NO,
+                    rc_path=self.rc,
+                    detail="no bash-completion entry script found",
+                ),
+            ),
+            mock.patch.object(cli.sys.stdin, "isatty", return_value=False),
+        ):
+            rc, out = _run(
+                ["completion", "install", "--shell", "bash", "--enable-loader"]
+            )
+        self.assertEqual(rc, 0, out)
+        self.assertIn("bash-completion package must be installed first", out)
+        self.assertEqual(self.rc.read_bytes(), before_yes)
+
+        # 6. --enable-loader on REACHABLE_UNKNOWN with present=True writes when RC exists
+        zsh_rc.write_text("# zsh fresh\n", encoding="utf-8")
+        with (
+            mock.patch.object(
+                completion,
+                "completion_framework_status",
+                return_value=completion.FrameworkStatus(
+                    shell="zsh",
+                    present=True,
+                    reachable=completion.REACHABLE_UNKNOWN,
+                    rc_path=zsh_rc,
+                    detail="no `zsh` on PATH to probe",
+                ),
+            ),
+            mock.patch.object(cli.sys.stdin, "isatty", return_value=False),
+        ):
+            rc, out = _run(
+                ["completion", "install", "--shell", "zsh", "--enable-loader"]
+            )
+        self.assertEqual(rc, 0, out)
+        self.assertIn("appended the fenced zsh completion stanza", out)
+        self.assertIn(completion.RC_FENCE_OPEN, zsh_rc.read_text(encoding="utf-8"))
+
+        # 7. --enable-loader on REACHABLE_UNKNOWN (and REACHABLE_NO) with absent RC warns and never creates it
+        zsh_rc.unlink()
+        self.assertFalse(zsh_rc.exists())
+        for verdict in (completion.REACHABLE_UNKNOWN, completion.REACHABLE_NO):
+            with (
+                mock.patch.object(
+                    completion,
+                    "completion_framework_status",
+                    return_value=completion.FrameworkStatus(
+                        shell="zsh",
+                        present=True,
+                        reachable=verdict,
+                        rc_path=None,
+                        detail="probe state",
+                    ),
+                ),
+                mock.patch.object(cli.sys.stdin, "isatty", return_value=False),
+            ):
+                rc, out = _run(
+                    ["completion", "install", "--shell", "zsh", "--enable-loader"]
+                )
+            self.assertEqual(rc, 0, out)
+            self.assertFalse(zsh_rc.exists(), verdict)
+            self.assertIn("does not exist; refusing to CREATE it", out, verdict)
+            self.assertIn("startup files zsh reads", out, verdict)
 
 
 class DelegatedAndFlagCompletionTests(unittest.TestCase):

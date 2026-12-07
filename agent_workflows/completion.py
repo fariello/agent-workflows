@@ -2614,16 +2614,176 @@ def probe_bash_completion_loaded(
     )
 
 
-def rc_path_for_shell(shell: str) -> Optional[Path]:
-    """The rc file that decides fact (b) for ``shell``, or ``None`` when we model none.
+def _norm_dir(path: Any) -> str:
+    """Normalize a directory path for shell search-path membership comparisons."""
+    expanded = os.path.expanduser(str(path))
+    try:
+        resolved = os.path.realpath(expanded)
+    except OSError:
+        resolved = os.path.normpath(expanded)
+    normed = os.path.normpath(resolved)
+    if len(normed) > 1:
+        normed = normed.rstrip("/\\")
+    return normed
 
-    Bash only: ``~/.bashrc`` is the file an interactive non-login bash reads, and it is therefore
-    the only file the remediation belongs in. Zsh and fish are deliberately unmodeled here (their
-    preconditions differ in kind), so they get ``None`` and, downstream, an UNKNOWN verdict.
+
+def probe_zsh_completion_loaded(
+    completion_dir: Path,
+    timeout: float = _PROBE_TIMEOUT_SECONDS,
+) -> Tuple[str, str]:
+    """Probe an interactive Zsh shell for ``compinit`` state and ``completion_dir`` in ``$fpath``.
+
+    Returns ``(verdict, detail)`` where verdict is ``yes``/``no``/``unknown``.
+    Any subprocess error, timeout, nonzero exit, missing marker, or malformed ``${+_comps}``
+    flag maps to ``REACHABLE_UNKNOWN`` rather than a confident negative.
     """
-    if shell != "bash":
-        return None
-    return _shell_home() / ".bashrc"
+    cmd = [
+        "zsh",
+        "-ic",
+        'printf "__AW_ZSH_PROBE__=%s|%s\\n" "${+_comps}" "${FPATH-}"',
+    ]
+    try:
+        proc = subprocess.run(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except FileNotFoundError:
+        return REACHABLE_UNKNOWN, "no `zsh` on PATH to probe"
+    except subprocess.TimeoutExpired:
+        return REACHABLE_UNKNOWN, f"the `zsh -ic` probe timed out after {timeout:g}s"
+    except OSError as exc:
+        return REACHABLE_UNKNOWN, f"the `zsh -ic` probe could not run: {exc}"
+    if proc.returncode != 0:
+        return (
+            REACHABLE_UNKNOWN,
+            f"the `zsh -ic` probe exited {proc.returncode}",
+        )
+
+    marker = "__AW_ZSH_PROBE__="
+    payload: Optional[str] = None
+    for raw_line in reversed(proc.stdout.splitlines()):
+        stripped = raw_line.strip()
+        if stripped.startswith(marker):
+            payload = stripped[len(marker) :]
+            break
+    if payload is None or "|" not in payload:
+        return (
+            REACHABLE_UNKNOWN,
+            "the `zsh -ic` probe did not emit the expected marker output",
+        )
+    flag, raw_fpath = payload.split("|", 1)
+    if flag not in ("0", "1"):
+        return (
+            REACHABLE_UNKNOWN,
+            f"the `zsh -ic` probe emitted unexpected compinit flag {flag!r}",
+        )
+
+    compinit_loaded = flag == "1"
+    target_norm = _norm_dir(completion_dir)
+    fpath_entries = [entry for entry in raw_fpath.split(":") if entry]
+    in_fpath = any(_norm_dir(entry) == target_norm for entry in fpath_entries)
+
+    if in_fpath and compinit_loaded:
+        return (
+            REACHABLE_YES,
+            f"{completion_dir} is in $fpath and compinit is loaded",
+        )
+    if not in_fpath and not compinit_loaded:
+        return (
+            REACHABLE_NO,
+            f"{completion_dir} is not in $fpath and compinit is not loaded in an interactive zsh shell",
+        )
+    if not in_fpath:
+        return (
+            REACHABLE_NO,
+            f"{completion_dir} is not in $fpath in an interactive zsh shell",
+        )
+    return (
+        REACHABLE_NO,
+        "compinit is not loaded in an interactive zsh shell",
+    )
+
+
+def probe_fish_completion_loaded(
+    completion_dir: Path,
+    timeout: float = _PROBE_TIMEOUT_SECONDS,
+) -> Tuple[str, str]:
+    """Probe an interactive Fish shell for ``completion_dir`` membership in ``$fish_complete_path``.
+
+    Returns ``(verdict, detail)`` where verdict is ``yes``/``no``/``unknown``.
+    Any subprocess error, timeout, nonzero exit, or missing marker maps to ``REACHABLE_UNKNOWN``.
+    """
+    cmd = [
+        "fish",
+        "-ic",
+        'printf "__AW_FISH_PROBE__=%s\\n" (string join ":" -- $fish_complete_path)',
+    ]
+    try:
+        proc = subprocess.run(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except FileNotFoundError:
+        return REACHABLE_UNKNOWN, "no `fish` on PATH to probe"
+    except subprocess.TimeoutExpired:
+        return REACHABLE_UNKNOWN, f"the `fish -ic` probe timed out after {timeout:g}s"
+    except OSError as exc:
+        return REACHABLE_UNKNOWN, f"the `fish -ic` probe could not run: {exc}"
+    if proc.returncode != 0:
+        return (
+            REACHABLE_UNKNOWN,
+            f"the `fish -ic` probe exited {proc.returncode}",
+        )
+
+    marker = "__AW_FISH_PROBE__="
+    payload: Optional[str] = None
+    for raw_line in reversed(proc.stdout.splitlines()):
+        stripped = raw_line.strip()
+        if stripped.startswith(marker):
+            payload = stripped[len(marker) :]
+            break
+    if payload is None:
+        return (
+            REACHABLE_UNKNOWN,
+            "the `fish -ic` probe did not emit the expected marker output",
+        )
+
+    target_norm = _norm_dir(completion_dir)
+    entries = [entry for entry in payload.split(":") if entry]
+    if any(_norm_dir(entry) == target_norm for entry in entries):
+        return REACHABLE_YES, f"{completion_dir} is in $fish_complete_path"
+    return (
+        REACHABLE_NO,
+        f"{completion_dir} is not in $fish_complete_path in an interactive fish shell",
+    )
+
+
+def rc_path_for_shell(shell: str) -> Optional[Path]:
+    """Return the interactive startup RC file for ``shell``, or ``None`` for unsupported shells.
+
+    * ``bash``: ``~/.bashrc`` (resolved via ``_shell_home()``).
+    * ``zsh``: ``${ZDOTDIR:-$HOME}/.zshrc``.
+    * ``fish``: ``${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish``.
+    """
+    if shell == "bash":
+        return _shell_home() / ".bashrc"
+    if shell == "zsh":
+        zdotdir = os.environ.get("ZDOTDIR")
+        base = Path(zdotdir).expanduser() if zdotdir else _shell_home()
+        return base / ".zshrc"
+    if shell == "fish":
+        xdg_config = os.environ.get("XDG_CONFIG_HOME")
+        base = (
+            Path(xdg_config).expanduser() if xdg_config else _shell_home() / ".config"
+        )
+        return base / "fish" / "config.fish"
+    return None
 
 
 def _read_rc_text(path: Optional[Path]) -> Optional[str]:
@@ -2671,81 +2831,243 @@ def rc_sources_bash_completion(text: Optional[str]) -> bool:
     )
 
 
+def rc_sources_zsh_completion(
+    text: Optional[str], completion_dir: Optional[Path] = None
+) -> bool:
+    """Advisory read-only check: True when Zsh RC text appears to configure the completion path."""
+    if not text:
+        return False
+    if RC_FENCE_OPEN in text or "zsh/site-functions" in text:
+        return True
+    if completion_dir is not None and str(completion_dir) in text:
+        return True
+    return False
+
+
+def rc_sources_fish_completion(
+    text: Optional[str], completion_dir: Optional[Path] = None
+) -> bool:
+    """Advisory read-only check: True when Fish config text appears to configure completion paths."""
+    if not text:
+        return False
+    if (
+        RC_FENCE_OPEN in text
+        or "fish_complete_path" in text
+        or "fish/completions" in text
+    ):
+        return True
+    if completion_dir is not None and str(completion_dir) in text:
+        return True
+    return False
+
+
 def completion_framework_status(
     shell: str,
     *,
     entry_script_candidates: Optional[Sequence[str]] = None,
     probe: Optional[Callable[[], Tuple[str, str]]] = None,
     rc_path: Optional[Path] = None,
+    completion_dir: Optional[Path] = None,
 ) -> FrameworkStatus:
     """Report whether ``shell``'s completion framework can load, as three separate facts (E-01).
 
     PURE IN THE SENSE THAT MATTERS: it writes nothing, anywhere. It READS the rc file to report
-    fact (c) and it RUNS `bash -ic` to measure fact (b); neither mutates anything, and the rc read
-    is explicitly not a write (see ``_read_rc_text``).
+    fact (c) and it RUNS an interactive shell probe to measure fact (b); neither mutates anything,
+    and the rc read is explicitly not a write (see ``_read_rc_text``).
 
-    Every input is INJECTABLE (``entry_script_candidates``, ``probe``, ``rc_path``) because the one
-    thing this must not do is answer according to whose machine the tests run on. Measured proof
-    that the trap is real: the reporting machine flipped from not-reachable to reachable between
-    this plan being authored and reviewed, with no code change, because a human edited their
-    ``~/.bashrc``. An ambient-environment test would have silently reversed its verdict.
+    Every input is INJECTABLE (``entry_script_candidates``, ``probe``, ``rc_path``,
+    ``completion_dir``) so tests never depend on the ambient host environment.
 
-    NON-BASH SHELLS REPORT UNKNOWN rather than a confident negative. Zsh's precondition is that
-    ``compinit`` has run and fish auto-loads its completions directory, so bash's probe says nothing
-    about them; claiming otherwise would be a wrong answer dressed as a measurement.
+    Supports ``bash``, ``zsh``, and ``fish``; unsupported shells report ``REACHABLE_UNKNOWN``.
     """
-    if shell != "bash":
+    if shell == "bash":
+        entry = find_bash_completion_entry_script(entry_script_candidates)
+        resolved_rc = rc_path if rc_path is not None else rc_path_for_shell(shell)
+        rc_text = _read_rc_text(resolved_rc)
+
+        if entry is None:
+            # Nothing to source: the framework is not on this box, so no rc line can help. Do NOT probe
+            # in this state - a "no" here would invite advice (add a line) that cannot possibly work.
+            return FrameworkStatus(
+                shell=shell,
+                present=False,
+                entry_script=None,
+                reachable=REACHABLE_NO,
+                rc_sources_it=rc_sources_bash_completion(rc_text),
+                rc_path=resolved_rc if rc_text is not None else None,
+                rc_has_stanza=rc_has_our_stanza(rc_text),
+                detail="no bash-completion entry script found on this system",
+            )
+
+        verdict, detail = (probe or probe_bash_completion_loaded)()
         return FrameworkStatus(
             shell=shell,
             present=True,
-            reachable=REACHABLE_UNKNOWN,
-            detail=(
-                f"no {shell} completion-framework check is implemented; "
-                f"{shell} loads completions by its own rules"
-            ),
-        )
-
-    entry = find_bash_completion_entry_script(entry_script_candidates)
-    resolved_rc = rc_path if rc_path is not None else rc_path_for_shell(shell)
-    rc_text = _read_rc_text(resolved_rc)
-
-    if entry is None:
-        # Nothing to source: the framework is not on this box, so no rc line can help. Do NOT probe
-        # in this state - a "no" here would invite advice (add a line) that cannot possibly work.
-        return FrameworkStatus(
-            shell=shell,
-            present=False,
-            entry_script=None,
-            reachable=REACHABLE_NO,
+            entry_script=entry,
+            reachable=verdict,
             rc_sources_it=rc_sources_bash_completion(rc_text),
             rc_path=resolved_rc if rc_text is not None else None,
             rc_has_stanza=rc_has_our_stanza(rc_text),
-            detail="no bash-completion entry script found on this system",
+            detail=detail,
         )
 
-    verdict, detail = (probe or probe_bash_completion_loaded)()
+    if shell == "zsh":
+        target_dir = (
+            Path(completion_dir).expanduser()
+            if completion_dir is not None
+            else resolve_completion_dir("zsh")
+        )
+        resolved_rc = rc_path if rc_path is not None else rc_path_for_shell("zsh")
+        rc_text = _read_rc_text(resolved_rc)
+        verdict, detail = (
+            probe() if probe is not None else probe_zsh_completion_loaded(target_dir)
+        )
+        return FrameworkStatus(
+            shell="zsh",
+            present=True,
+            entry_script=None,
+            reachable=verdict,
+            rc_sources_it=rc_sources_zsh_completion(rc_text, target_dir),
+            rc_path=resolved_rc if rc_text is not None else None,
+            rc_has_stanza=rc_has_our_stanza(rc_text),
+            detail=detail,
+        )
+
+    if shell == "fish":
+        target_dir = (
+            Path(completion_dir).expanduser()
+            if completion_dir is not None
+            else resolve_completion_dir("fish")
+        )
+        resolved_rc = rc_path if rc_path is not None else rc_path_for_shell("fish")
+        rc_text = _read_rc_text(resolved_rc)
+        verdict, detail = (
+            probe() if probe is not None else probe_fish_completion_loaded(target_dir)
+        )
+        return FrameworkStatus(
+            shell="fish",
+            present=True,
+            entry_script=None,
+            reachable=verdict,
+            rc_sources_it=rc_sources_fish_completion(rc_text, target_dir),
+            rc_path=resolved_rc if rc_text is not None else None,
+            rc_has_stanza=rc_has_our_stanza(rc_text),
+            detail=detail,
+        )
+
     return FrameworkStatus(
         shell=shell,
         present=True,
-        entry_script=entry,
-        reachable=verdict,
-        rc_sources_it=rc_sources_bash_completion(rc_text),
-        rc_path=resolved_rc if rc_text is not None else None,
-        rc_has_stanza=rc_has_our_stanza(rc_text),
-        detail=detail,
+        reachable=REACHABLE_UNKNOWN,
+        detail=(
+            f"no {shell} completion-framework check is implemented; "
+            f"{shell} loads completions by its own rules"
+        ),
     )
 
 
-def remediation_snippet(*, fenced: bool = False) -> str:
-    """The one-line-ish fix a user can paste, optionally wrapped in the paired fences (E-03).
+def _zsh_remediation_body(completion_dir: Optional[Path] = None) -> str:
+    default_dir = resolve_completion_dir("zsh")
+    is_default = completion_dir is None or _norm_dir(completion_dir) == _norm_dir(
+        default_dir
+    )
+    if is_default:
+        dir_assign = (
+            '_aw_zsh_dir="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions"'
+        )
+    else:
+        dir_assign = (
+            f"_aw_zsh_dir={shlex.quote(str(Path(completion_dir).expanduser()))}"
+        )
+    return (
+        "# Load agent-workflows zsh completions for interactive shells.\n"
+        "typeset -U fpath\n"
+        f"{dir_assign}\n"
+        'if [ -d "$_aw_zsh_dir" ]; then\n'
+        '    fpath=("$_aw_zsh_dir" $fpath)\n'
+        "fi\n"
+        "unset _aw_zsh_dir\n"
+        "autoload -Uz compinit && compinit"
+    )
 
-    ONE SOURCE FOR THE PRINTED AND THE WRITTEN FORM, so the text a user is shown is byte-identical
-    to the text a consented write appends. Two copies would drift, and the guard is exactly the
-    kind of line that gets dropped from a copy.
+
+def _fish_remediation_body(completion_dir: Optional[Path] = None) -> str:
+    default_dir = resolve_completion_dir("fish")
+    is_default = completion_dir is None or _norm_dir(completion_dir) == _norm_dir(
+        default_dir
+    )
+    if is_default:
+        dir_lines = (
+            'set -l _aw_fish_dir "$HOME/.config/fish/completions"\n'
+            'if set -q XDG_CONFIG_HOME; and test -n "$XDG_CONFIG_HOME"\n'
+            '    set _aw_fish_dir "$XDG_CONFIG_HOME/fish/completions"\n'
+            "end\n"
+        )
+    else:
+        quoted = _fish_word(str(Path(completion_dir).expanduser()))
+        dir_lines = f"set -l _aw_fish_dir {quoted}\n"
+    return (
+        "# Load agent-workflows fish completions for interactive shells.\n"
+        f"{dir_lines}"
+        'if test -d "$_aw_fish_dir"; and not contains -- "$_aw_fish_dir" $fish_complete_path\n'
+        '    set -gp fish_complete_path "$_aw_fish_dir"\n'
+        "end"
+    )
+
+
+def remediation_snippet(
+    shell: str = "bash",
+    *,
+    fenced: bool = False,
+    completion_dir: Optional[Path] = None,
+) -> str:
+    """Return the guarded, idempotent RC remediation snippet for ``shell``.
+
+    ONE SOURCE FOR THE PRINTED AND THE WRITTEN FORM, so the text shown to a user is byte-identical
+    to the text appended by ``install_rc_stanza``.
     """
+    if shell == "bash":
+        body = _RC_STANZA_BODY
+    elif shell == "zsh":
+        body = _zsh_remediation_body(completion_dir)
+    elif shell == "fish":
+        body = _fish_remediation_body(completion_dir)
+    else:
+        raise CompletionInstallError(
+            f"unsupported shell {shell!r} (expected one of {', '.join(SUPPORTED_SHELLS)})"
+        )
     if not fenced:
-        return _RC_STANZA_BODY
-    return f"{RC_FENCE_OPEN}\n{_RC_STANZA_BODY}\n{RC_FENCE_CLOSE}"
+        return body
+    return f"{RC_FENCE_OPEN}\n{body}\n{RC_FENCE_CLOSE}"
+
+
+def fallback_sourcing_command(shell: str, completion_dir: Optional[Path] = None) -> str:
+    """Return a copy-pasteable direct activation command for immediate standalone use in ``shell``."""
+    if shell not in _DROPIN_LAYOUT:
+        raise CompletionInstallError(
+            f"unsupported shell {shell!r} (expected one of {', '.join(SUPPORTED_SHELLS)})"
+        )
+    target_dir = (
+        Path(completion_dir).expanduser()
+        if completion_dir is not None
+        else resolve_completion_dir(shell)
+    )
+    if shell == "bash":
+        return f"source {shlex.quote(str(target_dir / 'aw'))}  # or: source <(aw completion bash)"
+    if shell == "zsh":
+        return f"fpath=({shlex.quote(str(target_dir))} $fpath) && autoload -Uz compinit && compinit"
+    return "aw completion fish | source"
+
+
+def manual_check_command(shell: str) -> str:
+    """Return a shell-specific command a user can run to verify ``aw`` completion manually."""
+    if shell == "bash":
+        return "bash -ic 'complete -p aw'"
+    if shell == "zsh":
+        return "zsh -ic 'whence -v _aw'"
+    if shell == "fish":
+        return "fish -ic 'complete -C \"aw \"'"
+    return f"{shell} -ic 'complete -p aw'"
 
 
 def install_rc_stanza(
@@ -2753,30 +3075,13 @@ def install_rc_stanza(
     *,
     consent: bool,
     dry_run: bool = False,
+    shell: str = "bash",
+    completion_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Append the fenced remediation stanza to ``rc_path``, ONLY with explicit consent (E-03).
+    """Append the fenced remediation stanza to ``rc_path``, ONLY with explicit consent.
 
-    THE ONLY CODE IN THIS PACKAGE THAT WRITES A USER DOTFILE, authorized by one maintainer ruling
-    (OQ-01, 2026-09-12): OFFER the write, opt-in on a TTY. Every other path in this feature still
-    writes no rc file at all, which is why the caller - not this function - owns the prompt: this
-    function takes ``consent`` as a fact and REFUSES without it, so no future caller can acquire
-    consent by accident. ``--yes`` must never be passed as consent here (it preauthorizes install
-    mutations, not a user-scoped choice about their login shell).
-
-    Returns ``{"action", "rc_path", "detail"}`` with ``action`` one of:
-      ``written``        the stanza was appended (or WOULD be, under ``dry_run``);
-      ``already``        an equivalent fenced stanza is already present - a no-op, reported;
-      ``declined``       no consent was given, so nothing happened;
-      ``absent``         ``rc_path`` does not exist; we REPORT rather than create it.
-
-    WE DO NOT CREATE AN ABSENT ``~/.bashrc``. Creating it is a bigger act than appending to it: on
-    some systems its mere existence changes which startup files bash reads, so a convenience fix
-    could silently alter the user's shell startup. Reporting is the honest move.
-
-    THE WRITE IS ATOMIC AND NEVER TRUNCATES. This is the user's login shell configuration, so a
-    partial write costs them a working shell. Read-modify-write into a temp file in the same
-    directory, then ``os.replace`` (the shape ``install_wizard._persist_policy`` uses), preserving
-    the file's existing trailing-newline state instead of normalizing it.
+    Never creates an absent RC file: creating a missing startup file can alter which login and
+    interactive files the shell reads. Writes atomically via temp file + ``os.replace``.
     """
     rc_path = Path(rc_path)
     if not consent:
@@ -2792,7 +3097,7 @@ def install_rc_stanza(
             "rc_path": rc_path,
             "detail": (
                 f"{rc_path} does not exist; refusing to CREATE it (creating it can change which "
-                "startup files bash reads). Create it yourself, then paste the snippet above."
+                f"startup files {shell} reads). Create it yourself, then paste the snippet above."
             ),
         }
     if rc_has_our_stanza(existing):
@@ -2801,13 +3106,7 @@ def install_rc_stanza(
             "rc_path": rc_path,
             "detail": f"{rc_path} already carries the fenced stanza; nothing to do",
         }
-    block = remediation_snippet(fenced=True)
-    # Preserve the file's own trailing-newline state: a file that ended mid-line gets its line
-    # finished, one that ended cleanly is not given a spurious blank, and either way we never
-    # rewrite a byte of the user's existing content.
-    # A file ending cleanly gets one blank separator line; a file ending MID-LINE gets its line
-    # finished first (`\n`) and then that separator, so we never splice our stanza onto the tail of
-    # someone's unterminated command.
+    block = remediation_snippet(shell=shell, fenced=True, completion_dir=completion_dir)
     if not existing:
         separator = ""
     else:
@@ -2825,26 +3124,25 @@ def install_rc_stanza(
         _write_text_exact(tmp, new_text)
         os.replace(tmp, rc_path)
     except OSError:
-        # Never leave a half-written temp file behind in the user's home directory.
         try:
             tmp.unlink()
         except OSError:
             pass
         raise
+    stanza_label = (
+        "bash-completion stanza" if shell == "bash" else f"{shell} completion stanza"
+    )
     return {
         "action": "written",
         "rc_path": rc_path,
-        "detail": f"appended the fenced bash-completion stanza to {rc_path}",
+        "detail": f"appended the fenced {stanza_label} to {rc_path}",
     }
 
 
-def remove_rc_stanza(rc_path: Path, *, dry_run: bool = False) -> Dict[str, Any]:
-    """Remove the fenced remediation stanza from ``rc_path`` if we (or an equal fence) put it there.
-
-    THE SYMMETRY THAT MAKES THE WRITE ACCEPTABLE (E-03). An install that writes with an uninstall
-    that abandons the write leaves the user's rc permanently altered by a tool they just removed.
-    Because the stanza is FENCED, this deletes a RANGE with no knowledge of its contents, so a
-    later release rewording the stanza does not break removal.
+def remove_rc_stanza(
+    rc_path: Path, *, dry_run: bool = False, shell: Optional[str] = None
+) -> Dict[str, Any]:
+    """Remove the fenced remediation stanza from ``rc_path`` if present.
 
     Returns ``{"action", "rc_path", "detail"}`` with ``action`` one of ``removed``, ``absent``
     (no such file) or ``none`` (no stanza to remove). Atomic, like the write.
@@ -2881,10 +3179,16 @@ def remove_rc_stanza(rc_path: Path, *, dry_run: bool = False) -> Dict[str, Any]:
         except OSError:
             pass
         raise
+    if shell == "bash":
+        stanza_label = "bash-completion stanza"
+    elif shell in ("zsh", "fish"):
+        stanza_label = f"{shell} completion stanza"
+    else:
+        stanza_label = "completion stanza"
     return {
         "action": "removed",
         "rc_path": rc_path,
-        "detail": f"removed the fenced bash-completion stanza from {rc_path}",
+        "detail": f"removed the fenced {stanza_label} from {rc_path}",
     }
 
 

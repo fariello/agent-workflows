@@ -69,15 +69,17 @@ Set ids, run ids, and the status words valid for each artifact type).
 One command installs it:
 
 ```bash
-aw completion install          # detects your shell from $SHELL
+aw completion install                         # detects your shell from $SHELL
 aw completion install --shell zsh --dry-run   # preview the exact paths first
-aw completion status           # check if installed script is current or stale
-aw completion uninstall        # remove it again
+aw completion install --enable-loader         # opt into appending the fenced loader stanza
+aw completion status                          # check if installed script is current or stale
+aw completion uninstall                       # remove it again
 ```
 
-This writes a single drop-in file into the directory your shell already auto-discovers, so it
-**never silently edits `~/.bashrc`, `~/.zshrc`, or `config.fish`** (the one exception is described
-below, and it only ever happens if you answer yes to a prompt):
+This writes a single drop-in file into the directory your shell auto-discovers, so by default it
+**never silently edits `~/.bashrc`, `~/.zshrc`, or `config.fish`**. An RC file is edited only if
+you pass `--enable-loader` explicitly or answer yes to the interactive prompt during
+`aw completion install`, and `aw` never creates an absent RC file:
 
 | Shell | Drop-in file |
 |---|---|
@@ -91,27 +93,50 @@ completion file it did not write; uninstall removes only its own files.
 
 **Stale completions after upgrade:** Upgrading `aw` does not automatically update an already installed completion script. When commands or flags change, the installed script becomes stale. If your completion is outdated, interactive `aw` commands report a warning on stderr once per release version. Run `aw completion status` to inspect whether your script is current, stale, or absent, and run `aw completion install` to refresh it. `aw` never rewrites your completion files automatically without your invocation. The notice throttle stamp is saved at `${XDG_CONFIG_HOME:-~/.config}/agent-workflows/completion-notice.json`.
 
-**If nothing completes after you install it, the install is probably fine and your shell never
-loaded its completion framework.** On many systems `bash-completion` is sourced only for login
-shells, so a new terminal tab or tmux pane completes nothing at all, `git` and `ssh` included.
-`aw completion install` now checks this for you and says so instead of reporting plain success: it
-tells you whether the framework is missing from the system (install the `bash-completion` package)
-or merely not loaded for interactive shells, prints the exact four-line fix for `~/.bashrc`, and
-offers to append it. That offer is the only thing in this feature that can write an rc file. It
-defaults to no, it is skipped entirely under `--yes` or when output is not a terminal, and what it
-appends is wrapped in `# >>> agent-workflows (aw completion install) >>>` markers so
-`aw completion uninstall` can offer to take it back out. To verify by hand:
+**Shell loader verification and `--enable-loader`:** Drop-in completion files only work when your
+shell's completion loader is active for interactive shells. `aw completion install` verifies the
+loader for Bash, Zsh, and Fish instead of reporting plain success when the drop-in would stay inert:
+
+- **Bash:** Checks whether the system `bash-completion` entry script is installed and loaded in an
+  interactive non-login shell (`BASH_COMPLETION_VERSINFO`). On many systems `bash-completion` is
+  sourced only for login shells, so a new terminal tab or tmux pane completes nothing until
+  `~/.bashrc` sources it.
+- **Zsh:** Checks whether the completion directory is on `$fpath` and `compinit` is loaded
+  (`${+_comps}`) in an interactive Zsh shell. Honors `$ZDOTDIR` when locating `.zshrc`.
+- **Fish:** Checks whether the completion directory is on `$fish_complete_path` in an interactive
+  Fish shell. Honors `$XDG_CONFIG_HOME` when locating `fish/config.fish`.
+
+When a loader is missing or inactive, `aw completion install` prints a warning, the guarded RC
+snippet for that shell, and a direct fallback command for immediate use in the current shell.
+Without `--enable-loader`, it prompts `[y/N]` only on an interactive terminal and skips RC edits
+under `--yes` or in non-interactive runs. Pass `--enable-loader` to explicitly opt into appending
+the fenced stanza without a prompt (suitable for dotfiles scripts); it remains idempotent, skips
+edits if the loader is already active or the OS `bash-completion` package is missing, and refuses
+to create an RC file that does not already exist. Every appended block is wrapped in
+`# >>> agent-workflows (aw completion install) >>>` markers so `aw completion uninstall` can offer
+to remove it cleanly.
+
+To verify your shell loader by hand:
 
 ```bash
-bash -ic 'echo ${BASH_COMPLETION_VERSINFO-}'   # empty means the framework is not loaded
+bash -ic 'complete -p aw'     # Bash
+zsh -ic 'whence -v _aw'       # Zsh
+fish -ic 'complete -C "aw "'  # Fish
 ```
 
-You can also enable it during install or setup, or print the script and source it directly
-without installing anything:
+**Health check in `aw doctor`:** `aw doctor` checks every shell with an installed `aw` completion
+drop-in (skipping uninstalled shells with zero shell probes) and reports a `warning` finding
+(`doctor.completion-loader-inactive`) with a runnable fix command if an installed drop-in cannot
+load.
+
+You can also enable completion during install or setup, or activate it directly for the current
+shell without modifying any RC file:
 
 ```bash
-aw install . --completion auto   # or --completion bash|zsh|fish; default is none
-source <(aw completion bash)     # one-off for the current shell only
+aw install . --completion auto                                                      # or --completion bash|zsh|fish; default is none
+source ~/.local/share/bash-completion/completions/aw                                # Bash direct fallback (or: source <(aw completion bash))
+fpath=(~/.local/share/zsh/site-functions $fpath) && autoload -Uz compinit && compinit  # Zsh direct fallback
+aw completion fish | source                                                         # Fish direct fallback
 ```
 
 `aw setup` also offers completion with a single confirmation when run interactively. Batch and
