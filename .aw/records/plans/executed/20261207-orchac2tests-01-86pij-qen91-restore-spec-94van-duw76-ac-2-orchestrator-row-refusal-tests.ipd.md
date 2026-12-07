@@ -1,6 +1,6 @@
 ---
 id: 86pij-qen91
-status: auto-approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/86pij-qen91.jsonl; use `aw show 86pij-qen91`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Restore spec 94van-duw76 AC-2 orchestrator row refusal tests
