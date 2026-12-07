@@ -14,9 +14,9 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 - **Baseline commit**: `09e027e23`
 - **Status**: `in-progress`
 - **Scope filter**: all actionable unclaimed backlog items and pending IPDs
-- **Last processed unit**: `26yij-fig15` / `47vik-tuy16` (`restriage`) completed end-to-end; Set `rk25gap` (`26wog-yab82`, `88wuz-zar83`) launched in `aw plan`
+- **Last processed unit**: Set `rk25gap` (`88wuz-zar83`/`67gir-mun66` done; `26wog-yab82`/`79qed-xof87` executed, `23qup-qot76` parked on human exit-code decision); Set `specaudit` batch 1 (`24jay-sis70`, `46jag-zon90`, `82mev-puj97`) launched in `aw plan`
 - **Active peers observed**: no live peer runs in `aw runs --active`; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
-- **Unpushed commits on `main`**: `23` (before integrating this update)
+- **Unpushed commits on `main`**: `47` (before integrating this update)
 
 ## 2. Queue Progress Snapshots
 
@@ -27,6 +27,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-07T13:01Z | `c3711262c` | 92 | 1 | 6 | 18 | 1 (`76hej-wix53`) | 2029 | 0 | 0 |
 | 2026-12-07T13:34Z | `4b7f607b8` | 92 | 0 | 6 | 18 | 0 | 2030 | 0 | 0 |
 | 2026-12-07T14:24Z | `834973a4d` | 91 | 0 | 6 | 18 | 0 | 2031 | 0 | 0 |
+| 2026-12-07T17:48Z | `957ae7a8b` | 89 | 1 | 6 | 18 | 3 (`hostprompt` awaiting human) | 2033 | 0 | 0 |
 
 ## 3. Unit Ledger Table
 
@@ -49,7 +50,9 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-07T13:00Z | `13jiw-say50`, `43cix-fef32`, `10hah-ric38` | backlog (3) | `open` | Obsolete or superseded | Retired citing executed cutover `45mih-hop53` (`5079765c0`). | `done` | N/A | triage-57 batch | Target plans already executed or pre-cutover F-28 gate retired. |
 | 2026-12-07T13:00Z | `52rus-beg38`, `11nab-voq68`, `36hak-qem43`, `75zax-mib70`, `90bag-vip94` | backlog (5) | `open` | Obsolete or superseded | Closed as duplicates/superseded by live items `90kuc-tit99`, `68tax-veh22`, and Wave 2 `82tac-foz42` (after Set `testeff` `67zox-yed93`). | `done` | N/A | triage-57 batch | Release gate for `11nab-voq68` remains carried by `68tax-veh22`. |
 | 2026-12-07T13:00Z | `24qim-bev60`, `57yam-tuq41`, `74wep-wif87`, `20pic-dex34`, `82xeg-xaz38`, `50gov-zib19` | backlog (6) | `open` | Genuinely blocked on human input | Transitioned to `blocked` with typed gates (`artifact:76hik-sih74`, `artifact:34yef-mak44`, `artifact:54kat-nex28`, `external:maintainer-slash-command-syntax-choice`). | `blocked` | N/A | `c3711262c` | Exact maintainer decisions recorded in each item's history. |
-| 2026-12-07T14:23Z | `26yij-fig15` / `47vik-tuy16` (`restriage`) | backlog + plan | `open` | Relevant and actionable | Graduated via `aw plan 26yij-fig15` -> `47vik-tuy16`, reviewed (`APPROVE WITH REVISIONS APPLIED`), executed & verified via `aw exec 47vik-tuy16 --full-auto`; recorded note on spec `10naf-vim64`. | `done` / `executed` | Yes (backlog); spec `10naf-vim64` stayed `approved` (see Audit) | `834973a4d`; runs `run-20261207T133418Z-1461085`, `run-20261207T135039Z-1473762`, `run-20261207T140037Z-1480749` | Auto-closed `26yij-fig15` in lane; 0 metadata drift. |
+| 2026-12-07T14:23Z | `26yij-fig15` / `47vik-tuy16` (`restriage`) | backlog + plan | `open` | Relevant and actionable | Graduated via `aw plan 26yij-fig15` -> `47vik-tuy16`, reviewed (`APPROVE WITH REVISIONS APPLIED`), executed & verified via `aw exec 47vik-tuy16 --full-auto`; recorded note on spec `10naf-vim64`. | `done` / `executed` | Yes (backlog); spec `10naf-vim64` stayed `approved` (see Audit) | `834973a4d`, `37cd1a0f5`; runs `run-20261207T133418Z-1461085`, `run-20261207T135039Z-1473762`, `run-20261207T140037Z-1480749` | Auto-closed `26yij-fig15` in lane; 0 metadata drift. |
+| 2026-12-07T15:48Z | `88wuz-zar83` / `67gir-mun66` (`runtypes`) | backlog + plan | `open` | Relevant and actionable | Graduated via `aw plan 88wuz-zar83` -> `67gir-mun66`, reviewed (`APPROVE WITH REVISIONS APPLIED`), executed & verified via `aw exec 67gir-mun66 --full-auto`. | `done` / `executed` | Yes | runs `run-20261207T142425Z-1612721`, `run-20261207T145709Z-1639789`, `run-20261207T152814Z-1661633` | Auto-closed `88wuz-zar83` in lane on execution of `67gir-mun66`; 0 metadata drift. |
+| 2026-12-07T16:04Z | `26wog-yab82` / `hostprompt` (`79qed-xof87`, `23qup-qot76`, `32wub-tic83`, `83giy-nag36`) | backlog + Set | `open` | Relevant (Order 01 done; Order 02 human-blocked) | Graduated via `aw plan 26wog-yab82` -> Set `hostprompt`; reviewed `79qed-xof87` & `83giy-nag36`; executed & verified `79qed-xof87` (`--text` flag, `957ae7a8b`). `23qup-qot76` parked on genuine human public-contract decision (`03-23qup-qot76-a1-hostprompt-exit-code`: which non-zero exit code `aw {oc,agy,kiro} prompt` should return on transport completion). | `graduated` (`79qed-xof87` executed; `23qup-qot76`/`32wub-tic83`/`83giy-nag36` awaiting human) | N/A (waiting on human decision) | `957ae7a8b`; runs `run-20261207T142425Z-1612721`, `run-20261207T145709Z-1639789`, `run-20261207T152814Z-1661633` | Maintainer answer needed on `aw runs answer run-20261207T145709Z-1639789` before `23qup-qot76` and `32wub-tic83` can proceed. |
 
 ## 4. Missed Auto-Closeout Audit
 
