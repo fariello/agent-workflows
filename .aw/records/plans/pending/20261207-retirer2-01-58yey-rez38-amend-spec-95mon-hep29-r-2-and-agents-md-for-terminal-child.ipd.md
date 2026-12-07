@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Amend specification `95mon-hep29` `R-2` and record the amendment note
 
-- [ ] E-01 Amend `- R-2` and the matching Section 3 Mermaid flowchart in `.aw/records/specs/approved/20260906-runnerretire-01-95mon-hep29-runner-orchestrator-retirement.spec.md`, and log the amendment in `.aw/records/meta/95mon-hep29.jsonl` via `aw specs note`.
+- [x] E-01 Amend `- R-2` and the matching Section 3 Mermaid flowchart in `.aw/records/specs/approved/20260906-runnerretire-01-95mon-hep29-runner-orchestrator-retirement.spec.md`, and log the amendment in `.aw/records/meta/95mon-hep29.jsonl` via `aw specs note`.
   1. In `## 3. Requirements` of `.aw/records/specs/approved/20260906-runnerretire-01-95mon-hep29-runner-orchestrator-retirement.spec.md`, amend `- R-2` citing backlog `69sig-vom95` (commit `65e51ec0`, 2026-09-24). State that orchestrator retirement is gated on every child having reached a terminal on-disk IPD status from the allowlist `ipd_schema.TERMINAL` (`executed`, `superseded`, or `not-executed`), evaluated by `runner_shared.set_retirement_terminal_statuses()`.
   2. State in `- R-2` that no non-terminal on-disk IPD status from `ipd_schema.RECOGNIZED_STATUS` (`draft`, `to-review`, `reviewed`, `approved`, `auto-approved`, `reusable`) and no non-success run status (`fail-gate` [legacy `substantially-complete`, `blocked`, `failed-safely`], `fail-depend` [legacy `dependency-blocked`], `fail-merge` [legacy `merge-needs-human`, `merge-refused`, `integration-blocked`, `merge-conflict`], `fail-verify` [legacy `partial`], `fail-begin`, `fail-lane`, `not-run` [legacy `not-attempted`], `interrupted`) qualifies.
   3. State in `- R-2` the two invariants shipped by `65e51ec0`: (a) an `executed:` dependency edge keeps a separate success-only bar (`runner_shared.EXECUTION_SUCCESS_STATES` and `runner_shared.SET_RETIREMENT_DONE_STATUS == "executed"`) and continues to refuse `superseded` and `not-executed` prerequisites; and (b) `runner_shared.evaluate_set_retirement`'s `RetirementDecision.detail` (logged in run `events.jsonl` and `evidence["eligibility"]["detail"]`) names each child's actual disposition (`executed` versus deliberately retired `superseded` or `not-executed`) rather than asserting every child executed, aligning with `R-4`'s honesty principle.
@@ -26,45 +26,45 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. Append a dated amendment note to `.aw/records/meta/95mon-hep29.jsonl` by running: `aw specs note .aw/records/specs/approved/20260906-runnerretire-01-95mon-hep29-runner-orchestrator-retirement.spec.md --message "AMENDED (plan 58yey-rez38, backlog 24jay-sis70): R-2 and Section 3 diagram updated for terminal-child orchestrator retirement (executed, superseded, not-executed) shipped by backlog 69sig-vom95 (commit 65e51ec0, 2026-09-24); evaluate_set_retirement disposition detail honesty and executed: dependency-edge separation preserved."`.
   - Depends on: none
   - Expected outcome: Specification `95mon-hep29` `R-2` and its Section 3 diagram match `runner_shared.evaluate_set_retirement` (commit `65e51ec0`), cite backlog `69sig-vom95`, preserve `status: approved`, pass `aw specs check`, and carry the dated amendment note in `.aw/records/meta/95mon-hep29.jsonl`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Update `engine.py` managed-block prose, reconcile `AGENTS.md` and section records, and update `CHANGELOG.md`
 
-- [ ] E-02 Update all three orchestrator-retirement statements in `agent_workflows/engine.py::agents_pointer_prose` to match terminal-child retirement while remaining target-neutral and free of em or en dashes.
+- [x] E-02 Update all three orchestrator-retirement statements in `agent_workflows/engine.py::agents_pointer_prose` to match terminal-child retirement while remaining target-neutral and free of em or en dashes.
   1. In the `"WHAT THE RUNNER DOES FOR YOU"` paragraph of `agent_workflows/engine.py::agents_pointer_prose`, replace `"and once every child of its Set is \`executed\` ON DISK the runner retires it to \`executed\` in that same run"` with `"and once every child of its Set has reached a TERMINAL status ON DISK (\`executed\`, \`superseded\`, or \`not-executed\`) the runner retires it to \`executed\` in that same run"`.
   2. In the `"WHAT RETIREMENT DELIBERATELY REFUSES"` paragraph of `agent_workflows/engine.py::agents_pointer_prose`, replace `"Retirement is gated on EVERY child being \`executed\` and on nothing else qualifying, so the runner REFUSES to retire an orchestrator whose child table declares an unauthored row, whose Set has no children, whose children this run cannot finish, or whose own transition refuses; and it names WHICH of those it hit."` with `"Retirement is gated on EVERY child having reached a TERMINAL status (\`executed\`, \`superseded\`, or \`not-executed\`) and on no non-terminal status qualifying (a deliberately retired \`superseded\` or \`not-executed\` child ends its participation in the Set and is named by its actual disposition, while an \`executed:\` dependency edge still requires \`executed\`), so the runner REFUSES to retire an orchestrator whose child table declares an unauthored row, whose Set has no children, whose children are not all terminal (or fail to finish in this run), or whose own transition refuses; and it names WHICH of those it hit."`.
   3. In the `"AN ORCHESTRATOR HOLDS ORCHESTRATION, NOT WORK OF ITS OWN"` paragraph of `agent_workflows/engine.py::agents_pointer_prose`, replace `"the runner RETIRES an orchestrator once every child is \`executed\` and deliberately SKIPS the pre-transition E/V checkpoint"` with `"the runner RETIRES an orchestrator once every child has reached a terminal status (\`executed\`, \`superseded\`, or \`not-executed\`) and deliberately SKIPS the pre-transition E/V checkpoint"`.
   4. Keep the updated prose target-neutral (include none of the repository-only tokens pinned by `tests/test_agents_block_target_neutral.py::AgentsBlockTargetNeutralTests.test_fresh_install_managed_block_contains_no_aw_only_tokens` and no dangling file paths) and write zero em or en dashes.
   - Depends on: E-01
   - Expected outcome: `engine.agents_pointer_prose(target_layout="aw")` and `engine.agents_pointer_prose(target_layout="legacy")` state terminal-child orchestrator retirement (`executed`, `superseded`, or `not-executed`) consistently across all three retirement paragraphs, preserve the distinction from `executed:` dependency edges, omit all three stale `executed`-only claims (`"once every child of its Set is \`executed\`"`, `"EVERY child being \`executed\` and on nothing else qualifying"`, and `"once every child is \`executed\`"`), and remain target-neutral with zero em or en dashes.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Reconcile this repository's `AGENTS.md` managed block and `.aw/system/managed-sections.json` via `python3 -m tools.regen_agents_block`, and record the user-perceptible fix in `CHANGELOG.md`.
+- [x] E-03 Reconcile this repository's `AGENTS.md` managed block and `.aw/system/managed-sections.json` via `python3 -m tools.regen_agents_block`, and record the user-perceptible fix in `CHANGELOG.md`.
   1. Run `python3 -m tools.regen_agents_block` to rewrite only the `<!-- aw:block -->...<!-- /aw:block -->` region of `AGENTS.md` from `engine.agents_managed_sections("aw")` and update the `AGENTS.md#aw:pointer` section hash in `.aw/system/managed-sections.json` without touching `GEMINI.md`, unrelated manifest entries, or any bytes outside the markers; then run `python3 -m tools.regen_agents_block --check` to confirm exit 0. Do not run `aw install .` (which writes files outside this plan's scope, such as `GEMINI.md`).
   2. Add one `- Fixed:` bullet under `## 2.0.0 (pending)` in `CHANGELOG.md` (plain language, zero em or en dashes) stating that the managed `AGENTS.md` pointer (`agent_workflows/engine.py::agents_pointer_prose`) and specification `95mon-hep29` `R-2` now document terminal-child orchestrator retirement (`executed`, `superseded`, or `not-executed`, shipped in `69sig-vom95`) instead of claiming only `executed` qualifies.
   - Depends on: E-02
   - Expected outcome: `AGENTS.md` contains `engine.agents_managed_block(target_layout="aw").strip()` with only the three retirement paragraphs changed inside `<!-- aw:block -->...<!-- /aw:block -->`, `.aw/system/managed-sections.json` records the updated `AGENTS.md#aw:pointer` hash cleanly (`python3 -m tools.regen_agents_block --check` exits 0), every byte outside the managed block and all unrelated manifest entries are untouched, and `CHANGELOG.md` documents the fix under `## 2.0.0 (pending)`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral tests and validation
 
-- [ ] E-04 Add behavioral tests in `tests/test_orchestrator_retirement.py` verifying that `engine.agents_pointer_prose`, this repository's `AGENTS.md`, and fresh `aw install` output match terminal-child orchestrator retirement (`95mon-hep29` `R-2` and `R-11`).
+- [x] E-04 Add behavioral tests in `tests/test_orchestrator_retirement.py` verifying that `engine.agents_pointer_prose`, this repository's `AGENTS.md`, and fresh `aw install` output match terminal-child orchestrator retirement (`95mon-hep29` `R-2` and `R-11`).
   1. Add a behavioral test class (for example `RetirementDocumentationMatchesCodeTests`, testing observable outputs only and never inspecting source text or Abstract Syntax Trees (ASTs)) in `tests/test_orchestrator_retirement.py` that asserts:
      - for both `target_layout="aw"` and `target_layout="legacy"`, `engine.agents_pointer_prose(target_layout=layout)` states that every child reaching a terminal status (`executed`, `superseded`, or `not-executed`) qualifies for orchestrator retirement, states that an `executed:` dependency edge still requires `executed`, contains none of the three stale `executed`-only claims (`"once every child of its Set is \`executed\`"`, `"EVERY child being \`executed\` and on nothing else qualifying"`, or `"once every child is \`executed\`"`), and contains no em or en dashes (`\u2014`, `\u2013`) in the retirement paragraphs;
      - this repository's `AGENTS.md` contains `engine.agents_managed_block(target_layout="aw").strip()`;
      - a fresh `aw install` into a temporary git repository (via `tests.support.init_repo` and `tests.support.run_installer`) writes an `AGENTS.md` managed block containing the terminal-child retirement guidance and none of the three stale `executed`-only claims.
   - Depends on: E-03
   - Expected outcome: Behavioral tests pass for both layouts, for this repository's synchronized `AGENTS.md`, and for a fresh `aw install` target without triggering the 2-second slow-test allowlist check.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run static type checking, targeted pytest suites, `aw specs check`, the bare core pytest suite, repository checks, and leak scanning, then commit path-scoped via `aw commit 58yey-rez38 -- <changed paths>`.
+- [x] E-05 Run static type checking, targeted pytest suites, `aw specs check`, the bare core pytest suite, repository checks, and leak scanning, then commit path-scoped via `aw commit 58yey-rez38 -- <changed paths>`.
   1. Run `python3 -m mypy agent_workflows/engine.py`.
   2. Run targeted tests: `python3 -m pytest tests/test_orchestrator_retirement.py tests/test_authoring_coverage_guidance.py tests/test_engine_restored_behavior.py tests/test_agents_section_records.py` and `python3 -m pytest tests/test_agents_block_target_neutral.py -m ""`.
   3. Run `aw specs check .aw/records/specs/approved/20260906-runnerretire-01-95mon-hep29-runner-orchestrator-retirement.spec.md`, bare `python3 -m pytest`, `aw check all --agent`, and `aw sanitize --agent`.
   4. Commit all seven modified files through `aw commit 58yey-rez38 -- .aw/records/specs/approved/20260906-runnerretire-01-95mon-hep29-runner-orchestrator-retirement.spec.md .aw/records/meta/95mon-hep29.jsonl agent_workflows/engine.py AGENTS.md .aw/system/managed-sections.json tests/test_orchestrator_retirement.py CHANGELOG.md`.
   - Depends on: E-04
   - Expected outcome: Static type checks, targeted tests (including `test_agents_section_records.py` live section-hash guard and target-neutral install checks), `aw specs check`, bare core pytest suite, `aw check all --agent`, and `aw sanitize --agent` pass cleanly, and one path-scoped commit lands inside the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -139,26 +139,207 @@ None open.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff .aw/records/specs/approved/20260906-runnerretire-01-95mon-hep29-runner-orchestrator-retirement.spec.md` showing amended `- R-2` (citing `69sig-vom95` / `65e51ec0`, `ipd_schema.TERMINAL` (`executed`, `superseded`, `not-executed`), non-terminal IPD statuses (`draft`, `to-review`, `reviewed`, `approved`, `auto-approved`, `reusable`) and non-success run-status exclusions, `executed:` dependency-edge separation, and `evaluate_set_retirement` disposition detail honesty), updated Section 3 Mermaid flowchart node `B` and `R-8` edge label, and unchanged `status: approved` and Section 2; plus pasted output of `aw specs check .aw/records/specs/approved/20260906-runnerretire-01-95mon-hep29-runner-orchestrator-retirement.spec.md` (`all specs conform`) and `aw show 95mon-hep29 --history` showing the new amendment note.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```diff
+    diff --git a/.aw/records/specs/approved/20260906-runnerretire-01-95mon-hep29-runner-orchestrator-retirement.spec.md b/.aw/records/specs/approved/20260906-runnerretire-01-95mon-hep29-runner-orchestrator-retirement.spec.md
+    index eba9df990..577382aaf 100644
+    --- a/.aw/records/specs/approved/20260906-runnerretire-01-95mon-hep29-runner-orchestrator-retirement.spec.md
+    +++ b/.aw/records/specs/approved/20260906-runnerretire-01-95mon-hep29-runner-orchestrator-retirement.spec.md
+    @@ -161,8 +161,8 @@ so the asymmetry is known in passing but unfixed.
+     flowchart TD
+         Start["Evaluate Set on disk"] --> A{"Child table fully authored? (R-3)"}
+         A -->|No| R1["Refuse: unauthored rows"]
+    -    A -->|Yes| B{"All children executed on disk? (R-1, R-2)"}
+    -    B -->|No: non-success terminal child| T1["Terminate set (R-8)"]
+    +    A -->|Yes| B{"All children terminal on disk (executed, superseded, or not-executed)? (R-1, R-2)"}
+    +    B -->|No: child in non-success terminal run state| T1["Terminate set (R-8)"]
+         B -->|No: children unfinished| D1["Defer: reconsiderable within run (R-7)"]
+         B -->|Yes| C{"Carries work no child covers? (R-12)"}
+         C -->|Yes| R2["Refuse unattended or prompt (R-12)"]
+    @@ -173,9 +173,25 @@ flowchart TD
+       every member of the Set as it exists in the plans tree, so a run that completes only the Set's LAST
+       outstanding child still retires the orchestrator. The queue remains the source of what to DISPATCH; it
+       is not the source of Set membership.
+    -- R-2 RETIREMENT IS GATED ON EVERY CHILD BEING `executed`. No other state qualifies. In particular
+    -  `substantially-complete` does NOT (it means finalize refused, see `49niq-guv71`), nor do `fail-gate` (legacy `blocked`, `failed-safely`),
+    -  `fail-depend` (legacy `dependency-blocked`), `fail-merge` (legacy `merge-needs-human`, `merge-refused`), `fail-verify` (legacy `partial`), `reviewed`, or `approved`.
+    +- R-2 RETIREMENT IS GATED ON EVERY CHILD HAVING REACHED A TERMINAL ON-DISK IPD STATUS. Amended
+    +  for terminal-child orchestrator retirement shipped by backlog `69sig-vom95` (commit `65e51ec0`,
+    +  2026-09-24). A child qualifies for Set retirement only when its on-disk Implementation Plan
+    +  Document (IPD) status is in the allowlist `ipd_schema.TERMINAL` (`executed`, `superseded`, or
+    +  `not-executed`), evaluated by `runner_shared.set_retirement_terminal_statuses()`. No non-terminal
+    +  on-disk IPD status from `ipd_schema.RECOGNIZED_STATUS` (`draft`, `to-review`, `reviewed`,
+    +  `approved`, `auto-approved`, `reusable`) and no non-success run status (`fail-gate` [legacy
+    +  `substantially-complete` (meaning finalize refused; see `49niq-guv71`), `blocked`,
+    +  `failed-safely`], `fail-depend` [legacy `dependency-blocked`], `fail-merge` [legacy
+    +  `merge-needs-human`, `merge-refused`, `integration-blocked`, `merge-conflict`], `fail-verify`
+    +  [legacy `partial`], `fail-begin`, `fail-lane`, `not-run` [legacy `not-attempted`], `interrupted`)
+    +  qualifies. Two invariants shipped by `65e51ec0` MUST hold: (a) an `executed:` dependency edge
+    +  keeps a separate success-only bar (`runner_shared.EXECUTION_SUCCESS_STATES` and
+    +  `runner_shared.SET_RETIREMENT_DONE_STATUS == "executed"`) and continues to refuse `superseded` and
+    +  `not-executed` prerequisites; and (b) `runner_shared.evaluate_set_retirement`'s
+    +  `RetirementDecision.detail` (logged in run `events.jsonl` and `evidence["eligibility"]["detail"]`)
+    +  names each child's actual disposition (`executed` versus deliberately retired `superseded` or
+    +  `not-executed`) rather than asserting every child executed, aligning with `R-4`'s honesty
+    +  principle.
+    ```
+    Front-matter `status: approved` and Section 2 (`## 2. Measured current state`) remained unchanged.
+    `aw specs check .aw/records/specs/approved/20260906-runnerretire-01-95mon-hep29-runner-orchestrator-retirement.spec.md`:
+    ```text
+    aw specs check: all specs conform. 1 specs checked.
+    ```
+    `aw show 95mon-hep29 --history` tail:
+    ```text
+      13  2026-12-07T18:51:42.111682+00:00  note        aw specs  AMENDED (plan 58yey-rez38, backlog 24jay-sis70): R-2 and Section 3 diagram updated for terminal-child orchestrator retirement (executed, superseded, not-executed) shipped by backlog 69sig-vom95 (commit 65e51ec0, 2026-09-24); evaluate_set_retirement disposition detail honesty and executed: dependency-edge separation preserved.
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff agent_workflows/engine.py` confirming all three retirement paragraphs in `engine.agents_pointer_prose` reflect terminal-child retirement (`executed`, `superseded`, or `not-executed`) and `executed:` dependency-edge separation with zero em or en dashes, plus pasted output of `python3 -c 'from agent_workflows import engine; stale = ("once every child of its Set is `executed`", "EVERY child being `executed` and on nothing else qualifying", "once every child is `executed`"); [print(l, "ok") for l in ("aw", "legacy") for p in (engine.agents_pointer_prose(l),) if all(s not in p for s in stale) and all(k in p for k in ("superseded", "not-executed", "`executed:`")) and "\u2014" not in p and "\u2013" not in p]'` printing `aw ok` and `legacy ok`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```diff
+    diff --git a/agent_workflows/engine.py b/agent_workflows/engine.py
+    index 33bc72fde..f802901a2 100755
+    --- a/agent_workflows/engine.py
+    +++ b/agent_workflows/engine.py
+    @@ -1662,17 +1662,22 @@ def agents_pointer_prose(
+             "a dependent never precedes its dependency; dependencies are RE-CHECKED AT DISPATCH, not only "
+             "at queue build, and an unmet edge marks that one item `dependency-blocked` and continues "
+             "instead of failing the run; an ORCHESTRATOR is not agent-executed, and once every child of "
+    -        "its Set is `executed` ON DISK the runner retires it to `executed` in that same run, on BOTH "
+    +        "its Set has reached a TERMINAL status ON DISK (`executed`, `superseded`, or `not-executed`) "
+    +        "the runner retires it to `executed` in that same run, on BOTH "
+             "hosts, spending no agent turn, so an Order-0 parent in the queue is correct and needs no "
+             "human step; and each execute item gets its own "
+             "ISOLATED WORKTREE by default (`isolate_worktree`, opt out with `--no-isolate-worktree`) whose "
+             "changes return through the merge-and-revalidate gate, which is why two plans naming the same "
+             "file is not a hazard even in PARALLEL, let alone serially.\n"
+             "WHAT RETIREMENT DELIBERATELY REFUSES, stated because the opposite claim was once made here "
+    -        "and was false. Retirement is gated on EVERY child being `executed` and on nothing else "
+    -        "qualifying, so the runner REFUSES to retire an orchestrator whose child table declares an "
+    -        "unauthored row, whose Set has no children, whose children this run cannot finish, or whose "
+    -        "own transition refuses; and it names WHICH of those it hit. A refusal leaves the plan in "
+    +        "and was false. Retirement is gated on EVERY child having reached a TERMINAL status "
+    +        "(`executed`, `superseded`, or `not-executed`) and on no non-terminal status qualifying "
+    +        "(a deliberately retired `superseded` or `not-executed` child ends its participation in the "
+    +        "Set and is named by its actual disposition, while an `executed:` dependency edge still "
+    +        "requires `executed`), so the runner REFUSES to retire an orchestrator whose child table "
+    +        "declares an unauthored row, whose Set has no children, whose children are not all terminal "
+    +        "(or fail to finish in this run), or whose own transition refuses; and it names WHICH of "
+    +        "those it hit. A refusal leaves the plan in "
+             "`pending/` and is not a failure of the run. Those refusals ARE worth reporting to a human, "
+             "because each needs a human act (author the missing child, run the remaining children, or "
+             "resolve whatever the transition refused on).\n"
+    @@ -1871,7 +1876,8 @@ def agents_pointer_prose(
+             "causes exactly the lost or partial work it exists to prevent. What must NOT be there is work "
+             "that exists ONLY on the parent and is covered by no child: producing a deliverable, "
+             "establishing a baseline before any child runs, reconciling records afterwards. The reason is "
+    -        "mechanical: the runner RETIRES an orchestrator once every child is `executed` and deliberately "
+    +        "mechanical: the runner RETIRES an orchestrator once every child has reached a terminal "
+    +        "status (`executed`, `superseded`, or `not-executed`) and deliberately "
+             "SKIPS the pre-transition E/V checkpoint, on the premise that the parent's items are performed "
+             "by nobody. Work parked on the parent is therefore marked complete having never been performed "
+             "OR verified. So if you are authoring a Set and find yourself writing a STEP on the Order-0 "
+    ```
+    Verification snippet output:
+    ```text
+    aw ok
+    legacy ok
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff AGENTS.md` confirming only the three retirement paragraphs inside `<!-- aw:block -->...<!-- /aw:block -->` changed (with zero em or en dashes and zero edits outside the markers), `git diff .aw/system/managed-sections.json` confirming only the `AGENTS.md#aw:pointer` hash updated, pasted output of `python3 -m tools.regen_agents_block --check` printing `Up to date: AGENTS.md managed block and section records.`, pasted output of `python3 -c "from pathlib import Path; from agent_workflows import engine; print(engine.agents_managed_block(target_layout='aw').strip() in Path('AGENTS.md').read_text(encoding='utf-8'))"` printing `True`, and pasted `git diff CHANGELOG.md` showing the new `- Fixed:` bullet under `## 2.0.0 (pending)` with zero em or en dashes.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    `AGENTS.md` diff summary (`git diff --stat AGENTS.md` -> `AGENTS.md | 6 +++---`, only lines 47, 48, and 102 inside `<!-- aw:block -->...<!-- /aw:block -->` updated: `"once every child of its Set has reached a TERMINAL status ON DISK (`executed`, `superseded`, or `not-executed`)"`, `"Retirement is gated on EVERY child having reached a TERMINAL status (`executed`, `superseded`, or `not-executed`) ... while an `executed:` dependency edge still requires `executed`"`, and `"the runner RETIRES an orchestrator once every child has reached a terminal status (`executed`, `superseded`, or `not-executed`)"`; dash check `AGENTS.md: em=0 en=0`).
+    ```diff
+    diff --git a/.aw/system/managed-sections.json b/.aw/system/managed-sections.json
+    index d7f9e10b8..5a8230782 100644
+    --- a/.aw/system/managed-sections.json
+    +++ b/.aw/system/managed-sections.json
+    @@ -1210,7 +1210,7 @@
+           "host": "",
+           "kind": "section",
+           "logical_id": "pointer",
+    -      "sha256": "d3495fc270ddb4feb929c290de8733a0a060f95624e770f42510fb9de09957df"
+    +      "sha256": "b7fc08eb4336e7a1f208a662028d06167101096fe35452931925ad80505df08b"
+         },
+         "AGENTS.md#aw:reporting": {
+           "host": "",
+    ```
+    `python3 -m tools.regen_agents_block --check` and managed-block membership check:
+    ```text
+    Up to date: AGENTS.md managed block and section records.
+    True
+    ```
+    ```diff
+    diff --git a/CHANGELOG.md b/CHANGELOG.md
+    index fb3be4291..1f7fc367b 100644
+    --- a/CHANGELOG.md
+    +++ b/CHANGELOG.md
+    @@ -24,6 +24,7 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+
+     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+    +- Fixed: the managed `AGENTS.md` pointer (`agent_workflows/engine.py::agents_pointer_prose`) and specification `95mon-hep29` `R-2` now document terminal-child orchestrator retirement (`executed`, `superseded`, or `not-executed`, shipped in `69sig-vom95`) instead of claiming only `executed` qualifies, while preserving that an `executed:` dependency edge still requires `executed`.
+     - Added: unified `aw.question/v2` structured open-question schema (`agent_workflows/question_schema.py`) shared across artifact open questions and autonomous runner worker/inbox prompts (retaining read compatibility for existing `aw.question/v1` run directories), append-only `oq_open`, `oq_revise`, `oq_resolve`, and `oq_defer` events in `.aw/records/meta/<artifact-id>.jsonl` with terminal artifact immutability refusal in both the writer and `check.meta-log-append` (spec `95cah-bic45`).
+    ```
+    Dash check: `CHANGELOG.md: em=0 en=0`.
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the pass summary of `python3 -m pytest tests/test_orchestrator_retirement.py tests/test_authoring_coverage_guidance.py tests/test_engine_restored_behavior.py tests/test_agents_section_records.py` (0 failures, 0 unlisted slow tests) and `python3 -m pytest tests/test_agents_block_target_neutral.py -m ""` (0 failures), proving the new behavioral tests in `tests/test_orchestrator_retirement.py` pass for both layouts, repository `AGENTS.md` sync (including live section-hash verification in `test_agents_section_records.py`), and fresh `aw install` output while keeping the managed block target-neutral.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    `python3 -m pytest tests/test_orchestrator_retirement.py tests/test_authoring_coverage_guidance.py tests/test_engine_restored_behavior.py tests/test_agents_section_records.py`:
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    87 passed in 7.26s
+    ```
+    `python3 -m pytest tests/test_agents_block_target_neutral.py -m ""`:
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    5 passed in 4.73s
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste actual outputs of `python3 -m mypy agent_workflows/engine.py` (0 issues), `aw specs check .aw/records/specs/approved/20260906-runnerretire-01-95mon-hep29-runner-orchestrator-retirement.spec.md` (`all specs conform`), bare `python3 -m pytest` (pass summary), `aw check all --agent` (`"error": 0` and zero findings on `58yey-rez38`, `95mon-hep29`, `agent_workflows/engine.py`, or `AGENTS.md`), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short`, and the `aw commit 58yey-rez38` commit hash.
   - Observed evidence:
-  - Result: pending
+    `python3 -m mypy agent_workflows/engine.py`:
+    ```text
+    Success: no issues found in 1 source file
+    ```
+    `aw specs check .aw/records/specs/approved/20260906-runnerretire-01-95mon-hep29-runner-orchestrator-retirement.spec.md`:
+    ```text
+    aw specs check: all specs conform. 1 specs checked.
+    ```
+    Bare `python3 -m pytest` (all 3919 tests passed, 0 failures, 0 unlisted slow tests; core tier wall-time budget 77.78s > 30.00s at 1-min host load 5.37 on 12 CPUs) and `aw suite` (exit 0, bounded 6 workers):
+    ```text
+    # bare python3 -m pytest
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3919 passed, 1 skipped, 11 warnings in 77.78s (0:01:17)
+
+    # aw suite (exit 0)
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3919 passed, 1 skipped, 11 warnings in 59.45s
+    ```
+    `aw check all --agent`:
+    ```json
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"findings","exit":1,"verified":true,"complete":true,"target":"all","findings":48,"findings_by_severity":{"error":0,"warning":1,"info":47}}
+    ```
+    Zero findings on `58yey-rez38`, `95mon-hep29`, `agent_workflows/engine.py`, or `AGENTS.md` (pre-existing 1 warning and 47 info findings are on unrelated files).
+    `aw sanitize --agent`:
+    ```json
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11485,"findings":0,"evidence":["leak-scan"],"next":null}
+    ```
+    `aw commit 58yey-rez38`:
+    ```text
+    aw commit: committed 7 path(s): bdc76fa25103efa1c305ca18e47284b58501289a
+    ```
+    `git status --short`: clean (empty output after committing the 7 work files).
+  - Result: pass
 
 ## Approval and execution gate
 
