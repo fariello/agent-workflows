@@ -541,7 +541,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
      M agent_workflows/runner_shared.py
      M tests/test_agy_runipd_audit.py
     ```
-    Commit hash recorded after `aw commit 27sum-pek43`: pending commit.
+    `aw commit 27sum-pek43`: `aw commit: committed 6 path(s): dd008803d5a63600e737b034ce136ae335b4755e`.
   - Result: pass
 
 ## Approval and execution gate
