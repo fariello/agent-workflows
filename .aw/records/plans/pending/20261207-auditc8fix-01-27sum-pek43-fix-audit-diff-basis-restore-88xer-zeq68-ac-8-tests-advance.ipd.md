@@ -1,6 +1,6 @@
 ---
 id: 27sum-pek43
-status: reviewed
+status: auto-approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/27sum-pek43.jsonl; use `aw show 27sum-pek43`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix audit diff_basis, restore 88xer-zeq68 AC-8 tests, advance spec
