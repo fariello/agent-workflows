@@ -69,14 +69,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ## Deferred / out of scope (with reason)
 
 - Broad conversion of remaining git-subprocess and Python CLI subprocess test files outside the top offenders named in Orders 02 and 03 (`49sem-geh94` and `23qaj-keg13`): Remediation Risk Medium-High (Complexity / Scope) for a single Set; once `tests/support.py` exposes `run_cli_inproc` and `clone_template_git_repo` (Order 02), Order 04 (`80jiy-yox90` `E-04`) evaluates post-Set thorough wall time and files a tracked Wave 2 backlog item via `aw backlog new` if `make test-all` remains above 120s.
-  - Carrier: 80jiy-yox90
+  - Carrier: 82tac-foz42
 - Changing the `conftest.py::pytest_xdist_auto_num_workers` worker cap (`max(4, cpus // 2)` when `cpus > 4`, `max(1, cpus)` when `cpus <= 4`): Remediation Risk Medium-High (Reliability on shared multi-agent hosts); speeding up individual tests fixes CPU and wall time simultaneously without overloading concurrent runners.
   - Carrier-Declined: intentionally declined to protect shared multi-agent hosts from CPU contention; speeding up individual tests reduces CPU and wall time without raising worker concurrency
 
 ## Scope check
 
 - Over-scope: none. Every finding maps directly to the `/assess testing` audit findings and measured baseline timings recorded in the four tracked child plans (`37vah-sat71`, `49sem-geh94`, `23qaj-keg13`, and `80jiy-yox90`; raw profiler output was captured in the untracked local run directory `.aw/workflow-artifacts/assess-testing/20261206-130400/`, which is gitignored under `.aw/workflow-artifacts/`).
-- Under-scope: none for this first efficiency wave; secondary test-file sweeps are explicitly deferred above and carried by `80jiy-yox90`.
+- Under-scope: none for this first efficiency wave; secondary test-file sweeps are explicitly deferred above and carried by `82tac-foz42` (filed by `80jiy-yox90` `E-04`).
 
 ## Required tests / validation
 
