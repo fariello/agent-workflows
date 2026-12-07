@@ -14,9 +14,9 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 - **Baseline commit**: `09e027e23`
 - **Status**: `in-progress`
 - **Scope filter**: all actionable unclaimed backlog items and pending IPDs
-- **Last processed unit**: full-backlog relevance triage sweep (57 items: 43 already done, 3 obsolete, 5 duplicates, 6 human-blocked); `95buq-cuk76` graduated to `76hej-wix53` (currently in `aw review`)
+- **Last processed unit**: `95buq-cuk76` / `76hej-wix53` (`comploader`) completed end-to-end; `26yij-fig15` launched in `aw plan`
 - **Active peers observed**: no live peer runs in `aw runs --active`; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
-- **Unpushed commits on `main`**: `6` (before integrating this batch)
+- **Unpushed commits on `main`**: `13` (before integrating this log update)
 
 ## 2. Queue Progress Snapshots
 
@@ -24,7 +24,8 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 2026-12-07T04:25Z | `09e027e23` | 153 | 5 | 0 | 18 | 2 | 2027 | 0 | 1 (`attention.lane-stranded`: `84tic-jej38`) |
 | 2026-12-07T12:33Z | `562f2da96` | 152 | 0 | 0 | 18 | 0 | 2029 | 0 | 0 |
-| 2026-12-07T13:01Z | `c82398ef5`+triage | 92 | 1 | 6 | 18 | 1 (`76hej-wix53`) | 2029 | 0 | 0 |
+| 2026-12-07T13:01Z | `c3711262c` | 92 | 1 | 6 | 18 | 1 (`76hej-wix53`) | 2029 | 0 | 0 |
+| 2026-12-07T13:34Z | `4b7f607b8` | 92 | 0 | 6 | 18 | 0 | 2030 | 0 | 0 |
 
 ## 3. Unit Ledger Table
 
@@ -38,7 +39,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-07T12:33Z | `61waw-nic80` | backlog | `graduated` | Already implemented or fixed | Closed via `aw backlog set done --evidence` citing executed `69yiy-coz81` (Set `cleantgt`, which superseded `34mag-kig60`). | `done` | No (see Audit) | `800b1a686` | `From-Backlog` was not carried onto replacement Set `cleantgt`; release gate satisfied via executed evidence. |
 | 2026-12-07T12:38Z | `29zed-job59` | backlog | `open` | Already implemented or fixed | Closed via `aw backlog set done --evidence` citing done duplicate `92xax-kuh97` (fixed in `91418d1f9`). | `done` | N/A (duplicate) | `0238544c8` | `engine.prompt_and_run_commit` already drops unchanged paths via `git status --porcelain`. |
 | 2026-12-07T12:38Z | `29piv-paw32` | backlog | `open` | Already implemented or fixed | Closed via `aw backlog set done --evidence` citing executed `28fod-toq58` (`cliverbs-03`) and Set `gradcover` (`27zuw-hot45`). | `done` | N/A | `0238544c8` | Verified `aw plan 10naf-vim64 --prepare-only` exits 0 and queues spec planning. |
-| 2026-12-07T12:53Z | `95buq-cuk76` / `comploader` | backlog | `open` | Relevant and actionable | Graduated via `aw plan 95buq-cuk76`; generated conforming plan `76hej-wix53` (`to-review`, `from_backlog=95buq-cuk76`, `blocks_release=next`); launched `aw review 76hej-wix53`. | `graduated` (in review) | Pending execution | `c82398ef5`, `run-20261207T123924Z-1311168` | Scoped to remaining Zsh/Fish loader checks, `--enable-loader`, and `aw doctor` after `26cij-zaw10` Bash fix. |
+| 2026-12-07T13:33Z | `95buq-cuk76` / `76hej-wix53` (`comploader`) | backlog + plan | `open` | Relevant and actionable | Graduated via `aw plan 95buq-cuk76` -> `76hej-wix53`, reviewed (`APPROVE WITH REVISIONS APPLIED`), executed & verified via `aw exec 76hej-wix53 --full-auto`. | `done` / `executed` | Yes | `c82398ef5`, `4b7f607b8`; runs `run-20261207T123924Z-1311168`, `run-20261207T125429Z-1331627`, `run-20261207T130710Z-1349484` | Auto-closed `95buq-cuk76` in lane on execution of `76hej-wix53`; 0 metadata drift. |
 | 2026-12-07T13:00Z | `41den-soc33` | backlog | `open` | Already implemented or fixed | Closed via `aw backlog set done --evidence` citing executed `79xuv-toz41` (`runneroq`). | `done` | N/A | triage-57 batch | Delivered by Set `runneroq` (`95cah-bic45` implemented in `6ad3f6804`). |
 | 2026-12-07T13:00Z | `78yeh-zik57`, `30neq-siv52`, `82pax-yac85` | backlog (3) | `open` | Already implemented or fixed | Closed all three with `--blocks-release -` citing `2559b7b3f` (`ee74541e2`) and `aw check meta` 0 drift. | `done` | N/A (inline fix) | triage-57 batch | Duplicate review-rounds drift items on `12cub-gaj65`, `25gob-ceh80`, `57wuc-fon53`. |
 | 2026-12-07T13:00Z | `89kok-kab95`, `21foz-fin60`, `29mun-noz50`, `48poc-cez63`, `15nob-bop20`, `14hex-suf59`, `44xuq-pok41`, `64baj-duw26`, `98xuf-cit85`, `83huk-kem86`, `59way-deg97`, `80gir-sic90`, `92dec-tav87`, `10toz-bax64`, `38wif-fiv72` | backlog (15) | `open` | Already implemented or fixed | Closed all 15 citing executed cutover `45mih-hop53` (`5079765c0`, `4027fe13c`, `972cff4cf`, `8fa20ac0a`, `6d7062c29`). | `done` | N/A (cutover) | triage-57 batch | Verified fixed on `main` and passing in `80jiy-yox90` thorough suite / targeted runs. |
