@@ -1,6 +1,6 @@
 ---
 id: 47vik-tuy16
-status: reviewed
+status: auto-approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/47vik-tuy16.jsonl; use `aw show 47vik-tuy16`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Back-fill outcome and consumed-by on research triage and propose uncited dead ends
