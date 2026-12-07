@@ -17,15 +17,15 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Legacy specs read-path parity and `aw specs check` ID resolution
 
-- [ ] E-01 Add legacy `.agents/docs/specs` read-path parity for `record_type == "specs"` in `agent_workflows/selectors.py::_compute_record_dirs`.
+- [x] E-01 Add legacy `.agents/docs/specs` read-path parity for `record_type == "specs"` in `agent_workflows/selectors.py::_compute_record_dirs`.
   1. In `agent_workflows/selectors.py::_compute_record_dirs`, right next to the existing `if record_type == "research":` branch that calls `_add(repo_root / ".agents" / "docs" / "research")`, add an `elif record_type == "specs":` branch that calls `_add(repo_root / ".agents" / "docs" / "specs")`.
   2. Cite `agent_workflows/layout.py::LEGACY_RECORD_SUBPATH_OVERRIDES["specs"]` (`"docs/specs"`) and `agent_workflows/specs.py::_spec_files` in a concise comment explaining why un-migrated legacy repositories without a retention manifest must expose `.agents/docs/specs` to selector resolution.
   3. Preserve fail-closed empty-tree behavior: `_add` checks `os.path.isdir(...)`, so a repository that has neither `.aw/records/specs`, `.agents/specs`, nor `.agents/docs/specs` continues to return `[]` from `selectors.record_dirs(repo_root, "specs")`.
   - Depends on: none
   - Expected outcome: `selectors.resolve(repo_root, "specs", id6, allow=frozenset({selectors.MATCH_ID6}))` finds specs in `.aw/records/specs/` (including status subdirectories), companion `project_records_dir(repo_root) / "specs"`, and legacy `.agents/docs/specs/`, while repositories without any specs directory still return `[]` from `selectors.record_dirs(repo_root, "specs")`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Resolve artifact ID selectors in `agent_workflows/specs.py::run_check` with fail-closed exit-2 refusals for unmatched, colliding, or nonsurveyable ID lookups.
+- [x] E-02 Resolve artifact ID selectors in `agent_workflows/specs.py::run_check` with fail-closed exit-2 refusals for unmatched, colliding, or nonsurveyable ID lookups.
   1. Extract a small helper in `agent_workflows/specs.py` (for example `_emit_check_cannot_run(args, summary, *, human_message=None, diagnostics=None, next_actions=None)`) so every `EXIT_CANNOT_RUN` (exit 2) refusal in `run_check` emits consistent human stderr output and machine-readable `--agent`/`--json` `CommandResult(command="specs check", status="cannot-run", exit_code=EXIT_CANNOT_RUN, summary=summary, diagnostics=list(diagnostics or ()), next_actions=list(next_actions or ()), verified=False, complete=False)` records via `get_renderer(ctx).emit(res, ctx)` (matching `renderers.py::emit_usage_refusal` so neither `--agent` nor `--json` reports `verified=True`/`complete=True` on a refusal).
   2. In the `target is None` (no positional argument) branch, preserve existing behavior by evaluating `nonsurveyable_root_refusal("specs check", repo_root, explicit_dir=bool(getattr(args, "dir", None)))`, routing `not refusal.may_proceed` through `_emit_check_cannot_run` (with `diagnostics=None`, preserving existing human stderr and `--agent` record shape while setting `verified=False, complete=False` in `--json`), and otherwise checking `_spec_files(repo_root)`.
   3. When `target = getattr(args, "path", None)` is truthy, resolve `target` in strict precedence order via a dedicated helper (for example `_resolve_check_target`):
@@ -39,22 +39,22 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      c. **Non-existent non-ID path fallback**: when neither an existing file nor a valid artifact ID matched (for example `missing.spec.md` or `/tmp/does-not-exist.md`), keep `paths = [Path(target)]` so missing explicit file paths keep reporting `attention.unreadable: cannot read/decode spec` at exit 1.
   - Depends on: E-01
   - Expected outcome: `aw specs check <id6>` (and `aw spec check <id6>`) resolves valid spec IDs across canonical `id10`, compact/uppercase `id10`, and legacy 6-character `id6` forms; reports real contract violations at exit 1 for non-conforming specs; refuses unmatched, foreign-type, colliding, or nonsurveyable ID lookups at exit 2 (`cannot-run`, `verified=false`, `complete=false`, with typed diagnostics for unmatched and colliding IDs) in human, `--agent`, and `--json` modes; and preserves direct-path and single-file carve-out behavior.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Command-line interface (CLI) help, specs README, and changelog synchronization
 
-- [ ] E-03 Update CLI help strings in `agent_workflows/cli.py`, the command bullet in `.aw/records/specs/README.md`, and `CHANGELOG.md` using plain prose with zero em or en dashes.
+- [x] E-03 Update CLI help strings in `agent_workflows/cli.py`, the command bullet in `.aw/records/specs/README.md`, and `CHANGELOG.md` using plain prose with zero em or en dashes.
   1. In `agent_workflows/cli.py`, keep the positional argument destination `"path"` on `p_specs_check` unchanged (preserving compatibility with Python callers passing `argparse.Namespace(path=...)`), and update its help text from `"A spec file (omit to check all)."` to `"Spec file path or id6 selector (omit to check all)."`.
   2. In `agent_workflows/cli.py`, update the `p_specs` epilog line `"  aw specs check               # validate all specs against contract\n"` (for example to `"  aw specs check [path|id6]    # validate one spec or all specs against contract\n"`) and update the `"specs check"` and `"spec check"` descriptions in `COMMAND_HELP` so they state that `aw specs check` accepts an optional file path or `id6` selector (or omits the target to check all specs).
   3. In `.aw/records/specs/README.md`, update `- \`aw specs check [path]\`: validate spec rules fail-closed.` to `- \`aw specs check [path|id6]\`: validate one spec by file path or id6 selector, or validate all specs fail-closed.`.
   4. In `CHANGELOG.md`, add one `- Fixed:` bullet under `## 2.0.0 (pending)` (plain language, zero em or en dashes) stating that `aw specs check` and `aw spec check` now resolve spec `id6` and canonical `id10` selectors instead of falsely reporting `attention.unreadable`, and refuse unmatched or colliding IDs at exit 2.
   - Depends on: E-02
   - Expected outcome: `aw specs check --help`, `aw specs --help`, `.aw/records/specs/README.md`, and `CHANGELOG.md` accurately document path and `id6` selector support with zero em or en dashes and unchanged `args.path` destination.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral tests and validation
 
-- [ ] E-04 Add behavioral tests in `tests/test_specs_verbs.py` covering `aw specs check` ID resolution, failure modes, legacy layout parity, and direct-path preservation.
+- [x] E-04 Add behavioral tests in `tests/test_specs_verbs.py` covering `aw specs check` ID resolution, failure modes, legacy layout parity, and direct-path preservation.
   1. Add a behavioral test class (for example `CheckSelectorResolutionTests`) in `tests/test_specs_verbs.py` that executes `specs.run_check` and `cli.main` against real temporary repositories built with `RecordBuilder` (testing observable outputs, exit codes, and parsed JSON/JSONL records only; never inspecting source code or Abstract Syntax Trees).
   2. Cover all seven behavioral cases:
      a. Valid spec resolved by canonical `id10` (for example `62zek-fof27`), compact/uppercase `id10` (`62ZEKFOF27`), and legacy 6-character `id6` (`sp1020`) exits 0 across human (`all specs conform. 1 specs checked.`), `--agent` (`outcome == "clean"`, `checked == 1`, `findings == 0`), and `--json` (`status == "clean"`, `data["checked"] == 1`, `data["violations"] == 0`) modes, including via the `aw spec check <id6>` alias and when invoked from a subdirectory inside the repository.
@@ -66,9 +66,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      g. Direct path precedence and fallback: an existing file with invalid UTF-8 bytes and a non-existent explicit file path (`missing.spec.md`) still exit 1 with `attention.unreadable`, and an existing file in the current working directory whose name matches a 6-character ID takes precedence over an `id6` lookup.
   - Depends on: E-03
   - Expected outcome: All new and existing tests in `tests/test_specs_verbs.py` pass quickly (well under the 2-second slow-test threshold) across human, `--agent`, and `--json` surfaces.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run static type checking, live CLI verification against the five specs named in backlog `46jag-zon90`, targeted and full test suites, repository checks, and leak scanning, then commit path-scoped via `aw commit 53vav-rir76 -- <changed paths>`.
+- [x] E-05 Run static type checking, live CLI verification against the five specs named in backlog `46jag-zon90`, targeted and full test suites, repository checks, and leak scanning, then commit path-scoped via `aw commit 53vav-rir76 -- <changed paths>`.
   1. Run `python3 -m mypy agent_workflows/selectors.py agent_workflows/specs.py agent_workflows/cli.py`.
   2. Run live CLI verification on current repository specs named in backlog `46jag-zon90`: `aw specs check 62zek-fof27`, `aw specs check 50wuq-buw14`, `aw specs check 52zoy-zeg35`, `aw specs check 76hik-sih74`, `aw specs check 72wad-nit19`, `aw specs check 62zek-fof27 --agent`, `aw spec check 62zek-fof27`, `aw specs check 46jag-zon90`, and `aw specs check 46jag-zon90 --agent` (confirming exit 2 refusal on a backlog ID in both human and `--agent` modes).
   3. Run targeted tests: `python3 -m pytest tests/test_specs_verbs.py tests/test_specs_recursive_read.py tests/test_validator_nonsurveyable_dir.py tests/test_selector_type_containment.py tests/test_agent_checked_count.py tests/test_core_smoke.py`.
@@ -76,7 +76,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Commit all six modified files through `aw commit 53vav-rir76 -- agent_workflows/selectors.py agent_workflows/specs.py agent_workflows/cli.py .aw/records/specs/README.md tests/test_specs_verbs.py CHANGELOG.md`.
   - Depends on: E-04
   - Expected outcome: Static type checks, live CLI checks on all five backlog specs, targeted and full pytest suites, `aw check all --agent`, and `aw sanitize --agent` pass cleanly, and one path-scoped commit lands inside the isolated worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -157,26 +157,197 @@ None open.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/selectors.py` showing the `elif record_type == "specs":` branch in `_compute_record_dirs` adding `.agents/docs/specs`, plus pasted output of a `python3 -c` verification in a temporary directory confirming `selectors.record_dirs(legacy_repo, "specs")` returns `.agents/docs/specs`, `selectors.resolve(legacy_repo, "specs", "ab12cd", allow=frozenset({selectors.MATCH_ID6}))` returns the legacy spec file, and `selectors.record_dirs(empty_repo, "specs")` returns `[]` (code path: `agent_workflows/selectors.py::_compute_record_dirs` from `E-01`).
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    `git diff agent_workflows/selectors.py`:
+    ```diff
+    diff --git a/agent_workflows/selectors.py b/agent_workflows/selectors.py
+    index a4da8f6f5..15b1fb7d0 100644
+    --- a/agent_workflows/selectors.py
+    +++ b/agent_workflows/selectors.py
+    @@ -395,6 +395,12 @@ def _compute_record_dirs(repo_root_str: str, record_type: str) -> tuple[Path, ..
+             # Research-specific legacy nesting: record_producers._LEGACY_RECORD_CLASS_SUBPATHS["research"] == "docs/research"
+             # is the authority for the subpath and research_contract.resolve_research_root is the authority that research reads it.
+             _add(repo_root / ".agents" / "docs" / "research")
+    +    elif record_type == "specs":
+    +        # Specs-specific legacy nesting: agent_workflows/layout.py::LEGACY_RECORD_SUBPATH_OVERRIDES["specs"]
+    +        # ("docs/specs") is the subpath authority, and agent_workflows/specs.py::_spec_files reads
+    +        # .agents/docs/specs so un-migrated legacy repositories without a retention manifest expose
+    +        # specs to selector resolution.
+    +        _add(repo_root / ".agents" / "docs" / "specs")
+         return tuple(out)
+    ```
+    `python3 -c` temporary-directory verification:
+    ```text
+    legacy dirs: ['.agents/docs/specs']
+    legacy resolve: id6 ['.agents/docs/specs/20260808-legacy-01-ab12cd-sample.spec.md']
+    empty dirs: []
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff agent_workflows/specs.py` confirming `_resolve_check_target` precedence (`existing file path -> MATCH_ID6 -> missing path fallback`), `_emit_check_cannot_run` setting `verified=False, complete=False`, and exit-2 `cannot-run` handling with typed diagnostics (`specs.id-not-found`, `specs.id-collision` using `drift_location`) and nonsurveyable-root refusal; plus pasted actual outputs and exit codes of `aw specs check 62zek-fof27` (`exit 0`, `all specs conform. 1 specs checked.`), `aw specs check 62zek-fof27 --agent` (`exit 0`, `"outcome":"clean"`, `"checked":1`, `"findings":0`), `aw spec check 62zek-fof27` (`exit 0`), `aw specs check 46jag-zon90` (`exit 2`, `no spec matched id6 '46jag-zon90'`, no `attention.unreadable`), and `aw specs check 46jag-zon90 --agent` (`exit 2`, `"outcome":"cannot-run"`, `"verified":false`, `"complete":false`, `"rule":"specs.id-not-found"`) (code path: `agent_workflows/specs.py::run_check` from `E-02`).
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    `git diff agent_workflows/specs.py` (commit `974906d9e0c6b85bdfc4145a54196d9ec944851f`): added `_emit_check_cannot_run` (sets `status="cannot-run"`, `exit_code=EXIT_CANNOT_RUN`, `verified=False`, `complete=False`), `_refuse_if_nonsurveyable`, and `_resolve_check_target` enforcing strict precedence (`Path(target).is_file()` / `selectors.resolve_path_selector` -> `core.normalize_artifact_id_lookup` + `_refuse_if_nonsurveyable` + `selectors.resolve(..., allow=frozenset({selectors.MATCH_ID6}))` with `specs.id-not-found` and `specs.id-collision` diagnostics using `drift_location` -> `[Path(target)]` fallback).
+    ```diff
+    @@ -971,18 +971,175 @@ def _check_spec_v2_open_questions(
+    +def _emit_check_cannot_run(
+    +    args: Any,
+    +    summary: str,
+    +    *,
+    +    human_message: Optional[str] = None,
+    +    diagnostics: Optional[Sequence[Any]] = None,
+    +    next_actions: Optional[Sequence[Any]] = None,
+    +) -> int:
+    ...
+    +        res = CommandResult(
+    +            command="specs check",
+    +            status="cannot-run",
+    +            exit_code=EXIT_CANNOT_RUN,
+    +            summary=summary,
+    +            diagnostics=list(diagnostics or ()),
+    +            next_actions=list(next_actions or ()),
+    +            verified=False,
+    +            complete=False,
+    +        )
+    ...
+    +def _resolve_check_target(
+    +    args: Any, repo_root: Path, target: str
+    +) -> tuple[Optional[List[Path]], Optional[int]]:
+    ...
+    +    if target:
+    +        resolved_paths, refusal_rc = _resolve_check_target(args, repo_root, str(target))
+    +        if refusal_rc is not None:
+    +            return refusal_rc
+    +        paths = resolved_paths or []
+    +    else:
+    +        refusal_rc = _refuse_if_nonsurveyable(args, repo_root)
+    +        if refusal_rc is not None:
+    +            return refusal_rc
+    +        paths = _spec_files(repo_root)
+    ```
+    Live CLI outputs:
+    ```text
+    $ aw specs check 62zek-fof27
+    aw specs check: all specs conform. 1 specs checked.
+    exit=0
+    $ aw specs check 62zek-fof27 --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"specs check","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":1,"findings":0,"evidence":["specs"],"next":null}
+    exit=0
+    $ aw spec check 62zek-fof27
+    aw specs check: all specs conform. 1 specs checked.
+    exit=0
+    $ aw specs check 46jag-zon90
+    aw specs check: no spec matched id6 '46jag-zon90'.
+    exit=2
+    $ aw specs check 46jag-zon90 --agent
+    {"schema":"aw.agent/v1","kind":"error","cmd":"specs check","outcome":"cannot-run","exit":2,"verified":false,"complete":false,"findings":1,"findings_by_severity":{"error":1,"warning":0,"info":0},"diagnostics":[{"location":"46jag-zon90","rule":"specs.id-not-found"}],"next":null}
+    exit=2
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff agent_workflows/cli.py .aw/records/specs/README.md CHANGELOG.md` confirming the updated help strings (with positional dest `path` preserved), README bullet, and `- Fixed:` changelog bullet all contain zero em or en dashes, plus pasted output of `aw specs check --help` showing path or `id6` selector wording.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    `git diff agent_workflows/cli.py .aw/records/specs/README.md CHANGELOG.md`:
+    ```diff
+    diff --git a/.aw/records/specs/README.md b/.aw/records/specs/README.md
+    --- a/.aw/records/specs/README.md
+    +++ b/.aw/records/specs/README.md
+    @@ -99,7 +99,7 @@
+    -- `aw specs check [path]`: validate spec rules fail-closed.
+    +- `aw specs check [path|id6]`: validate one spec by file path or id6 selector, or validate all specs fail-closed.
+    diff --git a/CHANGELOG.md b/CHANGELOG.md
+    --- a/CHANGELOG.md
+    +++ b/CHANGELOG.md
+    @@ -24,6 +24,7 @@
+    +- Fixed: `aw specs check` and `aw spec check` now resolve specification `id6` and canonical `id10` selectors (including compact, uppercase, and legacy `.agents/docs/specs/` layouts) instead of falsely reporting `attention.unreadable`, and refuse unmatched or colliding specification IDs fail-closed at exit 2.
+    diff --git a/agent_workflows/cli.py b/agent_workflows/cli.py
+    --- a/agent_workflows/cli.py
+    +++ b/agent_workflows/cli.py
+    @@ -793,8 +793,9 @@ _DESCRIPTIONS = {
+         "specs check": (
+    -        "Validate one spec (or all specs) against the spec contract (status enum, required "
+    -        "sections, gate typing) and fail closed on a violation. CI-friendly."
+    +        "Validate one spec (by file path or id6 selector) or all specs (when omitted) "
+    +        "against the spec contract (status enum, required sections, gate typing) and fail "
+    +        "closed on a violation. CI-friendly."
+         ),
+    @@ -816,8 +817,9 @@ _DESCRIPTIONS = {
+         "spec check": (
+    -        "Validate one spec (or all specs) against the spec contract (status enum, required "
+    -        "sections, gate typing) and fail closed on a violation. CI-friendly."
+    +        "Validate one spec (by file path or id6 selector) or all specs (when omitted) "
+    +        "against the spec contract (status enum, required sections, gate typing) and fail "
+    +        "closed on a violation. CI-friendly."
+         ),
+    @@ -9524,7 +9526,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
+    -            "  aw specs check               # validate all specs against contract\n"
+    +            "  aw specs check [path|id6]    # validate one spec or all specs against contract\n"
+    @@ -9753,7 +9755,10 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
+         p_specs_check.add_argument(
+    -        "path", nargs="?", default=None, help="A spec file (omit to check all)."
+    +        "path",
+    +        nargs="?",
+    +        default=None,
+    +        help="Spec file path or id6 selector (omit to check all).",
+         )
+    ```
+    Zero em/en-dash check: `agent_workflows/cli.py: 0 em/en-dash lines`, `.aw/records/specs/README.md: 0 em/en-dash lines`, `CHANGELOG.md: 0 em/en-dash lines`.
+    `aw specs check --help`:
+    ```text
+    usage: agent-workflows specs check [-h] [--no-color | --color]
+                                       [--no-interactive | --interactive]
+                                       [--no-bell | --bell]
+                                       [--title-style {short,medium,long,none}]
+                                       [--agent] [--json] [--fields FIELDS]
+                                       [--verbose] [--dir DIR]
+                                       [path]
+
+    Validate one spec (by file path or id6 selector) or all specs (when omitted)
+    against the spec contract (status enum, required sections, gate typing) and
+    fail closed on a violation. CI-friendly.
+
+    positional arguments:
+      path                  Spec file path or id6 selector (omit to check all).
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the pass summary of `python3 -m pytest tests/test_specs_verbs.py tests/test_specs_recursive_read.py tests/test_validator_nonsurveyable_dir.py tests/test_selector_type_containment.py tests/test_agent_checked_count.py tests/test_core_smoke.py` (0 failures, 0 unlisted slow tests), proving all new behavioral tests in `tests/test_specs_verbs.py` pass alongside the recursive-read, nonsurveyable-root carve-out, selector containment, checked-count, and smoke test suites.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    ```text
+    ........................................................................ [ 93%]
+    .....                                                                    [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    77 passed in 6.79s
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste actual outputs of `python3 -m mypy agent_workflows/selectors.py agent_workflows/specs.py agent_workflows/cli.py` (0 issues), `aw specs check` on all five specs named in backlog `46jag-zon90` (`62zek-fof27`, `50wuq-buw14`, `52zoy-zeg35`, `76hik-sih74`, `72wad-nit19`, each exit 0 and `1 specs checked`), bare `python3 -m pytest` (pass summary), `aw check all --agent` (`"error": 0` and zero findings on `53vav-rir76` or modified files), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short`, and the `aw commit 53vav-rir76` commit hash.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m mypy agent_workflows/selectors.py agent_workflows/specs.py agent_workflows/cli.py`:
+       `Success: no issues found in 3 source files` (exit 0)
+    2. Live CLI checks on all five backlog `46jag-zon90` specs:
+       ```text
+       $ aw specs check 62zek-fof27 -> aw specs check: all specs conform. 1 specs checked. (exit=0)
+       $ aw specs check 50wuq-buw14 -> aw specs check: all specs conform. 1 specs checked. (exit=0)
+       $ aw specs check 52zoy-zeg35 -> aw specs check: all specs conform. 1 specs checked. (exit=0)
+       $ aw specs check 76hik-sih74 -> aw specs check: all specs conform. 1 specs checked. (exit=0)
+       $ aw specs check 72wad-nit19 -> aw specs check: all specs conform. 1 specs checked. (exit=0)
+       ```
+    3. Full test suite (`aw suite`, running bare `pytest` core tier):
+       ```text
+       ============================== SLOW TESTS REPORT ===============================
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       3919 passed, 1 skipped, 11 warnings in 78.09s (0:01:18)
+       ```
+    4. `aw check all --agent`:
+       `"findings_by_severity":{"error":0,"warning":1,"info":47}` (zero errors; zero findings on `53vav-rir76` or any of the six modified files; sole pre-existing warning is `.aw/system/layout.json` `check.system-layout-missing`).
+    5. `aw sanitize --agent`:
+       `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11485,"findings":0,"evidence":["leak-scan"],"next":null}`
+    6. `aw commit 53vav-rir76 -- agent_workflows/selectors.py agent_workflows/specs.py agent_workflows/cli.py .aw/records/specs/README.md tests/test_specs_verbs.py CHANGELOG.md`:
+       `aw commit: committed 6 path(s): 974906d9e0c6b85bdfc4145a54196d9ec944851f` (`git status --short` clean before recording this evidence).
+  - Result: pass
 
 ## Approval and execution gate
 
