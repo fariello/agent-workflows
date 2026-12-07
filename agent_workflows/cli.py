@@ -8485,17 +8485,19 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
 
     # cliverbs Order 01 (38xan-quv61) E-03: host-neutral top-level `aw profile` management
     # (spec `12com-duv52` R-08). Reuses the shared profile handlers with `profile_runner=None` and
-    # owns cross-host settings (`default-runner`, `set-state`, `clear-state`) that do not belong
-    # to a single runner prefix.
+    # owns cross-host settings (`default-runner`, `set-state`, `clear-state`, `set-role`,
+    # `clear-role`) that do not belong to a single runner prefix.
     p_profile = sub.add_parser(
         "profile",
         aliases=["profiles"],
         parents=[common],
-        help="Manage named launch profiles across hosts, default_runner, and per-state defaults.",
+        help="Manage named launch profiles across hosts, default_runner, per-state defaults, and role bindings.",
         description=(
-            "Host-neutral launch profile management across all registered runners (oc/opencode "
-            "and agy/antigravity), plus default_runner and per-workflow-state bindings "
-            "(graduate/plan, review, execute, validate). Stored in user-local runner-profiles.json."
+            "Host-neutral launch profile management across all registered runners (oc/opencode, "
+            "agy/antigravity, and kiro/kiro-cli), plus default_runner, per-workflow-state bindings "
+            "(graduate/plan, review, execute, validate), and per-role bindings "
+            "(write-prose, write-code, write-code-fast, research-online, check-content, verify). "
+            "Stored in user-local runner-profiles.json."
         ),
     )
     p_profile.set_defaults(profile_runner=None)
@@ -8505,10 +8507,10 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "list",
         aliases=["ls"],
         parents=[common],
-        help="List profiles across all runners, per-runner defaults, default_runner, and state bindings.",
+        help="List profiles across all runners, per-runner defaults, default_runner, state bindings, and role bindings.",
         description=(
             "List every launch profile across all runners with its runner, model, variant, agent, "
-            "per-runner defaults, default_runner, and per-state bindings."
+            "per-runner defaults, default_runner, per-state bindings, and role bindings."
         ),
     )
     p_prof_list.set_defaults(profile_runner=None)
@@ -8702,6 +8704,40 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_prof_clear_state.add_argument(
         "state",
         help="Workflow state (graduate/plan, review, execute, validate).",
+    )
+
+    p_prof_set_role = profile_sub.add_parser(
+        "set-role",
+        parents=[common],
+        help="Bind a work role (write-prose, write-code, write-code-fast, research-online, check-content, verify) to a profile.",
+        description=(
+            "Bind a work role from the closed vocabulary (write-prose, write-code, "
+            "write-code-fast, research-online, check-content, verify) to a saved profile in "
+            "runner-profiles.json."
+        ),
+    )
+    p_prof_set_role.set_defaults(profile_runner=None)
+    p_prof_set_role.add_argument(
+        "role",
+        help="Work role (write-prose, write-code, write-code-fast, research-online, check-content, verify).",
+    )
+    p_prof_set_role.add_argument(
+        "profile",
+        help="Saved profile name.",
+    )
+
+    p_prof_clear_role = profile_sub.add_parser(
+        "clear-role",
+        parents=[common],
+        help="Clear the profile binding for a work role.",
+        description=(
+            "Remove the profile binding for a work role in runner-profiles.json (idempotent)."
+        ),
+    )
+    p_prof_clear_role.set_defaults(profile_runner=None)
+    p_prof_clear_role.add_argument(
+        "role",
+        help="Work role (write-prose, write-code, write-code-fast, research-online, check-content, verify).",
     )
 
     # runnernorm Order 02 (22kiq-nok90): top-level `aw pwatch` graduates tools/pwatch.py.
@@ -26173,6 +26209,8 @@ def _run_oc_profile(args, verb: str) -> int:
         "default-runner": _profile_default_runner,
         "set-state": _profile_set_state,
         "clear-state": _profile_clear_state,
+        "set-role": _profile_set_role,
+        "clear-role": _profile_clear_role,
     }
     handler = handlers.get(verb)
     if handler is None:  # pragma: no cover - argparse already restricts the choices
@@ -26367,6 +26405,7 @@ def _oc_profile_list(args) -> int:
             "default_profiles": dict(cfg.default_profiles),
             "default_runner": cfg.default_runner,
             "states": dict(cfg.states),
+            "roles": dict(cfg.roles),
             "config_present": cfg.present,
             "store": _oc_profile_store_display(cfg.source),
         }
@@ -26419,6 +26458,10 @@ def _oc_profile_list(args) -> int:
                 sys.stdout.write("\nstate defaults:\n")
                 for st, prof_name in sorted(cfg.states.items()):
                     sys.stdout.write(f"  {st} -> {prof_name}\n")
+            if cfg.roles:
+                sys.stdout.write("\nrole bindings:\n")
+                for role, prof_name in sorted(cfg.roles.items()):
+                    sys.stdout.write(f"  {role} -> {prof_name}\n")
         return 0
     if runner == "kiro":
         rows = [
@@ -26482,6 +26525,11 @@ def _oc_profile_list(args) -> int:
             for st, prof_name in sorted(cfg.states.items()):
                 st_runner = cfg.profiles[prof_name].runner
                 footer_lines.append(f"  {st} -> {prof_name} ({st_runner})")
+        if cfg.roles:
+            footer_lines.append("role bindings:")
+            for role, prof_name in sorted(cfg.roles.items()):
+                role_runner = cfg.profiles[prof_name].runner
+                footer_lines.append(f"  {role} -> {prof_name} ({role_runner})")
         if footer_lines:
             sys.stdout.write("\n" + "\n".join(footer_lines) + "\n")
     else:
@@ -26762,6 +26810,55 @@ def _profile_clear_state(args) -> int:
         "store": _oc_profile_store_display(path),
     }
     result = _oc_profile_result("clear-state", "ok", 0, summary, data, runner=None)
+    rc = _oc_profile_out(args, result)
+    if rc != -1:
+        return rc
+    print(summary + ".")
+    return 0
+
+
+def _profile_set_role(args) -> int:
+    """`aw profile set-role ROLE PROFILE`: bind a work role to a saved profile."""
+
+    from agent_workflows import runner_profiles as rp
+
+    cfg = rp.load()
+    role = rp.validate_role_name(args.role)
+    new_cfg = rp.set_role(cfg, role, args.profile)
+    path = rp.save(new_cfg)
+    profile = new_cfg.get(args.profile)
+    summary = f"role {role!r} now uses profile {args.profile!r} ({profile.runner})"
+    data = {
+        "role": role,
+        "profile": args.profile,
+        "runner": profile.runner,
+        "roles": dict(new_cfg.roles),
+        "store": _oc_profile_store_display(path),
+    }
+    result = _oc_profile_result("set-role", "ok", 0, summary, data, runner=None)
+    rc = _oc_profile_out(args, result)
+    if rc != -1:
+        return rc
+    print(summary + ".")
+    return 0
+
+
+def _profile_clear_role(args) -> int:
+    """`aw profile clear-role ROLE`: clear a work role's profile binding (idempotent)."""
+
+    from agent_workflows import runner_profiles as rp
+
+    cfg = rp.load()
+    role = rp.validate_role_name(args.role)
+    new_cfg = rp.set_role(cfg, role, None)
+    path = rp.save(new_cfg)
+    summary = f"cleared role binding for {role!r}"
+    data = {
+        "role": role,
+        "roles": dict(new_cfg.roles),
+        "store": _oc_profile_store_display(path),
+    }
+    result = _oc_profile_result("clear-role", "ok", 0, summary, data, runner=None)
     rc = _oc_profile_out(args, result)
     if rc != -1:
         return rc

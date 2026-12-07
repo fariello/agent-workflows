@@ -9,7 +9,8 @@ Validates `cliverbs` Order 01 (`38xan-quv61`, spec `12com-duv52` R-07, R-08, AC-
 (d) `run_dispatch.dispatch_for_state` routing across `oc` and `agy` without duplicating
     `--model`/`--variant`, missing-adapter exit-2 refusal, and PATH-ambiguity exit-2 refusal.
 (e) Host-neutral `aw profile` CLI verbs (`list`, `show`, `add`, `remove`, `default`,
-    `default-runner`, `set-state`, `clear-state`) and `aw.agent/v1` result records.
+    `default-runner`, `set-state`, `clear-state`, `set-role`, `clear-role`) and `aw.agent/v1`
+    result records.
 """
 
 from __future__ import annotations
@@ -944,6 +945,215 @@ class TestHostNeutralProfileCli(_IsolatedStoreTestCase):
         self.assertEqual(rec["cmd"], "profile default-runner")
         self.assertEqual(rec["outcome"], "ok")
         self.assertIsNone(rp.load(self.store_path).default_runner)
+
+
+class TestProfileRoleVerbs(_IsolatedStoreTestCase):
+    """Behavioral tests for `aw profile set-role`, `clear-role`, list display, and v3 bump."""
+
+    def test_set_role_bumps_v1_and_v2_to_v3_and_clear_preserves_version(self) -> None:
+        for version in (1, 2):
+            doc = {
+                "schema_version": version,
+                "default_runner": "oc",
+                "defaults": {"profiles": {"oc": "oc-fast"}},
+                "profiles": {
+                    "oc-fast": {"runner": "oc", "model": _OC_FLASH},
+                },
+            }
+            self.store_path.parent.mkdir(parents=True, exist_ok=True)
+            canonical_before = json.dumps(doc, indent=2, sort_keys=True) + "\n"
+            self.store_path.write_text(canonical_before, encoding="utf-8")
+
+            loaded = rp.load(self.store_path)
+            self.assertEqual(loaded.schema_version, version)
+
+            # Clearing a role with None preserves cfg.schema_version.
+            cleared_unset = rp.set_role(loaded, "verify", None)
+            self.assertEqual(cleared_unset.schema_version, version)
+            doc_with_role = dict(doc, roles={"verify": "oc-fast"})
+            loaded_with_role = rp.from_document(doc_with_role)
+            self.assertEqual(loaded_with_role.schema_version, version)
+            cleared_existing = rp.set_role(loaded_with_role, "verify", None)
+            self.assertEqual(cleared_existing.schema_version, version)
+            self.assertEqual(dict(cleared_existing.roles), {})
+
+            # Setting a role via CLI bumps schema_version to 3 on disk.
+            rc, out, err = _run_cli(["profile", "set-role", "verify", "oc-fast"])
+            self.assertEqual(rc, 0, f"stderr={err}")
+            self.assertIn("role 'verify' now uses profile 'oc-fast' (oc).", out)
+            reloaded_raw = json.loads(self.store_path.read_text(encoding="utf-8"))
+            self.assertEqual(reloaded_raw["schema_version"], 3)
+            self.assertEqual(reloaded_raw["roles"], {"verify": "oc-fast"})
+
+            # An older aw understanding only v1/v2 refuses with upgrade guidance.
+            with mock.patch.object(rp, "SUPPORTED_SCHEMA_VERSIONS", frozenset((1, 2))):
+                with self.assertRaises(rp.ProfileSchemaError) as ctx_old:
+                    rp.from_document(reloaded_raw)
+            self.assertIn("unsupported schema_version 3", str(ctx_old.exception))
+            self.assertIn("Upgrade aw", str(ctx_old.exception))
+
+    def test_set_role_clear_role_and_list_across_output_modes(self) -> None:
+        self._seed_two_host_profiles()
+
+        # 1. Human mode set-role
+        rc, out, err = _run_cli(["profile", "set-role", "verify", "oc-fast"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        self.assertIn("role 'verify' now uses profile 'oc-fast' (oc).", out)
+        self.assertEqual(dict(rp.load(self.store_path).roles), {"verify": "oc-fast"})
+
+        # 2. JSON mode set-role
+        rc, out, err = _run_cli(
+            ["profile", "set-role", "write-prose", "agy-main", "--json"]
+        )
+        self.assertEqual(rc, 0, f"stderr={err}")
+        payload = json.loads(out)
+        self.assertEqual(payload["command"], "profile set-role")
+        self.assertEqual(payload["status"], "ok")
+        self.assertEqual(payload["data"]["role"], "write-prose")
+        self.assertEqual(payload["data"]["profile"], "agy-main")
+        self.assertEqual(payload["data"]["runner"], "agy")
+        self.assertEqual(
+            payload["data"]["roles"],
+            {"verify": "oc-fast", "write-prose": "agy-main"},
+        )
+        self.assertTrue(payload["data"]["store"])
+
+        # 3. Agent mode set-role
+        rc, out, err = _run_cli(
+            ["profile", "set-role", "write-code", "oc-rev", "--agent"]
+        )
+        self.assertEqual(rc, 0, f"stderr={err}")
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile set-role")
+        self.assertEqual(rec["outcome"], "ok")
+        self.assertEqual(rec["exit"], 0)
+
+        # 4. `aw profile list` reports role bindings in human, --json, and clean --agent envelope
+        rc, human_out, err = _run_cli(["profile", "list"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        self.assertIn("role bindings:", human_out)
+        self.assertIn("  verify -> oc-fast (oc)", human_out)
+        self.assertIn("  write-code -> oc-rev (oc)", human_out)
+        self.assertIn("  write-prose -> agy-main (agy)", human_out)
+
+        rc, json_out, err = _run_cli(["profile", "list", "--json"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        list_payload = json.loads(json_out)
+        self.assertEqual(list_payload["command"], "profile list")
+        self.assertEqual(
+            list_payload["data"]["roles"],
+            {"verify": "oc-fast", "write-code": "oc-rev", "write-prose": "agy-main"},
+        )
+
+        rc, agent_out, err = _run_cli(["profile", "list", "--agent"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        list_rec = _parse_agent_record(agent_out)
+        self.assertEqual(list_rec["cmd"], "profile list")
+        self.assertEqual(list_rec["outcome"], "clean")
+        self.assertEqual(list_rec["exit"], 0)
+
+        # 5. `aw profile clear-role` removes binding and is idempotent across modes
+        rc, out, err = _run_cli(["profile", "clear-role", "write-prose"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        self.assertIn("cleared role binding for 'write-prose'.", out)
+        self.assertEqual(
+            dict(rp.load(self.store_path).roles),
+            {"verify": "oc-fast", "write-code": "oc-rev"},
+        )
+
+        # Idempotent clear on already-cleared role in --json mode
+        rc, out, err = _run_cli(["profile", "clear-role", "write-prose", "--json"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        clear_payload = json.loads(out)
+        self.assertEqual(clear_payload["command"], "profile clear-role")
+        self.assertEqual(clear_payload["status"], "ok")
+        self.assertEqual(clear_payload["data"]["role"], "write-prose")
+        self.assertEqual(
+            clear_payload["data"]["roles"],
+            {"verify": "oc-fast", "write-code": "oc-rev"},
+        )
+
+        # Agent mode clear-role
+        rc, out, err = _run_cli(["profile", "clear-role", "write-code", "--agent"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        clear_rec = _parse_agent_record(out)
+        self.assertEqual(clear_rec["cmd"], "profile clear-role")
+        self.assertEqual(clear_rec["outcome"], "ok")
+        self.assertEqual(clear_rec["exit"], 0)
+
+        # Clear remaining role and verify `role bindings:` disappears from human output
+        rc, _, err = _run_cli(["profile", "clear-role", "verify"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        rc, human_empty, err = _run_cli(["profile", "list"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        self.assertNotIn("role bindings:", human_empty)
+        rc, json_empty, err = _run_cli(["profile", "list", "--json"])
+        self.assertEqual(rc, 0, f"stderr={err}")
+        self.assertEqual(json.loads(json_empty)["data"]["roles"], {})
+
+    def test_set_role_and_clear_role_refusals_leave_store_unchanged(self) -> None:
+        self._seed_two_host_profiles()
+        bytes_before = self.store_path.read_bytes()
+
+        # Unknown role on set-role (human, --json, --agent) names every role in ROLE_NAMES
+        rc, out, err = _run_cli(["profile", "set-role", "bogus-role", "oc-fast"])
+        self.assertEqual(rc, 2)
+        self.assertEqual(out, "")
+        for known_role in rp.ROLE_NAMES:
+            self.assertIn(known_role, err)
+        self.assertEqual(self.store_path.read_bytes(), bytes_before)
+
+        rc, out, _ = _run_cli(
+            ["profile", "set-role", "bogus-role", "oc-fast", "--json"]
+        )
+        self.assertEqual(rc, 2)
+        payload = json.loads(out)
+        self.assertEqual(payload["status"], "cannot-run")
+        self.assertEqual(payload["exit_code"], 2)
+        for known_role in rp.ROLE_NAMES:
+            self.assertIn(known_role, payload["summary"])
+        self.assertEqual(self.store_path.read_bytes(), bytes_before)
+
+        rc, out, _ = _run_cli(
+            ["profile", "set-role", "bogus-role", "oc-fast", "--agent"]
+        )
+        self.assertEqual(rc, 2)
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile set-role")
+        self.assertEqual(rec["outcome"], "cannot-run")
+        self.assertEqual(rec["exit"], 2)
+        self.assertEqual(self.store_path.read_bytes(), bytes_before)
+
+        # Dangling profile on set-role (human, --json, --agent) leaves disk bytes unchanged
+        rc, out, err = _run_cli(["profile", "set-role", "verify", "ghost"])
+        self.assertEqual(rc, 2)
+        self.assertEqual(out, "")
+        self.assertIn("ghost", err)
+        self.assertEqual(self.store_path.read_bytes(), bytes_before)
+
+        rc, out, _ = _run_cli(["profile", "set-role", "verify", "ghost", "--agent"])
+        self.assertEqual(rc, 2)
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile set-role")
+        self.assertEqual(rec["outcome"], "cannot-run")
+        self.assertEqual(rec["exit"], 2)
+        self.assertEqual(self.store_path.read_bytes(), bytes_before)
+
+        # Unknown role on clear-role (human, --agent) names ROLE_NAMES and leaves disk bytes unchanged
+        rc, out, err = _run_cli(["profile", "clear-role", "bogus-role"])
+        self.assertEqual(rc, 2)
+        self.assertEqual(out, "")
+        for known_role in rp.ROLE_NAMES:
+            self.assertIn(known_role, err)
+        self.assertEqual(self.store_path.read_bytes(), bytes_before)
+
+        rc, out, _ = _run_cli(["profile", "clear-role", "bogus-role", "--agent"])
+        self.assertEqual(rc, 2)
+        rec = _parse_agent_record(out)
+        self.assertEqual(rec["cmd"], "profile clear-role")
+        self.assertEqual(rec["outcome"], "cannot-run")
+        self.assertEqual(rec["exit"], 2)
+        self.assertEqual(self.store_path.read_bytes(), bytes_before)
 
 
 class TestAgyRealAdapterDispatch(_IsolatedStoreTestCase):

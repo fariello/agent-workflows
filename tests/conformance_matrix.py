@@ -532,6 +532,11 @@ MUTATION_EXEMPTION_REGISTRY: Dict[str, Exemption] = {
         citation="positional argument required",
         reason="Requires state positional argument.",
     ),
+    "profile clear-role": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires role positional argument.",
+    ),
     "profile clear-state": Exemption(
         reason_kind="arg_fixture_needed",
         citation="positional argument required",
@@ -541,6 +546,11 @@ MUTATION_EXEMPTION_REGISTRY: Dict[str, Exemption] = {
         reason_kind="arg_fixture_needed",
         citation="positional argument required",
         reason="Requires name positional argument.",
+    ),
+    "profile set-role": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires role and profile positional arguments.",
     ),
     "profile set-state": Exemption(
         reason_kind="arg_fixture_needed",

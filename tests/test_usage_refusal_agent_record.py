@@ -99,7 +99,8 @@ def test_exclusion_set_size_and_members() -> None:
     # 86: +3 `ipd scope {add,remove,set}`, +3 `kiro profile {remove,show,validate-default}`,
     # +2 `research roster {rm,set}`.
     # 91: +5 `oq {add,revise,show,resolve,defer}` added in runneroq Order 06 (15dat-bor18).
-    assert len(REQUIRED_LEAVES) == 91
+    # 93: +2 `profile {set-role,clear-role}` added in rolefinish Order 01 (77daj-nez85).
+    assert len(REQUIRED_LEAVES) == 93
 
 
 @pytest.mark.parametrize("leaf", REQUIRED_LEAVES)

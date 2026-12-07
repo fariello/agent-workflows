@@ -183,10 +183,12 @@ message naming that open question, so the pair cannot become quietly expressible
 decision: it crosses `validate` (WHETHER a verifier runs) and `verify_with` (WHICH profile
 does), which this module says must not be conflated.
 
-NOTHING CONSUMES THE MAP YET, and saying so here is the honest boundary. This module declares
-and validates `roles`; no driver reads it, so declaring a role routes NO model until a
-follow-on plan wires one. The field is inert-but-validated on purpose: the schema is the part
-that must be agreed before a consumer hard-codes a shape.
+CONSUMER STATUS OF `roles`: `roles["verify"]` is consumed via :func:`resolve` by
+`agent_workflows/runners/oc.py` (`resolve_launch_pair`) and `agent_workflows/runners/agy.py`
+(`_audit_launch_options`) as the bottom tier of the `verify_with` chain. The other five roles
+(`write-prose`, `write-code`, `write-code-fast`, `research-online`, `check-content`) remain
+validated schema entries awaiting consumers; declaring them routes no model until a consumer
+wires them.
 
 STORAGE IS USER-LOCAL AND SEPARATE ON PURPOSE. The file is
 ``<config_dir>/runner-profiles.json`` (:func:`store_path`, reusing
@@ -226,7 +228,7 @@ from agent_workflows import config as _config
 # Constants & vocabularies
 # ==================================================================================================
 
-#: The schema version newly constructed stores and state-binding writes emit.
+#: The schema version newly constructed stores and role- or state-binding writes emit.
 #:
 #: BUMPED 1 -> 2 by `runprofile` Order 06 (`82zeg-mic81`) when `verify_with` was added, and 2 -> 3 by
 #: `cliverbs` Order 01 (`38xan-quv61`) when top-level `states` became the first consumed new top-level
@@ -241,7 +243,8 @@ SCHEMA_VERSION = 3
 #:
 #: Versions 1, 2, and 3 are ALL read unchanged, so no existing store is invalidated and NOTHING is
 #: silently migrated: a loaded v1 or v2 document keeps its loaded `schema_version` and exact digest
-#: until a mutator that writes `states` (`set_state_profile`) bumps it to version 3. Both `roles`
+#: until a mutator that writes `states` (`set_state_profile`) or binds a role (`set_role` with a
+#: non-``None`` profile) bumps it to version 3. Both `roles`
 #: and `states` are accepted at every supported version (the DECISION 01-20jej-fom75-D2 reader rule), so
 #: a hand-written store is not punished for carrying them while declaring an older version.
 SUPPORTED_SCHEMA_VERSIONS: frozenset = frozenset((1, 2, 3))
@@ -1674,17 +1677,20 @@ def set_role(cfg: ProfileConfig, role: str, name: Optional[str]) -> ProfileConfi
     :func:`_validate_referential_integrity` through :func:`_replace`, so this mutator can create
     neither an unknown role nor a dangling reference.
 
-    ``None`` REMOVES the entry rather than storing a null, because an absent role is the documented
-    "no preference" state and a null would be a third state the schema does not have.
+    Setting a non-``None`` target bumps ``schema_version`` to :data:`SCHEMA_VERSION` (3) so a loaded
+    v1/v2 store carrying ``roles`` is refused with the upgrade message by an older ``aw`` rather
+    than an unknown-field error. ``None`` REMOVES the entry rather than storing a null and preserves
+    ``cfg.schema_version``, because an absent role is the documented "no preference" state and a
+    null would be a third state the schema does not have.
     """
 
     validate_role_name(role)
     roles = dict(cfg.roles)
     if name is None:
         roles.pop(role, None)
-    else:
-        roles[role] = validate_profile_name(name)
-    return _replace(cfg, roles=roles)
+        return _replace(cfg, roles=roles)
+    roles[role] = validate_profile_name(name)
+    return _replace(cfg, roles=roles, schema_version=SCHEMA_VERSION)
 
 
 def set_state_profile(

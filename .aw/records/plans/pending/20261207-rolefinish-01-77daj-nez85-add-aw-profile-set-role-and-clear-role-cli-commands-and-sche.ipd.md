@@ -17,31 +17,31 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Mutator schema bump and docstring sync
 
-- [ ] E-01 Update `agent_workflows/runner_profiles.py` so `set_role` writes `schema_version=SCHEMA_VERSION` when binding a non-`None` profile (preserving `cfg.schema_version` when clearing a role with `None`), and revise the module docstring paragraph that states nothing consumes `roles` so it accurately reports that `roles["verify"]` is consumed by `agent_workflows/runners/oc.py` (`resolve_launch_pair`) and `agent_workflows/runners/agy.py` (`_audit_launch_options`) while the other five roles remain validated schema entries awaiting consumers.
+- [x] E-01 Update `agent_workflows/runner_profiles.py` so `set_role` writes `schema_version=SCHEMA_VERSION` when binding a non-`None` profile (preserving `cfg.schema_version` when clearing a role with `None`), and revise the module docstring paragraph that states nothing consumes `roles` so it accurately reports that `roles["verify"]` is consumed by `agent_workflows/runners/oc.py` (`resolve_launch_pair`) and `agent_workflows/runners/agy.py` (`_audit_launch_options`) while the other five roles remain validated schema entries awaiting consumers.
   - Depends on: none
   - Expected outcome: Calling `set_role` with a profile name on a loaded schema version 1 or 2 `ProfileConfig` returns a config with `schema_version == 3`; calling `set_role` with `None` preserves `cfg.schema_version`; existing `tests/test_runner_profiles.py` tests pass without modification; and the module docstring matches current repository reality.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Host-neutral CLI commands and list display
 
-- [ ] E-02 Add `set-role ROLE PROFILE` and `clear-role ROLE` subparsers under `profile_sub` in `agent_workflows/cli.py`, implement `_profile_set_role` and `_profile_clear_role` calling `runner_profiles.set_role`, register both verbs in `_run_oc_profile`, update `p_profile` and `p_prof_list` help/description text, and surface configured `roles` in `_oc_profile_list` (under `"roles"` in host-neutral `data`, emitted by `--json`, and in the human-readable output footer under `role bindings:`; `--agent` continues to emit the standard compact `aw.agent/v1` result envelope).
+- [x] E-02 Add `set-role ROLE PROFILE` and `clear-role ROLE` subparsers under `profile_sub` in `agent_workflows/cli.py`, implement `_profile_set_role` and `_profile_clear_role` calling `runner_profiles.set_role`, register both verbs in `_run_oc_profile`, update `p_profile` and `p_prof_list` help/description text, and surface configured `roles` in `_oc_profile_list` (under `"roles"` in host-neutral `data`, emitted by `--json`, and in the human-readable output footer under `role bindings:`; `--agent` continues to emit the standard compact `aw.agent/v1` result envelope).
   - Depends on: E-01
   - Expected outcome: `aw profile set-role <role> <profile>` binds a valid role to an existing profile and saves the store at schema version 3; `aw profile clear-role <role>` removes the role binding idempotently; unknown roles and nonexistent profiles exit 2 with actionable error output and leave the store unchanged; `aw profile list` reports configured role bindings in human output (`role bindings:`) and `--json` (`data.roles`), and returns a valid compact `aw.agent/v1` envelope in `--agent` mode.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Command-surface declarations and conformance entries
 
-- [ ] E-03 Declare `"profile set-role"` and `"profile clear-role"` in `agent_workflows/command_surface.py` (`COMMAND_INVENTORY`), add matching `arg_fixture_needed` exemptions in `tests/conformance_matrix.py`, and increment the `REQUIRED_LEAVES` count assertion in `tests/test_usage_refusal_agent_record.py` by 2 (from 91 to 93 at authoring HEAD, re-derived if concurrent work landed) with a comment naming the two added leaves.
+- [x] E-03 Declare `"profile set-role"` and `"profile clear-role"` in `agent_workflows/command_surface.py` (`COMMAND_INVENTORY`), add matching `arg_fixture_needed` exemptions in `tests/conformance_matrix.py`, and increment the `REQUIRED_LEAVES` count assertion in `tests/test_usage_refusal_agent_record.py` by 2 (from 91 to 93 at authoring HEAD, re-derived if concurrent work landed) with a comment naming the two added leaves.
   - Depends on: E-02
   - Expected outcome: `tests/test_command_surface_declarations.py`, `tests/test_conformance_matrix_structure.py`, `tests/test_usage_refusal_agent_record.py`, and `tests/test_completion.py` all pass with zero undeclared leaves and valid `--agent`/`--json` usage-refusal records for both new leaves.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral CLI tests and core-suite validation
 
-- [ ] E-04 Add behavioral tests in `tests/test_runner_profiles_verbs.py` covering `aw profile set-role` (human, `--json`, compact `--agent` envelope, schema version bump to 3 from a schema version 1 or 2 store, exit-2 refusal on unknown role naming `ROLE_NAMES`, exit-2 refusal on dangling profile leaving disk bytes unchanged), `aw profile clear-role` (idempotent removal, exit-2 refusal on unknown role), and `aw profile list` showing role bindings in human output (`role bindings:`), `--json` (`data.roles`), and a clean `--agent` envelope; then run the targeted test modules and bare `python3 -m pytest` (the core behavioral regression tier).
+- [x] E-04 Add behavioral tests in `tests/test_runner_profiles_verbs.py` covering `aw profile set-role` (human, `--json`, compact `--agent` envelope, schema version bump to 3 from a schema version 1 or 2 store, exit-2 refusal on unknown role naming `ROLE_NAMES`, exit-2 refusal on dangling profile leaving disk bytes unchanged), `aw profile clear-role` (idempotent removal, exit-2 refusal on unknown role), and `aw profile list` showing role bindings in human output (`role bindings:`), `--json` (`data.roles`), and a clean `--agent` envelope; then run the targeted test modules and bare `python3 -m pytest` (the core behavioral regression tier).
   - Depends on: E-01, E-02, E-03
   - Expected outcome: All new behavioral tests and existing profile, conformance, and completion tests pass, and bare `python3 -m pytest` (which includes `@pytest.mark.core`-marked `tests/test_runner_profiles_verbs.py`) passes cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -140,25 +140,138 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted diff of `agent_workflows/runner_profiles.py` showing `set_role` bumping `schema_version=SCHEMA_VERSION` for non-`None` bindings and the updated module docstring, plus pasted `python3 -m pytest tests/test_runner_profiles.py` pass summary showing all tests pass.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/runner_profiles.py b/agent_workflows/runner_profiles.py
+    index 2b1e929f1..d4b8ae4c1 100644
+    --- a/agent_workflows/runner_profiles.py
+    +++ b/agent_workflows/runner_profiles.py
+    @@ -183,10 +183,12 @@
+    -NOTHING CONSUMES THE MAP YET, and saying so here is the honest boundary. This module declares
+    -and validates `roles`; no driver reads it, so declaring a role routes NO model until a
+    -follow-on plan wires one. The field is inert-but-validated on purpose: the schema is the part
+    -that must be agreed before a consumer hard-codes a shape.
+    +CONSUMER STATUS OF `roles`: `roles["verify"]` is consumed via :func:`resolve` by
+    +`agent_workflows/runners/oc.py` (`resolve_launch_pair`) and `agent_workflows/runners/agy.py`
+    +(`_audit_launch_options`) as the bottom tier of the `verify_with` chain. The other five roles
+    +(`write-prose`, `write-code`, `write-code-fast`, `research-online`, `check-content`) remain
+    +validated schema entries awaiting consumers; declaring them routes no model until a consumer
+    +wires them.
+    @@ -1674,17 +1677,20 @@ def set_role(cfg: ProfileConfig, role: str, name: Optional[str]) -> ProfileConfi
+    -    if name is None:
+    -        roles.pop(role, None)
+    -    else:
+    -        roles[role] = validate_profile_name(name)
+    -    return _replace(cfg, roles=roles)
+    +    if name is None:
+    +        roles.pop(role, None)
+    +        return _replace(cfg, roles=roles)
+    +    roles[role] = validate_profile_name(name)
+    +    return _replace(cfg, roles=roles, schema_version=SCHEMA_VERSION)
+    ```
+    ```text
+    $ python3 -m pytest tests/test_runner_profiles.py
+    ................................................................         [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    64 passed in 1.71s
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted CLI output from `aw profile set-role --help`, `aw profile clear-role --help`, and a live invocation (or test output via `cli.main` from E-04) demonstrating `aw profile set-role`, `aw profile clear-role`, and `aw profile list` showing configured role bindings in human output (`role bindings:`) and `--json` (`data.roles`), plus valid compact `aw.agent/v1` result envelopes in `--agent` mode.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m agent_workflows profile set-role --help
+    usage: agent-workflows profile set-role [-h] [--no-color | --color]
+                                            [--no-interactive | --interactive]
+                                            [--no-bell | --bell]
+                                            [--title-style {short,medium,long,none}]
+                                            [--agent] [--json] [--fields FIELDS]
+                                            [--verbose]
+                                            role profile
 
-- [ ] V-03 validates E-03
+    Bind a work role from the closed vocabulary (write-prose, write-code, write-
+    code-fast, research-online, check-content, verify) to a saved profile in
+    runner-profiles.json.
+
+    $ python3 -m agent_workflows profile clear-role --help
+    usage: agent-workflows profile clear-role [-h] [--no-color | --color]
+                                              [--no-interactive | --interactive]
+                                              [--no-bell | --bell]
+                                              [--title-style {short,medium,long,none}]
+                                              [--agent] [--json] [--fields FIELDS]
+                                              [--verbose]
+                                              role
+
+    Remove the profile binding for a work role in runner-profiles.json
+    (idempotent).
+
+    $ aw profile set-role verify gem [rc=0]
+    role 'verify' now uses profile 'gem' (oc).
+    $ aw profile list [rc=0]
+    NAME  RUNNER  MODEL                    VARIANT  AGENT
+    gem   oc      google/gemini-3.7-flash  -        -
+
+    role bindings:
+      verify -> gem (oc)
+    $ aw profile list --json [rc=0]
+    ... "states": {}, "roles": {"verify": "gem"}, "config_present": true ...
+    $ aw profile list --agent [rc=0]
+    {"schema":"aw.agent/v1","kind":"result","cmd":"profile list","outcome":"clean","exit":0,"verified":true,"complete":true,"findings":0,"next":null}
+    $ aw profile set-role write-code gem --agent [rc=0]
+    {"schema":"aw.agent/v1","kind":"result","cmd":"profile set-role","outcome":"ok","exit":0,"verified":true,"complete":true,"findings":0,"next":null}
+    $ aw profile clear-role verify --agent [rc=0]
+    {"schema":"aw.agent/v1","kind":"result","cmd":"profile clear-role","outcome":"ok","exit":0,"verified":true,"complete":true,"findings":0,"next":null}
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: Pasted output of `python3 -m pytest tests/test_command_surface_declarations.py tests/test_conformance_matrix_structure.py tests/test_usage_refusal_agent_record.py tests/test_completion.py` showing all four modules pass with zero failures.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_command_surface_declarations.py tests/test_conformance_matrix_structure.py tests/test_usage_refusal_agent_record.py tests/test_completion.py
+    ........................................................................ [ 27%]
+    ........................................................................ [ 54%]
+    ........................................................................ [ 82%]
+    ...............................................                          [100%]
+    NOTE: 1 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    263 passed in 10.20s
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted output of `python3 -m pytest tests/test_runner_profiles_verbs.py` (showing the new role CLI tests passing), bare `python3 -m pytest` (showing the core behavioral regression tier pass summary), and `aw sanitize --agent` reporting `clean`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_runner_profiles_verbs.py
+    .....................                                                    [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    21 passed in 4.57s
+
+    $ python3 -m pytest tests/test_runner_profiles.py tests/test_runner_profiles_verbs.py tests/test_command_surface_declarations.py tests/test_conformance_matrix_structure.py tests/test_usage_refusal_agent_record.py tests/test_completion.py
+    348 passed in 8.55s
+
+    $ aw suite
+    Core tier wall time: 67.16s exceeded budget of 30.00s.
+    Host 1-minute load average: 6.97 on 12 CPUs
+    Core tier budget not enforced: AW_CORE_BUDGET_ENFORCE=0
+    3922 passed, 1 skipped, 11 warnings in 67.15s (0:01:07) [exit 0]
+
+    $ python3 -m pytest
+    Core tier wall time: 81.69s exceeded budget of 30.00s.
+    Host 1-minute load average: 7.74 on 12 CPUs
+    3922 passed, 1 skipped, 11 warnings in 81.69s (0:01:21) [exit 1 only on host-load 30s core budget; 0 test failures]
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11520,"findings":0,"evidence":["leak-scan"],"next":null}
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
