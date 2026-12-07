@@ -1,0 +1,204 @@
+---
+id: 27sum-pek43
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/27sum-pek43.jsonl; use `aw show 27sum-pek43`; agents read .aw/AGENT_QUICKSTART.md -->
+# IPD: Fix audit diff_basis, restore 88xer-zeq68 AC-8 tests, advance spec
+
+> Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Goal
+
+Graduate open backlog item `57xug-bur81` (`.aw/records/backlog/open/20261025-specaudit-01-57xug-bur81-88xer-zeq68-restore-tests.backlog.md`) for draft specification `88xer-zeq68` (`.aw/records/specs/draft/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md`) by closing only the gaps that remain on `main`. Executed Implementation Plan Document (IPD) `52hoh-kes43` already restored Acceptance Criteria (AC) 3, 4, 6, and 7 behavioral tests in `tests/test_agy_runipd_audit.py` and updated `Implemented-by` on specification `88xer-zeq68`. This plan removes the undefined `lifecycle-commit` value from the audit prompt schema and docstring in `agent_workflows/runner_shared.py`, adds behavioral AC-3 schema and AC-8 single-composer delegation tests in `tests/test_agy_runipd_audit.py`, and advances specification `88xer-zeq68` from `draft` to `to-review` without forging human approval.
+
+## Detailed Implementation Checklist (TODO)
+
+Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
+
+### Task group 1: Remove undefined `lifecycle-commit` `diff_basis` reference
+
+- [ ] E-01 Remove the undefined `lifecycle-commit` `diff_basis` value from `agent_workflows/runner_shared.py::_build_audit_prompt` and the matching stale phrase from `agent_workflows/runner_shared.py::build_verifier_prompt`.
+  1. In `agent_workflows/runner_shared.py::_build_audit_prompt`, change the Audit Outcome JSON schema line from `"diff_basis": "receipt|lifecycle-commit|operator|none",` to `"diff_basis": "receipt|operator|none",` so the prompt advertises only the three values defined in specification `88xer-zeq68` Requirement 4 (`R-4`) and Acceptance Criterion 3 (`AC-3`) and produced by `agent_workflows/runner_shared.py::plan_audit_target` (`AUDIT_BASIS_RECEIPT`, `AUDIT_BASIS_OPERATOR`, and `AUDIT_BASIS_NONE`).
+  2. In the docstring of `agent_workflows/runner_shared.py::build_verifier_prompt`, remove `"the plan's lifecycle commit, "` from the `diff_basis` parameter description so it reads `(a surviving begin receipt's base, an operator-supplied revision, or nothing)`.
+  3. Do not modify the in-run verifier prompt branch (`audit=False`) in `agent_workflows/runner_shared.py::build_verifier_prompt`; its output must remain byte-identical (specification `88xer-zeq68` Requirement 13 and AC-7).
+  - Depends on: none
+  - Expected outcome: `agent_workflows/runner_shared.py::_build_audit_prompt` advertises `"diff_basis": "receipt|operator|none"`, neither `build_verifier_prompt` nor `_build_audit_prompt` mentions `lifecycle-commit` or `the plan's lifecycle commit`, and the in-run verifier prompt (`audit=False`) is unchanged.
+  - Execution state: pending
+
+### Task group 2: Restore behavioral AC-3 schema and AC-8 single-composer delegation tests
+
+- [ ] E-02 Add behavioral tests in `tests/test_agy_runipd_audit.py` verifying the audit prompt `diff_basis` schema bijection (AC-3) and single-composer host delegation plus shared-clause reuse (AC-8).
+  1. **Audit prompt `diff_basis` schema bijection (AC-3)**: add assertions (in a dedicated test method or new test class in `tests/test_agy_runipd_audit.py`) rendering `build_verifier_prompt(..., audit=True)` through both `agent_workflows/runners/oc.py::build_verifier_prompt` and `agent_workflows/runners/agy.py::build_verifier_prompt`. For each host, assert:
+     - `'"diff_basis": "receipt|operator|none"'` is present in the rendered audit prompt.
+     - `"lifecycle-commit"` is absent from the rendered audit prompt.
+     - Parsing the pipe-delimited value of `"diff_basis"` from the rendered prompt yields the exact set `{runner_shared.AUDIT_BASIS_RECEIPT, runner_shared.AUDIT_BASIS_OPERATOR, runner_shared.AUDIT_BASIS_NONE}`.
+  2. **Single-composer host delegation via behavioral spy (AC-8, R-12, R-13)**: add a behavioral test proving no host runner maintains an independent verifier prompt body or private fallback:
+     - Assert module-level reference identity: `oc_runipd.runner_shared.build_verifier_prompt is runner_shared.build_verifier_prompt`, `agy_runipd.runner_shared.build_verifier_prompt is runner_shared.build_verifier_prompt`, and `kiro_runipd.runner_shared.build_verifier_prompt is runner_shared.build_verifier_prompt` (importing `kiro as kiro_runipd` from `agent_workflows.runners`).
+     - Patch `runner_shared.build_verifier_prompt` with a recording spy returning `"SENTINEL-VERIFIER-PROMPT"` and invoke:
+       - `oc_runipd.build_verifier_prompt(item, state, run_dir, plan_path)` (asserts `labels=runner_shared.OC_HOST_LABELS`, `audit=False`, `diff_basis=""`);
+       - `oc_runipd.build_verifier_prompt(item, state, run_dir, plan_path, audit=True, diff_basis="HEAD~2")` (asserts `labels=runner_shared.OC_HOST_LABELS`, `audit=True`, `diff_basis="HEAD~2"`);
+       - `agy_runipd.build_verifier_prompt(item, state, run_dir, plan_path)` (asserts `labels=runner_shared.AGY_HOST_LABELS`, `audit=False`, `diff_basis=""`);
+       - `agy_runipd.build_verifier_prompt(item, state, run_dir, plan_path, audit=True, diff_basis="HEAD~2")` (asserts `labels=runner_shared.AGY_HOST_LABELS`, `audit=True`, `diff_basis="HEAD~2"`);
+       - `kiro_runipd.build_verifier_prompt(item, state, run_dir, plan_path)` (asserts `labels=kiro_runipd.KIRO_HOST_LABELS`).
+     - Assert every call returns `"SENTINEL-VERIFIER-PROMPT"` and forwards the exact expected arguments.
+  3. **OpenCode in-run parity and verbatim shared-clause reuse (AC-7, AC-8, R-13, R-14)**: add behavioral assertions confirming:
+     - `oc_runipd.build_verifier_prompt(item, state, run_dir, plan_path)` equals `oc_runipd.build_verifier_prompt(item, state, run_dir, plan_path, audit=False)` and equals `runner_shared.build_verifier_prompt(item, state, run_dir, plan_path, labels=runner_shared.OC_HOST_LABELS)`.
+     - For both `OC_HOST_LABELS` and `AGY_HOST_LABELS`, the in-run (`audit=False`) and audit (`audit=True`) prompts contain verbatim the shared Requirements 2, 3, and 4 clauses (`2. **Evidence Table (E-* and V-*)**:`, `3. **Run and Verify Test Suite**:`, `4. **In-Scope Fixes**:`, the `aw commit <plan> -- <paths>` / `aw commit --no-plan -m <msg> -- <paths>` instruction, and `Never push.`), while `"Execution Outcome JSON:"` appears only in the in-run rendering and the R-2 plan-immutability prohibition and R-8 `aw backlog new` carrier obligation appear only in the audit rendering.
+  4. Use observable behavioral assertions only. Do not inspect source files with `inspect`, `ast`, regex scans over `agent_workflows/`, or line counting (`GEMINI.md` Rule 6). Update the module docstring at the top of `tests/test_agy_runipd_audit.py` to list the restored AC-3 schema and AC-8 single-composer delegation coverage.
+  - Depends on: E-01
+  - Expected outcome: `tests/test_agy_runipd_audit.py` behaviorally verifies the `diff_basis` schema bijection (`receipt|operator|none` with no `lifecycle-commit`), single-composer delegation across `oc`, `agy`, and `kiro`, OpenCode in-run byte-identity parity, and verbatim shared-clause reuse between in-run and audit prompts without any source-inspection tests.
+  - Execution state: pending
+
+### Task group 3: Advance specification `88xer-zeq68` to `to-review`
+
+- [ ] E-03 Advance specification `88xer-zeq68` from `draft` to `to-review` via `aw specs set` and validate conformance.
+  1. Run `aw specs set to-review 88xer-zeq68 --message "Advance spec 88xer-zeq68 from draft to to-review after removing undefined lifecycle-commit diff_basis and restoring AC-8 delegation tests (plan 27sum-pek43)" --yes --no-commit`.
+  2. Confirm that `.aw/records/specs/draft/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md` is relocated to `.aw/records/specs/to-review/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md` with front-matter mirror `status: to-review` and that `.aw/records/meta/88xer-zeq68.jsonl` records the `draft -> to-review` transition.
+  3. Run `aw specs check 88xer-zeq68` and verify exit code 0 (`all specs conform`).
+  4. Do not run `/spec-review`, do not advance `88xer-zeq68` to `reviewed`, `approved`, `implementing`, or `implemented`, and never pass `--by-human` or forge human approval.
+  - Depends on: E-02
+  - Expected outcome: specification `88xer-zeq68` resides under `.aw/records/specs/to-review/` with `status: to-review` in both its front-matter mirror and `.aw/records/meta/88xer-zeq68.jsonl`, and `aw specs check 88xer-zeq68` passes with exit code 0.
+  - Execution state: pending
+
+### Task group 4: Validate and commit path-scoped changes
+
+- [ ] E-04 Run targeted and full test verification, spec and repository conformance checks, and leak sanitization, then commit strictly the scoped files through `aw commit`.
+  1. Run `python3 -m pytest tests/test_agy_runipd_audit.py tests/test_runner_bare_verb_shim.py tests/test_oc_runipd.py` and confirm zero failures.
+  2. Run the full test suite bare via `python3 -m pytest` (or `aw suite`; never pass `-n0`, extra `-q`, or `-p no:randomly`) and confirm zero failures.
+  3. Run `aw specs check 88xer-zeq68`, `aw check all --agent`, and `aw sanitize --agent`, confirming exit code 0 on `aw specs check`, `"error": 0` with zero findings on `27sum-pek43`, `88xer-zeq68`, or modified files in `aw check all --agent`, and `outcome: clean` (`findings: 0`) in `aw sanitize --agent`.
+  4. Verify `git status --short` contains only the scoped files and this plan file, then commit via `aw commit 27sum-pek43 -- agent_workflows/runner_shared.py tests/test_agy_runipd_audit.py .aw/records/specs/draft/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md .aw/records/specs/to-review/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md .aw/records/meta/88xer-zeq68.jsonl .aw/records/plans/pending/20261207-auditc8fix-01-27sum-pek43-fix-audit-diff-basis-restore-88xer-zeq68-ac-8-tests-advance.ipd.md` (never push).
+  - Depends on: E-03
+  - Expected outcome: targeted audit tests and the full test suite pass with zero failures, `aw specs check 88xer-zeq68`, `aw check all --agent`, and `aw sanitize --agent` are clean, and the commit contains only the declared scoped paths and this plan file.
+  - Execution state: pending
+
+## Project conventions discovered (Step 0)
+
+- `agent_workflows/runner_shared.py::plan_audit_target` defines the exact three `diff_basis` constants `AUDIT_BASIS_RECEIPT` (`"receipt"`), `AUDIT_BASIS_OPERATOR` (`"operator"`), and `AUDIT_BASIS_NONE` (`"none"`) and never emits `"lifecycle-commit"`.
+- `agent_workflows/runners/oc.py::build_verifier_prompt`, `agent_workflows/runners/agy.py::build_verifier_prompt`, and `agent_workflows/runners/kiro.py::build_verifier_prompt` are thin delegations to `agent_workflows/runner_shared.py::build_verifier_prompt` passing `OC_HOST_LABELS`, `AGY_HOST_LABELS`, and `KIRO_HOST_LABELS` respectively. The legacy paths `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` no longer exist; host runners live under `agent_workflows/runners/`.
+- `agent_workflows/lifecycle_dirs.py::LIFECYCLE_SUBDIRS["specs"]` includes `"to-review"`, and `agent_workflows/record_placement.py::resolve_transition_path` relocates a spec on `draft -> to-review` from `.aw/records/specs/draft/` to `.aw/records/specs/to-review/` while `agent_workflows/status_set.py::run_set_command` appends the transition event to `.aw/records/meta/<id6>.jsonl`.
+- `agent_workflows/ipd_lifecycle.py::_scope_match` matches both the `draft/` and `to-review/` spec paths against the glob pattern `.aw/records/specs/**/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md`.
+- Tests must verify observable behavior, outputs, exit codes, and side effects; tests must never inspect source files using `inspect`, `ast`, regex scans over package source, or line counting (`GEMINI.md` Rule 6).
+- Run the full test suite bare with `python3 -m pytest` (or `aw suite`; never pass `-n0`, extra `-q`, or `-p no:randomly`). Commit only through `aw commit <plan-id> -- <paths>`.
+
+## Findings
+
+| Finding | Source checked | Observed state on `main` | Impact on this plan |
+|---|---|---|---|
+| `52hoh-kes43` already restored AC-3, AC-4, AC-6, and AC-7 tests and updated `Implemented-by` on `88xer-zeq68` | `tests/test_agy_runipd_audit.py`, `tests/test_runner_bare_verb_shim.py`, `.aw/records/specs/draft/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md`, `aw show 52hoh-kes43 --history` | `tests/test_agy_runipd_audit.py` already passes (`18 passed` with `tests/test_runner_bare_verb_shim.py`) and covers AC-1 through AC-7, AC-9, and AC-10; `88xer-zeq68` `## Implemented-by` already cites executed `35zuz-baj30` and `52hoh-kes43`. | Do not re-author already-restored tests or edit `Implemented-by` on `88xer-zeq68`. |
+| Undefined `lifecycle-commit` value remains in audit prompt schema and docstring | `agent_workflows/runner_shared.py::_build_audit_prompt`, `agent_workflows/runner_shared.py::build_verifier_prompt`, `agent_workflows/runner_shared.py::plan_audit_target` | `_build_audit_prompt` advertises `"diff_basis": "receipt|lifecycle-commit|operator|none"` and `build_verifier_prompt`'s docstring lists `the plan's lifecycle commit`, whereas `plan_audit_target` produces only `operator`, `receipt`, or `none` (matching `88xer-zeq68` R-4 and AC-3). No test currently rejects `lifecycle-commit` in the prompt. | Remove `lifecycle-commit` and the stale docstring phrase in `E-01`, and add a schema-bijection behavioral test in `E-02`. |
+| AC-8 single-composer delegation and shared-clause reuse lack test coverage | `tests/test_agy_runipd_audit.py`, `git show 19313eed7~1:tests/test_standalone_verify.py`, `agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/kiro.py` | No existing test spies on `runner_shared.build_verifier_prompt` to prove `oc`, `agy`, and `kiro` wrappers delegate without private prompt bodies, tests `oc.build_verifier_prompt` in-run parity, or verifies verbatim reuse of Requirements 2, 3, and 4 across in-run and audit prompts. The deleted `test_no_second_composer_exists_in_the_package` scanned source files with regex, which is prohibited by `GEMINI.md` Rule 6. | Restore AC-8 coverage in `E-02` using behavioral spy-delegation, module-identity, and prompt-output assertions only (zero source-inspection tests). |
+| Spec `88xer-zeq68` is still `draft` and passes `aw specs check` | `aw specs check 88xer-zeq68`, `aw specs set to-review 88xer-zeq68 --dry-run` | `88xer-zeq68` sits in `.aw/records/specs/draft/` with `status: draft`; `aw specs check 88xer-zeq68` reports `all specs conform`, and `aw specs set to-review` cleanly plans `draft -> to-review` with relocation to `.aw/records/specs/to-review/`. | Advance `88xer-zeq68` to `to-review` in `E-03`; stop there and do not run `/spec-review` or forge human approval. |
+
+### `diff_basis` resolution and prompt schema contract (`agent_workflows/runner_shared.py`)
+
+The flowchart below shows how `plan_audit_target` resolves `diff_basis` and feeds `_build_audit_prompt`, confirming that only `operator`, `receipt`, and `none` are produced and advertised (`lifecycle-commit` is excluded). The text in `E-01` and `E-02` is normative.
+
+```mermaid
+flowchart TD
+    A["plan_audit_target(repo, id6, base)"] --> B{"Operator supplied --base?"}
+    B -->|Yes| C["basis = operator (AUDIT_BASIS_OPERATOR)"]
+    B -->|No| D{"Surviving begin receipt has base_head?"}
+    D -->|Yes| E["basis = receipt (AUDIT_BASIS_RECEIPT)"]
+    D -->|No| F["basis = none (AUDIT_BASIS_NONE)"]
+    C --> G["_build_audit_prompt advertises diff_basis: receipt|operator|none"]
+    E --> G
+    F --> G
+```
+
+### Specification `88xer-zeq68` lifecycle boundary
+
+The state diagram below marks the exact transition performed by this plan (`draft` to `to-review` in `E-03`) versus downstream review, human approval, and implementation transitions that remain out of scope. The text in `E-03` and `## Deferred / out of scope (with reason)` is normative.
+
+```mermaid
+stateDiagram-v2
+    state "to-review" as to_review
+    [*] --> draft: current state on main
+    draft --> to_review: E-03 (aw specs set to-review)
+    to_review --> reviewed: out of scope (/spec-review)
+    reviewed --> approved: out of scope (human approval only)
+    approved --> implementing: out of scope (post-approval)
+    implementing --> implemented: out of scope (post-execution closure)
+```
+
+## Proposed changes (ordered, validatable)
+
+1. **`agent_workflows/runner_shared.py` (`E-01`)**: Change `"diff_basis": "receipt|lifecycle-commit|operator|none",` to `"diff_basis": "receipt|operator|none",` in `_build_audit_prompt` and remove `"the plan's lifecycle commit, "` from the `build_verifier_prompt` docstring while keeping the in-run (`audit=False`) prompt byte-identical.
+2. **`tests/test_agy_runipd_audit.py` (`E-02`)**: Add behavioral tests verifying (a) `"diff_basis": "receipt|operator|none"` schema bijection and absence of `"lifecycle-commit"` on both `oc` and `agy` audit prompts, (b) single-composer delegation via spy substitution on `runner_shared.build_verifier_prompt` across `oc`, `agy`, and `kiro` wrappers plus `runner_shared.build_verifier_prompt` reference identity, (c) `oc.build_verifier_prompt` in-run byte-identity parity, and (d) verbatim reuse of Requirements 2, 3, and 4 across in-run and audit prompts on both hosts; update the module docstring.
+3. **`.aw/records/specs/**/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md` and `.aw/records/meta/88xer-zeq68.jsonl` (`E-03`)**: Run `aw specs set to-review 88xer-zeq68 --yes --no-commit` to relocate the spec from `draft/` to `to-review/`, update its status mirror and metadata log, and verify via `aw specs check 88xer-zeq68`.
+4. **Validation and commit (`E-04`)**: Run targeted pytest, bare full `python3 -m pytest` (or `aw suite`), `aw specs check 88xer-zeq68`, `aw check all --agent`, and `aw sanitize --agent`, then commit strictly the scoped paths through `aw commit 27sum-pek43`.
+
+## Deferred / out of scope (with reason)
+
+- Advancing specification `88xer-zeq68` beyond `to-review` (`reviewed`, `approved`, `implementing`, `implemented`): `to-review -> reviewed` requires a separate `/spec-review` record attestation, `reviewed -> approved` is a human-only approval gate (an agent must never forge human approval), and `implemented` requires citing executed plan evidence after approval.
+  - Carrier-Declined: Downstream spec review, human approval, and post-approval closure follow the repository's standard spec lifecycle (`/spec-review` and human approval), not an automated code plan.
+- Re-implementing tests for `88xer-zeq68` AC-1, AC-2, AC-4, AC-5, AC-6, AC-9, or AC-10, or updating `Implemented-by` on `88xer-zeq68`: already completed on `main` by executed plan `52hoh-kes43` and existing `tests/test_agy_runipd_audit.py` and `tests/test_runner_bare_verb_shim.py`.
+  - Carrier-Declined: Already implemented and passing on `main`; duplicating existing assertions adds noise without new coverage.
+- Re-creating deleted `tests/test_standalone_verify.py` or restoring its regex source scan (`test_no_second_composer_exists_in_the_package`): `tests/test_agy_runipd_audit.py` already owns standalone audit behavioral tests, and regex scanning over `agent_workflows/*.py` violates `GEMINI.md` Rule 6 (no code-pinning source-inspection tests).
+  - Carrier-Declined: No spec or test requires the deleted filename, and behavioral spy-delegation tests verify AC-8 without violating the no-source-inspection testing rule.
+- Extending `agent_workflows/runners/kiro.py::build_verifier_prompt` with `audit` / `diff_basis` keyword parameters: Kiro audit support is outside specification `88xer-zeq68` (which governs `aw oc run audit` and `aw agy run audit`) and outside backlog item `57xug-bur81`.
+  - Carrier-Declined: Out of scope for spec `88xer-zeq68` and backlog item `57xug-bur81`; `E-02` tests Kiro's existing in-run delegation without modifying `agent_workflows/runners/kiro.py`.
+- Updating `CHANGELOG.md`: removing an unproduced prompt schema token, adding internal regression tests, and transitioning a spec to `to-review` introduce no user-facing command-line interface (CLI) contract change.
+  - Carrier-Declined: Internal follow-up work does not warrant a user-facing changelog entry.
+
+## Scope check
+
+- Over-scope: none. Declared `scope_paths` contain only `agent_workflows/runner_shared.py`, `tests/test_agy_runipd_audit.py`, `.aw/records/specs/**/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md`, and `.aw/records/meta/88xer-zeq68.jsonl` (plus this plan file during execution).
+- Under-scope: none. Every remaining gap from backlog item `57xug-bur81` and operator scoping instructions (removing `lifecycle-commit` in `runner_shared.py`, closing the AC-3 prompt-schema and AC-8 single-composer delegation test gaps in `tests/test_agy_runipd_audit.py`, and advancing spec `88xer-zeq68` to `to-review`) is explicitly implemented and validated.
+
+## Required tests / validation
+
+1. Targeted audit suite: `python3 -m pytest tests/test_agy_runipd_audit.py tests/test_runner_bare_verb_shim.py tests/test_oc_runipd.py` (0 failures).
+2. Full test suite: bare `python3 -m pytest` (or `aw suite`; never pass `-n0`, extra `-q`, or `-p no:randomly`) (0 failures).
+3. Spec conformance check: `aw specs check 88xer-zeq68` (exit code 0, `all specs conform`).
+4. Repository conformance and leak checks: `aw check all --agent` (`"error": 0` with zero findings on `27sum-pek43`, `88xer-zeq68`, or modified files) and `aw sanitize --agent` (`outcome: clean`, `findings: 0`).
+
+## Spec / documentation sync
+
+Specification `88xer-zeq68` is advanced from `draft` to `to-review` in `E-03` via `aw specs set to-review 88xer-zeq68 --yes --no-commit`, relocating `.aw/records/specs/draft/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md` to `.aw/records/specs/to-review/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md` and updating `.aw/records/meta/88xer-zeq68.jsonl`. Its body text (including `Implemented-by`, updated by `52hoh-kes43`) needs no edit. No user-facing documentation changes.
+
+## Open questions
+
+### OQ-01: How should AC-8 ("Exactly one `build_verifier_prompt` body exists in `agent_workflows/`, with the two host functions as delegations") be tested without violating `GEMINI.md` Rule 6?
+
+- Blocking: no
+- Status: resolved
+- Owner: author
+- Resolution or deferral rationale: Resolved from repository policy (`GEMINI.md` Rule 6) and code inspection (`agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/kiro.py`, `agent_workflows/runner_shared.py`). Replacing the deleted source-regex test with behavioral spy substitution on `runner_shared.build_verifier_prompt`, module-reference identity assertions, OpenCode in-run parity, and verbatim shared-clause reuse assertions proves runtime delegation and single-composer ownership without inspecting source files with `inspect`, `ast`, regex, or line counting.
+
+### OQ-02: Should the new tests live in `tests/test_agy_runipd_audit.py` or a recreated `tests/test_standalone_verify.py`?
+
+- Blocking: no
+- Status: resolved
+- Owner: author
+- Resolution or deferral rationale: Resolved from repository evidence as `tests/test_agy_runipd_audit.py`. Executed plan `52hoh-kes43` already consolidated dual-host audit behavioral tests (both Antigravity and OpenCode parity) into `tests/test_agy_runipd_audit.py`, and no specification, test, or production module requires recreating the file deleted in commit `19313eed7`.
+
+## Validation and cross-check (verify before reporting done)
+
+Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
+
+- [ ] V-01 validates E-01
+  - Required evidence: paste `git diff agent_workflows/runner_shared.py` showing `_build_audit_prompt` updated from `"diff_basis": "receipt|lifecycle-commit|operator|none",` to `"diff_basis": "receipt|operator|none",` and the `build_verifier_prompt` docstring removing `"the plan's lifecycle commit, "` with zero changes to the `audit=False` in-run rendering; plus pasted output of `git grep -n "lifecycle-commit" agent_workflows/runner_shared.py` returning zero matches.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-02 validates E-02
+  - Required evidence: paste `git diff tests/test_agy_runipd_audit.py` confirming behavioral tests for (a) `"diff_basis": "receipt|operator|none"` schema bijection and absence of `"lifecycle-commit"` on both `oc` and `agy` audit prompts, (b) single-composer delegation spy assertions across `oc`, `agy`, and `kiro` plus `runner_shared.build_verifier_prompt` reference identity, (c) `oc.build_verifier_prompt` in-run byte-identity parity, (d) verbatim shared-clause reuse (Requirements 2, 3, 4 including `aw commit` and `Never push.`) on both hosts, and zero `inspect`/`ast`/source-regex assertions; plus pasted output of `python3 -m pytest tests/test_agy_runipd_audit.py -vv` showing every existing and new test passing.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-03 validates E-03
+  - Required evidence: paste the actual output of `aw specs set to-review 88xer-zeq68 --message ... --yes --no-commit` (exercising `agent_workflows/specs.py::run_set` -> `agent_workflows/status_set.py::run_set_command` in `E-03`), `aw show 88xer-zeq68 --history` showing the `draft -> to-review` transition and zero `--by-human` or post-`to-review` transitions, `git status --short .aw/records/specs/ .aw/records/meta/88xer-zeq68.jsonl` showing relocation from `draft/` to `to-review/`, and `aw specs check 88xer-zeq68` exiting 0 (`all specs conform`).
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-04 validates E-04
+  - Required evidence: paste the actual outputs of `python3 -m pytest tests/test_agy_runipd_audit.py tests/test_runner_bare_verb_shim.py tests/test_oc_runipd.py` (0 failures), bare `python3 -m pytest` or `aw suite` (pass summary, 0 failures), `aw specs check 88xer-zeq68` (exit 0), `aw check all --agent` (`"error": 0` with zero findings on `27sum-pek43`, `88xer-zeq68`, or modified files), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short` before commit, and the `aw commit 27sum-pek43` commit hash.
+  - Observed evidence:
+  - Result: pending
+
+## Approval and execution gate
+
+- Size assessment: standard
+- Cohesion rationale: not required
+
+Execute only after human approval (`Status: approved`); open questions: none open. Work in an isolated git worktree, never directly on `main`. Scope fence (declared in `.aw/records/meta/27sum-pek43.jsonl`): only `agent_workflows/runner_shared.py`, `tests/test_agy_runipd_audit.py`, `.aw/records/specs/**/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md`, and `.aw/records/meta/88xer-zeq68.jsonl`, plus this plan file; justify any required edit outside `scope_paths` with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: paste the actual runner output of every command named in `V-01` through `V-04`; never claim a result you did not run. Never forge human approval (`--by-human`) or advance specification `88xer-zeq68` past `to-review`. Commit only through `aw commit 27sum-pek43 -- <paths>`; never push. Lifecycle transition: after `aw ipd lint --phase pre-transition` conforms and every `V-*` reads `pass` with pasted evidence, stop in a managed runner lane so the runner runs `aw ipd finalize`; in a hand-run session run `aw ipd finalize 27sum-pek43 --actor <agent/model> --message <summary> --apply` (never use a raw `git mv` to `executed/`).
