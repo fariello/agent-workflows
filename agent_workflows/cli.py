@@ -4725,6 +4725,92 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=False,
         help="Replace an existing unconsumed answer while the question is still open.",
     )
+
+    _p_runs_watch = runs_sub.add_parser(
+        "watch",
+        parents=[common],
+        help="Attach to a live (or finished) run and stream events with the live statusbar.",
+        description=(
+            "Attach to a live or completed driver run from any terminal and stream its rendered "
+            "line-by-line thinking, tool calls, and session transitions (across execute, verify, "
+            "and subsequent queue items) alongside the live bottom statusbar. When <target> is "
+            "omitted and exactly one run is active, attaches to it automatically; pass --latest "
+            "to replay the most recent run or --once for a single non-blocking snapshot. "
+            "Read-only; Ctrl-C detaches without affecting the running driver."
+        ),
+        formatter_class=_AlphaHelpFormatter,
+        epilog=(
+            "EXAMPLES\n"
+            "  aw runs watch                          # attach to the sole active run\n"
+            "  aw runs watch run-20261206T192158Z-3938870\n"
+            "  aw runs watch --latest --once          # print recent lines of the latest run\n"
+            "  aw runs watch <run-id> --from-start    # replay the active session from line 1\n"
+            "  aw runs watch <run-id> --no-statusbar  # plain stream without bottom statusbar\n"
+            "\n"
+            "OUTPUT & EXITS\n"
+            "  Exit codes: 0 detached/completed, 1 no active run, 2 ambiguous/missing run.\n"
+            "  Agent mode: --agent emits aw.agent/v1 JSONL snapshot.\n"
+        ),
+    )
+    _p_runs_watch.add_argument(
+        "target",
+        nargs="?",
+        default=None,
+        metavar="run-id",
+        help="Run ID, substring, or path to a run directory (default: sole active run).",
+    )
+    _p_runs_watch.add_argument(
+        "--dir",
+        "--repo",
+        dest="dir",
+        default=argparse.SUPPRESS,
+        help="Repo root directory (default: current directory).",
+    )
+    _p_runs_watch.add_argument(
+        "--latest",
+        action="store_true",
+        default=False,
+        help="Select the most recent run if multiple are active or none are live.",
+    )
+    _p_runs_watch.add_argument(
+        "--tail",
+        type=int,
+        default=25,
+        metavar="N",
+        help="Initial rendered lines to show from the active session (default: 25).",
+    )
+    _p_runs_watch.add_argument(
+        "--from-start",
+        action="store_true",
+        default=False,
+        help="Replay the active session from its first line instead of --tail N.",
+    )
+    _p_runs_watch.add_argument(
+        "--once",
+        action="store_true",
+        default=False,
+        help="Print the recent rendered lines and exit without waiting for more.",
+    )
+    _p_runs_watch.add_argument(
+        "--follow",
+        "-f",
+        action="store_true",
+        default=False,
+        help="Keep tailing even if the run is not currently live.",
+    )
+    _p_runs_watch.add_argument(
+        "--no-statusbar",
+        action="store_true",
+        default=False,
+        help="Disable the interactive bottom statusbar (always disabled when piped).",
+    )
+    _p_runs_watch.add_argument(
+        "--interval",
+        type=float,
+        default=0.25,
+        metavar="SEC",
+        help="Polling interval in seconds for new session lines (default: 0.25).",
+    )
     _p_runs_answer.add_argument(
         "--dir",
         "--repo",
@@ -28002,6 +28088,10 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         # runanalytics Order 09 (`75yig-dek22`) E-01: the two DATA-SHARING leaves join that interception,
         # for the same reason. `export` takes zero or more run selectors and `submit` takes a BUNDLE
         # DIRECTORY, so neither argument is a run ledger and `run_cli` would refuse both.
+        if runs_cmd == "watch":
+            from agent_workflows import runs_watch
+
+            return runs_watch.run_watch_cli(args)
         if runs_cmd in ("analyze", "query", "export", "submit"):
             from agent_workflows import run_analytics_cli
 
