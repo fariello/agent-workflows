@@ -1,6 +1,6 @@
 ---
 id: 95cah-bic45
-status: implementing
+status: implemented
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/95cah-bic45.jsonl; use `aw show 95cah-bic45`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Standardized structured open questions and runner prompt format
