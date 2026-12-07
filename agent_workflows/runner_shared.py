@@ -43444,10 +43444,10 @@ def build_verifier_prompt(
     here side by side rather than in a divergent copy.
 
     ``diff_basis`` is a one-line, operator-facing description of what the auditor may diff against
-    (a surviving begin receipt's base, the plan's lifecycle commit, an operator-supplied revision, or
-    nothing). It is stated rather than inferred because a verdict computed with NO historical base
-    means something narrower than one computed with the real base, and the reader has to be told
-    which they are holding (E-02). Ignored unless ``audit`` is set.
+    (a surviving begin receipt's base, an operator-supplied revision, or nothing). It is stated
+    rather than inferred because a verdict computed with NO historical base means something
+    narrower than one computed with the real base, and the reader has to be told which they are
+    holding (E-02). Ignored unless ``audit`` is set.
 
     THE LIFECYCLE-ROLE NOTICE REACHES THIS PROMPT TOO (roleadv-01 `36res-fev61` E-03), from the SAME
     constant and under the SAME ownership gate as the execute prompt. This prompt never MISLED the
@@ -43631,7 +43631,7 @@ report honestly, including when the honest answer is that you cannot tell.
      "evidence": [],
      "tests_run": [],
      "corrections_made": [],
-     "diff_basis": "receipt|lifecycle-commit|operator|none",
+     "diff_basis": "receipt|operator|none",
      "findings_filed": []
    }}
 

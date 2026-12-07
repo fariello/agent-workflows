@@ -1,6 +1,6 @@
 ---
 id: 88xer-zeq68
-status: draft
+status: to-review
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/88xer-zeq68.jsonl; use `aw show 88xer-zeq68`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Standalone post-hoc audit of an executed plan

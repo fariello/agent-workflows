@@ -1,9 +1,10 @@
-"""Behavioral tests for `aw agy run audit` and shared audit-runner parity (52hoh-kes43).
+"""Behavioral tests for `aw agy run audit` and shared audit-runner parity (52hoh-kes43, 27sum-pek43).
 
 Covers:
 1. End-to-end Antigravity audit persistence (`state.json`, verdict JSON, exit 0, plan byte-identity).
 2. Worktree isolation default, preservation on exit, `--no-isolate-worktree`, and allocation-failure refusal.
-3. Diff basis precedence (`--base` operator > surviving begin-receipt `base_head` > `none`).
+3. Diff basis precedence (`--base` operator > surviving begin-receipt `base_head` > `none`) and
+   audit prompt `diff_basis` schema bijection (`receipt|operator|none`, AC-3).
 4. Missing-verdict handling (exit 1, `status="no-verdict"`).
 5. `AGY_HOST_LABELS` audit prompt content, in-run byte-identity, and `TELEMETRY_PHASE_VALIDATE`.
 6. Same-second run-directory collision handling.
@@ -11,6 +12,8 @@ Covers:
    `agy_models.resolve_agy_default_model()` fallback, and `run_agy_turn` `--model` argv propagation.
 8. CLI dispatch via `aw agy run audit`, `aw antigravity run audit`, and `aw agy runipd audit`.
 9. OpenCode characterization parity and monkeypatch-seam preservation through `runner_shared`.
+10. Single-composer verifier prompt delegation across `oc`, `agy`, and `kiro`, OpenCode in-run
+    byte-identity parity, and verbatim shared-clause reuse between in-run and audit prompts (AC-7, AC-8).
 """
 
 from __future__ import annotations
@@ -34,7 +37,11 @@ from agent_workflows import (
     runner_profiles,
     runner_shared,
 )
-from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
+from agent_workflows.runners import (
+    agy as agy_runipd,
+    kiro as kiro_runipd,
+    oc as oc_runipd,
+)
 from tests.record_builder import RecordBuilder
 from tests.support import init_repo
 
@@ -944,6 +951,213 @@ class OcAuditDelegationParityTests(unittest.TestCase):
         self.assertEqual(lc["plan_path"].resolve(), self.plan_path.resolve())
         self.assertEqual(lc["state"]["options"]["opencode"], "opencode")
         self.assertTrue(lc["state"]["options"]["auto"])
+
+
+class AuditPromptSchemaAndSingleComposerTests(unittest.TestCase):
+    """Behavioral tests for spec 88xer-zeq68 AC-3 schema bijection and AC-8 single composer."""
+
+    def setUp(self):
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.repo = Path(self.tmp_dir.name)
+        self.plan_path = _init_repo_with_executed_plan(
+            self.repo, setid="reverify", id6="ex0003"
+        )
+        self.run_dir = self.repo / ".aw" / "records" / "runs" / "run-single-composer"
+        self.run_dir.mkdir(parents=True, exist_ok=True)
+        self.item = {"position": 1, "id6": "ex0003", "setid": "reverify"}
+        self.state = {
+            "run_id": "run-single-composer",
+            "options": {"self_finalize": True},
+        }
+
+    def tearDown(self):
+        self.tmp_dir.cleanup()
+
+    def test_audit_prompt_diff_basis_schema_bijection_on_oc_and_agy(self):
+        expected_values = {
+            runner_shared.AUDIT_BASIS_RECEIPT,
+            runner_shared.AUDIT_BASIS_OPERATOR,
+            runner_shared.AUDIT_BASIS_NONE,
+        }
+        for host_name, build_fn in (
+            ("oc", oc_runipd.build_verifier_prompt),
+            ("agy", agy_runipd.build_verifier_prompt),
+        ):
+            with self.subTest(host=host_name):
+                rendered = build_fn(
+                    self.item,
+                    self.state,
+                    self.run_dir,
+                    self.plan_path,
+                    audit=True,
+                )
+                self.assertIn('"diff_basis": "receipt|operator|none"', rendered)
+                self.assertNotIn("lifecycle-commit", rendered)
+
+                diff_basis_lines = [
+                    line.strip()
+                    for line in rendered.splitlines()
+                    if '"diff_basis":' in line
+                ]
+                self.assertEqual(len(diff_basis_lines), 1)
+                raw_key, raw_value = diff_basis_lines[0].rstrip(",").split(":", 1)
+                self.assertEqual(json.loads(raw_key), "diff_basis")
+                tokens = json.loads(raw_value).split("|")
+                self.assertEqual(len(tokens), len(expected_values))
+                self.assertEqual(set(tokens), expected_values)
+
+    def test_single_composer_host_delegation_across_oc_agy_and_kiro(self):
+        self.assertIs(
+            oc_runipd.runner_shared.build_verifier_prompt,
+            runner_shared.build_verifier_prompt,
+        )
+        self.assertIs(
+            agy_runipd.runner_shared.build_verifier_prompt,
+            runner_shared.build_verifier_prompt,
+        )
+        self.assertIs(
+            kiro_runipd.runner_shared.build_verifier_prompt,
+            runner_shared.build_verifier_prompt,
+        )
+
+        recorded: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+
+        def _spy(*args: Any, **kwargs: Any) -> str:
+            recorded.append((args, kwargs))
+            return "SENTINEL-VERIFIER-PROMPT"
+
+        expected_pos = (self.item, self.state, self.run_dir, self.plan_path)
+        with mock.patch.object(
+            runner_shared, "build_verifier_prompt", side_effect=_spy
+        ):
+            results = [
+                oc_runipd.build_verifier_prompt(*expected_pos),
+                oc_runipd.build_verifier_prompt(
+                    *expected_pos, audit=True, diff_basis="HEAD~2"
+                ),
+                agy_runipd.build_verifier_prompt(*expected_pos),
+                agy_runipd.build_verifier_prompt(
+                    *expected_pos, audit=True, diff_basis="HEAD~2"
+                ),
+                kiro_runipd.build_verifier_prompt(*expected_pos),
+            ]
+
+        self.assertEqual(results, ["SENTINEL-VERIFIER-PROMPT"] * 5)
+        self.assertEqual(
+            recorded,
+            [
+                (
+                    expected_pos,
+                    {
+                        "labels": runner_shared.OC_HOST_LABELS,
+                        "audit": False,
+                        "diff_basis": "",
+                    },
+                ),
+                (
+                    expected_pos,
+                    {
+                        "labels": runner_shared.OC_HOST_LABELS,
+                        "audit": True,
+                        "diff_basis": "HEAD~2",
+                    },
+                ),
+                (
+                    expected_pos,
+                    {
+                        "labels": runner_shared.AGY_HOST_LABELS,
+                        "audit": False,
+                        "diff_basis": "",
+                    },
+                ),
+                (
+                    expected_pos,
+                    {
+                        "labels": runner_shared.AGY_HOST_LABELS,
+                        "audit": True,
+                        "diff_basis": "HEAD~2",
+                    },
+                ),
+                (
+                    expected_pos,
+                    {"labels": kiro_runipd.KIRO_HOST_LABELS},
+                ),
+            ],
+        )
+
+    def test_oc_in_run_parity_and_verbatim_shared_clause_reuse_on_both_hosts(self):
+        oc_default = oc_runipd.build_verifier_prompt(
+            self.item, self.state, self.run_dir, self.plan_path
+        )
+        oc_explicit_false = oc_runipd.build_verifier_prompt(
+            self.item, self.state, self.run_dir, self.plan_path, audit=False
+        )
+        oc_shared = runner_shared.build_verifier_prompt(
+            self.item,
+            self.state,
+            self.run_dir,
+            self.plan_path,
+            labels=runner_shared.OC_HOST_LABELS,
+        )
+        self.assertEqual(oc_default, oc_explicit_false)
+        self.assertEqual(oc_default, oc_shared)
+
+        start_marker = "2. **Evidence Table (E-* and V-*)**:"
+        end_marker = "\n\n5. **Write "
+        r2_prohibition = (
+            "Do NOT edit, re-status, move, or add any commit to the plan file itself"
+        )
+
+        for host_name, labels in (
+            ("oc", runner_shared.OC_HOST_LABELS),
+            ("agy", runner_shared.AGY_HOST_LABELS),
+        ):
+            with self.subTest(host=host_name):
+                in_run = runner_shared.build_verifier_prompt(
+                    self.item,
+                    self.state,
+                    self.run_dir,
+                    self.plan_path,
+                    labels=labels,
+                    audit=False,
+                )
+                audit = runner_shared.build_verifier_prompt(
+                    self.item,
+                    self.state,
+                    self.run_dir,
+                    self.plan_path,
+                    labels=labels,
+                    audit=True,
+                )
+
+                in_run_start = in_run.index(start_marker)
+                in_run_end = in_run.index(end_marker, in_run_start)
+                audit_start = audit.index(start_marker)
+                audit_end = audit.index(end_marker, audit_start)
+
+                in_run_shared_block = in_run[in_run_start:in_run_end]
+                audit_shared_block = audit[audit_start:audit_end]
+                self.assertEqual(in_run_shared_block, audit_shared_block)
+
+                for clause in (
+                    "2. **Evidence Table (E-* and V-*)**:",
+                    "3. **Run and Verify Test Suite**:",
+                    "4. **In-Scope Fixes**:",
+                    "aw commit <plan> -- <paths>",
+                    "aw commit --no-plan -m <msg> -- <paths>",
+                    "Never push.",
+                ):
+                    self.assertIn(clause, in_run_shared_block)
+                    self.assertIn(clause, audit_shared_block)
+
+                self.assertIn("Execution Outcome JSON:", in_run)
+                self.assertNotIn("Execution Outcome JSON:", audit)
+
+                self.assertNotIn(r2_prohibition, in_run)
+                self.assertIn(r2_prohibition, audit)
+
+                self.assertNotIn("aw backlog new", in_run)
+                self.assertIn("aw backlog new", audit)
 
 
 if __name__ == "__main__":
