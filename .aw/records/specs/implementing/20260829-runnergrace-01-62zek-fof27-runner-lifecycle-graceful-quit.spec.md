@@ -134,8 +134,8 @@ The only difference between 3 and 4 is outcome CERTAINTY, not cleanliness.
 - A6. Force-stop a run mid-write (level 4), then start a new run over the same queue: the new run REFUSES to blindly resume the `unknown_outcome` item and reports the reconciliation requirement.
 - A7. Simulate a wind-down that exceeds its budget at level 1 (a turn that will not finish): the driver escalates, records the escalation, and still satisfies R1 to R4.
 - A8. Kill the driver with SIGKILL (bypassing the protocol): the next run's reconciliation detects the stale lock and orphaned state and reports it, demonstrating the shared routine covers both stop and crash.
-- A9. Assert exactly ONE cleanup implementation exists (a structural/AST or import-graph check), satisfying R5 and preventing per-level drift.
-- A10. On a platform without POSIX signal semantics, the documented portable subset still provides level 1 and the out-of-band `stop` command, and the unsupported triggers fail loudly rather than silently doing nothing.
+- A9. Verify by behavioral runtime delegation (spying or patching `runner_shutdown.clean_shutdown` and `runner_shutdown.terminate_process` across `agent_workflows.runners.oc`, `agent_workflows.runners.agy`, `runner_shared.locked_run`, `runner_stop.handle_interactive_interrupt`, and `lane_containment.bound_expiry_reaper`, plus fault-injected best-effort continuation across all four invariants in `runner_shutdown.clean_shutdown`) that all four stop levels and crash or expiry cleanup converge on the single shared cleanup implementation, satisfying R5, R6, and R23 without Abstract Syntax Tree (AST) or production source inspection (per `GUIDING_PRINCIPLES.md` Principle 16 (P16)). AMENDED 2026-12-07 by plan `26noy-dec38` under `GUIDING_PRINCIPLES.md` P16; the pre-amendment wording read "Assert exactly ONE cleanup implementation exists (a structural/AST or import-graph check), satisfying R5 and preventing per-level drift."
+- A10. DEFERRED (gated) for non-Portable Operating System Interface (POSIX)/Windows runtime verification (inline gate: `Gate-Kind: external`; requires a Windows test host and verification of Windows process-tree reaping after unlanded `wtiso` Phase 5 plan `86juy-git27` was retired on 2026-09-02; see walkthrough `36dap-tun79` and the platform-honesty note in `agent_workflows/runner_stop.py`). Already implemented and verified on POSIX: `agent_workflows/platform_lock.py` removes the import-time `fcntl` barrier (plan `22pik-raj19`), the out-of-band `stop` command writes `<run_dir>/stop-request.json` without POSIX signals, and `runner_stop.install_stop_signal_handlers` together with `runner_stop.render_trigger_support` fail loudly when signal triggers cannot be installed rather than silently doing nothing.
 
 ## 6. Open questions
 
@@ -149,9 +149,10 @@ The only difference between 3 and 4 is outcome CERTAINTY, not cleanliness.
 ### OQ-02: Should `stop` be able to target ALL live runs at once (e.g. `--all`)?
 
 - Blocking: no
-- Status: open
+- Status: deferred
 - Owner: human maintainer
 - Notes: Concurrent runs are normal in this repo (multiple drivers were live on 2026-08-29). A per-run-id `stop` may be tedious in that situation, but `--all` is a broad blast radius. Deferrable: ship per-run-id first.
+- Deferral rationale (2026-12-07, plan `26noy-dec38`): per-run-id `stop <run-id>` shipped in `runner_stop.add_stop_parser` per the original note. A `--all` flag carries a broad blast radius across concurrent independent runs and remains deferred until an operator files an explicit request and safety design.
 
 ### OQ-03: Where does the stop-request flag live?
 
@@ -164,6 +165,7 @@ The only difference between 3 and 4 is outcome CERTAINTY, not cleanliness.
 ### OQ-04: Is `unknown_outcome` reconciliation automatic or operator-gated?
 
 - Blocking: no
-- Status: open
+- Status: resolved
 - Owner: human maintainer
 - Notes: R19 requires refusing a blind resume, but not whether the tool may auto-reconcile when the observation is unambiguous. Leaning operator-gated for safety (P10), automatic only when git state is provably clean.
+- Resolution (2026-12-07, plan `26noy-dec38`, from shipped repository behavior and `GUIDING_PRINCIPLES.md` Principle 10 (P10)): reconciliation is operator-gated. `agent_workflows/runner_shared.py::requeue_interrupted` refuses blind resume for every item matching `runner_stop.is_indeterminate(item)`, including when the git working tree is clean (verified by `tests/test_interrupt_reconcile.py` and `tests/test_runner_resume_clears_stop.py`), and requires explicit operator acknowledgement via `aw <host> run resume <run-id> --reconcile <id6>`. Automatic clean-tree reconciliation is not performed.

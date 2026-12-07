@@ -36,11 +36,13 @@ _DRIVER_ENV = {**os.environ, "PYTHONPATH": str(REPO_ROOT)}
 # ANNOUNCES when it is ready, so a test never has to sleep-and-hope before delivering a signal (the
 # orchestrator's anti-greenwash contract forbids a wall-clock sleep defining a boundary).
 #
-#   `ready`       - emits a non-checkpoint event, drops a READY marker file, then emits COMPLETED
+#   `ready`       - emits a non-checkpoint event, drops a READY marker file, then emits non-checkpoint
 #                   events slowly forever.
 #   `checkpoints` - like `ready` but every event is a completed checkpoint, so a level-3 request
 #                   lands at the very next line.
 #   `silent`      - emits a non-checkpoint event, drops READY, then goes COMPLETELY quiet.
+#   `wait_stop`   - emits a non-checkpoint event, drops READY, polls for `stop-request.json` up to a
+#                   bounded 30s deadline, then finishes the turn cleanly and exits 0.
 # ---------------------------------------------------------------------------------------------
 
 _FAKE_CHILD = r'''#!/usr/bin/env python3
@@ -126,10 +128,19 @@ mode = os.environ.get("CHILD_MODE", "plain")
 target = os.environ.get("STOP_AFTER", "")
 budget = os.environ.get("STOP_BUDGET", "")
 
-if mode in ("ready", "checkpoints", "silent") and id6 == target:
+if mode in ("ready", "checkpoints", "silent", "wait_stop") and id6 == target:
     emit(step_start())
     emit(not_a_checkpoint("working"))
     ready()
+    if mode == "wait_stop":
+        stop_file = RUN_DIR / "stop-request.json"
+        deadline = time.monotonic() + 30.0
+        while time.monotonic() < deadline and not stop_file.is_file():
+            time.sleep(0.02)
+        emit(completed_tool("finish"))
+        finish_turn()
+        emit(not_a_checkpoint("done"))
+        sys.exit(0)
     if mode == "silent":
         # No further line EVER. The escalation must be noticed out-of-band or not at all.
         time.sleep(float(os.environ.get("CHILD_SILENCE", "45.0")))
@@ -358,6 +369,8 @@ def _spawn_driver(
     """
 
     env = {**_DRIVER_ENV, "AW_REPO_ROOT": str(REPO_ROOT)}
+    env.pop("AW_FORCE_INTERACTIVE_INTERRUPT", None)
+    env["AW_NONINTERACTIVE"] = "1"
     env.setdefault("SCHEMA", "oc" if driver == "oc" else "agy")
     runs_dir = repo / ".aw" / "records" / "runs"
     existing = len(list(runs_dir.glob("run-*"))) if runs_dir.is_dir() else 0
@@ -377,6 +390,7 @@ def _spawn_driver(
         run_id,
         "--no-self-finalize",
         "--no-isolate-worktree",
+        *(["--no-verify"] if driver == "agy" else []),
         "--opencode" if driver == "oc" else "--agy",
         os.fspath(fake),
     ]
@@ -564,4 +578,170 @@ class SigtermTests(_InvariantAssertions):
             )
             # The next item is never started: the run stops here.
             self.assertEqual(run.statuses()["ta0002"], "queued", run.statuses())
+            self.assert_phase0_invariants(run, tree_before)
+
+
+class SigintA1SinglePressTests(_InvariantAssertions):
+    """Spec 62zek-fof27 R12.2/R20/A1: one SIGINT completes the in-flight turn and exits 0."""
+
+    def _run_single_sigint_a1(self, driver: str) -> None:
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            repo = _make_repo(root, [("saa", "sa0001"), ("saa", "sa0002")])
+            fake = _write_fake_child(root)
+            tree_before = _git(repo, "status", "--porcelain")
+
+            run = _spawn_driver(
+                repo,
+                fake,
+                ["saa"],
+                driver=driver,
+                env_extra={"CHILD_MODE": "wait_stop", "STOP_AFTER": "sa0001"},
+                run_tag=f"a1-{driver}",
+            )
+            try:
+                run.wait_for_child_ready("sa0001")
+                run.signal(signal.SIGINT)
+                request = run.wait_for_level(runner_stop.LEVEL_AFTER_CALL)
+            finally:
+                rc = run.wait(timeout=180.0)
+
+            self.assertEqual(request.level, runner_stop.LEVEL_AFTER_CALL)
+            self.assertEqual(
+                rc,
+                0,
+                f"A1 single SIGINT must exit 0 on {driver}, got {rc} (stderr: {run.stderr[-1500:]})",
+            )
+            statuses = run.statuses()
+            self.assertEqual(statuses["sa0001"], "executed", statuses)
+            self.assertEqual(statuses["sa0002"], "queued", statuses)
+
+            stops = run.events_named("deliberate-stop")
+            self.assertEqual(
+                len(stops), 1, f"expected one deliberate-stop event: {run.events()}"
+            )
+            stop_event = stops[0]
+            self.assertEqual(stop_event["level"], 1)
+            self.assertIs(stop_event["deliberate"], True)
+            self.assertIs(stop_event["failure"], False)
+            self.assertEqual(stop_event["not_started"], ["sa0002"])
+
+            for queue_item in run.state["queue"]:
+                self.assertFalse(
+                    runner_stop.is_indeterminate(queue_item),
+                    f"level-1 stop must not mark any item indeterminate: {queue_item}",
+                )
+            self.assert_phase0_invariants(run, tree_before)
+
+    def test_a1_single_sigint_completes_inflight_turn_oc(self) -> None:
+        """Not tabular: live POSIX signal delivery against a spawned oc driver process."""
+        self._run_single_sigint_a1("oc")
+
+    def test_a1_single_sigint_completes_inflight_turn_agy(self) -> None:
+        """Not tabular: live POSIX signal delivery against a spawned agy driver process."""
+        self._run_single_sigint_a1("agy")
+
+
+class SigintA2EscalationTests(_InvariantAssertions):
+    """Spec 62zek-fof27 R9/R12.2/R18/A2: triple SIGINT escalates 1 -> 3 -> 4 with unknown_outcome."""
+
+    def _run_triple_sigint_a2(self, driver: str) -> None:
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            repo = _make_repo(root, [("sbb", "sb0001"), ("sbb", "sb0002")])
+            fake = _write_fake_child(root)
+            tree_before = _git(repo, "status", "--porcelain")
+
+            run = _spawn_driver(
+                repo,
+                fake,
+                ["sbb"],
+                driver=driver,
+                env_extra={"CHILD_MODE": "ready", "STOP_AFTER": "sb0001"},
+                run_tag=f"a2-{driver}",
+            )
+            try:
+                run.wait_for_child_ready("sb0001")
+                for expected_level in (
+                    runner_stop.LEVEL_AFTER_CALL,
+                    runner_stop.LEVEL_NOW,
+                    runner_stop.LEVEL_NOW_FORCE,
+                ):
+                    run.signal(signal.SIGINT)
+                    run.wait_for_level(expected_level)
+            finally:
+                rc = run.wait(timeout=180.0)
+
+            record = run.request()
+            self.assertIsNotNone(
+                record, "stop-request.json must exist after triple SIGINT"
+            )
+            assert record is not None
+            self.assertEqual(record.level, runner_stop.LEVEL_NOW_FORCE)
+            self.assertEqual(
+                [entry["level"] for entry in record.history],
+                [1, 3, 4],
+                f"expected 1 -> 3 -> 4 escalation history on {driver}, got {record.history}",
+            )
+
+            item = run.item("sb0001")
+            self.assertEqual(item["status"], "interrupted", item)
+            self.assertTrue(runner_stop.is_indeterminate(item), item)
+            stopped = item["stopped"]
+            self.assertEqual(stopped["certainty"], "indeterminate")
+            self.assertEqual(stopped["disposition"], "unknown_outcome")
+            self.assertIs(stopped["requires_reconciliation"], True)
+
+            self.assertEqual(run.statuses()["sb0002"], "queued", run.statuses())
+            self.assertNotEqual(
+                rc,
+                0,
+                f"force-stopped A2 run must exit nonzero on {driver} (stderr: {run.stderr[-1500:]})",
+            )
+            self.assert_phase0_invariants(run, tree_before)
+
+    def test_a2_triple_sigint_escalates_1_3_4_unknown_outcome_oc(self) -> None:
+        """Not tabular: sequential POSIX signal escalation against a spawned oc driver."""
+        self._run_triple_sigint_a2("oc")
+
+    def test_a2_triple_sigint_escalates_1_3_4_unknown_outcome_agy(self) -> None:
+        """Not tabular: sequential POSIX signal escalation against a spawned agy driver."""
+        self._run_triple_sigint_a2("agy")
+
+    def test_rapid_sigint_burst_remains_monotonic_and_cleans_up(self) -> None:
+        """Not tabular: concurrent signal burst monotonicity sequence followed by terminal cleanup."""
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            repo = _make_repo(root, [("scc", "sc0001"), ("scc", "sc0002")])
+            fake = _write_fake_child(root)
+            tree_before = _git(repo, "status", "--porcelain")
+
+            run = _spawn_driver(
+                repo,
+                fake,
+                ["scc"],
+                driver="oc",
+                env_extra={"CHILD_MODE": "ready", "STOP_AFTER": "sc0001"},
+                run_tag="burst",
+            )
+            try:
+                run.wait_for_child_ready("sc0001")
+                for _ in range(5):
+                    run.signal(signal.SIGINT)
+                run.escalate_to_terminal()
+            finally:
+                rc = run.wait(timeout=180.0)
+
+            record = run.request()
+            self.assertIsNotNone(record)
+            assert record is not None
+            levels = [entry["level"] for entry in record.history]
+            self.assertGreaterEqual(len(levels), 1, record.history)
+            self.assertEqual(
+                levels,
+                sorted(levels),
+                f"stop history must be monotonic under rapid SIGINT bursts: {record.history}",
+            )
+            self.assertEqual(record.level, runner_stop.LEVEL_NOW_FORCE)
+            self.assertNotEqual(rc, 0)
             self.assert_phase0_invariants(run, tree_before)

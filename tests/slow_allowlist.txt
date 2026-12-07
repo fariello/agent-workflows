@@ -352,7 +352,20 @@ tests/test_runner_seams_core_budget.py::test_suite_baseline_red_when_enforce_req
 tests/test_runner_shared.py::IntegrationDeferralLadderTests::test_retry_incomplete_and_dispatch_reaches_ladder	Integration boundary validation under multi-process environment
 tests/test_runner_shared.py::VerificationChainFrozenStateTests::test_verification_tiers_1_through_4_precedence	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_runner_shared.py::VerificationPolarityTests::test_verification_polarity_matrix_and_agreement	Subprocess CLI execution and isolated worktree integration boundary
+tests/test_runner_stop_after_set.py::OutOfBandAfterSetTests::test_a4_out_of_band_after_set_multi_set_agy	Real OS process signal, broken pipe, or timeout boundary
+tests/test_runner_stop_after_set.py::OutOfBandAfterSetTests::test_a4_out_of_band_after_set_multi_set_oc	Real OS process signal, broken pipe, or timeout boundary
+tests/test_runner_stop_after_set.py::OutOfBandAfterSetTests::test_level2_final_set_still_records_deliberate_stop_event	Real OS process signal, broken pipe, or timeout boundary
+tests/test_runner_stop_after_set.py::OutOfBandAfterSetTests::test_level2_interleaved_dependency_does_not_dequeue_second_set	Real OS process signal, broken pipe, or timeout boundary
+tests/test_runner_stop_escalation.py::EscalationAndBreachE2ETests::test_a7_level3_budget_breach_watch_emits_breach_and_escalates	Real OS process signal, broken pipe, or timeout boundary
+tests/test_runner_stop_escalation.py::EscalationAndBreachE2ETests::test_a7_level3_checkpoint_negative_control_emits_no_budget_breach	Real OS process signal, broken pipe, or timeout boundary
+tests/test_runner_stop_escalation.py::EscalationAndBreachE2ETests::test_a7_silent_child_level1_overrun_escalates_1_3_4_agy	Real OS process signal, broken pipe, or timeout boundary
+tests/test_runner_stop_escalation.py::EscalationAndBreachE2ETests::test_a7_silent_child_level1_overrun_escalates_1_3_4_oc	Real OS process signal, broken pipe, or timeout boundary
 tests/test_runner_stop_triggers_e2e.py::PreExistingInterruptContractTests::test_the_terminal_rung_still_records_the_item_interrupted	Combinatorial terminal UI renderer and ANSI sequence sweep
+tests/test_runner_stop_triggers_e2e.py::SigintA1SinglePressTests::test_a1_single_sigint_completes_inflight_turn_agy	Real OS process signal, broken pipe, or timeout boundary
+tests/test_runner_stop_triggers_e2e.py::SigintA1SinglePressTests::test_a1_single_sigint_completes_inflight_turn_oc	Real OS process signal, broken pipe, or timeout boundary
+tests/test_runner_stop_triggers_e2e.py::SigintA2EscalationTests::test_a2_triple_sigint_escalates_1_3_4_unknown_outcome_agy	Real OS process signal, broken pipe, or timeout boundary
+tests/test_runner_stop_triggers_e2e.py::SigintA2EscalationTests::test_a2_triple_sigint_escalates_1_3_4_unknown_outcome_oc	Real OS process signal, broken pipe, or timeout boundary
+tests/test_runner_stop_triggers_e2e.py::SigintA2EscalationTests::test_rapid_sigint_burst_remains_monotonic_and_cleans_up	Real OS process signal, broken pipe, or timeout boundary
 tests/test_runner_stop_triggers_e2e.py::SigtermTests::test_a_real_sigterm_records_level_3_and_stops_at_a_checkpoint	Combinatorial terminal UI renderer and ANSI sequence sweep
 tests/test_runs_answer.py::test_live_run_questions_and_answer_with_barrier	Subprocess CLI execution and isolated worktree integration boundary
 tests/test_runs_answer.py::test_runs_answer_cli_group_and_replace	Subprocess CLI execution and isolated worktree integration boundary
