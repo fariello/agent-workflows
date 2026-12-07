@@ -303,8 +303,14 @@ class WorkerRoleAndHolderGateTests(unittest.TestCase):
             }
 
             # Capture oc.run_opencode env for isolated and non-isolated turns.
+            # Run isolated under coordinator_role (ambient AW_EXECUTION_ROLE absent) so
+            # asserting "worker" proves active export rather than env inheritance, and run
+            # non-isolated under worker_role so asserting absence proves active stripping.
             oc_envs: dict[str, dict[str, str]] = {}
-            for mode, work_dir in (("isolated", str(lane)), ("non_isolated", None)):
+            for mode, work_dir, role_ctx in (
+                ("isolated", str(lane), support.coordinator_role),
+                ("non_isolated", None, support.worker_role),
+            ):
                 captured_env: dict[str, str] = {}
 
                 def _fake_oc_popen(argv: list[str], **kwargs: Any) -> _DummyPopenProc:
@@ -319,7 +325,7 @@ class WorkerRoleAndHolderGateTests(unittest.TestCase):
                     "session_turn_counts": {},
                     "options": {"opencode": "opencode", "self_finalize": True},
                 }
-                with support.worker_role(), mock.patch.object(
+                with role_ctx(), mock.patch.object(
                     oc_runner.subprocess, "Popen", side_effect=_fake_oc_popen
                 ):
                     oc_runner.run_opencode(
@@ -338,7 +344,10 @@ class WorkerRoleAndHolderGateTests(unittest.TestCase):
 
             # Capture agy.run_agy_turn env for isolated and non-isolated turns.
             agy_envs: dict[str, dict[str, str]] = {}
-            for mode, work_dir in (("isolated", str(lane)), ("non_isolated", None)):
+            for mode, work_dir, role_ctx in (
+                ("isolated", str(lane), support.coordinator_role),
+                ("non_isolated", None, support.worker_role),
+            ):
                 captured_env = {}
 
                 def _fake_agy_popen(argv: list[str], **kwargs: Any) -> _DummyPopenProc:
@@ -353,7 +362,7 @@ class WorkerRoleAndHolderGateTests(unittest.TestCase):
                         "self_finalize": True,
                     },
                 }
-                with support.worker_role(), mock.patch.object(
+                with role_ctx(), mock.patch.object(
                     agy_runner.subprocess, "Popen", side_effect=_fake_agy_popen
                 ):
                     agy_runner.run_agy_turn(
