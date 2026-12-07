@@ -1,6 +1,6 @@
 ---
 id: 27sum-pek43
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/27sum-pek43.jsonl; use `aw show 27sum-pek43`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix audit diff_basis, restore 88xer-zeq68 AC-8 tests, advance spec
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Graduate open backlog item `57xug-bur81` (`.aw/records/backlog/open/20261025-specaudit-01-57xug-bur81-88xer-zeq68-restore-tests.backlog.md`) for draft specification `88xer-zeq68` (`.aw/records/specs/draft/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md`) by closing only the gaps that remain on `main`. Executed Implementation Plan Document (IPD) `52hoh-kes43` already restored Acceptance Criteria (AC) 3, 4, 6, and 7 behavioral tests in `tests/test_agy_runipd_audit.py` and updated `Implemented-by` on specification `88xer-zeq68`. This plan removes the undefined `lifecycle-commit` value from the audit prompt schema and docstring in `agent_workflows/runner_shared.py`, adds behavioral AC-3 schema and AC-8 single-composer delegation tests in `tests/test_agy_runipd_audit.py`, and advances specification `88xer-zeq68` from `draft` to `to-review` without forging human approval.
+Implement the remaining code, test, and specification-transition gaps handed off by graduated backlog item `57xug-bur81` (`.aw/records/backlog/graduated/20261025-specaudit-01-57xug-bur81-88xer-zeq68-restore-tests.backlog.md`) for draft specification `88xer-zeq68` (`.aw/records/specs/draft/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md`) on `main`. Executed Implementation Plan Document (IPD) `52hoh-kes43` already restored Acceptance Criteria (AC) 3, 4, 6, and 7 behavioral tests in `tests/test_agy_runipd_audit.py` and updated `Implemented-by` on specification `88xer-zeq68`. This plan removes the undefined `lifecycle-commit` value from the audit prompt schema and docstring in `agent_workflows/runner_shared.py`, adds behavioral AC-3 schema and AC-8 single-composer delegation tests in `tests/test_agy_runipd_audit.py`, and advances specification `88xer-zeq68` from `draft` to `to-review` without forging human approval.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -65,10 +65,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - [ ] E-04 Run targeted and full test verification, spec and repository conformance checks, and leak sanitization, then commit strictly the scoped files through `aw commit`.
   1. Run `python3 -m pytest tests/test_agy_runipd_audit.py tests/test_runner_bare_verb_shim.py tests/test_oc_runipd.py` and confirm zero failures.
   2. Run the full test suite bare via `python3 -m pytest` (or `aw suite`; never pass `-n0`, extra `-q`, or `-p no:randomly`) and confirm zero failures.
-  3. Run `aw specs check 88xer-zeq68`, `aw check all --agent`, and `aw sanitize --agent`, confirming exit code 0 on `aw specs check`, `"error": 0` with zero findings on `27sum-pek43`, `88xer-zeq68`, or modified files in `aw check all --agent`, and `outcome: clean` (`findings: 0`) in `aw sanitize --agent`.
+  3. Run `aw specs check 88xer-zeq68`, `aw check all --agent`, and `aw sanitize --agent`, confirming exit code 0 on `aw specs check`, `"error": 0` in `findings_by_severity` with zero findings on `27sum-pek43`, `88xer-zeq68`, or `tests/test_agy_runipd_audit.py` and zero new findings on `agent_workflows/runner_shared.py` in `aw check all --agent` (the two pre-existing unrelated `info` `check.source-test-citation-dangling` diagnostics in `agent_workflows/runner_shared.py` for historical comments citing `tests/test_orchestrator_probe_cache.py` and `tests/test_suite_baseline.py` are outside scope and expected to remain unchanged, and `aw check all --agent` may exit 1 solely on pre-existing unrelated warnings such as `check.system-layout-missing`), and `outcome: clean` (`findings: 0`) in `aw sanitize --agent`.
   4. Verify `git status --short` contains only the scoped files and this plan file, then commit via `aw commit 27sum-pek43 -- agent_workflows/runner_shared.py tests/test_agy_runipd_audit.py .aw/records/specs/draft/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md .aw/records/specs/to-review/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md .aw/records/meta/88xer-zeq68.jsonl .aw/records/plans/pending/20261207-auditc8fix-01-27sum-pek43-fix-audit-diff-basis-restore-88xer-zeq68-ac-8-tests-advance.ipd.md` (never push).
   - Depends on: E-03
-  - Expected outcome: targeted audit tests and the full test suite pass with zero failures, `aw specs check 88xer-zeq68`, `aw check all --agent`, and `aw sanitize --agent` are clean, and the commit contains only the declared scoped paths and this plan file.
+  - Expected outcome: targeted audit tests and the full test suite pass with zero failures, `aw specs check 88xer-zeq68` exits 0, `aw check all --agent` reports `"error": 0` with zero findings on `27sum-pek43`, `88xer-zeq68`, or `tests/test_agy_runipd_audit.py` and zero new findings on `agent_workflows/runner_shared.py`, `aw sanitize --agent` reports `outcome: clean` (`findings: 0`), and the commit contains only the declared scoped paths and this plan file.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -129,7 +129,7 @@ stateDiagram-v2
 
 ## Deferred / out of scope (with reason)
 
-- Advancing specification `88xer-zeq68` beyond `to-review` (`reviewed`, `approved`, `implementing`, `implemented`): `to-review -> reviewed` requires a separate `/spec-review` record attestation, `reviewed -> approved` is a human-only approval gate (an agent must never forge human approval), and `implemented` requires citing executed plan evidence after approval.
+- Advancing specification `88xer-zeq68` beyond `to-review` (`reviewed`, `approved`, `implementing`, `implemented`) and closing backlog item `57xug-bur81` from `graduated` to `done`: `to-review -> reviewed` requires a separate `/spec-review` record attestation, `reviewed -> approved` is a human-only approval gate (an agent must never forge human approval), and `implemented` requires citing executed plan evidence after approval; `57xug-bur81` remains `graduated` until `88xer-zeq68` completes that walk.
   - Carrier-Declined: Downstream spec review, human approval, and post-approval closure follow the repository's standard spec lifecycle (`/spec-review` and human approval), not an automated code plan.
 - Re-implementing tests for `88xer-zeq68` AC-1, AC-2, AC-4, AC-5, AC-6, AC-9, or AC-10, or updating `Implemented-by` on `88xer-zeq68`: already completed on `main` by executed plan `52hoh-kes43` and existing `tests/test_agy_runipd_audit.py` and `tests/test_runner_bare_verb_shim.py`.
   - Carrier-Declined: Already implemented and passing on `main`; duplicating existing assertions adds noise without new coverage.
@@ -150,11 +150,11 @@ stateDiagram-v2
 1. Targeted audit suite: `python3 -m pytest tests/test_agy_runipd_audit.py tests/test_runner_bare_verb_shim.py tests/test_oc_runipd.py` (0 failures).
 2. Full test suite: bare `python3 -m pytest` (or `aw suite`; never pass `-n0`, extra `-q`, or `-p no:randomly`) (0 failures).
 3. Spec conformance check: `aw specs check 88xer-zeq68` (exit code 0, `all specs conform`).
-4. Repository conformance and leak checks: `aw check all --agent` (`"error": 0` with zero findings on `27sum-pek43`, `88xer-zeq68`, or modified files) and `aw sanitize --agent` (`outcome: clean`, `findings: 0`).
+4. Repository conformance and leak checks: `aw check all --agent` (`"error": 0` in `findings_by_severity`, zero findings on `27sum-pek43`, `88xer-zeq68`, or `tests/test_agy_runipd_audit.py`, and zero new findings on `agent_workflows/runner_shared.py`, leaving the two pre-existing unrelated `info` `check.source-test-citation-dangling` diagnostics on historical comments citing `tests/test_orchestrator_probe_cache.py` and `tests/test_suite_baseline.py` unchanged) and `aw sanitize --agent` (`outcome: clean`, `findings: 0`).
 
 ## Spec / documentation sync
 
-Specification `88xer-zeq68` is advanced from `draft` to `to-review` in `E-03` via `aw specs set to-review 88xer-zeq68 --yes --no-commit`, relocating `.aw/records/specs/draft/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md` to `.aw/records/specs/to-review/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md` and updating `.aw/records/meta/88xer-zeq68.jsonl`. Its body text (including `Implemented-by`, updated by `52hoh-kes43`) needs no edit. No user-facing documentation changes.
+Specification `88xer-zeq68` is advanced from `draft` to `to-review` in `E-03` via `aw specs set to-review 88xer-zeq68 --yes --no-commit`, relocating `.aw/records/specs/draft/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md` to `.aw/records/specs/to-review/20260920-posthocaudit-01-88xer-zeq68-standalone-executed-plan-audit.spec.md` and updating `.aw/records/meta/88xer-zeq68.jsonl`. `E-03` intentionally leaves `88xer-zeq68`'s body text unedited during this `draft -> to-review` transition (`Implemented-by` was already updated by `52hoh-kes43`, and legacy `agent_workflows/oc_runipd.py` and `agent_workflows/agy_runipd.py` path citations in R-10 are left for downstream `/spec-review`). No user-facing documentation changes.
 
 ## Open questions
 
@@ -192,7 +192,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: paste the actual outputs of `python3 -m pytest tests/test_agy_runipd_audit.py tests/test_runner_bare_verb_shim.py tests/test_oc_runipd.py` (0 failures), bare `python3 -m pytest` or `aw suite` (pass summary, 0 failures), `aw specs check 88xer-zeq68` (exit 0), `aw check all --agent` (`"error": 0` with zero findings on `27sum-pek43`, `88xer-zeq68`, or modified files), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short` before commit, and the `aw commit 27sum-pek43` commit hash.
+  - Required evidence: paste the actual outputs of `python3 -m pytest tests/test_agy_runipd_audit.py tests/test_runner_bare_verb_shim.py tests/test_oc_runipd.py` (0 failures), bare `python3 -m pytest` or `aw suite` (pass summary, 0 failures), `aw specs check 88xer-zeq68` (exit 0), `aw check all --agent` (`"error": 0` in `findings_by_severity`, zero findings on `27sum-pek43`, `88xer-zeq68`, or `tests/test_agy_runipd_audit.py`, and zero new findings on `agent_workflows/runner_shared.py`, with only the two pre-existing unrelated `info` `check.source-test-citation-dangling` diagnostics on historical comments citing `tests/test_orchestrator_probe_cache.py` and `tests/test_suite_baseline.py` unchanged), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short` before commit, and the `aw commit 27sum-pek43` commit hash.
   - Observed evidence:
   - Result: pending
 
