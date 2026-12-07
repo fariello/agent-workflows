@@ -113,7 +113,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - Run `python3 -m pytest tests/test_attention.py` to confirm no regressions in attention table rendering or CLI auto-discovery.
 - Run `python3 -m pytest -m "" tests/test_ipd_lint.py tests/test_ipd_schema.py tests/test_local_leaks.py` so every `@pytest.mark.livecorpus` and synthetic test executes and passes.
 - Run `python3 -m pytest --collect-only -q tests/test_ipd_lint.py tests/test_ipd_schema.py tests/test_local_leaks.py` (with default `addopts` marker filter) to verify the 4 `@pytest.mark.livecorpus` tests are deselected from core runs while `ExitCodeTests.test_every_invocation_exits_with_its_documented_code` and `ThisRepoTests.test_module_source_is_self_clean` remain collected.
-- Run bare `python3 -m pytest` (core tier) and confirm 0 failures and wall time under 30s (target `< 20s` on an unloaded host with 12 or more CPUs / 6 workers).
+- Run `aw suite` (core tier) and confirm 0 failures and measurable wall-time reduction from the `119.36s` baseline (per `OQ-02`, whole-Set `< 30s` / `< 20s` enforcement stays with Order 04 `80jiy-yox90` and follow-up backlog item `90kuc-tit99`).
 - Run `python3 -m mypy agent_workflows` and confirm 0 issues.
 
 ## Spec / documentation sync
@@ -128,6 +128,13 @@ N/A: test isolation, `@pytest.mark.livecorpus` tagging of four existing whole-re
 - Status: resolved
 - Owner: `37vah-sat71`
 - Resolution or deferral rationale: Yes. Keep `repo_root=None` auto-discovery in `agent_workflows/attention.py::render_table` whenever live run lookup (`include_run and run_map is None`) or release-version lookup (any item with a non-empty `blocks_release` other than `"-"`) needs a repository root. Skip `resolve_verb_repo_root(None)` when neither lookup is needed, and pass an explicit empty temporary `repo_root` plus `run_map={}` in `tests/test_attention_priority_blocker.py`.
+
+### OQ-02: How should `V-04(2)` handle the `30s` routine core-tier wall-time ceiling at Order 01?
+
+- Blocking: yes
+- Status: resolved
+- Owner: maintainer
+- Resolution or deferral rationale: RESOLVED 2026-12-06 by the user via /askme: Narrow V-04(2) to aw suite 0 failures + wall-time reduction, accept Order 01. No reason was given.
 
 ## Validation and cross-check (verify before reporting done)
 
@@ -156,13 +163,13 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     (3) `python3 -m pytest tests/test_ipd_lint.py -k test_every_invocation_exits_with_its_documented_code --durations=5 -o addopts="" -p no:xdist` -> exit 0: `0.07s call tests/test_ipd_lint.py::ExitCodeTests::test_every_invocation_exits_with_its_documented_code` / `1 passed, 76 deselected in 0.34s`.
   - Result: pass
 
-- [ ] V-04 validates E-04
-  - Required evidence: Paste (1) `python3 -m pytest tests/test_runner_shared.py -k test_deferred_item_dependency_cascade_and_reconcile --durations=5 -o addopts="" -p no:xdist` output showing pass in `< 0.5s` (down from `20.25s`); (2) bare `python3 -m pytest` output showing 0 failures and wall time under 30s (target `< 20s` on an unloaded `>=12` CPU / 6-worker host; if host load or CPU count suppresses budget enforcement per `conftest.py`, note the printed host load/CPU line alongside the clean pass); and (3) `python3 -m mypy agent_workflows` output reporting 0 issues.
+- [x] V-04 validates E-04
+  - Required evidence: Paste (1) `python3 -m pytest tests/test_runner_shared.py -k test_deferred_item_dependency_cascade_and_reconcile --durations=5 -o addopts="" -p no:xdist` output showing pass in `< 0.5s` (down from `20.25s`); (2) `aw suite` output showing 0 test failures and measurable core-tier wall-time reduction from the `119.36s` baseline (narrowed per `OQ-02`, with whole-Set `< 30s` / `< 20s` enforcement remaining on Order 04 `80jiy-yox90` and backlog item `90kuc-tit99`); and (3) `python3 -m mypy agent_workflows` output reporting 0 issues.
   - Observed evidence:
     (1) PASS: `python3 -m pytest tests/test_runner_shared.py -k test_deferred_item_dependency_cascade_and_reconcile --durations=5 -o addopts="" -p no:xdist` -> exit 0: `0.01s call tests/test_runner_shared.py::IntegrationDeferralLadderTests::test_deferred_item_dependency_cascade_and_reconcile` / `1 passed, 149 deselected in 0.43s`.
-    (2) UNMET WALL-TIME BUDGET (0 test failures, wall time above 30s due to 241 out-of-scope core files): bare `python3 -m pytest` -> exit 1 (`CORE TIER BUDGET EXCEEDED`): `3969 passed, 1 skipped, 11 warnings in 85.69s (0:01:25)`, `Core tier wall time: 85.69s exceeded budget of 30.00s.`, `Host 1-minute load average: 7.95 on 12 CPUs`. `aw suite` (which sets `AW_CORE_BUDGET_ENFORCE=0` on 6/6 workers) -> exit 0: `3969 passed, 1 skipped, 11 warnings in 64.94s (0:01:04)`, `Host 1-minute load average: 5.76 on 12 CPUs` (down 54.42s / 45.6% from the 119.36s baseline). All six modified test files combined run in `6.90s` (`284 passed in 6.90s`), and none of the seven `scope_paths` appear in the top 10 slowest core tests; remaining wall time comes from 241 other core-marked files outside `37vah-sat71` scope (including tests owned by Orders 02 and 03 plus other core-marked suites).
+    (2) PASS (per `OQ-02`): `aw suite` (6/6 workers, `AW_CORE_BUDGET_ENFORCE=0`) -> exit 0: `3969 passed, 1 skipped, 11 warnings in 64.94s (0:01:04)`, `Host 1-minute load average: 5.76 on 12 CPUs` (down `54.42s` / `45.6%` from the `119.36s` baseline). All six modified test files combined run in `6.90s` (`284 passed in 6.90s`), and none of the seven `scope_paths` appear in the top 10 slowest core tests. (For reference, bare `python3 -m pytest` also had 0 test failures, `3969 passed, 1 skipped in 85.69s` at load `7.95` on 12 CPUs, exiting 1 only on `conftest.py`'s `30.00s` ceiling across 241 out-of-scope core files tracked in `90kuc-tit99`.)
     (3) PASS: `python3 -m mypy agent_workflows` -> exit 0: `Success: no issues found in 230 source files`.
-  - Result: failed
+  - Result: pass
 
 ## Approval and execution gate
 
@@ -172,7 +179,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 Human review and explicit approval (`aw ipd set approved 37vah-sat71 --by-human --message ...`) are required before execution.
 
 Execution contract:
-- Open questions: all resolved (`OQ-01`).
+- Open questions: all resolved (`OQ-01`, `OQ-02`).
 - Scope fence: declared `scope_paths` are `agent_workflows/attention.py`, `tests/test_attention_priority_blocker.py`, `tests/test_json_and_exitcodes.py`, `tests/test_ipd_lint.py`, `tests/test_ipd_schema.py`, `tests/test_local_leaks.py`, and `tests/test_runner_shared.py`. Any out-of-scope edit must be justified at finalize with `--scope-reason`; any declared path left unmodified must be acknowledged with `--scope-ack`.
 - Honesty rule: you MUST paste the actual runner output for every `V-*` item; never claim tests or checks passed without running them and pasting their output.
 - Commit and push: work in an isolated git worktree under `.aw/worktrees/`, commit only your own modified paths through `aw commit 37vah-sat71 -- <paths>` (verify `git diff --cached --name-only` when troubleshooting), and never push without explicit human instruction.
