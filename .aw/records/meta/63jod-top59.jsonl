@@ -3,3 +3,6 @@
 {"actor":{"tool":"aw set"},"append":2,"at":"2026-12-07T21:52:29.670988+00:00","message":"set Scope-Paths to .aw/records/plans/pending/20261207-rolefinish-02-63jod-top59-implement-opencode-r-6b-model-unavailable-at-launch-warning.ipd.md, agent_workflows/runners/oc.py, tests/test_model_unavailable_fallback.py","op":"note","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-07T21:53:12.159991+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-07T21:53:12.159991+00:00","message":"set Item-Dependencies to none","op":"note","seq":5,"v":1}
+{"actor":{"tool":"aw set"},"append":6,"at":"2026-12-07T21:53:40.840131+00:00","from":"draft","message":"status set to to-review","op":"transition","seq":6,"to":"to-review","v":1}
+{"actor":{"tool":"aw set"},"append":6,"at":"2026-12-07T21:53:40.840131+00:00","fields":{"from_spec":"43hub-hab25"},"op":"set","seq":7,"v":1}
+{"actor":{"tool":"aw ipd sync"},"append":8,"at":"2026-12-07T21:54:40.354515+00:00","fields":{"highest_e_allocated":"04"},"op":"set","seq":8,"v":1}

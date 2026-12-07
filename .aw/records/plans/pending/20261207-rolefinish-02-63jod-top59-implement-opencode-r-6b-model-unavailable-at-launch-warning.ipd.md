@@ -1,0 +1,172 @@
+---
+id: 63jod-top59
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/63jod-top59.jsonl; use `aw show 63jod-top59`; agents read .aw/AGENT_QUICKSTART.md -->
+# IPD: Implement OpenCode R-6b model-unavailable-at-launch warning, fallback, and run-state record
+
+> Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Goal
+
+Implement spec `43hub-hab25` R-6 case B and acceptance criterion A-8 in the OpenCode runner (`agent_workflows/runners/oc.py`): when the host cannot provide a resolved profile's requested model at launch, emit a loud operator warning, durably record the fallback in run state, retry once with the fallback launch without mutating frozen launch options, and let the turn complete without failing the run.
+
+## Detailed Implementation Checklist (TODO)
+
+Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
+
+### Task group 1: Launch-time model-unavailability classifier
+
+- [ ] E-01 Add a pure helper `classify_model_unavailable(log_path: Path, requested_model: str) -> tuple[bool, str]` in `agent_workflows/runners/oc.py` that inspects a failed turn log using `render_stream.scan_last_host_error` and plain-text CLI error lines, returning `(True, reason)` only when the host rejected the requested model at launch before substantive tool or step work completed, and `(False, "")` for ordinary nonzero exits, mid-turn errors, or missing/unreadable logs.
+  - Depends on: none
+  - Expected outcome: `classify_model_unavailable` accurately identifies structured OpenCode JSON errors (`ProviderModelNotFoundError`, `ModelNotFoundError`, `ModelUnavailableError`, or messages stating the model or provider is not found or unavailable) and plain-text startup errors before any completed tool/step event, while returning `(False, "")` for unrelated nonzero failures and mid-turn failures.
+  - Execution state: pending
+
+### Task group 2: Fallback resolution and bounded single-retry launch
+
+- [ ] E-02 Refactor `run_opencode` in `agent_workflows/runners/oc.py` to delegate a single spawn pass to `_launch_opencode_once` with an optional launch-override argument (leaving frozen `state["options"]` untouched) and add `_resolve_model_fallback`: when an initial launch with a non-empty `requested_model` exits nonzero and `classify_model_unavailable` returns `True`, preserve the failed launch log as `<stem>-model-unavailable<suffix>`, choose the fallback launch (for a verifier turn with a distinct executor `options["model"]`, fall back to the executor's `model`, `variant`, and `agent` with `fallback_source="executor-launch"`; otherwise fall back to the host default by omitting `--model` and `--variant` with `fallback_source="host-default"`), and execute at most one fallback launch.
+  - Depends on: E-01
+  - Expected outcome: A turn whose requested model is rejected at launch retries exactly once on the fallback launch and returns the fallback turn's `(returncode, session_id, log_path, argv)`; frozen `state["options"]` is never mutated; an ordinary nonzero exit does not retry; and a failing fallback stops after the single retry and returns its nonzero exit code.
+  - Execution state: pending
+
+### Task group 3: Warning output and durable run-state recording
+
+- [ ] E-03 Add `_record_model_fallback` in `agent_workflows/runners/oc.py` and call it before the fallback retry: print a clear warning to `sys.stderr` (honoring `should_color(sys.stderr)`) naming the item `id6`, turn role (`verify` or `execute`), unavailable `requested_model`, fallback target (`fallback_model` or `host-default`), and `reason`; append a `model-unavailable-fallback` record (`at`, `event`, `id6`, `attempt`, `role`, `requested_model`, `fallback_model`, `fallback_source`, `reason`, `initial_log`) to `run_dir / "events.jsonl"` via `append_jsonl`; append the record to `state.setdefault("model_fallbacks", [])` and to `item["attempts"][-1].setdefault("model_fallbacks", [])` when an active attempt exists; and persist via `save_state(run_dir, state)`.
+  - Depends on: E-02
+  - Expected outcome: Every launch-time model fallback produces a visible stderr warning, a durable `events.jsonl` entry, a durable `state.json` entry on both `state["model_fallbacks"]` and the active attempt record, and a preserved diagnostic log of the failed initial launch.
+  - Execution state: pending
+
+### Task group 4: Behavioral tests and full-suite validation
+
+- [ ] E-04 Create `tests/test_model_unavailable_fallback.py` with behavioral tests executing `run_opencode` against fake OpenCode scripts to prove: (a) a verifier turn configured via `verify_launch_profile` (such as from `roles["verify"]`) whose model is unavailable at launch warns on stderr, records `model-unavailable-fallback` in `events.jsonl` and `state.json`, preserves the initial log, retries with the executor's launch, leaves frozen `state["options"]` unchanged, and exits 0; (b) an executor turn whose model is unavailable falls back to the host default (omitting `--model` and `--variant`), warns, records, and exits 0; (c) an ordinary nonzero exit or mid-turn failure triggers no fallback and writes no fallback record; and (d) when the fallback launch also fails, `run_opencode` performs at most two spawns total and returns the fallback's nonzero exit code. Run `tests/test_model_unavailable_fallback.py`, `tests/test_oc_runipd.py`, and bare `python3 -m pytest`.
+  - Depends on: E-01, E-02, E-03
+  - Expected outcome: All tests in `tests/test_model_unavailable_fallback.py` and `tests/test_oc_runipd.py` pass, and bare `python3 -m pytest` passes against the worktree baseline.
+  - Execution state: pending
+
+## Project conventions discovered (Step 0)
+
+- `agent_workflows/runners/oc.py` (`run_opencode`) is the single OpenCode agent-turn subprocess launcher reached by executor turns (`_spawn_executor`), verifier turns (`_spawn_verifier`, `use_verifier_launch=True`), follow-up turns (`_spawn_followup`), and audit turns (`handle_audit_command`, `use_verifier_launch=True`).
+- `agent_workflows/render_stream.py` already defines `extract_host_error` and `scan_last_host_error(log_path)` to extract `(name, message)` from OpenCode JSON `{"type": "error", "error": {"name": ..., "data": {"message": ...}}}` stream events without raising on unreadable or missing logs.
+- `agent_workflows/runners/oc.py` builds the initial `argv` using `model_key, variant_key, agent_key = ("verify_model", "verify_variant", "verify_agent") if verify_launch else ("model", "variant", "agent")` and adapts v2 CLI flags via `opencode_cli.adapt_embedded_run_argv`. Frozen `state["options"]` is immutable after `initialize_run` so `resume` replays the exact launch identity.
+- `run_dir / "events.jsonl"` records structured events via `append_jsonl(run_dir / "events.jsonl", {"at": utc_now(), "event": ..., "id6": ..., ...})`, and `state.json` is persisted via `save_state(run_dir, state)`.
+- `agent_workflows/runners/oc.py` is tested without network or real models by pointing `options["opencode"]` at a temporary executable fake script (pattern used in `tests/test_oc_runipd.py`).
+- Tests must assert observable behavior only (no AST, `inspect`, or source-code-pinning tests).
+
+## Findings
+
+| Id | Observation | Impact |
+|---|---|---|
+| F-01 | Spec `43hub-hab25` R-6 case B and A-8 require that an unprovidable-at-launch model warns, falls back, records the fallback in run state, and does not fail the run; no code implements this in `agent_workflows/runners/oc.py` (executed Set `96fub-git25` explicitly declined A-8). | A valid profile naming a model temporarily unavailable on the host currently causes `run_opencode` to exit nonzero and fail the turn. |
+| F-02 | `run_opencode` already handles both executor turns (`use_verifier_launch=False`) and verifier/audit turns (`use_verifier_launch=True`), and `render_stream.scan_last_host_error` already parses OpenCode JSON error events. | Implementing R-6b at the `run_opencode` boundary covers executor, verifier (including `roles["verify"]`), and audit turns with zero extra subprocess overhead on happy-path turns. |
+| F-03 | Retrying on a mid-turn error or retrying more than once would mask real failures or risk duplicate side effects. | Detection must require launch-time model unavailability (no completed tool or step work in the failed log) and cap fallback at one retry per turn. |
+
+## Proposed changes (ordered, validatable)
+
+```mermaid
+flowchart TD
+    L1["run_opencode -> _launch_opencode_once (requested_model)"] --> C1{"returncode == 0 or no requested_model?"}
+    C1 -->|Yes| OK["Return (rc, session_id, log_path, argv)"]
+    C1 -->|No| C2{"classify_model_unavailable(log_path, requested_model)?"}
+    C2 -->|No| FAIL["Return original nonzero result"]
+    C2 -->|Yes| LOG["Preserve log as <stem>-model-unavailable<suffix>"]
+    LOG --> FB{"verify_launch and distinct executor model?"}
+    FB -->|Yes| FB1["Fallback: executor launch (executor-launch)"]
+    FB -->|No| FB2["Fallback: host default, no --model/--variant (host-default)"]
+    FB1 --> REC["_record_model_fallback: stderr warn + events.jsonl + state.json"]
+    FB2 --> REC
+    REC --> L2["_launch_opencode_once (fallback launch, no second retry)"]
+    L2 --> RET["Return fallback (rc, session_id, log_path, argv)"]
+```
+
+1. **`agent_workflows/runners/oc.py`**:
+   - Add `classify_model_unavailable(log_path: Path, requested_model: str) -> tuple[bool, str]`:
+     - Returns `(False, "")` if `not requested_model` or `log_path` does not exist or cannot be read.
+     - Scans JSON lines in `log_path`; if any completed tool call (`"type": "tool_use"` with completed state) or finished assistant step (`"type": "step_finish"`) occurred, returns `(False, "")` because the model launched and ran work rather than failing at launch.
+     - Checks `render_stream.scan_last_host_error(log_path)` for structured model-unavailable error names (`ProviderModelNotFoundError`, `ModelNotFoundError`, `ModelUnavailableError`) or model/provider-not-found/unavailable messages.
+     - Also checks bounded non-JSON stderr/stdout lines in `log_path` for CLI-level startup model errors (e.g., `ProviderModelNotFoundError`, `model not found`, `unknown model`, `model .* is not available`, `provider .* not found`) when the CLI exits before emitting JSON stream events.
+     - Returns `(True, bounded_reason)` on match, else `(False, "")`.
+   - Add `_resolve_model_fallback(options: Mapping[str, Any], *, verify_launch: bool, requested_model: str, requested_agent: str | None) -> tuple[str | None, str | None, str | None, str]`:
+     - When `verify_launch` is `True` and `options.get("model")` is non-empty and differs from `requested_model`, returns `(options["model"], options.get("variant"), options.get("agent"), "executor-launch")`.
+     - Otherwise returns `(None, None, requested_agent, "host-default")` (omitting `--model` and `--variant` so OpenCode selects its host default model).
+   - Add `_record_model_fallback(...)` to print the warning to `sys.stderr`, append the structured `model-unavailable-fallback` record to `run_dir / "events.jsonl"`, append it to `state.setdefault("model_fallbacks", [])` and to `item["attempts"][-1].setdefault("model_fallbacks", [])` (when `item.get("attempts")` is non-empty), and call `save_state(run_dir, state)`.
+   - Extract `_launch_opencode_once` inside `agent_workflows/runners/oc.py` so `run_opencode` passes the requested launch first and, on a launch-time model-unavailable match, preserves the initial log file, calls `_record_model_fallback`, and invokes `_launch_opencode_once` once with the fallback launch without mutating `state["options"]` (also ensuring `export_agent_child_env`, telemetry `extra_context["model"]`, and statusline `model` reflect the active pass's launch override).
+2. **`tests/test_model_unavailable_fallback.py`**:
+   - New dedicated behavioral test module using temporary fake `opencode` scripts (recording invoked argv per call, returning structured JSON `ProviderModelNotFoundError` or plain-text CLI error on the unavailable model and succeeding on the fallback launch) to test all four scenarios listed in E-04, plus unit-level behavioral tests of `classify_model_unavailable` over structured JSON errors, plain-text errors, mid-turn failures, and unrelated errors.
+
+## Deferred / out of scope (with reason)
+
+- Antigravity (`agent_workflows/runners/agy.py`) and Kiro (`agent_workflows/runners/kiro.py`) launch-time model fallback: spec `43hub-hab25` and backlog `98kes-mej24` scope the live `roles["verify"]` / R-6b launch fallback consumer to OpenCode; extending fallback to other hosts is separate host-adapter work.
+- Pre-launch `opencode models` probing before every turn: deliberately avoided because probing adds subprocess latency to every happy-path turn and can falsely reject private or custom models absent from a stale local catalog.
+- CLI `set-role`/`clear-role` commands (owned by sibling child `77daj-nez85`) and R-7 test, `docs/runner-profiles.md`, and spec `43hub-hab25` amendments (owned by sibling child `96yih-ruc33`).
+
+## Scope check
+
+- Over-scope: none. Only `agent_workflows/runners/oc.py` and the new test module `tests/test_model_unavailable_fallback.py` are modified.
+- Under-scope: none within R-6b / A-8; `run_opencode` is the single launch seam for executor, verifier, follow-up, and audit turns on OpenCode.
+
+## Required tests / validation
+
+- Targeted suites:
+  - `python3 -m pytest tests/test_model_unavailable_fallback.py tests/test_oc_runipd.py`
+- Full repository suite (bare):
+  - `python3 -m pytest`
+- Leak check: `aw sanitize --agent`.
+
+## Spec / documentation sync
+
+- Updating `docs/runner-profiles.md` to document the OpenCode R-6b fallback behavior and amending spec `43hub-hab25` Section 4.4, R-6, A-8, and Section 10 are owned by sibling child `96yih-ruc33`, which depends on `executed:63jod-top59`.
+
+## Open questions
+
+### OQ-01: Should R-6b detect model unavailability reactively from the failed launch or proactively via `opencode models` before every launch?
+
+- Blocking: no
+- Status: resolved
+- Owner: author
+- Resolution or deferral rationale: Reactively from the failed launch (nonzero exit with launch-time model-unavailable error in the turn log before substantive tool/step work). Proactive `opencode models` polling adds subprocess overhead to every healthy turn, fails when the catalog cache is unavailable, and can falsely reject custom or private provider models. Reactive detection adds zero overhead to healthy turns, catches real host refusals, and preserves the initial failed log as diagnostic evidence.
+
+### OQ-02: What is the fallback target when a verifier profile's model is unavailable at launch?
+
+- Blocking: no
+- Status: resolved
+- Owner: author
+- Resolution or deferral rationale: When `use_verifier_launch=True` with a separate `verify_launch_profile` and the executor has a distinct `options["model"]`, fall back to the executor's launch (`fallback_source="executor-launch"`), matching the shipped behavior when `verify_with` is absent ("the verifier uses the executor's own launch"). When the executor has no model or names the same unavailable model (and for any executor turn), fall back to the host default by omitting `--model` and `--variant` (`fallback_source="host-default"`).
+
+## Validation and cross-check (verify before reporting done)
+
+Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
+
+- [ ] V-01 validates E-01
+  - Required evidence: Pasted test output from `tests/test_model_unavailable_fallback.py` (created in E-04) verifying `classify_model_unavailable` matches structured JSON model-unavailable errors and plain-text startup errors and rejects mid-turn and unrelated errors.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-02 validates E-02
+  - Required evidence: Pasted test output from `tests/test_model_unavailable_fallback.py` (created in E-04) executing `run_opencode` showing single-retry fallback to executor launch for verifier turns, host-default fallback for executor turns, preserved `<stem>-model-unavailable<suffix>` log, unchanged frozen `state["options"]`, no retry on unrelated nonzero exit, and cap at two spawns when fallback fails.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-03 validates E-03
+  - Required evidence: Pasted test output from `tests/test_model_unavailable_fallback.py` (created in E-04) asserting the emitted stderr warning text, the `model-unavailable-fallback` record in `run_dir / "events.jsonl"`, and the persisted `model_fallbacks` list in `state.json` on both `state` and the active attempt.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-04 validates E-04
+  - Required evidence: Pasted output of `python3 -m pytest tests/test_model_unavailable_fallback.py tests/test_oc_runipd.py`, bare `python3 -m pytest`, and `aw sanitize --agent` reporting `clean`.
+  - Observed evidence:
+  - Result: pending
+
+## Approval and execution gate
+
+- Size assessment: standard
+- Cohesion rationale: not required
+
+This plan is `to-review` and requires `/plan-review` followed by explicit human approval before execution. An executing agent must not self-approve and must not hand-write a `Readiness` field.
+
+Execution contract:
+- Run `aw ipd begin 63jod-top59 --actor <actor>` before editing code.
+- Commit only files changed for this plan through `aw commit 63jod-top59 -- <paths>`; never use `git add -A`, `-a`, or `git push`.
+- Verify the staged set with `git diff --cached --name-only` before any raw commit fallback and re-verify after any failed hook.
+- Paste actual command output for every `V-*` item above; never claim a test passed without running it.
+
+Post-gate lifecycle move: after every `E-*` is `performed` and every `V-*` carries pasted evidence and `Result: pass`, confirm `aw ipd lint --phase pre-transition` conforms, then finalize with `aw ipd finalize 63jod-top59 --actor <actor> -m "<summary>" --apply` (do not run `aw ipd finalize` inside a managed worker lane where the driver owns finalization).
