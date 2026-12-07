@@ -1,6 +1,6 @@
 ---
 id: 95buq-cuk76
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/95buq-cuk76.jsonl; use `aw show 95buq-cuk76`; agents read .aw/AGENT_QUICKSTART.md -->
 ## Summary
