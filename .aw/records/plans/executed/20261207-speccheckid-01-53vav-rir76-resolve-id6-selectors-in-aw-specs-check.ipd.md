@@ -1,6 +1,6 @@
 ---
 id: 53vav-rir76
-status: auto-approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/53vav-rir76.jsonl; use `aw show 53vav-rir76`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Resolve id6 selectors in aw specs check
