@@ -17,49 +17,49 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Foundations
 
-- [ ] E-01 CONFIRM 26mew-ziv99 REACHED executed
+- [x] E-01 CONFIRM 26mew-ziv99 REACHED executed
   - Depends on: none
   - Expected outcome: Child `26mew-ziv99` adds the `aw.question/v2` validator, the v1 normalizer, and the v2 fingerprint in `agent_workflows/question_schema.py` (`95cah-bic45` R-02), so every later child validates questions in one place.
-  - Execution state: pending
-- [ ] E-02 CONFIRM 41vow-paz55 REACHED executed
+  - Execution state: performed
+- [x] E-02 CONFIRM 41vow-paz55 REACHED executed
   - Depends on: E-01
   - Expected outcome: Child `41vow-paz55` makes runner workers emit and the run inbox read `aw.question/v2`, keeping read compatibility for `aw.question/v1` run directories (`95cah-bic45` R-02).
-  - Execution state: pending
-- [ ] E-03 CONFIRM 95dor-gud91 REACHED executed
+  - Execution state: performed
+- [x] E-03 CONFIRM 95dor-gud91 REACHED executed
   - Depends on: E-01
   - Expected outcome: Child `95dor-gud91` registers the `oq_open`, `oq_revise`, `oq_resolve`, and `oq_defer` events in artifact metadata logs, refuses them on terminal artifacts in the writer and in `check.meta-log-append`, and adds the `open_questions.py` library (`95cah-bic45` R-03).
-  - Execution state: pending
-- [ ] E-04 CONFIRM 93gim-xeb44 REACHED executed
+  - Execution state: performed
+- [x] E-04 CONFIRM 93gim-xeb44 REACHED executed
   - Depends on: E-03
   - Expected outcome: Child `93gim-xeb44` adds the rebuildable `open_questions` table to `.aw/state/index.db` for `v2` and `legacy` questions, with counts that match `body_metrics` and `aw attention` (`95cah-bic45` R-04).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Surfaces
 
-- [ ] E-05 CONFIRM 41yev-hew25 REACHED executed
+- [x] E-05 CONFIRM 41yev-hew25 REACHED executed
   - Depends on: E-02
   - Expected outcome: Child `41yev-hew25` adds `question_render.render_question_box` and routes the drain, preflight, `aw runs answer`, and `answers.md` paths through it, with one timeout notice per timed-out prompt (`95cah-bic45` R-05).
-  - Execution state: pending
-- [ ] E-06 CONFIRM 15dat-bor18 REACHED executed
+  - Execution state: performed
+- [x] E-06 CONFIRM 15dat-bor18 REACHED executed
   - Depends on: E-03, E-04, E-05
   - Expected outcome: Child `15dat-bor18` adds the seven `aw oq` leaves in human, `--json`, and `--agent` modes (`95cah-bic45` R-06).
-  - Execution state: pending
-- [ ] E-07 CONFIRM 20zur-yer96 REACHED executed
+  - Execution state: performed
+- [x] E-07 CONFIRM 20zur-yer96 REACHED executed
   - Depends on: E-04
   - Expected outcome: Child `20zur-yer96` moves `aw ipd lint`, `aw specs check`, the approval gate, the finding-escalation gate, the carrier gate, and `--stale-findings` onto one adapter that reads `v2` and `legacy` questions (`95cah-bic45` R-06).
-  - Execution state: pending
-- [ ] E-08 CONFIRM 38mas-yip75 REACHED executed
+  - Execution state: performed
+- [x] E-08 CONFIRM 38mas-yip75 REACHED executed
   - Depends on: E-03, E-04, E-05
   - Expected outcome: Child `38mas-yip75` makes runner preflight collect `v2` questions, show them in the box, and record answers as `oq_resolve` on every host that shares `run_queue_core` (`95cah-bic45` R-06).
-  - Execution state: pending
-- [ ] E-09 CONFIRM 84qum-vin29 REACHED executed
+  - Execution state: performed
+- [x] E-09 CONFIRM 84qum-vin29 REACHED executed
   - Depends on: E-03, E-04
   - Expected outcome: Child `84qum-vin29` adds the opt-in, preview-token-gated `aw migrate questions` (`95cah-bic45` R-07).
-  - Execution state: pending
-- [ ] E-10 CONFIRM 84tic-jej38 REACHED executed
+  - Execution state: performed
+- [x] E-10 CONFIRM 84tic-jej38 REACHED executed
   - Depends on: E-01, E-02, E-03, E-04, E-05, E-06, E-07, E-08, E-09
   - Expected outcome: Child `84tic-jej38` aligns `.aw/system/workflows/askme/askme.md` with the shipped tools while keeping its writing rules (`95cah-bic45` R-01, R-08), documents `aw oq` and `aw migrate questions`, and runs the whole-Set validation.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Child IPDs, sequence, and dependencies
 
@@ -153,46 +153,46 @@ flowchart LR
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Covers `95cah-bic45` AC-01. Paste `aw show 26mew-ziv99` (or `aw ipd board --set runneroq`) confirming child `26mew-ziv99` reached `executed` under `.aw/records/plans/executed/` with its validator test evidence recorded.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: Confirmed via `aw ipd board --set runneroq`: `.aw/records/plans/executed/20261206-runneroq-01-26mew-ziv99-define-the-aw-question-v2-schema-validator-and-fingerprint.ipd.md` (`status: executed`).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Covers `95cah-bic45` AC-01. Paste `aw show 41vow-paz55` (or `aw ipd board --set runneroq`) confirming child `41vow-paz55` reached `executed` under `.aw/records/plans/executed/` with its run-inbox v2 and v1-compatibility evidence recorded.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: Confirmed via `aw ipd board --set runneroq`: `.aw/records/plans/executed/20261206-runneroq-02-41vow-paz55-emit-and-read-aw-question-v2-in-the-runner-question-inbox.ipd.md` (`status: executed`).
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Covers `95cah-bic45` AC-02. Paste `aw show 95dor-gud91` (or `aw ipd board --set runneroq`) confirming child `95dor-gud91` reached `executed` under `.aw/records/plans/executed/` with its event, terminal-refusal, and `aw check meta` evidence recorded.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+  - Observed evidence: Confirmed via `aw ipd board --set runneroq`: `.aw/records/plans/executed/20261206-runneroq-03-95dor-gud91-store-open-questions-as-oq-events-in-artifact-metadata-logs.ipd.md` (`status: executed`).
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Covers `95cah-bic45` AC-03. Paste `aw show 93gim-xeb44` (or `aw ipd board --set runneroq`) confirming child `93gim-xeb44` reached `executed` under `.aw/records/plans/executed/` with its table, parity, and warm-sync evidence recorded.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+  - Observed evidence: Confirmed via `aw ipd board --set runneroq`: `.aw/records/plans/executed/20261206-runneroq-04-93gim-xeb44-index-open-questions-in-the-sqlite-open-questions-table.ipd.md` (`status: executed`).
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Covers `95cah-bic45` AC-04. Paste `aw show 41yev-hew25` (or `aw ipd board --set runneroq`) confirming child `41yev-hew25` reached `executed` under `.aw/records/plans/executed/` with its renderer and display-path evidence recorded.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-06 validates E-06
+  - Observed evidence: Confirmed via `aw ipd board --set runneroq`: `.aw/records/plans/executed/20261206-runneroq-05-41yev-hew25-render-runner-questions-in-the-shared-question-box.ipd.md` (`status: executed`).
+  - Result: pass
+- [x] V-06 validates E-06
   - Required evidence: Covers `95cah-bic45` AC-05. Paste `aw show 15dat-bor18` (or `aw ipd board --set runneroq`) confirming child `15dat-bor18` reached `executed` under `.aw/records/plans/executed/` with its `aw oq` CLI evidence recorded.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-07 validates E-07
+  - Observed evidence: Confirmed via `aw ipd board --set runneroq`: `.aw/records/plans/executed/20261206-runneroq-06-15dat-bor18-add-the-aw-oq-command-group.ipd.md` (`status: executed`).
+  - Result: pass
+- [x] V-07 validates E-07
   - Required evidence: Covers `95cah-bic45` AC-05. Paste `aw show 20zur-yer96` (or `aw ipd board --set runneroq`) confirming child `20zur-yer96` reached `executed` under `.aw/records/plans/executed/` with its gate evidence recorded.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-08 validates E-08
+  - Observed evidence: Confirmed via `aw ipd board --set runneroq`: `.aw/records/plans/executed/20261206-runneroq-07-20zur-yer96-read-unified-open-questions-in-lint-approval-and-carrier-gat.ipd.md` (`status: executed`).
+  - Result: pass
+- [x] V-08 validates E-08
   - Required evidence: Covers `95cah-bic45` AC-05. Paste `aw show 38mas-yip75` (or `aw ipd board --set runneroq`) confirming child `38mas-yip75` reached `executed` under `.aw/records/plans/executed/` with its preflight and per-host evidence recorded.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-09 validates E-09
+  - Observed evidence: Confirmed via `aw ipd board --set runneroq`: `.aw/records/plans/executed/20261206-runneroq-08-38mas-yip75-collect-and-resolve-v2-open-questions-in-runner-preflight.ipd.md` (`status: executed`).
+  - Result: pass
+- [x] V-09 validates E-09
   - Required evidence: Covers `95cah-bic45` AC-06. Paste `aw show 84qum-vin29` (or `aw ipd board --set runneroq`) confirming child `84qum-vin29` reached `executed` under `.aw/records/plans/executed/` with its migration evidence recorded.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-10 validates E-10
+  - Observed evidence: Confirmed via `aw ipd board --set runneroq`: `.aw/records/plans/executed/20261206-runneroq-09-84qum-vin29-add-the-aw-migrate-questions-opt-in-migration.ipd.md` (`status: executed`).
+  - Result: pass
+- [x] V-10 validates E-10
   - Required evidence: Covers `95cah-bic45` AC-07. Paste `aw show 84tic-jej38` (or `aw ipd board --set runneroq`) confirming child `84tic-jej38` reached `executed` under `.aw/records/plans/executed/` with its askme, documentation, and whole-Set validation evidence recorded.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Confirmed via `aw ipd board --set runneroq` (`0d33fe0e0`): `.aw/records/plans/executed/20261206-runneroq-10-84tic-jej38-align-askme-and-documentation-and-run-whole-set-validation.ipd.md` (`status: executed`; `aw suite --thorough --no-cache` `13286 passed, 7 skipped, 1 xpassed`, `mypy` clean on 236 files, `aw check` 0 errors, `aw sanitize --agent` clean, non-vacuous spec trace clean).
+  - Result: pass
 
 ## Approval and execution gate
 
