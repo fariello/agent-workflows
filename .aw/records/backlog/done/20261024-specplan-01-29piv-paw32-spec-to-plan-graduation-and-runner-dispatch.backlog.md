@@ -1,6 +1,6 @@
 ---
 id: 29piv-paw32
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/29piv-paw32.jsonl; use `aw show 29piv-paw32`; agents read .aw/AGENT_QUICKSTART.md -->
 ## Summary
