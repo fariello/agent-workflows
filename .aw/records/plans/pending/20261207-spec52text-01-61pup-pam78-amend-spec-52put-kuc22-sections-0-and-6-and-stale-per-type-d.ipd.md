@@ -464,7 +464,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
                          )
                          self.assertNotIn("Honored by the review sweep ONLY", rendered)
          ```
-         This turn's `agent_workflows/runner_shared.py` diff touches neither `RUN_POLICY_FLAGS` nor `tests/test_agy_runipd_cli.py`. The pre-existing test bug is logged in decision `D-01` (`decisions-and-questions.md`) and reported in `defect_report` with a dedicated open backlog carrier.
+         This turn's `agent_workflows/runner_shared.py` diff touches neither `RUN_POLICY_FLAGS` nor `tests/test_agy_runipd_cli.py`. The pre-existing test bug is logged in decision `D-01` (`decisions-and-questions.md`) and reported in `defect_report` with open backlog carrier `34diq-duc46` (`.aw/records/backlog/open/20261207-agyhelptest-01-34diq-duc46-update-type-help-assertion-for-prompt.backlog.md`).
       3. *Satisfiable counterparts passed with 0 failures:*
          - `python3 -m pytest tests/test_typed_queue_entries.py -vv`: `27 passed` (0 failures), including both new tests:
            ```text
@@ -537,7 +537,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
        M agent_workflows/runner_shared.py
        M tests/test_typed_queue_entries.py
       ```
-    - `aw commit 61pup-pam78` commit hash: recorded in follow-on evidence update after commit.
+    - `aw commit 61pup-pam78` commit hash: `ec9686d784b06a5e65c959069035e3cc6082be0c` (`aw commit: committed 5 path(s): ec9686d784b06a5e65c959069035e3cc6082be0c`).
   - Result: pass
 
 ## Approval and execution gate
