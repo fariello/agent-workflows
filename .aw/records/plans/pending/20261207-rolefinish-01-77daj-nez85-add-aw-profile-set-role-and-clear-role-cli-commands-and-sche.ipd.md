@@ -95,9 +95,13 @@ flowchart TD
 ## Deferred / out of scope (with reason)
 
 - OpenCode R-6b model-unavailable-at-launch fallback: owned by sibling child `63jod-top59` (disjoint module surface in `agent_workflows/runners/oc.py`).
+  - Carrier: 63jod-top59
 - R-7 coverage retention test, `docs/runner-profiles.md` roles documentation, and spec `43hub-hab25` amendments: owned by sibling child `96yih-ruc33` (sequenced after both code children execute).
+  - Carrier: 96yih-ruc33
 - Changing `remove_profile` to auto-clear role references via `--clear-default`: not requested by backlog `98kes-mej24` or spec `43hub-hab25`; `remove_profile` already enforces referential integrity by refusing deletion of a role-referenced profile (criterion A-3).
+  - Carrier-Declined: intentional referential-integrity behavior verified by spec `43hub-hab25` criterion A-3; no follow-on change is required.
 - Wiring consumers for the five unconsumed roles (`write-prose`, `write-code`, `write-code-fast`, `research-online`, `check-content`): out of scope for backlog `98kes-mej24`, which is scoped to finishing spec `43hub-hab25` gaps and amending stale claims.
+  - Carrier-Declined: deliberate scope boundary of backlog `98kes-mej24`; future role consumers are separate feature work when requested by the maintainer.
 
 ## Scope check
 

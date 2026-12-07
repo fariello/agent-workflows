@@ -63,9 +63,13 @@ flowchart TD
 ## Deferred / out of scope (with reason)
 
 - Wiring consumers for the five unconsumed roles (`write-prose`, `write-code`, `write-code-fast`, `research-online`, `check-content`): outside backlog item `98kes-mej24`, which scopes strictly to remaining spec `43hub-hab25` gaps and stale claims.
+  - Carrier-Declined: deliberate scope boundary of backlog `98kes-mej24` and spec `43hub-hab25`; wiring future role consumers belongs to separate feature work when requested by the maintainer.
 - Resolving spec `43hub-hab25` `OQ-01` (producing-plus-validating model pair): non-blocking maintainer design question; R-9's typed refusal remains enforced.
+  - Carrier-Declined: already tracked as open non-blocking question `OQ-01` in approved spec `43hub-hab25` with owner `maintainer`, and R-9's typed refusal keeps the pair inexpressible until decided.
 - Promoting spec `43hub-hab25` from `approved` to `implemented`: requires explicit maintainer attestation after reviewing executed work.
+  - Carrier-Declined: human governance gate (`aw specs set implemented` requires maintainer review and cited evidence after execution); not a software backlog obligation.
 - Extending R-6b launch-time model fallback to Antigravity or Kiro runners: backlog `98kes-mej24` and spec `43hub-hab25` scope the R-6b fallback deliverable to OpenCode.
+  - Carrier-Declined: deliberate OC-only scope boundary stated in backlog `98kes-mej24`; extending launch fallback to other hosts is separate host-adapter work if later requested.
 
 ## Scope check
 

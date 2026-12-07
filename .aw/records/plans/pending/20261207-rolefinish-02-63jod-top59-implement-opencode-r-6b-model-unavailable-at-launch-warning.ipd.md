@@ -96,8 +96,13 @@ flowchart TD
 ## Deferred / out of scope (with reason)
 
 - Antigravity (`agent_workflows/runners/agy.py`) and Kiro (`agent_workflows/runners/kiro.py`) launch-time model fallback: spec `43hub-hab25` and backlog `98kes-mej24` scope the live `roles["verify"]` / R-6b launch fallback consumer to OpenCode; extending fallback to other hosts is separate host-adapter work.
+  - Carrier-Declined: deliberate OC-only scope boundary stated in backlog `98kes-mej24`; extending launch fallback to other hosts is separate work if later requested.
 - Pre-launch `opencode models` probing before every turn: deliberately avoided because probing adds subprocess latency to every happy-path turn and can falsely reject private or custom models absent from a stale local catalog.
-- CLI `set-role`/`clear-role` commands (owned by sibling child `77daj-nez85`) and R-7 test, `docs/runner-profiles.md`, and spec `43hub-hab25` amendments (owned by sibling child `96yih-ruc33`).
+  - Carrier-Declined: rejected design alternative (see OQ-01), not deferred work.
+- CLI `set-role`/`clear-role` commands: owned by sibling child `77daj-nez85`.
+  - Carrier: 77daj-nez85
+- R-7 test, `docs/runner-profiles.md` roles documentation, and spec `43hub-hab25` amendments: owned by sibling child `96yih-ruc33`.
+  - Carrier: 96yih-ruc33
 
 ## Scope check
 

@@ -93,9 +93,14 @@ erDiagram
 
 ## Deferred / out of scope (with reason)
 
-- Implementing `aw profile set-role`/`clear-role` (owned by prerequisite child `77daj-nez85`) and R-6b OpenCode fallback (owned by prerequisite child `63jod-top59`).
+- Implementing `aw profile set-role`/`clear-role`: owned by prerequisite child `77daj-nez85`.
+  - Carrier: 77daj-nez85
+- Implementing OpenCode R-6b model-unavailable-at-launch fallback: owned by prerequisite child `63jod-top59`.
+  - Carrier: 63jod-top59
 - Promoting spec `43hub-hab25` status to `implemented`: stays `approved` until a maintainer explicitly transitions it with full attestation.
+  - Carrier-Declined: human governance gate (`aw specs set implemented` requires maintainer review and cited evidence after execution); not a software backlog obligation.
 - Resolving `43hub-hab25` `OQ-01` (producing-plus-validating model pair): non-blocking maintainer design question; R-9's typed refusal stays enforced.
+  - Carrier-Declined: already tracked as open non-blocking question `OQ-01` in approved spec `43hub-hab25` with owner `maintainer`, and R-9's typed refusal keeps the pair inexpressible until decided.
 
 ## Scope check
 
