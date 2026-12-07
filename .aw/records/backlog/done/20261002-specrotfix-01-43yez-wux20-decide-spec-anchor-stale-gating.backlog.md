@@ -1,6 +1,6 @@
 ---
 id: 43yez-wux20
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/43yez-wux20.jsonl; use `aw show 43yez-wux20`; agents read .aw/AGENT_QUICKSTART.md -->
 ## Summary

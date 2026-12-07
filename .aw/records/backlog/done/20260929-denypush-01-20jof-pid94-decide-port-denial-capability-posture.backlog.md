@@ -1,6 +1,6 @@
 ---
 id: 20jof-pid94
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/20jof-pid94.jsonl; use `aw show 20jof-pid94`; agents read .aw/AGENT_QUICKSTART.md -->
 ## Summary

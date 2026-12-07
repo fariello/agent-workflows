@@ -1,6 +1,6 @@
 ---
 id: 34quf-far77
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/34quf-far77.jsonl; use `aw show 34quf-far77`; agents read .aw/AGENT_QUICKSTART.md -->
 FOUND WHILE AUTHORING plan `87gek-bag43` (backlog `34jud-sub16`), whose E-04 must state which disposition token spec 76hik-sih74 5.5's host-failure rows mean and therefore surfaced this.

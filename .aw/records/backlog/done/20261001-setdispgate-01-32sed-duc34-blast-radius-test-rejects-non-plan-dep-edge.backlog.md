@@ -1,6 +1,6 @@
 ---
 id: 32sed-duc34
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/32sed-duc34.jsonl; use `aw show 32sed-duc34`; agents read .aw/AGENT_QUICKSTART.md -->
 MEASURED 2026-10-01 at HEAD ec857565a. Authoring plan 23rag-kut30 with the legal edge
