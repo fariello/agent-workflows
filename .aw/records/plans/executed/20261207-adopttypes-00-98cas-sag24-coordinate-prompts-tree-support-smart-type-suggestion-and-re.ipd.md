@@ -1,6 +1,6 @@
 ---
 id: 98cas-sag24
-status: auto-approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/98cas-sag24.jsonl; use `aw show 98cas-sag24`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate prompts tree support, smart type suggestion, and retype recovery for aw adopt
@@ -16,6 +16,9 @@ Coordinate graduated backlog item `56set-xes12` (`.aw/records/backlog/graduated/
 3. Child `40zeq-sah82` adds `aw adopt --retype` wrong-type recovery, synchronizes `.aw/inbox/README.md`, `.aw/system/workflows/templates/aw-inbox-README.md`, and `CHANGELOG.md`, and executes whole-Set validation.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
