@@ -1529,6 +1529,87 @@ def backlog_gate_handoff(
     return findings
 
 
+_RELEASE_SENTINEL_RULES = frozenset(
+    {"check.release-sentinel-absent", "check.release-sentinel-ambiguous"}
+)
+
+
+def drift_location_rel_to_repo(location: str, repo: Path) -> str:
+    """Normalize a drift location to POSIX slashes relative to ``repo``.
+
+    When ``location`` is absolute, strips the first matching resolved root
+    prefix in strict order:
+
+    1. ``repo.resolve()`` (preserves ``.aw/records/`` on standard repositories
+       and strips isolated lane worktree prefixes such as
+       ``.aw/worktrees/<item_id6>/``),
+    2. ``lane_containment.companion_staged_records_root(repo).resolve()`` when
+       present (prefixed with ``.aw/records/``),
+    3. ``project_context.project_records_dir(repo).resolve()`` when outside
+       ``repo.resolve()`` (prefixed with ``.aw/records/``).
+    """
+    raw = str(location or "").replace("\\", "/")
+    if not raw:
+        return ""
+    loc_path = Path(location)
+    if not loc_path.is_absolute():
+        return raw
+
+    repo_path = Path(repo)
+    try:
+        loc_res = loc_path.resolve()
+    except OSError:
+        loc_res = loc_path
+    try:
+        repo_res = repo_path.resolve()
+    except OSError:
+        repo_res = repo_path
+
+    # (a) Repo root (including isolated worktree root).
+    try:
+        rel = loc_res.relative_to(repo_res).as_posix()
+        return rel
+    except ValueError:
+        pass
+
+    # (b) Companion staged records root, when present.
+    try:
+        from agent_workflows import lane_containment as _lc
+
+        staged_root = _lc.companion_staged_records_root(repo_path)
+    except Exception:
+        staged_root = None
+    if staged_root is not None:
+        try:
+            rel = loc_res.relative_to(staged_root.resolve()).as_posix()
+            return ".aw/records" if rel == "." else f".aw/records/{rel}"
+        except (OSError, ValueError):
+            pass
+
+    # (c) External companion/home project records dir outside repo.resolve().
+    try:
+        from agent_workflows import project_context as _proj_ctx
+
+        records_dir = _proj_ctx.project_records_dir(repo_path)
+    except Exception:
+        records_dir = None
+    if records_dir is not None:
+        try:
+            records_res = records_dir.resolve()
+            try:
+                records_res.relative_to(repo_res)
+                outside_repo = False
+            except ValueError:
+                outside_repo = True
+            if outside_repo:
+                rel = loc_res.relative_to(records_res).as_posix()
+                return ".aw/records" if rel == "." else f".aw/records/{rel}"
+        except (OSError, ValueError):
+            pass
+
+    return raw
+
+
 def backlog_cross_tree(
     repo: Path,
     item_id6: str,
@@ -1561,16 +1642,16 @@ def backlog_cross_tree(
         pass
 
     target_paths: set[str] = set()
-    _bkl_st, bkl_p = _find_backlog_state_and_path(repo, item_id6)
+    uses_next_sentinel = False
+    bkl_st, bkl_p = _find_backlog_state_and_path(repo, item_id6)
+    if _blocks_release_from_state(bkl_st) == "next":
+        uses_next_sentinel = True
     if bkl_p:
         try:
             target_paths.add(str(bkl_p.resolve()))
         except Exception:
             pass
-        try:
-            target_paths.add(str(bkl_p.relative_to(repo)).replace("\\", "/"))
-        except ValueError:
-            target_paths.add(str(bkl_p).replace("\\", "/"))
+        target_paths.add(drift_location_rel_to_repo(str(bkl_p), repo))
 
     produced_ids: set[str] = set()
     for p_raw in produced_paths:
@@ -1581,31 +1662,35 @@ def backlog_cross_tree(
             target_paths.add(str(p.resolve()))
         except Exception:
             pass
-        try:
-            target_paths.add(str(p.relative_to(repo)).replace("\\", "/"))
-        except ValueError:
-            target_paths.add(str(p).replace("\\", "/"))
+        target_paths.add(drift_location_rel_to_repo(str(p), repo))
         try:
             p_text = p.read_text(encoding="utf-8")
-            produced_ids.add(_plan_id_from_state(_read_plan_state(repo, p, p_text), p))
+            p_st = _read_plan_state(repo, p, p_text)
+            produced_ids.add(_plan_id_from_state(p_st, p))
+            if _blocks_release_from_state(p_st) == "next":
+                uses_next_sentinel = True
         except OSError:
             pass
 
     # Filter findings to those located at the item or a produced path
     for drift in all_drifts:
-        loc = str(drift.location).replace("\\", "/")
+        rel_loc = drift_location_rel_to_repo(str(drift.location), repo)
         loc_resolved = ""
         try:
-            loc_resolved = str(Path(drift.location).resolve())
+            loc_p = Path(drift.location)
+            if not loc_p.is_absolute():
+                loc_p = repo / loc_p
+            loc_resolved = str(loc_p.resolve())
         except Exception:
             pass
 
+        is_sentinel_match = uses_next_sentinel and drift.rule in _RELEASE_SENTINEL_RULES
         matches = (
-            item_id6 in loc
-            or any(pid in loc for pid in produced_ids)
-            or loc in target_paths
-            or (loc_resolved and loc_resolved in target_paths)
-            or any(loc.endswith(tp) for tp in target_paths if tp)
+            is_sentinel_match
+            or item_id6 in rel_loc
+            or any(pid in rel_loc for pid in produced_ids)
+            or rel_loc in target_paths
+            or (bool(loc_resolved) and loc_resolved in target_paths)
         )
         if matches:
             if drift.rule == "check.orphaned-live-blocker":
