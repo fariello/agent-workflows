@@ -1214,10 +1214,105 @@ def test_loader_version_bump_rebuilds_preexisting_rev_mirrors_cache(tmp_path: Pa
     conn.close()
 
     # Re-opening with the bumped LOADER_VERSION must rebuild index.db and drop the old row.
-    assert meta.LOADER_VERSION == "log_v4"
+    assert meta.LOADER_VERSION.startswith("log_v")
+    assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 3
     conn2 = meta.open_cache(records_root, state_root)
     try:
         rows = conn2.execute("SELECT * FROM rev_mirrors").fetchall()
     finally:
         conn2.close()
     assert rows == []
+
+
+def test_log_v4_cache_rebuilds_cleanly_to_log_v5(tmp_path: Path):
+    """A log_v4-stamped cache with the old 2-column reviews PK rebuilds cleanly to log_v5."""
+    import hashlib
+    import json
+
+    assert meta.LOADER_VERSION == "log_v5"
+    assert len(meta.CACHE_TABLES_4_5A) == 31
+
+    records_root = tmp_path / "records"
+    state_root = tmp_path / "state"
+    records_root.mkdir()
+    state_root.mkdir()
+
+    # Build a cache, stamp it as log_v4, and replace reviews with the legacy 2-column PK table.
+    items = []
+    for t in sorted(meta.REGISTRY.keys()):
+        field_items = []
+        for f in sorted(meta.REGISTRY[t].keys()):
+            fdef = meta.REGISTRY[t][f]
+            vals = sorted(list(fdef.allowed_values)) if fdef.allowed_values else []
+            field_items.append((f, fdef.value_type, fdef.ownership, vals))
+        items.append((t, field_items))
+    log_v4_hash = hashlib.sha256(
+        json.dumps(
+            {"version": meta.LAYOUT_VERSION, "loader": "log_v4", "registry": items},
+            sort_keys=True,
+        ).encode("utf-8")
+    ).hexdigest()
+
+    conn = meta.open_cache(records_root, state_root)
+    with conn:
+        conn.execute("DROP TABLE reviews")
+        conn.execute(
+            """CREATE TABLE reviews (
+                subject_id6 TEXT,
+                seq INTEGER,
+                review_ref TEXT,
+                round INTEGER,
+                review_kind TEXT,
+                verdict TEXT,
+                legacy_verdict TEXT,
+                observed_day TEXT,
+                readiness TEXT,
+                review_depth TEXT,
+                findings_summary TEXT,
+                reviewer TEXT,
+                PRIMARY KEY (subject_id6, seq)
+            )"""
+        )
+        conn.execute(
+            "INSERT INTO reviews (subject_id6, seq, review_kind) VALUES ('old001', 1, 'gate')"
+        )
+        conn.execute(
+            "INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_hash', ?)",
+            (log_v4_hash,),
+        )
+    conn.close()
+
+    # Re-opening must automatically rebuild index.db to log_v5 with the 3-column PK and index.
+    conn2 = meta.open_cache(records_root, state_root)
+    try:
+        stored_hash = conn2.execute(
+            "SELECT value FROM meta WHERE key = 'schema_hash'"
+        ).fetchone()[0]
+        assert stored_hash == meta.compute_schema_hash()
+
+        col_rows = conn2.execute("PRAGMA table_info(reviews)").fetchall()
+        pk_cols = [r[1] for r in sorted(col_rows, key=lambda r: r[5]) if r[5] > 0]
+        assert pk_cols == ["subject_id6", "source_path", "seq"]
+
+        by_name = {r[1]: r for r in col_rows}
+        src_col = by_name["source_path"]
+        assert src_col[3] == 1  # notnull
+        assert src_col[4] == "''"  # dflt_value
+
+        idx_rows = conn2.execute("PRAGMA index_list(reviews)").fetchall()
+        idx_map = {}
+        for idx_row in idx_rows:
+            idx_name = str(idx_row[1])
+            info = conn2.execute(f'PRAGMA index_info("{idx_name}")').fetchall()
+            idx_map[idx_name] = [str(c[2]) for c in sorted(info, key=lambda c: c[0])]
+
+        assert idx_map.get("idx_reviews_source_path") == ["source_path"]
+        assert idx_map.get("idx_reviews_subject_kind_seq") == [
+            "subject_id6",
+            "review_kind",
+            "seq",
+        ]
+        # Legacy pre-rebuild row was dropped by rebuild.
+        assert conn2.execute("SELECT COUNT(*) FROM reviews").fetchone()[0] == 0
+    finally:
+        conn2.close()

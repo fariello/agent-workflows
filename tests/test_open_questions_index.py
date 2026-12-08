@@ -216,7 +216,8 @@ def _attention_json_items(repo: Path) -> Dict[str, Dict[str, Any]]:
 
 
 def test_open_questions_table_schema_indexes_and_registry(tmp_path: Path) -> None:
-    assert meta.LOADER_VERSION == "log_v4"
+    assert meta.LOADER_VERSION.startswith("log_v")
+    assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 4
     assert len(meta.CACHE_TABLES_4_5A) == 31
     assert "open_questions" in meta.CACHE_TABLES_4_5A
     assert list(meta.CACHE_TABLES_4_5A) == sorted(meta.CACHE_TABLES_4_5A)

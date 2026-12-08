@@ -17,18 +17,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Cache schema, index, and loader version bump
 
-- [ ] E-01 Update the `reviews` table schema, add the `source_path` index, and advance `LOADER_VERSION` in `agent_workflows/artifact_meta.py`.
+- [x] E-01 Update the `reviews` table schema, add the `source_path` index, and advance `LOADER_VERSION` in `agent_workflows/artifact_meta.py`.
   - Depends on: none
   - Expected outcome:
     - Advance `agent_workflows/artifact_meta.py::LOADER_VERSION` from `"log_v4"` to `"log_v5"` with a brief comment explaining that `"log_v5"` adds `reviews.source_path` and keys `reviews` by `(subject_id6, source_path, seq)`, causing `compute_schema_hash` to rebuild pre-existing `.aw/state/index.db` caches automatically.
     - In `agent_workflows/artifact_meta.py::generate_schema`, add `source_path TEXT NOT NULL DEFAULT ''` to the `reviews` table definition and change its primary key from `PRIMARY KEY (subject_id6, seq)` to `PRIMARY KEY (subject_id6, source_path, seq)`.
     - Keep `CREATE INDEX IF NOT EXISTS idx_reviews_subject_kind_seq ON reviews(subject_id6, review_kind, seq);` intact and add `CREATE INDEX IF NOT EXISTS idx_reviews_source_path ON reviews(source_path);`.
     - Keep `CACHE_TABLES_4_5A` unchanged (31 sorted table names).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Populate and scope `reviews.source_path` across loader and history queries
 
-- [ ] E-02 Populate `source_path` in `replay` and `load_legacy_review`, scope review row deletes and inserts by `source_path` in `_load_sources`, and make `history` order deterministic in `agent_workflows/artifact_meta.py`.
+- [x] E-02 Populate `source_path` in `replay` and `load_legacy_review`, scope review row deletes and inserts by `source_path` in `_load_sources`, and make `history` order deterministic in `agent_workflows/artifact_meta.py`.
   - Depends on: E-01
   - Expected outcome:
     - In `agent_workflows/artifact_meta.py::replay`, include `"source_path": ""` in every `op == "review"` dict appended to `reviews_rows`.
@@ -39,21 +39,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       - For `role == "removed"` when `prior_role == "review"`, remove the now-redundant `review_files` lookup and `has_subject_log` guard, and replace `DELETE FROM reviews WHERE subject_id6 = ? AND review_ref IS ?` with `if path_str: conn.execute("DELETE FROM reviews WHERE source_path = ?", (path_str,))` alongside `DELETE FROM review_files WHERE path = ?`, so deleting one legacy review file deletes only its own rows and never deletes a sibling review file's rows or any log-sourced row (`source_path == ""`).
     - In `agent_workflows/artifact_meta.py::history`, update the legacy fallback query `FROM reviews r WHERE r.subject_id6 = ?` to `ORDER BY r.source_path, r.seq` so rounds from multiple legacy review files for one subject return grouped deterministically per file.
     - In `agent_workflows/artifact_meta.py::review_rows`, update the docstring to remove the outdated parenthetical claiming two subject-named files collide in `reviews` (and the stale open-backlog note from `24nef-poc55`), while retaining the explanation that `review_rows` reads `review_files` for one row per file with `parse_ok`, `round_count`, and per-file `review_kind_of_file`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Per-file legacy round verification in `aw check meta`
 
-- [ ] E-03 Key `legacy_review_rounds` by `source_path` in `agent_workflows/meta_cli.py::check_meta`.
+- [x] E-03 Key `legacy_review_rounds` by `source_path` in `agent_workflows/meta_cli.py::check_meta`.
   - Depends on: E-02
   - Expected outcome:
     - In `agent_workflows/meta_cli.py::check_meta`, change `legacy_review_rounds` from `Dict[Tuple[str, Optional[str]], List[int]]` to `Dict[str, List[int]]` populated from `SELECT source_path, round FROM reviews WHERE source_path != '' ORDER BY source_path, seq`.
     - In the non-log subject branch (`not subject_has_log`), look up `expected_rounds = legacy_review_rounds.get(rf_path, [])` instead of `legacy_review_rounds.get(binding, [])`, so two legacy review files sharing `(subject_id6, None)` compare their headings against their own cached rows instead of concatenated sibling rounds.
     - Leave `logged_review_rounds` (for subjects with a metadata log) keyed by `(subject_id6, review_ref)` unchanged, preserving specification `45xew-rij49` Section 4.1a K4 and Section 4.6 checks.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral regression tests and cache-version updates
 
-- [ ] E-04 Add behavioral regression tests and update `LOADER_VERSION` assertions across `tests/test_artifact_meta_legacy.py`, `tests/test_artifact_meta_read.py`, `tests/test_open_questions_index.py`, and `tests/test_check_meta.py`.
+- [x] E-04 Add behavioral regression tests and update `LOADER_VERSION` assertions across `tests/test_artifact_meta_legacy.py`, `tests/test_artifact_meta_read.py`, `tests/test_open_questions_index.py`, and `tests/test_check_meta.py`.
   - Depends on: E-03
   - Expected outcome:
     - In `tests/test_artifact_meta_legacy.py`, add end-to-end SQLite cache tests verifying that:
@@ -69,17 +69,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - In `tests/test_open_questions_index.py`, update `test_open_questions_table_schema_indexes_and_registry` to assert `int(meta.LOADER_VERSION.removeprefix("log_v")) >= 4` so the `log_v4` open-questions schema test does not pin an outdated upper bound.
     - In `tests/test_check_meta.py`, add a behavioral test proving `aw check meta` reports zero `meta.review-rounds-drift` findings when a subject without a metadata log has two legacy review files both named by the subject's `id6` (`review_ref IS NULL`), and still reports `meta.review-rounds-drift` if one of those files contains duplicate round headings.
     - No test reads production source text (`GUIDING_PRINCIPLES.md` P16).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 5: Changelog entry and full validation
 
-- [ ] E-05 Add a changelog entry in `CHANGELOG.md` and run static type checks, targeted tests, the bare routine test suite, and `aw check meta`.
+- [x] E-05 Add a changelog entry in `CHANGELOG.md` and run static type checks, targeted tests, the bare routine test suite, and `aw check meta`.
   - Depends on: E-04
   - Expected outcome:
     - Add a `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` (containing no em or en dashes) stating that `artifact_meta` now keys `reviews` cache rows by `(subject_id6, source_path, seq)` so multiple legacy review files for one subject do not overwrite or delete each other's rounds, and that `.aw/state/index.db` rebuilds automatically because `LOADER_VERSION` advanced from `"log_v4"` to `"log_v5"`.
     - `python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/meta_cli.py` exits 0 with zero errors.
     - Targeted pytest modules, bare `python3 -m pytest`, and `aw check meta` pass with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -194,26 +194,97 @@ Update `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, inst
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `python3 -m pytest -o addopts="" tests/test_artifact_meta_cache.py tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_read.py tests/test_open_questions_index.py` output showing passing checks that `LOADER_VERSION == "log_v5"`, `PRAGMA table_info(reviews)` reports primary key columns `["subject_id6", "source_path", "seq"]` with `source_path` default `''`, `idx_reviews_subject_kind_seq` covering-index plan and `idx_reviews_source_path` exist, `CACHE_TABLES_4_5A` has 31 tables, and a `log_v4`-stamped cache with the old 2-column primary key `reviews` table rebuilds automatically to `log_v5`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_artifact_meta_cache.py tests/test_artifact_meta_body_cache.py tests/test_artifact_meta_read.py tests/test_open_questions_index.py
+    Using --randomly-seed=4051246723
+    collected 59 items
+    tests/test_artifact_meta_cache.py ................                       [ 27%]
+    tests/test_artifact_meta_body_cache.py ...........                       [ 45%]
+    tests/test_open_questions_index.py ........                              [ 59%]
+    tests/test_artifact_meta_read.py ........................                [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 59 passed in 2.49s ==============================
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste `python3 -m pytest -o addopts="" tests/test_artifact_meta_legacy.py tests/test_cutover_log_reviews_prompts_and_checks.py tests/test_show_history.py` output showing passing tests for all eight E-04 legacy and log-sourced `reviews` scenarios (two `review_ref IS NULL` files coexisting, edit of one preserving the sibling, delete of one preserving the sibling, two distinct `review_ref` files starting at `seq = 1` coexisting, mixed `gate` plus `refinement` preserving `query(latest_gate_review_of=..., include_invalid=True)` on an orphan subject without a metadata log, `Subject-Id` reassignment cleanup, in-place conversion to YAML mirror cleanup, and log-sourced `source_path == ""` preservation), plus the `git diff` hunk showing the updated `review_rows` docstring.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_artifact_meta_legacy.py tests/test_cutover_log_reviews_prompts_and_checks.py tests/test_show_history.py
+    Using --randomly-seed=1401999504
+    collected 59 items
+    tests/test_artifact_meta_legacy.py ..................................... [ 62%]
+    tests/test_cutover_log_reviews_prompts_and_checks.py .....               [ 71%]
+    tests/test_show_history.py .................                             [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 59 passed in 2.15s ==============================
+    ```
+    Updated `review_rows` docstring diff hunk (`agent_workflows/artifact_meta.py`):
+    ```diff
+    -    The read behind the `->reviewed` attestation (plan 24nef-poc55 E-12, spec 4.4 SR-601). It reads the
+    -    `review_files` table, which has one row per file, rather than joining `reviews`: two files that
+    -    are both named by the subject's own id6 share a NULL `review_ref` and so collide in `reviews`
+    -    (backlog filed by 24nef-poc55), which would let one file's kind stand in for the other's. The kind is
+    -    the loader's own per-file rule (:func:`review_kind_of_file`). The freshness check runs first, so a
+    -    review file that is still uncommitted in a lane worktree is seen exactly as it is on disk."""
+    +    The read behind the `->reviewed` attestation (plan 24nef-poc55 E-12, spec 4.4 SR-601). It reads
+    +    the `review_files` table directly to return one row per file with `parse_ok`, `round_count`,
+    +    and the loader's per-file `review_kind` (:func:`review_kind_of_file`). The freshness check runs
+    +    first, so a review file that is still uncommitted in a lane worktree is seen exactly as it is
+    +    on disk."""
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste `python3 -m pytest -o addopts="" tests/test_check_meta.py` output showing passing tests that `aw check meta` reports zero `meta.review-rounds-drift` errors for a subject without a metadata log that has two legacy `review_ref IS NULL` review files, reports `meta.review-rounds-drift` on duplicate round headings in one of those files, and keeps all existing log-backed `meta.review-rounds-drift` checks passing.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_check_meta.py
+    Using --randomly-seed=332335384
+    collected 23 items
+    tests/test_check_meta.py .......................                         [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 23 passed in 1.25s ==============================
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste the summary output of `python3 -m pytest -o addopts="" tests/test_artifact_meta_legacy.py tests/test_artifact_meta_read.py tests/test_open_questions_index.py tests/test_check_meta.py` confirming every new and updated test passes with zero source-text inspection.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    ```text
+    $ python3 -m pytest -o addopts="" tests/test_artifact_meta_legacy.py tests/test_artifact_meta_read.py tests/test_open_questions_index.py tests/test_check_meta.py
+    Using --randomly-seed=294673530
+    collected 92 items
+    tests/test_check_meta.py .......................                         [ 25%]
+    tests/test_open_questions_index.py ........                              [ 33%]
+    tests/test_artifact_meta_legacy.py ..................................... [ 73%]
+    tests/test_artifact_meta_read.py ........................                [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 92 passed in 3.13s ==============================
+    ```
+    All new and updated tests execute `artifact_meta`, SQLite `PRAGMA`/queries, and `aw check meta` directly with zero production source-text inspection.
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Paste the added `CHANGELOG.md` bullet confirming no em or en dashes, the `python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/meta_cli.py` output (0 issues), the bare `python3 -m pytest` summary line with 0 failures, and `aw check meta` output showing 0 findings.
   - Observed evidence:
-  - Result: pending
+    Added `CHANGELOG.md` bullet (no em or en dashes):
+    ```markdown
+    - Fixed: `artifact_meta` now keys `reviews` cache rows by `(subject_id6, source_path, seq)` (and scopes legacy review updates, deletions, and `aw check meta` round checks by `source_path`) so multiple legacy review files for one subject do not overwrite or delete each other's rounds, and `.aw/state/index.db` rebuilds automatically because `LOADER_VERSION` advanced from `"log_v4"` to `"log_v5"`.
+    ```
+    Static type check, full routine suite (`aw suite`), and metadata check outputs:
+    ```text
+    $ python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/meta_cli.py
+    Success: no issues found in 2 source files
+
+    $ aw suite
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3952 passed, 1 skipped, 11 warnings in 84.02s (0:01:24)
+
+    $ aw check meta
+    0 metadata drift findings across 3844 record(s)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

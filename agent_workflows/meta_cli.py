@@ -1267,7 +1267,7 @@ def check_meta(repo_root: Path) -> CommandResult:
     # Read cached review_files, reviews, events (op='review'), files, and artifact_paths
     # from the already-fresh SQLite cache in one pass.
     review_files_rows: List[Tuple[str, str, Optional[str], int, int]] = []
-    legacy_review_rounds: Dict[Tuple[str, Optional[str]], List[int]] = {}
+    legacy_review_rounds: Dict[str, List[int]] = {}
     logged_review_rounds: Dict[Tuple[str, Optional[str]], List[int]] = {}
     md_file_ids: Set[str] = set()
     load_error_files: List[Tuple[str, str, Optional[str], str]] = []
@@ -1279,11 +1279,11 @@ def check_meta(repo_root: Path) -> CommandResult:
             "SELECT path, subject_id6, review_ref, round_count, parse_ok "
             "FROM review_files ORDER BY path"
         ).fetchall()
-        for sid, rref, rnd in conn.execute(
-            "SELECT subject_id6, review_ref, round FROM reviews ORDER BY subject_id6, seq"
+        for src_path, rnd in conn.execute(
+            "SELECT source_path, round FROM reviews WHERE source_path != '' ORDER BY source_path, seq"
         ).fetchall():
             if rnd is not None:
-                legacy_review_rounds.setdefault((sid, rref), []).append(int(rnd))
+                legacy_review_rounds.setdefault(str(src_path), []).append(int(rnd))
         for sid, raw_ev in conn.execute(
             "SELECT id6, raw FROM events WHERE op = 'review' ORDER BY id6, seq"
         ).fetchall():
@@ -1537,7 +1537,7 @@ def check_meta(repo_root: Path) -> CommandResult:
                     f"review rounds {file_rounds} disagree with logged review events {expected_rounds} for {sid}",
                 )
         else:
-            expected_rounds = legacy_review_rounds.get(binding, [])
+            expected_rounds = legacy_review_rounds.get(rf_path, [])
             if len(file_rounds) != len(set(file_rounds)):
                 _add(
                     rf_loc,

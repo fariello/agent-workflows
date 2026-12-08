@@ -856,3 +856,49 @@ def test_headingless_single_round_review_matches_logged_round_one(
     recs_bad = _parse_jsonl(out_bad)
     assert rc_bad == 1, out_bad
     assert _finding_rules(recs_bad) == ["meta.review-rounds-drift"]
+
+
+def test_legacy_multi_file_null_ref_review_rounds_checked_per_source_path(
+    tmp_path: Path,
+) -> None:
+    """Two subject-named legacy review files without a subject log produce zero drift unless one has duplicate rounds."""
+    repo = _init_repo(tmp_path, "legacy_multi_null_ref")
+    rev_dir = repo / ".aw" / "records" / "reviews"
+    rev_dir.mkdir(parents=True, exist_ok=True)
+
+    f1 = rev_dir / "20261122-cmset-01-lr0001-first-review.review.md"
+    f2 = rev_dir / "20261123-cmset-01-lr0001-second-review.review.md"
+    f1.write_text(
+        "# Plan Review\n\n"
+        "- Subject-Id: lr0001\n"
+        "- Verdict: APPROVE\n"
+        "- Reviewer: reviewer-a\n"
+        "- Reviewed-At: 2026-11-22\n\n"
+        "## Round 1\n\nInitial review.\n\n"
+        "## Round 2\n\nApproved.\n",
+        encoding="utf-8",
+    )
+    f2.write_text(
+        "# Plan Review\n\n"
+        "- Subject-Id: lr0001\n"
+        "- Verdict: REVISE\n"
+        "- Reviewer: reviewer-b\n"
+        "- Reviewed-At: 2026-11-23\n\n"
+        "## Round 1\n\nFollow-up review.\n",
+        encoding="utf-8",
+    )
+
+    rc_ok, out_ok, _ = _run_check_meta(repo, "--agent")
+    recs_ok = _parse_jsonl(out_ok)
+    assert rc_ok == 0, out_ok
+    assert "meta.review-rounds-drift" not in _finding_rules(recs_ok)
+
+    # Duplicate round heading in one of the two files must still report meta.review-rounds-drift.
+    f2.write_text(
+        f2.read_text(encoding="utf-8") + "\n## Round 1\n\nDuplicate heading.\n",
+        encoding="utf-8",
+    )
+    rc_dup, out_dup, _ = _run_check_meta(repo, "--agent")
+    recs_dup = _parse_jsonl(out_dup)
+    assert rc_dup == 1, out_dup
+    assert _finding_rules(recs_dup) == ["meta.review-rounds-drift"]

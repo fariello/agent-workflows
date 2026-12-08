@@ -2117,6 +2117,7 @@ def replay(
                 reviews_rows.append(
                     {
                         "subject_id6": id6,
+                        "source_path": "",
                         "seq": s,
                         "review_ref": r_ref,
                         "round": r_rnd,
@@ -2966,7 +2967,10 @@ LAYOUT_VERSION = "layout_v1"
 #: `rev_mirrors` with `rev_log_states` in `read_at`, rebuilding pre-existing caches.
 #: "log_v4" (93gim-xeb44): adds the rebuildable `open_questions` table and its three indexes
 #: for unified `v2` and `legacy` open questions, and reconciles `body_metrics.oqs`/`rqs`.
-LOADER_VERSION = "log_v4"
+#: "log_v5" (53vid-hag75): adds `reviews.source_path` and keys `reviews` by
+#: `(subject_id6, source_path, seq)` with `idx_reviews_source_path`, causing
+#: `compute_schema_hash` to rebuild pre-existing `.aw/state/index.db` caches automatically.
+LOADER_VERSION = "log_v5"
 
 # The cache table set (4.5a core + 68guy-yox20 body/citation/staleness + 93gim-xeb44 open_questions): 31 tables
 CACHE_TABLES_4_5A: Tuple[str, ...] = (
@@ -3218,6 +3222,7 @@ def generate_schema(registry: Optional[Dict[str, Dict[str, FieldDef]]] = None) -
         );""",
             """CREATE TABLE IF NOT EXISTS reviews (
             subject_id6 TEXT,
+            source_path TEXT NOT NULL DEFAULT '',
             seq INTEGER,
             review_ref TEXT,
             round INTEGER,
@@ -3229,7 +3234,7 @@ def generate_schema(registry: Optional[Dict[str, Dict[str, FieldDef]]] = None) -
             review_depth TEXT,
             findings_summary TEXT,
             reviewer TEXT,
-            PRIMARY KEY (subject_id6, seq)
+            PRIMARY KEY (subject_id6, source_path, seq)
         );""",
             """CREATE TABLE IF NOT EXISTS rev_log_states (
             log_blob_sha TEXT PRIMARY KEY,
@@ -3306,6 +3311,7 @@ def generate_schema(registry: Optional[Dict[str, Dict[str, FieldDef]]] = None) -
             "CREATE INDEX IF NOT EXISTS idx_release_gates_release_id6 ON release_gates(release_id6);",
             "CREATE INDEX IF NOT EXISTS idx_events_id6_op ON events(id6, op);",
             "CREATE INDEX IF NOT EXISTS idx_reviews_subject_kind_seq ON reviews(subject_id6, review_kind, seq);",
+            "CREATE INDEX IF NOT EXISTS idx_reviews_source_path ON reviews(source_path);",
             "CREATE INDEX IF NOT EXISTS idx_artifact_paths_path ON artifact_paths(path);",
             "CREATE INDEX IF NOT EXISTS idx_open_questions_status_blocking ON open_questions(status, blocking);",
             "CREATE INDEX IF NOT EXISTS idx_open_questions_set_status ON open_questions(set_id, status);",
@@ -4671,6 +4677,7 @@ def load_legacy_review(
         reviews_list.append(
             {
                 "subject_id6": subject_id,
+                "source_path": rel_path,
                 "seq": seq,
                 "review_ref": review_ref,
                 "round": r,
@@ -4761,8 +4768,14 @@ def _sync_body_metrics_oq_counts(
     )
 
 
-def _delete_artifact_projection(conn: sqlite3.Connection, id6: str) -> None:
-    """Remove all cached projection rows for ``id6`` (preserving ``legacy`` open questions)."""
+def _delete_artifact_projection(
+    conn: sqlite3.Connection,
+    id6: str,
+    *,
+    include_legacy_reviews: bool = False,
+) -> None:
+    """Remove cached projection rows for ``id6`` (preserving ``legacy`` open questions and,
+    unless ``include_legacy_reviews`` is True, legacy review-file rows keyed by ``source_path``)."""
     conn.execute("DELETE FROM artifacts WHERE id6 = ?", (id6,))
     for t in SUPPORTED_TYPES:
         conn.execute(f'DELETE FROM "{t}" WHERE id6 = ?', (id6,))
@@ -4776,7 +4789,13 @@ def _delete_artifact_projection(conn: sqlite3.Connection, id6: str) -> None:
     conn.execute("DELETE FROM gates WHERE id6 = ?", (id6,))
     conn.execute("DELETE FROM events WHERE id6 = ?", (id6,))
     conn.execute("DELETE FROM field_changes WHERE id6 = ?", (id6,))
-    conn.execute("DELETE FROM reviews WHERE subject_id6 = ?", (id6,))
+    if include_legacy_reviews:
+        conn.execute("DELETE FROM reviews WHERE subject_id6 = ?", (id6,))
+    else:
+        conn.execute(
+            "DELETE FROM reviews WHERE subject_id6 = ? AND source_path = ''",
+            (id6,),
+        )
     conn.execute(
         "DELETE FROM open_questions WHERE artifact_id = ? AND format = 'v2'",
         (id6,),
@@ -5028,7 +5047,9 @@ def _load_sources(
                     elif cur is not None and cur[0] != path_str:
                         owns_projection = False
             if owns_projection:
-                _delete_artifact_projection(conn, id6)
+                _delete_artifact_projection(
+                    conn, id6, include_legacy_reviews=(role == "log")
+                )
                 _track_del_id(id6)
 
             if role == "removed" or not abs_p.exists():
@@ -5077,24 +5098,11 @@ def _load_sources(
                     if id6:
                         _sync_body_metrics_oq_counts(conn, id6)
                 if prior_role == "review":
-                    rf = conn.execute(
-                        "SELECT subject_id6, review_ref FROM review_files WHERE path = ?",
-                        (path_str,),
-                    ).fetchone()
-                    if rf is not None:
-                        subj_id = rf[0]
-                        has_subject_log = bool(
-                            conn.execute(
-                                "SELECT 1 FROM files WHERE file_role = 'log' AND id6 = ? LIMIT 1",
-                                (subj_id,),
-                            ).fetchone()
-                            or (records_root / "meta" / f"{subj_id}.jsonl").exists()
+                    if path_str:
+                        conn.execute(
+                            "DELETE FROM reviews WHERE source_path = ?",
+                            (path_str,),
                         )
-                        if not has_subject_log:
-                            conn.execute(
-                                "DELETE FROM reviews WHERE subject_id6 = ? AND review_ref IS ?",
-                                (rf[0], rf[1]),
-                            )
                     conn.execute("DELETE FROM review_files WHERE path = ?", (path_str,))
                 continue
 
@@ -5300,12 +5308,13 @@ def _load_sources(
                     for rrow in proj["reviews"]:
                         conn.execute(
                             """INSERT OR REPLACE INTO reviews (
-                                subject_id6, seq, review_ref, round, review_kind, verdict,
+                                subject_id6, source_path, seq, review_ref, round, review_kind, verdict,
                                 legacy_verdict, observed_day, readiness, review_depth,
                                 findings_summary, reviewer
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                             (
                                 rrow["subject_id6"],
+                                rrow.get("source_path", ""),
                                 rrow["seq"],
                                 rrow["review_ref"],
                                 rrow["round"],
@@ -5436,12 +5445,20 @@ def _load_sources(
                         ).fetchone()
                         or (records_root / "meta" / f"{subj_id}.jsonl").exists()
                     )
-                    if not is_mirror_review and not has_subject_log:
-                        # Replace this legacy file's rounds rather than overlaying them (90pak-fox29):
-                        # a review edited to fewer rounds must not keep the old ones.
+                    # Clear prior legacy rows owned by this review file (never matching log-sourced
+                    # rows where source_path == '') before inserting any replacement rows, so reducing
+                    # rounds, changing Subject-Id, or converting a legacy file in place to a YAML mirror
+                    # removes stale rows without affecting sibling files.
+                    if path_str:
                         conn.execute(
-                            "DELETE FROM reviews WHERE subject_id6 = ? AND review_ref IS ?",
-                            (subj_id, rf_row["review_ref"]),
+                            "DELETE FROM reviews WHERE source_path = ?",
+                            (path_str,),
+                        )
+                    rf_path = rf_row["path"]
+                    if rf_path and rf_path != path_str:
+                        conn.execute(
+                            "DELETE FROM reviews WHERE source_path = ?",
+                            (rf_path,),
                         )
                     conn.execute(
                         """INSERT OR REPLACE INTO review_files (
@@ -5459,11 +5476,12 @@ def _load_sources(
                         for rrow in rev_rows:
                             conn.execute(
                                 """INSERT OR REPLACE INTO reviews (
-                                    subject_id6, seq, review_ref, round, review_kind, verdict,
+                                    subject_id6, source_path, seq, review_ref, round, review_kind, verdict,
                                     legacy_verdict, observed_day, readiness, review_depth, findings_summary, reviewer
-                                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                                 (
                                     rrow["subject_id6"],
+                                    rrow["source_path"],
                                     rrow["seq"],
                                     rrow["review_ref"],
                                     rrow["round"],
@@ -6842,7 +6860,7 @@ def history(id6: str, *, project_context: Any = None) -> List[Dict[str, Any]]:
             """SELECT r.seq, r.round, r.review_kind, r.verdict, r.legacy_verdict, r.observed_day,
                       r.readiness, r.review_depth, r.reviewer, r.review_ref
                FROM reviews r
-               WHERE r.subject_id6 = ? ORDER BY r.seq""",
+               WHERE r.subject_id6 = ? ORDER BY r.source_path, r.seq""",
             (id6,),
         ).fetchall():
             row: Dict[str, Any] = {
@@ -8194,12 +8212,11 @@ def review_rows(
 ) -> List[Dict[str, Any]]:
     """One row per cached review FILE of ``subject_id6``: `path`, `parse_ok`, `review_kind`.
 
-    The read behind the `->reviewed` attestation (plan 24nef-poc55 E-12, spec 4.4 SR-601). It reads the
-    `review_files` table, which has one row per file, rather than joining `reviews`: two files that
-    are both named by the subject's own id6 share a NULL `review_ref` and so collide in `reviews`
-    (backlog filed by 24nef-poc55), which would let one file's kind stand in for the other's. The kind is
-    the loader's own per-file rule (:func:`review_kind_of_file`). The freshness check runs first, so a
-    review file that is still uncommitted in a lane worktree is seen exactly as it is on disk."""
+    The read behind the `->reviewed` attestation (plan 24nef-poc55 E-12, spec 4.4 SR-601). It reads
+    the `review_files` table directly to return one row per file with `parse_ok`, `round_count`,
+    and the loader's per-file `review_kind` (:func:`review_kind_of_file`). The freshness check runs
+    first, so a review file that is still uncommitted in a lane worktree is seen exactly as it is
+    on disk."""
     ctx = project_context or _proj_ctx.resolve_project_context()
     records_root = Path(ctx.logical_roots["records"])
     state_root = _meta_state_root(ctx)

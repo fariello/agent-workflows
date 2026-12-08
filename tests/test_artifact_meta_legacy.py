@@ -840,3 +840,386 @@ def test_last_history_at_copy_matches_original_for_event_dicts():
     ]
     for ev, want in events:
         assert meta._last_history_at(ev) == want
+
+
+# --------------------------------------------------------------------------------------
+# IPD 53vid-hag75 (backlog 34nav-hab38): reviews keyed by (subject_id6, source_path, seq)
+# --------------------------------------------------------------------------------------
+
+
+def _make_legacy_ctx(tmp_path: Path):
+    import json
+    import types
+
+    repo_root = tmp_path / "repo"
+    records_root = repo_root / ".aw" / "records"
+    state_root = repo_root / ".aw" / "state"
+    cfg_dir = repo_root / ".aw" / "config"
+    records_root.mkdir(parents=True, exist_ok=True)
+    state_root.mkdir(parents=True, exist_ok=True)
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    (cfg_dir / "project.json").write_text(
+        json.dumps({"schema_version": 2, "metadata_schema": 2}),
+        encoding="utf-8",
+    )
+    ctx = types.SimpleNamespace(
+        repo_root=repo_root,
+        logical_roots={"records": records_root, "state": state_root},
+    )
+    return records_root, state_root, ctx
+
+
+def _bump_mtime(path: Path, delta_ns: int = 2_000_000_000) -> None:
+    import os
+
+    st = path.stat()
+    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + delta_ns))
+
+
+def _refresh_reviews(records_root: Path, state_root: Path, ctx):
+    conn = meta.open_cache(records_root, state_root)
+    try:
+        meta.check_freshness(conn, records_root, project_context=ctx)
+        return conn.execute(
+            """SELECT subject_id6, source_path, seq, review_ref, round, review_kind, verdict
+               FROM reviews
+               ORDER BY subject_id6, source_path, seq"""
+        ).fetchall()
+    finally:
+        conn.close()
+
+
+def _legacy_review_text(
+    subject_id: str,
+    rounds: list[int],
+    *,
+    verdict: str = "APPROVE",
+    reviewer: str = "tester",
+    reviewed_at: str = "2026-11-02",
+    ref: str | None = None,
+) -> str:
+    lines = [
+        "# Plan Review",
+        "",
+        f"- Subject-Id: {subject_id}",
+        f"- Verdict: {verdict}",
+        f"- Reviewer: {reviewer}",
+        f"- Reviewed-At: {reviewed_at}",
+    ]
+    if ref is not None:
+        lines.append(f"- Ref: {ref}")
+    lines.append("")
+    for r in rounds:
+        lines.append(f"## Round {r}")
+        lines.append(f"Notes for round {r}.")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def test_legacy_reviews_two_null_ref_files_coexist_edit_and_delete(tmp_path: Path):
+    """Two subject-named legacy review files (review_ref IS NULL) coexist, edit independently, and delete independently."""
+    records_root, state_root, ctx = _make_legacy_ctx(tmp_path)
+    rev_dir = records_root / "reviews"
+    rev_dir.mkdir(parents=True)
+
+    f1 = rev_dir / "20261102-set1-01-sub101-first-review.review.md"
+    f2 = rev_dir / "20261103-set1-01-sub101-second-review.review.md"
+    f1.write_text(
+        _legacy_review_text("sub101", [1, 2], verdict="APPROVE", reviewer="alice"),
+        encoding="utf-8",
+    )
+    f2.write_text(
+        _legacy_review_text(
+            "sub101", [1, 2], verdict="APPROVE WITH REVISIONS APPLIED", reviewer="bob"
+        ),
+        encoding="utf-8",
+    )
+
+    rows = _refresh_reviews(records_root, state_root, ctx)
+    rel1 = "reviews/20261102-set1-01-sub101-first-review.review.md"
+    rel2 = "reviews/20261103-set1-01-sub101-second-review.review.md"
+    assert [(r[0], r[1], r[2], r[3], r[4], r[6]) for r in rows] == [
+        ("sub101", rel1, 1, None, 1, None),
+        ("sub101", rel1, 2, None, 2, "APPROVE"),
+        ("sub101", rel2, 1, None, 1, None),
+        ("sub101", rel2, 2, None, 2, "APPROVE WITH REVISIONS APPLIED"),
+    ]
+
+    # history() returns all rounds grouped deterministically by (source_path, seq).
+    hist = meta.history("sub101", project_context=ctx)
+    assert [(h["round"], h.get("verdict"), h.get("reviewer")) for h in hist] == [
+        (1, None, None),
+        (2, "APPROVE", "alice"),
+        (1, None, None),
+        (2, "APPROVE WITH REVISIONS APPLIED", "bob"),
+    ]
+
+    # Scenario 2: Editing f1 to drop round 2 updates only f1 and preserves f2.
+    f1.write_text(
+        _legacy_review_text("sub101", [1], verdict="APPROVE", reviewer="alice"),
+        encoding="utf-8",
+    )
+    _bump_mtime(f1)
+    rows_after_edit = _refresh_reviews(records_root, state_root, ctx)
+    assert [(r[0], r[1], r[2], r[3], r[4], r[6]) for r in rows_after_edit] == [
+        ("sub101", rel1, 1, None, 1, "APPROVE"),
+        ("sub101", rel2, 1, None, 1, None),
+        ("sub101", rel2, 2, None, 2, "APPROVE WITH REVISIONS APPLIED"),
+    ]
+
+    # Scenario 3: Deleting f1 removes only f1's rows and preserves f2.
+    f1.unlink()
+    rows_after_del = _refresh_reviews(records_root, state_root, ctx)
+    assert [(r[0], r[1], r[2], r[3], r[4], r[6]) for r in rows_after_del] == [
+        ("sub101", rel2, 1, None, 1, None),
+        ("sub101", rel2, 2, None, 2, "APPROVE WITH REVISIONS APPLIED"),
+    ]
+
+
+def test_legacy_reviews_distinct_non_null_refs_no_seq_collision(tmp_path: Path):
+    """Two legacy review files with distinct non-null review_ref values starting at seq=1 both survive."""
+    records_root, state_root, ctx = _make_legacy_ctx(tmp_path)
+    rev_dir = records_root / "reviews"
+    rev_dir.mkdir(parents=True)
+
+    f1 = rev_dir / "20261102-set1-01-ref001-review-a.review.md"
+    f2 = rev_dir / "20261103-set1-01-ref002-review-b.review.md"
+    f1.write_text(
+        _legacy_review_text("sub102", [1, 2], verdict="APPROVE"),
+        encoding="utf-8",
+    )
+    f2.write_text(
+        _legacy_review_text("sub102", [1], verdict="APPROVE WITH REVISIONS APPLIED"),
+        encoding="utf-8",
+    )
+
+    rows = _refresh_reviews(records_root, state_root, ctx)
+    rel1 = "reviews/20261102-set1-01-ref001-review-a.review.md"
+    rel2 = "reviews/20261103-set1-01-ref002-review-b.review.md"
+    assert [(r[0], r[1], r[2], r[3], r[4], r[6]) for r in rows] == [
+        ("sub102", rel1, 1, "ref001", 1, None),
+        ("sub102", rel1, 2, "ref001", 2, "APPROVE"),
+        ("sub102", rel2, 1, "ref002", 1, "APPROVE WITH REVISIONS APPLIED"),
+    ]
+
+
+def test_legacy_reviews_mixed_gate_and_refinement_preserves_gate_query(tmp_path: Path):
+    """Mixed gate and refinement review_ref IS NULL legacy files coexist and keep latest_gate_review_of intact."""
+    records_root, state_root, ctx = _make_legacy_ctx(tmp_path)
+    plans_dir = records_root / "plans" / "pending"
+    rev_dir = records_root / "reviews"
+    plans_dir.mkdir(parents=True)
+    rev_dir.mkdir(parents=True)
+
+    # Orphan plan .md with no metadata log (indexed as valid=0 so legacy reviews rows populate).
+    plan_p = plans_dir / "20261102-set1-01-sub103-orphan.ipd.md"
+    plan_p.write_text(
+        "---\nid: sub103\nstatus: reviewed\n---\n\n# IPD: Orphan\n",
+        encoding="utf-8",
+    )
+
+    gate_f = rev_dir / "20261102-set1-01-sub103-plan-review.review.md"
+    gate_f.write_text(
+        _legacy_review_text("sub103", [1], verdict="APPROVE"),
+        encoding="utf-8",
+    )
+    first_rows = _refresh_reviews(records_root, state_root, ctx)
+    assert len(first_rows) == 1
+    assert first_rows[0][5] == "gate"
+
+    # Now add a refinement review file named by the same subject id6 and load it second.
+    refine_f = rev_dir / "20261103-set1-01-sub103-spec-refinement.review.md"
+    refine_f.write_text(
+        _legacy_review_text("sub103", [1], verdict="APPROVE"),
+        encoding="utf-8",
+    )
+    rows = _refresh_reviews(records_root, state_root, ctx)
+    assert [(r[0], r[1], r[2], r[3], r[5]) for r in rows] == [
+        (
+            "sub103",
+            "reviews/20261102-set1-01-sub103-plan-review.review.md",
+            1,
+            None,
+            "gate",
+        ),
+        (
+            "sub103",
+            "reviews/20261103-set1-01-sub103-spec-refinement.review.md",
+            1,
+            None,
+            "refinement",
+        ),
+    ]
+
+    found = meta.query(
+        latest_gate_review_of="sub103",
+        include_invalid=True,
+        project_context=ctx,
+    )
+    assert [s.id6 for s in found] == ["sub103"]
+
+
+def test_legacy_review_subject_reassignment_clears_old_subject_rows(tmp_path: Path):
+    """Changing Subject-Id in a legacy review file removes stale rows for the old subject via source_path."""
+    records_root, state_root, ctx = _make_legacy_ctx(tmp_path)
+    rev_dir = records_root / "reviews"
+    rev_dir.mkdir(parents=True)
+
+    rev_f = rev_dir / "20261102-set1-01-ref104-reassign.review.md"
+    rev_f.write_text(
+        _legacy_review_text("old104", [1, 2], verdict="APPROVE"),
+        encoding="utf-8",
+    )
+    rows_before = _refresh_reviews(records_root, state_root, ctx)
+    rel = "reviews/20261102-set1-01-ref104-reassign.review.md"
+    assert [(r[0], r[1], r[4]) for r in rows_before] == [
+        ("old104", rel, 1),
+        ("old104", rel, 2),
+    ]
+
+    # Reassign Subject-Id to new104 (same byte length, so bump mtime).
+    rev_f.write_text(
+        _legacy_review_text("new104", [1, 2], verdict="APPROVE"),
+        encoding="utf-8",
+    )
+    _bump_mtime(rev_f)
+    rows_after = _refresh_reviews(records_root, state_root, ctx)
+    assert [(r[0], r[1], r[4]) for r in rows_after] == [
+        ("new104", rel, 1),
+        ("new104", rel, 2),
+    ]
+
+
+def test_legacy_review_convert_to_yaml_mirror_clears_own_rows_only(tmp_path: Path):
+    """Converting a legacy review file in place to a YAML mirror clears its legacy rows without touching siblings or log rows."""
+    records_root, state_root, ctx = _make_legacy_ctx(tmp_path)
+    rev_dir = records_root / "reviews"
+    meta_dir = records_root / "meta"
+    rev_dir.mkdir(parents=True)
+    meta_dir.mkdir(parents=True)
+
+    # Seed a logged subject with a log-sourced review event (source_path == "").
+    logged_events = [
+        {
+            "v": 1,
+            "seq": 1,
+            "append": 1,
+            "at": "2026-11-01T10:00:00Z",
+            "actor": {"tool": "test"},
+            "op": "create",
+            "path": "plans/pending/20261101-set1-01-log105-plan.ipd.md",
+            "fields": {"id": "log105", "type": "ipd", "status": "to-review"},
+        },
+        {
+            "v": 1,
+            "seq": 2,
+            "append": 2,
+            "at": "2026-11-01T11:00:00Z",
+            "actor": {"tool": "test"},
+            "op": "review",
+            "review_kind": "gate",
+            "round": 1,
+            "verdict": "APPROVE",
+            "readiness": "go",
+        },
+    ]
+    (meta_dir / "log105.jsonl").write_text(
+        "".join(meta.encode_event(e) for e in logged_events),
+        encoding="utf-8",
+    )
+
+    f1 = rev_dir / "20261102-set1-01-sub105-convert-me.review.md"
+    f2 = rev_dir / "20261103-set1-01-sub105-keep-me.review.md"
+    f1.write_text(
+        _legacy_review_text("sub105", [1], verdict="APPROVE"),
+        encoding="utf-8",
+    )
+    f2.write_text(
+        _legacy_review_text("sub105", [1, 2], verdict="REVISE"),
+        encoding="utf-8",
+    )
+    rows_before = _refresh_reviews(records_root, state_root, ctx)
+    rel1 = "reviews/20261102-set1-01-sub105-convert-me.review.md"
+    rel2 = "reviews/20261103-set1-01-sub105-keep-me.review.md"
+    assert [(r[0], r[1], r[4]) for r in rows_before] == [
+        ("log105", "", 1),
+        ("sub105", rel1, 1),
+        ("sub105", rel2, 1),
+        ("sub105", rel2, 2),
+    ]
+
+    # Convert f1 in place to a spec 4.1a YAML mirror.
+    f1.write_text(
+        "---\nsubject: sub105\nsubject_type: ipd\n---\n\n# Plan Review\n\n## Round 1\nConverted.\n",
+        encoding="utf-8",
+    )
+    _bump_mtime(f1)
+    rows_after = _refresh_reviews(records_root, state_root, ctx)
+    assert [(r[0], r[1], r[4]) for r in rows_after] == [
+        ("log105", "", 1),
+        ("sub105", rel2, 1),
+        ("sub105", rel2, 2),
+    ]
+
+
+def test_log_sourced_reviews_have_empty_source_path_and_survive_review_file_ops(
+    tmp_path: Path,
+):
+    """Log-sourced reviews store source_path == '' and survive review file add, edit, and remove."""
+    records_root, state_root, ctx = _make_legacy_ctx(tmp_path)
+    rev_dir = records_root / "reviews"
+    meta_dir = records_root / "meta"
+    rev_dir.mkdir(parents=True)
+    meta_dir.mkdir(parents=True)
+
+    events = [
+        {
+            "v": 1,
+            "seq": 1,
+            "append": 1,
+            "at": "2026-11-01T10:00:00Z",
+            "actor": {"tool": "test"},
+            "op": "create",
+            "path": "plans/pending/20261101-set1-01-log106-plan.ipd.md",
+            "fields": {"id": "log106", "type": "ipd", "status": "to-review"},
+        },
+        {
+            "v": 1,
+            "seq": 2,
+            "append": 2,
+            "at": "2026-11-01T11:00:00Z",
+            "actor": {"tool": "test"},
+            "op": "review",
+            "review_kind": "gate",
+            "round": 1,
+            "verdict": "APPROVE",
+            "readiness": "go",
+        },
+    ]
+    (meta_dir / "log106.jsonl").write_text(
+        "".join(meta.encode_event(e) for e in events),
+        encoding="utf-8",
+    )
+
+    expected = [("log106", "", 2, None, 1, "gate", "APPROVE")]
+    assert _refresh_reviews(records_root, state_root, ctx) == expected
+
+    # Add a .review.md file for the logged subject.
+    rev_f = rev_dir / "20261102-set1-01-log106-review.review.md"
+    rev_f.write_text(
+        _legacy_review_text("log106", [1], verdict="APPROVE"),
+        encoding="utf-8",
+    )
+    assert _refresh_reviews(records_root, state_root, ctx) == expected
+
+    # Edit the .review.md file (YAML mirror form).
+    rev_f.write_text(
+        "---\nsubject: log106\nsubject_type: ipd\n---\n\n# Plan Review\n\n## Round 1\nMirror.\n",
+        encoding="utf-8",
+    )
+    _bump_mtime(rev_f)
+    assert _refresh_reviews(records_root, state_root, ctx) == expected
+
+    # Remove the .review.md file: log-sourced row (source_path == '') must survive.
+    rev_f.unlink()
+    assert _refresh_reviews(records_root, state_root, ctx) == expected
