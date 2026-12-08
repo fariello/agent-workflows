@@ -108,7 +108,7 @@ Per-machine control state (`.aw/state/`, `.aw/config/local.json`, `.aw/records/r
 | Preset | System | Project config | Local config | Durable state | Runtime state | Records | Intended use |
 |---|---|---|---|---|---|---|---|
 | `private-target` | target tracked | target tracked | target ignored | target ignored | target ignored | target tracked | Permanently private repository; maximum portability and collaboration |
-| `public-private-companion` | target tracked | companion tracked | home untracked | companion tracked | home untracked | companion tracked | Public product repository with candid durable AW material in a separately access-controlled repository |
+| `public-private-companion` | target tracked | target tracked | home untracked | companion tracked | home untracked | companion tracked | Public product repository with candid durable AW material in a separately access-controlled repository |
 | `clean-target` | home untracked | home untracked | home untracked | home untracked or companion tracked | home untracked | home untracked or companion tracked | Upstream contribution or zero AW-owned target delta |
 | `local-only` | home untracked | home untracked | home untracked | home untracked | home untracked | home untracked | Local use with honest `unversioned` durability until the user adds backup |
 
