@@ -1446,6 +1446,201 @@ class TestCheckEngineReadersOrder29:
         ]
         assert len(id_abs) == 2
 
+    def test_identity_declared_values_prompt_headers(self) -> None:
+        canonical_prompt = (
+            "<!-- aw-prompt: Kind: run-once | Id: pr0001 | Set: mytopic | Order: 01 | "
+            "Status: pending | Created: 2026-11-22 . "
+            "This HTML comment is pipeline metadata only. -->\n\n"
+            "# Prompt: Canonical\n\nBody.\n"
+        )
+        assert check_engine._identity_declared_values(
+            canonical_prompt, record_type="prompt"
+        ) == (("pr0001", True), ("mytopic", True))
+        assert check_engine._identity_declared_values(
+            canonical_prompt, record_type="prompts"
+        ) == (("pr0001", True), ("mytopic", True))
+        assert check_engine._identity_declared_values(canonical_prompt, "prompt") == (
+            ("pr0001", True),
+            ("mytopic", True),
+        )
+
+        backticked_prompt = (
+            "<!-- aw-prompt: Kind: run-once | Id: `pr0001` | Set: `mytopic` (Description) | "
+            "Order: 01 | Status: pending | Created: 2026-11-22 . "
+            "This HTML comment is pipeline metadata only. -->\n\n"
+            "# Prompt: Backticked\n"
+        )
+        assert check_engine._identity_declared_values(
+            backticked_prompt, record_type="prompt"
+        ) == (("pr0001", True), ("mytopic", True))
+
+        bom_prompt = "\ufeff" + canonical_prompt
+        assert check_engine._identity_declared_values(
+            bom_prompt, record_type="prompt"
+        ) == (("pr0001", True), ("mytopic", True))
+
+        managed_prompt = (
+            "<!-- aw-managed-prompt: id: pr0002 | status: pending . "
+            "Pipeline metadata only; not part of the prompt. "
+            "Metadata: .aw/records/meta/pr0002.jsonl -->\n\n"
+            "# Prompt: Managed\n"
+        )
+        assert check_engine._identity_declared_values(
+            managed_prompt, record_type="prompt"
+        ) == (("pr0002", True), (None, False))
+
+        # Omitting record_type keeps artifact_meta.read_text's default "ipd" behavior.
+        assert check_engine._identity_declared_values(canonical_prompt) == (
+            (None, False),
+            (None, False),
+        )
+
+        # Header Id wins (in_region=True) while body quote Set stays in_region=False.
+        header_and_quote = (
+            "<!-- aw-prompt: Kind: run-once | Id: pr0003 | Order: 01 | Status: pending | "
+            "Created: 2026-11-22 . This HTML comment is pipeline metadata only. -->\n\n"
+            "# Prompt: HeaderPlusQuote\n\n"
+            "## Example\n\n- Id: oth999\n- Set: othset\n"
+        )
+        assert check_engine._identity_declared_values(
+            header_and_quote, record_type="prompt"
+        ) == (("pr0003", True), ("othset", False))
+
+    def test_name_identity_uncached_prompt_headers(self, tmp_path: Path) -> None:
+        repo = _setup_repo(tmp_path)
+        prompts_dir = repo / ".aw" / "records" / "prompts" / "pending"
+        prompts_dir.mkdir(parents=True, exist_ok=True)
+
+        legacy_p = prompts_dir / "20260712-1200-01-a-prompt.prompt.md"
+        legacy_p.write_text(
+            "<!-- aw-prompt: Kind: run-once | Id: pr0001 | Set: mytopic | Order: 01 | "
+            "Status: pending | Created: 2026-07-12 . "
+            "This HTML comment is pipeline metadata only. -->\n\n"
+            "# Prompt: Legacy\n\nBody.\n",
+            encoding="utf-8",
+        )
+
+        drift_p = prompts_dir / "20260712-oldset-01-pr0004-drift-prompt.prompt.md"
+        drift_p.write_text(
+            "<!-- aw-prompt: Kind: run-once | Id: pr0004 | Set: newset | Order: 01 | "
+            "Status: pending | Created: 2026-07-12 . "
+            "This HTML comment is pipeline metadata only. -->\n\n"
+            "# Prompt: Drift\n\nBody.\n",
+            encoding="utf-8",
+        )
+
+        ok_p = prompts_dir / "20260712-mytopic-01-pr0005-ok-prompt.prompt.md"
+        ok_p.write_text(
+            "<!-- aw-prompt: Kind: run-once | Id: pr0005 | Set: mytopic | Order: 01 | "
+            "Status: pending | Created: 2026-07-12 . "
+            "This HTML comment is pipeline metadata only. -->\n\n"
+            "# Prompt: Ok\n\nBody.\n",
+            encoding="utf-8",
+        )
+
+        managed_p = prompts_dir / "20260712-1200-02-managed-prompt.prompt.md"
+        managed_p.write_text(
+            "<!-- aw-managed-prompt: id: pr0002 | status: pending . "
+            "Pipeline metadata only; not part of the prompt. "
+            "Metadata: .aw/records/meta/pr0002.jsonl -->\n\n"
+            "# Prompt: Managed\n\nBody.\n",
+            encoding="utf-8",
+        )
+
+        # Direct check_name_identity call exercises the st_cached is None fallback path.
+        direct_hits = [
+            d
+            for d in check_engine.check_name_identity(repo)
+            if d.rule == "check.identity-absent-from-name"
+        ]
+        by_name_direct: dict[str, list] = {}
+        for d in direct_hits:
+            by_name_direct.setdefault(Path(d.location).name, []).append(d)
+
+        assert len(by_name_direct[legacy_p.name]) == 2
+        assert all(
+            "[legacy]" in d.detail
+            and d.recovery == "aw rename prompts pr0001 --to-id6 --apply"
+            for d in by_name_direct[legacy_p.name]
+        )
+        assert {d.observed.split(" (")[0] for d in by_name_direct[legacy_p.name]} == {
+            "Id: pr0001",
+            "Set: mytopic",
+        }
+
+        assert len(by_name_direct[drift_p.name]) == 1
+        drift_hit = by_name_direct[drift_p.name][0]
+        assert "[drift]" in drift_hit.detail
+        assert drift_hit.observed.startswith("Set: newset ")
+        assert (
+            drift_hit.recovery
+            == "aw group prompts pr0004 --set <setid> --rename --apply"
+        )
+
+        assert ok_p.name not in by_name_direct
+
+        assert len(by_name_direct[managed_p.name]) == 1
+        managed_hit = by_name_direct[managed_p.name][0]
+        assert "[legacy]" in managed_hit.detail
+        assert managed_hit.observed.startswith("Id: pr0002 ")
+        assert managed_hit.recovery == "aw rename prompts pr0002 --to-id6 --apply"
+
+        # End-to-end CLI sweep via `aw check all --agent` and `--json`.
+        rc, out, _ = _run_cli(repo, "check", "all", "--agent")
+        assert rc != 0
+        payload = json.loads(out)
+        diags = [
+            d
+            for d in payload["diagnostics"]
+            if d["rule"] == "check.identity-absent-from-name"
+        ]
+        by_name_diags: dict[str, list[dict[str, object]]] = {}
+        for d in diags:
+            by_name_diags.setdefault(Path(str(d["location"])).name, []).append(d)
+
+        assert len(by_name_diags[legacy_p.name]) == 2
+        assert len(by_name_diags[drift_p.name]) == 1
+        assert ok_p.name not in by_name_diags
+        assert len(by_name_diags[managed_p.name]) == 1
+
+        rc_json, out_json, _ = _run_cli(repo, "check", "all", "--json")
+        assert rc_json != 0
+        policy_findings = [
+            f
+            for f in json.loads(out_json)["data"]["policy_findings"]
+            if f["rule"] == "check.identity-absent-from-name"
+        ]
+        by_name_cli: dict[str, list[dict[str, object]]] = {}
+        for f in policy_findings:
+            by_name_cli.setdefault(Path(str(f["location"])).name, []).append(f)
+
+        assert len(by_name_cli[legacy_p.name]) == 2
+        assert all(
+            "[legacy]" in str(f["detail"])
+            and f["recovery"] == "aw rename prompts pr0001 --to-id6 --apply"
+            for f in by_name_cli[legacy_p.name]
+        )
+        assert {
+            str(f["observed"]).split(" (")[0] for f in by_name_cli[legacy_p.name]
+        } == {"Id: pr0001", "Set: mytopic"}
+
+        assert len(by_name_cli[drift_p.name]) == 1
+        cli_drift = by_name_cli[drift_p.name][0]
+        assert "[drift]" in str(cli_drift["detail"])
+        assert str(cli_drift["observed"]).startswith("Set: newset ")
+        assert (
+            cli_drift["recovery"]
+            == "aw group prompts pr0004 --set <setid> --rename --apply"
+        )
+
+        assert ok_p.name not in by_name_cli
+
+        assert len(by_name_cli[managed_p.name]) == 1
+        cli_managed = by_name_cli[managed_p.name][0]
+        assert "[legacy]" in str(cli_managed["detail"])
+        assert str(cli_managed["observed"]).startswith("Id: pr0002 ")
+        assert cli_managed["recovery"] == "aw rename prompts pr0002 --to-id6 --apply"
+
     def test_check_id_outside_metadata_region(self, tmp_path: Path) -> None:
         repo = _setup_repo(tmp_path)
         unfenced = _o30_write_full_plan(

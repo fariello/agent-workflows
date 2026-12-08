@@ -3660,12 +3660,19 @@ def _identity_metadata_region(text: str) -> str:
     return text[: min(ends)]
 
 
-def _identity_declared_values(text: str):
+def _identity_declared_values(text: str, record_type: Optional[str] = None):
     """Return ((id_value, id_in_region), (set_value, set_in_region)) for one record's text.
 
     Each value is the STRIPPED declared token (or None when the field is absent anywhere), and the
     flag says whether the declaration was found inside the metadata region. A value present in the
     full body but NOT in the region is a QUOTED EXAMPLE, which is what the ARTIFACT bucket reports.
+
+    ``record_type`` accepts either a singular artifact type (for example ``"prompt"``) or a plural
+    tree name (for example ``"prompts"``). When provided, this helper normalizes plural names
+    through ``artifact_meta._LEGACY_PLURAL_TO_TYPE`` and forwards the result to
+    ``artifact_meta.read_text`` so prompt HTML comment headers (``<!-- aw-prompt: ... -->`` and
+    ``<!-- aw-managed-prompt: ... -->``) are parsed for prompt records. Omitting ``record_type``
+    preserves ``artifact_meta.read_text``'s default ``"ipd"`` parsing.
 
     QUOTING IS NORMALIZED HERE, and the case is live rather than hypothetical: one tracked record
     declares ``- Set: `awoptimize` `` with backticks, so an un-normalized comparison invents drift on
@@ -3678,7 +3685,12 @@ def _identity_declared_values(text: str):
     reg_id: Optional[str] = None
     reg_set: Optional[str] = None
     if region:
-        st_reg = _meta.read_text(region)
+        meta_type = (
+            _meta._LEGACY_PLURAL_TO_TYPE.get(record_type, record_type)
+            if record_type
+            else None
+        )
+        st_reg = _meta.read_text(region, record_type=meta_type)
         raw_id = _meta_single_token((st_reg.fields or {}).get("id"))
         if raw_id:
             reg_id = raw_id.strip("`\"'") or None
@@ -3898,7 +3910,9 @@ def check_name_identity(
                         text = p.read_text(encoding="utf-8")
                     except OSError:
                         continue
-                    id_decl, set_decl = _identity_declared_values(text)
+                    id_decl, set_decl = _identity_declared_values(
+                        text, record_type=meta_type
+                    )
                 scanned.append((record_type, p, id_decl, set_decl))
 
     declared_ids = {
