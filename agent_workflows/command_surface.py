@@ -735,6 +735,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
             "--actor",
             "--allow-leaks",
             "--yes",
+            "--retype",
             "--apply",
             "--overwrite",
         ),

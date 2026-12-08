@@ -854,7 +854,9 @@ _DESCRIPTIONS = {
         "grammar, write the type's metadata while preserving the dropped body VERBATIM, and "
         "remove the inbox original only after all of that succeeds. Prompts preserve prompt "
         "purity (a single leading aw-managed-prompt comment with provenance recorded in "
-        ".aw/records/meta/<id6>.jsonl). Previews by default (that preview IS the "
+        ".aw/records/meta/<id6>.jsonl). Pass --retype --type <dest> on a mis-filed record under "
+        ".aw/records/research/ or .aw/records/prompts/ to recover it into the other tree without "
+        "hand-unwinding its metadata log or minted id6. Previews by default (that preview IS the "
         "suggest-then-confirm surface); --apply writes. Refuses before writing anything when "
         "the leak sanitizer reports a fail-severity finding, with a recorded --allow-leaks "
         "override. Takes exactly one path: bulk adoption is deliberately refused."
@@ -10250,25 +10252,30 @@ EXAMPLES
   aw adopt .aw/inbox/some-report.md --apply         # adopt a research drop (moves, then removes original)
   aw adopt .aw/inbox/task.prompt.md --apply         # adopt a prompt drop into .aw/records/prompts/pending/
   aw adopt .aw/inbox/r.md --kind findings --set mytopic --apply   # override any suggestion
+  aw adopt .aw/records/research/20261207-foo-01-abc123-bar.research-report.md --retype --type prompts --apply
+                                                    # recover a mis-filed record into prompts
 
 SAFETY & DEFAULTS
   Supported destination types: research, prompts.
   Preview by default; --apply writes. The preview IS the suggest-then-confirm surface.
   Takes exactly ONE path: bulk adoption is deliberately refused.
-  Only a path inside .aw/inbox/ is accepted.
+  Only a path inside .aw/inbox/ is accepted unless --retype is passed (which accepts an
+    existing record under .aw/records/research/ or .aw/records/prompts/ and refuses if
+    any other tracked record cites its id6).
   Refuses BEFORE writing when the leak sanitizer reports a fail-severity finding;
     --allow-leaks proceeds and records the rule names (never the matched text) in the
     research provenance block or the prompt metadata log (.aw/records/meta/<id6>.jsonl).
   The dropped body is preserved VERBATIM. Prompts preserve prompt purity: line 1 is an
     aw-managed-prompt comment and provenance is recorded in .aw/records/meta/<id6>.jsonl
     with no blockquote inserted into the prompt body.
-  The original is removed only after a successful destination write AND index refresh.
+  The original (and old metadata log on --retype) is removed only after a successful
+    destination write AND index refresh.
   An id6 found inside the dropped body is NEVER adopted (it is almost always a quoted example);
     a fresh repository-unique id6 is minted instead and the body's claim is reported.
 
 OUTPUT & EXITS
   Exit codes: 0 adopted/previewed, 2 refused (leak gate, bulk input, path outside the inbox,
-    unsupported type, or incompatible options).
+    unsupported type, cited record on --retype, or incompatible options).
   Agent mode: --agent emits aw.agent/v1 JSONL.
 """,
     )
@@ -10276,7 +10283,7 @@ OUTPUT & EXITS
         "paths",
         nargs="*",
         default=None,
-        help="Exactly ONE path to an .aw/inbox/ drop (more than one is refused).",
+        help="Exactly ONE path to an .aw/inbox/ drop (or a supported records file with --retype; more than one is refused).",
     )
     p_adopt.add_argument(
         "--dir", default=None, help="Repo root (default: current directory)."
@@ -10360,6 +10367,13 @@ OUTPUT & EXITS
         "-y",
         action="store_true",
         help="Attest an --allow-leaks override non-interactively (no TTY available).",
+    )
+    p_adopt.add_argument(
+        "--retype",
+        action="store_true",
+        help="Wrong-type recovery: re-file an existing record under .aw/records/research/ or "
+        ".aw/records/prompts/ into the other supported tree (requires --type <new-type>; "
+        "refuses if any other tracked record cites its id6).",
     )
     p_adopt.add_argument(
         "--apply",

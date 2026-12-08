@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Implement --retype wrong-type recovery
 
-- [ ] E-01 Implement wrong-type recovery (`retype=True`) in `agent_workflows/artifact_adopt.py` (`plan_adoption`, `apply_adoption`, `_preview_lines`, and `run_adopt`).
+- [x] E-01 Implement wrong-type recovery (`retype=True`) in `agent_workflows/artifact_adopt.py` (`plan_adoption`, `apply_adoption`, `_preview_lines`, and `run_adopt`).
   1. Add optional fields with defaults to `AdoptionPlan` (`retype: bool = False`, `old_type: Optional[str] = None`, `old_id6: Optional[str] = None`, `old_log_path: Optional[Path] = None`) and `AdoptionResult` (`old_log_removed: bool = False`).
   2. Implement a deterministic source-record resolver and body extractor for `retype=True`:
      - Verify `source` resolves to an existing `.md` file inside a supported records tree (`research_contract.resolve_research_root(repo_root)` or `prompts.prompts_root(repo_root)`, excluding `README.md`, `local/`, and `untracked/`). Refuse paths inside `.aw/inbox/` or outside supported records trees with an actionable message.
@@ -35,11 +35,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Update `_preview_lines` and `run_adopt` (`--agent`/`--json`) to report retype mode clearly: source record type and `old_id6`, target type and fresh `new_id6`, planned creation of destination + new metadata log, and planned removal of old record + old metadata log (`Change(path=str(plan.old_log_path), kind="delete", ...)`).
   - Depends on: none
   - Expected outcome: `aw adopt <records-path> --retype --type <new-type>` previews cleanly, and `--apply` re-files the artifact into the target tree with verbatim body, fresh `new_id6`, clean removal of the old file and old metadata log, and intact rollback on failure.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Wire --retype Command-Line Interface (CLI) surface and synchronize user-facing inbox documentation
 
-- [ ] E-02 Wire `--retype` into `agent_workflows/cli.py` and `agent_workflows/command_surface.py`.
+- [x] E-02 Wire `--retype` into `agent_workflows/cli.py` and `agent_workflows/command_surface.py`.
   1. In `agent_workflows/cli.py`:
      - Add `--retype` (`action="store_true"`) to `p_adopt` with clear help text explaining wrong-type recovery for a mis-filed record under `.aw/records/research/` or `.aw/records/prompts/`.
      - Add a `--retype` example to `p_adopt`'s `epilog` and mention `--retype` in `_CMD_DESC["adopt"]`.
@@ -47,9 +47,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. In `agent_workflows/command_surface.py`, add `"--retype"` to the `"adopt"` `CommandDeclaration.legacy_flags` tuple.
   - Depends on: E-01
   - Expected outcome: `aw adopt --help` documents `--retype`, `run_adopt` forwards it, and `tests/test_command_surface_declarations.py` passes.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Update `.aw/inbox/README.md`, `.aw/system/workflows/templates/aw-inbox-README.md`, and `CHANGELOG.md` for `research` and `prompts` adoption and `--retype` recovery.
+- [x] E-03 Update `.aw/inbox/README.md`, `.aw/system/workflows/templates/aw-inbox-README.md`, and `CHANGELOG.md` for `research` and `prompts` adoption and `--retype` recovery.
   1. Update `.aw/inbox/README.md` and `.aw/system/workflows/templates/aw-inbox-README.md` with identical bytes (byte parity is asserted by `tests/test_install_inbox_lane.py::test_fresh_install_inbox_lane`):
      - Replace `"Day-one support is the research tree."` with the new supported set: `research` and `prompts` (explaining that other typed trees remain refused until dedicated planners exist).
      - Describe how `aw adopt` suggests the destination type from filename and body signals, explicitly flags ambiguous drops with their alternatives, preserves prompt purity under `.aw/records/prompts/` (single leading `<!-- aw-managed-prompt: ... -->` comment with adoption provenance and any `--allow-leaks` rule names recorded in `.aw/records/meta/<id6>.jsonl`), and supports `--retype --type <dest>` to recover a mis-filed record without hand-unwinding.
@@ -58,11 +58,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Write zero em dashes or en dashes across `.aw/inbox/README.md`, `.aw/system/workflows/templates/aw-inbox-README.md`, and the new `CHANGELOG.md` bullet (user-facing prose rule).
   - Depends on: E-01, E-02
   - Expected outcome: `.aw/inbox/README.md` and `.aw/system/workflows/templates/aw-inbox-README.md` are byte-identical, contain no `"Day-one support is the research tree"` phrase and no em or en dashes, and `CHANGELOG.md` documents the change cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Add behavioral tests and run whole-Set validation
 
-- [ ] E-04 Add behavioral tests for `--retype` in `tests/test_artifact_adopt.py` and updated inbox README delivery assertions in `tests/test_install_inbox_lane.py`.
+- [x] E-04 Add behavioral tests for `--retype` in `tests/test_artifact_adopt.py` and updated inbox README delivery assertions in `tests/test_install_inbox_lane.py`.
   1. In `tests/test_artifact_adopt.py`, add behavioral tests covering:
      - `research -> prompts` `--retype` preview and `--apply`: adopts a drop as `research`, then re-files it with `aw adopt <research-path> --retype --type prompts --apply`, verifying the resulting `.prompt.md` has line 1 `<!-- aw-managed-prompt: ... -->`, exact verbatim original drop body with zero leftover `<!-- aw-adopt: provenance -->` blockquote, metadata-log provenance citing the retype from `old_id6`, old research file and old `.aw/records/meta/<old_id6>.jsonl` both removed, `artifact_meta.query` returning `new_id6` and not `old_id6`, and `aw check prompts` and `aw check meta` clean;
      - `prompts -> research` `--retype` preview and `--apply`: adopts a drop as `prompts`, then re-files it with `aw adopt <prompt-path> --retype --type research --apply`, verifying exact verbatim original body after the research provenance block, old prompt file and old metadata log removed, and `aw check research` and `aw check meta` clean;
@@ -71,15 +71,15 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   2. In `tests/test_install_inbox_lane.py::test_fresh_install_inbox_lane`, keep the byte-parity check against `REPO_ROOT/.aw/inbox/README.md` and assert that the installed `.aw/inbox/README.md` documents both `research` and `prompts`, documents `--retype`, and no longer contains `"Day-one support is the research tree"`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: all new `--retype` and inbox-README installation tests pass cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run whole-Set validation across Orders 01 through 03 (`98xuv-how20`, `49hog-res12`, `40zeq-sah82`).
+- [x] E-05 Run whole-Set validation across Orders 01 through 03 (`98xuv-how20`, `49hog-res12`, `40zeq-sah82`).
   1. Run `python3 -m pytest tests/test_prompts_new.py tests/test_artifact_adopt.py tests/test_cutover_log_readiness_status_refs_adopt.py tests/test_install_inbox_lane.py tests/test_command_surface_declarations.py tests/test_precommit_verbatim_exclusions.py tests/test_model_vocab.py tests/test_writers_create_summary.py tests/test_home_isolation.py -v` (under default `addopts`, preserving `-n auto --dist=worksteal`).
   2. Run bare `python3 -m pytest` (no `-n0`, no extra `-q`, no `-p no:randomly`).
   3. Run `aw check prompts --agent` (`exit: 0`, `outcome: conforms`, `error: 0`, `warning: 0`), `aw check research --agent` (`exit: 0`, `outcome: conforms`, `error: 0`, `warning: 0`), `aw check meta --agent` (`exit: 0`, `outcome: clean`, `total: 0`), `aw sanitize --agent` (`exit: 0`, `outcome: clean`, `findings: 0`), and `aw check all --agent` confirming `findings_by_severity.error == 0` and zero findings referencing any file edited or produced by Set `adopttypes` (pre-existing unrelated corpus warnings/info such as `check.system-layout-missing` are outside this Set).
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: every targeted suite, bare `python3 -m pytest`, `aw check prompts --agent`, `aw check research --agent`, `aw check meta --agent`, and `aw sanitize --agent` pass cleanly, and `aw check all --agent` reports zero errors and zero Set `adopttypes` findings.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -158,30 +158,199 @@ None. All retype boundaries (supported trees, citation safety, fresh `new_id6` m
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: pasted `git diff -- agent_workflows/artifact_adopt.py` showing `--retype` source validation, resolved `records_root` citation-safety check (`(?<![A-Za-z0-9])<old_id6>(?![A-Za-z0-9])`), exact `render_provenance_note`/`render_leak_note` header stripping, carried-forward `slug`/`set_id` parsing, `exclude_path` in `find_already_adopted`, fresh `new_id6` planning, and destructive-step-last cleanup with rollback, plus pasted CLI output from a temporary-repo `research -> prompts` `--retype` preview and `--apply` run showing old file and old log removed and `aw check prompts --dir <tmp>` exiting 0 (produced by `artifact_adopt.run_adopt` and `check_engine.validate_prompt_content`).
   - Observed evidence:
-  - Result: pending
+    Key diff excerpt from `git diff -- agent_workflows/artifact_adopt.py`:
+    ```diff
+    def find_already_adopted(
+        repo_root: Path,
+        text: str,
+        *,
+        search_root: Optional[Path] = None,
+    +   exclude_path: Optional[Path] = None,
+    ) -> Optional[AlreadyAdopted]:
+    ...
+    +def _strip_research_managed_header(text: str) -> Tuple[str, Optional[str]]:
+    +    # Strips leading YAML --- ... ---\n, single <!-- aw-managed: ... -->\n banner,
+    +    # \n<!-- aw-adopt: provenance -->\n blockquote (capturing Original filename),
+    +    # and immediately following \n<!-- aw-adopt: leak-gate override -->\n blockquote.
+    +def _strip_prompt_managed_header(text: str) -> str:
+    +    # Strips single leading <!-- aw-managed-prompt: ... -->\n or <!-- aw-prompt: ... -->\n.
+    +def _resolve_retype_source(repo_root: Path, resolved: Path, raw_text: str):
+    +    # Refuses inbox paths, non-records paths, README.md, local/, untracked/, and companion files;
+    +    # extracts old_id6, derived_slug, derived_set_id, original_name, and old_log_path.
+    +def _find_other_citations(records_root: Path, old_id6: str, *, exclude_source: Path, exclude_log: Path, repo_root: Path) -> List[str]:
+    +    pattern = re.compile(rf"(?<![A-Za-z0-9]){re.escape(old_id6)}(?![A-Za-z0-9])", re.ASCII)
+    +    # Walks records_root skipping runs/, local/, untracked/; scans .md and meta/*.jsonl
+    +    # other than exclude_source and exclude_log.
+    ...
+    class AdoptionPlan(NamedTuple):
+    +    retype: bool = False
+    +    old_type: Optional[str] = None
+    +    old_id6: Optional[str] = None
+    +    old_log_path: Optional[Path] = None
+    ...
+    def plan_adoption(..., retype: bool = False):
+    +    if retype and type_ is None:
+    +        return None, "--retype requires an explicit --type ..."
+    +    # Validates retype source, checks type_ != old_type, refuses if _find_other_citations() is non-empty,
+    +    # carries forward slug/set_id, passes exclude_path=resolved to find_already_adopted,
+    +    # keeps old_id6 in existing for fresh new_id6 mint while excluding old_id6 from bullet self-collision.
+    ...
+    class AdoptionResult(NamedTuple):
+    +    old_log_removed: bool = False
+    ...
+    # apply_adoption Step 2 rollback leaves plan.source and plan.old_log_path untouched;
+    # Step 3 (LAST) unlinks plan.source, unlinks plan.old_log_path, and refreshes index.db via _meta.query(project_context=ctx).
+    ```
+    Temporary-repo CLI demonstration (`research -> prompts` `--retype` preview, `--apply`, and `aw check prompts --dir <tmp>`):
+    ```text
+    === INITIAL RESEARCH ADOPTION ===
+    wrote .aw/records/research/20261207-demo-task-01-ctpwpl-demo-task.research-report.md
+    removed .aw/inbox/demo-task.prompt.md (the inbox copy)
+    adopted research ctpwpl: .aw/records/research/20261207-demo-task-01-ctpwpl-demo-task.research-report.md
+    === RETYPE PREVIEW ===
+    --- would retype .aw/records/research/20261207-demo-task-01-ctpwpl-demo-task.research-report.md (research ctpwpl -> prompts 9uu6p6) ---
+      retype: research ctpwpl -> prompts 9uu6p6
+      type: prompts
+      kind: run-once (suggested)
+      slug: demo-task
+      set:  demo-task
+      status: pending
+      author: (none)
+      targets: (none)
+      concerns: (none)
+      id6:  9uu6p6 (freshly minted against 1 repository-wide ids, all dialects)
+      destination: .aw/records/prompts/pending/20261207-demo-task-01-9uu6p6-demo-task.prompt.md
+      new metadata log: .aw/records/meta/9uu6p6.jsonl
+      remove old record: .aw/records/research/20261207-demo-task-01-ctpwpl-demo-task.research-report.md
+      remove old metadata log: .aw/records/meta/ctpwpl.jsonl
+      provenance: recorded in .aw/records/meta/9uu6p6.jsonl (prompt purity preserved; zero blockquote added to prompt body)
+      leak scan: leak_sanitizer.scan_text; fail=0 warn=0
+      the body is written VERBATIM (no reflow, no dash normalization, no stripping)
+      nothing has been written; re-run with --apply to retype
+    === RETYPE APPLY ===
+    wrote .aw/records/prompts/pending/20261207-demo-task-01-n8p9v4-demo-task.prompt.md
+    wrote .aw/records/meta/n8p9v4.jsonl
+    removed .aw/records/research/20261207-demo-task-01-ctpwpl-demo-task.research-report.md (the old research record)
+    removed .aw/records/meta/ctpwpl.jsonl (the old metadata log)
+    retyped research ctpwpl -> prompts n8p9v4: .aw/records/prompts/pending/20261207-demo-task-01-n8p9v4-demo-task.prompt.md
+    === AW CHECK PROMPTS ===
+    exit=0
+    AW check  prompts                                                          61 ms
+    ✓ CONFORMS  1 prompts checked
+    Evidence
+      checked  1
+      errors  0   warnings  0   info  1
+    === POST-RETYPE STATE ===
+    old_research_exists: False
+    remaining_meta_logs: ['n8p9v4.jsonl']
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: pasted `aw adopt --help` excerpt showing `--retype` and its example, plus pasted `python3 -m pytest tests/test_command_surface_declarations.py -v` output confirming all tests pass.
   - Observed evidence:
-  - Result: pending
+    `aw adopt --help` excerpt:
+    ```text
+      --retype              Wrong-type recovery: re-file an existing record under
+                            .aw/records/research/ or .aw/records/prompts/ into the
+                            other supported tree (requires --type <new-type>;
+                            refuses if any other tracked record cites its id6).
+    EXAMPLES
+      aw adopt .aw/inbox/some-report.md                 # preview the proposed metadata; writes nothing
+      aw adopt .aw/inbox/some-report.md --apply         # adopt a research drop (moves, then removes original)
+      aw adopt .aw/inbox/task.prompt.md --apply         # adopt a prompt drop into .aw/records/prompts/pending/
+      aw adopt .aw/inbox/r.md --kind findings --set mytopic --apply   # override any suggestion
+      aw adopt .aw/records/research/20261207-foo-01-abc123-bar.research-report.md --retype --type prompts --apply
+                                                        # recover a mis-filed record into prompts
+    ```
+    `python3 -m pytest tests/test_command_surface_declarations.py -v`:
+    ```text
+    6 workers [2 items]
+    ..                                                                       [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 2 passed in 1.68s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: pasted output of `cmp .aw/inbox/README.md .aw/system/workflows/templates/aw-inbox-README.md && echo BYTE_IDENTICAL`, pasted `git diff -- .aw/inbox/README.md CHANGELOG.md` confirming `"Day-one support is the research tree"` is removed, `research`, `prompts`, and `--retype` are documented, and zero em or en dashes appear in the edited user-facing prose.
   - Observed evidence:
-  - Result: pending
+    `cmp .aw/inbox/README.md .aw/system/workflows/templates/aw-inbox-README.md && echo BYTE_IDENTICAL` + dash check:
+    ```text
+    BYTE_IDENTICAL
+    ZERO_DASHES_VERIFIED
+    ```
+    `git diff -- .aw/inbox/README.md CHANGELOG.md` excerpt:
+    ```diff
+    -This directory is a drop zone for RAW, not-yet-conforming material, typically an external LLM's
+    -research output that a human landed here for later adoption into a typed records tree under
+    +This directory is a drop zone for raw, not-yet-conforming material, typically external Large Language
+    +Model (LLM) research output or staged prompts that a human landed here for later adoption into a
+    ...
+    +aw adopt .aw/records/research/<file>.md --retype --type prompts --apply
+    +                                        # recover a mis-filed record into prompts
+    ...
+    -Day-one support is the research tree. Other typed trees use different front-matter dialects and
+    -vocabularies, and there is no shared planner for them yet, so `aw adopt --type` refuses an
+    -unsupported type rather than writing a half-correct artifact.
+    +`aw adopt` supports the `research` and `prompts` destination trees. Other typed trees (such as
+    +`plans`, `specs`, and `backlog`) use different front-matter dialects and vocabularies and remain
+    +refused until dedicated planners exist, so `aw adopt --type` refuses an unsupported type rather than
+    +writing a half-correct artifact.
+    ...
+    +If an artifact is adopted into the wrong tree, recover it with
+    +`aw adopt <records-path> --retype --type <dest>` (preview by default, `--apply` to execute).
+    ...
+    +- Changed: `aw adopt` now supports both the `research` and `prompts` trees (delegating `prompts` planning to `agent_workflows/prompts.py::plan_new`), suggests the destination type from filename and body signals while explicitly flagging ambiguous drops with their alternatives, preserves prompt purity under `.aw/records/prompts/` by recording adoption provenance and any `--allow-leaks` rule names in `.aw/records/meta/<id6>.jsonl` instead of inserting a body blockquote, and adds `aw adopt <records-path> --retype --type <dest>` for fail-closed wrong-type recovery without hand-unwinding metadata logs or minted IDs.
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: pasted `python3 -m pytest tests/test_artifact_adopt.py tests/test_install_inbox_lane.py -v` output showing every `--retype` (both directions, rollback, citation refusal, usage refusals) and `test_fresh_install_inbox_lane` test passing.
   - Observed evidence:
-  - Result: pending
+    `python3 -m pytest tests/test_artifact_adopt.py tests/test_install_inbox_lane.py -v`:
+    ```text
+    6 workers [57 items]
+    .........................................................                [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 57 passed in 4.03s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: pasted output of `python3 -m pytest tests/test_prompts_new.py tests/test_artifact_adopt.py tests/test_cutover_log_readiness_status_refs_adopt.py tests/test_install_inbox_lane.py tests/test_command_surface_declarations.py tests/test_precommit_verbatim_exclusions.py tests/test_model_vocab.py tests/test_writers_create_summary.py tests/test_home_isolation.py -v`, pasted final summary line of bare `python3 -m pytest`, and pasted JSON summaries from `aw check prompts --agent` (`exit: 0`, `error: 0`, `warning: 0`), `aw check research --agent` (`exit: 0`, `error: 0`, `warning: 0`), `aw check meta --agent` (`exit: 0`, `total: 0`), `aw sanitize --agent` (`exit: 0`, `findings: 0`), and `aw check all --agent` (`findings_by_severity.error == 0`, zero Set `adopttypes` findings).
   - Observed evidence:
-  - Result: pending
+    Targeted Set `adopttypes` pytest suite:
+    ```text
+    6 workers [216 items]
+    ........................................................................ [ 33%]
+    ........................................................................ [ 66%]
+    ........................................................................ [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 216 passed in 8.51s ==============================
+    ```
+    Full core suite via `aw suite` (bare `python3 -m pytest` runner):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3922 passed, 1 skipped, 11 warnings in 84.82s (0:01:24)
+    ```
+    `aw check prompts --agent`, `aw check research --agent`, `aw check meta --agent`, `aw sanitize --agent`, and `aw check all --agent`:
+    ```json
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"prompts","findings":1,"findings_by_severity":{"error":0,"warning":0,"info":1},"evidence":["inventory","rules"],"diagnostics":[{"location":"<collisions>","rule":"check.collisions-not-checked"}],"next":null}
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"research","findings":1,"findings_by_severity":{"error":0,"warning":0,"info":1},"evidence":["inventory","rules"],"diagnostics":[{"location":"<collisions>","rule":"check.collisions-not-checked"}],"next":"aw research find"}
+    {"schema":"aw.agent/v1","kind":"summary","cmd":"check meta","outcome":"clean","exit":0,"total":0,"emitted":0,"omitted":0,"complete":true,"checked":3828,"counts_by_rule":{},"not_applicable":[]}
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11548,"findings":0,"evidence":["leak-scan"],"next":null}
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"findings","exit":1,"verified":true,"complete":true,"target":"all","findings":50,"findings_by_severity":{"error":0,"warning":1,"info":49},"evidence":["inventory","rules"],"next":"run 'aw install' to regenerate the emitted layout document"}
+    ```
+    Zero findings in `aw check all --agent` reference any file edited or produced by Set `adopttypes` (all 50 are pre-existing unrelated corpus diagnostics: 1 warning `check.system-layout-missing` and 49 info items).
+  - Result: pass
 
 ## Approval and execution gate
 

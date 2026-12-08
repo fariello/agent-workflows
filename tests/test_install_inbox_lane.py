@@ -40,6 +40,13 @@ def test_fresh_install_inbox_lane(
     assert (
         readme.read_bytes() == (REPO_ROOT / ".aw" / "inbox" / "README.md").read_bytes()
     )
+    readme_text = readme.read_text(encoding="utf-8")
+    assert "Day-one support is the research tree" not in readme_text
+    assert "`research`" in readme_text
+    assert "`prompts`" in readme_text
+    assert "--retype" in readme_text
+    assert "\u2014" not in readme_text
+    assert "\u2013" not in readme_text
 
     # git check-ignore -q returns 1 if NOT ignored, 0 if ignored
     p_readme = subprocess.run(

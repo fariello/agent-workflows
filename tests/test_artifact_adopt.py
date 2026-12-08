@@ -1262,5 +1262,428 @@ class PromptsAdoptionTests(_AdoptRepo):
         self.assertTrue(leaky_src.is_file())
 
 
+class RetypeRecoveryTests(_AdoptRepo):
+    """Wrong-type recovery (`aw adopt <records-path> --retype --type <dest>`)."""
+
+    VERBATIM_DROP = (
+        "# Retype Audit \u2014 Exact Body\n"
+        "\n"
+        "You are verifying a retyped artifact with an em dash \u2014 and trailing spaces.   \n"
+        "\ttab-indented line\n"
+        "\n"
+        "## Deliverable\n"
+        "\n"
+        "Final line with no trailing newline"
+    )
+
+    def test_retype_research_to_prompts_preview_apply_and_eviction(self):
+        from agent_workflows import artifact_meta as _meta
+
+        src = self._drop("audit-cache.prompt.md", self.VERBATIM_DROP)
+        original_bytes = src.read_bytes()
+
+        # Mis-file into research first.
+        rc_init, out_init = self._run(
+            [
+                "adopt",
+                str(src),
+                "--type",
+                "research",
+                "--set",
+                "rtset",
+                "--slug",
+                "audit-cache",
+                "--apply",
+                "--json",
+            ]
+        )
+        self.assertEqual(rc_init, 0, out_init)
+        old_id6 = json.loads(out_init)["data"]["id6"]
+        research_files = self._adopted_files()
+        self.assertEqual(len(research_files), 1, research_files)
+        old_path = research_files[0]
+        old_log = self.tmp / ".aw" / "records" / "meta" / f"{old_id6}.jsonl"
+        self.assertTrue(old_log.is_file())
+
+        # Materialize index.db before retype so eviction from SQLite is proven.
+        ctx = _meta.legacy_context(self.tmp)
+        q_before = _meta.query(project_context=ctx)
+        self.assertIn(old_id6, {r.id6 for r in q_before.rows})
+        self.assertTrue((Path(ctx.logical_roots["state"]) / "index.db").is_file())
+
+        # Preview (human + json) writes nothing and reports retype details and old_log deletion.
+        rc_prev, out_prev = self._run(
+            ["adopt", str(old_path), "--retype", "--type", "prompts"]
+        )
+        self.assertEqual(rc_prev, 0, out_prev)
+        self.assertIn("would retype", out_prev)
+        self.assertIn(f"research {old_id6} -> prompts", out_prev)
+        self.assertIn("remove old metadata log:", out_prev)
+        self.assertIn("re-run with --apply to retype", out_prev)
+        self.assertNotIn("may already be adopted", out_prev)
+        self.assertTrue(old_path.is_file())
+        self.assertTrue(old_log.is_file())
+        self.assertEqual(self._adopted_prompts(), [])
+
+        rc_pj, out_pj = self._run(
+            ["adopt", str(old_path), "--retype", "--type", "prompts", "--json"]
+        )
+        self.assertEqual(rc_pj, 0, out_pj)
+        pdoc = json.loads(out_pj)
+        self.assertIs(pdoc["data"]["retype"], True)
+        self.assertEqual(pdoc["data"]["old_type"], "research")
+        self.assertEqual(pdoc["data"]["old_id6"], old_id6)
+        self.assertNotEqual(pdoc["data"]["id6"], old_id6)
+        self.assertEqual(pdoc["data"]["slug"], "audit-cache")
+        self.assertEqual(pdoc["data"]["set"], "rtset")
+        change_pairs = {(c["path"], c["kind"]) for c in pdoc["changes"]}
+        self.assertIn(
+            (old_path.relative_to(self.tmp).as_posix(), "delete"), change_pairs
+        )
+        self.assertIn(
+            (old_log.relative_to(self.tmp).as_posix(), "delete"), change_pairs
+        )
+        self.assertIn(
+            (f".aw/records/meta/{pdoc['data']['id6']}.jsonl", "create"), change_pairs
+        )
+
+        # Apply the retype.
+        rc_app, out_app = self._run(
+            [
+                "adopt",
+                str(old_path),
+                "--retype",
+                "--type",
+                "prompts",
+                "--apply",
+                "--json",
+            ]
+        )
+        self.assertEqual(rc_app, 0, out_app)
+        adoc = json.loads(out_app)
+        new_id6 = adoc["data"]["id6"]
+        self.assertNotEqual(new_id6, old_id6)
+        self.assertIs(adoc["data"]["retype"], True)
+        self.assertIs(adoc["data"]["old_log_removed"], True)
+
+        # Old file and old metadata log are removed.
+        self.assertFalse(old_path.exists())
+        self.assertFalse(old_log.exists())
+        self.assertEqual(self._adopted_files(), [])
+
+        # New prompt preserves line 1 comment and exact verbatim dropped body with zero aw-adopt blockquote.
+        prompts = self._adopted_prompts()
+        self.assertEqual(len(prompts), 1, prompts)
+        dest = prompts[0]
+        self.assertIn("-rtset-", dest.name)
+        self.assertIn("-audit-cache.prompt.md", dest.name)
+        raw_bytes = dest.read_bytes()
+        first_nl = raw_bytes.index(b"\n")
+        line1 = raw_bytes[:first_nl].decode("utf-8")
+        rest = raw_bytes[first_nl + 1 :]
+        self.assertTrue(line1.startswith("<!-- aw-managed-prompt: "), line1)
+        self.assertIn(new_id6, line1)
+        self.assertEqual(rest, original_bytes)
+        self.assertNotIn(b"<!-- aw-adopt:", raw_bytes)
+
+        # Metadata log records retype provenance from old_id6 and original filename.
+        events = _meta.history(new_id6, project_context=ctx)
+        self.assertIn(f"retyped from research {old_id6}", events[0].get("message", ""))
+        self.assertIn("audit-cache.prompt.md", events[0].get("message", ""))
+
+        # Cache immediately reflects eviction of old_id6 and indexing of new_id6.
+        q_after = _meta.query(project_context=ctx)
+        ids_after = {r.id6 for r in q_after.rows}
+        self.assertNotIn(old_id6, ids_after)
+        self.assertIn(new_id6, ids_after)
+
+        # aw check prompts and aw check meta both pass cleanly.
+        rc_cp, out_cp = self._run(["check", "prompts"])
+        self.assertEqual(rc_cp, 0, out_cp)
+        rc_cm, out_cm = self._run(["check", "meta"])
+        self.assertEqual(rc_cm, 0, out_cm)
+
+    def test_retype_research_with_leak_override_strips_both_adopt_blocks(self):
+        # Verify both <!-- aw-adopt: provenance --> and <!-- aw-adopt: leak-gate override -->
+        # are stripped cleanly when retyping a --allow-leaks research doc to prompts.
+        body = "# Leaky Prompt\n\n" + _LEAK_LINE + "\n\n## Deliverable\n\nDone.\n"
+        src = self._drop("leaky-audit.prompt.md", body)
+        rc1, out1 = self._run(
+            [
+                "adopt",
+                str(src),
+                "--type",
+                "research",
+                "--allow-leaks",
+                "--yes",
+                "--actor",
+                "tester",
+                "--apply",
+            ]
+        )
+        self.assertEqual(rc1, 0, out1)
+        old_path = self._adopted_files()[0]
+        self.assertIn(
+            "<!-- aw-adopt: leak-gate override -->",
+            old_path.read_text(encoding="utf-8"),
+        )
+
+        rc2, out2 = self._run(
+            [
+                "adopt",
+                str(old_path),
+                "--retype",
+                "--type",
+                "prompts",
+                "--allow-leaks",
+                "--yes",
+                "--actor",
+                "tester",
+                "--apply",
+            ]
+        )
+        self.assertEqual(rc2, 0, out2)
+        dest = self._adopted_prompts()[0]
+        raw = dest.read_bytes().decode("utf-8")
+        first_nl = raw.index("\n")
+        self.assertEqual(raw[first_nl + 1 :], body)
+        self.assertNotIn("<!-- aw-adopt:", raw)
+
+    def test_retype_prompts_to_research_preview_apply_and_checks(self):
+        from agent_workflows import artifact_meta as _meta
+
+        src = self._drop("findings-report.md", self.VERBATIM_DROP)
+        original_bytes = src.read_bytes()
+
+        # Mis-file into prompts first.
+        rc_init, out_init = self._run(
+            [
+                "adopt",
+                str(src),
+                "--type",
+                "prompts",
+                "--set",
+                "findset",
+                "--slug",
+                "findings-report",
+                "--apply",
+                "--json",
+            ]
+        )
+        self.assertEqual(rc_init, 0, out_init)
+        old_id6 = json.loads(out_init)["data"]["id6"]
+        old_path = self._adopted_prompts()[0]
+        old_log = self.tmp / ".aw" / "records" / "meta" / f"{old_id6}.jsonl"
+        self.assertTrue(old_log.is_file())
+
+        ctx = _meta.legacy_context(self.tmp)
+        self.assertIn(old_id6, {r.id6 for r in _meta.query(project_context=ctx).rows})
+
+        # Preview writes nothing.
+        rc_prev, out_prev = self._run(
+            ["adopt", str(old_path), "--retype", "--type", "research"]
+        )
+        self.assertEqual(rc_prev, 0, out_prev)
+        self.assertIn("would retype", out_prev)
+        self.assertIn(f"prompts {old_id6} -> research", out_prev)
+        self.assertTrue(old_path.is_file())
+        self.assertEqual(self._adopted_files(), [])
+
+        # Apply retype to research.
+        rc_app, out_app = self._run(
+            [
+                "adopt",
+                str(old_path),
+                "--retype",
+                "--type",
+                "research",
+                "--apply",
+                "--json",
+            ]
+        )
+        self.assertEqual(rc_app, 0, out_app)
+        adoc = json.loads(out_app)
+        new_id6 = adoc["data"]["id6"]
+        self.assertNotEqual(new_id6, old_id6)
+        self.assertIs(adoc["data"]["old_log_removed"], True)
+
+        self.assertFalse(old_path.exists())
+        self.assertFalse(old_log.exists())
+        self.assertEqual(self._adopted_prompts(), [])
+
+        rfiles = self._adopted_files()
+        self.assertEqual(len(rfiles), 1, rfiles)
+        dest = rfiles[0]
+        self.assertIn("-findset-", dest.name)
+        self.assertIn("-findings-report.", dest.name)
+        adopted_text = dest.read_bytes().decode("utf-8")
+        self.assertIn("<!-- aw-adopt: provenance -->", adopted_text)
+        self.assertIn(f"retyped from prompts {old_id6}", adopted_text)
+        self.assertIn("Original filename: `findings-report.md`.", adopted_text)
+        self.assertTrue(
+            adopted_text.endswith(original_bytes.decode("utf-8")),
+            "verbatim original body must follow the research provenance block",
+        )
+
+        ids_after = {r.id6 for r in _meta.query(project_context=ctx).rows}
+        self.assertNotIn(old_id6, ids_after)
+        self.assertIn(new_id6, ids_after)
+
+        rc_cr, out_cr = self._run(["check", "research"])
+        self.assertEqual(rc_cr, 0, out_cr)
+        rc_cm, out_cm = self._run(["check", "meta"])
+        self.assertEqual(rc_cm, 0, out_cm)
+
+    def test_retype_rollback_on_refresh_index_failure_keeps_old_record_and_log(self):
+        src = self._drop("rollback-retype.prompt.md", "# Rollback\n\nBody.\n")
+        rc1, out1 = self._run(
+            ["adopt", str(src), "--type", "research", "--apply", "--json"]
+        )
+        self.assertEqual(rc1, 0, out1)
+        old_id6 = json.loads(out1)["data"]["id6"]
+        old_path = self._adopted_files()[0]
+        old_log = self.tmp / ".aw" / "records" / "meta" / f"{old_id6}.jsonl"
+        old_bytes = old_path.read_bytes()
+        old_log_bytes = old_log.read_bytes()
+
+        plan, err = adopt.plan_adoption(
+            repo_root=self.tmp,
+            source=old_path,
+            type_="prompts",
+            retype=True,
+        )
+        self.assertIsNone(err)
+        assert plan is not None
+        self.assertTrue(plan.retype)
+        new_log = self.tmp / ".aw" / "records" / "meta" / f"{plan.id6}.jsonl"
+
+        def _boom(_root: Path) -> str:
+            raise RuntimeError("injected retype refresh failure")
+
+        res, apply_err = adopt.apply_adoption(
+            plan, repo_root=self.tmp, refresh_index=_boom
+        )
+        self.assertIsNone(res)
+        self.assertIsNotNone(apply_err)
+        assert apply_err is not None
+        self.assertIn("index refresh failed", apply_err)
+
+        # New destination and new log rolled back; original file and old log untouched.
+        self.assertFalse(plan.destination.exists())
+        self.assertFalse(new_log.exists())
+        self.assertTrue(old_path.is_file())
+        self.assertTrue(old_log.is_file())
+        self.assertEqual(old_path.read_bytes(), old_bytes)
+        self.assertEqual(old_log.read_bytes(), old_log_bytes)
+
+    def test_retype_refusals_exit_2_without_writing(self):
+        # Seed one research record and one inbox drop.
+        drop = self._drop("seed.md", "# Seed\n\nBody.\n")
+        rc_seed, out_seed = self._run(
+            ["adopt", str(drop), "--type", "research", "--apply", "--json"]
+        )
+        self.assertEqual(rc_seed, 0, out_seed)
+        old_id6 = json.loads(out_seed)["data"]["id6"]
+        old_path = self._adopted_files()[0]
+        old_log = self.tmp / ".aw" / "records" / "meta" / f"{old_id6}.jsonl"
+
+        # 1. --retype without --type
+        rc1, out1 = self._run(["adopt", str(old_path), "--retype", "--apply"])
+        self.assertEqual(rc1, 2, out1)
+        self.assertIn("requires an explicit --type", out1)
+
+        # 2. --retype with --type equal to current type
+        rc2, out2 = self._run(
+            ["adopt", str(old_path), "--retype", "--type", "research", "--apply"]
+        )
+        self.assertEqual(rc2, 2, out2)
+        self.assertIn("already a 'research' record", out2)
+
+        # 3. --retype on an inbox path
+        inbox_drop = self._drop("still-in-inbox.md", "# Inbox\n\nBody.\n")
+        rc3, out3 = self._run(
+            ["adopt", str(inbox_drop), "--retype", "--type", "prompts", "--apply"]
+        )
+        self.assertEqual(rc3, 2, out3)
+        self.assertIn("inbox path", out3)
+
+        # 4. --retype on a non-records path and README.md / ephemeral lane
+        outside = self.tmp / "notes.md"
+        outside.write_text("# Outside\n", encoding="utf-8")
+        rc4, out4 = self._run(
+            ["adopt", str(outside), "--retype", "--type", "prompts", "--apply"]
+        )
+        self.assertEqual(rc4, 2, out4)
+        self.assertIn("outside supported records trees", out4)
+
+        readme = self.research / "README.md"
+        readme.write_text("# Research README\n", encoding="utf-8")
+        rc4b, out4b = self._run(
+            ["adopt", str(readme), "--retype", "--type", "prompts", "--apply"]
+        )
+        self.assertEqual(rc4b, 2, out4b)
+        self.assertIn("README.md", out4b)
+
+        local_prompt = self.tmp / ".aw" / "records" / "prompts" / "local" / "draft.md"
+        local_prompt.parent.mkdir(parents=True, exist_ok=True)
+        local_prompt.write_text("# Local\n", encoding="utf-8")
+        rc4c, out4c = self._run(
+            ["adopt", str(local_prompt), "--retype", "--type", "research", "--apply"]
+        )
+        self.assertEqual(rc4c, 2, out4c)
+        self.assertIn("ephemeral lane", out4c)
+
+        # 5. Ephemeral runs/ mention and alphanumeric substring do NOT falsely refuse.
+        runs_note = self.tmp / ".aw" / "records" / "runs" / "run-1" / "notes.md"
+        runs_note.parent.mkdir(parents=True, exist_ok=True)
+        runs_note.write_text(f"Saw {old_id6} in a run.\n", encoding="utf-8")
+        other_plan = (
+            self.tmp
+            / ".aw"
+            / "records"
+            / "plans"
+            / "pending"
+            / "20261207-other-01-zzz999-unrelated.ipd.md"
+        )
+        other_plan.parent.mkdir(parents=True, exist_ok=True)
+        other_plan.write_text(
+            f"# Plan\n\nContains substring x{old_id6}y only.\n", encoding="utf-8"
+        )
+        rc_ok_prev, out_ok_prev = self._run(
+            ["adopt", str(old_path), "--retype", "--type", "prompts"]
+        )
+        self.assertEqual(rc_ok_prev, 0, out_ok_prev)
+
+        # 6. Real citation in another tracked .md artifact refuses fail-closed and names citing path.
+        other_plan.write_text(
+            f"# Plan\n\nDepends on research `{old_id6}`.\n", encoding="utf-8"
+        )
+        rc5, out5 = self._run(
+            ["adopt", str(old_path), "--retype", "--type", "prompts", "--apply"]
+        )
+        self.assertEqual(rc5, 2, out5)
+        self.assertIn("cited by", out5)
+        self.assertIn("20261207-other-01-zzz999-unrelated.ipd.md", out5)
+
+        # 7. Citation in another meta/*.jsonl log also refuses fail-closed.
+        other_plan.unlink()
+        other_log = self.tmp / ".aw" / "records" / "meta" / "zzz999.jsonl"
+        other_log.write_text(
+            json.dumps({"op": "note", "message": f"references {old_id6}"}) + "\n",
+            encoding="utf-8",
+        )
+        rc6, out6 = self._run(
+            ["adopt", str(old_path), "--retype", "--type", "prompts", "--apply"]
+        )
+        self.assertEqual(rc6, 2, out6)
+        self.assertIn("cited by", out6)
+        self.assertIn("zzz999.jsonl", out6)
+
+        # No writes occurred across all refusals.
+        self.assertTrue(old_path.is_file())
+        self.assertTrue(old_log.is_file())
+        self.assertEqual(self._adopted_prompts(), [])
+
+
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()
