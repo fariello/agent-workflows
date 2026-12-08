@@ -11897,7 +11897,28 @@ _RECORDS_ARTIFACT_FACETS = (
     ".walkthrough.md",
     ".prompt.md",
     ".research.md",
+    ".roadmap.md",
+    ".comms.md",
+    ".other.md",
 )
+
+
+def _is_tracked_record_path(tail: str, entry_name: str, id6: Optional[str]) -> bool:
+    """Return True if a literal path under .aw/records/ names a tracked record artifact.
+
+    Matches clustered records (via ``id6`` from ``parse_clustered`` or ``identity_parts``),
+    tracked artifact facets, legacy timestamp records, and ``.aw/records/meta/*.jsonl`` logs.
+    Returns False for non-artifact helper files such as ``README.md`` or ``INDEX.json``.
+    """
+    if id6:
+        return True
+    if entry_name.endswith(_RECORDS_ARTIFACT_FACETS):
+        return True
+    if _naming.parse_legacy_timestamp(entry_name) is not None:
+        return True
+    if Path(tail).parts[:1] == ("meta",) and entry_name.endswith(".jsonl"):
+        return True
+    return False
 
 
 class StaleScopePath(NamedTuple):
@@ -11991,7 +12012,13 @@ def stale_record_scope_paths(
 
         entry_name = Path(entry).name
         m = _naming.parse_clustered(entry_name)
-        id6 = m.group("id6") if m else None
+        if m is not None:
+            id6: Optional[str] = m.group("id6")
+        else:
+            parts = _naming.identity_parts(entry_name)
+            id6 = parts[3] if parts is not None else None
+        if not _is_tracked_record_path(tail, entry_name, id6):
+            continue
         artifact_type = _status_set.detect_artifact_type(target, repo_root)
 
         hits: List[Path] = []
@@ -12002,7 +12029,11 @@ def stale_record_scope_paths(
             if resolution and resolution.paths:
                 hits = list(resolution.paths)
 
-        if not hits and entry_name.endswith(_RECORDS_ARTIFACT_FACETS):
+        if not hits and (
+            id6
+            or entry_name.endswith(_RECORDS_ARTIFACT_FACETS)
+            or _naming.parse_legacy_timestamp(entry_name) is not None
+        ):
             if records_dir.exists():
                 hits = sorted(
                     [
@@ -12086,7 +12117,7 @@ def check_scope_path_target_stale(repo_root: Path) -> List[_core.Drift]:
                         ),
                     ),
                     observed=observed,
-                    required="Scope-Paths entries under .aw/records/ must exist at their declared path",
+                    required="Tracked artifact Scope-Paths entries under .aw/records/ must exist at their declared path",
                     recovery=recovery,
                 )
             )

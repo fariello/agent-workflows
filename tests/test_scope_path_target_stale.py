@@ -639,12 +639,7 @@ class ScopePathTargetStaleTests(unittest.TestCase):
             declared_path = ".aw/records/research/INDEX.json"
             subj = _write_subject_plan(repo, declared_path)
             results = func(repo, subj.read_text(encoding="utf-8"))
-            self.assertEqual(len(results), 1)
-            self.assertEqual(results[0].path, declared_path)
-            self.assertEqual(
-                results[0].classification, check_engine.SCOPE_STALE_VANISHED
-            )
-            self.assertEqual(results[0].resolved, ())
+            self.assertEqual(results, [])
 
     def test_16_dispatch_no_orphan_prompt_on_refusal(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -978,3 +973,380 @@ class DeclaredMovePairTests(unittest.TestCase):
                     pass
             self.assertTrue(reached, item.get("scope_target_refusal"))
             self.assertNotIn("scope_target_refusal", item)
+
+
+class NetNewNonArtifactScopePathTests(unittest.TestCase):
+    """32saq-nid92 / 91kob-tap31: missing literal non-artifact paths under .aw/records/ are not stale.
+
+    Tracked record artifacts (clustered id6 records including research .<model>.<kind>.md files,
+    tracked artifact facets, legacy timestamp records, and .aw/records/meta/*.jsonl logs) and
+    records-root containment escapes remain classified and refused at dispatch.
+    """
+
+    def setUp(self) -> None:
+        support.declare_execution_role(self)
+
+    def _make_dispatch_fixture(
+        self, repo: Path, id6: str, scope_paths: str
+    ) -> tuple[Path, dict, dict]:
+        plan = _init_repo_with_conforming_plan(repo, id6)
+        plan = _set_plan_scope_paths(repo, id6, scope_paths)
+        run_dir = repo / ".aw" / "records" / "runs" / "run-test"
+        (run_dir / "outcomes").mkdir(parents=True)
+        (run_dir / "prompts").mkdir(parents=True)
+        item = {
+            "id6": id6,
+            "setid": "demo",
+            "order": 1,
+            "position": 1,
+            "status": "queued",
+            "configured_file": str(plan.relative_to(repo)),
+            "action": "execute",
+        }
+        state = {
+            "run_id": "run-test",
+            "repo": str(repo),
+            "queue": [item],
+            "options": {
+                "self_finalize": False,
+                "isolate_worktree": False,
+            },
+        }
+        return run_dir, state, item
+
+    def _read_stale_events(self, run_dir: Path) -> list[dict]:
+        events_file = run_dir / "events.jsonl"
+        if not events_file.exists():
+            return []
+        return [
+            json.loads(line)
+            for line in events_file.read_text(encoding="utf-8").splitlines()
+            if line.strip() and json.loads(line).get("event") == "scope-target-stale"
+        ]
+
+    def test_01_net_new_readme_allowed_in_predicate_and_check(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            repo = Path(temp)
+            declared_path = ".aw/records/specs/candidates/auth/README.md"
+            subj = _write_subject_plan(repo, declared_path)
+            self.assertEqual(
+                check_engine.stale_record_scope_paths(
+                    repo, subj.read_text(encoding="utf-8")
+                ),
+                [],
+            )
+            self.assertEqual(check_engine.check_scope_path_target_stale(repo), [])
+
+    def test_02_dispatch_oc_host_allows_net_new_non_artifact_readme(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            repo = Path(temp) / "repo"
+            declared_path = ".aw/records/specs/candidates/auth/README.md"
+            run_dir, state, item = self._make_dispatch_fixture(
+                repo, "ocn001", declared_path
+            )
+
+            reached: list[bool] = []
+
+            def fake_launcher(*a, **k):
+                reached.append(True)
+                return 0, "ses", str(run_dir / "log"), ["oc"]
+
+            with mock.patch.object(oc_runipd, "run_opencode", fake_launcher):
+                oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            self.assertTrue(reached)
+            self.assertNotEqual(item["status"], "fail-gate")
+            self.assertNotIn("scope_target_refusal", item)
+            self.assertEqual(self._read_stale_events(run_dir), [])
+
+    def test_03_dispatch_agy_host_allows_net_new_non_artifact_readme(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            repo = Path(temp) / "repo"
+            declared_path = ".aw/records/specs/candidates/auth/README.md"
+            run_dir, state, item = self._make_dispatch_fixture(
+                repo, "agn001", declared_path
+            )
+
+            reached: list[bool] = []
+
+            def fake_launcher(*a, **k):
+                reached.append(True)
+                return 0, "ses", run_dir / "log", ["agy"]
+
+            with mock.patch.object(agy_runipd, "run_agy_turn", fake_launcher):
+                agy_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            self.assertTrue(reached)
+            self.assertNotEqual(item["status"], "fail-gate")
+            self.assertNotIn("scope_target_refusal", item)
+            self.assertEqual(self._read_stale_events(run_dir), [])
+
+    def test_04_mixed_scope_paths_flags_only_tracked_artifact_and_refuses_dispatch(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            repo = Path(temp) / "repo"
+            readme_path = ".aw/records/specs/candidates/auth/README.md"
+            stale_ipd = (
+                ".aw/records/plans/pending/20260901-test-01-tst001-target.ipd.md"
+            )
+            vanished_spec = (
+                ".aw/records/specs/approved/20260901-spc999-01-spc999-missing.spec.md"
+            )
+            vanished_backlog = (
+                ".aw/records/backlog/open/20260901-bkl-01-bkl999-missing.backlog.md"
+            )
+            run_dir, state, item = self._make_dispatch_fixture(
+                repo,
+                "mix001",
+                f"{readme_path}, {stale_ipd}, {vanished_spec}, {vanished_backlog}",
+            )
+            RecordBuilder(repo).plan(
+                title="Target",
+                when="2026-09-01",
+                set="test",
+                order=1,
+                slug="target",
+                status="executed",
+                disposition="executed",
+                id6="tst001",
+            )
+
+            plan_text = (repo / item["configured_file"]).read_text(encoding="utf-8")
+            results = check_engine.stale_record_scope_paths(repo, plan_text)
+            self.assertEqual(
+                [(r.path, r.classification) for r in results],
+                [
+                    (stale_ipd, check_engine.SCOPE_STALE_MOVED_TERMINAL),
+                    (vanished_spec, check_engine.SCOPE_STALE_VANISHED),
+                    (vanished_backlog, check_engine.SCOPE_STALE_VANISHED),
+                ],
+            )
+
+            launcher_calls: list[bool] = []
+
+            def fail_launcher(*a, **k):
+                launcher_calls.append(True)
+                raise AssertionError(
+                    "run_opencode should not be called when mixed Scope-Paths has stale tracked artifacts"
+                )
+
+            with mock.patch.object(oc_runipd, "run_opencode", fail_launcher):
+                oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            self.assertEqual(launcher_calls, [])
+            self.assertEqual(item["status"], "fail-gate")
+            stale_events = self._read_stale_events(run_dir)
+            self.assertEqual(len(stale_events), 1)
+            self.assertEqual(
+                stale_events[0]["paths"],
+                [stale_ipd, vanished_spec, vanished_backlog],
+            )
+            self.assertNotIn(readme_path, stale_events[0]["paths"])
+
+    def test_05_tracked_research_archived_and_vanished_classified_and_refused(
+        self,
+    ) -> None:
+        # Archived clustered research file (.model.kind.md) under research/archive/
+        with tempfile.TemporaryDirectory() as temp:
+            repo = Path(temp) / "repo"
+            declared = (
+                ".aw/records/research/20261001-topic-01-abc123-slug.opus.findings.md"
+            )
+            run_dir, state, item = self._make_dispatch_fixture(repo, "res001", declared)
+            archived_dir = repo / ".aw" / "records" / "research" / "archive"
+            archived_dir.mkdir(parents=True)
+            archived_file = (
+                archived_dir / "20261001-topic-01-abc123-slug.opus.findings.md"
+            )
+            archived_file.write_text(
+                "---\nid: abc123\nstatus: archived\n---\n# Findings\n",
+                encoding="utf-8",
+            )
+            plan_text = (repo / item["configured_file"]).read_text(encoding="utf-8")
+            results = check_engine.stale_record_scope_paths(repo, plan_text)
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0].path, declared)
+            self.assertEqual(
+                results[0].classification, check_engine.SCOPE_STALE_MOVED_TERMINAL
+            )
+            self.assertEqual(
+                results[0].resolved,
+                (archived_file.relative_to(repo).as_posix(),),
+            )
+
+            launcher_calls: list[bool] = []
+
+            def fail_launcher(*a, **k):
+                launcher_calls.append(True)
+                raise AssertionError("launcher must not run for archived research file")
+
+            with mock.patch.object(oc_runipd, "run_opencode", fail_launcher):
+                oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            self.assertEqual(launcher_calls, [])
+            self.assertEqual(item["status"], "fail-gate")
+            stale_events = self._read_stale_events(run_dir)
+            self.assertEqual(len(stale_events), 1)
+            self.assertEqual(stale_events[0]["paths"], [declared])
+
+        # Vanished clustered research file (.model.kind.md)
+        with tempfile.TemporaryDirectory() as temp:
+            repo = Path(temp) / "repo"
+            declared = (
+                ".aw/records/research/20261001-topic-01-def456-slug.opus.findings.md"
+            )
+            run_dir, state, item = self._make_dispatch_fixture(repo, "res002", declared)
+            plan_text = (repo / item["configured_file"]).read_text(encoding="utf-8")
+            results = check_engine.stale_record_scope_paths(repo, plan_text)
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0].path, declared)
+            self.assertEqual(
+                results[0].classification, check_engine.SCOPE_STALE_VANISHED
+            )
+            self.assertEqual(results[0].resolved, ())
+
+            with mock.patch.object(
+                oc_runipd,
+                "run_opencode",
+                side_effect=AssertionError("launcher must not run"),
+            ):
+                oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            self.assertEqual(item["status"], "fail-gate")
+            self.assertEqual(len(self._read_stale_events(run_dir)), 1)
+
+    def test_06_tracked_legacy_timestamp_and_meta_jsonl_vanished_classified_and_refused(
+        self,
+    ) -> None:
+        for id6, declared in (
+            (
+                "leg001",
+                ".aw/records/plans/pending/20260723-1200-01-legacy-plan.md",
+            ),
+            (
+                "met001",
+                ".aw/records/meta/abc123.jsonl",
+            ),
+        ):
+            with self.subTest(declared=declared):
+                with tempfile.TemporaryDirectory() as temp:
+                    repo = Path(temp) / "repo"
+                    run_dir, state, item = self._make_dispatch_fixture(
+                        repo, id6, declared
+                    )
+                    plan_text = (repo / item["configured_file"]).read_text(
+                        encoding="utf-8"
+                    )
+                    results = check_engine.stale_record_scope_paths(repo, plan_text)
+                    self.assertEqual(len(results), 1)
+                    self.assertEqual(results[0].path, declared)
+                    self.assertEqual(
+                        results[0].classification,
+                        check_engine.SCOPE_STALE_VANISHED,
+                    )
+                    self.assertEqual(results[0].resolved, ())
+
+                    with mock.patch.object(
+                        oc_runipd,
+                        "run_opencode",
+                        side_effect=AssertionError("launcher must not run"),
+                    ):
+                        oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+                    self.assertEqual(item["status"], "fail-gate")
+                    stale_events = self._read_stale_events(run_dir)
+                    self.assertEqual(len(stale_events), 1)
+                    self.assertEqual(stale_events[0]["paths"], [declared])
+
+    def test_07_containment_boundary_escapes_for_non_artifact_still_refused(
+        self,
+    ) -> None:
+        # 1. Symlink named README.md pointing outside records_dir
+        with tempfile.TemporaryDirectory() as temp:
+            outside = Path(temp) / "outside"
+            outside.mkdir()
+            outside_file = outside / "secret.txt"
+            outside_file.write_text("outside", encoding="utf-8")
+
+            repo = Path(temp) / "repo"
+            declared = ".aw/records/specs/candidates/auth/README.md"
+            run_dir, state, item = self._make_dispatch_fixture(repo, "sym001", declared)
+            auth_dir = repo / ".aw" / "records" / "specs" / "candidates" / "auth"
+            auth_dir.mkdir(parents=True)
+            (auth_dir / "README.md").symlink_to(outside_file)
+
+            plan_text = (repo / item["configured_file"]).read_text(encoding="utf-8")
+            results = check_engine.stale_record_scope_paths(repo, plan_text)
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0].path, declared)
+            self.assertEqual(
+                results[0].classification, check_engine.SCOPE_STALE_VANISHED
+            )
+
+            with mock.patch.object(
+                oc_runipd,
+                "run_opencode",
+                side_effect=AssertionError("launcher must not run on symlink escape"),
+            ):
+                oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            self.assertEqual(item["status"], "fail-gate")
+            self.assertEqual(len(self._read_stale_events(run_dir)), 1)
+
+        # 2. Symlinked parent directory pointing outside records_dir (README.md does not exist)
+        with tempfile.TemporaryDirectory() as temp:
+            outside = Path(temp) / "outside_dir"
+            outside.mkdir()
+
+            repo = Path(temp) / "repo"
+            declared = ".aw/records/specs/candidates/auth/README.md"
+            run_dir, state, item = self._make_dispatch_fixture(repo, "sym002", declared)
+            cand_dir = repo / ".aw" / "records" / "specs" / "candidates"
+            cand_dir.mkdir(parents=True)
+            (cand_dir / "auth").symlink_to(outside)
+
+            plan_text = (repo / item["configured_file"]).read_text(encoding="utf-8")
+            results = check_engine.stale_record_scope_paths(repo, plan_text)
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0].path, declared)
+            self.assertEqual(
+                results[0].classification, check_engine.SCOPE_STALE_VANISHED
+            )
+
+            with mock.patch.object(
+                oc_runipd,
+                "run_opencode",
+                side_effect=AssertionError(
+                    "launcher must not run on parent symlink escape"
+                ),
+            ):
+                oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            self.assertEqual(item["status"], "fail-gate")
+            self.assertEqual(len(self._read_stale_events(run_dir)), 1)
+
+        # 3. .aw/records/ itself (target == records_dir)
+        with tempfile.TemporaryDirectory() as temp:
+            repo = Path(temp) / "repo"
+            declared = ".aw/records/"
+            run_dir, state, item = self._make_dispatch_fixture(repo, "sym003", declared)
+            plan_text = (repo / item["configured_file"]).read_text(encoding="utf-8")
+            results = check_engine.stale_record_scope_paths(repo, plan_text)
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0].path, declared)
+            self.assertEqual(
+                results[0].classification, check_engine.SCOPE_STALE_VANISHED
+            )
+
+            with mock.patch.object(
+                oc_runipd,
+                "run_opencode",
+                side_effect=AssertionError(
+                    "launcher must not run on records root entry"
+                ),
+            ):
+                oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            self.assertEqual(item["status"], "fail-gate")
+            self.assertEqual(len(self._read_stale_events(run_dir)), 1)
