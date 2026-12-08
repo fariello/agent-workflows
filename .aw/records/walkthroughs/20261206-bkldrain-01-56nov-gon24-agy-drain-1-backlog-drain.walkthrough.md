@@ -14,9 +14,9 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 - **Baseline commit**: `09e027e23`
 - **Status**: `in-progress`
 - **Scope filter**: all actionable unclaimed backlog items and pending IPDs
-- **Last processed unit**: `57zem-say97` (`specreg` / `52kup-rir39`), `24mij-xez28` (`alignhistory` / `23weq-zum77`), and `92vuy-qar20` (`alignmulti` / `68tis-saw62`) planned, reviewed, executed, verified, and auto-closed (`9a9b6addf`)
+- **Last processed unit**: Set `laneretry` (`13vew-sab61` / `44qew-qir83`, `49nef-hup66` / `27goz-zur10`, `54qih-gus74` / `38pin-peb52`) planned, reviewed, executed, verified, and auto-closed (`f4eef9f93`)
 - **Active peers observed**: no live peer runs in `aw runs --active`; CI is PASSING; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
-- **Unpushed commits on `main`**: `102` (`a9e8bac39..9a9b6addf`)
+- **Unpushed commits on `main`**: `130` (`a9e8bac39..f4eef9f93`)
 
 ## 2. Queue Progress Snapshots
 
@@ -38,6 +38,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-08T12:34Z | `7433b49a1` | 75 | 3 | 6 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2067 | 0 | 0 |
 | 2026-12-08T14:43Z | `e54101756` | 74 | 3 | 6 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2070 | 0 | 0 |
 | 2026-12-08T16:42Z | `9a9b6addf` | 72 | 3 | 6 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2073 | 0 | 0 |
+| 2026-12-08T18:56Z | `f4eef9f93` | 69 | 3 | 6 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2076 | 0 | 0 |
 
 ## 3. Unit Ledger Table
 
@@ -82,6 +83,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-08T12:35Z | `34diq-duc46` | backlog | `open` | Already implemented or fixed | Closed via `aw backlog set done` citing `a57491ad3` (`tests/test_agy_runipd_cli.py`, 58 passed + pre-push thorough suite passed). | `done` | N/A | `a57491ad3` | Fixed during Push Checkpoint #1 before this item was filed/discovered. |
 | 2026-12-08T14:43Z | `52quj-hoy19`/`54zad-tiy67`, `27wep-pej15`/`99guv-xow75`, `88tad-gud39`/`55yoh-var28` | backlog + plan (3) | `open` | Relevant and actionable | Planned (`run-20261208T123529Z-1578034`), reviewed (`run-20261208T131209Z-1606230`), approved (`ece6e20ca`), executed & verified (`run-20261208T133007Z-1619888`); all three auto-closed cleanly (`e54101756`). | `done` / `executed` | Yes (all 3) | `ece6e20ca`, `e54101756` | Fixed finalize rename-source/length-cap bug, Set review orchestrator skip, and `__pycache__` scope-drift; 0 metadata drift. |
 | 2026-12-08T16:42Z | `57zem-say97`/`52kup-rir39`, `24mij-xez28`/`23weq-zum77`, `92vuy-qar20`/`68tis-saw62` | backlog + plan (3) | `open` | Relevant and actionable | Planned (`run-20261208T144444Z-2081724`), reviewed (`run-20261208T152704Z-2168941`), approved (`d4c2bcda8`), executed & verified (`run-20261208T154522Z-2182455`); all three auto-closed cleanly (`9a9b6addf`). | `done` / `executed` | Yes (all 3) | `d4c2bcda8`, `9a9b6addf` | Registered `from_plan`/`graduated_to` in spec metadata registry, aligned `read_text` history & multi-bullet lineage; 0 metadata drift. |
+| 2026-12-08T18:56Z | `13vew-sab61`/`44qew-qir83`, `49nef-hup66`/`27goz-zur10`, `54qih-gus74`/`38pin-peb52` (`laneretry`) | backlog + plan (3) | `open` | Relevant and actionable | Planned (`run-20261208T164348Z-2530706`), reviewed (`run-20261208T172050Z-2555473`), approved (`8210f6253`), executed & verified (`run-20261208T174206Z-2578187`); all three auto-closed cleanly (`f4eef9f93`). | `done` / `executed` | Yes (all 3) | `8210f6253`, `f4eef9f93` | Auto-reconciled newly added open backlog items in finalize, reused retry lanes with snapshot refs, and enabled `LANE_SUPERSEDED` teardown/prune; 0 metadata drift. |
 
 ## 4. Missed Auto-Closeout Audit
 
