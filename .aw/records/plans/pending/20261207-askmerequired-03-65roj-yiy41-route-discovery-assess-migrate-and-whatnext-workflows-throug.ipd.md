@@ -100,6 +100,7 @@ erDiagram
 
 - Core instruction generator, `askme.md`, `AGENTS.md`, and delivery tests: owned by child plan `11tum-xoy32` (Order 01).
   - Carrier: 11tum-xoy32
+  - Carrier-Evidence: .aw/records/plans/executed/20261207-askmerequired-01-11tum-xoy32-make-askme-mandatory-in-engine-pointer-prose-askme-workflow.ipd.md
 - Core review, spec, advise, and release-review workflows: owned by sibling child plan `57vef-dug56` (Order 02).
   - Carrier: 57vef-dug56
 - Guided wizard/producer workflows and consolidated installed-routing tests: owned by child plan `25cix-suh33` (Order 04).
