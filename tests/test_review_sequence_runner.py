@@ -2368,6 +2368,138 @@ class TestSection94NoGoClearing(unittest.TestCase):
                 )
             )
 
+    def test_nogo_clearing_targeted_rereview_with_prior_set_session_does_not_raise(
+        self,
+    ) -> None:
+        """Targeted re-review after a prior active Set session starts a fresh review session without DriverError and commits with plan-review: prefix."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_test_repo(Path(td))
+            plan_path = self._make_nogo_plan_fixture(
+                repo, id6="ngs901", review_depth="simple"
+            )
+            run_dir = repo / ".aw" / "records" / "runs" / "run-ngs901"
+            run_dir.mkdir(parents=True)
+            state, item = self._make_parked_answered_item(
+                repo, run_dir, plan_path, id6="ngs901"
+            )
+            # Simulate an active session recorded by an earlier attempt in the same Set,
+            # and review_mode="single" to verify targeted-rereview still commits as plan-review:.
+            state["set_sessions"] = {"revsteps2": "ses-prior-attempt"}
+            state["session_id"] = "ses-prior-attempt"
+            state["session_turn_counts"] = {"ses-prior-attempt": 1}
+            state["options"]["review_mode"] = "single"
+
+            calls = 0
+
+            def fake_oc(
+                st: Any, rd: Any, it: Any, pp: Any, pf: Any, att_no: Any, **kw: Any
+            ) -> tuple[int, str, str, list[str]]:
+                nonlocal calls
+                calls += 1
+                p_text = Path(pf).read_text(encoding="utf-8")
+                log_p = rd / f"log-ngs901-{calls}.jsonl"
+                if "Record human answer(s)" in p_text:
+                    self._resolve_oq01_in_plan(plan_path)
+                    reply = "Material design change.\nAW-MATERIAL: yes"
+                    sid = "ses-prior-attempt"
+                elif "s6-rereview.md" in p_text:
+                    reply = "AW-REVIEW: DONE"
+                    sid = "ses-fresh-targeted"
+                elif "s7-finalize.md" in p_text:
+                    self._append_targeted_s7_review_event(repo, "ngs901")
+                    reply = "Finalized."
+                    sid = "ses-fresh-targeted"
+                else:
+                    reply = "Checked Q."
+                    sid = "ses-fresh-targeted"
+                _write_review_record(
+                    repo,
+                    "ngs901",
+                    proofreading=True,
+                    step_t=True,
+                    steps=["Q"],
+                    s5=True,
+                    s6=True,
+                    s7=True,
+                )
+                log_p.write_text(reply, encoding="utf-8")
+                return 0, sid, str(log_p), ["oc"]
+
+            with mock.patch.object(oc_runipd, "run_opencode", fake_oc):
+                oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            att = item["attempts"][-1]
+            self.assertEqual(att.get("nogo_clearing_outcome"), "targeted-rereview")
+            self.assertEqual(att.get("session_id"), "ses-fresh-targeted")
+            self.assertEqual(state["set_sessions"]["revsteps2"], "ses-fresh-targeted")
+            head_subj = subprocess.run(
+                ["git", "log", "-1", "--format=%s"],
+                cwd=repo,
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+            self.assertTrue(
+                head_subj.startswith("plan-review:"),
+                f"Expected targeted-rereview fallback commit to start with 'plan-review:', got {head_subj!r}",
+            )
+
+    def test_nogo_cleared_shared_commit_does_not_overwrite_plan_review_baseline(
+        self,
+    ) -> None:
+        """Clearing no-go with 0 review prompts in steps mode must not emit a plan-review: commit subject."""
+        from agent_workflows import plan_readiness
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_test_repo(Path(td))
+            plan_path = self._make_nogo_plan_fixture(
+                repo, id6="ngs902", review_depth="simple"
+            )
+            orig_baseline_sha, _, _ = plan_readiness.last_plan_review_baseline(
+                repo, plan_path
+            )
+            self.assertIsNotNone(orig_baseline_sha)
+
+            run_dir = repo / ".aw" / "records" / "runs" / "run-ngs902"
+            run_dir.mkdir(parents=True)
+            state, item = self._make_parked_answered_item(
+                repo, run_dir, plan_path, id6="ngs902"
+            )
+            self.assertEqual(state["options"]["review_mode"], "steps")
+
+            def fake_oc(
+                st: Any, rd: Any, it: Any, pp: Any, pf: Any, att_no: Any, **kw: Any
+            ) -> tuple[int, str, str, list[str]]:
+                self._resolve_oq01_in_plan(plan_path)
+                log_p = rd / "log-ngs902.jsonl"
+                log_p.write_text(
+                    "Confirmed existing contract.\nAW-MATERIAL: no",
+                    encoding="utf-8",
+                )
+                return 0, "ses-ngs902", str(log_p), ["oc"]
+
+            with mock.patch.object(oc_runipd, "run_opencode", fake_oc):
+                oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            att = item["attempts"][-1]
+            self.assertEqual(att.get("nogo_clearing_outcome"), "cleared")
+            self.assertEqual(att.get("review_prompts_sent"), 0)
+            head_subj = subprocess.run(
+                ["git", "log", "-1", "--format=%s"],
+                cwd=repo,
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+            self.assertFalse(
+                head_subj.startswith("plan-review:"),
+                f"Cleared no-go turn with 0 review prompts must not create a plan-review: commit, got {head_subj!r}",
+            )
+            after_baseline_sha, _, _ = plan_readiness.last_plan_review_baseline(
+                repo, plan_path
+            )
+            self.assertEqual(after_baseline_sha, orig_baseline_sha)
+
 
 if __name__ == "__main__":
     unittest.main()

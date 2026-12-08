@@ -37819,6 +37819,7 @@ def run_review_sequence(
                             total=total,
                             _allow_resume=False,
                             spawn_followup=spawn_followup,
+                            targeted_diff=targeted_diff,
                         )
                     return _fail_incomplete(
                         f"re-review loop failed: {r_err}",
@@ -38209,6 +38210,8 @@ def run_nogo_answer_clearing(
             )
         )
         attempt["review_prompts_sent"] = 0
+        if amended_reviews:
+            attempt["nogo_amended_reviews"] = [p for p, _ in amended_reviews]
         if recheck_res.may_write:
             attempt["nogo_clearing_outcome"] = "cleared"
             attempt["review_outcome"] = "completed-pass"
@@ -53584,6 +53587,7 @@ def execute_item_core(
                     and existing_sweep != session_id
                     and not sweep_rotation
                     and not set_changed
+                    and not is_nogo_clearing
                 ):
                     raise DriverError(
                         f"Review sweep changed session unexpectedly: {existing_sweep} -> {session_id}"
@@ -53601,7 +53605,12 @@ def execute_item_core(
                 is_planned_rotation = bool(
                     max_items and max_items > 0 and existing_turns >= max_items
                 )
-                if existing and existing != session_id and not is_planned_rotation:
+                if (
+                    existing
+                    and existing != session_id
+                    and not is_planned_rotation
+                    and not is_nogo_clearing
+                ):
                     raise DriverError(
                         f"Set {item['setid']} changed session unexpectedly: {existing} -> {session_id}"
                     )
@@ -55820,6 +55829,17 @@ def execute_item_core(
                     extra_allowed.append(
                         str(art_p.relative_to(wt_handle.path)).replace("\\", "/")
                     )
+            for amended_p in attempt.get("nogo_amended_reviews") or ():
+                with contextlib.suppress(OSError, ValueError):
+                    ap = Path(amended_p)
+                    if ap.is_absolute():
+                        extra_allowed.append(
+                            str(
+                                ap.resolve().relative_to(wt_handle.path.resolve())
+                            ).replace("\\", "/")
+                        )
+                    else:
+                        extra_allowed.append(str(ap).replace("\\", "/"))
             own_paths = classify_review_writes(
                 lane_status_paths,
                 id6=item["id6"],
@@ -56195,7 +56215,12 @@ def execute_item_core(
                         "single"
                         if attempt.get("nogo_clearing_outcome")
                         in ("cleared", "refused")
-                        else options.get("review_mode", "single")
+                        else (
+                            "steps"
+                            if attempt.get("nogo_clearing_outcome")
+                            == "targeted-rereview"
+                            else options.get("review_mode", "single")
+                        )
                     ),
                 )
             if review_commit:
@@ -56595,13 +56620,34 @@ def execute_item_core(
                         extra_allowed.append(
                             str(art_p.relative_to(repo)).replace("\\", "/")
                         )
+                for amended_p in attempt.get("nogo_amended_reviews") or ():
+                    with contextlib.suppress(OSError, ValueError):
+                        ap = Path(amended_p)
+                        if ap.is_absolute():
+                            extra_allowed.append(
+                                str(ap.resolve().relative_to(repo.resolve())).replace(
+                                    "\\", "/"
+                                )
+                            )
+                        else:
+                            extra_allowed.append(str(ap).replace("\\", "/"))
                 review_commit, review_committed_paths = commit_review_shared_output(
                     repo,
                     item["id6"],
                     host_label=host_labels.command,
                     allowed_paths=extra_allowed,
                     run_id=str(state.get("run_id") or "") or None,
-                    review_mode=options.get("review_mode", "single"),
+                    review_mode=(
+                        "single"
+                        if attempt.get("nogo_clearing_outcome")
+                        in ("cleared", "refused")
+                        else (
+                            "steps"
+                            if attempt.get("nogo_clearing_outcome")
+                            == "targeted-rereview"
+                            else options.get("review_mode", "single")
+                        )
+                    ),
                 )
                 if review_commit:
                     attempt["review_shared_commit"] = review_commit
