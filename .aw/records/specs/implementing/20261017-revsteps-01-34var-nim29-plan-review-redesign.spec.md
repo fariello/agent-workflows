@@ -1,6 +1,6 @@
 ---
 id: 34var-nim29
-status: approved
+status: implementing
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/34var-nim29.jsonl; use `aw show 34var-nim29`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Runner-enforced, depth-scaled plan review
