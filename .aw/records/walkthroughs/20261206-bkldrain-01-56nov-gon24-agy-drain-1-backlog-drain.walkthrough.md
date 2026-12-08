@@ -14,9 +14,9 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 - **Baseline commit**: `09e027e23`
 - **Status**: `in-progress`
 - **Scope filter**: all actionable unclaimed backlog items and pending IPDs
-- **Last processed unit**: `87hum-dez85` (3-plan Set `runpreflight` / `61sas-dan80`), `31bar-ror67` (`emptylaneans` / `30xof-wij70`), and `32saq-nid92` (`stalegatefix` / `91kob-tap31`) planned, reviewed, executed, verified, and auto-closed (`54287d751`)
-- **Active peers observed**: no live peer runs in `aw runs --active`; peer authored Set `codexrunner` (`4e5333ffe`) and landed `02ae62ca2`; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
-- **Unpushed commits on `main`**: `172` (`a9e8bac39..54287d751`)
+- **Last processed unit**: `11boj-vin59` (`checkengprompt` / `89juh-bar59`), `19saf-tez33` (`fixipdlintloop` / `95sig-pib90`), and `74dod-vaz90` (`islsuitecachet` / `26viw-yeb87`) planned, reviewed, executed, verified, and auto-closed (`c71c88c10`); preparing Step 6 Push Checkpoint #2
+- **Active peers observed**: no live peer runs in `aw runs --active` (peer completed review run `run-20261208T222811Z-3846965` on `codexrunner`); pre-existing worktree `.aw/worktrees/backlog-triage` untouched
+- **Unpushed commits on `main`**: `220` (`a9e8bac39..c71c88c10`, preparing Step 6 Push Checkpoint #2)
 
 ## 2. Queue Progress Snapshots
 
@@ -40,6 +40,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-08T16:42Z | `9a9b6addf` | 72 | 3 | 6 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2073 | 0 | 0 |
 | 2026-12-08T18:56Z | `f4eef9f93` | 69 | 3 | 6 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2076 | 0 | 0 |
 | 2026-12-08T21:54Z | `54287d751` | 68 | 3 | 6 | 18 | 17 (`8 awaiting human/dep` + `9 codexrunner` peer-authored) | 2081 | 0 | 0 |
+| 2026-12-08T23:27Z | `c71c88c10` | 65 | 3 | 6 | 18 | 17 (`8 awaiting human/dep` + `9 codexrunner` peer-reviewed) | 2084 | 0 | 0 |
 
 ## 3. Unit Ledger Table
 
@@ -86,6 +87,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-08T16:42Z | `57zem-say97`/`52kup-rir39`, `24mij-xez28`/`23weq-zum77`, `92vuy-qar20`/`68tis-saw62` | backlog + plan (3) | `open` | Relevant and actionable | Planned (`run-20261208T144444Z-2081724`), reviewed (`run-20261208T152704Z-2168941`), approved (`d4c2bcda8`), executed & verified (`run-20261208T154522Z-2182455`); all three auto-closed cleanly (`9a9b6addf`). | `done` / `executed` | Yes (all 3) | `d4c2bcda8`, `9a9b6addf` | Registered `from_plan`/`graduated_to` in spec metadata registry, aligned `read_text` history & multi-bullet lineage; 0 metadata drift. |
 | 2026-12-08T18:56Z | `13vew-sab61`/`44qew-qir83`, `49nef-hup66`/`27goz-zur10`, `54qih-gus74`/`38pin-peb52` (`laneretry`) | backlog + plan (3) | `open` | Relevant and actionable | Planned (`run-20261208T164348Z-2530706`), reviewed (`run-20261208T172050Z-2555473`), approved (`8210f6253`), executed & verified (`run-20261208T174206Z-2578187`); all three auto-closed cleanly (`f4eef9f93`). | `done` / `executed` | Yes (all 3) | `8210f6253`, `f4eef9f93` | Auto-reconciled newly added open backlog items in finalize, reused retry lanes with snapshot refs, and enabled `LANE_SUPERSEDED` teardown/prune; 0 metadata drift. |
 | 2026-12-08T21:54Z | `87hum-dez85`/`runpreflight` (`61sas-dan80`, `91caz-qon19`, `67gaq-zij25`), `31bar-ror67`/`30xof-wij70`, `32saq-nid92`/`91kob-tap31` | backlog + plans (5) | `open` | Relevant and actionable | Planned (`run-20261208T185830Z-3051431`), reviewed (`run-20261208T194723Z-3121310`), approved (`66eccbf69`), executed & verified (`run-20261208T202246Z-3155045`); orchestrator `61sas-dan80` auto-retired and all three backlog items auto-closed cleanly (`54287d751`). | `done` / `executed` | Yes (all 3 + orchestrator) | `66eccbf69`, `54287d751` | Added guaranteed-fail-gate preflight, preserved `awaiting-human` empty lanes, exempted net-new literal non-artifact files under `.aw/records/`; 0 metadata drift. |
+| 2026-12-08T23:27Z | `11boj-vin59`/`89juh-bar59`, `19saf-tez33`/`95sig-pib90`, `74dod-vaz90`/`26viw-yeb87` | backlog + plan (3) | `open` | Relevant and actionable | Planned (`run-20261208T215534Z-3820230`), reviewed (`run-20261208T222556Z-3845304`), approved (`2e3da9cfa`), executed & verified (`run-20261208T224204Z-3862141`) concurrently with peer `codexrunner` review; all three auto-closed cleanly (`c71c88c10`). | `done` / `executed` | Yes (all 3) | `2e3da9cfa`, `c71c88c10` | Forwarded `record_type` to `read_text`, fixed `ipd_lint` indentation continuation loop, isolated `suite_slot` in unit tests; 0 metadata drift. |
 
 ## 4. Missed Auto-Closeout Audit
 
