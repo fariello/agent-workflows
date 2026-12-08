@@ -548,7 +548,8 @@ class TestThirdHostQueueAndTurnDispatch:
 
             # Fresh-session verifier turn received explicit work_dir and no executor session
             assert [c["id6"] for c in verifier_calls] == ["acm001", "acm002"]
-            for ec, vc in zip(executor_calls, verifier_calls, strict=True):
+            assert len(executor_calls) == len(verifier_calls)
+            for ec, vc in zip(executor_calls, verifier_calls):
                 assert vc["work_dir"] == ec["work_dir"]
                 assert f"acme-exec-ses-{ec['id6']}" not in vc["prompt_text"]
                 assert "fresh Acme session" in vc["prompt_text"]

@@ -10,7 +10,6 @@ Pure stdlib Python; makes zero network or paid host calls.
 from __future__ import annotations
 
 import json
-import sys
 import textwrap
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -134,7 +133,8 @@ _FAKE_KIRO_BODY = textwrap.dedent(
 
 
     def _sessions_file() -> Path:
-        kiro_home = os.environ.get("KIRO_HOME") or str(Path(os.environ.get("HOME", ".")) / ".kiro")
+        home_dir = os.environ.get("HOME") or os.environ.get("USERPROFILE") or "."
+        kiro_home = os.environ.get("KIRO_HOME") or str(Path(home_dir) / ".kiro")
         p = Path(kiro_home) / "sessions.json"
         p.parent.mkdir(parents=True, exist_ok=True)
         return p
@@ -281,7 +281,8 @@ _FAKE_KIRO_BODY = textwrap.dedent(
             return 2
 
         # Auth check in isolated KIRO_HOME
-        kiro_home_dir = Path(os.environ.get("KIRO_HOME") or str(Path(os.environ.get("HOME", ".")) / ".kiro"))
+        home_dir = os.environ.get("HOME") or os.environ.get("USERPROFILE") or "."
+        kiro_home_dir = Path(os.environ.get("KIRO_HOME") or str(Path(home_dir) / ".kiro"))
         has_isolated_auth = bool(os.environ.get("KIRO_API_KEY")) or (kiro_home_dir / "auth.json").is_file()
         if cfg.get("require_auth", True) and not has_isolated_auth:
             _emit_jsonl({{"type": "runError", "code": "auth_required", "message": "KIRO_API_KEY or isolated KIRO_HOME auth is required"}})
@@ -420,14 +421,14 @@ def install_fake_kiro_cli(
         json.dumps(active_scenario.to_dict(), indent=2), encoding="utf-8"
     )
 
-    exe = bin_dir / name
-    script_src = f"#!{sys.executable}\n" + _FAKE_KIRO_BODY.format(
+    from tests.support import make_fake_executable
+
+    script_src = _FAKE_KIRO_BODY.format(
         config_path=str(cfg_path),
         log_path=str(log_path),
         counter_path=str(counter_path),
     )
-    exe.write_text(script_src, encoding="utf-8")
-    exe.chmod(0o755)
+    exe = make_fake_executable(bin_dir / name, script_src)
     return FakeKiroInstall(
         executable=exe,
         config_path=cfg_path,

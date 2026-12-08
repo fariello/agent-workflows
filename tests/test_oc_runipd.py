@@ -3117,7 +3117,13 @@ def _init_repo_with_conforming_plan(repo: Path, id6: str = "slf001") -> Path:
 
     tpl_repo, rel_plan = cached
     repo.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(tpl_repo, repo, symlinks=True, dirs_exist_ok=True)
+    shutil.copytree(
+        tpl_repo,
+        repo,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
+    )
     return repo / rel_plan
 
 

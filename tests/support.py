@@ -353,6 +353,8 @@ def _get_init_repo_template() -> Path:
     git(tpl, "config", "--local", "user.email", "test@example.com", env=c_env)
     git(tpl, "config", "--local", "user.name", "Test", env=c_env)
     git(tpl, "config", "--local", "commit.gpgsign", "false", env=c_env)
+    git(tpl, "config", "--local", "gc.auto", "0", env=c_env)
+    git(tpl, "config", "--local", "maintenance.auto", "false", env=c_env)
     _INIT_REPO_TEMPLATE = tpl
     return _INIT_REPO_TEMPLATE
 
@@ -369,7 +371,14 @@ def init_repo(path: Path) -> Path:
     if not (path / ".git").exists():
         tpl = _get_init_repo_template()
         try:
-            shutil.copytree(tpl / ".git", path / ".git", symlinks=True)
+            shutil.copytree(
+                tpl / ".git",
+                path / ".git",
+                symlinks=True,
+                ignore=shutil.ignore_patterns(
+                    "maintenance.lock", "gc.pid", "auto-gc.pid"
+                ),
+            )
         except OSError as exc:
             raise RuntimeError(f"git init failed at {path}: {exc}") from exc
         return path
@@ -393,6 +402,8 @@ def init_repo(path: Path) -> Path:
     git(path, "config", "--local", "user.email", "test@example.com", env=c_env)
     git(path, "config", "--local", "user.name", "Test", env=c_env)
     git(path, "config", "--local", "commit.gpgsign", "false", env=c_env)
+    git(path, "config", "--local", "gc.auto", "0", env=c_env)
+    git(path, "config", "--local", "maintenance.auto", "false", env=c_env)
     return path
 
 
@@ -444,6 +455,8 @@ def _get_template_git_repo(*, with_commit: bool = True, branch: str = "main") ->
         ("user.email", "test@example.com"),
         ("user.name", "Test"),
         ("commit.gpgsign", "false"),
+        ("gc.auto", "0"),
+        ("maintenance.auto", "false"),
     ):
         cfg_proc = git(tpl, "config", "--local", cfg_key, cfg_val, env=c_env)
         if cfg_proc.returncode != 0:
@@ -481,7 +494,13 @@ def clone_template_git_repo(
     tpl = _get_template_git_repo(with_commit=with_commit, branch=branch)
     dest_path = Path(dest)
     dest_path.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(tpl, dest_path, symlinks=True, dirs_exist_ok=True)
+    shutil.copytree(
+        tpl,
+        dest_path,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
+    )
     return dest_path
 
 

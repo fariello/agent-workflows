@@ -24,6 +24,7 @@ measurement at any n) but its distribution statistics are withheld and the row s
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
@@ -322,7 +323,7 @@ def _stat(values: list[float], stat: str) -> float | None:
     if not values:
         return None
     if stat == "sum":
-        return sum(values)
+        return math.fsum(values)
     dist = stats_mod.describe("v", values)
     value = getattr(dist, stat, None)
     return float(value) if isinstance(value, (int, float)) else None
@@ -410,27 +411,33 @@ def summarize_group(
             out.setdefault("with_value", {})[m] = len(vals)
     if refused:
         out["refused"] = f"below minimum n={minimum} for {stat}: {', '.join(refused)}"
-    total = sum(_value(r, "total_tokens") or 0.0 for r in members)
+    total = math.fsum(_value(r, "total_tokens") or 0.0 for r in members)
     if total > 0:
         out["token_share"] = {
-            c: round(sum(_value(r, c) or 0.0 for r in members) / total, 4)
+            c: round(math.fsum(_value(r, c) or 0.0 for r in members) / total, 4)
             for c in TOKEN_COMPONENTS
         }
     priced = [r for r in members if _value(r, "cost_input") is not None]
-    cost_total = sum(_value(r, "cost") or 0.0 for r in priced)
+    cost_total = math.fsum(_value(r, "cost") or 0.0 for r in priced)
     if cost_total > 0:
         out["cost_share"] = {
             "input": round(
-                sum(_value(r, "cost_input") or 0.0 for r in priced) / cost_total, 4
+                math.fsum(_value(r, "cost_input") or 0.0 for r in priced) / cost_total,
+                4,
             ),
             "cache_read": round(
-                sum(_value(r, "cost_cache_read") or 0.0 for r in priced) / cost_total, 4
+                math.fsum(_value(r, "cost_cache_read") or 0.0 for r in priced)
+                / cost_total,
+                4,
             ),
             "output": round(
-                sum(_value(r, "cost_output") or 0.0 for r in priced) / cost_total, 4
+                math.fsum(_value(r, "cost_output") or 0.0 for r in priced) / cost_total,
+                4,
             ),
             "reasoning": round(
-                sum(_value(r, "cost_reasoning") or 0.0 for r in priced) / cost_total, 4
+                math.fsum(_value(r, "cost_reasoning") or 0.0 for r in priced)
+                / cost_total,
+                4,
             ),
         }
     out["with_cost"] = sum(1 for r in members if _value(r, "cost") is not None)

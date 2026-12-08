@@ -56,9 +56,26 @@ def get_template_repo() -> Path:
         check=True,
         capture_output=True,
     )
+    subprocess.run(
+        ["git", "config", "gc.auto", "0"],
+        cwd=repo_dir,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "config", "maintenance.auto", "false"],
+        cwd=repo_dir,
+        check=True,
+        capture_output=True,
+    )
 
     _TEMPLATE_DIR = repo_dir
     return _TEMPLATE_DIR
+
+
+_GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
+    "maintenance.lock", "gc.pid", "auto-gc.pid"
+)
 
 
 def copy_template_repo(dest: Path) -> Path:
@@ -66,10 +83,21 @@ def copy_template_repo(dest: Path) -> Path:
     template = get_template_repo()
     dest_path = Path(dest).resolve()
     if dest_path.exists():
-        shutil.copytree(template, dest_path, symlinks=True, dirs_exist_ok=True)
+        shutil.copytree(
+            template,
+            dest_path,
+            symlinks=True,
+            dirs_exist_ok=True,
+            ignore=_GIT_TRANSIENT_IGNORE,
+        )
     else:
         dest_path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(template, dest_path, symlinks=True)
+        shutil.copytree(
+            template,
+            dest_path,
+            symlinks=True,
+            ignore=_GIT_TRANSIENT_IGNORE,
+        )
     return Path(dest)
 
 
@@ -145,10 +173,21 @@ def copy_installed_template_repo(dest: Path, *, preset: str = "private-target") 
     template, tpl_pid = get_installed_template_repo(preset=preset)
     dest_path = Path(dest).resolve()
     if dest_path.exists():
-        shutil.copytree(template, dest_path, symlinks=True, dirs_exist_ok=True)
+        shutil.copytree(
+            template,
+            dest_path,
+            symlinks=True,
+            dirs_exist_ok=True,
+            ignore=_GIT_TRANSIENT_IGNORE,
+        )
     else:
         dest_path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(template, dest_path, symlinks=True)
+        shutil.copytree(
+            template,
+            dest_path,
+            symlinks=True,
+            ignore=_GIT_TRANSIENT_IGNORE,
+        )
 
     new_pid = _derive_project_id(_canonical_path(dest_path))
     if new_pid != tpl_pid:
@@ -265,10 +304,21 @@ def copy_installed_local_only_world(
     aw_home_path = Path(aw_home_dest).resolve()
 
     if repo_path.exists():
-        shutil.copytree(tpl_repo, repo_path, symlinks=True, dirs_exist_ok=True)
+        shutil.copytree(
+            tpl_repo,
+            repo_path,
+            symlinks=True,
+            dirs_exist_ok=True,
+            ignore=_GIT_TRANSIENT_IGNORE,
+        )
     else:
         repo_path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(tpl_repo, repo_path, symlinks=True)
+        shutil.copytree(
+            tpl_repo,
+            repo_path,
+            symlinks=True,
+            ignore=_GIT_TRANSIENT_IGNORE,
+        )
 
     new_pid = _derive_project_id(_canonical_path(repo_path))
     tpl_proj_dir = tpl_aw_home / "projects" / tpl_pid
@@ -308,10 +358,21 @@ def copy_installed_companion_world(
     comp_path = Path(companion_dest).resolve()
 
     if repo_path.exists():
-        shutil.copytree(tpl_repo, repo_path, symlinks=True, dirs_exist_ok=True)
+        shutil.copytree(
+            tpl_repo,
+            repo_path,
+            symlinks=True,
+            dirs_exist_ok=True,
+            ignore=_GIT_TRANSIENT_IGNORE,
+        )
     else:
         repo_path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(tpl_repo, repo_path, symlinks=True)
+        shutil.copytree(
+            tpl_repo,
+            repo_path,
+            symlinks=True,
+            ignore=_GIT_TRANSIENT_IGNORE,
+        )
 
     if comp_path.exists():
         shutil.copytree(tpl_comp, comp_path, symlinks=True, dirs_exist_ok=True)
