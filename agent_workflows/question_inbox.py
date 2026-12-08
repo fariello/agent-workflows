@@ -1931,15 +1931,21 @@ def _annotate_open_questions_clarifications(
                 else:
                     out_lines.append(f"  - {head}: {q_part}")
 
+    seen_raised = False
     for line in in_lines:
         if line.startswith("## "):
             if current_qid is not None:
                 _emit_linkage(current_qid)
             current_qid = line[3:].strip()
+            seen_raised = False
             out_lines.append(line)
-        elif line == "" and current_qid is not None:
+        elif line.startswith("- Raised: ") and current_qid is not None:
+            out_lines.append(line)
+            seen_raised = True
+        elif line == "" and current_qid is not None and seen_raised:
             _emit_linkage(current_qid)
             current_qid = None
+            seen_raised = False
             out_lines.append(line)
         else:
             out_lines.append(line)

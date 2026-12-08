@@ -2538,7 +2538,7 @@ def test_write_projection_and_answers_file_earlier_exchange_and_injection_safety
         run_dir, qid1, question_inbox.QUESTION_STATUS_ANSWERED, reason="consumed"
     )
 
-    # Round 2 linked to Round 1
+    # Round 2 linked to Round 1 (multi-paragraph subject_and_purpose must not split open-questions.md)
     p2 = question_inbox.write_question(
         run_dir,
         item,
@@ -2546,7 +2546,7 @@ def test_write_projection_and_answers_file_earlier_exchange_and_injection_safety
             qid="q-cache",
             artifact_id="inj001",
             set_id="askmeclarify",
-            subject="Round 2 clarified cache choice.",
+            subject="Round 2 clarified cache choice.\n\nSecond paragraph explaining impact.",
             clarifies_question_id=qid1,
         ),
         attempt=2,
@@ -2562,6 +2562,10 @@ def test_write_projection_and_answers_file_earlier_exchange_and_injection_safety
     assert f"## {qid2}" in proj_text
     assert f"- Clarifies: {qid1}" in proj_text
     assert "- Earlier exchange:" in proj_text
+    assert proj_text.index("- Raised:") < proj_text.index(f"- Clarifies: {qid1}")
+    assert proj_text.index("Second paragraph explaining impact.") < proj_text.index(
+        f"- Clarifies: {qid1}"
+    )
     assert f"Round 1 ({qid1}):" in proj_text
     assert "Need details" in proj_text
     assert "<!-- aw:group" not in proj_text
