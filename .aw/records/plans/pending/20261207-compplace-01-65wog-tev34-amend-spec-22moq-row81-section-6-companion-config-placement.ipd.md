@@ -405,7 +405,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
      M .aw/records/plans/pending/20261207-compplace-01-65wog-tev34-amend-spec-22moq-row81-section-6-companion-config-placement.ipd.md
      M .aw/records/specs/implemented/20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md
     ```
-    Scoped `aw commit 65wog-tev34` commit hash: recorded on next line after commit.
+    Scoped `aw commit 65wog-tev34` commit hash: `b25352a9f0496685066991878e1cba7cffb3955a` (`aw commit: committed 3 path(s): b25352a9f0496685066991878e1cba7cffb3955a`).
   - Result: pass
 
 ## Approval and execution gate
