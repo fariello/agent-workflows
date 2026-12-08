@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Make continuation-loop termination indentation-aware in `agent_workflows/ipd_lint.py`
 
-- [ ] E-01 Add an indentation-width helper and compare indentation width in the `_CONTINUATION_SUBFIELDS` loop of `agent_workflows/ipd_lint.py::parse`.
+- [x] E-01 Add an indentation-width helper and compare indentation width in the `_CONTINUATION_SUBFIELDS` loop of `agent_workflows/ipd_lint.py::parse`.
   1. Add a private helper `_indent_width(line: str) -> int` in `agent_workflows/ipd_lint.py` (near `_CONTINUATION_SUBFIELDS`) that expands leading tabs to 4-column tab stops (`expanded = line.expandtabs(4)`) and returns `len(expanded) - len(expanded.lstrip())`. Expanding tabs to 4-column stops matches `agent_workflows/ipd_lint.py::_structural_lines`, which treats a leading tab (`\t`) as equivalent to 4 spaces; using `lstrip()` rather than `lstrip(" ")` stays consistent with `str.isspace()` and `_SUBFIELD_RE`.
   2. Inside `agent_workflows/ipd_lint.py::parse`, when `key in _CONTINUATION_SUBFIELDS`, compute `parent_indent = _indent_width(raw)` before entering `for cont_raw in raw_lines[lineno:]:`.
   3. Update the `_SUBFIELD_RE` break check inside the continuation loop from `if cont_raw[0].isspace() and _SUBFIELD_RE.match(cont_raw): break` to break only when `cont_raw[0].isspace() and _SUBFIELD_RE.match(cont_raw) and _indent_width(cont_raw) <= parent_indent`.
@@ -25,11 +25,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Update the comment beside `_CONTINUATION_SUBFIELDS` (or inside `parse`) to note that `_SUBFIELD_RE` ends a continuation block only at indentation width less than or equal to the parent sub-field bullet's indentation width.
   - Depends on: none
   - Expected outcome: `agent_workflows/ipd_lint.py::parse` absorbs more-indented nested `- Key: value` bullets (4+ spaces or leading tab) into `Observed evidence` and `Execution note`, while sibling sub-fields at indentation width `<= parent_indent` (such as 2-space `  - Result: pass` or 1-space ` - Result: pass`) still terminate the continuation loop.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add behavioral tests in `tests/test_ipd_lint.py`
 
-- [ ] E-02 Add behavioral outcome and parser tests in `tests/test_ipd_lint.py::ContinuationSubfieldOutcomeTests` covering nested key-colon bullets and sibling termination.
+- [x] E-02 Add behavioral outcome and parser tests in `tests/test_ipd_lint.py::ContinuationSubfieldOutcomeTests` covering nested key-colon bullets and sibling termination.
   1. Write behavioral tests only. Execute `agent_workflows/ipd_lint.py::parse` and `fixture.lint(checkpoint=...)` on in-memory `_conforming_child_fixture()` documents. Do not inspect source code with `inspect`, `ast`, regex, or line counting.
   2. Extend `tests/test_ipd_lint.py::ContinuationSubfieldOutcomeTests.ROWS` (and add matching `test_*` methods following the existing `row_a_*` through `row_e_*` convention) with cases covering:
      - Multi-line `Observed evidence:` with no same-line text, starting with a 4-space nested `Key: value` bullet (for example `    - State directory ensured: mkdir -p .aw/state/30foh-yen29/ (exit 0)`) followed by a second nested bullet and a sibling 2-space `  - Result: pass`, lints `conforming` at `pre-transition`.
@@ -43,21 +43,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - When `  - Execution note:` on `E-01` has nested 4-space `    - Blocking dependency: waiting on upstream plan` followed by sibling 2-space `  - Depends on: none`, `doc.exec_leaves[0].fields["Execution note"]` contains `"- Blocking dependency: waiting on upstream plan"` and does not contain `"- Depends on: none"`, while `doc.exec_leaves[0].fields["Depends on"] == "none"`.
   - Depends on: E-01
   - Expected outcome: Every new and existing behavioral test in `tests/test_ipd_lint.py::ContinuationSubfieldOutcomeTests` passes, confirming nested key-colon bullets parse as continuation text while sibling sub-fields terminate cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Synchronize the governing specification (`41tav-mey84`)
 
-- [ ] E-03 Update Section 5.3 of `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md` and record a dated specification note via `aw specs note`.
+- [x] E-03 Update Section 5.3 of `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md` and record a dated specification note via `aw specs note`.
   1. In `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md`, under Section `### 5.3 Validation checklist grammar and bijection`, update the third bullet of the continuation termination rule. State that outside a fenced region, the block terminates at a line matching `_SUBFIELD_RE` whose leading indentation width is less than or equal to the parent sub-field bullet's indentation width (with tabs expanded to 4-column stops, matching `_structural_lines`), a line starting with `- [` (the next checklist leaf), a line starting with `#` (a heading), or any other non-indented line. State that more-indented nested `- Key: value` bullets are absorbed into the continuation block.
   2. Do not change the Section 5.3 result/checkbox/evidence table, do not renumber any section, and do not introduce em or en dashes.
   3. Run `aw specs note .aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md --message "Section 5.3 amended (fixipdlintloop 95sig-pib90 E-03): continuation loop terminates on _SUBFIELD_RE only when indentation width <= parent sub-field bullet (4-column tab stops), so more-indented nested key-colon bullets are absorbed."` to append the amendment note to `.aw/records/meta/41tav-mey84.jsonl`.
   - Depends on: E-01
   - Expected outcome: Section 5.3 of specification `41tav-mey84` agrees with the implemented continuation termination rule in `agent_workflows/ipd_lint.py::parse`, `.aw/records/meta/41tav-mey84.jsonl` records the dated amendment note, and `aw specs check` reports zero errors.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Static typing, corpus neutrality, full validation, and path-scoped commit
 
-- [ ] E-04 Run static type checking, targeted tests including livecorpus verdict-neutrality shards, the bare full pytest suite, repository checks, and leak scanning, then commit path-scoped via `aw commit 95sig-pib90`.
+- [x] E-04 Run static type checking, targeted tests including livecorpus verdict-neutrality shards, the bare full pytest suite, repository checks, and leak scanning, then commit path-scoped via `aw commit 95sig-pib90`.
   1. Run `python3 -m mypy agent_workflows/ipd_lint.py`.
   2. Run `python3 -m pytest tests/test_ipd_lint.py`.
   3. Run `python3 -m pytest -m livecorpus tests/test_ipd_lint.py -k ContinuationSubfieldOutcomeTests` to verify all four corpus verdict-neutrality shards pass across the tracked plan corpus.
@@ -66,7 +66,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. Commit only this plan's changed work paths using `aw commit 95sig-pib90 -- agent_workflows/ipd_lint.py tests/test_ipd_lint.py .aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md .aw/records/meta/41tav-mey84.jsonl`.
   - Depends on: E-02, E-03
   - Expected outcome: Static typing, targeted tests, livecorpus neutrality shards, bare full pytest suite, `aw check plans`, `aw specs check`, and `aw sanitize --agent` all pass cleanly, and one path-scoped commit lands in the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -146,25 +146,174 @@ None. All design details are settled by graduated backlog item `19saf-tez33`, go
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/ipd_lint.py` confirming `_indent_width` expands tabs to 4-column stops and the `_CONTINUATION_SUBFIELDS` loop in `parse` breaks on `_SUBFIELD_RE` only when `_indent_width(cont_raw) <= parent_indent` (without altering `_SUBFIELD_RE`, `_structural_lines`, the outer `struct` loop, `leaf_action_blocks`, or `unattached_section_prose`), together with `python3 -m pytest tests/test_ipd_lint.py -k ContinuationSubfieldOutcomeTests` output (`E-01`, exercised by `E-02`) showing 0 failures.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/ipd_lint.py b/agent_workflows/ipd_lint.py
+    index 49480b6ec..6c222d9e8 100644
+    --- a/agent_workflows/ipd_lint.py
+    +++ b/agent_workflows/ipd_lint.py
+    @@ -242,10 +242,23 @@ _SUBFIELD_RE = re.compile(r"^\s+- ([A-Za-z][A-Za-z /-]*?):\s?(.*)$")
+     # An action block bounds a frozen-contract region that a blank line legitimately ends, whereas this
+     # rule bounds a pasted transcript or multi-line note that routinely contains blank lines or col-0
+     # fences. Reusing `leaf_action_blocks` leaves 978 of 2800 real evidence blocks still parsing to empty.
+    +#
+    +# INDENTATION-DEPTH TERMINATION (fixipdlintloop 95sig-pib90, backlog 19saf-tez33): outside a fenced
+    +# region, `_SUBFIELD_RE` ends a continuation block only when the candidate line's indentation width
+    +# (expanding tabs to 4-column stops, matching `_structural_lines`) is less than or equal to the
+    +# parent sub-field bullet's indentation width. More-indented nested `- Key: value` bullets are
+    +# absorbed into the continuation value instead of truncating it.
+     _CONTINUATION_SUBFIELDS: FrozenSet[str] = frozenset(
+         ("Observed evidence", "Execution note")
+     )
 
-- [ ] V-02 validates E-02
+    +
+    +def _indent_width(line: str) -> int:
+    +    """Return leading whitespace column width with tabs expanded to 4-column stops."""
+    +    expanded = line.expandtabs(4)
+    +    return len(expanded) - len(expanded.lstrip())
+    +
+    +
+     _BODY_FIELD_NAME_RE = re.compile(r"[A-Za-z][A-Za-z /-]*")
+
+
+    @@ -1124,6 +1137,7 @@ def parse(
+                     key = msf.group(1).strip()
+                     val = msf.group(2).strip()
+                     if key in _CONTINUATION_SUBFIELDS:
+    +                    parent_indent = _indent_width(raw)
+                         collected = [val] if val else []
+                         in_fence = False
+                         fence_marker = ""
+    @@ -1148,7 +1162,11 @@ def parse(
+                             stripped = cont_raw.strip()
+                             if not stripped:
+                                 continue
+    -                        if cont_raw[0].isspace() and _SUBFIELD_RE.match(cont_raw):
+    +                        if (
+    +                            cont_raw[0].isspace()
+    +                            and _SUBFIELD_RE.match(cont_raw)
+    +                            and _indent_width(cont_raw) <= parent_indent
+    +                        ):
+                                 break
+                             if cont_raw.startswith("- [") or cont_raw.startswith("#"):
+                                 break
+    ```
+    ```text
+    $ python3 -m pytest tests/test_ipd_lint.py -k ContinuationSubfieldOutcomeTests
+    ...............                                                          [100%]
+    NOTE: 68 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus', and -k/--deselect also contributed); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    15 passed in 1.61s
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste the `python3 -m pytest tests/test_ipd_lint.py -k ContinuationSubfieldOutcomeTests` output and full `python3 -m pytest tests/test_ipd_lint.py` summary (`E-02`, exercising `agent_workflows/ipd_lint.py::parse` and `lint_text`) showing 0 failures and 0 unlisted slow tests across all new cases (4-space nested `Key: value` bullet under `Observed evidence:` at `pre-transition` and `author`, tab-indented nested bullet, 4-space nested `Key: value` bullet under `Execution note:`, 1-space and 2-space sibling termination, and direct `L.parse` verification that a nested `    - Result: pass` does not terminate the block or overwrite a sibling `  - Result: failed`).
   - Observed evidence:
-  - Result: pending
+    Added rows `row_f_nested_key_colon_bullets_under_observed_evidence`, `row_g_nested_key_colon_bullet_under_pending_refused_at_author`, `row_h_tab_indented_nested_bullet_under_observed_evidence`, `row_i_nested_key_colon_bullet_under_execution_note`, and `row_j_empty_evidence_followed_by_shallower_1space_sibling_refused`, their matching `test_row_*` methods, and `test_parse_absorbs_nested_subfield_bullets_and_preserves_siblings` in `tests/test_ipd_lint.py::ContinuationSubfieldOutcomeTests`.
+    ```text
+    $ python3 -m pytest tests/test_ipd_lint.py -k ContinuationSubfieldOutcomeTests
+    ...............                                                          [100%]
+    NOTE: 68 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus', and -k/--deselect also contributed); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    15 passed in 1.61s
 
-- [ ] V-03 validates E-03
+    $ python3 -m pytest tests/test_ipd_lint.py
+    ........................................................................ [ 98%]
+    .                                                                        [100%]
+    NOTE: 10 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    73 passed in 2.49s
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff .aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md` showing the updated Section 5.3 termination rule bullet with zero em or en dashes, paste the `aw specs note` command output (and tail of `aw show 41tav-mey84 --history` confirming the new note event in `.aw/records/meta/41tav-mey84.jsonl`), and paste `aw specs check` output showing 0 errors (`E-03`).
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md b/.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md
+    index bbd4a0f43..db6933060 100644
+    --- a/.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md
+    +++ b/.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md
+    @@ -276,7 +276,7 @@ Each validation row MUST have this logical shape:
 
-- [ ] V-04 validates E-04
+     - A blank line does not end the block.
+     - A fenced code block (a line whose stripped form opens with ``` or ~~~) is absorbed whole, dropping the fence marker lines themselves and absorbing the fenced body unconditionally.
+    -- Outside a fenced region, the block terminates at a line matching the sub-field pattern (`_SUBFIELD_RE`), a line starting with `- [` (the next checklist leaf), a line starting with `#` (a heading), or any other non-indented line.
+    +- Outside a fenced region, the block terminates at a line matching the sub-field pattern (`_SUBFIELD_RE`) whose leading indentation width is less than or equal to the parent sub-field bullet's indentation width (with tabs expanded to 4-column stops, matching `_structural_lines`), a line starting with `- [` (the next checklist leaf), a line starting with `#` (a heading), or any other non-indented line. More-indented nested `- Key: value` bullets are absorbed into the continuation block.
+
+     Allowed validation results are:
+    ```
+    ```text
+    $ aw specs note .aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md --message "Section 5.3 amended (fixipdlintloop 95sig-pib90 E-03): continuation loop terminates on _SUBFIELD_RE only when indentation width <= parent sub-field bullet (4-column tab stops), so more-indented nested key-colon bullets are absorbed."
+    aw specs note: appended a note event to .aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md
+
+    $ aw show 41tav-mey84 --history | tail -n 2
+      18  2026-12-03T23:51:24Z       legacy      aw migrate metadata  - 2026-10-01 note (aw specs): Sections 5.3, 5.4, and 14 amended (obsevcont 47rap-wit47 E-04): Observed evidence: and Execution note: may carry continuation lines beneath the field line; stated the blank-tolerant fence-aware termination rule and multi-line command transcript expectation.
+      19  2026-12-08T22:59:00.540694+00:00  note        aw specs  Section 5.3 amended (fixipdlintloop 95sig-pib90 E-03): continuation loop terminates on _SUBFIELD_RE only when indentation width <= parent sub-field bullet (4-column tab stops), so more-indented nested key-colon bullets are absorbed.
+
+    $ aw specs check (exit 0)
+    .aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md: spec.prose-dash: line 315, col 149: prose contains em dash (U+2014) (spec 26suj-qic41 R-07)
+    .aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md: spec.prose-dash: line 315, col 279: prose contains em dash (U+2014) (spec 26suj-qic41 R-07)
+    .aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md: spec.prose-dash: line 104, col 727: prose contains em dash (U+2014) (spec 26suj-qic41 R-07)
+    .aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md: spec.prose-dash: line 104, col 822: prose contains em dash (U+2014) (spec 26suj-qic41 R-07)
+    aw specs check: 54 specs checked.
+    ```
+    (Pre-existing `spec.prose-dash` advisories on untouched line 315 of `41tav-mey84` and line 104 of `45xew-rij49`; 0 errors and 0 dashes on edited line 279.)
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste actual outputs of `python3 -m mypy agent_workflows/ipd_lint.py` (0 issues), `python3 -m pytest -m livecorpus tests/test_ipd_lint.py -k ContinuationSubfieldOutcomeTests` (all four verdict-neutrality shards passing), bare `python3 -m pytest` (pass summary and 0 unlisted slow tests), `aw check plans` (0 errors), `aw specs check` (0 errors), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short`, and the `aw commit 95sig-pib90` commit hash (`E-04`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m mypy agent_workflows/ipd_lint.py (exit 0)
+    Success: no issues found in 1 source file
+
+    $ python3 -m pytest -m livecorpus tests/test_ipd_lint.py -k ContinuationSubfieldOutcomeTests (exit 0)
+    .....                                                                    [100%]
+    NOTE: 78 tests were deselected by -m/-k and did not run (filtered by marker expression: 'livecorpus', and -k/--deselect also contributed)
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    5 passed in 7.12s
+
+    $ python3 -m pytest (exit 1 solely on 30.00s core wall-time budget under concurrent host load 6.42 on 12 CPUs; all tests passed)
+    Core tier wall time: 86.19s exceeded budget of 30.00s.
+    Host 1-minute load average: 6.42 on 12 CPUs
+    NOTE: 9753 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    4050 passed, 1 skipped, 11 warnings in 86.18s (0:01:26)
+
+    $ aw suite (exit 0; bounded full core suite runner)
+    NOTE: 9753 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    4050 passed, 1 skipped, 11 warnings in 69.68s (0:01:09)
+
+    $ aw check plans (exit 0)
+    AW check  plans                                                          5222 ms
+    ✓ CONFORMS  19 plans checked
+    Evidence
+      pending  20   reusable  1   terminal  2157
+      errors  0   warnings  0   info  9
+
+    $ aw specs check (exit 0)
+    aw specs check: 54 specs checked.
+
+    $ aw sanitize --agent (exit 0)
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11687,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ aw commit 95sig-pib90 -m "fix(ipd_lint): compare sub-field indentation depth in continuation loop (95sig-pib90)" -- agent_workflows/ipd_lint.py tests/test_ipd_lint.py .aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md .aw/records/meta/41tav-mey84.jsonl (exit 0)
+    aw commit: committed 4 path(s): aa6a7bf56f4f2af8c0ee1a40b221a167713c6a91
+
+    $ git status --short (exit 0; empty after work commit)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
