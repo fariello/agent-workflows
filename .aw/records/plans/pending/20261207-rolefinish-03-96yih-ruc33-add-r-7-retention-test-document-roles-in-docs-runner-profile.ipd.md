@@ -164,14 +164,15 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
     ```text
     $ git diff --stat docs/runner-profiles.md
-     docs/runner-profiles.md | 173 ++++++++++++++++++++++++++++++++++++++++++++----
-     1 file changed, 157 insertions(+), 16 deletions(-)
+     docs/runner-profiles.md | 179 +++++++++++++++++++++++++++++++++++++++++++-----
+     1 file changed, 160 insertions(+), 19 deletions(-)
     ```
     Updated sections in `docs/runner-profiles.md`:
     - "The short version": added `aw profile set-role verify strong` and updated `aw profile list` comment.
     - "Verifying with a different model": added tier 4 (`roles["verify"]`, provenance `role-map`), reconciled host-reach bullet across OpenCode verifier/audit turns and Antigravity audit turns (`_audit_launch_options`), and reconciled `schema_version` 3 paragraph (`set-role` writes v3; `clear-role` preserves `cfg.schema_version`).
     - Added "## Work roles (`roles` map)" with closed 6-role table, consumer status (`verify` active vs five awaiting consumers), `aw profile set-role`/`clear-role`/`list` examples and JSON shape, profile-reference rule, object-valued pair refusal (`43hub-hab25` `OQ-01` / `20jej-fom75` `OQ-05`), `remove_profile` refusal requiring `clear-role` first, and listing output (`role bindings:` footer, `--json` `data.roles`, compact `--agent` `aw.agent/v1` envelope).
     - Added "### Launch-time model unavailability on OpenCode (fallback behavior)" with Mermaid flowchart covering `<stem>-model-unavailable<suffix>`, stderr warning, `events.jsonl` and `state.json` `model_fallbacks`, `executor-launch` vs `host-default` single retry, unchanged frozen `state["options"]`, and non-retry boundaries.
+    - Reconciled OS sandbox Antigravity bullet (`aw agy run` ignores `execution_profile` while reading `runner-profiles.json` for `validate` and audit-turn `verify_with`/`roles["verify"]`).
     - Updated "Host-neutral `aw profile` management", "When something is wrong" (unknown role, dangling role reference, object-valued role pair, removing role-referenced profile), and "Quick reference".
     ```text
     $ python3 -c '... count em/en dashes ...'

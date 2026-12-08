@@ -547,8 +547,10 @@ written before this field does.
 - IT IS A REQUEST, NOT A SETTING THAT WIDENS ANYTHING. The field chooses between two names; it cannot
   name a path, a root, or a permission. What is writable is derived from the lane `aw` allocated for
   that turn.
-- IT IS OPENCODE ONLY, AND ANTIGRAVITY IGNORES IT RATHER THAN REFUSING. `aw agy run` reads no launch
-  profile at all, so a `jail` profile shared with that host runs UNSANDBOXED AND SILENT there. That is
+- IT IS OPENCODE ONLY, AND ANTIGRAVITY IGNORES IT RATHER THAN REFUSING. `aw agy run` ignores
+  `execution_profile` (it reads `runner-profiles.json` only for `validate` and audit-turn
+  `verify_with` / `roles["verify"]`), so a `jail` profile shared with that host runs UNSANDBOXED AND
+  SILENT there. That is
   the one place in this feature where a request is dropped instead of refused, and it is stated here
   because believing in a boundary you do not have is exactly the harm the refusal above prevents. If
   you need the sandbox, run the profile on `oc`.
