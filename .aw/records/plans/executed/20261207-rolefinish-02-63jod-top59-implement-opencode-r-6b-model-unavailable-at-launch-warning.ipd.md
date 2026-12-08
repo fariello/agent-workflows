@@ -1,6 +1,6 @@
 ---
 id: 63jod-top59
-status: auto-approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/63jod-top59.jsonl; use `aw show 63jod-top59`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Implement OpenCode R-6b model-unavailable-at-launch warning, fallback, and run-state record
