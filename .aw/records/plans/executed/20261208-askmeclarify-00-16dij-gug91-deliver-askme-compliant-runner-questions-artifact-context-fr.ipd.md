@@ -1,6 +1,6 @@
 ---
 id: 16dij-gug91
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/16dij-gug91.jsonl; use `aw show 16dij-gug91`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deliver askme-compliant runner questions, artifact context, free-text input, and clarification loop
@@ -12,6 +12,9 @@ status: approved
 Coordinate Set `askmeclarify`, which graduates backlog item `14maq-vav20` ("Runner questions follow /askme and support free-text answers and a clarification re-ask loop") on top of implemented specification `95cah-bic45` (`aw.question/v2`, plan Set `runneroq`) and completed backlog item `41den-soc33` (box styling and timeout notification). Four child implementation plan documents (IPDs) deliver the remaining work in dependency order across both OpenCode (`aw oc run`) and Antigravity (`aw agy run`). Child `11raf-mek32` enforces worker directives and `allow_free_text: true`, child `82wat-baz56` adds naive-user artifact context with summaries and out-of-range numeric handling, child `80zoc-hij59` implements the clarification-request re-ask loop with linkage and earlier-exchange display, and child `80pih-beh89` runs the live `aw oc run` clarification trial and whole-Set verification. This orchestrator owns no implementation steps and only confirms that every child reaches `executed`.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
