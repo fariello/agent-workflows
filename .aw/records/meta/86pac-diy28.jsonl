@@ -3,3 +3,9 @@
 {"actor":{"tool":"aw set"},"append":2,"at":"2026-12-08T05:44:38.475605+00:00","message":"set Scope-Paths to .aw/records/plans/pending/20261208-revsteps2-00-86pac-diy28-complete-stage-2-of-the-runner-driven-tiered-plan-review-spe.ipd.md","op":"note","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-08T05:45:58.368005+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-08T05:45:58.368005+00:00","message":"set Item-Dependencies to none","op":"note","seq":5,"v":1}
+{"actor":{"tool":"aw ipd sync"},"append":6,"at":"2026-12-08T05:46:39.363771+00:00","fields":{"highest_e_allocated":"05"},"op":"set","seq":6,"v":1}
+{"actor":{"model":"uri/its_direct/pt3-claude-opus-5.5-1m-us","tool":"aw oc run"},"append":7,"at":"2026-12-08T05:48:10.920381+00:00","coverage":"pass","coverage_fingerprint":"057fdc56178a44c3839c9f5d7b399d16573a1b8b90271ab439458c9716cebbf2","message":"fingerprint 057fdc56178a, model uri/its_direct/pt3-claude-opus-5.5-1m-us","op":"coverage","seq":7,"v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-08T05:48:27.717707+00:00","from":"draft","message":"Author review-ready Stage 2 orchestrator for spec 34var-nim29 (backlog 43hiw-kiz68, Set revsteps2)","op":"transition","seq":8,"to":"to-review","v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-08T05:48:27.717707+00:00","fields":{"blocks_release":"next"},"op":"set","seq":9,"v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-08T05:48:27.717707+00:00","fields":{"from_backlog":"43hiw-kiz68"},"op":"set","seq":10,"v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-08T05:48:27.717707+00:00","fields":{"from_spec":"34var-nim29"},"op":"set","seq":11,"v":1}
