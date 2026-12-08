@@ -1,6 +1,6 @@
 ---
 id: 69nih-xed58
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/69nih-xed58.jsonl; use `aw show 69nih-xed58`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate mandatory /askme across instructions, workflows, and live host trials

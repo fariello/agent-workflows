@@ -1,6 +1,6 @@
 ---
 id: 25cix-suh33
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/25cix-suh33.jsonl; use `aw show 25cix-suh33`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route guided workflows through askme.md and verify installed routing and updates

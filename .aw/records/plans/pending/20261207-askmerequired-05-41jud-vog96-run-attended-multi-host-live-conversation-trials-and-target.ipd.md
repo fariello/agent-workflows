@@ -1,6 +1,6 @@
 ---
 id: 41jud-vog96
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/41jud-vog96.jsonl; use `aw show 41jud-vog96`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Run attended multi-host live conversation trials and target-repo install probe for mandatory /askme

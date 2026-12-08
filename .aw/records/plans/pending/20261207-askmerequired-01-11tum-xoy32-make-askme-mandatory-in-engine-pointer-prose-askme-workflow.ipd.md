@@ -1,6 +1,6 @@
 ---
 id: 11tum-xoy32
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/11tum-xoy32.jsonl; use `aw show 11tum-xoy32`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make /askme mandatory in engine pointer prose, askme workflow, AGENTS.md, and delivery tests
