@@ -6,7 +6,7 @@ status: reference
 # Consolidated research report: namespaced slash commands across AI coding agents
 
 **Prepared:** 2026-08-13
-**Updated decision:** 2026-08-13
+**Updated decision:** 2026-12-08 (reversed by `DECISIONS.md` D178 and backlog `50gov-zib19`: the unreleased `/aw <verb>` dispatcher decision below is superseded; AW adopts prefixed `/aw-<verb>` only and removes `/aw`)
 **Inputs consolidated:** `aw-namespace-research-report.gemini31pro.md`, `aw-namespace-research-report.gpt56medium.md`, and `aw-namespace-research-report.sonnet5.md`
 **Scope:** OpenCode, Claude Code, Cursor, GitHub Copilot, Windsurf / Cascade, Gemini CLI and Gemini Code Assist, and Google Antigravity
 

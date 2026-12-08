@@ -1,6 +1,6 @@
 ---
 id: 50gov-zib19
-status: blocked
+status: open
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/50gov-zib19.jsonl; use `aw show 50gov-zib19`; agents read .aw/AGENT_QUICKSTART.md -->
 > Write and proofread this backlog item per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
@@ -15,17 +15,22 @@ aw installs its workflows as slash commands in agent hosts (OpenCode, Claude Cod
 
 Maintainer finding (2026-11-07, from daily use): `/aw <verb>` is unwieldy, and he never uses it. Maintainer ruling: the public syntax will be `/aw-<verb>`, `/<verb>`, or both. It will NOT be `/aw <verb>`. Which of the three is not decided.
 
-Current state on `main` (measured 2026-11-07):
-- `.opencode/commands/` and `.claude/commands/` each install 28 commands: `aw.md` (the dispatcher) plus 27 bare `/<verb>` commands (`/advise`, `/askme`, ...).
-- Each bare command carries a deprecation comment, for example `/advise` is deprecated; prefer `/aw advise`. The CHANGELOG already exempts `/askme` from that deprecation.
+Current state on `main` (verified 2026-12-08; supersedes the 2026-11-07 counts below):
+- `.opencode/commands/` and `.claude/commands/` each install 26 commands: `aw.md` (the dispatcher) plus 25 bare `/<verb>` commands (`plan-review-long` was retired).
+- Of those 25 bare commands, 23 carry a deprecation comment pointing to `/aw <verb>`, and 2 (`/askme` and `/plain`) are exempt (`agent_workflows/engine.py::shim_body`).
+- `.agents/skills/` installs 64 skill packages (`aw`, the 25 verbs, 31 `assess-*` catalog entries, and 7 `advise-*` persona entries).
 - No `/aw-<verb>` command is installed.
+
+Historical note (2026-11-07 snapshot): `.opencode/commands/` and `.claude/commands/` previously listed 28 commands (`aw.md` plus 27 bare verbs) with only `/askme` noted as exempt.
 
 ## What to decide
 
 1. Public syntax: `/aw-<verb>`, `/<verb>`, or both. If both, which one is canonical, and whether the other is a permanent alias.
+   - RESOLVED 2026-12-08 by the user via /askme: Prefixed `/aw-<verb>` only (replace all 25 bare `/<verb>` commands with `/aw-<verb>` and remove all deprecation notices). No reason was given.
 2. What happens to the `/aw` dispatcher: remove it, or keep it as an undocumented compatibility entry.
-3. What happens to the deprecation comments on the 27 bare commands.
-4. Which docs, installer code, managed AGENTS.md text, and tests change.
+   - RESOLVED 2026-12-08 by the user via /askme: Remove the `/aw` dispatcher completely (stop generating `.opencode/commands/aw.md`, `.claude/commands/aw.md`, and `.agents/skills/aw/`, prune them on upgrade, and remove `/aw <verb>` references from docs and tests). No reason was given.
+3. What happens to the deprecation comments on the 25 bare commands: resolved by item 1 (remove all bare commands and their deprecation comments).
+4. Which docs, installer code, managed AGENTS.md text, and tests change: determined during implementation planning from items 1 and 2 (recorded in `DECISIONS.md` D178).
 
 ## Research needed before deciding
 
