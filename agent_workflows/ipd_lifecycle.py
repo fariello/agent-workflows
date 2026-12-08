@@ -3005,12 +3005,15 @@ class ChangedPathSources(NamedTuple):
       destination path of a `git mv` are emitted; literal file, directory, and glob `Scope-Paths`
       entries whose tracked files were moved away therefore count as modified rather than
       `in_scope_unmodified`.
-    * ``working_tree`` - `git status --porcelain --no-renames` (staged + unstaged + untracked).
-      Rename detection is disabled so staged renames emit separate `D  <old>` and `A  <new>` rows
-      (with defensive parsing for any `R` rename pair containing ` -> `), including rename source
-      paths while keeping copy (`C`) sources unmarked. Carries NO author at all. In a SHARED
-      checkout a concurrent agent's dirty file is indistinguishable from this execution's own,
-      which is the whole defect scopeattrib Order 01 fixes.
+    * ``working_tree`` - `git status --porcelain --no-renames --untracked-files=all` (staged +
+      unstaged + untracked). Passing `--untracked-files=all` makes Git expand new untracked
+      directories into individual repo-relative file paths while honoring `.gitignore` (so
+      gitignored files such as `__pycache__/*.pyc` inside new directories are omitted). Rename
+      detection is disabled so staged renames emit separate `D  <old>` and `A  <new>` rows (with
+      defensive parsing for any `R` rename pair containing ` -> `), including rename source paths
+      while keeping copy (`C`) sources unmarked. Carries NO author at all. In a SHARED checkout a
+      concurrent agent's dirty file is indistinguishable from this execution's own, which is the
+      whole defect scopeattrib Order 01 fixes.
 
     HONEST BOUND: ``committed`` is attributable to a COMMIT, not to an AGENT. Every agent in a
     shared checkout may commit under one git identity, so this split does NOT let finalize tell a
@@ -3036,10 +3039,12 @@ class ChangedPathSources(NamedTuple):
 def _changed_path_sources(repo_root: Path, base_head: str) -> ChangedPathSources:
     """Collect the committed and working-tree change sources SEPARATELY (no union here).
 
-    Includes git rename source paths (via ``--no-renames`` and defensive ``R`` vs ``C`` porcelain
-    parsing) so literal file, directory, and glob ``Scope-Paths`` entries whose tracked files were
-    moved away count as modified rather than ``in_scope_unmodified``. See :class:`ChangedPathSources`
-    for why the two halves must stay distinguishable.
+    Working-tree discovery uses ``git status --porcelain --no-renames --untracked-files=all`` so
+    Git expands untracked directories into individual repo-relative file paths while honoring
+    ``.gitignore``. Includes git rename source paths (via ``--no-renames`` and defensive ``R`` vs
+    ``C`` porcelain parsing) so literal file, directory, and glob ``Scope-Paths`` entries whose
+    tracked files were moved away count as modified rather than ``in_scope_unmodified``. See
+    :class:`ChangedPathSources` for why the two halves must stay distinguishable.
     """
     committed: set = set()
     rc, out, _err = _git(
@@ -3048,7 +3053,9 @@ def _changed_path_sources(repo_root: Path, base_head: str) -> ChangedPathSources
     if rc == 0:
         committed.update(ln.strip() for ln in out.splitlines() if ln.strip())
     working_tree: set = set()
-    rc, out, _err = _git(repo_root, ["status", "--porcelain", "--no-renames"])
+    rc, out, _err = _git(
+        repo_root, ["status", "--porcelain", "--no-renames", "--untracked-files=all"]
+    )
     if rc == 0:
         for ln in out.splitlines():
             # porcelain: 'XY <path>' or (defensively) 'XY <old> -> <new>' for renames/copies.
@@ -3079,9 +3086,11 @@ def _changed_path_sources(repo_root: Path, base_head: str) -> ChangedPathSources
 def _paths_changed_by_this_execution(repo_root: Path, base_head: str) -> List[str]:
     """Repo-relative paths this execution changed: committed since base + current working tree.
 
-    Union of `git diff --name-only <base>..HEAD` (commits made since the frozen base) and
-    `git status --porcelain` (staged + unstaged + untracked working-tree changes). This is the set
-    of paths the CURRENT worktree presents relative to the frozen base.
+    Union of `git diff --name-only --no-renames <base>..HEAD` (commits made since the frozen base)
+    and `git status --porcelain --no-renames --untracked-files=all` (staged + unstaged + untracked
+    working-tree changes, with Git expanding untracked directories into individual file paths while
+    honoring `.gitignore`). This is the set of paths the CURRENT worktree presents relative to the
+    frozen base.
 
     IT IS A TIME WINDOW, NOT AN ATTRIBUTION, and callers must not read it as one. In a shared
     checkout the range ``base..HEAD`` also contains every concurrent agent's commit, and the porcelain

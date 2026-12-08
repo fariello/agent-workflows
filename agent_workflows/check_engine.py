@@ -5822,24 +5822,9 @@ def check_scope_drift(
                     )
             continue  # not lane-isolated (or the lane's base is unusable) -> no honest subject
         changed = _life._paths_changed_by_this_execution(exec_tree, base_head)
-        expanded_changed: List[str] = []
-        for c in changed:
-            c_norm = c.replace("\\", "/")
-            if c_norm.endswith("/") and (exec_tree / c_norm).is_dir():
-                subfiles = [
-                    str(f.relative_to(exec_tree)).replace("\\", "/")
-                    for f in (exec_tree / c_norm).rglob("*")
-                    if f.is_file()
-                ]
-                if subfiles:
-                    expanded_changed.extend(subfiles)
-                else:
-                    expanded_changed.append(c)
-            else:
-                expanded_changed.append(c)
         out_of_scope = [
             c
-            for c in expanded_changed
+            for c in changed
             # `.aw/state/` and `.aw/worktrees/` are gitignored RUNTIME scratch (receipts, journals,
             # per-lane worktrees) - never part of a declared scope; exclude defensively in case a
             # repo has not gitignored them (git status normally elides them).
