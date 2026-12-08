@@ -1,6 +1,6 @@
 ---
 id: 95sig-pib90
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/95sig-pib90.jsonl; use `aw show 95sig-pib90`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Compare sub-field indentation depth in ipd_lint continuation loop
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Fix backlog item `19saf-tez33` so the `_CONTINUATION_SUBFIELDS` loop in `agent_workflows/ipd_lint.py::parse` stops on a line matching `_SUBFIELD_RE` only when that line's indentation width (leading columns with tabs expanded to 4-column stops) is less than or equal to the parent sub-field bullet's indentation width. With this comparison, more-indented nested `- Key: value` bullets beneath `Observed evidence:` or `Execution note:` are absorbed into the continuation value instead of ending the loop early and triggering false `IPD-S402` and `IPD-S404` refusals at `pre-transition` lint. Sibling sub-fields at equal or smaller indentation width (such as `  - Result: pass`) still terminate the block cleanly.
+Fix graduated backlog item `19saf-tez33` so the `_CONTINUATION_SUBFIELDS` loop in `agent_workflows/ipd_lint.py::parse` stops on a line matching `_SUBFIELD_RE` only when that line's indentation width (leading columns with tabs expanded to 4-column stops) is less than or equal to the parent sub-field bullet's indentation width. With this comparison, more-indented nested `- Key: value` bullets beneath `Observed evidence:` or `Execution note:` are absorbed into the continuation value instead of ending the loop early and triggering false `IPD-S402` and `IPD-S404` refusals at `pre-transition` lint. Sibling sub-fields at equal or smaller indentation width (such as `  - Result: pass`) still terminate the block cleanly.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -121,7 +121,7 @@ flowchart TD
 - Changing `_SUBFIELD_RE` in `agent_workflows/ipd_lint.py::unattached_section_prose`: excluded because `unattached_section_prose` walks `_structural_lines` (which already excludes 4-space and tab-indented lines) for orchestrator coverage prose extraction and is unrelated to continuation sub-fields.
   - Carrier-Declined: Already immune to 4-space/tab nested bullets via `_structural_lines` and outside backlog item `19saf-tez33`.
 - Suppressing outer-loop `struct` lines consumed by a continuation block (for example a 3-space line): excluded because tracked executed plan `36yap-kag43` has a 3-space `   - Result: pass` under a 2-space `  - Observed evidence:`, and skipping it in the outer loop would drop its `Result` field and break `livecorpus` verdict neutrality.
-  - Carrier-Declined: Verified against the 2,171-plan corpus that leaving the outer loop intact preserves verdict neutrality while handling all 4-space and tab-indented nested bullets cleanly.
+  - Carrier-Declined: Verified against the tracked plan corpus (2,171 plans at authoring) that leaving the outer loop intact preserves verdict neutrality while handling all 4-space and tab-indented nested bullets cleanly.
 
 ## Scope check
 
@@ -136,11 +136,11 @@ flowchart TD
 
 ## Spec / documentation sync
 
-Amend Section 5.3 of governing specification `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md` (`E-03`) to state the indentation-width condition on `_SUBFIELD_RE` termination, and append a dated amendment note to `.aw/records/meta/41tav-mey84.jsonl` via `aw specs note`. No CLI flag, output schema, or end-user documentation changes.
+Amend Section 5.3 of governing specification `41tav-mey84` ("IPD structure, stable E-*/V-* mapping, lifecycle state, and deterministic linting", `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md`, `E-03`) to state the indentation-width condition on `_SUBFIELD_RE` termination, and append a dated amendment note to `.aw/records/meta/41tav-mey84.jsonl` via `aw specs note`. No CLI flag, output schema, or end-user documentation changes.
 
 ## Open questions
 
-None. All design details are settled by backlog item `19saf-tez33`, governing specification `41tav-mey84`, and verified repository inspection: measuring indentation width with 4-column tab stops (`expandtabs(4)`) to match `_structural_lines`, leaving the outer `struct` loop untouched to keep `36yap-kag43` and the 2,171-plan corpus verdict-neutral, adding behavioral tests in `tests/test_ipd_lint.py::ContinuationSubfieldOutcomeTests`, and syncing Section 5.3 of spec `41tav-mey84`.
+None. All design details are settled by graduated backlog item `19saf-tez33`, governing specification `41tav-mey84`, and verified repository inspection: measuring indentation width with 4-column tab stops (`expandtabs(4)`) to match `_structural_lines`, leaving the outer `struct` loop untouched to keep `36yap-kag43` and the tracked plan corpus (2,171 plans at authoring) verdict-neutral, adding behavioral tests in `tests/test_ipd_lint.py::ContinuationSubfieldOutcomeTests`, and syncing Section 5.3 of spec `41tav-mey84`.
 
 ## Validation and cross-check (verify before reporting done)
 
@@ -171,4 +171,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after explicit human approval (`status: approved`); open questions: none. Work in an isolated git worktree, never directly on `main`. Scope fence (declared in `.aw/records/meta/95sig-pib90.jsonl`): `agent_workflows/ipd_lint.py`, `tests/test_ipd_lint.py`, `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md`, and `.aw/records/meta/41tav-mey84.jsonl`, plus this plan file. Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and justify it with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: you must paste the actual runner output of every command named in `V-01` through `V-04`; never claim a result you did not run. Run the full suite bare as `python3 -m pytest` (no `-n0`, no extra `-q`, no `-p no:randomly`). Commit only through `aw commit 95sig-pib90 -- <paths>`; never push. Lifecycle transition: after `aw ipd lint --phase pre-transition` conforms and every `V-*` reads `pass` with pasted evidence, stop in a managed runner lane so the runner executes `aw ipd finalize`; in a hand-run session run `aw ipd finalize 95sig-pib90 --actor <agent/model> --message <summary> --apply` (never use a raw `git mv` to `executed/`).
+Execute only after explicit human approval (`status: approved`); open questions: none. Because `Scope-Paths` declares an amendment to implemented specification `41tav-mey84` (`E-03`), unattended runner dispatch requires `--ack-spec-edits '<why>'` per spec `76hik-sih74` Section 2.5c (or interactive confirmation on a TTY). Work in an isolated git worktree, never directly on `main`. Scope fence (declared in `.aw/records/meta/95sig-pib90.jsonl`): `agent_workflows/ipd_lint.py`, `tests/test_ipd_lint.py`, `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md`, and `.aw/records/meta/41tav-mey84.jsonl`, plus this plan file. Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and justify it with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: you must paste the actual runner output of every command named in `V-01` through `V-04`; never claim a result you did not run. Run the full suite bare as `python3 -m pytest` (no `-n0`, no extra `-q`, no `-p no:randomly`). Commit only through `aw commit 95sig-pib90 -- <paths>`; never push. Lifecycle transition: after `aw ipd lint --phase pre-transition` conforms and every `V-*` reads `pass` with pasted evidence, stop in a managed runner lane so the runner executes `aw ipd finalize`; in a hand-run session run `aw ipd finalize 95sig-pib90 --actor <agent/model> --message <summary> --apply` (never use a raw `git mv` to `executed/`).
