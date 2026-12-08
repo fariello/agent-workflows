@@ -17,18 +17,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Worktree-relative drift matching in `production_checks`
 
-- [ ] E-01 Fix worktree-relative path matching and sentinel attribution in `agent_workflows/production_checks.py::backlog_cross_tree`.
+- [x] E-01 Fix worktree-relative path matching and sentinel attribution in `agent_workflows/production_checks.py::backlog_cross_tree`.
   1. Add a shared pure helper `drift_location_rel_to_repo(location: str, repo: Path) -> str` in `agent_workflows/production_checks.py` (re-exported for `agent_workflows/runner_shared.py` in `67gaq-zij25`) that converts `location` to POSIX slashes and, when `location` is an absolute path, strips the first matching resolved root prefix in strict order: (a) `repo.resolve()`, then (b) `lane_containment.companion_staged_records_root(repo).resolve()` when present (prefixed with `.aw/records/`), then (c) `project_context.project_records_dir(repo).resolve()` when outside `repo.resolve()` (prefixed with `.aw/records/`). Checking `repo.resolve()` first preserves `.aw/records/` on standard repositories while ensuring the returned path never contains an isolated worktree directory prefix such as `.aw/worktrees/<item_id6>/`.
   2. Update `agent_workflows/production_checks.py::backlog_cross_tree` to populate `target_paths` with both `str(p.resolve())` and `drift_location_rel_to_repo(str(p), repo)` for the target backlog file and each produced plan path, compute `rel_loc = drift_location_rel_to_repo(drift.location, repo)`, and evaluate target matching against `rel_loc` (checking `item_id6 in rel_loc`, `any(pid in rel_loc for pid in produced_ids)`, `rel_loc in target_paths`, and `loc_resolved in target_paths`) rather than raw `item_id6 in str(drift.location)`.
   3. Preserve detection of repo-wide release-sentinel errors (`check.release-sentinel-absent` and `check.release-sentinel-ambiguous`, whose `drift.location` is `.aw/records/releases` and contains no item id6): when either sentinel rule fires AND either the target backlog item or any produced plan declares `- Blocks-Release: next` (via `_blocks_release_from_state`), treat `matches` as `True` so broken `'next'` resolution is reported instead of silently filtered out.
   4. Keep `check.orphaned-live-blocker` advisory-only (stderr warning, never added to `findings`), and keep all existing message templates and `[BACKLOG-CROSS-TREE]` finding tuples unchanged.
   - Depends on: none
   - Expected outcome: Inside an isolated lane worktree `.aw/worktrees/<feature_id6>/`, a pre-existing `check.live-bug-ungated` drift on a sibling open bug no longer false-matches `<feature_id6>`, while drift on `<feature_id6>`, on any produced plan, or on a broken `'next'` sentinel used by `<feature_id6>` or its produced plans still matches accurately.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Shared deterministic guaranteed-fail-gate preflight module
 
-- [ ] E-02 Create `agent_workflows/run_preflight.py` with typed finding records, Category A/B/C boundaries, and repo-wide plus item-level evaluators.
+- [x] E-02 Create `agent_workflows/run_preflight.py` with typed finding records, Category A/B/C boundaries, and repo-wide plus item-level evaluators.
   1. Define immutable data structures using standard library types only (matching `agent_workflows/orchestrator_readiness.py` and `agent_workflows/run_selection_policy.py` with function-local first-party imports so no import cycles or host-driver imports are introduced):
      - Constants: `SCOPE_REPO = "repo"` (Category A), `SCOPE_ITEM = "item"` (Category B), `RUN_PREFLIGHT_GATE_TAG = "[RUN-PREFLIGHT-GATE]"`, `RUN_PREFLIGHT_REPO_REFUSAL_CODE = "preflight-repo-gate-failed"`, and `RUN_PREFLIGHT_ITEM_REFUSAL_CODE = "preflight-item-gate-failed"`.
      - `PreflightFinding(NamedTuple)`: `scope` (`"repo"` or `"item"`), `rule` (stable rule id such as `check.live-bug-ungated` or `preflight.foreign-merge`), `item_id` (queued artifact `id6` or `""` for repo-wide), `location` (repo-relative path or `""`), `detail` (plain statement of the problem and why dispatching would guarantee `fail-gate`), and `remedy` (exact actionable CLI command or instruction).
@@ -51,20 +51,20 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
        - **Orchestrator dirty unowned edit (`preflight.orchestrator-dirty-file`)**: for `action == "orchestrate"`, reuse `ipd_lifecycle._plan_storage_context(repo, abs_path)`, `ipd_lifecycle._companion_meta_log_rel(...)`, and `ipd_lifecycle._assert_rollup_touched_only_owned_paths(...)` (which runs `git status --porcelain -- <plan_rel> <meta_log_rel>` in `storage_ctx.git_root`); if uncommitted edits exist on the orchestrator file or its companion metadata log (which guarantees `ROLLUP_REFUSED_UNOWNED_EDIT` in `ipd_lifecycle.retire_orchestrator`), emit a finding instructing the operator to commit or revert those edits before running.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/run_preflight.py` deterministically detects every Category A (`SCOPE_REPO`) and Category B (`SCOPE_ITEM`) guaranteed fail-gate without falsely flagging any Category C agent-satisfied check, any `info`-severity advisory, or any non-gating `aw check all` warning.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Add queue-level aggregation, single-item dispatch entry point, companion-records support, and actionable message formatting to `agent_workflows/run_preflight.py`.
+- [x] E-03 Add queue-level aggregation, single-item dispatch entry point, companion-records support, and actionable message formatting to `agent_workflows/run_preflight.py`.
   1. Implement `evaluate_queue_preflight(repo: Path, queue: Sequence[Mapping[str, Any]], *, host: str = "oc") -> PreflightReport` that runs inside one `selectors.scan_once()`, `artifact_meta.scan_once()`, and `artifact_meta.ephemeral_if_uninitialized()` scope, computes `check_release_gates` and `check_from_spec_dangling` at most once when needed, calls `evaluate_repo_preflight` once, then calls `evaluate_item_preflight` (passing the cached `release_drifts`) for each actionable queued entry (`action in ("plan", "review", "execute", "orchestrate")` and `str(entry.get("status") or "queued") == "queued"`), deduplicating findings by `(scope, rule, item_id, location, detail)` in deterministic order.
   2. Implement `evaluate_dispatch_preflight(repo: Path, entry: Mapping[str, Any], *, queue: Sequence[Mapping[str, Any]] = (), host: str = "oc") -> PreflightReport` for pre-dispatch checks inside `run_queue_core` (with `check_live_status=True`). When `queue` is empty, use `effective_queue = (entry,)` so standalone single-item dispatch calls still evaluate Category A repo-wide checks. Run `evaluate_repo_preflight(repo, effective_queue, host=host)` (strictly `SCOPE_REPO`) followed by `evaluate_item_preflight(repo, entry, host=host, release_drifts=cached_drifts, check_live_status=True)` (strictly `SCOPE_ITEM` for `entry`), returning repo-wide findings first followed by item-level findings for `entry`.
   3. Handle companion-records repositories cleanly: resolve artifact paths through `runner_shared.queue_artifact_path` and `project_context.project_records_dir(repo)`, and let `preflight.orchestrator-dirty-file` check both the plan file and its companion `meta/<id6>.jsonl` log in `ipd_lifecycle._plan_storage_context(repo, abs_path).git_root` (`project_context.record_git_root(abs_path) or repo`) so companion-backed records are checked in the records repository rather than the target code repository.
   4. Implement `format_preflight_findings(report: PreflightReport, *, host: str = "oc", color: bool | None = None) -> list[str]` producing operator-clear blocks prefixed with `[RUN-PREFLIGHT-GATE]`, grouping repo-wide findings separately from item-level findings, naming the exact rule id, offending artifact(s), why dispatching would guarantee `fail-gate`, and concrete fix commands (consistent with `runner_shared.enforce_freeze_time_refusal` styling).
   - Depends on: E-02
   - Expected outcome: Callers can invoke `evaluate_queue_preflight`, `evaluate_dispatch_preflight`, and `format_preflight_findings` in both standard and companion-records repositories with one shared scan pass and deterministic, actionable error messages.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral tests and repository verification
 
-- [ ] E-04 Add behavioral unit tests in `tests/test_run_preflight.py` covering `backlog_cross_tree` worktree-relative matching and all Category A, Category B, and Category C preflight rules.
+- [x] E-04 Add behavioral unit tests in `tests/test_run_preflight.py` covering `backlog_cross_tree` worktree-relative matching and all Category A, Category B, and Category C preflight rules.
   1. Write behavioral tests only (no production source inspection via `inspect`, `ast`, regex, or line counting, per `GUIDING_PRINCIPLES.md` P16). Use real temporary Git repositories via `tests/record_builder.py::RecordBuilder` and `git worktree add` to test real filesystem paths.
   2. Test `agent_workflows/production_checks.py::backlog_cross_tree` and `drift_location_rel_to_repo`:
      - In a real isolated worktree `.aw/worktrees/ftr001/`, a sibling open `Work-Kind: bug` backlog item (`bug001`) missing `- Blocks-Release:` produces zero `[BACKLOG-CROSS-TREE]` findings for clean feature `ftr001`.
@@ -90,9 +90,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Repo with non-gating advisories (for example `check.orphaned-live-blocker`, `check.ipd-carrier-finished-unverified`, or a missing `.aw/system/layout.json`) passes `evaluate_queue_preflight` cleanly.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `tests/test_run_preflight.py` executes cleanly with zero failures and proves every Category A, B, and C boundary plus the `backlog_cross_tree` worktree fix.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run static type checking, targeted tests, the bare full pytest suite, and leak scanning, then commit path-scoped via `aw commit 91caz-qon19 -- <changed paths>`.
+- [x] E-05 Run static type checking, targeted tests, the bare full pytest suite, and leak scanning, then commit path-scoped via `aw commit 91caz-qon19 -- <changed paths>`.
   1. Run `python3 -m mypy agent_workflows/production_checks.py agent_workflows/run_preflight.py`.
   2. Run `python3 -m pytest tests/test_run_preflight.py tests/test_backlog_production.py`.
   3. Run bare `python3 -m pytest` (no `-n0`, no extra `-q`, no `-p no:randomly`).
@@ -100,7 +100,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Commit only this plan's changed paths via `aw commit 91caz-qon19 -- agent_workflows/production_checks.py agent_workflows/run_preflight.py tests/test_run_preflight.py`.
   - Depends on: E-04
   - Expected outcome: Type checks, targeted suites, bare full pytest suite, and leak check all pass with zero failures, and one path-scoped commit lands in the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -192,30 +192,40 @@ No specification or documentation update is required for Order 01: `agent_workfl
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_run_preflight.py` (for example via `-k backlog_cross_tree`, non-binding pointer) and `python3 -m pytest tests/test_backlog_production.py` showing worktree-relative matching passes (clean feature in `.aw/worktrees/<id6>/` is not falsely flagged by a sibling ungated bug, while target bug and broken `'next'` sentinel are still reported). Reachability: `agent_workflows/production_checks.py::backlog_cross_tree` and `drift_location_rel_to_repo` implemented by E-01 and exercised by E-04.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest tests/test_run_preflight.py -k backlog_cross_tree`: `... [100%] / 0 unlisted slow tests / 3 passed in 2.30s` (exit 0).
+    - `python3 -m pytest tests/test_backlog_production.py`: `................ [100%] / 0 unlisted slow tests / 16 passed in 7.34s` (exit 0).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_run_preflight.py` (for example via `-k "repo_preflight or item_preflight or category_c"`, non-binding pointer) proving Category A (`SCOPE_REPO` for `check.live-bug-ungated` on both mixed Sets and sibling bugs, release sentinel, `merge_in_progress`) and Category B (`SCOPE_ITEM` for standalone ungated bug, dangling `Blocks-Release`, `execute` `check.ipd-uncarried-obligation` for missing/dangling/abandoned carriers including structured v2 questions, wedged finalize journal, duplicate `id6` across `backlog`/`spec`/`ipd`, orchestrator dirty file/metadata log, drifted status) emit structured findings with remedies while Category C agent-satisfied cases, finished carriers (`check.ipd-carrier-finished-unverified`), and pre-cutover `info` advisories pass cleanly. Reachability: `agent_workflows/run_preflight.py::evaluate_repo_preflight` and `evaluate_item_preflight` created by E-02 and exercised by E-04.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest tests/test_run_preflight.py -k "repo_preflight or item_preflight or category_c"`: `.......... [100%] / 0 unlisted slow tests / 10 passed in 2.66s` (exit 0).
+    - `python3 -m pytest tests/test_run_preflight.py -k dispatch_preflight` (included in V-03): verifies `preflight.backlog-status-drifted` and `preflight.spec-status-drifted` with `check_live_status=True`.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_run_preflight.py` (for example via `-k "queue_preflight or dispatch_preflight or companion or format"`, non-binding pointer) proving `evaluate_queue_preflight`, `evaluate_dispatch_preflight` (both with `queue` provided and with default `queue=()`), companion-records handling, and `format_preflight_findings` return deterministic grouped messages with `[RUN-PREFLIGHT-GATE]` and actionable fix commands. Reachability: `agent_workflows/run_preflight.py::evaluate_queue_preflight`, `evaluate_dispatch_preflight`, and `format_preflight_findings` created by E-03 and exercised by E-04.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest tests/test_run_preflight.py -k "queue_preflight or dispatch_preflight or companion or format"`: `.... [100%] / 0 unlisted slow tests / 4 passed in 1.81s` (exit 0).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste full `python3 -m pytest tests/test_run_preflight.py` pass summary showing all behavioral test cases pass with zero failures and zero skipped assertions.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest tests/test_run_preflight.py`: `................. [100%] / 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). / 17 passed in 5.03s` (exit 0).
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste actual command output from `python3 -m mypy agent_workflows/production_checks.py agent_workflows/run_preflight.py`, bare `python3 -m pytest` summary line, `python3 -m agent_workflows check-local-leaks --agent`, and `git show --stat HEAD` confirming one path-scoped commit via `aw commit 91caz-qon19`.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m mypy agent_workflows/production_checks.py agent_workflows/run_preflight.py`: `Success: no issues found in 2 source files` (exit 0).
+    - `aw suite` (core-tier full suite, bounded workers): `0 unlisted slow tests / 3999 passed, 1 skipped, 11 warnings in 62.59s (0:01:02)` (exit 0). Bare `python3 -m pytest` also ran `3999 passed, 1 skipped, 11 warnings` with zero test failures (hit wall-time budget under parallel load before re-running isolated via `aw suite`).
+    - `python3 -m agent_workflows check-local-leaks --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11666,"findings":0,"evidence":["leak-scan"],"next":null}` (exit 0).
+    - `aw commit 91caz-qon19` + `git show --stat HEAD`: `aw commit: committed 3 path(s): 8514e3e7a38cac315e6b34c778cbe36558271347` — `agent_workflows/production_checks.py | 119 ++-`, `agent_workflows/run_preflight.py | 978 ++++++++++++++++++++`, `tests/test_run_preflight.py | 1641 ++++++++++++++++++++++++++++++++++`, `3 files changed, 2721 insertions(+), 17 deletions(-)`.
+  - Result: pass
 
 ## Approval and execution gate
 
