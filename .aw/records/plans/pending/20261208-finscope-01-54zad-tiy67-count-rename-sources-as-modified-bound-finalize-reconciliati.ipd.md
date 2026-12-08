@@ -167,14 +167,13 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- **Raising or relaxing `attention_contract.MAX_PROSE_DESCRIPTIVE_LEN` (4,300 characters)**: Deliberately out of scope. Specification `73wub-pof77` Section 8.8 and specification `45xew-rij49` AC-10 establish the 4,300-character bound for prose metadata fields; bounding the synthesized reconciliation note solves arbitrary path counts permanently without weakening metadata safety.
-- **Adding new `in_scope_unmodified_paths` fields to `artifact_meta.FIELD_REGISTRY` or SQLite cache tables**: Deliberately out of scope. Schema additions are governed by specification `45xew-rij49` and require a `LOADER_VERSION` bump; preserving the complete list in the lifecycle commit message, finalize JSON evidence, and runner run record avoids unnecessary schema churn while keeping every pointer valid.
-- **Changing `render_stream.py` legacy fallback text for pre-Refusal historical runs**: Out of scope. Current runs write structured `Refusal` records via `runner_shared.handle_finalize_refusal` and `finalize_retry_remedy`, which `render_stream.py` reads before its legacy fallback.
+- None.
 
 ## Scope check
 
 - Over-scope: none. Every declared path is directly required for rename-source scope auditing (`ipd_lifecycle.py`), bounded reconciliation history and lifecycle commit preservation (`ipd_lifecycle.py`), run-record persistence and refusal remedy routing (`runner_shared.py` plus one-line `evidence_out` forwarding in `runners/oc.py`, `runners/agy.py`, and `runners/kiro.py`), behavioral tests (`tests/test_finalize_rename_and_message_cap.py`), and release notes (`CHANGELOG.md`).
 - Under-scope: none. Checked all callers of `_changed_path_sources`, `_paths_changed_by_this_execution`, `driver_finalize`, `finalize_retry_remedy`, and `handle_finalize_refusal`: `check_engine.check_scope_drift` consumes `_paths_changed_by_this_execution` and inherits rename-source visibility without needing changes, and all three host runners (`oc`, `agy`, `kiro`) route through `runner_shared.driver_finalize` and `runner_shared.execute_item_core`.
+- Deliberate non-goals: this plan keeps `attention_contract.MAX_PROSE_DESCRIPTIVE_LEN` at 4,300 characters (preserving specification `73wub-pof77` Section 8.8 and specification `45xew-rij49` AC-10), keeps `artifact_meta.FIELD_REGISTRY` and SQLite cache schemas unchanged (storing full reconciliation lists in the lifecycle commit message, finalize evidence, and runner run record), and leaves `agent_workflows/render_stream.py`'s pre-`Refusal` legacy fallback untouched because current runs write structured `Refusal` records via `runner_shared.handle_finalize_refusal`.
 
 ## Required tests / validation
 
