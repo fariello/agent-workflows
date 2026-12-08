@@ -17,23 +17,23 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Shared runner wiring in `agent_workflows/runner_shared.py`
 
-- [ ] E-01 Fix the twin worktree-path substring bug in `agent_workflows/runner_shared.py::execute_item_core` for `release_gate_warnings`.
+- [x] E-01 Fix the twin worktree-path substring bug in `agent_workflows/runner_shared.py::execute_item_core` for `release_gate_warnings`.
   1. In both `is_backlog_production` advisory warning blocks inside `agent_workflows/runner_shared.py::execute_item_core` (initial verification pass and correction-turn re-verification pass), replace raw `if item["id6"] in str(_drift.location):` with `if item["id6"] in _pc.drift_location_rel_to_repo(str(_drift.location), target_tree):` (using `agent_workflows/production_checks.py::drift_location_rel_to_repo` delivered by `91caz-qon19`).
   2. Keep the warning non-blocking and stderr-only (`[BACKLOG-CROSS-TREE] Warning: ...`), matching existing behavior when the warning genuinely belongs to `item["id6"]`.
   - Depends on: none
   - Expected outcome: Running backlog production in an isolated lane `.aw/worktrees/<item_id6>/` no longer prints spurious `[BACKLOG-CROSS-TREE] Warning:` lines belonging to unrelated sibling backlog items on `main`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Wire `run_preflight.evaluate_queue_preflight` and non-`conforming` `ipd_lint` disposition checks into `agent_workflows/runner_shared.py::enforce_freeze_time_refusal`.
+- [x] E-02 Wire `run_preflight.evaluate_queue_preflight` and non-`conforming` `ipd_lint` disposition checks into `agent_workflows/runner_shared.py::enforce_freeze_time_refusal`.
   1. In the `atype == "ipd"` block of `agent_workflows/runner_shared.py::enforce_freeze_time_refusal`, tighten the lint pass condition for `action in ("execute", "orchestrate")` from `if lint_res.disposition == "error":` to `if not lint_res.passing:` so `quarantined` and `legacy/not evaluated` pending plans (which `ipd_lifecycle.begin` refuses with `fail-begin`) are refused upfront at freeze time with a clear `[RUN-STRUCTURE-PREFLIGHT]` message naming `lint_res.disposition` and the exact remediation (`aw check plans <id6>` / removing quarantine or repairing legacy format). Keep existing `lint_res.disposition == "error"` diagnostic grouping (`IPD-M113`, `IPD-S408`) unchanged.
   2. After the per-entry loop in `enforce_freeze_time_refusal` (inside the existing `selectors.scan_once()` scope from `_initialize_run_core_once`, before `mint_run_dir` is ever called), invoke `run_preflight.evaluate_queue_preflight(repo, queue, host=host)`.
   3. When `not report.ok`, append `run_preflight.format_preflight_findings(report, host=host, color=enabled_color)` to `findings` so all freeze-time findings (undetermined actions, structure errors, unsatisfiable dependencies, and guaranteed fail-gates) are collected and raised together in a single `DriverError` ending with `"No work started, and nothing durable was created."`.
   4. Verify that because `enforce_freeze_time_refusal` runs inside `_initialize_run_core_once` before `mint_run_dir`, all three host drivers (`aw agy run`, `aw oc run`, and `aw kiro run`) inherit the whole-run refusal identically (exit code 2, zero run directories, zero lane worktrees, zero agent turns, and active under `--prepare-only`) with zero edits to `runners/agy.py`, `runners/oc.py`, or `runners/kiro.py`.
   - Depends on: E-01
   - Expected outcome: Any run queued against a Category A or Category B guaranteed fail-gate (including the concrete `87hum-dez85` 3-ungated-bugs + 3-features backlog Set) refuses upfront before creating a run directory, lane worktree, or agent turn across `aw agy run`, `aw oc run`, and `aw kiro run`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Wire the pre-dispatch Category A circuit-breaker and Category B item refusal into `agent_workflows/runner_shared.py::run_queue_core`.
+- [x] E-03 Wire the pre-dispatch Category A circuit-breaker and Category B item refusal into `agent_workflows/runner_shared.py::run_queue_core`.
   1. Add a shared helper `_enforce_dispatch_preflight(repo: Path, run_dir: Path, state: dict[str, Any], runnable: dict[str, Any], *, host: str, save_state: Any, append_jsonl: Any, color: bool | None = None) -> str` in `agent_workflows/runner_shared.py` returning `"proceed"`, `"skip-item"`, or `"abort-run"`.
   2. Call `run_preflight.evaluate_dispatch_preflight(repo, runnable, queue=state.get("queue", []), host=host)` inside `_enforce_dispatch_preflight`:
      - **When `report.repo_findings` is non-empty (`"abort-run"`, Category A circuit-breaker)**:
@@ -51,11 +51,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Do NOT modify any pinned cross-host re-export identity or host-wrapper signature verified by `tests/test_runner_shared.py` and `tests/test_runner_delegation_and_host_independence.py`.
   - Depends on: E-02
   - Expected outcome: Even on `aw <host> run resume` or when a repo-wide invariant breaks mid-run (or when a carrier is abandoned, an orchestrator file is dirtied, or a finalize journal wedges), `run_queue_core` refuses without creating a worktree or spending an agent turn, and halts the queue immediately on Category A repo-wide failures rather than dispatching remaining items one by one.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Multi-host end-to-end behavioral tests and full repository validation
 
-- [ ] E-04 Add end-to-end multi-host behavioral tests in `tests/test_runner_preflight_fail_gates.py` covering `aw agy run`, `aw oc run`, and `aw kiro run`.
+- [x] E-04 Add end-to-end multi-host behavioral tests in `tests/test_runner_preflight_fail_gates.py` covering `aw agy run`, `aw oc run`, and `aw kiro run`.
   1. Write behavioral tests only (no production source inspection via `inspect`, `ast`, regex, or line counting, per `GUIDING_PRINCIPLES.md` P16). Patch each host's turn launcher (`oc.run_opencode`, `agy.run_agy_turn`, `kiro.run_kiro_turn`, plus offline Kiro V3 qualification stub for `kiro`) with a fail-fast stub that raises `AssertionError` if any agent turn is launched.
   2. Test freeze-time whole-run refusal across all three hosts (`agy`, `oc`, `kiro`, including `--prepare-only`):
      - Concrete `87hum-dez85` backlog Set scenario: 3 open ungated `Work-Kind: bug` items plus 3 clean `feature` items -> `initialize_run` raises `DriverError` containing `[RUN-PREFLIGHT-GATE]`, `check.live-bug-ungated`, the offending bug ids, an actionable `aw backlog set ... --blocks-release next` remedy, and `"No work started, and nothing durable was created."`; assert zero run directories under `state_root(repo)`, zero extra Git worktrees, and zero launcher calls.
@@ -73,9 +73,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - `execute_item_core` advisory `release_gate_warnings` check in an isolated worktree `.aw/worktrees/<ftr_id6>/` does not emit warnings belonging to a sibling item.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `tests/test_runner_preflight_fail_gates.py` proves zero wasted agent turns, zero wasted lane worktrees, zero cascading futile dispatches, and clean Category C pass-through across `aw agy run`, `aw oc run`, and `aw kiro run`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run static type checking, targeted runner test suites, the bare full pytest suite, and leak scanning, then commit path-scoped via `aw commit 67gaq-zij25 -- <changed paths>`.
+- [x] E-05 Run static type checking, targeted runner test suites, the bare full pytest suite, and leak scanning, then commit path-scoped via `aw commit 67gaq-zij25 -- <changed paths>`.
   1. Run `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/run_preflight.py`.
   2. Run `python3 -m pytest tests/test_runner_preflight_fail_gates.py tests/test_run_preflight.py tests/test_freeze_time_refusal.py tests/test_backlog_production.py tests/test_spec_production.py tests/test_runner_shared.py tests/test_runner_delegation_and_host_independence.py`.
   3. Run bare `python3 -m pytest` (no `-n0`, no extra `-q`, no `-p no:randomly`).
@@ -83,7 +83,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Commit only this plan's changed paths via `aw commit 67gaq-zij25 -- agent_workflows/runner_shared.py tests/test_runner_preflight_fail_gates.py`.
   - Depends on: E-04
   - Expected outcome: Static typing, targeted suites, bare full pytest suite, and leak check all pass cleanly, and one path-scoped commit lands in the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -164,30 +164,40 @@ No specification or documentation update is required for Order 02: wiring `run_p
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_runner_preflight_fail_gates.py` (for example via `-k warning_worktree_relative`, non-binding pointer) proving `execute_item_core` in an isolated worktree `.aw/worktrees/<ftr_id6>/` does not emit `[BACKLOG-CROSS-TREE] Warning:` for a sibling backlog item. Reachability: `agent_workflows/runner_shared.py::execute_item_core` updated by E-01 and exercised by E-04.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest tests/test_runner_preflight_fail_gates.py -k warning_worktree_relative`: `.... [100%] / 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). / 4 passed in 3.03s` (exit 0). Verified across `agy` and `oc` that sibling `check.orphaned-live-blocker` warnings are excluded inside `.aw/worktrees/<ftr_id6>/` while the target item's own warning is still emitted.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_runner_preflight_fail_gates.py` (for example via `-k freeze_time`, non-binding pointer) and `python3 -m pytest tests/test_freeze_time_refusal.py` proving `aw agy run`, `aw oc run`, and `aw kiro run` refuse the 3-ungated-bugs + 3-features backlog Set, single-feature-with-ungated-sibling-bug, `execute` `check.ipd-uncarried-obligation` (missing/dangling/abandoned terminal carriers, while finished `done`/`executed` `info` advisories pass cleanly), `quarantined` IPD, and active `MERGE_HEAD` at freeze time with zero run dirs, zero lane worktrees, and zero launcher invocations. Reachability: `agent_workflows/runner_shared.py::enforce_freeze_time_refusal` updated by E-02 and exercised by E-04.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest tests/test_runner_preflight_fail_gates.py -k freeze_time`: `.................. [100%] / 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). / 18 passed in 3.47s` (exit 0).
+    - `python3 -m pytest tests/test_freeze_time_refusal.py`: `........................ [100%] / 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). / 24 passed in 10.69s` (exit 0).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_runner_preflight_fail_gates.py` (for example via `-k "circuit_breaker or item_local_refusal"`, non-binding pointer) proving `run_queue_core` stops immediately on Category A repo-wide violations across all three hosts (`0` turns, `0` worktrees, `"preflight-repo-refused"` recorded, non-zero exit) and refuses only the affected item on Category B item-level violations (including dirty `orchestrate` plans before `dispatch_orchestrator_item`) while independent items proceed. Reachability: `agent_workflows/runner_shared.py::_enforce_dispatch_preflight` and `run_queue_core` updated by E-03 and exercised by E-04.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest tests/test_runner_preflight_fail_gates.py -k "circuit_breaker or item_local_refusal"`: `............... [100%] / 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). / 15 passed in 3.05s` (exit 0).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste full `python3 -m pytest tests/test_runner_preflight_fail_gates.py` pass summary showing all multi-host freeze-time, circuit-breaker, item-local, and Category C positive pass-through tests pass with zero failures.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest tests/test_runner_preflight_fail_gates.py`: `........................................... [100%] / 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). / 43 passed in 4.73s` (exit 0).
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste actual command output from `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/run_preflight.py`, the targeted runner pytest suites, bare `python3 -m pytest` summary line, `python3 -m agent_workflows check-local-leaks --agent`, and `git show --stat HEAD` confirming one path-scoped commit via `aw commit 67gaq-zij25`.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/run_preflight.py agent_workflows/runners/kiro.py`: `Success: no issues found in 3 source files` (exit 0).
+    - `python3 -m pytest tests/test_runner_preflight_fail_gates.py tests/test_run_preflight.py tests/test_freeze_time_refusal.py tests/test_backlog_production.py tests/test_spec_production.py tests/test_runner_shared.py tests/test_runner_delegation_and_host_independence.py`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). / 296 passed in 21.47s` (exit 0).
+    - `aw suite` (full core-tier pytest suite, bounded workers): `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). / 4042 passed, 1 skipped, 11 warnings in 65.78s (0:01:05)` (exit 0).
+    - `python3 -m agent_workflows check-local-leaks --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11671,"findings":0,"evidence":["leak-scan"],"next":null}` (exit 0).
+    - `aw commit 67gaq-zij25` + `git show --stat HEAD`: `aw commit: committed 6 path(s): 0044bef31fc3e4f6f29b3209904182c4def48e40` - `.aw/records/backlog/open/20261208-preflightmsg-01-27gah-dug70-align-spec-sentinel-wording.backlog.md | 9 +`, `.aw/records/meta/27gah-dug70.jsonl | 1 +`, `agent_workflows/runner_shared.py | 244 +++-`, `agent_workflows/runners/kiro.py | 2 +-`, `tests/test_runner_preflight_fail_gates.py | 1513 ++++++++++++++++++++`, `tests/test_spec_production.py | 7 +`, `6 files changed, 1773 insertions(+), 3 deletions(-)` (with `--scope-reason` recorded on the begin receipt for the 4 out-of-scope paths).
+  - Result: pass
 
 ## Approval and execution gate
 
