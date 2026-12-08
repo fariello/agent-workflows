@@ -1,6 +1,6 @@
 ---
 id: 20sah-nas68
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/20sah-nas68.jsonl; use `aw show 20sah-nas68`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Consolidate ad-hoc bare-repo metadata fallbacks in cli, ipd_lint, selectors, status_set, and runner_shared
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Replace the five inconsistent ad-hoc bare-repository metadata fallback helpers in `agent_workflows/cli.py`, `agent_workflows/ipd_lint.py`, `agent_workflows/selectors.py`, `agent_workflows/status_set.py`, and `agent_workflows/runner_shared.py` with `artifact_meta.legacy_context`, add the `CHANGELOG.md` entry, and run whole-Set validation to complete open backlog item `34raq-qis62`. After this Implementation Plan Document (IPD) executes, every metadata-reading surface in `agent_workflows` resolves the same records and state roots as `aw find` across empty, pre-populated, and uninitialized `AW_HOME` states on bare repositories as well as configured `repository`, `home`, and `companion` layouts.
+Replace the five inconsistent ad-hoc bare-repository metadata fallback helpers in `agent_workflows/cli.py`, `agent_workflows/ipd_lint.py`, `agent_workflows/selectors.py`, `agent_workflows/status_set.py`, and `agent_workflows/runner_shared.py` with `artifact_meta.legacy_context`, add the `CHANGELOG.md` entry, and run whole-Set validation to complete graduated backlog item `34raq-qis62`. After this Implementation Plan Document (IPD) executes, every metadata-reading surface in `agent_workflows` resolves the same records and state roots as `aw find` across empty, pre-populated, and uninitialized `AW_HOME` states on bare repositories as well as configured `repository`, `home`, and `companion` layouts.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -31,25 +31,25 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Depends on: E-01
   - Expected outcome:
     - In `agent_workflows/selectors.py::_resolve_selector_meta_context`, replace the inline `resolve_project_context` fallback block with `ctx = _meta.legacy_context(root)` and `records_root = Path(ctx.logical_roots["records"])`. Because `legacy_context` populates `logical_roots["state"]` via `_meta_state_root`, downstream `state_root = Path(ctx.logical_roots["state"])` in `selectors._cached_states_by_path` also resolves `<AW_HOME>/projects/<project_id>/state` on stored `records_backend: "home"` repositories instead of `<repo>/.aw/state`.
-    - In `agent_workflows/status_set.py::_meta_context_for_repo`, delegate directly to `_meta.legacy_context(Path(repo_root))` (keeping the helper name and signature because `agent_workflows/review_split.py::_meta_context_for_repo` imports it). Keep `_staleness_root_for_record`, `_prepare_status_change`, `_offer_self_commit`, and `_dry_run_disposition` on `project_context.resolve_project_context` because they inspect `ctx.records_backend`.
+    - In `agent_workflows/status_set.py::_meta_context_for_repo`, delegate directly to `_meta.legacy_context(Path(repo_root))` (keeping the helper name and signature because `agent_workflows/review_split.py::_meta_context` calls it). Keep `_staleness_root_for_record`, `_prepare_status_change`, `_offer_self_commit`, and `run_set_command` on `project_context.resolve_project_context` because they inspect `ctx.records_backend`.
     - In `agent_workflows/runner_shared.py::_meta_context_for_repo`, delegate directly to `meta_mod.legacy_context(Path(repo))` while keeping the 3-argument signature `(repo: Path, meta_mod: Any, proj_ctx_mod: Any) -> Any` for call-site compatibility. This fixes its gap on uninitialized bare repositories that have `.aw/records/` without `meta/`.
   - Execution state: pending
 
 ### Task group 3: Behavioral tests, changelog, and whole-Set validation
 
-- [ ] E-03 Extend `tests/test_records_root_resolver_alignment.py` with behavioral tests for `cli._run_search`, `ipd_lint._meta_context_and_state_map`, `selectors._resolve_selector_meta_context`, `status_set._meta_context_for_repo`, `review_split._meta_context_for_repo`, and `runner_shared._meta_context_for_repo`.
+- [ ] E-03 Extend `tests/test_records_root_resolver_alignment.py` with behavioral tests for `cli._run_search`, `ipd_lint._meta_context_and_state_map`, `selectors._resolve_selector_meta_context`, `status_set._meta_context_for_repo`, `review_split._meta_context`, and `runner_shared._meta_context_for_repo`.
   - Depends on: E-02
   - Expected outcome:
     - Add behavioral tests (zero source-text inspection per `GUIDING_PRINCIPLES.md` P16) verifying:
-      1. On a bare repository without `.aw/config/` where `<AW_HOME>/projects/<project_id>/records` exists both empty and pre-populated with a conflicting `meta/` log: `aw search` (`cli._run_search`), `ipd_lint._meta_context_and_state_map`, `selectors._resolve_selector_meta_context`, `status_set._meta_context_for_repo`, `review_split._meta_context_for_repo`, and `runner_shared._meta_context_for_repo` all resolve `<repo>/.aw/records` and return the in-repo metadata matching `aw find`.
+      1. On a bare repository without `.aw/config/` where `<AW_HOME>/projects/<project_id>/records` exists both empty and pre-populated with a conflicting `meta/` log: `aw search` (`cli._run_search`), `ipd_lint._meta_context_and_state_map`, `selectors._resolve_selector_meta_context`, `status_set._meta_context_for_repo`, `review_split._meta_context`, and `runner_shared._meta_context_for_repo` all resolve `<repo>/.aw/records` and return the in-repo metadata matching `aw find`.
       2. On an uninitialized bare repository with `<repo>/.aw/records/` present and no `meta/` subdirectory yet, `runner_shared._meta_context_for_repo` resolves `<repo>/.aw/records` instead of `<AW_HOME>/projects/<project_id>/records`.
       3. On a stored `records_backend: "home"` (`delivery_mode: "tracked"`) repository, `selectors._resolve_selector_meta_context` resolves both `records` and `state` under `AW_HOME` (no `<repo>/.aw/state` reference), and configured `companion` repositories preserve their companion records root across all five modules.
   - Execution state: pending
 
-- [ ] E-04 Add a `- Fixed:` entry under `## 2.0.0 (pending)` in `CHANGELOG.md`.
+- [ ] E-04 Add a `- Fixed:` entry under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state`.
   - Depends on: E-03
   - Expected outcome:
-    - Add one concise `- Fixed:` bullet under `## 2.0.0 (pending)` in `CHANGELOG.md` (with no em or en dashes per the prose rule) stating that `artifact_meta` and all metadata-reading commands (`aw search`, `aw ipd lint`, `aw partition`, selectors, `status_set`, `check_engine`, `plans`, `suite_cache`, and runner helpers) now align bare-repository records-root resolution with `project_records_dir`, preventing divergence from `aw find` when `AW_HOME` is active while preserving configured `repository`, `home`, and `companion` layouts.
+    - Add one concise `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` (with no em or en dashes per the prose rule) stating that `artifact_meta` and all metadata-reading commands (`aw search`, `aw ipd lint`, `aw partition`, selectors, `status_set`, `check_engine`, `plans`, `suite_cache`, and runner helpers) now align bare-repository records-root resolution with `project_records_dir`, preventing divergence from `aw find` when `AW_HOME` is active while preserving configured `repository`, `home`, and `companion` layouts.
   - Execution state: pending
 
 - [ ] E-05 Run whole-Set static type checks, targeted tests, the bare routine test suite, and repository checks across all three children (`76xes-jum50`, `59zes-cix36`, `20sah-nas68`).
@@ -67,7 +67,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - `agent_workflows/cli.py::_run_search` and `agent_workflows/ipd_lint.py::_meta_context_and_state_map` fall back to `artifact_meta.legacy_context` only when `not records_root.is_dir()`, so an existing empty or populated `<AW_HOME>/projects/<project_id>/records` directory causes both to read `AW_HOME` instead of `<repo>/.aw/records`.
 - `agent_workflows/selectors.py::_resolve_selector_meta_context` previously returned a raw `ProjectContext` on stored `records_backend: "home"` (`delivery_mode: "tracked"`) repositories, causing `selectors._cached_states_by_path` to check `Path(ctx.logical_roots["state"]) / "index.db"` inside the target repository instead of `AW_HOME`.
 - `agent_workflows/runner_shared.py::_meta_context_for_repo` falls back to `legacy_context` only when `(local_records / "meta").is_dir()` is true, missing uninitialized bare repositories where `.aw/records/` exists without `meta/`.
-- `agent_workflows/review_split.py::_meta_context_for_repo` imports and delegates to `agent_workflows/status_set.py::_meta_context_for_repo`, so preserving that symbol updates both modules cleanly.
+- `agent_workflows/review_split.py::_meta_context` delegates to `agent_workflows/status_set.py::_meta_context_for_repo`, so preserving that symbol updates both modules cleanly.
 - `CHANGELOG.md` user-facing prose must contain no em or en dashes (`GEMINI.md` / `AGENTS.md`).
 - Cite code by symbol (`path/to/file.py::Symbol`) rather than line numbers (advisory `IPD-C801`).
 
@@ -87,7 +87,7 @@ erDiagram
     CLI_SEARCH }o--|| LEGACY_CONTEXT : "uses (_run_search)"
     IPD_LINT }o--|| LEGACY_CONTEXT : "uses (_meta_context_and_state_map)"
     SELECTORS }o--|| LEGACY_CONTEXT : "uses (_resolve_selector_meta_context)"
-    STATUS_SET_AND_REVIEW_SPLIT }o--|| LEGACY_CONTEXT : "uses (_meta_context_for_repo)"
+    STATUS_SET_AND_REVIEW_SPLIT }o--|| LEGACY_CONTEXT : "uses (_meta_context_for_repo / _meta_context)"
     RUNNER_SHARED }o--|| LEGACY_CONTEXT : "uses (_meta_context_for_repo)"
     LEGACY_CONTEXT ||--|| PROJECT_RECORDS_DIR : "resolves records root"
     LEGACY_CONTEXT ||--|| META_STATE_ROOT : "resolves state root"
@@ -118,7 +118,7 @@ erDiagram
 
 ## Spec / documentation sync
 
-Update `CHANGELOG.md` under `## 2.0.0 (pending)` (E-04). No specification change is required because specification `22moq-row81` Section 7 and specification `45xew-rij49` metadata authority semantics remain unchanged.
+Update `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` (E-04). No specification change is required because specification `22moq-row81` Section 7 and specification `45xew-rij49` metadata authority semantics remain unchanged.
 
 ## Open questions
 
@@ -127,7 +127,7 @@ Update `CHANGELOG.md` under `## 2.0.0 (pending)` (E-04). No specification change
 - Blocking: no
 - Status: resolved
 - Owner: plan author
-- Resolution or deferral rationale: Keep both helper functions as thin delegates to `artifact_meta.legacy_context`. `agent_workflows/review_split.py::_meta_context_for_repo` imports `status_set._meta_context_for_repo`, and `runner_shared.py` calls `_meta_context_for_repo(repo, _meta, _proj_ctx)` from six internal sites; keeping the signatures avoids unnecessary churn while eliminating all duplicated fallback logic. RESOLVED 2026-12-08 by repository evidence: `agent_workflows/review_split.py::_meta_context_for_repo`, `agent_workflows/status_set.py::_meta_context_for_repo`, and `agent_workflows/runner_shared.py::_meta_context_for_repo`.
+- Resolution or deferral rationale: Keep both helper functions as thin delegates to `artifact_meta.legacy_context`. `agent_workflows/review_split.py::_meta_context` calls `status_set._meta_context_for_repo`, and `runner_shared.py` calls `_meta_context_for_repo(repo, _meta, _proj_ctx)` from seven internal sites; keeping the signatures avoids unnecessary churn while eliminating all duplicated fallback logic. RESOLVED 2026-12-08 by repository evidence: `agent_workflows/review_split.py::_meta_context`, `agent_workflows/status_set.py::_meta_context_for_repo`, and `agent_workflows/runner_shared.py::_meta_context_for_repo`.
 
 ## Validation and cross-check (verify before reporting done)
 
@@ -159,4 +159,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after human approval (`Status: approved`) and after dependencies `76xes-jum50` and `59zes-cix36` reach `executed`. All open questions are resolved. Scope fence: the paths in `Scope-Paths` are a declaration; do not expand scope casually, and if the work genuinely requires a file outside the fence, make the edit and justify it in two-way scope reconciliation at finalize (`--scope-reason`), and acknowledge any declared path left unmodified (`--scope-ack`). Commit only this plan's changed files through `aw commit 20sah-nas68 -- <paths>`; never run `git add -A`, bare `git add`, or `git commit -a`, and never push without an explicit human request. Report test and validation results only by pasting actual command output; never claim checks passed without running them. Lifecycle transition: after `aw ipd lint --phase pre-transition` conforms and every `V-*` item reads `pass` with pasted evidence, finalize through `aw ipd finalize 20sah-nas68 --actor <agent/model> --message "<summary>" --apply` (never a hand `git mv`).
+Execute only after human approval (`status: approved` in `aw show 20sah-nas68`) and after dependencies `76xes-jum50` and `59zes-cix36` reach `executed`. All open questions are resolved. Scope fence: the paths in `scope_paths` (inspected with `aw show 20sah-nas68`) are a declaration; do not expand scope casually, and if the work genuinely requires a file outside the fence, make the edit and justify it in two-way scope reconciliation at finalize (`--scope-reason`), and acknowledge any declared path left unmodified (`--scope-ack`). Commit only this plan's changed files through `aw commit 20sah-nas68 -- <paths>`; never run `git add -A`, bare `git add`, or `git commit -a`, and never push without an explicit human request. Report test and validation results only by pasting actual command output; never claim checks passed without running them. Lifecycle transition: this plan must be finalized through `aw ipd finalize 20sah-nas68` (never a hand `git mv` to `executed/`) only after `aw ipd lint --phase pre-transition` conforms and every `V-*` item reads `pass` with pasted evidence; under runner-managed execution (`aw oc run` / `aw agy run`), the runner owns `aw ipd finalize` after the executor commits its changes and evidence, whereas in standalone direct execution outside a runner the executor runs `aw ipd finalize 20sah-nas68 --actor <agent/model> --message "<summary>" --apply`.
