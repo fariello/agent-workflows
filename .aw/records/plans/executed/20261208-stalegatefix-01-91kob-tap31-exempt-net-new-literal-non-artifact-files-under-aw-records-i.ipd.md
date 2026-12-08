@@ -1,6 +1,6 @@
 ---
 id: 91kob-tap31
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/91kob-tap31.jsonl; use `aw show 91kob-tap31`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Exempt net-new literal non-artifact files under .aw/records/ in stale_record_scope_paths
