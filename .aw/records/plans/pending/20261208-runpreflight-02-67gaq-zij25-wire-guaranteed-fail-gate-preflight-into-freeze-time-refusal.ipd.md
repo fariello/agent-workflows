@@ -1,6 +1,6 @@
 ---
 id: 67gaq-zij25
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/67gaq-zij25.jsonl; use `aw show 67gaq-zij25`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wire guaranteed-fail-gate preflight into freeze-time refusal and queue-loop circuit-breaker across runners

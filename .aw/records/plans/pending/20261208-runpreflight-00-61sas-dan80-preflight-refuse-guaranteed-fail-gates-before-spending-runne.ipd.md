@@ -1,6 +1,6 @@
 ---
 id: 61sas-dan80
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/61sas-dan80.jsonl; use `aw show 61sas-dan80`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Preflight-refuse guaranteed fail-gates before spending runner turns (Set runpreflight)
