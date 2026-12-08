@@ -1788,11 +1788,12 @@ def test_answers_file_v2_round_trip_and_artifact_context(tmp_path: Path) -> None
         in content
     )
     assert (
-        "Title: Meta Title One | Type: ipd | Path: .aw/records/plans/pending/"
+        "Title: Meta Title One | Type: plan | Path: .aw/records/plans/pending/"
         in content
     )
+    assert "Summary: Meta-backed plan." in content
     assert (
-        "Title: Test Plan ansv22 | Type: ipd | Path: .aw/records/plans/pending/"
+        "Title: Test Plan ansv22 | Type: plan | Path: .aw/records/plans/pending/"
         in content
     )
     assert "#### Subject and purpose" in content
@@ -1813,7 +1814,7 @@ def test_answers_file_v2_round_trip_and_artifact_context(tmp_path: Path) -> None
     assert "#### Uncertainty" in content
     assert "> Lock behavior over NFS has not been measured." in content
     assert (
-        "Enter an option number, type your own decision, or ask for clarification."
+        "Enter an option number, or type a free-text answer (a decision, a question, or a request for more context)."
         in content
     )
 
@@ -1832,3 +1833,447 @@ def test_answers_file_v2_round_trip_and_artifact_context(tmp_path: Path) -> None
         assert ans["answer"] == "SQLite table"
         assert ans["channel"] == "answers-file"
         assert ans["actor"] == "human"
+
+
+def test_resolve_group_artifact_context_summary_and_plain_type_matrix(
+    tmp_path: Path,
+) -> None:
+    """E-01/V-01: resolve_group_artifact_context resolves summaries by priority and plain-language types."""
+    # Backward compatibility: 5-argument ArtifactContext defaults summary to ""
+    legacy_ctx = question_inbox.ArtifactContext(
+        "set1", "abc123", "Legacy Title", "ipd", ".aw/records/plans/pending/a.ipd.md"
+    )
+    assert legacy_ctx.summary == ""
+
+    from agent_workflows.migrations import chain as _chain
+
+    repo = _create_test_repo(tmp_path)
+    _chain.write_metadata_schema(repo, 2)
+    plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+    specs_dir = repo / ".aw" / "records" / "specs"
+    backlog_dir = repo / ".aw" / "records" / "backlog" / "open"
+    meta_dir = repo / ".aw" / "records" / "meta"
+    for d in (plans_dir, specs_dir, backlog_dir, meta_dir):
+        d.mkdir(parents=True, exist_ok=True)
+
+    # Case 1: raw_map/queue short_description overrides meta and markdown
+    p_raw = plans_dir / "20261208-ctxset-01-ctx001-raw-override.ipd.md"
+    p_raw.write_text(
+        "# IPD: Raw Override\n\n## Goal\n\nMarkdown goal sentence.\n", encoding="utf-8"
+    )
+
+    # Case 2: artifact_meta.State.short_description overrides markdown
+    p_meta = plans_dir / "20261208-ctxset-02-ctx002-meta-desc.ipd.md"
+    p_meta.write_text(
+        "# IPD: Meta Plan\n\n## Goal\n\nFallback goal sentence.\n", encoding="utf-8"
+    )
+    (meta_dir / "ctx002.jsonl").write_text(
+        json.dumps(
+            {
+                "actor": {"tool": "test"},
+                "append": 1,
+                "at": "2026-12-08T12:00:00+00:00",
+                "fields": {
+                    "id": "ctx002",
+                    "order": 2,
+                    "plan_role": "child",
+                    "priority": "medium",
+                    "set": "ctxset",
+                    "short_description": "Summary from metadata log.",
+                    "status": "approved",
+                    "title": "Meta Plan Title",
+                    "type": "ipd",
+                    "work_kind": "feature",
+                },
+                "message": "created.",
+                "op": "create",
+                "path": f"plans/pending/{p_meta.name}",
+                "seq": 1,
+                "v": 1,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    # Case 3: Markdown fallback with front matter, HTML comments, > blockquote, and ## Goal two sentences
+    p_goal = plans_dir / "20261208-ctxset-03-ctx003-goal-fallback.ipd.md"
+    p_goal.write_text(
+        "---\n"
+        "id: ctx003\n"
+        "status: approved\n"
+        "---\n"
+        "<!-- aw-managed: metadata lives elsewhere -->\n"
+        "# IPD: Goal Fallback Plan\n\n"
+        "> Write and proofread this plan per technical-writing.md.\n\n"
+        "## Goal\n\n"
+        "<!--\nmulti-line comment to ignore\n-->\n"
+        "> Blockquote note inside Goal.\n\n"
+        "First sentence referencing answers.md and R2.1 cleanly. Second sentence must be omitted.\n",
+        encoding="utf-8",
+    )
+
+    # Case 4: Backlog item with ## Summary and no trailing period
+    p_bkl = backlog_dir / "20261208-ctxset-01-ctx004-backlog-item.backlog.md"
+    p_bkl.write_text(
+        "---\nid: ctx004\nstatus: open\n---\n"
+        "<!-- aw-managed: test -->\n"
+        "## Summary\n\n"
+        "Add naive-user context to every runner prompt\n",
+        encoding="utf-8",
+    )
+
+    # Case 5: Spec with - Short-Description: bullet and overlong >240 char sentence
+    p_spec = specs_dir / "20261208-ctxset-01-ctx005-spec-desc.spec.md"
+    long_word_summary = "Describe the structured specification contract " + (
+        "carefully " * 30
+    )
+    p_spec.write_text(
+        f"# Spec: Contract Spec\n\n- Short-Description: {long_word_summary}\n\n## Scope\n\nScope text.\n",
+        encoding="utf-8",
+    )
+
+    # Case 6: Spec with ## Scope fallback only
+    p_scope = specs_dir / "20261208-ctxset-02-ctx006-scope-only.spec.md"
+    p_scope.write_text(
+        "# Spec: Scope Only Spec\n\n## Scope\n\nCovers runner prompt formatting. Extra detail ignored.\n",
+        encoding="utf-8",
+    )
+
+    # Row columns: (case, member_raw, queue_entry, expected_type, expected_summary_sub, expected_max_len, why)
+    cases: tuple[
+        tuple[str, dict[str, Any], dict[str, Any], str, str, int, str], ...
+    ] = (
+        (
+            "queue-summary-priority",
+            {
+                "question_id": "01-ctx001-a1-q1",
+                "artifact_id6": "ctx001",
+                "artifact_path": str(p_raw),
+            },
+            {
+                "id6": "ctx001",
+                "setid": "ctxset",
+                "configured_file": str(p_raw),
+                "short_description": "Queue summary wins.",
+            },
+            "plan",
+            "Queue summary wins.",
+            240,
+            "queue short_description takes priority over markdown fallback",
+        ),
+        (
+            "meta-short-description-priority",
+            {
+                "question_id": "02-ctx002-a1-q1",
+                "artifact_id6": "ctx002",
+                "artifact_path": str(p_meta),
+            },
+            {"id6": "ctx002", "setid": "ctxset", "configured_file": str(p_meta)},
+            "plan",
+            "Summary from metadata log.",
+            240,
+            "artifact_meta short_description takes priority over markdown fallback",
+        ),
+        (
+            "markdown-goal-skips-fm-comments-quotes",
+            {
+                "question_id": "03-ctx003-a1-q1",
+                "artifact_id6": "ctx003",
+                "artifact_path": str(p_goal),
+            },
+            {"id6": "ctx003", "setid": "ctxset", "configured_file": str(p_goal)},
+            "plan",
+            "First sentence referencing answers.md and R2.1 cleanly.",
+            240,
+            "markdown fallback skips front matter, HTML comments, and blockquotes and keeps only first sentence",
+        ),
+        (
+            "backlog-summary-plain-type",
+            {
+                "question_id": "04-ctx004-a1-q1",
+                "artifact_id6": "ctx004",
+                "artifact_path": str(p_bkl),
+            },
+            {"id6": "ctx004", "setid": "ctxset", "configured_file": str(p_bkl)},
+            "backlog item",
+            "Add naive-user context to every runner prompt",
+            240,
+            "backlog artifact maps type to 'backlog item' and reads ## Summary",
+        ),
+        (
+            "short-desc-bullet-capped-240",
+            {
+                "question_id": "05-ctx005-a1-q1",
+                "artifact_id6": "ctx005",
+                "artifact_path": str(p_spec),
+            },
+            {"id6": "ctx005", "setid": "ctxset", "configured_file": str(p_spec)},
+            "spec",
+            "Describe the structured specification contract",
+            240,
+            "Short-Description bullet is sanitized onto one line and capped cleanly at 240 chars",
+        ),
+        (
+            "scope-fallback-spec",
+            {
+                "question_id": "06-ctx006-a1-q1",
+                "artifact_id6": "ctx006",
+                "artifact_path": str(p_scope),
+            },
+            {"id6": "ctx006", "setid": "ctxset", "configured_file": str(p_scope)},
+            "spec",
+            "Covers runner prompt formatting.",
+            240,
+            "## Scope fallback extracts first sentence when Summary and Goal are absent",
+        ),
+    )
+
+    failures: list[str] = []
+    for case, m_raw, q_entry, exp_type, exp_sub, max_len, why in cases:
+        grp = question_inbox.QuestionGroup(
+            group_id=f"g-{case}",
+            fingerprint=case,
+            text="Choose behavior",
+            options=["A", "B"],
+            allow_free_text=True,
+            members=[
+                question_inbox.QuestionGroupMember(
+                    question_id=m_raw["question_id"],
+                    artifact_id6=m_raw["artifact_id6"],
+                    action="execute",
+                    artifact_hash="h",
+                    raw=m_raw,
+                )
+            ],
+            set_id="ctxset",
+        )
+        ctxs = question_inbox.resolve_group_artifact_context(
+            grp, state={"repo": str(repo), "queue": [q_entry]}, repo=repo
+        )
+        if len(ctxs) != 1:
+            failures.append(f"[{case}] expected 1 context, got {len(ctxs)}; {why}")
+            continue
+        c = ctxs[0]
+        plain_type = question_inbox.format_artifact_type_label(c.artifact_type)
+        if plain_type != exp_type:
+            failures.append(
+                f"[{case}] plain_type={plain_type!r} != {exp_type!r}; {why}"
+            )
+        if exp_sub not in c.summary:
+            failures.append(
+                f"[{case}] summary={c.summary!r} missing {exp_sub!r}; {why}"
+            )
+        if len(c.summary) > max_len:
+            failures.append(f"[{case}] summary len {len(c.summary)} > {max_len}; {why}")
+        if (
+            "\n" in c.summary
+            or "Second sentence" in c.summary
+            or "Extra detail" in c.summary
+        ):
+            failures.append(
+                f"[{case}] summary leaked newline or second sentence: {c.summary!r}; {why}"
+            )
+
+    assert not failures, "\n".join(failures)
+
+    # Verify backward-compatible 1-arg and keyword-arg format_question_group_for_terminal
+    grp_goal = question_inbox.QuestionGroup(
+        group_id="g-goal-term",
+        fingerprint="fp-goal",
+        text="Should we enable caching?",
+        options=["Enable", "Disable"],
+        allow_free_text=True,
+        members=[
+            question_inbox.QuestionGroupMember(
+                question_id="03-ctx003-a1-q1",
+                artifact_id6="ctx003",
+                action="execute",
+                artifact_hash="h",
+                raw={
+                    "question_id": "03-ctx003-a1-q1",
+                    "artifact_id6": "ctx003",
+                    "artifact_path": str(p_goal),
+                },
+            )
+        ],
+        set_id="ctxset",
+    )
+    box_one_arg = question_inbox.format_question_group_for_terminal(grp_goal)
+    assert "Question 1 of 1" in box_one_arg
+    assert "Artifact: Goal Fallback Plan (plan)" in box_one_arg
+    box_kw = question_inbox.format_question_group_for_terminal(
+        grp_goal, state={"repo": str(repo), "queue": []}, repo=repo
+    )
+    assert "Artifact: Goal Fallback Plan (plan)" in box_kw
+    assert f"Path: .aw/records/plans/pending/{p_goal.name}" in box_kw
+    assert "Summary: First sentence referencing answers.md and R2.1 cleanly." in box_kw
+
+
+def test_answers_md_ingest_choice_out_of_range_and_free_text_round_trip(
+    tmp_path: Path,
+) -> None:
+    """E-03/V-03: answers.md ingests 1-based choice, stores out-of-range ints as free text, cleans controls, and feeds build_answer_notice verbatim."""
+    from agent_workflows import runner_shared
+
+    repo = tmp_path / "repo"
+    plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+    plans_dir.mkdir(parents=True, exist_ok=True)
+    run_id = "run-ingest-matrix"
+    run_dir = repo / ".aw" / "records" / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    # Row columns: (case, id6, raw_answer_line, expect_recorded, expect_choice, expect_answer, why)
+    cases: tuple[tuple[str, str, str, int, int | None, str | None, str], ...] = (
+        (
+            "valid-1-based-choice",
+            "ing001",
+            "2",
+            1,
+            1,
+            "SQLite table",
+            "1-based integer 2 resolves to choice=1 and Option 2 label",
+        ),
+        (
+            "out-of-range-high-stored-as-free-text",
+            "ing002",
+            "99",
+            1,
+            None,
+            "99",
+            "out-of-range integer in offline answers.md is stored as free text rather than dropped",
+        ),
+        (
+            "zero-out-of-range-stored-as-free-text",
+            "ing003",
+            "0",
+            1,
+            None,
+            "0",
+            "0 is not a valid 1-based choice and is preserved as free text in answers.md",
+        ),
+        (
+            "free-text-clarification-cleaned",
+            "ing004",
+            "What does option 2 change on NFS?\x07",
+            1,
+            None,
+            "What does option 2 change on NFS?",
+            "free text in answers.md strips disallowed control chars and reaches build_answer_notice verbatim",
+        ),
+        (
+            "control-char-only-skipped",
+            "ing005",
+            "\x07\x00",
+            0,
+            None,
+            None,
+            "answer that becomes empty after control-char cleaning is skipped safely",
+        ),
+    )
+
+    failures: list[str] = []
+    for pos, (case, id6, raw_ans, exp_rec, exp_choice, exp_ans, why) in enumerate(
+        cases, 1
+    ):
+        case_run = run_dir / case
+        case_run.mkdir(parents=True, exist_ok=True)
+        plan_file = plans_dir / f"20261208-ing-0{pos}-{id6}-plan.ipd.md"
+        plan_file.write_text(
+            f"# IPD: Ingest Plan {id6}\n\n## Goal\n\nVerify offline answers ingestion.\n",
+            encoding="utf-8",
+        )
+        qid = f"0{pos}-{id6}-a1-q1"
+        item = {
+            "id6": id6,
+            "setid": "ing",
+            "position": pos,
+            "action": "execute",
+            "status": runner_shared.AWAITING_HUMAN_STATUS,
+            "configured_file": str(plan_file),
+            "repo": str(repo),
+            "run_id": run_id,
+            "question_ids": [qid],
+        }
+        question_inbox.write_question(
+            case_run,
+            item,
+            {
+                "schema": "aw.question/v2",
+                "qid": "q1",
+                "artifact_id": id6,
+                "set_id": "ing",
+                "question_kind": "choice",
+                "subject_and_purpose": "Choose storage backend for state persistence.",
+                "evidence": ["state.json is rewritten per step."],
+                "options": [
+                    {"label": "JSON file", "description": "Simple diffable text."},
+                    {
+                        "label": "SQLite table",
+                        "description": "Atomic concurrent writes.",
+                    },
+                ],
+                "recommendation": {
+                    "option": 2,
+                    "reason": "Eliminates whole-file rewrite races.",
+                    "strength": "strong",
+                },
+                "uncertainty": "NFS locking overhead is unmeasured.",
+                "blocking": True,
+                "allow_free_text": True,
+            },
+            attempt=1,
+            repo=repo,
+        )
+        state = {"repo": str(repo), "run_id": run_id, "queue": [item]}
+        ans_path = question_inbox.write_answers_file(
+            case_run, state, resume_command=f"aw oc run resume {run_id} --repo {repo}"
+        )
+        md = ans_path.read_text(encoding="utf-8")
+        if (
+            "Enter an option number, or type a free-text answer (a decision, a question, or a request for more context)."
+            not in md
+        ):
+            failures.append(f"[{case}] missing free-text guidance in answers.md; {why}")
+        if any(line.startswith("[g-") for line in md.splitlines()):
+            failures.append(
+                f"[{case}] bare [g- fingerprint line found in answers.md; {why}"
+            )
+
+        ans_path.write_text(
+            md.replace("Answer: \n", f"Answer: {raw_ans}\n"), encoding="utf-8"
+        )
+        got_rec = question_inbox.ingest_answers_file(case_run, state)
+        if got_rec != exp_rec:
+            failures.append(f"[{case}] ingested {got_rec} != expected {exp_rec}; {why}")
+            continue
+        if exp_rec == 0:
+            if (case_run / "answers" / f"{qid}.json").exists():
+                failures.append(f"[{case}] answer file should not be written; {why}")
+            continue
+
+        stored = json.loads(
+            (case_run / "answers" / f"{qid}.json").read_text(encoding="utf-8")
+        )
+        if stored.get("choice") != exp_choice:
+            failures.append(
+                f"[{case}] choice={stored.get('choice')!r} != {exp_choice!r}; {why}"
+            )
+        if stored.get("answer") != exp_ans:
+            failures.append(
+                f"[{case}] answer={stored.get('answer')!r} != {exp_ans!r}; {why}"
+            )
+
+        requeued = runner_shared.consume_answers(case_run, state)
+        if requeued != [id6]:
+            failures.append(
+                f"[{case}] consume_answers did not requeue {id6}: {requeued!r}; {why}"
+            )
+            continue
+        notice = runner_shared.build_answer_notice(item.get("answers_pending"))
+        if exp_ans and exp_ans not in notice:
+            failures.append(
+                f"[{case}] build_answer_notice missing {exp_ans!r}: {notice!r}; {why}"
+            )
+
+    assert not failures, "\n".join(failures)

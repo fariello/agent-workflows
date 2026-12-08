@@ -23917,6 +23917,36 @@ def collect_preflight_questions(
     return result
 
 
+def _format_group_summary_label(
+    group: Any,
+    artifact_contexts: Sequence[Any],
+) -> str:
+    """Format a naive-user summary label for pre-box drain and preflight summary lines."""
+    from agent_workflows import question_inbox as _qi
+    from agent_workflows import question_render as _qr
+
+    members = getattr(group, "members", None) or []
+    primary_art = members[0].artifact_id6 if members else "unknown"
+    primary_qid = members[0].question_id if members else "none"
+    primary_ctx = artifact_contexts[0] if artifact_contexts else None
+    if primary_ctx is not None:
+        title = _qr._sanitize_single_line(getattr(primary_ctx, "title", ""))
+        plain_type = _qi.format_artifact_type_label(
+            getattr(primary_ctx, "artifact_type", "")
+        )
+        art_id = (
+            _qr._sanitize_single_line(getattr(primary_ctx, "artifact_id", ""))
+            or primary_art
+        )
+        if title and plain_type:
+            return f"{title} ({plain_type}, {art_id})"
+        if title:
+            return f"{title} ({art_id})"
+        if plain_type:
+            return f"{plain_type} ({art_id})"
+    return f"({primary_art} {primary_qid})"
+
+
 def prompt_for_free_text(
     question: Any,
     *,
@@ -23929,6 +23959,7 @@ def prompt_for_free_text(
     position: int = 1,
     total: int = 1,
     affects: Sequence[str] | None = None,
+    artifact_contexts: Sequence[Any] | None = None,
     run_id: str | None = None,
     announce_timeout: bool = True,
 ) -> str | None:
@@ -23961,8 +23992,17 @@ def prompt_for_free_text(
         from agent_workflows import question_render as _qr
 
         q_v2 = _qi.group_to_question_v2(question)
+        eff_contexts = (
+            artifact_contexts
+            if artifact_contexts is not None
+            else _qi.resolve_group_artifact_context(question)
+        )
         eff_affects = affects
-        if eff_affects is None and len(getattr(question, "members", [])) > 1:
+        if (
+            not eff_contexts
+            and eff_affects is None
+            and len(getattr(question, "members", [])) > 1
+        ):
             eff_affects = _qi.format_group_affects(question)
         box = _qr.render_question_box(
             q_v2,
@@ -23970,6 +24010,7 @@ def prompt_for_free_text(
             total=total,
             stream=stream_err,
             affects=eff_affects,
+            artifact_contexts=eff_contexts or None,
         )
         has_opts = (
             bool(q_v2.get("options")) and q_v2.get("question_kind") != "free_text"
@@ -31804,6 +31845,13 @@ def drain_parked_questions(
         stream_err = sys.stderr if stderr is None else stderr
         from agent_workflows import question_render
 
+        group_contexts: dict[str, list[Any]] = {
+            g.group_id: question_inbox.resolve_group_artifact_context(
+                g, state=state, repo=repo_p
+            )
+            for g in groups
+        }
+
         try:
             print(
                 f"\nParked questions at drain: {distinct_count} distinct question(s) across {len(all_artifacts)} artifact(s):",
@@ -31811,10 +31859,11 @@ def drain_parked_questions(
                 flush=True,
             )
             for idx, g in enumerate(groups, 1):
-                primary_art = g.members[0].artifact_id6 if g.members else "unknown"
-                primary_qid = g.members[0].question_id if g.members else "none"
+                ctxs = group_contexts.get(g.group_id, [])
+                summary_label = _format_group_summary_label(g, ctxs)
+                extra_suffix = f" (+{len(ctxs) - 1} more)" if len(ctxs) > 1 else ""
                 print(
-                    f"  • Question {idx} of {distinct_count} ({primary_art} {primary_qid}): unblocks {g.unblock_count} item(s) (artifacts: {', '.join(g.raisers)})",
+                    f"  • Question {idx} of {distinct_count}: {summary_label}{extra_suffix} (unblocks {g.unblock_count} item(s))",
                     file=stream_err,
                     flush=True,
                 )
@@ -31829,7 +31878,6 @@ def drain_parked_questions(
         )
         interrupted = False
         recorded_anything = False
-        answered_out_of_band = False
         stop_requested = False
 
         # At drain no other item can progress, so interactive mode waits for an answer
@@ -31850,9 +31898,10 @@ def drain_parked_questions(
                 break
 
             q_v2 = question_inbox.group_to_question_v2(g, state=state, repo=repo_p)
+            ctxs = group_contexts.get(g.group_id, [])
             affects = (
                 question_inbox.format_group_affects(g, state=state, repo=repo_p)
-                if len(g.members) > 1
+                if not ctxs and len(g.members) > 1
                 else None
             )
             box = question_render.render_question_box(
@@ -31861,6 +31910,7 @@ def drain_parked_questions(
                 total=distinct_count,
                 stream=stream_err,
                 affects=affects,
+                artifact_contexts=ctxs or None,
             )
             has_opts = (
                 bool(q_v2.get("options")) and q_v2.get("question_kind") != "free_text"
@@ -31873,56 +31923,180 @@ def drain_parked_questions(
             prompt_str = f"\n{box}\n{hint}\nAnswer: "
 
             group_qids = [m.question_id for m in g.members if m.question_id]
+            group_answered_out_of_band = False
 
             def _drain_poll() -> bool:
-                nonlocal answered_out_of_band, stop_requested
+                nonlocal group_answered_out_of_band, stop_requested
                 if _runner_stop.poll_stop(p_run_dir) is not None:
                     stop_requested = True
                     return True
                 with contextlib.suppress(Exception):
                     if question_inbox.ingest_answers_file(p_run_dir, state) > 0:
-                        answered_out_of_band = True
+                        group_answered_out_of_band = True
                         return True
                 answers_dir = p_run_dir / "answers"
                 if answers_dir.is_dir():
                     for qid in group_qids:
                         if (answers_dir / f"{qid}.json").is_file():
-                            answered_out_of_band = True
+                            group_answered_out_of_band = True
                             return True
                 return False
 
+            from agent_workflows import question_schema
+
             wait_started = time.monotonic()
-            try:
-                ans_text = prompt_for_free_text(
-                    prompt_str,
-                    timeout=q_timeout,
-                    stdin=stdin,
-                    stderr=stderr,
-                    poll_callback=_drain_poll,
-                    run_id=run_id,
-                    announce_timeout=False,
-                )
-            except (KeyboardInterrupt, SystemExit):
-                interrupted = True
+            deadline = (wait_started + q_timeout) if q_timeout is not None else None
+            max_invalid_attempts = 5
+            invalid_attempts = 0
+            exhausted_invalid = False
+            ans_text: str | None = None
+
+            while True:
+                if invalid_attempts == 0:
+                    cur_prompt = prompt_str
+                    cur_timeout = q_timeout
+                else:
+                    cur_prompt = "Answer: "
+                    if deadline is not None:
+                        cur_timeout = deadline - time.monotonic()
+                        if cur_timeout <= 0.0:
+                            ans_text = None
+                            break
+                    else:
+                        cur_timeout = None
+
+                try:
+                    ans_text = prompt_for_free_text(
+                        cur_prompt,
+                        timeout=cur_timeout,
+                        stdin=stdin,
+                        stderr=stderr,
+                        poll_callback=_drain_poll,
+                        run_id=run_id,
+                        announce_timeout=False,
+                    )
+                except (KeyboardInterrupt, SystemExit):
+                    interrupted = True
+                    ans_text = None
+                    break
+
+                if stop_requested or group_answered_out_of_band:
+                    break
+
+                if ans_text is None or not ans_text.strip():
+                    break
+
+                raw_ans = ans_text.strip()
+                selected_choice: int | None = None
+                selected_answer: str | None = None
+
+                if g.options and re.fullmatch(r"[+-]?[0-9]+", raw_ans):
+                    val_int = int(raw_ans)
+                    if 1 <= val_int <= len(g.options):
+                        selected_choice = val_int - 1
+                        selected_answer = g.options[selected_choice]
+                    else:
+                        invalid_attempts += 1
+                        with contextlib.suppress(Exception):
+                            if g.allow_free_text:
+                                print(
+                                    f"  Invalid option number {val_int}. Enter a number in 1..{len(g.options)}, "
+                                    "or type a non-numeric free-text answer (a decision, a question, or a request for more context).",
+                                    file=stream_err,
+                                    flush=True,
+                                )
+                            else:
+                                print(
+                                    f"  Invalid option number {val_int}. Enter a number in 1..{len(g.options)} (or press Enter to skip).",
+                                    file=stream_err,
+                                    flush=True,
+                                )
+                        if invalid_attempts >= max_invalid_attempts:
+                            exhausted_invalid = True
+                            ans_text = None
+                            break
+                        continue
+
+                if selected_choice is None:
+                    if not g.allow_free_text:
+                        invalid_attempts += 1
+                        with contextlib.suppress(Exception):
+                            if g.options:
+                                print(
+                                    f"  Free-text answers are not allowed for this question. Enter a number in 1..{len(g.options)} (or press Enter to skip).",
+                                    file=stream_err,
+                                    flush=True,
+                                )
+                            else:
+                                print(
+                                    "  Free-text answers are not allowed for this question.",
+                                    file=stream_err,
+                                    flush=True,
+                                )
+                        if invalid_attempts >= max_invalid_attempts:
+                            exhausted_invalid = True
+                            ans_text = None
+                            break
+                        continue
+
+                    cleaned_free = question_schema.strip_disallowed_control_chars(
+                        raw_ans
+                    )[: question_inbox.MAX_ANSWER_LENGTH].strip()
+                    if not cleaned_free:
+                        invalid_attempts += 1
+                        with contextlib.suppress(Exception):
+                            if g.options:
+                                print(
+                                    f"  Answer was empty after removing control characters. Enter a number in 1..{len(g.options)}, "
+                                    "or type a free-text answer (a decision, a question, or a request for more context).",
+                                    file=stream_err,
+                                    flush=True,
+                                )
+                            else:
+                                print(
+                                    "  Answer was empty after removing control characters. Type a free-text answer (or press Enter to skip).",
+                                    file=stream_err,
+                                    flush=True,
+                                )
+                        if invalid_attempts >= max_invalid_attempts:
+                            exhausted_invalid = True
+                            ans_text = None
+                            break
+                        continue
+                    selected_answer = cleaned_free
+
+                if selected_answer is not None or selected_choice is not None:
+                    res = question_inbox.write_group_answer(
+                        p_run_dir,
+                        state,
+                        g.group_id,
+                        answer=selected_answer,
+                        choice=selected_choice,
+                        channel="terminal",
+                        sender=getpass.getuser(),
+                        actor="human",
+                    )
+                    if res.recorded:
+                        recorded_anything = True
                 break
 
-            if stop_requested:
+            if interrupted or stop_requested:
                 break
 
-            if answered_out_of_band:
+            if group_answered_out_of_band:
                 recorded_anything = True
-                primary_art = g.members[0].artifact_id6 if g.members else "unknown"
-                primary_qid = g.members[0].question_id if g.members else "none"
+                summary_label = _format_group_summary_label(g, ctxs)
                 with contextlib.suppress(Exception):
                     print(
-                        f"\n  ✓ Answer received out-of-band for Question {idx} of {distinct_count} ({primary_art} {primary_qid}); resuming.",
+                        f"\n  ✓ Answer received out-of-band for Question {idx} of {distinct_count}: {summary_label}; resuming.",
                         file=stream_err,
                         flush=True,
                     )
                 continue
 
             if (
-                ans_text is None
+                not exhausted_invalid
+                and ans_text is None
                 and q_timeout is not None
                 and (time.monotonic() - wait_started >= max(0.0, q_timeout - 0.05))
             ):
@@ -31946,44 +32120,6 @@ def drain_parked_questions(
                         "timeout_seconds": int(round(q_timeout)),
                     },
                 )
-
-            if ans_text is not None and ans_text.strip():
-                raw_ans = ans_text.strip()
-                selected_choice: int | None = None
-                selected_answer: str | None = None
-
-                if g.options:
-                    try:
-                        val_int = int(raw_ans)
-                        if 1 <= val_int <= len(g.options):
-                            selected_choice = val_int - 1
-                            selected_answer = g.options[selected_choice]
-                        elif val_int == 0 and len(g.options) > 0 and raw_ans == "0":
-                            selected_choice = 0
-                            selected_answer = g.options[0]
-                    except ValueError:
-                        pass
-
-                if selected_choice is not None:
-                    pass
-                elif g.allow_free_text:
-                    selected_answer = raw_ans
-                else:
-                    selected_answer = None
-
-                if selected_answer is not None or selected_choice is not None:
-                    res = question_inbox.write_group_answer(
-                        p_run_dir,
-                        state,
-                        g.group_id,
-                        answer=selected_answer,
-                        choice=selected_choice,
-                        channel="terminal",
-                        sender=getpass.getuser(),
-                        actor="human",
-                    )
-                    if res.recorded:
-                        recorded_anything = True
 
         if recorded_anything:
             consume_answers(p_run_dir, state)
@@ -45897,6 +46033,12 @@ def _initialize_run_core_once(
             preflight_state = {"repo": str(repo), "queue": queue}
             groups = question_inbox.group_questions(q_records, state=preflight_state)
             total_groups = len(groups)
+            preflight_contexts: dict[str, list[Any]] = {
+                g.group_id: question_inbox.resolve_group_artifact_context(
+                    g, state=preflight_state, repo=repo
+                )
+                for g in groups
+            }
 
             print(
                 f"\nPre-flight open questions: {total_groups} distinct question(s) across {len(artifacts_affected)} artifact(s):",
@@ -45904,10 +46046,11 @@ def _initialize_run_core_once(
                 flush=True,
             )
             for idx, g in enumerate(groups, 1):
-                primary_art = g.members[0].artifact_id6 if g.members else "unknown"
-                primary_qid = g.members[0].question_id if g.members else "none"
+                ctxs = preflight_contexts.get(g.group_id, [])
+                summary_label = _format_group_summary_label(g, ctxs)
+                extra_suffix = f" (+{len(ctxs) - 1} more)" if len(ctxs) > 1 else ""
                 print(
-                    f"  • Question {idx} of {total_groups} ({primary_art} {primary_qid}): unblocks {g.unblock_count} item(s) (artifacts: {', '.join(g.raisers)})",
+                    f"  • Question {idx} of {total_groups}: {summary_label}{extra_suffix} (unblocks {g.unblock_count} item(s))",
                     file=sys.stderr,
                     flush=True,
                 )
@@ -45926,11 +46069,12 @@ def _initialize_run_core_once(
                             unanswered_preflight.append((owning_item, q_obj))
                     continue
 
+                ctxs = preflight_contexts.get(g.group_id, [])
                 affects = (
                     question_inbox.format_group_affects(
                         g, state=preflight_state, repo=repo
                     )
-                    if len(g.members) > 1
+                    if not ctxs and len(g.members) > 1
                     else None
                 )
                 try:
@@ -45940,6 +46084,7 @@ def _initialize_run_core_once(
                         position=idx,
                         total=total_groups,
                         affects=affects,
+                        artifact_contexts=ctxs or None,
                     )
                 except (KeyboardInterrupt, SystemExit):
                     interrupted = True

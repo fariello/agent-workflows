@@ -20,6 +20,22 @@ DEFAULT_BOX_WIDTH = 110
 
 _UNICODE_BOX_CHARS = "╭─╮│├┤╰╯"
 
+_PLAIN_ARTIFACT_TYPE_LABELS: dict[str, str] = {
+    "ipd": "plan",
+    "spec": "spec",
+    "backlog": "backlog item",
+    "research": "research",
+    "release": "release",
+}
+
+
+def format_artifact_type_label(artifact_type: Any) -> str:
+    """Map internal artifact type names to plain-language labels (14maq-vav20 R2.3)."""
+    cleaned = _sanitize_single_line(artifact_type)
+    if not cleaned:
+        return ""
+    return _PLAIN_ARTIFACT_TYPE_LABELS.get(cleaned.lower(), cleaned)
+
 
 def _sanitize_body_text(value: Any) -> str:
     """Strip ANSI escapes and disallowed control chars, and expand tabs to spaces."""
@@ -281,6 +297,36 @@ def format_recommendation_parts(question: Mapping[str, Any]) -> tuple[str, str]:
     return "none", (absence or "No recommendation was recorded.")
 
 
+def _normalize_artifact_context(
+    item: Any,
+) -> tuple[str, str, str, str, str, str]:
+    """Extract sanitized ``(set_id, artifact_id, title, plain_type, rel_path, summary)``."""
+    if isinstance(item, Mapping):
+        raw_set = item.get("set_id")
+        raw_id = item.get("artifact_id") or item.get("artifact_id6")
+        raw_title = item.get("title")
+        raw_type = item.get("artifact_type") or item.get("type")
+        raw_path = item.get("rel_path") or item.get("artifact_path")
+        raw_summary = item.get("summary") or item.get("short_description")
+    else:
+        raw_set = getattr(item, "set_id", "")
+        raw_id = getattr(item, "artifact_id", "") or getattr(item, "artifact_id6", "")
+        raw_title = getattr(item, "title", "")
+        raw_type = getattr(item, "artifact_type", "") or getattr(item, "type", "")
+        raw_path = getattr(item, "rel_path", "") or getattr(item, "artifact_path", "")
+        raw_summary = getattr(item, "summary", "") or getattr(
+            item, "short_description", ""
+        )
+    return (
+        _sanitize_single_line(raw_set),
+        _sanitize_single_line(raw_id),
+        _sanitize_single_line(raw_title),
+        format_artifact_type_label(raw_type),
+        _sanitize_single_line(raw_path),
+        _sanitize_single_line(raw_summary),
+    )
+
+
 def render_question_box(
     question: Mapping[str, Any],
     *,
@@ -289,6 +335,7 @@ def render_question_box(
     stream: Optional[TextIO] = None,
     width: Optional[int] = None,
     affects: Optional[Sequence[str]] = None,
+    artifact_contexts: Optional[Sequence[Any]] = None,
 ) -> str:
     """Render one ``aw.question/v2`` dict in the standard bordered box (spec ``95cah-bic45`` R-05)."""
     target_stream = sys.stdout if stream is None else stream
@@ -342,7 +389,91 @@ def render_question_box(
         for line in _wrap_visible_block(meta_label, inner_width):
             rows.append(_box_row(line))
 
-    if affects:
+    norm_contexts: list[tuple[str, str, str, str, str, str]] = []
+    if artifact_contexts:
+        seen_ctx: set[tuple[str, str, str, str, str, str]] = set()
+        for ctx_item in artifact_contexts:
+            norm = _normalize_artifact_context(ctx_item)
+            if any(norm) and norm not in seen_ctx:
+                seen_ctx.add(norm)
+                norm_contexts.append(norm)
+
+    if len(norm_contexts) == 1:
+        _c_set, c_id, c_title, c_type, c_path, c_summary = norm_contexts[0]
+        if c_title and c_type:
+            art_desc = f"{c_title} ({c_type})"
+        elif c_title:
+            art_desc = c_title
+        elif c_type and c_id:
+            art_desc = f"{c_id} ({c_type})"
+        elif c_type:
+            art_desc = c_type
+        else:
+            art_desc = ""
+        if art_desc:
+            art_label = "Artifact:"
+            styled_art = styler.colorize(art_label, "bold")
+            for line in _wrap_visible_block(
+                art_desc,
+                inner_width,
+                first_prefix=f"{art_label} ",
+                styled_first_prefix=f"{styled_art} ",
+                subsequent_indent="  ",
+            ):
+                rows.append(_box_row(line))
+        if c_path:
+            for line in _wrap_visible_block(
+                c_path,
+                inner_width,
+                first_prefix="  Path: ",
+                subsequent_indent="    ",
+            ):
+                rows.append(_box_row(line))
+        if c_summary:
+            for line in _wrap_visible_block(
+                c_summary,
+                inner_width,
+                first_prefix="  Summary: ",
+                subsequent_indent="    ",
+            ):
+                rows.append(_box_row(line))
+    elif len(norm_contexts) > 1:
+        rows.append(_box_row(f"Affects {len(norm_contexts)} items:"))
+        for c_set, c_id, c_title, c_type, c_path, c_summary in norm_contexts:
+            set_disp = c_set or "none"
+            id_disp = c_id or "unknown"
+            if c_title and c_type:
+                bullet_head = f"{c_title} ({c_type}, {set_disp}/{id_disp})"
+            elif c_title:
+                bullet_head = f"{c_title} ({set_disp}/{id_disp})"
+            elif c_type:
+                bullet_head = f"{set_disp}/{id_disp} ({c_type})"
+            else:
+                bullet_head = f"{set_disp}/{id_disp}"
+            for line in _wrap_visible_block(
+                bullet_head,
+                inner_width,
+                first_prefix="  - ",
+                subsequent_indent="    ",
+            ):
+                rows.append(_box_row(line))
+            if c_path:
+                for line in _wrap_visible_block(
+                    c_path,
+                    inner_width,
+                    first_prefix="    Path: ",
+                    subsequent_indent="      ",
+                ):
+                    rows.append(_box_row(line))
+            if c_summary:
+                for line in _wrap_visible_block(
+                    c_summary,
+                    inner_width,
+                    first_prefix="    Summary: ",
+                    subsequent_indent="      ",
+                ):
+                    rows.append(_box_row(line))
+    elif affects:
         clean_affects = [_sanitize_single_line(entry) for entry in affects]
         clean_affects = [entry for entry in clean_affects if entry]
         if len(clean_affects) > 1:
@@ -450,12 +581,16 @@ def render_answer_hint(
     """Return the guidance line shown above ``Answer: `` for interactive runner prompts."""
     if has_options and allow_free_text:
         base = (
-            "Enter an option number, type your own decision, or ask for clarification."
+            "Enter an option number, or type a free-text answer "
+            "(a decision, a question, or a request for more context)."
         )
     elif has_options and not allow_free_text:
         base = "Enter an option number."
     else:
-        base = "Type your decision or ask for clarification."
+        base = (
+            "Type a free-text answer "
+            "(a decision, a question, or a request for more context)."
+        )
 
     if timeout is not None and timeout > 0:
         return f"{base} This prompt times out after {int(round(timeout))}s."

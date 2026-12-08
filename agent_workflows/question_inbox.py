@@ -244,7 +244,10 @@ class ArtifactContext(NamedTuple):
     title: str
     artifact_type: str
     rel_path: str
+    summary: str = ""
 
+
+MAX_ARTIFACT_SUMMARY_LENGTH = 240
 
 _HEADING_TYPE_PREFIX_RE = re.compile(
     r"^(?:IPD|Spec|Specification|Backlog|Research|Release):\s*", re.IGNORECASE
@@ -252,6 +255,165 @@ _HEADING_TYPE_PREFIX_RE = re.compile(
 _FILENAME_PARTS_RE = re.compile(
     r"^[0-9]{8}-(?P<set_id>[A-Za-z0-9_-]+)-[0-9]{2,}-(?P<aid>[A-Za-z0-9-]+?)(?:-(?P<slug>.+))?$"
 )
+_SHORT_DESC_BULLET_RE = re.compile(r"^-\s*Short-Description:\s*(.+)$", re.IGNORECASE)
+_SUMMARY_SECTION_RE = re.compile(r"^##\s+(Summary|Goal|Scope)\s*$", re.IGNORECASE)
+_INLINE_HTML_COMMENT_RE = re.compile(r"<!--.*?-->")
+_SENTENCE_END_RE = re.compile(r"[.!?][\"'\)\]]*(?=\s|$)")
+
+
+def format_artifact_type_label(artifact_type: Any) -> str:
+    """Map internal artifact type names to plain-language labels (14maq-vav20 R2.3)."""
+    from agent_workflows import question_render
+
+    return question_render.format_artifact_type_label(artifact_type)
+
+
+def _cap_artifact_summary(
+    text: Any, *, max_len: int = MAX_ARTIFACT_SUMMARY_LENGTH
+) -> str:
+    """Collapse an artifact summary onto one safe line capped cleanly at ``max_len`` chars."""
+    clean = _clean_single_line_for_answers_file(text)
+    if len(clean) <= max_len:
+        return clean
+    cut = clean[: max_len - 3].rstrip()
+    if " " in cut:
+        word_cut = cut.rsplit(" ", 1)[0].rstrip(" ,;:-")
+        if len(word_cut) >= max_len // 2:
+            cut = word_cut
+    return f"{cut}..."
+
+
+def _extract_first_sentence(
+    text: str, *, max_len: int = MAX_ARTIFACT_SUMMARY_LENGTH
+) -> str:
+    """Return the first plain-language sentence from ``text``, capped at ``max_len`` chars."""
+    clean = _clean_single_line_for_answers_file(text)
+    if not clean:
+        return ""
+    sentence = clean
+    for match in _SENTENCE_END_RE.finditer(clean):
+        prefix = clean[: match.end()].strip()
+        low = prefix.lower()
+        if low.endswith((" e.g.", " i.e.", " vs.")) or low in ("e.g.", "i.e.", "vs."):
+            continue
+        sentence = prefix
+        break
+    return _cap_artifact_summary(sentence, max_len=max_len)
+
+
+def _extract_artifact_summary(disk_path: Path) -> str:
+    """Extract a one-sentence plain-language summary from an artifact Markdown file.
+
+    Prefers ``- Short-Description:``, then the first plain-language sentence under
+    ``## Summary``, ``## Goal``, or ``## Scope`` (skipping YAML front matter, HTML
+    comments such as ``<!-- aw-managed: ... -->``, fenced code blocks, and ``> ``
+    blockquote notes). Returns ``""`` on unreadable files or when no summary is found.
+    """
+    short_desc = ""
+    section_paragraphs: dict[str, list[str]] = {}
+    section_closed: set[str] = set()
+    active_section: str | None = None
+    in_frontmatter = False
+    in_html_comment = False
+    in_code_fence = False
+
+    try:
+        with disk_path.open("r", encoding="utf-8", errors="replace") as handle:
+            for idx, raw_line in enumerate(handle):
+                if idx > 250:
+                    break
+                stripped = raw_line.strip()
+
+                if idx == 0 and stripped == "---":
+                    in_frontmatter = True
+                    continue
+                if in_frontmatter:
+                    if stripped == "---":
+                        in_frontmatter = False
+                    continue
+
+                if in_html_comment:
+                    if "-->" in stripped:
+                        after = stripped.split("-->", 1)[1].strip()
+                        in_html_comment = False
+                        if not after:
+                            continue
+                        stripped = after
+                    else:
+                        continue
+
+                if "<!--" in stripped:
+                    stripped = _INLINE_HTML_COMMENT_RE.sub("", stripped).strip()
+                    if "<!--" in stripped:
+                        before = stripped.split("<!--", 1)[0].strip()
+                        in_html_comment = True
+                        if not before:
+                            continue
+                        stripped = before
+                    if not stripped:
+                        continue
+
+                if stripped.startswith("```"):
+                    if active_section and section_paragraphs.get(active_section):
+                        section_closed.add(active_section)
+                    in_code_fence = not in_code_fence
+                    continue
+                if in_code_fence:
+                    continue
+
+                if stripped.startswith(">"):
+                    if active_section and section_paragraphs.get(active_section):
+                        section_closed.add(active_section)
+                    continue
+
+                if not short_desc:
+                    m_short = _SHORT_DESC_BULLET_RE.match(stripped)
+                    if m_short:
+                        cand = _cap_artifact_summary(m_short.group(1))
+                        if cand:
+                            short_desc = cand
+                        continue
+
+                if stripped.startswith("#"):
+                    m_sec = _SUMMARY_SECTION_RE.match(stripped)
+                    active_section = m_sec.group(1).lower() if m_sec else None
+                    continue
+
+                if active_section is None or active_section in section_closed:
+                    continue
+
+                if not stripped:
+                    if section_paragraphs.get(active_section):
+                        section_closed.add(active_section)
+                    continue
+
+                if stripped.startswith(("|", "---", "***")):
+                    if section_paragraphs.get(active_section):
+                        section_closed.add(active_section)
+                    continue
+
+                line_text = stripped
+                if line_text.startswith(("- ", "* ")):
+                    if section_paragraphs.get(active_section):
+                        section_closed.add(active_section)
+                        continue
+                    line_text = line_text[2:].strip()
+                    if not line_text:
+                        continue
+
+                section_paragraphs.setdefault(active_section, []).append(line_text)
+    except OSError:
+        return ""
+
+    if short_desc:
+        return short_desc
+    for key in ("summary", "goal", "scope"):
+        lines = section_paragraphs.get(key)
+        if lines:
+            extracted = _extract_first_sentence(" ".join(lines))
+            if extracted:
+                return extracted
+    return ""
 
 
 def _infer_artifact_type_from_path(rel_path: str) -> str:
@@ -346,11 +508,12 @@ def resolve_group_artifact_context(
     state: Mapping[str, Any] | None = None,
     repo: Path | str | None = None,
 ) -> list[ArtifactContext]:
-    """Resolve ``(set_id, artifact_id, title, artifact_type, rel_path)`` for each group member.
+    """Resolve ``(set_id, artifact_id, title, artifact_type, rel_path, summary)`` for each group member.
 
     Consults the member's raw record, ``state["queue"]``, and ``.aw/records/meta/<id>.jsonl``
-    via ``agent_workflows.artifact_meta`` when present, falling back to Markdown ``# `` headings
-    and filename conventions. Never raises on missing or malformed files.
+    via ``agent_workflows.artifact_meta`` when present, falling back to Markdown ``# `` headings,
+    ``- Short-Description:`` / section summaries, and filename conventions. Never raises on
+    missing or malformed files.
     """
     repo_path: Path | None = None
     if repo is not None:
@@ -425,6 +588,16 @@ def resolve_group_artifact_context(
             )
             or ""
         ).strip()
+        summary = str(
+            raw_map.get("short_description")
+            or raw_map.get("summary")
+            or (
+                (q_entry.get("short_description") or q_entry.get("summary"))
+                if q_entry is not None
+                else ""
+            )
+            or ""
+        ).strip()
 
         if repo_path is not None and artifact_id:
             try:
@@ -441,6 +614,8 @@ def resolve_group_artifact_context(
                         title = str(st.title).strip()
                     if not artifact_type and st.type:
                         artifact_type = str(st.type).strip()
+                    if not summary and st.short_description:
+                        summary = str(st.short_description).strip()
                     if not rel_path and st.path:
                         rel_path = _to_repo_relative(
                             str((records_root / st.path).resolve()), repo_path
@@ -461,6 +636,12 @@ def resolve_group_artifact_context(
         if not title and disk_path is not None and disk_path.is_file():
             title = _extract_heading_title(disk_path)
 
+        if not summary and disk_path is not None and disk_path.is_file():
+            summary = _extract_artifact_summary(disk_path)
+
+        if summary:
+            summary = _cap_artifact_summary(summary)
+
         if not artifact_type and rel_path:
             artifact_type = _infer_artifact_type_from_path(rel_path)
 
@@ -478,6 +659,7 @@ def resolve_group_artifact_context(
                 title=title,
                 artifact_type=artifact_type,
                 rel_path=rel_path,
+                summary=summary,
             )
         )
 
@@ -647,19 +829,28 @@ def group_to_question_v2(
     return v2_fallback
 
 
-def format_question_group_for_terminal(group: Any) -> str:
+def format_question_group_for_terminal(
+    group: Any,
+    *,
+    state: Mapping[str, Any] | None = None,
+    repo: Path | str | None = None,
+) -> str:
     """Render a QuestionGroup in the shared bordered question box (spec 95cah-bic45 R-05)."""
     from agent_workflows import question_render
 
-    q_v2 = group_to_question_v2(group)
+    q_v2 = group_to_question_v2(group, state=state, repo=repo)
+    artifact_contexts = resolve_group_artifact_context(group, state=state, repo=repo)
     affects = (
-        format_group_affects(group) if len(getattr(group, "members", [])) > 1 else None
+        format_group_affects(group, state=state, repo=repo)
+        if not artifact_contexts and len(getattr(group, "members", [])) > 1
+        else None
     )
     return question_render.render_question_box(
         q_v2,
         position=1,
         total=1,
         affects=affects,
+        artifact_contexts=artifact_contexts or None,
     )
 
 
@@ -2282,7 +2473,9 @@ def write_answers_file(
         "",
         "## How to answer",
         "",
-        "Edit this file and fill in the `Answer:` line for any question below (option number, free-text decision, or clarification request), or run:",
+        "Edit this file and fill in the `Answer:` line for any question below. "
+        "Enter an option number, or type a free-text answer (a decision, a question, "
+        "or a request for more context). You can also run:",
         f"  aw runs answer {run_id}",
         "",
         "To resume the run after editing answers:",
@@ -2322,12 +2515,17 @@ def write_answers_file(
                 c_id = _clean_single_line_for_answers_file(ctx.artifact_id) or "unknown"
                 c_title = _clean_single_line_for_answers_file(ctx.title) or "unknown"
                 c_type = (
-                    _clean_single_line_for_answers_file(ctx.artifact_type) or "unknown"
+                    _clean_single_line_for_answers_file(
+                        format_artifact_type_label(ctx.artifact_type)
+                    )
+                    or "unknown"
                 )
                 c_path = _clean_single_line_for_answers_file(ctx.rel_path) or "unknown"
-                lines.append(
-                    f"  - Set: {c_set} | ID: {c_id} | Title: {c_title} | Type: {c_type} | Path: {c_path}"
-                )
+                c_summary = _clean_single_line_for_answers_file(ctx.summary)
+                bullet = f"  - Set: {c_set} | ID: {c_id} | Title: {c_title} | Type: {c_type} | Path: {c_path}"
+                if c_summary:
+                    bullet += f" | Summary: {c_summary}"
+                lines.append(bullet)
         lines.append(f"- Unblocks: {g.unblock_count} item(s)")
         lines.append("")
 
@@ -2498,6 +2696,8 @@ def ingest_answers_file(
     except Exception:
         return 0
 
+    groups_by_id = {g.group_id: g for g in group_open_questions(run_dir, state)}
+
     recorded_count = 0
     pattern = re.compile(r"<!--\s*aw:group\s+([A-Za-z0-9._-]+)\s*-->", re.MULTILINE)
     matches = list(pattern.finditer(content))
@@ -2521,11 +2721,33 @@ def ingest_answers_file(
                 break
 
         if answer_text:
+            group = groups_by_id.get(group_id)
+            selected_choice: int | None = None
+            selected_answer: str | None = None
+            if (
+                group is not None
+                and group.options
+                and re.fullmatch(r"[+-]?[0-9]+", answer_text)
+            ):
+                val_int = int(answer_text)
+                if 1 <= val_int <= len(group.options):
+                    selected_choice = val_int - 1
+                    selected_answer = group.options[selected_choice]
+
+            if selected_choice is None:
+                cleaned = question_schema.strip_disallowed_control_chars(answer_text)[
+                    :MAX_ANSWER_LENGTH
+                ].strip()
+                if not cleaned:
+                    continue
+                selected_answer = cleaned
+
             res = write_group_answer(
                 run_dir,
                 state,
                 group_id,
-                answer=answer_text,
+                answer=selected_answer,
+                choice=selected_choice,
                 channel="answers-file",
                 actor="human",
                 sender=getpass.getuser(),

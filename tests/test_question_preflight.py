@@ -917,7 +917,10 @@ def test_preflight_prompt_shows_the_whole_question(tmp_path: Path):
     assert "Asked by:" not in shown
     assert "Options: (a) move it to tmp/" in shown
     assert "Recommendation: (a)." in shown
-    assert "Type your decision or ask for clarification." in shown
+    assert (
+        "Type a free-text answer (a decision, a question, or a request for more context)."
+        in shown
+    )
     assert "\nAnswer: " in shown
     assert (
         shown.count(
@@ -1489,10 +1492,13 @@ def test_v2_preflight_display_grouping_and_choice_number_mapping(
     assert "No existing export prefix convention exists in this repository." in shown
     assert "Naming preference is purely up to the operator." in shown
     assert (
-        "Enter an option number, type your own decision, or ask for clarification."
+        "Enter an option number, or type a free-text answer (a decision, a question, or a request for more context)."
         in shown
     )
-    assert "Type your decision or ask for clarification." in shown
+    assert (
+        "Type a free-text answer (a decision, a question, or a request for more context)."
+        in shown
+    )
     assert shown.count("\nAnswer: ") == 3
 
     # Verify typing '1' recorded option[0]['label'] on BOTH artifacts

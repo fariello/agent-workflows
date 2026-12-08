@@ -252,7 +252,7 @@ def test_runs_answer_interactive_and_ansi_stripped(tmp_path: Path) -> None:
     assert "[g-" not in proc.stdout
     assert "--- Question Group:" not in proc.stdout
     assert (
-        "Enter an option number, type your own decision, or ask for clarification."
+        "Enter an option number, or type a free-text answer (a decision, a question, or a request for more context)."
         in proc.stdout
     )
 
@@ -1262,10 +1262,138 @@ def test_runs_answer_v2_json_payload_and_choice_recording(tmp_path: Path) -> Non
     assert "[g-" not in proc_int.stdout
     assert "--- Question Group:" not in proc_int.stdout
     assert (
-        "Enter an option number, type your own decision, or ask for clarification.\nAnswer: "
+        "Enter an option number, or type a free-text answer (a decision, a question, or a request for more context).\nAnswer: "
         in proc_int.stdout
     )
     ans_data = json.loads((run_dir / "answers" / f"{qid}.json").read_text("utf-8"))
     assert ans_data["choice"] == 0
     assert ans_data["answer"] == "PostgreSQL"
     assert "{" not in ans_data["answer"]
+
+
+def test_runs_answer_displays_artifact_context_and_reprompts_out_of_range_numeric(
+    tmp_path: Path,
+) -> None:
+    """E-02/E-03/E-04: aw runs answer displays artifact title/type/path/summary, re-prompts on 0 and 99 naming 1..N, and cleans free-text control chars."""
+    repo = _create_test_repo(tmp_path)
+    run_id = "run-20261208T120000Z-000099"
+    plan_file = (
+        repo
+        / ".aw"
+        / "records"
+        / "plans"
+        / "pending"
+        / "20261208-askmectx-01-ans099-context-and-range.ipd.md"
+    )
+    plan_file.write_text(
+        "---\nid: ans099\nstatus: approved\n---\n"
+        "# IPD: Context And Range Plan\n\n"
+        "## Goal\n\n"
+        "Display naive-user artifact context and re-prompt invalid option numbers.\n",
+        encoding="utf-8",
+    )
+    run_dir = repo / ".aw" / "records" / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    qid1 = "01-ans099-a1-q1-range"
+    qid2 = "01-ans099-a1-q2-free"
+    item: dict[str, Any] = {
+        "position": 1,
+        "id6": "ans099",
+        "set": "askmectx",
+        "setid": "askmectx",
+        "action": "execute",
+        "status": runner_shared.AWAITING_HUMAN_STATUS,
+        "configured_file": str(plan_file),
+        "repo": str(repo),
+        "run_id": run_id,
+        "question_ids": [qid1, qid2],
+    }
+    runner_shared.save_state(
+        run_dir,
+        {"run_id": run_id, "repo": str(repo), "queue": [item]},
+    )
+    question_inbox.write_question(
+        run_dir,
+        item,
+        {
+            "schema": "aw.question/v2",
+            "qid": "q1-range",
+            "artifact_id": "ans099",
+            "set_id": "askmectx",
+            "question_kind": "choice",
+            "subject_and_purpose": "Choose database backend.",
+            "evidence": ["db.py supports two engines."],
+            "options": [
+                {"label": "PostgreSQL", "description": "Concurrent writes."},
+                {"label": "SQLite", "description": "Zero external service."},
+            ],
+            "recommendation": {
+                "option": 1,
+                "reason": "Handles concurrent lanes.",
+                "strength": "strong",
+            },
+            "uncertainty": "Disk footprint varies.",
+            "blocking": True,
+            "allow_free_text": True,
+        },
+        attempt=1,
+        repo=repo,
+    )
+    question_inbox.write_question(
+        run_dir,
+        item,
+        {
+            "schema": "aw.question/v2",
+            "qid": "q2-free",
+            "artifact_id": "ans099",
+            "set_id": "askmectx",
+            "question_kind": "free_text",
+            "subject_and_purpose": "State any rollout constraint.",
+            "evidence": ["No rollout window is configured yet."],
+            "options": [],
+            "recommendation": None,
+            "recommendation_strength": "none",
+            "recommendation_absence_reason": "Operator timing preference.",
+            "uncertainty": None,
+            "blocking": True,
+            "allow_free_text": True,
+        },
+        attempt=1,
+        repo=repo,
+    )
+
+    # 1. Non-interactive list mode shows artifact title, plain type, path, summary
+    proc_list = _run_cli(repo, ["runs", "answer", run_id])
+    assert proc_list.returncode == 0, proc_list.stdout + proc_list.stderr
+    assert "Artifact: Context And Range Plan (plan)" in proc_list.stdout
+    assert f"Path: .aw/records/plans/pending/{plan_file.name}" in proc_list.stdout
+    assert (
+        "Summary: Display naive-user artifact context and re-prompt invalid option numbers."
+        in proc_list.stdout
+    )
+    assert "[g-" not in proc_list.stdout
+
+    # 2. Interactive mode: Q1 gets 0 (invalid), 99 (invalid), 2 (valid -> choice=1);
+    #    Q2 gets control-char-only (re-prompt), then free text with control char cleaned.
+    proc_int = _run_cli(
+        repo,
+        ["runs", "answer", run_id, "--interactive"],
+        input_str="0\n99\n2\n\x07\nWait until Friday\x07\n",
+    )
+    assert proc_int.returncode == 0, proc_int.stdout + proc_int.stderr
+    assert "Artifact: Context And Range Plan (plan)" in proc_int.stdout
+    assert "Invalid option number 0. Enter a number in 1..2" in proc_int.stdout
+    assert "Invalid option number 99. Enter a number in 1..2" in proc_int.stdout
+    assert "empty after removing control characters" in proc_int.stdout
+
+    ans1 = json.loads(
+        (run_dir / "answers" / f"{qid1}.json").read_text(encoding="utf-8")
+    )
+    assert ans1["choice"] == 1
+    assert ans1["answer"] == "SQLite"
+
+    ans2 = json.loads(
+        (run_dir / "answers" / f"{qid2}.json").read_text(encoding="utf-8")
+    )
+    assert ans2["choice"] is None
+    assert ans2["answer"] == "Wait until Friday"

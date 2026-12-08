@@ -706,8 +706,8 @@ _HINT_MATRIX: tuple[tuple[str, dict[str, Any], str, str], ...] = (
     (
         "choice-free-text-no-timeout",
         {"allow_free_text": True, "timeout": None, "has_options": True},
-        "Enter an option number, type your own decision, or ask for clarification.",
-        "choice question with free text allowed and no timeout gives all three options",
+        "Enter an option number, or type a free-text answer (a decision, a question, or a request for more context).",
+        "choice question with free text allowed and no timeout names option numbers and all free-text reply types",
     ),
     (
         "choice-strict-no-timeout",
@@ -718,19 +718,19 @@ _HINT_MATRIX: tuple[tuple[str, dict[str, Any], str, str], ...] = (
     (
         "free-text-no-options",
         {"allow_free_text": True, "timeout": None, "has_options": False},
-        "Type your decision or ask for clarification.",
-        "free-text question omits option-number guidance",
+        "Type a free-text answer (a decision, a question, or a request for more context).",
+        "free-text question omits option-number guidance and states decision, question, or more context",
     ),
     (
         "choice-with-timeout",
         {"allow_free_text": True, "timeout": 300.0, "has_options": True},
-        "Enter an option number, type your own decision, or ask for clarification. This prompt times out after 300s.",
+        "Enter an option number, or type a free-text answer (a decision, a question, or a request for more context). This prompt times out after 300s.",
         "positive timeout appends exact rounded-second timeout suffix",
     ),
     (
         "free-text-with-fractional-timeout",
         {"allow_free_text": True, "timeout": 12.6, "has_options": False},
-        "Type your decision or ask for clarification. This prompt times out after 13s.",
+        "Type a free-text answer (a decision, a question, or a request for more context). This prompt times out after 13s.",
         "fractional timeout rounds to integer seconds",
     ),
     (
@@ -795,5 +795,260 @@ def test_render_timeout_notice_matrix() -> None:
             )
     assert not failures, (
         f"{len(failures)} failure(s) across {len(_TIMEOUT_MATRIX)} timeout-notice rows:\n"
+        + "\n".join(failures)
+    )
+
+
+# Table-driven plain-language artifact type mapping matrix (82wat-baz56 E-01/E-02).
+# Row columns: (case, raw_type, expected, why)
+_ARTIFACT_TYPE_MATRIX: tuple[tuple[str, Any, str, str], ...] = (
+    ("ipd-lower", "ipd", "plan", "ipd maps to plain-language plan"),
+    ("ipd-upper", "IPD", "plan", "mapping is case-insensitive"),
+    ("spec-mixed", "Spec", "spec", "spec maps to spec"),
+    (
+        "backlog-upper",
+        "BACKLOG",
+        "backlog item",
+        "backlog maps to plain-language backlog item",
+    ),
+    ("research-lower", "research", "research", "research maps to research"),
+    ("release-lower", "release", "release", "release maps to release"),
+    (
+        "custom-passthrough",
+        "runbook",
+        "runbook",
+        "unknown non-empty type passes through unchanged",
+    ),
+    ("empty-blank", "   ", "", "blank type returns empty string"),
+    ("none-value", None, "", "None returns empty string"),
+)
+
+
+def test_format_artifact_type_label_matrix() -> None:
+    """Table-driven accumulate test for case-insensitive plain-language artifact type mapping."""
+    failures: list[str] = []
+    for case, raw_type, expected, why in _ARTIFACT_TYPE_MATRIX:
+        got = question_render.format_artifact_type_label(raw_type)
+        if got != expected:
+            failures.append(
+                f"[{case}] got {got!r} != expected {expected!r}; this row exists because: {why}"
+            )
+    assert not failures, (
+        f"{len(failures)} failure(s) across {len(_ARTIFACT_TYPE_MATRIX)} artifact-type rows:\n"
+        + "\n".join(failures)
+    )
+
+
+# Table-driven artifact_contexts rendering matrix (82wat-baz56 E-02 / 14maq-vav20 R2).
+# Row columns: (case, kwargs, expected_width, must_contain, must_not_contain, why)
+_ARTIFACT_CONTEXT_MATRIX: tuple[
+    tuple[str, dict[str, Any], int, tuple[str, ...], tuple[str, ...], str], ...
+] = (
+    (
+        "single-plan-full-context",
+        {
+            "position": 1,
+            "total": 1,
+            "width": 100,
+            "affects": ["runneroq/41yev-hew25 (Should be superseded)"],
+            "artifact_contexts": [
+                {
+                    "set_id": "runneroq",
+                    "artifact_id": "41yev-hew25",
+                    "title": "Runner Question Prompts",
+                    "artifact_type": "ipd",
+                    "rel_path": ".aw/records/plans/pending/20261208-runneroq-01-41yev-hew25-prompts.ipd.md",
+                    "summary": "Show full artifact context on every runner question.",
+                }
+            ],
+        },
+        100,
+        (
+            "│ Artifact: Runner Question Prompts (plan)",
+            "│   Path: .aw/records/plans/pending/20261208-runneroq-01-41yev-hew25-prompts.ipd.md",
+            "│   Summary: Show full artifact context on every runner question.",
+            "│ Subject and purpose:",
+        ),
+        ("Affects ", "Should be superseded", "Type: ipd", "[g-"),
+        "single artifact context renders Artifact, Path, and Summary above Subject and purpose and supersedes affects",
+    ),
+    (
+        "single-backlog-omits-empty-summary",
+        {
+            "position": 1,
+            "total": 1,
+            "width": 96,
+            "artifact_contexts": [
+                {
+                    "set_id": "askmeclarify",
+                    "artifact_id": "14maq-vav20",
+                    "title": "Askme runner questions",
+                    "artifact_type": "backlog",
+                    "rel_path": ".aw/records/backlog/open/20261105-askmeclarify-01-14maq-vav20.backlog.md",
+                    "summary": "",
+                }
+            ],
+        },
+        96,
+        (
+            "│ Artifact: Askme runner questions (backlog item)",
+            "│   Path: .aw/records/backlog/open/20261105-askmeclarify-01-14maq-vav20.backlog.md",
+        ),
+        ("Summary:", "Affects "),
+        "single artifact omits empty Summary line and renders plain-language backlog item type",
+    ),
+    (
+        "multi-artifact-supersedes-affects",
+        {
+            "position": 1,
+            "total": 2,
+            "width": 100,
+            "affects": [
+                "runneroq/a1 (Legacy affects)",
+                "runneroq/a2 (Legacy affects 2)",
+            ],
+            "artifact_contexts": [
+                {
+                    "set_id": "runneroq",
+                    "artifact_id": "26mew-ziv99",
+                    "title": "Schema validator",
+                    "artifact_type": "ipd",
+                    "rel_path": ".aw/records/plans/pending/20261208-runneroq-01-26mew-ziv99-schema.ipd.md",
+                    "summary": "Validate aw.question/v2 fields.",
+                },
+                {
+                    "set_id": "runneroq",
+                    "artifact_id": "95cah-bic45",
+                    "title": "Question Prompt Contract",
+                    "artifact_type": "spec",
+                    "rel_path": ".aw/records/specs/20261208-runneroq-01-95cah-bic45-contract.spec.md",
+                    "summary": "Define structured runner open questions.",
+                },
+            ],
+        },
+        100,
+        (
+            "│ Affects 2 items:",
+            "│   - Schema validator (plan, runneroq/26mew-ziv99)",
+            "│     Path: .aw/records/plans/pending/20261208-runneroq-01-26mew-ziv99-schema.ipd.md",
+            "│     Summary: Validate aw.question/v2 fields.",
+            "│   - Question Prompt Contract (spec, runneroq/95cah-bic45)",
+            "│     Path: .aw/records/specs/20261208-runneroq-01-95cah-bic45-contract.spec.md",
+            "│     Summary: Define structured runner open questions.",
+        ),
+        ("Legacy affects", "[g-"),
+        "multi-artifact contexts render Affects K items with indented bullets and never duplicate Affects",
+    ),
+    (
+        "artifact-contexts-sanitizes-ansi-and-controls",
+        {
+            "position": 1,
+            "total": 1,
+            "width": 90,
+            "artifact_contexts": [
+                {
+                    "set_id": "runneroq",
+                    "artifact_id": "41yev-hew25",
+                    "title": "\x1b[31mSafe\x1b[0m\x07 Title",
+                    "artifact_type": "IPD",
+                    "rel_path": ".aw/records/plans/\x00plan.ipd.md",
+                    "summary": "\x1b[32mLine1\x1b[0m\nLine2\tSummary\x1f.",
+                }
+            ],
+        },
+        90,
+        (
+            "Artifact: Safe Title (plan)",
+            "Path: .aw/records/plans/plan.ipd.md",
+            "Summary: Line1 Line2 Summary.",
+        ),
+        ("\x1b", "\x07", "\x00", "\x1f", "\t"),
+        "interpolated artifact context fields strip ANSI escapes and control characters cleanly",
+    ),
+    (
+        "empty-artifact-contexts-falls-back-to-affects",
+        {
+            "position": 1,
+            "total": 1,
+            "width": 100,
+            "affects": ["runneroq/a1 (One)", "runneroq/a2 (Two)"],
+            "artifact_contexts": [],
+        },
+        100,
+        ("Affects 2 items: runneroq/a1 (One), runneroq/a2 (Two)",),
+        ("│ Artifact:",),
+        "empty artifact_contexts preserves legacy affects output unchanged",
+    ),
+)
+
+
+def test_render_question_box_artifact_contexts_matrix() -> None:
+    """Table-driven accumulate test for single- and multi-artifact context rendering in boxes."""
+    failures: list[str] = []
+    stream = _FakeStream(is_tty=False, encoding="utf-8")
+
+    with mock.patch.dict(
+        os.environ, {"NO_COLOR": "1", "TERM": "xterm-256color"}, clear=False
+    ):
+        os.environ.pop("FORCE_COLOR", None)
+        os.environ.pop("AW_ASCII_ONLY", None)
+        os.environ.pop("FORCE_ASCII", None)
+
+        for (
+            case,
+            kwargs,
+            expected_width,
+            must_have,
+            must_not_have,
+            why,
+        ) in _ARTIFACT_CONTEXT_MATRIX:
+            box = question_render.render_question_box(
+                _base_choice_question(), stream=stream, **kwargs
+            )
+            rows = box.splitlines()
+            for idx, row in enumerate(rows, 1):
+                if "\t" in row:
+                    failures.append(
+                        f"[{case}] row {idx} contains raw tab; this row exists because: {why}"
+                    )
+                vw = term.visible_width(row)
+                if vw != expected_width:
+                    failures.append(
+                        f"[{case}] row {idx} visible_width={vw} != {expected_width} ({row!r}); "
+                        f"this row exists because: {why}"
+                    )
+            if kwargs.get("artifact_contexts"):
+                if box.count("Affects ") > (
+                    1 if len(kwargs["artifact_contexts"]) > 1 else 0
+                ):
+                    failures.append(
+                        f"[{case}] duplicate Affects block rendered; this row exists because: {why}"
+                    )
+                first_ctx_marker = (
+                    "│ Artifact:"
+                    if len(kwargs["artifact_contexts"]) == 1
+                    else "│ Affects "
+                )
+                if first_ctx_marker in box and "│ Subject and purpose:" in box:
+                    if box.index(first_ctx_marker) >= box.index(
+                        "│ Subject and purpose:"
+                    ):
+                        failures.append(
+                            f"[{case}] artifact context must appear above Subject and purpose; "
+                            f"this row exists because: {why}"
+                        )
+            for needle in must_have:
+                if needle not in box:
+                    failures.append(
+                        f"[{case}] missing {needle!r}; this row exists because: {why}"
+                    )
+            for forbidden in must_not_have:
+                if forbidden in box:
+                    failures.append(
+                        f"[{case}] unexpected {forbidden!r}; this row exists because: {why}"
+                    )
+
+    assert not failures, (
+        f"{len(failures)} failure(s) across {len(_ARTIFACT_CONTEXT_MATRIX)} artifact-context rows:\n"
         + "\n".join(failures)
     )

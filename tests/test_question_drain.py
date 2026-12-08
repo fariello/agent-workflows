@@ -1623,7 +1623,7 @@ def test_interactive_drain_waits_indefinitely_by_default_and_wakes_on_out_of_ban
     assert "├─ Evidence ─" in observed["prompt_str"]
     assert "Caps stale reads at 10 minutes" in observed["prompt_str"]
     assert (
-        "Enter an option number, type your own decision, or ask for clarification.\nAnswer: "
+        "Enter an option number, or type a free-text answer (a decision, a question, or a request for more context).\nAnswer: "
         in observed["prompt_str"]
     )
 
@@ -1945,3 +1945,488 @@ def test_answers_file_v2_injection_prevention_all_sections(tmp_path: Path) -> No
 
     assert question_inbox.ingest_answers_file(run_dir, state) == 0
     assert not (run_dir / "answers" / f"{qid}.json").exists()
+
+
+def test_drain_terminal_naive_user_context_single_and_multi_artifact(
+    tmp_path: Path,
+) -> None:
+    """E-02/E-04 (14maq-vav20 AC-2): drain terminal prompt displays full artifact context, plain types, summaries, no bare [g- or id6 primary labels, and free-text guidance."""
+    repo = _create_test_repo(tmp_path)
+    plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+    plans_dir.mkdir(parents=True, exist_ok=True)
+    p_plan = plans_dir / "20261208-askmectx-01-ctxp01-cache-policy.ipd.md"
+    p_plan.write_text(
+        "---\nid: ctxp01\nstatus: approved\n---\n"
+        "<!-- aw-managed: metadata -->\n"
+        "# IPD: Cache Expiration Policy\n\n"
+        "> Standard writing note to skip.\n\n"
+        "## Goal\n\n"
+        "Bound stale cache reads with a configurable TTL. Second sentence ignored.\n",
+        encoding="utf-8",
+    )
+    specs_dir = repo / ".aw" / "records" / "specs"
+    specs_dir.mkdir(parents=True, exist_ok=True)
+    p_spec = specs_dir / "20261208-askmectx-01-ctxs02-cache-spec.spec.md"
+    p_spec.write_text(
+        "---\nid: ctxs02\nstatus: approved\n---\n"
+        "# Spec: Cache Contract Specification\n\n"
+        "## Summary\n\n"
+        "Specify cache eviction guarantees for multi-lane runs.\n",
+        encoding="utf-8",
+    )
+    run_dir = repo / ".aw" / "records" / "runs" / "run-drain-naive-ctx"
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    # Single-artifact question + multi-artifact shared question
+    item1 = {
+        "id6": "ctxp01",
+        "setid": "askmectx",
+        "position": 1,
+        "action": "execute",
+        "status": runner_shared.AWAITING_HUMAN_STATUS,
+        "configured_file": str(p_plan),
+        "attempts": [{"number": 1}],
+        "question_ids": ["01-ctxp01-a1-q-single", "01-ctxp01-a1-q-shared"],
+    }
+    item2 = {
+        "id6": "ctxs02",
+        "setid": "askmectx",
+        "position": 2,
+        "action": "execute",
+        "status": runner_shared.AWAITING_HUMAN_STATUS,
+        "configured_file": str(p_spec),
+        "attempts": [{"number": 1}],
+        "question_ids": ["02-ctxs02-a1-q-shared"],
+    }
+    state: dict[str, Any] = {
+        "repo": str(repo),
+        "run_id": "run-drain-naive-ctx",
+        "queue": [item1, item2],
+        "options": {"question_timeout": 60, "question_rounds": 2},
+    }
+    single_q = {
+        "schema": "aw.question/v2",
+        "qid": "q-single",
+        "artifact_id": "ctxp01",
+        "set_id": "askmectx",
+        "question_kind": "choice",
+        "subject_and_purpose": "Choose default TTL for cache entries.",
+        "evidence": ["cache.py currently has no TTL."],
+        "options": [
+            {"label": "10 minutes", "description": "Caps stale reads at 10 minutes."},
+            {"label": "Manual clear", "description": "No automatic expiry."},
+        ],
+        "recommendation": {
+            "option": 1,
+            "reason": "Prevents unbounded stale data.",
+            "strength": "strong",
+        },
+        "uncertainty": "Miss latency under high concurrency is unmeasured.",
+        "blocking": True,
+        "allow_free_text": True,
+    }
+    shared_q = {
+        "schema": "aw.question/v2",
+        "qid": "q-shared",
+        "set_id": "askmectx",
+        "question_kind": "choice",
+        "subject_and_purpose": "Choose eviction policy shared by the plan and spec.",
+        "evidence": ["Both artifacts reference cache eviction."],
+        "options": [
+            {"label": "LRU", "description": "Evicts least recently used keys."},
+            {"label": "FIFO", "description": "Evicts oldest inserted keys."},
+        ],
+        "recommendation": {
+            "option": 1,
+            "reason": "Keeps hot keys resident.",
+            "strength": "medium",
+        },
+        "uncertainty": "Working-set size varies by repo.",
+        "blocking": True,
+        "allow_free_text": True,
+    }
+    question_inbox.write_question(run_dir, item1, single_q, attempt=1, repo=repo)
+    question_inbox.write_question(
+        run_dir, item1, {**shared_q, "artifact_id": "ctxp01"}, attempt=1, repo=repo
+    )
+    question_inbox.write_question(
+        run_dir, item2, {**shared_q, "artifact_id": "ctxs02"}, attempt=1, repo=repo
+    )
+
+    seen_prompts: list[str] = []
+    err_buf = io.StringIO()
+
+    def fake_prompt(prompt_str: Any, **_kwargs: Any) -> str | None:
+        seen_prompts.append(str(prompt_str))
+        return None  # skip both so drain writes answers.md too
+
+    with (
+        mock.patch(
+            "agent_workflows.runner_shared.is_interactive_run", return_value=True
+        ),
+        mock.patch(
+            "agent_workflows.runner_shared.prompt_for_free_text",
+            side_effect=fake_prompt,
+        ),
+    ):
+        act = runner_shared.drain_parked_questions(
+            run_dir,
+            state,
+            labels=runner_shared.OC_HOST_LABELS,
+            rounds_used=0,
+            stderr=err_buf,
+        )
+
+    assert act == "exit"
+    assert len(seen_prompts) == 2
+    pre_summary = err_buf.getvalue()
+    # Pre-box summary uses title + plain type, never bare (ctxp01 ...) primary label or [g-
+    assert "Cache Expiration Policy (plan, ctxp01)" in pre_summary
+    assert "(ctxp01 01-ctxp01-a1-" not in pre_summary
+    assert not any(line.startswith("[g-") for line in pre_summary.splitlines())
+
+    combined = "\n".join(seen_prompts)
+    assert not any(line.startswith("[g-") for line in combined.splitlines())
+    # Multi-artifact group box
+    assert "Affects 2 items:" in combined
+    assert "Cache Expiration Policy (plan, askmectx/ctxp01)" in combined
+    assert "Cache Contract Specification (spec, askmectx/ctxs02)" in combined
+    assert f"Path: .aw/records/plans/pending/{p_plan.name}" in combined
+    assert f"Path: .aw/records/specs/{p_spec.name}" in combined
+    assert "Summary: Bound stale cache reads with a configurable TTL." in combined
+    assert "Summary: Specify cache eviction guarantees for multi-lane runs." in combined
+    # Single-artifact group box
+    assert "Artifact: Cache Expiration Policy (plan)" in combined
+    # Labeled sections & free-text guidance
+    for marker in (
+        "Subject and purpose:",
+        "├─ Evidence ─",
+        "├─ Options ─",
+        "├─ Recommendation (",
+        "├─ Uncertainty ─",
+        "Enter an option number, or type a free-text answer (a decision, a question, or a request for more context).",
+    ):
+        assert marker in combined
+
+
+def test_drain_out_of_range_reprompt_and_tty_free_text_round_trip(
+    tmp_path: Path,
+) -> None:
+    """E-03/E-04 (14maq-vav20 AC-3): out-of-range numeric input re-prompts with 1..N; TTY free text cleans controls and appears verbatim in build_answer_notice."""
+    repo = _create_test_repo(tmp_path)
+
+    # Row columns: (case, id6, allow_free, replies, expect_act, expect_choice, expect_ans, expect_err_sub, expect_prompt_count, why)
+    cases: tuple[
+        tuple[
+            str, str, bool, list[str | None], str, int | None, str | None, str, int, str
+        ],
+        ...,
+    ] = (
+        (
+            "zero-then-valid-option",
+            "oor001",
+            True,
+            ["0", "2"],
+            "continue",
+            1,
+            "SQLite table",
+            "1..2",
+            2,
+            "entering 0 is out of range, prints 1..2, re-prompts with Answer: , and accepts follow-up 2",
+        ),
+        (
+            "high-int-then-free-text-clarification",
+            "oor002",
+            True,
+            ["99", "What does option 2 change for NFS?\x07"],
+            "continue",
+            None,
+            "What does option 2 change for NFS?",
+            "1..2",
+            2,
+            "entering 99 prints 1..2 and accepts follow-up free-text question with control chars cleaned",
+        ),
+        (
+            "negative-int-then-valid-option",
+            "oor003",
+            True,
+            ["-1", "1"],
+            "continue",
+            0,
+            "JSON file",
+            "1..2",
+            2,
+            "negative integer triggers range re-prompt rather than being dropped or stored",
+        ),
+        (
+            "legacy-no-free-text-reprompts-on-text",
+            "oor004",
+            False,
+            ["maybe later", "2"],
+            "continue",
+            1,
+            "SQLite table",
+            "1..2",
+            2,
+            "legacy allow_free_text=False re-prompts naming 1..2 on non-numeric input",
+        ),
+        (
+            "control-char-only-reprompts",
+            "oor005",
+            True,
+            ["\x07\x00", "Keep existing default"],
+            "continue",
+            None,
+            "Keep existing default",
+            "empty after removing control characters",
+            2,
+            "control-char-only input re-prompts instead of writing an empty answer",
+        ),
+        (
+            "enter-to-skip-breaks-immediately",
+            "oor006",
+            True,
+            [""],
+            "exit",
+            None,
+            None,
+            "",
+            1,
+            "blank Enter-to-skip breaks immediately without re-prompting",
+        ),
+    )
+
+    failures: list[str] = []
+    for pos, (
+        case,
+        id6,
+        allow_free,
+        replies,
+        exp_act,
+        exp_choice,
+        exp_ans,
+        exp_err_sub,
+        exp_calls,
+        why,
+    ) in enumerate(cases, 1):
+        plan = _create_plan_file(repo, id6, setid="oor", order=pos)
+        run_dir = repo / ".aw" / "records" / "runs" / f"run-{case}"
+        run_dir.mkdir(parents=True, exist_ok=True)
+        qid = f"0{pos}-{id6}-a1-q1"
+        item = {
+            "id6": id6,
+            "setid": "oor",
+            "position": pos,
+            "action": "execute",
+            "status": runner_shared.AWAITING_HUMAN_STATUS,
+            "configured_file": str(plan),
+            "attempts": [{"number": 1}],
+            "question_ids": [qid],
+        }
+        state: dict[str, Any] = {
+            "repo": str(repo),
+            "run_id": f"run-{case}",
+            "queue": [item],
+            "options": {"question_timeout": 60, "question_rounds": 2},
+        }
+        question_inbox.write_question(
+            run_dir,
+            item,
+            {
+                "schema": "aw.question/v2",
+                "qid": "q1",
+                "artifact_id": id6,
+                "set_id": "oor",
+                "question_kind": "choice",
+                "subject_and_purpose": "Choose persistence backend.",
+                "evidence": ["state.json rewritten per step."],
+                "options": [
+                    {"label": "JSON file", "description": "Plain text file."},
+                    {"label": "SQLite table", "description": "Atomic updates."},
+                ],
+                "recommendation": {
+                    "option": 1,
+                    "reason": "Simple default.",
+                    "strength": "medium",
+                },
+                "uncertainty": None,
+                "blocking": True,
+                "allow_free_text": allow_free,
+            },
+            attempt=1,
+            repo=repo,
+        )
+
+        reply_iter = iter(replies)
+        prompt_args: list[str] = []
+        err_buf = io.StringIO()
+
+        def fake_prompt(prompt_str: Any, **_kwargs: Any) -> str | None:
+            prompt_args.append(str(prompt_str))
+            return next(reply_iter, None)
+
+        with (
+            mock.patch(
+                "agent_workflows.runner_shared.is_interactive_run", return_value=True
+            ),
+            mock.patch(
+                "agent_workflows.runner_shared.prompt_for_free_text",
+                side_effect=fake_prompt,
+            ),
+        ):
+            act = runner_shared.drain_parked_questions(
+                run_dir,
+                state,
+                labels=runner_shared.OC_HOST_LABELS,
+                rounds_used=0,
+                stderr=err_buf,
+            )
+
+        if act != exp_act:
+            failures.append(f"[{case}] act={act!r} != {exp_act!r}; {why}")
+            continue
+        if len(prompt_args) != exp_calls:
+            failures.append(
+                f"[{case}] prompt calls={len(prompt_args)} != {exp_calls}; {why}"
+            )
+        if len(prompt_args) >= 2 and prompt_args[1] != "Answer: ":
+            failures.append(
+                f"[{case}] re-prompt printed {prompt_args[1]!r} instead of 'Answer: '; {why}"
+            )
+        if exp_err_sub and exp_err_sub not in err_buf.getvalue():
+            failures.append(
+                f"[{case}] stderr missing {exp_err_sub!r}: {err_buf.getvalue()!r}; {why}"
+            )
+        if exp_ans is not None:
+            stored = json.loads(
+                (run_dir / "answers" / f"{qid}.json").read_text(encoding="utf-8")
+            )
+            if stored.get("choice") != exp_choice:
+                failures.append(
+                    f"[{case}] choice={stored.get('choice')!r} != {exp_choice!r}; {why}"
+                )
+            if stored.get("answer") != exp_ans:
+                failures.append(
+                    f"[{case}] answer={stored.get('answer')!r} != {exp_ans!r}; {why}"
+                )
+            notice = runner_shared.build_answer_notice(item.get("answers_pending"))
+            if exp_ans not in notice:
+                failures.append(
+                    f"[{case}] build_answer_notice missing {exp_ans!r}: {notice!r}; {why}"
+                )
+
+    assert not failures, "\n".join(failures)
+
+
+@pytest.mark.parametrize(
+    "host_labels",
+    [runner_shared.OC_HOST_LABELS, runner_shared.AGY_HOST_LABELS],
+    ids=["opencode", "antigravity"],
+)
+def test_drain_and_answers_md_host_symmetry_opencode_and_antigravity(
+    tmp_path: Path,
+    host_labels: Any,
+) -> None:
+    """E-04/V-04: OpenCode and Antigravity produce identical question box, artifact context, and free-text hint on drain and answers.md (differing only in resume_command)."""
+    repo = _create_test_repo(tmp_path)
+    plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+    plans_dir.mkdir(parents=True, exist_ok=True)
+    plan = plans_dir / "20261208-symset-01-sym001-symmetric-rendering.ipd.md"
+    plan.write_text(
+        "---\nid: sym001\nstatus: approved\n---\n"
+        "# IPD: Symmetric Prompt Rendering\n\n"
+        "## Goal\n\n"
+        "Ensure both runner hosts render identical artifact context and hints.\n",
+        encoding="utf-8",
+    )
+
+    def _run_for(labels_obj: Any, suffix: str) -> tuple[str, str, str]:
+        run_id = "run-host-sym"
+        rdir = repo / ".aw" / "records" / "runs" / f"{run_id}-{suffix}"
+        rdir.mkdir(parents=True, exist_ok=True)
+        item = {
+            "id6": "sym001",
+            "setid": "symset",
+            "position": 1,
+            "action": "execute",
+            "status": runner_shared.AWAITING_HUMAN_STATUS,
+            "configured_file": str(plan),
+            "attempts": [{"number": 1}],
+            "question_ids": ["01-sym001-a1-q1"],
+        }
+        st: dict[str, Any] = {
+            "repo": str(repo),
+            "run_id": run_id,
+            "queue": [item],
+            "options": {"question_timeout": 60, "question_rounds": 2},
+        }
+        question_inbox.write_question(
+            rdir,
+            item,
+            {
+                "schema": "aw.question/v2",
+                "qid": "q1",
+                "artifact_id": "sym001",
+                "set_id": "symset",
+                "question_kind": "choice",
+                "subject_and_purpose": "Choose retry policy for transient errors.",
+                "evidence": ["runner_shared.py retries up to 2 times."],
+                "options": [
+                    {"label": "Exponential backoff", "description": "Spreads retries."},
+                    {
+                        "label": "Immediate retry",
+                        "description": "Fastest on local blips.",
+                    },
+                ],
+                "recommendation": {
+                    "option": 1,
+                    "reason": "Avoids thundering herd.",
+                    "strength": "strong",
+                },
+                "uncertainty": "Burst rate on remote APIs is unmeasured.",
+                "blocking": True,
+                "allow_free_text": True,
+            },
+            attempt=1,
+            repo=repo,
+        )
+        captured_prompt: list[str] = []
+        err = io.StringIO()
+        with (
+            mock.patch(
+                "agent_workflows.runner_shared.is_interactive_run", return_value=True
+            ),
+            mock.patch(
+                "agent_workflows.runner_shared.prompt_for_free_text",
+                side_effect=lambda p, **_kw: (captured_prompt.append(str(p)), None)[1],
+            ),
+        ):
+            runner_shared.drain_parked_questions(
+                rdir, st, labels=labels_obj, rounds_used=0, stderr=err
+            )
+        answers_md = (rdir / "answers.md").read_text(encoding="utf-8")
+        return err.getvalue(), captured_prompt[0], answers_md
+
+    oc_err, oc_box, oc_md = _run_for(runner_shared.OC_HOST_LABELS, "oc")
+    host_err, host_box, host_md = _run_for(host_labels, "target")
+
+    # Terminal summary, question box, artifact context, and free-text hint are byte-identical
+    assert host_err == oc_err
+    assert host_box == oc_box
+    assert "Artifact: Symmetric Prompt Rendering (plan)" in host_box
+    assert (
+        "Summary: Ensure both runner hosts render identical artifact context and hints."
+        in host_box
+    )
+    assert (
+        "Enter an option number, or type a free-text answer (a decision, a question, or a request for more context)."
+        in host_box
+    )
+
+    # answers.md differs ONLY in the host resume_command line
+    assert f"{host_labels.command} resume run-host-sym --repo {repo}" in host_md
+    normalized_host_md = host_md.replace(
+        f"{host_labels.command} resume ",
+        f"{runner_shared.OC_HOST_LABELS.command} resume ",
+    )
+    assert normalized_host_md == oc_md

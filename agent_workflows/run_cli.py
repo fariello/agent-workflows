@@ -627,11 +627,14 @@ def _run_answer(args: argparse.Namespace) -> int:
             q_v2 = question_inbox.group_to_question_v2(
                 g, state=st_for_run, repo=repo_for_run
             )
+            artifact_contexts = question_inbox.resolve_group_artifact_context(
+                g, state=st_for_run, repo=repo_for_run
+            )
             affects = (
                 question_inbox.format_group_affects(
                     g, state=st_for_run, repo=repo_for_run
                 )
-                if len(g.members) > 1
+                if not artifact_contexts and len(g.members) > 1
                 else None
             )
             _print_human(
@@ -641,6 +644,7 @@ def _run_answer(args: argparse.Namespace) -> int:
                     total=total_list,
                     stream=sys.stdout,
                     affects=affects,
+                    artifact_contexts=artifact_contexts or None,
                 )
             )
         return 0
@@ -687,9 +691,12 @@ def _run_answer(args: argparse.Namespace) -> int:
             options = g.options
             allow_free_text = g.allow_free_text
             q_v2 = question_inbox.group_to_question_v2(g, state=st, repo=repo_for_run)
+            artifact_contexts = question_inbox.resolve_group_artifact_context(
+                g, state=st, repo=repo_for_run
+            )
             affects = (
                 question_inbox.format_group_affects(g, state=st, repo=repo_for_run)
-                if len(g.members) > 1
+                if not artifact_contexts and len(g.members) > 1
                 else None
             )
             has_opts = (
@@ -704,6 +711,7 @@ def _run_answer(args: argparse.Namespace) -> int:
                     total=total_groups,
                     stream=sys.stdout,
                     affects=affects,
+                    artifact_contexts=artifact_contexts or None,
                 )
             )
 
@@ -760,6 +768,8 @@ def _run_answer(args: argparse.Namespace) -> int:
                 else "Answer: "
             )
 
+            from agent_workflows import question_schema
+
             while True:
                 try:
                     user_line = input(prompt_label).strip()
@@ -772,27 +782,51 @@ def _run_answer(args: argparse.Namespace) -> int:
 
                 selected_choice: Optional[int] = None
                 selected_answer: Optional[str] = None
-                if options:
-                    try:
-                        val_int = int(user_line)
-                        if 1 <= val_int <= len(options):
-                            selected_choice = val_int - 1
-                            selected_answer = options[selected_choice]
-                        elif val_int == 0 and len(options) > 0 and user_line == "0":
-                            selected_choice = 0
-                            selected_answer = options[0]
-                    except ValueError:
-                        pass
+                if options and re.fullmatch(r"[+-]?[0-9]+", user_line):
+                    val_int = int(user_line)
+                    if 1 <= val_int <= len(options):
+                        selected_choice = val_int - 1
+                        selected_answer = options[selected_choice]
+                    else:
+                        if allow_free_text:
+                            _print_human(
+                                f"Invalid option number {val_int}. Enter a number in 1..{len(options)}, "
+                                "or type a non-numeric free-text answer (a decision, a question, or a request for more context)."
+                            )
+                        else:
+                            _print_human(
+                                f"Invalid option number {val_int}. Enter a number in 1..{len(options)} (or press Enter to skip)."
+                            )
+                        continue
 
                 if selected_choice is not None:
                     pass
                 else:
                     if not allow_free_text:
-                        _print_human(
-                            "Free-text answer not allowed. Please enter an option number (or Enter to skip)."
-                        )
+                        if options:
+                            _print_human(
+                                f"Free-text answer not allowed. Enter a number in 1..{len(options)} (or press Enter to skip)."
+                            )
+                        else:
+                            _print_human(
+                                "Free-text answer not allowed (or press Enter to skip)."
+                            )
                         continue
-                    selected_answer = user_line
+                    cleaned_free = question_schema.strip_disallowed_control_chars(
+                        user_line
+                    )[: question_inbox.MAX_ANSWER_LENGTH].strip()
+                    if not cleaned_free:
+                        if options:
+                            _print_human(
+                                f"Answer was empty after removing control characters. Enter a number in 1..{len(options)}, "
+                                "or type a free-text answer (a decision, a question, or a request for more context)."
+                            )
+                        else:
+                            _print_human(
+                                "Answer was empty after removing control characters. Type a free-text answer (or press Enter to skip)."
+                            )
+                        continue
+                    selected_answer = cleaned_free
 
                 ans_res = question_inbox.write_group_answer(
                     r_dir,
