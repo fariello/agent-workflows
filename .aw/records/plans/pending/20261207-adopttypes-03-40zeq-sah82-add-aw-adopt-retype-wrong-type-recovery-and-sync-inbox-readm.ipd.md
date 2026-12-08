@@ -127,6 +127,7 @@ flowchart TD
 
 - Extracting `prompts.plan_new` and the verbatim write seam: owned by prerequisite child plan `98xuv-how20` (Order 01).
   - Carrier: 98xuv-how20
+  - Carrier-Evidence: .aw/records/plans/executed/20261207-adopttypes-01-98xuv-how20-extract-prompts-plan-new-planner-and-verbatim-write-seam-for.ipd.md
 - Core `prompts` adoption, smart type suggestion, and metadata-log provenance: owned by prerequisite child plan `49hog-res12` (Order 02).
   - Carrier: 49hog-res12
 - Adding `plans`, `specs`, and `backlog` destinations to `aw adopt`: explicitly listed as optional follow-ups in backlog item `56set-xes12`.

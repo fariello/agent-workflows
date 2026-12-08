@@ -148,6 +148,7 @@ flowchart TD
 
 - Extracting `prompts.plan_new` and the `verbatim=True` write seam: owned by prerequisite child plan `98xuv-how20` (Set `adopttypes` Order 01).
   - Carrier: 98xuv-how20
+  - Carrier-Evidence: .aw/records/plans/executed/20261207-adopttypes-01-98xuv-how20-extract-prompts-plan-new-planner-and-verbatim-write-seam-for.ipd.md
 - Implementing `aw adopt --retype` wrong-type recovery, updating `.aw/inbox/README.md`, `.aw/system/workflows/templates/aw-inbox-README.md`, and `CHANGELOG.md`, and running whole-Set validation: owned by child plan `40zeq-sah82` (Set `adopttypes` Order 03).
   - Carrier: 40zeq-sah82
 - Adding `plans`, `specs`, and `backlog` destinations to `aw adopt`: explicitly listed as optional follow-ups in backlog item `56set-xes12`.
