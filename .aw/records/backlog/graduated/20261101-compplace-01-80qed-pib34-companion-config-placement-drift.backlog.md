@@ -1,6 +1,6 @@
 ---
 id: 80qed-pib34
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/80qed-pib34.jsonl; use `aw show 80qed-pib34`; agents read .aw/AGENT_QUICKSTART.md -->
 ## Summary
