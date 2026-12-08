@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Audited auto-reconciliation in `ipd_lifecycle`
 
-- [ ] E-01 Implement `auto_reconcile_new_open_backlog_paths` and wire it into `finalize` in `agent_workflows/ipd_lifecycle.py`.
+- [x] E-01 Implement `auto_reconcile_new_open_backlog_paths` and wire it into `finalize` in `agent_workflows/ipd_lifecycle.py`.
   1. Add `auto_reconcile_new_open_backlog_paths(repo_root: Path, base_head: str, out_of_scope: Sequence[str], *, source_label: str = "aw ipd finalize") -> Dict[str, str]` in `agent_workflows/ipd_lifecycle.py`.
   2. Fail closed (return `{}`) when `base_head` is empty or `"unversioned"`, or when `out_of_scope` contains no candidate `.aw/records/backlog/open/<filename>.backlog.md` paths.
   3. Inspect each path `raw_path` in `out_of_scope` and admit a candidate open backlog item only when every local precondition below holds (catching `(OSError, UnicodeDecodeError, ValueError)` and `agent_workflows/artifact_meta.py::MetadataSchemaError` per path so malformed or unreadable files fail closed and are excluded rather than crashing `finalize`):
@@ -34,39 +34,39 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   8. In `agent_workflows/ipd_lifecycle.py::finalize`, call `auto_reconcile_new_open_backlog_paths(repo_root, str(evidence.get("base_head") or "").strip(), out_of_scope, source_label="aw ipd finalize")` before `_reconcile_scope`. Merge reasons with precedence `{**auto_backlog_reasons, **receipt_reasons, **{k: v for k, v in (scope_reasons or {}).items() if str(v).strip()}}` so non-empty explicit command-line interface (CLI) `--scope-reason` values and receipt-recorded reasons override auto-generated defaults while blank caller values cannot clobber them. Record `"auto_reconciled_backlog_paths": sorted(auto_backlog_reasons)` in `evidence["scope_reconciliation"]` (listing all eligible newly added open backlog and companion metadata paths detected at finalize, while `reasons` records the winning effective reason per path).
   - Depends on: none
   - Expected outcome: Direct `aw ipd finalize` succeeds without manual `--scope-reason` flags for newly added open backlog items (and optional newly added `.aw/records/meta/<id6>.jsonl`), writes the sanitized auto-generated reason citing `<id6>` and `Summary` into the finalize evidence, metadata log, and lifecycle commit message, and still refuses modified, deleted, moved, symlinked, or corrupt backlog files.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Runner scope reconciliation alignment
 
-- [ ] E-02 Wire `compute_scope_reconciliation` and align `record_defect_report_backlog_scope_reasons` in `agent_workflows/runner_shared.py`.
+- [x] E-02 Wire `compute_scope_reconciliation` and align `record_defect_report_backlog_scope_reasons` in `agent_workflows/runner_shared.py`.
   1. In `agent_workflows/runner_shared.py::compute_scope_reconciliation`, call `ipd_lifecycle.auto_reconcile_new_open_backlog_paths(repo, str(evidence.get("base_head") or "").strip(), out_of_scope, source_label=labels.command)` after `finalize_precheck` returns exit `0`.
   2. When classifying each path `p` in `out_of_scope` (after skipping `is_own_meta_log_path` and `widened_set`), apply precedence: if `p in agent_reasons`, set `reasons[p] = agent_reasons[p]`; else if `p in auto_backlog_reasons`, set `reasons[p] = auto_backlog_reasons[p]`; else append `p` to `unjustified_out_of_scope`.
   3. Update `agent_workflows/runner_shared.py::record_defect_report_backlog_scope_reasons` (and its docstring) so it calls `ipd_lifecycle.finalize_precheck(repo, plan_path)`, returns `{}` if `exit_code != 0`, filters `out_of_scope_paths` to exclude `is_own_meta_log_path` and `widened_paths`, calls `ipd_lifecycle.auto_reconcile_new_open_backlog_paths(repo, base_head, filtered_out_of_scope, source_label=labels.command)`, and reads `existing_reasons = ipd_lifecycle.read_scope_reasons(repo, plan_id)`. For each `.backlog.md` path in `auto_candidates` not already in `existing_reasons`, match its canonical `<bid6>` against `findings_text` (case-insensitive word-boundary match); when cited, record `"defect-report backlog carrier <bid6> filed per runner prompt (auto-reconciled by <labels.command>)"` for that backlog path and for its companion `.aw/records/meta/<bid6>.jsonl` path only when that companion metadata log path is also present in `auto_candidates` and not in `existing_reasons`. This preserves the specific defect-report carrier receipt reason for cited newly added backlog items while preventing `record_defect_report_backlog_scope_reasons` from reconciling pre-existing modified backlog files, pre-existing metadata logs, or widened paths.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/runner_shared.py::compute_scope_reconciliation` populates `reasons` with the auto-generated reason citing `<id6>`, `Summary`, and `labels.command`, removes eligible newly added open backlog paths (and matching new metadata logs) from `unjustified_out_of_scope`, preserves explicit and defect-report carrier reasons, and leaves modified or deleted pre-existing backlog paths in `unjustified_out_of_scope`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral tests and validation
 
-- [ ] E-03 Update the superseded uncited-backlog refusal assertion in `tests/test_finalize_sendback.py`.
+- [x] E-03 Update the superseded uncited-backlog refusal assertion in `tests/test_finalize_sendback.py`.
   1. In `tests/test_finalize_sendback.py::ScopeAckFallbackAndRemedyAccuracyTests.test_defect_report_auto_reconcile_ignores_uncited_backlog_and_non_backlog`, keep the assertions that `record_defect_report_backlog_scope_reasons` returns `{}` for an uncited newly added open backlog item and that `driver_finalize` refuses (`fin_rc == 1`) with `src/extra.txt` named in `fin_msg`.
   2. Replace the obsolete assertion `self.assertIn(uncited_rel, fin_msg)` with assertions verifying that `uncited_rel` is auto-reconciled (not demanded in `fin_msg`) while a modified pre-existing backlog item under `.aw/records/backlog/open/` without an explicit `--scope-reason` is named in `fin_msg` and refused.
   - Depends on: E-02
   - Expected outcome: `tests/test_finalize_sendback.py` passes cleanly under the new contract without weakening fail-closed assertions on non-backlog or pre-existing backlog edits.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add behavioral unit and integration tests for newly added, modified, and deleted backlog items in `tests/test_finalize_auto_reconcile_backlog.py`.
+- [x] E-04 Add behavioral unit and integration tests for newly added, modified, and deleted backlog items in `tests/test_finalize_auto_reconcile_backlog.py`.
   1. Write behavioral tests only (no production source inspection, per `GUIDING_PRINCIPLES.md` P16). Add unit tests for `agent_workflows/ipd_lifecycle.py::auto_reconcile_new_open_backlog_paths` covering: newly added `.aw/records/backlog/open/*.backlog.md` with companion `.aw/records/meta/<id6>.jsonl` (both 6-character legacy IDs and 10-character `NNccc-cccNN` IDs); newly added open backlog file without a companion metadata log (using `## Summary` markdown fallback, including em/en dashes and control-character sanitization and 120-character truncation); modified pre-existing backlog files (`open/` and non-`open/`); deleted pre-existing backlog files; newly added backlog files in non-`open` directories (`done/`, `parked/`); moved pre-existing backlog item from `done/` to `open/` with pre-existing metadata log; orphan newly added `.aw/records/meta/<other>.jsonl`; malformed backlog file with missing or mismatched `id6`; corrupt companion metadata log (`log_error` or schema error); unreadable/invalid UTF-8 backlog file; symlinked file or symlinked companion metadata log; and invalid or `"unversioned"` `base_head`.
   2. Add unit tests for `agent_workflows/runner_shared.py::compute_scope_reconciliation` and `agent_workflows/runner_shared.py::record_defect_report_backlog_scope_reasons` verifying: auto-reconciliation populates `reasons` with `<id6>`, `Summary`, and `labels.command` and empties `unjustified_out_of_scope`; receipt-recorded reasons take precedence; modified or deleted pre-existing backlog files remain in `unjustified_out_of_scope` and are not reconciled even when cited in a defect report; and widened paths are not overwritten by `record_defect_report_backlog_scope_reasons`.
   3. Add integration tests running real git repositories through both direct `aw ipd finalize` (`agent_workflows/ipd_lifecycle.py::finalize` and CLI invocation) and `agent_workflows/runner_shared.py::driver_finalize` (`oc` and `agy` drivers) covering: newly added open backlog item with companion metadata log succeeding without `--scope-reason` and capturing `<id6>` and `Summary` in finalize evidence, `.aw/records/meta/<plan_id>.jsonl`, and the lifecycle commit message; newly added open backlog item without companion metadata log succeeding; modified pre-existing backlog file refusing (exit `1`, plan left in `pending/`); deleted pre-existing backlog file refusing (exit `1`, plan left in `pending/`); and explicit `--scope-reason` overriding the auto-generated reason.
   - Depends on: E-01, E-02
   - Expected outcome: All unit and integration tests in `tests/test_finalize_auto_reconcile_backlog.py` test observable outcomes and pass with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run static type checking, targeted test suites, the bare pytest suite, and leak scanning, then commit path-scoped via `aw commit 44qew-qir83 -- <changed paths>`.
+- [x] E-05 Run static type checking, targeted test suites, the bare pytest suite, and leak scanning, then commit path-scoped via `aw commit 44qew-qir83 -- <changed paths>`.
   - Depends on: E-03, E-04
   - Expected outcome: `python3 -m mypy`, targeted pytest, bare `python3 -m pytest`, and `aw sanitize --agent` pass cleanly, and one path-scoped commit lands inside the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -140,26 +140,88 @@ None. All design details (git-tree baseline detection, precedence with explicit 
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_finalize_auto_reconcile_backlog.py` and `tests/test_scope_match.py` exercising `agent_workflows/ipd_lifecycle.py::auto_reconcile_new_open_backlog_paths`, `agent_workflows/ipd_lifecycle.py::finalize`, and `agent_workflows/ipd_lifecycle.py::_is_implicitly_allowed` (`E-01`), proving: direct `aw ipd finalize` succeeds without `--scope-reason` for newly added `.aw/records/backlog/open/*.backlog.md` (with and without `.aw/records/meta/<id6>.jsonl`), records the sanitized auto-generated reason citing `<id6>` and `Summary` in finalize evidence, `.aw/records/meta/<plan_id>.jsonl`, and the lifecycle commit message, refuses modified or deleted pre-existing `.aw/records/backlog/` files, corrupt companion logs, symlinks, non-`open` paths, and orphan metadata paths, honors explicit non-empty `--scope-reason` precedence, and confirms `_is_implicitly_allowed` still refuses `.aw/records/backlog/open/*.backlog.md` (pointer: `tests/test_scope_match.py::ScopeCallerFenceTests.test_is_implicitly_allowed`).
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```text
+    $ python3 -m pytest tests/test_finalize_auto_reconcile_backlog.py tests/test_scope_match.py
+    .....................                                                    [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    21 passed in 4.89s
+    ```
+    Verified `agent_workflows/ipd_lifecycle.py::auto_reconcile_new_open_backlog_paths`, `agent_workflows/ipd_lifecycle.py::finalize`, and `agent_workflows/ipd_lifecycle.py::_is_implicitly_allowed`: direct `aw ipd finalize` (Python API and CLI) succeeds without `--scope-reason` for newly added open backlog items (with and without `.aw/records/meta/<id6>.jsonl`), writes sanitized reasons citing `<id6>` and `Summary` into finalize evidence (`auto_reconciled_backlog_paths` and `reasons`), `.aw/records/meta/<plan_id>.jsonl`, and the lifecycle commit message, refuses modified/deleted pre-existing backlog files, corrupt companion logs, symlinks, non-`open` paths, and orphan metadata logs, honors explicit non-empty `--scope-reason` precedence (without blank clobbering), and preserves `_is_implicitly_allowed` refusal for `.aw/records/backlog/open/item.backlog.md`.
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_finalize_auto_reconcile_backlog.py`, `tests/test_oc_runipd.py`, `tests/test_agy_runipd_cli.py`, and `tests/test_readers_runner.py` exercising `agent_workflows/runner_shared.py::compute_scope_reconciliation`, `agent_workflows/runner_shared.py::record_defect_report_backlog_scope_reasons`, and `agent_workflows/runner_shared.py::driver_finalize` (`E-02`), proving: newly added open backlog items (with and without `.aw/records/meta/<id6>.jsonl`) populate `reasons` citing `<id6>`, `Summary`, and `labels.command` and exit `unjustified_out_of_scope`; cited defect-report backlog carriers keep their receipt reason; widened paths are not overwritten; and modified or deleted pre-existing backlog items stay in `unjustified_out_of_scope` and are refused.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```text
+    $ python3 -m pytest tests/test_finalize_auto_reconcile_backlog.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py tests/test_readers_runner.py
+    ........................................................................ [ 26%]
+    ........................................................................ [ 53%]
+    ........................................................................ [ 80%]
+    ....................................................                     [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    268 passed in 24.81s
+    ```
+    Verified `agent_workflows/runner_shared.py::compute_scope_reconciliation`, `agent_workflows/runner_shared.py::record_defect_report_backlog_scope_reasons`, and `agent_workflows/runner_shared.py::driver_finalize` across both `oc` and `agy` host drivers.
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the full `python3 -m pytest tests/test_finalize_sendback.py` output showing 0 failures (`E-03`), proving the sendback suite pins: cited newly added defect-report backlog carriers keep their receipt reason and finalize cleanly; uncited newly added open backlog items are auto-reconciled rather than demanded in refusal messages; and arbitrary out-of-scope files plus modified pre-existing `.aw/records/backlog/open/` files without `--scope-reason` are still refused and named in `fin_msg` (pointers: `tests/test_finalize_sendback.py::ScopeAckFallbackAndRemedyAccuracyTests.test_defect_report_backlog_carrier_is_auto_reconciled_for_finalize` and `tests/test_finalize_sendback.py::ScopeAckFallbackAndRemedyAccuracyTests.test_defect_report_auto_reconcile_ignores_uncited_backlog_and_non_backlog`).
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    ```text
+    $ python3 -m pytest tests/test_finalize_sendback.py
+    ....................................................................     [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    68 passed in 5.81s
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the full `python3 -m pytest tests/test_finalize_auto_reconcile_backlog.py` output showing all behavioral unit and integration tests pass with 0 failures (`E-04`), proving coverage of newly added open backlog items (with and without companion metadata logs, 6-character and 10-character IDs), summary sanitization (em/en dashes, control characters, 120-character truncation), modified pre-existing backlog items, deleted pre-existing backlog items, non-`open` backlog items, moved items, orphan metadata logs, corrupt companion logs, unreadable/malformed inputs, symlinks, and explicit `--scope-reason` precedence across direct `aw ipd finalize` and `agent_workflows/runner_shared.py::driver_finalize`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    ```text
+    $ python3 -m pytest tests/test_finalize_auto_reconcile_backlog.py
+    ...............                                                          [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    15 passed in 5.53s
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste actual outputs of `python3 -m mypy agent_workflows/ipd_lifecycle.py agent_workflows/runner_shared.py` (0 issues), `python3 -m pytest tests/test_finalize_auto_reconcile_backlog.py tests/test_finalize_sendback.py tests/test_scope_match.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py tests/test_readers_runner.py` (0 failures), bare `python3 -m pytest` (pass summary), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short`, and the `aw commit 44qew-qir83` commit hash.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m mypy agent_workflows/ipd_lifecycle.py agent_workflows/runner_shared.py
+    Success: no issues found in 2 source files
+
+    $ python3 -m pytest tests/test_finalize_auto_reconcile_backlog.py tests/test_finalize_sendback.py tests/test_scope_match.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py tests/test_readers_runner.py
+    ........................................................................ [ 21%]
+    ........................................................................ [ 42%]
+    ........................................................................ [ 63%]
+    ........................................................................ [ 84%]
+    ......................................................                   [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    342 passed in 26.71s
+
+    $ aw suite
+    NOTE: 9678 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3999 passed, 1 skipped, 11 warnings in 91.43s (0:01:31)
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11631,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ aw commit 44qew-qir83 -m "Auto-reconcile newly added open backlog items during aw ipd finalize" -- agent_workflows/ipd_lifecycle.py agent_workflows/runner_shared.py tests/test_finalize_sendback.py tests/test_finalize_auto_reconcile_backlog.py
+    aw commit: committed 4 path(s): 073c2d4b73f50469f6230e1f3e9dd4774c2fb888
+
+    $ git status --short
+    (clean working tree after work commit 073c2d4b73f50469f6230e1f3e9dd4774c2fb888)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
