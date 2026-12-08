@@ -17,8 +17,9 @@ run-trace profiling tool).
 ```bash
 aw oc profile add                 # interactive: pick a model, name it, confirm
 aw run as gem 10kok-jaw79              # run an IPD with that profile
-aw profile list                   # see profiles across all hosts, defaults, and state bindings
+aw profile list                   # see profiles across all hosts, defaults, state bindings, and role bindings
 aw profile set-state review gem   # bind a workflow state to a profile
+aw profile set-role verify strong # bind a work role to a profile
 ```
 
 No profile is created or made default behind your back, and `--dry-run` lets you preview any
@@ -268,8 +269,14 @@ Precedence, highest first, on the same tri-state rule as `validate`:
 1. An explicit `--verify-with <profile>`.
 2. The profile's own `verify_with`.
 3. The store's `defaults.verify_with`.
-4. Nothing, which means the verifier uses the EXECUTOR's own launch. That is what every run did
-   before this field existed, so a store without it behaves exactly as it always has.
+4. The top-level `roles["verify"]` binding (provenance `role-map`, distinct from `defaults`).
+5. Nothing, which means the verifier uses the EXECUTOR's own launch. That is what every run did
+   before these fields existed, so a store without them behaves exactly as it always has.
+
+`roles["verify"]` extends the `verify_with` chain as its bottom tier rather than superseding it.
+Every configuration without `roles` resolves byte-identically to before, and `roles["verify"]`
+applies only when `--verify-with`, the profile's own `verify_with`, and `defaults.verify_with` are
+all absent.
 
 Four things are worth knowing:
 
@@ -277,26 +284,147 @@ Four things are worth knowing:
   validated, including its variant and agent, and there is deliberately no way to write a bare
   model here.
 - IT SAYS WHICH, NOT WHETHER. `validate` decides whether a verifier turn runs at all;
-  `verify_with` decides which profile runs it when one does. They are independent, so you can set
-  a verifier profile on a run with verification off, and the setting simply waits.
+  `verify_with` (and `roles["verify"]` at tier 4) decides which profile runs it when one does.
+  They are independent, so you can set a verifier profile on a run with verification off, and the
+  setting simply waits.
 - RESOLUTION IS ONE HOP. If the profile you verify with names a `verify_with` of its own, that
   value is ignored while it is acting as the verifier. There is no chain, so there is no loop.
-- IT IS OPENCODE ONLY, and the limit is per FIELD rather than per host. The antigravity runner
-  honors `validate`, so a stored per-model verification choice decides its runs too, but it does not
-  honor `verify_with`, `variant`, or `agent`: it keeps no verifier launch of its own, and its
-  registry row supports neither a model variant nor an agent. Verifying under a DIFFERENT RUNNER
-  than the one that executed is also not available: this routes the model, not the host.
+- HOST REACH IS PER FIELD AND PER TURN KIND. OpenCode honors `verify_with` and `roles["verify"]`
+  on both verifier turns and audit turns. Antigravity (`agy`) honors `validate` on every run and
+  honors `verify_with` and `roles["verify"]` on audit turns (`_audit_launch_options`), falling back
+  cleanly to the `agy` default profile when `defaults.verify_with` or `roles["verify"]` points to a
+  profile owned by another runner; execution-turn `verify_with` remains OpenCode-only, and
+  Antigravity's registry row does not support `agent`. Verifying under a DIFFERENT RUNNER than the
+  one that executed is also not available: this routes the model, not the host.
 
 A reference that names a profile which does not exist is refused when the store is read, before a
 run has any durable side effect. That refusal is deliberate: falling back to the executor's model
 would leave you believing an independent model checked the work when the same model did.
 
 `verify_with` arrived with `schema_version` 2, and top-level `states` (per-state default
-profiles) arrived with `schema_version` 3. Existing version 1 and version 2 stores are read
-unchanged and keep their digest without silent migration. A newly created store, or any store
-written with a `states` binding via `aw profile set-state`, is written as `schema_version` 3; an
+profiles) and `roles` writes use `schema_version` 3. Existing version 1 and version 2 stores are
+read unchanged and keep their digest without silent migration. A newly created store, or any store
+written with a `states` binding via `aw profile set-state` or a `roles` binding via
+`aw profile set-role`, is written as `schema_version` 3; clearing a binding via
+`aw profile clear-state` or `aw profile clear-role` preserves the existing `cfg.schema_version`. An
 older `aw` refuses version 3 with an upgrade message rather than treating the store as empty or
-reporting `states` as an unknown field.
+reporting `states` or `roles` as unknown fields.
+
+## Work roles (`roles` map)
+
+A model preference can also attach to a work role (a kind of work, chosen for fitness for task) in
+the top-level `roles` map of `runner-profiles.json`.
+
+The role vocabulary is closed and contains exactly six names:
+
+| Role | Intended kind of work | Consumer status today |
+|---|---|---|
+| `verify` | Independent verification and audit | Active: tier 4 of the `verify_with` chain (provenance `role-map`) on OpenCode verifier and audit turns and Antigravity audit turns. |
+| `write-prose` | Writing documentation, specs, and prose | Validated schema entry awaiting a consumer; declaring it routes no model yet. |
+| `write-code` | General code implementation | Validated schema entry awaiting a consumer; declaring it routes no model yet. |
+| `write-code-fast` | Fast code implementation | Validated schema entry awaiting a consumer; declaring it routes no model yet. |
+| `research-online` | Online research tasks | Validated schema entry awaiting a consumer; declaring it routes no model yet. |
+| `check-content` | Content checking and lightweight inspection | Validated schema entry awaiting a consumer; declaring it routes no model yet. |
+
+Manage role bindings with the host-neutral `aw profile` commands:
+
+```bash
+aw profile set-role verify strong       # bind the 'verify' role to saved profile 'strong' (writes schema_version 3)
+aw profile set-role write-prose sonnet  # bind 'write-prose' (validated and stored; no consumer routes it yet)
+aw profile clear-role verify            # remove the 'verify' role binding (idempotent; preserves schema_version)
+aw profile list                         # shows configured role bindings in the footer (and in --json data.roles)
+```
+
+Stored JSON shape:
+
+```json
+{
+  "schema_version": 3,
+  "roles": {
+    "verify": "strong",
+    "write-prose": "sonnet"
+  },
+  "profiles": {
+    "strong": {"runner": "oc", "model": "vendor/deep-9", "variant": "high"},
+    "sonnet": {"runner": "oc", "model": "anthropic/claude-sonnet-4-5"}
+  }
+}
+```
+
+Key contract rules for `roles`:
+
+- **Profile reference only**: each value in `roles` must be the string name of an existing profile
+  in `profiles`, never an inline `provider/model` string. A dangling role reference is refused at
+  load time with exit 2 before any run starts.
+- **Closed vocabulary**: any role name outside the six names above is refused at load time and by
+  `aw profile set-role` / `aw profile clear-role` with exit 2 and a message listing all six valid
+  names.
+- **No object-valued producing-plus-validating pairs**: assigning an object (for example, naming
+  both a producing model and a validating model under one role) is intentionally refused by name
+  with exit 2. This design question remains open (`43hub-hab25` `OQ-01`; the runtime error cites
+  originating plan `20jej-fom75` `OQ-05`) until the maintainer decides how pairing interacts with
+  `validate`, `verify_with`, and the one-hop rule.
+- **Referential integrity on profile removal**: `aw profile remove` (and `runner_profiles.remove_profile`)
+  refuses to delete a profile referenced by any entry in `roles` so a store can never be left with
+  a dangling role binding. Unlike per-runner defaults and `states` bindings, `--clear-default` and
+  `--replacement` do not clear `roles` entries; run `aw profile clear-role <role>` first, then
+  remove the profile.
+- **Listing output**: `aw profile list` prints a `role bindings:` footer block (`  <role> -> <profile> (<runner>)`)
+  in human output when any role is bound and exposes `"roles"` in `--json` (`data.roles`). In
+  `--agent` mode, `aw profile list`, `set-role`, and `clear-role` emit the standard compact
+  `aw.agent/v1` result envelope.
+
+### Launch-time model unavailability on OpenCode (fallback behavior)
+
+The pre-run validation refusals in "When something is wrong" below catch broken configuration
+before a run starts. A different failure happens after a run has already started: a valid profile
+(including one resolved through `roles["verify"]` or `verify_with`) names a model that the OpenCode
+host cannot provide at launch time (for example, a structured `ProviderModelNotFoundError`,
+`ModelNotFoundError`, or `ModelUnavailableError`, or a plain-text CLI startup error before any
+completed tool call or finished assistant step).
+
+```mermaid
+flowchart TD
+    L1["Launch OpenCode turn with requested_model"] --> OK{"Exit 0 or no requested_model?"}
+    OK -->|Yes| DONE["Return launch result"]
+    OK -->|No| CLASS{"Launch-time model unavailable and no turn_bound_expiry?"}
+    CLASS -->|No| FAIL["Return original nonzero result (no retry)"]
+    CLASS -->|Yes| SAVE["Preserve failed log with -model-unavailable suffix"]
+    SAVE --> PICK{"Verifier turn with distinct executor model?"}
+    PICK -->|Yes| EXEC["Fallback: executor launch (fallback_source=executor-launch)"]
+    PICK -->|No| HOST["Fallback: host default, no --model or --variant (fallback_source=host-default)"]
+    EXEC --> REC["Warn on stderr + append events.jsonl + save state.json model_fallbacks"]
+    HOST --> REC
+    REC --> L2["Retry once with fallback launch (state.options unchanged)"]
+    L2 --> DONE2["Return fallback result (no second retry)"]
+```
+
+When OpenCode hits that launch-time model-unavailable failure:
+
+1. **Preserved diagnostic log**: the failed initial turn log is renamed to
+   `<stem>-model-unavailable<suffix>` so the original error output is never overwritten.
+2. **Loud warning**: `aw` writes a warning to stderr naming the item `id6`, the turn role
+   (`verify` or `execute`), the unavailable `requested_model`, the fallback target
+   (`fallback_model` or `host-default`), and the error `reason`.
+3. **Durable run-state record**: `aw` appends a `model-unavailable-fallback` event (recording `at`,
+   `event`, `id6`, `attempt`, `role`, `requested_model`, `fallback_model`, `fallback_source`,
+   `reason`, and `initial_log`) to `events.jsonl` and persists the same record in `state.json`
+   under both `state["model_fallbacks"]` and the active attempt's `model_fallbacks` list.
+4. **Single bounded fallback without mutating frozen options**:
+   - On a verifier turn (`use_verifier_launch=True`) with a separate verifier profile and a
+     distinct executor model in `state["options"]["model"]`, `aw` retries once with the executor's
+     launch (`fallback_source="executor-launch"`).
+   - Otherwise (for executor turns, or verifier turns with no distinct executor model), `aw` retries
+     once with the host default (`fallback_source="host-default"`), omitting both `--model` and
+     `--variant` (even on review turns with `review_effort`) and not exporting the unavailable
+     model to `AW_AGENT_MODEL`, telemetry, or the statusline.
+   - Frozen `state["options"]` is never mutated.
+5. **Completion and strict non-retry boundaries**: if the fallback launch exits 0, the turn
+   completes without failing the run. If the fallback launch also fails, `aw` stops after that
+   single retry (at most two spawns total) and returns the fallback's nonzero exit code. Ordinary
+   nonzero exits, mid-turn failures after substantive tool or step work completed, and
+   `turn_bound_expiry` timeouts never trigger a model fallback. This launch-time fallback applies
+   to OpenCode (`aw oc run`) only.
 
 ## Per-state default profiles and verb-first host precedence
 
@@ -363,7 +491,7 @@ The single-host `PATH` fallback applies only to verb-first state routing (`resol
 Use `aw profile` to inspect and manage profiles across all runners without naming a host prefix:
 
 ```bash
-aw profile list                                    # all runners, defaults, default_runner, states
+aw profile list                                    # all runners, defaults, default_runner, states, roles
 aw profile show opus                               # inspect any profile across hosts
 aw profile add gem --host oc --model vendor/model  # create a profile (pass --dry-run to preview)
 aw profile remove gem --clear-default              # clear or --replacement for defaults/states
@@ -372,11 +500,17 @@ aw profile default --clear --host oc               # clear one runner's default 
 aw profile default-runner oc                       # set default_runner (or --clear)
 aw profile set-state review gem                    # bind workflow state to a profile
 aw profile clear-state review                      # clear workflow state binding
+aw profile set-role verify strong                  # bind work role to a profile (writes schema_version 3)
+aw profile clear-role verify                       # clear work role binding (idempotent)
 ```
 
 `aw oc profile`, `aw agy profile`, and `aw kiro profile` provide host-scoped profile leaves. Removing a
 profile referenced by any `states` entry requires `--clear-default` or `--replacement <profile>`,
-following the same explicit-decision rule as a per-runner default.
+following the same explicit-decision rule as a per-runner default. Removing a profile referenced by
+any `roles` entry is refused until you clear the role binding with `aw profile clear-role <role>`.
+In `aw profile list`, configured role bindings appear under `role bindings:` in human output and
+under `data.roles` in `--json` output (while `--agent` emits the compact `aw.agent/v1` result
+envelope).
 
 ## Asking for the OS sandbox (Linux only, and it refuses elsewhere)
 
@@ -531,6 +665,10 @@ directory, no partial state.
 | A dangling default profile (points at a name that no longer exists) | Refused at load, so a broken store surfaces at once. |
 | A duplicate name without `--replace` | Refused, and the existing profile survives untouched. |
 | A `verify_with` naming a profile that does not exist | Refused, because falling back to the executor's model would let you believe an independent model verified the work. |
+| An unknown role name in `roles` or `aw profile set-role` / `clear-role` | Exit 2, listing the six valid role names (`write-prose`, `write-code`, `write-code-fast`, `research-online`, `check-content`, `verify`). |
+| A dangling role reference in `roles` or `aw profile set-role` (points at a profile that does not exist) | Exit 2 at load or mutation time; the store on disk is left unchanged. |
+| An object-valued role entry (attempting to declare a producing-plus-validating pair) | Exit 2 by name, citing the open pairing question (`43hub-hab25` `OQ-01` / `20jej-fom75` `OQ-05`). |
+| Removing a profile referenced by a `roles` entry | Exit 2 (`ProfileSchemaError`) refusing to leave a dangling role binding; run `aw profile clear-role <role>` first. |
 | `--verify-with` passed to `resume` | Exit 2. The verifier launch is frozen at creation; omit the flag to use it, or start a new run. |
 | A verification flag passed to `aw agy run resume` | Exit 2 (unrecognized arguments). The verification posture is frozen at creation; start a new run with the posture you want. |
 | A store written by a newer `aw` (a higher `schema_version`) | Refused with the version and the advice to upgrade, never treated as empty. |
@@ -548,13 +686,14 @@ can still repair by hand is never written over.
 | Run with your default runner and profile | `aw run ipd <selector>` |
 | Run naming OpenCode explicitly | `aw oc run as gem <selector>` |
 | Override one field for one run | `aw run as gem <selector> --variant max` |
-| Verify with a different model | Add `"verify_with": "strong"` to the profile, or `--verify-with strong` |
+| Verify with a different model | Add `"verify_with": "strong"` to the profile, pass `--verify-with strong`, or run `aw profile set-role verify strong` |
 | Ask for the OS sandbox (Linux only) | Add `"execution_profile": "hardened"` to the profile |
 | See the resolved launch without running | `aw oc run as gem <selector> --prepare-only` |
 | See what you have | `aw profile list` (all hosts) or `aw oc profile list` |
 | Set or clear the default profile | `aw profile default gem` / `aw profile default --clear --host oc` |
 | Set or clear the default runner | `aw profile default-runner oc` / `--clear` |
 | Set or clear a per-state default | `aw profile set-state review gem` / `aw profile clear-state review` |
+| Set or clear a work role binding | `aw profile set-role verify strong` / `aw profile clear-role verify` |
 | Remove a profile | `aw profile remove gem` |
 
 ## OpenCode model discovery and default selection (`aw oc update-models`)

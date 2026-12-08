@@ -63,9 +63,10 @@ design therefore had to EXTEND rather than invent:
 - A schema version bump 1 -> 2 with `SUPPORTED_SCHEMA_VERSIONS` reading both, so ABSENT is the whole
   backward-compatibility story.
 
-What was still genuinely absent: any way for an ARBITRARY kind of work to declare a preference.
-`resolve_launch_profile` (`oc_runipd.py`, located by symbol) resolves one launch identity for the
-whole run, for every action except the verifier.
+What was still genuinely absent when `20jej-fom75` ran: any way for an ARBITRARY kind of work to
+declare a preference. `resolve_launch_profile` and `resolve_launch_pair` in
+`agent_workflows/runners/oc.py` resolved one launch identity for the whole run for every action
+except the verifier.
 
 ## 4. The decisions
 
@@ -91,7 +92,7 @@ closed enum makes that a load-time refusal, which is the trade the dangling-refe
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "roles": {"write-prose": "sonnet", "write-code": "opus", "verify": "opus"},
   "profiles": {"opus": {"runner": "oc", "model": "vendor/strong-1"}}
 }
@@ -146,8 +147,16 @@ shipped behavior, and the two cases genuinely differ:
   can still be done, just more expensively." It is discovered mid-run, where refusing would waste a
   queue for no safety gain.
 
-Case (A) is IMPLEMENTED by this Order. Case (B) is a RUNTIME behavior and belongs to the plan that
-wires a consumer, since nothing resolves a role into a launch yet (Section 6).
+Case (A) was IMPLEMENTED by `20jej-fom75` in `agent_workflows/runner_profiles.py`. Case (B) is
+now IMPLEMENTED on OpenCode in `agent_workflows/runners/oc.py` (`run_opencode`,
+`classify_model_unavailable`, `_resolve_model_fallback`, and `_record_model_fallback`, landed by
+plan `63jod-top59` / `rolefinish` Order 02) with behavioral test coverage in
+`tests/test_model_unavailable_fallback.py`: on a launch-time model-unavailable refusal before
+substantive tool or step work completes, OpenCode preserves the initial failed log as
+`<stem>-model-unavailable<suffix>`, warns on stderr, records a `model-unavailable-fallback` entry
+in `events.jsonl` and `state.json`, retries once on the executor launch (for verifier turns with a
+distinct executor model) or host default (omitting `--model` and `--variant`) without mutating
+frozen `state["options"]`, and completes without failing the run when the fallback succeeds.
 
 The sandbox precedent (`select_execution_profile` RAISES rather than degrading) is worth stating but
 is the WEAKER analogy: it fails closed because degradation removes a SECURITY boundary, whereas
@@ -167,31 +176,39 @@ KEEP AND RECORD is chosen, anchored to the maintainer's 2026-09-07 ruling on the
 (`53heq-pic48` OQ-01: use the run's resolved model and record which model answered "so a future reader
 can distrust a verdict produced by a weak model").
 
-ONE CORRECTION TO THE ITEM'S PREMISE: the item said "the probe verdict store already records the
-answering model ... so the data to make that judgment exists". It does NOT exist. Measured:
-`53heq-pic48` and `69qiw-huk95` are both `approved` and unexecuted, no probe or verdict-store symbol exists in
-`agent_workflows/`, and the answering-model field is a DESIGN INTENT in `53heq-pic48` OQ-01. So this is a
-forward commitment on a store yet to be built, and `69qiw-huk95` remains its owner. No cache behavior was
-changed by this Order.
+HISTORICAL NOTE AND CURRENT STATUS: When `20jej-fom75` was authored on 2026-09-12, `53heq-pic48`
+and `69qiw-huk95` were unexecuted and no verdict store existed yet. Both `53heq-pic48` and
+`69qiw-huk95` have since reached `executed` under `.aw/records/plans/executed/`, and the coverage
+verdict store now exists in `agent_workflows/coverage_record.py` (`read`, `is_current`, `write`),
+which stores the coverage verdict and content-only `probe_cache_digest` alongside the answering
+model (`actor.model`) in the plan metadata log. `agent_workflows/runner_shared.py`
+(`probe_orchestrator`) consults `coverage_record.is_current` before calling a model and serves a
+current verdict with `cached=True` and `calls=0` while preserving the original answering model
+attribution. Behavioral tests in `tests/test_coverage_record.py` (added by plan `96yih-ruc33`)
+verify this retention across a model preference change.
 
-### 4.6 The version was deliberately NOT bumped
+### 4.6 Schema version progression (`SCHEMA_VERSION = 3`)
 
-`SCHEMA_VERSION` stays 2 and `roles` is read at any supported version. This DECLINES to follow
-06-82zeg-mic81-D2's precedent, for a stated reason rather than by oversight.
+When `20jej-fom75` landed on 2026-09-12, `SCHEMA_VERSION` deliberately stayed at 2 because no
+writer emitted `roles` and no consumer read it yet, avoiding a premature version bump while
+committing that the bump had to accompany role consumption.
 
-That precedent turns entirely on WHICH REFUSAL an older aw shows a user holding a document that
-carries the new key: bumped, "Upgrade aw rather than editing the file"; unbumped, "unknown field(s)
-['roles']", which invites hand-deleting a field the new aw owns. That difference only MATTERS once
-such a document exists, and none can: no writer emits `roles` (the wizard writes profiles only) and
-no consumer reads it. A bump now would spend a version number, plus a user-facing documentation
-edit, on a field nothing can yet carry.
+That bump is now LANDED and verified:
 
-The asymmetry is why this is safe: staying at 2 and bumping later is free, while bumping early
-cannot be undone without breaking a store already written as 3. There is also shipped precedent for
-decoupling field acceptance from the declared version, since a v1 document may already carry
-`verify_with`.
-
-THE BUMP IS A REQUIRED COMPANION OF THE WIRING PLAN (Section 6), not an optional follow-up.
+- `agent_workflows/runner_profiles.py` sets `SCHEMA_VERSION = 3` and
+  `SUPPORTED_SCHEMA_VERSIONS = frozenset((1, 2, 3))` (originally bumped by `38xan-quv61` for
+  top-level `states`). Existing version 1 and version 2 stores continue to load unchanged without
+  silent migration.
+- `runner_profiles.set_role` (exposed via `aw profile set-role` by `77daj-nez85` / `rolefinish`
+  Order 01) writes `schema_version = 3` whenever a role binding is written, so an older `aw`
+  refuses the store with an upgrade message instead of reporting `roles` as an unknown field.
+  Clearing a role via `aw profile clear-role` (`set_role(cfg, role, None)`) preserves
+  `cfg.schema_version`, matching `clear_state_profile`.
+- `docs/runner-profiles.md` documents `roles`, `roles["verify"]`, `aw profile set-role` /
+  `clear-role` / `list`, schema version 3 role writes, and OpenCode R-6b fallback (`96yih-ruc33`).
+- Schema version 3 is pinned in `tests/test_runner_profiles.py` and
+  `tests/test_runner_profiles_verbs.py` (the legacy runner-profiles end-to-end suite was retired
+  in `19313eed7`).
 
 ## 5. Disposition of `verify_with`: EXTENDED
 
@@ -208,27 +225,35 @@ affects it:
 
 ## 6. What is deliberately NOT built (boundaries, not omissions)
 
-- NO CONSUMER, AND THEREFORE NO ROUTING. This Order ships the SCHEMA only. Declaring a role routes
-  no model until a follow-on plan resolves a role into a turn's argv. The field is
-  inert-but-validated on purpose: the schema is the part that must be agreed before a consumer
-  hard-codes a shape. A reader must not mistake a populated role map for working routing.
-- THE PRODUCING-PLUS-VALIDATING PAIR (`20jej-fom75` OQ-05, OPEN, owner: maintainer). The maintainer's
-  fifth example ("Writing code fast? Gemini 3.8 Flash, with Opus 5 validation") wants a role to name
-  TWO models. The ruling was "role to model mapping now, pairing recorded as the next step". It is
-  not a trivial extension: it crosses `validate` (WHETHER a verifier turn runs) and `verify_with`
-  (WHICH profile runs it), which the module says must not be conflated; it must say whether it
-  inherits the ONE-HOP rule (DECISION 06-82zeg-mic81-D1, under which a verifier profile's own
-  `verify_with` is INERT); and "with Opus 5 validation" may mean the existing verifier turn with a
-  different model or a new intra-action pairing, which are different builds. An object role value is
-  REFUSED BY NAME with a message citing OQ-05, so the pair cannot become quietly expressible without
-  a decision.
-- CROSS-HOST ROUTING. The mechanism is OC-ONLY IN PRACTICE. `72pas-xoz18` executed and `RUNNER_REGISTRY`
-  carries an `agy` row, but `runner_profiles`, `resolve_launch_profile` and `launch_profile` all grep
-  to ZERO in `agy_runipd.py`. A registry row is not an integration, so cross-host routing depends on
-  an integration that does not exist. (This corrects `20jej-fom75`'s original claim that the registry row
-  had already made the mechanism cross-host.)
+- FIVE ROLES STILL HAVE NO CONSUMER (`roles["verify"]` IS CONSUMED). `roles["verify"]` already
+  routes the verifier launch (`provenance: role-map`) via `runner_profiles.resolve()` in
+  `agent_workflows/runners/oc.py` (`resolve_launch_pair`, for verifier and audit turns) and in
+  `agent_workflows/runners/agy.py` (`_audit_launch_options`, for Antigravity audit turns, falling
+  back cleanly to the `agy` default profile when `roles["verify"]` names a profile owned by
+  another runner). The remaining five roles (`write-prose`, `write-code`, `write-code-fast`,
+  `research-online`, `check-content`) remain validated schema entries with no consumer yet:
+  declaring them routes no model until a follow-on plan wires them. A reader must not mistake a
+  populated binding for one of those five roles for active routing.
+- THE PRODUCING-PLUS-VALIDATING PAIR (`20jej-fom75` OQ-05, tracked here as `OQ-01`, OPEN, owner:
+  maintainer). The maintainer's fifth example ("Writing code fast? Gemini 3.8 Flash, with Opus 5
+  validation") wants a role to name TWO models. The ruling was "role to model mapping now, pairing
+  recorded as the next step". It is not a trivial extension: it crosses `validate` (WHETHER a
+  verifier turn runs) and `verify_with` (WHICH profile runs it), which the module says must not be
+  conflated; it must say whether it inherits the ONE-HOP rule (DECISION 06-82zeg-mic81-D1, under
+  which a verifier profile's own `verify_with` is INERT); and "with Opus 5 validation" may mean
+  the existing verifier turn with a different model or a new intra-action pairing, which are
+  different builds. An object role value is REFUSED BY NAME with a message citing OQ-05, so the
+  pair cannot become quietly expressible without a decision.
+- CROSS-HOST ROUTING BOUNDARY. All three registered runners now read `runner_profiles`: OpenCode
+  (`agent_workflows/runners/oc.py`), Antigravity (`agent_workflows/runners/agy.py`, which reads
+  `validate` on runs and consumes `verify_with` / `roles["verify"]` on audit turns via
+  `_audit_launch_options`), and Kiro (`agent_workflows/runners/kiro.py`, which resolves profiles
+  via `runner_profiles.resolve()`). However, execution-turn `verify_with` routing and R-6b
+  launch-time model-unavailable fallback remain OpenCode-specific (`agent_workflows/runners/oc.py`),
+  and verifying under a different runner than the executor is still not supported.
 - A MODEL RANKING OR STRENGTH ORDER (Section 4.5).
-- THE PROBE'S CACHE BEHAVIOR, owned by `69qiw-huk95`.
+- THE PROBE'S CACHE STORAGE, owned by `agent_workflows/coverage_record.py` (delivered by executed
+  plan `69qiw-huk95`), separate from `agent_workflows/runner_profiles.py`.
 - THE `validate` TRI-STATE, owned by `55mur-nob14`. Note the distinction the module insists on:
   `validate` decides WHETHER a verifier turn runs, `verify_with` decides WHICH profile runs it.
 
@@ -244,14 +269,17 @@ affects it:
   `defaults.verify_with` and above ABSENT. No existing configuration's resolution may change.
 - R-5 `verify_with` remains valid, resolvable and mutable. This design EXTENDS it.
 - R-6 An unresolvable reference is REFUSED at load (case A). An unprovidable-at-launch model WARNS,
-  falls back, and records the fallback in run state (case B), and belongs to the wiring plan.
+  falls back, and records the fallback in run state without failing the run when the fallback
+  succeeds (case B; implemented for OpenCode in `agent_workflows/runners/oc.py`).
 - R-7 A cached artifact produced under model A stays valid when the preference changes, with the
   ANSWERING MODEL recorded alongside it.
-- R-8 The first plan that makes `roles` consumable MUST also bump `SCHEMA_VERSION` to 3 and extend
-  `SUPPORTED_SCHEMA_VERSIONS`, updating `docs/runner-profiles.md` and the e2e version pins in the
-  same change (Section 4.6).
-- R-9 A role naming a producing plus a validating model stays INEXPRESSIBLE until OQ-05 is decided,
-  enforced by a typed refusal that cites the open question.
+- R-8 Making `roles` writable and consumable requires `SCHEMA_VERSION` 3,
+  `SUPPORTED_SCHEMA_VERSIONS` reading 1, 2, and 3, user documentation in `docs/runner-profiles.md`,
+  and schema-version pin tests in `tests/test_runner_profiles.py` and
+  `tests/test_runner_profiles_verbs.py` (Section 4.6; the legacy end-to-end suite was retired in
+  `19313eed7`).
+- R-9 A role naming a producing plus a validating model stays INEXPRESSIBLE until `OQ-01`
+  (`20jej-fom75` OQ-05) is decided, enforced by a typed refusal that cites the open question.
 
 ## 8. Open questions
 
@@ -300,41 +328,88 @@ it covers, and the coverage map at the end makes an uncovered MUST visible.
   role-resolved launch.
 - **A-7** (R-5) `verify_with` remains valid at both levels, resolvable, and mutable through its existing
   setter. Evidence: a round trip through the setter with the role map also present.
-- **A-8** (R-6 case B) An unprovidable-at-launch model WARNS, falls back, and RECORDS the fallback in run
-  state, and does NOT fail the run. OUTSTANDING: this needs the consumer. Evidence when built: the warning,
-  the durable run-state record, and a non-failing exit.
-- **A-9** (R-7) A cached artifact produced under model A stays valid when the preference changes, with the
-  ANSWERING MODEL recorded beside it. OUTSTANDING and dependent on a verdict store that does not exist
-  (Section 4.5). Evidence when built: the retained artifact plus the recorded model.
-- **A-10** (R-8) The first plan that makes `roles` CONSUMABLE also bumps `SCHEMA_VERSION` to 3, extends
-  `SUPPORTED_SCHEMA_VERSIONS`, and updates `docs/runner-profiles.md` and the e2e version pins IN THE SAME
-  CHANGE. OUTSTANDING. Evidence when built: all four edits in one commit. A consumer landing without the
-  bump is a failed criterion, not a follow-up.
+- **A-8** (R-6 case B) An unprovidable-at-launch model WARNS on stderr, falls back once (to the
+  executor launch for a verifier turn with a distinct executor model, or to the host default
+  omitting `--model` and `--variant`), RECORDS a `model-unavailable-fallback` entry in
+  `events.jsonl` and `state.json` without mutating frozen `state["options"]`, preserves the failed
+  initial log, and does NOT fail the run when the fallback succeeds. Implemented for OpenCode in
+  `agent_workflows/runners/oc.py` (`run_opencode`, `classify_model_unavailable`,
+  `_resolve_model_fallback`, `_record_model_fallback`) and verified in
+  `tests/test_model_unavailable_fallback.py`.
+- **A-9** (R-7) A cached artifact produced under model A stays valid when the preference changes,
+  with the ANSWERING MODEL recorded beside it. Implemented by `agent_workflows/coverage_record.py`
+  (content-only `probe_cache_digest` and answering model in the metadata log) and
+  `agent_workflows/runner_shared.py` (`probe_orchestrator`), and verified across a model preference
+  change in `tests/test_coverage_record.py`.
+- **A-10** (R-8) `SCHEMA_VERSION` is 3 with `SUPPORTED_SCHEMA_VERSIONS = frozenset((1, 2, 3))`
+  (bumped by `38xan-quv61`, and written on role bindings by `runner_profiles.set_role` /
+  `aw profile set-role` in `77daj-nez85`), `docs/runner-profiles.md` documents `roles` and the CLI
+  and fallback contract (`96yih-ruc33`), and schema version 3 is pinned in
+  `tests/test_runner_profiles.py` and `tests/test_runner_profiles_verbs.py` (the legacy end-to-end
+  suite was retired in `19313eed7`).
 - **A-11** (R-9) A producing-plus-validating pair stays INEXPRESSIBLE until the open question is decided,
   enforced by a typed refusal citing it. Evidence: the refusal and the citation (this is A-2's object case,
   asserted here for the requirement it defends rather than the shape it rejects).
-- **A-12** (Section 6 boundary) A populated role map routes NO model until a consumer exists. Evidence: a
-  resolution with roles declared, showing the launch identity unchanged. This criterion exists so the
-  inert-but-validated state cannot be mistaken for working routing.
+- **A-12** (Section 6 boundary) `roles["verify"]` already routes the verifier launch (`provenance:
+  role-map`) in `agent_workflows/runners/oc.py` (`resolve_launch_pair`) and on Antigravity audit
+  turns in `agent_workflows/runners/agy.py` (`_audit_launch_options`); the remaining five
+  unconsumed roles (`write-prose`, `write-code`, `write-code-fast`, `research-online`,
+  `check-content`) remain validated schema entries that route NO model until a consumer exists.
+  Evidence: resolving a launch with those five roles declared leaves the launch identity unchanged.
 
 COVERAGE: R-1 A-1; R-2 A-1; R-3 A-2/A-3; R-4 A-4/A-5/A-6; R-5 A-7; R-6 A-3 (case A) and A-8 (case B);
-R-7 A-9; R-8 A-10; R-9 A-11. Every requirement is covered. A-1 through A-7, A-11 and A-12 are satisfiable
-today; A-8, A-9 and A-10 are the outstanding set and each names what it waits on.
+R-7 A-9; R-8 A-10; R-9 A-11. Every requirement is covered, and all twelve criteria (A-1 through A-12)
+are backed by verified implementation, behavioral tests, and user documentation.
 
 ## 10. Implementation status
 
-Implemented by plan `20jej-fom75` (`actmodel` Order 01) in `agent_workflows/runner_profiles.py` with
-tests in `tests/test_runner_profiles.py`: R-1 through R-5, R-9, plus R-6 case A. Outstanding: R-6
-case B, R-7 and R-8, all of which need the consumer that does not exist yet.
+All requirements R-1 through R-9 and acceptance criteria A-1 through A-12 are implemented and
+tested across the following landed plans (spec status remains `approved`; promotion to
+`implemented` is reserved for maintainer attestation):
 
-VERIFIED AT REVIEW, 2026-09-13 at HEAD `9697856e`: `ROLE_NAMES` is exactly the six named roles;
-`SCHEMA_VERSION` is 2 with `SUPPORTED_SCHEMA_VERSIONS` reading both 1 and 2; `PROVENANCE_ROLE_MAP` is
-`role-map`; `roles` is a top-level key and `ALLOWED_PROFILE_KEYS` was NOT widened; and
-`tests/test_runner_profiles.py` passes (`131 passed in 2.42s`) with named cases covering the vocabulary,
-the dangling reference, the mutator cases, the tier ordering, the unchanged-bytes property, and the
-no-version-bump decision. The claim that no consumer reads `roles` also holds: `runner_profiles`,
-`resolve_launch_profile` and `launch_profile` each grep to ZERO in `agy_runipd.py`, so the mechanism is
-OC-only in practice exactly as Section 6 states.
+- **Core schema, vocabulary, precedence, and R-9 refusal (`20jej-fom75` / `actmodel` Order 01)**:
+  Implemented R-1 through R-5, R-6 case A, and R-9 in `agent_workflows/runner_profiles.py` with
+  tests in `tests/test_runner_profiles.py` (`ROLE_NAMES` pinned at the six named roles,
+  `PROVENANCE_ROLE_MAP = "role-map"`, `roles` top-level key without widening
+  `ALLOWED_PROFILE_KEYS`, referential integrity, byte-identical legacy resolution, and typed object
+  refusal citing `20jej-fom75` OQ-05).
+- **Schema version 3 and `roles["verify"]` consumers (`38xan-quv61`, `agent_workflows/runners/oc.py`,
+  `agent_workflows/runners/agy.py`)**: `SCHEMA_VERSION` is 3 with
+  `SUPPORTED_SCHEMA_VERSIONS = frozenset((1, 2, 3))`. `roles["verify"]` is consumed via
+  `runner_profiles.resolve()` by `agent_workflows/runners/oc.py` (`resolve_launch_pair`) on
+  verifier and audit turns and by `agent_workflows/runners/agy.py` (`_audit_launch_options`) on
+  audit turns; `agent_workflows/runners/kiro.py` also resolves launch profiles through
+  `runner_profiles.resolve()`. The five non-`verify` roles remain validated schema entries awaiting
+  consumers.
+- **Coverage verdict store (`69qiw-huk95`, `53heq-pic48`) and R-7 retention tests (`96yih-ruc33`)**:
+  `agent_workflows/coverage_record.py` stores the verdict and content-only `probe_cache_digest`
+  alongside the answering model in the metadata log, `agent_workflows/runner_shared.py`
+  (`probe_orchestrator`) serves current verdicts without re-querying a model, and
+  `tests/test_coverage_record.py` verifies retention and model A attribution across model
+  preference changes (R-7 / A-9).
+- **Role CLI commands and schema v3 role writes (`77daj-nez85` / `rolefinish` Order 01)**:
+  Exposed `runner_profiles.set_role` via host-neutral `aw profile set-role <role> <profile>` and
+  `aw profile clear-role <role>` in `agent_workflows/cli.py`, displayed role bindings in
+  `aw profile list` (human `role bindings:` footer and `--json` `data.roles`), bumped
+  `schema_version` to 3 on non-`None` role writes while preserving `cfg.schema_version` on clear,
+  and added behavioral tests in `tests/test_runner_profiles_verbs.py` (R-8 / A-10).
+- **OpenCode R-6b launch-time model-unavailable fallback (`63jod-top59` / `rolefinish` Order 02)**:
+  Implemented launch-time model-unavailable detection, preserved `<stem>-model-unavailable<suffix>`
+  log, stderr warning, durable `model-unavailable-fallback` records in `events.jsonl` and
+  `state.json`, and bounded single retry without mutating frozen `state["options"]` in
+  `agent_workflows/runners/oc.py` with behavioral tests in
+  `tests/test_model_unavailable_fallback.py` (R-6 case B / A-8).
+- **User documentation and spec amendment (`96yih-ruc33` / `rolefinish` Order 03)**:
+  Documented `roles`, `roles["verify"]` tier 4 precedence, `aw profile set-role` / `clear-role` /
+  `list`, `remove_profile` refusal for role-referenced profiles, schema version 3 writes, and
+  OpenCode R-6b fallback in `docs/runner-profiles.md`, and amended this specification to replace
+  the stale 2026-09-13 claims (including legacy module names `oc_runipd.py` and `agy_runipd.py`,
+  which were replaced by `agent_workflows/runners/oc.py` and `agent_workflows/runners/agy.py`).
+  `OQ-01` remains `open` (`Blocking: no`, owner: `maintainer`).
+
+HISTORICAL BASELINE (2026-09-13 spec-review round 1 at HEAD `9697856e`): originally verified R-1
+through R-5, R-6 case A, and R-9 when `SCHEMA_VERSION` was 2 and no consumer read `roles` yet;
+superseded in implementation details by the 2026-12-07 entries above.
 
 ONE NAMING HAZARD RECORDED AT REVIEW, because it will confuse the next reader and is not a defect in
 either place: `agent_workflows/host_adapters.py` ALSO defines a closed set of things it calls roles

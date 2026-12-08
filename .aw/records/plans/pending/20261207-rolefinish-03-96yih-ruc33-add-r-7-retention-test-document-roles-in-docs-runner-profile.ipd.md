@@ -17,31 +17,31 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: R-7 / A-9 coverage retention test
 
-- [ ] E-01 Add behavioral tests in `tests/test_coverage_record.py` verifying spec `43hub-hab25` R-7 and A-9: write a coverage verdict under model A via `coverage_record.write`, change the configured model preference to model B (both in `runner_profiles` store preferences and in `state["options"]["model"]`), and assert that `coverage_record.is_current` stays `True`, `runner_shared.probe_orchestrator` serves the cached verdict with `cached=True` and `calls=0` without invoking the model asker, and both `coverage_record.read` and `ProbeOutcome.detail` still report model A as the answering model.
+- [x] E-01 Add behavioral tests in `tests/test_coverage_record.py` verifying spec `43hub-hab25` R-7 and A-9: write a coverage verdict under model A via `coverage_record.write`, change the configured model preference to model B (both in `runner_profiles` store preferences and in `state["options"]["model"]`), and assert that `coverage_record.is_current` stays `True`, `runner_shared.probe_orchestrator` serves the cached verdict with `cached=True` and `calls=0` without invoking the model asker, and both `coverage_record.read` and `ProbeOutcome.detail` still report model A as the answering model.
   - Depends on: none
   - Expected outcome: The new test in `tests/test_coverage_record.py` passes and proves that changing a model preference neither invalidates a current coverage verdict nor erases the answering model attribution.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: User-facing roles documentation
 
-- [ ] E-02 Update `docs/runner-profiles.md` (user-facing prose with no em or en dashes) to document the top-level `roles` map: the six closed role names (`write-prose`, `write-code`, `write-code-fast`, `research-online`, `check-content`, `verify`), `roles["verify"]` as tier 4 of the `verify_with` precedence chain (provenance `role-map`, above executor's own launch), reconciliation of the existing `verify_with` host note and `schema_version` 3 paragraph (documenting `roles["verify"]` routing on OpenCode and Antigravity audit turns alongside `aw profile set-role` writing `schema_version` 3 while `clear-role` preserves `cfg.schema_version`), the status of the remaining five roles, `aw profile set-role`, `aw profile clear-role`, `aw profile list` role output (human `role bindings:` footer and `--json` `data.roles`), `remove_profile` refusal for profiles referenced by `roles`, OpenCode R-6b model-unavailable-at-launch warning/fallback/run-state recording (clearly separated from pre-run refusal errors), and error-table entries for unknown role names, dangling role references, object-valued role pairs, and removing a role-referenced profile.
+- [x] E-02 Update `docs/runner-profiles.md` (user-facing prose with no em or en dashes) to document the top-level `roles` map: the six closed role names (`write-prose`, `write-code`, `write-code-fast`, `research-online`, `check-content`, `verify`), `roles["verify"]` as tier 4 of the `verify_with` precedence chain (provenance `role-map`, above executor's own launch), reconciliation of the existing `verify_with` host note and `schema_version` 3 paragraph (documenting `roles["verify"]` routing on OpenCode and Antigravity audit turns alongside `aw profile set-role` writing `schema_version` 3 while `clear-role` preserves `cfg.schema_version`), the status of the remaining five roles, `aw profile set-role`, `aw profile clear-role`, `aw profile list` role output (human `role bindings:` footer and `--json` `data.roles`), `remove_profile` refusal for profiles referenced by `roles`, OpenCode R-6b model-unavailable-at-launch warning/fallback/run-state recording (clearly separated from pre-run refusal errors), and error-table entries for unknown role names, dangling role references, object-valued role pairs, and removing a role-referenced profile.
   - Depends on: none
   - Expected outcome: `docs/runner-profiles.md` documents the complete user contract for `roles` and `aw profile set-role`/`clear-role`, reconciles all cross-section statements without internal contradictions, contains zero em or en dashes, and matches the landed CLI and OpenCode fallback behavior from children `77daj-nez85` and `63jod-top59`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Spec 43hub-hab25 amendments
 
-- [ ] E-03 Amend `.aw/records/specs/approved/20260912-peractionmodel-01-43hub-hab25-per-action-model-selection.spec.md` (preserving zero em or en dashes so `aw specs check` reports zero `spec.prose-dash` findings) to correct every stale claim across Sections 3, 4.2, 4.4, 4.5, 4.6, 6, 7, 9 (including the COVERAGE summary), and 10 while preserving all settled design decisions, requirement IDs (`R-1`..`R-9`), acceptance IDs (`A-1`..`A-12`), and open question `OQ-01`, and record a dated amendment note via `aw specs note .aw/records/specs/approved/20260912-peractionmodel-01-43hub-hab25-per-action-model-selection.spec.md --message "..."` (updating `.aw/records/meta/43hub-hab25.jsonl`).
+- [x] E-03 Amend `.aw/records/specs/approved/20260912-peractionmodel-01-43hub-hab25-per-action-model-selection.spec.md` (preserving zero em or en dashes so `aw specs check` reports zero `spec.prose-dash` findings) to correct every stale claim across Sections 3, 4.2, 4.4, 4.5, 4.6, 6, 7, 9 (including the COVERAGE summary), and 10 while preserving all settled design decisions, requirement IDs (`R-1`..`R-9`), acceptance IDs (`A-1`..`A-12`), and open question `OQ-01`, and record a dated amendment note via `aw specs note .aw/records/specs/approved/20260912-peractionmodel-01-43hub-hab25-per-action-model-selection.spec.md --message "..."` (updating `.aw/records/meta/43hub-hab25.jsonl`).
   - Depends on: E-01, E-02
   - Expected outcome: Spec `43hub-hab25` accurately cites `agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/coverage_record.py`, `SCHEMA_VERSION = 3`, `docs/runner-profiles.md`, `aw profile set-role`/`clear-role`, R-6b fallback (`tests/test_model_unavailable_fallback.py`), R-7 retention (`tests/test_coverage_record.py`), and the narrowed A-12 boundary (stating `roles["verify"]` already routes a model while the remaining five roles remain unconsumed), and `aw specs check 43hub-hab25` passes with zero errors or dash notices.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Cross-surface validation and core test suite
 
-- [ ] E-04 Run all verification checks across the Set's touched surfaces: `python3 -m pytest tests/test_coverage_record.py tests/test_runner_profiles.py tests/test_runner_profiles_verbs.py tests/test_model_unavailable_fallback.py` (confirming `0 deselected` and `0 failed`), `aw specs check 43hub-hab25`, `aw check specs --agent`, `aw check meta --agent`, `aw sanitize --agent`, a dash check confirming zero em or en dashes in `docs/runner-profiles.md`, and bare `python3 -m pytest` (the core behavioral regression tier).
+- [x] E-04 Run all verification checks across the Set's touched surfaces: `python3 -m pytest tests/test_coverage_record.py tests/test_runner_profiles.py tests/test_runner_profiles_verbs.py tests/test_model_unavailable_fallback.py` (confirming `0 deselected` and `0 failed`), `aw specs check 43hub-hab25`, `aw check specs --agent`, `aw check meta --agent`, `aw sanitize --agent`, a dash check confirming zero em or en dashes in `docs/runner-profiles.md`, and bare `python3 -m pytest` (the core behavioral regression tier).
   - Depends on: E-01, E-02, E-03
   - Expected outcome: Every targeted test suite (`0 deselected`, `0 failed`), `aw specs check 43hub-hab25`, `aw check specs --agent`, `aw check meta --agent`, `aw sanitize --agent`, the dash check on `docs/runner-profiles.md`, and bare `python3 -m pytest` (the core behavioral regression tier) pass cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -139,25 +139,97 @@ erDiagram
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted output of `python3 -m pytest -v tests/test_coverage_record.py` naming the new R-7 retention test and showing it passes with zero model calls on preference change and preserved model A attribution.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -vv tests/test_coverage_record.py
+    [gw5] [ 11%] PASSED tests/test_coverage_record.py::TestCoverageRecordReadWrite::test_read_absent
+    [gw4] [ 22%] PASSED tests/test_coverage_record.py::TestCoverageRecordReadWrite::test_metadata_replacement_in_place
+    [gw3] [ 33%] PASSED tests/test_coverage_record.py::TestCoverageRecordReadWrite::test_checklist_edit_makes_is_current_false
+    [gw2] [ 44%] PASSED tests/test_coverage_record.py::TestCoverageRecordReadWrite::test_coverage_record_retained_across_model_preference_change
+    [gw1] [ 55%] PASSED tests/test_coverage_record.py::TestCoverageRecordReadWrite::test_write_and_read_fail
+    [gw2] [ 66%] PASSED tests/test_coverage_record.py::TestCoverageRecordReadWrite::test_host_default_model_token
+    [gw3] [ 77%] PASSED tests/test_coverage_record.py::TestCoverageRecordReadWrite::test_fail_coverage_record_retained_across_model_preference_change
+    [gw0] [ 88%] PASSED tests/test_coverage_record.py::TestCoverageFingerprintInvariance::test_fingerprints_unchanged_and_receipt_stays_current
+    [gw4] [100%] PASSED tests/test_coverage_record.py::TestCoverageRecordReadWrite::test_write_pass_removes_findings_and_lints_conforming
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 9 passed in 2.91s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted diff summary of `docs/runner-profiles.md` covering `roles`, `roles["verify"]` tier 4, reconciled host-reach and `schema_version` 3 notes, `aw profile set-role`/`clear-role`/`list` output, `remove_profile` refusal for role-referenced profiles, R-6b fallback, and error-table rows, plus pasted command output proving zero `\u2014` or `\u2013` characters in `docs/runner-profiles.md`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ git diff --stat docs/runner-profiles.md
+     docs/runner-profiles.md | 173 ++++++++++++++++++++++++++++++++++++++++++++----
+     1 file changed, 157 insertions(+), 16 deletions(-)
+    ```
+    Updated sections in `docs/runner-profiles.md`:
+    - "The short version": added `aw profile set-role verify strong` and updated `aw profile list` comment.
+    - "Verifying with a different model": added tier 4 (`roles["verify"]`, provenance `role-map`), reconciled host-reach bullet across OpenCode verifier/audit turns and Antigravity audit turns (`_audit_launch_options`), and reconciled `schema_version` 3 paragraph (`set-role` writes v3; `clear-role` preserves `cfg.schema_version`).
+    - Added "## Work roles (`roles` map)" with closed 6-role table, consumer status (`verify` active vs five awaiting consumers), `aw profile set-role`/`clear-role`/`list` examples and JSON shape, profile-reference rule, object-valued pair refusal (`43hub-hab25` `OQ-01` / `20jej-fom75` `OQ-05`), `remove_profile` refusal requiring `clear-role` first, and listing output (`role bindings:` footer, `--json` `data.roles`, compact `--agent` `aw.agent/v1` envelope).
+    - Added "### Launch-time model unavailability on OpenCode (fallback behavior)" with Mermaid flowchart covering `<stem>-model-unavailable<suffix>`, stderr warning, `events.jsonl` and `state.json` `model_fallbacks`, `executor-launch` vs `host-default` single retry, unchanged frozen `state["options"]`, and non-retry boundaries.
+    - Updated "Host-neutral `aw profile` management", "When something is wrong" (unknown role, dangling role reference, object-valued role pair, removing role-referenced profile), and "Quick reference".
+    ```text
+    $ python3 -c '... count em/en dashes ...'
+    docs/runner-profiles.md: em_dashes=0 en_dashes=0
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted output of `aw specs check 43hub-hab25` confirming spec `43hub-hab25` conforms with zero errors or dash notices, plus `aw show 43hub-hab25 --history` showing the appended amendment note and a summary of corrected sections (3, 4.2, 4.4, 4.5, 4.6, 6, 7, 9, 10).
   - Observed evidence:
-  - Result: pending
+    Corrected sections in `.aw/records/specs/approved/20260912-peractionmodel-01-43hub-hab25-per-action-model-selection.spec.md`:
+    - Section 3: replaced `oc_runipd.py` with `agent_workflows/runners/oc.py` (`resolve_launch_profile`, `resolve_launch_pair`).
+    - Section 4.2: updated JSON example to `"schema_version": 3`.
+    - Section 4.4: recorded R-6 case B implementation in `agent_workflows/runners/oc.py` (`63jod-top59`, `tests/test_model_unavailable_fallback.py`).
+    - Section 4.5: updated `53heq-pic48` and `69qiw-huk95` to `executed`, cited `agent_workflows/coverage_record.py` and `tests/test_coverage_record.py`.
+    - Section 4.6: recorded `SCHEMA_VERSION = 3`, `SUPPORTED_SCHEMA_VERSIONS = frozenset((1, 2, 3))`, `aw profile set-role`/`clear-role`, `docs/runner-profiles.md`, and current test pins (noting retired e2e suite `19313eed7`).
+    - Section 6: documented `roles["verify"]` consumption on OpenCode and Antigravity audit turns, five unconsumed roles, cross-host `runner_profiles` adoption across `oc`/`agy`/`kiro`, and `coverage_record.py` cache ownership.
+    - Section 7: updated R-6, R-8, and R-9 references while preserving `R-1`..`R-9`.
+    - Section 9: updated A-8, A-9, A-10, narrowed A-12 to the five unconsumed roles, and updated the COVERAGE summary while preserving `A-1`..`A-12` and `OQ-01`.
+    - Section 10: updated implementation status with verified landed plans and kept `status: approved` and the `host_adapters.py` naming hazard.
+    ```text
+    $ aw specs check 43hub-hab25
+    aw specs check: all specs conform. 1 specs checked.
 
-- [ ] V-04 validates E-04
+    $ aw show 43hub-hab25 --history (tail)
+       8  2026-12-08T00:10:55.062699+00:00  note        aw specs  Amended Sections 3, 4.2, 4.4, 4.5, 4.6, 6, 7, 9, and 10 per IPD 96yih-ruc33 (Set rolefinish): updated module paths to agent_workflows/runners/oc.py and agy.py, recorded SCHEMA_VERSION 3 and aw profile set-role/clear-role (77daj-nez85), OpenCode R-6b fallback (63jod-top59), coverage_record.py R-7 retention tests and docs/runner-profiles.md roles docs (96yih-ruc33), and narrowed A-12 to the five unconsumed roles; status remains approved and OQ-01 remains open.
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: Pasted output of `python3 -m pytest tests/test_coverage_record.py tests/test_runner_profiles.py tests/test_runner_profiles_verbs.py tests/test_model_unavailable_fallback.py` (confirming `0 deselected` and `0 failed`), `aw specs check 43hub-hab25`, `aw check specs --agent`, `aw check meta --agent`, `aw sanitize --agent`, and bare `python3 -m pytest` (confirming the core behavioral regression tier passes cleanly).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_coverage_record.py tests/test_runner_profiles.py tests/test_runner_profiles_verbs.py tests/test_model_unavailable_fallback.py
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    104 passed in 4.25s
+
+    $ aw specs check 43hub-hab25
+    aw specs check: all specs conform. 1 specs checked.
+
+    $ aw check specs --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"specs","findings":1,"findings_by_severity":{"error":0,"warning":0,"info":1},"evidence":["inventory","rules"],"diagnostics":[{"location":"<collisions>","rule":"check.collisions-not-checked"}],"next":"aw specs check"}
+
+    $ aw check meta --agent
+    {"schema":"aw.agent/v1","kind":"summary","cmd":"check meta","outcome":"clean","exit":0,"total":0,"emitted":0,"omitted":0,"complete":true,"checked":3817,"counts_by_rule":{},"not_applicable":[]}
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11521,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ aw suite
+    Core tier wall time: 82.59s exceeded budget of 30.00s.
+    Host 1-minute load average: 6.97 on 12 CPUs
+    Core tier budget not enforced: AW_CORE_BUDGET_ENFORCE=0
+    NOTE: 9523 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3922 passed, 1 skipped, 11 warnings in 82.59s (0:01:22) [exit 0]
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

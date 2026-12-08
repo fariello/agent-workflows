@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from agent_workflows import artifact_meta, coverage_record
+from agent_workflows import artifact_meta, coverage_record, runner_profiles
 from agent_workflows import ipd_lifecycle as LC
 from agent_workflows import ipd_lint as L
 from agent_workflows import ipd_schema as S
@@ -244,6 +244,154 @@ class TestCoverageRecordReadWrite(unittest.TestCase):
         self.assertEqual(rec.verdict, "pass")
         self.assertEqual(rec.model, "m2")
         self.assertTrue(rec.fingerprint)
+
+    def test_coverage_record_retained_across_model_preference_change(self) -> None:
+        """Spec 43hub-hab25 R-7 / A-9: changing model preference keeps a current verdict and model A attribution."""
+        store_path = self.root / "runner-profiles.json"
+        cfg = runner_profiles.empty_config(source=store_path, present=True)
+        cfg = runner_profiles.add_profile(
+            cfg,
+            "prof-a",
+            runner_profiles.LaunchProfile(runner="oc", model="vendor/model-a"),
+        )
+        cfg = runner_profiles.add_profile(
+            cfg,
+            "prof-b",
+            runner_profiles.LaunchProfile(runner="oc", model="vendor/model-b"),
+        )
+        cfg = runner_profiles.set_role(cfg, "verify", "prof-a")
+        runner_profiles.save(cfg, store_path)
+
+        loaded_a = runner_profiles.load(store_path)
+        resolved_a = runner_profiles.resolve(loaded_a, runner="oc")
+        self.assertEqual(resolved_a.verify_with, "prof-a")
+        self.assertEqual(
+            resolved_a.provenance["verify_with"], runner_profiles.PROVENANCE_ROLE_MAP
+        )
+        verifier_a = runner_profiles.resolve(
+            loaded_a, runner="oc", profile=resolved_a.verify_with
+        )
+        self.assertEqual(verifier_a.model, "vendor/model-a")
+
+        # Write a current coverage verdict under model A.
+        write_res = coverage_record.write(
+            self.plan_path,
+            coverage_record.COVERAGE_PASS,
+            quotes=(),
+            model=verifier_a.model,
+            tool="aw oc run",
+            commit=False,
+            repo=self.root,
+        )
+        self.assertTrue(write_res.written)
+
+        # Switch the configured model preference to model B in runner_profiles and in run state.
+        cfg_b = runner_profiles.set_role(loaded_a, "verify", "prof-b")
+        runner_profiles.save(cfg_b, store_path)
+        loaded_b = runner_profiles.load(store_path)
+        resolved_b = runner_profiles.resolve(loaded_b, runner="oc")
+        self.assertEqual(resolved_b.verify_with, "prof-b")
+        verifier_b = runner_profiles.resolve(
+            loaded_b, runner="oc", profile=resolved_b.verify_with
+        )
+        self.assertEqual(verifier_b.model, "vendor/model-b")
+
+        plan_text = self.plan_path.read_text(encoding="utf-8")
+        self.assertTrue(
+            coverage_record.is_current(
+                plan_text, plan_path=self.plan_path, repo=self.root
+            )
+        )
+
+        def fail_if_called(*args, **kwargs):
+            self.fail(
+                "probe_orchestrator must serve the current cached verdict without calling the model asker"
+            )
+
+        state = {
+            "options": {
+                "model": verifier_b.model,
+                "verify_model": verifier_b.model,
+            }
+        }
+        target = rs.ProbeTarget(
+            id6="abc123",
+            position=0,
+            setid="demo",
+            path=self.plan_path,
+            text=plan_text,
+        )
+        outcome = rs.probe_orchestrator(
+            state,
+            target,
+            repo=self.root,
+            host="oc",
+            retry_budget=0,
+            asker=fail_if_called,
+            commit=False,
+        )
+
+        self.assertTrue(outcome.cached)
+        self.assertEqual(outcome.calls, 0)
+        self.assertEqual(outcome.answer, rs.PROBE_ANSWER_NO_EXECUTIONS)
+        self.assertIn("vendor/model-a", outcome.detail)
+        self.assertNotIn("vendor/model-b", outcome.detail)
+
+        rec = coverage_record.read(plan_text, plan_path=self.plan_path, repo=self.root)
+        self.assertEqual(rec.verdict, coverage_record.COVERAGE_PASS)
+        self.assertEqual(rec.model, "vendor/model-a")
+
+    def test_fail_coverage_record_retained_across_model_preference_change(self) -> None:
+        """Spec 43hub-hab25 R-7 / A-9: a fail coverage verdict also stays valid with model A attribution."""
+        quotes = ("orchestrator obligation not covered by any child",)
+        write_res = coverage_record.write(
+            self.plan_path,
+            coverage_record.COVERAGE_FAIL,
+            quotes=quotes,
+            model="vendor/model-a",
+            tool="aw oc run",
+            commit=False,
+            repo=self.root,
+        )
+        self.assertTrue(write_res.written)
+
+        plan_text = self.plan_path.read_text(encoding="utf-8")
+        self.assertTrue(
+            coverage_record.is_current(
+                plan_text, plan_path=self.plan_path, repo=self.root
+            )
+        )
+
+        def fail_if_called(*args, **kwargs):
+            self.fail("cached fail verdict must not re-invoke the model asker")
+
+        state = {"options": {"model": "vendor/model-b"}}
+        target = rs.ProbeTarget(
+            id6="abc123",
+            position=0,
+            setid="demo",
+            path=self.plan_path,
+            text=plan_text,
+        )
+        outcome = rs.probe_orchestrator(
+            state,
+            target,
+            repo=self.root,
+            host="oc",
+            retry_budget=0,
+            asker=fail_if_called,
+            commit=False,
+        )
+
+        self.assertTrue(outcome.cached)
+        self.assertEqual(outcome.calls, 0)
+        self.assertEqual(outcome.answer, rs.PROBE_ANSWER_EXECUTIONS)
+        self.assertEqual(outcome.quotes, quotes)
+        self.assertIn("vendor/model-a", outcome.detail)
+        rec = coverage_record.read(plan_text, plan_path=self.plan_path, repo=self.root)
+        self.assertEqual(rec.verdict, coverage_record.COVERAGE_FAIL)
+        self.assertEqual(rec.model, "vendor/model-a")
+        self.assertEqual(rec.quotes, quotes)
 
 
 class TestCoverageFingerprintInvariance(unittest.TestCase):
