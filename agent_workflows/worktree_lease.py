@@ -54,6 +54,10 @@ WORKTREES_SUBDIR = ".aw/worktrees"
 # derived via _owner_record_path from checkout_control_root.
 OWNERS_SUBDIR = WORKTREES_SUBDIR + "/.owners"
 
+# Git ref namespace for non-destructive pre-mutation lane snapshots created before adopting a
+# prior attempt's worktree on a same-run retry (backlog 49nef-hup66, IPD 27goz-zur10).
+LANE_SNAPSHOT_REF_PREFIX = "refs/aw/snapshots/"
+
 
 # The SUBJECT-LINE PREFIX of the preservation commit `snapshot_lane_dirty_work` writes (resumedupe
 # `66cav-sud16` E-02). It lives here, in the module that WRITES the message, because a constant defined
@@ -1338,6 +1342,187 @@ def is_registered_git_worktree(repo_root: Path, worktree_path: Path) -> bool:
         if reg_real == target_real:
             return True
     return False
+
+
+_SNAPSHOT_REF_FORBIDDEN_CHARS = frozenset("~^:?*[")
+
+
+def _validate_snapshot_ref_component(label: str, value: str) -> str:
+    """Validate a single path component for ``lane_snapshot_ref_name``."""
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"{label} must be a non-empty string")
+    if any(ch.isspace() for ch in value):
+        raise ValueError(f"{label} must not contain whitespace: {value!r}")
+    if "/" in value or "\\" in value:
+        raise ValueError(f"{label} must not contain path separators: {value!r}")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise ValueError(
+            f"{label} must not contain ASCII control characters: {value!r}"
+        )
+    if ".." in value:
+        raise ValueError(f"{label} must not contain '..': {value!r}")
+    if any(ch in _SNAPSHOT_REF_FORBIDDEN_CHARS for ch in value) or "@{" in value:
+        raise ValueError(f"{label} must not contain Git ref metacharacters: {value!r}")
+    if value.startswith(".") or value.endswith("."):
+        raise ValueError(f"{label} must not start or end with '.': {value!r}")
+    if value.endswith(".lock"):
+        raise ValueError(f"{label} must not end with '.lock': {value!r}")
+    return value
+
+
+def lane_snapshot_ref_name(run_id: str, id6: str, prior_attempt_no: int) -> str:
+    """Return the Git snapshot ref name for a prior attempt before lane adoption.
+
+    Validates ``run_id``, ``id6``, and ``prior_attempt_no`` strictly so the returned ref
+    always sits under ``LANE_SNAPSHOT_REF_PREFIX`` as
+    ``refs/aw/snapshots/<run-id>/<id6>-attempt<prior_attempt_no>``.
+    """
+    clean_run_id = _validate_snapshot_ref_component("run_id", run_id)
+    clean_id6 = _validate_snapshot_ref_component("id6", id6)
+    if (
+        isinstance(prior_attempt_no, bool)
+        or not isinstance(prior_attempt_no, int)
+        or prior_attempt_no < 1
+    ):
+        raise ValueError(
+            f"prior_attempt_no must be an integer >= 1, got {prior_attempt_no!r}"
+        )
+    return f"{LANE_SNAPSHOT_REF_PREFIX}{clean_run_id}/{clean_id6}-attempt{prior_attempt_no}"
+
+
+def verify_lane_worktree_healthy(
+    repo_root: Path,
+    lane_id: str,
+    worktree_path: Path,
+) -> Tuple[bool, str, Optional[str]]:
+    """Run read-only Git health checks on a candidate lane worktree before adoption.
+
+    Returns ``(True, "healthy", prior_head)`` when the lane directory exists, matches Git's
+    registered worktree path for ``lane_id``, is a live registered Git worktree attached to
+    the lane branch, resolves ``HEAD`` to a valid commit, and passes ``git status --porcelain``.
+    Otherwise returns ``(False, "<reason>", None)`` without mutating the worktree or branch.
+    """
+    if not isinstance(lane_id, str) or not lane_id.strip():
+        return False, "missing prior lane id", None
+    wt = Path(worktree_path)
+    if not wt.is_dir():
+        return False, f"prior worktree path {str(wt)!r} does not exist", None
+
+    st = inspect_lane(repo_root, lane_id)
+    if not st.worktree_registered:
+        return False, f"prior lane {lane_id!r} is not registered", None
+    if not st.branch_exists:
+        return (
+            False,
+            f"prior lane {lane_id!r} branch {st.branch!r} does not exist",
+            None,
+        )
+    if st.worktree_path is None:
+        return False, f"prior lane {lane_id!r} has no registered worktree path", None
+
+    if os.path.realpath(str(st.worktree_path)) != os.path.realpath(str(wt)):
+        return (
+            False,
+            f"prior lane {lane_id!r} registered path {str(st.worktree_path)!r} does not match {str(wt)!r}",
+            None,
+        )
+
+    if not is_registered_git_worktree(repo_root, wt):
+        return (
+            False,
+            f"prior worktree {str(wt)!r} is not a live registered git worktree",
+            None,
+        )
+
+    rc_sym, out_sym, err_sym = _git(wt, ["symbolic-ref", "--quiet", "HEAD"])
+    expected_ref = f"refs/heads/{st.branch}"
+    if rc_sym != 0 or out_sym.strip() != expected_ref:
+        detail = out_sym.strip() or err_sym.strip() or "detached HEAD"
+        return (
+            False,
+            f"prior worktree HEAD ({detail!r}) is not attached to {expected_ref!r}",
+            None,
+        )
+
+    rc_head, out_head, err_head = _git(wt, ["rev-parse", "--verify", "HEAD^{commit}"])
+    prior_head = out_head.strip()
+    if rc_head != 0 or not prior_head:
+        return (
+            False,
+            f"prior worktree HEAD does not resolve to a commit: {err_head.strip() or 'invalid HEAD'}",
+            None,
+        )
+
+    rc_status, _out_status, err_status = _git(wt, ["status", "--porcelain"])
+    if rc_status != 0:
+        return (
+            False,
+            f"prior worktree git status failed: {err_status.strip() or f'exit {rc_status}'}",
+            None,
+        )
+
+    return True, "healthy", prior_head
+
+
+def create_lane_snapshot_ref(
+    repo_root: Path,
+    *,
+    run_id: str,
+    id6: str,
+    prior_attempt_no: int,
+    head_sha: str,
+) -> Tuple[bool, str, str]:
+    """Create a non-destructive Git snapshot ref for a prior attempt's lane HEAD.
+
+    Creates ``refs/aw/snapshots/<run-id>/<id6>-attempt<prior_attempt_no>`` atomically with
+    a zero-OID old-value guard. Succeeds idempotently if the ref already points to the same
+    commit, and fails closed without overwriting if the ref already points to a different commit.
+    """
+    try:
+        ref_name = lane_snapshot_ref_name(run_id, id6, prior_attempt_no)
+    except ValueError as exc:
+        return False, "", str(exc)
+
+    rc_fmt, _out_fmt, err_fmt = _git(repo_root, ["check-ref-format", ref_name])
+    if rc_fmt != 0:
+        return False, ref_name, err_fmt.strip() or "invalid git ref format"
+
+    if not isinstance(head_sha, str) or not head_sha.strip():
+        return False, ref_name, "invalid head commit"
+    rc_rev, out_rev, err_rev = _git(
+        repo_root, ["rev-parse", "--verify", f"{head_sha.strip()}^{{commit}}"]
+    )
+    resolved_sha = out_rev.strip()
+    if rc_rev != 0 or not resolved_sha:
+        return False, ref_name, err_rev.strip() or "invalid head commit"
+
+    rc_existing, out_existing, _err_existing = _git(
+        repo_root, ["rev-parse", "--verify", f"{ref_name}^{{commit}}"]
+    )
+    if rc_existing == 0:
+        existing_sha = out_existing.strip()
+        if existing_sha == resolved_sha:
+            return True, ref_name, resolved_sha
+        return (
+            False,
+            ref_name,
+            f"snapshot ref {ref_name} already exists at {existing_sha}",
+        )
+
+    rc_upd, _out_upd, err_upd = _git(
+        repo_root,
+        [
+            "update-ref",
+            "-m",
+            f"aw: lane snapshot before attempt {prior_attempt_no + 1} adoption",
+            ref_name,
+            resolved_sha,
+            "0" * 40,
+        ],
+    )
+    if rc_upd != 0:
+        return False, ref_name, err_upd.strip() or "git update-ref failed"
+    return True, ref_name, resolved_sha
 
 
 def _is_nfs_teardown_residual_error(err: str) -> bool:

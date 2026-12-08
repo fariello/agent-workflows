@@ -742,10 +742,12 @@ class TestTurnFixIt(unittest.TestCase):
                 self.assertEqual(att2.get("fix_it_session"), "resumed")
                 self.assertEqual(recorded_sessions[1], "session-shared-99")
 
-                # Part B: Fallback case (missing prior session id)
+                # Part B: Fallback case (missing prior session id when session resume is opted in)
                 run_dir_fb, state_fb, item_fb = self._setup_run(
                     mod, id6=f"fbk{host_label}", budget=2, isolate=True
                 )
+                state_fb["options"]["resume_correction_session"] = True
+                mod.save_state(run_dir_fb, state_fb)
                 call_fb = [0]
                 fb_work_dirs: list[str | None] = []
 

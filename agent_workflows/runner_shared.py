@@ -12044,6 +12044,7 @@ def handle_finalize_refusal(
     item["finalize_refusal"] = fin_msg
 
     decision = finalize_retry_decision(item, state, fin_msg)
+    attempt["finalize_retry_scheduled"] = bool(decision.retry)
     pal = Palette(should_color(sys.stdout))
 
     if decision.retry:
@@ -52477,9 +52478,17 @@ def try_adopt_fix_it_lane(
         return None
 
     prev_attempt = attempts[-2]
-    if not (
+    is_turn_correction = bool(
         prev_attempt.get("turn_failure_kind") and prev_attempt.get("turn_correction")
-    ):
+    )
+    prev_finalize_refused = prev_attempt.get("finalize_refused")
+    is_retryable_finalize_refusal = (
+        bool(prev_finalize_refused)
+        and finalize_refusal_is_retryable(str(prev_finalize_refused))
+        and prev_attempt.get("finalize_retry_scheduled") is not False
+        and prev_attempt.get("disposition") != FINALIZE_RETRY_EXHAUSTED_STATUS
+    )
+    if not (is_turn_correction or is_retryable_finalize_refusal):
         return None
 
     prior_wt = prev_attempt.get("worktree")
@@ -52487,21 +52496,31 @@ def try_adopt_fix_it_lane(
     prior_lane_id = prev_attempt.get("worktree_lane_id") or item.get("id6")
     prior_base = prev_attempt.get("worktree_base") or "HEAD"
     prior_session_id = prev_attempt.get("session_id")
+    resume_session_opt = bool(
+        (state.get("options") or {}).get("resume_correction_session")
+    )
 
     can_resume = False
     fallback_reason = ""
+    prior_head: str | None = None
     if not (prior_wt and Path(prior_wt).is_dir()):
         fallback_reason = f"prior worktree path {prior_wt!r} does not exist"
-    elif not prior_session_id:
+    elif resume_session_opt and not prior_session_id:
         fallback_reason = "missing prior session id"
     elif not prior_lane_id:
         fallback_reason = "missing prior lane id"
     else:
-        st = worktree_lease.inspect_lane(repo, prior_lane_id)
-        if not st.worktree_registered:
-            fallback_reason = f"prior lane {prior_lane_id!r} is not registered"
+        healthy, health_why, prior_head = worktree_lease.verify_lane_worktree_healthy(
+            repo, str(prior_lane_id), Path(prior_wt)
+        )
+        if not healthy or not prior_head:
+            fallback_reason = (
+                f"prior lane {prior_lane_id!r} failed health check: {health_why}"
+            )
         else:
-            safe, safe_why = worktree_lease.lane_is_safe_to_adopt(repo, prior_lane_id)
+            safe, safe_why = worktree_lease.lane_is_safe_to_adopt(
+                repo, str(prior_lane_id)
+            )
             if not safe:
                 fallback_reason = (
                     f"prior lane {prior_lane_id!r} is not safe to adopt: {safe_why}"
@@ -52510,18 +52529,54 @@ def try_adopt_fix_it_lane(
                 can_resume = True
 
     if can_resume:
-        work_dir = str(prior_wt)
         assert prior_lane_id is not None
+        assert prior_head is not None
+        lane_id_str = str(prior_lane_id)
+        run_id = str(state.get("run_id") or run_dir.name).strip()
+        item_id6 = str(item.get("id6") or "").strip()
+        raw_prev_no = prev_attempt.get("number")
+        if (
+            isinstance(raw_prev_no, int)
+            and not isinstance(raw_prev_no, bool)
+            and raw_prev_no >= 1
+        ):
+            prior_attempt_no = raw_prev_no
+        else:
+            raw_curr_no = attempt.get("number")
+            if (
+                isinstance(raw_curr_no, int)
+                and not isinstance(raw_curr_no, bool)
+                and raw_curr_no >= 2
+            ):
+                prior_attempt_no = raw_curr_no - 1
+            else:
+                prior_attempt_no = max(1, len(attempts) - 1)
+
+        snap_ok, snap_ref, snap_detail = worktree_lease.create_lane_snapshot_ref(
+            repo,
+            run_id=run_id,
+            id6=item_id6,
+            prior_attempt_no=prior_attempt_no,
+            head_sha=prior_head,
+        )
+        if not snap_ok:
+            attempt["fix_it_lane"] = (
+                f"fresh: failed to create lane snapshot ref: {snap_detail}"
+            )
+            return None
+
+        snap_head = snap_detail
+        work_dir = str(prior_wt)
         wt_handle = worktree_lease.WorktreeHandle(
-            lane_id=prior_lane_id,
+            lane_id=lane_id_str,
             path=Path(prior_wt),
-            branch=prior_branch or ("aw/lane/" + prior_lane_id),
+            branch=prior_branch or worktree_lease.lane_branch_name(lane_id_str),
             base_commit=prior_base,
             disposition="adopted",
         )
         worktree_lease.write_lane_owner(
             repo,
-            prior_lane_id,
+            lane_id_str,
             branch=wt_handle.branch,
             worktree=work_dir,
             base_commit=wt_handle.base_commit,
@@ -52530,10 +52585,7 @@ def try_adopt_fix_it_lane(
         # 17cux-jeg56: the LANE is re-adopted; the SESSION is resumed only when the operator opted in
         # and the prior session was not invalidated by a host/model switch.
         resumable_prior_sid = _resumable_attempt_session_id(prev_attempt, state)
-        if (
-            bool((state.get("options") or {}).get("resume_correction_session"))
-            and resumable_prior_sid
-        ):
+        if resume_session_opt and resumable_prior_sid:
             session_id = resumable_prior_sid
             attempt["fix_it_session"] = "resumed"
         else:
@@ -52541,6 +52593,8 @@ def try_adopt_fix_it_lane(
             attempt["fix_it_session"] = "fresh"
         use_continue = False
         attempt["fix_it_lane"] = "resumed"
+        attempt["lane_snapshot_ref"] = snap_ref
+        attempt["lane_snapshot_head"] = snap_head
         attempt["worktree"] = work_dir
         attempt["worktree_branch"] = wt_handle.branch
         attempt["worktree_lane_id"] = wt_handle.lane_id
@@ -52555,6 +52609,19 @@ def try_adopt_fix_it_lane(
             run_dir / "events.jsonl",
             {
                 "at": utc_now(),
+                "event": "lane-snapshot-created",
+                "id6": item["id6"],
+                "lane_id": wt_handle.lane_id,
+                "branch": wt_handle.branch,
+                "prior_attempt": prior_attempt_no,
+                "snapshot_ref": snap_ref,
+                "snapshot_head": snap_head,
+            },
+        )
+        append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": utc_now(),
                 "event": "worktree-allocated",
                 "id6": item["id6"],
                 "worktree": work_dir,
@@ -52563,6 +52630,8 @@ def try_adopt_fix_it_lane(
                 "base_commit": wt_handle.base_commit,
                 "disposition": "adopted",
                 "displaced_from": None,
+                "snapshot_ref": snap_ref,
+                "snapshot_head": snap_head,
             },
         )
         from agent_workflows import ipd_lifecycle as _lifecycle
