@@ -1223,3 +1223,264 @@ def test_log_sourced_reviews_have_empty_source_path_and_survive_review_file_ops(
     # Remove the .review.md file: log-sourced row (source_path == '') must survive.
     rev_f.unlink()
     assert _refresh_reviews(records_root, state_root, ctx) == expected
+
+
+# --------------------------------------------------------------------------------------
+# IPD 23weq-zum77 (backlog 24mij-xez28): read_text history_events and _history_block parity
+# --------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    list(zip(_HISTORY_FIXTURE_TEXTS, _HISTORY_FIXTURE_EXPECTED)),
+    ids=[
+        "no-history",
+        "two-records",
+        "wrapped-and-quoted",
+        "column-zero-prose",
+        "crlf",
+        "empty-block",
+    ],
+)
+def test_read_text_populates_history_events_for_bullet_fixtures(text: str, expected):
+    """artifact_meta.read_text populates history_events, last_history_day, and last_seq identically to history_records."""
+    (want_records, _, _), _, want_day = expected
+    state = meta.read_text(text)
+
+    want_events = [
+        {
+            "op": "legacy",
+            "seq": idx,
+            "line": line,
+            "observed_day": meta.history_record_date(line),
+        }
+        for idx, line in enumerate(want_records, start=1)
+    ]
+
+    assert state.last_history_day == want_day
+    assert state.last_seq == len(want_records)
+    assert state.history_events == want_events
+    assert meta._last_history_at(state.history_events) == want_day
+
+
+def test_read_text_empty_text_returns_default_empty_history_events():
+    """Empty text yields default empty history_events, None last_history_day, and zero last_seq."""
+    state = meta.read_text("", record_type="backlog")
+    assert state.id6 == ""
+    assert state.type == "backlog"
+    assert state.history_events == []
+    assert state.last_history_day is None
+    assert state.last_seq == 0
+
+
+def test_read_text_yaml_front_matter_populates_history_events_with_bounding_parity():
+    """YAML front-matter records (research and backlog mirrors) populate history_events with canonical bounding."""
+    research_yaml = (
+        "---\n"
+        "id: rsh201\n"
+        "status: active\n"
+        "set: alignhistory\n"
+        "kind: investigation\n"
+        "---\n\n"
+        "# Research With History\n\n"
+        "## Workflow history\n\n"
+        "- 2026-11-18 active (aw set): started analysis\n"
+        "  wrapped continuation detail\n"
+        "- 2026-11-15 draft (aw research new): created\n"
+        "\n"
+        "    - 2026-12-01 active (aw set): indented quoted record after blank line\n"
+        "Prose at column zero.\n"
+        "- 2026-12-02 active (aw set): trailing record after prose\n"
+    )
+    st_res = meta.read_text(research_yaml, record_type="research")
+    want_res_records = meta.history_records(research_yaml).records
+    assert want_res_records == [
+        "- 2026-11-18 active (aw set): started analysis",
+        "- 2026-11-15 draft (aw research new): created",
+    ]
+    assert st_res.id6 == "rsh201"
+    assert st_res.last_history_day == "2026-11-18"
+    assert st_res.last_seq == 2
+    assert st_res.history_events == [
+        {
+            "op": "legacy",
+            "seq": 1,
+            "line": "- 2026-11-18 active (aw set): started analysis",
+            "observed_day": "2026-11-18",
+        },
+        {
+            "op": "legacy",
+            "seq": 2,
+            "line": "- 2026-11-15 draft (aw research new): created",
+            "observed_day": "2026-11-15",
+        },
+    ]
+    assert meta._last_history_at(st_res.history_events) == "2026-11-18"
+
+    backlog_mirror = (
+        "---\n"
+        "id: bkl201\n"
+        "status: done\n"
+        "---\n"
+        "<!-- aw-managed: metadata lives in .aw/records/meta/bkl201.jsonl -->\n\n"
+        "## Summary\n\n"
+        "Close parity gap.\n\n"
+        "## Workflow history\n\n"
+        "- 2026-11-20 done (aw set): completed\n"
+        "- 2026-11-18 graduated (aw set): moved to plan\n"
+        "Unindented prose ends block.\n"
+        "- 2026-11-17 open (aw backlog new): should be excluded\n"
+    )
+    st_bkl = meta.read_text(backlog_mirror, record_type="backlog")
+    want_bkl_records = meta.history_records(backlog_mirror).records
+    assert want_bkl_records == [
+        "- 2026-11-20 done (aw set): completed",
+        "- 2026-11-18 graduated (aw set): moved to plan",
+    ]
+    assert st_bkl.id6 == "bkl201"
+    assert st_bkl.status == "done"
+    assert st_bkl.last_history_day == "2026-11-20"
+    assert st_bkl.last_seq == 2
+    assert st_bkl.history_events == [
+        {
+            "op": "legacy",
+            "seq": 1,
+            "line": "- 2026-11-20 done (aw set): completed",
+            "observed_day": "2026-11-20",
+        },
+        {
+            "op": "legacy",
+            "seq": 2,
+            "line": "- 2026-11-18 graduated (aw set): moved to plan",
+            "observed_day": "2026-11-18",
+        },
+    ]
+
+    backlog_indented_only = (
+        "---\n"
+        "id: bkl202\n"
+        "status: open\n"
+        "---\n\n"
+        "## Workflow history\n\n"
+        "    - 2026-11-20 done (aw set): indented only\n"
+    )
+    st_indented = meta.read_text(backlog_indented_only, record_type="backlog")
+    assert st_indented.history_events == []
+    assert st_indented.last_history_day is None
+    assert st_indented.last_seq == 0
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Prose-bounded
+        (
+            "# Prose Bounded\n\n- Id: bnd001\n- Status: open\n\n"
+            "## Workflow history\n"
+            "- 2026-11-10 open (aw backlog new): opened\n"
+            "Column-zero prose stops scanning.\n"
+            "- 2026-11-09 open (aw backlog new): excluded\n"
+        ),
+        # Indented-only
+        (
+            "# Indented Only\n\n- Id: bnd002\n- Status: open\n\n"
+            "## Workflow history\n"
+            "    - 2026-11-10 done (aw set): quoted line\n"
+        ),
+        # Blank-separated quoted
+        (
+            "# Blank Quoted\n\n- Id: bnd003\n- Status: open\n\n"
+            "## Workflow history\n"
+            "- 2026-11-10 open (aw backlog new): real record\n\n"
+            "    - 2026-11-11 done (aw set): quoted after blank line\n"
+            "- 2026-11-12 done (aw set): trailing after quoted block\n"
+        ),
+        # Wrapped continuation
+        (
+            "# Wrapped\n\n- Id: bnd004\n- Status: reviewed\n\n"
+            "## Workflow history\n"
+            "- 2026-11-12 reviewed (agent): line one\n"
+            "  wrapped line two\n"
+            "- non-record bullet\n"
+            "  wrapped non-record\n"
+            "- 2026-11-10 draft (agent): initial\n"
+        ),
+    ],
+    ids=[
+        "prose-bounded",
+        "indented-only",
+        "blank-separated-quoted",
+        "wrapped-continuation",
+    ],
+)
+def test_parse_bullet_metadata_with_loose_history_matches_history_records(text: str):
+    """_parse_bullet_metadata_with_loose returns history_lines identical to history_records(text).records."""
+    _, _, _, history_lines = meta._parse_bullet_metadata_with_loose(text)
+    assert history_lines == meta.history_records(text).records
+
+
+@pytest.mark.parametrize(
+    "sep",
+    ["\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\r\n", "\x85", "\u2028", "\u2029"],
+    ids=["vt", "ff", "fs", "gs", "rs", "crlf", "nel", "ls", "ps"],
+)
+def test_history_block_need_body_false_matches_need_body_true_for_all_splitlines_separators(
+    sep: str,
+):
+    """_history_block(text, need_body=False) matches need_body=True on records and record_lines for every str.splitlines separator."""
+    text = (
+        "# Plan\n\n"
+        "## Workflow history\n"
+        f"- 2026-11-20 approved (aw set): newest{sep}"
+        f"  indented continuation{sep}"
+        f"- 2026-11-18 draft (aw ipd new): created{sep}"
+        f"Prose terminator{sep}"
+        f"- 2026-11-15 draft (aw ipd new): excluded after prose{sep}"
+    )
+    with_body = meta._history_block(text, need_body=True)
+    without_body = meta._history_block(text, need_body=False)
+
+    assert without_body.records == with_body.records
+    assert without_body.record_lines == with_body.record_lines
+    assert without_body.body == ""
+    assert with_body.records == [
+        "- 2026-11-20 approved (aw set): newest",
+        "- 2026-11-18 draft (aw ipd new): created",
+    ]
+    assert with_body.record_lines == [
+        "- 2026-11-20 approved (aw set): newest",
+        "  indented continuation",
+        "- 2026-11-18 draft (aw ipd new): created",
+    ]
+
+
+def test_state_cache_deserialization_and_json_roundtrip_with_history_events():
+    """State(**s_dict) accepts legacy cached dicts missing history_events and round-trips populated history_events through JSON."""
+    import dataclasses
+    import json
+
+    sample = (
+        "# Cached Plan\n\n"
+        "- Id: cch001\n"
+        "- Status: approved\n\n"
+        "## Workflow history\n"
+        "- 2026-11-20 approved (aw set): approved\n"
+        "- 2026-11-18 draft (aw ipd new): created\n"
+    )
+    populated = meta.read_text(sample, record_type="ipd")
+    assert len(populated.history_events) == 2
+
+    # Round-trip populated State through dataclasses.asdict -> json.dumps -> json.loads -> State(**d)
+    serialized = json.dumps(dataclasses.asdict(populated))
+    reloaded = meta.State(**json.loads(serialized))
+    assert reloaded == populated
+    assert reloaded.history_events == populated.history_events
+
+    # Pre-existing cached rev_log_states row without the history_events key deserializes with [].
+    legacy_dict = json.loads(serialized)
+    del legacy_dict["history_events"]
+    from_legacy_cache = meta.State(**legacy_dict)
+    assert from_legacy_cache.history_events == []
+    assert from_legacy_cache.id6 == "cch001"
+    assert from_legacy_cache.last_history_day == "2026-11-20"
+    assert from_legacy_cache.last_seq == 2

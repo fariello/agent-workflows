@@ -1747,6 +1747,7 @@ class State:
     loose_blocks_release: Optional[str] = None
     mirror_status: Optional[str] = None
     open_questions: Dict[str, Dict[str, Any]] = dataclasses.field(default_factory=dict)
+    history_events: List[Dict[str, Any]] = dataclasses.field(default_factory=list)
 
 
 def _oq_payload_digest(question: Mapping[str, Any]) -> str:
@@ -3907,6 +3908,11 @@ def _history_block_from_after(after: str, *, need_body: bool = True) -> HistoryB
     if (
         not need_body
         and "\r" not in after
+        and "\x0b" not in after
+        and "\x0c" not in after
+        and "\x1c" not in after
+        and "\x1d" not in after
+        and "\x1e" not in after
         and "\x85" not in after
         and "\u2028" not in after
         and "\u2029" not in after
@@ -4307,6 +4313,25 @@ def is_history_record(line: str) -> bool:
     """True iff ``line`` is one ``## Workflow history`` record (see :func:`history_record_date`)."""
 
     return history_record_date(line) is not None
+
+
+def _history_records_to_events(records: Sequence[str]) -> List[Dict[str, Any]]:
+    """Convert parsed ``## Workflow history`` record lines into event dicts in file order.
+
+    Returns JSON-serializable legacy event dictionaries with 1-based ``seq`` in file order
+    (newest-first), matching the ``seq``, ``line``, and ``observed_day`` fields used by
+    ``m0001_metadata_v2.load_legacy_artifact`` and :func:`_last_history_at` alongside
+    ``"op": "legacy"``.
+    """
+    return [
+        {
+            "op": "legacy",
+            "seq": idx,
+            "line": line,
+            "observed_day": history_record_date(line),
+        }
+        for idx, line in enumerate(records, start=1)
+    ]
 
 
 def _parse_bullet_metadata_with_loose(
@@ -6440,8 +6465,10 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
     """Parse an in-memory record's metadata region using the phase-B two-dialect loader.
 
     Runs the same front-matter region and two-dialect rules as `read_at`, caches nothing,
-    and returns a `State` carrying `legacy_raw_status`, `legacy_raw_set`, and separate strict
-    vs loose (`loose_id`, `loose_status`, `loose_blocks_release`) bullet fields.
+    and returns a `State` carrying `legacy_raw_status`, `legacy_raw_set`, separate strict
+    vs loose (`loose_id`, `loose_status`, `loose_blocks_release`) bullet fields, and
+    `history_events` parsed with `_history_block` (`history_records`) in file order
+    (newest-first), alongside `last_history_day` and `last_seq`.
     """
     art_type = record_type or "ipd"
     if not text:
@@ -6483,7 +6510,7 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
         }
         if "kind" in _yaml_probe:
             fields["research_kind"] = _normalize_yaml_scalar(_yaml_probe["kind"])
-        yaml_history = _history_block(text).records
+        yaml_history = _history_block(text, need_body=False).records
         return State(
             id6=y_id or "",
             type=art_type,
@@ -6500,6 +6527,7 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
             loose_id=None,
             loose_status=None,
             loose_blocks_release=None,
+            history_events=_history_records_to_events(yaml_history),
         )
 
     comment_bullets: Dict[str, str] = {}
@@ -6574,6 +6602,7 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
         loose_id=loose_id,
         loose_status=loose_status,
         loose_blocks_release=loose_blocks_release,
+        history_events=_history_records_to_events(history_lines),
     )
 
 

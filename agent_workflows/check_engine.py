@@ -8576,7 +8576,7 @@ def _item_close_date(
 
     Reads events via `artifact_meta.history(item_id6)` when repository context is provided,
     extracting the newest record date and formatting compact YYYYMMDD (D-6). Falls back to
-    `artifact_meta.history_records` and its newest-record date when called directly on in-memory text.
+    `artifact_meta.read_text` and its `State.last_history_day` when called directly on in-memory text.
     """
     if repo_root is not None and item_id6 is not None:
         from agent_workflows import artifact_meta as _meta
@@ -8611,8 +8611,8 @@ def _item_close_date(
         return None
     from agent_workflows import artifact_meta as _meta
 
-    records = _meta.history_records(item_text).records
-    date_str = _meta._last_history_at(records)
+    st = _meta.read_text(item_text, record_type="backlog")
+    date_str = st.last_history_day
     if not date_str:
         return None
     compact = date_str.replace("-", "").strip()
@@ -8905,7 +8905,7 @@ def _item_graduated_date(
     """Derive the newest graduated date (compact YYYYMMDD) for a backlog item from its history.
 
     Reads events via `artifact_meta.history(item_id6)` when repository context is provided,
-    and falls back to `artifact_meta.history_records` when called directly on in-memory text.
+    and falls back to `artifact_meta.read_text` (`State.history_events`) when called directly on in-memory text.
     Returns compact YYYYMMDD, or None if no graduation record is found.
     """
     if repo_root is not None and item_id6 is not None:
@@ -8958,8 +8958,11 @@ def _item_graduated_date(
         return None
     from agent_workflows import artifact_meta as _meta
 
-    records = _meta.history_records(item_text).records
-    for line in records:
+    st = _meta.read_text(item_text, record_type="backlog")
+    for ev in st.history_events:
+        line = ev.get("line")
+        if not isinstance(line, str):
+            continue
         m = _GRADUATED_LINE_RE.match(line)
         if m:
             compact = m.group("date").replace("-", "").strip()
@@ -8982,7 +8985,7 @@ def _spec_implementing_date(
     """Derive the newest implementing transition date (compact YYYYMMDD) for a spec from its history.
 
     Reads events via `artifact_meta.history(spec_id6)` when repository context is provided,
-    and falls back to `artifact_meta.history_records` when called directly on in-memory text.
+    and falls back to `artifact_meta.read_text` (`State.history_events`) when called directly on in-memory text.
     Returns compact YYYYMMDD, or None if no implementing record is found.
     """
     if repo_root is not None and spec_id6 is not None:
@@ -9036,8 +9039,11 @@ def _spec_implementing_date(
         return None
     from agent_workflows import artifact_meta as _meta
 
-    records = _meta.history_records(spec_text).records
-    for line in records:
+    st = _meta.read_text(spec_text, record_type="spec")
+    for ev in st.history_events:
+        line = ev.get("line")
+        if not isinstance(line, str):
+            continue
         m = _IMPLEMENTING_LINE_RE.match(line)
         if m:
             compact = m.group("date").replace("-", "").strip()
