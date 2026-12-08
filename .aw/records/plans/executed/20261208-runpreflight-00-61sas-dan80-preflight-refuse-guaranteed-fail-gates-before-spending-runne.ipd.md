@@ -1,6 +1,6 @@
 ---
 id: 61sas-dan80
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/61sas-dan80.jsonl; use `aw show 61sas-dan80`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Preflight-refuse guaranteed fail-gates before spending runner turns (Set runpreflight)
@@ -12,6 +12,9 @@ status: approved
 Coordinate the two child plans of Set `runpreflight` (`91caz-qon19` and `67gaq-zij25`) to deliver graduated backlog item `87hum-dez85`. Together, these child plans ensure `aw agy run`, `aw oc run`, and `aw kiro run` refuse pre-existing guaranteed fail-gates before creating lane worktrees or spending agent turns, and this orchestrator confirms that both child plans reach `executed`. This orchestrator carries no code, test, or documentation edits of its own.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
