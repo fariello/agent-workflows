@@ -1484,3 +1484,400 @@ def test_state_cache_deserialization_and_json_roundtrip_with_history_events():
     assert from_legacy_cache.id6 == "cch001"
     assert from_legacy_cache.last_history_day == "2026-11-20"
     assert from_legacy_cache.last_seq == 2
+
+
+# --------------------------------------------------------------------------------------
+# IPD 68tis-saw62 (backlog 92vuy-qar20): multi-bullet lineage parity in read_text, replay, read
+# --------------------------------------------------------------------------------------
+
+
+def test_read_text_multi_bullet_lineage_and_scalar_fields_preserved():
+    """read_text collects all strict lineage bullets into State.lineage while keeping scalar State.fields first-wins."""
+    text = (
+        "# IPD: Multi-bullet Lineage\n\n"
+        "- Id: 68tis-saw62\n"
+        "- Status: to-review\n"
+        "- From-Backlog: 47ruj-zec73\n"
+        "- From-Backlog: 10der-fur58\n"
+        "- From-Spec: 45xew-rij49\n"
+        "- From-Spec: 10pev-diw99\n"
+        "- From-Plan: `46bim-yof35`\n"
+        "- Supersedes: [77sin-div76](.aw/records/specs/superseded/old.spec.md)\n\n"
+        "## Goal\n\n"
+        "Body text.\n"
+    )
+    st = meta.read_text(text, record_type="ipd")
+
+    assert st.fields["from_backlog"] == "47ruj-zec73"
+    assert st.fields["from_spec"] == "45xew-rij49"
+    assert st.fields["from_plan"] == "`46bim-yof35`"
+    assert st.lineage == [
+        {
+            "child_id6": "68tis-saw62",
+            "relation": "from_backlog",
+            "parent_raw": "10der-fur58",
+            "parent_id6": "10der-fur58",
+        },
+        {
+            "child_id6": "68tis-saw62",
+            "relation": "from_backlog",
+            "parent_raw": "47ruj-zec73",
+            "parent_id6": "47ruj-zec73",
+        },
+        {
+            "child_id6": "68tis-saw62",
+            "relation": "from_plan",
+            "parent_raw": "`46bim-yof35`",
+            "parent_id6": "46bim-yof35",
+        },
+        {
+            "child_id6": "68tis-saw62",
+            "relation": "from_spec",
+            "parent_raw": "10pev-diw99",
+            "parent_id6": "10pev-diw99",
+        },
+        {
+            "child_id6": "68tis-saw62",
+            "relation": "from_spec",
+            "parent_raw": "45xew-rij49",
+            "parent_id6": "45xew-rij49",
+        },
+        {
+            "child_id6": "68tis-saw62",
+            "relation": "supersedes",
+            "parent_raw": "[77sin-div76](.aw/records/specs/superseded/old.spec.md)",
+            "parent_id6": "77sin-div76",
+        },
+    ]
+
+
+def test_read_text_loose_lineage_dedup_fences_h2_bounding_and_yaml_flow_list():
+    """read_text captures loose From-Backlog/From-Spec, deduplicates repeats, ignores fences/post-H2, and parses YAML flow lists."""
+    bullet_text = (
+        "# IPD: Loose and Bounded Lineage\n\n"
+        "- Id: lin002\n"
+        "- Status: draft\n"
+        "-From-Backlog: 47ruj-zec73\n"
+        "-\tFrom-Backlog: 10der-fur58\n"
+        "- From-Backlog: 47ruj-zec73\n"
+        "-From-Spec: 10pev-diw99\n"
+        "-  From-Spec: 45xew-rij49\n"
+        "```markdown\n"
+        "- From-Backlog: 99fok-bad11\n"
+        "- From-Spec: 99fok-bad12\n"
+        "```\n"
+        "~~~\n"
+        "- From-Plan: 99fok-bad13\n"
+        "~~~\n\n"
+        "## Goal\n\n"
+        "- From-Backlog: 99fok-bad14\n"
+        "- Supersedes: 99fok-bad15\n"
+    )
+    st_bullet = meta.read_text(bullet_text, record_type="ipd")
+    assert st_bullet.lineage == [
+        {
+            "child_id6": "lin002",
+            "relation": "from_backlog",
+            "parent_raw": "10der-fur58",
+            "parent_id6": "10der-fur58",
+        },
+        {
+            "child_id6": "lin002",
+            "relation": "from_backlog",
+            "parent_raw": "47ruj-zec73",
+            "parent_id6": "47ruj-zec73",
+        },
+        {
+            "child_id6": "lin002",
+            "relation": "from_spec",
+            "parent_raw": "10pev-diw99",
+            "parent_id6": "10pev-diw99",
+        },
+        {
+            "child_id6": "lin002",
+            "relation": "from_spec",
+            "parent_raw": "45xew-rij49",
+            "parent_id6": "45xew-rij49",
+        },
+    ]
+    assert st_bullet.fields["from_backlog"] == "47ruj-zec73"
+    assert st_bullet.fields["from_spec"] == "10pev-diw99"
+
+    yaml_text = (
+        "---\n"
+        "id: lin003\n"
+        "status: active\n"
+        "from_backlog: [47ruj-zec73, '10der-fur58', 47ruj-zec73]\n"
+        'from_spec: ["10pev-diw99", 45xew-rij49]\n'
+        "supersedes: [77sin-div76](.aw/records/specs/superseded/old.spec.md)\n"
+        "---\n\n"
+        "# YAML Flow List Lineage\n\n"
+        "Body.\n"
+    )
+    st_yaml = meta.read_text(yaml_text, record_type="research")
+    assert st_yaml.id6 == "lin003"
+    assert st_yaml.lineage == [
+        {
+            "child_id6": "lin003",
+            "relation": "from_backlog",
+            "parent_raw": "10der-fur58",
+            "parent_id6": "10der-fur58",
+        },
+        {
+            "child_id6": "lin003",
+            "relation": "from_backlog",
+            "parent_raw": "47ruj-zec73",
+            "parent_id6": "47ruj-zec73",
+        },
+        {
+            "child_id6": "lin003",
+            "relation": "from_spec",
+            "parent_raw": "10pev-diw99",
+            "parent_id6": "10pev-diw99",
+        },
+        {
+            "child_id6": "lin003",
+            "relation": "from_spec",
+            "parent_raw": "45xew-rij49",
+            "parent_id6": "45xew-rij49",
+        },
+        {
+            "child_id6": "lin003",
+            "relation": "supersedes",
+            "parent_raw": "[77sin-div76](.aw/records/specs/superseded/old.spec.md)",
+            "parent_id6": "77sin-div76",
+        },
+    ]
+
+    # Prompt HTML-comment metadata fallback when no lineage bullet is present
+    prompt_text = (
+        "<!-- aw-prompt: id: lin004 | status: pending | From-Spec: 45xew-rij49 -->\n"
+        "# Prompt With Lineage Comment\n\n"
+        "Body.\n"
+    )
+    st_prompt = meta.read_text(prompt_text, record_type="prompt")
+    assert st_prompt.lineage == [
+        {
+            "child_id6": "lin004",
+            "relation": "from_spec",
+            "parent_raw": "45xew-rij49",
+            "parent_id6": "45xew-rij49",
+        },
+    ]
+
+
+def test_parse_bullet_metadata_with_loose_retains_four_tuple_contract():
+    """_parse_bullet_metadata_with_loose continues returning a 4-tuple for existing callers."""
+    text = (
+        "# Plan\n\n"
+        "- Id: tup001\n"
+        "- Status: to-review\n"
+        "- From-Backlog: 47ruj-zec73\n"
+        "- From-Backlog: 10der-fur58\n"
+        "-Blocks-Release: next\n\n"
+        "## Workflow history\n"
+        "- 2026-12-08 to-review (aw ipd set): ready\n"
+    )
+    parsed = meta._parse_bullet_metadata_with_loose(text)
+    assert isinstance(parsed, tuple)
+    assert len(parsed) == 4
+    bullets, loose_bullets, title, history_lines = parsed
+    assert bullets["Id"] == "tup001"
+    assert bullets["From-Backlog"] == "47ruj-zec73"
+    assert loose_bullets["Blocks-Release"] == "next"
+    assert title == "Plan"
+    assert history_lines == ["- 2026-12-08 to-review (aw ipd set): ready"]
+
+
+def test_replay_read_and_read_text_lineage_parity_markdown_prose_scalar_and_cache(
+    tmp_path: Path,
+):
+    """replay, read, and read_text emit identical canonical State.lineage rows and stay cache-compatible."""
+    import dataclasses
+    import json
+    import sqlite3
+    import subprocess
+
+    repo = tmp_path / "repo"
+    (repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
+    (repo / ".aw" / "records" / "meta").mkdir(parents=True)
+    (repo / ".aw" / "state").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True
+    )
+    subprocess.run(
+        ["git", "-C", str(repo), "config", "user.name", "Test User"], check=True
+    )
+
+    ctx = meta.legacy_context(repo)
+    plan_id = "par001"
+    rel_plan = f"plans/pending/20261208-parset-01-{plan_id}-parity.ipd.md"
+    plan_file = repo / ".aw" / "records" / rel_plan
+    plan_file.write_text(
+        meta.render_in_file_mirror(plan_id, "ipd", "draft") + "# Parity\n",
+        encoding="utf-8",
+    )
+
+    md_spec_link = "[45xew-rij49](.aw/records/specs/approved/spec.spec.md)"
+    md_sup_link = "[77sin-div76](.aw/records/specs/superseded/old.spec.md)"
+    events = [
+        {
+            "v": 1,
+            "seq": 1,
+            "append": 1,
+            "at": "2026-12-08T10:00:00Z",
+            "actor": {"tool": "test"},
+            "op": "create",
+            "path": rel_plan,
+            "fields": {
+                "id": plan_id,
+                "type": "ipd",
+                "status": "draft",
+                "title": "Parity",
+                "from_backlog": ["47ruj-zec73", "10der-fur58"],
+                "from_spec": ["10pev-diw99", md_spec_link],
+                "supersedes": md_sup_link,
+            },
+        }
+    ]
+    log_file = repo / ".aw" / "records" / "meta" / f"{plan_id}.jsonl"
+    log_file.write_text(
+        "".join(meta.encode_event(e) for e in events),
+        encoding="utf-8",
+    )
+
+    replayed_state, _, _, proj = meta.replay(plan_id, "ipd", events)
+    read_state = meta.read(plan_id, project_context=ctx)
+    legacy_equiv = (
+        "# Parity\n\n"
+        f"- Id: {plan_id}\n"
+        "- Status: draft\n"
+        "- From-Backlog: 47ruj-zec73\n"
+        "- From-Backlog: 10der-fur58\n"
+        "- From-Spec: 10pev-diw99\n"
+        f"- From-Spec: {md_spec_link}\n"
+        f"- Supersedes: {md_sup_link}\n\n"
+        "## Goal\n"
+    )
+    text_state = meta.read_text(legacy_equiv, record_type="ipd")
+
+    expected_lineage = [
+        {
+            "child_id6": plan_id,
+            "relation": "from_backlog",
+            "parent_raw": "10der-fur58",
+            "parent_id6": "10der-fur58",
+        },
+        {
+            "child_id6": plan_id,
+            "relation": "from_backlog",
+            "parent_raw": "47ruj-zec73",
+            "parent_id6": "47ruj-zec73",
+        },
+        {
+            "child_id6": plan_id,
+            "relation": "from_spec",
+            "parent_raw": "10pev-diw99",
+            "parent_id6": "10pev-diw99",
+        },
+        {
+            "child_id6": plan_id,
+            "relation": "from_spec",
+            "parent_raw": md_spec_link,
+            "parent_id6": "45xew-rij49",
+        },
+        {
+            "child_id6": plan_id,
+            "relation": "supersedes",
+            "parent_raw": md_sup_link,
+            "parent_id6": "77sin-div76",
+        },
+    ]
+    assert replayed_state.lineage == expected_lineage
+    assert proj["lineage"] == expected_lineage
+    assert read_state.lineage == expected_lineage
+    assert text_state.lineage == expected_lineage
+
+    # Prose containing a 6-letter lowercase word ("across") must never resolve as an id6,
+    # and comma-bearing scalar values must remain one unsplit row with parent_id6 = None.
+    edge_events = [
+        {
+            "v": 1,
+            "seq": 1,
+            "append": 1,
+            "at": "2026-12-08T10:00:00Z",
+            "actor": {"tool": "test"},
+            "op": "create",
+            "path": "plans/pending/20261208-parset-02-par002-edges.ipd.md",
+            "fields": {
+                "id": "par002",
+                "type": "ipd",
+                "status": "draft",
+                "from_backlog": "47ruj-zec73, 10der-fur58",
+                "from_spec": "10pev-diw99,45xew-rij49",
+                "supersedes": "carried forward rather than cited across a reversal",
+            },
+        }
+    ]
+    edge_state, _, _, edge_proj = meta.replay("par002", "ipd", edge_events)
+    expected_edges = [
+        {
+            "child_id6": "par002",
+            "relation": "from_backlog",
+            "parent_raw": "47ruj-zec73, 10der-fur58",
+            "parent_id6": None,
+        },
+        {
+            "child_id6": "par002",
+            "relation": "from_spec",
+            "parent_raw": "10pev-diw99,45xew-rij49",
+            "parent_id6": None,
+        },
+        {
+            "child_id6": "par002",
+            "relation": "supersedes",
+            "parent_raw": "carried forward rather than cited across a reversal",
+            "parent_id6": None,
+        },
+    ]
+    assert edge_state.lineage == expected_edges
+    assert edge_proj["lineage"] == expected_edges
+
+    # rev_log_states cache compatibility: pre-existing cached row omitting "lineage" deserializes cleanly
+    subprocess.run(["git", "-C", str(repo), "add", ".aw/records"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "seed"], check=True)
+    res_first = meta._read_log_state_at(plan_id, "HEAD", project_context=ctx)
+    assert res_first.kind == "ok" and res_first.state is not None
+    assert res_first.state.lineage == expected_lineage
+
+    db_path = Path(ctx.logical_roots["state"]) / "index.db"
+    conn = sqlite3.connect(str(db_path))
+    try:
+        row = conn.execute(
+            "SELECT log_blob_sha, state_json FROM rev_log_states WHERE id6 = ?",
+            (plan_id,),
+        ).fetchone()
+        assert row is not None
+        blob_sha, state_json_str = row
+        cached_dict = json.loads(state_json_str)
+        assert cached_dict["lineage"] == expected_lineage
+        cached_dict.pop("lineage")
+        conn.execute(
+            "UPDATE rev_log_states SET state_json = ? WHERE log_blob_sha = ?",
+            (json.dumps(cached_dict), blob_sha),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    res_cached = meta._read_log_state_at(plan_id, "HEAD", project_context=ctx)
+    assert res_cached.kind == "ok" and res_cached.state is not None
+    assert res_cached.state.lineage == []
+
+    # Direct dataclass round-trip with and without "lineage"
+    serialized = json.dumps(dataclasses.asdict(replayed_state))
+    assert meta.State(**json.loads(serialized)) == replayed_state
+    legacy_dict = json.loads(serialized)
+    del legacy_dict["lineage"]
+    assert meta.State(**legacy_dict).lineage == []

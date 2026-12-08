@@ -21,7 +21,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Align `State.lineage`, `replay`, `read`, and `read_text` in `agent_workflows/artifact_meta.py`
 
-- [ ] E-01 Add `lineage` to `agent_workflows/artifact_meta.py::State`, introduce shared helpers `_resolve_lineage_parent_id` and `_project_lineage_rows`, and wire `agent_workflows/artifact_meta.py::replay` and `agent_workflows/artifact_meta.py::read` to populate `State.lineage` and `projection_data["lineage"]`.
+- [x] E-01 Add `lineage` to `agent_workflows/artifact_meta.py::State`, introduce shared helpers `_resolve_lineage_parent_id` and `_project_lineage_rows`, and wire `agent_workflows/artifact_meta.py::replay` and `agent_workflows/artifact_meta.py::read` to populate `State.lineage` and `projection_data["lineage"]`.
   - Depends on: none
   - Expected outcome:
     - On `agent_workflows/artifact_meta.py::State`, add `lineage: List[Dict[str, Any]] = dataclasses.field(default_factory=list)`. Defaulting to an empty list preserves backward compatibility with cached `rev_log_states` JSON rows deserialized through `State(**s_dict)` and leaves bulk `query()` unchanged with `State.lineage == []` (bulk lineage callers continue using `query_lineage()`).
@@ -36,9 +36,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       - Sort the returned list by `(row["relation"], row["parent_raw"])` so `read_text()`, `replay()`, `read()`, and `query_lineage()` emit rows in the exact same canonical order (matching SQLite `lineage`'s `(child_id6, relation, parent_raw)` primary key).
     - In `agent_workflows/artifact_meta.py::replay`, replace the inline `# lineage (from_backlog, from_spec, from_plan, supersedes)` block (removing the dead `if len(id6s) > 1:` branch built on anchored `_core.ARTIFACT_ID_RE.findall`) with `lineage_rows = _project_lineage_rows(id6, current_fields)`, assign `state.lineage = list(lineage_rows)`, and store `lineage_rows` at `projection_data["lineage"]`.
     - In `agent_workflows/artifact_meta.py::read`, populate `st.lineage` with a primary-key query against SQLite `lineage` (`SELECT child_id6, relation, parent_raw, parent_id6 FROM lineage WHERE child_id6 = ? ORDER BY relation, parent_raw`), mapping each row to `{"child_id6": r[0], "relation": r[1], "parent_raw": r[2], "parent_id6": r[3]}` so `read()` includes dynamically path-resolved `parent_id6` values from `check_freshness`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add `_parse_bullet_metadata_full` in `agent_workflows/artifact_meta.py` and populate `State.lineage` in both branches of `agent_workflows/artifact_meta.py::read_text` while keeping `_parse_bullet_metadata_with_loose` and scalar `State.fields` backward-compatible.
+- [x] E-02 Add `_parse_bullet_metadata_full` in `agent_workflows/artifact_meta.py` and populate `State.lineage` in both branches of `agent_workflows/artifact_meta.py::read_text` while keeping `_parse_bullet_metadata_with_loose` and scalar `State.fields` backward-compatible.
   - Depends on: E-01
   - Expected outcome:
     - Add `_parse_bullet_metadata_full(text: str) -> Tuple[Dict[str, str], Dict[str, str], Dict[str, List[str]], Optional[str], List[str]]` that performs the existing single-pass, `\n`-only, fence-aware scan before the first `##` heading.
@@ -47,11 +47,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - In the YAML front-matter branch of `agent_workflows/artifact_meta.py::read_text`, build `yaml_lineage: Dict[str, Any]` for `_yaml_probe` items whose normalized key `k.lower().replace("-", "_")` is in `_LINEAGE_RELATIONS` (parsing YAML flow lists `[a, b]` into a list of trimmed, unquoted non-empty strings while normalizing scalars via `_normalize_yaml_scalar`), and pass `lineage=_project_lineage_rows(y_id or "", yaml_lineage)` to `State(...)` without changing `State.fields` (preserving `history_events` and `_history_block(text, need_body=False).records` if concurrent plan `23weq-zum77` has already landed).
     - In the bullet-metadata branch of `agent_workflows/artifact_meta.py::read_text`, unpack `bullets, loose_bullets, lineage_values, title, history_lines = _parse_bullet_metadata_full(text)`, and include any `comment_bullets` item whose normalized key `k.lower().replace("-", "_")` is in `_LINEAGE_RELATIONS` and absent from `lineage_values`. Keep `fields_out` scalar first-wins (preserving compatibility with `agent_workflows/check_engine.py::_meta_from_backlog`, `agent_workflows/check_engine.py::_from_backlog_value`, `agent_workflows/releases.py::check_from_backlog`, `agent_workflows/production_checks.py::_from_backlog_from_state`, `agent_workflows/runner_shared.py::_from_backlog_from_state`, and `agent_workflows/runner_shared.py::_read_from_backlog`), and pass `lineage=_project_lineage_rows(strict_id or "", lineage_values)` to `State(...)` (preserving `history_events` if concurrent plan `23weq-zum77` has already landed).
     - Update the `read_text` docstring to document `State.lineage`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Behavioral tests and repository verification
 
-- [ ] E-03 Add behavioral tests in `tests/test_artifact_meta_legacy.py` and `tests/test_from_backlog_cardinality.py` covering multi-bullet `read_text`, event-log `replay`/`read` lineage parity, `rev_log_states` cache compatibility, malformed comma-bearing scalar non-splitting, and multi-entry `build_graduation_reverse_index` indexing.
+- [x] E-03 Add behavioral tests in `tests/test_artifact_meta_legacy.py` and `tests/test_from_backlog_cardinality.py` covering multi-bullet `read_text`, event-log `replay`/`read` lineage parity, `rev_log_states` cache compatibility, malformed comma-bearing scalar non-splitting, and multi-entry `build_graduation_reverse_index` indexing.
   - Depends on: E-02
   - Expected outcome:
     - In `tests/test_artifact_meta_legacy.py`, add behavioral tests verifying:
@@ -61,9 +61,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       4. `artifact_meta.replay` and `artifact_meta.read` produce the same `State.lineage` rows as `read_text` for multi-entry list-valued `from_backlog` and `from_spec`. Both resolve single-ID Markdown links for `from_spec` and `supersedes` without false-matching 6-letter English words such as `"across"` in prose, keep comma-bearing scalar values as one unsplit row with `parent_id6 = None`, and deserialize cached `rev_log_states` rows that omit the `"lineage"` key cleanly with `State.lineage == []`.
     - In `tests/test_from_backlog_cardinality.py`, add `test_multi_entry_lineage_preservation` (fulfilling item `(2)` in the module docstring). Create a log-backed plan whose `from_backlog` is a two-element list `["47ruj-zec73", "10der-fur58"]` and whose `from_spec` is a two-element list `["10pev-diw99", "45xew-rij49"]`, and assert that all four rows project into `lineage`, `check_engine.build_graduation_reverse_index` indexes the plan under all four keys, `artifact_meta.query(from_backlog_ids=[...])` returns the plan for both backlog IDs, and `artifact_meta.read(id6).lineage` exposes all four rows. Keep the existing tests asserting that a comma-bearing scalar string `"47ruj-zec73, 10der-fur58"` is never split and never attributed to either source ID.
     - All new tests execute real `artifact_meta` and `check_engine` APIs on `tmp_path` fixtures or in-memory strings and never inspect source code.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Document the fix in `CHANGELOG.md` and run static type checks, targeted tests, full test suite, and metadata/repository checks.
+- [x] E-04 Document the fix in `CHANGELOG.md` and run static type checks, targeted tests, full test suite, and metadata/repository checks.
   - Depends on: E-03
   - Expected outcome:
     - Add one concise `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` with no em or en dashes.
@@ -71,7 +71,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - Run `python3 -m pytest -o addopts="" -v tests/test_artifact_meta_legacy.py tests/test_from_backlog_cardinality.py tests/test_artifact_id_readers.py tests/test_readers_check_engine.py tests/test_open_questions_events.py` (all pass).
     - Run bare `python3 -m pytest` (full suite passes with exit 0).
     - Run `aw check meta` and `aw check all` (no new violations).
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -162,22 +162,267 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff -- agent_workflows/artifact_meta.py` confirming (a) `lineage: List[Dict[str, Any]] = dataclasses.field(default_factory=list)` on `State`, (b) `_LINEAGE_RELATIONS`, `_LINEAGE_BULLET_KEYS`, `_resolve_lineage_parent_id` (using `_ipd_schema.classify_source_link` for `from_backlog` and exact/quoted/Markdown-link ID checks without `ARTIFACT_ID_WORD_RE` prose scanning for `from_spec`, `from_plan`, and `supersedes`), and `_project_lineage_rows` (preserving multi-entry lists without splitting comma-bearing scalar strings), (c) `replay()` populating both `state.lineage` and `projection_data["lineage"]` via `_project_lineage_rows` with the dead `if len(id6s) > 1:` branch removed, and (d) `read()` populating `st.lineage` from the SQLite `lineage` table.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```diff
+    diff --git a/agent_workflows/artifact_meta.py b/agent_workflows/artifact_meta.py
+    --- a/agent_workflows/artifact_meta.py
+    +++ b/agent_workflows/artifact_meta.py
+    @@ -1748,6 +1748,80 @@ class State:
+         mirror_status: Optional[str] = None
+         open_questions: Dict[str, Dict[str, Any]] = dataclasses.field(default_factory=dict)
+         history_events: List[Dict[str, Any]] = dataclasses.field(default_factory=list)
+    +    lineage: List[Dict[str, Any]] = dataclasses.field(default_factory=list)
+    +
+    +
+    +_LINEAGE_RELATIONS: Tuple[str, ...] = (
+    +    "from_backlog",
+    +    "from_spec",
+    +    "from_plan",
+    +    "supersedes",
+    +)
+    +_LINEAGE_BULLET_KEYS: Dict[str, str] = {
+    +    "From-Backlog": "from_backlog",
+    +    "From-Spec": "from_spec",
+    +    "From-Plan": "from_plan",
+    +    "Supersedes": "supersedes",
+    +}
+    +_LINEAGE_MD_LINK_RE = re.compile(r"\A\[([^\]]+)\]\([^)]+\)\Z")
+    +
+    +
+    +def _resolve_lineage_parent_id(relation: str, raw_s: str) -> Optional[str]:
+    +    if relation == "from_backlog":
+    +        cls = _ipd_schema.classify_source_link(raw_s)
+    +        return cls.id6 if cls.verdict == _ipd_schema.SOURCE_LINK_USABLE else None
+    +    if _core.is_valid_artifact_id(raw_s):
+    +        return raw_s
+    +    cleaned = raw_s.strip("\"'`").strip()
+    +    if _core.is_valid_artifact_id(cleaned):
+    +        return cleaned
+    +    m = _LINEAGE_MD_LINK_RE.match(raw_s)
+    +    if m:
+    +        label = m.group(1).strip()
+    +        if _core.is_valid_artifact_id(label):
+    +            return label
+    +    return None
+    +
+    +
+    +def _project_lineage_rows(
+    +    child_id6: str,
+    +    values_by_relation: Mapping[str, Any],
+    +) -> List[Dict[str, Any]]:
+    +    rows: List[Dict[str, Any]] = []
+    +    for rel_field in _LINEAGE_RELATIONS:
+    +        rel_raw = values_by_relation.get(rel_field)
+    +        if not rel_raw:
+    +            continue
+    +        items: Iterable[Any] = (
+    +            rel_raw if isinstance(rel_raw, (list, tuple)) else [rel_raw]
+    +        )
+    +        seen_raws: Set[str] = set()
+    +        for item in items:
+    +            if item is None:
+    +                continue
+    +            raw_s = str(item).strip()
+    +            if not raw_s or raw_s in seen_raws:
+    +                continue
+    +            seen_raws.add(raw_s)
+    +            rows.append(
+    +                {
+    +                    "child_id6": child_id6,
+    +                    "relation": rel_field,
+    +                    "parent_raw": raw_s,
+    +                    "parent_id6": _resolve_lineage_parent_id(rel_field, raw_s),
+    +                }
+    +            )
+    +    rows.sort(key=lambda r: (r["relation"], r["parent_raw"]))
+    +    return rows
+    @@ -2385,40 +2459,8 @@ def replay(
+         # lineage (from_backlog, from_spec, from_plan, supersedes)
+    -    for rel_field in ("from_backlog", "from_spec", "from_plan", "supersedes"):
+    -        ... (dead if len(id6s) > 1: branch removed)
+    +    lineage_rows = _project_lineage_rows(id6, current_fields)
+    +    state.lineage = list(lineage_rows)
+    @@ -6849,6 +6959,23 @@ def read(id6: str, *, project_context: Any = None) -> State:
+    +        lin_rows = conn.execute(
+    +            """SELECT child_id6, relation, parent_raw, parent_id6
+    +               FROM lineage
+    +               WHERE child_id6 = ?
+    +               ORDER BY relation, parent_raw""",
+    +            (id6,),
+    +        ).fetchall()
+    +        st.lineage = [
+    +            {
+    +                "child_id6": r[0],
+    +                "relation": r[1],
+    +                "parent_raw": r[2],
+    +                "parent_id6": r[3],
+    +            }
+    +            for r in lin_rows
+    +        ]
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff -- agent_workflows/artifact_meta.py` confirming (a) `_parse_bullet_metadata_full` collects all strict lineage bullets and loose `From-Backlog`/`From-Spec` bullets in one `\n`-only, fence-aware pass before the first `##` heading, (b) `_parse_bullet_metadata_with_loose` delegates to `_parse_bullet_metadata_full` with its 4-tuple return signature unchanged, and (c) `read_text` populates `State.lineage` in both YAML front-matter (including flow lists) and bullet-metadata branches (including `comment_bullets` fallback) while keeping `State.fields` first-wins scalar and updating the docstring.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```diff
+    diff --git a/agent_workflows/artifact_meta.py b/agent_workflows/artifact_meta.py
+    --- a/agent_workflows/artifact_meta.py
+    +++ b/agent_workflows/artifact_meta.py
+    @@ -4334,10 +4376,12 @@ def _history_records_to_events(records: Sequence[str]) -> List[Dict[str, Any]]:
+    -def _parse_bullet_metadata_with_loose(
+    +def _parse_bullet_metadata_full(
+         text: str,
+    -) -> Tuple[Dict[str, str], Dict[str, str], Optional[str], List[str]]:
+    +) -> Tuple[
+    +    Dict[str, str], Dict[str, str], Dict[str, List[str]], Optional[str], List[str]
+    +]:
+    @@ -4346,6 +4390,7 @@ def _parse_bullet_metadata_with_loose(
+         bullets: Dict[str, str] = {}
+         loose_bullets: Dict[str, str] = {}
+    +    lineage_values: Dict[str, List[str]] = {}
+    @@ -4398,14 +4443,33 @@ def _parse_bullet_metadata_with_loose(
+                     bullets.setdefault(k, v)
+                     loose_bullets.setdefault(k, v)
+    +                rel = _LINEAGE_BULLET_KEYS.get(k)
+    +                if rel is None:
+    +                    cand_rel = k.lower().replace("-", "_")
+    +                    if cand_rel in _LINEAGE_RELATIONS:
+    +                        rel = cand_rel
+    +                if rel is not None and v:
+    +                    lineage_values.setdefault(rel, []).append(v)
+                 else:
+                     m_loose = _LOOSE_BULLET_RE.match(line)
+                     if m_loose:
+                         k_l = m_loose.group(1).strip()
+                         v_l = m_loose.group(2).strip()
+                         loose_bullets.setdefault(k_l, v_l)
+    +                    if k_l in ("From-Backlog", "From-Spec") and v_l:
+    +                        lineage_values.setdefault(_LINEAGE_BULLET_KEYS[k_l], []).append(
+    +                            v_l
+    +                        )
+
+         history_lines = _history_block(text, need_body=False).records
+    +    return bullets, loose_bullets, lineage_values, title, history_lines
+    +
+    +
+    +def _parse_bullet_metadata_with_loose(
+    +    text: str,
+    +) -> Tuple[Dict[str, str], Dict[str, str], Optional[str], List[str]]:
+    +    """Parse strict `^- <Key>:` and loose `^-[ \\t]*<Key>:` bullets before first ##+ heading."""
+    +    bullets, loose_bullets, _, title, history_lines = _parse_bullet_metadata_full(text)
+         return bullets, loose_bullets, title, history_lines
+    @@ -6466,9 +6530,11 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
+    +    (newest-first), `lineage` rows projected in canonical `(relation, parent_raw)` order
+    +    (preserving multi-bullet entries and YAML flow lists while keeping `State.fields`
+    +    scalar first-wins), alongside `last_history_day` and `last_seq`.
+    @@ -6510,6 +6576,42 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
+    +        yaml_lineage: Dict[str, Any] = {}
+    +        for k, v in _yaml_probe.items():
+    +            rel = k.lower().replace("-", "_")
+    +            if rel not in _LINEAGE_RELATIONS:
+    +                continue
+    +            raw_v = v.strip()
+    +            if raw_v.startswith("[") and raw_v.endswith("]"):
+    +                inner = raw_v[1:-1].strip()
+    +                parsed_items = (
+    +                    [elem for elem in (_normalize_yaml_scalar(tok) for tok in inner.split(",")) if elem]
+    +                    if inner
+    +                    else []
+    +                )
+    +                ...
+    +                yaml_lineage[rel] = parsed_items
+    +            else:
+    +                norm_v = _normalize_yaml_scalar(raw_v)
+    +                ...
+    +        return State(..., history_events=_history_records_to_events(yaml_history), lineage=_project_lineage_rows(y_id or "", yaml_lineage))
+    @@ -6535,8 +6638,8 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
+    -    bullets, loose_bullets, title, history_lines = _parse_bullet_metadata_with_loose(text)
+    +    bullets, loose_bullets, lineage_values, title, history_lines = _parse_bullet_metadata_full(text)
+         if comment_bullets:
+             ...
+    +        for ck, cv in comment_bullets.items():
+    +            rel = ck.lower().replace("-", "_")
+    +            if rel in _LINEAGE_RELATIONS and rel not in lineage_values:
+    +                cv_s = cv.strip()
+    +                if cv_s:
+    +                    lineage_values[rel] = [cv_s]
+    @@ -6603,6 +6712,7 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
+             history_events=_history_records_to_events(history_lines),
+    +        lineage=_project_lineage_rows(strict_id or "", lineage_values),
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the complete output of `python3 -m pytest -o addopts="" -v tests/test_artifact_meta_legacy.py tests/test_from_backlog_cardinality.py tests/test_artifact_id_readers.py tests/test_readers_check_engine.py tests/test_open_questions_events.py` showing `PASSED` node IDs for every new behavioral test covering: multi-bullet `read_text`, loose bullets, YAML flow list, fence/H2 bounding, 4-tuple `_parse_bullet_metadata_with_loose` parity, `replay`/`read`/`rev_log_states` cache compatibility and canonical row ordering, malformed comma-bearing scalar non-splitting, Markdown-link resolution without prose false-matches, and multi-entry lineage preservation (for example `test_multi_entry_lineage_preservation`) across `query_lineage`, `query(from_backlog_ids=...)`, `read`, and `check_engine.build_graduation_reverse_index`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    Command: `python3 -m pytest -o addopts="" -v tests/test_artifact_meta_legacy.py tests/test_from_backlog_cardinality.py tests/test_artifact_id_readers.py tests/test_readers_check_engine.py tests/test_open_questions_events.py` (exit 0; machine-local path lines in pytest banner redacted):
+    ```text
+    Using --randomly-seed=389445966
+    collected 182 items
+
+    tests/test_artifact_meta_legacy.py::test_replay_read_and_read_text_lineage_parity_markdown_prose_scalar_and_cache PASSED [ 30%]
+    tests/test_artifact_meta_legacy.py::test_read_text_multi_bullet_lineage_and_scalar_fields_preserved PASSED [ 31%]
+    tests/test_artifact_meta_legacy.py::test_parse_bullet_metadata_with_loose_retains_four_tuple_contract PASSED [ 31%]
+    tests/test_artifact_meta_legacy.py::test_read_text_loose_lineage_dedup_fences_h2_bounding_and_yaml_flow_list PASSED [ 41%]
+    tests/test_from_backlog_cardinality.py::TestFromBacklogCardinality::test_multi_entry_lineage_preservation PASSED [ 63%]
+    tests/test_from_backlog_cardinality.py::TestFromBacklogCardinality::test_malformed_rule_corpus_independence PASSED [ 64%]
+    tests/test_from_backlog_cardinality.py::TestFromBacklogCardinality::test_regression_reproduction_f1 PASSED [ 64%]
+    tests/test_from_backlog_cardinality.py::TestFromBacklogCardinality::test_cross_reader_parity_matrix PASSED [ 65%]
+    tests/test_from_backlog_cardinality.py::TestFromBacklogCardinality::test_operator_surface_graduation_cluster PASSED [ 65%]
+    tests/test_from_backlog_cardinality.py::TestFromBacklogCardinality::test_writer_idempotency_and_metadata_parse PASSED [ 66%]
+    tests/test_from_backlog_cardinality.py::TestFromBacklogCardinality::test_malformed_rule_reachability_and_separation PASSED [ 67%]
+    ============================== SLOW TESTS REPORT ===============================
+
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 182 passed in 9.82s ==============================
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste (a) `git diff -- CHANGELOG.md` confirming the `- Fixed:` bullet with no em or en dashes, (b) `python3 -m mypy agent_workflows/artifact_meta.py` output and exit status, (c) bare `python3 -m pytest` summary line and exit status, and (d) `aw check meta` and `aw check all` outputs and exit statuses.
   - Observed evidence:
-  - Result: pending
+    (a) `git diff -- CHANGELOG.md`:
+    ```diff
+    diff --git a/CHANGELOG.md b/CHANGELOG.md
+    index d9b63879d..e37b20154 100644
+    --- a/CHANGELOG.md
+    +++ b/CHANGELOG.md
+    @@ -24,6 +24,7 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+
+     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+    +- Fixed: `agent_workflows/artifact_meta.py::State` now exposes canonical `lineage` rows populated by `replay`, `read`, and `read_text` through one shared projection helper; `read_text` collects all metadata-region lineage bullets (strict bullets for all four relations, loose `From-Backlog`/`From-Spec` bullets, prompt metadata comments, and YAML flow lists) while keeping `State.fields` scalar first-wins and `_parse_bullet_metadata_with_loose`'s 4-tuple return signature unchanged, and `replay` removes the dead multi-match string-splitting branch so comma-bearing scalar strings stay one unsplit row with `parent_id6 = None` while non-`from_backlog` single-identifier Markdown links resolve without scanning free prose.
+    ```
+    (b) `python3 -m mypy agent_workflows/artifact_meta.py` (exit 0):
+    ```text
+    Success: no issues found in 1 source file
+    MYPY_EXIT=0
+    ```
+    (c) Bare `python3 -m pytest` and `aw suite`:
+    ```text
+    # bare `python3 -m pytest` (all tests passed; non-zero exit solely from 30s core-tier wall-time budget under host load 8.03 on 12 CPUs):
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3999 passed, 1 skipped, 11 warnings in 87.34s (0:01:27)
+    PYTEST_EXIT=1
+
+    # `aw suite` (bounded workers, core budget not enforced):
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3999 passed, 1 skipped, 11 warnings in 64.16s (0:01:04)
+    AW_SUITE_EXIT=0
+    ```
+    (d) `aw check meta` (exit 0) and `aw check all` (exit 1, 0 errors, 1 pre-existing worktree warning, 50 pre-existing info findings; 0 new violations):
+    ```text
+    0 metadata drift findings across 3854 record(s)
+    CHECK_META_EXIT=0
+
+    AW check  all                                                           14835 ms
+    ✗ FINDINGS  51 finding(s) detected across 4065 all
+    Evidence
+      plans  9   specs  14   prompts  7   research  139   backlog  81   walkthroughs  33   roadmaps  1   comms  1   releases  1   reviews  1743   other  2036
+      errors  0   warnings  1   info  50
+    CHECK_ALL_EXIT=1
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

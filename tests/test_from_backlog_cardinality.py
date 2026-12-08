@@ -167,6 +167,97 @@ class TestFromBacklogCardinality(unittest.TestCase):
                 if meta_file.exists():
                     meta_file.unlink()
 
+    def test_multi_entry_lineage_preservation(self) -> None:
+        """Multi-entry from_backlog and from_spec lists project all four lineage rows and index under all four keys."""
+        plan_id = "mltlin"
+        RecordBuilder(self.root).plan(
+            title="Multi Entry Lineage",
+            id6=plan_id,
+            status="to-review",
+            disposition="pending",
+            when="2026-09-01",
+            set="mltset",
+            order=1,
+            slug="multi-lineage",
+            scope_paths="foo.py",
+            body="## Goal",
+        )
+        ctx = artifact_meta.legacy_context(self.root)
+        artifact_meta.append(
+            plan_id,
+            [
+                {
+                    "op": "set",
+                    "fields": {
+                        "from_backlog": ["47ruj-zec73", "10der-fur58"],
+                        "from_spec": ["10pev-diw99", "45xew-rij49"],
+                    },
+                }
+            ],
+            actor={"tool": "test"},
+            project_context=ctx,
+        )
+
+        expected_lineage = [
+            {
+                "child_id6": plan_id,
+                "relation": "from_backlog",
+                "parent_raw": "10der-fur58",
+                "parent_id6": "10der-fur58",
+            },
+            {
+                "child_id6": plan_id,
+                "relation": "from_backlog",
+                "parent_raw": "47ruj-zec73",
+                "parent_id6": "47ruj-zec73",
+            },
+            {
+                "child_id6": plan_id,
+                "relation": "from_spec",
+                "parent_raw": "10pev-diw99",
+                "parent_id6": "10pev-diw99",
+            },
+            {
+                "child_id6": plan_id,
+                "relation": "from_spec",
+                "parent_raw": "45xew-rij49",
+                "parent_id6": "45xew-rij49",
+            },
+        ]
+
+        # SQLite lineage table via query_lineage
+        q_rows = [
+            {
+                "child_id6": r["child_id6"],
+                "relation": r["relation"],
+                "parent_raw": r["parent_raw"],
+                "parent_id6": r["parent_id6"],
+            }
+            for r in artifact_meta.query_lineage(project_context=ctx)
+            if r["child_id6"] == plan_id
+        ]
+        self.assertEqual(q_rows, expected_lineage)
+
+        # artifact_meta.read(id6).lineage exposes all four rows
+        st = artifact_meta.read(plan_id, project_context=ctx)
+        self.assertEqual(st.lineage, expected_lineage)
+
+        # artifact_meta.query(from_backlog_ids=...) matches both backlog IDs
+        for b_id in ("47ruj-zec73", "10der-fur58"):
+            res = artifact_meta.query(from_backlog_ids=[b_id], project_context=ctx)
+            self.assertEqual([r.id6 for r in res], [plan_id])
+
+        # check_engine.build_graduation_reverse_index indexes the plan under all four keys
+        r_idx = check_engine.build_graduation_reverse_index(self.root)
+        for key in (
+            ("backlog", "47ruj-zec73"),
+            ("backlog", "10der-fur58"),
+            ("spec", "10pev-diw99"),
+            ("spec", "45xew-rij49"),
+        ):
+            self.assertIn(key, r_idx)
+            self.assertEqual([a.id6 for a in r_idx[key]], [plan_id])
+
     def test_operator_surface_graduation_cluster(self) -> None:
         """graduation_cluster attributes no artifact to a junk token on the no-space form."""
         RecordBuilder(self.root).plan(

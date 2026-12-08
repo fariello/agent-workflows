@@ -1748,6 +1748,80 @@ class State:
     mirror_status: Optional[str] = None
     open_questions: Dict[str, Dict[str, Any]] = dataclasses.field(default_factory=dict)
     history_events: List[Dict[str, Any]] = dataclasses.field(default_factory=list)
+    lineage: List[Dict[str, Any]] = dataclasses.field(default_factory=list)
+
+
+_LINEAGE_RELATIONS: Tuple[str, ...] = (
+    "from_backlog",
+    "from_spec",
+    "from_plan",
+    "supersedes",
+)
+_LINEAGE_BULLET_KEYS: Dict[str, str] = {
+    "From-Backlog": "from_backlog",
+    "From-Spec": "from_spec",
+    "From-Plan": "from_plan",
+    "Supersedes": "supersedes",
+}
+_LINEAGE_MD_LINK_RE = re.compile(r"\A\[([^\]]+)\]\([^)]+\)\Z")
+
+
+def _resolve_lineage_parent_id(relation: str, raw_s: str) -> Optional[str]:
+    """Resolve one lineage entry to a canonical parent artifact ID, or None.
+
+    ``from_backlog`` delegates to ``ipd_schema.classify_source_link`` so comma-bearing
+    scalar values and absent sentinels yield ``None``. Other relations accept an exact
+    canonical artifact ID, a quote- or backtick-wrapped single ID, or a whole-string
+    Markdown link ``[<id>](...)`` whose label is a valid canonical artifact ID, without
+    scanning free prose.
+    """
+    if relation == "from_backlog":
+        cls = _ipd_schema.classify_source_link(raw_s)
+        return cls.id6 if cls.verdict == _ipd_schema.SOURCE_LINK_USABLE else None
+    if _core.is_valid_artifact_id(raw_s):
+        return raw_s
+    cleaned = raw_s.strip("\"'`").strip()
+    if _core.is_valid_artifact_id(cleaned):
+        return cleaned
+    m = _LINEAGE_MD_LINK_RE.match(raw_s)
+    if m:
+        label = m.group(1).strip()
+        if _core.is_valid_artifact_id(label):
+            return label
+    return None
+
+
+def _project_lineage_rows(
+    child_id6: str,
+    values_by_relation: Mapping[str, Any],
+) -> List[Dict[str, Any]]:
+    """Project lineage field values into sorted canonical ``lineage`` rows."""
+    rows: List[Dict[str, Any]] = []
+    for rel_field in _LINEAGE_RELATIONS:
+        rel_raw = values_by_relation.get(rel_field)
+        if not rel_raw:
+            continue
+        items: Iterable[Any] = (
+            rel_raw if isinstance(rel_raw, (list, tuple)) else [rel_raw]
+        )
+        seen_raws: Set[str] = set()
+        for item in items:
+            if item is None:
+                continue
+            raw_s = str(item).strip()
+            if not raw_s or raw_s in seen_raws:
+                continue
+            seen_raws.add(raw_s)
+            rows.append(
+                {
+                    "child_id6": child_id6,
+                    "relation": rel_field,
+                    "parent_raw": raw_s,
+                    "parent_id6": _resolve_lineage_parent_id(rel_field, raw_s),
+                }
+            )
+    rows.sort(key=lambda r: (r["relation"], r["parent_raw"]))
+    return rows
 
 
 def _oq_payload_digest(question: Mapping[str, Any]) -> str:
@@ -2385,40 +2459,8 @@ def replay(
         )
 
     # lineage (from_backlog, from_spec, from_plan, supersedes)
-    for rel_field in ("from_backlog", "from_spec", "from_plan", "supersedes"):
-        rel_raw = current_fields.get(rel_field)
-        if rel_raw:
-            items = rel_raw if isinstance(rel_raw, (list, tuple)) else [rel_raw]
-            seen_raws: Set[str] = set()
-            for item in items:
-                raw_s = str(item).strip()
-                if not raw_s:
-                    continue
-                id6s = _core.ARTIFACT_ID_RE.findall(raw_s)
-                if len(id6s) > 1:
-                    for p_id6 in id6s:
-                        if p_id6 not in seen_raws:
-                            seen_raws.add(p_id6)
-                            lineage_rows.append(
-                                {
-                                    "child_id6": id6,
-                                    "relation": rel_field,
-                                    "parent_raw": p_id6,
-                                    "parent_id6": p_id6,
-                                }
-                            )
-                else:
-                    if raw_s not in seen_raws:
-                        seen_raws.add(raw_s)
-                        p_id6 = id6s[0] if id6s else None
-                        lineage_rows.append(
-                            {
-                                "child_id6": id6,
-                                "relation": rel_field,
-                                "parent_raw": raw_s,
-                                "parent_id6": p_id6,
-                            }
-                        )
+    lineage_rows = _project_lineage_rows(id6, current_fields)
+    state.lineage = list(lineage_rows)
 
     # graduation_targets
     grad_to = parse_graduated_to(current_fields.get("graduated_to"))
@@ -4334,10 +4376,12 @@ def _history_records_to_events(records: Sequence[str]) -> List[Dict[str, Any]]:
     ]
 
 
-def _parse_bullet_metadata_with_loose(
+def _parse_bullet_metadata_full(
     text: str,
-) -> Tuple[Dict[str, str], Dict[str, str], Optional[str], List[str]]:
-    """Parse strict `^- <Key>:` and loose `^-[ \\t]*<Key>:` bullets before first ##+ heading.
+) -> Tuple[
+    Dict[str, str], Dict[str, str], Dict[str, List[str]], Optional[str], List[str]
+]:
+    """Parse strict `^- <Key>:`, loose `^-[ \\t]*<Key>:`, and multi-entry lineage bullets before first ##+ heading.
 
     Lines break only at `\\n` (after `\\r\\n` is normalized), as the deleted `specs._read_*` readers
     did. `str.splitlines()` also breaks at a bare `\\r`, C1 NEL, U+2028 and other separators, which
@@ -4346,6 +4390,7 @@ def _parse_bullet_metadata_with_loose(
     """
     bullets: Dict[str, str] = {}
     loose_bullets: Dict[str, str] = {}
+    lineage_values: Dict[str, List[str]] = {}
     title: Optional[str] = None
     first_h1_done = False
     in_fence = False
@@ -4398,14 +4443,33 @@ def _parse_bullet_metadata_with_loose(
                 v = m_strict.group(2).strip()
                 bullets.setdefault(k, v)
                 loose_bullets.setdefault(k, v)
+                rel = _LINEAGE_BULLET_KEYS.get(k)
+                if rel is None:
+                    cand_rel = k.lower().replace("-", "_")
+                    if cand_rel in _LINEAGE_RELATIONS:
+                        rel = cand_rel
+                if rel is not None and v:
+                    lineage_values.setdefault(rel, []).append(v)
             else:
                 m_loose = _LOOSE_BULLET_RE.match(line)
                 if m_loose:
                     k_l = m_loose.group(1).strip()
                     v_l = m_loose.group(2).strip()
                     loose_bullets.setdefault(k_l, v_l)
+                    if k_l in ("From-Backlog", "From-Spec") and v_l:
+                        lineage_values.setdefault(_LINEAGE_BULLET_KEYS[k_l], []).append(
+                            v_l
+                        )
 
     history_lines = _history_block(text, need_body=False).records
+    return bullets, loose_bullets, lineage_values, title, history_lines
+
+
+def _parse_bullet_metadata_with_loose(
+    text: str,
+) -> Tuple[Dict[str, str], Dict[str, str], Optional[str], List[str]]:
+    """Parse strict `^- <Key>:` and loose `^-[ \\t]*<Key>:` bullets before first ##+ heading."""
+    bullets, loose_bullets, _, title, history_lines = _parse_bullet_metadata_full(text)
     return bullets, loose_bullets, title, history_lines
 
 
@@ -6466,9 +6530,11 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
 
     Runs the same front-matter region and two-dialect rules as `read_at`, caches nothing,
     and returns a `State` carrying `legacy_raw_status`, `legacy_raw_set`, separate strict
-    vs loose (`loose_id`, `loose_status`, `loose_blocks_release`) bullet fields, and
+    vs loose (`loose_id`, `loose_status`, `loose_blocks_release`) bullet fields,
     `history_events` parsed with `_history_block` (`history_records`) in file order
-    (newest-first), alongside `last_history_day` and `last_seq`.
+    (newest-first), `lineage` rows projected in canonical `(relation, parent_raw)` order
+    (preserving multi-bullet entries and YAML flow lists while keeping `State.fields`
+    scalar first-wins), alongside `last_history_day` and `last_seq`.
     """
     art_type = record_type or "ipd"
     if not text:
@@ -6510,6 +6576,42 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
         }
         if "kind" in _yaml_probe:
             fields["research_kind"] = _normalize_yaml_scalar(_yaml_probe["kind"])
+        yaml_lineage: Dict[str, Any] = {}
+        for k, v in _yaml_probe.items():
+            rel = k.lower().replace("-", "_")
+            if rel not in _LINEAGE_RELATIONS:
+                continue
+            raw_v = v.strip()
+            if raw_v.startswith("[") and raw_v.endswith("]"):
+                inner = raw_v[1:-1].strip()
+                parsed_items = (
+                    [
+                        elem
+                        for elem in (
+                            _normalize_yaml_scalar(tok) for tok in inner.split(",")
+                        )
+                        if elem
+                    ]
+                    if inner
+                    else []
+                )
+                if rel in yaml_lineage:
+                    existing = yaml_lineage[rel]
+                    yaml_lineage[rel] = (
+                        list(existing) if isinstance(existing, list) else [existing]
+                    ) + parsed_items
+                else:
+                    yaml_lineage[rel] = parsed_items
+            else:
+                norm_v = _normalize_yaml_scalar(raw_v)
+                if norm_v:
+                    if rel in yaml_lineage:
+                        existing = yaml_lineage[rel]
+                        yaml_lineage[rel] = (
+                            list(existing) if isinstance(existing, list) else [existing]
+                        ) + [norm_v]
+                    else:
+                        yaml_lineage[rel] = norm_v
         yaml_history = _history_block(text, need_body=False).records
         return State(
             id6=y_id or "",
@@ -6528,6 +6630,7 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
             loose_status=None,
             loose_blocks_release=None,
             history_events=_history_records_to_events(yaml_history),
+            lineage=_project_lineage_rows(y_id or "", yaml_lineage),
         )
 
     comment_bullets: Dict[str, str] = {}
@@ -6535,8 +6638,8 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
         first_line = lines[0].strip() if lines else ""
         comment_bullets = _parse_metadata_comment(first_line)
 
-    bullets, loose_bullets, title, history_lines = _parse_bullet_metadata_with_loose(
-        text
+    bullets, loose_bullets, lineage_values, title, history_lines = (
+        _parse_bullet_metadata_full(text)
     )
     if comment_bullets:
         merged_bullets = dict(bullets)
@@ -6544,6 +6647,12 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
         if bullets.get("Status") or bullets.get("status"):
             merged_bullets["Status"] = bullets.get("Status") or bullets["status"]
         bullets = merged_bullets
+        for ck, cv in comment_bullets.items():
+            rel = ck.lower().replace("-", "_")
+            if rel in _LINEAGE_RELATIONS and rel not in lineage_values:
+                cv_s = cv.strip()
+                if cv_s:
+                    lineage_values[rel] = [cv_s]
     strict_id = _first_token(bullets.get("Id") or bullets.get("id"))
     raw_status = bullets.get("Status") or (
         bullets.get("status") if comment_bullets else None
@@ -6603,6 +6712,7 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
         loose_status=loose_status,
         loose_blocks_release=loose_blocks_release,
         history_events=_history_records_to_events(history_lines),
+        lineage=_project_lineage_rows(strict_id or "", lineage_values),
     )
 
 
@@ -6848,6 +6958,23 @@ def read(id6: str, *, project_context: Any = None) -> State:
                         with contextlib.suppress(Exception):
                             val = json.loads(val)
                     st.fields[col] = val
+
+        lin_rows = conn.execute(
+            """SELECT child_id6, relation, parent_raw, parent_id6
+               FROM lineage
+               WHERE child_id6 = ?
+               ORDER BY relation, parent_raw""",
+            (id6,),
+        ).fetchall()
+        st.lineage = [
+            {
+                "child_id6": r[0],
+                "relation": r[1],
+                "parent_raw": r[2],
+                "parent_id6": r[3],
+            }
+            for r in lin_rows
+        ]
 
         return st
     finally:
