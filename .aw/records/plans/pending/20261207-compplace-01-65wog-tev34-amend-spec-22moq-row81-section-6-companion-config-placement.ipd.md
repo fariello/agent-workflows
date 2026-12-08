@@ -1,6 +1,6 @@
 ---
 id: 65wog-tev34
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/65wog-tev34.jsonl; use `aw show 65wog-tev34`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Amend spec 22moq-row81 Section 6 companion config placement and verify install probe
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-This Implementation Plan Document (IPD) closes open backlog item `80qed-pib34` (`.aw/records/backlog/open/20261101-compplace-01-80qed-pib34-companion-config-placement-drift.backlog.md`). It amends Section 6 (`## 6. Presets`) of implemented Agent Workflows (AW) specification `22moq-row81` (`.aw/records/specs/implemented/20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md`) so the `public-private-companion` preset declares `Project config` (`config_project`) as `target tracked`, matching the code and installer behavior already shipped in commit `ca0ef6895`. It then records the amendment note in `.aw/records/meta/22moq-row81.jsonl` via `aw specs note`, runs the backlog item's scratch-directory companion install probe, and runs the targeted companion tests and bare full test suite.
+This Implementation Plan Document (IPD) closes graduated backlog item `80qed-pib34` (`.aw/records/backlog/graduated/20261101-compplace-01-80qed-pib34-companion-config-placement-drift.backlog.md`). It amends Section 6 (`## 6. Presets`) of implemented Agent Workflows (AW) specification `22moq-row81` (`.aw/records/specs/implemented/20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md`) so the `public-private-companion` preset declares `Project config` (`config_project`) as `target tracked`, matching the code and installer behavior already shipped in commit `ca0ef6895`. It then records the amendment note in `.aw/records/meta/22moq-row81.jsonl` via `aw specs note`, runs the backlog item's scratch-directory companion install probe, and runs the targeted companion tests and bare full test suite.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -39,14 +39,15 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 3: Execute the scratch-directory companion install probe
 
 - [ ] E-03 Run the acceptance scratch-directory install probe in an isolated temporary directory outside the repository, inspect the resulting target and companion repositories and `aw context` output, and remove the temporary directory afterward.
-  1. Create a fresh temporary scratch directory outside this checkout with isolated `HOME`, `AW_HOME`, `XDG_CONFIG_HOME`, `AW_NO_REEXEC=1`, and deterministic Git author/committer environment variables (`GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL`), and initialize a clean target Git repository (`git init <scratch>/target`).
+  1. Create a fresh temporary scratch directory outside this checkout with isolated `HOME`, `AW_HOME`, `XDG_CONFIG_HOME`, `AW_NO_REEXEC=1`, `GIT_CONFIG_NOSYSTEM=1`, and deterministic Git author/committer environment variables (`GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL`), and initialize a clean target Git repository (`git init <scratch>/target`).
   2. From this workspace root, run `python3 -m agent_workflows install <scratch>/target --preset public-target-private-companion --yes --no-interactive` (exit `0`).
   3. Capture and inspect:
-     - the existence and contents of `<scratch>/target/.aw/config/project.json`, verifying `"placements.config_project": "target-tracked"` and `"git_policies.config_project": "target-git"`;
+     - the existence and contents of `<scratch>/target/.aw/config/project.json`, verifying nested keys `placements["config_project"] == "target-tracked"` and `git_policies["config_project"] == "target-git"`;
      - `git -C <scratch>/target ls-files -- .aw/config/project.json` (lists `.aw/config/project.json`) and `git -C <scratch>/target status --porcelain` (empty, proving `project.json` is tracked and committed cleanly in the owning target repository);
      - `git -C <scratch>/target.aw rev-parse --git-dir` (exits `0`, proving the default sibling companion directory is an initialized Git repository) and the existence of `<scratch>/target.aw/.aw/companion_identity.json`, `<scratch>/target.aw/.gitignore`, and `<scratch>/target.aw/records/`;
      - `<scratch>/target/.aw/config/local.json`, verifying `"companion_dir"` points to `<scratch>/target.aw`;
-     - `python3 -m agent_workflows context --repo <scratch>/target` and `python3 -m agent_workflows context --repo <scratch>/target --public`, confirming `aw context` reports the same target config directory (`<scratch>/target/.aw/config`), `records_backend: companion`, and `durability_state: local-git`.
+     - `python3 -m agent_workflows context --repo <scratch>/target`, confirming `Records Backend: companion`, `Durability State: local-git`, and logical roots `config -> <scratch>/target/.aw/config (accessible)` and `records -> <scratch>/target.aw/records (accessible)`;
+     - `python3 -m agent_workflows context --repo <scratch>/target --public`, confirming the redacted JSON (`agent_workflows/project_context.py::redact_public_context`) reports `"preset": "public-target-private-companion"`, `"records_backend": "companion"`, `"durability_state": "local-git"`, `"git_policies"` with `"config_project": "target-git"`, and all `logical_roots` and `physical_classes` redacted to `"<REDACTED_LOCAL_PATH>"`.
   4. Replace the absolute temporary directory prefix with `<scratch>` before pasting probe output into `V-03` so no local filesystem path enters tracked history, and delete the temporary scratch directory after capturing the output.
   - Depends on: E-01
   - Expected outcome: The redacted scratch probe confirms all five formerly failing behaviors from backlog `80qed-pib34` now hold cleanly, the workspace remains unaffected by scratch files, and the redacted transcript is ready to paste into `V-03`.
@@ -58,7 +59,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   1. Run `python3 -m pytest tests/test_companion_containment_and_storage.py` and confirm zero failures.
   2. Run the full test suite bare via `python3 -m pytest` (never pass `-n0`, extra `-q`, or `-p no:randomly`) and confirm zero failures.
   3. Run `aw specs check 22moq-row81`, `aw check meta`, and `aw sanitize --agent`, confirming zero errors and `outcome: clean` (`findings: 0`).
-  4. Verify `git status --short` lists only `.aw/records/specs/implemented/20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md`, `.aw/records/meta/22moq-row81.jsonl`, and this plan file, then commit path-scoped via `aw commit 65wog-tev34 -- .aw/records/specs/implemented/20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md .aw/records/meta/22moq-row81.jsonl .aw/records/plans/pending/20261207-compplace-01-65wog-tev34-amend-spec-22moq-row81-section-6-companion-config-placement.ipd.md` (never push).
+  4. Verify `git status --short` lists only `.aw/records/specs/implemented/20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md`, `.aw/records/meta/22moq-row81.jsonl`, and this plan file (plus `.aw/records/meta/65wog-tev34.jsonl` if updated by a standalone `aw ipd begin`, which is implicitly allowed by `agent_workflows/ipd_lifecycle.py::_is_implicitly_allowed`), then commit path-scoped via `aw commit 65wog-tev34 -- .aw/records/specs/implemented/20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md .aw/records/meta/22moq-row81.jsonl .aw/records/plans/pending/20261207-compplace-01-65wog-tev34-amend-spec-22moq-row81-section-6-companion-config-placement.ipd.md` (appending `.aw/records/meta/65wog-tev34.jsonl` only if modified; never push).
   - Depends on: E-02, E-03
   - Expected outcome: Targeted companion tests and the bare full test suite pass with zero failures, `aw specs check 22moq-row81`, `aw check meta`, and `aw sanitize --agent` pass cleanly, and one path-scoped commit lands inside the lane worktree.
   - Execution state: pending
@@ -78,7 +79,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | F-01 | `git show ca0ef6895`, `agent_workflows/project_schema.py::PRESET_PLACEMENTS`, `agent_workflows/install_wizard.py::get_preset_defaults`, `agent_workflows/project_context.py::_resolve_project_context_uncached` | Commit `ca0ef6895` changed `public-target-private-companion` `config_project` from `companion-tracked` / `companion-git` to `target-tracked` / `target-git`, matching the second option in backlog item `80qed-pib34` (`## Required change`). |
 | F-02 | `agent_workflows/install_wizard.py::resolve_policy_noninteractive`, `agent_workflows/cli.py::_run_install`, `agent_workflows/placement_switch.py::plan_placement_switch`, `tests/test_companion_containment_and_storage.py::TestCompanionPolicyInitMigrationAndDiff` | Commit `ca0ef6895` resolved all five runtime and install defects recorded in backlog `80qed-pib34`: fresh companion install tracks and commits `.aw/config/project.json` in the target repository, defaults the sibling `<target>.aw` companion directory on noninteractive first install, runs `git init` on the companion directory, writes `.aw/companion_identity.json` and `local.json` `companion_dir` via `storage.attach_companion`, and keeps `project_context` aligned on `target-git`. |
 | F-03 | `.aw/records/specs/implemented/20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md` (`## 6. Presets` table row `public-private-companion`) | Section 6 of specification `22moq-row81` still lists `companion tracked` in the `Project config` column for `public-private-companion`, contradicting `PRESET_PLACEMENTS`, `get_preset_defaults`, and `_resolve_project_context_uncached`. |
-| F-04 | `git grep` across `docs/`, `README.md`, and `.aw/records/specs/` | No other specification or user-facing documentation file claims `config_project` is `companion-tracked` for `public-target-private-companion`; `README.md` only states system is tracked in the public repository and records are tracked in the private companion repository. |
+| F-04 | `git grep` across `docs/`, `README.md`, and `.aw/records/specs/` (`README.md`, `.aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md#5.1 Numbered migration chain (new)`) | No user-facing documentation file and no other specification table claims `config_project` is `companion-tracked` for `public-target-private-companion`. `README.md` only states system is tracked in the public repository and records are tracked in the private companion repository. Implemented specification `45xew-rij49` Section 5.1 contains an illustrative parenthetical mentioning `the external project config under clean-delta / companion placement`, while normatively delegating the path to `project_context` (and `clean-target` with companion records still uses an external project config). |
 
 ### Entity relationships across backlog, plan, specification, and shipped code
 
@@ -109,6 +110,8 @@ erDiagram
   - Carrier-Declined: All other sections and rows of `22moq-row81` remain accurate and untouched.
 - Updating `CHANGELOG.md` or `README.md`: neither file makes a stale `companion-tracked` claim for `config_project`, and amending an internal specification table introduces no new user-facing Command-Line Interface (CLI) change.
   - Carrier-Declined: No user-facing documentation drift exists.
+- Amending the illustrative parenthetical in implemented specification `45xew-rij49` (`.aw/records/specs/implemented/20260925-metastore-01-45xew-rij49-artifact-metadata-store.spec.md#5.1 Numbered migration chain (new)`): its normative requirement already delegates the `project.json` path to `project_context`, `clean-target` with companion records still places `project.json` externally, and backlog `80qed-pib34` scopes this amendment to layout specification `22moq-row81`.
+  - Carrier-Declined: Normative path resolution in `45xew-rij49` already defers to `project_context`; editing a second implemented specification is out of scope of backlog `80qed-pib34`.
 
 ## Scope check
 
@@ -118,13 +121,13 @@ erDiagram
 ## Required tests / validation
 
 1. Specification and metadata checks: `aw specs check 22moq-row81` (exit `0`) and `aw check meta` (exit `0`) (`V-02`, `V-04`).
-2. Scratch-directory acceptance probe: isolated temporary-directory `python3 -m agent_workflows install <scratch>/target --preset public-target-private-companion --yes --no-interactive`, `project.json` inspection, `git ls-files`, `git status --porcelain`, companion `git rev-parse --git-dir`, `.aw/companion_identity.json` and `local.json` checks, and `aw context` / `--public` check (`V-03`).
+2. Scratch-directory acceptance probe: isolated temporary-directory `python3 -m agent_workflows install <scratch>/target --preset public-target-private-companion --yes --no-interactive`, `project.json` nested key inspection, `git ls-files`, `git status --porcelain`, companion `git rev-parse --git-dir`, `.aw/companion_identity.json` and `local.json` checks, plain `aw context` root and durability checks, and `aw context --public` redacted JSON checks (`V-03`).
 3. Targeted companion behavioral suite: `python3 -m pytest tests/test_companion_containment_and_storage.py` (0 failures) (`V-04`).
 4. Full test suite and leak sanitization: bare `python3 -m pytest` (0 failures; never pass `-n0`, extra `-q`, or `-p no:randomly`) and `aw sanitize --agent` (`outcome: clean`, `findings: 0`) (`V-04`).
 
 ## Spec / documentation sync
 
-Specification `22moq-row81` (`.aw/records/specs/implemented/20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md`) Section 6 (`## 6. Presets`) is the direct edit target of `E-01`, and `.aw/records/meta/22moq-row81.jsonl` receives the amendment note via `aw specs note` in `E-02`. No other specification or documentation file requires modification.
+Specification `22moq-row81` (`.aw/records/specs/implemented/20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md`) Section 6 (`## 6. Presets`) is the direct edit target of `E-01`, and `.aw/records/meta/22moq-row81.jsonl` receives the amendment note via `aw specs note` in `E-02`. Implemented specification `45xew-rij49` Section 5.1 normatively delegates the `project.json` path to `project_context` and is intentionally left unchanged (`## Deferred / out of scope`). No other specification or documentation file requires modification.
 
 ## Open questions
 
@@ -148,7 +151,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
-  - Required evidence: paste the redacted scratch-directory probe transcript and command outputs created by `E-03` (exercising `agent_workflows/cli.py::_run_install`, `agent_workflows/install_wizard.py::resolve_policy_noninteractive`, `agent_workflows/storage.py::attach_companion`, and `agent_workflows/cli.py::_run_context`, with the temporary directory root replaced by `<scratch>`), showing: `<scratch>/target/.aw/config/project.json` with `"config_project": "target-tracked"` and `"config_project": "target-git"`, `git ls-files -- .aw/config/project.json` listing `.aw/config/project.json`, empty `git status --porcelain`, companion `git rev-parse --git-dir` printing `.git`, existence of `<scratch>/target.aw/.aw/companion_identity.json` and `local.json` `companion_dir`, and `aw context` / `--public` agreeing on target config and companion records.
+  - Required evidence: paste the redacted scratch-directory probe transcript and command outputs created by `E-03` (exercising `agent_workflows/cli.py::_run_install`, `agent_workflows/install_wizard.py::resolve_policy_noninteractive`, `agent_workflows/storage.py::attach_companion`, `agent_workflows/cli.py::_run_context`, and `agent_workflows/project_context.py::redact_public_context`, with the temporary directory root replaced by `<scratch>`), showing: `<scratch>/target/.aw/config/project.json` with nested `placements["config_project"] == "target-tracked"` and `git_policies["config_project"] == "target-git"`, `git ls-files -- .aw/config/project.json` listing `.aw/config/project.json`, empty `git status --porcelain`, companion `git rev-parse --git-dir` printing `.git`, existence of `<scratch>/target.aw/.aw/companion_identity.json`, `<scratch>/target.aw/.gitignore`, and `<scratch>/target.aw/records/`, redacted `<scratch>/target/.aw/config/local.json` with `"companion_dir"` pointing to `<scratch>/target.aw`, plain `aw context` reporting `Records Backend: companion`, `Durability State: local-git`, `config -> <scratch>/target/.aw/config (accessible)`, and `records -> <scratch>/target.aw/records (accessible)`, and `aw context --public` JSON reporting `"preset": "public-target-private-companion"`, `"records_backend": "companion"`, `"durability_state": "local-git"`, `"git_policies"` with `"config_project": "target-git"`, and redacted `"<REDACTED_LOCAL_PATH>"` entries for `logical_roots` and `physical_classes`.
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
