@@ -425,3 +425,108 @@ def test_research_run_reuses_existing_research_prompt_set(
         "research-report",
         "reconciliation-report",
     ]
+
+
+def test_research_run_commit_flag_creates_path_scoped_commit_without_sweeping_unrelated_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """End-to-end regression test for `aw research run --commit` path_argv boundary."""
+    repo = _init_meta_v2_repo(tmp_path, monkeypatch)
+
+    # Plant both an unrelated pre-staged file and an unrelated untracked file to prove
+    # path-scoped staging via work_cmd.run_commit never sweeps unrelated changes.
+    unrelated_staged = repo / "unrelated_staged.txt"
+    unrelated_staged.write_text("do not commit me\n", encoding="utf-8")
+    subprocess.run(["git", "add", "unrelated_staged.txt"], cwd=repo, check=True)
+
+    unrelated_untracked = repo / "unrelated_untracked.txt"
+    unrelated_untracked.write_text("leave me untracked\n", encoding="utf-8")
+
+    head_before = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=repo, text=True
+    ).strip()
+
+    def fake_turn_runner(
+        *,
+        participant: research_run.ParticipantSpec,
+        work_dir: Path,
+        prompt_file: Path,
+        profile_cfg: Any,
+        args: Any,
+    ) -> Tuple[int, str]:
+        outbox = work_dir / research_run.OUTBOX_REL_DIR / f"{participant.label}.md"
+        outbox.parent.mkdir(parents=True, exist_ok=True)
+        outbox.write_text(
+            f"## Summary\nFindings from {participant.label}.\n", encoding="utf-8"
+        )
+        return 0, ""
+
+    monkeypatch.setattr(research_run, "_default_host_turn_runner", fake_turn_runner)
+
+    rc, out, err = _run_aw(
+        repo,
+        [
+            "research",
+            "run",
+            "--text",
+            "# Commit Regression Test\nVerify opt-in --commit publishes and commits cleanly.",
+            "--with",
+            "opus,gem",
+            "--synthesizer",
+            "opus",
+            "--set",
+            "rschcommit",
+            "--commit",
+        ],
+    )
+    assert rc == 0, out + err
+    assert "--commit failed" not in (out + err)
+
+    head_after = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=repo, text=True
+    ).strip()
+    assert head_after != head_before
+    commit_count = subprocess.check_output(
+        ["git", "rev-list", "--count", f"{head_before}..{head_after}"],
+        cwd=repo,
+        text=True,
+    ).strip()
+    assert commit_count == "1"
+
+    subject = subprocess.check_output(
+        ["git", "log", "-1", "--format=%s"], cwd=repo, text=True
+    ).strip()
+    assert subject == "research(rschcommit): add 4 multi-model research record(s)"
+
+    # Expected committed paths: 4 research markdown records + 4 companion metadata logs.
+    research_files = sorted((repo / ".aw" / "records" / "research").glob("*.md"))
+    assert len(research_files) == 4
+    expected_paths: set[str] = set()
+    for rf in research_files:
+        parsed, perr = _rc.parse_name(rf.name)
+        assert perr is None and parsed is not None
+        expected_paths.add(rf.relative_to(repo).as_posix())
+        meta_path = repo / ".aw" / "records" / "meta" / f"{parsed.id6}.jsonl"
+        assert meta_path.is_file()
+        expected_paths.add(meta_path.relative_to(repo).as_posix())
+
+    committed_paths = set(
+        subprocess.check_output(
+            ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"],
+            cwd=repo,
+            text=True,
+        ).splitlines()
+    )
+    assert committed_paths == expected_paths
+    assert "unrelated_staged.txt" not in committed_paths
+    assert "unrelated_untracked.txt" not in committed_paths
+
+    # Published research records and meta logs must be clean in git status, while the
+    # unrelated pre-staged and untracked files remain untouched in their original states.
+    porcelain = subprocess.check_output(
+        ["git", "status", "--porcelain"], cwd=repo, text=True
+    ).splitlines()
+    assert porcelain == [
+        "A  unrelated_staged.txt",
+        "?? unrelated_untracked.txt",
+    ]

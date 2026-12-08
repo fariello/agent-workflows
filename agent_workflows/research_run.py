@@ -1506,14 +1506,15 @@ def run_research_command(
             commit_paths.append(pub.rel_path)
             if (repo_root / pub.meta_rel_path).is_file():
                 commit_paths.append(pub.meta_rel_path)
+        commit_paths = list(dict.fromkeys(commit_paths))
         c_args = argparse.Namespace(
-            plan=None,
             no_plan=True,
             message=f"research({target_set_id}): add {len(published)} multi-model research record(s)",
-            paths=commit_paths,
+            path_argv=["--", *commit_paths],
             dir=str(repo_root),
-            dry_run=False,
-            yes=True,
+            commit=True,
+            no_commit=False,
+            trailers=[],
         )
         c_rc = work_cmd.run_commit(c_args)
         if c_rc != 0:
