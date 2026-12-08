@@ -230,6 +230,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     $ aw sanitize --agent
     {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11669,"findings":0,"evidence":["leak-scan"],"next":null}
 
+    $ git status --short
+    (clean working tree, exit 0)
+
     $ aw commit 91kob-tap31 -- agent_workflows/check_engine.py tests/test_scope_path_target_stale.py .aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md
     aw commit: committed 3 path(s): ef750d1ae30bd0e49f1b0a4a65a9e66d66922539
     ```
