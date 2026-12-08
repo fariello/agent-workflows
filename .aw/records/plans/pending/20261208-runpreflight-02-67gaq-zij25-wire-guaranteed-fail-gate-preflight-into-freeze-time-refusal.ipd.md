@@ -1,6 +1,6 @@
 ---
 id: 67gaq-zij25
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/67gaq-zij25.jsonl; use `aw show 67gaq-zij25`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wire guaranteed-fail-gate preflight into freeze-time refusal and queue-loop circuit-breaker across runners
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Wire the shared deterministic preflight module (`agent_workflows/run_preflight.py`, delivered by `91caz-qon19`) into the single shared runner seams in `agent_workflows/runner_shared.py` (`enforce_freeze_time_refusal`, `run_queue_core`, and `execute_item_core`) so `aw agy run`, `aw oc run`, and `aw kiro run` refuse pre-existing guaranteed fail-gates before creating lane worktrees or spending agent turns, stop cascading futile dispatches when a repo-wide invariant fails, and stop false-matching worktree paths in `execute_item_core` release-gate warnings. This completes backlog item `87hum-dez85`.
+Wire the shared deterministic preflight module (`agent_workflows/run_preflight.py`, delivered by prerequisite plan `91caz-qon19`) into the single shared runner seams in `agent_workflows/runner_shared.py` (`enforce_freeze_time_refusal`, `run_queue_core`, and `execute_item_core`). This ensures `aw agy run`, `aw oc run`, and `aw kiro run` refuse pre-existing guaranteed fail-gates before creating lane worktrees or spending agent turns, stop cascading futile dispatches when a repo-wide invariant fails, and stop false-matching worktree paths in `execute_item_core` release-gate warnings. Together with `91caz-qon19`, this completes graduated backlog item `87hum-dez85`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -34,22 +34,23 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Execution state: pending
 
 - [ ] E-03 Wire the pre-dispatch Category A circuit-breaker and Category B item refusal into `agent_workflows/runner_shared.py::run_queue_core`.
-  1. Add a shared helper `_enforce_dispatch_preflight(repo: Path, run_dir: Path, state: dict[str, Any], runnable: dict[str, Any], *, host: str, save_state: Any, append_jsonl: Any, pal: Any) -> str` in `agent_workflows/runner_shared.py` returning `"proceed"`, `"skip-item"`, or `"abort-run"`.
+  1. Add a shared helper `_enforce_dispatch_preflight(repo: Path, run_dir: Path, state: dict[str, Any], runnable: dict[str, Any], *, host: str, save_state: Any, append_jsonl: Any, color: bool | None = None) -> str` in `agent_workflows/runner_shared.py` returning `"proceed"`, `"skip-item"`, or `"abort-run"`.
   2. Call `run_preflight.evaluate_dispatch_preflight(repo, runnable, queue=state.get("queue", []), host=host)` inside `_enforce_dispatch_preflight`:
      - **When `report.repo_findings` is non-empty (`"abort-run"`, Category A circuit-breaker)**:
-       - Format the actionable reason and remedy via `run_preflight.format_preflight_findings` and collect distinct rule remedies.
+       - Format the actionable reason and remedy via `run_preflight.format_preflight_findings(report, host=host, color=color)` and collect distinct rule remedies.
        - Record `state["preflight_repo_refusal"]` (`at`, `code=run_preflight.RUN_PREFLIGHT_REPO_REFUSAL_CODE`, `findings=[f._asdict() for f in report.repo_findings]`, `reason`, `remedy`).
-       - Mark `runnable` AND every remaining affected queued item in `state["queue"]` (`status == "queued"` and affected by the failing repo-wide check: all queued `execute`/`review`/`plan` items for `preflight.foreign-merge`, or all queued `backlog` `plan` items and affected `spec` `plan` items for release-gate/sentinel errors) as `status = "fail-gate"` and call `record_refusal(target, code=run_preflight.RUN_PREFLIGHT_REPO_REFUSAL_CODE, reason=..., remedy=...)` WITHOUT creating any lane worktree, prompt file, or agent attempt.
+       - Mark `runnable` AND every remaining affected queued item in `state["queue"]` (`status == "queued"`) as `status = "fail-gate"` and call `record_refusal(target, code=run_preflight.RUN_PREFLIGHT_REPO_REFUSAL_CODE, reason=..., remedy=...)` WITHOUT creating any lane worktree, prompt file, or agent attempt. Determine affected queued items by failing repo rule: for `preflight.foreign-merge`, all queued `execute`/`review`/`plan` items; for `check.release-sentinel-absent` or `check.release-sentinel-ambiguous`, all queued `backlog` `plan` items plus all queued `spec` `plan` items carrying `- Blocks-Release: next`; for any other release-gate or cross-tree rule (such as `check.live-bug-ungated`), all queued `backlog` `plan` items.
        - Append one `"preflight-repo-refused"` event to `run_dir / "events.jsonl"` listing `affected_ids`, `rules`, `findings`, and `remedy`, print the formatted `[RUN-PREFLIGHT-GATE]` message to `stderr`, save state via `save_state(run_dir, state)`, and return `"abort-run"`.
      - **When `report.repo_findings` is empty and `report.item_findings` is non-empty (`"skip-item"`, Category B item-local refusal)**:
        - Mark `runnable["status"] = "fail-gate"`, call `record_refusal(runnable, code=run_preflight.RUN_PREFLIGHT_ITEM_REFUSAL_CODE, reason=..., remedy=...)`, append `"preflight-item-refused"` to `run_dir / "events.jsonl"` with `id6`, `rules`, `findings`, and `remedy`, print the formatted `[RUN-PREFLIGHT-GATE]` message to `stderr`, save state via `save_state(run_dir, state)`, and return `"skip-item"` (no lane worktree, no prompt file, no agent turn).
      - **When `report.ok` is `True`**: return `"proceed"`.
-  3. Call `_enforce_dispatch_preflight` in `agent_workflows/runner_shared.py::run_queue_core` right after `hold_attended_if_unattended` and BEFORE `record_startup_first_execution` and `execute_item`:
-     - On `"abort-run"`, `break` out of the `while True` dispatch loop immediately so remaining items are never dispatched into the same guaranteed failure (and `run_exit_code` returns non-zero because the affected items are `fail-gate`).
-     - On `"skip-item"`, `continue` so independent items still run while dependents cascade via `cascade_dependency_blocked`.
+  3. Call `_enforce_dispatch_preflight(Path(state["repo"]), run_dir, state, runnable, host=binding.host_key, save_state=_save_state, append_jsonl=_append_jsonl)` in `agent_workflows/runner_shared.py::run_queue_core` at both dispatch seams (so `action == "orchestrate"` items cannot bypass pre-dispatch preflight):
+     - Inside the `if runnable.get("action") == "orchestrate":` branch right BEFORE `record_startup_first_execution` and `dispatch_orchestrator_item`; and
+     - For non-orchestrator items, right after `hold_attended_if_unattended` and BEFORE `record_startup_first_execution` and `execute_item` (preserving `skip_dispatch_if_already_landed`, `refuse_undispatchable_typed_entry`, and `hold_attended_if_unattended` precedence).
+     - At both sites: on `"abort-run"`, `break` out of the `while True` dispatch loop immediately so remaining items are never dispatched into the same guaranteed failure (and `run_exit_code` returns non-zero because the affected items are `fail-gate`); on `"skip-item"`, `continue` so independent items still run while dependents cascade via `cascade_dependency_blocked`.
   4. Do NOT modify any pinned cross-host re-export identity or host-wrapper signature verified by `tests/test_runner_shared.py` and `tests/test_runner_delegation_and_host_independence.py`.
   - Depends on: E-02
-  - Expected outcome: Even on `aw <host> run resume` or when a repo-wide invariant breaks mid-run (or when an earlier item in a Set discharges a later item's carrier), `run_queue_core` refuses without creating a worktree or spending an agent turn, and halts the queue immediately on Category A repo-wide failures rather than dispatching remaining items one by one.
+  - Expected outcome: Even on `aw <host> run resume` or when a repo-wide invariant breaks mid-run (or when a carrier is abandoned, an orchestrator file is dirtied, or a finalize journal wedges), `run_queue_core` refuses without creating a worktree or spending an agent turn, and halts the queue immediately on Category A repo-wide failures rather than dispatching remaining items one by one.
   - Execution state: pending
 
 ### Task group 2: Multi-host end-to-end behavioral tests and full repository validation
@@ -59,12 +60,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   2. Test freeze-time whole-run refusal across all three hosts (`agy`, `oc`, `kiro`, including `--prepare-only`):
      - Concrete `87hum-dez85` backlog Set scenario: 3 open ungated `Work-Kind: bug` items plus 3 clean `feature` items -> `initialize_run` raises `DriverError` containing `[RUN-PREFLIGHT-GATE]`, `check.live-bug-ungated`, the offending bug ids, an actionable `aw backlog set ... --blocks-release next` remedy, and `"No work started, and nothing durable was created."`; assert zero run directories under `state_root(repo)`, zero extra Git worktrees, and zero launcher calls.
      - Single clean `feature` backlog item queued when a sibling open bug on `main` is ungated -> `initialize_run` refuses upfront with `check.live-bug-ungated` and zero durable state.
-     - Approved post-cutover `execute` IPD carrying an uncarried deferred row or a carrier already in `done/` -> `initialize_run` refuses upfront with `check.ipd-uncarried-obligation`, actionable `- Carrier-Evidence:` / `- Carrier:` remedy, and zero durable state.
+     - Approved post-cutover `execute` IPD carrying an uncarried deferred row, a dangling carrier, or an abandoned terminal carrier (`superseded`, `not-executed`, or `parked`) -> `initialize_run` refuses upfront with `check.ipd-uncarried-obligation`, actionable `- Carrier-Evidence:` / `- Carrier:` remedy, and zero durable state (while a finished carrier in `done`/`executed` emits only advisory `info`-severity `check.ipd-carrier-finished-unverified` and passes cleanly).
      - Pending `quarantined` IPD queued for `execute` -> `initialize_run` refuses upfront at freeze time with zero durable state.
      - Active foreign merge (`MERGE_HEAD`) on `main` -> `initialize_run` refuses upfront with `preflight.foreign-merge` and zero durable state.
   3. Test `run_queue_core` Category A circuit-breaker and Category B pre-dispatch refusal across all three hosts (`agy`, `oc`, `kiro`) using pre-built `state.json` (modeling `resume` and mid-run drift):
      - **Category A circuit-breaker (no cascading futile dispatches)**: a 6-item backlog queue (`3` bugs + `3` features, or a clean feature queue with an ungated sibling bug introduced on `main` before resume) -> `run_queue` exits non-zero, invokes the launcher `0` times, creates `0` worktrees, marks all affected queued items `fail-gate` with `RUN_PREFLIGHT_REPO_REFUSAL_CODE`, records `state["preflight_repo_refusal"]`, and writes one `"preflight-repo-refused"` event in `events.jsonl`.
-     - **Category B item-local refusal**: a 2-item execute queue where item 1 has a discharged carrier (`check.ipd-uncarried-obligation`) or wedged finalize journal (`preflight.finalize-journal-wedged`) while independent item 2 is clean -> item 1 is refused `fail-gate` with `"preflight-item-refused"`, zero worktree and zero turns for item 1, while item 2 proceeds to its launcher normally.
+     - **Category B item-local refusal**: a 2-item execute queue where item 1 has a missing/abandoned carrier (`check.ipd-uncarried-obligation`) or wedged finalize journal (`preflight.finalize-journal-wedged`) while independent item 2 is clean -> item 1 is refused `fail-gate` with `"preflight-item-refused"`, zero worktree and zero turns for item 1, while item 2 proceeds to its launcher normally; also verify a dirty `orchestrate` plan on resume is refused `fail-gate` with `preflight.orchestrator-dirty-file` before `dispatch_orchestrator_item` runs.
   4. Test Category C positive pass-through across `agy` and `oc`:
      - Clean `open` feature backlog item (with planned release present and zero ungated bugs) passes `initialize_run` cleanly and reaches the launcher.
      - Clean `open` gated `Work-Kind: bug` item (`- Blocks-Release: next` with one planned release) passes `initialize_run` cleanly.
@@ -117,7 +118,7 @@ flowchart TD
 1. **`agent_workflows/runner_shared.py`** (E-01, E-02, E-03):
    - Route both `release_gate_warnings` checks in `execute_item_core` through `production_checks.drift_location_rel_to_repo`.
    - Tighten `enforce_freeze_time_refusal` to refuse non-`conforming` (`not lint_res.passing`) pending IPDs for `execute`/`orchestrate`, and append `run_preflight.evaluate_queue_preflight` findings before raising `DriverError`.
-   - Add `_enforce_dispatch_preflight` and invoke it in `run_queue_core` before `execute_item`, implementing the Category A circuit-breaker (`break`, halting cascading dispatches) and Category B zero-turn item refusal (`continue`).
+   - Add `_enforce_dispatch_preflight` and invoke it in `run_queue_core` ahead of both `dispatch_orchestrator_item` (for `action == "orchestrate"`) and `execute_item` (after `hold_attended_if_unattended` for non-orchestrators), implementing the Category A circuit-breaker (`break`, halting cascading dispatches) and Category B zero-turn item refusal (`continue`).
 2. **`tests/test_runner_preflight_fail_gates.py`** (E-04): Add end-to-end multi-host behavioral tests exercising `aw agy run`, `aw oc run`, and `aw kiro run` for freeze-time refusals, `--prepare-only`, `run_queue_core` Category A circuit-breaking on resume/mid-run drift, Category B item isolation, and Category C positive pass-through.
 
 ## Deferred / out of scope (with reason)
@@ -126,7 +127,7 @@ flowchart TD
   - Carrier: 91caz-qon19
 - Preflight gating for uncommitted tracked changes on `main` overlapping queued plans or `Scope-Paths`: owned by open backlog item `51roq-tew40`.
   - Carrier: 51roq-tew40
-- Net-new literal `.aw/records/` `Scope-Paths` false positives in `stale_record_scope_paths`: owned by open backlog item `32saq-nid92`.
+- Net-new literal `.aw/records/` `Scope-Paths` false positives in `stale_record_scope_paths`: owned by graduated backlog item `32saq-nid92`.
   - Carrier: 32saq-nid92
 - Bounded correction turns for post-turn `BACKLOG-GRADUATE-IPD` failures and remedy text alignment: owned by open backlog item `64nov-jep56`.
   - Carrier: 64nov-jep56
@@ -147,7 +148,7 @@ flowchart TD
 
 ## Spec / documentation sync
 
-N/A for Order 02: wiring `run_preflight` into the existing `enforce_freeze_time_refusal` and `run_queue_core` seams preserves all existing CLI flags, exit code 2 refusal conventions, and `Refusal` record schemas without altering user-facing command syntax or `AGENTS.md`.
+No specification or documentation update is required for Order 02: wiring `run_preflight` into the existing `enforce_freeze_time_refusal` and `run_queue_core` seams preserves all existing CLI flags, exit code 2 refusal conventions, and `Refusal` record schemas without altering user-facing command syntax or `AGENTS.md`.
 
 ## Open questions
 
@@ -155,7 +156,7 @@ N/A for Order 02: wiring `run_preflight` into the existing `enforce_freeze_time_
 
 - Blocking: no
 - Status: resolved
-- Owner: maintainer
+- Owner: plan author
 - Resolution or deferral rationale: Requirement 3 of backlog item `87hum-dez85` explicitly mandates stopping the run / refusing the queue when a repo-wide invariant fails rather than dispatching remaining items one by one into the same guaranteed failure. `_enforce_dispatch_preflight` marks all affected remaining queued items `fail-gate` with `RUN_PREFLIGHT_REPO_REFUSAL_CODE`, writes one `"preflight-repo-refused"` event, saves `state.json`, and breaks out of the dispatch loop immediately with zero further turns or worktrees.
 
 ## Validation and cross-check (verify before reporting done)
@@ -163,17 +164,17 @@ N/A for Order 02: wiring `run_preflight` into the existing `enforce_freeze_time_
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `python3 -m pytest tests/test_runner_preflight_fail_gates.py -k warning_worktree_relative` output proving `execute_item_core` in an isolated worktree `.aw/worktrees/<ftr_id6>/` does not emit `[BACKLOG-CROSS-TREE] Warning:` for a sibling backlog item. Reachability: `agent_workflows/runner_shared.py::execute_item_core` updated by E-01 and exercised by E-04.
+  - Required evidence: paste pytest output from `tests/test_runner_preflight_fail_gates.py` (for example via `-k warning_worktree_relative`, non-binding pointer) proving `execute_item_core` in an isolated worktree `.aw/worktrees/<ftr_id6>/` does not emit `[BACKLOG-CROSS-TREE] Warning:` for a sibling backlog item. Reachability: `agent_workflows/runner_shared.py::execute_item_core` updated by E-01 and exercised by E-04.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste `python3 -m pytest tests/test_runner_preflight_fail_gates.py -k freeze_time` and `python3 -m pytest tests/test_freeze_time_refusal.py` output proving `aw agy run`, `aw oc run`, and `aw kiro run` refuse the 3-ungated-bugs + 3-features backlog Set, single-feature-with-ungated-sibling-bug, `execute` `check.ipd-uncarried-obligation`, `quarantined` IPD, and active `MERGE_HEAD` at freeze time with zero run dirs, zero lane worktrees, and zero launcher invocations. Reachability: `agent_workflows/runner_shared.py::enforce_freeze_time_refusal` updated by E-02 and exercised by E-04.
+  - Required evidence: paste pytest output from `tests/test_runner_preflight_fail_gates.py` (for example via `-k freeze_time`, non-binding pointer) and `python3 -m pytest tests/test_freeze_time_refusal.py` proving `aw agy run`, `aw oc run`, and `aw kiro run` refuse the 3-ungated-bugs + 3-features backlog Set, single-feature-with-ungated-sibling-bug, `execute` `check.ipd-uncarried-obligation` (missing/dangling/abandoned terminal carriers, while finished `done`/`executed` `info` advisories pass cleanly), `quarantined` IPD, and active `MERGE_HEAD` at freeze time with zero run dirs, zero lane worktrees, and zero launcher invocations. Reachability: `agent_workflows/runner_shared.py::enforce_freeze_time_refusal` updated by E-02 and exercised by E-04.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste `python3 -m pytest tests/test_runner_preflight_fail_gates.py -k "circuit_breaker or item_local_refusal"` output proving `run_queue_core` stops immediately on Category A repo-wide violations across all three hosts (`0` turns, `0` worktrees, `"preflight-repo-refused"` recorded, non-zero exit) and refuses only the affected item on Category B item-level violations while independent items proceed. Reachability: `agent_workflows/runner_shared.py::_enforce_dispatch_preflight` and `run_queue_core` updated by E-03 and exercised by E-04.
+  - Required evidence: paste pytest output from `tests/test_runner_preflight_fail_gates.py` (for example via `-k "circuit_breaker or item_local_refusal"`, non-binding pointer) proving `run_queue_core` stops immediately on Category A repo-wide violations across all three hosts (`0` turns, `0` worktrees, `"preflight-repo-refused"` recorded, non-zero exit) and refuses only the affected item on Category B item-level violations (including dirty `orchestrate` plans before `dispatch_orchestrator_item`) while independent items proceed. Reachability: `agent_workflows/runner_shared.py::_enforce_dispatch_preflight` and `run_queue_core` updated by E-03 and exercised by E-04.
   - Observed evidence:
   - Result: pending
 
@@ -192,4 +193,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after prerequisite `91caz-qon19` reaches `executed` (`executed:91caz-qon19`) and after explicit human approval (`status: approved`) or authorized automated clearance (`status: auto-approved`). EXECUTION CONTRACT: (1) All open questions (`OQ-01`) are resolved above. (2) Scope fence: declared `scope_paths` is `agent_workflows/runner_shared.py` and `tests/test_runner_preflight_fail_gates.py`; do not expand scope casually, and if the work genuinely requires a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize (`--scope-reason` for out-of-scope edits, `--scope-ack` for unmodified declared paths). (3) Hard MUST honesty rule: paste actual observed command output into `V-01` through `V-05`; never claim validation you did not run. (4) Commit only this plan's changed files path-scoped through `aw commit 67gaq-zij25 -- <paths>`; never run raw `git commit`, `git add -A`, or `git push`. (5) On completion, once every `E-*` reads `performed`, every `V-*` reads `pass` with pasted evidence, and `aw ipd lint --phase pre-transition` conforms, run `aw ipd finalize 67gaq-zij25 --actor <agent/model> --message "<summary>" --apply` to move the plan to `executed/`.
+Execute only after prerequisite `91caz-qon19` reaches `executed` (`executed:91caz-qon19`) and after explicit human approval (`status: approved`) or authorized automated clearance (`status: auto-approved`). EXECUTION CONTRACT: (1) All open questions (`OQ-01`) are resolved above. (2) Scope fence: declared `scope_paths` is `agent_workflows/runner_shared.py` and `tests/test_runner_preflight_fail_gates.py`; do not expand scope casually, and if the work genuinely requires a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize (`--scope-reason` for out-of-scope edits, `--scope-ack` for unmodified declared paths). (3) Hard MUST honesty rule: paste actual observed command output into `V-01` through `V-05`; never claim validation you did not run. (4) Commit only this plan's changed files path-scoped through `aw commit 67gaq-zij25 -- <paths>`; never run raw `git commit`, `git add -A`, or `git push`. (5) Lifecycle transition: this plan MUST be finalized to `executed/` via `aw ipd finalize 67gaq-zij25` (never via a hand-rolled `git mv`) once every `E-*` reads `performed`, every `V-*` reads `pass` with pasted evidence, and `aw ipd lint --phase pre-transition` conforms. In a standalone run, the executor runs `aw ipd finalize 67gaq-zij25 --actor <agent/model> --message "<summary>" --apply`; under a managed runner (`aw agy run`, `aw oc run`, or `aw kiro run`), the runner owns `aw ipd finalize` and performs the terminal transition after the turn.
