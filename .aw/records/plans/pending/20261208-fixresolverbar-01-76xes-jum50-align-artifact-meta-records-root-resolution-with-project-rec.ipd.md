@@ -1,6 +1,6 @@
 ---
 id: 76xes-jum50
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/76xes-jum50.jsonl; use `aw show 76xes-jum50`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Align artifact_meta records-root resolution with project_records_dir on bare repositories
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Align records-root resolution inside `agent_workflows/artifact_meta.py` with `agent_workflows/project_context.py::project_records_dir` on bare repositories (unconfigured repositories without stored records placement in `.aw/config/project.json` or `.aw/config/local.json`), addressing the core metadata-layer defect in open backlog item `34raq-qis62`. After this Implementation Plan Document (IPD) executes, calling any `artifact_meta` entry point with either `project_context=None` or a full `ProjectContext` returned by `project_context.resolve_project_context` reads and writes `<repo>/.aw/records` on bare repositories (matching `aw find`, `aw show`, and `aw attention`) while keeping `project_context.resolve_project_context` and all stored-placement backends unchanged.
+Align records-root resolution inside `agent_workflows/artifact_meta.py` with `agent_workflows/project_context.py::project_records_dir` on bare repositories (unconfigured repositories without stored records placement in `.aw/config/project.json` or `.aw/config/local.json`), implementing the core metadata-layer fix for graduated backlog item `34raq-qis62`. After this Implementation Plan Document (IPD) executes, calling any `artifact_meta` entry point with either `project_context=None` or a full `ProjectContext` returned by `project_context.resolve_project_context` reads and writes `<repo>/.aw/records` on bare repositories (matching `aw find`, `aw show`, and `aw attention`) while keeping `project_context.resolve_project_context` and all stored-placement backends unchanged.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -24,10 +24,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       - Start with `records = Path(ctx.logical_roots["records"])`.
       - If `ctx` has no `target_repo` attribute (or `target_repo` is empty) or has no mapping-typed `provenance` containing `"records_backend"`, return `records` unchanged. This preserves `LegacyContext`, `meta_cli.MetaContext`, `_GitReadAtCtx`, and synthetic test contexts.
       - Extract `rec_src` from `provenance["records_backend"]` (supporting both mapping and attribute access, matching `_meta_state_root`).
-      - If `rec_src in ("explicit_flags", "machine_local_binding", "project_durable_config")` or `getattr(ctx, "delivery_mode", None) == "clean-delta"`, return `records` unchanged. This preserves explicit `--records-backend` flags, stored `project.json` and `local.json` placements (`repository`, `repository-untracked`, `home`, `companion`), and `clean-delta` presets (`completely-clean-target`, `local-only`).
-      - Otherwise (`rec_src` is `"builtin_defaults"`, `"global_defaults"`, or `"named_global_profile"` on a non-`clean-delta` repository without stored placement), return `Path(target_repo) / ".aw" / "records"`, matching `project_context.project_records_dir(target_repo)`.
+      - Only when `rec_src in ("builtin_defaults", "global_defaults", "named_global_profile")` and `getattr(ctx, "delivery_mode", None) != "clean-delta"`, return `Path(target_repo) / ".aw" / "records"`, matching `project_context.project_records_dir(target_repo)`.
+      - Otherwise (including `rec_src in ("explicit_flags", "machine_local_binding", "project_durable_config")`, `delivery_mode == "clean-delta"`, or missing/unrecognized `rec_src`), fail safe and return `records` unchanged. This preserves explicit `--records-backend` flags, stored `project.json` and `local.json` placements (`repository`, `repository-untracked`, `home`, `companion`), `clean-delta` presets (`completely-clean-target`, `local-only`), and custom contexts.
     - Add `_default_meta_context() -> Any` in `agent_workflows/artifact_meta.py`:
-      - Locate the repository root via `_proj_ctx.find_project_root()`. When that returns `None`, call `_proj_ctx._find_git_root(os.getcwd())`, and if that also returns `None`, use `Path.cwd().resolve()`.
+      - Locate the repository root via `_proj_ctx.find_project_root()`. When that returns `None`, call `_proj_ctx._find_git_root(os.getcwd())` (wrapping a non-`None` string in `Path(...)`), and if that also returns `None`, use `Path.cwd().resolve()`.
       - Return `legacy_context(repo_root)`.
     - Add `_resolve_ctx_and_roots(project_context: Any) -> Tuple[Any, Path, Path]` in `agent_workflows/artifact_meta.py`:
       - When `project_context is None`, resolve `ctx = _default_meta_context()` and return `(ctx, Path(ctx.logical_roots["records"]), _meta_state_root(ctx))`.
@@ -67,7 +67,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       22. `append`
       23. `create`
       24. `repair`
-    - Leave `project_context.resolve_project_context` itself unchanged (outside `- Scope-Paths:`), preserving specification `22moq-row81` Section 7 six-level precedence and `tests/test_records_root_accessor.py::test_bare_unconfigured_repo_parity`.
+    - Leave `project_context.resolve_project_context` itself unchanged (outside `scope_paths`), preserving specification `22moq-row81` Section 7 six-level precedence and `tests/test_records_root_accessor.py::test_bare_unconfigured_repo_parity`.
   - Execution state: pending
 
 ### Task group 3: Behavioral tests and validation
@@ -76,7 +76,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Depends on: E-02
   - Expected outcome:
     - Assert real outputs, exit codes, and filesystem side effects (zero `inspect`, `ast`, regex, or source-text inspection per `GUIDING_PRINCIPLES.md` P16):
-      1. Bare repository with `.aw/records/` and no `.aw/config/` under an isolated `AW_HOME` in three `AW_HOME` states (records directory absent, empty records directory present, and records directory pre-populated with a conflicting `meta/` log): calling `artifact_meta.read`, `query`, `history`, `resolve`, `append`, `create`, `review_rows`, and `read_at` with `project_context=None` (from repository root and a nested subdirectory) and with `project_context=project_context.resolve_project_context(target_repo=str(repo))` reads and writes `<repo>/.aw/records` and matches `aw find -p` and `artifact_meta.legacy_context(repo)`.
+      1. Bare git repository with committed `.aw/records/` (and no `.aw/config/`) under an isolated `AW_HOME` in three `AW_HOME` states (records directory absent, empty records directory present, and records directory pre-populated with a conflicting `meta/` log): calling `artifact_meta.read`, `query`, `history`, `resolve`, `append`, `create`, `review_rows`, and `read_at` (at `"HEAD"`) with `project_context=None` (from repository root and a nested subdirectory) and with `project_context=project_context.resolve_project_context(target_repo=str(repo))` reads and writes `<repo>/.aw/records` and matches `aw find all --paths` and `artifact_meta.legacy_context(repo)`.
       2. Bare repository when user global config sets `default_records_backend: "home"` (`global_defaults`) or a named global profile sets `records_backend: "home"` (`named_global_profile`): `artifact_meta` with a `resolve_project_context` result still reads `<repo>/.aw/records` (matching `project_records_dir`), while an explicit flag `resolve_project_context(target_repo=str(repo), records_backend="home")` (`explicit_flags`) is honored and reads `AW_HOME`.
       3. Configured repositories (`repository`, `repository-untracked`, `home` under both `tracked` and `clean-delta`, `companion`, `local.json`-only `home`, and bare repository with an explicit `local.json` `state_root` override): `artifact_meta` preserves configured records and state routing identically across `resolve_project_context`, `legacy_context`, and `meta_cli.meta_context`, and creates no `.aw/state/` inside a clean `home`-backed target checkout.
       4. Synthetic contexts without `provenance` (`LegacyContext`, `meta_cli.MetaContext`, and a stub carrying only `logical_roots`) keep `logical_roots["records"]` untouched.
@@ -94,7 +94,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - `agent_workflows/project_context.py::_resolve_project_context_uncached` implements the six-level policy resolver of specification `22moq-row81` Section 7 (`explicit_flags`, `machine_local_binding`, `project_durable_config`, `named_global_profile`, `global_defaults`, `builtin_defaults`). At Level 6 (`builtin_defaults`), an unconfigured repository resolves `records_backend="home"` and sets `logical_roots["records"]` to `<AW_HOME>/projects/<project_id>/records`.
 - `agent_workflows/project_context.py::project_records_dir` (via `_stored_physical_classes`) returns `<repo>/.aw/records` whenever the repository has no stored placement (`records_backend` provenance not in `("project_durable_config", "machine_local_binding")` and `delivery_mode != "clean-delta"`).
-- `tests/test_records_root_accessor.py::test_bare_unconfigured_repo_parity` (PR-002 parity guard), `tests/test_project_context.py::test_all_six_precedence_levels`, `tests/test_checkup_legacy_state_routing.py::test_tracked_and_unconfigured_controls_keep_in_repo_state`, and `tests/test_records_root_accessor.py::test_direct_project_context_query_uses_aw_home_state_not_target` pin `resolve_project_context`'s six-level policy output.
+- `tests/test_records_root_accessor.py::test_bare_unconfigured_repo_parity` (PR-002 parity guard), `tests/test_project_context.py::test_all_six_precedence_levels`, `tests/test_checkup_legacy_state_routing.py::test_tracked_and_unconfigured_controls_keep_in_repo_state`, and `tests/test_records_root_accessor.py::test_home_records_direct_project_context_query_uses_aw_home_state` pin `resolve_project_context`'s six-level policy output.
 - Executed commit `fc53965ef` established the precedent in `agent_workflows/artifact_meta.py::_meta_state_root(ctx)`: keep `resolve_project_context` unchanged per specification `22moq-row81`, and inspect `ctx.target_repo`, `ctx.provenance["records_backend"]`, and `ctx.delivery_mode` inside `artifact_meta` so direct `ProjectContext` callers and `legacy_context` callers agree on every backend.
 - `agent_workflows/artifact_meta.py::legacy_context` explicitly cites backlog `34raq-qis62` and already serves `meta_cli.meta_context`, `cli._find_type_records`, `attention`, and record setters.
 - Cite code by symbol (`path/to/file.py::Symbol`) rather than line numbers (advisory `IPD-C801`).
@@ -119,9 +119,9 @@ flowchart TD
     N -->|No| META["_meta_records_root(ctx) + _meta_state_root(ctx)"]
     META --> PROV{"Has target_repo and provenance records_backend?"}
     PROV -->|No| KEEP["Use ctx.logical_roots records"]
-    PROV -->|Yes| STORED{"Source in explicit_flags, machine_local_binding, project_durable_config or delivery_mode == clean-delta?"}
-    STORED -->|Yes| KEEP
-    STORED -->|No| INTREE["Use target_repo/.aw/records (matches project_records_dir)"]
+    PROV -->|Yes| UNSTORED{"Source in builtin_defaults, global_defaults, named_global_profile AND delivery_mode != clean-delta?"}
+    UNSTORED -->|Yes| INTREE["Use target_repo/.aw/records (matches project_records_dir)"]
+    UNSTORED -->|No| KEEP
 ```
 
 1. **E-01**: Implement `_meta_records_root`, `_default_meta_context`, and `_resolve_ctx_and_roots`, and refine `legacy_context` in `agent_workflows/artifact_meta.py`.
@@ -171,7 +171,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: Paste the `git diff --stat` and grep output confirming zero remaining `ctx = project_context or _proj_ctx.resolve_project_context()` calls across `agent_workflows/artifact_meta.py`, plus `git status --short` confirming `agent_workflows/project_context.py` was not modified.
+  - Required evidence: Paste the `git diff --stat` and grep output confirming zero remaining `ctx = project_context or _proj_ctx.resolve_project_context()` calls across `agent_workflows/artifact_meta.py` (and zero direct `Path(ctx.logical_roots["records"])` reads outside `_meta_records_root`, `_resolve_ctx_and_roots`, and `legacy_context`), plus `git status --short` confirming `agent_workflows/project_context.py` was not modified.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
@@ -188,4 +188,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after human approval (`Status: approved`). All open questions are resolved. Scope fence: the paths in `Scope-Paths` are a declaration; do not expand scope casually, and if the work genuinely requires a file outside the fence, make the edit and justify it in two-way scope reconciliation at finalize (`--scope-reason`), and acknowledge any declared path left unmodified (`--scope-ack`). Commit only this plan's changed files through `aw commit 76xes-jum50 -- <paths>`; never run `git add -A`, bare `git add`, or `git commit -a`, and never push without an explicit human request. Report test and validation results only by pasting actual command output; never claim checks passed without running them. Lifecycle transition: after `aw ipd lint --phase pre-transition` conforms and every `V-*` item reads `pass` with pasted evidence, finalize through `aw ipd finalize 76xes-jum50 --actor <agent/model> --message "<summary>" --apply` (never a hand `git mv`).
+Execute only after human approval (`status: approved` in `aw show 76xes-jum50`). All open questions are resolved. Scope fence: the paths in `scope_paths` (inspected with `aw show 76xes-jum50`) are a declaration; do not expand scope casually, and if the work genuinely requires a file outside the fence, make the edit and justify it in two-way scope reconciliation at finalize (`--scope-reason`), and acknowledge any declared path left unmodified (`--scope-ack`). Commit only this plan's changed files through `aw commit 76xes-jum50 -- <paths>`; never run `git add -A`, bare `git add`, or `git commit -a`, and never push without an explicit human request. Report test and validation results only by pasting actual command output; never claim checks passed without running them. Lifecycle transition: this plan must be finalized through `aw ipd finalize 76xes-jum50` (never a hand `git mv` to `executed/`) only after `aw ipd lint --phase pre-transition` conforms and every `V-*` item reads `pass` with pasted evidence; under runner-managed execution (`aw oc run` / `aw agy run`), the runner owns `aw ipd finalize` after the executor commits its changes and evidence, whereas in standalone direct execution outside a runner the executor runs `aw ipd finalize 76xes-jum50 --actor <agent/model> --message "<summary>" --apply`.
