@@ -1,6 +1,6 @@
 ---
 id: 16dij-gug91
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/16dij-gug91.jsonl; use `aw show 16dij-gug91`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deliver askme-compliant runner questions, artifact context, free-text input, and clarification loop
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Coordinate Set `askmeclarify`, which graduates open backlog item `14maq-vav20` ("Runner questions follow /askme and support free-text answers and a clarification re-ask loop") on top of implemented specification `95cah-bic45` (`aw.question/v2`, plan Set `runneroq`) and completed backlog item `41den-soc33` (box styling and timeout notification). Four child implementation plan documents (IPDs) deliver the remaining work in dependency order across both OpenCode (`aw oc run`) and Antigravity (`aw agy run`): worker directives and `allow_free_text: true` enforcement (`11raf-mek32`), naive-user artifact context with summaries and out-of-range numeric handling (`82wat-baz56`), the clarification-request re-ask loop with linkage and earlier-exchange display (`80zoc-hij59`), and the live `aw oc run` clarification trial and whole-Set verification (`80pih-beh89`). This orchestrator owns no implementation steps and only confirms that every child reaches `executed`.
+Coordinate Set `askmeclarify`, which graduates backlog item `14maq-vav20` ("Runner questions follow /askme and support free-text answers and a clarification re-ask loop") on top of implemented specification `95cah-bic45` (`aw.question/v2`, plan Set `runneroq`) and completed backlog item `41den-soc33` (box styling and timeout notification). Four child implementation plan documents (IPDs) deliver the remaining work in dependency order across both OpenCode (`aw oc run`) and Antigravity (`aw agy run`). Child `11raf-mek32` enforces worker directives and `allow_free_text: true`, child `82wat-baz56` adds naive-user artifact context with summaries and out-of-range numeric handling, child `80zoc-hij59` implements the clarification-request re-ask loop with linkage and earlier-exchange display, and child `80pih-beh89` runs the live `aw oc run` clarification trial and whole-Set verification. This orchestrator owns no implementation steps and only confirms that every child reaches `executed`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -19,7 +19,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 CONFIRM 11raf-mek32 REACHED executed
   - Depends on: none
-  - Expected outcome: Child `11raf-mek32` updates execute and review worker directives across OpenCode and Antigravity to cite `.aw/system/workflows/askme/askme.md`, `.aw/system/workflows/technical-writing/technical-writing.md`, ASD-STE100 rules, and `allow_free_text: true`, and rejects `allow_free_text: false` in `question_schema.validate_question_v2` for `scope="worker"` (`14maq-vav20` R1.1, R1.2, R1.3/R1.4, R3.2, acceptance item 1).
+  - Expected outcome: Child `11raf-mek32` updates execute and review worker directives across OpenCode and Antigravity to cite `.aw/system/workflows/askme/askme.md`, `.aw/system/workflows/technical-writing/technical-writing.md`, ASD-STE100 rules, and `allow_free_text: true`, and rejects `allow_free_text: false` in `agent_workflows/question_schema.py::validate_question_v2` for `scope="worker"` (`14maq-vav20` R1.1, R1.2, R1.3/R1.4, R3.2, acceptance item 1).
   - Execution state: pending
 - [ ] E-02 CONFIRM 82wat-baz56 REACHED executed
   - Depends on: E-01
@@ -27,7 +27,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Execution state: pending
 - [ ] E-03 CONFIRM 80zoc-hij59 REACHED executed
   - Depends on: E-01, E-02
-  - Expected outcome: Child `80zoc-hij59` adds clarification-request classification directives to `build_answer_notice` and `render_nogo_answer_prompt`, adds `clarifies_question_id` linkage and `resolve_question_thread`, renders chronological `Earlier exchange` history on terminal boxes, `answers.md`, `aw runs answer`, and `open-questions.md`, and proves the clarification loop and `--question-rounds` exhaustion on both OpenCode and Antigravity (`14maq-vav20` R4.1 through R4.5, acceptance items 4 and 5).
+  - Expected outcome: Child `80zoc-hij59` adds clarification-request classification directives to `agent_workflows/runner_shared.py::build_answer_notice` and `agent_workflows/runner_shared.py::render_nogo_answer_prompt`, adds `clarifies_question_id` linkage and `agent_workflows/question_inbox.py::resolve_question_thread`, renders chronological `Earlier exchange` history on terminal boxes, `answers.md`, `aw runs answer`, and `open-questions.md`, and proves the clarification loop and `--question-rounds` exhaustion on both OpenCode and Antigravity (`14maq-vav20` R4.1 through R4.5, acceptance items 4 and 5).
   - Execution state: pending
 
 ### Task group 2: Live trial and whole-Set verification
@@ -60,13 +60,13 @@ flowchart LR
 
 - Worker execute and review prompts across OpenCode and Antigravity cite `.aw/system/workflows/askme/askme.md`, `.aw/system/workflows/technical-writing/technical-writing.md`, ASD-STE100 rules, and `allow_free_text: true`, and worker-scope validation rejects missing required sections, invalid recommendation strengths, and `allow_free_text: false` (`14maq-vav20` R1.1 through R1.4, R3.2, acceptance item 1). Owner: `11raf-mek32`
 - Terminal prompts, `aw runs answer`, and `<run_dir>/answers.md` display labeled sections, each affected artifact's title, plain-language type, repository-relative path, and one-sentence summary, no bare `[g-` fingerprint or bare `id6` primary label, and a statement accepting option numbers or free-text answers (decisions, questions, or requests for more context) (`14maq-vav20` R1.5, R2, R3.1, acceptance item 2). Owner: `82wat-baz56`
-- Free-text answers typed at a TTY prompt or entered in `answers.md` reach `build_answer_notice` verbatim (after control-character cleaning and the 4000-character limit), and out-of-range numeric input is re-prompted with the valid range or stored as free text rather than silently dropped (`14maq-vav20` R3.3, R3.4, acceptance item 3). Owner: `82wat-baz56`
+- Free-text answers typed at a TTY prompt or entered in `answers.md` reach `agent_workflows/runner_shared.py::build_answer_notice` verbatim (after control-character cleaning and the 4000-character limit), and out-of-range numeric input is re-prompted with the valid range or stored as free text rather than silently dropped (`14maq-vav20` R3.3, R3.4, acceptance item 3). Owner: `82wat-baz56`
 - Clarification requests trigger a rewritten `aw.question/v2` question linked to the original question with chronological `Earlier exchange` history shown across terminal prompts, `answers.md`, `aw runs answer`, and `open-questions.md`, unambiguous choices paired with wording criticism are recorded, `--question-rounds` exhaustion leaves the rewritten question open and parked without forcing a decision, and both OpenCode and Antigravity pass end-to-end scripted tests (`14maq-vav20` R4, acceptance items 4 and 5). Owner: `80zoc-hij59`
 - A real `aw oc run` live trial captures the rendered terminal question, `answers.md` excerpt, clarification reply, linked rewritten question, and any live-model deviations, and the final routine suite (`python3 -m pytest`), `aw check`, `aw check meta`, and `aw sanitize --agent` pass (`14maq-vav20` acceptance items 6 and 7). Owner: `80pih-beh89`
 
 ## Cross-IPD validation
 
-- Worker-scope `allow_free_text: false` rejection and shared worker question directives in `11raf-mek32` align with `render_answer_hint` and out-of-range numeric handling in `82wat-baz56` without breaking `scope="run"` legacy inbox tests. Owner: `82wat-baz56`
+- Worker-scope `allow_free_text: false` rejection and shared worker question directives in `11raf-mek32` align with `agent_workflows/question_render.py::render_answer_hint` and out-of-range numeric handling in `82wat-baz56` without breaking `scope="run"` legacy inbox tests. Owner: `82wat-baz56`
 - `80zoc-hij59` extends `agent_workflows/question_render.py::render_question_box` (`prior_exchanges`) and `agent_workflows/question_inbox.py::write_answers_file` (`Earlier exchange`) additively on top of `82wat-baz56`'s `artifact_contexts` and summary rendering, preserving `> ` quoting, injection safety, and OpenCode/Antigravity host symmetry. Owner: `80zoc-hij59`
 - `80pih-beh89` exercises the combined output of `11raf-mek32`, `82wat-baz56`, and `80zoc-hij59` end-to-end in a real `aw oc run` trial and runs `python3 -m pytest`, `aw check`, `aw check meta`, and `aw sanitize --agent` across the finished Set. Owner: `80pih-beh89`
 
@@ -86,7 +86,7 @@ flowchart LR
 
 ## Required tests / validation
 
-- This orchestrator runs no tests directly. Child `11raf-mek32` runs worker schema and directive tests plus `mypy` and `python3 -m pytest`; child `82wat-baz56` runs rendering, artifact-context, free-text round-trip, and out-of-range numeric tests plus `mypy` and `python3 -m pytest`; child `80zoc-hij59` runs end-to-end scripted OpenCode and Antigravity clarification-loop and `--question-rounds` tests plus `mypy` and `python3 -m pytest`; and child `80pih-beh89` runs the live `aw oc run` trial and final whole-Set `python3 -m pytest`, `aw check`, `aw check meta`, and `aw sanitize --agent`. Owner: `11raf-mek32`, `82wat-baz56`, `80zoc-hij59`, `80pih-beh89`
+- This orchestrator runs no tests directly. Child `11raf-mek32` runs worker schema and directive tests plus `mypy` and `python3 -m pytest`. Child `82wat-baz56` runs rendering, artifact-context, free-text round-trip, and out-of-range numeric tests plus `mypy` and `python3 -m pytest`. Child `80zoc-hij59` runs end-to-end scripted OpenCode and Antigravity clarification-loop and `--question-rounds` tests plus `mypy` and `python3 -m pytest`. Child `80pih-beh89` runs the live `aw oc run` trial and final whole-Set `python3 -m pytest`, `aw check`, `aw check meta`, and `aw sanitize --agent`. Owner: `11raf-mek32`, `82wat-baz56`, `80zoc-hij59`, `80pih-beh89`
 
 ## Open questions
 
@@ -102,19 +102,19 @@ flowchart LR
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste `aw show 11raf-mek32` (or `aw ipd board --set askmeclarify`) confirming child `11raf-mek32` reached `executed` under `.aw/records/plans/executed/` with its schema and directive test evidence recorded.
+  - Required evidence: Paste `aw ipd board --set askmeclarify --status executed` and `aw show 11raf-mek32` confirming child `11raf-mek32` reached `executed` under `.aw/records/plans/executed/` with its schema and directive test evidence recorded.
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: Paste `aw show 82wat-baz56` (or `aw ipd board --set askmeclarify`) confirming child `82wat-baz56` reached `executed` under `.aw/records/plans/executed/` with its rendering and free-text round-trip test evidence recorded.
+  - Required evidence: Paste `aw ipd board --set askmeclarify --status executed` and `aw show 82wat-baz56` confirming child `82wat-baz56` reached `executed` under `.aw/records/plans/executed/` with its rendering and free-text round-trip test evidence recorded.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
-  - Required evidence: Paste `aw show 80zoc-hij59` (or `aw ipd board --set askmeclarify`) confirming child `80zoc-hij59` reached `executed` under `.aw/records/plans/executed/` with its OpenCode and Antigravity clarification-loop and `--question-rounds` test evidence recorded.
+  - Required evidence: Paste `aw ipd board --set askmeclarify --status executed` and `aw show 80zoc-hij59` confirming child `80zoc-hij59` reached `executed` under `.aw/records/plans/executed/` with its OpenCode and Antigravity clarification-loop and `--question-rounds` test evidence recorded.
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
-  - Required evidence: Paste `aw show 80pih-beh89` (or `aw ipd board --set askmeclarify`) confirming child `80pih-beh89` reached `executed` under `.aw/records/plans/executed/` with its live `aw oc run` trial evidence and passing `python3 -m pytest` output recorded.
+  - Required evidence: Paste `aw ipd board --set askmeclarify --status executed` and `aw show 80pih-beh89` confirming child `80pih-beh89` reached `executed` under `.aw/records/plans/executed/` with its live `aw oc run` trial evidence and passing `python3 -m pytest` output recorded.
   - Observed evidence:
   - Result: pending
 
@@ -123,4 +123,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Do not execute directly; runners retire this orchestrator to `executed` only after all four children (`11raf-mek32`, `82wat-baz56`, `80zoc-hij59`, and `80pih-beh89`) reach a terminal status and the orchestrator coverage gate passes.
+- **Preconditions:** Do not execute or retire before explicit human approval (`status: approved` in `.aw/records/meta/16dij-gug91.jsonl`), with all blocking open questions resolved and `aw ipd coverage 16dij-gug91` passing. Note for Set execution: children `11raf-mek32`, `82wat-baz56`, and `80zoc-hij59` run autonomously in dependency order, while child `80pih-beh89` requires live `opencode` access and records a `needs-attended` proposal if invoked in an unattended lane without live nested `opencode`.
+- **Isolation and scope fence:** This orchestrator owns no code, test, or documentation changes. Its declared `scope_paths` live in `.aw/records/meta/16dij-gug91.jsonl` (`aw show 16dij-gug91`) and cover only this plan file; if manual retirement legitimately modifies an undeclared path or leaves a declared path untouched, complete the work and supply `--scope-reason` or `--scope-ack` at finalization rather than stopping over a scope question.
+- **Verification honesty (hard MUST):** For manual retirement, run every required verification command and paste the actual, verbatim output into `V-01` through `V-04`; never fabricate, summarize, or claim child execution without observing it on disk.
+- **Commits and push:** Verify `git diff --cached --name-only` and commit only task-modified paths through `aw commit 16dij-gug91 -- <paths>`. Never push (`pushed=false`).
+- **Lifecycle transition:** Do not execute this orchestrator directly as a worker turn. Under a managed runner (`aw oc run` or `aw agy run`), the runner enforces child dependency order and retires this orchestrator to `executed` automatically once all four children (`11raf-mek32`, `82wat-baz56`, `80zoc-hij59`, and `80pih-beh89`) reach a terminal status on disk and the orchestrator coverage gate passes. Outside a managed runner, retire only through `aw ipd finalize 16dij-gug91 --actor <agent/model> --message "<summary>" --apply` after all four children reach `executed`, every `V-*` item passes, and `aw ipd lint --phase pre-transition` conforms. Never move the plan file manually with `git mv`.
