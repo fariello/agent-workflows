@@ -1,6 +1,6 @@
 ---
 id: 30xof-wij70
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/30xof-wij70.jsonl; use `aw show 30xof-wij70`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Preserve awaiting-human EMPTY lanes and allow fresh-lane resume when prior EMPTY lane was reclaimed
