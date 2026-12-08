@@ -1,6 +1,6 @@
 ---
 id: 53vid-hag75
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/53vid-hag75.jsonl; use `aw show 53vid-hag75`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Key artifact_meta reviews rows by source_path to prevent multi-file round overwrites
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Prevent multiple legacy review files for the same subject from overwriting or deleting each other's rows in the SQLite metadata cache (`reviews` table in `.aw/state/index.db`), closing open backlog item `34nav-hab38`. After this Implementation Plan Document (IPD) executes, the `reviews` table keys rows by `(subject_id6, source_path, seq)` with `source_path TEXT NOT NULL DEFAULT ''`, incremental updates and deletions scope legacy rows strictly by `source_path`, `agent_workflows/meta_cli.py::check_meta` checks legacy review rounds per `source_path`, and `agent_workflows/artifact_meta.py::LOADER_VERSION` advances to `"log_v5"` so existing caches rebuild automatically.
+Prevent multiple legacy review files for the same subject from overwriting or deleting each other's rows in the SQLite metadata cache (`reviews` table in `.aw/state/index.db`), implementing graduated backlog item `34nav-hab38`. After this Implementation Plan Document (IPD) executes, the `reviews` table keys rows by `(subject_id6, source_path, seq)` with `source_path TEXT NOT NULL DEFAULT ''`, incremental updates and deletions scope legacy rows strictly by `source_path`, `agent_workflows/meta_cli.py::check_meta` checks legacy review rounds per `source_path`, and `agent_workflows/artifact_meta.py::LOADER_VERSION` advances to `"log_v5"` so existing caches rebuild automatically.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -35,8 +35,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - In `agent_workflows/artifact_meta.py::load_legacy_review`, include `"source_path": rel_path` in every dict appended to `reviews_list`, leaving `review_ref` computation unchanged (`NULL` for legacy files named by the subject's own `id6` with no explicit `- Ref:` bullet, per specification `45xew-rij49` Section 4.1a K4).
     - In `agent_workflows/artifact_meta.py::_load_sources`:
       - For `role == "log"`, write `source_path` (`rrow.get("source_path", "")`, which is `""`) in the `INSERT OR REPLACE INTO reviews` statement.
-      - For `role == "review"`, delete prior legacy rows owned by the file using `DELETE FROM reviews WHERE source_path = ?` for `path_str` (and for `rf_row["path"]` as well if it differs) instead of `DELETE FROM reviews WHERE subject_id6 = ? AND review_ref IS ?`. Execute this `source_path` cleanup unconditionally for every loaded review file before the `if not is_mirror_review and not has_subject_log:` insert block, so reducing rounds, changing `Subject-Id`, or converting a legacy file in place to a YAML mirror clears stale rows for that file without affecting sibling review files or log-sourced rows (`source_path == ""`). Include `rrow["source_path"]` in the legacy `INSERT OR REPLACE INTO reviews` statement.
-      - For `role == "removed"` when `prior_role == "review"`, replace `DELETE FROM reviews WHERE subject_id6 = ? AND review_ref IS ?` with `DELETE FROM reviews WHERE source_path = ?` using `(path_str,)`, so deleting one legacy review file deletes only its own rows and never deletes a sibling review file's rows or any log-sourced row (`source_path == ""`).
+      - For `role == "review"`, delete prior legacy rows owned by the file using `DELETE FROM reviews WHERE source_path = ?` for non-empty `path_str` (and for non-empty `rf_row["path"]` as well if it differs from `path_str`) instead of `DELETE FROM reviews WHERE subject_id6 = ? AND review_ref IS ?`. Execute this `source_path` cleanup unconditionally for every loaded review file before the `if not is_mirror_review and not has_subject_log:` insert block, so reducing rounds, changing `Subject-Id`, or converting a legacy file in place to a YAML mirror clears stale rows for that file without affecting sibling review files or log-sourced rows (`source_path == ""`). Include `rrow["source_path"]` in the legacy `INSERT OR REPLACE INTO reviews` statement.
+      - For `role == "removed"` when `prior_role == "review"`, remove the now-redundant `review_files` lookup and `has_subject_log` guard, and replace `DELETE FROM reviews WHERE subject_id6 = ? AND review_ref IS ?` with `if path_str: conn.execute("DELETE FROM reviews WHERE source_path = ?", (path_str,))` alongside `DELETE FROM review_files WHERE path = ?`, so deleting one legacy review file deletes only its own rows and never deletes a sibling review file's rows or any log-sourced row (`source_path == ""`).
     - In `agent_workflows/artifact_meta.py::history`, update the legacy fallback query `FROM reviews r WHERE r.subject_id6 = ?` to `ORDER BY r.source_path, r.seq` so rounds from multiple legacy review files for one subject return grouped deterministically per file.
     - In `agent_workflows/artifact_meta.py::review_rows`, update the docstring to remove the outdated parenthetical claiming two subject-named files collide in `reviews` (and the stale open-backlog note from `24nef-poc55`), while retaining the explanation that `review_rows` reads `review_files` for one row per file with `parse_ok`, `round_count`, and per-file `review_kind_of_file`.
   - Execution state: pending
@@ -61,11 +61,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       2. Editing one of those two `review_ref IS NULL` files to remove a round updates only that file's rows in `reviews` and preserves the sibling file's rows.
       3. Deleting one of those two `review_ref IS NULL` files removes only that file's rows from `reviews` and preserves the surviving file's rows.
       4. Two legacy review files for the same subject without a metadata log that carry distinct non-null `review_ref` values (both numbered from `seq = 1`) survive in `reviews` without primary-key collision.
-      5. Mixed `gate` and `refinement` legacy review files both named with the subject's `id6` (`review_ref IS NULL`) do not overwrite each other, and `artifact_meta.query(latest_gate_review_of=subject_id6)` still finds the subject after loading the refinement file second.
+      5. Mixed `gate` and `refinement` legacy review files both named with the subject's `id6` (`review_ref IS NULL`) for a subject that has an orphan `.md` file and no metadata log do not overwrite each other in `reviews`, and `artifact_meta.query(latest_gate_review_of=subject_id6, include_invalid=True, project_context=ctx)` still finds the subject after loading the refinement file second (`include_invalid=True` is required because `query` defaults to `valid = 1`, whereas a subject without a metadata log is indexed as `valid = 0` so `_load_sources` populates legacy `reviews` rows).
       6. Editing a legacy review file's `Subject-Id` clears stale rows under the previous subject via `source_path` and stores rows under the new subject.
       7. Converting a legacy review file in place to a YAML mirror clears its legacy rows in `reviews` without affecting sibling legacy files or log-sourced rows.
       8. Log-sourced `reviews` rows store `source_path == ""` and survive `.review.md` add, edit, and remove operations.
-    - In `tests/test_artifact_meta_read.py`, update `test_loader_version_bump_rebuilds_preexisting_rev_mirrors_cache` so its version check accepts `log_v5` (`int(meta.LOADER_VERSION.removeprefix("log_v")) >= 3`), keep the `idx_reviews_subject_kind_seq` covering-index `EXPLAIN QUERY PLAN` test (and its 3-column `INSERT INTO reviews` using `DEFAULT ''`) passing unchanged, and add a `test_log_v4_cache_rebuilds_cleanly_to_log_v5` test asserting `meta.LOADER_VERSION == "log_v5"`, `PRAGMA table_info(reviews)` primary key columns `["subject_id6", "source_path", "seq"]`, `idx_reviews_source_path`, and automatic rebuild from a `log_v4`-stamped cache holding the legacy 2-column primary key `reviews` table.
+    - In `tests/test_artifact_meta_read.py`, update `test_loader_version_bump_rebuilds_preexisting_rev_mirrors_cache` so its version check accepts `log_v5` (`int(meta.LOADER_VERSION.removeprefix("log_v")) >= 3`), keep the `idx_reviews_subject_kind_seq` covering-index `EXPLAIN QUERY PLAN` test (and its 3-column `INSERT INTO reviews` using `DEFAULT ''`) passing unchanged, and add a `test_log_v4_cache_rebuilds_cleanly_to_log_v5` test asserting `meta.LOADER_VERSION == "log_v5"`, `PRAGMA table_info(reviews)` primary key columns `["subject_id6", "source_path", "seq"]` with `source_path` `notnull == 1` and default `''`, `idx_reviews_source_path`, and automatic rebuild from a `log_v4`-stamped cache holding the legacy 2-column primary key `reviews` table.
     - In `tests/test_open_questions_index.py`, update `test_open_questions_table_schema_indexes_and_registry` to assert `int(meta.LOADER_VERSION.removeprefix("log_v")) >= 4` so the `log_v4` open-questions schema test does not pin an outdated upper bound.
     - In `tests/test_check_meta.py`, add a behavioral test proving `aw check meta` reports zero `meta.review-rounds-drift` findings when a subject without a metadata log has two legacy review files both named by the subject's `id6` (`review_ref IS NULL`), and still reports `meta.review-rounds-drift` if one of those files contains duplicate round headings.
     - No test reads production source text (`GUIDING_PRINCIPLES.md` P16).
@@ -76,7 +76,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - [ ] E-05 Add a changelog entry in `CHANGELOG.md` and run static type checks, targeted tests, the bare routine test suite, and `aw check meta`.
   - Depends on: E-04
   - Expected outcome:
-    - Add a `- Fixed:` bullet under `## 2.0.0 (pending)` in `CHANGELOG.md` (containing no em or en dashes) stating that `artifact_meta` now keys `reviews` cache rows by `(subject_id6, source_path, seq)` so multiple legacy review files for one subject do not overwrite or delete each other's rounds, and that `.aw/state/index.db` rebuilds automatically because `LOADER_VERSION` advanced from `"log_v4"` to `"log_v5"`.
+    - Add a `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` (containing no em or en dashes) stating that `artifact_meta` now keys `reviews` cache rows by `(subject_id6, source_path, seq)` so multiple legacy review files for one subject do not overwrite or delete each other's rounds, and that `.aw/state/index.db` rebuilds automatically because `LOADER_VERSION` advanced from `"log_v4"` to `"log_v5"`.
     - `python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/meta_cli.py` exits 0 with zero errors.
     - Targeted pytest modules, bare `python3 -m pytest`, and `aw check meta` pass with zero failures.
   - Execution state: pending
@@ -98,8 +98,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 |---|---|---|
 | F-1 | `reviews` uses `PRIMARY KEY (subject_id6, seq)` while `load_legacy_review` numbers each file's rounds from `seq = 1`, so a second legacy review file for the same subject overwrites the first file's rounds via `INSERT OR REPLACE` (both when `review_ref` is `NULL` and when two legacy files have distinct `review_ref` values). | Add `source_path TEXT NOT NULL DEFAULT ''` to `reviews` and change the primary key to `(subject_id6, source_path, seq)`. Log-sourced rows store `source_path = ""` and legacy rows store `rf_row["path"]`. |
 | F-2 | `_load_sources` deletes legacy rows using `WHERE subject_id6 = ? AND review_ref IS ?` on both review reload (`role == "review"`) and deletion (`role == "removed"`), so updating or removing one `review_ref IS NULL` file wipes sibling `review_ref IS NULL` files for the same subject, and changing `Subject-Id` leaves stale rows on the old subject. | Replace both deletes with `DELETE FROM reviews WHERE source_path = ?` and add `idx_reviews_source_path ON reviews(source_path)`. Non-empty review file paths never match log-sourced rows (`source_path = ""`) or sibling files. |
-| F-3 | `meta_cli.py::check_meta` aggregates `legacy_review_rounds` by `(subject_id6, review_ref)`, concatenating rounds from sibling `review_ref IS NULL` legacy files and causing false `meta.review-rounds-drift` errors once both files survive in `reviews`. | Key `legacy_review_rounds` by `source_path` (`WHERE source_path != ''`) and look up by `rf_path` for subjects without a metadata log while leaving `logged_review_rounds` keyed by `(subject_id6, review_ref)`. |
-| F-4 | `artifact_meta.py::history` orders legacy `reviews` fallback rows by `ORDER BY r.seq`, which interleaves `seq = 1` rows nondeterministically across multiple legacy files for one subject. | Change the legacy fallback query to `ORDER BY r.source_path, r.seq`. |
+| F-3 | `agent_workflows/meta_cli.py::check_meta` aggregates `legacy_review_rounds` by `(subject_id6, review_ref)`, concatenating rounds from sibling `review_ref IS NULL` legacy files and causing false `meta.review-rounds-drift` errors once both files survive in `reviews`. | Key `legacy_review_rounds` by `source_path` (`WHERE source_path != ''`) and look up by `rf_path` for subjects without a metadata log while leaving `logged_review_rounds` keyed by `(subject_id6, review_ref)`. |
+| F-4 | `agent_workflows/artifact_meta.py::history` orders legacy `reviews` fallback rows by `ORDER BY r.seq`, which interleaves `seq = 1` rows nondeterministically across multiple legacy files for one subject. | Change the legacy fallback query to `ORDER BY r.source_path, r.seq`. |
 | F-5 | Existing `.aw/state/index.db` files on disk hold the old 2-column primary key `reviews` table, and two existing tests pin `LOADER_VERSION == "log_v4"`. | Advance `LOADER_VERSION` to `"log_v5"`, update the two existing version assertions to lower-bound checks, and add a dedicated `log_v4 -> log_v5` automatic rebuild test. |
 
 ## Proposed changes (ordered, validatable)
@@ -129,7 +129,7 @@ erDiagram
         text review_kind
     }
     ARTIFACTS |o--o{ REVIEW_FILES : "is reviewed in"
-    ARTIFACTS ||--o{ REVIEWS : "has review rows"
+    ARTIFACTS |o--o{ REVIEWS : "has review rows"
     REVIEW_FILES |o--o{ REVIEWS : "owns legacy rows by source_path"
 ```
 
@@ -143,7 +143,7 @@ flowchart TD
     ROLE -->|review| DEL_FILE["DELETE FROM reviews WHERE source_path = path_str"]
     DEL_FILE --> LEG{"Legacy 5-bullet AND no subject log?"}
     LEG -->|Yes| INS_LEG["INSERT reviews with source_path = rel_path and file seq"]
-    LEG -->|No| RF_ONLY["Update review_files only; log owns reviews rows"]
+    LEG -->|No| RF_ONLY["Update review_files only; skip legacy reviews insert"]
     ROLE -->|removed review| DEL_RM["DELETE FROM reviews WHERE source_path = path_str"]
     INS_LOG --> CHK["meta_cli.check_meta"]
     INS_LEG --> CHK
@@ -168,7 +168,7 @@ flowchart TD
 ## Scope check
 
 - Over-scope: none. No log format, front-matter mirror format, `review_ref` semantics, or unrelated cache tables are modified.
-- Under-scope: none. Every write, delete, read, drift-check, cache-rebuild, and test path affected by `reviews` keying and `LOADER_VERSION` bump is included in declared `Scope-Paths`.
+- Under-scope: none. Every write, delete, read, drift-check, cache-rebuild, and test path affected by `reviews` keying and `LOADER_VERSION` bump is included in declared `scope_paths`.
 
 ## Required tests / validation
 
@@ -179,7 +179,7 @@ flowchart TD
 
 ## Spec / documentation sync
 
-Update `CHANGELOG.md` under `## 2.0.0 (pending)` (E-05) and update the stale collision note in `agent_workflows/artifact_meta.py::review_rows` (E-02). No specification update is required because specification `45xew-rij49` Section 4.1a K4 and Section 4.5a log semantics and minimum indexes remain unchanged, and `source_path` is a rebuildable SQLite cache column (as in `log_v2` through `log_v4`).
+Update `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` (E-05) and update the stale collision note in `agent_workflows/artifact_meta.py::review_rows` (E-02). No specification update is required because specification `45xew-rij49` Section 4.1a K4 and Section 4.5a log semantics and minimum indexes remain unchanged, and `source_path` is a rebuildable SQLite cache column (as in `log_v2` through `log_v4`).
 
 ## Open questions
 
@@ -199,7 +199,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: Paste `python3 -m pytest -o addopts="" tests/test_artifact_meta_legacy.py tests/test_cutover_log_reviews_prompts_and_checks.py tests/test_show_history.py` output showing passing tests for all eight E-04 legacy and log-sourced `reviews` scenarios (two `review_ref IS NULL` files coexisting, edit of one preserving the sibling, delete of one preserving the sibling, two distinct `review_ref` files starting at `seq = 1` coexisting, mixed `gate` plus `refinement` preserving `query(latest_gate_review_of=...)`, `Subject-Id` reassignment cleanup, in-place conversion to YAML mirror cleanup, and log-sourced `source_path == ""` preservation), plus the `git diff` hunk showing the updated `review_rows` docstring.
+  - Required evidence: Paste `python3 -m pytest -o addopts="" tests/test_artifact_meta_legacy.py tests/test_cutover_log_reviews_prompts_and_checks.py tests/test_show_history.py` output showing passing tests for all eight E-04 legacy and log-sourced `reviews` scenarios (two `review_ref IS NULL` files coexisting, edit of one preserving the sibling, delete of one preserving the sibling, two distinct `review_ref` files starting at `seq = 1` coexisting, mixed `gate` plus `refinement` preserving `query(latest_gate_review_of=..., include_invalid=True)` on an orphan subject without a metadata log, `Subject-Id` reassignment cleanup, in-place conversion to YAML mirror cleanup, and log-sourced `source_path == ""` preservation), plus the `git diff` hunk showing the updated `review_rows` docstring.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
@@ -220,4 +220,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after human approval (`Status: approved`). All open questions are resolved. Scope fence: the paths in `Scope-Paths` are a declaration; do not expand scope casually, and if the work genuinely requires a file outside the fence, make the edit and justify it in two-way scope reconciliation at finalize (`--scope-reason`), and acknowledge any declared path left unmodified (`--scope-ack`). Commit only this plan's changed files through `aw commit 53vid-hag75 -- <paths>`; never run `git add -A`, bare `git add`, or `git commit -a`, and never push without an explicit human request. Report test and validation results only by pasting actual command output; never claim checks passed without running them. Lifecycle transition: after `aw ipd lint --phase pre-transition` conforms and every `V-*` item reads `pass` with pasted evidence, finalize through `aw ipd finalize 53vid-hag75 --actor <agent/model> --message "<summary>" --apply` (never a hand `git mv`).
+Execute only after human approval (`status: approved` in `aw show 53vid-hag75`). All open questions are resolved. Scope fence: the paths in `scope_paths` (inspected with `aw show 53vid-hag75`) are a declaration; do not expand scope casually, and if the work genuinely requires a file outside the fence, make the edit and justify it in two-way scope reconciliation at finalize (`--scope-reason`), and acknowledge any declared path left unmodified (`--scope-ack`). Commit only this plan's changed files through `aw commit 53vid-hag75 -- <paths>`; never run `git add -A`, bare `git add`, or `git commit -a`, and never push without an explicit human request. Report test and validation results only by pasting actual command output; never claim checks passed without running them. Lifecycle transition: this plan must be finalized through `aw ipd finalize 53vid-hag75` (never a hand `git mv` to `executed/`) only after `aw ipd lint --phase pre-transition` conforms and every `V-*` item reads `pass` with pasted evidence; under runner-managed execution (`aw oc run` / `aw agy run`), the runner owns `aw ipd finalize` after the executor commits its changes and evidence, whereas in standalone direct execution outside a runner the executor runs `aw ipd finalize 53vid-hag75 --actor <agent/model> --message "<summary>" --apply`.
