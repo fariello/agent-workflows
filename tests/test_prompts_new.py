@@ -36,7 +36,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import artifact_meta, cli
+from agent_workflows import artifact_core, artifact_meta, cli
 from agent_workflows import prompts as prompts_mod
 from agent_workflows.migrations import chain as _chain
 from tests.record_builder import RecordBuilder, assert_field
@@ -571,6 +571,376 @@ class TestBackendRegistration(unittest.TestCase):
         from agent_workflows.command_surface import find_undeclared_leaves
 
         self.assertNotIn("prompts new", find_undeclared_leaves(_build_parser()))
+
+
+class TestPlanNew(_PromptsRepoTestCase):
+    """Behavioral tests for pure `prompts.plan_new` (IPD 98xuv-how20 E-02/E-04)."""
+
+    def test_pure_dry_run_writes_no_prompt_log_or_lock_file(self):
+        planned, err = prompts_mod.plan_new(
+            repo_root=self.tmp,
+            slug="pure-plan-check",
+            date_str="2026-12-07",
+        )
+        self.assertIsNone(err)
+        assert planned is not None
+        self.assertIsInstance(planned, prompts_mod.PlannedPrompt)
+        self.assertEqual(planned.status, "pending")
+        self.assertEqual(planned.kind, "research")
+        self.assertEqual(planned.order, 1)
+        self.assertEqual(planned.set_id, "pure-plan")
+        self.assertEqual(planned.path.parent, self.prompts / "pending")
+        self.assertTrue(
+            planned.path.name.startswith(f"20261207-pure-plan-01-{planned.id6}-"),
+            planned.path.name,
+        )
+        self.assertTrue(planned.path.name.endswith("-pure-plan-check.prompt.md"))
+        self.assertEqual(
+            planned.content,
+            artifact_meta.render_in_file_mirror(planned.id6, "prompt", "pending"),
+        )
+        self.assertEqual(list(self.prompts.rglob("*.prompt.md")), [])
+        meta_dir = self.tmp / ".aw" / "records" / "meta"
+        self.assertEqual(
+            list(meta_dir.glob("*.jsonl")) if meta_dir.exists() else [], []
+        )
+        state_dir = self.tmp / ".aw" / "state"
+        self.assertEqual(
+            list(state_dir.rglob("*.lock")) if state_dir.exists() else [], []
+        )
+
+    def test_existing_ids_avoided_for_id6_and_derived_set_id(self):
+        # Force the first 6-char draw to collide with "abc123", then draw "xyz789".
+        draws = iter("abc123xyz789")
+        with mock.patch("secrets.choice", side_effect=lambda _seq: next(draws)):
+            planned, err = prompts_mod.plan_new(
+                repo_root=self.tmp,
+                slug="token-compression",
+                date_str="2026-12-07",
+                existing_ids={"abc123", "token"},
+            )
+        self.assertIsNone(err)
+        assert planned is not None
+        self.assertEqual(planned.id6, "xyz789")
+        self.assertNotIn(planned.id6, {"abc123", "token"})
+        self.assertNotEqual(planned.set_id, "token")
+        self.assertEqual(planned.set_id, "token-1")
+
+    def test_id10_issuance_mode_allocates_id10_when_allocated_id_is_none(self):
+        cfg_path = self.tmp / ".aw" / "config" / "project.json"
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        cfg["artifact_ids"] = {"issuance_mode": "id10"}
+        cfg_path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+
+        planned, err = prompts_mod.plan_new(
+            repo_root=self.tmp,
+            slug="id10-prompt-check",
+            date_str="2026-12-07",
+        )
+        self.assertIsNone(err)
+        assert planned is not None
+        self.assertTrue(artifact_core.is_valid_id10(planned.id6), planned.id6)
+        self.assertIn(f"-{planned.id6}-", planned.path.name)
+        self.assertIn(f"id: {planned.id6}", planned.content)
+        state_dir = self.tmp / ".aw" / "state"
+        self.assertEqual(
+            list(state_dir.rglob("*.lock")) if state_dir.exists() else [], []
+        )
+
+    def test_date_str_accepts_iso_and_compact_and_refuses_invalid_calendar_dates(self):
+        planned_iso, err_iso = prompts_mod.plan_new(
+            repo_root=self.tmp,
+            slug="date-iso",
+            date_str="2026-12-07",
+        )
+        self.assertIsNone(err_iso)
+        assert planned_iso is not None
+        self.assertEqual(planned_iso.fields["created_day"], "2026-12-07")
+        self.assertTrue(planned_iso.path.name.startswith("20261207-"))
+
+        planned_compact, err_compact = prompts_mod.plan_new(
+            repo_root=self.tmp,
+            slug="date-compact",
+            date_str="20261207",
+        )
+        self.assertIsNone(err_compact)
+        assert planned_compact is not None
+        self.assertEqual(planned_compact.fields["created_day"], "2026-12-07")
+        self.assertTrue(planned_compact.path.name.startswith("20261207-"))
+
+        for bad_date in ("20260230", "2026-02-30", "2026-13-01", "not-a-date"):
+            planned_bad, err_bad = prompts_mod.plan_new(
+                repo_root=self.tmp,
+                slug="date-bad",
+                date_str=bad_date,
+            )
+            self.assertIsNone(planned_bad, bad_date)
+            self.assertIsNotNone(err_bad, bad_date)
+
+        # CLI `aw prompts new` continues requiring strict YYYY-MM-DD and valid calendar dates.
+        for cli_bad_date in ("20261207", "2026-02-30"):
+            rc, out = self._run(
+                ["prompts", "new", "--slug", "cli-bad-date", "--date", cli_bad_date]
+            )
+            self.assertEqual(rc, 2, (cli_bad_date, out))
+            self.assertIn("--date must be YYYY-MM-DD", out)
+
+    def test_explicit_order_validation_and_collision_rejection(self):
+        planned, err = prompts_mod.plan_new(
+            repo_root=self.tmp,
+            slug="explicit-order",
+            set_id="ordset",
+            date_str="2026-12-07",
+            order=7,
+        )
+        self.assertIsNone(err)
+        assert planned is not None
+        self.assertEqual(planned.order, 7)
+        self.assertEqual(planned.fields["order"], 7)
+        self.assertIn("-ordset-07-", planned.path.name)
+
+        for bad_order in (True, False, -1, 1000, "2"):
+            planned_bad, err_bad = prompts_mod.plan_new(
+                repo_root=self.tmp,
+                slug="bad-order",
+                set_id="ordset",
+                date_str="2026-12-07",
+                order=bad_order,  # type: ignore[arg-type]
+            )
+            self.assertIsNone(planned_bad, repr(bad_order))
+            self.assertIsNotNone(err_bad, repr(bad_order))
+
+        RecordBuilder(self.tmp).prompt(
+            prompt_kind="research",
+            id6="ord111",
+            set="ordset",
+            order=7,
+            status="executed",
+            disposition="executed",
+            when="2026-12-07",
+            slug="occupied",
+        )
+        planned_dup, err_dup = prompts_mod.plan_new(
+            repo_root=self.tmp,
+            slug="dup-order",
+            set_id="ordset",
+            date_str="2026-12-07",
+            order=7,
+        )
+        self.assertIsNone(planned_dup)
+        self.assertIsNotNone(err_dup)
+        assert err_dup is not None
+        self.assertIn("already occupied", err_dup)
+
+        # Gitignored local/ lane does not block an explicit order.
+        local = self.prompts / "local"
+        local.mkdir(parents=True, exist_ok=True)
+        (local / "20261207-ordset-08-loc222-local-draft.prompt.md").write_text(
+            "draft\n", encoding="utf-8"
+        )
+        planned_ok, err_ok = prompts_mod.plan_new(
+            repo_root=self.tmp,
+            slug="local-does-not-block",
+            set_id="ordset",
+            date_str="2026-12-07",
+            order=8,
+        )
+        self.assertIsNone(err_ok)
+        assert planned_ok is not None
+        self.assertEqual(planned_ok.order, 8)
+
+    def test_status_bucket_routing_and_invalid_status_refusal(self):
+        planned, err = prompts_mod.plan_new(
+            repo_root=self.tmp,
+            slug="reusable-prompt",
+            status="reusable",
+            date_str="2026-12-07",
+        )
+        self.assertIsNone(err)
+        assert planned is not None
+        self.assertEqual(planned.status, "reusable")
+        self.assertEqual(planned.fields["status"], "reusable")
+        self.assertEqual(planned.path.parent, self.prompts / "reusable")
+        self.assertIn("status: reusable", planned.content)
+
+        planned_bad, err_bad = prompts_mod.plan_new(
+            repo_root=self.tmp,
+            slug="bad-status",
+            status="bogus-bucket",
+            date_str="2026-12-07",
+        )
+        self.assertIsNone(planned_bad)
+        self.assertIsNotNone(err_bad)
+        assert err_bad is not None
+        self.assertIn("bogus-bucket", err_bad)
+
+        rc_bad, out_bad = self._run(
+            [
+                "prompts",
+                "new",
+                "--slug",
+                "cli-bad-status",
+                "--status",
+                "bogus-bucket",
+                "--apply",
+            ]
+        )
+        self.assertEqual(rc_bad, 2, out_bad)
+        self.assertEqual(list(self.prompts.rglob("*.prompt.md")), [])
+
+    def test_metadata_fields_populated_and_invalid_kind_or_unsafe_summary_refused(self):
+        planned, err = prompts_mod.plan_new(
+            repo_root=self.tmp,
+            slug="full-fields",
+            kind="run-once",
+            author="agent/model",
+            targets="Claude, GPT",
+            concerns="prompt adoption",
+            summary="Adopt staged prompts cleanly",
+            date_str="2026-12-07",
+        )
+        self.assertIsNone(err)
+        assert planned is not None
+        self.assertEqual(planned.kind, "run-once")
+        self.assertEqual(planned.fields["prompt_kind"], "run-once")
+        self.assertEqual(planned.fields["author"], "agent/model")
+        self.assertEqual(planned.fields["targets"], "Claude, GPT")
+        self.assertEqual(planned.fields["concerns"], "prompt adoption")
+        self.assertEqual(
+            planned.fields["short_description"], "Adopt staged prompts cleanly"
+        )
+
+        planned_kind, err_kind = prompts_mod.plan_new(
+            repo_root=self.tmp,
+            slug="bad-kind",
+            kind="not-a-kind",
+            date_str="2026-12-07",
+        )
+        self.assertIsNone(planned_kind)
+        self.assertIsNotNone(err_kind)
+
+        for unsafe_summary in ("breaks --> comment", "has | pipe", "has\nnewline"):
+            planned_sum, err_sum = prompts_mod.plan_new(
+                repo_root=self.tmp,
+                slug="bad-summary",
+                summary=unsafe_summary,
+                date_str="2026-12-07",
+            )
+            self.assertIsNone(planned_sum, repr(unsafe_summary))
+            self.assertIsNotNone(err_sum, repr(unsafe_summary))
+
+
+class TestVerbatimWriteSeam(_PromptsRepoTestCase):
+    """Behavioral tests for `verbatim=True` vs default normalization (IPD 98xuv-how20 E-01/E-04)."""
+
+    def _ctx(self):
+        return artifact_meta.legacy_context(self.tmp)
+
+    def test_verbatim_true_preserves_exact_prompt_body_bytes(self):
+        raw_body = (
+            "Line with trailing spaces   \n\tTabbed\u2014em dash\nNo trailing newline"
+        )
+        dest_rel = "prompts/pending/20261207-verb-01-vrb001-exact-bytes.prompt.md"
+        res = artifact_meta.create(
+            "vrb001",
+            "prompt",
+            {
+                "prompt_kind": "run-once",
+                "status": "pending",
+                "set": "verb",
+                "order": 1,
+                "created_day": "2026-12-07",
+            },
+            raw_body,
+            destination=dest_rel,
+            project_context=self._ctx(),
+            actor={"tool": "test"},
+            verbatim=True,
+        )
+        self.assertTrue(res.get("committed"))
+        dest_path = self.tmp / ".aw" / "records" / dest_rel
+        written = dest_path.read_bytes()
+        expected_prefix = artifact_meta.render_in_file_mirror(
+            "vrb001", "prompt", "pending"
+        )
+        self.assertEqual(written, (expected_prefix + raw_body).encode("utf-8"))
+        self.assertFalse(written.endswith(b"\n"))
+
+    def test_verbatim_false_default_normalizes_markdown_prompt(self):
+        raw_body = (
+            "Line with trailing spaces   \n\tTabbed\u2014em dash\nNo trailing newline"
+        )
+        dest_rel = "prompts/pending/20261207-norm-01-nrm001-normalized.prompt.md"
+        res = artifact_meta.create(
+            "nrm001",
+            "prompt",
+            {
+                "prompt_kind": "run-once",
+                "status": "pending",
+                "set": "norm",
+                "order": 1,
+                "created_day": "2026-12-07",
+            },
+            raw_body,
+            destination=dest_rel,
+            project_context=self._ctx(),
+            actor={"tool": "test"},
+        )
+        self.assertTrue(res.get("committed"))
+        dest_path = self.tmp / ".aw" / "records" / dest_rel
+        written = dest_path.read_text(encoding="utf-8")
+        expected_prefix = artifact_meta.render_in_file_mirror(
+            "nrm001", "prompt", "pending"
+        )
+        self.assertTrue(written.startswith(expected_prefix))
+        body_part = written[len(expected_prefix) :]
+        self.assertEqual(
+            body_part,
+            "Line with trailing spaces\n\tTabbed\u2014em dash\nNo trailing newline\n",
+        )
+
+    def test_repair_replays_verbatim_create_journal_without_normalizing(self):
+        raw_body = "Crash body   \n\tKeep tabs\u2014and no newline"
+        dest_rel = "prompts/pending/20261207-recov-01-rcv001-crash-recovery.prompt.md"
+        ctx = self._ctx()
+
+        def fail_write(*_args, **_kwargs):
+            raise OSError("simulated crash before prompt write")
+
+        with mock.patch.object(artifact_core, "atomic_write", side_effect=fail_write):
+            with self.assertRaises(OSError):
+                artifact_meta.create(
+                    "rcv001",
+                    "prompt",
+                    {
+                        "prompt_kind": "run-once",
+                        "status": "pending",
+                        "set": "recov",
+                        "order": 1,
+                        "created_day": "2026-12-07",
+                    },
+                    raw_body,
+                    destination=dest_rel,
+                    project_context=ctx,
+                    actor={"tool": "test"},
+                    verbatim=True,
+                )
+
+        j_file = Path(ctx.logical_roots["state"]) / "operation_journal" / "rcv001.json"
+        self.assertTrue(j_file.exists())
+        j_data = json.loads(j_file.read_text(encoding="utf-8"))
+        self.assertTrue(j_data.get("verbatim"))
+
+        rep = artifact_meta.repair("rcv001", project_context=ctx)
+        self.assertTrue(rep.get("repaired"))
+        self.assertFalse(j_file.exists())
+        dest_path = self.tmp / ".aw" / "records" / dest_rel
+        expected_prefix = artifact_meta.render_in_file_mirror(
+            "rcv001", "prompt", "pending"
+        )
+        self.assertEqual(
+            dest_path.read_bytes(), (expected_prefix + raw_body).encode("utf-8")
+        )
 
 
 if __name__ == "__main__":

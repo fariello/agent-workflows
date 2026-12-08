@@ -9797,6 +9797,7 @@ def create(
     by_human: bool = False,
     migration_import: bool = False,
     overwrite: bool = False,
+    verbatim: bool = False,
 ) -> Dict[str, Any]:
     """Create a new artifact: its ``meta/<id6>.jsonl`` log (the create event), then its file (the
     in-file mirror followed by ``body``), retaining a recovery journal until both exist.
@@ -9854,13 +9855,15 @@ def create(
     # Retain operation journal before step 1
     j_dir = _journal_dir(state_root)
     j_file = j_dir / f"{id6}.json"
-    journal_data = {
+    journal_data: Dict[str, Any] = {
         "op": "create",
         "id6": id6,
         "type": artifact_type,
         "destination": dest_str,
         "body": body,
     }
+    if verbatim:
+        journal_data["verbatim"] = True
     j_file.write_text(json.dumps(journal_data, indent=2), encoding="utf-8")
 
     try:
@@ -9881,7 +9884,10 @@ def create(
 
         # Materialize artifact body, behind its in-file mirror
         dest_path.parent.mkdir(parents=True, exist_ok=True)
-        _core.atomic_write(dest_path, mirror_prefix + body)
+        if verbatim:
+            _core.atomic_write(dest_path, mirror_prefix + body, verbatim=True)
+        else:
+            _core.atomic_write(dest_path, mirror_prefix + body)
 
         # Clear journal on success
         j_file.unlink(missing_ok=True)
@@ -9910,6 +9916,7 @@ def repair(
     with _lock.held(lock_path):
         # 1. Check operation journal
         j_file = _journal_dir(state_root) / f"{id6}.json"
+        journal_verbatim = False
         if j_file.exists():
             j_data = json.loads(j_file.read_text(encoding="utf-8"))
             if j_data.get("op") == "create":
@@ -9919,9 +9926,13 @@ def repair(
                     raise RuntimeError(
                         "refused repair: missing recovery source (empty body)"
                     )
+                journal_verbatim = bool(j_data.get("verbatim", False))
                 dest_path = source_path(dest, records_root, scan_repo)
                 dest_path.parent.mkdir(parents=True, exist_ok=True)
-                _core.atomic_write(dest_path, body)
+                if journal_verbatim:
+                    _core.atomic_write(dest_path, body, verbatim=True)
+                else:
+                    _core.atomic_write(dest_path, body)
                 j_file.unlink(missing_ok=True)
 
         if not log_path.exists():
@@ -9985,7 +9996,10 @@ def repair(
             if p.exists():
                 txt = p.read_text(encoding="utf-8")
                 new_txt = apply_in_file_mirror(txt, id6, art_type, state.status)
-                _core.atomic_write(p, new_txt)
+                if journal_verbatim:
+                    _core.atomic_write(p, new_txt, verbatim=True)
+                else:
+                    _core.atomic_write(p, new_txt)
 
         # Update cache
         conn = open_cache(records_root, state_root)

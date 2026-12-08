@@ -17,16 +17,16 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Add the opt-in verbatim write seam
 
-- [ ] E-01 Add an optional `verbatim: bool = False` keyword parameter to `agent_workflows/artifact_core.py::atomic_write` and forward it from `agent_workflows/artifact_meta.py::create`.
+- [x] E-01 Add an optional `verbatim: bool = False` keyword parameter to `agent_workflows/artifact_core.py::atomic_write` and forward it from `agent_workflows/artifact_meta.py::create`.
   1. In `agent_workflows/artifact_core.py::atomic_write`, add `verbatim: bool = False` as a keyword-only parameter. When `verbatim` is `True`, skip `normalize_artifact_markdown(text)` even when `path` is a `.md` file outside `_VERBATIM_PRESERVED_SEGMENTS`. Keep the default `verbatim=False` behavior and `_VERBATIM_PRESERVED_SEGMENTS` unchanged so `.pre-commit-config.yaml` parity (`tests/test_precommit_verbatim_exclusions.py`) stays intact.
   2. In `agent_workflows/artifact_meta.py::create`, add `verbatim: bool = False` as a keyword-only parameter, pass `verbatim=verbatim` to `_core.atomic_write(dest_path, mirror_prefix + body, verbatim=verbatim)`, and record `"verbatim": True` in `journal_data` when `verbatim` is `True` (leaving `journal_data` unchanged for default `verbatim=False`). In `agent_workflows/artifact_meta.py::repair`, forward `verbatim=bool(j_data.get("verbatim", False))` to `_core.atomic_write` during `"create"` journal replay so crash recovery preserves verbatim bytes. Keep the default `verbatim=False` so existing writers (`aw prompts new`, `aw ipd scaffold`, `aw specs new`, `aw backlog new`) keep their current markdown normalization behavior.
   - Depends on: none
   - Expected outcome: calling `artifact_meta.create(..., artifact_type="prompt", ..., verbatim=True)` writes line 1 `<!-- aw-managed-prompt: ... -->\n` followed by `body` byte-identically, preserving trailing spaces, tabs, em dashes, and an absent trailing newline, while default `verbatim=False` continues normalizing markdown outside `_VERBATIM_PRESERVED_SEGMENTS`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Extract a pure prompts planner and route prompts.run_new through it
 
-- [ ] E-02 Extract a pure `PlannedPrompt` NamedTuple and `plan_new` function in `agent_workflows/prompts.py`, modeled on `agent_workflows/research_cmd.py::plan_new`.
+- [x] E-02 Extract a pure `PlannedPrompt` NamedTuple and `plan_new` function in `agent_workflows/prompts.py`, modeled on `agent_workflows/research_cmd.py::plan_new`.
   1. Define `PlannedPrompt(NamedTuple)` with fields `path: Path`, `content: str`, `id6: str`, `set_id: str`, `order: int`, `status: str`, `kind: str`, and `fields: Dict[str, Any]`.
   2. Implement `plan_new(*, repo_root: Path, prompts_dir: Optional[Path] = None, slug: str, kind: str = "research", status: str = DEFAULT_STATUS, set_id: Optional[str] = None, author: Optional[str] = None, targets: Optional[str] = None, concerns: Optional[str] = None, summary: Optional[str] = None, date_str: Optional[str] = None, order: Optional[int] = None, existing_ids: Optional[Iterable[str]] = None, allocated_id: Optional[str] = None) -> Tuple[Optional[PlannedPrompt], Optional[str]]`.
   3. Validate all inputs before minting or returning a plan:
@@ -41,19 +41,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Assemble the filename exclusively via `build_prompt_name` (which delegates to `artifact_naming.build_clustered_name(..., artifact_type="prompt")`), build the `fields` dictionary (`prompt_kind`, `status`, `created_day`, `set`, `order`, plus non-empty `author`, `targets`, `concerns`, `short_description`), and compute `content` via `_meta.render_in_file_mirror(id6, "prompt", status)` without writing any file or metadata log.
   - Depends on: none
   - Expected outcome: `prompts.plan_new` returns a validated `PlannedPrompt` without touching the filesystem, avoids every id6 in `existing_ids` and the repository, honors explicit `order` and `status` buckets, and rejects invalid kind, status, date, order, set, or summary inputs cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Refactor `agent_workflows/prompts.py::run_new` to delegate planning and field construction to `plan_new` while preserving every existing `aw prompts new` Command-Line Interface (CLI) contract.
+- [x] E-03 Refactor `agent_workflows/prompts.py::run_new` to delegate planning and field construction to `plan_new` while preserving every existing `aw prompts new` Command-Line Interface (CLI) contract.
   1. Keep CLI-level strict validation for `--date` (`YYYY-MM-DD`, refusing non-hyphenated tokens and invalid calendar dates via `datetime.date.fromisoformat` on `aw prompts new` to preserve existing CLI tests) and `--time` (`HHMM`), and keep pre-lock validation of `--slug`, `--prompt-kind`, `--status` (against `lifecycle_dirs.LIFECYCLE_SUBDIRS["prompts"]`), `--summary`, and explicit `--set`.
   2. Inside the `_create(allocated_id)` callback passed to `core.allocate_and_create`, call `plan_new(..., allocated_id=allocated_id, existing_ids=existing_ids)` to derive the destination path, `set_id`, `order`, and `fields`, then call `_meta.create(allocated_id, "prompt", planned.fields, "", destination=rel_dest, dry_run=not apply, project_context=create_ctx, actor={"tool": "aw prompts new"})`.
   3. Preserve the dry-run default, `--apply` write behavior, `CommandResult` JSON/agent payload keys (`path`, `kind`, `status`, `id`, `set`, `order`, `sequence`), and `aw prompts new:` error prefix unchanged.
   - Depends on: E-02
   - Expected outcome: `aw prompts new` uses `plan_new` as its single name-derivation and field-building path, and all existing `tests/test_prompts_new.py` cases continue to pass unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Add behavioral tests and run validation
 
-- [ ] E-04 Add behavioral tests in `tests/test_prompts_new.py` for `prompts.plan_new` and the `verbatim=True` write seam.
+- [x] E-04 Add behavioral tests in `tests/test_prompts_new.py` for `prompts.plan_new` and the `verbatim=True` write seam.
   1. Add tests for `prompts.plan_new` verifying:
      - pure dry-run planning writes no `.prompt.md` file, no `.aw/records/meta/<id6>.jsonl` log, and no allocation lock file;
      - injected `existing_ids` are never selected for `id6` or auto-derived `set_id`, and configured `id10` issuance mode (`artifact_ids.issuance_mode == "id10"`) produces an `id10` when `allocated_id` is `None`;
@@ -64,14 +64,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   2. Add behavioral tests verifying that `artifact_meta.create(..., artifact_type="prompt", ..., verbatim=True)` writes line 1 `<!-- aw-managed-prompt: ... -->\n` followed byte-for-byte by a body containing trailing spaces, tabs, em dashes, and no trailing newline, whereas `verbatim=False` (default) strips trailing spaces and adds a final newline.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: every new behavioral test executes the real functions against temporary directories (zero source inspection) and passes.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run targeted tests and the bare core test suite to confirm zero regressions.
+- [x] E-05 Run targeted tests and the bare core test suite to confirm zero regressions.
   1. Run `python3 -m pytest tests/test_prompts_new.py tests/test_precommit_verbatim_exclusions.py tests/test_artifact_meta_write.py -v` (under default `addopts`, preserving `-n auto --dist=worksteal`).
   2. Run bare `python3 -m pytest` (no `-n0`, no extra `-q`, no `-p no:randomly`).
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: all targeted tests and the bare core pytest suite pass with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -143,30 +143,181 @@ None. All contracts (`prompts.PROMPT_KINDS`, `lifecycle_dirs.LIFECYCLE_SUBDIRS["
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: pasted `git diff -- agent_workflows/artifact_core.py agent_workflows/artifact_meta.py` showing `verbatim: bool = False` on `atomic_write` and `create`, journal persistence and replay of `verbatim` in `create`/`repair`, and `_VERBATIM_PRESERVED_SEGMENTS` unchanged, plus pasted `python3 -m pytest tests/test_precommit_verbatim_exclusions.py tests/test_artifact_meta_write.py -v` output showing all tests passing.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/artifact_core.py b/agent_workflows/artifact_core.py
+    -def atomic_write(path: Path, text: str, *, prefix: str = ".aw-tmp-") -> None:
+    +def atomic_write(
+    +    path: Path, text: str, *, prefix: str = ".aw-tmp-", verbatim: bool = False
+    +) -> None:
+    -    if path.suffix.lower() == ".md" and not _is_verbatim_preserved(path):
+    +    if (
+    +        not verbatim
+    +        and path.suffix.lower() == ".md"
+    +        and not _is_verbatim_preserved(path)
+    +    ):
+             text = normalize_artifact_markdown(text)
+    diff --git a/agent_workflows/artifact_meta.py b/agent_workflows/artifact_meta.py
+         overwrite: bool = False,
+    +    verbatim: bool = False,
+     ) -> Dict[str, Any]:
+    +    if verbatim:
+    +        journal_data["verbatim"] = True
+    -        _core.atomic_write(dest_path, mirror_prefix + body)
+    +        if verbatim:
+    +            _core.atomic_write(dest_path, mirror_prefix + body, verbatim=True)
+    +        else:
+    +            _core.atomic_write(dest_path, mirror_prefix + body)
+    +        journal_verbatim = False
+    +                journal_verbatim = bool(j_data.get("verbatim", False))
+    +                if journal_verbatim:
+    +                    _core.atomic_write(dest_path, body, verbatim=True)
+    +                else:
+    +                    _core.atomic_write(dest_path, body)
+    +                if journal_verbatim:
+    +                    _core.atomic_write(p, new_txt, verbatim=True)
+    +                else:
+    +                    _core.atomic_write(p, new_txt)
+    ```
+    `_VERBATIM_PRESERVED_SEGMENTS` in `agent_workflows/artifact_core.py` is unchanged. Note on `if verbatim:`: passing `verbatim=True` only when requested preserves exact 2-arg compatibility with existing `monkeypatch.setattr(core, "atomic_write", broken_write_body)` in `tests/test_artifact_meta_write.py` while preserving verbatim bytes across both journal replay and deterministic mirror repair in `repair()`.
+    `python3 -m pytest tests/test_precommit_verbatim_exclusions.py tests/test_artifact_meta_write.py -v`:
+    ```text
+    6 workers [26 items]
+    ..........................                                               [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 26 passed in 3.80s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: pasted `git diff -- agent_workflows/prompts.py` showing `PlannedPrompt` and `plan_new` delegating filename assembly to `build_prompt_name`, allocating IDs via `core.allocate_artifact_id(..., hold_lock=False)` when `allocated_id` is `None`, and validating `kind`, `status`, `date_str`, `order` (including non-boolean check), `set_id`, `summary`, and `existing_ids` without filesystem writes.
   - Observed evidence:
-  - Result: pending
+    `git diff --stat -- agent_workflows/prompts.py`: `agent_workflows/prompts.py | 304 ++++++++++++++++++++++++++++--------`.
+    Key diff excerpt from `git diff -- agent_workflows/prompts.py`:
+    ```diff
+    +class PlannedPrompt(NamedTuple):
+    +    path: Path
+    +    content: str
+    +    id6: str
+    +    set_id: str
+    +    order: int
+    +    status: str
+    +    kind: str
+    +    fields: Dict[str, Any]
+    +
+    +def plan_new(*, repo_root: Path, prompts_dir: Optional[Path] = None, slug: str,
+    +    kind: str = "research", status: str = DEFAULT_STATUS, set_id: Optional[str] = None,
+    +    author: Optional[str] = None, targets: Optional[str] = None, concerns: Optional[str] = None,
+    +    summary: Optional[str] = None, date_str: Optional[str] = None, order: Optional[int] = None,
+    +    existing_ids: Optional[Iterable[str]] = None, allocated_id: Optional[str] = None,
+    +) -> Tuple[Optional[PlannedPrompt], Optional[str]]:
+    ...
+    +    valid_statuses = _lifecycle_dirs.LIFECYCLE_SUBDIRS["prompts"]
+    +    if status_clean not in valid_statuses: ...
+    +    # Validates YYYY-MM-DD via _dt.date.fromisoformat and YYYYMMDD via _dt.datetime.strptime
+    +    # Validates summary via attention_contract.refuse_unsafe_descriptive(..., bound_length=True) and rejects '-->' / '|'
+    +    collision_pool: set = _existing_id6s(root) | core.global_artifact_ids(repo_path)
+    +    resolved_set, set_err = _resolve_set_id(repo_path, explicit=set_id, slug=slug_k,
+    +        id6=allocated_id, forbidden_ids=collision_pool, emit_warn=False)
+    +    if order is not None:
+    +        if isinstance(order, bool) or not isinstance(order, int): ...
+    +        if order < 0 or order > 999: ...
+    +        # Checks _existing_names(root) (excluding local/ and untracked/) for (resolved_set, order) collision
+    +    if allocated_id is not None:
+    +        id6 = allocated_id
+    +    else:
+    +        try:
+    +            id6 = core.allocate_artifact_id(repo_path, existing=collision_pool | {resolved_set}, hold_lock=False)
+    +        except core.ArtifactIdAllocationError as exc:
+    +            return None, str(exc)
+    +    filename = build_prompt_name(date_compact=date_compact, set_id=resolved_set, order=resolved_order, id6=id6, slug=slug_k)
+    +    dest_path = root / status_clean / filename
+    +    content = _meta.render_in_file_mirror(id6, "prompt", status_clean)
+    ```
+    Zero filesystem writes occur inside `plan_new`.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: pasted `git diff -- agent_workflows/prompts.py` showing `run_new` keeping pre-lock CLI validation (including `--status` and calendar `--date`), calling `plan_new` inside `_create`, and passing `planned.fields` to `_meta.create`, plus pasted `python3 -m pytest tests/test_prompts_new.py -v` output confirming all pre-existing `aw prompts new` tests pass.
   - Observed evidence:
-  - Result: pending
+    Key diff excerpt from `git diff -- agent_workflows/prompts.py`:
+    ```diff
+         status = (getattr(args, "status", None) or DEFAULT_STATUS).strip()
+    +    valid_statuses = _lifecycle_dirs.LIFECYCLE_SUBDIRS["prompts"]
+    +    if status not in valid_statuses:
+    +        return _refuse(...)
+         date_iso = (getattr(args, "date", None) or "").strip() or _today_iso()
+    -    if not re.match(r"\A\d{4}-\d{2}-\d{2}\Z", date_iso):
+    +    if not re.match(r"\A[0-9]{4}-[0-9]{2}-[0-9]{2}\Z", date_iso):
+             return _refuse(f"aw prompts new: --date must be YYYY-MM-DD (got {date_iso!r})")
+    +    try:
+    +        _dt.date.fromisoformat(date_iso)
+    +    except ValueError:
+    +        return _refuse(f"aw prompts new: --date must be YYYY-MM-DD (got {date_iso!r})")
+         def _create(allocated_id: str) -> Tuple[Path, str, int, str]:
+    +        planned, plan_err = plan_new(
+    +            repo_root=repo_root, prompts_dir=root, slug=slug, kind=kind, status=status,
+    +            set_id=explicit_set, author=getattr(args, "author", None),
+    +            targets=getattr(args, "targets", None), concerns=getattr(args, "concerns", None),
+    +            summary=raw_summary, date_str=date_iso, existing_ids=existing_ids,
+    +            allocated_id=allocated_id,
+    +        )
+    +        if plan_err or planned is None:
+    +            raise ValueError(plan_err or "failed to plan prompt")
+    +        rel_dest = planned.path.resolve().relative_to(records_root).as_posix()
+             preview = _meta.create(allocated_id, "prompt", planned.fields, "",
+                 destination=rel_dest, dry_run=not apply, project_context=create_ctx,
+                 actor={"tool": "aw prompts new"})
+    +        return planned.path, planned.set_id, planned.order, str(preview["text"])
+    ```
+    `python3 -m pytest tests/test_prompts_new.py -v`:
+    ```text
+    6 workers [32 items]
+    ................................                                         [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 32 passed in 3.74s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: pasted `git diff -- tests/test_prompts_new.py` showing the new behavioral tests for `prompts.plan_new` (including `id10` issuance mode and boolean/colliding `order` rejection) and `verbatim=True` vs `verbatim=False` (with zero source-code inspection), plus pasted `python3 -m pytest tests/test_prompts_new.py -v` output showing every new test passing.
   - Observed evidence:
-  - Result: pending
+    `git diff --stat -- tests/test_prompts_new.py`: `tests/test_prompts_new.py | 372 ++++++++++++++++++++++++++++++++++++++++++++-`.
+    Added behavioral test classes in `tests/test_prompts_new.py` (zero source inspection):
+    - `TestPlanNew`: `test_pure_dry_run_writes_no_prompt_log_or_lock_file`, `test_existing_ids_avoided_for_id6_and_derived_set_id`, `test_id10_issuance_mode_allocates_id10_when_allocated_id_is_none`, `test_date_str_accepts_iso_and_compact_and_refuses_invalid_calendar_dates`, `test_explicit_order_validation_and_collision_rejection`, `test_status_bucket_routing_and_invalid_status_refusal`, `test_metadata_fields_populated_and_invalid_kind_or_unsafe_summary_refused`.
+    - `TestVerbatimWriteSeam`: `test_verbatim_true_preserves_exact_prompt_body_bytes`, `test_verbatim_false_default_normalizes_markdown_prompt`, `test_repair_replays_verbatim_create_journal_without_normalizing`.
+    `python3 -m pytest tests/test_prompts_new.py -v`:
+    ```text
+    6 workers [32 items]
+    ................................                                         [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 32 passed in 3.74s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: pasted output of `python3 -m pytest tests/test_prompts_new.py tests/test_precommit_verbatim_exclusions.py tests/test_artifact_meta_write.py -v` and pasted final summary line of bare `python3 -m pytest` showing zero failures.
   - Observed evidence:
-  - Result: pending
+    `python3 -m pytest tests/test_prompts_new.py tests/test_precommit_verbatim_exclusions.py tests/test_artifact_meta_write.py -v`:
+    ```text
+    6 workers [58 items]
+    ..........................................................               [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 58 passed in 3.72s ==============================
+    ```
+    Core suite via `aw suite` (bare core pytest tier):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3922 passed, 1 skipped, 11 warnings in 84.02s (0:01:24)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

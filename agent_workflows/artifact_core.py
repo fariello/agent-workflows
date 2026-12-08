@@ -873,12 +873,14 @@ def replacement_mode(path: Path | str) -> int:
         return 0o666 & ~current_umask()
 
 
-def atomic_write(path: Path, text: str, *, prefix: str = ".aw-tmp-") -> None:
+def atomic_write(
+    path: Path, text: str, *, prefix: str = ".aw-tmp-", verbatim: bool = False
+) -> None:
     """Write-to-temp-then-rename so an interrupted apply never leaves a partial file.
 
     ARTIFACT MARKDOWN IS NORMALIZED ON THE WAY OUT (per-line trailing whitespace stripped, exactly one
     final newline) via :func:`normalize_artifact_markdown`, so a tool-authored artifact never gives the
-    mutating pre-commit hooks anything to fix. TWO EXEMPTIONS, both load-bearing:
+    mutating pre-commit hooks anything to fix. THREE EXEMPTIONS, all load-bearing:
 
     * A NON-MARKDOWN write is passed through BYTE-FOR-BYTE. This helper is not markdown-only: the
       leak-sanitizer allowlist/user-hints and OpenCode's ``opencode.json`` are written through this
@@ -888,9 +890,16 @@ def atomic_write(path: Path, text: str, *, prefix: str = ".aw-tmp-") -> None:
     * A write into a VERBATIM-PRESERVED research tree is passed through byte-for-byte, on the basis of
       the pre-commit config's own stated reason for excluding those trees from every mutating hook.
       See :data:`_VERBATIM_PRESERVED_SEGMENTS`.
+    * An explicit opt-in ``verbatim=True`` write skips :func:`normalize_artifact_markdown` even for a
+      ``.md`` file outside :data:`_VERBATIM_PRESERVED_SEGMENTS` (used by ``aw adopt`` to preserve
+      dropped prompt bytes without changing global pre-commit exclusions).
     """
 
-    if path.suffix.lower() == ".md" and not _is_verbatim_preserved(path):
+    if (
+        not verbatim
+        and path.suffix.lower() == ".md"
+        and not _is_verbatim_preserved(path)
+    ):
         text = normalize_artifact_markdown(text)
 
     path.parent.mkdir(parents=True, exist_ok=True)

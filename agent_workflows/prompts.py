@@ -47,11 +47,12 @@ import datetime as _dt
 import re
 import sys
 from pathlib import Path
-from typing import Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Tuple
 
 from agent_workflows import artifact_core as core
 from agent_workflows import artifact_meta as _meta
 from agent_workflows import artifact_naming as _naming
+from agent_workflows import lifecycle_dirs as _lifecycle_dirs
 
 # The recognized prompt kinds. DERIVED from the measured corpus (`run-once`, `research`, and
 # `session-handoff` are the kinds actually in use across `.aw/records/prompts/`) plus the approved
@@ -180,6 +181,7 @@ def _resolve_set_id(
     slug: str,
     id6: Optional[str] = None,
     forbidden_ids: Optional[Iterable[str]] = None,
+    emit_warn: bool = True,
 ) -> Tuple[Optional[str], Optional[str]]:
     """Resolve the clustered name's SET slot. Returns ``(set_id, error)``; either may be None.
 
@@ -204,7 +206,7 @@ def _resolve_set_id(
         )
         if err:
             return None, err
-        if warn:
+        if warn and emit_warn:
             sys.stderr.write(f"note: {warn}\n")
         return explicit, None
 
@@ -249,18 +251,218 @@ def _today_iso() -> str:
     return _now().date().isoformat()
 
 
+class PlannedPrompt(NamedTuple):
+    """A validated, unwritten staged prompt plan returned by :func:`plan_new`."""
+
+    path: Path
+    content: str
+    id6: str
+    set_id: str
+    order: int
+    status: str
+    kind: str
+    fields: Dict[str, Any]
+
+
+def plan_new(
+    *,
+    repo_root: Path,
+    prompts_dir: Optional[Path] = None,
+    slug: str,
+    kind: str = "research",
+    status: str = DEFAULT_STATUS,
+    set_id: Optional[str] = None,
+    author: Optional[str] = None,
+    targets: Optional[str] = None,
+    concerns: Optional[str] = None,
+    summary: Optional[str] = None,
+    date_str: Optional[str] = None,
+    order: Optional[int] = None,
+    existing_ids: Optional[Iterable[str]] = None,
+    allocated_id: Optional[str] = None,
+) -> Tuple[Optional[PlannedPrompt], Optional[str]]:
+    """Plan a staged prompt without writing any file, metadata log, or lock file.
+
+    Validates all inputs before allocating an artifact ID or returning a :class:`PlannedPrompt`.
+    Uses ``allocated_id`` when supplied by a caller that already holds the cross-worktree
+    allocation lock; otherwise allocates a fresh ID in the repository's configured issuance mode
+    with ``hold_lock=False`` so dry-run planning stays lock-free.
+    """
+
+    repo_path = Path(repo_root)
+    root = Path(prompts_dir) if prompts_dir is not None else prompts_root(repo_path)
+
+    slug_raw = slug.strip() if isinstance(slug, str) else ""
+    if not slug_raw:
+        return None, "--slug is required"
+    slug_k = core.kebab_slug(slug_raw, 60, "")
+    if not slug_k:
+        return None, "--slug must contain at least one alphanumeric character"
+
+    kind_clean = (kind if kind is not None else "research").strip()
+    if kind_clean not in PROMPT_KINDS:
+        return None, "unrecognized --prompt-kind {!r}; expected one of {}".format(
+            kind_clean, ", ".join(PROMPT_KINDS)
+        )
+
+    status_clean = (status if status is not None else DEFAULT_STATUS).strip()
+    valid_statuses = _lifecycle_dirs.LIFECYCLE_SUBDIRS["prompts"]
+    if status_clean not in valid_statuses:
+        return None, "unrecognized --status {!r}; expected one of {}".format(
+            status_clean, ", ".join(valid_statuses)
+        )
+
+    if date_str is None or date_str == "":
+        date_iso = _today_iso()
+        date_compact = date_iso.replace("-", "")
+    else:
+        if not isinstance(date_str, str):
+            return None, f"--date must be YYYY-MM-DD or YYYYMMDD (got {date_str!r})"
+        raw_date = date_str.strip()
+        if re.match(r"\A[0-9]{4}-[0-9]{2}-[0-9]{2}\Z", raw_date):
+            try:
+                parsed_date = _dt.date.fromisoformat(raw_date)
+            except ValueError:
+                return (
+                    None,
+                    f"--date must be a valid calendar date (got {raw_date!r})",
+                )
+            date_iso = parsed_date.isoformat()
+            date_compact = parsed_date.strftime("%Y%m%d")
+        elif re.match(r"\A[0-9]{8}\Z", raw_date):
+            try:
+                parsed_date = _dt.datetime.strptime(raw_date, "%Y%m%d").date()
+            except ValueError:
+                return (
+                    None,
+                    f"--date must be a valid calendar date (got {raw_date!r})",
+                )
+            date_iso = parsed_date.isoformat()
+            date_compact = parsed_date.strftime("%Y%m%d")
+        else:
+            return None, f"--date must be YYYY-MM-DD or YYYYMMDD (got {raw_date!r})"
+
+    short_description: Optional[str] = None
+    if summary is not None:
+        from agent_workflows import attention_contract as _att
+
+        raw_summary_str = str(summary)
+        summary_err = _att.refuse_unsafe_descriptive(
+            "aw prompts new", "--summary", raw_summary_str, bound_length=True
+        )
+        if summary_err:
+            return None, summary_err
+        if "-->" in raw_summary_str or "|" in raw_summary_str:
+            return None, "aw prompts new: --summary must not contain '-->' or '|'"
+        stripped_summary = raw_summary_str.strip()
+        if stripped_summary:
+            short_description = stripped_summary
+
+    if allocated_id is not None and not core.is_valid_artifact_id(allocated_id):
+        return None, f"invalid artifact id {allocated_id!r}"
+
+    collision_pool: set = _existing_id6s(root) | core.global_artifact_ids(repo_path)
+    if existing_ids is not None:
+        for item in existing_ids:
+            if isinstance(item, str) and item:
+                collision_pool.add(item)
+
+    resolved_set, set_err = _resolve_set_id(
+        repo_path,
+        explicit=set_id,
+        slug=slug_k,
+        id6=allocated_id,
+        forbidden_ids=collision_pool,
+        emit_warn=False,
+    )
+    if set_err or resolved_set is None:
+        return None, set_err or "failed to resolve set id"
+
+    if order is not None:
+        if isinstance(order, bool) or not isinstance(order, int):
+            return None, f"--order must be an integer between 0 and 999 (got {order!r})"
+        if order < 0 or order > 999:
+            return None, f"--order must be between 0 and 999 (got {order})"
+        for name in sorted(_existing_names(root)):
+            m = _naming.parse_clustered(name)
+            if m is None or m.group("set") != resolved_set:
+                continue
+            try:
+                nn = int(m.group("nn"))
+            except ValueError:
+                continue
+            if nn == order:
+                return (
+                    None,
+                    f"order {order:02d} in set '{resolved_set}' is already occupied by {name}",
+                )
+        resolved_order = order
+    else:
+        resolved_order = next_order_for_set(root, resolved_set)
+
+    if allocated_id is not None:
+        id6 = allocated_id
+    else:
+        try:
+            id6 = core.allocate_artifact_id(
+                repo_path,
+                existing=collision_pool | {resolved_set},
+                hold_lock=False,
+            )
+        except core.ArtifactIdAllocationError as exc:
+            return None, str(exc)
+
+    filename = build_prompt_name(
+        date_compact=date_compact,
+        set_id=resolved_set,
+        order=resolved_order,
+        id6=id6,
+        slug=slug_k,
+    )
+    dest_path = root / status_clean / filename
+    fields: Dict[str, Any] = {
+        "prompt_kind": kind_clean,
+        "status": status_clean,
+        "created_day": date_iso,
+        "set": resolved_set,
+        "order": resolved_order,
+    }
+    for key, raw_val in (
+        ("author", author),
+        ("targets", targets),
+        ("concerns", concerns),
+    ):
+        if raw_val is not None:
+            text_val = str(raw_val).strip()
+            if text_val:
+                fields[key] = text_val
+    if short_description:
+        fields["short_description"] = short_description
+
+    content = _meta.render_in_file_mirror(id6, "prompt", status_clean)
+    return (
+        PlannedPrompt(
+            path=dest_path,
+            content=content,
+            id6=id6,
+            set_id=resolved_set,
+            order=resolved_order,
+            status=status_clean,
+            kind=kind_clean,
+            fields=fields,
+        ),
+        None,
+    )
+
+
 def run_new(args) -> int:
     """Mint a conforming staged prompt in `.aw/records/prompts/pending/` (dry-run by default).
 
     Follows the established owner-verb shape (modeled on ``specs.run_new``): resolve the repo root
-    through ``project_context.resolve_verb_repo_root``, derive the slug through ``artifact_core.kebab``
-    with a length bound, render, honor dry-run as the DEFAULT with ``--apply`` to write, write via
-    ``artifact_core.atomic_write``, and emit through the ``CommandResult``/``select_output``/
+    through ``project_context.resolve_verb_repo_root``, delegate filename and field planning to
+    :func:`plan_new`, honor dry-run as the DEFAULT with ``--apply`` to write, write via
+    ``artifact_meta.create``, and emit through the ``CommandResult``/``select_output``/
     ``get_renderer`` pipeline so ``--agent`` and ``--json`` behave like every other verb.
-
-    IPD `76pux-ber13` E-01/E-02: mints an id6 through the ONE mint seam (``artifact_core.mint_id6``),
-    resolves the set id from ``--set`` or the slug, and assembles the clustered name through the ONE
-    naming authority. The minted id6 goes in the filename AND in the single metadata comment.
 
     Writes the metadata comment and nothing else: the AGENT writes the prompt body.
     """
@@ -307,11 +509,21 @@ def run_new(args) -> int:
         )
 
     status = (getattr(args, "status", None) or DEFAULT_STATUS).strip()
+    valid_statuses = _lifecycle_dirs.LIFECYCLE_SUBDIRS["prompts"]
+    if status not in valid_statuses:
+        return _refuse(
+            "aw prompts new: unrecognized --status {!r}; expected one of {}".format(
+                status, ", ".join(valid_statuses)
+            )
+        )
 
     date_iso = (getattr(args, "date", None) or "").strip() or _today_iso()
-    if not re.match(r"\A\d{4}-\d{2}-\d{2}\Z", date_iso):
+    if not re.match(r"\A[0-9]{4}-[0-9]{2}-[0-9]{2}\Z", date_iso):
         return _refuse(f"aw prompts new: --date must be YYYY-MM-DD (got {date_iso!r})")
-    date_compact = date_iso.replace("-", "")
+    try:
+        _dt.date.fromisoformat(date_iso)
+    except ValueError:
+        return _refuse(f"aw prompts new: --date must be YYYY-MM-DD (got {date_iso!r})")
 
     # `--time` is ACCEPTED AND IGNORED FOR THE NAME (IPD 76pux-ber13 OQ-01): the clustered grammar has no
     # HHMM slot, so there is nothing for it to fill. It is still VALIDATED rather than silently
@@ -319,13 +531,12 @@ def run_new(args) -> int:
     # is kept rather than removed because the shipped `research-prompt` workflow and existing agent
     # habits pass it; removing it would make argparse exit 2 on a previously valid invocation.
     hhmm = (getattr(args, "time", None) or "").strip()
-    if hhmm and not re.match(r"\A\d{4}\Z", hhmm):
+    if hhmm and not re.match(r"\A[0-9]{4}\Z", hhmm):
         return _refuse(f"aw prompts new: --time must be HHMM (got {hhmm!r})")
 
-    # Validate raw --summary before stripping and before mint_id6, and block comment-closing
-    # or pipe-delimiter tokens that could break out of <!-- aw-prompt: ... --> (D-2, D-3).
+    # Validate raw --summary before stripping and before ID allocation, and block comment-closing
+    # or pipe-delimiter tokens that could break out of <!-- aw-managed-prompt: ... --> (D-2, D-3).
     raw_summary = getattr(args, "summary", None)
-    short_description: Optional[str] = None
     if raw_summary is not None:
         from agent_workflows import attention_contract as _att
 
@@ -337,9 +548,6 @@ def run_new(args) -> int:
             return _refuse(summary_err)
         if "-->" in raw_summary_str or "|" in raw_summary_str:
             return _refuse("aw prompts new: --summary must not contain '-->' or '|'")
-        stripped_summary = raw_summary_str.strip()
-        if stripped_summary:
-            short_description = stripped_summary
 
     # Validate explicit --set before scanning, locking, or allocating an artifact ID.
     raw_set = getattr(args, "set", None)
@@ -360,23 +568,6 @@ def run_new(args) -> int:
         alloc_existing.add(explicit_set)
 
     apply = bool(getattr(args, "apply", False))
-    base_fields: dict = {
-        "prompt_kind": kind,
-        "status": status,
-        "created_day": date_iso,
-    }
-    for attr, key in (
-        ("author", "author"),
-        ("targets", "targets"),
-        ("concerns", "concerns"),
-    ):
-        raw_val = getattr(args, attr, None)
-        if raw_val is not None:
-            text_val = str(raw_val).strip()
-            if text_val:
-                base_fields[key] = text_val
-    if short_description:
-        base_fields["short_description"] = short_description
 
     base_ctx = _meta.legacy_context(repo_root)
     records_root = root.resolve().parent
@@ -393,42 +584,35 @@ def run_new(args) -> int:
     )()
 
     def _create(allocated_id: str) -> Tuple[Path, str, int, str]:
-        if explicit_set is not None:
-            resolved_set = explicit_set
-        else:
-            resolved_set, err_msg = _resolve_set_id(
-                repo_root,
-                explicit=None,
-                slug=slug,
-                id6=allocated_id,
-                forbidden_ids=existing_ids,
-            )
-            if err_msg or resolved_set is None:
-                raise ValueError(err_msg or "failed to derive mnemonic set id")
-        resolved_order = next_order_for_set(root, resolved_set)
-        filename = build_prompt_name(
-            date_compact=date_compact,
-            set_id=resolved_set,
-            order=resolved_order,
-            id6=allocated_id,
+        planned, plan_err = plan_new(
+            repo_root=repo_root,
+            prompts_dir=root,
             slug=slug,
+            kind=kind,
+            status=status,
+            set_id=explicit_set,
+            author=getattr(args, "author", None),
+            targets=getattr(args, "targets", None),
+            concerns=getattr(args, "concerns", None),
+            summary=raw_summary,
+            date_str=date_iso,
+            existing_ids=existing_ids,
+            allocated_id=allocated_id,
         )
-        dest_path = root / PENDING_BUCKET / filename
-        rel_dest = dest_path.resolve().relative_to(records_root).as_posix()
-        fields = dict(base_fields)
-        fields["set"] = resolved_set
-        fields["order"] = resolved_order
+        if plan_err or planned is None:
+            raise ValueError(plan_err or "failed to plan prompt")
+        rel_dest = planned.path.resolve().relative_to(records_root).as_posix()
         preview = _meta.create(
             allocated_id,
             "prompt",
-            fields,
+            planned.fields,
             "",
             destination=rel_dest,
             dry_run=not apply,
             project_context=create_ctx,
             actor={"tool": "aw prompts new"},
         )
-        return dest_path, resolved_set, resolved_order, str(preview["text"])
+        return planned.path, planned.set_id, planned.order, str(preview["text"])
 
     try:
         id6, created = core.allocate_and_create(
