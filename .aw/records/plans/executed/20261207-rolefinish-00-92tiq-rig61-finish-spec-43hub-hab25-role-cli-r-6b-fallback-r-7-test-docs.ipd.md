@@ -1,6 +1,6 @@
 ---
 id: 92tiq-rig61
-status: auto-approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/92tiq-rig61.jsonl; use `aw show 92tiq-rig61`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Finish spec 43hub-hab25 role CLI, R-6b fallback, R-7 test, docs, and spec amendments
@@ -12,6 +12,9 @@ status: auto-approved
 Orchestrate the three child plans in Set `rolefinish` that close every remaining gap from backlog item `98kes-mej24` and spec `43hub-hab25`: exposing `runner_profiles.set_role` through host-neutral Command-Line Interface (CLI) commands `aw profile set-role` and `aw profile clear-role` with schema version 3 role writes (`77daj-nez85`), implementing OpenCode R-6b model-unavailable-at-launch warning, fallback, and run-state recording (`63jod-top59`), and adding the R-7 coverage-retention test, `docs/runner-profiles.md` roles documentation, and spec `43hub-hab25` amendments (`96yih-ruc33`). This orchestrator holds coordination only and performs no code, test, documentation, or spec edits of its own.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
