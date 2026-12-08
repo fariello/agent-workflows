@@ -1,6 +1,6 @@
 ---
 id: 89juh-bar59
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/89juh-bar59.jsonl; use `aw show 89juh-bar59`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pass record_type through check_engine._identity_declared_values to artifact_meta.read_text

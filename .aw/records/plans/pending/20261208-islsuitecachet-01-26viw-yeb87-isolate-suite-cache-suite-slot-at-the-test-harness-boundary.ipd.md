@@ -1,6 +1,6 @@
 ---
 id: 26viw-yeb87
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/26viw-yeb87.jsonl; use `aw show 26viw-yeb87`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Isolate suite_cache.suite_slot at the test harness boundary

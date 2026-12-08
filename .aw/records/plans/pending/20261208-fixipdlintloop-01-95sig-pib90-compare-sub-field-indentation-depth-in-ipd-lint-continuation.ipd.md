@@ -1,6 +1,6 @@
 ---
 id: 95sig-pib90
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/95sig-pib90.jsonl; use `aw show 95sig-pib90`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Compare sub-field indentation depth in ipd_lint continuation loop
