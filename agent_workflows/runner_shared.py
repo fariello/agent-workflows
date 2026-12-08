@@ -2597,12 +2597,17 @@ def teardown_superseded_sibling_lanes(
         if not sib_lane_id:
             continue
 
+        fallback_wt = (
+            Path(att_wt)
+            if att_wt
+            else (worktree_lease.worktrees_root(repo) / sib_lane_id)
+        )
         try:
             st = worktree_lease.inspect_lane(repo, sib_lane_id)
         except Exception as exc:
             sib_handle = worktree_lease.WorktreeHandle(
                 lane_id=sib_lane_id,
-                path=Path(att_wt) if att_wt else Path(""),
+                path=fallback_wt,
                 branch=branch,
                 base_commit=str(entry["base_commit"]),
                 disposition=str(entry["disposition"]),
@@ -2649,7 +2654,7 @@ def teardown_superseded_sibling_lanes(
         if st.state == worktree_lease.LANE_ABSENT:
             continue
 
-        wt_path = st.worktree_path if st.worktree_path is not None else Path(att_wt)
+        wt_path = st.worktree_path if st.worktree_path is not None else fallback_wt
         if active_wt and _norm_lane_worktree_path(wt_path) == active_wt:
             continue
 

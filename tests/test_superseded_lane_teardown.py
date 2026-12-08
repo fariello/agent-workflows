@@ -1238,3 +1238,55 @@ def test_lanes_prune_apply_refuses_superseded_lane_with_uncollected_submission(
     assert "uncollected-submission" in apply_out
     assert h1.path.exists()
     assert _branch_exists(repo, h1.branch)
+
+
+def test_teardown_superseded_sibling_lanes_missing_worktree_field_does_not_alias_cwd(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo = tmp_path / "repo"
+    _init_repo(repo)
+    _write_plan(repo, "executed", "mw9001", status="executed", commit=True)
+    monkeypatch.chdir(repo)
+
+    # Create a branch-only prior lane (no registered worktree dir) and omit "worktree" on the attempt.
+    _git_ok(repo, "checkout", "-q", "-b", "aw/lane/mw9001")
+    _commit_on_lane(repo, "orphan.txt", "orphan\n", "branch-only commit")
+    _git_ok(repo, "checkout", "-q", "main")
+
+    item: dict[str, Any] = {
+        "id6": "mw9001",
+        "position": 1,
+        "status": "executed",
+        "attempts": [
+            {
+                "number": 1,
+                "worktree_branch": "aw/lane/mw9001",
+                "worktree_lane_id": "mw9001",
+            },
+            {
+                "number": 2,
+                "worktree": str(repo / ".aw" / "worktrees" / "mw9001_attempt2"),
+                "worktree_branch": "aw/lane/mw9001_attempt2",
+                "worktree_lane_id": "mw9001_attempt2",
+            },
+        ],
+    }
+    run_dir = _write_run_state(repo, "run-mw9001", [item])
+    _write_complete_receipt(run_dir, item, 1)
+
+    results = runner_shared.teardown_superseded_sibling_lanes(
+        repo, run_dir, item, active_handle=None
+    )
+
+    # Must fail closed on the missing lane directory rather than inspecting/tearing down CWD (repo).
+    assert len(results) == 1
+    assert results[0]["torn_down"] is False
+    assert results[0]["retention_reasons"] == [
+        lane_containment.RETENTION_INVENTORY_FAILED
+    ]
+    assert (
+        Path(results[0]["worktree"]) == worktree_lease.worktrees_root(repo) / "mw9001"
+    )
+    assert repo.exists() and (repo / "README.md").exists()
+    assert _branch_exists(repo, "aw/lane/mw9001")
