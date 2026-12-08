@@ -1172,5 +1172,1202 @@ class TestReviewSequenceRunner(unittest.TestCase):
             self.assertEqual(len(att.get("review_steps", [])), 5)
 
 
+class TestSection94NoGoClearing(unittest.TestCase):
+    """Scripted-host integration tests for Section 9.4 no-go clearing and targeted re-review (72gor-hay50, AC-10)."""
+
+    def _make_nogo_plan_fixture(
+        self,
+        repo: Path,
+        *,
+        id6: str,
+        setid: str = "revsteps2",
+        kind: str = "child",
+        review_depth: str | None = None,
+        scope_paths: list[str] | str = "agent_workflows/a.py",
+        verdict: str = "REVIEWED - OPEN QUESTIONS",
+        open_questions: str | list[str] | None = None,
+        commit_plan_review: bool = True,
+        review_findings_rows: list[str] | None = None,
+    ) -> Path:
+        order = 0 if kind == "orchestrator" else 1
+        default_oq = (
+            "### OQ-01: Which behavior should apply?\n\n"
+            "- Blocking: yes\n"
+            "- Status: open\n"
+            "- Owner: maintainer\n"
+            "- Resolution or deferral rationale:"
+        )
+        oq_val = default_oq if open_questions is None else open_questions
+        extra: dict[str, object] = {}
+        if review_depth:
+            extra["review_depth"] = review_depth
+        plan_path = Path(
+            RecordBuilder(repo).plan(
+                title=f"No-Go Clearing Plan {id6}",
+                when="2026-10-15",
+                id6=id6,
+                set=setid,
+                order=order,
+                slug="nogo-clear-test",
+                status="reviewed",
+                plan_role=kind,
+                scope_paths=scope_paths,
+                item_dependencies="none",
+                priority="medium",
+                work_kind="feature",
+                author="test",
+                highest_e_allocated="01",
+                readiness="no-go",
+                history=[
+                    f"- 2026-10-25 /plan-review (test): {verdict}",
+                    *_DEFAULT_PLAN_HISTORY,
+                ],
+                open_questions=oq_val,
+                body=_default_plan_body(setid, kind),
+                raw_fields={"Concern": "Test concern.", "Scope": "Test scope."},
+                **extra,
+            )
+        )
+
+        # Write matching review record (with optional findings table)
+        rev_p = _write_review_record(
+            repo,
+            id6,
+            proofreading=True,
+            step_t=True,
+            steps=["R1", "R2", "R3", "R4", "R7"]
+            if kind == "orchestrator"
+            else ["R1", "R2", "R3", "R4"],
+            s5=True,
+            s6=True,
+            s7=True,
+        )
+        if review_findings_rows:
+            rev_txt = rev_p.read_text(encoding="utf-8")
+            table = [
+                "",
+                "### Findings",
+                "",
+                "| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |",
+                "|---|---|---|---|---|---|---|---|---|",
+                *review_findings_rows,
+                "",
+            ]
+            rev_p.write_text(rev_txt + "\n".join(table), encoding="utf-8")
+
+        to_add = [
+            str(plan_path),
+            str(repo / ".aw" / "records" / "meta" / f"{id6}.jsonl"),
+            str(rev_p),
+        ]
+        proj_json = repo / ".aw" / "config" / "project.json"
+        if proj_json.is_file():
+            to_add.append(str(proj_json))
+        subprocess.run(["git", "add", *to_add], cwd=repo, check=True)
+        commit_msg = (
+            f"plan-review: record review of {id6}"
+            if commit_plan_review
+            else f"add plan {id6}"
+        )
+        subprocess.run(["git", "commit", "-qm", commit_msg], cwd=repo, check=True)
+        return plan_path
+
+    def _read_events(self, run_dir: Path) -> list[dict[str, Any]]:
+        import json as _json
+
+        ev_file = run_dir / "events.jsonl"
+        if not ev_file.is_file():
+            return []
+        return [
+            _json.loads(line)
+            for line in ev_file.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+
+    def _resolve_oq01_in_plan(
+        self, plan_path: Path, answer_text: str = "Keep default."
+    ) -> None:
+        txt = plan_path.read_text(encoding="utf-8")
+        txt = txt.replace("- Status: open", "- Status: resolved", 1)
+        txt = txt.replace(
+            "- Resolution or deferral rationale:",
+            f"- Resolution or deferral rationale: RESOLVED 2026-10-26 by human via aw runs answer: {answer_text}",
+            1,
+        )
+        plan_path.write_text(txt, encoding="utf-8")
+
+    def _append_targeted_s7_review_event(
+        self, repo: Path, id6: str, *, readiness: str = "go-pending-approval"
+    ) -> None:
+        ctx = _meta.legacy_context(repo)
+        _meta.append(
+            id6,
+            [
+                {
+                    "op": "review",
+                    "review_kind": "gate",
+                    "round": 2,
+                    "verdict": "APPROVE WITH REVISIONS APPLIED",
+                    "readiness": readiness,
+                    "reviewer": "test",
+                    "message": "/plan-review (test): APPROVE WITH REVISIONS APPLIED",
+                }
+            ],
+            actor={"tool": "aw reviews record"},
+            project_context=ctx,
+        )
+
+    def _make_parked_answered_item(
+        self,
+        repo: Path,
+        run_dir: Path,
+        plan_path: Path,
+        *,
+        id6: str,
+        setid: str = "revsteps2",
+        review_variant: str = "single-12",
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        from agent_workflows import question_inbox
+
+        item: dict[str, Any] = {
+            "position": 1,
+            "id6": id6,
+            "setid": setid,
+            "configured_file": str(plan_path.relative_to(repo)),
+            "artifact_type": "ipd",
+            "action": "review",
+            "status": runner_shared.AWAITING_HUMAN_STATUS,
+            "review_handler": "plan-review",
+            "current_attempt": 1,
+            "attempts": [],
+            "question_ids": [],
+            "questions": [],
+        }
+        state: dict[str, Any] = {
+            "run_id": run_dir.name,
+            "repo": str(repo),
+            "options": {
+                "action": "review",
+                "review_mode": "steps",
+                "review_variant": review_variant,
+                "isolate_worktree": False,
+            },
+            "queue": [item],
+        }
+        q_payload = {
+            "schema": "aw.question/v2",
+            "qid": "OQ-01",
+            "artifact_id": id6,
+            "set_id": setid,
+            "question_kind": "choice",
+            "subject_and_purpose": "Choose default behavior for the reviewed plan.",
+            "evidence": ["Plan OQ-01 is open."],
+            "options": [
+                {"label": "Keep default", "description": "No contract changes."},
+                {"label": "Change mode", "description": "Updates E-01."},
+            ],
+            "recommendation": {
+                "option": 1,
+                "reason": "Smallest change.",
+                "strength": "strong",
+            },
+            "uncertainty": None,
+            "blocking": True,
+            "allow_free_text": True,
+            "artifact_path": str(plan_path.relative_to(repo)),
+            "artifact_hash": runner_shared.sha256_file(plan_path),
+        }
+        q_path = question_inbox.write_question(
+            run_dir, item, q_payload, attempt=1, repo=repo
+        )
+        full_qid = q_path.stem
+        item["question_ids"] = [full_qid]
+        item["questions"] = [
+            {"question_id": full_qid, "qid": "OQ-01", "blocking": True}
+        ]
+        ans_res = question_inbox.write_answer(
+            run_dir,
+            full_qid,
+            answer="Keep default",
+            channel="cli",
+            sender="human",
+            actor="human",
+        )
+        self.assertEqual(ans_res.status, "recorded")
+        requeued = runner_shared.consume_answers(run_dir, state)
+        self.assertEqual(requeued, [id6])
+        self.assertTrue(item.get("nogo_answer_clearing"))
+        return state, item
+
+    def test_ac10_unchanged_contract_clears_zero_review_prompts_both_hosts(
+        self,
+    ) -> None:
+        """AC-10(a): Unchanged contract + AW-MATERIAL: no clears no-go -> go-pending-approval with 0 review prompts on both hosts."""
+        for host_name, host_mod in _HOSTS:
+            with self.subTest(host=host_name):
+                with tempfile.TemporaryDirectory() as td:
+                    repo = _make_test_repo(Path(td))
+                    plan_path = self._make_nogo_plan_fixture(repo, id6="ngc001")
+                    run_dir = repo / ".aw" / "records" / "runs" / f"run-ngc-{host_name}"
+                    run_dir.mkdir(parents=True)
+                    state, item = self._make_parked_answered_item(
+                        repo, run_dir, plan_path, id6="ngc001"
+                    )
+
+                    calls: list[dict[str, Any]] = []
+
+                    def fake_launcher(
+                        *args: Any, **kwargs: Any
+                    ) -> tuple[int, str, str, list[str]]:
+                        prompt_f = args[4] if len(args) > 5 else args[3]
+                        p_text = Path(prompt_f).read_text(encoding="utf-8")
+                        calls.append({"prompt": p_text, "kwargs": kwargs})
+                        self._resolve_oq01_in_plan(plan_path)
+                        step_log = run_dir / f"log-ngc-{len(calls)}.jsonl"
+                        step_log.write_text(
+                            "The answer confirmed the existing plan with no contract edits.\nAW-MATERIAL: no",
+                            encoding="utf-8",
+                        )
+                        return 0, f"ses-ngc-{host_name}", str(step_log), ["cmd"]
+
+                    patch_target = (
+                        "run_opencode" if host_name == "oc" else "run_agy_turn"
+                    )
+                    with mock.patch.object(host_mod, patch_target, fake_launcher):
+                        host_mod.execute_item(run_dir, state, item, recovery=False)
+
+                    # Only the 1 answer-recording turn ran; 0 review prompts sent
+                    self.assertEqual(len(calls), 1)
+                    self.assertIn("AW-MATERIAL: yes", calls[0]["prompt"])
+                    self.assertNotIn("p-proofread.md", calls[0]["prompt"])
+                    if host_name == "agy":
+                        self.assertFalse(calls[0]["kwargs"].get("use_continue", False))
+
+                    att = item["attempts"][-1]
+                    self.assertEqual(att.get("review_prompts_sent"), 0)
+                    self.assertEqual(att.get("nogo_clearing_outcome"), "cleared")
+                    self.assertEqual(att.get("review_readiness"), "go-pending-approval")
+                    self.assertEqual(item["status"], "reviewed")
+                    assert_field(plan_path, "status", "reviewed")
+                    assert_field(plan_path, "readiness", "go-pending-approval")
+
+                    events = self._read_events(run_dir)
+                    cleared_evs = [
+                        e
+                        for e in events
+                        if e.get("event") == "nogo-cleared-without-rereview"
+                    ]
+                    self.assertEqual(len(cleared_evs), 1)
+                    self.assertEqual(cleared_evs[0].get("review_prompts_sent"), 0)
+                    self.assertEqual(
+                        cleared_evs[0].get("readiness"), "go-pending-approval"
+                    )
+
+    def test_ac10_finding_backed_stale_finding_clears_without_rereview(self) -> None:
+        """AC-10(a) + E-03: Resolving a - Finding:-backed blocking OQ closes the stale finding and clears to go-pending-approval."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_test_repo(Path(td))
+            oq_with_finding = (
+                "### OQ-01: Escalated finding F-01 needs human answer\n\n"
+                "- Blocking: yes\n"
+                "- Status: open\n"
+                "- Finding: F-01\n"
+                "- Owner: maintainer\n"
+                "- Resolution or deferral rationale:"
+            )
+            plan_path = self._make_nogo_plan_fixture(
+                repo,
+                id6="ngf001",
+                open_questions=oq_with_finding,
+                review_findings_rows=[
+                    "| F-01 | high | in-scope | spec | Goal | Needs human choice | low | open | Escalated to OQ-01 |"
+                ],
+            )
+            run_dir = repo / ".aw" / "records" / "runs" / "run-ngf"
+            run_dir.mkdir(parents=True)
+            state, item = self._make_parked_answered_item(
+                repo, run_dir, plan_path, id6="ngf001"
+            )
+
+            calls: list[str] = []
+
+            def fake_oc(
+                st: Any, rd: Any, it: Any, pp: Any, pf: Any, att_no: Any, **kw: Any
+            ) -> tuple[int, str, str, list[str]]:
+                calls.append(Path(pf).read_text(encoding="utf-8"))
+                self._resolve_oq01_in_plan(plan_path)
+                log_p = rd / "log-ngf.jsonl"
+                log_p.write_text(
+                    "Resolved OQ-01 without changing the contract.\nAW-MATERIAL: no",
+                    encoding="utf-8",
+                )
+                return 0, "ses-ngf", str(log_p), ["oc"]
+
+            with (
+                mock.patch.object(oc_runipd, "run_opencode", fake_oc),
+                mock.patch.object(
+                    runner_shared,
+                    "ask_orchestrator_probe",
+                    return_value=("covered", "stubbed covered", ()),
+                ),
+            ):
+                oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            self.assertEqual(len(calls), 1)
+            att = item["attempts"][-1]
+            self.assertEqual(att.get("review_prompts_sent"), 0)
+            self.assertEqual(att.get("nogo_clearing_outcome"), "cleared")
+            assert_field(plan_path, "readiness", "go-pending-approval")
+
+            events = self._read_events(run_dir)
+            cleared_evs = [
+                e for e in events if e.get("event") == "nogo-cleared-without-rereview"
+            ]
+            self.assertEqual(len(cleared_evs), 1)
+            self.assertTrue(len(cleared_evs[0].get("amended_reviews", [])) >= 1)
+
+    def test_ac10_e_item_edit_triggers_targeted_rereview_no_spurious_pass2(
+        self,
+    ) -> None:
+        """AC-10(b) + V-02: E-* edit dispatches targeted re-review with diff, no P/T, standard fallback, no spurious pass 2, 1 new gate review event."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_test_repo(Path(td))
+            # No review_depth set -> must fall back to standard (R1+R2, R3+R4, S5+S6, S7)
+            plan_path = self._make_nogo_plan_fixture(
+                repo, id6="nge001", review_depth=None
+            )
+            run_dir = repo / ".aw" / "records" / "runs" / "run-nge"
+            run_dir.mkdir(parents=True)
+            state, item = self._make_parked_answered_item(
+                repo, run_dir, plan_path, id6="nge001"
+            )
+
+            prompts: list[str] = []
+
+            def fake_oc(
+                st: Any, rd: Any, it: Any, pp: Any, pf: Any, att_no: Any, **kw: Any
+            ) -> tuple[int, str, str, list[str]]:
+                p_text = Path(pf).read_text(encoding="utf-8")
+                prompts.append(p_text)
+                log_p = rd / f"log-nge-{len(prompts)}.jsonl"
+                if "AW-MATERIAL: yes" in p_text:
+                    self._resolve_oq01_in_plan(plan_path, "Change E-01 action.")
+                    txt = plan_path.read_text(encoding="utf-8").replace(
+                        "- [ ] E-01 Test action item",
+                        "- [ ] E-01 Updated action item per human answer",
+                    )
+                    plan_path.write_text(txt, encoding="utf-8")
+                    # Even though agent says AW-MATERIAL: no, contract hash changed!
+                    reply = "Minor wording.\nAW-MATERIAL: no"
+                    sid = "ses-ans-1"
+                elif "s6-rereview.md" in p_text:
+                    reply = "AW-REVIEW: DONE"
+                    sid = "ses-targeted-1"
+                elif "s7-finalize.md" in p_text:
+                    self._append_targeted_s7_review_event(
+                        repo, "nge001", readiness="go-pending-approval"
+                    )
+                    reply = "Finalized targeted re-review."
+                    sid = "ses-targeted-1"
+                else:
+                    reply = "Targeted check ok."
+                    sid = "ses-targeted-1"
+                log_p.write_text(reply, encoding="utf-8")
+                return 0, sid, str(log_p), ["oc"]
+
+            with (
+                mock.patch.object(oc_runipd, "run_opencode", fake_oc),
+                mock.patch.object(
+                    runner_shared,
+                    "ask_orchestrator_probe",
+                    return_value=("covered", "stubbed covered", ()),
+                ),
+            ):
+                oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            # 1 answer turn + 4 targeted standard prompts (R1+R2, R3+R4, S5+S6, S7) = 5 total
+            self.assertEqual(len(prompts), 5)
+            targeted_p1 = prompts[1]
+            self.assertIn("_kernel.md", targeted_p1)
+            self.assertIn("_findings.md", targeted_p1)
+            self.assertIn("Targeted re-review (Section 8.3)", targeted_p1)
+            self.assertIn("Updated action item per human answer", targeted_p1)
+            for p in prompts[1:]:
+                self.assertNotIn("p-proofread.md", p)
+                self.assertNotIn("t-tier.md", p)
+                self.assertNotIn("Re-review pass 2", p)
+
+            att = item["attempts"][-1]
+            self.assertEqual(att.get("nogo_clearing_outcome"), "targeted-rereview")
+            self.assertEqual(att.get("review_tier"), "standard")
+            self.assertEqual(att.get("review_prompts_sent"), 4)
+            self.assertEqual(att.get("review_outcome"), "completed-pass")
+            self.assertEqual(
+                {s["session_id"] for s in att.get("review_steps", [])},
+                {"ses-targeted-1"},
+            )
+            self.assertEqual(
+                {s["pass"] for s in att.get("review_steps", [])},
+                {1},
+            )
+            assert_field(plan_path, "readiness", "go-pending-approval")
+            # Exactly 1 new gate review event appended (total 2 gate review events)
+            hist = _meta.history("nge001", project_context=_meta.legacy_context(repo))
+            gate_reviews = [
+                ev
+                for ev in hist
+                if ev.get("op") == "review" and ev.get("review_kind") == "gate"
+            ]
+            self.assertEqual(len(gate_reviews), 2)
+
+    def test_ac10_scope_paths_metadata_v2_edit_triggers_targeted_rereview(self) -> None:
+        """AC-10(b): Metadata-v2 scope_paths edit without Markdown E-* edit dispatches targeted re-review."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_test_repo(Path(td))
+            plan_path = self._make_nogo_plan_fixture(
+                repo, id6="ngs001", review_depth="simple"
+            )
+            run_dir = repo / ".aw" / "records" / "runs" / "run-ngs"
+            run_dir.mkdir(parents=True)
+            state, item = self._make_parked_answered_item(
+                repo, run_dir, plan_path, id6="ngs001"
+            )
+
+            prompts: list[str] = []
+
+            def fake_oc(
+                st: Any, rd: Any, it: Any, pp: Any, pf: Any, att_no: Any, **kw: Any
+            ) -> tuple[int, str, str, list[str]]:
+                p_text = Path(pf).read_text(encoding="utf-8")
+                prompts.append(p_text)
+                log_p = rd / f"log-ngs-{len(prompts)}.jsonl"
+                if "AW-MATERIAL: yes" in p_text:
+                    self._resolve_oq01_in_plan(plan_path)
+                    _meta.append(
+                        "ngs001",
+                        [
+                            {
+                                "op": "set",
+                                "fields": {
+                                    "scope_paths": [
+                                        "agent_workflows/a.py",
+                                        "agent_workflows/extra.py",
+                                    ]
+                                },
+                            }
+                        ],
+                        actor={"tool": "test"},
+                        project_context=_meta.legacy_context(repo),
+                    )
+                    reply = "Added extra.py.\nAW-MATERIAL: no"
+                elif "s6-rereview.md" in p_text:
+                    reply = "AW-REVIEW: DONE"
+                elif "s7-finalize.md" in p_text:
+                    self._append_targeted_s7_review_event(repo, "ngs001")
+                    reply = "Finalized."
+                else:
+                    reply = "Checked Q."
+                _write_review_record(
+                    repo,
+                    "ngs001",
+                    proofreading=True,
+                    step_t=True,
+                    steps=["Q"],
+                    s5=True,
+                    s6=True,
+                    s7=True,
+                )
+                log_p.write_text(reply, encoding="utf-8")
+                return 0, "ses-ngs", str(log_p), ["oc"]
+
+            with (
+                mock.patch.object(oc_runipd, "run_opencode", fake_oc),
+                mock.patch.object(
+                    runner_shared,
+                    "ask_orchestrator_probe",
+                    return_value=("covered", "stubbed covered", ()),
+                ),
+            ):
+                oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            # simple targeted re-review: (Q,), (S5, S6), (S7,) = 3 prompts + 1 answer turn = 4
+            self.assertEqual(len(prompts), 4)
+            self.assertIn("agent_workflows/extra.py", prompts[1])
+            att = item["attempts"][-1]
+            self.assertEqual(att.get("nogo_clearing_outcome"), "targeted-rereview")
+            self.assertTrue(att.get("nogo_contract_changed"))
+            self.assertEqual(att.get("review_tier"), "simple")
+            self.assertEqual(att.get("review_prompts_sent"), 3)
+
+    def test_ac10_prose_only_material_yes_triggers_targeted_rereview(self) -> None:
+        """AC-10(c): Prose-only edit with AW-MATERIAL: yes dispatches targeted re-review."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_test_repo(Path(td))
+            plan_path = self._make_nogo_plan_fixture(
+                repo, id6="ngp001", review_depth="simple"
+            )
+            run_dir = repo / ".aw" / "records" / "runs" / "run-ngp"
+            run_dir.mkdir(parents=True)
+            state, item = self._make_parked_answered_item(
+                repo, run_dir, plan_path, id6="ngp001"
+            )
+
+            prompts: list[str] = []
+
+            def fake_oc(
+                st: Any, rd: Any, it: Any, pp: Any, pf: Any, att_no: Any, **kw: Any
+            ) -> tuple[int, str, str, list[str]]:
+                p_text = Path(pf).read_text(encoding="utf-8")
+                prompts.append(p_text)
+                log_p = rd / f"log-ngp-{len(prompts)}.jsonl"
+                if "AW-MATERIAL: yes" in p_text:
+                    self._resolve_oq01_in_plan(plan_path)
+                    txt = plan_path.read_text(encoding="utf-8").replace(
+                        "A test goal.", "A reversed architectural goal."
+                    )
+                    plan_path.write_text(txt, encoding="utf-8")
+                    reply = "Reversed the goal approach in prose.\nAW-MATERIAL: yes"
+                elif "s6-rereview.md" in p_text:
+                    reply = "AW-REVIEW: DONE"
+                elif "s7-finalize.md" in p_text:
+                    self._append_targeted_s7_review_event(repo, "ngp001")
+                    reply = "Finalized."
+                else:
+                    reply = "Checked Q."
+                _write_review_record(
+                    repo,
+                    "ngp001",
+                    proofreading=True,
+                    step_t=True,
+                    steps=["Q"],
+                    s5=True,
+                    s6=True,
+                    s7=True,
+                )
+                log_p.write_text(reply, encoding="utf-8")
+                return 0, "ses-ngp", str(log_p), ["oc"]
+
+            with (
+                mock.patch.object(oc_runipd, "run_opencode", fake_oc),
+                mock.patch.object(
+                    runner_shared,
+                    "ask_orchestrator_probe",
+                    return_value=("covered", "stubbed covered", ()),
+                ),
+            ):
+                oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            att = item["attempts"][-1]
+            self.assertEqual(att.get("nogo_clearing_outcome"), "targeted-rereview")
+            self.assertFalse(att.get("nogo_contract_changed"))
+            self.assertEqual(att.get("nogo_material_marker"), "yes")
+            self.assertEqual(att.get("review_prompts_sent"), 3)
+
+    def test_ac10_missing_baseline_fails_safe_to_targeted_rereview(self) -> None:
+        """Missing plan-review: commit fails safe to targeted re-review even on AW-MATERIAL: no."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_test_repo(Path(td))
+            plan_path = self._make_nogo_plan_fixture(
+                repo, id6="ngb001", review_depth="simple", commit_plan_review=False
+            )
+            run_dir = repo / ".aw" / "records" / "runs" / "run-ngb"
+            run_dir.mkdir(parents=True)
+            state, item = self._make_parked_answered_item(
+                repo, run_dir, plan_path, id6="ngb001"
+            )
+
+            prompts: list[str] = []
+
+            def fake_oc(
+                st: Any, rd: Any, it: Any, pp: Any, pf: Any, att_no: Any, **kw: Any
+            ) -> tuple[int, str, str, list[str]]:
+                p_text = Path(pf).read_text(encoding="utf-8")
+                prompts.append(p_text)
+                log_p = rd / f"log-ngb-{len(prompts)}.jsonl"
+                if "AW-MATERIAL: yes" in p_text:
+                    self._resolve_oq01_in_plan(plan_path)
+                    reply = "Unchanged.\nAW-MATERIAL: no"
+                elif "s6-rereview.md" in p_text:
+                    reply = "AW-REVIEW: DONE"
+                elif "s7-finalize.md" in p_text:
+                    self._append_targeted_s7_review_event(repo, "ngb001")
+                    reply = "Finalized."
+                else:
+                    reply = "Checked Q."
+                _write_review_record(
+                    repo,
+                    "ngb001",
+                    proofreading=True,
+                    step_t=True,
+                    steps=["Q"],
+                    s5=True,
+                    s6=True,
+                    s7=True,
+                )
+                log_p.write_text(reply, encoding="utf-8")
+                return 0, "ses-ngb", str(log_p), ["oc"]
+
+            with (
+                mock.patch.object(oc_runipd, "run_opencode", fake_oc),
+                mock.patch.object(
+                    runner_shared,
+                    "ask_orchestrator_probe",
+                    return_value=("covered", "stubbed covered", ()),
+                ),
+            ):
+                oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            att = item["attempts"][-1]
+            self.assertEqual(att.get("nogo_clearing_outcome"), "targeted-rereview")
+            self.assertEqual(att.get("review_prompts_sent"), 3)
+            self.assertIn("Targeted re-review (Section 8.3)", prompts[1])
+
+    def test_ac10_malformed_marker_single_reask_and_failsafe_yes_both_hosts(
+        self,
+    ) -> None:
+        """AC-10(d) + MD-13: Malformed marker re-asks once in same session (never --continue) and falls back to targeted re-review on 2nd failure."""
+        for host_name, host_mod in _HOSTS:
+            with self.subTest(host=host_name):
+                with tempfile.TemporaryDirectory() as td:
+                    repo = _make_test_repo(Path(td))
+                    plan_path = self._make_nogo_plan_fixture(
+                        repo, id6="ngm001", review_depth="simple"
+                    )
+                    run_dir = repo / ".aw" / "records" / "runs" / f"run-ngm-{host_name}"
+                    run_dir.mkdir(parents=True)
+                    state, item = self._make_parked_answered_item(
+                        repo, run_dir, plan_path, id6="ngm001"
+                    )
+
+                    calls: list[dict[str, Any]] = []
+
+                    def fake_launcher(
+                        *args: Any, **kwargs: Any
+                    ) -> tuple[int, str, str, list[str]]:
+                        prompt_f = args[4] if len(args) > 5 else args[3]
+                        p_text = Path(prompt_f).read_text(encoding="utf-8")
+                        calls.append({"prompt": p_text, "kwargs": dict(kwargs)})
+                        log_p = run_dir / f"log-ngm-{len(calls)}.jsonl"
+                        if "Record human answer(s)" in p_text:
+                            self._resolve_oq01_in_plan(plan_path)
+                            reply = "Recorded the answer (forgot marker)."
+                            sid = f"ses-ans-{host_name}"
+                        elif "did not complete AW-MATERIAL" in p_text:
+                            # Second failure: still malformed
+                            reply = "Still no valid marker line."
+                            sid = f"ses-ans-{host_name}"
+                        elif "s6-rereview.md" in p_text:
+                            reply = "AW-REVIEW: DONE"
+                            sid = f"ses-rev-{host_name}"
+                        elif "s7-finalize.md" in p_text:
+                            self._append_targeted_s7_review_event(repo, "ngm001")
+                            reply = "Finalized."
+                            sid = f"ses-rev-{host_name}"
+                        else:
+                            reply = "Checked Q."
+                            sid = f"ses-rev-{host_name}"
+                        _write_review_record(
+                            repo,
+                            "ngm001",
+                            proofreading=True,
+                            step_t=True,
+                            steps=["Q"],
+                            s5=True,
+                            s6=True,
+                            s7=True,
+                        )
+                        log_p.write_text(reply, encoding="utf-8")
+                        return 0, sid, str(log_p), ["cmd"]
+
+                    patch_target = (
+                        "run_opencode" if host_name == "oc" else "run_agy_turn"
+                    )
+                    with mock.patch.object(host_mod, patch_target, fake_launcher):
+                        host_mod.execute_item(run_dir, state, item, recovery=False)
+
+                    # 1 answer + 1 reask + 3 targeted simple prompts = 5 calls
+                    self.assertEqual(len(calls), 5)
+                    reask_call = calls[1]
+                    self.assertIn("did not complete AW-MATERIAL", reask_call["prompt"])
+                    if host_name == "oc":
+                        self.assertEqual(
+                            reask_call["kwargs"].get("resume_session"),
+                            f"ses-ans-{host_name}",
+                        )
+                    else:
+                        self.assertEqual(
+                            reask_call["kwargs"].get("session_id"),
+                            f"ses-ans-{host_name}",
+                        )
+                        self.assertFalse(
+                            reask_call["kwargs"].get("use_continue", False)
+                        )
+
+                    att = item["attempts"][-1]
+                    self.assertTrue(att.get("nogo_material_reasked"))
+                    self.assertEqual(att.get("nogo_material_marker"), "yes")
+                    self.assertEqual(
+                        att.get("nogo_clearing_outcome"), "targeted-rereview"
+                    )
+                    self.assertEqual(att.get("review_prompts_sent"), 3)
+
+    def test_ac10_malformed_marker_missing_session_id_never_uses_continue(self) -> None:
+        """MD-13: Missing session_id on malformed AW-MATERIAL skips re-ask and fails safe to AW-MATERIAL: yes."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_test_repo(Path(td))
+            plan_path = self._make_nogo_plan_fixture(
+                repo, id6="ngn001", review_depth="simple"
+            )
+            run_dir = repo / ".aw" / "records" / "runs" / "run-ngn"
+            run_dir.mkdir(parents=True)
+            state, item = self._make_parked_answered_item(
+                repo, run_dir, plan_path, id6="ngn001"
+            )
+
+            calls: list[dict[str, Any]] = []
+
+            def fake_agy(
+                *args: Any, **kwargs: Any
+            ) -> tuple[int, str | None, str, list[str]]:
+                prompt_f = args[3]
+                p_text = Path(prompt_f).read_text(encoding="utf-8")
+                calls.append({"prompt": p_text, "kwargs": dict(kwargs)})
+                log_p = run_dir / f"log-ngn-{len(calls)}.jsonl"
+                if "Record human answer(s)" in p_text:
+                    self._resolve_oq01_in_plan(plan_path)
+                    log_p.write_text(
+                        "Forgot marker and lost session.", encoding="utf-8"
+                    )
+                    # Return None session_id!
+                    return 0, None, str(log_p), ["agy"]
+                elif "s6-rereview.md" in p_text:
+                    reply = "AW-REVIEW: DONE"
+                elif "s7-finalize.md" in p_text:
+                    self._append_targeted_s7_review_event(repo, "ngn001")
+                    reply = "Finalized."
+                else:
+                    reply = "Checked Q."
+                _write_review_record(
+                    repo,
+                    "ngn001",
+                    proofreading=True,
+                    step_t=True,
+                    steps=["Q"],
+                    s5=True,
+                    s6=True,
+                    s7=True,
+                )
+                log_p.write_text(reply, encoding="utf-8")
+                return 0, "ses-rev-agy", str(log_p), ["agy"]
+
+            with mock.patch.object(agy_runipd, "run_agy_turn", fake_agy):
+                agy_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            # No re-ask sent; 1 answer + 3 targeted prompts = 4 calls, never use_continue=True
+            self.assertEqual(len(calls), 4)
+            for c in calls:
+                self.assertNotIn("did not complete AW-MATERIAL", c["prompt"])
+                self.assertFalse(c["kwargs"].get("use_continue", False))
+            att = item["attempts"][-1]
+            self.assertEqual(att.get("nogo_clearing_outcome"), "targeted-rereview")
+            self.assertEqual(att.get("nogo_material_marker"), "yes")
+
+    def test_v02_orchestrator_targeted_rereview_preserves_orchestrator_tier(
+        self,
+    ) -> None:
+        """V-02: Orchestrator targeted re-review preserves tier 'orchestrator' (R1+R2, R7, S5+S6, S7)."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_test_repo(Path(td))
+            # Create the referenced child plan on disk so orchestrator readiness validates cleanly.
+            child_body = (
+                "## Goal\n\nChild task.\n\n"
+                "## Detailed Implementation Checklist (TODO)\n\n"
+                "- [ ] E-01 Implement child task\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: done\n"
+                "  - Execution state: pending\n\n"
+                "## Project conventions discovered (Step 0)\n\n- None.\n\n"
+                "## Findings\n\n- None.\n\n"
+                "## Proposed changes (ordered, validatable)\n\n- Implement E-01.\n\n"
+                "## Deferred / out of scope (with reason)\n\n- None.\n\n"
+                "## Scope check\n\n- None.\n\n"
+                "## Required tests / validation\n\n- Run pytest.\n\n"
+                "## Spec / documentation sync\n\n- None.\n\n"
+                "## Open questions\n\n- None.\n\n"
+                "## Validation and cross-check (verify before reporting done)\n\n"
+                "- [ ] V-01 validates E-01\n"
+                "  - Required evidence: paste pytest output\n"
+                "  - Observed evidence:\n"
+                "  - Result: pending\n\n"
+                "## Approval and execution gate\n\n"
+                "- Size assessment: standard\n"
+                "- Cohesion rationale: not required\n"
+            )
+            child_path = Path(
+                RecordBuilder(repo).plan(
+                    title="Child Plan chld01",
+                    when="2026-10-15",
+                    id6="chld01",
+                    set="revsteps2",
+                    order=1,
+                    slug="child-plan",
+                    status="to-review",
+                    plan_role="child",
+                    scope_paths="agent_workflows/a.py",
+                    item_dependencies="none",
+                    priority="medium",
+                    work_kind="feature",
+                    author="test",
+                    highest_e_allocated="01",
+                    history=list(_DEFAULT_PLAN_HISTORY),
+                    body=child_body,
+                )
+            )
+            subprocess.run(
+                [
+                    "git",
+                    "add",
+                    str(child_path),
+                    str(repo / ".aw" / "records" / "meta" / "chld01.jsonl"),
+                ],
+                cwd=repo,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "commit", "-qm", "add child plan chld01"], cwd=repo, check=True
+            )
+            orch_body = (
+                "## Goal\n\nCoordinate child chld01.\n\n"
+                "## Detailed Implementation Checklist (TODO)\n\n"
+                "- [ ] E-01 CONFIRM chld01 REACHED executed\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: chld01 executed\n"
+                "  - Execution state: pending\n\n"
+                "## Child IPDs, sequence, and dependencies\n\n"
+                "| Order | Id | Status | Plan | Depends on |\n"
+                "|---|---|---|---|---|\n"
+                f"| 01 | chld01 | reviewed | {child_path.relative_to(repo).as_posix()} | none |\n\n"
+                "## Completion criteria (the whole Set is done only when)\n\n"
+                "- Child chld01 is executed.\n\n"
+                "## Cross-IPD validation\n\n"
+                "- None.\n\n"
+                "## Deferred / out of scope (with reason)\n\n"
+                "- None.\n\n"
+                "## Scope check\n\n"
+                "- None.\n\n"
+                "## Required tests / validation\n\n"
+                "- None.\n\n"
+                "## Open questions\n\n"
+                "### OQ-01: Which behavior should apply?\n\n"
+                "- Blocking: yes\n"
+                "- Status: open\n"
+                "- Owner: maintainer\n"
+                "- Resolution or deferral rationale:\n\n"
+                "## Validation and cross-check (verify before reporting the Set complete)\n\n"
+                "- [ ] V-01 validates E-01\n"
+                "  - Required evidence: chld01 in executed/\n"
+                "  - Observed evidence: none\n"
+                "  - Result: pending"
+            )
+            plan_path = Path(
+                RecordBuilder(repo).plan(
+                    title="No-Go Orchestrator ngo001",
+                    when="2026-10-15",
+                    id6="ngo001",
+                    set="revsteps2",
+                    order=0,
+                    slug="nogo-orch-test",
+                    status="reviewed",
+                    plan_role="orchestrator",
+                    scope_paths="none",
+                    item_dependencies="none",
+                    priority="medium",
+                    work_kind="feature",
+                    author="test",
+                    highest_e_allocated="01",
+                    readiness="no-go",
+                    history=[
+                        "- 2026-10-25 /plan-review (test): REVIEWED - OPEN QUESTIONS",
+                        *_DEFAULT_PLAN_HISTORY,
+                    ],
+                    body=orch_body,
+                    raw_fields={"Concern": "Test concern.", "Scope": "Test scope."},
+                )
+            )
+            rev_p = _write_review_record(
+                repo,
+                "ngo001",
+                proofreading=True,
+                step_t=True,
+                steps=["R1", "R2", "R7"],
+                s5=True,
+                s6=True,
+                s7=True,
+            )
+            subprocess.run(
+                [
+                    "git",
+                    "add",
+                    str(plan_path),
+                    str(repo / ".aw" / "records" / "meta" / "ngo001.jsonl"),
+                    str(rev_p),
+                ],
+                cwd=repo,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "commit", "-qm", "plan-review: record review of ngo001"],
+                cwd=repo,
+                check=True,
+            )
+
+            run_dir = repo / ".aw" / "records" / "runs" / "run-ngo"
+            run_dir.mkdir(parents=True)
+            state, item = self._make_parked_answered_item(
+                repo, run_dir, plan_path, id6="ngo001"
+            )
+
+            prompts: list[str] = []
+
+            def fake_oc(
+                st: Any, rd: Any, it: Any, pp: Any, pf: Any, att_no: Any, **kw: Any
+            ) -> tuple[int, str, str, list[str]]:
+                p_text = Path(pf).read_text(encoding="utf-8")
+                prompts.append(p_text)
+                log_p = rd / f"log-ngo-{len(prompts)}.jsonl"
+                if "Record human answer(s)" in p_text:
+                    self._resolve_oq01_in_plan(plan_path)
+                    reply = "Child sequencing changed.\nAW-MATERIAL: yes"
+                elif "s6-rereview.md" in p_text:
+                    reply = "AW-REVIEW: DONE"
+                elif "s7-finalize.md" in p_text:
+                    self._append_targeted_s7_review_event(repo, "ngo001")
+                    reply = "Finalized orchestrator."
+                else:
+                    reply = "Checked orchestrator step."
+                log_p.write_text(reply, encoding="utf-8")
+                return 0, "ses-ngo", str(log_p), ["oc"]
+
+            with (
+                mock.patch.object(oc_runipd, "run_opencode", fake_oc),
+                mock.patch.object(
+                    runner_shared,
+                    "ask_orchestrator_probe",
+                    return_value=(
+                        runner_shared.PROBE_ANSWER_NO_EXECUTIONS,
+                        "all covered",
+                        (),
+                    ),
+                ),
+            ):
+                oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+            # 1 answer + 4 orchestrator targeted prompts: (R1,R2), (R7,), (S5,S6), (S7,)
+            self.assertEqual(len(prompts), 5)
+            att = item["attempts"][-1]
+            self.assertEqual(att.get("review_tier"), "orchestrator")
+            self.assertEqual(att.get("review_prompts_sent"), 4)
+            step_checks = [tuple(s["checks"]) for s in att.get("review_steps", [])]
+            self.assertEqual(
+                step_checks,
+                [("R1", "R2"), ("R7",), ("S5", "S6"), ("S7",)],
+            )
+            hist = _meta.history("ngo001", project_context=_meta.legacy_context(repo))
+            gate_reviews = [
+                ev
+                for ev in hist
+                if ev.get("op") == "review" and ev.get("review_kind") == "gate"
+            ]
+            self.assertEqual(len(gate_reviews), 2)
+
+    def test_ac10_recheck_refused_cases_leave_plan_nogo_with_zero_review_prompts(
+        self,
+    ) -> None:
+        """AC-10(e): Remaining blocking OQ, unrelated gating finding, or REJECT verdict logs nogo-recheck-refused and leaves no-go."""
+        refusal_cases = (
+            (
+                "remaining_blocking_oq",
+                "ngr001",
+                "REVIEWED - OPEN QUESTIONS",
+                (
+                    "### OQ-01: First blocking question\n\n"
+                    "- Blocking: yes\n"
+                    "- Status: open\n"
+                    "- Owner: maintainer\n"
+                    "- Resolution or deferral rationale:\n\n"
+                    "### OQ-02: Second still-open blocking question\n\n"
+                    "- Blocking: yes\n"
+                    "- Status: open\n"
+                    "- Owner: maintainer\n"
+                    "- Resolution or deferral rationale:"
+                ),
+                None,
+                "remaining open blocking question OQ-02 must cause recheck_readiness to refuse",
+            ),
+            (
+                "unrelated_gating_finding",
+                "ngr002",
+                "REVIEWED - OPEN QUESTIONS",
+                None,
+                [
+                    "| F-99 | high | in-scope | security | E-01 | Unrelated open high finding | low | open | Still open |"
+                ],
+                "unrelated open HIGH finding F-99 without a resolved - Finding: OQ must cause recheck_readiness to refuse",
+            ),
+            (
+                "reject_needs_replan_verdict",
+                "ngr003",
+                "REJECT - NEEDS REPLAN",
+                None,
+                None,
+                "REJECT - NEEDS REPLAN verdict must never clear via recheck_readiness",
+            ),
+        )
+
+        for case, id6, verdict, oqs, finding_rows, why in refusal_cases:
+            with self.subTest(case=case):
+                with tempfile.TemporaryDirectory() as td:
+                    repo = _make_test_repo(Path(td))
+                    plan_path = self._make_nogo_plan_fixture(
+                        repo,
+                        id6=id6,
+                        verdict=verdict,
+                        open_questions=oqs,
+                        review_findings_rows=finding_rows,
+                    )
+                    run_dir = repo / ".aw" / "records" / "runs" / f"run-{case}"
+                    run_dir.mkdir(parents=True)
+                    state, item = self._make_parked_answered_item(
+                        repo, run_dir, plan_path, id6=id6
+                    )
+
+                    calls: list[str] = []
+
+                    def fake_oc(
+                        st: Any,
+                        rd: Any,
+                        it: Any,
+                        pp: Any,
+                        pf: Any,
+                        att_no: Any,
+                        **kw: Any,
+                    ) -> tuple[int, str, str, list[str]]:
+                        calls.append(Path(pf).read_text(encoding="utf-8"))
+                        self._resolve_oq01_in_plan(plan_path)
+                        log_p = rd / f"log-{id6}.jsonl"
+                        log_p.write_text(
+                            "Resolved OQ-01 only.\nAW-MATERIAL: no",
+                            encoding="utf-8",
+                        )
+                        return 0, f"ses-{id6}", str(log_p), ["oc"]
+
+                    with mock.patch.object(oc_runipd, "run_opencode", fake_oc):
+                        oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+                    self.assertEqual(len(calls), 1, msg=why)
+                    att = item["attempts"][-1]
+                    self.assertEqual(att.get("review_prompts_sent"), 0, msg=why)
+                    self.assertEqual(
+                        att.get("nogo_clearing_outcome"), "refused", msg=why
+                    )
+                    self.assertTrue(
+                        len(att.get("nogo_recheck_refusals", [])) >= 1, msg=why
+                    )
+                    assert_field(plan_path, "status", "reviewed")
+                    assert_field(plan_path, "readiness", "no-go")
+
+                    events = self._read_events(run_dir)
+                    refused_evs = [
+                        e for e in events if e.get("event") == "nogo-recheck-refused"
+                    ]
+                    self.assertEqual(len(refused_evs), 1, msg=why)
+                    self.assertEqual(refused_evs[0].get("review_prompts_sent"), 0)
+                    self.assertTrue(len(refused_evs[0].get("refusals", [])) >= 1)
+
+    def test_nogo_clearing_eligibility_excludes_non_reviewed_nogo_and_non_ipds(
+        self,
+    ) -> None:
+        """E-03: Section 9.4 clearing applies only to reviewed + no-go IPDs, never to-review/approved plans, specs, or backlog items."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_test_repo(Path(td))
+            to_rev = _write_plan(repo, id6="elg001", status="to-review")
+            approved = _write_plan(
+                repo, id6="elg002", status="approved", readiness="go-pending-approval"
+            )
+            rev_go = _write_plan(
+                repo, id6="elg003", status="reviewed", readiness="go-pending-approval"
+            )
+            rev_nogo = self._make_nogo_plan_fixture(repo, id6="elg004")
+
+            answers = [{"question_id": "q1", "answer": "yes", "blocking": True}]
+            non_blocking_answers = [
+                {"question_id": "q1", "answer": "yes", "blocking": False}
+            ]
+
+            self.assertFalse(
+                runner_shared._is_nogo_answer_clearing_eligible(
+                    repo,
+                    {"id6": "elg001", "artifact_type": "ipd"},
+                    to_rev,
+                    answers,
+                    True,
+                )
+            )
+            self.assertFalse(
+                runner_shared._is_nogo_answer_clearing_eligible(
+                    repo,
+                    {"id6": "elg002", "artifact_type": "ipd"},
+                    approved,
+                    answers,
+                    True,
+                )
+            )
+            self.assertFalse(
+                runner_shared._is_nogo_answer_clearing_eligible(
+                    repo,
+                    {"id6": "elg003", "artifact_type": "ipd"},
+                    rev_go,
+                    answers,
+                    True,
+                )
+            )
+            self.assertFalse(
+                runner_shared._is_nogo_answer_clearing_eligible(
+                    repo,
+                    {"id6": "elg004", "artifact_type": "spec"},
+                    rev_nogo,
+                    answers,
+                    True,
+                )
+            )
+            self.assertFalse(
+                runner_shared._is_nogo_answer_clearing_eligible(
+                    repo,
+                    {"id6": "elg004", "artifact_type": "backlog"},
+                    rev_nogo,
+                    answers,
+                    True,
+                )
+            )
+            self.assertFalse(
+                runner_shared._is_nogo_answer_clearing_eligible(
+                    repo,
+                    {"id6": "elg004", "artifact_type": "ipd"},
+                    rev_nogo,
+                    non_blocking_answers,
+                    True,
+                )
+            )
+            self.assertTrue(
+                runner_shared._is_nogo_answer_clearing_eligible(
+                    repo,
+                    {"id6": "elg004", "artifact_type": "ipd"},
+                    rev_nogo,
+                    answers,
+                    True,
+                )
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

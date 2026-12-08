@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from agent_workflows import artifact_meta, review_sequence, review_tier
+from agent_workflows import artifact_meta, review_rereview, review_sequence, review_tier
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
@@ -503,3 +503,113 @@ def test_structural_diff() -> None:
         SAMPLE_PLAN, oq_plan, state_before=SAMPLE_STATE, state_after=SAMPLE_STATE
     )
     assert any("Blocking" in r for r in refused)
+
+
+def test_targeted_rereview_groups_strips_p_and_t() -> None:
+    """72gor-hay50 V-02: targeted_rereview_groups strips P and T while preserving review checks, S5, S6, S7."""
+    cases = (
+        (
+            "simple",
+            "simple",
+            "single-12",
+            True,
+            [("Q",), ("S5", "S6"), ("S7",)],
+            "simple targeted re-review must keep Q, S5+S6, S7 without P or T",
+        ),
+        (
+            "standard",
+            "standard",
+            "single-12",
+            True,
+            [("R1", "R2"), ("R3", "R4"), ("S5", "S6"), ("S7",)],
+            "standard targeted re-review must keep R1..R4, S5+S6, S7 without P or T",
+        ),
+        (
+            "complex_grouped6_in_set",
+            "complex",
+            "grouped-6",
+            True,
+            [("R1", "R2"), ("R3",), ("R4", "R5"), ("R6", "R7"), ("S5", "S6"), ("S7",)],
+            "complex grouped-6 in Set must keep R1..R7, S5+S6, S7 without P or T",
+        ),
+        (
+            "complex_grouped6_outside_set",
+            "complex",
+            "grouped-6",
+            False,
+            [("R1", "R2"), ("R3",), ("R4", "R5"), ("R6",), ("S5", "S6"), ("S7",)],
+            "complex grouped-6 outside Set must drop R7 as well as P and T",
+        ),
+        (
+            "complex_single12_in_set",
+            "complex",
+            "single-12",
+            True,
+            [
+                ("Q",),
+                ("R1",),
+                ("R2",),
+                ("R3",),
+                ("R4",),
+                ("R5",),
+                ("R6",),
+                ("R7",),
+                ("S5",),
+                ("S6",),
+                ("S7",),
+            ],
+            "complex single-12 must strip P and T while preserving all single-step checks through S7",
+        ),
+        (
+            "orchestrator",
+            "orchestrator",
+            "single-12",
+            True,
+            [("R1", "R2"), ("R7",), ("S5", "S6"), ("S7",)],
+            "orchestrator targeted re-review must keep R1, R2, R7, S5+S6, S7 without P",
+        ),
+    )
+    failures: list[str] = []
+    for case, tier, variant, in_set, expected, why in cases:
+        got = review_rereview.targeted_rereview_groups(tier, variant, in_set=in_set)
+        if got != expected:
+            failures.append(
+                f"{case}: got {got!r}, expected {expected!r} "
+                f"(this row exists because: {why})"
+            )
+    assert not failures, (
+        f"{len(failures)}/{len(cases)} targeted_rereview_groups case(s) failed:\n"
+        + "\n".join(failures)
+    )
+
+
+def test_render_prompt_targeted_diff() -> None:
+    """72gor-hay50 V-02: render_prompt embeds Section 8.3 scoping instruction and diff on targeted first prompt."""
+    diff_snippet = "--- a/plan.ipd.md\n+++ b/plan.ipd.md\n@@ -1 +1 @@\n-old\n+new"
+    first_prompt = review_sequence.render_prompt(
+        ("R1", "R2"),
+        first=True,
+        plan_rel=".aw/records/plans/pending/test.ipd.md",
+        targeted_diff=diff_snippet,
+    )
+    assert ".aw/system/workflows/plan-review/steps/_kernel.md" in first_prompt
+    assert ".aw/system/workflows/plan-review/steps/_findings.md" in first_prompt
+    assert ".aw/system/workflows/plan-review/steps/r1-references.md" in first_prompt
+    assert ".aw/system/workflows/plan-review/steps/r2-executability.md" in first_prompt
+    assert "p-proofread.md" not in first_prompt
+    assert "t-tier.md" not in first_prompt
+    assert "Targeted re-review (Section 8.3)" in first_prompt
+    assert "Limit your check to the changed sections" in first_prompt
+    assert "```diff" in first_prompt
+    assert "+new" in first_prompt
+
+    followup_prompt = review_sequence.render_prompt(
+        ("R3", "R4"),
+        first=False,
+        plan_rel=".aw/records/plans/pending/test.ipd.md",
+        targeted_diff="",
+    )
+    assert ".aw/system/workflows/plan-review/steps/_kernel.md" not in followup_prompt
+    assert ".aw/system/workflows/plan-review/steps/_findings.md" in followup_prompt
+    assert "Limit your check to the changed sections" in followup_prompt
+    assert "```diff" not in followup_prompt

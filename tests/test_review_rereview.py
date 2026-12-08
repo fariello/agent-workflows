@@ -980,3 +980,440 @@ class TestReviewRereviewRunner(unittest.TestCase):
                 for p in prompts_executed
             )
             self.assertTrue(r3_r4_executed)
+
+
+# ==============================================================================
+# Section 9.4 (72gor-hay50): AW-MATERIAL marker, baseline lookup, and clearing
+# ==============================================================================
+
+MATERIAL_MARKER_CASES: tuple[tuple[str, str, str | None, str], ...] = (
+    (
+        "exact_yes",
+        "Answer changes E-01 implementation.\nAW-MATERIAL: yes",
+        "yes",
+        "last non-empty line with exact 'AW-MATERIAL: yes' must parse as 'yes'",
+    ),
+    (
+        "exact_no",
+        "Answer confirms existing scope without changing the plan.\nAW-MATERIAL: no",
+        "no",
+        "last non-empty line with exact 'AW-MATERIAL: no' must parse as 'no'",
+    ),
+    (
+        "whitespace_trimmed",
+        "\n  Rationale sentence.  \n   AW-MATERIAL: no   \n\n",
+        "no",
+        "leading and trailing whitespace and blank lines must be ignored",
+    ),
+    (
+        "trailing_backtick_fence",
+        "Rationale.\n```text\nAW-MATERIAL: yes\n```\n",
+        "yes",
+        "one trailing backtick code fence line must be ignored",
+    ),
+    (
+        "trailing_tilde_fence",
+        "Rationale.\n~~~\nAW-MATERIAL: no\n~~~\n",
+        "no",
+        "one trailing tilde code fence line must be ignored",
+    ),
+    (
+        "lowercase_rejected",
+        "Rationale.\naw-material: no",
+        None,
+        "marker comparison must be case-sensitive and reject lowercase prefix",
+    ),
+    (
+        "uppercase_value_rejected",
+        "Rationale.\nAW-MATERIAL: YES",
+        None,
+        "marker comparison must be case-sensitive and reject uppercase value",
+    ),
+    (
+        "non_last_line_ignored",
+        "AW-MATERIAL: no\nExtra trailing explanation after marker.",
+        None,
+        "marker not on the last non-empty line must return None",
+    ),
+    (
+        "both_sentinels_last_wins",
+        "Not AW-MATERIAL: yes because no contract changed.\nAW-MATERIAL: no",
+        "no",
+        "only the last non-empty line decides the marker",
+    ),
+    (
+        "missing_space_rejected",
+        "AW-MATERIAL:no",
+        None,
+        "exact literal formatting requires the space after colon",
+    ),
+    (
+        "invalid_value_rejected",
+        "AW-MATERIAL: maybe",
+        None,
+        "unknown values must be treated as malformed (None)",
+    ),
+    (
+        "empty_reply",
+        "   \n\t\n",
+        None,
+        "blank reply has no marker and must return None",
+    ),
+)
+
+
+@pytest.mark.core
+def test_parse_material_marker_matrix() -> None:
+    """72gor-hay50 V-01: table-driven matrix for parse_material_marker."""
+    failures: list[str] = []
+    for case, reply_text, expected, why in MATERIAL_MARKER_CASES:
+        got = review_rereview.parse_material_marker(reply_text)
+        if got != expected:
+            failures.append(
+                f"{case}: got {got!r}, expected {expected!r} "
+                f"(this row exists because: {why})"
+            )
+    assert not failures, (
+        f"{len(failures)}/{len(MATERIAL_MARKER_CASES)} parse_material_marker "
+        f"case(s) failed:\n" + "\n".join(failures)
+    )
+
+
+def _nogo_plan_text(
+    *,
+    oq_status: str = "open",
+    e01_text: str = "Implement the feature",
+    goal_text: str = "Test goal.",
+) -> str:
+    oq_block = (
+        "### OQ-01: Which mode should be default?\n\n"
+        "- Blocking: yes\n"
+        f"- Status: {oq_status}\n"
+        "- Resolution or deferral rationale: "
+        + (
+            "RESOLVED 2026-10-26 by human via aw runs answer: keep default."
+            if oq_status == "resolved"
+            else ""
+        )
+    )
+    body = (
+        f"## Goal\n\n{goal_text}\n\n"
+        "## Detailed Implementation Checklist (TODO)\n\n"
+        f"- [ ] E-01 {e01_text}\n"
+        "  - Depends on: none\n"
+        "  - Expected outcome: feature is working\n"
+        "  - Execution state: pending\n\n"
+        "## Validation and cross-check (verify before reporting done)\n\n"
+        "- [ ] V-01 validates E-01\n"
+        "  - Required evidence: tests pass\n"
+        "  - Result: pending"
+    )
+    return _sample_plan(
+        status="reviewed",
+        readiness="no-go",
+        open_questions=oq_block,
+        body=body,
+    )
+
+
+_NOGO_BASE = _nogo_plan_text(oq_status="open")
+_NOGO_RESOLVED_OQ_ONLY = _nogo_plan_text(oq_status="resolved")
+_NOGO_E01_EDITED = _nogo_plan_text(
+    oq_status="resolved", e01_text="Implement the feature with strict retry mode"
+)
+_NOGO_PROSE_ONLY = _nogo_plan_text(
+    oq_status="resolved", goal_text="Revised goal describing a different design."
+)
+
+EVALUATE_NOGO_CLEARING_CASES: tuple[
+    tuple[
+        str,
+        str | None,
+        str,
+        str,
+        list[str] | None,
+        list[str] | None,
+        bool,
+        str,
+        str | None,
+        bool,
+        str,
+    ],
+    ...,
+] = (
+    (
+        "unchanged_and_marker_no",
+        _NOGO_BASE,
+        _NOGO_BASE,
+        "No contract changes needed.\nAW-MATERIAL: no",
+        ["agent_workflows/a.py"],
+        ["agent_workflows/a.py"],
+        False,
+        "clear",
+        "no",
+        False,
+        "unchanged contract and AW-MATERIAL: no must clear without re-review",
+    ),
+    (
+        "legacy_oq_resolved_only_still_clears",
+        _NOGO_BASE,
+        _NOGO_RESOLVED_OQ_ONLY,
+        "Resolved OQ-01 only; plan contract unchanged.\nAW-MATERIAL: no",
+        ["agent_workflows/a.py"],
+        ["agent_workflows/a.py"],
+        False,
+        "clear",
+        "no",
+        False,
+        "resolving a legacy Markdown OQ produces answered-blocking-question only and must not count as substantive-edit",
+    ),
+    (
+        "e_item_edit_overrides_marker_no",
+        _NOGO_BASE,
+        _NOGO_E01_EDITED,
+        "Claimed immaterial.\nAW-MATERIAL: no",
+        ["agent_workflows/a.py"],
+        ["agent_workflows/a.py"],
+        False,
+        "targeted-rereview",
+        "no",
+        True,
+        "editing an E-* action block changes frozen_region_digest and must force targeted-rereview",
+    ),
+    (
+        "metadata_v2_scope_paths_edit_overrides_marker_no",
+        _NOGO_BASE,
+        _NOGO_RESOLVED_OQ_ONLY,
+        "Claimed immaterial.\nAW-MATERIAL: no",
+        ["agent_workflows/a.py"],
+        ["agent_workflows/a.py", "agent_workflows/b.py"],
+        False,
+        "targeted-rereview",
+        "no",
+        True,
+        "metadata-v2 scope_paths change with unchanged Markdown must trigger targeted-rereview",
+    ),
+    (
+        "prose_only_with_marker_yes",
+        _NOGO_BASE,
+        _NOGO_PROSE_ONLY,
+        "Goal prose reversed the approach.\nAW-MATERIAL: yes",
+        ["agent_workflows/a.py"],
+        ["agent_workflows/a.py"],
+        False,
+        "targeted-rereview",
+        "yes",
+        False,
+        "prose-only change marked AW-MATERIAL: yes must trigger targeted-rereview even when hash is unchanged",
+    ),
+    (
+        "missing_baseline_fails_safe",
+        None,
+        _NOGO_RESOLVED_OQ_ONLY,
+        "No edits needed.\nAW-MATERIAL: no",
+        None,
+        ["agent_workflows/a.py"],
+        False,
+        "targeted-rereview",
+        "no",
+        False,
+        "missing plan-review: baseline must fail safe to targeted-rereview",
+    ),
+    (
+        "first_malformed_marker_reasks",
+        _NOGO_BASE,
+        _NOGO_RESOLVED_OQ_ONLY,
+        "Done resolving the question.",
+        ["agent_workflows/a.py"],
+        ["agent_workflows/a.py"],
+        False,
+        "reask",
+        None,
+        False,
+        "first missing or malformed AW-MATERIAL marker must request one re-ask",
+    ),
+    (
+        "second_malformed_marker_fails_safe_yes",
+        _NOGO_BASE,
+        _NOGO_RESOLVED_OQ_ONLY,
+        "Still forgot the marker.",
+        ["agent_workflows/a.py"],
+        ["agent_workflows/a.py"],
+        True,
+        "targeted-rereview",
+        "yes",
+        False,
+        "second malformed marker must be treated as AW-MATERIAL: yes and trigger targeted-rereview",
+    ),
+)
+
+
+@pytest.mark.core
+def test_evaluate_nogo_clearing_matrix() -> None:
+    """72gor-hay50 V-01: table-driven matrix for evaluate_nogo_clearing."""
+    failures: list[str] = []
+    for (
+        case,
+        rev_text,
+        cur_text,
+        reply_text,
+        rev_sp,
+        cur_sp,
+        already_reasked,
+        exp_action,
+        exp_marker,
+        exp_changed,
+        why,
+    ) in EVALUATE_NOGO_CLEARING_CASES:
+        got = review_rereview.evaluate_nogo_clearing(
+            rev_text,
+            cur_text,
+            reply_text,
+            reviewed_commit="abc1234",
+            reviewed_scope_paths=rev_sp,
+            current_scope_paths=cur_sp,
+            already_reasked=already_reasked,
+        )
+        if (
+            got.action != exp_action
+            or got.marker != exp_marker
+            or got.contract_changed != exp_changed
+        ):
+            failures.append(
+                f"{case}: got (action={got.action!r}, marker={got.marker!r}, "
+                f"contract_changed={got.contract_changed!r}), expected "
+                f"(action={exp_action!r}, marker={exp_marker!r}, "
+                f"contract_changed={exp_changed!r}) "
+                f"(this row exists because: {why})"
+            )
+    assert not failures, (
+        f"{len(failures)}/{len(EVALUATE_NOGO_CLEARING_CASES)} evaluate_nogo_clearing "
+        f"case(s) failed:\n" + "\n".join(failures)
+    )
+
+
+@pytest.mark.core
+def test_last_plan_review_baseline_resolves_text_and_metadata_v2_scope_paths() -> None:
+    """72gor-hay50 V-01: last_plan_review_baseline finds newest plan-review: commit and replays scope_paths."""
+    with tempfile.TemporaryDirectory() as td:
+        repo = _make_test_repo(Path(td))
+        plan_path = Path(
+            RecordBuilder(repo).plan(
+                title="Baseline Test Plan",
+                when="2026-10-15",
+                id6="bsl001",
+                set="revsteps2",
+                order=1,
+                slug="baseline-test",
+                status="to-review",
+                plan_role="child",
+                scope_paths=["agent_workflows/a.py"],
+                item_dependencies="none",
+                priority="medium",
+                work_kind="feature",
+                author="test",
+                highest_e_allocated="01",
+                history=list(_DEFAULT_PLAN_HISTORY),
+                body=_DEFAULT_BODY,
+            )
+        )
+        meta_log = repo / ".aw" / "records" / "meta" / "bsl001.jsonl"
+        subprocess.run(
+            ["git", "add", str(plan_path), str(meta_log)], cwd=repo, check=True
+        )
+        subprocess.run(
+            ["git", "commit", "-qm", "add plan bsl001"], cwd=repo, check=True
+        )
+
+        # Before any plan-review: commit -> returns (None, None, None)
+        assert plan_readiness.last_plan_review_baseline(repo, plan_path) == (
+            None,
+            None,
+            None,
+        )
+
+        # Commit a plan-review: snapshot with scope_paths=["agent_workflows/a.py"]
+        reviewed_text = plan_path.read_text(encoding="utf-8") + "\n<!-- reviewed -->\n"
+        plan_path.write_text(reviewed_text, encoding="utf-8")
+        subprocess.run(
+            ["git", "add", str(plan_path), str(meta_log)], cwd=repo, check=True
+        )
+        subprocess.run(
+            ["git", "commit", "-qm", "plan-review: harden bsl001"],
+            cwd=repo,
+            check=True,
+        )
+        pr_sha = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+        # Make a later non-plan-review commit updating scope_paths in companion log and plan body
+        ctx = artifact_meta.legacy_context(repo)
+        artifact_meta.append(
+            "bsl001",
+            [
+                {
+                    "op": "set",
+                    "fields": {
+                        "scope_paths": ["agent_workflows/a.py", "agent_workflows/b.py"]
+                    },
+                }
+            ],
+            actor={"tool": "test"},
+            project_context=ctx,
+        )
+        plan_path.write_text(
+            reviewed_text + "\n<!-- post-answer -->\n", encoding="utf-8"
+        )
+        subprocess.run(
+            ["git", "add", str(plan_path), str(meta_log)], cwd=repo, check=True
+        )
+        subprocess.run(
+            ["git", "commit", "-qm", "answer OQ-01 on bsl001"],
+            cwd=repo,
+            check=True,
+        )
+
+        got_sha, got_text, got_sp = plan_readiness.last_plan_review_baseline(
+            repo, plan_path
+        )
+        assert got_sha == pr_sha
+        assert got_text == reviewed_text
+        assert got_sp == ["agent_workflows/a.py"]
+
+        # A newer plan-review: commit touching ONLY the companion log still updates the baseline
+        artifact_meta.append(
+            "bsl001",
+            [
+                {
+                    "op": "set",
+                    "fields": {"scope_paths": ["agent_workflows/c.py"]},
+                }
+            ],
+            actor={"tool": "test"},
+            project_context=ctx,
+        )
+        subprocess.run(["git", "add", str(meta_log)], cwd=repo, check=True)
+        subprocess.run(
+            ["git", "commit", "-qm", "plan-review: round 2 bsl001"],
+            cwd=repo,
+            check=True,
+        )
+        pr_sha2 = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+        got_sha2, got_text2, got_sp2 = plan_readiness.last_plan_review_baseline(
+            repo, plan_path
+        )
+        assert got_sha2 == pr_sha2
+        assert got_text2 == reviewed_text + "\n<!-- post-answer -->\n"
+        assert got_sp2 == ["agent_workflows/c.py"]

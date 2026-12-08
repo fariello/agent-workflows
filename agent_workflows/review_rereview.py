@@ -8,14 +8,24 @@ from __future__ import annotations
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any, Callable, NamedTuple, Sequence
+from typing import Any, Callable, Literal, NamedTuple, Sequence
 
 from agent_workflows import (
     artifact_meta,
     ipd_lint,
     ipd_schema,
+    plan_readiness,
     review_sequence,
 )
+
+
+class ClearingDecision(NamedTuple):
+    """Decision for clearing a reviewed + no-go plan after a blocking question is answered."""
+
+    action: Literal["clear", "reask", "targeted-rereview"]
+    marker: Literal["yes", "no"] | None
+    contract_changed: bool
+    reason: str
 
 
 class RereviewResult(NamedTuple):
@@ -52,6 +62,119 @@ def parse_rereview_marker(reply_text: str) -> str | None:
     if last == "AW-REVIEW: DONE":
         return "DONE"
     return None
+
+
+def parse_material_marker(reply_text: str) -> Literal["yes", "no"] | None:
+    """Parse the AW-MATERIAL reply marker per spec 34var-nim29 Section 9.4.
+
+    Rules mirror ``parse_rereview_marker``:
+    1. Only the last non-empty line counts; marker text elsewhere has no effect.
+    2. Leading and trailing whitespace is ignored; one trailing code fence line
+       (````` or ``~~~``) is ignored.
+    3. Exact case-sensitive match against ``AW-MATERIAL: yes`` and ``AW-MATERIAL: no``.
+    4. Returns ``"yes"``, ``"no"``, or ``None``.
+    """
+    if not reply_text:
+        return None
+    lines = [line.strip() for line in reply_text.splitlines() if line.strip()]
+    if not lines:
+        return None
+    if lines[-1].startswith("```") or lines[-1].startswith("~~~"):
+        lines.pop()
+    if not lines:
+        return None
+    last = lines[-1]
+    if last == "AW-MATERIAL: yes":
+        return "yes"
+    if last == "AW-MATERIAL: no":
+        return "no"
+    return None
+
+
+def evaluate_nogo_clearing(
+    reviewed_text: str | None,
+    current_text: str,
+    reply_text: str,
+    *,
+    reviewed_commit: str = "baseline",
+    reviewed_scope_paths: Any = None,
+    current_scope_paths: Any = None,
+    already_reasked: bool = False,
+) -> ClearingDecision:
+    """Evaluate Section 9.4 no-go clearing vs targeted re-review.
+
+    Combines the agent's ``AW-MATERIAL: yes|no`` marker with the deterministic
+    reviewed-contract hash and ``scope_paths`` comparison against the last
+    ``plan-review:`` commit (checking strictly ``"substantive-edit"`` in
+    ``plan_readiness.review_staleness_from_texts`` so resolving a legacy Markdown
+    open question alone does not count as a contract edit).
+
+    Fails safe to ``"targeted-rereview"`` when ``reviewed_text is None`` (no verifiable
+    ``plan-review:`` baseline). Returns ``"clear"`` only when the baseline is verified,
+    the contract is unchanged, and the marker is ``"no"``.
+    """
+    marker = parse_material_marker(reply_text)
+    if reviewed_text is None:
+        return ClearingDecision(
+            action="targeted-rereview",
+            marker=marker,
+            contract_changed=False,
+            reason="no verifiable plan-review: baseline exists",
+        )
+
+    staleness = plan_readiness.review_staleness_from_texts(
+        reviewed_text,
+        current_text,
+        reviewed_commit,
+        reviewed_scope_paths=reviewed_scope_paths,
+        current_scope_paths=current_scope_paths,
+    )
+    contract_changed = bool(
+        staleness is not None and "substantive-edit" in staleness.reasons
+    )
+
+    if marker is None:
+        if not already_reasked:
+            return ClearingDecision(
+                action="reask",
+                marker=None,
+                contract_changed=contract_changed,
+                reason="missing or malformed AW-MATERIAL marker",
+            )
+        return ClearingDecision(
+            action="targeted-rereview",
+            marker="yes",
+            contract_changed=contract_changed,
+            reason="missing or malformed AW-MATERIAL marker after re-ask; treated as AW-MATERIAL: yes",
+        )
+
+    if contract_changed and marker == "yes":
+        return ClearingDecision(
+            action="targeted-rereview",
+            marker="yes",
+            contract_changed=True,
+            reason="reviewed contract changed and AW-MATERIAL: yes",
+        )
+    if contract_changed:
+        return ClearingDecision(
+            action="targeted-rereview",
+            marker=marker,
+            contract_changed=True,
+            reason="reviewed contract hash or scope_paths changed since last plan-review: commit",
+        )
+    if marker == "yes":
+        return ClearingDecision(
+            action="targeted-rereview",
+            marker="yes",
+            contract_changed=False,
+            reason="agent reported AW-MATERIAL: yes",
+        )
+    return ClearingDecision(
+        action="clear",
+        marker="no",
+        contract_changed=False,
+        reason="reviewed contract unchanged and AW-MATERIAL: no",
+    )
 
 
 def rereview_triggers(
@@ -256,6 +379,30 @@ def rereview_prompt_groups(
         filtered.append(("S5", "S6"))
 
     return filtered
+
+
+def targeted_rereview_groups(
+    tier: str,
+    variant: str = "single-12",
+    *,
+    in_set: bool = True,
+) -> list[tuple[str, ...]]:
+    """Return prompt groups for a Section 9.4 targeted re-review invocation.
+
+    Strips ``P`` and ``T`` from ``review_sequence.prompt_plan`` while preserving the
+    tier's review checks (``Q`` for ``simple``, ``R1..R4`` for ``standard``, ``R1..R7``
+    for ``complex``, ``R1, R2, R7`` for ``orchestrator``), followed by ``S5``, ``S6``,
+    and ``S7``.
+    """
+    raw_groups = list(
+        review_sequence.prompt_plan(tier, variant, in_set=in_set, quick_ok=False)
+    )
+    out: list[tuple[str, ...]] = []
+    for grp in raw_groups:
+        kept = tuple(c for c in grp if c not in {"P", "T"})
+        if kept:
+            out.append(kept)
+    return out
 
 
 def render_rereview_prompt(

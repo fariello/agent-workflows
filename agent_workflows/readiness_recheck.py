@@ -188,6 +188,42 @@ def _run_stale_findings(
     return stale, applied, "; ".join(details), amended
 
 
+def apply_recheck_with_stale_findings(
+    repo_root: Path | str,
+    plan_path: Path | str,
+    *,
+    actor: str = "agent (aw ipd recheck-readiness)",
+    date: str | None = None,
+    head: str | None = None,
+    clear_stale_findings: bool = True,
+) -> Tuple["PR.RecheckResult", List[Tuple[str, str]]]:
+    """Programmatically close stale escalated findings and apply ``recheck_readiness``.
+
+    Runs :func:`_run_stale_findings` first when ``clear_stale_findings`` is True so that
+    any ``- Finding:``-backed blocking question already resolved closes its escalated
+    finding before :func:`plan_readiness.recheck_readiness` checks the three clearing
+    conditions. Always enforces ``recheck_readiness``'s ``no-go`` -> ``go-pending-approval``
+    invariant (never ``go``).
+
+    Returns ``(recheck_result, amended_reviews)`` so programmatic callers can inspect
+    ``recheck_result.may_write`` and ``recheck_result.refusals`` directly rather than
+    relying on the CLI exit code (which is 0 even on refusal).
+    """
+    repo_p = Path(repo_root)
+    plan_p = Path(plan_path)
+    today = (date or "").strip() or _core.utc_history_date()
+    eff_head = _head(repo_p) if head is None else head
+    amended_reviews: List[Tuple[str, str]] = []
+    if clear_stale_findings:
+        _stale, _stale_applied, _stale_detail, amended_reviews = _run_stale_findings(
+            repo_p, plan_p, True, actor, today
+        )
+    result, _new_text = PR.recheck_readiness(
+        repo_p, plan_p, apply=True, date=today, actor=actor, head=eff_head
+    )
+    return result, amended_reviews
+
+
 def run_recheck_readiness(args: argparse.Namespace) -> int:
     """Recompute, report per condition, and write only when every condition is clear.
 

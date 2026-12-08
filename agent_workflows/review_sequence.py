@@ -230,11 +230,13 @@ def render_prompt(
     lane_notice: str | None = None,
     reask: str | None = None,
     confirm_changes: Sequence[str] | None = None,
+    targeted_diff: str | None = None,
 ) -> str:
     """Render a review step prompt.
 
     No slash commands. Instructs to read and apply named step files in order.
-    Prompt 1 includes _kernel.md and pre-pass facts/diagnostics.
+    Prompt 1 includes _kernel.md and pre-pass facts/diagnostics (or Section 8.3
+    diff-scoping instructions and unified diff when ``targeted_diff`` is provided).
     Prompts containing Q or any R* include _findings.md.
     Appends lane notice and required JSON outcome when present.
     """
@@ -261,6 +263,27 @@ def render_prompt(
         lines.append("## Structural changes from proofreading to confirm:")
         for chg in confirm_changes:
             lines.append(f"- {chg}")
+
+    if targeted_diff is not None:
+        lines.append("")
+        lines.append("## Targeted re-review (Section 8.3)")
+        lines.append("")
+        lines.append(
+            "Instruction: Limit your check to the changed sections and the sections that depend on them."
+        )
+        if first:
+            if targeted_diff.strip():
+                lines.append("")
+                lines.append("### Plan changes since the last `plan-review:` commit:")
+                lines.append("```diff")
+                lines.append(targeted_diff.rstrip())
+                lines.append("```")
+            else:
+                lines.append("")
+                lines.append(
+                    "No unified diff against a prior `plan-review:` commit was available; "
+                    "check the sections affected by the answered open question and their dependents."
+                )
 
     if first and facts_md:
         lines.append("")

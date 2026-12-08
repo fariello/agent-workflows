@@ -103,6 +103,7 @@ __all__ = [
     "has_unresolved_blocking_question",
     "is_plan_review_approved",
     "is_review_history_entry",
+    "last_plan_review_baseline",
     "newest_verdict",
     "recheck_conditions",
     "recheck_readiness",
@@ -3164,3 +3165,171 @@ def review_staleness_index(
         return results
     except Exception:
         return {}
+
+
+def _coerce_scope_paths_list(raw: Any) -> Optional[List[str]]:
+    """Normalize a metadata `scope_paths` field into `list[str] | None`."""
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        stripped = raw.strip()
+        if not stripped:
+            return []
+        return [tok.strip() for tok in stripped.split(",") if tok.strip()]
+    if isinstance(raw, Sequence):
+        return [str(x).strip() for x in raw if str(x).strip()]
+    val = str(raw).strip()
+    return [val] if val else []
+
+
+def last_plan_review_baseline(
+    repo_root: Path | str,
+    plan_path: Path | str,
+) -> Tuple[Optional[str], Optional[str], Optional[List[str]]]:
+    """Return ``(commit_sha, reviewed_text, reviewed_scope_paths)`` from the newest ``plan-review:`` commit.
+
+    Locates the newest commit touching ``plan_path`` or its companion metadata log
+    (``.aw/records/meta/<id6>.jsonl``) whose subject starts with ``plan-review:``, using
+    argv-only ``git`` subprocess calls with ``--``. Replays the companion log blob at that
+    commit to recover metadata-v2 ``scope_paths`` when present.
+
+    Returns ``(None, None, None)`` when no verifiable ``plan-review:`` baseline exists, the
+    path is outside git, or git cannot read the baseline blob. Never raises.
+    """
+    try:
+        from agent_workflows import artifact_meta as _meta
+        from agent_workflows import artifact_naming as _naming
+        from agent_workflows import attention as _att
+        from agent_workflows import project_context as _proj_ctx
+
+        repo_root_path = Path(repo_root).resolve()
+        ctx = _meta.legacy_context(repo_root_path)
+        records_root = Path(ctx.logical_roots["records"]).resolve()
+
+        raw_p = Path(plan_path)
+        try:
+            abs_plan = _att.resolve_logical_record_path(
+                repo_root_path, raw_p, records_root=records_root
+            )
+        except (OSError, ValueError):
+            abs_plan = (
+                raw_p.resolve()
+                if raw_p.is_absolute()
+                else (repo_root_path / raw_p).resolve()
+            )
+
+        git_root = _proj_ctx.record_git_root(abs_plan)
+        if git_root is None:
+            return None, None, None
+        git_root_res = git_root.resolve()
+        try:
+            plan_rel = abs_plan.relative_to(git_root_res).as_posix()
+        except ValueError:
+            return None, None, None
+
+        plan_records_root = records_root
+        for anc in abs_plan.parents:
+            if anc.name == "plans" and (anc.parent / "meta").is_dir():
+                plan_records_root = anc.parent.resolve()
+                break
+
+        cand_id6: Optional[str] = None
+        parts = _naming.identity_parts(abs_plan.name)
+        if parts and parts[3]:
+            cand_id6 = parts[3]
+        if not cand_id6 and abs_plan.is_file():
+            try:
+                cur_text = abs_plan.read_text(encoding="utf-8")
+                cand_id6 = _meta.read_mirror_id6(cur_text) or _meta.read_loose_id(
+                    cur_text
+                )
+            except OSError:
+                cand_id6 = None
+
+        log_rel: Optional[str] = None
+        if cand_id6:
+            log_path = (plan_records_root / "meta" / f"{cand_id6}.jsonl").resolve()
+            try:
+                log_rel = log_path.relative_to(git_root_res).as_posix()
+            except ValueError:
+                log_rel = None
+
+        query_paths: List[str] = [plan_rel]
+        if log_rel and log_rel != plan_rel:
+            query_paths.append(log_rel)
+
+        proc = subprocess.run(
+            [
+                "git",
+                "log",
+                "--format=%x01%H%x00%s",
+                "--name-only",
+                "--",
+                *query_paths,
+            ],
+            cwd=git_root_res,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            return None, None, None
+
+        baseline_sha: Optional[str] = None
+        valid_paths = set(query_paths)
+        for section in proc.stdout.split("\x01")[1:]:
+            lines = section.splitlines()
+            if not lines or "\x00" not in lines[0]:
+                continue
+            sha, subject = lines[0].split("\x00", 1)
+            if not subject.startswith("plan-review:"):
+                continue
+            touched = {ln.strip() for ln in lines[1:] if ln.strip()}
+            if touched & valid_paths:
+                baseline_sha = sha.strip()
+                break
+
+        if not baseline_sha:
+            return None, None, None
+
+        blob_specs: List[Tuple[str, str]] = [(baseline_sha, plan_rel)]
+        if log_rel is not None:
+            blob_specs.append((baseline_sha, log_rel))
+
+        blobs = _batch_read_git_blobs(git_root_res, blob_specs)
+        if blobs is None:
+            return None, None, None
+
+        reviewed_text = blobs.get((baseline_sha, plan_rel))
+        if reviewed_text is None:
+            return None, None, None
+
+        reviewed_scope_paths: Optional[List[str]] = None
+        if log_rel is not None and cand_id6 is not None:
+            raw_log = blobs.get((baseline_sha, log_rel))
+            if raw_log is not None:
+                try:
+                    pr_lines = [
+                        ln
+                        for ln in raw_log.replace("\r\n", "\n").splitlines(
+                            keepends=True
+                        )
+                        if ln.strip()
+                    ]
+                    pr_events = [_meta.decode_line(ln) for ln in pr_lines]
+                    pr_state, _, _, _ = _meta.replay(
+                        cand_id6,
+                        "ipd",
+                        pr_events,
+                        records_root=plan_records_root,
+                    )
+                    reviewed_scope_paths = _coerce_scope_paths_list(
+                        (pr_state.fields or {}).get("scope_paths")
+                    )
+                except Exception:
+                    reviewed_scope_paths = None
+
+        return baseline_sha, reviewed_text, reviewed_scope_paths
+    except Exception:
+        return None, None, None

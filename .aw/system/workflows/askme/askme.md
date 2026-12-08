@@ -281,6 +281,27 @@ events):
 - Preserve the original `- Blocking:` value.
 - Record the answer before asking the next question.
 
+### Clearing a `reviewed` plan with `Readiness: no-go`
+
+When you record an answer to a `Blocking: yes` question on a plan whose status
+is `reviewed` and whose readiness is `no-go`:
+
+1. Record the answer (`aw oq resolve` for structured questions, or
+   `- Status: resolved` with the resolution rationale for legacy Markdown
+   questions) and apply any plan edits the answer requires.
+2. End your reply with a one-sentence rationale stating whether the answer
+   changes what the plan does or how it works beyond the question's own text,
+   followed on the last non-empty line by exactly `AW-MATERIAL: yes` or
+   `AW-MATERIAL: no`.
+3. Do not edit `- Readiness:` or `- Status:` directly. When the
+   reviewed-contract hash and declared `scope_paths` are unchanged and the
+   closing line is `AW-MATERIAL: no`, the runner clears `no-go` to
+   `go-pending-approval` through `aw ipd recheck-readiness <id6> --apply` with
+   zero review prompts; otherwise, the runner runs a targeted re-review.
+4. A human may force either path directly: run
+   `aw ipd recheck-readiness <id6> --apply` to re-evaluate readiness without a
+   re-review, or run `aw <host> review <id6> --yes` to force a review.
+
 For a repository-wide decision, also update `DECISIONS.md` when appropriate.
 For a project decision without an existing record, use the repository's
 record conventions. Do not create a backlog task merely to store a casual

@@ -31506,14 +31506,40 @@ def consume_answers(
             if item_commit_failed:
                 continue
 
+            preflight_applied_answers: list[dict[str, Any]] = []
+            for qid in qids:
+                ans = answers_by_qid.get(qid)
+                if ans is None:
+                    continue
+                q_data = item_questions.get(qid) or {}
+                q_text = q_data.get("subject_and_purpose") or q_data.get("text", "")
+                ans_rec = dict(ans)
+                ans_rec["text"] = q_text
+                ans_rec["question_text"] = q_text
+                ans_rec.setdefault(
+                    "blocking",
+                    bool(q_data.get("blocking", q_data.get("gates_verdict", True))),
+                )
+                if q_data.get("oq_id"):
+                    ans_rec.setdefault("oq_id", q_data["oq_id"])
+                preflight_applied_answers.append(ans_rec)
+
             item["status"] = "queued"
             item["preflight_parked"] = False
             item[NEEDS_INPUT_KEY] = False
             for q_obj in item.get("questions") or []:
                 if isinstance(q_obj, dict):
                     q_obj["answered"] = True
-            item.pop("resume_with_answers", None)
-            item.pop("answers_pending", None)
+            if _plan_is_reviewed_nogo(repo, item) and _has_answered_blocking_question(
+                preflight_applied_answers
+            ):
+                item["resume_with_answers"] = True
+                item["answers_pending"] = preflight_applied_answers
+                item["nogo_answer_clearing"] = True
+            else:
+                item.pop("resume_with_answers", None)
+                item.pop("answers_pending", None)
+                item.pop("nogo_answer_clearing", None)
             requeued_id6s.append(item["id6"])
             continue
 
@@ -31522,10 +31548,16 @@ def consume_answers(
             ans = answers_by_qid.get(qid)
             q_data = item_questions.get(qid) or {}
             q_text = q_data.get("subject_and_purpose") or q_data.get("text", "")
+            is_blocking = bool(
+                q_data.get("blocking", q_data.get("gates_verdict", True))
+            )
             if ans is not None:
                 ans_record = dict(ans)
                 ans_record["text"] = q_text
                 ans_record["question_text"] = q_text
+                ans_record.setdefault("blocking", is_blocking)
+                if q_data.get("oq_id"):
+                    ans_record.setdefault("oq_id", q_data["oq_id"])
                 applied_answers.append(ans_record)
                 append_jsonl(
                     run_dir / "events.jsonl",
@@ -31546,6 +31578,7 @@ def consume_answers(
                         "question_text": q_text,
                         "answer": None,
                         "unanswered": True,
+                        "blocking": is_blocking,
                         "channel": None,
                     }
                 )
@@ -31553,6 +31586,12 @@ def consume_answers(
         item["status"] = "queued"
         item["resume_with_answers"] = True
         item["answers_pending"] = applied_answers
+        if _plan_is_reviewed_nogo(repo, item) and _has_answered_blocking_question(
+            applied_answers
+        ):
+            item["nogo_answer_clearing"] = True
+        else:
+            item.pop("nogo_answer_clearing", None)
         item[NEEDS_INPUT_KEY] = False
         for q_obj in item.get("questions") or []:
             if isinstance(q_obj, dict):
@@ -36428,6 +36467,7 @@ def run_review_sequence(
     total: int = 1,
     _allow_resume: bool = True,
     spawn_followup: Callable[[FollowupTurnRequest], Any] | None = None,
+    targeted_diff: str | None = None,
 ) -> tuple[int, str | None, Path, list[str]]:
     """Execute a plan review as a tiered sequence of prompts (spec 34var-nim29, Set revsteps, IPD 87poz-yew40)."""
     import hashlib
@@ -36802,27 +36842,63 @@ def run_review_sequence(
             checks_run.update(s.get("checks", []))
 
     # Determine prompt 1 checks and tier
-    cur_depth = (doc.meta_fields.get(ipd_schema.META_REVIEW_DEPTH) or "").strip()
-    if kind == "orchestrator":
-        tier = "orchestrator"
-        p1_checks = ("P", "R1", "R2")
-    elif cur_depth == "complex" and review_variant == "single-12":
-        tier = "complex"
-        p1_checks = ("P",)
-    elif cur_depth == "simple" and quick_ok:
-        p1_checks = ("P", "T", "Q")
-        tier = "simple"
-    else:
-        p1_checks = ("P", "T")
-        tier = "standard"
+    is_targeted = targeted_diff is not None
+    raw_depth = ""
+    if state_initial is not None and getattr(state_initial, "fields", None):
+        raw_depth = str(state_initial.fields.get("review_depth") or "").strip().lower()
+    if not raw_depth:
+        raw_depth = (
+            str(doc.meta_fields.get(ipd_schema.META_REVIEW_DEPTH) or "").strip().lower()
+        )
+    if is_targeted:
+        from agent_workflows import review_rereview
 
-    if attempt.get("review_tier"):
-        tier = str(attempt["review_tier"])
+        if kind == "orchestrator":
+            tier = "orchestrator"
+        elif raw_depth in ("simple", "standard", "complex"):
+            tier = raw_depth
+        else:
+            tier = "standard"
+        if attempt.get("review_tier"):
+            tier = str(attempt["review_tier"])
+        attempt["review_tier"] = tier
+        attempt["targeted_rereview"] = True
+        targeted_groups_init = list(
+            review_rereview.targeted_rereview_groups(
+                tier, review_variant, in_set=in_set
+            )
+        )
+        p1_checks = targeted_groups_init[0]
+    else:
+        cur_depth = raw_depth
+        if kind == "orchestrator":
+            tier = "orchestrator"
+            p1_checks = ("P", "R1", "R2")
+        elif cur_depth == "complex" and review_variant == "single-12":
+            tier = "complex"
+            p1_checks = ("P",)
+        elif cur_depth == "simple" and quick_ok:
+            p1_checks = ("P", "T", "Q")
+            tier = "simple"
+        else:
+            p1_checks = ("P", "T")
+            tier = "standard"
+
+        if attempt.get("review_tier"):
+            tier = str(attempt["review_tier"])
 
     if resumed_rereview:
-        for grp in review_sequence.prompt_plan(
-            tier, review_variant, in_set=in_set, quick_ok=quick_ok
-        ):
+        if is_targeted:
+            from agent_workflows import review_rereview
+
+            _res_groups = review_rereview.targeted_rereview_groups(
+                tier, review_variant, in_set=in_set
+            )
+        else:
+            _res_groups = review_sequence.prompt_plan(
+                tier, review_variant, in_set=in_set, quick_ok=quick_ok
+            )
+        for grp in _res_groups:
             checks_run.update(grp)
 
     if resumed_from_step == 0 and not resumed_rereview:
@@ -36830,8 +36906,9 @@ def run_review_sequence(
             p1_checks,
             first=True,
             plan_rel=plan_rel,
-            facts_md=facts_md,
+            facts_md=None if is_targeted else facts_md,
             lane_notice=lane_notice,
+            targeted_diff=targeted_diff,
         )
         p1_text = apply_operator_prompt_wrappers(p1_text, state)
         p1_prompt_path = write_prompt(run_dir, item, p1_text, attempt_no)
@@ -36973,14 +37050,57 @@ def run_review_sequence(
                 attempt, tier=tier, source="agent", answers=tier_answers, facts=tf
             )
 
+        if is_targeted and any(c == "Q" or c.startswith("R") for c in p1_checks):
+            err_steps = review_sequence.check_steps(
+                plan_text_initial, plan_text_after, review_text, reply_text, p1_checks
+            )
+            if err_steps:
+                p1_was_reasked = True
+                reask_prompt = review_sequence.render_reask(p1_checks[0], err_steps)
+                p_text = review_sequence.render_prompt(
+                    p1_checks,
+                    first=False,
+                    plan_rel=plan_rel,
+                    reask=reask_prompt,
+                    targeted_diff="",
+                )
+                p_path = write_prompt(
+                    run_dir, item, p_text, attempt_no, suffix=f"step-01-{p1_lbl}-reask"
+                )
+                _code, session_id, log_path, _ = _dispatch_resumed_step(
+                    p_path, 1, f"{p1_lbl}-reask", session_id
+                )
+                plan_text_after = plan_file.read_text(encoding="utf-8")
+                reply_text = _get_reply_text(log_path)
+                review_text = _get_review_text()
+                err_steps2 = review_sequence.check_steps(
+                    plan_text_initial,
+                    plan_text_after,
+                    review_text,
+                    reply_text,
+                    p1_checks,
+                )
+                if err_steps2:
+                    return _fail_incomplete(
+                        f"check {p1_checks[0]} failed after re-ask: {err_steps2}",
+                        log_path,
+                        argv,
+                        session_id,
+                    )
+
         if _check_verdict_guard(plan_text_after):
             _revert_verdict_guard(plan_text_initial, plan_text_after)
             p1_was_reasked = True
             reask_prompt = review_sequence.render_reask(
-                "P", "plan Status, Readiness, or review history was modified before S7"
+                p1_checks[0],
+                "plan Status, Readiness, or review history was modified before S7",
             )
             p_text = review_sequence.render_prompt(
-                p1_checks, first=False, plan_rel=plan_rel, reask=reask_prompt
+                p1_checks,
+                first=False,
+                plan_rel=plan_rel,
+                reask=reask_prompt,
+                targeted_diff=("" if is_targeted else None),
             )
             p_path = write_prompt(
                 run_dir, item, p_text, attempt_no, suffix=f"step-01-{p1_lbl}-reask"
@@ -37019,11 +37139,20 @@ def run_review_sequence(
         resumed_from_step = 1
 
     # Build prompt groups for the sequence
-    groups = list(
-        review_sequence.prompt_plan(
-            tier, review_variant, in_set=in_set, quick_ok=quick_ok
+    if is_targeted:
+        from agent_workflows import review_rereview
+
+        groups = list(
+            review_rereview.targeted_rereview_groups(
+                tier, review_variant, in_set=in_set
+            )
         )
-    )
+    else:
+        groups = list(
+            review_sequence.prompt_plan(
+                tier, review_variant, in_set=in_set, quick_ok=quick_ok
+            )
+        )
 
     s6_idx = next((i for i, g in enumerate(groups, 1) if "S6" in g), len(groups))
     if resumed_rereview:
@@ -37044,11 +37173,19 @@ def run_review_sequence(
         conf_to_pass = (
             confirm_changes if any(c in ("R2", "R4") for c in group_checks) else None
         )
+        step_targeted_diff = (
+            ""
+            if (
+                is_targeted and any(c == "Q" or c.startswith("R") for c in group_checks)
+            )
+            else None
+        )
         p_text = review_sequence.render_prompt(
             group_checks,
             first=False,
             plan_rel=plan_rel,
             confirm_changes=conf_to_pass,
+            targeted_diff=step_targeted_diff,
         )
         if "S7" in group_checks and limit_instruction:
             p_text = p_text + "\n\n" + limit_instruction
@@ -37110,6 +37247,7 @@ def run_review_sequence(
                         total=total,
                         _allow_resume=False,
                         spawn_followup=spawn_followup,
+                        targeted_diff=targeted_diff,
                     )
                 return _fail_incomplete(
                     f"step {k} dispatch failed: {disp_err}",
@@ -37310,7 +37448,9 @@ def run_review_sequence(
                 tier_ranks = {"simple": 1, "standard": 2, "complex": 3}
                 if tier_ranks.get(marker, 0) > tier_ranks.get(tier, 0):
                     extra_groups = review_sequence.raise_tier_plan(
-                        checks_run | set(group_checks),
+                        checks_run
+                        | set(group_checks)
+                        | ({"P", "T"} if is_targeted else set()),
                         marker,
                         review_variant,
                         in_set=in_set,
@@ -37733,6 +37873,451 @@ def run_review_sequence(
 
     save_state(run_dir, state)
     return exit_code, session_id, log_path, argv
+
+
+def _plan_is_reviewed_nogo(
+    repo: Path,
+    item: Mapping[str, Any],
+    plan_path: Path | None = None,
+) -> bool:
+    """Return True iff ``item`` is an IPD whose current state is ``reviewed`` + ``no-go``."""
+    if queue_entry_type(item) != "ipd":
+        return False
+    p = plan_path
+    if p is None:
+        try:
+            p = queue_artifact_path(repo, item)
+        except Exception:
+            cfg = str(item.get("configured_file") or "").strip()
+            p = (repo / cfg) if cfg else None
+    if p is None or not p.is_file():
+        return False
+    id6 = str(item.get("id6") or "").strip() or None
+    st, _raw = _read_state_for_path(repo, p, record_type="ipd", id6=id6)
+    if st is None:
+        return False
+    status_val = str(getattr(st, "status", None) or "").strip().lower()
+    if status_val != "reviewed":
+        return False
+    readiness = _read_plan_readiness(repo, p, id6=id6)
+    return readiness == "no-go"
+
+
+def _has_answered_blocking_question(
+    answers: Sequence[Mapping[str, Any]] | None,
+) -> bool:
+    """Return True if ``answers`` contains at least one answered blocking question."""
+    if not answers:
+        return False
+    for ans in answers:
+        if not isinstance(ans, Mapping):
+            continue
+        if ans.get("unanswered") or ans.get("answer") is None:
+            continue
+        if bool(ans.get("blocking", ans.get("gates_verdict", True))):
+            return True
+    return False
+
+
+def _is_nogo_answer_clearing_eligible(
+    repo: Path,
+    item: Mapping[str, Any],
+    plan_path: Path | None,
+    consumed_answers: Sequence[Mapping[str, Any]] | None,
+    is_answer_resume: bool,
+) -> bool:
+    """Whether an item resuming with answers enters the Section 9.4 no-go clearing path."""
+    if not (is_answer_resume or item.get("nogo_answer_clearing")):
+        return False
+    if not _has_answered_blocking_question(consumed_answers):
+        return False
+    return _plan_is_reviewed_nogo(repo, item, plan_path)
+
+
+def render_nogo_answer_prompt(
+    plan_rel: str,
+    answers: Sequence[Mapping[str, Any]],
+    *,
+    lane_notice: str | None = None,
+) -> str:
+    """Render the Section 9.4 answer-recording prompt for a reviewed + no-go IPD."""
+    lines = [
+        f"Record human answer(s) for reviewed + no-go plan: {plan_rel}",
+        "",
+        "A human answered one or more `Blocking: yes` open questions on this plan.",
+        "Complete these steps in order:",
+        "",
+        "1. Record each answer on the open question: for structured `aw.question/v2` "
+        "questions run `aw oq resolve <id6> <qid> --answer <text> --by user --source runner --yes`; "
+        "for legacy Markdown `## Open questions` blocks set `- Status: resolved` and append the "
+        "resolution rationale with the human's answer. If the question is already resolved with "
+        "this answer, verify it matches.",
+        "2. Apply any plan edits the human's answer requires.",
+        "3. Do NOT change `- Readiness:`, `- Status:`, or run `/plan-review` yourself. "
+        "The runner will either clear `no-go` via `aw ipd recheck-readiness` or dispatch a "
+        "targeted re-review after your reply.",
+        "4. End your reply with a one-sentence rationale explaining whether the answer changed "
+        "what the plan does or how it works beyond the question's own text, followed on the "
+        "last non-empty line by EXACTLY one of:",
+        "",
+        "AW-MATERIAL: yes",
+        "AW-MATERIAL: no",
+    ]
+    notice = build_answer_notice(answers)
+    if notice:
+        lines.append(notice)
+    content = "\n".join(lines)
+    if lane_notice:
+        content = content + "\n\n" + lane_notice.strip()
+    return content
+
+
+def run_nogo_answer_clearing(
+    prompt_path: Path,
+    work_dir: str | None,
+    tracker: Any,
+    plan_path: Path,
+    attempt_no: int,
+    session_id: str | None,
+    use_continue: bool,
+    *,
+    answers: Sequence[Mapping[str, Any]],
+    state: MutableMapping[str, Any],
+    item: dict[str, Any],
+    run_dir: Path,
+    repo: Path,
+    host_labels: HostLabels,
+    spawn_executor: Callable[..., tuple[int, str | None, Path, list[str]]],
+    raw_launcher: Callable[..., Any] | None = None,
+    save_state: Callable[[Path, Any], Any],
+    append_jsonl: Callable[..., Any],
+    pal: Palette,
+    attempt: MutableMapping[str, Any],
+    seq: int = 1,
+    total: int = 1,
+    spawn_followup: Callable[[FollowupTurnRequest], Any] | None = None,
+) -> tuple[int, str | None, Path, list[str]]:
+    """Execute the Section 9.4 no-go clearing path after a blocking question is answered.
+
+    Implements spec 34var-nim29 Section 9.4 items 1 to 5 (Set revsteps2, IPD 72gor-hay50):
+    1. Locate ``(baseline_sha, reviewed_text, reviewed_scope_paths)`` from the newest
+       ``plan-review:`` commit via ``plan_readiness.last_plan_review_baseline``.
+    2. Prompt the answer-recording agent to resolve the open question, apply any required
+       plan edits, and end with a one-sentence reason plus ``AW-MATERIAL: yes|no``.
+    3. Evaluate with ``review_rereview.evaluate_nogo_clearing``; on ``reask``, re-ask once
+       in the same session via captured ``session_id`` (never ``--continue``, per MD-13),
+       treating a missing ``session_id`` or second malformed marker as ``AW-MATERIAL: yes``.
+    4. On ``clear``, invoke ``readiness_recheck.apply_recheck_with_stale_findings``:
+       record ``nogo-cleared-without-rereview`` (``review_prompts_sent: 0``) when
+       ``result.may_write`` is True, or ``nogo-recheck-refused`` with refusal reasons
+       (``review_prompts_sent: 0``) when False.
+    5. On ``targeted-rereview``, compute the unified diff from the last ``plan-review:``
+       commit to the current plan and dispatch ``run_review_sequence(..., targeted_diff=...)``.
+    """
+    from agent_workflows import (
+        artifact_meta as _am,
+        artifact_naming as _an,
+        plan_readiness,
+        readiness_recheck,
+        review_rereview,
+        review_sequence,
+    )
+
+    target_root = Path(work_dir) if work_dir else repo
+    plan_file: Path | None = None
+    if item.get("configured_file"):
+        candidate = target_root / item["configured_file"]
+        if candidate.is_file():
+            plan_file = candidate
+    if plan_file is None:
+        plan_file = (
+            plan_path
+            if plan_path.is_file()
+            else (target_root / item.get("configured_file", ""))
+        )
+
+    plan_rel = (
+        str(plan_file.relative_to(target_root)).replace("\\", "/")
+        if plan_file.is_relative_to(target_root)
+        else str(item.get("configured_file", plan_path.name)).replace("\\", "/")
+    )
+
+    lane_notice = None
+    if work_dir:
+        from agent_workflows import lane_containment
+
+        with contextlib.suppress(Exception):
+            lane_notice = lane_containment.isolation_notice(Path(work_dir))
+
+    def _get_reply_text(lp: Path | str | None) -> str:
+        if not lp:
+            return ""
+        p = Path(lp)
+        if not p.is_file():
+            return ""
+        try:
+            content = p.read_text(encoding="utf-8", errors="replace")
+            host_id = _host_key_for_labels(host_labels)
+            return probe_reply_text(content, host=host_id)
+        except Exception:
+            return ""
+
+    def _read_current_scope_paths() -> Any:
+        try:
+            cand_id6: str | None = None
+            raw_item_id = str(item.get("id6") or "").strip()
+            if raw_item_id and ID6_RE.fullmatch(raw_item_id):
+                cand_id6 = raw_item_id
+            if not cand_id6 and plan_file.is_file():
+                cand_id6 = _am.read_mirror_id6(plan_file.read_text(encoding="utf-8"))
+            if not cand_id6:
+                parts = _an.identity_parts(plan_file.name)
+                if parts and parts[3] and ID6_RE.fullmatch(parts[3]):
+                    cand_id6 = parts[3]
+            if not cand_id6:
+                return None
+            meta_ctx = _am.legacy_context(target_root)
+            log_p = (
+                Path(meta_ctx.logical_roots["records"]) / "meta" / f"{cand_id6}.jsonl"
+            )
+            if not log_p.is_file():
+                return None
+            with _am.ephemeral_if_uninitialized():
+                st_val = _am.read(cand_id6, project_context=meta_ctx)
+            return (getattr(st_val, "fields", None) or {}).get("scope_paths")
+        except Exception:
+            return None
+
+    baseline_sha, reviewed_text, reviewed_scope_paths = (
+        plan_readiness.last_plan_review_baseline(target_root, plan_file)
+    )
+
+    answer_prompt_text = render_nogo_answer_prompt(
+        plan_rel, answers, lane_notice=lane_notice
+    )
+    answer_prompt_text = apply_operator_prompt_wrappers(answer_prompt_text, state)
+    answer_prompt_path = write_prompt(
+        run_dir, item, answer_prompt_text, attempt_no, suffix="nogo-answer"
+    )
+
+    # Never pass use_continue=True (spec 34var-nim29 MD-13).
+    exit_code, captured_sid, log_path, argv = spawn_executor(
+        answer_prompt_path,
+        work_dir,
+        tracker,
+        plan_path,
+        attempt_no,
+        session_id,
+        False,
+    )
+    if exit_code != 0:
+        return exit_code, captured_sid, log_path, argv
+
+    reply_text = _get_reply_text(log_path)
+    current_text = plan_file.read_text(encoding="utf-8") if plan_file.is_file() else ""
+    current_scope_paths = _read_current_scope_paths()
+
+    decision = review_rereview.evaluate_nogo_clearing(
+        reviewed_text,
+        current_text,
+        reply_text,
+        reviewed_commit=baseline_sha or "baseline",
+        reviewed_scope_paths=reviewed_scope_paths,
+        current_scope_paths=current_scope_paths,
+        already_reasked=False,
+    )
+
+    if decision.action == "reask":
+        if not captured_sid:
+            # MD-13: never fall back to Antigravity --continue; treat missing session_id as AW-MATERIAL: yes.
+            decision = review_rereview.evaluate_nogo_clearing(
+                reviewed_text,
+                current_text,
+                reply_text,
+                reviewed_commit=baseline_sha or "baseline",
+                reviewed_scope_paths=reviewed_scope_paths,
+                current_scope_paths=current_scope_paths,
+                already_reasked=True,
+            )
+        else:
+            attempt["nogo_material_reasked"] = True
+            reask_msg = review_sequence.render_reask(
+                "AW-MATERIAL",
+                "The last non-empty line of the reply must be exactly `AW-MATERIAL: yes` "
+                "or `AW-MATERIAL: no`, preceded by a one-sentence reason",
+            )
+            reask_prompt_path = write_prompt(
+                run_dir, item, reask_msg, attempt_no, suffix="nogo-answer-reask"
+            )
+            reask_res = _dispatch_followup_turn(
+                FollowupTurnRequest(
+                    state=state,
+                    run_dir=run_dir,
+                    item=item,
+                    plan_path=plan_path,
+                    prompt_path=reask_prompt_path,
+                    attempt_no=attempt_no,
+                    session_id=captured_sid,
+                    use_continue=False,
+                    work_dir=work_dir,
+                    log_suffix="nogo-answer-reask",
+                    label_suffix="nogo-answer-reask",
+                    tracker=tracker,
+                ),
+                spawn_followup=spawn_followup,
+                raw_launcher=raw_launcher,
+                host_labels=host_labels,
+            )
+            reask_log = log_path
+            if isinstance(reask_res, tuple):
+                if len(reask_res) > 1 and reask_res[1]:
+                    captured_sid = reask_res[1]
+                if len(reask_res) > 2 and reask_res[2]:
+                    reask_log = Path(reask_res[2])
+            log_path = reask_log
+            reask_reply = _get_reply_text(reask_log)
+            current_text = (
+                plan_file.read_text(encoding="utf-8") if plan_file.is_file() else ""
+            )
+            current_scope_paths = _read_current_scope_paths()
+            decision = review_rereview.evaluate_nogo_clearing(
+                reviewed_text,
+                current_text,
+                reask_reply,
+                reviewed_commit=baseline_sha or "baseline",
+                reviewed_scope_paths=reviewed_scope_paths,
+                current_scope_paths=current_scope_paths,
+                already_reasked=True,
+            )
+
+    attempt["nogo_clearing_decision"] = decision.action
+    attempt["nogo_material_marker"] = decision.marker
+    attempt["nogo_contract_changed"] = decision.contract_changed
+    attempt["nogo_clearing_reason"] = decision.reason
+
+    if decision.action == "clear":
+        try:
+            actor_label = driver_actor(state, labels=host_labels)
+        except Exception:
+            actor_label = "agent (aw ipd recheck-readiness)"
+        recheck_res, amended_reviews = (
+            readiness_recheck.apply_recheck_with_stale_findings(
+                target_root,
+                plan_file,
+                actor=actor_label,
+                clear_stale_findings=True,
+            )
+        )
+        attempt["review_prompts_sent"] = 0
+        if recheck_res.may_write:
+            attempt["nogo_clearing_outcome"] = "cleared"
+            attempt["review_outcome"] = "completed-pass"
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "nogo-cleared-without-rereview",
+                    "id6": item["id6"],
+                    "attempt": attempt_no,
+                    "review_prompts_sent": 0,
+                    "marker": decision.marker,
+                    "contract_changed": False,
+                    "baseline_commit": baseline_sha,
+                    "readiness": plan_readiness.RECHECK_TARGET_READINESS,
+                    "amended_reviews": [p for p, _ in amended_reviews],
+                },
+            )
+        else:
+            attempt["nogo_clearing_outcome"] = "refused"
+            attempt["nogo_recheck_refusals"] = list(recheck_res.refusals)
+            attempt["review_outcome"] = "completed-negative"
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "nogo-recheck-refused",
+                    "id6": item["id6"],
+                    "attempt": attempt_no,
+                    "review_prompts_sent": 0,
+                    "marker": decision.marker,
+                    "contract_changed": False,
+                    "baseline_commit": baseline_sha,
+                    "refusals": list(recheck_res.refusals),
+                },
+            )
+        save_state(run_dir, state)
+        return 0, captured_sid, log_path, argv
+
+    # decision.action == "targeted-rereview"
+    if reviewed_text is not None:
+        diff_text = review_rereview.compute_plan_diff(reviewed_text, current_text)
+        cdiff = plan_readiness.review_contract_diff(
+            reviewed_text,
+            current_text,
+            reviewed_scope_paths=reviewed_scope_paths,
+            current_scope_paths=current_scope_paths,
+        )
+        sp_added = cdiff.get("scope_paths_added") or []
+        sp_removed = cdiff.get("scope_paths_removed") or []
+        if sp_added or sp_removed:
+            sp_lines = [
+                "--- scope_paths (plan-review baseline)",
+                "+++ scope_paths (current)",
+            ]
+            for p in sp_removed:
+                sp_lines.append(f"-{p}")
+            for p in sp_added:
+                sp_lines.append(f"+{p}")
+            sp_block = "\n".join(sp_lines)
+            diff_text = (
+                f"{diff_text.rstrip()}\n\n{sp_block}" if diff_text.strip() else sp_block
+            )
+    else:
+        diff_text = ""
+
+    attempt["nogo_clearing_outcome"] = "targeted-rereview"
+    append_jsonl(
+        run_dir / "events.jsonl",
+        {
+            "at": utc_now(),
+            "event": "nogo-targeted-rereview-dispatched",
+            "id6": item["id6"],
+            "attempt": attempt_no,
+            "marker": decision.marker,
+            "contract_changed": decision.contract_changed,
+            "reason": decision.reason,
+            "baseline_commit": baseline_sha,
+        },
+    )
+    save_state(run_dir, state)
+
+    rc, rev_sid, rev_log, rev_argv = run_review_sequence(
+        prompt_path,
+        work_dir,
+        tracker,
+        plan_path,
+        attempt_no,
+        None,
+        False,
+        state=state,
+        item=item,
+        run_dir=run_dir,
+        repo=repo,
+        host_labels=host_labels,
+        spawn_executor=spawn_executor,
+        raw_launcher=raw_launcher,
+        save_state=save_state,
+        append_jsonl=append_jsonl,
+        pal=pal,
+        attempt=attempt,
+        seq=seq,
+        total=total,
+        spawn_followup=spawn_followup,
+        targeted_diff=diff_text,
+    )
+    attempt["review_prompts_sent"] = len(attempt.get("review_steps") or [])
+    save_state(run_dir, state)
+    return rc, rev_sid, rev_log, rev_argv
 
 
 # ==================================================================================================
@@ -51290,6 +51875,9 @@ def execute_item_core(
 
     is_answer_resume = bool(item.get("resume_with_answers"))
     consumed_answers = list(item.get("answers_pending") or [])
+    is_nogo_clearing = _is_nogo_answer_clearing_eligible(
+        repo, item, plan_path, consumed_answers, is_answer_resume
+    )
 
     routing = (
         None
@@ -51479,6 +52067,7 @@ def execute_item_core(
             or is_rotation
             or action_is_isolated
             or (is_review and options.get("review_mode") == "steps")
+            or is_nogo_clearing
         )
         else (session_id is None)
     )
@@ -51556,6 +52145,7 @@ def execute_item_core(
                     )
         item["resume_with_answers"] = False
         item.pop("answers_pending", None)
+        item.pop("nogo_answer_clearing", None)
         save_state(run_dir, state)
 
     # `progdenom`: the `IPD nn/NN` banner counts DISPATCHABLE WORK, not queue length. A Set whose
@@ -52765,7 +53355,32 @@ def execute_item_core(
     try:
         try:
             try:
-                if (
+                if is_nogo_clearing:
+                    exit_code, session_id, log_path, argv = run_nogo_answer_clearing(
+                        prompt_path,
+                        work_dir,
+                        tracker,
+                        plan_path,
+                        attempt_no,
+                        session_id,
+                        False,
+                        answers=consumed_answers,
+                        state=state,
+                        item=item,
+                        run_dir=run_dir,
+                        repo=repo,
+                        host_labels=host_labels,
+                        spawn_executor=spawn_executor,
+                        raw_launcher=raw_launcher,
+                        save_state=save_state,
+                        append_jsonl=append_jsonl,
+                        pal=pal,
+                        attempt=attempt,
+                        seq=seq,
+                        total=total,
+                        spawn_followup=spawn_followup,
+                    )
+                elif (
                     is_review
                     and queue_entry_type(item) == "ipd"
                     and options.get("review_mode") == "steps"
@@ -55576,7 +56191,12 @@ def execute_item_core(
                     host_label=host_labels.command,
                     run_id=str(state.get("run_id") or "") or None,
                     own_paths=own_paths,
-                    review_mode=options.get("review_mode", "single"),
+                    review_mode=(
+                        "single"
+                        if attempt.get("nogo_clearing_outcome")
+                        in ("cleared", "refused")
+                        else options.get("review_mode", "single")
+                    ),
                 )
             if review_commit:
                 attempt["review_lane_commit"] = review_commit
