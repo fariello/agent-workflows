@@ -125,6 +125,7 @@ flowchart TD
   - Carrier-Evidence: .aw/records/plans/executed/20261208-askmeclarify-01-11raf-mek32-enforce-askme-technical-writing-and-free-text-directives-and.ipd.md
 - Artifact summary resolution, terminal box artifact context, `answers.md` summary rendering, free-text hints, and out-of-range numeric handling are owned by child `82wat-baz56`.
   - Carrier: 82wat-baz56
+  - Carrier-Evidence: .aw/records/plans/executed/20261208-askmeclarify-02-82wat-baz56-display-full-naive-user-artifact-context-free-text-guidance.ipd.md
 - Live `aw oc run` clarification trial against a real model and whole-Set verification (`14maq-vav20` acceptance item 6) are owned by child `80pih-beh89`.
   - Carrier: 80pih-beh89
 - Changing `DEFAULT_QUESTION_ROUNDS` or removing the bounded question timeout is explicitly excluded by `14maq-vav20` Scope limits.
