@@ -26,6 +26,7 @@ from agent_workflows.term import pad_visible, visible_width
 
 VERDICT_REMOVABLE = "removable"
 VERDICT_REMOVABLE_SUPERSEDED = "removable (superseded)"
+VERDICT_KEEP_AWAITING_HUMAN = "keep: awaiting human"
 
 
 def _is_removable_verdict(verdict: str) -> bool:
@@ -326,7 +327,8 @@ def collect_lane_rows(repo: Path, *, include_unrecorded: bool = False) -> list[L
         )
         is_empty = bool(lane_state_val == runner_shared.LANE_EMPTY_OF_WORK)
         is_verified_superseded = bool(
-            lane_state_val == runner_shared.LANE_SUPERSEDED
+            lane_state_val
+            in (runner_shared.LANE_SUPERSEDED, runner_shared.LANE_EMPTY_OF_WORK)
             and runner_shared.lane_plan_is_executed_on_target(repo, lane_dict) is True
         )
 
@@ -363,6 +365,8 @@ def collect_lane_rows(repo: Path, *, include_unrecorded: bool = False) -> list[L
             verdict = "keep: uncommitted changes"
         elif is_verified_superseded:
             verdict = VERDICT_REMOVABLE_SUPERSEDED
+        elif runner_shared.lane_is_awaiting_human_resume(resolved.item, lane_dict):
+            verdict = VERDICT_KEEP_AWAITING_HUMAN
         elif not is_landed and not is_empty:
             verdict = "keep: unmerged work"
         else:
@@ -441,6 +445,8 @@ def _resolve_lane_verdict(verdict: str) -> lifecycle_style.Resolved:
         stage = lifecycle_style.DONE
     elif verdict == "keep: live owner":
         stage = lifecycle_style.EXECUTING
+    elif verdict == VERDICT_KEEP_AWAITING_HUMAN:
+        stage = lifecycle_style.WAITING_INPUT
     elif verdict in ("keep: unmerged work", "keep: uncommitted changes"):
         stage = lifecycle_style.BLOCKED
     elif verdict.startswith("broken:"):

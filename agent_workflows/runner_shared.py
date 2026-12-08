@@ -4183,6 +4183,56 @@ def lane_reclaim_prompt(
     return options.get(answer[0])
 
 
+def lane_is_awaiting_human_resume(
+    item: Mapping[str, Any] | None,
+    lane: Mapping[str, Any],
+) -> bool:
+    """Return True when ``lane`` is the active parked lane of an item awaiting human answers.
+
+    Covers items currently parked in ``awaiting-human`` and items requeued with
+    ``resume_with_answers=True`` so run-end reclamation, interrupt reclamation, and
+    ``aw lanes prune`` preserve their active lane (including ``EMPTY`` lanes with zero
+    commits) until answer-resume consumes or replaces it.
+    """
+    if item is None or not isinstance(item, Mapping) or not isinstance(lane, Mapping):
+        return False
+    status = str(item.get("status") or "").strip()
+    is_awaiting = status == AWAITING_HUMAN_STATUS or (
+        status == "queued" and bool(item.get("resume_with_answers"))
+    )
+    if not is_awaiting:
+        return False
+
+    lane_id = str(lane.get("lane_id") or "").strip()
+    if lane.get("status") == "review-sweep" or is_review_sweep_lane_id(lane_id):
+        return False
+    lane_branch = str(lane.get("branch") or "").strip().removeprefix("refs/heads/")
+    if lane_branch.startswith("aw/lane/") and is_review_sweep_lane_id(
+        lane_branch.removeprefix("aw/lane/")
+    ):
+        return False
+    lane_worktree = _norm_lane_worktree_path(lane.get("worktree"))
+
+    prior_lane_id, _prior_base, prior_branch = resolve_prior_lane(dict(item))
+    norm_prior_lane_id = str(prior_lane_id or "").strip()
+    norm_prior_branch = str(prior_branch or "").strip().removeprefix("refs/heads/")
+    norm_preserved_worktree = _norm_lane_worktree_path(item.get("preserved_worktree"))
+
+    if norm_prior_lane_id and is_review_sweep_lane_id(norm_prior_lane_id):
+        return False
+    if lane_id and norm_prior_lane_id and lane_id == norm_prior_lane_id:
+        return True
+    if lane_branch and norm_prior_branch and lane_branch == norm_prior_branch:
+        return True
+    if (
+        lane_worktree
+        and norm_preserved_worktree
+        and lane_worktree == norm_preserved_worktree
+    ):
+        return True
+    return False
+
+
 def reclaim_lanes_on_interrupt(
     repo: Path,
     run_dir: Path,
@@ -4279,6 +4329,8 @@ def reclaim_lanes_on_interrupt(
                 and item_c.get("status") == "queued"
                 and item_c.get("recovery_next")
             ):
+                continue
+            if lane_is_awaiting_human_resume(item_c, candidate):
                 continue
             if lane_is_recovered_and_reclaimable(candidate):
                 continue
@@ -4379,6 +4431,57 @@ def reclaim_lanes_on_interrupt(
             branch=lane["branch"],
             base_commit=lane["base_sha"] or "",
         )
+        if item_for_lane is not None and lane_is_awaiting_human_resume(
+            item_for_lane, lane
+        ):
+            raw_codes = list(item_for_lane.get("preserved_retention_reasons") or [])
+            existing_codes = [str(c) for c in raw_codes if c]
+            had_awaiting_code = (
+                lane_containment.RETENTION_AWAITING_HUMAN in existing_codes
+            )
+            if not had_awaiting_code:
+                existing_codes.append(lane_containment.RETENTION_AWAITING_HUMAN)
+            raw_reason = str(item_for_lane.get("preserved_reason") or "").strip()
+            retention_reason = (
+                raw_reason
+                or f"IPD {item_for_lane.get('id6') or lane['id6']} awaiting human answer; lane preserved"
+            )
+            if (
+                not item_for_lane.get("preserved_lane_id")
+                or not item_for_lane.get("preserved_worktree")
+                or not raw_reason
+                or not had_awaiting_code
+            ):
+                lane_containment.record_preserved_lane_state(
+                    item=item_for_lane,
+                    handle=handle,
+                    reason=retention_reason,
+                    reason_codes=existing_codes,
+                )
+            lane["action"] = "preserved"
+            lane["retention_reason"] = retention_reason
+            lane["retention_reason_codes"] = list(existing_codes)
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": (
+                        "lane-preserved-at-run-end"
+                        if mode == "run-end"
+                        else "lane-preserved-on-interrupt"
+                    ),
+                    "id6": lane["id6"],
+                    "branch": lane["branch"],
+                    "worktree": lane["worktree"],
+                    "state": lane["state"],
+                    "commits_ahead": lane["commits_ahead"],
+                    "dirty": lane["dirty"],
+                    "reason": reason,
+                    "retention_reason": retention_reason,
+                    "retention_reasons": list(existing_codes),
+                },
+            )
+            continue
         # laneorph `97jan-wud58` E-03: THE RECOVERED CASE IS DECIDED FIRST, before `holds_work` below can
         # bail out. See this function's docstring for why the order is the load-bearing half.
         if lane_is_recovered_and_reclaimable(lane):
@@ -53188,6 +53291,54 @@ def _handle_stall_timeout(
     return disposition
 
 
+def _prior_lane_was_reclaimed_empty(run_dir: Path, id6: str, lane_branch: str) -> bool:
+    """Return True when ``events.jsonl`` proves the driver reclaimed ``lane_branch`` as empty.
+
+    Scans ``run_dir / "events.jsonl"`` chronologically for events matching ``id6`` and
+    ``lane_branch``. A ``lane-reclaimed-at-run-end`` or ``lane-reclaimed-on-interrupt``
+    event counts as positive evidence only when ``state`` is ``LANE_EMPTY`` or
+    ``LANE_STALE`` and ``merged_into_target`` is falsy; any subsequent
+    ``worktree-allocated`` event for the same ``(id6, branch)`` resets the flag.
+    Missing files, unreadable files, and malformed lines fail closed (``False``).
+    """
+    from agent_workflows import worktree_lease
+
+    norm_id6 = str(id6 or "").strip()
+    norm_branch = str(lane_branch or "").strip().removeprefix("refs/heads/")
+    if not norm_id6 or not norm_branch:
+        return False
+    events_path = run_dir / "events.jsonl"
+    try:
+        raw_text = events_path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    reclaimed_empty = False
+    for raw_line in raw_text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            ev = json.loads(line)
+        except (ValueError, TypeError):
+            continue
+        if not isinstance(ev, Mapping):
+            continue
+        if str(ev.get("id6") or "").strip() != norm_id6:
+            continue
+        ev_branch = str(ev.get("branch") or "").strip().removeprefix("refs/heads/")
+        if ev_branch != norm_branch:
+            continue
+        ev_name = ev.get("event")
+        if ev_name == "worktree-allocated":
+            reclaimed_empty = False
+        elif ev_name in ("lane-reclaimed-at-run-end", "lane-reclaimed-on-interrupt"):
+            reclaimed_empty = ev.get("state") in (
+                worktree_lease.LANE_EMPTY,
+                worktree_lease.LANE_STALE,
+            ) and not bool(ev.get("merged_into_target"))
+    return reclaimed_empty
+
+
 def execute_item_core(
     run_dir: Path,
     state: dict[str, Any],
@@ -54458,15 +54609,38 @@ def execute_item_core(
                         prior_wt = prev.get("worktree")
 
                 can_adopt = False
+                allow_fresh_lane = False
                 refusal_reason = ""
+                target_branch = ""
+                st = None
                 if not lane_id:
                     refusal_reason = f"no prior lane recorded for item {item['id6']}"
                 else:
                     st = worktree_lease.inspect_lane(repo, lane_id)
+                    target_branch = (
+                        lane_branch
+                        or st.branch
+                        or worktree_lease.lane_branch_name(lane_id)
+                    )
                     if not st.worktree_registered:
-                        refusal_reason = (
-                            f"prior lane {lane_id!r} is not registered in git"
-                        )
+                        if (
+                            st.state == worktree_lease.LANE_ABSENT
+                            and not st.branch_exists
+                            and _prior_lane_was_reclaimed_empty(
+                                run_dir, str(item["id6"]), target_branch
+                            )
+                        ):
+                            safe, safe_why = worktree_lease.lane_is_safe_to_adopt(
+                                repo, lane_id
+                            )
+                            if not safe:
+                                refusal_reason = f"prior lane {lane_id!r} is not safe to adopt: {safe_why}"
+                            else:
+                                allow_fresh_lane = True
+                        else:
+                            refusal_reason = (
+                                f"prior lane {lane_id!r} is not registered in git"
+                            )
                     elif st.worktree_path is None or not st.worktree_path.is_dir():
                         refusal_reason = f"prior lane worktree path {st.worktree_path!r} does not exist"
                     else:
@@ -54478,7 +54652,7 @@ def execute_item_core(
                         else:
                             can_adopt = True
 
-                if not can_adopt:
+                if not can_adopt and not allow_fresh_lane:
                     record_refusal(
                         item,
                         code="answer-resume-refused",
@@ -54527,89 +54701,106 @@ def execute_item_core(
                     )
                     return
 
-                work_dir = str(st.worktree_path)
-                assert lane_id is not None
-                wt_handle = worktree_lease.WorktreeHandle(
-                    lane_id=lane_id,
-                    path=st.worktree_path,
-                    branch=lane_branch or st.branch or f"aw/lane/{lane_id}",
-                    base_commit=lane_base or st.base_sha or "HEAD",
-                    disposition="adopted",
-                )
-                worktree_lease.write_lane_owner(
-                    repo,
-                    lane_id,
-                    branch=wt_handle.branch,
-                    worktree=work_dir,
-                    base_commit=wt_handle.base_commit,
-                    disposition="adopted",
-                )
-                if prior_session_id:
-                    session_id = prior_session_id
-                    use_continue = False
-                    attempt["answer_resume"] = "session"
-                else:
-                    session_id = None
-                    use_continue = False
-                    attempt["answer_resume"] = "fresh: no prior session recorded"
-
-                attempt["worktree"] = work_dir
-                attempt["worktree_branch"] = wt_handle.branch
-                attempt["worktree_lane_id"] = wt_handle.lane_id
-                attempt["worktree_base"] = wt_handle.base_commit
-                with contextlib.suppress(DriverError, OSError):
-                    attempt["lane_starting_head"] = git_head(Path(work_dir))
-                attempt["worktree_disposition"] = "adopted"
-                attempt["worktree_displaced_from"] = None
-                save_state(run_dir, state)
-                append_jsonl(
-                    run_dir / "events.jsonl",
-                    {
-                        "at": utc_now(),
-                        "event": "worktree-allocated",
-                        "id6": item["id6"],
-                        "worktree": work_dir,
-                        "branch": wt_handle.branch,
-                        "lane_id": wt_handle.lane_id,
-                        "base_commit": wt_handle.base_commit,
-                        "disposition": "adopted",
-                        "displaced_from": None,
-                    },
-                )
-                from agent_workflows import ipd_lifecycle as _lifecycle
-
-                try:
-                    rcpt_ok, rcpt_detail = _lifecycle.record_allocated_lane(
-                        repo,
-                        item["id6"],
-                        wt_handle.branch,
-                        wt_handle.lane_id,
-                        wt_handle.base_commit,
-                        "adopted",
+                if allow_fresh_lane:
+                    lane_containment.clear_preserved_lane_state(item)
+                    attempt["answer_resume"] = "fresh: prior empty lane was reclaimed"
+                    append_jsonl(
+                        run_dir / "events.jsonl",
+                        {
+                            "at": utc_now(),
+                            "event": "answer-resume-fresh-lane",
+                            "id6": item["id6"],
+                            "prior_lane_id": lane_id,
+                            "prior_branch": target_branch,
+                            "reason": "prior lane was reclaimed as EMPTY; allocating fresh lane",
+                        },
                     )
-                except Exception as _rcpt_exc:
-                    rcpt_ok, rcpt_detail = False, str(_rcpt_exc)
-                append_jsonl(
-                    run_dir / "events.jsonl",
-                    {
-                        "at": utc_now(),
-                        "event": "receipt-lane-recorded",
-                        "id6": item["id6"],
-                        "branch": wt_handle.branch,
-                        "lane_id": wt_handle.lane_id,
-                        "base_commit": wt_handle.base_commit,
-                        "disposition": "adopted",
-                        "updated": rcpt_ok,
-                        "detail": rcpt_detail,
-                    },
-                )
-                print(
-                    pal(
-                        f"  \u2713 isolated worktree {wt_handle.branch} at {work_dir} (resumed {attempt['answer_resume']})",
-                        "cyan",
-                    ),
-                    file=sys.stderr,
-                )
+                else:
+                    assert st is not None
+                    assert st.worktree_path is not None
+                    work_dir = str(st.worktree_path)
+                    assert lane_id is not None
+                    wt_handle = worktree_lease.WorktreeHandle(
+                        lane_id=lane_id,
+                        path=st.worktree_path,
+                        branch=lane_branch or st.branch or f"aw/lane/{lane_id}",
+                        base_commit=lane_base or st.base_sha or "HEAD",
+                        disposition="adopted",
+                    )
+                    worktree_lease.write_lane_owner(
+                        repo,
+                        lane_id,
+                        branch=wt_handle.branch,
+                        worktree=work_dir,
+                        base_commit=wt_handle.base_commit,
+                        disposition="adopted",
+                    )
+                    if prior_session_id:
+                        session_id = prior_session_id
+                        use_continue = False
+                        attempt["answer_resume"] = "session"
+                    else:
+                        session_id = None
+                        use_continue = False
+                        attempt["answer_resume"] = "fresh: no prior session recorded"
+
+                    attempt["worktree"] = work_dir
+                    attempt["worktree_branch"] = wt_handle.branch
+                    attempt["worktree_lane_id"] = wt_handle.lane_id
+                    attempt["worktree_base"] = wt_handle.base_commit
+                    with contextlib.suppress(DriverError, OSError):
+                        attempt["lane_starting_head"] = git_head(Path(work_dir))
+                    attempt["worktree_disposition"] = "adopted"
+                    attempt["worktree_displaced_from"] = None
+                    save_state(run_dir, state)
+                    append_jsonl(
+                        run_dir / "events.jsonl",
+                        {
+                            "at": utc_now(),
+                            "event": "worktree-allocated",
+                            "id6": item["id6"],
+                            "worktree": work_dir,
+                            "branch": wt_handle.branch,
+                            "lane_id": wt_handle.lane_id,
+                            "base_commit": wt_handle.base_commit,
+                            "disposition": "adopted",
+                            "displaced_from": None,
+                        },
+                    )
+                    from agent_workflows import ipd_lifecycle as _lifecycle
+
+                    try:
+                        rcpt_ok, rcpt_detail = _lifecycle.record_allocated_lane(
+                            repo,
+                            item["id6"],
+                            wt_handle.branch,
+                            wt_handle.lane_id,
+                            wt_handle.base_commit,
+                            "adopted",
+                        )
+                    except Exception as _rcpt_exc:
+                        rcpt_ok, rcpt_detail = False, str(_rcpt_exc)
+                    append_jsonl(
+                        run_dir / "events.jsonl",
+                        {
+                            "at": utc_now(),
+                            "event": "receipt-lane-recorded",
+                            "id6": item["id6"],
+                            "branch": wt_handle.branch,
+                            "lane_id": wt_handle.lane_id,
+                            "base_commit": wt_handle.base_commit,
+                            "disposition": "adopted",
+                            "updated": rcpt_ok,
+                            "detail": rcpt_detail,
+                        },
+                    )
+                    print(
+                        pal(
+                            f"  \u2713 isolated worktree {wt_handle.branch} at {work_dir} (resumed {attempt['answer_resume']})",
+                            "cyan",
+                        ),
+                        file=sys.stderr,
+                    )
             else:
                 fix_it_res = try_adopt_fix_it_lane(
                     repo=repo,
