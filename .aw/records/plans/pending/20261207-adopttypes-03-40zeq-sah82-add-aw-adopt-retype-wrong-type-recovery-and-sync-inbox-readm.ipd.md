@@ -130,6 +130,7 @@ flowchart TD
   - Carrier-Evidence: .aw/records/plans/executed/20261207-adopttypes-01-98xuv-how20-extract-prompts-plan-new-planner-and-verbatim-write-seam-for.ipd.md
 - Core `prompts` adoption, smart type suggestion, and metadata-log provenance: owned by prerequisite child plan `49hog-res12` (Order 02).
   - Carrier: 49hog-res12
+  - Carrier-Evidence: .aw/records/plans/executed/20261207-adopttypes-02-49hog-res12-add-prompts-tree-adoption-smart-type-suggestion-and-metadata.ipd.md
 - Adding `plans`, `specs`, and `backlog` destinations to `aw adopt`: explicitly listed as optional follow-ups in backlog item `56set-xes12`.
   - Carrier-Declined: explicitly listed as optional follow-ups in backlog item 56set-xes12; bullet-dialect planners are outside the required prompts-tree scope.
 
