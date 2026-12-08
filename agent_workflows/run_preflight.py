@@ -425,19 +425,22 @@ def evaluate_repo_preflight(
                     )
                     continue
 
-                # Category (c): any other non-info drift whose relativized location does not
-                # match a single actionable queued backlog item (or a single queued spec item
-                # for check.blocks-release-dangling) stays repo-wide.
-                matched_backlog = sum(
-                    1
-                    for eid, erel, eabs in backlog_targets
-                    if _drift_matches_entry(
-                        rel_loc, raw_loc, repo_path, eid, erel, eabs
-                    )
-                )
-                if matched_backlog == 1:
-                    continue
+                # Category (c): check.blocks-release-dangling matching a single actionable
+                # queued backlog or spec item stays item-scoped in evaluate_item_preflight;
+                # every other non-info release-gate or from-spec drift stays repo-wide so
+                # guaranteed BACKLOG-CROSS-TREE failures (such as check.from-backlog-gate-mismatch,
+                # check.from-backlog-dangling, or check.from-spec-dangling on a plan named
+                # after a queued backlog id6) are never dropped.
                 if rule == _BLOCKS_RELEASE_DANGLING_RULE:
+                    matched_backlog = sum(
+                        1
+                        for eid, erel, eabs in backlog_targets
+                        if _drift_matches_entry(
+                            rel_loc, raw_loc, repo_path, eid, erel, eabs
+                        )
+                    )
+                    if matched_backlog == 1:
+                        continue
                     matched_spec = sum(
                         1
                         for eid, erel, eabs in spec_targets
@@ -890,7 +893,7 @@ def evaluate_dispatch_preflight(
         )
         repo_findings = evaluate_repo_preflight(
             repo_path,
-            effective_queue,
+            drift_scope,
             host=host,
             release_drifts=release_drifts,
             from_spec_drifts=from_spec_drifts,

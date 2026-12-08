@@ -668,6 +668,70 @@ class TestRunPreflightCategoryA(unittest.TestCase):
                 [f.rule for f in d_report.repo_findings], ["preflight.foreign-merge"]
             )
 
+    def test_repo_preflight_does_not_drop_non_dangling_cross_tree_drifts_named_after_queued_backlog(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = _make_repo(Path(td) / "repo", with_planned_release=True)
+            bkl_p = _add_backlog(
+                repo,
+                id6="ftr120",
+                status="open",
+                work_kind="feature",
+                blocks_release="next",
+                slug="gated-feature",
+            )
+            # Existing pending plan named with setid == queued backlog id6, missing
+            # Blocks-Release: next -> triggers check.from-backlog-gate-mismatch.
+            _add_plan(
+                repo,
+                id6="pln120",
+                status="to-review",
+                from_backlog="ftr120",
+                blocks_release=None,
+                setid="ftr120",
+            )
+            # Unrelated clean plan queued alongside to verify dispatch_preflight
+            # still evaluates repo gates for entry when queue omits entry.
+            unrelated_plan = _add_plan(
+                repo,
+                id6="pln121",
+                status="approved",
+                setid="other",
+            )
+            _commit_all(repo, "add gated backlog with mismatched From-Backlog plan")
+
+            bkl_entry = _queue_entry(
+                repo, id6="ftr120", artifact_type="backlog", action="plan", path=bkl_p
+            )
+            ipd_entry = _queue_entry(
+                repo,
+                id6="pln121",
+                artifact_type="ipd",
+                action="execute",
+                path=unrelated_plan,
+            )
+
+            q_report = run_preflight.evaluate_queue_preflight(
+                repo, [bkl_entry], host="oc"
+            )
+            self.assertFalse(q_report.ok)
+            self.assertEqual(
+                [(f.scope, f.rule) for f in q_report.repo_findings],
+                [(run_preflight.SCOPE_REPO, "check.from-backlog-gate-mismatch")],
+            )
+
+            # Dispatch preflight when queue omits the backlog entry still evaluates
+            # Category A repo-wide gates for that entry.
+            d_report = run_preflight.evaluate_dispatch_preflight(
+                repo, bkl_entry, queue=[ipd_entry], host="oc"
+            )
+            self.assertFalse(d_report.ok)
+            self.assertEqual(
+                [(f.scope, f.rule) for f in d_report.repo_findings],
+                [(run_preflight.SCOPE_REPO, "check.from-backlog-gate-mismatch")],
+            )
+
 
 class TestRunPreflightCategoryB(unittest.TestCase):
     """V-02 / V-03: Category B (item-level, SCOPE_ITEM) preflight checks."""
