@@ -702,3 +702,82 @@ def test_verify_round_trip_detects_missing_status_note_after_tampering(
     assert any(
         "Status annotation note missing verbatim value" in err for err in rt["errors"]
     ), rt["errors"]
+
+
+def test_m0001_spec_graduated_to_and_from_plan_conversion_and_record_builder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Legacy spec Graduated-To and From-Plan bullets convert to log fields without body sections."""
+    from tests.record_builder import RecordBuilder, _normalize_raw_key
+
+    repo = _init_repo(tmp_path, monkeypatch, name="spec_grad_from_plan")
+    rec = repo / ".aw" / "records"
+    spec_dir = rec / "specs" / "implemented"
+    spec_dir.mkdir(parents=True)
+
+    spec_path = spec_dir / "20261001-demospec-01-sp2001-demo-spec.spec.md"
+    spec_path.write_text(
+        "# Spec: Legacy Spec with Graduation and Origin Plan\n\n"
+        "- Id: sp2001\n"
+        "- Status: implemented\n"
+        "- Set: demospec\n"
+        "- Order: 1\n"
+        "- Date: 2026-10-01\n"
+        "- Graduated-To: demotarget\n"
+        "- From-Plan: pl0001\n"
+        "- Short-Description: Legacy spec fixture for m0001\n\n"
+        "## Overview\n\n"
+        "Verify Graduated-To and From-Plan convert to metadata log fields.\n",
+        encoding="utf-8",
+    )
+
+    pre_copy = tmp_path / "pre_spec_grad"
+    shutil.copytree(rec, pre_copy)
+
+    m0001_convert.convert_records(
+        repo,
+        records_root=rec,
+        pre_step3_records_root=pre_copy,
+        repo_root=repo,
+        record_types=m0001_convert.ALL_RECORD_TYPES,
+    )
+
+    rt = m0001_verify.verify_round_trip(
+        repo,
+        pre_conversion_records_root=pre_copy,
+        converted_records_root=rec,
+    )
+    assert rt["round_trip_passed"] is True, rt["errors"]
+
+    spec_events = _read_jsonl(rec / "meta" / "sp2001.jsonl")
+    cp_fields = spec_events[0]["fields"]
+    assert cp_fields["graduated_to"] == ["demotarget"]
+    assert cp_fields["from_plan"] == "pl0001"
+
+    rewritten = spec_path.read_text(encoding="utf-8")
+    assert "## Graduated-To" not in rewritten
+    assert "## From-Plan" not in rewritten
+    assert "- Graduated-To:" not in rewritten
+    assert "- From-Plan:" not in rewritten
+
+    assert _normalize_raw_key("spec", "Graduated-To") == ("log_field", "graduated_to")
+    assert _normalize_raw_key("spec", "From-Plan") == ("log_field", "from_plan")
+
+    rb_repo = _init_repo(tmp_path, monkeypatch, name="spec_rb")
+    rb_spec = RecordBuilder(rb_repo).spec(
+        title="Spec: RecordBuilder Classification",
+        id6="sp2002",
+        set="demospec",
+        order=2,
+        when="2026-10-02",
+        slug="rb-classification",
+        status="implemented",
+        raw_fields={"Graduated-To": ["demotarget"], "From-Plan": "pl0001"},
+    )
+    assert isinstance(rb_spec, Path)
+    rb_text = rb_spec.read_text(encoding="utf-8")
+    assert "## Graduated-To" not in rb_text
+    assert "## From-Plan" not in rb_text
+    rb_events = _read_jsonl(rb_repo / ".aw" / "records" / "meta" / "sp2002.jsonl")
+    assert rb_events[0]["fields"]["graduated_to"] == ["demotarget"]
+    assert rb_events[0]["fields"]["from_plan"] == "pl0001"

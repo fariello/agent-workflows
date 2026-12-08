@@ -5,10 +5,6 @@ status: implemented
 <!-- aw-managed: metadata lives in .aw/records/meta/72wad-nit19.jsonl; use `aw show 72wad-nit19`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Spec Requirement ID Convention and the SPEC-PLAN-TRACE Contract
 
-## Graduated-To
-
-reqids
-
 ## Scope
 
 Requirement-ID convention for new specs, acceptance-criterion namespace, declaration-site rule, retrofit policy via stamped cutover, and SPEC-PLAN-TRACE verification contract (scope pooled over linked plans, qualified-citation grammar, severity, grandfathering behavior, `[Deferred]` marker and its `implemented` gate, and citation-not-implementation limit).

@@ -5,10 +5,6 @@ status: implementing
 <!-- aw-managed: metadata lives in .aw/records/meta/34var-nim29.jsonl; use `aw show 34var-nim29`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Runner-enforced, depth-scaled plan review
 
-## Graduated-To
-
-revsteps
-
 ## Scope
 
 Replace the single-turn plan review with a runner-driven sequence of review prompts whose number scales with the plan's review tier (simple, standard, complex); proofread first; re-review by an exact reply marker; split over-large plans; check code citations by symbol; retire plan-review-long; decide prompt grouping by a measured experiment

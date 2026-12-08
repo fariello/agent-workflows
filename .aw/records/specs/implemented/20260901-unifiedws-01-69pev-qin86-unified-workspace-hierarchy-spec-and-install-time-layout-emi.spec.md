@@ -7,10 +7,6 @@ status: implemented
 
 EVERY DATED REGION IN THIS SPEC IS A POINT-IN-TIME SNAPSHOT, NOT A STANDING CLAIM, AND YOU MUST RE-MEASURE BEFORE RELYING ON ANY OF IT. Four regions carry live-code censuses or status assertions that describe WHAT WAS SHIPPED ON THE DATE EACH CARRIES, and each goes stale as the codebase evolves: Section 1.2's fragmentation examples, Section 3.2's corrections and vocabulary source table, Section 3.4's traversal-exclusion census, and Section 5.1's vocabulary acquisition clauses. Each states its measurement date (or resolution commits). A SET GRADUATING FROM THIS SPEC MUST MEASURE CURRENT STATE ITSELF and must not treat any entry here as current; the entry tells you WHERE TO LOOK and WHAT THE ANSWER WAS, never what the answer is. WHY THE SNAPSHOTS SURVIVE AT ALL, rather than being deleted in favor of "measure it yourself": their function is to WARN, not to inform. A reader who re-measures loses nothing by their presence; a reader who would have rebuilt shipped machinery is stopped by it. NOTHING ENFORCES THIS, which is the honest limit: no test and no `aw check` rule reads these lines (verified: no test reads this spec by path), so their accuracy rests on whoever next touches them. ALL FOUR WERE MEASURED STALE ONCE (on 2026-09-29, corrected by plan 73tib-zij31), which is the evidence for the convention rather than an argument against it.
 
-## Graduated-To
-
-wslayout
-
 ## Scope
 
 Consolidate workspace directory definitions into a unified Python layout model and emit machine-readable layout.json during repository installation for non-Python tools.

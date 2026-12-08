@@ -5,10 +5,6 @@ status: implemented
 <!-- aw-managed: metadata lives in .aw/records/meta/52zoy-zeg35.jsonl; use `aw show 52zoy-zeg35`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Universal artifact dispatch: one selector, one action table, one conformance gate for every runner and reader
 
-## Graduated-To
-
-artdispatch
-
 ## Scope
 
 Every tool that looks at or acts on artifacts resolves them through one selector, decides what to do through one action table, and refuses clearly on anything it cannot classify; executing a spec or backlog item PRODUCES plans or backlog items rather than doing work itself.

@@ -5,10 +5,6 @@ status: implemented
 <!-- aw-managed: metadata lives in .aw/records/meta/50wuq-buw14.jsonl; use `aw show 50wuq-buw14`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Worker lane containment: one authoritative signal per instruction
 
-## Graduated-To
-
-lanectn
-
 ## Scope
 
 What an isolated (lane) turn may be told and may reach: signal purity in the prompt, layered enforcement beyond prose, bounded missing-input repair, and the retention rules that decide when a lane may be destroyed.

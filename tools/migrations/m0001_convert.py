@@ -257,8 +257,10 @@ def _build_field_destinations() -> Dict[str, Dict[str, FieldDestination]]:
         "Blocks-Release": FieldDestination(
             "log_field", "blocks_release", "registry field"
         ),
+        "Graduated-To": FieldDestination("log_field", "graduated_to", "string list"),
         "From-Backlog": FieldDestination("log_field", "from_backlog", "registry field"),
         "From-Spec": FieldDestination("log_field", "from_spec", "registry field"),
+        "From-Plan": FieldDestination("log_field", "from_plan", "registry field"),
         "Supersedes": FieldDestination("log_field", "supersedes", "registry field"),
         "Gate-Kind": FieldDestination("log_field", "gate_kind", "registry field"),
         "Gate-Ref": FieldDestination("log_field", "gate_ref", "registry field"),
@@ -296,14 +298,8 @@ def _build_field_destinations() -> Dict[str, Dict[str, FieldDestination]]:
         "Extends": FieldDestination(
             "body_section", "Extends", "legacy spec bullet preserved in body"
         ),
-        "From-Plan": FieldDestination(
-            "body_section", "From-Plan", "legacy spec bullet preserved in body"
-        ),
         "From-Prompt": FieldDestination(
             "body_section", "From-Prompt", "legacy spec bullet preserved in body"
-        ),
-        "Graduated-To": FieldDestination(
-            "body_section", "Graduated-To", "legacy spec bullet preserved in body"
         ),
         "Grounding": FieldDestination(
             "body_section", "Grounding", "legacy spec bullet preserved in body"

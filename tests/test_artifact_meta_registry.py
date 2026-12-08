@@ -496,3 +496,124 @@ def test_dependencies_shapes():
     assert shapes["none"] != shapes["absent"]
     assert shapes["none"][0] == "none"
     assert shapes["absent"][0] == "absent"
+
+
+# --------------------------------------------------------------------------------------
+# IPD 52kup-rir39: Spec graduated_to and from_plan registry and cache projection
+# --------------------------------------------------------------------------------------
+
+
+def test_registry_fields_spec_graduated_to_and_from_plan() -> None:
+    fields = meta.registry_fields("spec")
+    assert "graduated_to" in fields
+    assert "from_plan" in fields
+
+    grad_def = meta.get_field_def("spec", "graduated_to")
+    assert grad_def is not None
+    assert grad_def.value_type == "string list"
+    assert grad_def.ownership == "generic"
+
+    from_plan_def = meta.get_field_def("spec", "from_plan")
+    assert from_plan_def is not None
+    assert from_plan_def.value_type == "reference"
+    assert from_plan_def.ownership == "generic"
+
+
+def test_registry_validate_event_spec_graduated_to_and_from_plan() -> None:
+    ev = {
+        "v": 1,
+        "seq": 2,
+        "append": 2,
+        "at": "2026-12-08T12:00:00Z",
+        "actor": {"tool": "test"},
+        "op": "set",
+        "fields": {
+            "graduated_to": ["demotarget"],
+            "from_plan": "pl0001",
+        },
+    }
+    meta.validate_event(ev, artifact_type="spec")
+
+
+def test_spec_graduated_to_and_from_plan_sqlite_projection(tmp_path: Path) -> None:
+    records_root = tmp_path / "records"
+    state_root = tmp_path / "state"
+    spec_dir = records_root / "specs" / "implemented"
+    meta_dir = records_root / "meta"
+    spec_dir.mkdir(parents=True)
+    meta_dir.mkdir(parents=True)
+    state_root.mkdir(parents=True)
+
+    spec_id = "sp0001"
+    spec_rel = f"specs/implemented/20261208-demospec-01-{spec_id}-demo-spec.spec.md"
+    (records_root / spec_rel).write_text(
+        f"---\nid: {spec_id}\nstatus: implemented\n---\n"
+        f"# Spec: Demo Spec\n\nBody text.\n",
+        encoding="utf-8",
+    )
+
+    events = [
+        {
+            "v": 1,
+            "seq": 1,
+            "append": 1,
+            "at": "2026-12-08T12:00:00Z",
+            "actor": {"tool": "test"},
+            "op": "create",
+            "path": spec_rel,
+            "fields": {
+                "id": spec_id,
+                "type": "spec",
+                "status": "implemented",
+                "set": "demospec",
+                "order": 1,
+                "title": "Spec: Demo Spec",
+                "graduated_to": ["demotarget"],
+                "from_plan": "pl0001",
+            },
+        }
+    ]
+    (meta_dir / f"{spec_id}.jsonl").write_text(
+        "".join(meta.encode_event(e) for e in events),
+        encoding="utf-8",
+    )
+
+    ctx = type(
+        "Ctx", (), {"logical_roots": {"records": records_root, "state": state_root}}
+    )()
+
+    conn = meta.open_cache(records_root, state_root)
+    try:
+        meta.check_freshness(conn, records_root, project_context=ctx)
+
+        spec_row = conn.execute(
+            "SELECT id6, graduated_to, from_plan FROM spec WHERE id6 = ?",
+            (spec_id,),
+        ).fetchone()
+        assert spec_row is not None
+        assert spec_row[0] == spec_id
+        assert json.loads(spec_row[1]) == ["demotarget"]
+        assert spec_row[2] == "pl0001"
+
+        gt_rows = conn.execute(
+            "SELECT source_id6, ordinal, target_raw, target_set_id "
+            "FROM graduation_targets WHERE source_id6 = ? ORDER BY ordinal",
+            (spec_id,),
+        ).fetchall()
+        assert len(gt_rows) == 1
+        assert gt_rows[0][0] == spec_id
+        assert gt_rows[0][1] == 1
+        assert gt_rows[0][2] == "demotarget"
+    finally:
+        conn.close()
+
+    lineage_rows = meta.query_lineage(
+        relation="from_plan",
+        child_type="spec",
+        project_context=ctx,
+    )
+    assert len(lineage_rows) == 1
+    assert lineage_rows[0]["child_id6"] == spec_id
+    assert lineage_rows[0]["relation"] == "from_plan"
+    assert lineage_rows[0]["parent_raw"] == "pl0001"
+    assert lineage_rows[0]["parent_id6"] == "pl0001"

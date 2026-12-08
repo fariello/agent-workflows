@@ -350,6 +350,7 @@ REGISTRY: Dict[str, Dict[str, FieldDef]] = {
         "graduated_to": FieldDef("graduated_to", "string list", "generic"),
         "from_backlog": FieldDef("from_backlog", "reference", "generic"),
         "from_spec": FieldDef("from_spec", "reference", "generic"),
+        "from_plan": FieldDef("from_plan", "reference", "generic"),
         "supersedes": FieldDef("supersedes", "reference", "generic"),
         "gate_kind": FieldDef("gate_kind", "string", "generic"),
         "gate_ref": FieldDef("gate_ref", "string", "generic"),
