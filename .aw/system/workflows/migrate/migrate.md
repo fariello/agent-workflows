@@ -20,7 +20,9 @@ still hold afterward, move in reversible steps, verify at each.
 ## Protocol
 
 1. **Scope the migration.** From `$ARGUMENTS` and the user: what is migrating from what to
-   what, and why now. Restate it and confirm.
+   what, and why now. You must read and follow `../askme/askme.md` when confirming the
+   migration scope or asking the human to resolve any blocking migration decision (one
+   decision at a time, with self-contained context and consequences).
 2. **Inventory the blast radius.** Find everything the change touches: call sites, schemas,
    configs, serialized data, public contracts, docs, tests, CI, dependents. Be concrete
    and evidence-based (cite files); do not hand-wave "it is used widely".

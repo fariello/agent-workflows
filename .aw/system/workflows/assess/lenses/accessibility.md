@@ -108,14 +108,15 @@ most users value them. Accessibility here is NOT "remove the nice things" - it i
 This lens still follows the harness rule: **assess and write an IPD only; never execute,
 never change the project's output.** In addition, for any finding whose fix would
 noticeably change the tool's visual character or professional polish (colors, spinners,
-box layouts, dashboards), do not silently bake a redesign into the IPD. First **ask the
-user interactively** what they want to preserve and how far to go (keep as default with
-auto-degrade? gate behind a toggle? which flag/env-var name?), and record their answers
-and any open trade-offs in the IPD. Small, non-visual fixes (adding an `ERROR:` prefix,
-honoring `NO_COLOR`, avoiding blink) do not need this consult; a visual redesign does. If
-the run is non-interactive, propose the least-disruptive option (redundant cue + honor
-`NO_COLOR`/non-TTY) and list the look/feel-changing alternatives as open questions for the
-user to decide, rather than assuming.
+box layouts, dashboards), do not silently bake a redesign into the IPD. First you must read
+and follow `../../askme/askme.md` to **ask the user interactively** (one decision at a time,
+with clear options and consequences) what they want to preserve and how far to go (keep as
+default with auto-degrade, gate behind a toggle, or which flag/env-var name to use), and
+record their answers and any open trade-offs in the IPD. Small, non-visual fixes (adding an
+`ERROR:` prefix, honoring `NO_COLOR`, avoiding blink) do not need this consult; a visual
+redesign does. If the run is non-interactive, propose the least-disruptive option (redundant
+cue + honor `NO_COLOR`/non-TTY) and list the look/feel-changing alternatives as open
+questions for the user to decide, rather than assuming.
 
 ## How to verify
 

@@ -14,20 +14,23 @@ that `/list-workflows` uses.
 
 ## Confirm scope and cost first (do not silently run everything)
 
-Running all concerns is expensive (many deep passes). Before running anything:
+Running all concerns is expensive (many deep passes). You must read and follow
+`../askme/askme.md` whenever you ask the user to choose or confirm the resolved concern
+scope and cost (one decision at a time, with self-contained options and consequences).
+Before running anything:
 
 1. Read the concern catalog from the manifest and present the concerns grouped by area
    (correctness, security/privacy, compliance, UX/docs, product/design [e.g., data-modeling], delivery/quality).
 2. State plainly that a full run is many passes and will take a while.
-3. Offer the choice and default to a sensible set (the core-quality group unless the user
-   indicates otherwise):
+3. Offer the choice via `../askme/askme.md` and default to a sensible set (the core-quality
+   group unless the user indicates otherwise):
    - `all` - every concern (explicit, expensive).
    - a **group** (e.g. `security`, `docs`, `delivery`) - the concerns in that area.
    - a **subset** - a named list of concerns.
    - the recommended default if the user just wants "the important ones".
 4. `$ARGUMENTS`, if present, pre-selects the scope (`assess-all security`, `assess-all all`,
-   `assess-all testing,security,prose`). Even then, confirm the resolved set and cost
-   before running.
+   `assess-all testing,security,prose`). Even then, confirm the resolved set and cost via
+   `../askme/askme.md` before running.
 
 ## Protocol
 

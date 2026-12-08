@@ -49,11 +49,15 @@ to its lens as follows:
    accessibility, `perf` -> performance, `deps` or `supply` -> supply-chain, `sec` ->
    security, `docs` -> documentation. If an argument is not an exact lens name, try
    these, then a closest-match against the available `lenses/*.md`.
-3. **Unknown concern:** if it does not resolve, show the closest-matching concern names
-   and the full list, and ask which to run. Do not guess silently.
+3. **Unknown concern:** if it does not resolve, you must read and follow
+   `../askme/askme.md` to ask which concern to run (one decision at a time, showing the
+   closest-matching concern names and the full list with clear options and consequences).
+   Do not guess silently.
 4. **No concern given (bare `/assess`):** list the available concerns (read the
    `lenses/*.md` filenames) with their one-line focus, and ask the user which to assess.
-   This is the interactive picker.
+   This is the interactive picker. You must read and follow `../askme/askme.md` when
+   presenting this picker so it asks one decision at a time with clear options and
+   consequences.
 5. **Further arguments after the concern** narrow the scope (a subdirectory, module,
    feature, or set of files) or carry options. Honor them; otherwise assess the whole
    project.

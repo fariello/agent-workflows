@@ -120,9 +120,10 @@ The survey and recommendation above never wrote anything. This step is the ONLY 
 write, and only with explicit confirmation.
 
 If there are findings that are NOT already captured on disk (checked against ALL of the backlog
-tree, the pending/approved plans, and the comms inbox, not one source alone), OFFER to file them
-as backlog items with `aw backlog new`. If everything is already captured, say so and stop; write
-nothing.
+tree, the pending/approved plans, and the comms inbox, not one source alone), you must read and
+follow `../askme/askme.md` to ask the user to confirm filing them as backlog items with
+`aw backlog new` (one decision at a time, with self-contained context and consequences). If
+everything is already captured, say so and stop; write nothing.
 
 WHY THE BACKLOG TREE AND NOT `TODO.md`: a finding written into `TODO.md` is invisible to
 `aw attention` and to this very workflow's own primary source, so it silently vanishes. A backlog
