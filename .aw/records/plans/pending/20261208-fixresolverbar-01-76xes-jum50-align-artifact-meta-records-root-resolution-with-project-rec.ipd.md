@@ -1,6 +1,6 @@
 ---
 id: 76xes-jum50
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/76xes-jum50.jsonl; use `aw show 76xes-jum50`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Align artifact_meta records-root resolution with project_records_dir on bare repositories

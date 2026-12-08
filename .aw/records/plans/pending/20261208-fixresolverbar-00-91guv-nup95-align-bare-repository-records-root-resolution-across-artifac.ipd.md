@@ -1,6 +1,6 @@
 ---
 id: 91guv-nup95
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/91guv-nup95.jsonl; use `aw show 91guv-nup95`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Align bare-repository records-root resolution across artifact_meta and metadata readers
