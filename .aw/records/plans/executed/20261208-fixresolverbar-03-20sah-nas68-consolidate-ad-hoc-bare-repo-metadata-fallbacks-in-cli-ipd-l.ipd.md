@@ -1,6 +1,6 @@
 ---
 id: 20sah-nas68
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/20sah-nas68.jsonl; use `aw show 20sah-nas68`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Consolidate ad-hoc bare-repo metadata fallbacks in cli, ipd_lint, selectors, status_set, and runner_shared
