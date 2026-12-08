@@ -17,32 +17,32 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Remove workflow body, shims, index, and manifest entries
 
-- [ ] E-01 Delete `.aw/system/workflows/plan-review-long/` (all seven files: `plan-review-long.md`, `01-discover-and-snapshot.md`, `02-review-and-revise.md`, `03-resolve-and-finalize.md`, `review-rubric.md`, `report-template.md`, `README.md`) and remove its host command shims and skill directory (`.claude/commands/plan-review-long.md`, `.opencode/commands/plan-review-long.md`, `.agents/skills/plan-review-long/`). Remove the `plan-review-long` entry from `.aw/system/workflows/index.md` and `.agents/skills/aw/SKILL.md`, remove all nine `plan-review-long` entries from `.aw/system/managed-sections.json`, and refresh the `sha256` digest of `.aw/system/workflows/index.md` in `.aw/system/managed-sections.json` for `34var-nim29 G1` (`34var-nim29 MD-4`).
+- [x] E-01 Delete `.aw/system/workflows/plan-review-long/` (all seven files: `plan-review-long.md`, `01-discover-and-snapshot.md`, `02-review-and-revise.md`, `03-resolve-and-finalize.md`, `review-rubric.md`, `report-template.md`, `README.md`) and remove its host command shims and skill directory (`.claude/commands/plan-review-long.md`, `.opencode/commands/plan-review-long.md`, `.agents/skills/plan-review-long/`). Remove the `plan-review-long` entry from `.aw/system/workflows/index.md` and `.agents/skills/aw/SKILL.md`, remove all nine `plan-review-long` entries from `.aw/system/managed-sections.json`, and refresh the `sha256` digest of `.aw/system/workflows/index.md` in `.aw/system/managed-sections.json` for `34var-nim29 G1` (`34var-nim29 MD-4`).
   - Depends on: none
   - Expected outcome: No `plan-review-long` workflow file, command shim, skill directory, index row, or managed-section entry exists in the repository, and `.aw/system/managed-sections.json` matches `.aw/system/workflows/index.md`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Reconcile code references in `agent_workflows/migration_inventory.py` and comments in `agent_workflows/ipd_lint.py` so live inventory checks over `.aw/system/workflows/index.md` succeed without expecting a `plan-review-long` row: remove `"plan-review-long"` from `_COMMAND_FAMILY` and update `_command_disposition` so `cmd == "plan-review"` emits `aliases = ()` (avoiding dangling-alias failure in `check_completeness`), while keeping generic alias-deprecation helpers functional where compiler unit tests rely on synthetic alias fixtures.
+- [x] E-02 Reconcile code references in `agent_workflows/migration_inventory.py` and comments in `agent_workflows/ipd_lint.py` so live inventory checks over `.aw/system/workflows/index.md` succeed without expecting a `plan-review-long` row: remove `"plan-review-long"` from `_COMMAND_FAMILY` and update `_command_disposition` so `cmd == "plan-review"` emits `aliases = ()` (avoiding dangling-alias failure in `check_completeness`), while keeping generic alias-deprecation helpers functional where compiler unit tests rely on synthetic alias fixtures.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/migration_inventory.py::build_inventory` and `check_completeness` succeed cleanly against the updated `.aw/system/workflows/index.md` with no missing-command or dangling-alias error for `plan-review-long`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Current documentation and tests
 
-- [ ] E-03 Update current workflow and repository documentation to remove active `/plan-review-long` recommendations and parity notes (using plain hyphens, zero em or en dashes in user-facing docs): `.aw/system/workflows/plan-review/plan-review.md`, `.aw/system/workflows/spec-review/README.md`, `.aw/system/workflows/templates/plans-README.md`, `README.md`, `ARCHITECTURE.md`, `docs/artifact-lifecycles.md`, and `docs/reporting-contract.md`. Refresh the `sha256` digests in `.aw/system/managed-sections.json` for `.aw/system/workflows/plan-review/plan-review.md` and `.aw/system/workflows/templates/plans-README.md` after editing. Preserve historical entries in `CHANGELOG.md`, `DECISIONS.md`, and `.aw/records/` untouched.
+- [x] E-03 Update current workflow and repository documentation to remove active `/plan-review-long` recommendations and parity notes (using plain hyphens, zero em or en dashes in user-facing docs): `.aw/system/workflows/plan-review/plan-review.md`, `.aw/system/workflows/spec-review/README.md`, `.aw/system/workflows/templates/plans-README.md`, `README.md`, `ARCHITECTURE.md`, `docs/artifact-lifecycles.md`, and `docs/reporting-contract.md`. Refresh the `sha256` digests in `.aw/system/managed-sections.json` for `.aw/system/workflows/plan-review/plan-review.md` and `.aw/system/workflows/templates/plans-README.md` after editing. Preserve historical entries in `CHANGELOG.md`, `DECISIONS.md`, and `.aw/records/` untouched.
   - Depends on: E-01
   - Expected outcome: Active docs describe `/plan-review` (with its step files under `.aw/system/workflows/plan-review/steps/`) as the sole plan-review workflow, contain no live references recommending `/plan-review-long`, and `.aw/system/managed-sections.json` hashes match all edited managed files.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Update existing workflow and live-manifest tests that read deleted `.aw/system/workflows/plan-review-long/` files or assert `plan-review-long` in the live `index.md` manifest: redirect `REVIEW_RUBRIC_FILE` in `tests/test_plan_review_feasibility_rule.py`, `tests/test_v_item_evidence_durability.py`, and `tests/test_v_item_demonstration_reachability.py` to `.aw/system/workflows/plan-review/steps/r2-executability.md`; drop deleted `plan-review-long/` paths from `tests/test_plan_review_step_files.py` and `tests/test_workflow_bodies_writing_standard.py`; retarget alias-invariant tests in `tests/test_migration_inventory_shared.py` from retired `plan-review-long` to the surviving alias `release-review-plan` and assert `plan-review` is independent; and update `tests/test_compat_migration_rollback.py::test_surface_manifest_commands_preserved` (live manifest check) to assert `plan-review` is present and `plan-review-long` is absent while leaving synthetic `AliasDiagnostics` tests untouched.
+- [x] E-04 Update existing workflow and live-manifest tests that read deleted `.aw/system/workflows/plan-review-long/` files or assert `plan-review-long` in the live `index.md` manifest: redirect `REVIEW_RUBRIC_FILE` in `tests/test_plan_review_feasibility_rule.py`, `tests/test_v_item_evidence_durability.py`, and `tests/test_v_item_demonstration_reachability.py` to `.aw/system/workflows/plan-review/steps/r2-executability.md`; drop deleted `plan-review-long/` paths from `tests/test_plan_review_step_files.py` and `tests/test_workflow_bodies_writing_standard.py`; retarget alias-invariant tests in `tests/test_migration_inventory_shared.py` from retired `plan-review-long` to the surviving alias `release-review-plan` and assert `plan-review` is independent; and update `tests/test_compat_migration_rollback.py::test_surface_manifest_commands_preserved` (live manifest check) to assert `plan-review` is present and `plan-review-long` is absent while leaving synthetic `AliasDiagnostics` tests untouched.
   - Depends on: E-01, E-02
   - Expected outcome: Every updated test suite passes without weakening any coverage of `plan-review`, `spec-review`, or alias-invariant rules.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Add a behavioral scratch-repository installation test in `tests/test_installer.py` verifying that running `aw install` (via `agent_workflows/engine.py::install_into_repo`) into a fresh temporary git repository installs zero `plan-review-long` workflow files, zero `plan-review-long` command shims or skills (`.claude/commands/`, `.opencode/commands/`, `.agents/skills/`), and zero `plan-review-long` rows in installed `.aw/system/workflows/index.md` (`34var-nim29 AC-15`).
+- [x] E-05 Add a behavioral scratch-repository installation test in `tests/test_installer.py` verifying that running `aw install` (via `agent_workflows/engine.py::install_into_repo`) into a fresh temporary git repository installs zero `plan-review-long` workflow files, zero `plan-review-long` command shims or skills (`.claude/commands/`, `.opencode/commands/`, `.agents/skills/`), and zero `plan-review-long` rows in installed `.aw/system/workflows/index.md` (`34var-nim29 AC-15`).
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: The new scratch-repo installation test, `tests/test_manifest.py`, and the full repository test suite pass with zero regressions.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -133,30 +133,30 @@ erDiagram
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `rg --hidden -l "plan-review-long" .aw/system/ .claude/ .opencode/ .agents/` output showing zero matches, confirming deletion of the workflow directory, shims, skills, index row, and managed-sections entries, plus a check that `.aw/system/managed-sections.json` `sha256` for `.aw/system/workflows/index.md` matches the file on disk.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `rg --hidden -l "plan-review-long" .aw/system/ .claude/ .opencode/ .agents/` returned zero matches (`exit=1`, no stdout); `.aw/system/managed-sections.json` hash verification: `.aw/system/workflows/index.md: recorded=b092218687bb0994d8f6270bf6c687a09a2ccb40f6c175c3e20c2a71ab2a24db disk=b092218687bb0994d8f6270bf6c687a09a2ccb40f6c175c3e20c2a71ab2a24db match=True` (commit `7dfdc4ff8`).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste `python3 -m pytest tests/test_migration_inventory_shared.py tests/test_workflow_schema_compiler.py tests/test_compat_migration_rollback.py` output showing all live inventory and synthetic compiler/alias tests pass against the updated live `index.md`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest tests/test_migration_inventory_shared.py tests/test_workflow_schema_compiler.py tests/test_compat_migration_rollback.py` -> `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 95 passed in 2.67s` (exit 0, commit `7dfdc4ff8`).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `rg -n "plan-review-long" README.md ARCHITECTURE.md docs/ .aw/system/workflows/` output returning zero matches, confirming all active documentation no longer references `/plan-review-long` (with zero em or en dashes introduced), `git diff --name-only CHANGELOG.md DECISIONS.md` is empty, and `.aw/system/managed-sections.json` `sha256` hashes match edited `plan-review/plan-review.md` and `templates/plans-README.md`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `rg -n "plan-review-long" README.md ARCHITECTURE.md docs/ .aw/system/workflows/` returned zero matches (`exit=1`, no stdout); `git diff 5f14f41d7..HEAD --name-only CHANGELOG.md DECISIONS.md` returned empty output (`diff_empty=0`); dash check reported `zero em/en dashes in all 7 edited docs`; managed-sections hash check: `.aw/system/workflows/plan-review/plan-review.md: recorded=831d855eb845edcfa156dc573ea8844f5500527f547d819c2d423ac176aa5cd8 disk=831d855eb845edcfa156dc573ea8844f5500527f547d819c2d423ac176aa5cd8 match=True` and `.aw/system/workflows/templates/plans-README.md: recorded=c058d413909b73ad76acfd56e44c97f5673245139c0150404d686f4712724a90 disk=c058d413909b73ad76acfd56e44c97f5673245139c0150404d686f4712724a90 match=True` (commit `7dfdc4ff8`).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste `python3 -m pytest tests/test_plan_review_step_files.py tests/test_workflow_bodies_writing_standard.py tests/test_plan_review_feasibility_rule.py tests/test_v_item_evidence_durability.py tests/test_v_item_demonstration_reachability.py tests/test_migration_inventory_shared.py tests/test_compat_migration_rollback.py` output showing all updated workflow and live-manifest tests pass.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest tests/test_plan_review_step_files.py tests/test_workflow_bodies_writing_standard.py tests/test_plan_review_feasibility_rule.py tests/test_v_item_evidence_durability.py tests/test_v_item_demonstration_reachability.py tests/test_migration_inventory_shared.py tests/test_compat_migration_rollback.py` -> `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 80 passed in 4.44s` (exit 0, commit `7dfdc4ff8`).
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste `python3 -m pytest tests/test_installer.py tests/test_manifest.py` output confirming the scratch-repository install test (`34var-nim29 AC-15`) verifies zero `plan-review-long` files in installed workflows, command shims, skills, and `index.md`, plus the pass summary of bare `python3 -m pytest` and `aw check all`. Code path: `agent_workflows/engine.py::install_into_repo` invoked by the scratch-repo test in `tests/test_installer.py` (added by E-05).
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -m "" tests/test_installer.py tests/test_manifest.py` (including `AwGitignoreSystemUnignoreTests::test_fresh_scratch_repo_install_has_no_plan_review_long` and post-commit `test_retired_plans_readme_repaired_while_user_readme_preserved`; note `tests/test_installer.py` carries module-level `pytest.mark.slow`, so `-m ""` executes all 165 tests) -> `165 passed in 19.49s` (exit 0); live scratch-repo `python3 -m agent_workflows install -y <scratch>` verified `plan-review present: True`, `prl_paths: []`, `index_hits: []`, `aw_skill_hits: []`, `mf_hits: []`, `SCRATCH INSTALL VERIFIED CLEAN`; full core suite via `aw suite` -> `3944 passed, 1 skipped, 11 warnings in 78.84s (0:01:18)` (exit 0); `aw check all` reported 4043 artifacts checked with 0 new regressions (only the pre-existing `check.system-layout-missing` warning, 49 pre-existing info items, and `check.scope-drift` on `agent_workflows/engine.py` justified via `--scope-reason` for `RETIRED_SCAFFOLD_README_HASHES['plans']`).
+  - Result: pass
 
 ## Approval and execution gate
 
