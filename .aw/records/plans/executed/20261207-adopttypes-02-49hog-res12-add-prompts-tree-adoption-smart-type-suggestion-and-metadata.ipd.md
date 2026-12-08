@@ -1,6 +1,6 @@
 ---
 id: 49hog-res12
-status: auto-approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/49hog-res12.jsonl; use `aw show 49hog-res12`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add prompts tree adoption, smart type suggestion, and metadata-log provenance to aw adopt
