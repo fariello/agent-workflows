@@ -2309,7 +2309,11 @@ def _batch_read_git_blobs(
             idx += size
             if idx < len(stream) and stream[idx : idx + 1] == b"\n":
                 idx += 1
-            out[spec] = blob_bytes.decode("utf-8", errors="replace")
+            out[spec] = (
+                blob_bytes.decode("utf-8", errors="replace")
+                .replace("\r\n", "\n")
+                .replace("\r", "\n")
+            )
         else:
             out[spec] = None
     return out
