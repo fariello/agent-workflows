@@ -1,6 +1,6 @@
 ---
 id: 63gij-nek86
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/63gij-nek86.jsonl; use `aw show 63gij-nek86`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retire /plan-review-long workflow, shims, index, installer entries, docs, and tests
