@@ -355,6 +355,7 @@ def _get_init_repo_template() -> Path:
     git(tpl, "config", "--local", "commit.gpgsign", "false", env=c_env)
     git(tpl, "config", "--local", "gc.auto", "0", env=c_env)
     git(tpl, "config", "--local", "maintenance.auto", "false", env=c_env)
+    git(tpl, "config", "--local", "core.longpaths", "true", env=c_env)
     _INIT_REPO_TEMPLATE = tpl
     return _INIT_REPO_TEMPLATE
 
@@ -404,6 +405,7 @@ def init_repo(path: Path) -> Path:
     git(path, "config", "--local", "commit.gpgsign", "false", env=c_env)
     git(path, "config", "--local", "gc.auto", "0", env=c_env)
     git(path, "config", "--local", "maintenance.auto", "false", env=c_env)
+    git(path, "config", "--local", "core.longpaths", "true", env=c_env)
     return path
 
 
@@ -457,6 +459,7 @@ def _get_template_git_repo(*, with_commit: bool = True, branch: str = "main") ->
         ("commit.gpgsign", "false"),
         ("gc.auto", "0"),
         ("maintenance.auto", "false"),
+        ("core.longpaths", "true"),
     ):
         cfg_proc = git(tpl, "config", "--local", cfg_key, cfg_val, env=c_env)
         if cfg_proc.returncode != 0:

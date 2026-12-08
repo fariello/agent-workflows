@@ -58,6 +58,7 @@ jobs:
           git config --global user.email "ci@example.com"
           git config --global user.name "CI"
           git config --global init.defaultBranch main
+          git config --global core.longpaths true
 
       - name: Install the project + its test extra
         shell: bash
@@ -285,6 +286,7 @@ jobs:
           git config --global user.email "ci@example.com"
           git config --global user.name "CI"
           git config --global init.defaultBranch main
+          git config --global core.longpaths true
 
       - name: Install the project + its test extra
         shell: bash

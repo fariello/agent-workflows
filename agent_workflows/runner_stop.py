@@ -664,7 +664,7 @@ def request_stop_nowait(
 # --- the cooperative poll -------------------------------------------------------------------------
 
 
-def poll_stop(run_dir: Path | str) -> int | None:
+def poll_stop(run_dir: Path | str, *, timeout: float = 0.05) -> int | None:
     """The driver's cooperative-checkpoint poll: the currently requested level, or None.
 
     SIDE-EFFECT FREE and IDEMPOTENT with respect to the request (spec R8): it reports the current
@@ -683,7 +683,7 @@ def poll_stop(run_dir: Path | str) -> int | None:
     pending = _DEFERRED_REQUEST
     if pending is not None:
         try:
-            request_stop(run_dir, pending[0], pending[1], timeout=0.05)
+            request_stop(run_dir, pending[0], pending[1], timeout=timeout)
         except (StopRequestError, OSError, ValueError):
             pass  # stays pending; the next checkpoint retries it
         else:

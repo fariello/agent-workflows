@@ -2428,6 +2428,32 @@ def _normalized_os_name(os_name: Optional[str] = None) -> str:
     return raw
 
 
+def _windows_runtime_env() -> Dict[str, str]:
+    """Return minimal Windows OS runtime env vars required for child Python/CLI startup.
+
+    Stripping SYSTEMROOT on Windows causes Python 3.9-3.10 child processes (such as test
+    launchers and native CLI helpers) to exit 1 during interpreter initialization. Never
+    inherits user-home or credential variables (HOME, USERPROFILE, APPDATA, KIRO_*).
+    """
+    if os.name != "nt":
+        return {}
+    wanted = (
+        "SYSTEMROOT",
+        "WINDIR",
+        "COMSPEC",
+        "PATHEXT",
+        "SYSTEMDRIVE",
+        "TEMP",
+        "TMP",
+    )
+    out: Dict[str, str] = {}
+    for key in wanted:
+        val = os.environ.get(key)
+        if val:
+            out[key] = val
+    return out
+
+
 def _build_isolated_kiro_env(
     fixture: FixtureResult,
     *,
@@ -2437,6 +2463,7 @@ def _build_isolated_kiro_env(
 ) -> Dict[str, str]:
     """Build a clean probe environment with isolated HOME/KIRO_HOME and no inherited real HOME."""
     env: Dict[str, str] = {
+        **_windows_runtime_env(),
         "PATH": os.environ.get("PATH", ""),
         **fixture.env_vars,
     }
@@ -2507,6 +2534,7 @@ def qualify_kiro_v3(
     # 1. Version detection (`[executable, "--version"]`, shell=False, bounded timeout)
     ver_argv = [executable, "--version"]
     ver_env = {
+        **_windows_runtime_env(),
         "PATH": os.environ.get("PATH", ""),
         "HOME": str(assert_contained(base_path / "home", base_path)),
         "KIRO_HOME": str(kiro_home_path),

@@ -589,7 +589,7 @@ def test_ac42_corpus_shapes_end_to_end_migration(
 
 def _build_synthetic_sidecar_repo(dest: Path) -> Path:
     """Build a minimal committed schema-1 git repo expecting a missing history sidecar."""
-    support.clone_template_git_repo(dest, with_commit=False)
+    support.init_repo(dest)
     files = {
         ".aw/config/project.json": (
             json.dumps({"schema_version": 2, "records_backend": "repository"}) + "\n"
@@ -610,7 +610,7 @@ def _build_synthetic_sidecar_repo(dest: Path) -> Path:
     for rel, content in files.items():
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
+        target.write_text(content, encoding="utf-8", newline="\n")
         rel_paths.append(rel)
     _git(dest, "add", "--", *rel_paths)
     _git(dest, "commit", "-m", "synthetic schema-1 repo expecting sidecar", "-q")
@@ -641,7 +641,7 @@ def test_ac42_schema2_idempotence_sidecar_refusal_and_edge_diagnostics(
     refusal_doc = json.loads(out_noforce)
     assert refusal_doc["status"] == "refused"
     assert refusal_doc["applied"] is False
-    assert "SIDECAR:" in refusal_doc["error"]
+    assert "SIDECAR:" in refusal_doc["error"], refusal_doc["error"]
 
     # 2. --force dry-run, apply, and schema-2 idempotence (--dry-run --json and --apply)
     rc_dry, out_dry, err_dry = _run_cli_inproc(

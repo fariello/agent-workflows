@@ -5628,6 +5628,11 @@ def main(argv: list[str] | None = None) -> int:
                         )
         raise DriverError(f"Unsupported command: {args.command}")
     except KeyboardInterrupt as exc:
+        if run_dir:
+            try:
+                runner_stop.poll_stop(run_dir, timeout=1.0)
+            except BaseException:
+                pass
         msg = str(exc)
         is_sigterm = "SIGTERM" in msg
         exit_reason = (

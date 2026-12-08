@@ -52895,6 +52895,8 @@ def execute_item_core(
             )
             raise
         except KeyboardInterrupt as exc:
+            with contextlib.suppress(BaseException):
+                runner_stop.poll_stop(run_dir, timeout=1.0)
             try:
                 record_interrupted_attempt_accounting(state, item, attempt, work_dir)
                 reconcile_item_on_interrupt(

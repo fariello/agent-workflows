@@ -68,6 +68,12 @@ def get_template_repo() -> Path:
         check=True,
         capture_output=True,
     )
+    subprocess.run(
+        ["git", "config", "core.longpaths", "true"],
+        cwd=repo_dir,
+        check=True,
+        capture_output=True,
+    )
 
     _TEMPLATE_DIR = repo_dir
     return _TEMPLATE_DIR

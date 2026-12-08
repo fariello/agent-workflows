@@ -1544,23 +1544,19 @@ class TestActionStateProfileAndLiveStatuslineModel(_IsolatedStoreTestCase):
             self.assertIsNone(st2["options"]["model"])
 
     def test_agy_turn_updates_active_statusline_model_from_init_event(self) -> None:
-        import stat
-        import sys as _sys
         from agent_workflows import render_stream as rs
         from agent_workflows.runners import agy as agy_runner
+        from tests import support
 
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            fake_agy = root / "fake-agy.py"
-            fake_agy.write_text(
-                f"#!{_sys.executable}\n"
+            fake_agy = support.make_fake_executable(
+                root / "fake-agy",
                 "import json\n"
                 'print(json.dumps({"event": "init", "conversation_id": "conv-12345678", '
                 '"init": {"model": "gemini-4-neon-high"}}), flush=True)\n'
                 'print(json.dumps({"event": "result", "result": {"status": "SUCCESS"}}), flush=True)\n',
-                encoding="utf-8",
             )
-            fake_agy.chmod(fake_agy.stat().st_mode | stat.S_IXUSR)
 
             run_dir = root / "run-20261206T151758Z-111111"
             run_dir.mkdir(parents=True)
