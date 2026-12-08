@@ -1,6 +1,6 @@
 ---
 id: 65roj-yiy41
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/65roj-yiy41.jsonl; use `aw show 65roj-yiy41`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route discovery, assess, migrate, and whatnext workflows through askme.md
