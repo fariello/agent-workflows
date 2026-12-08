@@ -14,9 +14,9 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 - **Baseline commit**: `09e027e23`
 - **Status**: `in-progress`
 - **Scope filter**: all actionable unclaimed backlog items and pending IPDs
-- **Last processed unit**: `14maq-vav20` (5-plan Set `askmeclarify` / `16dij-gug91`) executed, verified, and auto-closed (`7433b49a1`); closed already-fixed `34diq-duc46` citing `a57491ad3`
-- **Active peers observed**: no live peer runs in `aw runs --active`; CI is now PASSING (`a9e8bac39`); pre-existing worktree `.aw/worktrees/backlog-triage` untouched
-- **Unpushed commits on `main`**: `46` (`a9e8bac39..7433b49a1`)
+- **Last processed unit**: `52quj-hoy19` (`finscope` / `54zad-tiy67`), `27wep-pej15` (`revsweep` / `99guv-xow75`), and `88tad-gud39` (`fixscopepyc` / `55yoh-var28`) planned, reviewed, executed, verified, and auto-closed (`e54101756`)
+- **Active peers observed**: no live peer runs in `aw runs --active`; CI is PASSING; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
+- **Unpushed commits on `main`**: `76` (`a9e8bac39..e54101756`)
 
 ## 2. Queue Progress Snapshots
 
@@ -36,6 +36,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-08T07:50Z | `844bc1da8` | 77 | 3 | 6 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2057 | 0 | 0 |
 | 2026-12-08T10:31Z | `a6673232d` | 74 | 4 | 6 | 18 | 13 (`8 awaiting human/dep` + `5 askmeclarify` `to-review`) | 2062 | 0 | 0 |
 | 2026-12-08T12:34Z | `7433b49a1` | 75 | 3 | 6 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2067 | 0 | 0 |
+| 2026-12-08T14:43Z | `e54101756` | 74 | 3 | 6 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2070 | 0 | 0 |
 
 ## 3. Unit Ledger Table
 
@@ -78,6 +79,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-08T10:31Z | `34raq-qis62` / Set `fixresolverbar` (`91guv-nup95`, `76xes-jum50`, `59zes-cix36`, `20sah-nas68`) | backlog + Set | `open` | Relevant and actionable | Graduated via `aw plan` -> 4-plan Set `fixresolverbar`, reviewed all 4 (`APPROVE WITH REVISIONS APPLIED`), approved (`3dd4bd3b7`), executed & verified all 3 children, orchestrator `91guv-nup95` auto-retired, `34raq-qis62` auto-closed (`a6673232d`). | `done` / `executed` | Yes (backlog + orchestrator) | `a6673232d`; runs `run-20261208T075255Z-40588`, `run-20261208T084816Z-471426`, `run-20261208T091724Z-579181` | Reproduced Bug #4 (`backlog-items-left-open` printed for `34raq-qis62` despite closing in the same run). |
 | 2026-12-08T12:33Z | `14maq-vav20` / Set `askmeclarify` (`16dij-gug91`, `11raf-mek32`, `82wat-baz56`, `80zoc-hij59`, `80pih-beh89`) | backlog + Set | `open` | Relevant and actionable | Graduated via `aw plan` -> 5-plan Set `askmeclarify`, reviewed all 5 (`APPROVE WITH REVISIONS APPLIED`), approved (`509572198`), executed & verified all 4 children (including live `aw oc run` clarification trial `80pih-beh89`), orchestrator `16dij-gug91` auto-retired, `14maq-vav20` auto-closed (`7433b49a1`). | `done` / `executed` | Yes (backlog + orchestrator) | `7433b49a1`; runs `run-20261208T075255Z-40588`, `run-20261208T103312Z-1042539`, `run-20261208T110233Z-1064460` | Live trial filed two crisp follow-up bugs (`69toq-vaf16`, `22sef-xux91`); reproduced Bug #4. |
 | 2026-12-08T12:35Z | `34diq-duc46` | backlog | `open` | Already implemented or fixed | Closed via `aw backlog set done` citing `a57491ad3` (`tests/test_agy_runipd_cli.py`, 58 passed + pre-push thorough suite passed). | `done` | N/A | `a57491ad3` | Fixed during Push Checkpoint #1 before this item was filed/discovered. |
+| 2026-12-08T14:43Z | `52quj-hoy19`/`54zad-tiy67`, `27wep-pej15`/`99guv-xow75`, `88tad-gud39`/`55yoh-var28` | backlog + plan (3) | `open` | Relevant and actionable | Planned (`run-20261208T123529Z-1578034`), reviewed (`run-20261208T131209Z-1606230`), approved (`ece6e20ca`), executed & verified (`run-20261208T133007Z-1619888`); all three auto-closed cleanly (`e54101756`). | `done` / `executed` | Yes (all 3) | `ece6e20ca`, `e54101756` | Fixed finalize rename-source/length-cap bug, Set review orchestrator skip, and `__pycache__` scope-drift; 0 metadata drift. |
 
 ## 4. Missed Auto-Closeout Audit
 
