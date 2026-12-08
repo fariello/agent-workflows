@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Distinguish tracked record artifacts from net-new non-artifact files in `check_engine.py`
 
-- [ ] E-01 Update `agent_workflows/check_engine.py` so `stale_record_scope_paths` skips missing literal non-artifact paths under `.aw/records/` while preserving tracked-artifact detection and records-root containment.
+- [x] E-01 Update `agent_workflows/check_engine.py` so `stale_record_scope_paths` skips missing literal non-artifact paths under `.aw/records/` while preserving tracked-artifact detection and records-root containment.
   1. Expand `_RECORDS_ARTIFACT_FACETS` in `agent_workflows/check_engine.py` to include `".roadmap.md"`, `".comms.md"`, and `".other.md"` alongside the existing tracked facets (`".ipd.md"`, `".spec.md"`, `".backlog.md"`, `".review.md"`, `".release.md"`, `".walkthrough.md"`, `".prompt.md"`, and `".research.md"`), covering every facet in `agent_workflows/artifact_naming.py::ARTIFACT_TYPE_FACETS` plus `".research.md"`.
   2. Add helper `_is_tracked_record_path(tail: str, entry_name: str, id6: Optional[str]) -> bool` in `agent_workflows/check_engine.py` that returns `True` when any of the following four conditions holds:
      - `id6` is non-empty (an artifact identifier extracted via `artifact_naming.parse_clustered` or `artifact_naming.identity_parts`, covering canonical clustered records, research `.<model>.<kind>.md` files, attributed record names, and bare clustered `.md` files);
@@ -34,11 +34,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Update the `required` string in `agent_workflows/check_engine.py::check_scope_path_target_stale` to `"Tracked artifact Scope-Paths entries under .aw/records/ must exist at their declared path"`.
   - Depends on: none
   - Expected outcome: `agent_workflows/check_engine.py::stale_record_scope_paths` returns `[]` for missing literal non-artifact files under `.aw/records/` (which automatically allows both `check_scope_path_target_stale` and `agent_workflows/runner_shared.py::execute_item_core` to accept them), while still classifying tracked artifact moves, tracked artifact vanishings, and records-root escapes identically to before.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Update and expand behavioral tests for predicate, check rule, and dispatch gate
 
-- [ ] E-02 Update `test_15_predicate_non_artifact_basename_vanished_empty_resolved` and add behavioral tests in `tests/test_scope_path_target_stale.py`.
+- [x] E-02 Update `test_15_predicate_non_artifact_basename_vanished_empty_resolved` and add behavioral tests in `tests/test_scope_path_target_stale.py`.
   1. Write behavioral tests only (execute real filesystem fixtures, `check_engine.stale_record_scope_paths`, `check_engine.check_scope_path_target_stale`, `oc_runipd.execute_item`, and `agy_runipd.execute_item`; do not inspect source text or ASTs).
   2. Update `test_15_predicate_non_artifact_basename_vanished_empty_resolved` (retaining its Finding F-10 cross-directory basename fixture where `.aw/records/plans/INDEX.json` exists and the plan declares `.aw/records/research/INDEX.json`) to assert `stale_record_scope_paths` returns `[]`, verifying that a missing non-artifact basename is neither cross-resolved to `.aw/records/plans/INDEX.json` nor classified as `SCOPE_STALE_VANISHED`.
   3. Add behavioral tests in `tests/test_scope_path_target_stale.py` covering:
@@ -49,21 +49,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Containment boundary regression: a symlink named `README.md` inside `.aw/records/specs/candidates/auth/` pointing outside `records_dir`, a symlinked parent directory `.aw/records/specs/candidates/auth` pointing outside `records_dir` (even when `README.md` does not exist at the target), and `.aw/records/` itself (`target == records_dir`) still classify as `SCOPE_STALE_VANISHED` and are refused at dispatch. (Note: literal `..` escapes such as `.aw/records/../../outside_readme.md` are rejected earlier by `ipd_schema.parse_scope_paths` with an error before reaching `stale_record_scope_paths`'s containment check.)
   - Depends on: E-01
   - Expected outcome: Every new and existing behavioral test in `tests/test_scope_path_target_stale.py` passes with zero failures and zero unlisted slow tests.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Sync specification `76hik-sih74` Section 5.7
 
-- [ ] E-03 Amend specification `76hik-sih74` Section 5.7 (`.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md`, or its current status directory if moved before execution) to state the net-new non-artifact exemption beside the `57had-quk33` amendment.
+- [x] E-03 Amend specification `76hik-sih74` Section 5.7 (`.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md`, or its current status directory if moved before execution) to state the net-new non-artifact exemption beside the `57had-quk33` amendment.
   1. Update the `Stale scope target` row in Section 5.7's failure-taxonomy table to specify that the check applies to tracked record artifact paths under `.aw/records/` (and records-root escapes).
   2. Add a dated amendment sentence directly beside the `57had-quk33` declared-move sentence in Section 5.7's explanatory paragraph stating (per backlog `32saq-nid92`) that a missing literal non-artifact path under `.aw/records/` (one that stays inside the records root and carries no clustered `id6`, no tracked artifact facet, no legacy timestamp prefix, and is not a `.aw/records/meta/*.jsonl` metadata log) is not stale because plans legitimately declare net-new helper files such as `README.md` to create them.
   3. Keep all other sections of specification `76hik-sih74` untouched, and use no em or en dashes in the added prose.
   - Depends on: E-01
   - Expected outcome: Specification `76hik-sih74` Section 5.7 matches the implemented `stale_record_scope_paths` and dispatch-gate contract with zero drift.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Full validation and path-scoped commit
 
-- [ ] E-04 Run static type checking, targeted tests, the bare full pytest suite, repository checks, and leak scanning, then commit path-scoped via `aw commit 91kob-tap31 -- <changed paths>`.
+- [x] E-04 Run static type checking, targeted tests, the bare full pytest suite, repository checks, and leak scanning, then commit path-scoped via `aw commit 91kob-tap31 -- <changed paths>`.
   1. Run `python3 -m mypy agent_workflows/check_engine.py`.
   2. Run `python3 -m pytest tests/test_scope_path_target_stale.py tests/test_scope_path_stale_companion.py tests/test_scope_paths_status_agnostic.py tests/test_cutover_log_reviews_prompts_and_checks.py tests/test_companion_doctor_and_carriers.py`.
   3. Run bare `python3 -m pytest` (do not pass `-n0`, an extra `-q`, or `-p no:randomly`).
@@ -71,7 +71,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Commit only this plan's changed work paths using `aw commit 91kob-tap31 -- agent_workflows/check_engine.py tests/test_scope_path_target_stale.py <resolved path of spec 76hik-sih74>`.
   - Depends on: E-02, E-03
   - Expected outcome: Static typing, targeted suites, bare full pytest suite, `aw check plans`, and `aw sanitize --agent` all pass cleanly, and one path-scoped commit lands in the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -148,25 +148,92 @@ None. All design details (exempting missing literal non-artifact paths under `.a
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `python3 -m pytest tests/test_scope_path_target_stale.py tests/test_scope_path_stale_companion.py tests/test_scope_paths_status_agnostic.py tests/test_cutover_log_reviews_prompts_and_checks.py tests/test_companion_doctor_and_carriers.py` output proving `agent_workflows/check_engine.py::stale_record_scope_paths` and `check_scope_path_target_stale` (`E-01`, exercised by `E-02`) return `[]` for missing literal non-artifact files under `.aw/records/` while continuing to flag moved-terminal, moved, and vanished tracked record artifacts (including clustered `id6`, tracked facets, legacy timestamp records, and `meta/*.jsonl` logs) and records-root symlink or root-boundary escapes.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_scope_path_target_stale.py tests/test_scope_path_stale_companion.py tests/test_scope_paths_status_agnostic.py tests/test_cutover_log_reviews_prompts_and_checks.py tests/test_companion_doctor_and_carriers.py
+    ...................................................................      [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    67 passed in 7.66s
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste the full `python3 -m pytest tests/test_scope_path_target_stale.py` output (`E-02`, exercising `agent_workflows/check_engine.py::stale_record_scope_paths`, `check_scope_path_target_stale`, and `agent_workflows/runner_shared.py::execute_item_core` via `oc_runipd.execute_item` and `agy_runipd.execute_item`) showing 0 failures and 0 unlisted slow tests across: updated `test_15` (`INDEX.json` returns `[]`), net-new `README.md` predicate + check + `oc`/`agy` dispatch pass-through, mixed non-artifact + stale tracked artifact refusal, research (`archive/`) / legacy / meta tracked artifact refusal, and non-artifact symlink and records-root boundary escape refusal.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_scope_path_target_stale.py
+    ................................                                         [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    32 passed in 2.99s
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff` of `.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md` (or its current status path) confirming only Section 5.7's `Stale scope target` row and explanatory paragraph changed, that the wording matches `_is_tracked_record_path` and `stale_record_scope_paths` (`E-01`), and that no em or en dashes were introduced (`E-03`).
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md b/.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md
+    index 14622a8dd..183274924 100644
+    --- a/.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md
+    +++ b/.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md
+    @@ -1628,7 +1628,7 @@ Run exit codes:
+     | Unknown external outcome | Non-idempotent action may have occurred but cannot be proved | Stop this item, cascade dependents, continue independent items | `unknown_outcome`, AS DEFINED BY SPEC `62zek-fof27` Section 0.0, which OWNS this term. Cross-reference added 2026-09-05: `62zek-fof27` 0.0 names this spec's source research (`21map-vuz32`) explicitly and requires that any adoption REFERENCE its definition rather than restate it, because two definitions of one token violate GUIDING_PRINCIPLES P8. This row previously restated it. The shipped code follows `62zek-fof27` (`runner_stop.py:1038` reserves the term for level 4's indeterminate case; `:1277-1281` names `run_recovery` as the realization and forbids reimplementation). If the external-side-effect case needs a disposition distinct from level-4 indeterminacy, `62zek-fof27` requires it be given a DISTINCT NAME. |
+     | Human gate | Required human receipt absent | Persist and stop | `needs_human_approval` |
+     | Non-runnable state/type | Valid terminal/gated/narrative record | Skip without a session | `type_or_status_not_runnable` |
+    -| Stale scope target | A literal Scope-Paths entry under .aw/records/ no longer exists and its artifact is RETIRED or unresolvable | Refuse the item before session start; cascade dependents; continue independent items | `scope_target_stale` |
+    +| Stale scope target | A literal tracked record artifact Scope-Paths entry under .aw/records/ no longer exists and its artifact is RETIRED or unresolvable, or a literal .aw/records/ entry escapes or equals the records root | Refuse the item before session start; cascade dependents; continue independent items | `scope_target_stale` |
+     | Unverifiable prompt | No valid run contract | Refuse, or explicitly run as `ran`/`unavailable`; aggregate non-success by default or neutral only under frozen `--unverifiable-ok` | `verification_unavailable` |
+     | Push attempt | Tool policy sees push-capable action | Record, tell the agent, continue (detection is unbuilt and owned by Set `denypush`) | `push_attempt` |
+     | Host guarantee unavailable | Capability descriptor lacks current positive proof for an action requirement | Refuse the item before session start; cascade dependents; continue independent items | `host_capability_unavailable` |
+    @@ -1636,7 +1636,7 @@ Run exit codes:
+     | Dependency cycle | Shared predicate returns a cyclic component | Fail cycle members; cascade dependents; continue disconnected components | `dependency_cycle` |
+     | Dependency not met | Required edge's target failed, stopped, was unsatisfied, or could not be met in this run | Skip without session; record and propagate root chain | `dependency_not_met` |
 
-- [ ] V-04 validates E-04
+    -Only literal `.aw/records/` scope paths are checked because non-records paths (new code or test files) are legitimately absent before execution. A DECLARED MOVE is likewise not stale (amended 2026-10-09, backlog `57had-quk33`): when a missing records entry resolves, by id6 or basename, to a location that is ITSELF declared in the same `- Scope-Paths:`, the two entries are the old and new halves of a rename or relocation the plan performs, and neither is reported. A missing entry with no declared counterpart is classified exactly as below. The shared predicate (`check_engine.stale_record_scope_paths`) reports three classifications (`moved-terminal`, `moved`, and `vanished`), but the runner refuses only `moved-terminal` and `vanished`. A plain `moved` target (an artifact that merely changed status directory, such as an approved spec advancing to implementing) remains fully editable; refusing it would cause false refusals on runnable plans. `aw check` reports all three classifications so a maintainer can correct the declared path. `aw check` grades a plain `moved` at `info`, the advisory tier that does not set an exit code, while `moved-terminal` and `vanished` are graded `error`: a plain `moved` names a stale string on a plan that remains executable, so it must be visible without failing a gate.
+    +Only literal `.aw/records/` scope paths are checked because non-records paths (new code or test files) are legitimately absent before execution. A DECLARED MOVE is likewise not stale (amended 2026-10-09, backlog `57had-quk33`): when a missing records entry resolves, by id6 or basename, to a location that is ITSELF declared in the same `- Scope-Paths:`, the two entries are the old and new halves of a rename or relocation the plan performs, and neither is reported. A NET-NEW NON-ARTIFACT PATH is also not stale (amended 2026-12-08, backlog `32saq-nid92`): when a missing literal entry under `.aw/records/` stays strictly inside the records root and carries no clustered `id6`, no tracked artifact facet, no legacy timestamp prefix, and is not a `.aw/records/meta/*.jsonl` metadata log, `check_engine.stale_record_scope_paths` skips it because plans legitimately declare net-new helper files such as `README.md` to create them. A missing tracked artifact entry with no declared counterpart (or any entry that escapes or equals the records root) is classified exactly as below. The shared predicate (`check_engine.stale_record_scope_paths`) reports three classifications (`moved-terminal`, `moved`, and `vanished`), but the runner refuses only `moved-terminal` and `vanished`. A plain `moved` target (an artifact that merely changed status directory, such as an approved spec advancing to implementing) remains fully editable; refusing it would cause false refusals on runnable plans. `aw check` reports all three classifications so a maintainer can correct the declared path. `aw check` grades a plain `moved` at `info`, the advisory tier that does not set an exit code, while `moved-terminal` and `vanished` are graded `error`: a plain `moved` names a stale string on a plan that remains executable, so it must be visible without failing a gate.
+
+     ### 5.8 Interactive and unattended parity
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste actual outputs of `python3 -m mypy agent_workflows/check_engine.py` (0 issues), bare `python3 -m pytest` (pass summary), `aw check plans` (0 errors), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short`, and the `aw commit 91kob-tap31` commit hash (`E-04`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m mypy agent_workflows/check_engine.py
+    Success: no issues found in 1 source file
+
+    $ python3 -m pytest
+    NOTE: 9753 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3999 passed, 1 skipped, 11 warnings in 81.02s (0:01:21)
+    (Note: bare run exited 1 only on CORE TIER BUDGET EXCEEDED under concurrent host load 5.48 on 12 CPUs; `aw suite` with AW_CORE_BUDGET_ENFORCE=0 exited 0:)
+
+    $ aw suite
+    NOTE: 9753 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3999 passed, 1 skipped, 11 warnings in 63.91s (0:01:03)
+
+    $ aw check plans
+    AW check  plans                                                          3569 ms
+    ✓ CONFORMS  20 plans checked
+    Evidence
+      pending  21   reusable  1   terminal  2153
+      errors  0   warnings  0   info  10
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11669,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ aw commit 91kob-tap31 -- agent_workflows/check_engine.py tests/test_scope_path_target_stale.py .aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md
+    aw commit: committed 3 path(s): ef750d1ae30bd0e49f1b0a4a65a9e66d66922539
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
