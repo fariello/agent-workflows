@@ -1,6 +1,6 @@
 ---
 id: 89juh-bar59
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/89juh-bar59.jsonl; use `aw show 89juh-bar59`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pass record_type through check_engine._identity_declared_values to artifact_meta.read_text
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Fix backlog item `11boj-vin59` so `agent_workflows/check_engine.py::_identity_declared_values` accepts an optional `record_type` argument and forwards the normalized singular artifact type to `agent_workflows/artifact_meta.py::read_text`. Update `agent_workflows/check_engine.py::check_name_identity` to pass each scanned tree's `meta_type` on its text-fallback path. With `record_type` forwarded, `check_name_identity` extracts declared `Id` and `Set` values from canonical `<!-- aw-prompt: ... -->` and `<!-- aw-managed-prompt: ... -->` HTML comment headers instead of silently emitting zero findings on uncached prompt files.
+Fix graduated backlog item `11boj-vin59` so `agent_workflows/check_engine.py::_identity_declared_values` accepts an optional `record_type` argument and forwards the normalized singular artifact type to `agent_workflows/artifact_meta.py::read_text`. Update `agent_workflows/check_engine.py::check_name_identity` to pass each scanned tree's `meta_type` on its text-fallback path. With `record_type` forwarded, `check_name_identity` extracts declared `Id` and `Set` values from canonical `<!-- aw-prompt: ... -->` and `<!-- aw-managed-prompt: ... -->` HTML comment headers instead of silently emitting zero findings on uncached prompt files.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -60,11 +60,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ## Project conventions discovered (Step 0)
 
 - **Single prompt comment parser in `agent_workflows/artifact_meta.py::read_text`**: `artifact_meta.read_text(text, *, record_type=None)` defaults `art_type` to `"ipd"` when `record_type` is `None`. It runs `_parse_metadata_comment(first_line)` only when `art_type == "prompt" and text.startswith("<!--")` (after stripping a leading UTF-8 BOM `\ufeff`). Both legacy `<!-- aw-prompt: ... -->` headers (yielding `fields["id"]` and `legacy_raw_set`) and schema-v2 `<!-- aw-managed-prompt: ... -->` mirror headers (yielding `fields["id"]` and `legacy_raw_set=None`) use that single path.
-- **Plural-to-singular type map (`agent_workflows/artifact_meta.py::_LEGACY_PLURAL_TO_TYPE`)**: `check_engine.check_name_identity` iterates plural tree names from `SUPPORTED` (for example `"prompts"`) and maps each name to its singular `meta_type` via `_meta._LEGACY_PLURAL_TO_TYPE.get(record_type)` (`"prompts"` -> `"prompt"`). Other `check_engine.py` readers (such as `check_names` and `check_collisions`) already forward this `meta_type` into `_meta.read_text(..., record_type=meta_type)`.
+- **Plural-to-singular type map (`agent_workflows/artifact_meta.py::_LEGACY_PLURAL_TO_TYPE`)**: `check_engine.check_name_identity` iterates plural tree names from `SUPPORTED` (for example `"prompts"`) and maps each name to its singular `meta_type` via `_meta._LEGACY_PLURAL_TO_TYPE.get(record_type)` (`"prompts"` -> `"prompt"`). Other `check_engine.py` readers (`is_retired`, `check_collisions`, `find_lifecycle_placement_conflicts`, and `_meta_records_with_fields`) already forward this `meta_type` into `_meta.read_text(..., record_type=meta_type)`.
 - **Metadata-region boundary (`agent_workflows/check_engine.py::_identity_metadata_region`)**: For non-YAML records, `_identity_metadata_region(text)` slices from offset 0 up to the first fenced block or `##` heading. A leading `<!-- aw-prompt: ... -->` or `<!-- aw-managed-prompt: ... -->` line (with or without a UTF-8 BOM) always sits inside `region`, while quoted lines after `##` or inside code fences remain outside `region`.
 - **Two-path scan in `agent_workflows/check_engine.py::check_name_identity`**: `check_name_identity` checks `state_map` (backed by `.aw/records/meta/<id>.jsonl` logs) first and falls back to reading file text via `_identity_declared_values(text)` whenever `st_cached is None` (uncached, unmigrated, or text-only records). On the live repository at authoring, all 31 tracked `.prompt.md` files have metadata logs in `state_map`, so `check_name_identity` produces 0 findings on live and retired trees and remains clean after this fix.
 - **Status of `tests/test_identity_rename_hint.py`**: When backlog item `11boj-vin59` was filed on 2026-11-22 (during plan `20bit-taj59` E-03, commit `74a26d45d`), `TestIdentityRenameHint.test_all_other_mapped_types_hints_resolve` kept a legacy bullet literal `"- Id: pr0001\n- Status: draft\n"` for prompts because that test used text-only fixtures with no metadata log. On 2026-12-03, commit `5079765c0` (`chore(migrate): apply m0001 metadata-v2 migration`) converted `tests/test_identity_rename_hint.py` to `_create_record(..., artifact_type="prompt", ...)`, removing the legacy bullet literal. No edit to `tests/test_identity_rename_hint.py` is required; `E-03` runs it unchanged as a regression check.
-- **Existing callers of `_identity_declared_values`**: Verified across `agent_workflows/` and `tests/` that the only callers are `agent_workflows/check_engine.py::check_name_identity`, `tests/test_readers_check_engine.py::TestCheckEngineReadersOrder29::test_identity_declared_values_and_name_identity`, and `tests/test_walkthrough_id6.py`. Each existing caller passes one positional `text` argument, so adding `record_type: Optional[str] = None` preserves full backward compatibility.
+- **Existing callers of `_identity_declared_values`**: Verified across `agent_workflows/` and `tests/` that the only callers are `agent_workflows/check_engine.py::check_name_identity`, `tests/test_readers_check_engine.py::TestCheckEngineReadersOrder29.test_identity_declared_values_and_name_identity`, and `tests/test_walkthrough_id6.py`. Each existing caller passes one positional `text` argument, so adding `record_type: Optional[str] = None` preserves full backward compatibility.
 - **Core pytest tier (`tests/test_readers_check_engine.py`)**: `tests/test_readers_check_engine.py` sets `pytestmark = pytest.mark.core`, so tests added there run automatically in the bare `python3 -m pytest` suite.
 - **Behavioral testing rule (`GUIDING_PRINCIPLES.md` P16)**: Tests must execute real code and assert on returned tuples, drift findings, observed fields, and recovery hints rather than inspecting source code.
 
@@ -74,7 +74,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 |---|---|---|
 | F-01 | `agent_workflows/check_engine.py::_identity_declared_values` | `_identity_declared_values(text)` calls `_meta.read_text(region)` without `record_type`. Because `artifact_meta.read_text` defaults `record_type` to `"ipd"` and parses `<!-- aw-prompt: ... -->` and `<!-- aw-managed-prompt: ... -->` HTML comment headers only when `record_type == "prompt"`, `_identity_declared_values` returns `((None, False), (None, False))` for canonical prompt records. |
 | F-02 | `agent_workflows/check_engine.py::check_name_identity` | In the `else:` text-fallback branch (`st_cached is None`), `check_name_identity` calls `_identity_declared_values(text)` without passing the `meta_type` it already computed via `_meta._LEGACY_PLURAL_TO_TYPE.get(record_type)`. As a result, uncached prompt files in canonical `aw-prompt` or `aw-managed-prompt` format emit zero `check.identity-absent-from-name` findings even when `Id` or `Set` is absent from the filename. |
-| F-03 | `tests/test_identity_rename_hint.py::TestIdentityRenameHint::test_all_other_mapped_types_hints_resolve` | Verified at HEAD that commit `5079765c0` already migrated this test from the legacy bullet literal `"- Id: pr0001\n- Status: draft\n"` onto `_create_record(..., artifact_type="prompt", ...)`. The underlying bug in `check_engine.py` remains unfixed on the uncached text-fallback path and on direct `_identity_declared_values` calls, so new behavioral regression tests belong in `tests/test_readers_check_engine.py`. |
+| F-03 | `tests/test_identity_rename_hint.py::TestIdentityRenameHint.test_all_other_mapped_types_hints_resolve` | Verified at HEAD that commit `5079765c0` already migrated this test from the legacy bullet literal `"- Id: pr0001\n- Status: draft\n"` onto `_create_record(..., artifact_type="prompt", ...)`. The underlying bug in `check_engine.py` remains unfixed on the uncached text-fallback path and on direct `_identity_declared_values` calls, so new behavioral regression tests belong in `tests/test_readers_check_engine.py`. |
 
 ## Proposed changes (ordered, validatable)
 
@@ -93,8 +93,8 @@ flowchart TD
     J --> L{"In-region Id or Set found?"}
     K --> L
     H --> L
-    L -->|Yes| M["Return (value, True): legacy or drift if absent from filename"]
-    L -->|No| N["Run _body_quote_scan: (value, False) for artifact or non-identifier"]
+    L -->|Yes| M["Return (value, True): legacy, drift, non-identifier, or conforming"]
+    L -->|No| N["Run _body_quote_scan: return (value, False) for artifact or non-identifier"]
 ```
 
 1. `E-01` (`agent_workflows/check_engine.py`): Add optional `record_type: Optional[str] = None` to `_identity_declared_values`, normalize plural names via `_meta._LEGACY_PLURAL_TO_TYPE`, forward `record_type=meta_type` to `_meta.read_text(region, record_type=meta_type)`, update the docstring, and pass `record_type=meta_type` from `check_name_identity`'s `st_cached is None` branch.
@@ -122,7 +122,7 @@ flowchart TD
 
 ## Spec / documentation sync
 
-N/A. Implemented specifications `32fex-teh78` (Invariant I-09) and `45xew-rij49` already define `check.identity-absent-from-name` and `artifact_meta.read_text` prompt comment parsing. This plan fixes a missing `record_type` argument in `agent_workflows/check_engine.py` with no CLI flag, output schema, or user-facing documentation change.
+N/A. Implemented specifications `32fex-teh78` (Agent process adherence invariant catalog, Invariant I-09) and `45xew-rij49` (Artifact metadata store, Sections 4.1 and 4.4) already define `check.identity-absent-from-name` and `artifact_meta.read_text` prompt comment parsing. This plan fixes a missing `record_type` argument in `agent_workflows/check_engine.py` with no CLI flag, output schema, or user-facing documentation change.
 
 ## Open questions
 
@@ -133,7 +133,7 @@ None. All design details are settled by backlog item `11boj-vin59` and verified 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `git diff agent_workflows/check_engine.py` confirming `_identity_declared_values(text: str, record_type: Optional[str] = None)` normalizes `record_type` via `_meta._LEGACY_PLURAL_TO_TYPE` and forwards it to `_meta.read_text(region, record_type=meta_type)` and `check_name_identity` passes `record_type=meta_type` on the `st_cached is None` fallback path, together with `python3 -m pytest tests/test_readers_check_engine.py -k identity` output (`E-01`, exercised by `E-02`) showing 0 failures.
+  - Required evidence: paste `git diff agent_workflows/check_engine.py` confirming `_identity_declared_values(text: str, record_type: Optional[str] = None)` normalizes `record_type` via `_meta._LEGACY_PLURAL_TO_TYPE` and forwards it to `_meta.read_text(region, record_type=meta_type)` and `check_name_identity` passes `record_type=meta_type` on the `st_cached is None` fallback path, together with `python3 -m pytest tests/test_readers_check_engine.py` output (`E-01`, exercised by `E-02`) showing 0 failures.
   - Observed evidence:
   - Result: pending
 
