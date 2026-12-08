@@ -1,6 +1,6 @@
 ---
 id: 72gor-hay50
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/72gor-hay50.jsonl; use `aw show 72gor-hay50`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Implement Section 9.4 no-go clearing path with AW-MATERIAL marker and targeted re-review
