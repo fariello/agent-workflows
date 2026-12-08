@@ -1,6 +1,6 @@
 ---
 id: 23weq-zum77
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/23weq-zum77.jsonl; use `aw show 23weq-zum77`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Return parsed history events from artifact_meta.read_text and align check_engine date readers
