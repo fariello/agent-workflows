@@ -1,6 +1,6 @@
 ---
 id: 65roj-yiy41
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/65roj-yiy41.jsonl; use `aw show 65roj-yiy41`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route discovery, assess, migrate, and whatnext workflows through askme.md
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-This Implementation Plan Document (IPD) routes substantive human questions, interactive pickers, and scope or filing confirmations across eight discovery, assessment, migration, and next-action workflows through `.aw/system/workflows/askme/askme.md`, eliminating remaining duplicate `GUIDING_PRINCIPLES P12` question-composition summaries while retaining each workflow's own read-only guardrails, consent ownership, and output contracts.
+This Implementation Plan Document (IPD) implements the discovery, assessment, migration, and next-action workflow integration required by backlog item `34xiw-boc63` (`.aw/records/backlog/graduated/20261026-askmerequired-01-34xiw-boc63-mandatory-askme-for-human-decisions.backlog.md`). Across eight workflows, it routes substantive human questions, interactive pickers, and scope or filing confirmations through `.aw/system/workflows/askme/askme.md`, removing remaining duplicate `GUIDING_PRINCIPLES P12` summaries while retaining each workflow's read-only guardrails, consent ownership, untrusted-payload rules, and output contracts.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -24,9 +24,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: `getting-started.md` references `../askme/askme.md` with no duplicate P12 summary and all routing and read-only rules preserved.
   - Execution state: pending
 
-- [ ] E-02 Update `.aw/system/workflows/assess/assess.md` (`## Selecting the concern`) and `.aw/system/workflows/assess-all/assess-all.md` (`## Confirm scope and cost first`) to route concern pickers and scope/cost confirmations through `../askme/askme.md`.
-  1. In `assess/assess.md` (`## Selecting the concern` items 3 and 4), specify that unknown-concern disambiguation and the bare `/assess` interactive picker must follow `../askme/askme.md` (one decision at a time with clear options and consequences). Preserve the SUBJECT rule, Fix Bar framing, and IPD/run-record output contract.
-  2. In `assess-all/assess-all.md` (`## Confirm scope and cost first`), specify that confirming the resolved concern scope and cost before running must follow `../askme/askme.md`. Preserve the single-source-of-truth lens rule and consolidated-IPD contract.
+- [ ] E-02 Update `.aw/system/workflows/assess/assess.md` (`## Selecting the concern (which lens)`) and `.aw/system/workflows/assess-all/assess-all.md` (`## Confirm scope and cost first (do not silently run everything)`) to route concern pickers and scope/cost confirmations through `../askme/askme.md`.
+  1. In `assess/assess.md` (`## Selecting the concern (which lens)` items 3 and 4), specify that unknown-concern disambiguation and the bare `/assess` interactive picker must follow `../askme/askme.md` (one decision at a time with clear options and consequences). Preserve the SUBJECT rule, propose-only / never-execute contract, Fix Bar framing, and IPD/run-record output contract.
+  2. In `assess-all/assess-all.md` (`## Confirm scope and cost first (do not silently run everything)`), specify that confirming the resolved concern scope and cost before running (including when `$ARGUMENTS` pre-selects a scope) must follow `../askme/askme.md`. Preserve the single-source-of-truth lens rule and consolidated-IPD contract.
   - Depends on: none
   - Expected outcome: `assess.md` and `assess-all.md` both route their interactive choice and confirmation prompts through `../askme/askme.md` while keeping their assessment and consolidation rules unchanged.
   - Execution state: pending
@@ -34,34 +34,34 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 2: Route interactive assess lenses, migrate, and whatnext through askme.md
 
 - [ ] E-03 Update the three interactive assessment lenses (`.aw/system/workflows/assess/lenses/local-leaks.md`, `.aw/system/workflows/assess/lenses/accessibility.md`, and `.aw/system/workflows/assess/lenses/prose.md`) to route human triage, look/feel consults, and mode selection through `../../askme/askme.md`.
-  1. In `assess/lenses/local-leaks.md` (`## What to cover`, `"Emails and usernames"` bullet), replace `"(per GUIDING_PRINCIPLES P12, put that question and its context in the interactive prompt itself)"` with a mandatory reference to `../../askme/askme.md` for asking which enumerated emails and usernames are intended-public versus leaks and confirming advisory `warn` records.
-  2. In `assess/lenses/accessibility.md` (`## Interactive consult before proposing look/feel changes`), specify that interactive look/feel consultations must follow `../../askme/askme.md`, preserving the non-interactive fallback and the rule that small non-visual fixes do not need a consult.
-  3. In `assess/lenses/prose.md` (`## Two modes`), specify that asking the author to choose between assess mode and interactive mode (when `$ARGUMENTS` does not specify it) and per-passage edit confirmations in interactive mode must follow `../../askme/askme.md`.
+  1. In `assess/lenses/local-leaks.md` (`## What to cover`, `"Emails and usernames"` bullet, and `## Triage (human judgment on the parsed records)` item 2), replace `"(per GUIDING_PRINCIPLES P12, put that question and its context in the interactive prompt itself)"` with a mandatory reference to `../../askme/askme.md` for asking which enumerated emails and usernames are intended-public versus leaks and confirming advisory `warn` records.
+  2. In `assess/lenses/accessibility.md` (`## Interactive consult before proposing look/feel changes (this lens)`), specify that interactive look/feel consultations must follow `../../askme/askme.md`, preserving the non-interactive fallback and the rule that small non-visual fixes do not need a consult.
+  3. In `assess/lenses/prose.md` (`## Two modes (the author chooses; default is assess)`), specify that asking the author to choose between assess mode and interactive mode (when `$ARGUMENTS` does not specify it) and per-passage edit confirmations in interactive mode must follow `../../askme/askme.md`.
   - Depends on: none
   - Expected outcome: all three lenses route their human decisions through `../../askme/askme.md` with valid two-level relative paths and zero duplicate P12 composition wording.
   - Execution state: pending
 
 - [ ] E-04 Update `.aw/system/workflows/migrate/migrate.md` and `.aw/system/workflows/whatnext/whatnext.md` so scope confirmation and opt-in backlog-filing confirmations route through `../askme/askme.md`.
-  1. In `migrate/migrate.md` (scope confirmation and unresolved migration decision points), require following `../askme/askme.md` when confirming the migration scope or asking the human to resolve a blocking migration decision, preserving its assess-and-plan-only guardrail.
-  2. In `whatnext/whatnext.md` (`## Step 4: Offer to file uncaptured findings as backlog items`), require following `../askme/askme.md` when asking the user to confirm filing uncaptured findings as backlog items, preserving the read-only Steps 1-3 rule and diff-confirmed `--apply` contract.
+  1. In `migrate/migrate.md` (`## Protocol` item 1 `**Scope the migration.**` and unresolved migration decision points), require following `../askme/askme.md` when confirming the migration scope or asking the human to resolve a blocking migration decision, preserving its assess-and-plan-only guardrail.
+  2. In `whatnext/whatnext.md` (`## Step 4: Offer to file uncaptured findings as backlog items (opt-in, confirmed)`), require following `../askme/askme.md` when asking the user to confirm filing uncaptured findings as backlog items, preserving the read-only Steps 1-3 rule, diff-confirmed `aw backlog new --apply` contract, no-`TODO.md` rule, and the prohibition against writing untrusted comms-message payloads verbatim into backlog items.
   - Depends on: none
   - Expected outcome: `migrate.md` and `whatnext.md` route their interactive confirmations through `../askme/askme.md` while keeping their guardrails unchanged.
   - Execution state: pending
 
 ### Task group 3: Validate installed references and repository checks
 
-- [ ] E-05 Validate installed doc references, the bare core test suite, and the local-leaks sanitizer.
-  1. Run `python3 -m pytest -o addopts="" tests/test_agents_block_target_neutral.py::AgentsBlockTargetNeutralTests::test_fresh_install_doctor_zero_dangling_doc_references -v` to confirm every `../askme/askme.md` and `../../askme/askme.md` path added across the eight workflows resolves cleanly in an installed repository.
+- [ ] E-05 Validate installed `askme.md` relative links across all eight modified workflows, the bare core test suite, and the local-leaks sanitizer.
+  1. Run a temporary target-repository install check (`engine.install_into_repo` into a temporary directory) that verifies every one of the eight modified workflow files is installed under `<target>/.aw/system/workflows/`, contains at least one backticked `*askme/askme.md` reference, and that every such relative path (`../askme/askme.md` or `../../askme/askme.md`) resolves via `(body_file.parent / ref).resolve().is_file()` to `<target>/.aw/system/workflows/askme/askme.md` (note: `doctor.probe_installed_doc_references` scans `AGENTS.md` and `README.md` files only, not `.aw/system/workflows/**/*.md`, so this direct resolution check is required).
   2. Run bare `python3 -m pytest` and `aw sanitize --agent`.
   - Depends on: E-01, E-02, E-03, E-04
-  - Expected outcome: dangling-reference check, bare `python3 -m pytest`, and `aw sanitize --agent` all pass cleanly.
+  - Expected outcome: the installed eight-workflow `askme.md` link-resolution check, bare `python3 -m pytest`, and `aw sanitize --agent` all pass cleanly.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
 - Workflow files directly under `.aw/system/workflows/<workflow>/` reference the shared procedure at `../askme/askme.md`; lens files under `.aw/system/workflows/assess/lenses/` sit one level deeper and must use `../../askme/askme.md`.
 - Every workflow file in `.aw/system/workflows/` is installed verbatim into target repositories by `agent_workflows/engine.py::install_into_repo`, so references must stay relative and target-neutral (no `GUIDING_PRINCIPLES` dependency in installed workflows).
-- `tests/test_agents_block_target_neutral.py::AgentsBlockTargetNeutralTests::test_fresh_install_doctor_zero_dangling_doc_references` verifies that installed markdown documents contain zero broken relative paths.
+- Because `agent_workflows/doctor.py::probe_installed_doc_references` scans only `AGENTS.md` and `README.md` files (not `.aw/system/workflows/**/*.md`), verifying relative `askme.md` links in the eight modified workflows requires resolving their backticked references against an installed temporary target repository (the same pattern used by `tests/test_workflow_bodies_writing_standard.py::test_workflow_bodies_writing_standard_pointers`).
 - Cite files by repository path and heading/symbol, never bare line numbers (`IPD-C801`). Commit only through `aw commit 65roj-yiy41 -- <paths>`.
 
 ## Findings
@@ -69,8 +69,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | Id | Evidence | Finding |
 |---|---|---|
 | F-01 | `.aw/system/workflows/getting-started/getting-started.md` (`## Step 3: Ask the goal and route`) | Repeats a short `GUIDING_PRINCIPLES P12` question-composition summary instead of pointing to `../askme/askme.md`. |
-| F-02 | `.aw/system/workflows/assess/lenses/local-leaks.md` (`## What to cover`) | Repeats a parenthetical `GUIDING_PRINCIPLES P12` instruction instead of routing email/username public-vs-leak triage through `../../askme/askme.md`. |
-| F-03 | `.aw/system/workflows/assess/assess.md`, `assess-all/assess-all.md`, `assess/lenses/accessibility.md`, `assess/lenses/prose.md`, `migrate/migrate.md`, and `whatnext/whatnext.md` | Each poses substantive human pickers, look/feel consults, mode choices, or opt-in filing confirmations without routing them through `askme.md`. |
+| F-02 | `.aw/system/workflows/assess/lenses/local-leaks.md` (`## What to cover`, `## Triage (human judgment on the parsed records)`) | Repeats a parenthetical `GUIDING_PRINCIPLES P12` instruction instead of routing email/username public-vs-leak triage and advisory `warn` confirmation through `../../askme/askme.md`. |
+| F-03 | `.aw/system/workflows/assess/assess.md` (`## Selecting the concern (which lens)`), `assess-all/assess-all.md` (`## Confirm scope and cost first (do not silently run everything)`), `assess/lenses/accessibility.md` (`## Interactive consult before proposing look/feel changes (this lens)`), `assess/lenses/prose.md` (`## Two modes (the author chooses; default is assess)`), `migrate/migrate.md` (`## Protocol` item 1), and `whatnext/whatnext.md` (`## Step 4: Offer to file uncaptured findings as backlog items (opt-in, confirmed)`) | Each poses substantive human pickers, look/feel consults, mode choices, or opt-in filing confirmations without routing them through `askme.md`. |
 
 ### Entity relationships across routed discovery, assessment, and planning workflows
 
@@ -94,7 +94,7 @@ erDiagram
 2. `.aw/system/workflows/assess/assess.md` and `.aw/system/workflows/assess-all/assess-all.md` (`E-02`): route concern picking and scope/cost confirmation through `../askme/askme.md`.
 3. `.aw/system/workflows/assess/lenses/local-leaks.md`, `accessibility.md`, and `prose.md` (`E-03`): route human triage, look/feel consults, and mode/edit confirmations through `../../askme/askme.md`.
 4. `.aw/system/workflows/migrate/migrate.md` and `.aw/system/workflows/whatnext/whatnext.md` (`E-04`): route scope and opt-in backlog-filing confirmations through `../askme/askme.md`.
-5. Run installed dangling-reference check, bare `python3 -m pytest`, and `aw sanitize --agent` (`E-05`).
+5. Run the installed eight-workflow `askme.md` link-resolution check, bare `python3 -m pytest`, and `aw sanitize --agent` (`E-05`).
 
 ## Deferred / out of scope (with reason)
 
@@ -114,7 +114,7 @@ erDiagram
 
 ## Required tests / validation
 
-- `tests/test_agents_block_target_neutral.py::AgentsBlockTargetNeutralTests::test_fresh_install_doctor_zero_dangling_doc_references`: confirms zero dangling relative paths in installed copies of all eight modified workflows.
+- Installed eight-workflow relative-link check (`engine.install_into_repo` into a temporary target repository): confirms every backticked `*askme/askme.md` path in installed copies of all eight modified workflows resolves on disk to `<target>/.aw/system/workflows/askme/askme.md`.
 - Bare `python3 -m pytest` and `aw sanitize --agent`: confirm zero regressions and zero local-leak findings.
 
 ## Spec / documentation sync
@@ -150,7 +150,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: pasted output of `python3 -m pytest -o addopts="" tests/test_agents_block_target_neutral.py::AgentsBlockTargetNeutralTests::test_fresh_install_doctor_zero_dangling_doc_references -v`, pasted summary line of bare `python3 -m pytest`, and pasted `aw sanitize --agent` JSON result showing `"outcome":"clean"` and `"findings":0`.
+  - Required evidence: pasted output of the temporary target-repo `engine.install_into_repo` link-resolution script (re-derived at execution time) confirming all eight installed workflow files carry at least one backticked `*askme/askme.md` reference and every reference resolves on disk to `<target>/.aw/system/workflows/askme/askme.md`; pasted summary line of bare `python3 -m pytest`; and pasted `aw sanitize --agent` JSON result showing `"outcome":"clean"` and `"findings":0`.
   - Observed evidence:
   - Result: pending
 
