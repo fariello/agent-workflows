@@ -13,8 +13,10 @@ asked; never push.
 
 ## Operating principles (MUST)
 
-- **Ask, then generate.** Gather what you need step by step, confirm the plan, then
-  create files. Do not guess a name/purpose the user has not given.
+- **Ask, then generate.** You must read and follow `../askme/askme.md` whenever you ask
+  what to create, confirm names or details, or resolve a name collision. Gather what you
+  need one decision at a time with self-contained context and consequences, confirm the
+  plan, then create files. Do not guess a name or purpose the user has not given.
 - **Follow the existing patterns, do not reinvent.** Read a couple of existing lenses/
   bodies first and match their structure, tone, and cross-references (Fix Bar, personas,
   the harness). Keep each policy single-sourced (reference `../release-review/...`
@@ -41,7 +43,9 @@ Read to match current reality:
 
 ## Step 1: Ask what to create
 
-Offer these choices and gather the details for the chosen one:
+You must read and follow `../askme/askme.md` when asking the user what to create,
+confirming names or details, or resolving name collisions. Offer these choices one
+decision at a time and gather the details for the chosen one:
 
 1. **A new `assess-<concern>` lens** (most common). Ask: concern name (kebab-case, e.g.
    `observability`), one-line description, the lead personas, and the concrete rubric

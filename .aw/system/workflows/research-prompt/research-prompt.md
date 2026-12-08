@@ -42,7 +42,9 @@ Re-read before drafting and before the exit gate:
 
 ## Step 1: Gather topic, scope, and constraints
 
-Clarify the inquiry with the user if needed:
+If topic, target AI, scope, or constraint details are missing, you must read and follow
+`../askme/askme.md` when asking the user to clarify them (one decision or clarification at
+a time, with self-contained context):
 - **Topic:** What specific technical, architectural, tooling, or domain question needs investigation?
 - **Target AI / Host:** What model or environment will run this prompt (e.g. Gemini, Claude, GPT, Perplexity, external research agent with web search)?
 - **Scope & Depth:** What specific hosts, libraries, versions, or benchmarks must be covered? What is out of scope?

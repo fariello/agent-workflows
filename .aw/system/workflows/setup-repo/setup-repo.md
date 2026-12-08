@@ -22,8 +22,11 @@ only propose changes for the non-conformant items.
 
 ## Operating principles (MUST)
 
-- **Ask before each change.** Present each proposed change, explain why, and wait for
-  the user's yes/no/skip before doing it. Never batch-apply without consent.
+- **Ask before each change.** You must read and follow `../askme/askme.md` whenever you
+  present a proposed change or choice to the user (including license choice, CI checkup
+  choice, and local-leaks default-NO/YES confirmations). Ask one decision at a time with
+  self-contained context and consequences, explain why the change is proposed, and wait
+  for the user's yes/no/skip before applying it. Never batch-apply without consent.
 - **Idempotent + respectful.** Detect what already exists; do not overwrite or duplicate
   it. Re-running should converge, not churn. If a thing is already done, say "already
   set up" and move on.

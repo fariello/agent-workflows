@@ -48,12 +48,14 @@ From YOUR working memory of this session (not the disk), collect:
 
 ## Step 2: Harvest the nuance (working style, preferences, the why)
 
-Actively record the tacit layer a naive summary loses:
+Actively record the tacit layer a naive summary loses. Whenever you ask the user to clarify
+working style, preferences, or missing nuance, you must read and follow `../askme/askme.md`
+(one decision at a time, with self-contained context and consequences):
 
 - Maintainer working preferences (how they want work done): e.g. prefer installed tools over
-  hand-rolled code; ask-first via the interactive `question` tool with the recommendation first and
-  without leaking a gate's verdict; value honest pushback over agreement; encode surveyed state in
-  the filesystem; read files in large windows; token/context economy.
+  hand-rolled code; ask-first via `../askme/askme.md` and the interactive `question` tool with the
+  recommendation first and without leaking a gate's verdict; value honest pushback over agreement;
+  encode surveyed state in the filesystem; read files in large windows; token/context economy.
 - The WHY behind the current direction and the alternatives rejected (cross-reference `DECISIONS`
   entries by number) so the next session does not relitigate or silently reverse it.
 - Future intentions / roadmap: the ordered Sets, headline features, sequencing and dependencies.
@@ -97,11 +99,12 @@ durable, pushable file. While drafting:
    a. NOT needed for continuity -> OMIT it; leave at most a neutral pointer ("there is out-of-repo
       context the human holds; ask them if it becomes relevant"). Never restate the content in the
       pointer.
-   b. Needed for context -> REFRAME to the minimum non-sensitive form, then use the interactive
-      `question` tool to get the human's approval of the exact wording, or their choice to omit. Do
-      not write the reframed version durably until the human approves.
+   b. Needed for context -> REFRAME to the minimum non-sensitive form, then read and follow
+      `../askme/askme.md` (using the interactive `question` tool when available) to get the human's
+      approval of the exact wording, or their choice to omit, one item at a time with clear
+      consequences. Do not write the reframed version durably until the human approves.
    c. Raw secrets/credentials -> NEVER write them, reframed or not; reference by location only.
-3. When in doubt about an item, ASK rather than write it.
+3. When in doubt about an item, read and follow `../askme/askme.md` to ask rather than write it.
 
 ## Output
 
