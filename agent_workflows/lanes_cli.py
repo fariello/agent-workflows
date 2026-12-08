@@ -192,7 +192,7 @@ class LaneRow:
         }
 
 
-def collect_lane_rows(repo: Path) -> list[LaneRow]:
+def collect_lane_rows(repo: Path, *, include_unrecorded: bool = False) -> list[LaneRow]:
     """Inspect all lanes and worktrees in repo and return classified rows (E-03)."""
     repo = repo.resolve()
 
@@ -317,6 +317,7 @@ def collect_lane_rows(repo: Path) -> list[LaneRow]:
         uncommitted = "yes" if lane_state.dirty else "no"
 
         # Verdict
+        unrecorded_verified_merged = False
         if owned_by_other_live:
             if owner_is_live is None:
                 verdict = "keep: unknown owner"
@@ -325,7 +326,18 @@ def collect_lane_rows(repo: Path) -> list[LaneRow]:
         elif owner is not None and owner_is_live is None:
             verdict = "keep: unknown owner"
         elif resolved is None:
-            verdict = "keep: no run record"
+            # An unrecorded lane is only eligible under --include-unrecorded when its
+            # owner is dead/absent, its working tree is clean, AND its branch is a verified
+            # ancestor of HEAD/main (`merge-base --is-ancestor`).
+            if (
+                not lane_state.dirty
+                and runner_shared.lane_work_has_landed(repo, branch) is True
+            ):
+                unrecorded_verified_merged = True
+            if include_unrecorded and unrecorded_verified_merged:
+                verdict = "removable"
+            else:
+                verdict = "keep: no run record"
         elif lane_state.dirty:
             verdict = "keep: uncommitted changes"
         elif not is_landed and not is_empty:
@@ -580,7 +592,8 @@ def run_prune(args: argparse.Namespace, term: term_mod.Term | None = None) -> in
     if term is None:
         term = term_mod.Term(color=False if getattr(args, "no_color", False) else None)
     repo = Path(getattr(args, "dir", None) or os.getcwd()).resolve()
-    rows = collect_lane_rows(repo)
+    include_unrecorded = bool(getattr(args, "include_unrecorded", False))
+    rows = collect_lane_rows(repo, include_unrecorded=include_unrecorded)
     as_agent = getattr(args, "agent", False)
     as_json = getattr(args, "json", False)
     apply_mode = getattr(args, "apply", False)
@@ -588,6 +601,18 @@ def run_prune(args: argparse.Namespace, term: term_mod.Term | None = None) -> in
     removable_rows = [r for r in rows if r.verdict == "removable"]
     broken_rows = [r for r in rows if r.verdict.startswith("broken:")]
     no_record_rows = [r for r in rows if r.verdict == "keep: no run record"]
+    unrecorded_eligible_count = (
+        sum(
+            1
+            for r in no_record_rows
+            if r.uncommitted == "no"
+            and r.live in ("no", "-")
+            and r.branch
+            and runner_shared.lane_work_has_landed(repo, r.branch) is True
+        )
+        if no_record_rows
+        else 0
+    )
 
     if not as_agent and not as_json:
         print(render_lanes_table(rows, term=term))
@@ -603,9 +628,16 @@ def run_prune(args: argparse.Namespace, term: term_mod.Term | None = None) -> in
                     "Broken branches: inspect manually with git branch -D <branch> or git fsck."
                 )
             if no_record_rows:
-                print(
-                    "Lanes with no run record: inspect manually with git log <branch> or git status."
-                )
+                if unrecorded_eligible_count:
+                    print(
+                        f"Lanes with no run record: {unrecorded_eligible_count} clean merged "
+                        "lane(s) can be pruned with --include-unrecorded; inspect others "
+                        "manually with git log <branch> or git status."
+                    )
+                else:
+                    print(
+                        "Lanes with no run record: inspect manually with git log <branch> or git status."
+                    )
 
         if as_agent:
             _emit_agent_record(
@@ -687,6 +719,56 @@ def run_prune(args: argparse.Namespace, term: term_mod.Term | None = None) -> in
                 run_dir=resolved.run_dir,
                 items=resolved.review_items,
             )
+        elif resolved is None and include_unrecorded:
+            # Verified-merged unrecorded lane: run full lane inventory so no untracked,
+            # modified, or ignored files can be lost, confirm no submission files exist
+            # under the lane, and re-verify ancestry against main before teardown.
+            inv = lane_containment.inventory_lane(
+                lane_root=wt_path,
+                run_dir=None,
+                item=None,
+                branch=r.branch,
+            )
+            only_uncollected = (
+                tuple(inv.reason_codes)
+                == (lane_containment.RETENTION_UNCOLLECTED_SUBMISSION,)
+                or inv.classified
+            )
+            sub_dirs_empty = all(
+                lane_containment._lane_submission_root_is_empty(wt_path / sub_rel)
+                for sub_rel in (
+                    ".aw/state/submissions",
+                    ".aw/submissions",
+                    ".aw/state/runs",
+                )
+            )
+            still_merged = runner_shared.lane_work_has_landed(repo, r.branch) is True
+            if only_uncollected and sub_dirs_empty and still_merged:
+                try:
+                    runner_shared.teardown_isolation_worktree(repo, handle)
+                    decision = lane_containment.LaneTeardownDecision(
+                        torn_down=True, inventory=inv
+                    )
+                except Exception as exc:
+                    decision = lane_containment.LaneTeardownDecision(
+                        torn_down=False,
+                        inventory=inv,
+                        error=f"{type(exc).__name__}: {exc}",
+                    )
+            else:
+                decision = lane_containment.LaneTeardownDecision(
+                    torn_down=False,
+                    inventory=inv,
+                    error=(
+                        "branch is no longer a verified ancestor of main"
+                        if not still_merged
+                        else (
+                            "lane contains uncollected submission files"
+                            if not sub_dirs_empty
+                            else None
+                        )
+                    ),
+                )
         else:
             decision = lane_containment.teardown_lane_if_classified(
                 repo=repo,
@@ -716,9 +798,16 @@ def run_prune(args: argparse.Namespace, term: term_mod.Term | None = None) -> in
                 "Broken branches: inspect manually with git branch -D <branch> or git fsck."
             )
         if no_record_rows:
-            print(
-                "Lanes with no run record: inspect manually with git log <branch> or git status."
-            )
+            if unrecorded_eligible_count:
+                print(
+                    f"Lanes with no run record: {unrecorded_eligible_count} clean merged "
+                    "lane(s) can be pruned with --include-unrecorded; inspect others "
+                    "manually with git log <branch> or git status."
+                )
+            else:
+                print(
+                    "Lanes with no run record: inspect manually with git log <branch> or git status."
+                )
 
     exit_code = 1 if refused_any else 0
 

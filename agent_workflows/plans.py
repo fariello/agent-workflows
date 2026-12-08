@@ -86,6 +86,9 @@ class PlanRecord(NamedTuple):
         None  # advisory ordered-set id (D82), or None if not in a set
     )
     order: Optional[int] = None  # 1-based position within the set, or None
+    attended: Optional[str] = (
+        None  # "required" when plan requires human presence, else None
+    )
 
 
 def normalize_status(raw: Optional[str]) -> Optional[str]:
@@ -113,6 +116,18 @@ def _status_from_state(st: object) -> Optional[str]:
         return None
     tok = str(raw).strip().split()[0]
     return normalize_status(tok)
+
+
+def _attended_from_state(st: object) -> Optional[str]:
+    """Extract normalized ``attended`` field (e.g. ``'required'``) from an ``artifact_meta.State``."""
+    fields = getattr(st, "fields", None)
+    if not isinstance(fields, dict):
+        return None
+    raw = fields.get("attended")
+    if raw is None:
+        return None
+    val = str(raw).strip().lower()
+    return val or None
 
 
 def _set_order_from_state(st: object) -> "tuple[Optional[str], Optional[int]]":
@@ -282,7 +297,7 @@ def _scan_db_first(
 
     base_kwargs: Dict[str, Any] = {
         "project_context": ctx,
-        "include_fields": False,
+        "include_fields": True,
     }
     if status_norm is not None and status_norm in RECOGNIZED:
         statuses = [status_norm] + [
@@ -360,9 +375,12 @@ def _scan_db_first(
         ):
             continue
         set_id, order = _set_order_from_state(st)
+        attended = _attended_from_state(st) if row_area == "plans" else None
         rec_path = area_base[row_area] / row_disp / fname
         records.append(
-            PlanRecord(rec_path, row_area, row_disp, rec_status, set_id, order)
+            PlanRecord(
+                rec_path, row_area, row_disp, rec_status, set_id, order, attended
+            )
         )
 
     records.sort(
@@ -472,9 +490,13 @@ def scan(
                         set_id, order = _set_order_from_state(st)
                         if not from_cache and set_id is None and order is None:
                             set_id, order = read_set(f)
+                        attended = _attended_from_state(st) if area == "plans" else None
                     else:
                         set_id, order = read_set(f)
-                    records.append(PlanRecord(f, area, disp, rec_status, set_id, order))
+                        attended = None
+                    records.append(
+                        PlanRecord(f, area, disp, rec_status, set_id, order, attended)
+                    )
     return records
 
 

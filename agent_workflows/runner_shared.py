@@ -1485,6 +1485,9 @@ def _lane_records_from_state(state: dict[str, Any]) -> list[dict[str, Any]]:
             seen.add(key)
             rec["id6"] = item.get("id6")
             rec["status"] = item.get("status")
+            rec["retention_reasons"] = list(
+                item.get("preserved_retention_reasons") or ()
+            )
             lanes.append(rec)
     return lanes
 
@@ -1904,6 +1907,7 @@ LANE_UNKNOWN = "UNKNOWN"
 #: and still occupies a worktree, so an operator should still see it and prune it; what it must not do
 #: is assert that work is at risk when it is not. See :func:`lane_drift_severity` for the severity.
 LANE_SUPERSEDED = "SUPERSEDED"
+LANE_AWAITING_HUMAN = "AWAITING_HUMAN"
 
 LANE_REPORT_STATES: tuple[str, ...] = (
     LANE_STRANDED,
@@ -1912,6 +1916,7 @@ LANE_REPORT_STATES: tuple[str, ...] = (
     LANE_LIVE,
     LANE_UNKNOWN,
     LANE_SUPERSEDED,
+    LANE_AWAITING_HUMAN,
 )
 
 #: The states that need a human act, and are therefore worth reporting. `LANDED`, `EMPTY` and `LIVE`
@@ -1923,7 +1928,7 @@ LANE_REPORT_STATES: tuple[str, ...] = (
 #: it does NOT fail `--check`. A state that is neither reported nor graded would be invisible, which is
 #: the silent-loss failure this whole surface exists to prevent.
 LANE_ATTENTION_STATES: frozenset[str] = frozenset(
-    (LANE_STRANDED, LANE_UNKNOWN, LANE_SUPERSEDED)
+    (LANE_STRANDED, LANE_UNKNOWN, LANE_SUPERSEDED, LANE_AWAITING_HUMAN)
 )
 
 #: The integration target the landing question asks about, when the run record names no other. Both
@@ -2293,6 +2298,15 @@ def classify_lane_integration(
                         "commits not in {0}; plan terminal; work landed by later attempt; "
                         "prune superseded husk, not work at risk".format(target)
                     )
+                elif (
+                    str(lane.get("status") or "").strip().lower()
+                    == AWAITING_HUMAN_STATUS
+                ):
+                    state = LANE_AWAITING_HUMAN
+                    why = (
+                        "lane is parked awaiting human answers; answer pending questions "
+                        "and resume the run rather than integrating directly"
+                    )
                 else:
                     state = LANE_STRANDED
                     why = "the lane holds work that is NOT reachable from {0}".format(
@@ -2532,7 +2546,11 @@ def _collapse_lane_records_per_branch(
     out: list[dict[str, Any]] = []
     for branch in order:
         group = grouped[branch]
-        best = max(group, key=_lane_record_informativeness)
+        newest = max(group, key=lambda r: str(r.get("run_id") or ""))
+        if newest.get("lane_state") == LANE_AWAITING_HUMAN:
+            best = newest
+        else:
+            best = max(group, key=_lane_record_informativeness)
         merged = dict(best)
         run_ids = [str(r.get("run_id") or "") for r in group if r.get("run_id")]
         merged["run_count"] = len(group)
@@ -29388,6 +29406,24 @@ def emit_agent_run_start_record(
         rec["override"] = ovr
     if st.get("red_ci_warning"):
         rec["red_ci_warning"] = st["red_ci_warning"]
+    attended_items: list[dict[str, Any]] = []
+    for qit in st.get("queue", []) or []:
+        if not isinstance(qit, Mapping):
+            continue
+        qref = qit.get("refusal") if isinstance(qit.get("refusal"), Mapping) else {}
+        is_att_held = qref.get("code") == ATTENDED_REQUIRED_CODE
+        if qit.get(ATTENDED_KEY) or is_att_held:
+            entry_info: dict[str, Any] = {
+                "id6": qit.get("id6"),
+                "status": qit.get("status"),
+                "attended": True,
+                "needs_input": bool(qit.get(NEEDS_INPUT_KEY)),
+            }
+            if is_att_held:
+                entry_info["refusal_code"] = ATTENDED_REQUIRED_CODE
+            attended_items.append(entry_info)
+    if attended_items:
+        rec["attended_items"] = attended_items
     print(agent_schema.render_jsonl_record(rec))
 
 
@@ -44477,7 +44513,8 @@ def enforce_requested_action(
         raise DriverError(
             f"--action execute is illegal for {len(illegal)} selected item(s): {detail}. "
             "Execute is legal only for approved, auto-approved, or reusable IPDs. "
-            f"No run was started. To review instead, run: {labels.review_command} <selector>"
+            "No run was started. To filter to approved plans only, pass -s approved; "
+            f"to review instead, run: {labels.review_command} <selector>"
         )
     if action not in ACTION_IMPLEMENTED:
         avail = ", ".join(f"--action {a}" for a in sorted(ACTION_IMPLEMENTED))
@@ -44613,6 +44650,35 @@ def filter_implicit_set_orchestrators_for_review(
             and entry.kind == "orchestrator"
             and entry.id6 in implicit_set_ids
             and entry.action in ("orchestrate", "skip")
+        ):
+            skipped.append((entry.id6, entry.status, entry.action))
+        else:
+            kept.append(entry.id6)
+    return kept, skipped
+
+
+def filter_implicit_set_executed_for_execute(
+    manifest: dict[str, Any],
+    repo: Path,
+    queue_ids: Sequence[str],
+    implicit_set_ids: Container[str],
+) -> tuple[list[str], list[tuple[str, str, str]]]:
+    """Exclude implicit Set-member IPDs already in `executed` status under `--action execute`.
+
+    Returns `(kept_queue_ids, skipped_executed)` where each skipped tuple is
+    `(id6, status, derived_action)`. Mirrors `filter_implicit_set_orchestrators_for_review`:
+    explicitly named executed IPDs and non-executed illegal items remain in the selection so
+    they still fail closed in `enforce_requested_action`.
+    """
+    entries = _build_action_preflight_entries(manifest, repo, queue_ids)
+    kept: list[str] = []
+    skipped: list[tuple[str, str, str]] = []
+    for entry in entries:
+        if (
+            entry.artifact_type == "ipd"
+            and entry.id6 in implicit_set_ids
+            and entry.status.strip().lower() == "executed"
+            and entry.action == "skip"
         ):
             skipped.append((entry.id6, entry.status, entry.action))
         else:
@@ -46023,6 +46089,7 @@ def _initialize_run_core_once(
         )
         action_labels = _resolve_host_labels(host=host, labels=labels)
         skipped_orchestrators: list[tuple[str, str, str]] = []
+        skipped_executed_siblings: list[tuple[str, str, str]] = []
 
         if is_status_selector(args.selectors):
             if requested_action is not None:
@@ -46082,6 +46149,35 @@ def _initialize_run_core_once(
                         f"Skipped {len(skipped_orchestrators)} implicit Set-member "
                         f"orchestrator(s) under --action review ({detail}), leaving "
                         "no reviewable items. No run was started."
+                    )
+            elif normalized_action == "execute":
+                implicit_set_ids = implicit_set_member_ids(
+                    manifest, args.selectors, repo=repo
+                )
+                queue_ids, skipped_executed_siblings = (
+                    filter_implicit_set_executed_for_execute(
+                        manifest, repo, queue_ids, implicit_set_ids
+                    )
+                )
+                if skipped_executed_siblings and not queue_ids:
+                    detail = ", ".join(
+                        f"{oid} (status {ost!r})"
+                        for oid, ost, _oact in skipped_executed_siblings
+                    )
+                    raise DriverError(
+                        f"All {len(skipped_executed_siblings)} implicit Set-member "
+                        f"plan(s) are already executed ({detail}); nothing to execute. "
+                        "No run was started."
+                    )
+                if skipped_executed_siblings:
+                    detail = ", ".join(
+                        f"{oid} (status {ost!r})"
+                        for oid, ost, _oact in skipped_executed_siblings
+                    )
+                    print(
+                        f"Skipped {len(skipped_executed_siblings)} already-executed "
+                        f"implicit Set-member plan(s) under --action execute: {detail}",
+                        file=sys.stderr,
                     )
 
         # depclosure 01 (`67kox-kak36`) E-04: THE SEAM. `--with-dependencies` REBINDS the selection here,
@@ -65703,13 +65799,51 @@ def classify_unclosed(
 
     from agent_workflows import run_selection_policy as _rsp
 
+    queue_entries = state.get("queue", []) or []
+    # Pre-pass: a backlog item closed by a later carrier or Set orchestrator retirement
+    # in THIS same run is no longer open, even though an earlier child recorded an
+    # intermediate `waiting-on-carriers` refusal before the remaining carriers finished.
+    closed_in_run: set[str] = set()
+    for item in queue_entries:
+        if not isinstance(item, Mapping):
+            continue
+        item_id6 = item.get("from_backlog")
+        if item_id6 and (item.get("backlog_close") or {}).get("closed"):
+            closed_in_run.add(str(item_id6))
+
+    repo_path_raw = state.get("repo")
+    repo_root_live: Path | None = None
+    if repo_path_raw:
+        cand_repo = Path(str(repo_path_raw))
+        if cand_repo.is_dir():
+            repo_root_live = cand_repo
+
+    def _backlog_is_done_on_disk(bid6: str) -> bool:
+        if repo_root_live is None:
+            return False
+        try:
+            from agent_workflows import artifact_meta as _am
+
+            ctx = _am.legacy_context(repo_root_live)
+            with _am.ephemeral_if_uninitialized():
+                st = _am.read(bid6, project_context=ctx)
+            if st is None:
+                return False
+            raw_st = st.status or st.legacy_raw_status or ""
+            return str(raw_st).strip().lower() == "done"
+        except Exception:
+            return False
+
     out: list[UnclosedItem] = []
     seen: set[str] = set()
-    for item in state.get("queue", []) or []:
+    for item in queue_entries:
         if not isinstance(item, Mapping):
             continue
         item_id6 = item.get("from_backlog")
         if not item_id6 or item_id6 in seen:
+            continue
+        if str(item_id6) in closed_in_run or _backlog_is_done_on_disk(str(item_id6)):
+            seen.add(item_id6)
             continue
         plan_id6 = str(item.get("id6") or "")
         record = item.get("backlog_close") or {}
@@ -66838,8 +66972,20 @@ def spec_edit_record(
     ``state`` must be one of the three constants above and is stored verbatim, because the renderer's
     honesty depends on distinguishing "reconciled and clean" from "we could not tell".
     """
+    all_declared_scope: list[str] = []
     if meta_state is not None:
         declared = declared_spec_paths("", state=meta_state)
+        raw_sp = (getattr(meta_state, "fields", None) or {}).get("scope_paths")
+        if isinstance(raw_sp, (list, tuple)):
+            all_declared_scope = [str(x).strip() for x in raw_sp if str(x).strip()]
+        elif isinstance(raw_sp, str) and raw_sp.strip().lower() not in (
+            "",
+            "grandfathered",
+            "none",
+        ):
+            all_declared_scope = [
+                part.strip() for part in raw_sp.split(",") if part.strip()
+            ]
     elif plan_path is not None:
         if repo is not None:
             from agent_workflows import artifact_meta as _meta
@@ -66849,17 +66995,65 @@ def spec_edit_record(
                 with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
                     st, _raw = _read_state_for_path(repo, p, record_type="ipd")
                 declared = declared_spec_paths("", state=st) if st is not None else []
+                raw_sp = (
+                    (getattr(st, "fields", None) or {}).get("scope_paths")
+                    if st is not None
+                    else None
+                )
+                if isinstance(raw_sp, (list, tuple)):
+                    all_declared_scope = [
+                        str(x).strip() for x in raw_sp if str(x).strip()
+                    ]
+                elif isinstance(raw_sp, str) and raw_sp.strip().lower() not in (
+                    "",
+                    "grandfathered",
+                    "none",
+                ):
+                    all_declared_scope = [
+                        part.strip() for part in raw_sp.split(",") if part.strip()
+                    ]
             except OSError:
                 declared = []
         else:
             try:
-                declared = declared_spec_paths(plan_path.read_text(encoding="utf-8"))
+                raw_plan_txt = plan_path.read_text(encoding="utf-8")
+                declared = declared_spec_paths(raw_plan_txt)
+                from agent_workflows import artifact_meta as _meta
+
+                st_txt = _meta.read_text(raw_plan_txt, record_type="ipd")
+                raw_sp = (getattr(st_txt, "fields", None) or {}).get("scope_paths")
+                if isinstance(raw_sp, (list, tuple)):
+                    all_declared_scope = [
+                        str(x).strip() for x in raw_sp if str(x).strip()
+                    ]
+                elif isinstance(raw_sp, str) and raw_sp.strip().lower() not in (
+                    "",
+                    "grandfathered",
+                    "none",
+                ):
+                    all_declared_scope = [
+                        part.strip() for part in raw_sp.split(",") if part.strip()
+                    ]
             except OSError:
                 declared = []
     else:
         declared = []
-    modified_not_declared = sorted(p for p in (reasons or {}) if p.endswith(".spec.md"))
-    declared_not_modified = sorted(p for p in (acks or {}) if p.endswith(".spec.md"))
+    if not all_declared_scope and declared:
+        all_declared_scope = list(declared)
+    from agent_workflows import ipd_lifecycle as _ipd_life
+
+    raw_modified = sorted(p for p in (reasons or {}) if p.endswith(".spec.md"))
+    raw_unmodified = sorted(p for p in (acks or {}) if p.endswith(".spec.md"))
+    modified_not_declared = [
+        p
+        for p in raw_modified
+        if not any(_ipd_life._scope_match(p, pat) for pat in all_declared_scope)
+    ]
+    declared_not_modified = [
+        pat
+        for pat in raw_unmodified
+        if not any(_ipd_life._scope_match(m, pat) for m in raw_modified)
+    ]
     return {
         "state": state,
         "declared": list(declared),

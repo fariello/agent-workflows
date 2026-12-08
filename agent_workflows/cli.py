@@ -2867,6 +2867,22 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         from agent_workflows import selectors as _board_selectors
 
         _board_selectors.add_selector_args(p_ipd_board, include_types=False)
+    board_att_grp = p_ipd_board.add_mutually_exclusive_group()
+    board_att_grp.add_argument(
+        "--attended",
+        dest="attended_filter",
+        action="store_const",
+        const="only",
+        default=None,
+        help="Show only plans marked attended: required.",
+    )
+    board_att_grp.add_argument(
+        "--no-attended",
+        dest="attended_filter",
+        action="store_const",
+        const="exclude",
+        help="Exclude plans marked attended: required.",
+    )
 
     p_ipd_set = ipd_sub.add_parser(
         "set",
@@ -2937,6 +2953,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         help="Set the plan's Scope-Paths (comma-separated repo-relative paths/pathspecs, or "
         "'grandfathered'). Validated before writing; persists on a no-op transition.",
+    )
+    p_ipd_set.add_argument(
+        "--attended",
+        dest="attended",
+        default=None,
+        help="Mark a plan as requiring human presence ('required') or clear it ('-'). "
+        "Persists on a no-op transition; status may be omitted for a single selector.",
     )
     p_ipd_set.add_argument(
         "--by-human", action="store_true", help="Attest human approval."
@@ -6953,6 +6976,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "'grandfathered'). Validated before writing; persists on a no-op transition.",
     )
     p_set.add_argument(
+        "--attended",
+        dest="attended",
+        default=None,
+        help="Mark a plan as requiring human presence ('required') or clear it ('-'). "
+        "Plans only; persists on a no-op transition.",
+    )
+    p_set.add_argument(
         "--gate-kind",
         dest="gate_kind",
         default=None,
@@ -7412,6 +7442,22 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         action="store_true",
         default=False,
         help="Show only plans whose review may be stale",
+    )
+    att_filter_grp = p_attention.add_mutually_exclusive_group()
+    att_filter_grp.add_argument(
+        "--attended",
+        dest="attended_filter",
+        action="store_const",
+        const="only",
+        default=None,
+        help="Show only human-gated plans (marked attended: required, or Set orchestrators waiting exclusively on attended children).",
+    )
+    att_filter_grp.add_argument(
+        "--no-attended",
+        dest="attended_filter",
+        action="store_const",
+        const="exclude",
+        help="Exclude human-gated plans (attended: required and orchestrators waiting exclusively on attended children) to show unattended-runnable work.",
     )
     # worksequence 80bup-tip78 E-04: the `choices` are GENERATED from the single contract tuple
     # (attention_contract.ORDER_KEYS) rather than re-typed here, so the CLI, the completion list and
@@ -9555,6 +9601,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         action="store_true",
         default=False,
         help="Apply removal of removable lanes through the R5.5 gate.",
+    )
+    p_lanes_prune.add_argument(
+        "--include-unrecorded",
+        dest="include_unrecorded",
+        action="store_true",
+        default=False,
+        help="Also prune clean, dead-PID lanes with no run record whose branch is a verified ancestor of main (git merge-base --is-ancestor).",
     )
 
     p_specs = sub.add_parser(
@@ -16162,6 +16215,12 @@ def _run_plans(
             records[i] for i, r in enumerate(norm_board_recs) if id(r) in kept_obj_ids
         ]
 
+    attended_filter = getattr(args, "attended_filter", None)
+    if attended_filter == "only":
+        records = [r for r in records if r.attended == "required"]
+    elif attended_filter == "exclude":
+        records = [r for r in records if r.attended != "required"]
+
     if ctx.is_agent or ctx.is_json:
         from agent_workflows import artifact_core as _core
 
@@ -16176,6 +16235,7 @@ def _run_plans(
                     "status": r.status,
                     "set_id": r.set_id,
                     "order": r.order,
+                    "attended": r.attended,
                 }
             )
         filters_map = {}
@@ -16185,6 +16245,8 @@ def _run_plans(
             filters_map["status"] = status_filter
         if status_not_filter:
             filters_map["status_not"] = status_not_filter
+        if attended_filter:
+            filters_map["attended"] = attended_filter
         next_act = (
             [NextAction(command="aw ipd board", description="view full board")]
             if filters_map and not records
@@ -16221,6 +16283,8 @@ def _run_plans(
             filters_map["status"] = status_filter
         if status_not_filter:
             filters_map["status_not"] = status_not_filter
+        if attended_filter:
+            filters_map["attended"] = attended_filter
         next_act = (
             NextAction(command="aw ipd board", description="view full board")
             if filters_map
@@ -16250,7 +16314,14 @@ def _run_plans(
             recs = statuses[status]
             term.line(f"  {term.colorize(status, 'bold')} ({len(recs)})")
             for rec in sorted(recs, key=lambda r: r.path.name):
-                term.line(f"    {_core.repo_relative_posix(rec.path, root)}")
+                att_badge = ""
+                if rec.attended == "required":
+                    att_badge = (
+                        "  " + term.color256("[attended]", 214, bold=True)
+                        if term.color
+                        else "  [attended]"
+                    )
+                term.line(f"    {_core.repo_relative_posix(rec.path, root)}{att_badge}")
     return 0
 
 

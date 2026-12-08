@@ -39,7 +39,7 @@ flowchart LR
 | Read sequence-ordered event history | `aw show <id6> --history` (add `--json`, `--format json`, or `--agent` for machine output) |
 | Read full record content | `aw show <id6>` |
 | Query records by type, Set, or status | `aw find [plans|specs|backlog|research|prompts|walkthroughs|releases]` |
-| View cross-tree work needing attention | `aw attention` (add `--format json` or `--agent`) |
+| View cross-tree work needing attention | `aw attention` (add `--format json`, `--agent`, `--attended`, or `--no-attended`) |
 | Check mirrors, filenames, directories, and review rounds against logs | `aw check meta` |
 | Preview or repair deterministic mirror drift | `aw meta repair <id6>` (dry-run; add `--apply` to write) |
 | Force a cache rebuild | `aw index rebuild` |
@@ -51,7 +51,7 @@ Most creation verbs preview by default; pass `--apply` to write files and initia
 | Record or field | Owner command | Notes |
 |---|---|---|
 | Create a plan (IPD): `plan_role`, `set`, `order`, `priority`, `work_kind`, `scope_paths`, `from_backlog`, `blocks_release`, `short_description` | `aw ipd scaffold --kind <child|orchestrator> --title "..." --set <set-id> --order <n> --priority <low|medium|high> --work-kind <kind> [--scope-paths <paths>] --apply` | Use `--from-backlog <id6>` to inherit `priority`, `work_kind`, and `blocks_release`. |
-| Plan status, `scope_paths`, `from_spec`, `from_backlog`, `blocks_release`, `priority`, `work_kind`, notes | `aw ipd set <status> <id6>` | Human approval requires `aw ipd set approved <id6> --by-human --message "<why>"`. |
+| Plan status, `scope_paths`, `attended`, `from_spec`, `from_backlog`, `blocks_release`, `priority`, `work_kind`, notes | `aw ipd set <status> <id6>` (or `aw ipd set --attended <required|-> <id6>`) | Human approval requires `aw ipd set approved <id6> --by-human --message "<why>"`; use `--attended required` to mark a plan human-gated and `--attended -` to clear it. |
 | Plan scope (`scope_paths`) | `aw ipd scope set|add|remove <id6> <path...>` | Declares repo-relative paths/pathspecs in the metadata log (required before `to-review` / `approved`). |
 | Plan dependencies (`item_dependencies`) | `aw ipd dependencies set <id6> ...` | Replaces hand-edited dependency bullets. |
 | Plan E/V ids and `highest_e_allocated` | `aw ipd sync <plan> --apply` | Assigns `E-NN`/`V-NN` ids and updates the allocation watermark. |

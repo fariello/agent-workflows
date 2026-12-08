@@ -62,7 +62,9 @@ from agent_workflows import term as T
 # name, its position and its value.
 # 5 (rereview `45hes-hab67` E-04): items gained the `review_stale` field (list of reasons). BUMPED on the
 # same additive precedent so consumers can distinguish absence from pre-dating the field.
-SCHEMA_VERSION = 5
+# 6: items gained `attended` ("required" or null) and `attended_waiting_on` (list of attended child id6s
+# for Set orchestrators waiting exclusively on attended children). BUMPED on the same additive precedent.
+SCHEMA_VERSION = 6
 # MAPPING_VERSION is deliberately UNCHANGED at 1. It versions the native-status -> attention-class
 # mapping, and no existing `(tree, native_status)` pair maps anywhere new: `attention_contract`'s new
 # `lanes` fragment adds a SYNTHETIC tree whose states never previously had a class at all, and no
@@ -146,6 +148,8 @@ class Item(NamedTuple):
     # `at`, `day` when it is the checkpoint `last_history_day`. Set only on log-format records at
     # metadata_schema 2, and emitted only when set, so legacy output keeps its bytes.
     last_history_precision: Optional[str] = None
+    attended: Optional[str] = None
+    attended_waiting_on: Tuple[str, ...] = ()
 
 
 _OQ_SECTION_RE = re.compile(
@@ -381,10 +385,144 @@ def _post_cutover_history_applies(repo_root: Path) -> bool:
         return False
 
 
+def _attended_from_fields(fields: Optional[Mapping[str, Any]]) -> Optional[str]:
+    """Return normalized ``attended`` metadata value (e.g. ``'required'``) or None."""
+    if not fields:
+        return None
+    raw = fields.get("attended")
+    if raw is None:
+        return None
+    val = str(raw).strip().lower()
+    return val or None
+
+
+def _plan_set_and_order(path: str) -> Tuple[Optional[str], Optional[int]]:
+    """Extract ``(set_id, order_int)`` from a plan path's filename grammar."""
+    parts = _naming.identity_parts(posixpath.basename(path))
+    if not parts or len(parts) < 3:
+        return None, None
+    _date_tok, set_id, order_tok = parts[0], parts[1], parts[2]
+    try:
+        order_int = int(order_tok)
+    except (TypeError, ValueError):
+        order_int = None
+    return (set_id or None), order_int
+
+
+def _annotate_attended_orchestrators(
+    items: List[Item],
+    *,
+    meta_ctx: Any = None,
+    records_rel_prefix: str = ".aw/records",
+) -> List[Item]:
+    """Populate ``attended_waiting_on`` on non-terminal Set orchestrators whose remaining open
+    children are ALL marked ``attended: required`` (leaving zero unattended-runnable children)."""
+    orch_sets: set = set()
+    for it in items:
+        if it.tree != "plans" or it.attention_class in (A.DONE, A.PARKED):
+            continue
+        set_id, order_int = _plan_set_and_order(it.path)
+        if set_id and order_int == 0:
+            orch_sets.add(set_id)
+    if not orch_sets:
+        return items
+
+    # Collect (id6, order_int, attention_class, attended) per set from `items`, augmented by
+    # DB-indexed siblings when selector pushdown narrowed `items`.
+    by_set: Dict[str, Dict[str, Tuple[str, Optional[int], str, Optional[str]]]] = {}
+    for it in items:
+        if it.tree != "plans":
+            continue
+        set_id, order_int = _plan_set_and_order(it.path)
+        if not set_id or set_id not in orch_sets:
+            continue
+        key = it.id or it.path
+        by_set.setdefault(set_id, {})[key] = (
+            it.id,
+            order_int,
+            it.attention_class,
+            it.attended,
+        )
+
+    if meta_ctx is not None:
+        try:
+            from agent_workflows import artifact_meta as _meta
+
+            qres = _meta.query(
+                project_context=meta_ctx,
+                type="ipd",
+                set_ids=sorted(orch_sets),
+                include_fields=True,
+            )
+            for st in qres:
+                rel = (
+                    _stored_path_to_rel(st.path, records_rel_prefix)
+                    if getattr(st, "path", None)
+                    else None
+                )
+                if not rel:
+                    continue
+                set_id, order_int = _plan_set_and_order(rel)
+                if not set_id or set_id not in orch_sets:
+                    continue
+                sid = "" if getattr(st, "id_derived", False) else (st.id6 or "")
+                key = sid or rel
+                if key in by_set.get(set_id, {}):
+                    continue
+                raw_st = (
+                    st.legacy_raw_status
+                    if st.legacy_raw_status is not None
+                    else st.status
+                )
+                ns = (
+                    plans_mod.normalize_status(str(raw_st).strip().split()[0])
+                    if (raw_st and str(raw_st).strip())
+                    else None
+                )
+                if not ns or ns not in plans_mod.RECOGNIZED:
+                    continue
+                ac = A.class_of("plans", ns)
+                att = _attended_from_fields(getattr(st, "fields", None))
+                by_set.setdefault(set_id, {})[key] = (sid, order_int, ac, att)
+        except Exception:
+            pass
+
+    waiting_by_set: Dict[str, Tuple[str, ...]] = {}
+    for set_id, members in by_set.items():
+        attended_children: List[str] = []
+        unattended_children: List[str] = []
+        for sid, order_int, ac, att in members.values():
+            if order_int is None or order_int == 0:
+                continue
+            if ac in (A.DONE, A.PARKED):
+                continue
+            if att == _schema.ATTENDED_REQUIRED:
+                if sid:
+                    attended_children.append(sid)
+            else:
+                unattended_children.append(sid or "?")
+        if attended_children and not unattended_children:
+            waiting_by_set[set_id] = tuple(sorted(attended_children))
+
+    if not waiting_by_set:
+        return items
+
+    out: List[Item] = []
+    for it in items:
+        if it.tree == "plans" and it.attention_class not in (A.DONE, A.PARKED):
+            set_id, order_int = _plan_set_and_order(it.path)
+            if set_id and order_int == 0 and set_id in waiting_by_set:
+                out.append(it._replace(attended_waiting_on=waiting_by_set[set_id]))
+                continue
+        out.append(it)
+    return out
+
+
 def _item_dict(it: Item) -> Dict[str, Any]:
     d = it._asdict()
     if d.get("last_history_precision") is None:
         d.pop("last_history_precision", None)
+    d["attended_waiting_on"] = list(it.attended_waiting_on)
     return d
 
 
@@ -849,6 +987,7 @@ def _item_from_state(
         br = str(br_raw).strip() if br_raw not in (None, "") else None
         pr_val = fields.get("priority")
         pr = str(pr_val).strip().split()[0] if pr_val and str(pr_val).strip() else None
+        att = _attended_from_fields(fields)
         return Item(
             pid,
             rel,
@@ -868,6 +1007,7 @@ def _item_from_state(
             exec_progress=None,
             valid_progress=None,
             last_history_precision=lha_precision,
+            attended=att,
         ), drift
 
     if tree == "specs":
@@ -2238,6 +2378,7 @@ def scan(
     # rereview 45hes-hab67 E-04: bulk-resolve review staleness for candidate reviewed/approved plans in one call.
     # Only plans in reviewed/approved/auto-approved can ever be review-stale; skipping terminal and
     # draft/to-review plans avoids reading and parsing ~1,900 executed plans on every attention scan.
+    items = _annotate_attended_orchestrators(items)
     plan_items = [
         it
         for it in items
@@ -3256,6 +3397,7 @@ def _plans_record(
     rd = _readiness_from_state(state, text)
     oqs, rqs = count_question_stats(text)
     exec_prog, valid_prog = _extract_checklist_progress(text)
+    att = _attended_from_fields(state.fields)
     return Item(
         pid,
         rel,
@@ -3273,6 +3415,7 @@ def _plans_record(
         rqs=rqs,
         exec_progress=exec_prog,
         valid_progress=valid_prog,
+        attended=att,
     ), drift
 
 
@@ -3465,9 +3608,15 @@ LANE_UNKNOWN_RULE = "attention.lane-unknown"
 #: `lane_drift_severity`, so it reports without failing `--check`.
 LANE_SUPERSEDED_RULE = "attention.lane-superseded"
 
+#: The stable rule id for a lane legitimately parked `awaiting-human` (an unanswered gating
+#: question in `.aw/records/runs/<run-id>/answers.md`). Graded `info` by `lane_drift_severity`,
+#: so it reports with an answer/resume hint without failing `--check` as a crashed stranded lane.
+LANE_AWAITING_HUMAN_RULE = "attention.lane-awaiting-human"
+
 
 def lane_drift_severity(lane_state: str) -> str:
-    """The `Drift` severity for a lane state. STRANDED and UNKNOWN FAIL the gate; SUPERSEDED does not.
+    """The `Drift` severity for a lane state. STRANDED and UNKNOWN FAIL the gate; SUPERSEDED and
+    AWAITING_HUMAN do not.
 
     FAIL CLOSED, on `13woc-sub95` ask 3 and on the spec's G3. `artifact_core.drift_exit_code` exempts
     exactly `info`, so an `info` severity would report the lane and still exit 0, which is the
@@ -3488,9 +3637,19 @@ def lane_drift_severity(lane_state: str) -> str:
     plan is PROVABLY in a terminal directory; an unresolvable plan leaves the state STRANDED, so an
     unreadable record can never buy a lane an exemption.
     """
-    if lane_state == rs_lane_superseded():
+    if lane_state in (rs_lane_superseded(), rs_lane_awaiting_human()):
         return "info"
     return "error"
+
+
+def rs_lane_awaiting_human() -> str:
+    """The `AWAITING_HUMAN` lane-state token, read from its owner rather than re-spelled here."""
+    try:
+        from agent_workflows import runner_shared as rs
+
+        return str(rs.LANE_AWAITING_HUMAN)
+    except Exception:  # pragma: no cover - fail closed
+        return "\x00-unavailable"
 
 
 def rs_lane_superseded() -> str:
@@ -3588,6 +3747,8 @@ def stranded_lane_drift(repo_root: Path) -> List[core.Drift]:
             rule = LANE_STRANDED_RULE
         elif state == rs.LANE_SUPERSEDED:
             rule = LANE_SUPERSEDED_RULE
+        elif state == rs.LANE_AWAITING_HUMAN:
+            rule = LANE_AWAITING_HUMAN_RULE
         else:
             rule = LANE_UNKNOWN_RULE
         bits = ["{0} lane".format(state)]
@@ -3620,6 +3781,12 @@ def stranded_lane_drift(repo_root: Path) -> List[core.Drift]:
                 bits.append("run {0}".format(rec["run_id"]))
         if state == rs.LANE_SUPERSEDED:
             remedy = "Prune worktree + branch." if display else "Prune branch."
+        elif state == rs.LANE_AWAITING_HUMAN:
+            rid_hint = str(rec.get("run_id") or "<run-id>")
+            remedy = (
+                f"Answer with `aw runs answer {rid_hint}` and resume the run "
+                f"(do not integrate directly)."
+            )
         else:
             remedy = lane_remedy_hint(str(rec["id6"]) if rec.get("id6") else None)
         detail = "{0}: {1}. {2}".format(
@@ -3690,7 +3857,13 @@ def render_stranded_lane_section(drift: List[core.Drift]) -> str:
     lanes = [
         d
         for d in drift
-        if d.rule in (LANE_STRANDED_RULE, LANE_UNKNOWN_RULE, LANE_SUPERSEDED_RULE)
+        if d.rule
+        in (
+            LANE_STRANDED_RULE,
+            LANE_UNKNOWN_RULE,
+            LANE_SUPERSEDED_RULE,
+            LANE_AWAITING_HUMAN_RULE,
+        )
     ]
     if not lanes:
         return ""
@@ -3698,13 +3871,27 @@ def render_stranded_lane_section(drift: List[core.Drift]) -> str:
     # integration target`, which is FALSE for a SUPERSEDED lane: that lane's work DID reach the target,
     # by a later attempt. So the words follow the states actually present, and the at-risk sentence is
     # printed only when an at-risk state is among them.
-    at_risk = [d for d in lanes if d.rule != LANE_SUPERSEDED_RULE]
+    at_risk = [
+        d
+        for d in lanes
+        if d.rule not in (LANE_SUPERSEDED_RULE, LANE_AWAITING_HUMAN_RULE)
+    ]
+    awaiting = [d for d in lanes if d.rule == LANE_AWAITING_HUMAN_RULE]
+    superseded = [d for d in lanes if d.rule == LANE_SUPERSEDED_RULE]
     if at_risk and len(at_risk) != len(lanes):
         title = "{0} + {1} LANES".format(rs.LANE_STRANDED, rs.LANE_SUPERSEDED)
-        gloss = "some hold work that never reached the integration target; superseded ones were redone and can be pruned"
+        gloss = "some hold work that never reached the integration target; superseded or awaiting-human lanes are noted separately"
     elif at_risk:
         title = "{0} LANES".format(rs.LANE_STRANDED)
         gloss = "work that never reached the integration target"
+    elif awaiting and not superseded:
+        title = "{0} LANES".format(rs.LANE_AWAITING_HUMAN)
+        gloss = (
+            "parked awaiting human answers; answer pending questions and resume the run"
+        )
+    elif awaiting and superseded:
+        title = "{0} + {1} LANES".format(rs.LANE_AWAITING_HUMAN, rs.LANE_SUPERSEDED)
+        gloss = "some await human answers; superseded ones can be pruned"
     else:
         title = "{0} LANES".format(rs.LANE_SUPERSEDED)
         gloss = "redone by a later attempt and already landed; safe to prune, nothing at risk"
@@ -3758,6 +3945,8 @@ def render_json(
                 "detail_kind": it.detail_kind,
                 "detail_text": it.detail_text,
                 "review_stale": list(it.review_stale),
+                "attended": it.attended,
+                "attended_waiting_on": list(it.attended_waiting_on),
                 **(
                     {"last_history_precision": it.last_history_precision}
                     if it.last_history_precision is not None
@@ -3783,7 +3972,13 @@ def render_json(
         "stranded_lanes": [
             {"branch": d.location, "rule": d.rule, "detail": d.detail}
             for d in drift
-            if d.rule in (LANE_STRANDED_RULE, LANE_UNKNOWN_RULE, LANE_SUPERSEDED_RULE)
+            if d.rule
+            in (
+                LANE_STRANDED_RULE,
+                LANE_UNKNOWN_RULE,
+                LANE_SUPERSEDED_RULE,
+                LANE_AWAITING_HUMAN_RULE,
+            )
         ],
         # qchan-06 (`90gug-dit65`) E-05: live runs holding parked questions. APPENDED, never a
         # repurposed key, [] when none.
@@ -4367,11 +4562,19 @@ def _render_item_row(
         stale_review = ""
         if it.review_stale:
             stale_review = "  " + term.color256("[stale-review]", 214, bold=True)
+        attended_badge = ""
+        if it.attended == _schema.ATTENDED_REQUIRED:
+            attended_badge = "  " + term.color256("[attended]", 214, bold=True)
+        elif it.attended_waiting_on:
+            ids_str = ", ".join(it.attended_waiting_on)
+            attended_badge = "  " + term.color256(
+                f"[waits-attended: {ids_str}]", 214, bold=True
+            )
         # The GLYPH IMMEDIATELY PRECEDES THE STATUS WORD (Section 9.1: "glyph MUST immediately
         # precede either id6 or status so its referent is obvious"), and it is padded by RENDERED
         # width by `format_lifecycle_marker`, so the two glyphs carrying U+FE0E (`⚠︎`, `↩︎`) occupy
         # the same column count as the single-codepoint ones.
-        line = f"- {lead}{marker} {status_padded}  {type_prefix}{path_txt}{run_txt}{prio}{blocking}{stale_review}{inline_gate}"
+        line = f"- {lead}{marker} {status_padded}  {type_prefix}{path_txt}{run_txt}{prio}{blocking}{stale_review}{attended_badge}{inline_gate}"
         if details and it.detail_text:
             tag = it.detail_kind or "summary"
             tag_txt = term.color256(f"{tag}:", 244)
@@ -4389,7 +4592,12 @@ def _render_item_row(
     stale_sfx = ""
     if it.review_stale:
         stale_sfx = "  [stale-review]"
-    line = f"- [{it.tree}] {it.path} ({status_word}){run_sfx}{stale_sfx}{suffix}"
+    attended_sfx = ""
+    if it.attended == _schema.ATTENDED_REQUIRED:
+        attended_sfx = "  [attended]"
+    elif it.attended_waiting_on:
+        attended_sfx = f"  [waits-attended: {', '.join(it.attended_waiting_on)}]"
+    line = f"- [{it.tree}] {it.path} ({status_word}){run_sfx}{stale_sfx}{attended_sfx}{suffix}"
     if details and it.detail_text:
         tag = it.detail_kind or "summary"
         line += f"\n      {tag}: {_safe_detail(it.detail_text)}"
@@ -5149,6 +5357,21 @@ def _render_table_row(
             else "  [stale-review]"
         )
 
+    attended_marker = ""
+    if it.attended == _schema.ATTENDED_REQUIRED:
+        attended_marker = (
+            "  " + term.color256("[attended]", 214, bold=True)
+            if colored
+            else "  [attended]"
+        )
+    elif it.attended_waiting_on:
+        ids_str = ", ".join(it.attended_waiting_on)
+        attended_marker = (
+            "  " + term.color256(f"[waits-attended: {ids_str}]", 214, bold=True)
+            if colored
+            else f"  [waits-attended: {ids_str}]"
+        )
+
     path_val = it.path
     path_styled = (
         _colorize_tree_segment(term, path_val, it.tree) if colored else path_val
@@ -5175,7 +5398,7 @@ def _render_table_row(
     }
     row_line = (
         " ".join(col_cells[c] for c in active_cols if c in col_cells)
-        + f"{inline_gate}{stale_marker}"
+        + f"{inline_gate}{stale_marker}{attended_marker}"
     )
     if details and it.detail_text:
         tag = it.detail_kind or "summary"
@@ -5836,6 +6059,14 @@ def render_table(
         if any(it.review_stale for it in visible):
             lines.append(
                 "legend: [stale-review] review may be stale (aw show stale-reviews)"
+            )
+        if any(it.attended == _schema.ATTENDED_REQUIRED for it in visible):
+            lines.append(
+                "legend: [attended] requires human presence (held by unattended runners)"
+            )
+        if any(it.attended_waiting_on for it in visible):
+            lines.append(
+                "legend: [waits-attended: ...] orchestrator waiting on attended child plan(s)"
             )
 
     return "\n".join(lines).rstrip("\n") + "\n"
@@ -7527,8 +7758,43 @@ def _run_with_scan_once(
                 except Exception:
                     pass
 
+    if use_db_first:
+        _rec_rel_pfx = ".aw/records"
+        if records_root is not None:
+            try:
+                _rec_rel_pfx = (
+                    records_root.resolve().relative_to(repo_root.resolve()).as_posix()
+                )
+            except Exception:
+                _rec_rel_pfx = ".aw/records"
+        items = _annotate_attended_orchestrators(
+            items, meta_ctx=meta_ctx, records_rel_prefix=_rec_rel_pfx
+        )
+
     if stale_review_filter:
         items = [it for it in items if it.review_stale]
+        if drift:
+            drift = prune_drift_to_selection(
+                drift, items, repo_root, selected_trees=type_filters or None
+            )
+
+    attended_filter = getattr(args, "attended_filter", None)
+    if attended_filter == "only":
+        items = [
+            it
+            for it in items
+            if it.attended == _schema.ATTENDED_REQUIRED or bool(it.attended_waiting_on)
+        ]
+        if drift:
+            drift = prune_drift_to_selection(
+                drift, items, repo_root, selected_trees=type_filters or None
+            )
+    elif attended_filter == "exclude":
+        items = [
+            it
+            for it in items
+            if it.attended != _schema.ATTENDED_REQUIRED and not it.attended_waiting_on
+        ]
         if drift:
             drift = prune_drift_to_selection(
                 drift, items, repo_root, selected_trees=type_filters or None
@@ -7660,6 +7926,24 @@ def _run_with_scan_once(
                 Evidence(
                     key="inbox-waiting",
                     value=waiting,
+                )
+            )
+        attended_count = sum(
+            1 for it in items if it.attended == _schema.ATTENDED_REQUIRED
+        )
+        if attended_count:
+            evidence.append(
+                Evidence(
+                    key="attended-plans",
+                    value=attended_count,
+                )
+            )
+        attended_waiting_count = sum(1 for it in items if it.attended_waiting_on)
+        if attended_waiting_count:
+            evidence.append(
+                Evidence(
+                    key="attended-waiting-on",
+                    value=attended_waiting_count,
                 )
             )
         try:

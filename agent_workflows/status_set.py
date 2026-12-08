@@ -2274,6 +2274,19 @@ def _prepare_status_change(
             raise ValueError(f"invalid scope_paths value: {sp_err}")
         _set("scope_paths", canonical_sp)
 
+    raw_attended = getattr(args, "attended", None)
+    if raw_attended is not None:
+        norm_att = str(raw_attended).strip().lower()
+        if norm_att == "-":
+            _set("attended", "-")
+        elif norm_att == _ipd_schema.ATTENDED_REQUIRED:
+            _set("attended", _ipd_schema.ATTENDED_REQUIRED)
+        else:
+            raise ValueError(
+                f"invalid attended value {raw_attended!r} "
+                f"(expected '{_ipd_schema.ATTENDED_REQUIRED}' or '-')"
+            )
+
     prio = getattr(args, "priority", None)
     if prio is not None:
         _set("priority", prio)
@@ -2825,6 +2838,7 @@ _RETRY_FLAG_ALLOWLIST: tuple[tuple[str, str, bool], ...] = (
     ("by_human", "--by-human", False),
     ("priority", "--priority", True),
     ("work_kind", "--work-kind", True),
+    ("attended", "--attended", True),
     ("from_backlog", "--from-backlog", True),
     ("graduated_to", "--graduated-to", True),
     ("blocks_release", "--blocks-release", True),
@@ -3804,6 +3818,81 @@ def run_set_command(
         term.status("fail", "aw set: missing status and target selector(s).")
         return 2
 
+    # Allow status-omitted metadata updates for `--attended {required,-}` when a single
+    # selector is passed (e.g. `aw ipd set --attended required <id6>`): resolve the plan's
+    # current status and delegate to the standard same-status (no-op) transition path.
+    _raw_att_early = getattr(args, "attended", None)
+    if _raw_att_early is not None and len(raw_args) == 1:
+        _first_norm = normalize_target_status(raw_args[0], "plans").strip().lower()
+        if (
+            _first_norm not in _plans_mod.RECOGNIZED
+            and canonical_type(raw_args[0]) is None
+        ):
+            _att_err_early = _refuse_unsafe_descriptive(
+                "aw set", "--attended", _raw_att_early, bound_length=True
+            )
+            if _att_err_early:
+                sys.stderr.write(f"{_att_err_early}\n")
+                return 2
+            _att_norm_early = str(_raw_att_early).strip().lower()
+            if _att_norm_early not in (_ipd_schema.ATTENDED_REQUIRED, "-"):
+                term.status(
+                    "fail",
+                    f"aw set: --attended must be '{_ipd_schema.ATTENDED_REQUIRED}' or '-' "
+                    f"(got {_raw_att_early!r})",
+                )
+                return 2
+            args.attended = _att_norm_early
+            _scope_canon = canonical_type(scoped_type)
+            _all_recs = inventory_all_artifacts(repo_root, scoped_type=_scope_canon)
+            _matches = match_selector(
+                raw_args[0], _all_recs, repo_root, scoped_type=_scope_canon
+            )
+            if not _matches:
+                if _scope_canon:
+                    term.status(
+                        "fail", f"No {_scope_canon} artifact matched '{raw_args[0]}'."
+                    )
+                else:
+                    term.status("fail", f"No artifact matched '{raw_args[0]}'.")
+                return 2
+            _non_plans = [m for m in _matches if m.record_type != "plans"]
+            if _non_plans:
+                _detail = ", ".join(
+                    f"{m.id6 or m.path.name} ({m.record_type})" for m in _non_plans
+                )
+                term.status(
+                    "fail",
+                    f"aw set: --attended is only valid for plan/IPD artifacts; "
+                    f"refusing non-plan target(s): {_detail}.",
+                )
+                return 2
+            by_status: dict[str, list[str]] = {}
+            for _m in _matches:
+                _cur_st = (
+                    normalize_target_status(_m.status or "draft", "plans")
+                    .strip()
+                    .lower()
+                )
+                if _cur_st not in _plans_mod.RECOGNIZED:
+                    _cur_st = "draft"
+                by_status.setdefault(_cur_st, []).append(_m.id6 or str(_m.path))
+            _rc_max = 0
+            for _cur_st, _sels in by_status.items():
+                _rc = run_set_command(
+                    [_cur_st, *_sels],
+                    scoped_type="plans",
+                    repo_root=repo_root,
+                    args=args,
+                    term=term,
+                    gate_root=gate_root,
+                    lane_carrier_ref=lane_carrier_ref,
+                    lane_carrier_path=lane_carrier_path,
+                )
+                if _rc > _rc_max:
+                    _rc_max = _rc
+            return _rc_max
+
     first_tok = raw_args[0]
     target_status: str
     selector_tokens: list[str]
@@ -3955,6 +4044,7 @@ def run_set_command(
         (getattr(args, "blocks_release", None), "--blocks-release", True),
         (getattr(args, "gate_kind", None), "--gate-kind", True),
         (getattr(args, "from_backlog", None), "--from-backlog", True),
+        (getattr(args, "attended", None), "--attended", True),
     ]:
         if _val is not None:
             _err = _refuse_unsafe_descriptive(
@@ -4006,6 +4096,18 @@ def run_set_command(
                 f"aw set: invalid --scope-paths value: {_sp_err}",
             )
             return 2
+
+    _att_val = getattr(args, "attended", None)
+    if _att_val is not None:
+        _att_norm = str(_att_val).strip().lower()
+        if _att_norm not in (_ipd_schema.ATTENDED_REQUIRED, "-"):
+            term.status(
+                "fail",
+                f"aw set: --attended must be '{_ipd_schema.ATTENDED_REQUIRED}' or '-' "
+                f"(got {_att_val!r})",
+            )
+            return 2
+        args.attended = _att_norm
 
     prefix = getattr(args, "_verb_label", None) or (
         "aw backlog set"
@@ -4293,6 +4395,29 @@ def run_set_command(
                 return get_renderer(ctx).emit(res, ctx)
             term.status("info", f"aw set: {msg}")
             return 0
+
+        if getattr(args, "attended", None) is not None:
+            non_plans = [r for r in matched_records if r.record_type != "plans"]
+            if non_plans:
+                detail = ", ".join(
+                    f"{r.id6 or r.path.name} ({r.record_type})" for r in non_plans
+                )
+                msg = (
+                    "aw set: --attended is only valid for plan/IPD artifacts; "
+                    f"refusing non-plan target(s): {detail}."
+                )
+                if ctx.is_agent or ctx.is_json:
+                    res = CommandResult(
+                        command="set",
+                        status="cannot-run",
+                        exit_code=2,
+                        summary=msg,
+                        applied=False,
+                        complete=False,
+                    )
+                    return get_renderer(ctx).emit(res, ctx)
+                term.status("fail", msg)
+                return 2
 
         if getattr(args, "history_date", None) and any(
             r.record_type == "specs" for r in matched_records

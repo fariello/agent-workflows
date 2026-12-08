@@ -5174,7 +5174,24 @@ def render_run_summary_table(
         status = item.get("status", "queued")
         completed_review_handoff = is_review_completed_queued_execute(item)
         display_action = f"review -> {action}" if completed_review_handoff else action
-        display_status = "reviewed -> queued" if completed_review_handoff else status
+        item_refusal = refusal_of_item(item)
+        is_attended_held = (
+            status == "not-run"
+            and item_refusal is not None
+            and item_refusal.code == "attended-session-required"
+        )
+        is_attended_queued = bool(item.get("attended")) and status == "queued"
+        if completed_review_handoff:
+            display_status = "reviewed -> queued"
+        elif is_attended_held:
+            display_status = "needs-input (attended)"
+        elif is_attended_queued:
+            display_status = "attended"
+        else:
+            display_status = status
+        style_status = (
+            "needs_input" if (is_attended_held or is_attended_queued) else status
+        )
         verify = item.get("verification_status") or "-"
         status_counts[display_status] = status_counts.get(display_status, 0) + 1
 
@@ -5268,6 +5285,7 @@ def render_run_summary_table(
                 "setid": setid,
                 "action": action,
                 "status": status,
+                "style_status": style_status,
                 "display_action": display_action,
                 "display_status": display_status,
                 # lifeglyph (`34yut-qek52`) E-03: the Section 7.1 activity this entry can actually
@@ -5521,6 +5539,7 @@ def render_run_summary_table(
     styled_rows = []
     for it in items_data:
         st_val = it["status"]
+        style_st_val = it.get("style_status", st_val)
         display_st_str = str(it.get("display_status", st_val))
         display_act_str = it.get("display_action", it["action"])
         # THE STATUS CELL RESOLVES THROUGH THE SHARED MODULE (E-03, spec Section 7.2), and it is
@@ -5532,7 +5551,7 @@ def render_run_summary_table(
         # native word authoritative and this column's contract is the status. The activity changes the
         # GLYPH and COLOR only; the `Action` column beside it already names the action.
         st_resolved = resolve_item_lifecycle(
-            st_val, action=it["action"], activity=it["activity"]
+            style_st_val, action=it["action"], activity=it["activity"]
         )
         st_marker_raw = glyph_term.format_lifecycle_marker(
             st_resolved, width=2, style=False
@@ -5863,6 +5882,11 @@ def render_run_summary_table(
                 h_body = f"{h_name}: {h_msg}" if h_msg else str(h_name)
                 diag_lines.append(f"    host error: {h_body}")
             diag_lines.append(f"    → remedy: {refusal.remedy}")
+        elif bool(it.get("attended")) and st == "queued":
+            diag_lines.append(
+                f"  • {id6}: attended (declares attended: required; runs interactively at a terminal, "
+                "held as attended-session-required if dispatched headless/unattended)"
+            )
         elif st in ("fail-depend", "dependency-blocked"):
             reasons = it.get("unsatisfied_dependency_reasons") or {}
             reasons_map = reasons if isinstance(reasons, dict) else {}
