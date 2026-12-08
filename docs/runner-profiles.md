@@ -294,8 +294,8 @@ Four things are worth knowing:
   honors `verify_with` and `roles["verify"]` on audit turns (`_audit_launch_options`), falling back
   cleanly to the `agy` default profile when `defaults.verify_with` or `roles["verify"]` points to a
   profile owned by another runner; execution-turn `verify_with` remains OpenCode-only, and
-  Antigravity's registry row does not support `agent`. Verifying under a DIFFERENT RUNNER than the
-  one that executed is also not available: this routes the model, not the host.
+  Antigravity's registry row supports neither `variant` nor `agent`. Verifying under a DIFFERENT
+  RUNNER than the one that executed is also not available: this routes the model, not the host.
 
 A reference that names a profile which does not exist is refused when the store is read, before a
 run has any durable side effect. That refusal is deliberate: falling back to the executor's model
@@ -548,9 +548,9 @@ written before this field does.
   name a path, a root, or a permission. What is writable is derived from the lane `aw` allocated for
   that turn.
 - IT IS OPENCODE ONLY, AND ANTIGRAVITY IGNORES IT RATHER THAN REFUSING. `aw agy run` ignores
-  `execution_profile` (it reads `runner-profiles.json` only for `validate` and audit-turn
-  `verify_with` / `roles["verify"]`), so a `jail` profile shared with that host runs UNSANDBOXED AND
-  SILENT there. That is
+  `execution_profile` (it reads `runner-profiles.json` for `model`, `validate`, and audit-turn
+  `verify_with` / `roles["verify"]`, never `execution_profile`), so a `jail` profile shared with
+  that host runs UNSANDBOXED AND SILENT there. That is
   the one place in this feature where a request is dropped instead of refused, and it is stated here
   because believing in a boundary you do not have is exactly the harm the refusal above prevents. If
   you need the sandbox, run the profile on `oc`.

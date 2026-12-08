@@ -246,7 +246,7 @@ affects it:
   pair cannot become quietly expressible without a decision.
 - CROSS-HOST ROUTING BOUNDARY. All three registered runners now read `runner_profiles`: OpenCode
   (`agent_workflows/runners/oc.py`), Antigravity (`agent_workflows/runners/agy.py`, which reads
-  `validate` on runs and consumes `verify_with` / `roles["verify"]` on audit turns via
+  `model` and `validate` on runs and consumes `verify_with` / `roles["verify"]` on audit turns via
   `_audit_launch_options`), and Kiro (`agent_workflows/runners/kiro.py`, which resolves profiles
   via `runner_profiles.resolve()`). However, execution-turn `verify_with` routing and R-6b
   launch-time model-unavailable fallback remain OpenCode-specific (`agent_workflows/runners/oc.py`),
