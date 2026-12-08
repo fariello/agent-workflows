@@ -1,6 +1,6 @@
 ---
 id: 80zoc-hij59
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/80zoc-hij59.jsonl; use `aw show 80zoc-hij59`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Implement runner clarification re-ask loop, question linkage, exchange history, and bounded rounds
