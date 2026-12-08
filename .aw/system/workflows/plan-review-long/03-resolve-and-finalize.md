@@ -76,22 +76,7 @@ cannot be undone, and resolving-instead-of-asking must never silently authorize 
 `check.review-decision-unescalated` reports an unescalated `Reversible: no` row as a warning; it
 is a backstop for a reviewer who skipped this step, not a substitute for doing it.
 
-In an interactive run, ask one to three related questions at a time.
-
-For each question provide:
-
-1. Decision needed.
-2. Context.
-3. Why it matters.
-4. Options.
-5. Trade-offs.
-6. Recommendation and one-line reason.
-
-Use plain language. Define acronyms and identifiers. Do not guess. Present this whole
-six-part question set INSIDE the interactive prompt itself, so a human can decide from the
-prompt alone (GUIDING_PRINCIPLES P12); do not strand it in chat. The "Options" item is
-satisfied by the interactive tool's rendered CHOICES: supply the options AS the tool's answer
-options, and do NOT also restate or preview them in the composed context prose (P12).
+In an interactive run, you must read and follow `../askme/askme.md` for every human decision before issuing the final report. Ask one decision at a time, with self-contained context and option consequences inside the prompt. Wait for the human's answer, treat any request for explanation or clarification as a non-decision, and record each definite answer before asking the next question.
 
 After each answer:
 

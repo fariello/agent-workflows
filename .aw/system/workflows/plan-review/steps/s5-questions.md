@@ -93,23 +93,7 @@ A run refuses to merge a review whose plan leaves such a question uncarried
 ### 3.2 Ask interactively
 Notice: this interactive subsection applies only to an interactive `/plan-review` run. When run by a runner (non-interactive review invocation), questions are recorded in the plan and review record per Section 3.3 instead of prompting interactively.
 
-In an interactive run, ask one to three related questions per prompt.
-
-For each question provide:
-1. **Decision needed**
-2. **Context**
-3. **Why it matters**
-4. **Options**
-5. **Trade-offs**
-6. **Recommendation**
-
-Use plain language. Define acronyms and identifiers. Ask and wait before the
-final report. Do not guess or bury the recommendation. Present this whole six-part
-question set INSIDE the interactive prompt itself, so a human answering from the prompt
-can decide from the prompt alone (GUIDING_PRINCIPLES P12); do not strand it in chat.
-The "Options" item is satisfied by the interactive tool's rendered CHOICES: supply the
-options AS the tool's answer options, and do NOT also restate or preview them in the
-composed context prose (P12).
+In an interactive run, you must read and follow `../../askme/askme.md` for every human decision before issuing the final report. Ask one decision at a time, with self-contained context and option consequences inside the prompt. Wait for the human's answer, treat any request for explanation or clarification as a non-decision, and record each definite answer before asking the next question.
 
 After each answer:
 1. Record it in the owning plan.

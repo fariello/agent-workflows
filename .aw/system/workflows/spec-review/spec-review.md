@@ -34,6 +34,7 @@ drifts:
 | The four verdicts | `plan_readiness.VERDICTS` | `../plan-review/steps/s7-finalize.md`, "Verdict and readiness" |
 | The typed review record's shape | `review_findings.render_review` | `.aw/records/reviews/` |
 | Whether a finding gates | `review_findings.is_gating` | the repo's `review_findings_gate.block_at` |
+| Interactive human questions and decisions | `../askme/askme.md` | `../askme/askme.md`, "Compose a question the user can answer" and "Ask and wait" |
 
 WHAT IS LOCAL TO THIS WORKFLOW is exactly two things: the SPEC RUBRIC (below), and the three
 prohibitions. Anything else you find duplicated here is a defect; fix it by deleting the copy.
@@ -242,12 +243,9 @@ in the spec as an open question that blocks approval, or tell the maintainer dir
 the row.
 
 ### 3.2 Ask interactively
-In an interactive run, ask one to three related questions per prompt, presenting the whole question set
-INSIDE the prompt (decision needed, context, why it matters, options as the tool's own choices,
-trade-offs, recommendation). Ask and wait before the final report.
+In an interactive run, you must read and follow `../askme/askme.md` for every human question or decision before issuing the final report. Ask one decision at a time, with self-contained context and option consequences inside the prompt. Wait for the human's answer, treat any request for explanation or clarification as a non-decision, and record each definite answer before asking the next question.
 
-After each answer: record it in the spec, resolve or rewrite the open question, apply the resulting
-edits, re-check the affected rubric areas, and continue until no resolvable question remains.
+After each answer: record it in the spec, resolve or rewrite the open question, apply the resulting edits, re-check the affected rubric areas, and continue until no resolvable question remains.
 
 ### 3.3 Non-interactive exception
 A run is non-interactive only when the environment explicitly has no human interaction channel. In a
