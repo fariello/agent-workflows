@@ -757,6 +757,16 @@ class OrchestratorProbeScopeTests(unittest.TestCase):
                     kind="child",
                     setid=setid,
                 )
+                subprocess.run(
+                    ["git", "add", ".aw/records/plans", ".aw/records/meta"],
+                    cwd=str(self.repo),
+                    check=True,
+                )
+                subprocess.run(
+                    ["git", "commit", "-qm", f"commit {setid} fixtures"],
+                    cwd=str(self.repo),
+                    check=True,
+                )
                 # No coverage record, so re-check must ask probe
                 run_dir = self.repo / ".aw" / "records" / "runs" / f"run-case-h-{label}"
                 run_dir.mkdir(parents=True)

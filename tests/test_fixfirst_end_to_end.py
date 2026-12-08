@@ -825,7 +825,9 @@ class TestFixFirstEndToEnd(unittest.TestCase):
                 prompts_delivered.append(Path(prompt_p).read_text(encoding="utf-8"))
             work_dir = Path(kw.get("work_dir") or st["repo"])
             (work_dir / "src").mkdir(parents=True, exist_ok=True)
-            (work_dir / "src" / "demo.txt").write_text("in-scope\n", encoding="utf-8")
+            (work_dir / "src" / "demo.txt").write_text(
+                f"in-scope attempt {att}\n", encoding="utf-8"
+            )
             subprocess.run(["git", "add", "src/demo.txt"], cwd=work_dir, check=True)
             subprocess.run(
                 ["git", "commit", "-qm", "scope edit"], cwd=work_dir, check=True

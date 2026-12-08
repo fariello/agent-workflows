@@ -345,6 +345,24 @@ class TheGateIsSitedBeforeRunDirAndPrepareOnlyRefuses(unittest.TestCase):
                     model="fixture",
                     tool="test",
                 )
+                subprocess.run(
+                    ["git", "config", "user.name", "Test User"], cwd=repo, check=True
+                )
+                subprocess.run(
+                    ["git", "config", "user.email", "test@example.com"],
+                    cwd=repo,
+                    check=True,
+                )
+                subprocess.run(
+                    ["git", "add", ".aw/records/plans", ".aw/records/meta"],
+                    cwd=repo,
+                    check=True,
+                )
+                subprocess.run(
+                    ["git", "commit", "-qm", "commit conforming queue"],
+                    cwd=repo,
+                    check=True,
+                )
                 args = module.build_parser().parse_args(
                     ["start", "fix001", "--repo", str(repo), "--prepare-only"]
                 )

@@ -286,6 +286,7 @@ class TestProductionBaselineSameCommit(unittest.TestCase):
                 with tempfile.TemporaryDirectory() as td:
                     repo = _make_test_repo(Path(td))
                     _write_backlog_item(repo, id6="bkl101", status="open")
+                    _write_backlog_item(repo, id6="bkl999", status="graduated")
                     subprocess.run(["git", "add", "."], cwd=repo, check=True)
                     subprocess.run(
                         ["git", "commit", "-qm", "add backlog"], cwd=repo, check=True
