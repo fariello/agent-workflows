@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Executed-on-target predicate, self-owner classification option, and post-landing sibling teardown in `runner_shared`
 
-- [ ] E-01 Add verified executed-on-target detection, `ignore_self_owner` support in `classify_lane_integration`, and post-landing superseded sibling teardown to `agent_workflows/runner_shared.py`.
+- [x] E-01 Add verified executed-on-target detection, `ignore_self_owner` support in `classify_lane_integration`, and post-landing superseded sibling teardown to `agent_workflows/runner_shared.py`.
   1. Add a shared helper `_lane_plan_id6(lane: Mapping[str, Any]) -> str` that reads `str(lane.get("id6") or "").strip()` and, only when that value is empty, strips a trailing `[:_]attempt\d+$` suffix from `str(lane.get("lane_id") or "").strip()`. Use `_lane_plan_id6` in `lane_plan_is_terminal` so attempt-scoped lanes such as `aw/lane/<id6>_attempt2` resolve to `<id6>` even when `"id6"` is absent from the lane dictionary.
   2. Add `lane_plan_is_executed_on_target(repo: Path, lane: Mapping[str, Any], *, target: str = LANE_INTEGRATION_TARGET_FALLBACK) -> Optional[bool]` directly after `lane_plan_is_terminal`:
      - Resolve `id6 = _lane_plan_id6(lane)`. Return `None` when empty.
@@ -43,11 +43,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. Leave all fingerprint-pinned functions in `tests/fixtures/runner_shared_premove_fingerprints.json` (`_lane_records_from_state`, `describe_lane`, `resolve_plan_path`, `plan_bucket`) unmodified.
   - Depends on: none
   - Expected outcome: `agent_workflows/runner_shared.py` exposes `lane_plan_is_executed_on_target`, supports `ignore_self_owner` on `classify_lane_integration`, and automatically attempts verified-superseded teardown for prior attempts `1..N-1` on every post-landing `executed` transition without failing the landed item or double-processing the active lane.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Verified-superseded teardown gate in `lane_containment`
 
-- [ ] E-02 Add the verified-superseded teardown path and multi-attempt lane matching to `agent_workflows/lane_containment.py`.
+- [x] E-02 Add the verified-superseded teardown path and multi-attempt lane matching to `agent_workflows/lane_containment.py`.
   1. Add a defaulted boolean field `superseded_verified: bool = False` at the end of `LaneInventory`, and include `"superseded_verified": self.superseded_verified` in `LaneInventory.as_dict()`.
   2. Add `item_lane_attempt_numbers(item: Mapping[str, Any] | None, handle: Any) -> tuple[int, ...]` immediately after `item_recorded_attempt_in_lane`, using the same `(lane_id, resolved worktree path, branch)` matching logic and returning every matching positive 1-based attempt number (checking `att.get("number")` then `att.get("attempt")` as a positive `int` while rejecting `bool`, catching `(TypeError, ValueError)` and falling back to 1-based `idx`).
   3. Add a fail-closed helper `_verify_superseded_lane(*, lane: Path, branch: str, repo: Path | None, item: dict[str, Any] | None, target: str | None, ignore_self_owner: bool) -> bool`:
@@ -67,11 +67,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Extend `teardown_lane_if_classified` with optional keyword-only parameters `attempts: Sequence[int] | None = None`, `allow_superseded: bool = False`, `target: str | None = None`, and `ignore_self_owner: bool = False`, and forward `repo=repo`, `attempts=attempts`, `allow_superseded=allow_superseded`, `target=target`, and `ignore_self_owner=ignore_self_owner` to `inventory_lane`.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/lane_containment.py::inventory_lane` and `teardown_lane_if_classified` keep default behavior (`allow_superseded=False`) fail-closed and identical to existing spec `50wuq-buw14` R5.7 rules, while `allow_superseded=True` authorizes teardown only for verified `LANE_SUPERSEDED` lanes whose plan is `executed` on the target branch, with no live owner, no dirty tracked or unknown untracked files, and no uncollected submissions across any checked attempt.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: `aw lanes list` and `aw lanes prune [--apply]` support in `lanes_cli`
 
-- [ ] E-03 Update `collect_lane_rows`, `_resolve_lane_verdict`, and `run_prune` in `agent_workflows/lanes_cli.py` to classify and prune verified `LANE_SUPERSEDED` lanes.
+- [x] E-03 Update `collect_lane_rows`, `_resolve_lane_verdict`, and `run_prune` in `agent_workflows/lanes_cli.py` to classify and prune verified `LANE_SUPERSEDED` lanes.
   1. Define module constants `VERDICT_REMOVABLE = "removable"` and `VERDICT_REMOVABLE_SUPERSEDED = "removable (superseded)"`, plus helper `_is_removable_verdict(verdict: str) -> bool` returning `verdict in (VERDICT_REMOVABLE, VERDICT_REMOVABLE_SUPERSEDED)`.
   2. In `collect_lane_rows`:
      - Populate `lane_dict` with `"id6"` (from `(resolved.item or {}).get("id6") or resolved.lane_record.get("id6")`) and `"configured_file"` (from `(resolved.item or {}).get("configured_file")`) whenever `resolved` is not `None`, so attempt-scoped branches such as `aw/lane/<id6>_attempt2` resolve to the owning plan.
@@ -85,11 +85,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - In `--apply` mode on the standard `teardown_lane_if_classified` branch, resolve `matched_attempts = lane_containment.item_lane_attempt_numbers(resolved.item, handle) if (resolved and resolved.item) else ()` and call `lane_containment.teardown_lane_if_classified(repo=repo, handle=handle, run_dir=resolved.run_dir if resolved else None, item=resolved.item if resolved else None, attempt=(matched_attempts[-1] if matched_attempts else None), attempts=(matched_attempts or None), allow_superseded=(r.verdict == VERDICT_REMOVABLE_SUPERSEDED))`.
   - Depends on: E-01, E-02
   - Expected outcome: `aw lanes list` and `aw lanes prune` display clean verified `LANE_SUPERSEDED` lanes as `removable (superseded)` (distinct from `removable` for `LANE_LANDED`), `aw lanes prune --apply` removes their worktrees and branches with exit code `0`, and genuinely stranded, non-executed, live-owned, dirty, or uncollected-submission lanes remain preserved.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral tests and full repository validation
 
-- [ ] E-04 Create behavioral unit and integration tests in `tests/test_superseded_lane_teardown.py`.
+- [x] E-04 Create behavioral unit and integration tests in `tests/test_superseded_lane_teardown.py`.
   1. Write behavioral tests only (no production source inspection, per `GUIDING_PRINCIPLES.md` P16). Add tests for `agent_workflows/runner_shared.py::lane_plan_is_executed_on_target` and `agent_workflows/runner_shared.py::classify_lane_integration(..., ignore_self_owner=...)` on real Git repositories:
      - plan committed under `.aw/records/plans/executed/` (and monthly shard `executed/202612/`) returns `True` (including against a non-default `target` branch);
      - plan in `pending/`, `superseded/`, `not-executed/`, or moved to `executed/` in the working tree without being committed on the target branch returns `False`;
@@ -111,12 +111,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - genuinely stranded lanes (`pending/` plan -> `keep: unmerged work`), non-executed retired plans (`not-executed/` -> `keep: unmerged work`), live-owned superseded lanes (`keep: live owner`), dirty superseded lanes (`keep: uncommitted changes`), and superseded lanes holding uncollected submissions (refused with `uncollected-submission` and exit code `1`) remain preserved on disk with intact branches.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: All behavioral tests in `tests/test_superseded_lane_teardown.py` assert on real Git worktrees, branches, run events, CLI output, and exit codes without source introspection, and pass with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run type checks, targeted tests, the bare pytest suite, and leak scanning, then commit path-scoped via `aw commit 38pin-peb52 -- <changed paths>`.
+- [x] E-05 Run type checks, targeted tests, the bare pytest suite, and leak scanning, then commit path-scoped via `aw commit 38pin-peb52 -- <changed paths>`.
   - Depends on: E-04
   - Expected outcome: `python3 -m mypy`, targeted pytest suites, bare `python3 -m pytest`, and `aw sanitize --agent` pass cleanly, and one path-scoped commit lands inside the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -195,26 +195,85 @@ None. All design details (verified-superseded gate conditions, post-landing sibl
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_superseded_lane_teardown.py` and `tests/test_runner_shared.py` exercising `agent_workflows/runner_shared.py::lane_plan_is_executed_on_target`, `agent_workflows/runner_shared.py::classify_lane_integration(..., ignore_self_owner=...)`, and `agent_workflows/runner_shared.py::teardown_superseded_sibling_lanes` (`E-01`), proving: plans committed in `executed/` (including monthly shards and non-default target branches) return `True`, plans in `pending/`/`not-executed/`/`superseded/` or uncommitted on target return `False`, missing plans return `None`, self-owned vs foreign-live-owned classification honors `ignore_self_owner`, post-landing sibling teardown removes clean prior attempts `1..N-1` while skipping the active lane and absent lanes, and dirty/uncollected/live-owned prior attempts emit `"worktree-preserved"` events without failing the `"executed"` item.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```text
+    $ python3 -m pytest tests/test_superseded_lane_teardown.py tests/test_runner_shared.py
+    ........................................................................ [ 45%]
+    ........................................................................ [ 90%]
+    ................                                                         [100%]
+    NOTE: 1 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    160 passed in 7.20s
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_superseded_lane_teardown.py`, `tests/test_lane_submission_retention_narrowing.py`, and `tests/test_lane_retention_amended_r55.py` exercising `agent_workflows/lane_containment.py::inventory_lane`, `agent_workflows/lane_containment.py::teardown_lane_if_classified`, and `agent_workflows/lane_containment.py::item_lane_attempt_numbers` (`E-02`), proving: default `allow_superseded=False` preserves unlanded lanes with `unlanded-lane-commits`; `allow_superseded=True` tears down clean verified `LANE_SUPERSEDED` lanes (including gitignored-only lanes and non-default target branches) with `superseded_verified=True`; and `allow_superseded=True` still preserves lanes with non-executed plans, foreign live owners, dirty tracked files (`dirty-tracked-file`), unknown untracked files (`unknown-untracked-file`), or uncollected prior-attempt submissions (`uncollected-submission` with `submission_detail` naming the failing attempt).
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```text
+    $ python3 -m pytest tests/test_superseded_lane_teardown.py tests/test_lane_submission_retention_narrowing.py tests/test_lane_retention_amended_r55.py
+    ............................                                             [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    28 passed in 6.43s
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_superseded_lane_teardown.py` and `tests/test_lanes_prune.py` exercising `agent_workflows/lanes_cli.py::collect_lane_rows`, `agent_workflows/lanes_cli.py::_resolve_lane_verdict`, and `agent_workflows/lanes_cli.py::run_prune` via `agent_workflows/cli.py::main` (`E-03`), proving: `aw lanes list` and `aw lanes prune` display clean verified `LANE_SUPERSEDED` lanes (including `_attemptN` branches) as `removable (superseded)` distinct from `removable`, `aw lanes prune --apply` deletes their worktrees and branches with exit code `0`, and stranded, non-executed, live-owned, dirty, and uncollected-submission lanes remain preserved.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    ```text
+    $ python3 -m pytest tests/test_superseded_lane_teardown.py tests/test_lanes_prune.py
+    .....................                                                    [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    21 passed in 4.33s
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the full `python3 -m pytest tests/test_superseded_lane_teardown.py` output showing all behavioral tests pass with 0 failures (`E-04`), proving coverage of `lane_plan_is_executed_on_target` (including non-default target), `inventory_lane` verified-superseded gating (including multi-attempt `submission_detail` reporting and target forwarding), driver post-landing sibling teardown and preservation events, and `aw lanes list`/`aw lanes prune --apply` across superseded, stranded, live-owned, dirty, and uncollected-submission lanes.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    ```text
+    $ python3 -m pytest tests/test_superseded_lane_teardown.py
+    ...........                                                              [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    11 passed in 5.16s
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste actual outputs of `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/lane_containment.py agent_workflows/lanes_cli.py` (0 issues), `python3 -m pytest tests/test_superseded_lane_teardown.py tests/test_lanes_prune.py tests/test_lane_submission_retention_narrowing.py tests/test_lane_retention_amended_r55.py tests/test_lane_landing_anchor.py tests/test_attention_superseded_ux.py tests/test_runner_shared.py` (0 failures), bare `python3 -m pytest` (pass summary), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short`, and the `aw commit 38pin-peb52` commit hash.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m mypy agent_workflows/runner_shared.py agent_workflows/lane_containment.py agent_workflows/lanes_cli.py
+    Success: no issues found in 3 source files
+
+    $ python3 -m pytest tests/test_superseded_lane_teardown.py tests/test_lanes_prune.py tests/test_lane_submission_retention_narrowing.py tests/test_lane_retention_amended_r55.py tests/test_lane_landing_anchor.py tests/test_attention_superseded_ux.py tests/test_runner_shared.py
+    ........................................................................ [ 36%]
+    ........................................................................ [ 73%]
+    ...................................................                      [100%]
+    NOTE: 1 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    195 passed in 11.44s
+
+    $ aw suite
+    NOTE: 9706 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3999 passed, 1 skipped, 11 warnings in 88.63s (0:01:28)
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11633,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ aw commit 38pin-peb52 -m "38pin-peb52: tear down verified LANE_SUPERSEDED sibling lanes and enable aw lanes prune" -- agent_workflows/runner_shared.py agent_workflows/lane_containment.py agent_workflows/lanes_cli.py tests/test_superseded_lane_teardown.py
+    aw commit: committed 4 path(s): 14b9e15ba5ebb5b4ea8b9344a49e581cccdf2255
+
+    $ git status --short
+    (clean working tree after commit 14b9e15ba5ebb5b4ea8b9344a49e581cccdf2255)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
