@@ -5264,5 +5264,147 @@ class TestSetNormalizedSelectors(StatusSetTestBase):
         )
 
 
+class RetiredBannerTests(StatusSetTestBase):
+    """Behavioral tests for automatic `> RETIRED YYYY-MM-DD: <reason>` banner on `aw ipd set superseded`."""
+
+    def test_superseded_with_message_inserts_retired_banner_and_preserves_mirror(
+        self,
+    ) -> None:
+        import re as _re
+        from agent_workflows import artifact_audit
+
+        self.create_plan(
+            "20261208-retset-01-ret001-split-source.ipd.md",
+            id6="ret001",
+            set_id="retset",
+            status="reviewed",
+            readiness="no-go",
+        )
+        out = io.StringIO()
+        with patch("sys.stdout", out), patch("sys.stderr", out):
+            rc = cli.main(
+                [
+                    "ipd",
+                    "set",
+                    "superseded",
+                    "ret001",
+                    "-m",
+                    "split into Set revnew",
+                    "--yes",
+                    "--no-commit",
+                    "--dir",
+                    str(self.repo_root),
+                ]
+            )
+        self.assertEqual(rc, 0, out.getvalue())
+        sup_path = (
+            self.repo_root
+            / ".aw"
+            / "records"
+            / "plans"
+            / "superseded"
+            / "20261208-retset-01-ret001-split-source.ipd.md"
+        )
+        self.assertTrue(sup_path.is_file(), f"missing superseded plan at {sup_path}")
+        body = sup_path.read_text(encoding="utf-8")
+        self.assertTrue(
+            body.startswith("---\nid: ret001\nstatus: superseded\n---\n"), body
+        )
+        self.assertIn("<!-- aw-managed:", body)
+        self.assertRegex(
+            body,
+            r"# IPD: Test Plan ret001\n\n> RETIRED \d{4}-\d{2}-\d{2}: split into Set revnew\n",
+        )
+        self.assertTrue(artifact_audit._has_retired_banner(sup_path))
+        self.assertEqual(
+            len(_re.findall(r"(?m)^> RETIRED \d{4}-\d{2}-\d{2}:", body)), 1
+        )
+
+    def test_superseded_without_message_falls_back_to_superseded_reason(self) -> None:
+        from agent_workflows import artifact_audit
+
+        self.create_plan(
+            "20261208-retset-02-ret002-no-msg.ipd.md",
+            id6="ret002",
+            set_id="retset",
+            status="to-review",
+        )
+        out = io.StringIO()
+        with patch("sys.stdout", out), patch("sys.stderr", out):
+            rc = cli.main(
+                [
+                    "ipd",
+                    "set",
+                    "superseded",
+                    "ret002",
+                    "--yes",
+                    "--no-commit",
+                    "--dir",
+                    str(self.repo_root),
+                ]
+            )
+        self.assertEqual(rc, 0, out.getvalue())
+        sup_path = (
+            self.repo_root
+            / ".aw"
+            / "records"
+            / "plans"
+            / "superseded"
+            / "20261208-retset-02-ret002-no-msg.ipd.md"
+        )
+        self.assertTrue(sup_path.is_file())
+        body = sup_path.read_text(encoding="utf-8")
+        self.assertRegex(
+            body,
+            r"# IPD: Test Plan ret002\n\n> RETIRED \d{4}-\d{2}-\d{2}: superseded\n",
+        )
+        self.assertTrue(artifact_audit._has_retired_banner(sup_path))
+
+    def test_superseded_banner_insertion_is_idempotent_on_repeat_call(self) -> None:
+        """Not tabulated: tests an idempotence pair across sequential setter invocations."""
+        import re as _re
+        from agent_workflows import artifact_audit
+
+        self.create_plan(
+            "20261208-retset-03-ret003-repeat.ipd.md",
+            id6="ret003",
+            set_id="retset",
+            status="to-review",
+        )
+        for msg in ("split into Set revnew", "another retirement note"):
+            out = io.StringIO()
+            with patch("sys.stdout", out), patch("sys.stderr", out):
+                rc = cli.main(
+                    [
+                        "ipd",
+                        "set",
+                        "superseded",
+                        "ret003",
+                        "-m",
+                        msg,
+                        "--yes",
+                        "--no-commit",
+                        "--dir",
+                        str(self.repo_root),
+                    ]
+                )
+            self.assertEqual(rc, 0, out.getvalue())
+
+        sup_path = (
+            self.repo_root
+            / ".aw"
+            / "records"
+            / "plans"
+            / "superseded"
+            / "20261208-retset-03-ret003-repeat.ipd.md"
+        )
+        body = sup_path.read_text(encoding="utf-8")
+        self.assertEqual(
+            len(_re.findall(r"(?m)^> RETIRED \d{4}-\d{2}-\d{2}:", body)), 1, body
+        )
+        self.assertRegex(body, r"> RETIRED \d{4}-\d{2}-\d{2}: split into Set revnew")
+        self.assertTrue(artifact_audit._has_retired_banner(sup_path))
+
+
 if __name__ == "__main__":
     unittest.main()

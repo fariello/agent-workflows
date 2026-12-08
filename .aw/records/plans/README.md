@@ -17,8 +17,10 @@ The lifecycle directories:
 **Never file an un-run plan in `executed/`** (that falsely claims it was implemented). Retire a plan
 with `aw ipd set superseded <id6> -m "<reason>"` or `aw ipd set not-executed <id6> -m "<reason>"`
 (which record the transition in the metadata log, update the front-matter `status` mirror, and move
-the file into `superseded/` or `not-executed/`). You may also add a `RETIRED YYYY-MM-DD: <reason>`
-note in the body for human readers. **Never silently delete a plan** - retiring preserves the record
+the file into `superseded/` or `not-executed/`). For `superseded` transitions, `aw ipd set superseded`
+automatically inserts a `> RETIRED YYYY-MM-DD: <reason>` banner directly below the `# IPD:` heading
+(falling back to `> RETIRED YYYY-MM-DD: superseded` when `-m` is omitted, and skipping insertion if a
+`RETIRED` banner is already present). **Never silently delete a plan** - retiring preserves the record
 and the reason.
 
 **Private/brain-dir plans MUST be mirrored here.** If an agent keeps a plan/IPD in a private, hidden,

@@ -37868,12 +37868,370 @@ def run_review_sequence(
     ):
         attempt["review_outcome"] = "completed-negative"
         exit_code = 0
+        if final_readiness == "no-go":
+            session_id = _run_post_review_split(
+                target_root=target_root,
+                plan_file=plan_file,
+                plan_rel=plan_rel,
+                state=state,
+                item=item,
+                attempt=attempt,
+                run_dir=run_dir,
+                attempt_no=attempt_no,
+                session_id=session_id,
+                review_text=review_text,
+                state_initial=state_initial,
+                host_labels=host_labels,
+                save_state=save_state,
+                append_jsonl=append_jsonl,
+                dispatch_step=_dispatch_resumed_step,
+                get_reply_text=_get_reply_text,
+                step_count=len(review_steps),
+                lane_notice=lane_notice,
+            )
     else:
         attempt["review_outcome"] = "completed-pass"
         exit_code = 0
 
     save_state(run_dir, state)
     return exit_code, session_id, log_path, argv
+
+
+def _run_post_review_split(
+    *,
+    target_root: Path,
+    plan_file: Path,
+    plan_rel: str,
+    state: MutableMapping[str, Any],
+    item: dict[str, Any],
+    attempt: MutableMapping[str, Any],
+    run_dir: Path,
+    attempt_no: int,
+    session_id: str | None,
+    review_text: str,
+    state_initial: Any,
+    host_labels: HostLabels,
+    save_state: Callable[[Path, Any], Any],
+    append_jsonl: Callable[..., Any],
+    dispatch_step: Callable[
+        [Path, int, str, str | None], tuple[int, str | None, Path, list[str]]
+    ],
+    get_reply_text: Callable[[Path | str | None], str],
+    step_count: int,
+    lane_notice: str | None,
+) -> str | None:
+    """Execute the automated Stage 2 split step after an R6 `no-go` review (spec 34var-nim29 Section 10).
+
+    Enforces pre-review `approved` and `split_from` refusals, authors the replacement Set in
+    the review lane, validates the Set, performs transactional graph transfer and retirement
+    with full rollback on failure, allowlists split paths for review-lane commit, and records
+    new Set plans in `next_actions` without enqueuing them into `state["queue"]`.
+    """
+    from agent_workflows import artifact_meta as _am, review_split
+
+    split_rec = review_split.extract_r6_split_recommendation(review_text)
+    if not split_rec.recommended:
+        return session_id
+
+    orig_id6 = str(item.get("id6") or "").strip()
+    init_st = item.get("initial_status")
+    pre_st = attempt.get("rereview_demoted_from") or (
+        getattr(state_initial, "status", None) if state_initial is not None else None
+    )
+    elig = review_split.check_split_eligibility(
+        pre_st, state_initial, initial_status=init_st
+    )
+    if not elig.eligible:
+        attempt["review_split_outcome"] = "refused"
+        item["review_split_outcome"] = "refused"
+        attempt["review_split_refusal"] = {
+            "code": elig.code,
+            "reason": elig.reason,
+        }
+        append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": utc_now(),
+                "event": "review-split-refused",
+                "id6": orig_id6,
+                "attempt": attempt_no,
+                "code": elig.code,
+                "reason": elig.reason,
+                "initial_status": init_st,
+                "pre_review_status": pre_st,
+            },
+        )
+        save_state(run_dir, state)
+        return session_id
+
+    pending_dir = target_root / ".aw" / "records" / "plans" / "pending"
+    meta_dir = target_root / ".aw" / "records" / "meta"
+    pending_before = (
+        {p.resolve() for p in pending_dir.glob("*.ipd.md")}
+        if pending_dir.is_dir()
+        else set()
+    )
+    meta_before = (
+        {p.resolve() for p in meta_dir.glob("*.jsonl")} if meta_dir.is_dir() else set()
+    )
+    orig_plan_bytes = plan_file.read_bytes() if plan_file.is_file() else None
+    orig_meta_log = meta_dir / f"{orig_id6}.jsonl" if orig_id6 else None
+    orig_meta_bytes = (
+        orig_meta_log.read_bytes()
+        if (orig_meta_log is not None and orig_meta_log.is_file())
+        else None
+    )
+    superseded_cand = (
+        target_root / ".aw" / "records" / "plans" / "superseded" / plan_file.name
+    )
+
+    orig_fields = (
+        (getattr(state_initial, "fields", None) or {})
+        if state_initial is not None
+        else {}
+    )
+    orig_set_id = (
+        str(
+            getattr(state_initial, "set_id", None)
+            or orig_fields.get("set")
+            or item.get("setid")
+            or ""
+        ).strip()
+        or None
+    )
+    raw_orig_deps = orig_fields.get("item_dependencies")
+    if isinstance(raw_orig_deps, list):
+        orig_deps_str = ", ".join(
+            str(e.get("raw") or "").strip()
+            for e in raw_orig_deps
+            if isinstance(e, Mapping) and str(e.get("raw") or "").strip()
+        )
+    else:
+        orig_deps_str = str(raw_orig_deps or "").strip()
+
+    split_prompt = review_split.render_split_authoring_prompt(
+        original_id6=orig_id6,
+        original_rel=plan_rel,
+        original_set_id=orig_set_id,
+        original_dependencies=orig_deps_str,
+        recommendation=split_rec,
+        lane_notice=lane_notice,
+    )
+    split_prompt = apply_operator_prompt_wrappers(split_prompt, state)
+    split_prompt_path = write_prompt(
+        run_dir, item, split_prompt, attempt_no, suffix="review-split"
+    )
+
+    def _record_split_failure(
+        reason: str,
+        *,
+        new_plans: Sequence[Path] = (),
+        new_logs: Sequence[Path] = (),
+        errors: Sequence[str] = (),
+    ) -> None:
+        snaps: dict[Path, bytes] = {}
+        if orig_meta_log is not None and orig_meta_bytes is not None:
+            snaps[orig_meta_log] = orig_meta_bytes
+        review_split.rollback_split_artifacts(
+            target_root,
+            new_plan_paths=new_plans,
+            new_meta_logs=new_logs,
+            snapshots=snaps,
+            original_plan_path=plan_file,
+            original_plan_bytes=orig_plan_bytes,
+            superseded_plan_path=superseded_cand,
+        )
+        attempt["review_split_outcome"] = "failed"
+        item["review_split_outcome"] = "failed"
+        attempt["review_split_error"] = reason
+        append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": utc_now(),
+                "event": "review-split-failed",
+                "id6": orig_id6,
+                "attempt": attempt_no,
+                "reason": reason,
+                "errors": list(errors),
+            },
+        )
+        save_state(run_dir, state)
+
+    try:
+        split_rc, new_sid, split_log_path, _split_argv = dispatch_step(
+            split_prompt_path,
+            step_count + 1,
+            "split",
+            session_id,
+        )
+    except Exception as exc:
+        pending_after = (
+            {p.resolve() for p in pending_dir.glob("*.ipd.md")}
+            if pending_dir.is_dir()
+            else set()
+        )
+        meta_after = (
+            {p.resolve() for p in meta_dir.glob("*.jsonl")}
+            if meta_dir.is_dir()
+            else set()
+        )
+        _record_split_failure(
+            f"split authoring turn raised error: {exc}",
+            new_plans=sorted(pending_after - pending_before),
+            new_logs=sorted(meta_after - meta_before),
+        )
+        return session_id
+
+    session_id = new_sid or session_id
+    split_reply = get_reply_text(split_log_path)
+
+    pending_after = (
+        {p.resolve() for p in pending_dir.glob("*.ipd.md")}
+        if pending_dir.is_dir()
+        else set()
+    )
+    meta_after = (
+        {p.resolve() for p in meta_dir.glob("*.jsonl")} if meta_dir.is_dir() else set()
+    )
+    new_plan_paths = sorted(pending_after - pending_before)
+    new_meta_logs = sorted(meta_after - meta_before)
+
+    if split_rc != 0:
+        _record_split_failure(
+            f"split authoring turn exited {split_rc}",
+            new_plans=new_plan_paths,
+            new_logs=new_meta_logs,
+        )
+        return session_id
+
+    if not new_plan_paths:
+        _record_split_failure(
+            "split authoring turn created no new plan files",
+            new_plans=new_plan_paths,
+            new_logs=new_meta_logs,
+        )
+        return session_id
+
+    new_set_id = review_split.extract_split_set_from_reply(split_reply)
+    if not new_set_id:
+        inferred_sets: set[str] = set()
+        _am.drop_scan_freshness()
+        meta_ctx = review_split._meta_context(target_root)
+        for np in new_plan_paths:
+            _pid, pst = review_split._read_plan_state_fresh(
+                target_root, np, meta_ctx=meta_ctx
+            )
+            if pst is not None:
+                s_val = str(
+                    getattr(pst, "set_id", None)
+                    or (getattr(pst, "fields", None) or {}).get("set")
+                    or ""
+                ).strip()
+                if s_val:
+                    inferred_sets.add(s_val)
+        if len(inferred_sets) == 1:
+            new_set_id = next(iter(inferred_sets))
+        elif split_rec.proposed_set_id:
+            new_set_id = split_rec.proposed_set_id
+
+    if not new_set_id:
+        _record_split_failure(
+            "could not determine new Set id from split authoring output",
+            new_plans=new_plan_paths,
+            new_logs=new_meta_logs,
+        )
+        return session_id
+
+    val = review_split.validate_split_set(
+        target_root,
+        new_set_id,
+        new_plan_paths,
+        original_set_id=orig_set_id,
+    )
+    if not val.valid or not val.orchestrator_id6:
+        _record_split_failure(
+            "; ".join(val.errors) or "split Set validation failed",
+            new_plans=new_plan_paths,
+            new_logs=new_meta_logs,
+            errors=val.errors,
+        )
+        return session_id
+
+    host_tok = _host_key_for_labels(host_labels) or "runner"
+    split_actor = f"aw {host_tok} review-split"
+    try:
+        apply_res = review_split.apply_split_graph_and_retire(
+            target_root,
+            orig_id6,
+            new_set_id,
+            new_plan_paths,
+            val.orchestrator_id6,
+            actor=split_actor,
+        )
+    except Exception as exc:
+        _record_split_failure(
+            f"split graph transfer or retirement failed: {exc}",
+            new_plans=new_plan_paths,
+            new_logs=new_meta_logs,
+        )
+        return session_id
+
+    ordered_pairs: list[tuple[str, Path]] = []
+    if val.orchestrator_id6 and val.orchestrator_path is not None:
+        ordered_pairs.append((val.orchestrator_id6, val.orchestrator_path))
+    for cid, cp in zip(val.child_id6s, val.child_paths):
+        ordered_pairs.append((cid, cp))
+
+    split_next_actions = [
+        {
+            "id6": pid,
+            "path": review_split._rel_posix(target_root, ppath),
+            "set_id": new_set_id,
+            "split_from": orig_id6,
+        }
+        for pid, ppath in ordered_pairs
+    ]
+
+    attempt["review_split_outcome"] = "completed"
+    item["review_split_outcome"] = "completed"
+    attempt["review_split_set_id"] = new_set_id
+    item["review_split_set_id"] = new_set_id
+    attempt["review_split_paths"] = list(apply_res.touched_paths)
+    attempt["review_split_orchestrator_id6"] = apply_res.orchestrator_id6
+    attempt["review_split_child_id6s"] = list(apply_res.child_id6s)
+    attempt["next_actions"] = split_next_actions
+    item["next_actions"] = split_next_actions
+    attempt["generated_next_actions"] = split_next_actions
+    item["generated_next_actions"] = split_next_actions
+
+    state_next = state.setdefault("next_actions", [])
+    existing_keys = {
+        (a.get("id6"), a.get("path")) for a in state_next if isinstance(a, Mapping)
+    }
+    for act in split_next_actions:
+        key = (act.get("id6"), act.get("path"))
+        if key not in existing_keys:
+            state_next.append(dict(act))
+            existing_keys.add(key)
+
+    append_jsonl(
+        run_dir / "events.jsonl",
+        {
+            "at": utc_now(),
+            "event": "review-split-completed",
+            "id6": orig_id6,
+            "attempt": attempt_no,
+            "new_set_id": new_set_id,
+            "orchestrator_id6": apply_res.orchestrator_id6,
+            "child_id6s": list(apply_res.child_id6s),
+            "superseded_path": apply_res.superseded_path,
+            "rewritten_dependents": list(apply_res.rewritten_dependents),
+            "touched_paths": list(apply_res.touched_paths),
+            "next_actions": split_next_actions,
+        },
+    )
+    save_state(run_dir, state)
+    return session_id
 
 
 def _plan_is_reviewed_nogo(
@@ -43644,12 +44002,32 @@ def format_generated_next_actions_section(
             actions.append((str(item.get("id6") or ""), act))
     if not actions:
         return []
+    has_split = any(
+        isinstance(act, Mapping) and act.get("split_from") for _src, act in actions
+    )
+    has_spec = any(
+        isinstance(act, Mapping) and not act.get("split_from") for _src, act in actions
+    )
+    if has_split and not has_spec:
+        intro = (
+            "The following plans were created by splitting over-large plans and must be "
+            "reviewed in a subsequent run. They were NOT run in this run."
+        )
+    elif has_split and has_spec:
+        intro = (
+            "The following plans were produced from approved specs or plan splits and "
+            "must be reviewed before execution. They were NOT run in this run."
+        )
+    else:
+        intro = (
+            "The following plans were produced from approved specs and must be reviewed before "
+            "execution. They were NOT run in this run."
+        )
     lines = [
         "",
         "## Generated next actions",
         "",
-        "The following plans were produced from approved specs and must be reviewed before "
-        "execution. They were NOT run in this run.",
+        intro,
         "",
     ]
     cmd_prefix = (
@@ -43658,7 +44036,13 @@ def format_generated_next_actions_section(
     for src_id6, act in actions:
         p_id6 = act.get("id6", "")
         p_path = act.get("path", "")
-        lines.append(f"- `{p_id6}` (from spec `{src_id6}`): `{p_path}`")
+        if act.get("split_from"):
+            set_lbl = f" into Set `{act['set_id']}`" if act.get("set_id") else ""
+            lines.append(
+                f"- `{p_id6}` (split from plan `{act['split_from']}`{set_lbl}): `{p_path}`"
+            )
+        else:
+            lines.append(f"- `{p_id6}` (from spec `{src_id6}`): `{p_path}`")
         lines.append(f"  - Review command: `{cmd_prefix} {p_id6}`")
     return lines
 
@@ -49806,6 +50190,25 @@ def reconcile_disposition(
                 has_readiness = bool(
                     raw_loose_r is not None and str(raw_loose_r).strip()
                 )
+            if (
+                status == "superseded"
+                and item.get("review_split_outcome") == "completed"
+            ):
+                missing_attestation = _review_attestation_missing_in_tree(
+                    repo, source, id6_val, "ipd"
+                )
+                if missing_attestation is not None:
+                    record_refusal(
+                        item,
+                        code=IPD_REVIEW_ATTESTATION_REFUSAL_CODE,
+                        reason=missing_attestation,
+                        remedy=(
+                            f"re-run review for {id6_label} and write a conforming "
+                            ".review.md record"
+                        ),
+                    )
+                    return "fail-gate", None
+                return "reviewed", None
             if item.get("rereview"):
                 if status != "reviewed" or not has_readiness:
                     reason = (
@@ -55840,6 +56243,10 @@ def execute_item_core(
                         )
                     else:
                         extra_allowed.append(str(ap).replace("\\", "/"))
+            for split_p in attempt.get("review_split_paths") or ():
+                sp = str(split_p).replace("\\", "/").strip().lstrip("./")
+                if sp and sp not in extra_allowed:
+                    extra_allowed.append(sp)
             own_paths = classify_review_writes(
                 lane_status_paths,
                 id6=item["id6"],
@@ -56631,6 +57038,10 @@ def execute_item_core(
                             )
                         else:
                             extra_allowed.append(str(ap).replace("\\", "/"))
+                for split_p in attempt.get("review_split_paths") or ():
+                    sp = str(split_p).replace("\\", "/").strip().lstrip("./")
+                    if sp and sp not in extra_allowed:
+                        extra_allowed.append(sp)
                 review_commit, review_committed_paths = commit_review_shared_output(
                     repo,
                     item["id6"],

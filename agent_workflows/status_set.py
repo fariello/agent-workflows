@@ -2560,6 +2560,63 @@ def _prepare_status_change(
     )
 
 
+def _insert_retired_banner(text: str, *, today: str, reason: str | None) -> str:
+    """Insert `> RETIRED YYYY-MM-DD: <reason>` immediately below the `# IPD:` H1 heading.
+
+    Skips insertion idempotently when `artifact_audit._RETIRED_BANNER_RE` already matches
+    the first 4096 bytes of `text`. Preserves YAML front-matter and `<!-- aw-managed: ... -->`.
+    """
+    from agent_workflows import artifact_audit as _audit
+
+    if _audit._RETIRED_BANNER_RE.search(text[:4096]):
+        return text
+
+    clean_reason = " ".join((reason or "").split()) or "superseded"
+    banner = f"> RETIRED {today}: {clean_reason}"
+
+    lines = text.splitlines(keepends=True)
+    idx = 0
+    if lines and lines[0].strip() == "---":
+        idx = 1
+        while idx < len(lines) and lines[idx].strip() != "---":
+            idx += 1
+        if idx < len(lines):
+            idx += 1
+
+    h1_idx: int | None = None
+    fallback_h1_idx: int | None = None
+    for i in range(idx, len(lines)):
+        stripped = lines[i].lstrip()
+        if stripped.startswith("# IPD:"):
+            h1_idx = i
+            break
+        if fallback_h1_idx is None and stripped.startswith("# "):
+            fallback_h1_idx = i
+
+    insert_after = h1_idx if h1_idx is not None else fallback_h1_idx
+    if insert_after is None:
+        insert_pos = idx
+        while insert_pos < len(lines) and (
+            not lines[insert_pos].strip()
+            or lines[insert_pos].lstrip().startswith("<!--")
+        ):
+            insert_pos += 1
+        prefix = "".join(lines[:insert_pos])
+        suffix = "".join(lines[insert_pos:])
+        sep_before = "" if (not prefix or prefix.endswith("\n")) else "\n"
+        sep_after = "\n\n" if (suffix and not suffix.startswith("\n")) else "\n"
+        return f"{prefix}{sep_before}{banner}{sep_after}{suffix}"
+
+    before = "".join(lines[: insert_after + 1])
+    after = "".join(lines[insert_after + 1 :])
+    if before and not before.endswith("\n"):
+        before += "\n"
+    after_stripped = after.lstrip("\r\n")
+    if after_stripped:
+        return f"{before}\n{banner}\n\n{after_stripped}"
+    return f"{before}\n{banner}\n"
+
+
 def apply_status_change(
     rec: ArtifactRecord,
     target_status: str,
@@ -2606,6 +2663,20 @@ def apply_status_change(
         and not prep.path_changed
         and not prep.write_history_anyway
     ):
+        if (
+            rec.record_type == "plans"
+            and prep.norm_status == "superseded"
+            and not getattr(args, "dry_run", False)
+            and rec.path.is_file()
+        ):
+            cur_text = rec.path.read_text(encoding="utf-8")
+            bannered = _insert_retired_banner(
+                cur_text,
+                today=prep.today,
+                reason=getattr(args, "message", None),
+            )
+            if bannered != cur_text:
+                _core.atomic_write(rec.path, bannered)
         return StatusChangeResult(
             rec.path,
             prep.norm_status,
@@ -2659,6 +2730,21 @@ def apply_status_change(
         raise ValueError(
             str(res.get("error") or f"{rec.path}: the metadata write failed")
         )
+
+    if (
+        rec.record_type == "plans"
+        and prep.norm_status == "superseded"
+        and not getattr(args, "dry_run", False)
+        and dest_path.is_file()
+    ):
+        cur_dest_text = dest_path.read_text(encoding="utf-8")
+        bannered_text = _insert_retired_banner(
+            cur_dest_text,
+            today=prep.today,
+            reason=getattr(args, "message", None),
+        )
+        if bannered_text != cur_dest_text:
+            _core.atomic_write(dest_path, bannered_text)
 
     if (
         rec.record_type == "plans"

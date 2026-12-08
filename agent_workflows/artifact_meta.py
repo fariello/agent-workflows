@@ -316,6 +316,7 @@ REGISTRY: Dict[str, Dict[str, FieldDef]] = {
         "from_spec": FieldDef("from_spec", "reference", "generic"),
         "from_plan": FieldDef("from_plan", "reference", "generic"),
         "supersedes": FieldDef("supersedes", "reference", "generic"),
+        "split_from": FieldDef("split_from", "reference", "generic"),
         "scope_paths": FieldDef("scope_paths", "string list", "generic"),
         "out_of_scope_paths": FieldDef(
             "out_of_scope_paths", "path-with-reason list", "finalize-owned"
