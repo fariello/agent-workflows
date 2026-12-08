@@ -1,13 +1,13 @@
 ---
 id: 27viy-qeb81
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/27viy-qeb81.jsonl; use `aw show 27viy-qeb81`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Integrate Codex into prompt, research, attended, and workflow surfaces
 
 ## Goal
 
-Wire `codex` across all cross-runner workflow modules (`prompt_run`, `research_run`, `attended_session`, `partition`, `review_basis`, `coverage_record`, and `status_set`) so operators can invoke Codex from every host-neutral `aw` workflow at 100% parity with `oc` and `agy`.
+Wire `codex` across all cross-runner workflow modules (`agent_workflows/prompt_run.py`, `agent_workflows/research_run.py`, `agent_workflows/attended_session.py`, `agent_workflows/partition.py`, `agent_workflows/review_basis.py`, `agent_workflows/coverage_record.py`, and `agent_workflows/status_set.py`) plus the matching CLI parser choices in `agent_workflows/cli.py`. Operators can then invoke Codex from host-neutral `aw` workflows at full parity with `oc` and `agy`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -15,107 +15,111 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 Integrate `codex` into `agent_workflows/prompt_run.py` and `agent_workflows/research_run.py`.
   - Depends on: none
-  - Expected outcome: `agent_workflows/prompt_run.py` resolves `codex` and `openai-codex` (via `--host codex` or `--as <codex-profile>`) to `agent_workflows.runners.codex.main_prompt` and forwards `--model` and `--effort`. `agent_workflows/research_run.py` accepts `codex` and `openai-codex` in `--with` and `--synthesizer` specs (`codex:<model>[@effort]`), reports honest Codex web-search posture (noting sandbox and `web_search` configuration), and dispatches researcher and synthesizer lanes through `agent_workflows.runners.codex.run_codex_turn` using `.aw-research-inputs/` worktree files and 64 KiB prompt bounding.
+  - Expected outcome: `agent_workflows/prompt_run.py::_prompt_adapter_for` resolves `"codex"` (including `"openai-codex"` via `canonical_runner`) to `agent_workflows/runners/codex.py::main_prompt` and updates its supported-hosts error message to include `codex`. `agent_workflows/prompt_run.py::_build_host_prompt_argv` adds a `canonical == "codex"` branch forwarding `--as <profile>` (or resolved `--model` and `--effort`) alongside explicit `--model` and `--effort`/`--variant`. `agent_workflows/research_run.py::KNOWN_HOST_TOKENS` adds `"codex"` and `"openai-codex"` so `--with` and `--synthesizer` accept `codex:<model>[@effort]` specs. `agent_workflows/research_run.py::assess_web_access` returns `WebAccessPosture(status="host-managed", ...)` for `"codex"` with detail noting that Codex web search depends on `web_search` configuration and is unavailable when network access is restricted by sandbox mode (staying within the closed `"host-managed" | "blocked" | "disabled"` vocabulary). Researcher and synthesizer turns continue dispatching through `_default_host_turn_runner` -> `_prompt_run._prompt_adapter_for("codex")` (`codex.main_prompt`) with `.aw-research-inputs/` worktree files and 64 KiB argument-vector (`argv`) prompt bounding.
   - Execution state: pending
-- [ ] E-02 Add interactive `codex` support to `agent_workflows/attended_session.py`.
+- [ ] E-02 Add interactive `codex` support to `agent_workflows/attended_session.py` and `aw work begin --host` in `agent_workflows/cli.py`.
   - Depends on: none
-  - Expected outcome: `agent_workflows/attended_session.py` adds `"codex"` to `HOSTS`, `HOST_BINARIES`, and `RUNNER_TO_HOST` (`"codex": "codex"`, `"openai-codex": "codex"`), and updates `build_interactive_argv` to emit `["codex", ...]` with optional `-m <model>`, `-c model_reasoning_effort=<effort>`, `-C <workdir>`, and `[prompt]` so attended execution works on Codex at parity with OpenCode and Antigravity.
+  - Expected outcome: `agent_workflows/attended_session.py` adds `"codex"` to `HOSTS`, `HOST_BINARIES` (`"codex": "codex"`), and `RUNNER_TO_HOST` (`"codex": "codex"`, `"openai-codex": "codex"`). `agent_workflows/attended_session.py::build_interactive_argv` adds a `"codex"` branch emitting `[exe, "-C", str(workdir), ...]` with optional `-m <model>`, TOML-encoded `-c model_reasoning_effort=<json.dumps(eff)>` (reading `variant` from existing callers and optional `effort` if supplied), `"--"` before any dash-prefixed `prompt`, and `[prompt]`. `agent_workflows/cli.py::_build_parser_impl` adds `"codex"` to `p_work_begin`'s `--host` choices (`("opencode", "claude", "agy", "codex")`) and help text so `aw work begin --host codex` reaches `attended_session` cleanly.
   - Execution state: pending
-- [ ] E-03 Add `codex` support to `agent_workflows/partition.py`, `agent_workflows/review_basis.py`, `agent_workflows/coverage_record.py`, and `agent_workflows/status_set.py`.
+- [ ] E-03 Add `codex` support to `agent_workflows/partition.py` (and `aw partition --run` in `agent_workflows/cli.py`), `agent_workflows/review_basis.py`, `agent_workflows/coverage_record.py`, and `agent_workflows/status_set.py`.
   - Depends on: E-01
-  - Expected outcome: `agent_workflows/partition.py` accepts `"codex"` wherever `"oc"` and `"agy"` are accepted for runner dispatch; `agent_workflows/review_basis.py` returns `"codex"` when configured as the user's default runner host; `agent_workflows/coverage_record.py` resolves `"codex"` when the tool string identifies Codex; and `agent_workflows/status_set.py` attributes `tool == "aw codex"` / `"aw codex ..."` to `actor_obj["host"] = "codex"` and includes `codex` in runner remediation hints where host lists appear.
+  - Expected outcome: `agent_workflows/partition.py::format_command` accepts `"codex"` alongside `"oc"` and `"agy"` (both in the `--as` mutual-exclusion guard and in `["aw", run, "run", ...]`), and `agent_workflows/cli.py::_build_parser_impl` adds `"codex"` to `p_partition`'s `--run` choices (`("oc", "agy", "codex", "none")`) and help text. `agent_workflows/review_basis.py::rereview_host` returns `"codex"` when configured as `default_runner`. `agent_workflows/coverage_record.py::write` resolves `resolved_host = "codex"` when `host` is omitted and `"codex"` appears in `tool_str`. `agent_workflows/status_set.py::build_actor_dict` attributes `tool == "aw codex"` or `tool.startswith("aw codex ")` to `actor_obj["host"] = "codex"`, and `agent_workflows/status_set.py` runner remediation hints include `codex` where `oc` and `agy` appear.
   - Execution state: pending
 - [ ] E-04 Add behavioral cross-runner workflow parity tests in `tests/test_codex_workflows_parity.py`.
   - Depends on: E-01, E-02, E-03
-  - Expected outcome: Offline behavioral tests (driving `tests/fake_codex_cli.py`, zero live API calls) verify: (1) `aw prompt --host codex` and `aw prompt --as <codex-profile>` routing; (2) `aw research run --with codex:gpt-6.1-sol@high --synthesizer codex:gpt-6.1-sol --commit` end-to-end with >200 KiB candidates and `--re-synthesize`; (3) `attended_session.build_interactive_argv("codex", ...)` and `pick_host`; and (4) `partition`, `review_basis`, `coverage_record`, and `status_set` Codex attribution and host selection.
+  - Expected outcome: Offline behavioral tests in `tests/test_codex_workflows_parity.py` (driving `tests/fake_codex_cli.py`, zero live API calls) verify: (1) `aw prompt --host codex` and `aw prompt --as <codex-profile>` routing to `codex.main_prompt`; (2) `aw research run --with codex:gpt-6.1-sol@high --synthesizer codex:gpt-6.1-sol --commit` end-to-end through `_default_host_turn_runner` including >200 KiB candidates, `--re-synthesize`, and `assess_web_access("codex").status == "host-managed"`; (3) `attended_session.build_interactive_argv("codex", ...)` (including TOML-encoded `model_reasoning_effort` via `variant`, `-C`, `-m`, and dash-prefixed prompt `"--"` guard), `attended_session.pick_host`, and `cli._build_parser().parse_args(["work", "begin", "--host", "codex", ...])`; and (4) `partition.format_command(..., run="codex")` plus `cli._build_parser().parse_args(["partition", "--run", "codex", ...])`, `review_basis.rereview_host`, `coverage_record.write`, and `status_set.build_actor_dict` Codex attribution.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
-- `agent_workflows/prompt_run.py` currently branches on `canonical in ("oc", "agy", "kiro")` and raises a usage error for `"codex"`.
-- `agent_workflows/research_run.py` currently accepts `{"oc", "opencode", "agy", "antigravity", "kiro", "kiro-cli"}` and dispatches participant lanes through each host's `run_*_turn` function with materialized `.aw-research-inputs/` files.
-- `agent_workflows/attended_session.py::HOSTS` currently lists `("opencode", "claude", "agy")` and `build_interactive_argv` builds per-host interactive launch commands.
-- `agent_workflows/partition.py`, `agent_workflows/review_basis.py`, `agent_workflows/coverage_record.py`, and `agent_workflows/status_set.py` each enumerate `"oc"` and `"agy"` explicitly and currently fall back to `"oc"` or ignore `"codex"`.
+- `agent_workflows/prompt_run.py::_prompt_adapter_for` and `_build_host_prompt_argv` currently branch on `canonical in ("oc", "agy", "kiro")` and raise `RunDispatchError` for `"codex"`.
+- `agent_workflows/research_run.py::KNOWN_HOST_TOKENS` currently accepts `{"oc", "opencode", "agy", "antigravity", "kiro", "kiro-cli"}`, `WebAccessPosture.status` uses the closed vocabulary `"host-managed" | "blocked" | "disabled"`, and `_default_host_turn_runner` dispatches participant lanes through `_prompt_run._prompt_adapter_for` (`main_prompt`) with materialized `.aw-research-inputs/` files.
+- `agent_workflows/attended_session.py::HOSTS` currently lists `("opencode", "claude", "agy")`, `build_interactive_argv` accepts `variant: str | None = None` from callers (`runner_shared.py`, `work_cmd.py`), and `agent_workflows/cli.py` restricts `p_work_begin --host` to `("opencode", "claude", "agy")` and `p_partition --run` to `("oc", "agy", "none")`.
+- `agent_workflows/partition.py::format_command`, `agent_workflows/review_basis.py::rereview_host`, `agent_workflows/coverage_record.py::write`, and `agent_workflows/status_set.py::build_actor_dict` each enumerate `"oc"` and `"agy"` explicitly and currently fall back to `"oc"` or reject `"codex"`.
 
 ## Findings
 
-Even after `aw codex` and `runner_profiles` exist, seven cross-runner workflow modules hardcode `"oc"` / `"agy"` (and in some places `"kiro"`) host checks. Updating all seven modules together closes the workflow parity gap so `aw prompt`, `aw research run`, attended sessions, set partitioning, review-basis resolution, coverage recording, and status-set attribution treat `codex` identically to `oc` and `agy`.
+Even after `aw codex` and `agent_workflows/runner_profiles.py` exist, seven cross-runner workflow modules and two parser `choices` declarations in `agent_workflows/cli.py` (`aw work begin --host` and `aw partition --run`) hardcode `"oc"` / `"agy"` (and in some places `"kiro"`). Updating those seven modules and the two `cli.py` choices together closes the workflow parity gap so `aw prompt`, `aw research run`, attended sessions (`aw work begin`), set partitioning (`aw partition`), review-basis resolution, coverage recording, and status-set attribution treat `codex` at parity with `oc` and `agy`.
 
 ## Proposed changes (ordered, validatable)
 
 ```mermaid
 flowchart LR
-    PR["prompt_run.py (aw prompt --host codex)"] --> CODEX["runners/codex.py"]
-    RR["research_run.py (--with codex:... & --synthesizer codex:...)"] --> CODEX
-    AS["attended_session.py (interactive codex CLI)"] --> TEST["tests/test_codex_workflows_parity.py"]
-    WF["partition + review_basis + coverage_record + status_set"] --> TEST
+    RR["research_run.py (KNOWN_HOST_TOKENS + assess_web_access)"] --> PR["prompt_run.py (_prompt_adapter_for + _build_host_prompt_argv)"]
+    PR --> CODEX["runners/codex.py::main_prompt"]
+    CLI["cli.py (work begin --host + partition --run choices)"] --> AS["attended_session.py (interactive codex CLI)"]
+    CLI --> WF["partition + review_basis + coverage_record + status_set"]
+    AS --> TEST["tests/test_codex_workflows_parity.py"]
+    WF --> TEST
     PR --> TEST
     RR --> TEST
 ```
 
 1. **In `agent_workflows/prompt_run.py` and `agent_workflows/research_run.py` (E-01):**
-   - Route `codex` / `openai-codex` prompts to `codex.main_prompt` and research lanes to `codex.run_codex_turn` with honest web-search posture reporting.
-2. **In `agent_workflows/attended_session.py` (E-02):**
-   - Register `codex` in `HOSTS`, `HOST_BINARIES`, `RUNNER_TO_HOST`, and `build_interactive_argv`.
-3. **In `agent_workflows/partition.py`, `agent_workflows/review_basis.py`, `agent_workflows/coverage_record.py`, and `agent_workflows/status_set.py` (E-03):**
-   - Accept and attribute `codex` alongside `oc` and `agy`.
+   - Route `codex` / `openai-codex` prompts through `_prompt_adapter_for` / `_build_host_prompt_argv` to `agent_workflows/runners/codex.py::main_prompt`, add `codex` / `openai-codex` to `KNOWN_HOST_TOKENS`, and report `WebAccessPosture(status="host-managed", ...)` in `assess_web_access`.
+2. **In `agent_workflows/attended_session.py` and `agent_workflows/cli.py` (E-02):**
+   - Register `codex` in `HOSTS`, `HOST_BINARIES`, `RUNNER_TO_HOST`, `build_interactive_argv` (using `variant` with TOML-encoded `-c model_reasoning_effort=...` and `"--"` guard), and `p_work_begin --host` choices.
+3. **In `agent_workflows/partition.py`, `agent_workflows/cli.py`, `agent_workflows/review_basis.py`, `agent_workflows/coverage_record.py`, and `agent_workflows/status_set.py` (E-03):**
+   - Accept and attribute `codex` alongside `oc` and `agy`, including `p_partition --run` choices in `cli.py`.
 4. **In `tests/test_codex_workflows_parity.py` (E-04):**
-   - Add offline behavioral tests verifying all seven workflow modules.
+   - Add offline behavioral tests verifying all seven workflow modules and both `cli.py` choice extensions.
 
 ## Deferred / out of scope (with reason)
 
 - Stream normalization, verifier corroboration, and `aw_profile` trace extraction belong to child `83rev-fig13`.
   - Carrier: 83rev-fig13
-- `CODEX_HOST_LABELS` promotion, analytics, viewer, dashboard, monitor, and docs belong to children `44zay-yeh26` and `24sit-mit41`.
+- `CODEX_HOST_LABELS` promotion, analytics, viewer, dashboard, monitor, and documentation belong to children `44zay-yeh26` and `24sit-mit41`.
   - Carrier: 44zay-yeh26
+- Adding one-shot Codex model probing to `agent_workflows/runner_shared.py::probe_argv` / `probe_reply_text` and exposing `aw ipd coverage --host codex` is excluded from this child because `agent_workflows/runner_shared.py` is owned in parallel by child `44zay-yeh26` and `probe_argv` currently supports only `oc` and `agy`.
+  - Carrier-Declined: `coverage_record.py` records Codex attribution cleanly when called, while standalone `aw ipd coverage --host` probing remains `oc`/`agy` until a dedicated probe builder for Codex is requested.
 
 ## Scope check
 
-- Over-scope: no edits to `runners/codex.py`, `cli.py`, `runner_shared.py`, or observability modules.
-- Under-scope: none. Declared `scope_paths` covers all 8 work files plus this plan file.
+- Over-scope: no edits to `agent_workflows/runners/codex.py`, `agent_workflows/runner_shared.py`, or observability modules; `agent_workflows/cli.py` edits are strictly limited to `p_work_begin --host` and `p_partition --run` choices and help text.
+- Under-scope: none. Declared `scope_paths` covers all 9 work files (`agent_workflows/prompt_run.py`, `agent_workflows/research_run.py`, `agent_workflows/attended_session.py`, `agent_workflows/partition.py`, `agent_workflows/review_basis.py`, `agent_workflows/coverage_record.py`, `agent_workflows/status_set.py`, `agent_workflows/cli.py`, `tests/test_codex_workflows_parity.py`) plus this plan file.
 
 ## Required tests / validation
 
-- `python3 -m pytest tests/test_codex_workflows_parity.py tests/test_research_run.py tests/test_prompt_runner.py`
-- `python3 -m mypy agent_workflows/prompt_run.py agent_workflows/research_run.py agent_workflows/attended_session.py agent_workflows/partition.py agent_workflows/review_basis.py agent_workflows/coverage_record.py agent_workflows/status_set.py`
+- `python3 -m pytest tests/test_codex_workflows_parity.py tests/test_research_run.py tests/test_prompt_runner.py tests/test_attended_session.py tests/test_coverage_record.py tests/test_cli.py`
+- `python3 -m mypy agent_workflows/prompt_run.py agent_workflows/research_run.py agent_workflows/attended_session.py agent_workflows/partition.py agent_workflows/review_basis.py agent_workflows/coverage_record.py agent_workflows/status_set.py agent_workflows/cli.py`
 
 ## Spec / documentation sync
 
-N/A for user-facing documentation in this child; documentation updates are owned by child `24sit-mit41`.
+No user-facing documentation changes are needed in this child. Documentation updates are owned by child `24sit-mit41`.
 
 ## Open questions
 
-### OQ-01: How should `research_run.py` report Codex web-search posture?
+### OQ-01: How should `agent_workflows/research_run.py::assess_web_access` report Codex web-search posture?
 
 - Blocking: no
 - Status: resolved
 - Owner: plan author
-- Resolution or deferral rationale: Report `"configurable"` with detail noting that Codex web search depends on `web_search` configuration and is unavailable when network access is restricted by sandbox mode (mirroring `opencode` and `kiro` honest posture reporting without assuming network availability).
+- Resolution or deferral rationale: Return `WebAccessPosture(status="host-managed", detail=...)` (matching `WebAccessPosture`'s closed `"host-managed" | "blocked" | "disabled"` vocabulary and `opencode`/`kiro` posture reporting) with detail noting that Codex web search depends on `web_search` configuration and is unavailable when network access is restricted by sandbox mode.
 
 ## Validation and cross-check (verify before reporting done)
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste `python3 -m pytest tests/test_codex_workflows_parity.py tests/test_research_run.py tests/test_prompt_runner.py` output confirming `aw prompt --host codex` / `--as <codex-profile>` routes to `codex.main_prompt` and `aw research run --with codex:gpt-6.1-sol@high --synthesizer codex:gpt-6.1-sol --commit` succeeds offline including >200 KiB candidates and `--re-synthesize`.
+  - Required evidence: Paste `python3 -m pytest tests/test_codex_workflows_parity.py tests/test_research_run.py tests/test_prompt_runner.py` output confirming `aw prompt --host codex` / `--as <codex-profile>` routes to `agent_workflows/runners/codex.py::main_prompt`, `assess_web_access("codex").status == "host-managed"`, and `aw research run --with codex:gpt-6.1-sol@high --synthesizer codex:gpt-6.1-sol --commit` succeeds offline via `_default_host_turn_runner` including >200 KiB candidates and `--re-synthesize`.
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: Paste `python3 -m pytest tests/test_codex_workflows_parity.py` output confirming `attended_session.build_interactive_argv("codex", ...)` emits `codex` with `-m`, `-c model_reasoning_effort=...`, `-C`, and prompt, and `pick_host` selects `codex` when preferred or solely available.
+  - Required evidence: Paste `python3 -m pytest tests/test_codex_workflows_parity.py tests/test_attended_session.py tests/test_cli.py` output confirming `attended_session.build_interactive_argv("codex", ...)` emits `codex` with `-C`, `-m`, TOML-encoded `-c model_reasoning_effort=...` (from `variant`), `"--"` before dash-prefixed prompts, and `[prompt]`, `pick_host` selects `codex` when preferred or solely available, and `aw work begin --host codex` parses cleanly.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
-  - Required evidence: Paste `python3 -m pytest tests/test_codex_workflows_parity.py` output confirming `partition`, `review_basis`, `coverage_record`, and `status_set` accept and attribute `codex` at parity with `oc` and `agy`.
+  - Required evidence: Paste `python3 -m pytest tests/test_codex_workflows_parity.py tests/test_coverage_record.py tests/test_cli.py` output confirming `partition.format_command(..., run="codex")` and `aw partition --run codex`, `review_basis.rereview_host`, `coverage_record.write`, and `status_set.build_actor_dict` accept and attribute `codex` at parity with `oc` and `agy`.
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
-  - Required evidence: Paste (1) `python3 -m pytest tests/test_codex_workflows_parity.py tests/test_research_run.py tests/test_prompt_runner.py` passing with 0 failures, and (2) `python3 -m mypy agent_workflows/prompt_run.py agent_workflows/research_run.py agent_workflows/attended_session.py agent_workflows/partition.py agent_workflows/review_basis.py agent_workflows/coverage_record.py agent_workflows/status_set.py` exiting `0`.
+  - Required evidence: Paste (1) `python3 -m pytest tests/test_codex_workflows_parity.py tests/test_research_run.py tests/test_prompt_runner.py tests/test_attended_session.py tests/test_coverage_record.py tests/test_cli.py` passing with 0 failures, and (2) `python3 -m mypy agent_workflows/prompt_run.py agent_workflows/research_run.py agent_workflows/attended_session.py agent_workflows/partition.py agent_workflows/review_basis.py agent_workflows/coverage_record.py agent_workflows/status_set.py agent_workflows/cli.py` exiting `0`.
   - Observed evidence:
   - Result: pending
 
 ## Approval and execution gate
 
 - Size assessment: standard
-- Cohesion rationale: These seven workflow modules share the single goal of removing remaining `oc`/`agy` hardcoded host checks across host-neutral `aw` workflows.
+- Cohesion rationale: These seven workflow modules and the two matching `cli.py` parser choice tuples share the single goal of removing remaining `oc`/`agy` hardcoded host checks across host-neutral `aw` workflows.
 
-Execute only after human approval and after child `42kuw-rib95` reaches `executed`. All open questions (`OQ-01`) are resolved. Scope fence (declared in `.aw/records/meta/27viy-qeb81.jsonl`): `agent_workflows/prompt_run.py`, `agent_workflows/research_run.py`, `agent_workflows/attended_session.py`, `agent_workflows/partition.py`, `agent_workflows/review_basis.py`, `agent_workflows/coverage_record.py`, `agent_workflows/status_set.py`, `tests/test_codex_workflows_parity.py`, and `.aw/records/plans/pending/20261208-codexrunner-05-27viy-qeb81-integrate-codex-into-prompt-research-attended-and-workflow-s.ipd.md`. Hard-MUST honesty rule: paste the actual command output for every verification claimed in `V-01`..`V-04`. Commit only scoped changes with `aw commit 27viy-qeb81 -- <paths>`. Do not push. Under a managed runner lane, leave lifecycle finalization to the runner after recording evidence and committing; outside a managed runner lane, finalize only through `aw ipd finalize 27viy-qeb81 --actor <agent/model> --message <summary> --apply` after every validation item passes.
+Execute only after human approval and after child `42kuw-rib95` reaches `executed`. All open questions (`OQ-01`) are resolved. Scope fence (declared in `.aw/records/meta/27viy-qeb81.jsonl`): `agent_workflows/prompt_run.py`, `agent_workflows/research_run.py`, `agent_workflows/attended_session.py`, `agent_workflows/partition.py`, `agent_workflows/review_basis.py`, `agent_workflows/coverage_record.py`, `agent_workflows/status_set.py`, `agent_workflows/cli.py`, `tests/test_codex_workflows_parity.py`, and `.aw/records/plans/pending/20261208-codexrunner-05-27viy-qeb81-integrate-codex-into-prompt-research-attended-and-workflow-s.ipd.md`. Hard-MUST honesty rule: paste the actual command output for every verification claimed in `V-01`..`V-04`. Commit only scoped changes with `aw commit 27viy-qeb81 -- <paths>`. Do not push. Under a managed runner lane, leave lifecycle finalization to the runner after recording evidence and committing; outside a managed runner lane, finalize only through `aw ipd finalize 27viy-qeb81 --actor <agent/model> --message <summary> --apply` after every validation item passes.
