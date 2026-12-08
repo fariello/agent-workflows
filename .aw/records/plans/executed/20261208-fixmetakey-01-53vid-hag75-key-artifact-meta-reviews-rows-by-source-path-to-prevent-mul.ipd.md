@@ -1,6 +1,6 @@
 ---
 id: 53vid-hag75
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/53vid-hag75.jsonl; use `aw show 53vid-hag75`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Key artifact_meta reviews rows by source_path to prevent multi-file round overwrites
