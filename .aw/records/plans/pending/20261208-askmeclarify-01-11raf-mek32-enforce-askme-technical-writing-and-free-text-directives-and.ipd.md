@@ -1,6 +1,6 @@
 ---
 id: 11raf-mek32
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/11raf-mek32.jsonl; use `aw show 11raf-mek32`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Enforce askme, technical-writing, and free-text directives and validation on runner worker questions
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Align mid-run worker question directives and worker question validation with backlog item `14maq-vav20` (R1.1, R1.2, R1.3, R1.4, and R3.2) on top of implemented specification `95cah-bic45` ("Standardized structured open questions and runner prompt format", `aw.question/v2`). After this implementation plan document (IPD) executes, both execute and review worker prompts across OpenCode (`aw oc run`) and Antigravity (`aw agy run`) cite `.aw/system/workflows/askme/askme.md` and `.aw/system/workflows/technical-writing/technical-writing.md` with ASD-STE100 Simplified Technical English rules and instruct workers to keep `allow_free_text` set to `true`, and worker-scope validation rejects `allow_free_text: false` alongside missing `aw.question/v2` sections and invalid recommendation strengths.
+Align mid-run worker question directives and worker question validation with backlog item `14maq-vav20` (R1.1, R1.2, R1.3, R1.4, and R3.2) on top of implemented specification `95cah-bic45` ("Standardized structured open questions and runner prompt format", `aw.question/v2`). After this implementation plan document (IPD) executes, both execute and isolated review worker prompts across OpenCode (`aw oc run`) and Antigravity (`aw agy run`) cite `.aw/system/workflows/askme/askme.md` and `.aw/system/workflows/technical-writing/technical-writing.md`, state ASD-STE100 Simplified Technical English rules, and instruct workers to keep `allow_free_text` set to `true`. Worker-scope validation rejects `allow_free_text: false` alongside missing `aw.question/v2` sections and invalid recommendation strengths.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -21,9 +21,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Depends on: none
   - Expected outcome:
     - When `scope == "worker"` and `payload.get("allow_free_text")` is `False`, `validate_question_v2` appends a clear violation naming `allow_free_text` (for example `"allow_free_text must be true for worker questions surfaced to a human"`) and returns `QuestionVerdict(ok=False, violations=..., clean=None)`.
-    - When `scope == "worker"` and `allow_free_text` is omitted, `validate_question_v2` keeps the default `True`.
-    - When `scope` is `"run"` or `"artifact"`, `validate_question_v2` continues accepting boolean `allow_free_text: false` so historical run directories and low-level inbox tests (`tests/test_question_inbox.py`, `tests/test_question_drain.py`) stay compatible.
-    - Calling `agent_workflows/runner_shared.py::validate_questions` with a worker `questions[]` entry containing `"allow_free_text": false` returns `QUESTIONS_VERDICT_MALFORMED` with the `allow_free_text` violation, which lets the runner's existing one-shot repair turn (`perform_questions_reask`) direct the worker to fix the entry.
+    - When `scope == "worker"` and `allow_free_text` is omitted, `validate_question_v2` keeps the default `True`. Non-boolean values (such as `None`, `"true"`, or `0`) remain rejected with `"allow_free_text must be a boolean"`.
+    - When `scope` is `"run"` or `"artifact"`, `validate_question_v2` continues accepting boolean `allow_free_text: false` so historical run directories and low-level inbox, drain, and CLI tests (`tests/test_question_inbox.py`, `tests/test_question_drain.py`, `tests/test_runs_answer.py`) stay compatible.
+    - Calling `agent_workflows/runner_shared.py::validate_questions` with a worker `questions[]` entry containing `"allow_free_text": false` (either `aw.question/v2` or a legacy `aw.question/v1` entry normalized via `agent_workflows/question_schema.py::normalize_v1_question`) returns `QUESTIONS_VERDICT_MALFORMED` with the `allow_free_text` violation. `agent_workflows/runner_shared.py::questions_reask_message` surfaces that violation beside `questions_schema_literal` (which shows `"allow_free_text": true`), allowing `agent_workflows/runner_shared.py::perform_questions_reask` to direct the worker to repair the entry.
   - Execution state: pending
 
 ### Task group 2: Shared worker question directives
@@ -31,11 +31,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - [ ] E-02 Extract one shared worker question directive helper in `agent_workflows/runner_shared.py` and call it from both `agent_workflows/runner_shared.py::build_review_prompt` and `agent_workflows/runner_shared.py::build_prompt` (`14maq-vav20` R1.1, R1.2, R3.2).
   - Depends on: E-01
   - Expected outcome:
-    - One helper function in `agent_workflows/runner_shared.py` formats the worker question authoring directive used by both execute prompts (`build_prompt`) and isolated review prompts (`build_review_prompt`), guaranteeing identical instructions across OpenCode (`aw oc run`) and Antigravity (`aw agy run`).
+    - One helper function in `agent_workflows/runner_shared.py` formats the shared worker question authoring directive used by both execute prompts (`build_prompt`) and isolated review prompts (`build_review_prompt`), guaranteeing identical authoring rules across OpenCode (`aw oc run`) and Antigravity (`aw agy run`).
     - The directive cites `.aw/system/workflows/askme/askme.md` sections "Establish facts before asking", "Compose a question the user can answer", and "Check before sending".
-    - The directive cites `.aw/system/workflows/technical-writing/technical-writing.md` and states the ASD-STE100 Simplified Technical English writing rules: short complete sentences, active voice, familiar words, consistent terms, and no filler or rhetorical bloat.
-    - The directive instructs workers to include all required `aw.question/v2` content: restate the artifact, current situation, and exact decision needed in `subject_and_purpose`; list verified repository facts in `evidence` (or supply `evidence_none_reason`); describe each choice's consequences in `options` (`label` and `description`, or `question_kind: "free_text"` with `options: []`); state `recommendation` (`option`, factual `reason`, and `strength` in `very weak`, `weak`, `medium`, `strong`, or `very strong`, or `null` with `recommendation_strength: "none"` and `recommendation_absence_reason`); include optional `uncertainty` when material unknowns exist; and keep `"allow_free_text": true` for every question surfaced to a human.
-    - Non-isolated review prompts (`lane_root is None`) retain their existing compact command shape (`tests/test_question_carrier.py::test_review_prompt_byte_identical_when_non_isolated`).
+    - The directive cites `.aw/system/workflows/technical-writing/technical-writing.md` and states the ASD-STE100 Simplified Technical English writing rules: short complete sentences, active voice, familiar words, consistent terms, and no filler or rhetorical bloat (without enforcing ASD-STE100's controlled dictionary where clearer familiar vocabulary applies).
+    - The directive instructs workers to include all required `aw.question/v2` content:
+      - restate the artifact, current situation, and exact decision needed in `subject_and_purpose`;
+      - list verified repository facts in `evidence` (or supply `evidence_none_reason` when `evidence` is `[]`);
+      - describe each choice's consequences in `options` (`label` within `<= {QUESTION_OPTION_MAX_LENGTH} chars` and `description`, or `question_kind: "free_text"` with `options: []`);
+      - state `recommendation` (`option`, factual `reason`, and `strength` in `very weak`, `weak`, `medium`, `strong`, or `very strong`, or `null` with `recommendation_strength: "none"` and `recommendation_absence_reason`);
+      - include optional `uncertainty` when material unknowns exist (or `null` when none); and
+      - keep `"allow_free_text": true` for every question surfaced to a human.
+    - Existing carrier and turn-specific framing contracts remain intact: both callers keep `"When a material question is the HUMAN'S to decide under the askme three-way sort"`, `` `.aw/system/workflows/askme/askme.md` 'Establish facts before asking' ``, `` `subject_and_purpose` ``, `` `blocking: true` ``, and zero legacy `` `option_details` ``, `` `gates_verdict: true` ``, or `"record a DEFERRED question"` tokens; `build_prompt` preserves ``(which supersedes `deferred_question_ids`)``, `"finish all independent work"`, and the `D-*` register note for evidence-resolved questions; and isolated `build_review_prompt` preserves `paths.prompt_outcome` and `"Exit normally; never prompt and never wait:"` before the JSON schema example.
+    - Non-isolated review prompts (`lane_root is None`) retain their existing compact single-line command shape (`tests/test_question_carrier.py::TestPromptContents.test_review_prompt_byte_identical_when_non_isolated`).
   - Execution state: pending
 
 ### Task group 3: Behavioral tests and validation
@@ -43,9 +50,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - [ ] E-03 Add behavioral tests in `tests/test_question_schema_v2.py` and `tests/test_question_carrier.py` covering `14maq-vav20` acceptance evidence item 1 (schema validation), R1.1, R1.2, R3.2, and host symmetry across OpenCode and Antigravity.
   - Depends on: E-01, E-02
   - Expected outcome:
-    - `tests/test_question_schema_v2.py` asserts that `validate_question_v2(..., scope="worker")` accepts a complete `aw.question/v2` question with `allow_free_text: true` (or omitted), rejects `allow_free_text: false` with a diagnostic naming `allow_free_text`, and still accepts `allow_free_text: false` when `scope="run"` or `scope="artifact"`.
-    - `tests/test_question_carrier.py` drives `runner_shared.validate_questions` with outcome JavaScript Object Notation (JSON) dicts and verifies that: (a) a complete `aw.question/v2` question with valid strength is accepted; (b) omitting each required section (`subject_and_purpose`, `evidence`, `options`, `recommendation`) is rejected and the violation names the missing section; (c) a recommendation strength outside the five allowed values (`very weak`, `weak`, `medium`, `strong`, `very strong`) is rejected and the violation names `recommendation.strength`; and (d) `allow_free_text: false` is rejected and the violation names `allow_free_text`.
-    - `tests/test_question_carrier.py` drives execute and isolated review prompt builders for both OpenCode and Antigravity host labels and verifies that both hosts include `.aw/system/workflows/askme/askme.md` ("Compose a question the user can answer" and "Check before sending"), `.aw/system/workflows/technical-writing/technical-writing.md`, ASD-STE100 wording rules, and the `allow_free_text: true` requirement.
+    - `tests/test_question_schema_v2.py` uses the module's accumulate-pattern table style (`case` plus trailing `why` column per `GUIDING_PRINCIPLES.md` P16) to assert that `validate_question_v2(..., scope="worker")` accepts `allow_free_text: true` and omitted `allow_free_text`, rejects `allow_free_text: false` with a diagnostic naming `allow_free_text` and rejects non-boolean values, while `scope="run"` and `scope="artifact"` still accept `allow_free_text: false`.
+    - `tests/test_question_carrier.py` drives `runner_shared.validate_questions` with outcome JavaScript Object Notation (JSON) dicts and verifies that: (a) a complete `aw.question/v2` question is accepted across all five allowed recommendation strengths (`very weak`, `weak`, `medium`, `strong`, `very strong`) and with `recommendation: null` plus `recommendation_strength: "none"` and `recommendation_absence_reason`; (b) omitting each required section (`subject_and_purpose`, `evidence`, `options`, `recommendation`) is rejected and the violation names the missing section; (c) recommendation strengths outside the five allowed values (including `"none"` inside an object recommendation and unknown strings) are rejected naming `recommendation.strength`; (d) `allow_free_text: false` is rejected naming `allow_free_text` for both `aw.question/v2` and normalized legacy `aw.question/v1` worker entries; and (e) `runner_shared.questions_reask_message` embeds the `allow_free_text` violation beside `"allow_free_text": true`.
+    - `tests/test_question_carrier.py` drives execute (`build_prompt`) and isolated review (`build_review_prompt`) prompt builders for both OpenCode and Antigravity and verifies that both hosts include `.aw/system/workflows/askme/askme.md` ("Establish facts before asking", "Compose a question the user can answer", and "Check before sending"), `.aw/system/workflows/technical-writing/technical-writing.md`, ASD-STE100 wording rules, the `allow_free_text: true` requirement, and preserved turn-specific framing (`deferred_question_ids` supersession and `D-*` register note on execute; outcome path on isolated review; single-line byte-identity on non-isolated review).
     - No test reads production source text (`GUIDING_PRINCIPLES.md` P16).
   - Execution state: pending
 - [ ] E-04 Run targeted pytest suites, `mypy` on modified modules, and the routine `python3 -m pytest` suite.
@@ -55,11 +62,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Project conventions discovered (Step 0)
 
-- Implemented specification `95cah-bic45` ("Standardized structured open questions and runner prompt format", Section 8 and Decisions D-3 and D-4) settled the structured question schema as `aw.question/v2` in `agent_workflows/question_schema.py::validate_question_v2`. That specification consolidated `14maq-vav20`'s top three prose topics (subject and purpose, current situation, and decision needed) into `subject_and_purpose` (maximum 2000 characters), kept structured `evidence` (up to 12 items of 400 characters), `options` (2 to 8 `{label, description}` objects of 140 and 800 characters), `recommendation` (`{option, reason, strength}` with strength in `very weak`, `weak`, `medium`, `strong`, or `very strong`, or `null` with `recommendation_strength: "none"` and `recommendation_absence_reason`), and made `uncertainty` optional (`<= 600` characters or `null`).
-- `agent_workflows/runner_shared.py::validate_questions` delegates worker outcome `questions[]` validation to `agent_workflows/question_schema.py::validate_question_v2(candidate, scope="worker")`, while keeping backward-compatible normalization for legacy `aw.question/v1` worker entries.
+- Implemented specification `95cah-bic45` ("Standardized structured open questions and runner prompt format", Section 8 and Decisions D-3 and D-4) settled the structured question schema as `aw.question/v2` in `agent_workflows/question_schema.py::validate_question_v2`. That specification consolidated `14maq-vav20`'s top three prose topics (subject and purpose, current situation, and decision needed) into `subject_and_purpose` (maximum 2000 characters). It also kept structured `evidence` (up to 12 items of 400 characters), `options` (2 to 8 `{label, description}` objects of 140 and 800 characters), `recommendation` (`{option, reason, strength}` with strength in `very weak`, `weak`, `medium`, `strong`, or `very strong`, or `null` with `recommendation_strength: "none"` and `recommendation_absence_reason`), and optional `uncertainty` (`<= 600` characters or `null`).
+- `agent_workflows/runner_shared.py::validate_questions` delegates worker outcome `questions[]` validation to `agent_workflows/question_schema.py::validate_question_v2(candidate, scope="worker")`, while keeping backward-compatible normalization for legacy `aw.question/v1` worker entries via `agent_workflows/question_schema.py::normalize_v1_question`.
 - `agent_workflows/runner_shared.py::build_review_prompt` and `agent_workflows/runner_shared.py::build_prompt` currently cite `.aw/system/workflows/askme/askme.md` sections "Establish facts before asking", "Compose a question the user can answer", and "Check before sending", but neither cites `.aw/system/workflows/technical-writing/technical-writing.md`, neither states ASD-STE100 rules, and neither directs the worker to keep `allow_free_text: true`.
 - Both `agent_workflows/runners/oc.py` (OpenCode) and `agent_workflows/runners/agy.py` (Antigravity) delegate prompt building and question validation to `agent_workflows/runner_shared.py`.
-- Existing tests in `tests/test_question_inbox.py` (testing `write_answer` refusal on `allow_free_text: false` under specification `21bis-mex58` R9.2) and `tests/test_question_drain.py::test_a20_collision_splits` exercise `allow_free_text: false` at the `scope="run"` / inbox level. No existing test passes `allow_free_text: false` to `scope="worker"`.
+- Existing tests in `tests/test_question_inbox.py` and `tests/test_runs_answer.py` (testing `write_answer` refusal on `allow_free_text: false` under specification `21bis-mex58` R9.2), `tests/test_question_drain.py::test_a20_collision_splits`, and `tests/test_question_render.py` exercise `allow_free_text: false` at the `scope="run"`, inbox, or renderer level. No existing test passes `allow_free_text: false` to `scope="worker"`.
 - Cite code by symbol (`module::Symbol`) rather than bare line numbers (`IPD-C801`).
 
 ## Findings
@@ -75,11 +82,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ```mermaid
 flowchart TD
     D["Shared worker question directive (build_prompt and build_review_prompt)"] --> W["Worker emits outcome JSON questions[]"]
-    W --> VQ["runner_shared.validate_questions"]
+    W --> VQ["runner_shared.validate_questions (normalizes legacy v1)"]
     VQ --> V2["question_schema.validate_question_v2 (scope=worker)"]
-    V2 -->|Missing section, bad strength, or allow_free_text=false| REJ["QUESTIONS_VERDICT_MALFORMED + field diagnostic"]
-    REJ --> REASK["perform_questions_reask one-shot repair turn"]
-    V2 -->|Valid aw.question/v2 with allow_free_text=true| OK["QUESTIONS_VERDICT_VALID"]
+    V2 -->|"Missing section, bad strength, or allow_free_text=false"| REJ["QUESTIONS_VERDICT_MALFORMED + field diagnostic"]
+    REJ --> REASK["questions_reask_message + perform_questions_reask (one-shot repair)"]
+    REASK --> REVAL["Re-validate repaired questions[] once"]
+    V2 -->|"Valid aw.question/v2 with allow_free_text=true (or omitted)"| OK["QUESTIONS_VERDICT_VALID"]
 ```
 
 1. **R3.2 design choice (recorded):** Choose validator rejection at `scope="worker"` (`question_schema.validate_question_v2`) so a worker that sets `allow_free_text: false` fails validation immediately with a named diagnostic and repairs the entry via `perform_questions_reask`, rather than silently changing worker output. Low-level `scope="run"` and `scope="artifact"` validation keeps accepting boolean `allow_free_text` so historical run files and `21bis-mex58` data-layer tests keep working; human-facing runner display and input handling are hardened in child `82wat-baz56`.
@@ -128,15 +136,15 @@ N/A. Specification `95cah-bic45` R-02 already documents that runners must accept
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste `python3 -m pytest -o addopts="" -q tests/test_question_schema_v2.py` output showing passing tests that `validate_question_v2(..., scope="worker")` rejects `allow_free_text: false` with a violation naming `allow_free_text`, accepts omitted or `true` `allow_free_text`, and preserves `allow_free_text: false` acceptance for `scope="run"` and `scope="artifact"`.
+  - Required evidence: Paste `python3 -m pytest -o addopts="" -q tests/test_question_schema_v2.py` output showing passing tests that `validate_question_v2(..., scope="worker")` rejects `allow_free_text: false` with a violation naming `allow_free_text`, rejects non-boolean `allow_free_text`, accepts omitted or `true` `allow_free_text`, and preserves `allow_free_text: false` acceptance for `scope="run"` and `scope="artifact"`.
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: Paste `python3 -m pytest -o addopts="" -q tests/test_question_carrier.py` output showing passing tests that both execute (`build_prompt`) and isolated review (`build_review_prompt`) prompts across OpenCode and Antigravity cite `.aw/system/workflows/askme/askme.md` ("Compose a question the user can answer" and "Check before sending"), cite `.aw/system/workflows/technical-writing/technical-writing.md`, state ASD-STE100 rules, instruct workers to keep `allow_free_text: true`, and preserve non-isolated review prompt byte-identity.
+  - Required evidence: Paste `python3 -m pytest -o addopts="" -q tests/test_question_carrier.py` output showing passing tests that both execute (`build_prompt`) and isolated review (`build_review_prompt`) prompts across OpenCode and Antigravity cite `.aw/system/workflows/askme/askme.md` ("Establish facts before asking", "Compose a question the user can answer", and "Check before sending"), cite `.aw/system/workflows/technical-writing/technical-writing.md`, state ASD-STE100 rules, instruct workers to keep `allow_free_text: true`, preserve turn-specific framing (`deferred_question_ids` supersession and `D-*` register note on execute; outcome path on isolated review), and preserve non-isolated review prompt byte-identity.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
-  - Required evidence: Paste `python3 -m pytest -o addopts="" -q tests/test_question_carrier.py tests/test_question_schema_v2.py` output confirming passing behavioral tests for `14maq-vav20` acceptance item 1: complete `aw.question/v2` accepted, each missing required section rejected naming the missing section, invalid recommendation strength rejected naming `recommendation.strength`, `allow_free_text: false` rejected naming `allow_free_text`, and zero production source-text inspection.
+  - Required evidence: Paste `python3 -m pytest -o addopts="" -q tests/test_question_carrier.py tests/test_question_schema_v2.py` output confirming passing behavioral tests for `14maq-vav20` acceptance item 1: complete `aw.question/v2` accepted across all five recommendation strengths and `recommendation: null` with `"none"`, each missing required section rejected naming the missing section, invalid recommendation strengths rejected naming `recommendation.strength`, `allow_free_text: false` rejected naming `allow_free_text` for both `v2` and normalized `v1` worker entries and surfaced by `questions_reask_message`, and zero production source-text inspection.
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
@@ -149,4 +157,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Do not execute before human approval. Execute inside an isolated worktree after `aw ipd begin 11raf-mek32`, verify every `V-*` item with pasted command output, commit only declared `Scope-Paths` through `aw commit 11raf-mek32 -- <paths>`, and finalize through `aw ipd finalize 11raf-mek32 --apply`.
+- **Preconditions:** Do not execute before human approval (`status: approved`) and with all blocking open questions resolved.
+- **Isolation and scope fence:** Execute inside an isolated git worktree; never edit `main` directly. Declared `scope_paths` live in `.aw/records/meta/11raf-mek32.jsonl` (`aw show 11raf-mek32`). If execution legitimately modifies an undeclared path or leaves a declared path untouched, complete the work and supply `--scope-reason` or `--scope-ack` at finalization rather than stopping over a scope question.
+- **Verification honesty (hard MUST):** Run every required validation command and paste the actual, verbatim runner output into each `Observed evidence:` field; never fabricate, summarize, or paraphrase command output.
+- **Commits and push:** Verify `git diff --cached --name-only` and commit only task-modified paths through `aw commit 11raf-mek32 -- <paths>`. Never push (`pushed=false`).
+- **Lifecycle transition:** This plan is not complete until finalized through `aw ipd finalize 11raf-mek32 --apply`. When invoked by a runner with self-finalize enabled, the runner owns `aw ipd begin` and `aw ipd finalize` (do not run them inside the worker turn); when executed manually or standalone, the executor runs `aw ipd begin 11raf-mek32` before editing and `aw ipd finalize 11raf-mek32 --apply` after all `V-*` items pass. Never move the plan file manually with `git mv`.
