@@ -1,6 +1,6 @@
 ---
 id: 68tis-saw62
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/68tis-saw62.jsonl; use `aw show 68tis-saw62`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Align artifact_meta.read_text and event-log replay with multi-bullet lineage
