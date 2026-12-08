@@ -1,6 +1,6 @@
 ---
 id: 91caz-qon19
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/91caz-qon19.jsonl; use `aw show 91caz-qon19`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix worktree-relative drift matching and add shared runner guaranteed-fail-gate preflight module
