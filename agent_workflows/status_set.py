@@ -233,24 +233,10 @@ _META_TYPE_TO_RECORD_TYPE: dict[str, str] = {
 
 
 def _meta_context_for_repo(repo_root: Path) -> Any:
-    """Resolve `artifact_meta` context for `repo_root`, falling back to `legacy_context` on bare repos."""
+    """Resolve the canonical records-aligned `artifact_meta` context for `repo_root`."""
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import project_context as _proj_ctx
 
-    root = Path(repo_root)
-    ctx = _proj_ctx.resolve_project_context(target_repo=str(root))
-    records_root = Path(ctx.logical_roots["records"])
-    in_tree_records = root / ".aw" / "records"
-    if in_tree_records.is_dir():
-        if not records_root.is_dir():
-            return _meta.legacy_context(root)
-        if (
-            in_tree_records.resolve() != records_root.resolve()
-            and not (records_root / "meta").is_dir()
-            and (in_tree_records / "meta").is_dir()
-        ):
-            return _meta.legacy_context(root)
-    return ctx
+    return _meta.legacy_context(Path(repo_root))
 
 
 def _meta_context_for_record_path(repo_root: Path, record_path: Path) -> Any:

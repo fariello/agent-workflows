@@ -17864,18 +17864,9 @@ def _resolve_meta_abs_path(
 
 
 def _meta_context_for_repo(repo: Path, meta_mod: Any, proj_ctx_mod: Any) -> Any:
-    """Resolve the ``artifact_meta`` context for ``repo``, honoring a local ``.aw/records/meta``."""
-    ctx = proj_ctx_mod.resolve_project_context(target_repo=str(repo))
-    records_root = Path(ctx.logical_roots["records"])
-    local_records = Path(repo) / ".aw" / "records"
-    if (
-        local_records.is_dir()
-        and local_records.resolve() != records_root.resolve()
-        and not (records_root / "meta").is_dir()
-        and (local_records / "meta").is_dir()
-    ):
-        return meta_mod.legacy_context(Path(repo))
-    return ctx
+    """Resolve the canonical records-aligned ``artifact_meta`` context for ``repo``."""
+    del proj_ctx_mod  # retained for call-site signature compatibility
+    return meta_mod.legacy_context(Path(repo))
 
 
 def _read_state_for_path(

@@ -1,6 +1,7 @@
 """Core behavioral tests aligning artifact_meta records-root resolution with project_records_dir.
 
-Validates IPD 76xes-jum50 (Set fixresolverbar, Order 01) and IPD 59zes-cix36 (Order 02; backlog 34raq-qis62).
+Validates Set fixresolverbar: IPD 76xes-jum50 (Order 01), IPD 59zes-cix36 (Order 02),
+and IPD 20sah-nas68 (Order 03; backlog 34raq-qis62).
 """
 
 from __future__ import annotations
@@ -22,10 +23,15 @@ from agent_workflows import (
     attention,
     check_engine,
     cli,
+    ipd_lint,
     meta_cli,
     partition,
     plans,
     project_context,
+    review_split,
+    runner_shared,
+    selectors,
+    status_set,
     suite_cache,
 )
 from tests.record_builder import RecordBuilder
@@ -1448,3 +1454,334 @@ def test_check_engine_metadata_readers_and_git_read_at_context(
     gctx_home = check_engine._git_read_at_context(cfg_home)
     assert Path(gctx_home.logical_roots["records"]).resolve() == cfg_home_rec.resolve()
     assert getattr(gctx_home, "target_repo", None) == str(cfg_home.resolve())
+
+
+def _aw_search_paths(repo: Path, pattern: str) -> tuple[int, list[str]]:
+    """Run ``aw search <pattern> --paths --dir <repo>`` in-process and return ``(rc, sorted_lines)``."""
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = cli.main(["search", pattern, "--paths", "--dir", str(repo)])
+    lines = sorted(line.strip() for line in buf.getvalue().splitlines() if line.strip())
+    return rc, lines
+
+
+@pytest.mark.parametrize("aw_home_state", ["empty", "conflicting_meta"])
+def test_consolidated_helpers_bare_repo_alignment_across_aw_home_states(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    aw_home_state: str,
+) -> None:
+    """cli search, ipd_lint, selectors, status_set, review_split, and runner_shared align with aw find on bare repos."""
+    _home, aw_home, _xdg = _isolate_env(tmp_path, monkeypatch)
+    repo = _init_git_repo(tmp_path / f"consolidated_bare_{aw_home_state}")
+
+    plan_id = "61bab-cac61"
+    plan_rel = f"plans/pending/20261208-consol-01-{plan_id}-in-tree-consol.ipd.md"
+    in_tree_sentinel = "intree-only-meta-sentinel-61"
+    aw_home_sentinel = "awhome-only-meta-sentinel-61"
+    leg_ctx = artifact_meta.legacy_context(repo)
+    artifact_meta.create(
+        plan_id,
+        "ipd",
+        {
+            "status": "draft",
+            "title": "In-Tree Consolidated Plan",
+            "short_description": in_tree_sentinel,
+            "set": "consol",
+            "order": 1,
+            "plan_role": "child",
+        },
+        "## Summary\nPlain body text without sentinel.\n",
+        destination=plan_rel,
+        project_context=leg_ctx,
+    )
+    plan_path = (repo / ".aw" / "records" / plan_rel).resolve()
+    assert plan_path.is_file()
+    if (repo / ".aw" / "state").exists():
+        shutil.rmtree(repo / ".aw" / "state")
+    assert not (repo / ".aw" / "config").exists()
+
+    resolved_ctx = project_context.resolve_project_context(target_repo=str(repo))
+    aw_home_records = Path(resolved_ctx.logical_roots["records"])
+    assert resolved_ctx.records_backend == "home"
+    assert aw_home_records.resolve().is_relative_to(aw_home.resolve())
+
+    if aw_home_state == "empty":
+        aw_home_records.mkdir(parents=True, exist_ok=True)
+    else:
+        _write_conflicting_aw_home_meta(
+            aw_home_records,
+            conflicting_id6=plan_id,
+            extra_id6="91zaz-zaz91",
+        )
+        # Override the conflicting log with a distinct short_description sentinel
+        (aw_home_records / "meta" / f"{plan_id}.jsonl").write_text(
+            artifact_meta.encode_event(
+                {
+                    "v": 1,
+                    "seq": 1,
+                    "append": 1,
+                    "at": "2026-12-08T00:00:00Z",
+                    "actor": {"tool": "test-fixture"},
+                    "op": "create",
+                    "path": plan_rel,
+                    "fields": {
+                        "id": plan_id,
+                        "type": "ipd",
+                        "status": "approved",
+                        "title": "Conflicting AW_HOME Plan",
+                        "short_description": aw_home_sentinel,
+                        "set": "awhome",
+                        "order": 1,
+                        "plan_role": "child",
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    expected_records = (repo / ".aw" / "records").resolve()
+    expected_find = _aw_find_paths(repo)
+    plan_repo_rel = plan_path.relative_to(repo.resolve()).as_posix()
+    assert expected_find == [plan_repo_rel]
+
+    # 1. cli._run_search (aw search) reads in-tree log metadata, not AW_HOME
+    assert _aw_search_paths(repo, in_tree_sentinel) == (0, expected_find)
+    aw_rc, aw_lines = _aw_search_paths(repo, aw_home_sentinel)
+    assert aw_rc == 1
+    assert not any(plan_id in line for line in aw_lines)
+
+    # 2. ipd_lint._meta_context_and_state_map
+    lint_ctx, lint_map = ipd_lint._meta_context_and_state_map(repo)
+    assert lint_ctx is not None
+    assert Path(lint_ctx.logical_roots["records"]).resolve() == expected_records
+    assert sorted(lint_map.keys()) == [plan_path]
+    assert lint_map[plan_path].status == "draft"
+    assert lint_map[plan_path].title == "In-Tree Consolidated Plan"
+
+    # 3. selectors._resolve_selector_meta_context and _cached_states_by_path
+    sel_ctx, sel_rec_root, _sel_scan_repo, sel_has_tree = (
+        selectors._resolve_selector_meta_context(repo)
+    )
+    assert sel_has_tree is True
+    assert Path(sel_ctx.logical_roots["records"]).resolve() == expected_records
+    assert sel_rec_root.resolve() == expected_records
+    sel_by_path = selectors._cached_states_by_path(repo, "plans")
+    assert sorted(sel_by_path.keys()) == [plan_path]
+    assert sel_by_path[plan_path].status == "draft"
+    assert sel_by_path[plan_path].title == "In-Tree Consolidated Plan"
+
+    # 4. status_set._meta_context_for_repo and _cached_states_by_path
+    ss_ctx = status_set._meta_context_for_repo(repo)
+    assert Path(ss_ctx.logical_roots["records"]).resolve() == expected_records
+    ss_by_path = status_set._cached_states_by_path(repo)
+    assert sorted(ss_by_path.keys()) == [plan_path]
+    assert ss_by_path[plan_path].status == "draft"
+    assert ss_by_path[plan_path].title == "In-Tree Consolidated Plan"
+
+    # 5. review_split._meta_context and _read_plan_state_fresh
+    rs_ctx = review_split._meta_context(repo)
+    assert Path(rs_ctx.logical_roots["records"]).resolve() == expected_records
+    rs_id, rs_st = review_split._read_plan_state_fresh(repo, plan_path, meta_ctx=rs_ctx)
+    assert rs_id == plan_id
+    assert rs_st is not None
+    assert rs_st.status == "draft"
+    assert rs_st.title == "In-Tree Consolidated Plan"
+
+    # 6. runner_shared._meta_context_for_repo and _read_state_for_path
+    rsh_ctx = runner_shared._meta_context_for_repo(repo, artifact_meta, project_context)
+    assert Path(rsh_ctx.logical_roots["records"]).resolve() == expected_records
+    rsh_st, _rsh_raw = runner_shared._read_state_for_path(repo, plan_path)
+    assert rsh_st is not None
+    assert rsh_st.status == "draft"
+    assert rsh_st.title == "In-Tree Consolidated Plan"
+
+
+def test_runner_shared_uninitialized_bare_repo_without_meta_dir(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """runner_shared._meta_context_for_repo resolves <repo>/.aw/records even when meta/ does not exist yet."""
+    _home, aw_home, _xdg = _isolate_env(tmp_path, monkeypatch)
+    repo = _init_git_repo(tmp_path / "runner_bare_no_meta")
+    (repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
+    assert not (repo / ".aw" / "records" / "meta").exists()
+
+    resolved_ctx = project_context.resolve_project_context(target_repo=str(repo))
+    aw_home_records = Path(resolved_ctx.logical_roots["records"])
+    assert aw_home_records.resolve().is_relative_to(aw_home.resolve())
+    _write_conflicting_aw_home_meta(
+        aw_home_records,
+        conflicting_id6="62cac-dad62",
+        extra_id6="90zaz-zaz90",
+    )
+
+    rsh_ctx = runner_shared._meta_context_for_repo(repo, artifact_meta, project_context)
+    assert (
+        Path(rsh_ctx.logical_roots["records"]).resolve()
+        == (repo / ".aw" / "records").resolve()
+    )
+    assert (
+        Path(rsh_ctx.logical_roots["state"]).resolve()
+        == (repo / ".aw" / "state").resolve()
+    )
+
+
+def test_consolidated_helpers_configured_home_and_companion_layouts(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Configured home (including selectors state_root) and companion roots are preserved across all five modules."""
+    _home, aw_home, _xdg = _isolate_env(tmp_path, monkeypatch)
+
+    # 1. Stored records_backend: home under delivery_mode: tracked
+    t_home = _init_git_repo(tmp_path / "consolidated_home_repo")
+    (t_home / ".aw" / "config").mkdir(parents=True)
+    (t_home / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"delivery_mode": "tracked", "records_backend": "home"}),
+        encoding="utf-8",
+    )
+    pid_home = project_context._derive_project_id(str(t_home.resolve()))
+    exp_home_records = (aw_home / "projects" / pid_home / "records").resolve()
+    exp_home_state = (aw_home / "projects" / pid_home / "state").resolve()
+
+    home_id = "63dad-faf63"
+    home_rel = f"plans/pending/20261208-homeset-01-{home_id}-home-consol.ipd.md"
+    home_sentinel = "home-only-meta-sentinel-63"
+    home_ctx = artifact_meta.legacy_context(t_home)
+    artifact_meta.create(
+        home_id,
+        "ipd",
+        {
+            "status": "to-review",
+            "title": "Configured Home Consolidated Plan",
+            "short_description": home_sentinel,
+            "set": "homeset",
+            "order": 1,
+            "plan_role": "child",
+        },
+        "## Summary\nConfigured home plan body.\n",
+        destination=home_rel,
+        project_context=home_ctx,
+    )
+    home_plan_path = (exp_home_records / home_rel).resolve()
+
+    # selectors resolves both records and state under AW_HOME (never <repo>/.aw/state)
+    sel_h_ctx, sel_h_rec, _sel_h_scan, sel_h_tree = (
+        selectors._resolve_selector_meta_context(t_home)
+    )
+    assert sel_h_tree is True
+    assert sel_h_rec.resolve() == exp_home_records
+    assert Path(sel_h_ctx.logical_roots["records"]).resolve() == exp_home_records
+    assert Path(sel_h_ctx.logical_roots["state"]).resolve() == exp_home_state
+    sel_h_map = selectors._cached_states_by_path(t_home, "plans")
+    assert sorted(sel_h_map.keys()) == [home_plan_path]
+    assert sel_h_map[home_plan_path].status == "to-review"
+    assert not (t_home / ".aw" / "state").exists()
+
+    # cli search, ipd_lint, status_set, review_split, runner_shared all resolve AW_HOME records
+    home_search_rc, home_search_hits = _aw_search_paths(t_home, home_sentinel)
+    assert home_search_rc == 0
+    assert len(home_search_hits) == 1
+    assert home_search_hits[0].endswith(home_rel)
+
+    lint_h_ctx, lint_h_map = ipd_lint._meta_context_and_state_map(t_home)
+    assert lint_h_ctx is not None
+    assert Path(lint_h_ctx.logical_roots["records"]).resolve() == exp_home_records
+    assert sorted(lint_h_map.keys()) == [home_plan_path]
+
+    assert (
+        Path(
+            status_set._meta_context_for_repo(t_home).logical_roots["records"]
+        ).resolve()
+        == exp_home_records
+    )
+    assert (
+        Path(review_split._meta_context(t_home).logical_roots["records"]).resolve()
+        == exp_home_records
+    )
+    assert (
+        Path(
+            runner_shared._meta_context_for_repo(
+                t_home, artifact_meta, project_context
+            ).logical_roots["records"]
+        ).resolve()
+        == exp_home_records
+    )
+    assert not (t_home / ".aw" / "state").exists()
+
+    # 2. Configured records_backend: companion
+    t_comp = _init_git_repo(tmp_path / "consolidated_comp_repo")
+    comp_dir = tmp_path / "consolidated_companion_store"
+    comp_dir.mkdir()
+    (t_comp / ".aw" / "config").mkdir(parents=True)
+    (t_comp / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"delivery_mode": "tracked", "records_backend": "companion"}),
+        encoding="utf-8",
+    )
+    (t_comp / ".aw" / "config" / "local.json").write_text(
+        json.dumps({"companion_dir": str(comp_dir)}),
+        encoding="utf-8",
+    )
+    exp_comp_records = (comp_dir / "records").resolve()
+
+    comp_id = "64faf-gag64"
+    comp_rel = f"plans/pending/20261208-compset-01-{comp_id}-comp-consol.ipd.md"
+    comp_sentinel = "companion-only-meta-sentinel-64"
+    comp_ctx = artifact_meta.legacy_context(t_comp)
+    artifact_meta.create(
+        comp_id,
+        "ipd",
+        {
+            "status": "reviewed",
+            "title": "Configured Companion Consolidated Plan",
+            "short_description": comp_sentinel,
+            "set": "compset",
+            "order": 1,
+            "plan_role": "child",
+        },
+        "## Summary\nConfigured companion plan body.\n",
+        destination=comp_rel,
+        project_context=comp_ctx,
+    )
+    comp_plan_path = (exp_comp_records / comp_rel).resolve()
+
+    comp_search_rc, comp_search_hits = _aw_search_paths(t_comp, comp_sentinel)
+    assert comp_search_rc == 0
+    assert len(comp_search_hits) == 1
+    assert comp_search_hits[0].endswith(comp_rel)
+
+    lint_c_ctx, lint_c_map = ipd_lint._meta_context_and_state_map(t_comp)
+    assert lint_c_ctx is not None
+    assert Path(lint_c_ctx.logical_roots["records"]).resolve() == exp_comp_records
+    assert sorted(lint_c_map.keys()) == [comp_plan_path]
+    assert lint_c_map[comp_plan_path].status == "reviewed"
+
+    sel_c_ctx, sel_c_rec, _sel_c_scan, sel_c_tree = (
+        selectors._resolve_selector_meta_context(t_comp)
+    )
+    assert sel_c_tree is True
+    assert sel_c_rec.resolve() == exp_comp_records
+    assert Path(sel_c_ctx.logical_roots["records"]).resolve() == exp_comp_records
+    sel_c_map = selectors._cached_states_by_path(t_comp, "plans")
+    assert sorted(sel_c_map.keys()) == [comp_plan_path]
+    assert sel_c_map[comp_plan_path].status == "reviewed"
+
+    ss_c_ctx = status_set._meta_context_for_repo(t_comp)
+    assert Path(ss_c_ctx.logical_roots["records"]).resolve() == exp_comp_records
+    rs_c_ctx = review_split._meta_context(t_comp)
+    assert Path(rs_c_ctx.logical_roots["records"]).resolve() == exp_comp_records
+    rs_c_id, rs_c_st = review_split._read_plan_state_fresh(
+        t_comp, comp_plan_path, meta_ctx=rs_c_ctx
+    )
+    assert rs_c_id == comp_id
+    assert rs_c_st is not None
+    assert rs_c_st.status == "reviewed"
+
+    rsh_c_ctx = runner_shared._meta_context_for_repo(
+        t_comp, artifact_meta, project_context
+    )
+    assert Path(rsh_c_ctx.logical_roots["records"]).resolve() == exp_comp_records
+    rsh_c_st, _ = runner_shared._read_state_for_path(t_comp, comp_plan_path)
+    assert rsh_c_st is not None
+    assert rsh_c_st.status == "reviewed"

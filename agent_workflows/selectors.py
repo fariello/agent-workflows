@@ -1078,20 +1078,10 @@ def _resolve_selector_meta_context(
 ) -> Tuple[Any, Path, Optional[Path], bool]:
     """Resolve ``(project_context, records_root, scan_repo, has_tree)`` once for selector reads."""
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import project_context as _proj_ctx
 
     root = Path(repo_root)
-    ctx = _proj_ctx.resolve_project_context(target_repo=str(root))
+    ctx = _meta.legacy_context(root)
     records_root = Path(ctx.logical_roots["records"])
-    in_tree_records = root / ".aw" / "records"
-    if in_tree_records.is_dir():
-        if not records_root.is_dir() or (
-            in_tree_records.resolve() != records_root.resolve()
-            and not (records_root / "meta").is_dir()
-            and (in_tree_records / "meta").is_dir()
-        ):
-            ctx = _meta.legacy_context(root)
-            records_root = Path(ctx.logical_roots["records"])
     scan_repo = _meta._scan_repo_root(ctx, records_root)
     has_tree = records_root.is_dir() or (
         scan_repo is not None

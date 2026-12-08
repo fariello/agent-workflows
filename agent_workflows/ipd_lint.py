@@ -783,7 +783,6 @@ def _meta_context_and_state_map(
 ) -> Tuple[Optional[Any], Dict[Path, Any]]:
     """Return ``(project_context, resolved_path -> State)`` for plans in ``repo_root``."""
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import project_context as _proj_ctx
     from agent_workflows import selectors as _selectors
 
     repo_root = Path(repo_root)
@@ -800,12 +799,8 @@ def _meta_context_and_state_map(
         except OSError:
             cache_key = None
 
-    ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
+    ctx = _meta.legacy_context(repo_root)
     records_root = Path(ctx.logical_roots["records"])
-    in_tree_records = repo_root / ".aw" / "records"
-    if not records_root.is_dir() and in_tree_records.is_dir():
-        ctx = _meta.legacy_context(repo_root)
-        records_root = Path(ctx.logical_roots["records"])
     scan_repo = _meta._scan_repo_root(ctx, records_root)
     has_tree = records_root.is_dir() or (
         scan_repo is not None

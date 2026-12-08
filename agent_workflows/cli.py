@@ -23107,12 +23107,8 @@ def _run_search(
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import project_context as _proj_ctx
 
-    search_ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
+    search_ctx = _meta.legacy_context(repo_root)
     search_records_root = Path(search_ctx.logical_roots["records"])
-    in_tree_records = Path(repo_root) / ".aw" / "records"
-    if not search_records_root.is_dir() and in_tree_records.is_dir():
-        search_ctx = _meta.legacy_context(repo_root)
-        search_records_root = Path(search_ctx.logical_roots["records"])
     search_scan_repo = _meta._scan_repo_root(search_ctx, search_records_root)
     search_has_tree = search_records_root.is_dir() or (
         search_scan_repo is not None
