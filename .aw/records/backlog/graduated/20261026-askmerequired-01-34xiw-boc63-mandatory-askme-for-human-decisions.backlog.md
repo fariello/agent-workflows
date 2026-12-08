@@ -1,6 +1,6 @@
 ---
 id: 34xiw-boc63
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/34xiw-boc63.jsonl; use `aw show 34xiw-boc63`; agents read .aw/AGENT_QUICKSTART.md -->
 ## Summary
