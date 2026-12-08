@@ -1,6 +1,6 @@
 ---
 id: 43hiw-kiz68
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/43hiw-kiz68.jsonl; use `aw show 43hiw-kiz68`; agents read .aw/AGENT_QUICKSTART.md -->
 ## Summary
