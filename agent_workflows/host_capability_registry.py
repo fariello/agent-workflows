@@ -2255,11 +2255,12 @@ def run_kiro_v3_subprocess(
     exit_code = 127
 
     try:
+        effective_env = {**_windows_runtime_env(), **dict(env)}
         proc = subprocess.Popen(
             argv_list,
             shell=False,
             cwd=str(cwd),
-            env=dict(env),
+            env=effective_env,
             stdin=subprocess.DEVNULL if stdin_devnull else None,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

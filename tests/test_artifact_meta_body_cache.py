@@ -578,30 +578,38 @@ def test_check_freshness_lazy_digest_racy_mtime_and_extra_root_dirs(
         ],
     )
 
-    assert meta.query_research_citations(project_context=ctx) == {"aaa111", "bbb111"}
+    # Keep both files deterministically inside the racy window even on slow CI runners.
+    with patch.object(meta, "_RACY_MTIME_WINDOW_NS", 60_000_000_000):
+        assert meta.query_research_citations(project_context=ctx) == {
+            "aaa111",
+            "bbb111",
+        }
 
-    # Same-size, same-mtime edit inside racy window on BOTH records_root and extra_root_dirs
-    rec_st = rec_file.stat()
-    _write_md(
-        rec_file,
-        "pln020",
-        "executed",
-        "# IPD: Racy check\n\nCites RSCH-aaa222.\n",
-    )
-    assert rec_file.stat().st_size == rec_st.st_size
-    os.utime(rec_file, ns=(rec_st.st_atime_ns, rec_st.st_mtime_ns))
+        # Same-size, same-mtime edit inside racy window on BOTH records_root and extra_root_dirs
+        rec_st = rec_file.stat()
+        _write_md(
+            rec_file,
+            "pln020",
+            "executed",
+            "# IPD: Racy check\n\nCites RSCH-aaa222.\n",
+        )
+        assert rec_file.stat().st_size == rec_st.st_size
+        os.utime(rec_file, ns=(rec_st.st_atime_ns, rec_st.st_mtime_ns))
 
-    extra_st = extra_file.stat()
-    _write_md(
-        extra_file,
-        "pln021",
-        "executed",
-        "# IPD: Extra root\n\nCites RSCH-bbb222.\n",
-    )
-    assert extra_file.stat().st_size == extra_st.st_size
-    os.utime(extra_file, ns=(extra_st.st_atime_ns, extra_st.st_mtime_ns))
+        extra_st = extra_file.stat()
+        _write_md(
+            extra_file,
+            "pln021",
+            "executed",
+            "# IPD: Extra root\n\nCites RSCH-bbb222.\n",
+        )
+        assert extra_file.stat().st_size == extra_st.st_size
+        os.utime(extra_file, ns=(extra_st.st_atime_ns, extra_st.st_mtime_ns))
 
-    assert meta.query_research_citations(project_context=ctx) == {"aaa222", "bbb222"}
+        assert meta.query_research_citations(project_context=ctx) == {
+            "aaa222",
+            "bbb222",
+        }
 
     # Size-changing edit on extra_root_dirs also detected after aging past racy window
     _age_tree(records_root, seconds=15)

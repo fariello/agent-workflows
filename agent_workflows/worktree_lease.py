@@ -33,9 +33,15 @@ import socket
 import sqlite3
 import stat
 import subprocess
+import threading
 import time
 from pathlib import Path
 from typing import Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
+
+# Serializes concurrent in-process `git worktree add` invocations so parallel callers (e.g.
+# `aw research run --concurrency N`) do not race Git for Windows when creating `.git/worktrees/`
+# and worktree leading directories simultaneously.
+_WORKTREE_ADD_LOCK = threading.Lock()
 
 # The gitignored in-repo layout for per-lane worktrees (matches the `.aw/worktrees/<node>` path the
 # manifest compiler synthesizes in ipd_set_plan.node_to_lane_request).
@@ -1208,10 +1214,11 @@ def allocate_worktree(
     # Record the PRE-CALL ref state, so the failure path can clean up ONLY a branch THIS call made.
     pre_call_branch_existed = _git(repo_root, ["rev-parse", "--verify", branch])[0] == 0
     wt_path.parent.mkdir(parents=True, exist_ok=True)
-    rc, _out, err = _git(
-        repo_root,
-        ["worktree", "add", "-b", branch, str(wt_path), base_sha],
-    )
+    with _WORKTREE_ADD_LOCK:
+        rc, _out, err = _git(
+            repo_root,
+            ["worktree", "add", "-b", branch, str(wt_path), base_sha],
+        )
     if rc != 0:
         if not pre_call_branch_existed:
             # A failed add still creates the branch; delete the one WE created (and only that one).
