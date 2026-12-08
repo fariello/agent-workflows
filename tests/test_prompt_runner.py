@@ -595,7 +595,7 @@ def test_prompt_active_conflict_detection_and_fallback_row_rendering(
     assert captured_items[0].id == prompt_id
     assert captured_items[0].tree == "prompts"
     assert captured_items[0].native_status == "pending"
-    assert captured_items[0].path == str(prompt_path.relative_to(repo))
+    assert captured_items[0].path == prompt_path.relative_to(repo).as_posix()
 
 
 def test_freeze_time_refusal_resolves_prompt_via_queue_artifact_path_fallback(

@@ -3757,8 +3757,9 @@ class CompletionEffectivenessMessageTests(_DropInFixture):
         self.assertIn("could not check", out)
 
         # Bash absent & non-reachable both include direct fallback sourcing command
+        expected_bash_source = f"source {shlex.quote(str(Path('/fixture/bash-completion/completions') / 'aw'))}"
         absent_out = self._render(present=False, reachable=completion.REACHABLE_NO)
-        self.assertIn("source /fixture/bash-completion/completions/aw", absent_out)
+        self.assertIn(expected_bash_source, absent_out)
         self.assertIn("source <(aw completion bash)", absent_out)
 
         nonreach_out = self._render(
@@ -3766,7 +3767,7 @@ class CompletionEffectivenessMessageTests(_DropInFixture):
             reachable=completion.REACHABLE_NO,
             entry_script="/usr/share/bash-completion/bash_completion",
         )
-        self.assertIn("source /fixture/bash-completion/completions/aw", nonreach_out)
+        self.assertIn(expected_bash_source, nonreach_out)
 
         # Zsh and Fish shell-aware reporting (REACHABLE_NO and REACHABLE_UNKNOWN)
         zsh_dir = self.xdg_data / "zsh" / "site-functions"

@@ -62,6 +62,4 @@ Pre-execution orchestrator plan review conducted 2026-12-07 at `orchestrator` de
 
 ### Decisions
 
-| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
-|---|---|---|---|---|---|
-| (none) | | | | | |
+None.

@@ -361,20 +361,28 @@ def _emit_answer_record(
     if answer is not None:
         clean_ans = dict(answer)
         for k, v in clean_ans.items():
-            if isinstance(v, (str, Path)):
+            if isinstance(v, Path) or (
+                isinstance(v, str) and (k == "path" or k.endswith("_path"))
+            ):
                 clean_ans[k] = agent_schema.normalize_repo_path(v, repo_root)
+            elif isinstance(v, str):
+                clean_ans[k] = agent_schema.redact_home_paths(v)
         rec["answer"] = clean_ans
     if questions is not None:
         clean_qs: List[Dict[str, Any]] = []
         for q in questions:
             clean_q = dict(q)
             for k, v in clean_q.items():
-                if isinstance(v, (str, Path)):
+                if isinstance(v, Path) or (
+                    isinstance(v, str) and (k == "path" or k.endswith("_path"))
+                ):
                     clean_q[k] = agent_schema.normalize_repo_path(v, repo_root)
+                elif isinstance(v, str):
+                    clean_q[k] = agent_schema.redact_home_paths(v)
             clean_qs.append(clean_q)
         rec["questions"] = clean_qs
     if error is not None:
-        rec["error"] = agent_schema.normalize_repo_path(error, repo_root)
+        rec["error"] = agent_schema.redact_home_paths(error)
 
     if getattr(args, "agent", False) or getattr(args, "as_agent", False):
         _emit_agent_record(args, rec)

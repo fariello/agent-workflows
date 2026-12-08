@@ -371,6 +371,25 @@ class OrderingUnderHostDenialTests(unittest.TestCase):
                 self.assertFalse(observer_state_b.paused)
                 self.assertEqual(observer_state_b.decisions, [])
 
+    def test_windows_drive_paths_detected_and_scrubbed_outside_lane(self) -> None:
+        """Windows drive paths outside lane_root are detected and scrubbed on all platforms."""
+        lane = r"C:\Temp\work~1\tmp1234\main-checkout\.aw\worktrees\abc123"
+        in_lane = rf"{lane}\docs\guide.md"
+        out_of_lane = r"C:\Temp\work~1\tmp1234\main-checkout\DECISIONS.md"
+        prior_lane = r"C:\Temp\work~1\tmp1234\main-checkout\.aw\worktrees\abc123-prior"
+        text = (
+            f"Work inside {lane} and read {in_lane}.\n"
+            f"Do not read {out_of_lane} or `{prior_lane}`.\n"
+        )
+        detected = lane_containment.absolute_paths_outside_lane(text, lane)
+        self.assertEqual(detected, [out_of_lane, prior_lane])
+
+        scrubbed = lane_containment.scrub_out_of_lane_paths(text, lane)
+        self.assertIn(lane, scrubbed)
+        self.assertIn(in_lane, scrubbed)
+        self.assertNotIn(out_of_lane, scrubbed)
+        self.assertNotIn(prior_lane, scrubbed)
+
 
 if __name__ == "__main__":
     unittest.main()

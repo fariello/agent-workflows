@@ -12,17 +12,16 @@ import copy
 import io
 import json
 import os
-import stat
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from agent_workflows.runners import oc as driver
+from tests import support
 
 
-def _write_fake_opencode(script_path: Path, calls_path: Path, plan: list[dict]) -> None:
+def _write_fake_opencode(script_path: Path, calls_path: Path, plan: list[dict]) -> Path:
     """Create an executable fake ``opencode`` script driven by a per-call JSON plan.
 
     Each entry in ``plan`` describes one ``opencode run`` invocation:
@@ -33,8 +32,7 @@ def _write_fake_opencode(script_path: Path, calls_path: Path, plan: list[dict]) 
     plan_path = script_path.with_suffix(".plan.json")
     plan_path.write_text(json.dumps(plan), encoding="utf-8")
 
-    body = f"""#!{sys.executable}
-import json
+    body = f"""import json
 import os
 import sys
 from pathlib import Path
@@ -67,10 +65,7 @@ for line in step.get("stderr", []):
 sys.stderr.flush()
 raise SystemExit(int(step.get("exit_code", 0)))
 """
-    script_path.write_text(body, encoding="utf-8")
-    script_path.chmod(
-        script_path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
-    )
+    return support.make_fake_executable(script_path, body)
 
 
 def _make_run_fixture(
@@ -321,7 +316,7 @@ class RunOpencodeModelUnavailableFallbackTests(unittest.TestCase):
             root = Path(tmp)
             fake_oc = root / "fake-opencode"
             calls_file = root / "calls.json"
-            _write_fake_opencode(
+            fake_oc = _write_fake_opencode(
                 fake_oc,
                 calls_file,
                 [
@@ -549,7 +544,7 @@ class RunOpencodeModelUnavailableFallbackTests(unittest.TestCase):
                     "exit_code": 1,
                     "stderr" if is_stderr else "stdout": first_output,
                 }
-                _write_fake_opencode(
+                fake_oc = _write_fake_opencode(
                     fake_oc,
                     calls_file,
                     [
@@ -746,7 +741,7 @@ class RunOpencodeModelUnavailableFallbackTests(unittest.TestCase):
                 root = Path(tmp)
                 fake_oc = root / "fake-opencode"
                 calls_file = root / "calls.json"
-                _write_fake_opencode(
+                fake_oc = _write_fake_opencode(
                     fake_oc,
                     calls_file,
                     [{"exit_code": 2, "stdout": stdout_lines}],
@@ -792,7 +787,7 @@ class RunOpencodeModelUnavailableFallbackTests(unittest.TestCase):
             root = Path(tmp)
             fake_oc = root / "fake-opencode"
             calls_file = root / "calls.json"
-            _write_fake_opencode(
+            fake_oc = _write_fake_opencode(
                 fake_oc,
                 calls_file,
                 [
@@ -879,7 +874,7 @@ class RunOpencodeModelUnavailableFallbackTests(unittest.TestCase):
             root = Path(tmp)
             fake_oc = root / "fake-opencode"
             calls_file = root / "calls.json"
-            _write_fake_opencode(
+            fake_oc = _write_fake_opencode(
                 fake_oc,
                 calls_file,
                 [

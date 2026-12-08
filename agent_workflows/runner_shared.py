@@ -38051,7 +38051,14 @@ class SuiteBaselineRun:
                 self.process.wait(timeout=5.0)
             if threading.current_thread() is not self._drain:
                 with contextlib.suppress(Exception):
-                    self._drain.join(timeout=2.0)
+                    self._drain.join(timeout=5.0)
+            for pipe in (
+                getattr(self.process, "stdout", None),
+                getattr(self.process, "stderr", None),
+            ):
+                if pipe is not None:
+                    with contextlib.suppress(Exception):
+                        pipe.close()
 
     def _pump(self) -> None:
         """Drain the child's pipes so it can never block on a full buffer. NEVER raises."""
@@ -38332,7 +38339,7 @@ def remove_suite_baseline_checkout(
                 with contextlib.suppress(Exception):
                     func(target)
 
-            max_attempts = 10 if sys.platform == "win32" else 5
+            max_attempts = 16 if sys.platform == "win32" else 5
             for attempt in range(max_attempts):
                 with contextlib.suppress(OSError):
                     if sys.version_info >= (3, 12):
@@ -38342,7 +38349,7 @@ def remove_suite_baseline_checkout(
                 if not p.exists():
                     break
                 if sys.platform == "win32":
-                    time.sleep(0.05 * (attempt + 1))
+                    time.sleep(min(0.5, 0.05 * (attempt + 1)))
     with contextlib.suppress(Exception):
         git(["worktree", "prune"])
 

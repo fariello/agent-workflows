@@ -610,7 +610,7 @@ def _build_synthetic_sidecar_repo(dest: Path) -> Path:
     for rel, content in files.items():
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8", newline="\n")
+        target.write_bytes(content.encode("utf-8"))
         rel_paths.append(rel)
     _git(dest, "add", "--", *rel_paths)
     _git(dest, "commit", "-m", "synthetic schema-1 repo expecting sidecar", "-q")

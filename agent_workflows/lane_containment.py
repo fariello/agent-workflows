@@ -359,17 +359,29 @@ def project_worker_paths(
 
 # ---- R1.1 verification helper (used by tests AND by the drivers' own self-check) -------------------
 
-#: Matches an absolute POSIX path token. Deliberately permissive about what a path may contain and
-#: deliberately anchored on a leading `/` that is not part of a longer word, because the property
-#: under test is "does the emitted TEXT name an absolute path", not "is that path well-formed".
+#: Matches an absolute POSIX path token (`/foo/bar`) or Windows drive path token (`C:\foo\bar`,
+#: `C:/foo/bar`). Deliberately permissive about what a path may contain and deliberately anchored
+#: so it is not part of a longer word, because the property under test is "does the emitted TEXT
+#: name an absolute path", not "is that path well-formed".
 _ABS_PATH_RE = re.compile(
-    r"(?<![A-Za-z0-9_.~/-])/(?:[A-Za-z0-9_.~+-]+/)*[A-Za-z0-9_.~+-]+"
+    r"(?<![A-Za-z0-9_.~/-])"
+    r"(?:"
+    r"[A-Za-z]:(?:[\\/][A-Za-z0-9_.~+-]+)+"
+    r"|/(?:[A-Za-z0-9_.~+-]+/)*[A-Za-z0-9_.~+-]+"
+    r")"
 )
+
+_WIN_DRIVE_PREFIX_RE = re.compile(r"^[A-Za-z]:[\\/]")
 
 
 #: Slash-command verbs emitted at the start of a review prompt line (`runner_shared.build_review_prompt`).
 #: These are host slash-command invocations, not filesystem paths.
 _REVIEW_SLASH_COMMAND_TOKENS = frozenset({"/plan-review", "/spec-review"})
+
+
+def _normalize_lane_cmp(path_str: str, *, case_insensitive: bool) -> str:
+    norm = path_str.replace("\\", "/").rstrip("/")
+    return norm.lower() if case_insensitive else norm
 
 
 def absolute_paths_outside_lane(text: str, lane_root: Path | str) -> list[str]:
@@ -380,7 +392,41 @@ def absolute_paths_outside_lane(text: str, lane_root: Path | str) -> list[str]:
     all fail it, because it never mentions any specific sentence. Returned in first-appearance order
     with duplicates removed so a caller can report the offenders rather than only a boolean.
     """
-    root = str(Path(lane_root))
+    raw_root = str(Path(lane_root))
+    case_insensitive = os.name == "nt" or bool(_WIN_DRIVE_PREFIX_RE.match(raw_root))
+    root_variants: list[str] = [
+        _normalize_lane_cmp(raw_root, case_insensitive=case_insensitive)
+    ]
+    try:
+        resolved_root = _normalize_lane_cmp(
+            str(Path(lane_root).resolve()), case_insensitive=case_insensitive
+        )
+        if resolved_root not in root_variants:
+            root_variants.append(resolved_root)
+    except OSError:
+        pass
+
+    def _is_within_lane(candidate: str) -> bool:
+        tok_ci = case_insensitive or bool(_WIN_DRIVE_PREFIX_RE.match(candidate))
+        norm_tok = _normalize_lane_cmp(candidate, case_insensitive=tok_ci)
+        for root_cmp in root_variants:
+            cmp_root = root_cmp.lower() if tok_ci and not case_insensitive else root_cmp
+            if norm_tok == cmp_root or norm_tok.startswith(cmp_root + "/"):
+                return True
+        if os.name == "nt" and _WIN_DRIVE_PREFIX_RE.match(candidate):
+            try:
+                resolved_tok = _normalize_lane_cmp(
+                    os.path.realpath(candidate), case_insensitive=True
+                )
+                for root_cmp in root_variants:
+                    if resolved_tok == root_cmp or resolved_tok.startswith(
+                        root_cmp + "/"
+                    ):
+                        return True
+            except OSError:
+                pass
+        return False
+
     found: list[str] = []
     for match in _ABS_PATH_RE.finditer(text):
         token = match.group(0)
@@ -390,7 +436,7 @@ def absolute_paths_outside_lane(text: str, lane_root: Path | str) -> list[str]:
                 end == len(text) or text[end].isspace()
             ):
                 continue
-        if token == root or token.startswith(root.rstrip("/") + "/"):
+        if _is_within_lane(token):
             continue
         if token not in found:
             found.append(token)
@@ -414,7 +460,9 @@ def scrub_out_of_lane_paths(text: str, lane_root: Path | str) -> str:
     """
     marker = "(a lane outside this workspace; not reachable from this turn)"
     result = text
-    for token in absolute_paths_outside_lane(text, lane_root):
+    for token in sorted(
+        absolute_paths_outside_lane(text, lane_root), key=len, reverse=True
+    ):
         result = result.replace(f"`{token}`", marker).replace(token, marker)
     return result
 

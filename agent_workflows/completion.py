@@ -2639,6 +2639,33 @@ def _norm_dir(path: Any) -> str:
     return normed
 
 
+def _split_colon_paths(raw: str) -> list[str]:
+    """Split a ``:``-delimited path list without breaking Windows drive prefixes (e.g. ``C:\\...``)."""
+    if not raw:
+        return []
+    entries: list[str] = []
+    start = 0
+    n = len(raw)
+    for i, ch in enumerate(raw):
+        if ch != ":":
+            continue
+        if (
+            i - start == 1
+            and raw[start].isalpha()
+            and i + 1 < n
+            and raw[i + 1] in ("/", "\\")
+        ):
+            continue
+        entry = raw[start:i]
+        if entry:
+            entries.append(entry)
+        start = i + 1
+    tail = raw[start:]
+    if tail:
+        entries.append(tail)
+    return entries
+
+
 def probe_zsh_completion_loaded(
     completion_dir: Path,
     timeout: float = _PROBE_TIMEOUT_SECONDS,
@@ -2695,7 +2722,7 @@ def probe_zsh_completion_loaded(
 
     compinit_loaded = flag == "1"
     target_norm = _norm_dir(completion_dir)
-    fpath_entries = [entry for entry in raw_fpath.split(":") if entry]
+    fpath_entries = _split_colon_paths(raw_fpath)
     in_fpath = any(_norm_dir(entry) == target_norm for entry in fpath_entries)
 
     if in_fpath and compinit_loaded:
@@ -2767,7 +2794,7 @@ def probe_fish_completion_loaded(
         )
 
     target_norm = _norm_dir(completion_dir)
-    entries = [entry for entry in payload.split(":") if entry]
+    entries = _split_colon_paths(payload)
     if any(_norm_dir(entry) == target_norm for entry in entries):
         return REACHABLE_YES, f"{completion_dir} is in $fish_complete_path"
     return (
