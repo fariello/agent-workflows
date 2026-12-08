@@ -1534,6 +1534,32 @@ class RetypeRecoveryTests(_AdoptRepo):
         rc_cm, out_cm = self._run(["check", "meta"])
         self.assertEqual(rc_cm, 0, out_cm)
 
+    def test_retype_prompts_to_research_preserves_spaced_original_filename(self):
+        src = self._drop("notes on caching prompt.md", "# Notes\n\nBody.\n")
+        rc1, out1 = self._run(
+            ["adopt", str(src), "--type", "prompts", "--apply", "--json"]
+        )
+        self.assertEqual(rc1, 0, out1)
+        old_path = self._adopted_prompts()[0]
+
+        rc2, out2 = self._run(
+            [
+                "adopt",
+                str(old_path),
+                "--retype",
+                "--type",
+                "research",
+                "--apply",
+                "--json",
+            ]
+        )
+        self.assertEqual(rc2, 0, out2)
+        dest = self._adopted_files()[0]
+        self.assertIn(
+            "Original filename: `notes on caching prompt.md`.",
+            dest.read_text(encoding="utf-8"),
+        )
+
     def test_retype_rollback_on_refresh_index_failure_keeps_old_record_and_log(self):
         src = self._drop("rollback-retype.prompt.md", "# Rollback\n\nBody.\n")
         rc1, out1 = self._run(
