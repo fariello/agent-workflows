@@ -368,11 +368,15 @@ def validate_question_v2(payload: Any, *, scope: str) -> QuestionVerdict:
     else:
         clean["blocking"] = payload["blocking"]
 
-    # 8. allow_free_text (optional; defaults to True when omitted)
+    # 8. allow_free_text (optional; defaults to True when omitted; worker scope requires True)
     if "allow_free_text" not in payload:
         clean["allow_free_text"] = True
     elif not isinstance(payload["allow_free_text"], bool):
         violations.append("allow_free_text must be a boolean")
+    elif scope == "worker" and payload["allow_free_text"] is False:
+        violations.append(
+            "allow_free_text must be true for worker questions surfaced to a human"
+        )
     else:
         clean["allow_free_text"] = payload["allow_free_text"]
 

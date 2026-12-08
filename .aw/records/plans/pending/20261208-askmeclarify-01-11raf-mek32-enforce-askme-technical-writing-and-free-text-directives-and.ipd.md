@@ -17,18 +17,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Worker schema enforcement
 
-- [ ] E-01 Enforce `allow_free_text: true` for worker-emitted questions in `agent_workflows/question_schema.py::validate_question_v2` when `scope == "worker"` (`14maq-vav20` R3.2).
+- [x] E-01 Enforce `allow_free_text: true` for worker-emitted questions in `agent_workflows/question_schema.py::validate_question_v2` when `scope == "worker"` (`14maq-vav20` R3.2).
   - Depends on: none
   - Expected outcome:
     - When `scope == "worker"` and `payload.get("allow_free_text")` is `False`, `validate_question_v2` appends a clear violation naming `allow_free_text` (for example `"allow_free_text must be true for worker questions surfaced to a human"`) and returns `QuestionVerdict(ok=False, violations=..., clean=None)`.
     - When `scope == "worker"` and `allow_free_text` is omitted, `validate_question_v2` keeps the default `True`. Non-boolean values (such as `None`, `"true"`, or `0`) remain rejected with `"allow_free_text must be a boolean"`.
     - When `scope` is `"run"` or `"artifact"`, `validate_question_v2` continues accepting boolean `allow_free_text: false` so historical run directories and low-level inbox, drain, and CLI tests (`tests/test_question_inbox.py`, `tests/test_question_drain.py`, `tests/test_runs_answer.py`) stay compatible.
     - Calling `agent_workflows/runner_shared.py::validate_questions` with a worker `questions[]` entry containing `"allow_free_text": false` (either `aw.question/v2` or a legacy `aw.question/v1` entry normalized via `agent_workflows/question_schema.py::normalize_v1_question`) returns `QUESTIONS_VERDICT_MALFORMED` with the `allow_free_text` violation. `agent_workflows/runner_shared.py::questions_reask_message` surfaces that violation beside `questions_schema_literal` (which shows `"allow_free_text": true`), allowing `agent_workflows/runner_shared.py::perform_questions_reask` to direct the worker to repair the entry.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Shared worker question directives
 
-- [ ] E-02 Extract one shared worker question directive helper in `agent_workflows/runner_shared.py` and call it from both `agent_workflows/runner_shared.py::build_review_prompt` and `agent_workflows/runner_shared.py::build_prompt` (`14maq-vav20` R1.1, R1.2, R3.2).
+- [x] E-02 Extract one shared worker question directive helper in `agent_workflows/runner_shared.py` and call it from both `agent_workflows/runner_shared.py::build_review_prompt` and `agent_workflows/runner_shared.py::build_prompt` (`14maq-vav20` R1.1, R1.2, R3.2).
   - Depends on: E-01
   - Expected outcome:
     - One helper function in `agent_workflows/runner_shared.py` formats the shared worker question authoring directive used by both execute prompts (`build_prompt`) and isolated review prompts (`build_review_prompt`), guaranteeing identical authoring rules across OpenCode (`aw oc run`) and Antigravity (`aw agy run`).
@@ -43,22 +43,22 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       - keep `"allow_free_text": true` for every question surfaced to a human.
     - Existing carrier and turn-specific framing contracts remain intact: both callers keep `"When a material question is the HUMAN'S to decide under the askme three-way sort"`, `` `.aw/system/workflows/askme/askme.md` 'Establish facts before asking' ``, `` `subject_and_purpose` ``, `` `blocking: true` ``, and zero legacy `` `option_details` ``, `` `gates_verdict: true` ``, or `"record a DEFERRED question"` tokens; `build_prompt` preserves ``(which supersedes `deferred_question_ids`)``, `"finish all independent work"`, and the `D-*` register note for evidence-resolved questions; and isolated `build_review_prompt` preserves `paths.prompt_outcome` and `"Exit normally; never prompt and never wait:"` before the JSON schema example.
     - Non-isolated review prompts (`lane_root is None`) retain their existing compact single-line command shape (`tests/test_question_carrier.py::TestPromptContents.test_review_prompt_byte_identical_when_non_isolated`).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral tests and validation
 
-- [ ] E-03 Add behavioral tests in `tests/test_question_schema_v2.py` and `tests/test_question_carrier.py` covering `14maq-vav20` acceptance evidence item 1 (schema validation), R1.1, R1.2, R3.2, and host symmetry across OpenCode and Antigravity.
+- [x] E-03 Add behavioral tests in `tests/test_question_schema_v2.py` and `tests/test_question_carrier.py` covering `14maq-vav20` acceptance evidence item 1 (schema validation), R1.1, R1.2, R3.2, and host symmetry across OpenCode and Antigravity.
   - Depends on: E-01, E-02
   - Expected outcome:
     - `tests/test_question_schema_v2.py` uses the module's accumulate-pattern table style (`case` plus trailing `why` column per `GUIDING_PRINCIPLES.md` P16) to assert that `validate_question_v2(..., scope="worker")` accepts `allow_free_text: true` and omitted `allow_free_text`, rejects `allow_free_text: false` with a diagnostic naming `allow_free_text` and rejects non-boolean values, while `scope="run"` and `scope="artifact"` still accept `allow_free_text: false`.
     - `tests/test_question_carrier.py` drives `runner_shared.validate_questions` with outcome JavaScript Object Notation (JSON) dicts and verifies that: (a) a complete `aw.question/v2` question is accepted across all five allowed recommendation strengths (`very weak`, `weak`, `medium`, `strong`, `very strong`) and with `recommendation: null` plus `recommendation_strength: "none"` and `recommendation_absence_reason`; (b) omitting each required section (`subject_and_purpose`, `evidence`, `options`, `recommendation`) is rejected and the violation names the missing section; (c) recommendation strengths outside the five allowed values (including `"none"` inside an object recommendation and unknown strings) are rejected naming `recommendation.strength`; (d) `allow_free_text: false` is rejected naming `allow_free_text` for both `aw.question/v2` and normalized legacy `aw.question/v1` worker entries; and (e) `runner_shared.questions_reask_message` embeds the `allow_free_text` violation beside `"allow_free_text": true`.
     - `tests/test_question_carrier.py` drives execute (`build_prompt`) and isolated review (`build_review_prompt`) prompt builders for both OpenCode and Antigravity and verifies that both hosts include `.aw/system/workflows/askme/askme.md` ("Establish facts before asking", "Compose a question the user can answer", and "Check before sending"), `.aw/system/workflows/technical-writing/technical-writing.md`, ASD-STE100 wording rules, the `allow_free_text: true` requirement, and preserved turn-specific framing (`deferred_question_ids` supersession and `D-*` register note on execute; outcome path on isolated review; single-line byte-identity on non-isolated review).
     - No test reads production source text (`GUIDING_PRINCIPLES.md` P16).
-  - Execution state: pending
-- [ ] E-04 Run targeted pytest suites, `mypy` on modified modules, and the routine `python3 -m pytest` suite.
+  - Execution state: performed
+- [x] E-04 Run targeted pytest suites, `mypy` on modified modules, and the routine `python3 -m pytest` suite.
   - Depends on: E-03
   - Expected outcome: All targeted tests, `mypy`, and the routine test suite pass with zero failures or regressions.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -135,22 +135,22 @@ N/A. Specification `95cah-bic45` R-02 already documents that runners must accept
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `python3 -m pytest -o addopts="" -q tests/test_question_schema_v2.py` output showing passing tests that `validate_question_v2(..., scope="worker")` rejects `allow_free_text: false` with a violation naming `allow_free_text`, rejects non-boolean `allow_free_text`, accepts omitted or `true` `allow_free_text`, and preserves `allow_free_text: false` acceptance for `scope="run"` and `scope="artifact"`.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: Command `python3 -m pytest -o addopts="" -q tests/test_question_schema_v2.py` exited 0: `................. [100%]` / `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `17 passed in 0.24s` (exercising `test_validate_question_v2_allow_free_text_scope_rules`).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste `python3 -m pytest -o addopts="" -q tests/test_question_carrier.py` output showing passing tests that both execute (`build_prompt`) and isolated review (`build_review_prompt`) prompts across OpenCode and Antigravity cite `.aw/system/workflows/askme/askme.md` ("Establish facts before asking", "Compose a question the user can answer", and "Check before sending"), cite `.aw/system/workflows/technical-writing/technical-writing.md`, state ASD-STE100 rules, instruct workers to keep `allow_free_text: true`, preserve turn-specific framing (`deferred_question_ids` supersession and `D-*` register note on execute; outcome path on isolated review), and preserve non-isolated review prompt byte-identity.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: Command `python3 -m pytest -o addopts="" -q tests/test_question_carrier.py` exited 0: `...................................... [100%]` / `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `38 passed in 3.16s` (exercising `TestPromptContents.test_worker_question_directives_symmetry_across_hosts_and_turn_kinds` and `TestPromptContents.test_review_prompt_byte_identical_when_non_isolated`).
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste `python3 -m pytest -o addopts="" -q tests/test_question_carrier.py tests/test_question_schema_v2.py` output confirming passing behavioral tests for `14maq-vav20` acceptance item 1: complete `aw.question/v2` accepted across all five recommendation strengths and `recommendation: null` with `"none"`, each missing required section rejected naming the missing section, invalid recommendation strengths rejected naming `recommendation.strength`, `allow_free_text: false` rejected naming `allow_free_text` for both `v2` and normalized `v1` worker entries and surfaced by `questions_reask_message`, and zero production source-text inspection.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+  - Observed evidence: Command `python3 -m pytest -o addopts="" -q tests/test_question_carrier.py tests/test_question_schema_v2.py` exited 0: `....................................................... [100%]` / `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `55 passed in 6.35s` (exercising `TestQuestionValidator.test_v2_recommendation_strengths_and_null_recommendation`, `TestQuestionValidator.test_malformed_missing_required_fields`, `TestQuestionValidator.test_worker_allow_free_text_false_rejected_for_v2_v1_and_surfaced_in_reask`, and `test_validate_question_v2_allow_free_text_scope_rules`; zero production source-text reads).
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste the actual `python3 -m mypy agent_workflows/question_schema.py agent_workflows/runner_shared.py` output (0 errors) and the bare `python3 -m pytest` summary output showing all tests pass.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Command `python3 -m mypy agent_workflows/question_schema.py agent_workflows/runner_shared.py` exited 0: `Success: no issues found in 2 source files`. Command `aw suite` (routine core tier `python3 -m pytest` suite) exited 0: `NOTE: 9564 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all` / `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `3967 passed, 1 skipped, 11 warnings in 78.92s (0:01:18)`.
+  - Result: pass
 
 ## Approval and execution gate
 

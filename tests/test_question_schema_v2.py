@@ -396,6 +396,155 @@ def test_validate_question_v2_qid_scopes_and_trailing_newline() -> None:
     _assert_table_empty(failures, len(rows), "scoped QID grammar")
 
 
+def test_validate_question_v2_allow_free_text_scope_rules() -> None:
+    """Worker scope enforces allow_free_text: true (or omitted) while run and artifact scopes keep accepting false."""
+    omit = object()
+    scope_qids = {
+        "worker": "q1",
+        "artifact": "OQ-01",
+        "run": "01-26mew-ziv99-a1-q1",
+    }
+    rows: list[tuple[str, str, Any, bool, Any, str, str]] = [
+        (
+            "worker_true",
+            "worker",
+            True,
+            True,
+            True,
+            "",
+            "worker scope accepts explicit allow_free_text=True",
+        ),
+        (
+            "worker_omitted_defaults_true",
+            "worker",
+            omit,
+            True,
+            True,
+            "",
+            "worker scope defaults omitted allow_free_text to True",
+        ),
+        (
+            "worker_false_rejected",
+            "worker",
+            False,
+            False,
+            None,
+            "allow_free_text",
+            "worker scope rejects allow_free_text=False (backlog 14maq-vav20 R3.2)",
+        ),
+        (
+            "worker_none_rejected",
+            "worker",
+            None,
+            False,
+            None,
+            "allow_free_text",
+            "worker scope rejects None as non-boolean allow_free_text",
+        ),
+        (
+            "worker_str_rejected",
+            "worker",
+            "true",
+            False,
+            None,
+            "allow_free_text",
+            "worker scope rejects string allow_free_text as non-boolean",
+        ),
+        (
+            "worker_int_zero_rejected",
+            "worker",
+            0,
+            False,
+            None,
+            "allow_free_text",
+            "worker scope rejects int 0 allow_free_text as non-boolean",
+        ),
+        (
+            "run_false_accepted",
+            "run",
+            False,
+            True,
+            False,
+            "",
+            "run scope keeps accepting allow_free_text=False for historical run compatibility",
+        ),
+        (
+            "run_true_accepted",
+            "run",
+            True,
+            True,
+            True,
+            "",
+            "run scope accepts allow_free_text=True",
+        ),
+        (
+            "artifact_false_accepted",
+            "artifact",
+            False,
+            True,
+            False,
+            "",
+            "artifact scope keeps accepting allow_free_text=False for low-level artifact compatibility",
+        ),
+        (
+            "artifact_omitted_defaults_true",
+            "artifact",
+            omit,
+            True,
+            True,
+            "",
+            "artifact scope defaults omitted allow_free_text to True",
+        ),
+    ]
+    failures: list[str] = []
+    for (
+        case,
+        scope,
+        raw_allow_free_text,
+        expected_ok,
+        expected_clean_val,
+        expected_needle,
+        why,
+    ) in rows:
+        payload = _base_choice_payload(qid=scope_qids[scope])
+        if raw_allow_free_text is omit:
+            del payload["allow_free_text"]
+        else:
+            payload["allow_free_text"] = raw_allow_free_text
+
+        verdict = question_schema.validate_question_v2(payload, scope=scope)
+        if verdict.ok is not expected_ok:
+            failures.append(
+                f"[{case}] scope={scope!r} allow_free_text={raw_allow_free_text!r}: "
+                f"expected ok={expected_ok}, got ok={verdict.ok} violations={verdict.violations!r}; "
+                f"this row exists because: {why}"
+            )
+            continue
+        if expected_ok:
+            if (
+                verdict.clean is None
+                or verdict.clean.get("allow_free_text") is not expected_clean_val
+            ):
+                failures.append(
+                    f"[{case}] expected clean['allow_free_text']={expected_clean_val!r}, "
+                    f"got {verdict.clean!r}; this row exists because: {why}"
+                )
+        else:
+            if verdict.clean is not None:
+                failures.append(
+                    f"[{case}] expected clean=None on refusal, got {verdict.clean!r}; "
+                    f"this row exists because: {why}"
+                )
+            if expected_needle and not any(
+                expected_needle in v for v in verdict.violations
+            ):
+                failures.append(
+                    f"[{case}] expected violation naming {expected_needle!r}, "
+                    f"got {verdict.violations!r}; this row exists because: {why}"
+                )
+    _assert_table_empty(failures, len(rows), "allow_free_text scope enforcement")
+
+
 def test_validate_question_v2_run_envelope_preservation_and_unknown_keys() -> None:
     """Separate from tables because it compares clean keys across run vs artifact/worker scopes."""
     envelope = {

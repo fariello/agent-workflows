@@ -552,6 +552,188 @@ class TestQuestionValidator(unittest.TestCase):
         self.assertNotIn("\n- Readiness:", clean["evidence"][0])
         self.assertIn("\n  - Readiness:", clean["evidence"][0])
 
+    def test_v2_recommendation_strengths_and_null_recommendation(self) -> None:
+        """All five allowed strengths plus recommendation=null with strength='none' validate; others fail naming recommendation.strength."""
+        valid_rows: list[tuple[str, dict[str, Any], str, str]] = [
+            (
+                f"strength_{strength.replace(' ', '_')}",
+                dict(
+                    self.valid_q,
+                    recommendation={
+                        "option": 1,
+                        "reason": "Evidence supports option 1.",
+                        "strength": strength,
+                    },
+                ),
+                strength,
+                f"recommendation.strength {strength!r} is in the allowed 5-point scale",
+            )
+            for strength in ("very weak", "weak", "medium", "strong", "very strong")
+        ]
+        valid_rows.append(
+            (
+                "null_recommendation_with_none_and_reason",
+                dict(
+                    self.valid_q,
+                    recommendation=None,
+                    recommendation_strength="none",
+                    recommendation_absence_reason="Repository evidence favors neither option.",
+                ),
+                "none",
+                "recommendation=null with recommendation_strength='none' and absence reason is valid",
+            )
+        )
+        failures: list[str] = []
+        for case, payload, expected_strength, why in valid_rows:
+            verdict = runner_shared.validate_questions(
+                {"questions": [payload]}, item_id6=self.item_id6
+            )
+            if not verdict.is_valid or len(verdict.questions) != 1:
+                failures.append(
+                    f"[{case}] expected valid, got {verdict.verdict} violations={verdict.violations!r}; "
+                    f"this row exists because: {why}"
+                )
+            elif (
+                verdict.questions[0].get("recommendation_strength") != expected_strength
+            ):
+                failures.append(
+                    f"[{case}] expected recommendation_strength={expected_strength!r}, "
+                    f"got {verdict.questions[0].get('recommendation_strength')!r}; "
+                    f"this row exists because: {why}"
+                )
+
+        invalid_strength_rows: list[tuple[str, Any, str]] = [
+            (
+                "object_strength_none",
+                "none",
+                "strength 'none' is only allowed when recommendation is null",
+            ),
+            (
+                "object_strength_unknown_high",
+                "high",
+                "unknown strength outside the five allowed values must be rejected",
+            ),
+            (
+                "object_strength_empty",
+                "",
+                "blank strength must be rejected",
+            ),
+            (
+                "object_strength_uppercase",
+                "STRONG",
+                "strength enum is exact lowercase",
+            ),
+        ]
+        for case, bad_strength, why in invalid_strength_rows:
+            payload = dict(
+                self.valid_q,
+                recommendation={
+                    "option": 1,
+                    "reason": "Preferred option.",
+                    "strength": bad_strength,
+                },
+            )
+            verdict = runner_shared.validate_questions(
+                {"questions": [payload]}, item_id6=self.item_id6
+            )
+            if not verdict.is_malformed or not any(
+                "recommendation.strength" in msg for msg in verdict.violations
+            ):
+                failures.append(
+                    f"[{case}] expected malformed naming 'recommendation.strength', "
+                    f"got {verdict.verdict} violations={verdict.violations!r}; "
+                    f"this row exists because: {why}"
+                )
+        total = len(valid_rows) + len(invalid_strength_rows)
+        self.assertEqual(
+            failures,
+            [],
+            f"{len(failures)}/{total} recommendation strength rows failed:\n"
+            + "\n".join(failures),
+        )
+
+    def test_worker_allow_free_text_false_rejected_for_v2_v1_and_surfaced_in_reask(
+        self,
+    ) -> None:
+        """Worker entries with allow_free_text=False fail validation for both v2 and normalized v1, and questions_reask_message surfaces the violation beside allow_free_text: true."""
+        v2_omitted = dict(self.valid_q)
+        del v2_omitted["allow_free_text"]
+        v1_omitted = dict(self.valid_v1_q)
+        del v1_omitted["allow_free_text"]
+
+        rows: list[tuple[str, dict[str, Any], bool, str]] = [
+            (
+                "v2_allow_free_text_true",
+                dict(self.valid_q, allow_free_text=True),
+                True,
+                "v2 worker question with allow_free_text=True is accepted",
+            ),
+            (
+                "v2_allow_free_text_omitted",
+                v2_omitted,
+                True,
+                "v2 worker question omitting allow_free_text defaults to True",
+            ),
+            (
+                "v2_allow_free_text_false",
+                dict(self.valid_q, allow_free_text=False),
+                False,
+                "v2 worker question with allow_free_text=False must be rejected (14maq-vav20 R3.2)",
+            ),
+            (
+                "v1_allow_free_text_omitted",
+                v1_omitted,
+                True,
+                "normalized v1 worker question omitting allow_free_text defaults to True",
+            ),
+            (
+                "v1_allow_free_text_false",
+                dict(self.valid_v1_q, allow_free_text=False),
+                False,
+                "normalized v1 worker question with allow_free_text=False must be rejected (14maq-vav20 R3.2)",
+            ),
+        ]
+        failures: list[str] = []
+        v2_false_verdict: runner_shared.QuestionsVerdict | None = None
+        for case, entry, expected_valid, why in rows:
+            verdict = runner_shared.validate_questions(
+                {"questions": [entry]}, item_id6=self.item_id6
+            )
+            if case == "v2_allow_free_text_false":
+                v2_false_verdict = verdict
+            if expected_valid:
+                if (
+                    not verdict.is_valid
+                    or verdict.questions[0]["allow_free_text"] is not True
+                ):
+                    failures.append(
+                        f"[{case}] expected valid with allow_free_text=True, "
+                        f"got {verdict.verdict} violations={verdict.violations!r}; "
+                        f"this row exists because: {why}"
+                    )
+            else:
+                if not verdict.is_malformed or not any(
+                    "allow_free_text" in msg for msg in verdict.violations
+                ):
+                    failures.append(
+                        f"[{case}] expected malformed naming 'allow_free_text', "
+                        f"got {verdict.verdict} violations={verdict.violations!r}; "
+                        f"this row exists because: {why}"
+                    )
+        self.assertEqual(
+            failures,
+            [],
+            f"{len(failures)}/{len(rows)} allow_free_text worker rows failed:\n"
+            + "\n".join(failures),
+        )
+        self.assertIsNotNone(v2_false_verdict)
+        assert v2_false_verdict is not None
+        reask = runner_shared.questions_reask_message(
+            v2_false_verdict, artifact_id6=self.item_id6
+        )
+        self.assertIn("allow_free_text", reask)
+        self.assertIn('"allow_free_text": true', reask)
+
 
 class TestFingerprintDeterminismAndParity(unittest.TestCase):
     """E-02: Normalization, determinism, and cross-host parity for question_fingerprint."""
@@ -729,6 +911,123 @@ class TestPromptContents(unittest.TestCase):
                 self.assertEqual(len(verdict.questions), 1)
                 self.assertEqual(verdict.questions[0]["schema"], "aw.question/v2")
                 self.assertTrue(verdict.questions[0]["blocking"])
+
+    def test_worker_question_directives_symmetry_across_hosts_and_turn_kinds(
+        self,
+    ) -> None:
+        """Both OpenCode and Antigravity emit identical askme, technical-writing, ASD-STE100, and allow_free_text directives on execute and isolated review turns, while preserving non-isolated review byte-identity."""
+        shared_needles = (
+            "When a material question is the HUMAN'S to decide under the askme three-way sort",
+            "`.aw/system/workflows/askme/askme.md` 'Establish facts before asking'",
+            "'Compose a question the user can answer'",
+            "'Check before sending'",
+            ".aw/system/workflows/technical-writing/technical-writing.md",
+            "ASD-STE100",
+            "short complete sentences",
+            "active voice",
+            "familiar words",
+            "consistent terms",
+            "controlled dictionary",
+            "`subject_and_purpose`",
+            "`evidence`",
+            "`evidence_none_reason`",
+            "`options`",
+            "<= 140 chars",
+            "`recommendation`",
+            "`recommendation_absence_reason`",
+            "`uncertainty`",
+            "`blocking: true`",
+            '"allow_free_text": true',
+        )
+        forbidden_tokens = (
+            "`option_details`",
+            "`gates_verdict: true`",
+            "record a DEFERRED question",
+        )
+        review_item = {
+            "id6": "rev001",
+            "position": 2,
+            "setid": "qchan",
+            "action": "review",
+            "review_handler": "plan-review",
+        }
+
+        with tempfile.TemporaryDirectory() as td:
+            lane_root = Path(td)
+            plan_in_lane = lane_root / "test.ipd.md"
+            plan_in_lane.write_text("content", encoding="utf-8")
+
+            rows: list[tuple[str, str, tuple[str, ...], str]] = []
+            for host_mod, host_name in ((oc_runipd, "oc"), (agy_runipd, "agy")):
+                exec_prompt = host_mod.build_prompt(
+                    self.item, self.state, self.run_dir, self.plan_path, False
+                )
+                rows.append(
+                    (
+                        f"{host_name}_execute",
+                        exec_prompt,
+                        (
+                            "(which supersedes `deferred_question_ids`)",
+                            "finish all independent work",
+                            "D-*",
+                        ),
+                        f"{host_name} execute prompt carries shared directive and execute-turn framing",
+                    )
+                )
+                rev_isolated = host_mod.build_review_prompt(
+                    review_item,
+                    self.state,
+                    self.run_dir,
+                    plan_in_lane,
+                    Path("."),
+                    lane_root=lane_root,
+                )
+                rows.append(
+                    (
+                        f"{host_name}_review_isolated",
+                        rev_isolated,
+                        (
+                            "Required JSON outcome:",
+                            "Exit normally; never prompt and never wait:",
+                        ),
+                        f"{host_name} isolated review prompt carries shared directive and review-turn framing",
+                    )
+                )
+                # Non-isolated review stays byte-identical on both hosts.
+                rev_non_iso = host_mod.build_review_prompt(
+                    review_item,
+                    self.state,
+                    self.run_dir,
+                    self.plan_path,
+                    Path("."),
+                    lane_root=None,
+                )
+                self.assertEqual(
+                    rev_non_iso,
+                    f"/plan-review {self.plan_path.as_posix()}",
+                    f"{host_name} non-isolated review prompt drifted from single-line command",
+                )
+
+            failures: list[str] = []
+            for case, prompt_text, turn_needles, why in rows:
+                for needle in shared_needles + turn_needles:
+                    if needle not in prompt_text:
+                        failures.append(
+                            f"[{case}] missing required directive substring {needle!r}; "
+                            f"this row exists because: {why}"
+                        )
+                for bad in forbidden_tokens:
+                    if bad in prompt_text:
+                        failures.append(
+                            f"[{case}] contains legacy forbidden token {bad!r}; "
+                            f"this row exists because: {why}"
+                        )
+            self.assertEqual(
+                failures,
+                [],
+                f"{len(failures)} directive assertions failed across {len(rows)} prompts:\n"
+                + "\n".join(failures),
+            )
 
 
 class TestA10Contract(unittest.TestCase):

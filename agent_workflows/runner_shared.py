@@ -32802,6 +32802,76 @@ def questions_schema_literal(artifact_id6: str = "id6", set_id: str = "") -> str
     )
 
 
+def worker_question_directive(
+    *,
+    turn_kind: str = "execute",
+    outcome_path: str | None = None,
+) -> str:
+    """Return the shared worker question directive for execute and isolated review prompts.
+
+    Both ``build_prompt`` and ``build_review_prompt`` call this single helper so OpenCode
+    and Antigravity enforce identical ``askme.md``, ``technical-writing.md``, ASD-STE100,
+    ``aw.question/v2``, and ``allow_free_text: true`` authoring rules.
+    """
+    if turn_kind not in ("execute", "review"):
+        raise ValueError(
+            f"invalid turn_kind {turn_kind!r}; expected 'execute' or 'review'"
+        )
+    if turn_kind == "review" and not outcome_path:
+        raise ValueError("outcome_path is required when turn_kind is 'review'")
+
+    intro = (
+        "When a material question is the HUMAN'S to decide under the askme three-way sort "
+        "(see `.aw/system/workflows/askme/askme.md` 'Establish facts before asking', "
+        "'Compose a question the user can answer', and 'Check before sending'), "
+    )
+    if turn_kind == "execute":
+        carrier = (
+            f"record it in `{QUESTIONS_KEY}[]` (which supersedes `deferred_question_ids`), "
+            "finish all independent work, and exit normally; never prompt and never wait. "
+            f"Every entry in `{QUESTIONS_KEY}[]` MUST use `{_question_schema.QUESTION_SCHEMA_V2}` "
+            "(`blocking: true` parks a blocking question as `awaiting-human`)."
+        )
+    else:
+        carrier = (
+            f"record it in `{QUESTIONS_KEY}[]` in {outcome_path} using the exact "
+            f"`{_question_schema.QUESTION_SCHEMA_V2}` entry schema below "
+            "(`blocking: true` parks a blocking question as `awaiting-human`)."
+        )
+
+    authoring_rules = (
+        "Follow `.aw/system/workflows/askme/askme.md` and "
+        "`.aw/system/workflows/technical-writing/technical-writing.md` for every question. "
+        "Apply ASD-STE100 Simplified Technical English rules: use short complete sentences, "
+        "active voice, familiar words, consistent terms, and no filler or rhetorical bloat "
+        "(do not enforce ASD-STE100's controlled dictionary where clearer familiar vocabulary applies). "
+        "Assume the human has not opened the repository and does not know internal IDs "
+        "(`id6`, `E-*`, `V-*`, `OQ-*`). "
+        "Explain every artifact, step, or term in plain language before or right after naming its ID. "
+        f"Include all required `{_question_schema.QUESTION_SCHEMA_V2}` content. "
+        "Restate the artifact, current situation, and exact decision needed in `subject_and_purpose`. "
+        "List verified repository facts in `evidence` (or supply `evidence_none_reason` when `evidence` is `[]`). "
+        "Describe each choice's plain-language meaning, costs, and consequences in `options` "
+        f"(`label` <= {QUESTION_OPTION_MAX_LENGTH} chars and `description`, "
+        'or `question_kind: "free_text"` with `options: []`). '
+        "State `recommendation` (`option`, factual `reason`, and `strength` in "
+        "`very weak`, `weak`, `medium`, `strong`, or `very strong`, or `null` with "
+        '`recommendation_strength: "none"` and `recommendation_absence_reason`). '
+        "Include optional `uncertainty` when material unknowns exist (or `null` when none). "
+        'Keep `"allow_free_text": true` for every question surfaced to a human.'
+    )
+
+    if turn_kind == "execute":
+        closing = (
+            " A question resolved from evidence still gets a `D-*` row in the "
+            "decisions/questions register."
+        )
+    else:
+        closing = " Exit normally; never prompt and never wait:"
+
+    return f"{intro}{carrier} {authoring_rules}{closing}"
+
+
 def defect_report_prompt_block() -> str:
     """The demand itself: state findings AFFIRMATIVELY AND NEGATIVELY, and file a carrier.
 
@@ -41525,23 +41595,11 @@ def build_review_prompt(
         + "\n"
         + lane_containment.isolation_notice(lane_root)
         + f"\n\nRequired JSON outcome: {paths.prompt_outcome}\n\n"
-        f"When a material question is the HUMAN'S to decide under the askme three-way sort "
-        f"(see `.aw/system/workflows/askme/askme.md` 'Establish facts before asking', "
-        f"'Compose a question the user can answer', and 'Check before sending'), "
-        f"record it in `questions[]` in {paths.prompt_outcome} using the exact `aw.question/v2` "
-        f"entry schema below (`blocking: true` parks a blocking question as `awaiting-human`). "
-        f"Write every question in clear, plain, jargon-free language assuming the human has not "
-        f"opened the repository and does not know internal IDs (`id6`, `E-*`, `V-*`, `OQ-*`): "
-        f"explain every artifact, step, or term in plain language before or right after naming its "
-        f"ID; state subject and purpose, current situation, and exact decision needed in "
-        f"`subject_and_purpose`; give each entry in `options` a `label` "
-        f"(<= {QUESTION_OPTION_MAX_LENGTH} chars) and a `description` covering its plain-language "
-        f'meaning, costs, and consequences (or `question_kind: "free_text"` with `options: []`); '
-        f"populate `recommendation` (`option`, `reason`, `strength` in `very weak`..`very strong`, "
-        f'or `null` with `recommendation_strength: "none"` and `recommendation_absence_reason`) '
-        f"and `uncertainty` (or `null` when none). "
-        f"Exit normally; never prompt and never wait:\n"
-        f"{q_schema}\n\n" + REVIEW_FOREGROUND_RULE
+        + worker_question_directive(
+            turn_kind="review", outcome_path=paths.prompt_outcome
+        )
+        + f"\n{q_schema}\n\n"
+        + REVIEW_FOREGROUND_RULE
     )
 
 
@@ -44882,22 +44940,7 @@ When a material question arises, investigate the approved plans, repository deci
 source, tests, history, and current primary documentation. If a reasonable recommended
 approach exists, choose it, record it in the decisions/questions register with evidence,
 alternatives, rationale, confidence, scope, reversibility, and validation, then continue.
-When a material question is the HUMAN'S to decide under the askme three-way sort (see
-`.aw/system/workflows/askme/askme.md` 'Establish facts before asking', 'Compose a question
-the user can answer', and 'Check before sending'), record it in `questions[]`
-(which supersedes `deferred_question_ids`), finish all independent work, and exit normally;
-never prompt and never wait. Every entry in `questions[]` MUST use `aw.question/v2` (`blocking: true`
-parks a blocking question as `awaiting-human`) and follow `.aw/system/workflows/askme/askme.md`:
-write in clear, plain, jargon-free language assuming the human has not opened the repository
-and does not know internal IDs (`id6`, `E-*`, `V-*`, `OQ-*`); explain every artifact, step,
-or term before or right after naming its ID; state subject and purpose, current situation,
-and exact decision needed in `subject_and_purpose`; give each entry in `options` a `label`
-and a `description` covering its plain-language meaning, costs, and consequences (or
-`question_kind: "free_text"` with `options: []`); and populate `recommendation` (`option`,
-`reason`, `strength` in `very weak`..`very strong`, or `null` with
-`recommendation_strength: "none"` and `recommendation_absence_reason`) and `uncertainty`
-(or `null` when none). A question resolved from evidence
-still gets a `D-*` row in the decisions/questions register.
+{worker_question_directive(turn_kind="execute")}
 Continue every independent part of this IPD despite an emergent question.
 If the IPD itself says it needs a human present while it runs (for example it must ask the
 maintainer live questions), do only what it allows without one, then record a `proposal` with
