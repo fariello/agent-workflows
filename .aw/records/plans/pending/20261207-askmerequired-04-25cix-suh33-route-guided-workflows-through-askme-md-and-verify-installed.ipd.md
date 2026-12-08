@@ -1,6 +1,6 @@
 ---
 id: 25cix-suh33
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/25cix-suh33.jsonl; use `aw show 25cix-suh33`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route guided workflows through askme.md and verify installed routing and updates
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-This Implementation Plan Document (IPD) finishes workflow integration for backlog item `34xiw-boc63` by routing the seven remaining guided and producer workflows (`setup-repo`, `benchmark`, `scaffold`, `release-notes`, `incident`, `research-prompt`, and `handoff`) through `.aw/system/workflows/askme/askme.md`, and adds comprehensive behavioral tests in `tests/test_plan_review_step_files.py` verifying that installing or updating into a temporary target repository delivers the mandatory `/askme` routing across every workflow modified by Orders 01 through 04 without conflicting batch-questioning instructions or dangling references.
+This Implementation Plan Document (IPD) finishes workflow integration for backlog item `34xiw-boc63` (`.aw/records/backlog/graduated/20261026-askmerequired-01-34xiw-boc63-mandatory-askme-for-human-decisions.backlog.md`) by routing the seven remaining guided and producer workflows (`setup-repo`, `benchmark`, `scaffold`, `release-notes`, `incident`, `research-prompt`, and `handoff`) through `.aw/system/workflows/askme/askme.md`. It also adds behavioral tests in `tests/test_plan_review_step_files.py` verifying that installing or updating into a temporary target repository delivers mandatory `/askme` routing across all 23 workflows modified by Orders 02 through 04 without conflicting batch-questioning instructions or broken relative links.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -18,9 +18,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 1: Route guided wizard and producer workflows through askme.md
 
 - [ ] E-01 Update `.aw/system/workflows/setup-repo/setup-repo.md`, `.aw/system/workflows/benchmark/benchmark.md`, and `.aw/system/workflows/scaffold/scaffold.md` so per-step change confirmations and wizard choices route through `../askme/askme.md`.
-  1. In `setup-repo/setup-repo.md` (`## Operating principles`, `"Ask before each change"`), require following `../askme/askme.md` when presenting each proposed change or choice (including license choice, CI checkup choice, and local-leaks default-NO/YES confirmations), while preserving per-step yes/no/skip, staging-only, and idempotency rules.
-  2. In `benchmark/benchmark.md` (`## Operating principles`, `"Ask before each change"`), require following `../askme/askme.md` for each proposed benchmark file, configuration remedy, execution consent, and per-submission High-Performance Computing (HPC) job confirmation, preserving read-only system state and per-submission HPC consent.
-  3. In `scaffold/scaffold.md` (`## Operating principles`, `"Ask, then generate"`, and `## Step 1: Ask what to create`), require following `../askme/askme.md` when asking what to create, confirming names/details, or resolving name collisions, preserving no-overwrite and manifest-wiring rules.
+  1. In `setup-repo/setup-repo.md` (`## Operating principles (MUST)`, `"Ask before each change"`), require following `../askme/askme.md` when presenting each proposed change or choice (including license choice, CI checkup choice, and local-leaks default-NO/YES confirmations), while preserving per-step yes/no/skip, staging-only, and idempotency rules.
+  2. In `benchmark/benchmark.md` (`## Operating principles (MUST)`, `"Ask before each change"`), require following `../askme/askme.md` for each proposed benchmark file, configuration remedy, execution consent, and per-submission High-Performance Computing (HPC) job confirmation, preserving read-only system state and per-submission HPC consent.
+  3. In `scaffold/scaffold.md` (`## Operating principles (MUST)`, `"Ask, then generate"`, and `## Step 1: Ask what to create`), require following `../askme/askme.md` when asking what to create, confirming names/details, or resolving name collisions, preserving no-overwrite and manifest-wiring rules.
   - Depends on: none
   - Expected outcome: `setup-repo.md`, `benchmark.md`, and `scaffold.md` route their interactive decisions and confirmations through `../askme/askme.md` with all wizard guardrails intact.
   - Execution state: pending
@@ -33,8 +33,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Execution state: pending
 
 - [ ] E-03 Update `.aw/system/workflows/research-prompt/research-prompt.md` and `.aw/system/workflows/handoff/handoff.md` so inquiry clarification and sensitivity-gate wording approvals route through `../askme/askme.md`.
-  1. In `research-prompt/research-prompt.md` (`## Step 1: Gather topic, scope, and constraints`), require following `../askme/askme.md` when asking the user to clarify missing topic, target AI, scope, or constraint details, preserving the Prompt-Purity Contract and `aw prompts new` minting rule.
-  2. In `handoff/handoff.md` (sensitivity/privacy gate where the agent asks the human via the `question` tool to approve reframed wording or omit sensitive items), require following `../askme/askme.md` while keeping the `untracked/` lane, no-auto-commit, and privacy-classification rules intact.
+  1. In `research-prompt/research-prompt.md` (`## Step 1: Gather topic, scope, and constraints`), require following `../askme/askme.md` when asking the user to clarify missing topic, target AI, scope, or constraint details, preserving the Prompt-Purity Contract, `aw prompts new` minting rule, and backticked `technical-writing/technical-writing.md` reference (pinned by `tests/test_workflow_bodies_writing_standard.py`).
+  2. In `handoff/handoff.md` (`## Sensitivity and privacy contract (MANDATORY)`, where the agent asks the human via the `question` tool to approve reframed wording or omit sensitive items, and `## Step 2: Harvest the nuance (working style, preferences, the why)`), require following `../askme/askme.md` while keeping the `untracked/` lane, no-auto-commit, and privacy-classification rules intact.
   - Depends on: none
   - Expected outcome: `research-prompt.md` and `handoff.md` route their human clarification and approval prompts through `../askme/askme.md` with all prompt-purity and privacy rules preserved.
   - Execution state: pending
@@ -44,24 +44,26 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - [ ] E-04 Add behavioral tests in `tests/test_plan_review_step_files.py` verifying that installing AND updating into a temporary target repository delivers mandatory `/askme` routing across every workflow updated by Orders 01 through 04.
   1. Using the existing module-scoped `installed_repo` fixture (`aw install -y` into a temporary target repository), add a test verifying that every routed workflow installed under `<repo>/.aw/system/workflows/` (covering `spec-review/spec-review.md`, `plan-review/steps/s5-questions.md`, `plan-review-long/03-resolve-and-finalize.md`, `spec/spec.md`, `advise/advise.md`, `release-review/00-run-protocol.md`, `release-review/07-implementation.md`, `release-review/09-release-execution.md`, `getting-started/getting-started.md`, `assess/assess.md`, `assess-all/assess-all.md`, `assess/lenses/local-leaks.md`, `assess/lenses/accessibility.md`, `assess/lenses/prose.md`, `migrate/migrate.md`, `whatnext/whatnext.md`, `setup-repo/setup-repo.md`, `benchmark/benchmark.md`, `scaffold/scaffold.md`, `release-notes/release-notes.md`, `incident/incident.md`, `research-prompt/research-prompt.md`, and `handoff/handoff.md`) references `askme/askme.md` via a relative path that resolves to `<repo>/.aw/system/workflows/askme/askme.md`.
   2. Assert on the installed copies of `spec-review/spec-review.md`, `plan-review/steps/s5-questions.md`, and `plan-review-long/03-resolve-and-finalize.md` that the conflicting `"one to three"` batch-questioning instruction is absent while each workflow's own decision-ownership and non-interactive rules remain present.
-  3. Add a focused update-path test in `tests/test_plan_review_step_files.py` that seeds a temporary target repository with a pre-change installed `AGENTS.md` pointer and stale `spec-review.md` / `s5-questions.md` (simulated via `aw install -y`, then overwriting `spec-review.md` and `s5-questions.md` with pre-change `"one to three"` text and re-running `aw install -y` to update) and verifies that updating the target repository restores mandatory `/askme` routing in `AGENTS.md` and the installed workflows cleanly. Assert strictly on installed output files and CLI exit codes (never read production Python source files).
+  3. Add a focused update-path test in `tests/test_plan_review_step_files.py` using its own dedicated `TemporaryDirectory` (never mutate the shared module-scoped `installed_repo` fixture, so test-order randomization under `pytest-randomly` stays isolated). Seed the temporary target repository via `aw install -y`, then overwrite BOTH: (a) `AGENTS.md`'s `aw:pointer` section with pre-change pointer prose AND record that pre-change section's matching hash for `AGENTS.md#aw:pointer` in `.aw/system/managed-sections.json` via `agent_workflows.manifest` (so `engine.merge_aw_block` takes consent case 1 rather than treating it as a user modification), and (b) installed `spec-review/spec-review.md` and `plan-review/steps/s5-questions.md` with pre-change `"one to three"` text. Re-run `aw install -y` and assert exit 0, updated mandatory `/askme` routing in BOTH `AGENTS.md` and the installed workflow files, and absence of `"one to three"` batching text. Assert strictly on installed output files and CLI exit codes (never read production Python source files).
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `tests/test_plan_review_step_files.py` passes and proves that both fresh installation and update in a temporary target repository deliver the mandatory `/askme` routing across all 23 routed workflows with every relative link resolving on disk.
   - Execution state: pending
 
 ### Task group 3: Whole-corpus automated validation
 
-- [ ] E-05 Run whole-corpus automated verification across Orders 01 through 04: `tests/test_plan_review_step_files.py`, `tests/test_askme_command_delivery.py`, `tests/test_agents_block_target_neutral.py`, `tests/test_agents_section_records.py`, bare `python3 -m pytest`, `aw check all --agent`, and `aw sanitize --agent`.
-  1. Run `python3 -m pytest -o addopts="" tests/test_plan_review_step_files.py tests/test_askme_command_delivery.py tests/test_agents_block_target_neutral.py tests/test_agents_section_records.py -v`.
+- [ ] E-05 Run whole-corpus automated verification across Orders 01 through 04: workflow-contract, askme-delivery, target-neutrality, and section-record test suites, bare `python3 -m pytest`, `aw check all --agent`, and `aw sanitize --agent`.
+  1. Run `python3 -m pytest -o addopts="" tests/test_plan_review_step_files.py tests/test_plan_review_feasibility_rule.py tests/test_spec_review_attestation.py tests/test_workflow_bodies_writing_standard.py tests/test_askme_command_delivery.py tests/test_agents_block_target_neutral.py tests/test_agents_section_records.py -v`.
   2. Run bare `python3 -m pytest` (no `-n0`, no extra `-q`, no `-p no:randomly`).
-  3. Run `aw check all --agent` and `aw sanitize --agent` and confirm zero new check findings and zero local leaks.
+  3. Run `aw check all --agent` and `aw sanitize --agent` and confirm zero check findings introduced by Set `askmerequired` and zero local leaks.
   - Depends on: E-04
   - Expected outcome: every targeted suite, bare `python3 -m pytest`, `aw check all --agent`, and `aw sanitize --agent` pass cleanly, confirming the entire deterministic instruction and workflow corpus is ready for Order 05 live attended host trials.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
-- `tests/test_plan_review_step_files.py` is marked `@pytest.mark.core` and uses a module-scoped `installed_repo` fixture that runs `aw install -y` into a temporary target repository, making it the canonical fast place to test installed workflow bodies and relative links.
+- `tests/test_plan_review_step_files.py` is marked `@pytest.mark.core` and uses a module-scoped `installed_repo` fixture that runs `aw install -y` into a temporary target repository, making it the canonical fast place to test installed workflow bodies and relative links; mutating upgrade tests must use their own fresh `TemporaryDirectory` so `installed_repo` stays immutable across `pytest-randomly` orders.
+- During `aw install -y` updates, `agent_workflows/engine.py::merge_aw_block` refreshes `AGENTS.md#aw:pointer` only when the pre-change on-disk section matches its recorded hash in `.aw/system/managed-sections.json` (consent case 1); otherwise `merge_aw_block` preserves the file as user-modified.
+- `tests/test_workflow_bodies_writing_standard.py` pins the backticked `technical-writing/technical-writing.md` reference in installed `research-prompt/research-prompt.md`.
 - All seven workflows modified in `E-01`..`E-03` live one directory beneath `.aw/system/workflows/` and therefore reference `../askme/askme.md`.
 - Tests must test observable behavior (installing and updating a temporary repository via CLI/engine and checking installed files, resolved links, and exit codes), never inspect production Python source text (repository rule P16).
 - Cite files by repository path and heading/symbol, never bare line numbers (`IPD-C801`). Commit only through `aw commit 25cix-suh33 -- <paths>`.
@@ -142,12 +144,12 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: pasted `git diff -- tests/test_plan_review_step_files.py` showing the installed-routing test across all 23 routed workflows, absence of `"one to three"` batching, and the temporary-repo update test; plus pasted `python3 -m pytest tests/test_plan_review_step_files.py -v` output showing every test passing.
+  - Required evidence: pasted `git diff -- tests/test_plan_review_step_files.py` showing the installed-routing test across all 23 routed workflows, absence of `"one to three"` batching, and the isolated temporary-repo upgrade test (seeding both a pre-change `AGENTS.md#aw:pointer` with matching recorded `.aw/system/managed-sections.json` hash and stale `spec-review.md` / `s5-questions.md`); plus pasted `python3 -m pytest tests/test_plan_review_step_files.py -v` output (re-derived at execution time) showing every test passing and pinning all three properties.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: pasted output of `python3 -m pytest -o addopts="" tests/test_plan_review_step_files.py tests/test_askme_command_delivery.py tests/test_agents_block_target_neutral.py tests/test_agents_section_records.py -v` showing every test passing, pasted final summary line of bare `python3 -m pytest`, pasted `aw check all --agent` summary, and pasted `aw sanitize --agent` JSON result showing `"outcome":"clean"` and `"findings":0`.
+  - Required evidence: pasted output of `python3 -m pytest -o addopts="" tests/test_plan_review_step_files.py tests/test_plan_review_feasibility_rule.py tests/test_spec_review_attestation.py tests/test_workflow_bodies_writing_standard.py tests/test_askme_command_delivery.py tests/test_agents_block_target_neutral.py tests/test_agents_section_records.py -v` (re-derived at execution time) showing every test across all seven suites passing; pasted final summary line of bare `python3 -m pytest`; pasted `aw check all --agent` summary confirming zero findings introduced by Set `askmerequired`; and pasted `aw sanitize --agent` JSON result showing `"outcome":"clean"` and `"findings":0`.
   - Observed evidence:
   - Result: pending
 
