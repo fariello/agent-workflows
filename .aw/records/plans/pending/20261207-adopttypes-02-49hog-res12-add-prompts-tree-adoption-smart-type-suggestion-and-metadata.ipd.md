@@ -1,6 +1,6 @@
 ---
 id: 49hog-res12
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/49hog-res12.jsonl; use `aw show 49hog-res12`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add prompts tree adoption, smart type suggestion, and metadata-log provenance to aw adopt
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-This Implementation Plan Document (IPD) adds `prompts` destination support, non-blind type suggestion with explicit ambiguity reporting, and metadata-log provenance to `aw adopt` for backlog item `56set-xes12` (`.aw/records/backlog/open/20261106-adopttypes-01-56set-xes12-adopt-supports-prompts-not-just-research.backlog.md`). It delegates prompt naming and metadata field planning to `agent_workflows/prompts.py::plan_new` (extracted by `98xuv-how20`), preserves prompt purity under metadata-v2 (`<!-- aw-managed-prompt: ... -->` line 1 plus verbatim dropped bytes, with provenance and leak-override records stored in `.aw/records/meta/<id6>.jsonl`), keeps every existing safety guarantee intact, and updates CLI flags and command-surface declarations.
+This Implementation Plan Document (IPD) adds `prompts` destination support, non-blind type suggestion with explicit ambiguity reporting, and metadata-log provenance to `aw adopt` for graduated backlog item `56set-xes12` (`.aw/records/backlog/graduated/20261106-adopttypes-01-56set-xes12-adopt-supports-prompts-not-just-research.backlog.md`). It delegates prompt naming and metadata field planning to `agent_workflows/prompts.py::plan_new` (extracted by `98xuv-how20`), preserves prompt purity under metadata-v2 (`<!-- aw-managed-prompt: ... -->` line 1 plus verbatim dropped bytes, with provenance and leak-override records stored in `.aw/records/meta/<id6>.jsonl`), keeps every existing safety guarantee intact, and updates Command-Line Interface (CLI) flags and command-surface declarations.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -21,7 +21,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   1. Set `SUPPORTED_TYPES: Tuple[str, ...] = ("research", "prompts")` and update the module docstring and unsupported-type refusal message to name `"research, prompts"` while continuing to refuse any other type (such as `specs`, `plans`, or `backlog`) with a clear reason before any write.
   2. Extend `Suggestion` (preserving existing positional fields `type`, `kind`, `slug`, `set_id`, `model`, `suggested_fields` and appending defaulted fields `type_ambiguous: bool = False`, `type_alternatives: Tuple[str, ...] = ()`, `type_signal: str = ""`) and update `suggest_metadata` (adding optional keyword arguments `concerns: Optional[str] = None`, `targets: Optional[str] = None`, `author: Optional[str] = None`, `status: Optional[str] = None`, `topic: Optional[Sequence[str]] = None`):
      - When `type_` is explicitly supplied, keep `type_ambiguous=False` and do not mark `"type"` as suggested.
-     - When `type_` is `None` and the caller explicitly supplies a type-unique `kind` (any research-only kind in `research_contract.KINDS` or `KIND_NORMALIZATIONS` other than `"research"`, such as `"research-prompt"` or `"findings"`, infers `"research"`; `"run-once"` or `"session-handoff"` infers `"prompts"`) or type-unique options (`concerns`, `targets`, `author`, or `status` infer `"prompts"`; `topic` infers `"research"`), infer that type with `type_ambiguous=False` and record the signal in `type_signal`.
+     - When `type_` is `None` and the caller explicitly supplies a type-unique `kind` (any research-only kind in `research_contract.KINDS` or `KIND_NORMALIZATIONS` other than `"research"`, such as `"research-prompt"` or `"findings"`, infers `"research"`; `"run-once"` or `"session-handoff"` infers `"prompts"`) or non-conflicting type-unique options (`concerns`, `targets`, `author`, or `status` infer `"prompts"`; non-empty `topic` or explicit `model` infer `"research"`), infer that type with `type_ambiguous=False` and record the signal in `type_signal`.
      - Otherwise inspect filename and body signals:
        (a) Filename ends with `.prompt.md` (case-insensitive), or core stem contains `"prompt"` or `"handoff"`, suggests `"prompts"` (`type_ambiguous=False`).
        (b) Filename contains a research-only hint (`research-report`, `reconciliation`, `findings`, `requirements`, `advisory`, `howto`, `survey`, `assessment`, `roadmap`, `report`, `research`) without `"prompt"`, or carries a recognized model facet via `research_contract.normalize_model` without `"prompt"`, suggests `"research"` (`type_ambiguous=False`).
@@ -29,8 +29,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
        (d) When no clear signal matches (or filename and body signals conflict), set `s_type = "research"`, `type_ambiguous = True`, `type_alternatives = ("prompts", "research")`, and a concise `type_signal` stating that no decisive type signal was found (or that signals conflicted) so the preview presents the choice as unsettled and names both alternatives.
      - Suggest `kind` using the chosen type's vocabulary: for `"prompts"`, map `"handoff"` -> `"session-handoff"`, `"research"` -> `"research"`, `"implementation"` / `"run-once"` -> `"run-once"`, default `"run-once"`; for `"research"`, keep `_KIND_FILENAME_HINTS` and `DEFAULT_KIND = "research-report"` (preserving `model` facet suggestion for research and omitting `model` suggestion for prompts).
      - Derive default `set_id` with `artifact_naming.derive_mnemonic_set_id(s_slug, default="prompt" if s_type == "prompts" else "research")`.
-  3. Extend `BodyIdentities` (appending defaulted `prompt_comment_declared: Tuple[str, ...] = ()`), `scan_body_identities`, `scan_declared_identities`, and `describe_body_identities` to detect and report an id6 declared in a leading `<!-- aw-managed-prompt: ... -->` or `<!-- aw-prompt: ... -->` comment as `PRESENT BUT NOT ADOPTED`.
-  4. Update `_body_after_frontmatter` to also strip a leading `<!-- aw-managed-prompt: ... -->` or `<!-- aw-prompt: ... -->` line, and extend `find_already_adopted` to scan both `research_contract.resolve_research_root(repo_root)` and `prompts.prompts_root(repo_root)` (excluding `local/`, `untracked/`, and `README.md`) when `search_root` is `None`, so an already-adopted prompt triggers the same `AlreadyAdopted` warning as an already-adopted research doc.
+  3. Extend `BodyIdentities` (appending defaulted `prompt_comment_declared: Tuple[str, ...] = ()` and including `self.prompt_comment_declared` in `BodyIdentities.declared`), `scan_body_identities`, `scan_declared_identities`, and `describe_body_identities` to detect and report an id6 declared in a leading `<!-- aw-managed-prompt: ... -->` or `<!-- aw-prompt: ... -->` comment as `PRESENT BUT NOT ADOPTED`.
+  4. Update `_body_after_frontmatter` to also strip a leading `<!-- aw-managed-prompt: ... -->` or `<!-- aw-prompt: ... -->` line, and extend `find_already_adopted` to scan both `research_contract.resolve_research_root(repo_root)` (parsed via `research_contract.parse_name`, skipping companion files) and `prompts.prompts_root(repo_root)` (excluding `local/`, `untracked/`, and `README.md`, parsed via `artifact_naming.parse_clustered` with fallback to `artifact_meta.read_text(first_line, record_type="prompt").id6` for legacy pre-id6 prompts) when `search_root` is `None`, so an already-adopted prompt triggers the same `AlreadyAdopted` warning as an already-adopted research doc.
   - Depends on: none
   - Expected outcome: `suggest_metadata` suggests `prompts` for `.prompt.md`, `*prompt*`, and AI-addressed bodies, suggests `research` for research filenames and explicit research-only kinds (preserving `kind="research-prompt"` inference), flags ambiguous drops explicitly with `type_ambiguous=True` and alternatives `("prompts", "research")`, and `find_already_adopted` and `scan_body_identities` cover both trees.
   - Execution state: pending
@@ -39,16 +39,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-02 Implement `type == "prompts"` planning, metadata-log provenance, leak-override recording, preview rendering, and verbatim execution in `agent_workflows/artifact_adopt.py`.
   1. Add optional fields with backward-compatible defaults to `AdoptionPlan`: `meta_message: Optional[str] = None`, `meta_notes: Tuple[str, ...] = ()`, and `status: Optional[str] = None`.
-  2. Extend `plan_adoption` with keyword arguments `concerns: Optional[str] = None`, `targets: Optional[str] = None`, `author: Optional[str] = None`, `status: Optional[str] = None`. Before minting an id6, refuse incompatible flag-and-type combinations cleanly (for example `--type prompts` combined with non-empty `--topic` or `--model`; `--type research` combined with `--concerns`, `--targets`, `--author`, or `--status`).
+  2. Extend `plan_adoption` with keyword arguments `concerns: Optional[str] = None`, `targets: Optional[str] = None`, `author: Optional[str] = None`, `status: Optional[str] = None`, and pass `repo_root=repo_root` plus those arguments into `suggest_metadata`. Before minting an id6, refuse incompatible flag combinations cleanly: mixed research-only (`--topic` or `--model`) and prompt-only (`--concerns`, `--targets`, `--author`, or `--status`) options regardless of `--type`, `--type prompts` (or resolved `prompts`) combined with non-empty `--topic` or `--model`, and `--type research` (or resolved `research`) combined with `--concerns`, `--targets`, `--author`, or `--status`.
   3. Keep the existing pre-write gates identical for both types: inbox containment, `.md` suffix, `scan_drop_for_leaks` via `leak_sanitizer.scan_text`, and colliding bullet `- Id:` refusal against `repository_id6s(repo_root)`.
   4. When `suggestion.type == "prompts"`:
-     - Delegate naming and field assembly to `agent_workflows/prompts.py::plan_new` (from `98xuv-how20`), passing `repo_root`, `slug=suggestion.slug`, `kind=suggestion.kind`, `status=status or prompts.DEFAULT_STATUS`, `set_id=suggestion.set_id`, `author=author`, `targets=targets`, `concerns=concerns`, `summary=summary or None`, `date_str=date_str`, `order=order`, and `existing_ids=existing` (repository-wide collision set). Refuse if `plan_new` returns an error or if the minted `id6` is in `identities.declared`.
+     - When `"set" in suggestion.suggested_fields` and `suggestion.set_id in existing`, re-derive `set_id` via `artifact_naming.derive_mnemonic_set_id(suggestion.slug, default="prompt", forbidden_ids=existing)`.
+     - Delegate naming and field assembly to `agent_workflows/prompts.py::plan_new` (from `98xuv-how20`), passing keyword arguments `repo_root=repo_root`, `slug=suggestion.slug`, `kind=suggestion.kind`, `status=status or prompts.DEFAULT_STATUS`, `set_id=suggestion.set_id`, `author=author`, `targets=targets`, `concerns=concerns`, `summary=summary or None`, `date_str=date_str`, `order=order`, and `existing_ids=existing` (repository-wide collision set). Refuse if `plan_new` returns an error or if the minted `id6` is in `identities.declared`.
      - Set `provenance = ""` so NO `<!-- aw-adopt: provenance -->` or `<!-- aw-adopt: leak-gate override -->` blockquote is ever inserted into the prompt file body (preserving prompt purity, spec `45xew-rij49` OQ-25).
      - Build a concise, leak-free `meta_message` recording adoption provenance in `.aw/records/meta/<id6>.jsonl`: original filename (`resolved.name`), adoption date (`adopted_on`), leak-scan seam (`leaks.scan_function`) and counts (`fail=N warn=M`), plus redacted warn rule names (`safe_rule_name`) when present.
-     - When `leaks.has_fail and allow_leaks`, build a redacted `meta_notes` entry naming `override_actor or "unrecorded-actor"`, `leaks.scan_function`, `safe_rule_name`-redacted fail and warn rule names, and `leaks.fail_locations`, explicitly reproducing NO matched leak text.
+     - When `leaks.has_fail and allow_leaks`, build a redacted `meta_notes` entry naming `override_actor or "unrecorded-actor"`, `leaks.scan_function`, `safe_rule_name`-redacted fail and warn rule names, and `leaks.fail_locations` (relative path or basename, never an absolute path), explicitly reproducing NO matched leak text.
   5. Update `apply_adoption`:
      - Select `artifact_type = "prompt"` when `plan.suggestion.type == "prompts"` else `"research"`, resolve `records_root` from `prompts.prompts_root(repo_root).resolve().parent` for prompts or `_R.resolve_research_root(repo_root).resolve().parent` for research, and call `_meta.create(plan.id6, artifact_type, fields, plan.provenance + plan.body, destination=plan.destination, dry_run=False, overwrite=overwrite, migration_import=plan.leaks.has_fail, message=plan.meta_message, verbatim=True, project_context=ctx, actor={"tool": "aw adopt"})`.
-     - For any entries in `plan.meta_notes`, append `{"op": "note", "message": note_text}` to `.aw/records/meta/<id6>.jsonl` via `_meta.append(..., migration_import=plan.leaks.has_fail, project_context=ctx, actor={"tool": "aw adopt"})` inside step 1 (before step 2 and step 3, with full rollback removing both `plan.destination` and any newly created `log_path` if step 1 note append or step 2 `refresh_index` fails, while preserving a pre-existing log on `overwrite=True`).
+     - For any entries in `plan.meta_notes`, append `{"op": "note", "message": note_text}` to `.aw/records/meta/<id6>.jsonl` via `_meta.append(..., migration_import=plan.leaks.has_fail, project_context=ctx, actor={"tool": "aw adopt"})` inside step 1 and check `if not note_res.get("committed"): raise RuntimeError(...)` (before step 2 and step 3, with full rollback removing both `plan.destination` and any newly created `log_path` if step 1 note append or step 2 `refresh_index` fails, while preserving a pre-existing log on `overwrite=True`).
      - Keep step 3 (unlinking `plan.source`) strictly LAST.
   6. Update `_preview_lines` and `run_adopt`:
      - Show type ambiguity explicitly in human preview (for example `type: research (suggested; AMBIGUOUS -- alternatives: prompts, research; pass --type prompts or --type research to confirm)`) and in `--agent`/`--json` `data` (`type_ambiguous`, `type_alternatives`, `type_signal`) plus an `adopt.type-ambiguous` warning diagnostic when `suggestion.type_ambiguous` is `True`.
@@ -89,7 +90,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Execution state: pending
 
 - [ ] E-05 Run targeted adopt, metadata, command-surface, and core regression test suites.
-  1. Run `python3 -m pytest -o addopts="" tests/test_artifact_adopt.py tests/test_cutover_log_readiness_status_refs_adopt.py tests/test_command_surface_declarations.py tests/test_model_vocab.py tests/test_writers_create_summary.py tests/test_home_isolation.py -v`.
+  1. Run `python3 -m pytest tests/test_artifact_adopt.py tests/test_cutover_log_readiness_status_refs_adopt.py tests/test_command_surface_declarations.py tests/test_model_vocab.py tests/test_writers_create_summary.py tests/test_home_isolation.py -v` (under default `addopts`, preserving `-n auto --dist=worksteal`).
   2. Run bare `python3 -m pytest` (no `-n0`, no extra `-q`, no `-p no:randomly`).
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: all targeted test modules and the bare core pytest suite pass with zero failures.
@@ -101,7 +102,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - `tests/test_model_vocab.py::ModelVocabTests::test_07_artifact_adopt_detector_regression` calls `adopt.suggest_metadata` directly with `(filename, "")` and asserts `.model` recognition on `some-report.gemini31prohigh.agy.md` and `some-report.research-report.md`. Preserving `suggest_metadata`'s positional signature and research model-facet behavior keeps it green.
 - `tests/test_artifact_adopt.py` enforces two day-one pins (`test_only_research_is_supported_on_day_one` and `test_an_implementation_prompt_is_suggested_as_a_prompt_kind`) that must be updated in place for the new supported set and prompt suggestion contract.
 - `tests/test_command_surface_declarations.py` and `tests/test_writers_create_summary.py` inspect `command_surface.get_declaration("adopt").legacy_flags`, so new CLI flags on `aw adopt` must be declared in `agent_workflows/command_surface.py`.
-- `artifact_meta.validate_new_events` runs leak checks on `message` strings unless `migration_import=True`, and `artifact_adopt.safe_rule_name` redacts `derived:<token>` and `hostname:<token>` rule names. Both keep metadata-log provenance and leak-override records leak-free.
+- `artifact_meta.validate_new_events` relaxes `_check_string_safety` (length/control-character limits) when `migration_import=True`, while `_check_no_absolute_paths_in_text` and `_check_leak_sanitizer` still run on every `message` string (`append`/`create` pass `skip_leak_check=False`). Together with `artifact_adopt.safe_rule_name` (which redacts `derived:<token>` and `hostname:<token>` rule names), this requires `meta_message` and `meta_notes` to carry only relative paths and redacted rule names with zero raw leaked text.
 - Cite code by path and symbol (`module.py::symbol`), never bare line numbers (`IPD-C801`). Commit only through `aw commit 49hog-res12 -- <paths>`.
 
 ## Findings
@@ -154,7 +155,7 @@ flowchart TD
 
 ## Scope check
 
-- Over-scope: none. Every declared Scope-Path directly implements prompts destination adoption, smart type suggestion, CLI wiring, or their behavioral tests.
+- Over-scope: none. Every declared path in `scope_paths` directly implements prompts destination adoption, smart type suggestion, CLI wiring, or their behavioral tests.
 - Under-scope: none for Order 02. Prerequisites live in Order 01 (`98xuv-how20`), and `--retype` recovery plus inbox README sync live in Order 03 (`40zeq-sah82`).
 
 ## Required tests / validation
@@ -177,27 +178,27 @@ None. All prompt metadata fields, metadata-v2 banner format (`<!-- aw-managed-pr
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: pasted `git diff -- agent_workflows/artifact_adopt.py` covering `SUPPORTED_TYPES`, `Suggestion`, `suggest_metadata`, `scan_body_identities`, and `find_already_adopted`, plus pasted `python3 -m pytest -o addopts="" tests/test_model_vocab.py -k artifact_adopt -v` output confirming model-facet regression passes.
+  - Required evidence: pasted `git diff -- agent_workflows/artifact_adopt.py` covering `SUPPORTED_TYPES`, `Suggestion`, `suggest_metadata` (including `model` as a research-only option), `BodyIdentities.declared`, `scan_body_identities`, and `find_already_adopted` (parsing prompts via `artifact_naming.parse_clustered` with legacy fallback), plus pasted `python3 -m pytest tests/test_model_vocab.py -k artifact_adopt -v` output confirming model-facet regression passes.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: pasted `git diff -- agent_workflows/artifact_adopt.py` covering `plan_adoption` delegation to `prompts.plan_new`, empty `provenance` with `meta_message`/`meta_notes`, `apply_adoption` `verbatim=True` write and rollback, and `_preview_lines`/`run_adopt` ambiguity and prompt fields, plus pasted CLI output from a temporary-repo run of `aw adopt` preview and `--apply` on a `.prompt.md` drop followed by `aw check prompts --dir <tmp>` exiting 0 (produced by `artifact_adopt.run_adopt` and `check_engine.validate_prompt_content`).
+  - Required evidence: pasted `git diff -- agent_workflows/artifact_adopt.py` covering `plan_adoption` delegation to `prompts.plan_new(repo_root=repo_root, ...)` and incompatible-flag refusals, empty `provenance` with leak-free `meta_message`/`meta_notes`, `apply_adoption` `verbatim=True` write and note-append/refresh rollback (including `not note_res.get("committed")`), and `_preview_lines`/`run_adopt` ambiguity and prompt fields, plus pasted CLI output from a temporary-repo run of `aw adopt` preview and `--apply` on a `.prompt.md` drop followed by `aw check prompts --dir <tmp>` exiting 0 (produced by `artifact_adopt.run_adopt` and `check_engine.validate_prompt_content`).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: pasted output of `aw adopt --help` showing `research` and `prompts` support plus `--concerns`, `--targets`, `--author`, and `--status`, and pasted `python3 -m pytest -o addopts="" tests/test_command_surface_declarations.py -v` output showing all tests passing.
+  - Required evidence: pasted output of `aw adopt --help` showing `research` and `prompts` support plus `--concerns`, `--targets`, `--author`, and `--status`, and pasted `python3 -m pytest tests/test_command_surface_declarations.py -v` output showing all tests passing.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: pasted `git diff --stat -- tests/test_artifact_adopt.py` and pasted `python3 -m pytest -o addopts="" tests/test_artifact_adopt.py -v` output showing every updated and newly added prompts-adoption, suggestion-ambiguity, provenance, leak-override, rollback, and research-regression test passing.
+  - Required evidence: pasted `git diff --stat -- tests/test_artifact_adopt.py` and pasted `python3 -m pytest tests/test_artifact_adopt.py -v` output showing every updated and newly added prompts-adoption, suggestion-ambiguity, provenance, leak-override, rollback, and research-regression test passing.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: pasted output of `python3 -m pytest -o addopts="" tests/test_artifact_adopt.py tests/test_cutover_log_readiness_status_refs_adopt.py tests/test_command_surface_declarations.py tests/test_model_vocab.py tests/test_writers_create_summary.py tests/test_home_isolation.py -v` and pasted final summary line of bare `python3 -m pytest` showing zero failures.
+  - Required evidence: pasted output of `python3 -m pytest tests/test_artifact_adopt.py tests/test_cutover_log_readiness_status_refs_adopt.py tests/test_command_surface_declarations.py tests/test_model_vocab.py tests/test_writers_create_summary.py tests/test_home_isolation.py -v` and pasted final summary line of bare `python3 -m pytest` showing zero failures.
   - Observed evidence:
   - Result: pending
 
