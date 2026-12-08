@@ -242,9 +242,22 @@ _SUBFIELD_RE = re.compile(r"^\s+- ([A-Za-z][A-Za-z /-]*?):\s?(.*)$")
 # An action block bounds a frozen-contract region that a blank line legitimately ends, whereas this
 # rule bounds a pasted transcript or multi-line note that routinely contains blank lines or col-0
 # fences. Reusing `leaf_action_blocks` leaves 978 of 2800 real evidence blocks still parsing to empty.
+#
+# INDENTATION-DEPTH TERMINATION (fixipdlintloop 95sig-pib90, backlog 19saf-tez33): outside a fenced
+# region, `_SUBFIELD_RE` ends a continuation block only when the candidate line's indentation width
+# (expanding tabs to 4-column stops, matching `_structural_lines`) is less than or equal to the
+# parent sub-field bullet's indentation width. More-indented nested `- Key: value` bullets are
+# absorbed into the continuation value instead of truncating it.
 _CONTINUATION_SUBFIELDS: FrozenSet[str] = frozenset(
     ("Observed evidence", "Execution note")
 )
+
+
+def _indent_width(line: str) -> int:
+    """Return leading whitespace column width with tabs expanded to 4-column stops."""
+    expanded = line.expandtabs(4)
+    return len(expanded) - len(expanded.lstrip())
+
 
 _BODY_FIELD_NAME_RE = re.compile(r"[A-Za-z][A-Za-z /-]*")
 
@@ -1124,6 +1137,7 @@ def parse(
                 key = msf.group(1).strip()
                 val = msf.group(2).strip()
                 if key in _CONTINUATION_SUBFIELDS:
+                    parent_indent = _indent_width(raw)
                     collected = [val] if val else []
                     in_fence = False
                     fence_marker = ""
@@ -1148,7 +1162,11 @@ def parse(
                         stripped = cont_raw.strip()
                         if not stripped:
                             continue
-                        if cont_raw[0].isspace() and _SUBFIELD_RE.match(cont_raw):
+                        if (
+                            cont_raw[0].isspace()
+                            and _SUBFIELD_RE.match(cont_raw)
+                            and _indent_width(cont_raw) <= parent_indent
+                        ):
                             break
                         if cont_raw.startswith("- [") or cont_raw.startswith("#"):
                             break

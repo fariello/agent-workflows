@@ -276,7 +276,7 @@ Each validation row MUST have this logical shape:
 
 - A blank line does not end the block.
 - A fenced code block (a line whose stripped form opens with ``` or ~~~) is absorbed whole, dropping the fence marker lines themselves and absorbing the fenced body unconditionally.
-- Outside a fenced region, the block terminates at a line matching the sub-field pattern (`_SUBFIELD_RE`), a line starting with `- [` (the next checklist leaf), a line starting with `#` (a heading), or any other non-indented line.
+- Outside a fenced region, the block terminates at a line matching the sub-field pattern (`_SUBFIELD_RE`) whose leading indentation width is less than or equal to the parent sub-field bullet's indentation width (with tabs expanded to 4-column stops, matching `_structural_lines`), a line starting with `- [` (the next checklist leaf), a line starting with `#` (a heading), or any other non-indented line. More-indented nested `- Key: value` bullets are absorbed into the continuation block.
 
 Allowed validation results are:
 

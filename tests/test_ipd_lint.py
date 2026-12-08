@@ -4436,6 +4436,79 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
             (),
             "row (e): narrowness control: Execution state does not absorb continuation prose",
         ),
+        (
+            "row_f_nested_key_colon_bullets_under_observed_evidence",
+            "pre-transition",
+            _conforming_child_fixture()
+            .replace(
+                "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
+                "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed",
+            )
+            .replace(
+                "- [ ] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n  - Result: pending",
+                "- [x] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n    - State directory ensured: mkdir -p .aw/state/30foh-yen29/ (exit 0)\n    - Verification command: python3 -m pytest (exit 0)\n  - Result: pass",
+            ),
+            S.DISPOSITION_CONFORMING,
+            (),
+            "row (f): 4-space nested Key: value bullets under empty Observed evidence: lints conforming at pre-transition",
+        ),
+        (
+            "row_g_nested_key_colon_bullet_under_pending_refused_at_author",
+            "author",
+            _conforming_child_fixture().replace(
+                "- [ ] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n  - Result: pending",
+                "- [ ] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n    - State directory ensured: mkdir -p .aw/state/30foh-yen29/ (exit 0)\n  - Result: pending",
+            ),
+            S.DISPOSITION_ERROR,
+            ("IPD-S402 V-01: result 'pending' must have empty Observed evidence",),
+            "row (g): nested Key: value bullet under Result: pending parses as non-empty and is refused at author",
+        ),
+        (
+            "row_h_tab_indented_nested_bullet_under_observed_evidence",
+            "pre-transition",
+            _conforming_child_fixture()
+            .replace(
+                "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
+                "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed",
+            )
+            .replace(
+                "- [ ] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n  - Result: pending",
+                "- [x] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n\t- State directory ensured: exit 0\n  - Result: pass",
+            ),
+            S.DISPOSITION_CONFORMING,
+            (),
+            "row (h): tab-indented nested Key: value bullet expands to 4-column stop and lints conforming at pre-transition",
+        ),
+        (
+            "row_i_nested_key_colon_bullet_under_execution_note",
+            "author",
+            _conforming_child_fixture().replace(
+                "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
+                "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: blocked\n  - Execution note:\n    - Blocking dependency: waiting on upstream plan",
+            ),
+            S.DISPOSITION_CONFORMING,
+            (),
+            "row (i): 4-space nested Key: value bullet under Execution note: satisfies blocked state at author",
+        ),
+        (
+            "row_j_empty_evidence_followed_by_shallower_1space_sibling_refused",
+            "pre-transition",
+            _conforming_child_fixture()
+            .replace(
+                "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
+                "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed",
+            )
+            .replace(
+                "- [ ] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n  - Result: pending",
+                "- [x] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n - Result: pass",
+            ),
+            S.DISPOSITION_ERROR,
+            (
+                "IPD-S402 V-01: result 'pass' requires nonempty Observed evidence",
+                "IPD-S404 V-01: empty Observed evidence at pre-transition",
+            ),
+            "row (j): empty Observed evidence followed by shallower 1-space sibling Result: pass terminates cleanly and is refused",
+        ),
     )
 
     def _check_row(self, name: str) -> None:
@@ -4477,6 +4550,60 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
 
     def test_row_e_narrowness_control_execution_state_not_absorbed(self):
         self._check_row("row_e_execution_state_narrowness_control")
+
+    def test_row_f_nested_key_colon_bullets_under_observed_evidence(self):
+        self._check_row("row_f_nested_key_colon_bullets_under_observed_evidence")
+
+    def test_row_g_nested_key_colon_bullet_under_pending_refused_at_author(self):
+        self._check_row("row_g_nested_key_colon_bullet_under_pending_refused_at_author")
+
+    def test_row_h_tab_indented_nested_bullet_under_observed_evidence(self):
+        self._check_row("row_h_tab_indented_nested_bullet_under_observed_evidence")
+
+    def test_row_i_nested_key_colon_bullet_under_execution_note(self):
+        self._check_row("row_i_nested_key_colon_bullet_under_execution_note")
+
+    def test_row_j_empty_evidence_followed_by_shallower_1space_sibling_refused(self):
+        self._check_row(
+            "row_j_empty_evidence_followed_by_shallower_1space_sibling_refused"
+        )
+
+    def test_parse_absorbs_nested_subfield_bullets_and_preserves_siblings(self):
+        fixture_nested_result = _conforming_child_fixture().replace(
+            "- [ ] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n  - Result: pending",
+            "- [ ] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n    - State directory ensured: ok\n    - Result: pass\n  - Result: failed",
+        )
+        doc_nested_result = L.parse(fixture_nested_result.text)
+        v_fields = doc_nested_result.valid_leaves[0].fields
+        self.assertIn("- State directory ensured: ok", v_fields["Observed evidence"])
+        self.assertIn("- Result: pass", v_fields["Observed evidence"])
+        self.assertNotIn("Result: failed", v_fields["Observed evidence"])
+        self.assertEqual(v_fields["Result"], "failed")
+
+        fixture_simple_evidence = _conforming_child_fixture().replace(
+            "- [ ] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n  - Result: pending",
+            "- [x] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n    - State directory ensured: ok\n  - Result: pass",
+        )
+        doc_simple = L.parse(fixture_simple_evidence.text)
+        v_fields_simple = doc_simple.valid_leaves[0].fields
+        self.assertIn(
+            "- State directory ensured: ok", v_fields_simple["Observed evidence"]
+        )
+        self.assertNotIn("- Result: pass", v_fields_simple["Observed evidence"])
+        self.assertEqual(v_fields_simple["Result"], "pass")
+
+        fixture_exec_note = _conforming_child_fixture().replace(
+            "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
+            "- [ ] E-01 do a thing.\n  - Expected outcome: the thing exists.\n  - Execution state: blocked\n  - Execution note:\n    - Blocking dependency: waiting on upstream plan\n  - Depends on: none",
+        )
+        doc_exec = L.parse(fixture_exec_note.text)
+        e_fields = doc_exec.exec_leaves[0].fields
+        self.assertIn(
+            "- Blocking dependency: waiting on upstream plan",
+            e_fields["Execution note"],
+        )
+        self.assertNotIn("- Depends on: none", e_fields["Execution note"])
+        self.assertEqual(e_fields["Depends on"], "none")
 
     def test_continuation_outcomes_table(self):
         for name, cp, text, expected_disp, expected_needles, reason in self.ROWS:
