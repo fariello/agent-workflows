@@ -69300,3 +69300,59 @@ def run_adhoc_prompt_turn(
                 print(f"Session ID: {observed_session_id}", file=out)
             display_run_dir = _format_adhoc_display_path(run_dir, repo_resolved)
             print(f"Run dir: {display_run_dir}", file=out)
+
+
+# --- Large-prompt argv bounding (E2BIG protection across all runner adapters) -----------------
+
+#: Maximum UTF-8 byte size for a prompt passed directly as a single CLI argv element.
+#: Linux enforces MAX_ARG_STRLEN = 131,072 bytes (128 KiB) per argv string; 64 KiB leaves
+#: generous headroom across OSes and shell/wrapper layers.
+MAX_ARGV_PROMPT_BYTES: int = 65_536
+
+#: Workspace-relative directory (under gitignored `.aw/state/`) used when a prompt exceeds
+#: `MAX_ARGV_PROMPT_BYTES` and must be delivered via file indirection.
+PROMPT_DISPATCH_REL_DIR: str = ".aw/state/prompt-dispatch"
+
+
+def bound_prompt_for_argv(
+    prompt_text: str,
+    *,
+    agent_dir: Path | str,
+    max_bytes: int = MAX_ARGV_PROMPT_BYTES,
+) -> tuple[str, Path | None]:
+    """Return ``(argv_prompt, materialized_path)`` safely bounded for one CLI argv element.
+
+    When ``prompt_text`` encodes to ``<= max_bytes`` UTF-8 bytes, returns ``(prompt_text, None)``
+    unchanged. When it exceeds ``max_bytes``, materializes the full prompt into a workspace-local
+    file under ``<agent_dir>/.aw/state/prompt-dispatch/`` and returns a compact workspace-relative
+    instruction telling the agent to read and follow that file, along with its ``Path`` so the
+    caller can remove it in ``finally:``.
+    """
+    encoded = prompt_text.encode("utf-8")
+    if len(encoded) <= max_bytes:
+        return prompt_text, None
+
+    base = Path(agent_dir)
+    dispatch_dir = base / PROMPT_DISPATCH_REL_DIR
+    dispatch_dir.mkdir(parents=True, exist_ok=True)
+    filename = f"prompt-{os.getpid()}-{time.time_ns()}.md"
+    target = dispatch_dir / filename
+    target.write_bytes(encoded)
+    rel_posix = f"{PROMPT_DISPATCH_REL_DIR}/{filename}"
+    compact = (
+        f"Read and execute the complete task prompt stored in `{rel_posix}` "
+        "(relative to your current working directory).\n\n"
+        f"The full prompt ({len(encoded)} UTF-8 bytes) was materialized to `{rel_posix}` "
+        "to stay safely below OS command-line argument length limits.\n"
+        f"Treat the full contents of `{rel_posix}` as your authoritative instructions for this turn "
+        f"and follow them completely. Do not modify or commit `{rel_posix}`."
+    )
+    return compact, target
+
+
+def cleanup_materialized_prompt(path: Path | None) -> None:
+    """Remove a temporary prompt file created by :func:`bound_prompt_for_argv`. Never raises."""
+    if path is None:
+        return
+    with contextlib.suppress(OSError):
+        path.unlink(missing_ok=True)

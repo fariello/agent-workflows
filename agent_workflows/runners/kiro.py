@@ -1300,8 +1300,12 @@ def run_kiro_turn(
     if model_flag is None and "explicit_model" not in options:
         model_flag = options.get("model")
 
+    argv_prompt, indirected_prompt_path = runner_shared.bound_prompt_for_argv(
+        prompt_text, agent_dir=agent_dir
+    )
+
     argv = host_capability_registry.build_kiro_v3_argv(
-        prompt_text,
+        argv_prompt,
         executable=kiro_bin,
         resume_id=effective_resume_id,
         agent=agent_name,
@@ -1710,6 +1714,7 @@ def run_kiro_turn(
             with contextlib.suppress(OSError):
                 os.fsync(log.fileno())
     finally:
+        runner_shared.cleanup_materialized_prompt(indirected_prompt_path)
         with contextlib.suppress(Exception):
             suite_cache.remove_heartbeat_file(state.get("run_id"), item.get("id6"))
         if user_config_handle is not None:

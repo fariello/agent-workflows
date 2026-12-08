@@ -23,7 +23,7 @@ import sys
 import tempfile
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from agent_workflows import artifact_core as _core
 from agent_workflows import artifact_meta as _meta
@@ -41,6 +41,8 @@ KNOWN_HOST_TOKENS = frozenset(
     {"oc", "opencode", "agy", "antigravity", "kiro", "kiro-cli"}
 )
 OUTBOX_REL_DIR = ".aw-research-outbox"
+INPUTS_REL_DIR = ".aw-research-inputs"
+MAX_INLINE_BRIEF_BYTES = 16_384
 ROSTERS_FILENAME = "research-rosters.json"
 DEFAULT_CONCURRENCY = 3
 MAX_CONCURRENCY = 8
@@ -577,6 +579,7 @@ def render_researcher_prompt(
     as_of: str,
     web_posture: WebAccessPosture,
     no_web: bool,
+    brief_input_path: Optional[str] = None,
 ) -> str:
     web_rules = (
         "- Web search is DISABLED (`--no-web`). Rely only on the local repository and clearly "
@@ -590,6 +593,12 @@ def render_researcher_prompt(
             "pretend you checked live sources; explicitly mark unverified claims as "
             "`[unverified - no web access]`."
         )
+    )
+    brief_section = (
+        f"Read the complete originating research brief from `{brief_input_path}` "
+        "(relative to your current working directory).\n"
+        if brief_input_path
+        else f"{brief.text}\n"
     )
     return (
         f"# Independent Research Assignment ({participant.label})\n\n"
@@ -609,8 +618,58 @@ def render_researcher_prompt(
         "Open Questions / Unverified Claims, and Sources & References.\n\n"
         "---\n\n"
         "## Research Brief\n\n"
-        f"{brief.text}\n"
+        f"{brief_section}"
     )
+
+
+def _build_researcher_inputs(
+    brief: ResolvedBrief,
+) -> Tuple[Dict[str, str], Optional[str]]:
+    """Materialize an oversized research brief to a worktree-local input file."""
+    if len(brief.text.encode("utf-8")) <= MAX_INLINE_BRIEF_BYTES:
+        return {}, None
+    rel_brief = f"{INPUTS_REL_DIR}/brief.md"
+    return {rel_brief: brief.text.rstrip("\n") + "\n"}, rel_brief
+
+
+def _build_synthesizer_inputs(
+    brief: ResolvedBrief,
+    candidates: Sequence[Tuple[ParticipantResult, PublishedRecord]],
+) -> Tuple[Dict[str, str], Dict[str, str], Optional[str]]:
+    """Materialize every candidate report (and oversized brief) as worktree-local input files.
+
+    Returns ``(input_files, candidate_input_paths, brief_input_path)`` where ``input_files``
+    maps worktree-relative paths under ``.aw-research-inputs/`` to markdown text, and
+    ``candidate_input_paths`` maps each candidate's ``id6`` to its worktree-relative file path.
+    """
+    input_files: Dict[str, str] = {}
+    candidate_input_paths: Dict[str, str] = {}
+    used_rel_paths: set[str] = set()
+
+    brief_input_path: Optional[str] = None
+    if len(brief.text.encode("utf-8")) > MAX_INLINE_BRIEF_BYTES:
+        brief_input_path = f"{INPUTS_REL_DIR}/brief.md"
+        input_files[brief_input_path] = brief.text.rstrip("\n") + "\n"
+        used_rel_paths.add(brief_input_path)
+
+    for idx, (res, pub) in enumerate(candidates, start=1):
+        safe_label = _rc.kebab(res.spec.label) or f"candidate-{idx}"
+        safe_id6 = _rc.kebab(pub.id6) or f"cand{idx:02d}"
+        rel_path = f"{INPUTS_REL_DIR}/{safe_id6}-{safe_label}.md"
+        if rel_path in used_rel_paths:
+            rel_path = f"{INPUTS_REL_DIR}/{safe_id6}-{safe_label}-{idx}.md"
+        used_rel_paths.add(rel_path)
+
+        effort_part = f", effort: `{res.spec.effort}`" if res.spec.effort else ""
+        header = (
+            f"# Candidate `{res.spec.label}` (id6: `{pub.id6}`, runner: `{res.spec.runner}`, "
+            f"model: `{res.spec.model or 'host-default'}`{effort_part}, "
+            f"web: `{res.web_access.status}`)\n\n"
+        )
+        input_files[rel_path] = header + res.report_text.strip() + "\n"
+        candidate_input_paths[pub.id6] = rel_path
+
+    return input_files, candidate_input_paths, brief_input_path
 
 
 def render_synthesizer_prompt(
@@ -621,7 +680,23 @@ def render_synthesizer_prompt(
     failed: Sequence[ParticipantResult],
     outbox_rel_path: str,
     as_of: str,
+    candidate_input_paths: Optional[Mapping[str, str]] = None,
+    brief_input_path: Optional[str] = None,
 ) -> str:
+    use_file_inputs = candidate_input_paths is not None
+    step1 = (
+        "1. Read EVERY candidate report file listed under `## Candidate Reports` from disk "
+        "(all paths are relative to your current working directory) and synthesize them into ONE "
+        "authoritative reconciliation report. Do not rely on metadata alone."
+        if use_file_inputs
+        else "1. Synthesize the independent candidate research reports below into ONE authoritative reconciliation report."
+    )
+    brief_block = (
+        f"Read the complete originating research brief from `{brief_input_path}` "
+        "(relative to your current working directory)."
+        if brief_input_path
+        else brief.text
+    )
     sections = [
         f"# Research Synthesis Assignment ({synthesizer.label})",
         "",
@@ -631,7 +706,7 @@ def render_synthesizer_prompt(
         f"- Output path (REQUIRED): `{outbox_rel_path}`",
         "",
         "## Instructions",
-        "1. Synthesize the independent candidate research reports below into ONE authoritative reconciliation report.",
+        step1,
         "2. Do NOT decide by majority vote; weigh the quality of evidence, citations, and concrete verification.",
         "3. Cite candidate records by their exact `id6` whenever attributing a claim, conflict, or unique insight.",
         "4. Include these required sections:",
@@ -647,7 +722,7 @@ def render_synthesizer_prompt(
         "",
         "## Originating Research Brief",
         "",
-        brief.text,
+        brief_block,
         "",
     ]
     if failed:
@@ -660,18 +735,44 @@ def render_synthesizer_prompt(
             )
         sections.append("")
 
-    for res, pub in candidates:
+    if use_file_inputs:
+        assert candidate_input_paths is not None
         sections.extend(
             [
                 "---",
                 "",
-                f"## Candidate `{res.spec.label}` (id6: `{pub.id6}`, runner: `{res.spec.runner}`, "
-                f"model: `{res.spec.model or 'host-default'}`, web: `{res.web_access.status}`)",
-                "",
-                res.report_text.strip(),
+                "## Candidate Reports (read each file from disk)",
                 "",
             ]
         )
+        for res, pub in candidates:
+            rel_in = candidate_input_paths.get(pub.id6, pub.rel_path)
+            body_text = res.report_text.strip()
+            byte_count = len(body_text.encode("utf-8"))
+            line_count = len(body_text.splitlines()) if body_text else 0
+            effort_part = f", effort: `{res.spec.effort}`" if res.spec.effort else ""
+            sections.extend(
+                [
+                    f"- Candidate `{res.spec.label}` (id6: `{pub.id6}`, runner: `{res.spec.runner}`, "
+                    f"model: `{res.spec.model or 'host-default'}`{effort_part}, "
+                    f"web: `{res.web_access.status}`, size: {byte_count} bytes / {line_count} lines)",
+                    f"  - File: `{rel_in}`",
+                ]
+            )
+        sections.append("")
+    else:
+        for res, pub in candidates:
+            sections.extend(
+                [
+                    "---",
+                    "",
+                    f"## Candidate `{res.spec.label}` (id6: `{pub.id6}`, runner: `{res.spec.runner}`, "
+                    f"model: `{res.spec.model or 'host-default'}`, web: `{res.web_access.status}`)",
+                    "",
+                    res.report_text.strip(),
+                    "",
+                ]
+            )
     return "\n".join(sections) + "\n"
 
 
@@ -733,6 +834,7 @@ def _execute_participant_in_lane(
     profile_cfg: _runner_profiles.ProfileConfig,
     args: argparse.Namespace,
     turn_runner: Optional[Callable[..., Tuple[int, str]]] = None,
+    input_files: Optional[Mapping[str, str]] = None,
 ) -> ParticipantResult:
     """Allocate an isolated worktree, execute one participant turn, read outbox, and tear down."""
     started = time.monotonic()
@@ -745,6 +847,11 @@ def _execute_participant_in_lane(
         wt_handle = _worktree_lease.allocate_worktree(
             repo_root, lane_id=lane_id, base_commit="HEAD"
         )
+        if input_files:
+            for rel_in, content in input_files.items():
+                in_abs = wt_handle.path / rel_in
+                in_abs.parent.mkdir(parents=True, exist_ok=True)
+                in_abs.write_text(content, encoding="utf-8")
         outbox_abs = wt_handle.path / outbox_rel
         outbox_abs.parent.mkdir(parents=True, exist_ok=True)
         prompt_text = prompt_builder(outbox_rel)
@@ -1067,6 +1174,166 @@ def run_roster_command(
     return 2
 
 
+_PROV_PARTICIPANT_RE = re.compile(
+    r"^>\s*-\s*Participant:\s*`([^`]+)`\s*\|\s*Runner:\s*`([^`]+)`\s*\|\s*Model:\s*`([^`]+)`"
+    r"(?:\s*\|\s*Effort/Variant:\s*`([^`]+)`)?",
+    re.MULTILINE,
+)
+_PROV_WEB_RE = re.compile(
+    r"^>\s*-\s*Web access:\s*`([^`]+)`\s*\(([^)]*)\)",
+    re.MULTILINE,
+)
+
+
+def _load_existing_set_for_resynthesis(
+    repo_root: Path,
+    research_root: Path,
+    set_id: str,
+    *,
+    explicit_slug: Optional[str] = None,
+    explicit_summary: Optional[str] = None,
+) -> Tuple[
+    ResolvedBrief,
+    str,
+    List[Tuple[ParticipantResult, PublishedRecord]],
+    List[str],
+    str,
+]:
+    """Load an existing research Set's originating prompt and saved candidate reports from disk.
+
+    Used by ``aw research run --re-synthesize <set-id>`` to reconcile already-published candidate
+    reports (for example after a failed synthesis turn or a late rerun candidate) without
+    re-running completed researchers.
+    """
+    prompt_docs: List[Tuple[int, str, Path, Any]] = []
+    report_docs: List[Tuple[int, str, Path, Any]] = []
+
+    if research_root.is_dir():
+        for path in sorted(research_root.rglob("*.md")):
+            if path.name in ("README.md", "INDEX.md") or not path.is_file():
+                continue
+            parsed, perr = _rc.parse_name(path.name)
+            if perr is not None or parsed is None or parsed.set_id != set_id:
+                continue
+            if parsed.kind == "research-prompt":
+                prompt_docs.append((parsed.order, path.name, path, parsed))
+            elif parsed.kind == "research-report":
+                report_docs.append((parsed.order, path.name, path, parsed))
+
+    prompt_docs.sort(key=lambda t: (t[0], t[1]))
+    report_docs.sort(key=lambda t: (t[0], t[1]))
+
+    if not report_docs:
+        raise ValueError(
+            f"no candidate research-report records found for set '{set_id}' under "
+            f"{_research_cmd._rel_posix(research_root, repo_root)}"
+        )
+
+    topics: List[str] = []
+    date_str = date.today().strftime("%Y%m%d")
+    prompt_id6 = ""
+
+    if prompt_docs:
+        _, _, prompt_path, p_parsed = prompt_docs[0]
+        raw_prompt = prompt_path.read_text(encoding="utf-8", errors="replace")
+        clean_brief = _prompt_run.strip_prompt_record_headers(raw_prompt).strip()
+        slug, summary = _derive_slug_and_summary(
+            clean_brief or p_parsed.slug,
+            explicit_slug or p_parsed.slug,
+            explicit_summary,
+        )
+        prompt_id6 = p_parsed.id6
+        date_str = p_parsed.date or date_str
+        brief = ResolvedBrief(
+            text=clean_brief or f"# Research Set {set_id}\n",
+            source_label=f"research prompt {p_parsed.id6} ({_research_cmd._rel_posix(prompt_path, repo_root)})",
+            slug=slug,
+            summary=summary,
+            existing_research_id6=p_parsed.id6,
+            existing_research_path=prompt_path,
+            existing_set_id=set_id,
+            existing_date=p_parsed.date,
+        )
+    else:
+        _, _, first_path, f_parsed = report_docs[0]
+        date_str = f_parsed.date or date_str
+        slug = (
+            _rc.kebab(explicit_slug or f_parsed.slug) or _rc.kebab(set_id) or "research"
+        )
+        summary = (
+            explicit_summary or f"Re-synthesis of research set {set_id}."
+        ).strip()
+        brief = ResolvedBrief(
+            text=f"# Re-synthesis of research set `{set_id}`\n\nSynthesize the saved candidate reports.\n",
+            source_label=f"research set {set_id} ({len(report_docs)} saved candidate report(s))",
+            slug=slug,
+            summary=summary,
+            existing_set_id=set_id,
+            existing_date=f_parsed.date,
+        )
+
+    candidate_pairs: List[Tuple[ParticipantResult, PublishedRecord]] = []
+    for _, _, rpath, r_parsed in report_docs:
+        raw_text = rpath.read_text(encoding="utf-8", errors="replace")
+        body_text = _prompt_run.strip_prompt_record_headers(raw_text).strip()
+        m_part = _PROV_PARTICIPANT_RE.search(raw_text)
+        if m_part:
+            label = m_part.group(1).strip()
+            runner = m_part.group(2).strip()
+            raw_model_s = m_part.group(3).strip()
+            raw_model: Optional[str] = (
+                None if raw_model_s in ("", "host-default") else raw_model_s
+            )
+            effort: Optional[str] = m_part.group(4).strip() if m_part.group(4) else None
+        else:
+            label = r_parsed.model or r_parsed.id6
+            runner = "saved"
+            raw_model = r_parsed.model
+            effort = None
+        m_web = _PROV_WEB_RE.search(raw_text)
+        if m_web:
+            web_posture = WebAccessPosture(
+                status=m_web.group(1).strip(),
+                detail=m_web.group(2).strip(),
+            )
+        else:
+            web_posture = WebAccessPosture(
+                status="host-managed",
+                detail="loaded from saved candidate report",
+            )
+        spec = ParticipantSpec(
+            label=label,
+            raw_spec=f"{runner}:{raw_model or 'default'}",
+            runner=runner,
+            model=raw_model,
+            effort=effort,
+            profile_name=None,
+            model_token=r_parsed.model or _rc.kebab(label) or "unknown",
+        )
+        res = ParticipantResult(
+            spec=spec,
+            ok=True,
+            exit_code=0,
+            report_text=body_text,
+            elapsed_seconds=0.0,
+            web_access=web_posture,
+            source="saved",
+        )
+        pub = PublishedRecord(
+            role="candidate",
+            label=label,
+            id6=r_parsed.id6,
+            rel_path=_research_cmd._rel_posix(rpath, repo_root),
+            meta_rel_path=f".aw/records/meta/{r_parsed.id6}.jsonl",
+            model_token=r_parsed.model,
+            runner=runner,
+            model=raw_model,
+        )
+        candidate_pairs.append((res, pub))
+
+    return brief, prompt_id6, candidate_pairs, topics, date_str
+
+
 def run_research_command(
     args: argparse.Namespace,
     repo_root: Optional[Path] = None,
@@ -1082,7 +1349,8 @@ def run_research_command(
     repo_root = Path(repo_root).resolve()
     research_root = _rc.resolve_research_root(repo_root)
 
-    # 1. Load optional named roster + parse --with / --synthesizer specs.
+    # 1. Load optional named roster + parse --with / --synthesizer / --re-synthesize specs.
+    re_synth_set = getattr(args, "re_synthesize", None)
     roster_name = getattr(args, "roster", None)
     roster_entry: Dict[str, Any] = {}
     if roster_name:
@@ -1100,18 +1368,34 @@ def run_research_command(
             return 2
         roster_entry = rosters[roster_name]
 
-    raw_with = expand_spec_tokens(getattr(args, "participants", None))
-    if not raw_with:
-        raw_with = expand_spec_tokens(roster_entry.get("participants"))
-    if not raw_with:
+    no_synthesize = bool(getattr(args, "no_synthesize", False))
+    if re_synth_set and no_synthesize:
         term.status(
             "fail",
-            "aw research run: specify at least one researcher via --with <profile|host:model[@effort]> "
-            "(repeatable or comma-separated) or --roster <name>.",
+            "aw research run: --re-synthesize and --no-synthesize cannot be combined.",
         )
         return 2
 
-    no_synthesize = bool(getattr(args, "no_synthesize", False))
+    raw_with = expand_spec_tokens(getattr(args, "participants", None))
+    if re_synth_set:
+        if raw_with:
+            term.status(
+                "fail",
+                "aw research run: --with cannot be combined with --re-synthesize "
+                "(existing saved candidate reports are reused without running researchers).",
+            )
+            return 2
+    else:
+        if not raw_with:
+            raw_with = expand_spec_tokens(roster_entry.get("participants"))
+        if not raw_with:
+            term.status(
+                "fail",
+                "aw research run: specify at least one researcher via --with <profile|host:model[@effort]> "
+                "(repeatable or comma-separated) or --roster <name>.",
+            )
+            return 2
+
     raw_synth = getattr(args, "synthesizer", None) or roster_entry.get("synthesizer")
     if not no_synthesize and not raw_synth:
         term.status(
@@ -1123,8 +1407,12 @@ def run_research_command(
 
     try:
         cfg = _run_dispatch._load_config()
-        parsed_researchers = deduplicate_participants(
-            [parse_participant_spec(tok, cfg) for tok in raw_with]
+        parsed_researchers = (
+            []
+            if re_synth_set
+            else deduplicate_participants(
+                [parse_participant_spec(tok, cfg) for tok in raw_with]
+            )
         )
         synthesizer: Optional[ParticipantSpec] = (
             None
@@ -1148,7 +1436,9 @@ def run_research_command(
             f"aw research run: --concurrency must be between 1 and {MAX_CONCURRENCY} (got {concurrency}).",
         )
         return 2
-    effective_concurrency = min(concurrency, len(parsed_researchers))
+    effective_concurrency = (
+        min(concurrency, len(parsed_researchers)) if parsed_researchers else 1
+    )
 
     no_web = bool(getattr(args, "no_web", False))
     require_web = bool(getattr(args, "require_web", False))
@@ -1178,59 +1468,89 @@ def run_research_command(
             )
             return 2
 
-    # 3. Resolve input brief and target Set ID.
-    try:
-        brief = resolve_research_brief(
-            repo_root,
-            target=getattr(args, "target", None),
-            file_arg=getattr(args, "file", None),
-            text_arg=getattr(args, "text", None),
-            explicit_slug=getattr(args, "slug", None),
-            explicit_summary=getattr(args, "summary", None),
-        )
-    except ValueError as exc:
-        term.status("fail", f"aw research run: {exc}")
-        return 2
-
-    explicit_set = getattr(args, "set_id", None)
-    if explicit_set:
-        set_err, _set_warn = _config.validate_setid_for_authoring(
-            repo_root, explicit_set, verb="aw research run"
-        )
-        if set_err:
-            term.status("fail", f"aw research run: {set_err}")
-            return 2
-        target_set_id = explicit_set
-    elif brief.existing_set_id:
-        target_set_id = brief.existing_set_id
-    else:
-        from agent_workflows import artifact_naming as _naming
-
-        forbidden = _research_cmd._existing_id6s(
-            research_root
-        ) | _core.global_artifact_ids(repo_root)
-        target_set_id = _naming.derive_mnemonic_set_id(
-            brief.slug, default="research", forbidden_ids=forbidden
-        )
-
-    topics = _parse_topics(getattr(args, "topic", None))
-    today_yyyymmdd = brief.existing_date or date.today().strftime("%Y%m%d")
+    # 3. Resolve input brief and target Set ID (or load saved set for --re-synthesize).
     as_of = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    saved_candidate_pairs: List[Tuple[ParticipantResult, PublishedRecord]] = []
+    saved_prompt_id6 = ""
+    if re_synth_set:
+        try:
+            (
+                brief,
+                saved_prompt_id6,
+                saved_candidate_pairs,
+                inferred_topics,
+                today_yyyymmdd,
+            ) = _load_existing_set_for_resynthesis(
+                repo_root,
+                research_root,
+                str(re_synth_set).strip(),
+                explicit_slug=getattr(args, "slug", None),
+                explicit_summary=getattr(args, "summary", None),
+            )
+        except ValueError as exc:
+            term.status("fail", f"aw research run: {exc}")
+            return 2
+        target_set_id = str(re_synth_set).strip()
+        topics = _parse_topics(getattr(args, "topic", None)) or inferred_topics
+    else:
+        try:
+            brief = resolve_research_brief(
+                repo_root,
+                target=getattr(args, "target", None),
+                file_arg=getattr(args, "file", None),
+                text_arg=getattr(args, "text", None),
+                explicit_slug=getattr(args, "slug", None),
+                explicit_summary=getattr(args, "summary", None),
+            )
+        except ValueError as exc:
+            term.status("fail", f"aw research run: {exc}")
+            return 2
+
+        explicit_set = getattr(args, "set_id", None)
+        if explicit_set:
+            set_err, _set_warn = _config.validate_setid_for_authoring(
+                repo_root, explicit_set, verb="aw research run"
+            )
+            if set_err:
+                term.status("fail", f"aw research run: {set_err}")
+                return 2
+            target_set_id = explicit_set
+        elif brief.existing_set_id:
+            target_set_id = brief.existing_set_id
+        else:
+            from agent_workflows import artifact_naming as _naming
+
+            forbidden = _research_cmd._existing_id6s(
+                research_root
+            ) | _core.global_artifact_ids(repo_root)
+            target_set_id = _naming.derive_mnemonic_set_id(
+                brief.slug, default="research", forbidden_ids=forbidden
+            )
+
+        topics = _parse_topics(getattr(args, "topic", None))
+        today_yyyymmdd = brief.existing_date or date.today().strftime("%Y%m%d")
 
     # 4. Dry-run preview (zero worktrees, zero tokens, zero files written).
     if getattr(args, "dry_run", False):
         print("Research run plan (DRY-RUN)")
         print(f"  Brief:       {brief.source_label}")
         print(f"  Set:         {target_set_id} (slug: {brief.slug})")
-        print(f"  Concurrency: {effective_concurrency}")
-        print(f"  Researchers ({len(parsed_researchers)}):")
-        for i, sp in enumerate(parsed_researchers, start=1):
-            wp = web_postures[sp.label]
-            eff_str = f"@{sp.effort}" if sp.effort else ""
+        if re_synth_set:
             print(
-                f"    {i}. {sp.label} -> {sp.runner}:{sp.model or 'default'}{eff_str} "
-                f"(model_token={sp.model_token}, web={wp.status})"
+                f"  Mode:        re-synthesize ({len(saved_candidate_pairs)} saved candidate report(s))"
             )
+            for i, (res, pub) in enumerate(saved_candidate_pairs, start=1):
+                print(f"    {i}. {res.spec.label} ({pub.id6}) <- {pub.rel_path}")
+        else:
+            print(f"  Concurrency: {effective_concurrency}")
+            print(f"  Researchers ({len(parsed_researchers)}):")
+            for i, sp in enumerate(parsed_researchers, start=1):
+                wp = web_postures[sp.label]
+                eff_str = f"@{sp.effort}" if sp.effort else ""
+                print(
+                    f"    {i}. {sp.label} -> {sp.runner}:{sp.model or 'default'}{eff_str} "
+                    f"(model_token={sp.model_token}, web={wp.status})"
+                )
         if synthesizer is not None:
             eff_str = f"@{synthesizer.effort}" if synthesizer.effort else ""
             print(
@@ -1246,125 +1566,139 @@ def run_research_command(
     run_dir = repo_root / ".aw" / "records" / "runs" / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    # Warn honestly on web-access posture before fan-out.
-    for sp in parsed_researchers:
-        wp = web_postures[sp.label]
-        if wp.status == "blocked":
-            term.status("warn", f"[{sp.label}] web access BLOCKED: {wp.detail}")
-        elif wp.status == "host-managed":
-            term.status("info", f"[{sp.label}] web access: {wp.detail}")
-
-    # 6. Execute researchers in parallel isolated worktrees.
-    print_lock = threading.Lock()
-    results_by_index: Dict[int, ParticipantResult] = {}
-
-    def _run_indexed(idx: int, sp: ParticipantSpec) -> Tuple[int, ParticipantResult]:
-        wp = web_postures[sp.label]
-        with print_lock:
-            print(
-                f"[{idx}/{len(parsed_researchers)}] starting researcher '{sp.label}' "
-                f"({sp.runner}:{sp.model or 'default'})...",
-                file=sys.stderr,
-                flush=True,
-            )
-        res = _execute_participant_in_lane(
-            repo_root=repo_root,
-            run_id=run_id,
-            lane_suffix=f"r{idx:02d}-{sp.label}",
-            participant=sp,
-            prompt_builder=lambda outbox_rel: render_researcher_prompt(
-                brief=brief,
-                participant=sp,
-                outbox_rel_path=outbox_rel,
-                as_of=as_of,
-                web_posture=wp,
-                no_web=no_web,
-            ),
-            web_posture=wp,
-            profile_cfg=cfg,
-            args=args,
-            turn_runner=turn_runner,
-        )
-        with print_lock:
-            glyph = "OK" if res.ok else "FAIL"
-            detail = (
-                f"{res.elapsed_seconds:.1f}s ({res.source})"
-                if res.ok
-                else (res.error or "failed")
-            )
-            print(
-                f"[{idx}/{len(parsed_researchers)}] {glyph} researcher '{sp.label}': {detail}",
-                file=sys.stderr,
-                flush=True,
-            )
-        return idx, res
-
-    with ThreadPoolExecutor(max_workers=effective_concurrency) as pool:
-        futures = [
-            pool.submit(_run_indexed, idx, sp)
-            for idx, sp in enumerate(parsed_researchers, start=1)
-        ]
-        for fut in as_completed(futures):
-            idx, res = fut.result()
-            results_by_index[idx] = res
-
-    ordered_results = [
-        results_by_index[i] for i in range(1, len(parsed_researchers) + 1)
-    ]
-    succeeded = [r for r in ordered_results if r.ok]
-    failed = [r for r in ordered_results if not r.ok]
-
-    # 7. Publish originating prompt (if new) + every succeeded candidate report sequentially.
     published: List[PublishedRecord] = []
     candidate_pairs: List[Tuple[ParticipantResult, PublishedRecord]] = []
+    ordered_results: List[ParticipantResult] = []
+    succeeded: List[ParticipantResult] = []
+    failed: List[ParticipantResult] = []
+    prompt_id6 = saved_prompt_id6
     research_root.mkdir(parents=True, exist_ok=True)
 
-    with _core.artifact_allocation_lock(repo_root):
-        if (
-            brief.existing_research_id6 is not None
-            and brief.existing_research_path is not None
-        ):
-            prompt_id6 = brief.existing_research_id6
-        else:
-            pub_prompt = _publish_research_doc(
-                repo_root=repo_root,
-                research_root=research_root,
-                kind="research-prompt",
-                slug=brief.slug,
-                summary=f"{brief.summary} Originating prompt.",
-                set_id=target_set_id,
-                model=None,
-                topic=topics,
-                date_str=today_yyyymmdd,
-                body=brief.text,
-                role="prompt",
-                label="prompt",
-            )
-            published.append(pub_prompt)
-            prompt_id6 = pub_prompt.id6
+    if re_synth_set:
+        candidate_pairs = list(saved_candidate_pairs)
+        ordered_results = [res for res, _ in candidate_pairs]
+        succeeded = list(ordered_results)
+    else:
+        # Warn honestly on web-access posture before fan-out.
+        for sp in parsed_researchers:
+            wp = web_postures[sp.label]
+            if wp.status == "blocked":
+                term.status("warn", f"[{sp.label}] web access BLOCKED: {wp.detail}")
+            elif wp.status == "host-managed":
+                term.status("info", f"[{sp.label}] web access: {wp.detail}")
 
-        for res in succeeded:
-            body = _format_candidate_body(
-                res, run_id=run_id, prompt_id6=prompt_id6, as_of=as_of
-            )
-            pub = _publish_research_doc(
+        # 6. Execute researchers in parallel isolated worktrees.
+        researcher_inputs, researcher_brief_path = _build_researcher_inputs(brief)
+        print_lock = threading.Lock()
+        results_by_index: Dict[int, ParticipantResult] = {}
+
+        def _run_indexed(
+            idx: int, sp: ParticipantSpec
+        ) -> Tuple[int, ParticipantResult]:
+            wp = web_postures[sp.label]
+            with print_lock:
+                print(
+                    f"[{idx}/{len(parsed_researchers)}] starting researcher '{sp.label}' "
+                    f"({sp.runner}:{sp.model or 'default'})...",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            res = _execute_participant_in_lane(
                 repo_root=repo_root,
-                research_root=research_root,
-                kind="research-report",
-                slug=brief.slug,
-                summary=f"{brief.summary} ({res.spec.label} report).",
-                set_id=target_set_id,
-                model=res.spec.model_token,
-                topic=topics,
-                date_str=today_yyyymmdd,
-                body=body,
-                role="candidate",
-                label=res.spec.label,
-                runner=res.spec.runner,
-                raw_model=res.spec.model,
+                run_id=run_id,
+                lane_suffix=f"r{idx:02d}-{sp.label}",
+                participant=sp,
+                prompt_builder=lambda outbox_rel: render_researcher_prompt(
+                    brief=brief,
+                    participant=sp,
+                    outbox_rel_path=outbox_rel,
+                    as_of=as_of,
+                    web_posture=wp,
+                    no_web=no_web,
+                    brief_input_path=researcher_brief_path,
+                ),
+                web_posture=wp,
+                profile_cfg=cfg,
+                args=args,
+                turn_runner=turn_runner,
+                input_files=researcher_inputs or None,
             )
-            published.append(pub)
-            candidate_pairs.append((res, pub))
+            with print_lock:
+                glyph = "OK" if res.ok else "FAIL"
+                detail = (
+                    f"{res.elapsed_seconds:.1f}s ({res.source})"
+                    if res.ok
+                    else (res.error or "failed")
+                )
+                print(
+                    f"[{idx}/{len(parsed_researchers)}] {glyph} researcher '{sp.label}': {detail}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            return idx, res
+
+        with ThreadPoolExecutor(max_workers=effective_concurrency) as pool:
+            futures = [
+                pool.submit(_run_indexed, idx, sp)
+                for idx, sp in enumerate(parsed_researchers, start=1)
+            ]
+            for fut in as_completed(futures):
+                idx, res = fut.result()
+                results_by_index[idx] = res
+
+        ordered_results = [
+            results_by_index[i] for i in range(1, len(parsed_researchers) + 1)
+        ]
+        succeeded = [r for r in ordered_results if r.ok]
+        failed = [r for r in ordered_results if not r.ok]
+
+        # 7. Publish originating prompt (if new) + every succeeded candidate report sequentially.
+        with _core.artifact_allocation_lock(repo_root):
+            if (
+                brief.existing_research_id6 is not None
+                and brief.existing_research_path is not None
+            ):
+                prompt_id6 = brief.existing_research_id6
+            else:
+                pub_prompt = _publish_research_doc(
+                    repo_root=repo_root,
+                    research_root=research_root,
+                    kind="research-prompt",
+                    slug=brief.slug,
+                    summary=f"{brief.summary} Originating prompt.",
+                    set_id=target_set_id,
+                    model=None,
+                    topic=topics,
+                    date_str=today_yyyymmdd,
+                    body=brief.text,
+                    role="prompt",
+                    label="prompt",
+                )
+                published.append(pub_prompt)
+                prompt_id6 = pub_prompt.id6
+
+            for res in succeeded:
+                body = _format_candidate_body(
+                    res, run_id=run_id, prompt_id6=prompt_id6, as_of=as_of
+                )
+                pub = _publish_research_doc(
+                    repo_root=repo_root,
+                    research_root=research_root,
+                    kind="research-report",
+                    slug=brief.slug,
+                    summary=f"{brief.summary} ({res.spec.label} report).",
+                    set_id=target_set_id,
+                    model=res.spec.model_token,
+                    topic=topics,
+                    date_str=today_yyyymmdd,
+                    body=body,
+                    role="candidate",
+                    label=res.spec.label,
+                    runner=res.spec.runner,
+                    raw_model=res.spec.model,
+                )
+                published.append(pub)
+                candidate_pairs.append((res, pub))
 
     # 8. Decide synthesis eligibility.
     allow_partial = bool(getattr(args, "allow_partial", False))
@@ -1387,6 +1721,11 @@ def run_research_command(
         final_rc = 1
     elif synthesizer is not None:
         synth_web = assess_web_access(synthesizer.runner, sandbox=sandbox, no_web=True)
+        (
+            synth_input_files,
+            candidate_input_paths,
+            synth_brief_input_path,
+        ) = _build_synthesizer_inputs(brief, candidate_pairs)
         print(
             f"[synthesis] starting '{synthesizer.label}' "
             f"({synthesizer.runner}:{synthesizer.model or 'default'}) over {len(candidate_pairs)} report(s)...",
@@ -1405,11 +1744,14 @@ def run_research_command(
                 failed=failed,
                 outbox_rel_path=outbox_rel,
                 as_of=as_of,
+                candidate_input_paths=candidate_input_paths,
+                brief_input_path=synth_brief_input_path,
             ),
             web_posture=synth_web,
             profile_cfg=cfg,
             args=args,
             turn_runner=turn_runner,
+            input_files=synth_input_files,
         )
         if synth_result.ok:
             synth_body = _format_synthesis_body(

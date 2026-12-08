@@ -2611,11 +2611,14 @@ def run_agy_turn(
     # driverfin-02 (66saz-vam85): when isolated, Antigravity runs with its cwd set to the worktree so it
     # edits/commits only there. Defaults to the main repo.
     agent_dir = work_dir or state["repo"]
+    argv_prompt, indirected_prompt_path = runner_shared.bound_prompt_for_argv(
+        prompt_text, agent_dir=agent_dir
+    )
 
     argv = [
         agy_bin,
         "-p",
-        prompt_text,
+        argv_prompt,
         "--output-format",
         "stream-json",
         "--print-timeout",
@@ -3246,6 +3249,7 @@ def run_agy_turn(
                         )
                         rc = 1
     finally:
+        runner_shared.cleanup_materialized_prompt(indirected_prompt_path)
         with contextlib.suppress(Exception):
             suite_cache.remove_heartbeat_file(state.get("run_id"), item.get("id6"))
         if user_config_handle is not None:

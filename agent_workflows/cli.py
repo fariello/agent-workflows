@@ -5317,6 +5317,13 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Run researchers and publish candidate reports only; skip the synthesis step.",
     )
     p_research_run.add_argument(
+        "--re-synthesize",
+        dest="re_synthesize",
+        default=None,
+        metavar="SET_ID",
+        help="Skip researcher turns and synthesize existing candidate research-report files already published under SET_ID.",
+    )
+    p_research_run.add_argument(
         "--allow-partial",
         dest="allow_partial",
         action="store_true",

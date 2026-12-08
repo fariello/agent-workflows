@@ -530,3 +530,365 @@ def test_research_run_commit_flag_creates_path_scoped_commit_without_sweeping_un
         "A  unrelated_staged.txt",
         "?? unrelated_untracked.txt",
     ]
+
+
+def test_research_run_synthesis_over_200kib_candidates_uses_worktree_input_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E2BIG regression: >200 KiB combined candidate reports are materialized under .aw-research-inputs/."""
+    repo = _init_meta_v2_repo(tmp_path, monkeypatch)
+    per_candidate_blob = (
+        "Evidence line with verifiable benchmark metrics and citations.\n" * 1300
+    )
+    assert len(per_candidate_blob.encode("utf-8")) > 75_000  # 3x > 225 KiB (> 200 KiB)
+
+    synth_observations: dict[str, Any] = {}
+
+    def fake_turn_runner(
+        *,
+        participant: research_run.ParticipantSpec,
+        work_dir: Path,
+        prompt_file: Path,
+        profile_cfg: Any,
+        args: Any,
+    ) -> Tuple[int, str]:
+        prompt_text = prompt_file.read_text(encoding="utf-8")
+        outbox = work_dir / research_run.OUTBOX_REL_DIR / f"{participant.label}.md"
+        outbox.parent.mkdir(parents=True, exist_ok=True)
+        if participant.label == "synthesizer":
+            synth_observations["prompt_bytes"] = len(prompt_text.encode("utf-8"))
+            synth_observations["prompt_text"] = prompt_text
+            inputs_dir = work_dir / research_run.INPUTS_REL_DIR
+            assert (
+                inputs_dir.is_dir()
+            ), "expected .aw-research-inputs/ in synthesizer worktree"
+            materialized = sorted(inputs_dir.glob("*.md"))
+            synth_observations["materialized_count"] = len(materialized)
+            synth_observations["materialized_total_bytes"] = sum(
+                p.stat().st_size for p in materialized
+            )
+            # Every materialized relative path must be listed in the prompt and readable on disk.
+            for mat in materialized:
+                rel_posix = mat.relative_to(work_dir).as_posix()
+                assert rel_posix in prompt_text
+                content = mat.read_text(encoding="utf-8")
+                assert "Evidence line with verifiable benchmark metrics" in content
+            outbox.write_text(
+                "## Executive Summary\nSynthesized >200 KiB of candidate reports from disk.\n",
+                encoding="utf-8",
+            )
+        else:
+            outbox.write_text(
+                f"## Detailed Findings ({participant.label})\n"
+                f"MARKER-{participant.label}-UNIQUE\n\n" + per_candidate_blob,
+                encoding="utf-8",
+            )
+        return 0, ""
+
+    monkeypatch.setattr(research_run, "_default_host_turn_runner", fake_turn_runner)
+
+    rc, out, err = _run_aw(
+        repo,
+        [
+            "research",
+            "run",
+            "--text",
+            "# Large Synthesis E2BIG Regression\nCompare 3 verbose candidate reports.",
+            "--with",
+            "opus,gem,kiro-sonnet=kiro:claude-sonnet-4@high",
+            "--synthesizer",
+            "opus",
+            "--set",
+            "bigsynth",
+        ],
+    )
+    assert rc == 0, out + err
+    assert synth_observations["materialized_count"] == 3
+    assert synth_observations["materialized_total_bytes"] > 200 * 1024
+    # Synthesizer prompt must remain tiny (well under 64 KiB) with no inlined candidate bodies.
+    assert synth_observations["prompt_bytes"] < 8_192
+    assert "MARKER-opus-UNIQUE" not in synth_observations["prompt_text"]
+    assert "MARKER-gem-UNIQUE" not in synth_observations["prompt_text"]
+    assert "MARKER-kiro-sonnet-UNIQUE" not in synth_observations["prompt_text"]
+    assert "Candidate `opus`" in synth_observations["prompt_text"]
+    assert "Candidate `gem`" in synth_observations["prompt_text"]
+    assert "Candidate `kiro-sonnet`" in synth_observations["prompt_text"]
+
+    # Ephemeral .aw-research-inputs/ never leaks into the primary checkout or leftover worktrees.
+    assert not (repo / research_run.INPUTS_REL_DIR).exists()
+    wt_root = repo / ".aw" / "worktrees"
+    if wt_root.is_dir():
+        leftovers = [p for p in wt_root.iterdir() if p.name != ".owners"]
+        assert leftovers == []
+
+
+def test_research_run_re_synthesize_existing_set_without_rerunning_researchers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`aw research run --re-synthesize <set-id>` reconciles saved candidates without re-running researchers."""
+    repo = _init_meta_v2_repo(tmp_path, monkeypatch)
+    large_body = "Detailed saved candidate findings line.\n" * 2800
+    assert len(large_body.encode("utf-8")) > 105_000  # 2x > 210 KiB
+
+    turns_seen: list[str] = []
+
+    def fake_turn_runner(
+        *,
+        participant: research_run.ParticipantSpec,
+        work_dir: Path,
+        prompt_file: Path,
+        profile_cfg: Any,
+        args: Any,
+    ) -> Tuple[int, str]:
+        turns_seen.append(participant.label)
+        outbox = work_dir / research_run.OUTBOX_REL_DIR / f"{participant.label}.md"
+        outbox.parent.mkdir(parents=True, exist_ok=True)
+        if participant.label == "synthesizer":
+            prompt_text = prompt_file.read_text(encoding="utf-8")
+            assert len(prompt_text.encode("utf-8")) < 8_192
+            inputs = sorted((work_dir / research_run.INPUTS_REL_DIR).glob("*.md"))
+            assert len(inputs) == 2
+            assert sum(p.stat().st_size for p in inputs) > 200 * 1024
+            outbox.write_text(
+                "## Executive Summary\nRe-synthesized from saved candidate reports.\n",
+                encoding="utf-8",
+            )
+        else:
+            outbox.write_text(
+                f"## Findings from {participant.label}\n\n{large_body}",
+                encoding="utf-8",
+            )
+        return 0, ""
+
+    monkeypatch.setattr(research_run, "_default_host_turn_runner", fake_turn_runner)
+
+    # Step 1: Run researchers only (--no-synthesize) to publish prompt + 2 large candidate reports.
+    rc1, out1, err1 = _run_aw(
+        repo,
+        [
+            "research",
+            "run",
+            "--text",
+            "# Re-synthesis Test\nVerify --re-synthesize reconciles saved reports.",
+            "--with",
+            "opus,gem",
+            "--no-synthesize",
+            "--set",
+            "resynth01",
+            "--commit",
+        ],
+    )
+    assert rc1 == 0, out1 + err1
+    assert sorted(turns_seen) == ["gem", "opus"]
+
+    # Step 2: Re-synthesize saved set without re-running any researcher.
+    turns_seen.clear()
+    head_before = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=repo, text=True
+    ).strip()
+
+    rc2, out2, err2 = _run_aw(
+        repo,
+        [
+            "research",
+            "run",
+            "--re-synthesize",
+            "resynth01",
+            "--synthesizer",
+            "opus",
+            "--commit",
+        ],
+    )
+    assert rc2 == 0, out2 + err2
+    assert turns_seen == ["synthesizer"]
+
+    recons = list(
+        (repo / ".aw" / "records" / "research").glob("*reconciliation-report.md")
+    )
+    assert len(recons) == 1
+    head_after = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=repo, text=True
+    ).strip()
+    assert head_after != head_before
+    committed = set(
+        subprocess.check_output(
+            ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"],
+            cwd=repo,
+            text=True,
+        ).splitlines()
+    )
+    parsed_recon, perr = _rc.parse_name(recons[0].name)
+    assert perr is None and parsed_recon is not None
+    assert committed == {
+        recons[0].relative_to(repo).as_posix(),
+        f".aw/records/meta/{parsed_recon.id6}.jsonl",
+    }
+
+
+def test_runner_prompt_dispatch_bounds_argv_under_64kib_across_agy_oc_and_kiro(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """All runner prompt adapters keep every CLI argv element <= 64 KiB for >200 KiB prompts."""
+    from agent_workflows import runner_shared
+    from agent_workflows.runners import agy as agy_runner
+    from agent_workflows.runners import kiro as kiro_runner
+    from agent_workflows.runners import oc as oc_runner
+    from tests import support
+
+    repo = _init_meta_v2_repo(tmp_path, monkeypatch)
+    big_prompt = "# Huge Prompt Payload\n" + ("0123456789abcdef" * 4 + "\n") * 3300
+    assert len(big_prompt.encode("utf-8")) > 210_000
+
+    prompt_file = tmp_path / "huge-prompt.md"
+    prompt_file.write_text(big_prompt, encoding="utf-8")
+
+    # Helper creating a fake host CLI that records argv sizes and verifies the materialized
+    # prompt file exists in cwd and holds the exact 210+ KiB payload.
+    def _make_probe_cli(name: str, capture_file: Path, stdout_line: str) -> Path:
+        body = f"""import json, re, sys
+from pathlib import Path
+
+args = sys.argv[1:]
+if args == ["--version"]:
+    print("1.0.0")
+    raise SystemExit(0)
+if args[:2] == ["debug", "config"]:
+    print("{{}}")
+    raise SystemExit(0)
+
+max_arg_bytes = max(len(a.encode("utf-8")) for a in sys.argv)
+joined = "\\n".join(args)
+m = re.search(r"`(\\.aw/state/prompt-dispatch/prompt-[^`]+\\.md)`", joined)
+rel_path = m.group(1) if m else None
+file_exists = bool(rel_path and (Path.cwd() / rel_path).is_file())
+file_len = len((Path.cwd() / rel_path).read_bytes()) if file_exists else 0
+Path({str(capture_file)!r}).write_text(
+    json.dumps({{
+        "max_arg_bytes": max_arg_bytes,
+        "rel_path": rel_path,
+        "file_exists": file_exists,
+        "file_len": file_len,
+    }}),
+    encoding="utf-8",
+)
+print({stdout_line!r})
+"""
+        return support.make_fake_executable(tmp_path / name, body)
+
+    run_dir = repo / ".aw" / "records" / "runs" / "run-test-e2big"
+    for sub in ("logs", "outcomes", "prompts", "sessions"):
+        (run_dir / sub).mkdir(parents=True, exist_ok=True)
+    item = {"position": 1, "id6": "e2b001", "setid": "e2big", "action": "execute"}
+
+    # 1. Antigravity (`runners/agy.py::run_agy_turn`)
+    agy_cap = tmp_path / "agy-capture.json"
+    fake_agy = _make_probe_cli(
+        "fake-agy",
+        agy_cap,
+        json.dumps({"type": "result", "subtype": "success", "result": "ok"}),
+    )
+    agy_state = {
+        "run_id": "run-test-e2big",
+        "repo": str(repo),
+        "queue": [item],
+        "options": {
+            "agy_executable": str(fake_agy),
+            "output_mode": "quiet",
+            "timeout": 30,
+            "stall_timeout": 30,
+        },
+    }
+    rc_agy, _, _, argv_agy = agy_runner.run_agy_turn(
+        agy_state, run_dir, item, prompt_file, 1, None, False, work_dir=str(repo)
+    )
+    assert rc_agy == 0
+    assert (
+        max(len(a.encode("utf-8")) for a in argv_agy)
+        <= runner_shared.MAX_ARGV_PROMPT_BYTES
+    )
+    agy_rec = json.loads(agy_cap.read_text(encoding="utf-8"))
+    assert agy_rec["max_arg_bytes"] <= runner_shared.MAX_ARGV_PROMPT_BYTES
+    assert agy_rec["file_exists"] is True
+    assert agy_rec["file_len"] == len(big_prompt.encode("utf-8"))
+    assert not (repo / agy_rec["rel_path"]).exists()
+
+    # 2. OpenCode (`runners/oc.py::run_opencode`)
+    oc_cap = tmp_path / "oc-capture.json"
+    fake_oc = _make_probe_cli(
+        "fake-oc",
+        oc_cap,
+        json.dumps({"type": "text", "part": {"text": "ok"}}),
+    )
+    oc_state = {
+        "run_id": "run-test-e2big",
+        "repo": str(repo),
+        "queue": [item],
+        "options": {
+            "opencode": str(fake_oc),
+            "output_mode": "quiet",
+            "auto": True,
+            "stall_timeout": 30,
+            "no_model_fallback": True,
+        },
+    }
+    rc_oc, _, _, argv_oc = oc_runner.run_opencode(
+        oc_state,
+        run_dir,
+        item,
+        plan_path=None,
+        prompt_path=prompt_file,
+        attempt_no=1,
+        work_dir=str(repo),
+    )
+    assert rc_oc == 0
+    assert (
+        max(len(a.encode("utf-8")) for a in argv_oc)
+        <= runner_shared.MAX_ARGV_PROMPT_BYTES
+    )
+    oc_rec = json.loads(oc_cap.read_text(encoding="utf-8"))
+    assert oc_rec["max_arg_bytes"] <= runner_shared.MAX_ARGV_PROMPT_BYTES
+    assert oc_rec["file_exists"] is True
+    assert oc_rec["file_len"] == len(big_prompt.encode("utf-8"))
+    assert not (repo / oc_rec["rel_path"]).exists()
+
+    # 3. Kiro (`runners/kiro.py::run_kiro_turn`)
+    kiro_cap = tmp_path / "kiro-capture.json"
+    fake_kiro = _make_probe_cli(
+        "fake-kiro",
+        kiro_cap,
+        json.dumps(
+            {
+                "type": "result",
+                "subtype": "completed",
+                "status": "completed",
+                "sessionId": "ks-e2big",
+            }
+        ),
+    )
+    kiro_state = {
+        "run_id": "run-test-e2big",
+        "repo": str(repo),
+        "queue": [item],
+        "options": {
+            "kiro_executable": str(fake_kiro),
+            "output_mode": "quiet",
+            "timeout": 30,
+            "stall_timeout": 30,
+        },
+    }
+    monkeypatch.setattr(
+        kiro_runner, "preflight_kiro_qualification", lambda *a, **k: None
+    )
+    rc_kiro, _, _, argv_kiro = kiro_runner.run_kiro_turn(
+        kiro_state, run_dir, item, prompt_file, 1, work_dir=str(repo)
+    )
+    assert rc_kiro == 0
+    assert (
+        max(len(a.encode("utf-8")) for a in argv_kiro)
+        <= runner_shared.MAX_ARGV_PROMPT_BYTES
+    )
+    kiro_rec = json.loads(kiro_cap.read_text(encoding="utf-8"))
+    assert kiro_rec["max_arg_bytes"] <= runner_shared.MAX_ARGV_PROMPT_BYTES
+    assert kiro_rec["file_exists"] is True
+    assert kiro_rec["file_len"] == len(big_prompt.encode("utf-8"))
+    assert not (repo / kiro_rec["rel_path"]).exists()

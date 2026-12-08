@@ -3168,10 +3168,13 @@ def _launch_opencode_once(
             ]
         )
 
+    argv_prompt, indirected_prompt_path = runner_shared.bound_prompt_for_argv(
+        prompt_path.read_text(encoding="utf-8"), agent_dir=agent_dir
+    )
     argv.extend(
         [
             "--",
-            prompt_path.read_text(encoding="utf-8"),
+            argv_prompt,
         ]
     )
 
@@ -3814,6 +3817,7 @@ def _launch_opencode_once(
             log.flush()
             os.fsync(log.fileno())
     finally:
+        runner_shared.cleanup_materialized_prompt(indirected_prompt_path)
         with contextlib.suppress(Exception):
             suite_cache.remove_heartbeat_file(state.get("run_id"), item.get("id6"))
         if user_config_handle is not None:
