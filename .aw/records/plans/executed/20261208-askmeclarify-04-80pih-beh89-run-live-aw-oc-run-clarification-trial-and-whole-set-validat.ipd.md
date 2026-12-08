@@ -1,6 +1,6 @@
 ---
 id: 80pih-beh89
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/80pih-beh89.jsonl; use `aw show 80pih-beh89`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Run live aw oc run clarification trial and whole-Set validation for askmeclarify
