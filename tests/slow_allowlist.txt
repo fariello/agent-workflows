@@ -402,6 +402,7 @@ tests/test_suite_cache.py::test_runner_seams_cache_hit_miss_and_failure_rerun	Te
 tests/test_suite_cache.py::test_suite_key_stability_sensitivity_and_zero_side_effects	Test runner suite cache lifecycle and seam integration
 tests/test_suite_slot_lock.py::test_stall_watchdog_heartbeat_e2e_agy	Multi-process concurrency contention and lock coordination
 tests/test_suite_slot_lock.py::test_stall_watchdog_heartbeat_e2e_oc	Multi-process concurrency contention and lock coordination
+tests/test_suite_slot_lock.py::test_unit_tests_calling_run_suite_check_ignore_held_host_slots	Multi-process concurrency contention and lock coordination
 tests/test_system_root_accessor.py::test_read_side_clean_delta_home_bundle	Integration boundary validation under multi-process environment
 tests/test_system_root_accessor.py::test_write_side_clean_delta_install	Full repo install/uninstall filesystem fixture tree lifecycle
 tests/test_term.py::CliNeverLeaksTheColorOverrideTests::test_early_exit_paths_and_nested_invocations	Combinatorial terminal UI renderer and ANSI sequence sweep

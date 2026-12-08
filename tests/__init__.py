@@ -31,6 +31,17 @@ if not os.environ.get("AW_HOME"):
     os.environ.setdefault("XDG_CONFIG_HOME", os.path.join(_AW_TEST_HOME, "xdg-config"))
     atexit.register(shutil.rmtree, _AW_TEST_HOME, True)
 
+# Suite-slot isolation backstop (backlog `74dod-vaz90`): under pytest, `conftest.py`
+# sets `AW_SUITE_LOCK_DIR` before `tests/__init__.py` is imported, so this branch is a
+# no-op there. Under `python3 -m unittest discover`, it directs suite slot locks to a
+# private `0o700` directory so external host suite runs cannot block unit tests.
+if not os.environ.get("AW_SUITE_LOCK_DIR"):
+    _AW_TEST_SUITE_LOCK_DIR = tempfile.mkdtemp(prefix="aw-test-suite-locks-")
+    if os.name != "nt":
+        os.chmod(_AW_TEST_SUITE_LOCK_DIR, 0o700)
+    os.environ["AW_SUITE_LOCK_DIR"] = _AW_TEST_SUITE_LOCK_DIR
+    atexit.register(shutil.rmtree, _AW_TEST_SUITE_LOCK_DIR, True)
+
 # Test-session guard: ensure runner functions know a test suite is executing,
 # preventing unintended external host subprocess spawns (e.g. opencode export)
 # when tests drive runner code without an injected launcher double.

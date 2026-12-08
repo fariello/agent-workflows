@@ -28,7 +28,7 @@ from unittest import mock
 
 import pytest
 
-from agent_workflows import runner_shared, stall_progress, suite_cache
+from agent_workflows import platform_lock, runner_shared, stall_progress, suite_cache
 from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 
@@ -701,3 +701,163 @@ def test_stall_watchdog_heartbeat_e2e_agy(tmp_path: Path):
                     use_continue=False,
                     work_dir=str(worktree),
                 )
+
+
+def test_unit_tests_calling_run_suite_check_ignore_held_host_slots(tmp_path: Path):
+    """Prove pytest and unittest harnesses isolate AW_SUITE_LOCK_DIR from held host slots (backlog 74dod-vaz90)."""
+    xdg_dir = tmp_path / "xdg"
+    ambient_dir = xdg_dir / "agent-workflows"
+    xdg_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    ambient_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if os.name != "nt":
+        os.chmod(xdg_dir, 0o700)
+        os.chmod(ambient_dir, 0o700)
+
+    handles: list[platform_lock.LockHandle] = []
+    try:
+        for slot_idx in (0, 1):
+            handles.append(
+                platform_lock.acquire(
+                    ambient_dir / f"suite-slot-{slot_idx}.lock", blocking=False
+                )
+            )
+
+        # Positive control: unisolated caller pointing at XDG_RUNTIME_DIR cannot acquire a slot.
+        control_env = os.environ.copy()
+        control_env.pop("AW_SUITE_LOCK_DIR", None)
+        control_env.pop("AW_SUITE_SLOT_HELD", None)
+        control_env["XDG_RUNTIME_DIR"] = str(xdg_dir)
+        control_env["AW_SUITE_SLOTS"] = "2"
+        control_env["AW_SUITE_SLOT_TIMEOUT"] = "0.15"
+        control_env["AW_SUITE_SLOT_POLL_INTERVAL"] = "0.02"
+        with suite_cache.suite_slot(env=control_env) as outcome:
+            assert outcome.slot_acquired is False
+
+        # Pytest host-global fallback check: both named unit tests complete promptly without
+        # waiting on the saturated host-global slots under XDG_RUNTIME_DIR.
+        fallback_env = os.environ.copy()
+        for key in (
+            "AW_SUITE_LOCK_DIR",
+            "AW_SUITE_SLOT_HELD",
+            "PYTEST_ADDOPTS",
+            "PYTEST_PLUGINS",
+        ):
+            fallback_env.pop(key, None)
+        fallback_env["XDG_RUNTIME_DIR"] = str(xdg_dir)
+        fallback_env["AW_SUITE_SLOTS"] = "2"
+        fallback_env["AW_SUITE_SLOT_TIMEOUT"] = "120"
+        fallback_env["AW_SUITE_SLOT_POLL_INTERVAL"] = "0.05"
+        fallback_env["PYTHONPATH"] = str(_REPO_ROOT)
+
+        t0 = time.monotonic()
+        fallback_proc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "-o",
+                "addopts=",
+                "-p",
+                "no:xdist",
+                "tests/test_capture_command_contract.py::test_run_suite_check_records_are_schema_valid",
+                "tests/test_receipt_lane_record.py::TestReceiptLaneRecord::test_case_e_one_site_both_hosts",
+            ],
+            cwd=_REPO_ROOT,
+            env=fallback_env,
+            capture_output=True,
+            text=True,
+            timeout=60.0,
+            check=False,
+        )
+        fallback_elapsed = time.monotonic() - t0
+        fallback_combined = fallback_proc.stdout + fallback_proc.stderr
+        assert fallback_proc.returncode == 0, fallback_combined
+        assert "2 passed" in fallback_proc.stdout, fallback_combined
+        assert fallback_elapsed < 60.0, f"fallback pytest took {fallback_elapsed:.2f}s"
+        assert "waiting for a test-suite slot" not in fallback_combined
+        assert "timed out waiting for test-suite slot" not in fallback_combined
+
+        # Inherited AW_SUITE_LOCK_DIR override check: conftest.py overrides an exported
+        # AW_SUITE_LOCK_DIR pointing at the saturated ambient directory.
+        override_env = os.environ.copy()
+        for key in ("AW_SUITE_SLOT_HELD", "PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
+            override_env.pop(key, None)
+        override_env["AW_SUITE_LOCK_DIR"] = str(ambient_dir)
+        override_env["AW_SUITE_SLOTS"] = "2"
+        override_env["AW_SUITE_SLOT_TIMEOUT"] = "120"
+        override_env["AW_SUITE_SLOT_POLL_INTERVAL"] = "0.05"
+        override_env["PYTHONPATH"] = str(_REPO_ROOT)
+
+        override_proc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "-o",
+                "addopts=",
+                "-p",
+                "no:xdist",
+                "tests/test_capture_command_contract.py::test_run_suite_check_records_are_schema_valid",
+            ],
+            cwd=_REPO_ROOT,
+            env=override_env,
+            capture_output=True,
+            text=True,
+            timeout=45.0,
+            check=False,
+        )
+        override_combined = override_proc.stdout + override_proc.stderr
+        assert override_proc.returncode == 0, override_combined
+        assert "1 passed" in override_proc.stdout, override_combined
+        assert "waiting for a test-suite slot" not in override_combined
+
+        # Unittest backstop check: importing tests without conftest.py installs a private
+        # AW_SUITE_LOCK_DIR so suite_slot acquires immediately without waiting on ambient slots.
+        unittest_env = os.environ.copy()
+        unittest_env.pop("AW_SUITE_LOCK_DIR", None)
+        unittest_env.pop("AW_SUITE_SLOT_HELD", None)
+        unittest_env["XDG_RUNTIME_DIR"] = str(xdg_dir)
+        unittest_env["AW_SUITE_SLOTS"] = "2"
+        unittest_env["AW_SUITE_SLOT_TIMEOUT"] = "5"
+        unittest_env["PYTHONPATH"] = str(_REPO_ROOT)
+
+        unittest_probe = textwrap.dedent("""
+            import json
+            import os
+            import sys
+            import tests  # noqa: F401 - installs unittest suite-lock backstop
+            from agent_workflows import suite_cache
+
+            with suite_cache.suite_slot() as slot:
+                print(
+                    json.dumps(
+                        {
+                            "conftest_loaded": "conftest" in sys.modules,
+                            "lock_dir": os.environ.get("AW_SUITE_LOCK_DIR", ""),
+                            "slot_acquired": slot.slot_acquired,
+                            "waited_seconds": slot.waited_seconds,
+                        }
+                    )
+                )
+        """)
+        unittest_proc = subprocess.run(
+            [sys.executable, "-c", unittest_probe],
+            cwd=_REPO_ROOT,
+            env=unittest_env,
+            capture_output=True,
+            text=True,
+            timeout=15.0,
+            check=False,
+        )
+        assert unittest_proc.returncode == 0, (
+            unittest_proc.stdout + unittest_proc.stderr
+        )
+        payload = json.loads(unittest_proc.stdout.strip().splitlines()[-1])
+        assert payload["conftest_loaded"] is False
+        assert payload["slot_acquired"] is True
+        assert payload["waited_seconds"] < 1.0
+        assert payload["lock_dir"]
+        assert payload["lock_dir"] != str(ambient_dir)
+    finally:
+        for handle in handles:
+            handle.release()
