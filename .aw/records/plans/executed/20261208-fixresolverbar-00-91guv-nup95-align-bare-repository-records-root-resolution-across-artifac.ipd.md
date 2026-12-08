@@ -1,6 +1,6 @@
 ---
 id: 91guv-nup95
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/91guv-nup95.jsonl; use `aw show 91guv-nup95`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Align bare-repository records-root resolution across artifact_meta and metadata readers
@@ -18,6 +18,9 @@ Coordinate Set `fixresolverbar`, which implements graduated backlog item `34raq-
 This orchestrator owns no implementation steps and only confirms that every child reaches `executed`.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
