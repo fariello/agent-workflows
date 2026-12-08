@@ -14,9 +14,9 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 - **Baseline commit**: `09e027e23`
 - **Status**: `in-progress`
 - **Scope filter**: all actionable unclaimed backlog items and pending IPDs
-- **Last processed unit**: `34nav-hab38` (`fixmetakey` / `53vid-hag75`) and `34raq-qis62` (4-plan Set `fixresolverbar` / `91guv-nup95`) executed, verified, and auto-closed (`a6673232d`); `14maq-vav20` graduated to 5-plan Set `askmeclarify` (queued for `aw review` next)
-- **Active peers observed**: no live peer runs in `aw runs --active`; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
-- **Unpushed commits on `main`**: `25` (`a9e8bac39..a6673232d`)
+- **Last processed unit**: `14maq-vav20` (5-plan Set `askmeclarify` / `16dij-gug91`) executed, verified, and auto-closed (`7433b49a1`); closed already-fixed `34diq-duc46` citing `a57491ad3`
+- **Active peers observed**: no live peer runs in `aw runs --active`; CI is now PASSING (`a9e8bac39`); pre-existing worktree `.aw/worktrees/backlog-triage` untouched
+- **Unpushed commits on `main`**: `46` (`a9e8bac39..7433b49a1`)
 
 ## 2. Queue Progress Snapshots
 
@@ -35,6 +35,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-08T05:27Z | `7d58c5f18` | 78 | 2 | 6 | 18 | 5 (`3 hostprompt` awaiting human + `41jud-vog96` attended + `69nih-xed58` orchestrator) | 2054 | 0 | 0 |
 | 2026-12-08T07:50Z | `844bc1da8` | 77 | 3 | 6 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2057 | 0 | 0 |
 | 2026-12-08T10:31Z | `a6673232d` | 74 | 4 | 6 | 18 | 13 (`8 awaiting human/dep` + `5 askmeclarify` `to-review`) | 2062 | 0 | 0 |
+| 2026-12-08T12:34Z | `7433b49a1` | 75 | 3 | 6 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2067 | 0 | 0 |
 
 ## 3. Unit Ledger Table
 
@@ -75,6 +76,8 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-08T07:50Z | `43hiw-kiz68` / Set `revsteps2` (`86pac-diy28`, `79rov-coh11`, `72gor-hay50`, `34daj-tek48`, `63gij-nek86`, `26yaj-mek30`) + spec `34var-nim29` | backlog + Set + spec | `open` | Relevant (Orders 02-04 unblocked; Order 01 spec-mandated human syntax choice) | Graduated via `aw plan` -> 6-plan Set `revsteps2` (all linked to `From-Spec: 34var-nim29`); reviewed `72gor-hay50`, `34daj-tek48`, `63gij-nek86`, `86pac-diy28` (`APPROVE WITH REVISIONS APPLIED`, 0 drift); approved (`05808f989`) and executed & verified independent children `72gor-hay50`, `34daj-tek48`, `63gij-nek86` (`844bc1da8`); advanced spec `34var-nim29` `approved -> implementing`. Left `79rov-coh11` parked on spec-mandated `34var-nim29` Section 11.2 syntax choice (`01-79rov-coh11-a1-oq-01-proposed-syntax` in `run-20261208T055057Z-3549897`), with dependent `26yaj-mek30` and orchestrator `86pac-diy28` waiting. | `graduated` (3 children `executed`; `79rov-coh11`/`26yaj-mek30`/`86pac-diy28` awaiting human decision) / spec `implementing` | N/A (waiting on human decision) | `05808f989`, `844bc1da8`; runs `run-20261208T053130Z-3534157`, `run-20261208T055057Z-3549897`, `run-20261208T062832Z-3820364` | Maintainer answer needed on `aw runs answer run-20261208T055057Z-3549897` before `79rov-coh11` and `26yaj-mek30` can proceed. |
 | 2026-12-08T09:30Z | `34nav-hab38` / `53vid-hag75` (`fixmetakey`) | backlog + plan | `open` | Relevant and actionable | Graduated via `aw plan` -> `53vid-hag75`, reviewed (`APPROVE WITH REVISIONS APPLIED`), approved (`3dd4bd3b7`), executed & verified via `aw exec --full-auto`; auto-closed `34nav-hab38`. | `done` / `executed` | Yes | runs `run-20261208T075255Z-40588`, `run-20261208T084816Z-471426`, `run-20261208T091724Z-579181` | `artifact_meta` reviews rows keyed by `source_path`; 0 metadata drift. |
 | 2026-12-08T10:31Z | `34raq-qis62` / Set `fixresolverbar` (`91guv-nup95`, `76xes-jum50`, `59zes-cix36`, `20sah-nas68`) | backlog + Set | `open` | Relevant and actionable | Graduated via `aw plan` -> 4-plan Set `fixresolverbar`, reviewed all 4 (`APPROVE WITH REVISIONS APPLIED`), approved (`3dd4bd3b7`), executed & verified all 3 children, orchestrator `91guv-nup95` auto-retired, `34raq-qis62` auto-closed (`a6673232d`). | `done` / `executed` | Yes (backlog + orchestrator) | `a6673232d`; runs `run-20261208T075255Z-40588`, `run-20261208T084816Z-471426`, `run-20261208T091724Z-579181` | Reproduced Bug #4 (`backlog-items-left-open` printed for `34raq-qis62` despite closing in the same run). |
+| 2026-12-08T12:33Z | `14maq-vav20` / Set `askmeclarify` (`16dij-gug91`, `11raf-mek32`, `82wat-baz56`, `80zoc-hij59`, `80pih-beh89`) | backlog + Set | `open` | Relevant and actionable | Graduated via `aw plan` -> 5-plan Set `askmeclarify`, reviewed all 5 (`APPROVE WITH REVISIONS APPLIED`), approved (`509572198`), executed & verified all 4 children (including live `aw oc run` clarification trial `80pih-beh89`), orchestrator `16dij-gug91` auto-retired, `14maq-vav20` auto-closed (`7433b49a1`). | `done` / `executed` | Yes (backlog + orchestrator) | `7433b49a1`; runs `run-20261208T075255Z-40588`, `run-20261208T103312Z-1042539`, `run-20261208T110233Z-1064460` | Live trial filed two crisp follow-up bugs (`69toq-vaf16`, `22sef-xux91`); reproduced Bug #4. |
+| 2026-12-08T12:35Z | `34diq-duc46` | backlog | `open` | Already implemented or fixed | Closed via `aw backlog set done` citing `a57491ad3` (`tests/test_agy_runipd_cli.py`, 58 passed + pre-push thorough suite passed). | `done` | N/A | `a57491ad3` | Fixed during Push Checkpoint #1 before this item was filed/discovered. |
 
 ## 4. Missed Auto-Closeout Audit
 

@@ -1,6 +1,6 @@
 ---
 id: 34diq-duc46
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/34diq-duc46.jsonl; use `aw show 34diq-duc46`; agents read .aw/AGENT_QUICKSTART.md -->
 
