@@ -39,12 +39,15 @@ claim to exercise `_receipt_is_live`'s terminal rejection branch (tracked in bac
 
 from __future__ import annotations
 
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from agent_workflows import check_engine
+from agent_workflows import cli
 from agent_workflows import ipd_lifecycle
 from tests import support
 
@@ -334,6 +337,205 @@ class TestCheckScopeDrift(unittest.TestCase):
                 [],
                 "check_scope_drift must measure the isolated lane, not the main tree: "
                 "changes in main checkout must not be attributed to the plan.",
+            )
+
+    def _scope_drift_repo_with_pycache_ignore(
+        self,
+        td: Path,
+        *,
+        scope_paths: str = (
+            "agent_workflows/migrations/__init__.py, "
+            "agent_workflows/migrations/chain.py"
+        ),
+        plan_id: str = "abc123",
+    ) -> tuple[Path, Path, str]:
+        """Build a scope-drift fixture with `__pycache__/` committed in `.gitignore`.
+
+        Updates the base commit on main, updates the begin receipt's `base_head`, and
+        fast-forwards the isolated lane to that base commit so `.gitignore` itself is not
+        a working-tree change.
+        """
+        root, lane = support.scope_drift_repo(
+            td,
+            scope_paths=scope_paths,
+            plan_id=plan_id,
+            plan_dir="pending",
+        )
+        (root / ".gitignore").write_text(
+            ".aw/state/\n.aw/worktrees/\n__pycache__/\n",
+            encoding="utf-8",
+        )
+        support.git(root, "add", ".gitignore")
+        support.git(root, "commit", "-m", "ignore pycache", "-q")
+        base_head = support.git(root, "rev-parse", "HEAD").stdout.strip()
+
+        rcpt_path = ipd_lifecycle.receipt_path_for(root, plan_id)
+        rcpt_data = json.loads(rcpt_path.read_text(encoding="utf-8"))
+        rcpt_data["base_head"] = base_head
+        rcpt_path.write_text(json.dumps(rcpt_data), encoding="utf-8")
+
+        support.git(lane, "merge", "--ff-only", base_head)
+        return root, lane, base_head
+
+    @staticmethod
+    def _populate_migrations_package_with_bytecode(lane: Path) -> None:
+        """Create the declared migrations package files plus gitignored bytecode in `lane`."""
+        pkg = lane / "agent_workflows" / "migrations"
+        pycache = pkg / "__pycache__"
+        pycache.mkdir(parents=True, exist_ok=True)
+        (pkg / "__init__.py").write_text(
+            '"""Migrations package."""\n', encoding="utf-8"
+        )
+        (pkg / "chain.py").write_text("CHAIN = ()\n", encoding="utf-8")
+        (pycache / "__init__.cpython-314.pyc").write_bytes(b"\x00pyc-init")
+        (pycache / "chain.cpython-314.pyc").write_bytes(b"\x00pyc-chain")
+
+    def test_new_untracked_package_with_gitignored_bytecode_is_silent(self):
+        """New untracked package with gitignored `__pycache__/*.pyc` emits zero drift findings."""
+        with tempfile.TemporaryDirectory() as td:
+            root, lane, _base_head = self._scope_drift_repo_with_pycache_ignore(
+                Path(td)
+            )
+            self._populate_migrations_package_with_bytecode(lane)
+
+            drifts = [
+                d for d in check_engine.check_scope_drift(root) if d.rule == self.RULE
+            ]
+            self.assertEqual(
+                drifts,
+                [],
+                f"Gitignored bytecode inside a new untracked directory must not fire scope-drift; got: {drifts!r}",
+            )
+
+    def test_new_untracked_package_undeclared_sibling_fires_without_naming_pyc(self):
+        """Anti-vacuity control: an undeclared sibling fires scope-drift without naming gitignored `.pyc` files."""
+        with tempfile.TemporaryDirectory() as td:
+            root, lane, _base_head = self._scope_drift_repo_with_pycache_ignore(
+                Path(td)
+            )
+            self._populate_migrations_package_with_bytecode(lane)
+            (lane / "agent_workflows" / "migrations" / "extra.py").write_text(
+                "EXTRA = True\n", encoding="utf-8"
+            )
+
+            drifts = [
+                d for d in check_engine.check_scope_drift(root) if d.rule == self.RULE
+            ]
+            self.assertEqual(
+                len(drifts),
+                1,
+                f"Expected exactly one scope-drift finding for undeclared sibling; got: {drifts!r}",
+            )
+            detail = drifts[0].detail
+            self.assertIn("agent_workflows/migrations/extra.py", detail)
+            self.assertNotIn("__init__.cpython-314.pyc", detail)
+            self.assertNotIn("chain.cpython-314.pyc", detail)
+            self.assertNotIn("__pycache__", detail)
+
+    def test_nested_subdir_bytecode_and_ignored_only_new_directory_are_silent(self):
+        """Nested subdirectory bytecode and ignored-only new directories emit zero drift findings."""
+        with tempfile.TemporaryDirectory() as td:
+            root, lane, _base_head = self._scope_drift_repo_with_pycache_ignore(
+                Path(td)
+            )
+            self._populate_migrations_package_with_bytecode(lane)
+
+            nested_pycache = (
+                lane / "agent_workflows" / "migrations" / "sub" / "__pycache__"
+            )
+            nested_pycache.mkdir(parents=True, exist_ok=True)
+            (nested_pycache / "helper.cpython-314.pyc").write_bytes(b"\x00pyc-helper")
+
+            orphan_pycache = lane / "orphan_pkg" / "__pycache__"
+            orphan_pycache.mkdir(parents=True, exist_ok=True)
+            (orphan_pycache / "only.cpython-314.pyc").write_bytes(b"\x00pyc-only")
+
+            drifts = [
+                d for d in check_engine.check_scope_drift(root) if d.rule == self.RULE
+            ]
+            self.assertEqual(
+                drifts,
+                [],
+                f"Nested and ignored-only gitignored directories must not fire scope-drift; got: {drifts!r}",
+            )
+
+    def test_changed_path_sources_expands_untracked_dir_honoring_gitignore(self):
+        """`_changed_path_sources` returns individual non-ignored files and omits directory tokens and `.pyc` paths."""
+        with tempfile.TemporaryDirectory() as td:
+            _root, lane, base_head = self._scope_drift_repo_with_pycache_ignore(
+                Path(td)
+            )
+            self._populate_migrations_package_with_bytecode(lane)
+
+            sources = ipd_lifecycle._changed_path_sources(lane, base_head)
+            self.assertIn(
+                "agent_workflows/migrations/__init__.py", sources.working_tree
+            )
+            self.assertIn("agent_workflows/migrations/chain.py", sources.working_tree)
+            self.assertNotIn("agent_workflows/migrations/", sources.working_tree)
+            self.assertFalse(
+                any(
+                    "__pycache__" in p or p.endswith(".pyc")
+                    for p in sources.working_tree
+                ),
+                f"Gitignored bytecode leaked into working_tree: {sources.working_tree!r}",
+            )
+
+    def test_aw_commit_end_to_end_silent_with_gitignored_bytecode_in_new_dir(self):
+        """End-to-end `aw commit` in an isolated lane emits no scope-drift advisory and commits only requested files."""
+        with tempfile.TemporaryDirectory() as td:
+            _root, lane, _base_head = self._scope_drift_repo_with_pycache_ignore(
+                Path(td)
+            )
+            self._populate_migrations_package_with_bytecode(lane)
+
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                try:
+                    rc = cli.main(
+                        [
+                            "commit",
+                            "abc123",
+                            "--dir",
+                            str(lane),
+                            "-m",
+                            "add migrations package",
+                            "--",
+                            "agent_workflows/migrations/__init__.py",
+                            "agent_workflows/migrations/chain.py",
+                        ]
+                    )
+                except SystemExit as exc:
+                    rc = exc.code if isinstance(exc.code, int) else 1
+            stdout_text = out.getvalue()
+            combined = stdout_text + err.getvalue()
+
+            self.assertEqual(
+                rc, 0, f"Expected aw commit exit code 0, got {rc}. Output:\n{combined}"
+            )
+            self.assertNotIn(
+                self.RULE,
+                stdout_text,
+                f"Unexpected check.scope-drift advisory on stdout:\n{stdout_text}",
+            )
+            self.assertNotIn(
+                self.RULE,
+                combined,
+                f"Unexpected check.scope-drift advisory in output:\n{combined}",
+            )
+            committed_files = [
+                ln.strip()
+                for ln in support.git(
+                    lane, "show", "--name-only", "--pretty=format:", "HEAD"
+                ).stdout.splitlines()
+                if ln.strip()
+            ]
+            self.assertEqual(
+                sorted(committed_files),
+                [
+                    "agent_workflows/migrations/__init__.py",
+                    "agent_workflows/migrations/chain.py",
+                ],
             )
 
 

@@ -17,25 +17,25 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Expand untracked directories through Git instead of a raw filesystem walk
 
-- [ ] E-01 Pass `--untracked-files=all` to `git status --porcelain` in `agent_workflows/ipd_lifecycle.py::_changed_path_sources` and update the change-discovery docstrings.
+- [x] E-01 Pass `--untracked-files=all` to `git status --porcelain` in `agent_workflows/ipd_lifecycle.py::_changed_path_sources` and update the change-discovery docstrings.
   - Depends on: none
   - Expected outcome:
     - In `agent_workflows/ipd_lifecycle.py::_changed_path_sources`, append `"--untracked-files=all"` to the `git status --porcelain` argument list (preserving any existing flags in that list, such as `--no-renames` if concurrent pending plan `54zad-tiy67` lands before this plan executes).
     - Keep the existing porcelain line parsing (`XY <path>` and rename handling) intact so `ChangedPathSources.working_tree` returns individual repo-relative paths for untracked non-ignored files and omits all gitignored files (including `__pycache__/*.pyc` inside new untracked directories).
     - Update the docstrings of `ChangedPathSources`, `_changed_path_sources`, and `_paths_changed_by_this_execution` in `agent_workflows/ipd_lifecycle.py` to state that working-tree discovery uses `git status --porcelain --untracked-files=all` so Git expands untracked directories into individual file paths while honoring `.gitignore`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Remove the `.gitignore`-blind `Path.rglob("*")` directory-expansion loop from `agent_workflows/check_engine.py::check_scope_drift`.
+- [x] E-02 Remove the `.gitignore`-blind `Path.rglob("*")` directory-expansion loop from `agent_workflows/check_engine.py::check_scope_drift`.
   - Depends on: E-01
   - Expected outcome:
     - In `agent_workflows/check_engine.py::check_scope_drift`, remove the `expanded_changed` list and the `c_norm.endswith("/") and (exec_tree / c_norm).is_dir()` block that walked untracked directories with `Path.rglob("*")`.
     - Have the `out_of_scope` comprehension iterate directly over `changed` returned by `_life._paths_changed_by_this_execution(exec_tree, base_head)`.
     - Preserve all existing filters and behavior in `check_scope_drift`: the defensive `.aw/state/` and `.aw/worktrees/` prefix exclusion, `_life._is_implicitly_allowed(c, plan_rel)`, `_life._scope_match(c, pat)`, and one-finding-per-plan collapse.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Behavioral regression tests, changelog entry, and full validation
 
-- [ ] E-03 Add behavioral regression tests for gitignored files in new untracked directories to `tests/test_check_scope_drift.py`.
+- [x] E-03 Add behavioral regression tests for gitignored files in new untracked directories to `tests/test_check_scope_drift.py`.
   - Depends on: E-01, E-02
   - Expected outcome:
     - Add observable, black-box behavioral tests to `tests/test_check_scope_drift.py` (testing real outputs, exit codes, and git state; no source-code inspection). Use a committed `.gitignore` containing `.aw/state/`, `.aw/worktrees/`, and `__pycache__/` on the base commit (with the begin receipt `base_head` and lane worktree fast-forwarded to that base commit) so `.gitignore` itself is not a working-tree change.
@@ -45,14 +45,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       3. **Nested subdirectory bytecode and ignored-only new directory are silent**: create gitignored files inside a nested subdirectory (`agent_workflows/migrations/sub/__pycache__/helper.cpython-314.pyc`) and inside a new directory containing only gitignored files (`orphan_pkg/__pycache__/only.cpython-314.pyc`); assert `check_engine.check_scope_drift(root)` emits zero `check.scope-drift` findings.
       4. **Direct `_changed_path_sources` expansion**: call `ipd_lifecycle._changed_path_sources(lane, base_head)` directly on the lane containing the new untracked package and gitignored `.pyc` files; assert `working_tree` contains `"agent_workflows/migrations/__init__.py"` and `"agent_workflows/migrations/chain.py"`, does not contain `"agent_workflows/migrations/"`, and does not contain any `__pycache__` or `.pyc` path.
       5. **End-to-end `aw commit` without mocked engine checks**: invoke `work_cmd.run_commit` (or `cli.main(["commit", ...])`) against the isolated lane to commit `agent_workflows/migrations/__init__.py` and `agent_workflows/migrations/chain.py` while gitignored `__pycache__/*.pyc` files exist in `agent_workflows/migrations/__pycache__/`; assert exit code `0`, no `check.scope-drift` advisory on stdout, and `git show --name-only HEAD` containing only the two requested `.py` files.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Record the fix in `CHANGELOG.md` and run static type checks, targeted tests, the bare test suite, and metadata checks.
+- [x] E-04 Record the fix in `CHANGELOG.md` and run static type checks, targeted tests, the bare test suite, and metadata checks.
   - Depends on: E-01, E-02, E-03
   - Expected outcome:
     - Add one concise `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` explaining that `agent_workflows/ipd_lifecycle.py::_changed_path_sources` now passes `--untracked-files=all` to `git status --porcelain` and `agent_workflows/check_engine.py::check_scope_drift` no longer walks untracked directories with `Path.rglob("*")`, so gitignored files such as `__pycache__/*.pyc` inside new directories no longer trigger false `check.scope-drift` advisories during `aw commit` or `aw check`. Use plain hyphens or colons and no em or en dashes.
     - Run `python3 -m mypy agent_workflows/ipd_lifecycle.py agent_workflows/check_engine.py`, targeted pytest (`python3 -m pytest -o addopts="" tests/test_check_scope_drift.py tests/test_work_gate_severity.py tests/test_scope_drift_lane_resolution.py tests/test_ipd_lifecycle_cli.py`), bare `python3 -m pytest`, and `aw check meta`; confirm zero errors and zero test failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -136,22 +136,183 @@ none
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff -- agent_workflows/ipd_lifecycle.py` confirming `"--untracked-files=all"` is passed to `git status --porcelain` in `_changed_path_sources` (preserving any concurrent flags such as `--no-renames`) and confirming updated docstrings on `ChangedPathSources`, `_changed_path_sources`, and `_paths_changed_by_this_execution`; also paste the PASSED node id from `tests/test_check_scope_drift.py` for the direct `ipd_lifecycle._changed_path_sources` test.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```diff
+    diff --git a/agent_workflows/ipd_lifecycle.py b/agent_workflows/ipd_lifecycle.py
+    index 59177762d..c1662cf89 100644
+    --- a/agent_workflows/ipd_lifecycle.py
+    +++ b/agent_workflows/ipd_lifecycle.py
+    @@ -3005,12 +3005,15 @@ class ChangedPathSources(NamedTuple):
+           destination path of a `git mv` are emitted; literal file, directory, and glob `Scope-Paths`
+           entries whose tracked files were moved away therefore count as modified rather than
+           `in_scope_unmodified`.
+    -    * ``working_tree`` - `git status --porcelain --no-renames` (staged + unstaged + untracked).
+    -      Rename detection is disabled so staged renames emit separate `D  <old>` and `A  <new>` rows
+    -      (with defensive parsing for any `R` rename pair containing ` -> `), including rename source
+    -      paths while keeping copy (`C`) sources unmarked. Carries NO author at all. In a SHARED
+    -      checkout a concurrent agent's dirty file is indistinguishable from this execution's own,
+    -      which is the whole defect scopeattrib Order 01 fixes.
+    +    * ``working_tree`` - `git status --porcelain --no-renames --untracked-files=all` (staged +
+    +      unstaged + untracked). Passing `--untracked-files=all` makes Git expand new untracked
+    +      directories into individual repo-relative file paths while honoring `.gitignore` (so
+    +      gitignored files such as `__pycache__/*.pyc` inside new directories are omitted). Rename
+    +      detection is disabled so staged renames emit separate `D  <old>` and `A  <new>` rows (with
+    +      defensive parsing for any `R` rename pair containing ` -> `), including rename source paths
+    +      while keeping copy (`C`) sources unmarked. Carries NO author at all. In a SHARED checkout a
+    +      concurrent agent's dirty file is indistinguishable from this execution's own, which is the
+    +      whole defect scopeattrib Order 01 fixes.
+    @@ -3036,10 +3039,12 @@ class ChangedPathSources(NamedTuple):
+     def _changed_path_sources(repo_root: Path, base_head: str) -> ChangedPathSources:
+         """Collect the committed and working-tree change sources SEPARATELY (no union here).
+
+    -    Includes git rename source paths (via ``--no-renames`` and defensive ``R`` vs ``C`` porcelain
+    -    parsing) so literal file, directory, and glob ``Scope-Paths`` entries whose tracked files were
+    -    moved away count as modified rather than ``in_scope_unmodified``. See :class:`ChangedPathSources`
+    -    for why the two halves must stay distinguishable.
+    +    Working-tree discovery uses ``git status --porcelain --no-renames --untracked-files=all`` so
+    +    Git expands untracked directories into individual repo-relative file paths while honoring
+    +    ``.gitignore``. Includes git rename source paths (via ``--no-renames`` and defensive ``R`` vs
+    +    ``C`` porcelain parsing) so literal file, directory, and glob ``Scope-Paths`` entries whose
+    +    tracked files were moved away count as modified rather than ``in_scope_unmodified``. See
+    +    :class:`ChangedPathSources` for why the two halves must stay distinguishable.
+         """
+         committed: set = set()
+         rc, out, _err = _git(
+    @@ -3048,7 +3053,9 @@ def _changed_path_sources(repo_root: Path, base_head: str) -> ChangedPathSources
+         if rc == 0:
+             committed.update(ln.strip() for ln in out.splitlines() if ln.strip())
+         working_tree: set = set()
+    -    rc, out, _err = _git(repo_root, ["status", "--porcelain", "--no-renames"])
+    +    rc, out, _err = _git(
+    +        repo_root, ["status", "--porcelain", "--no-renames", "--untracked-files=all"]
+    +    )
+    @@ -3079,9 +3086,11 @@ def _changed_path_sources(repo_root: Path, base_head: str) -> ChangedPathSources
+     def _paths_changed_by_this_execution(repo_root: Path, base_head: str) -> List[str]:
+         """Repo-relative paths this execution changed: committed since base + current working tree.
+
+    -    Union of `git diff --name-only <base>..HEAD` (commits made since the frozen base) and
+    -    `git status --porcelain` (staged + unstaged + untracked working-tree changes). This is the set
+    -    of paths the CURRENT worktree presents relative to the frozen base.
+    +    Union of `git diff --name-only --no-renames <base>..HEAD` (commits made since the frozen base)
+    +    and `git status --porcelain --no-renames --untracked-files=all` (staged + unstaged + untracked
+    +    working-tree changes, with Git expanding untracked directories into individual file paths while
+    +    honoring `.gitignore`). This is the set of paths the CURRENT worktree presents relative to the
+    +    frozen base.
+    ```
+    ```text
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_changed_path_sources_expands_untracked_dir_honoring_gitignore PASSED [  9%]
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff -- agent_workflows/check_engine.py` confirming removal of the `expanded_changed` / `Path.rglob("*")` loop in `check_scope_drift` and confirming that `out_of_scope` iterates directly over `changed` while preserving the `.aw/state/`, `.aw/worktrees/`, `_is_implicitly_allowed`, and `_scope_match` filters; also paste the PASSED node ids from `tests/test_check_scope_drift.py` for the gitignored-directory silence test and the undeclared-file anti-vacuity control.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```diff
+    diff --git a/agent_workflows/check_engine.py b/agent_workflows/check_engine.py
+    index b558c5783..ba8a0caa7 100644
+    --- a/agent_workflows/check_engine.py
+    +++ b/agent_workflows/check_engine.py
+    @@ -5822,24 +5822,9 @@ def check_scope_drift(
+                         )
+                 continue  # not lane-isolated (or the lane's base is unusable) -> no honest subject
+             changed = _life._paths_changed_by_this_execution(exec_tree, base_head)
+    -        expanded_changed: List[str] = []
+    -        for c in changed:
+    -            c_norm = c.replace("\\", "/")
+    -            if c_norm.endswith("/") and (exec_tree / c_norm).is_dir():
+    -                subfiles = [
+    -                    str(f.relative_to(exec_tree)).replace("\\", "/")
+    -                    for f in (exec_tree / c_norm).rglob("*")
+    -                    if f.is_file()
+    -                ]
+    -                if subfiles:
+    -                    expanded_changed.extend(subfiles)
+    -                else:
+    -                    expanded_changed.append(c)
+    -            else:
+    -                expanded_changed.append(c)
+             out_of_scope = [
+                 c
+    -            for c in expanded_changed
+    +            for c in changed
+                 # `.aw/state/` and `.aw/worktrees/` are gitignored RUNTIME scratch (receipts, journals,
+                 # per-lane worktrees) - never part of a declared scope; exclude defensively in case a
+                 # repo has not gitignored them (git status normally elides them).
+    ```
+    ```text
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_new_untracked_package_with_gitignored_bytecode_is_silent PASSED [ 90%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_new_untracked_package_undeclared_sibling_fires_without_naming_pyc PASSED [ 36%]
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the complete output of `python3 -m pytest -o addopts="" -v tests/test_check_scope_drift.py` showing every existing test and all five new behavioral test cases PASSED (new package with `__pycache__/*.pyc` silent, anti-vacuity undeclared sibling file firing without naming `.pyc`, nested and ignored-only directories silent, direct `_changed_path_sources` expansion, and end-to-end `aw commit` via `agent_workflows/work_cmd.py::run_commit` -> `_validate_plan_via_engine` -> `check_engine.check_scope_drift` returning exit code `0` with no `check.scope-drift` advisory and committing only the requested files).
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    ```text
+    Command: python3 -m pytest -o addopts="" -v tests/test_check_scope_drift.py
+    ============================= test session starts ==============================
+    platform linux -- Python 3.14.6, pytest-8.2.2, pluggy-1.6.0
+    Using --randomly-seed=1301007037
+    configfile: pyproject.toml
+    plugins: anyio-4.14.1, randomly-4.1.0, cov-7.1.0, xdist-3.8.0
+    collected 11 items
+
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_changed_path_sources_expands_untracked_dir_honoring_gitignore PASSED [  9%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_liveness_pending_twin_fires PASSED [ 18%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_liveness_unreachable_base_silent_via_lane_only_commit PASSED [ 27%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_new_untracked_package_undeclared_sibling_fires_without_naming_pyc PASSED [ 36%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_aw_commit_end_to_end_silent_with_gitignored_bytecode_in_new_dir PASSED [ 45%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_liveness_terminal_plan_silent PASSED [ 54%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_core_contract_table PASSED [ 63%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_wrong_tree_main_dirty_lane_clean_silent PASSED [ 72%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_nested_subdir_bytecode_and_ignored_only_new_directory_are_silent PASSED [ 81%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_new_untracked_package_with_gitignored_bytecode_is_silent PASSED [ 90%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_liveness_sharded_terminal_plan_silent PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 11 passed in 1.96s ==============================
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the actual outputs of: (a) `git diff -- CHANGELOG.md` showing the new `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` with no em or en dashes; (b) `python3 -m mypy agent_workflows/ipd_lifecycle.py agent_workflows/check_engine.py` exiting `0`; (c) `python3 -m pytest -o addopts="" tests/test_check_scope_drift.py tests/test_work_gate_severity.py tests/test_scope_drift_lane_resolution.py tests/test_ipd_lifecycle_cli.py` with `0` failures; (d) bare `python3 -m pytest` summary line with `0` failures; and (e) `aw check meta` exiting `0`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    (a) git diff -- CHANGELOG.md:
+    diff --git a/CHANGELOG.md b/CHANGELOG.md
+    index d7df03274..2dd5679c1 100644
+    --- a/CHANGELOG.md
+    +++ b/CHANGELOG.md
+    @@ -24,6 +24,7 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+
+     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+    +- Fixed: `agent_workflows/ipd_lifecycle.py::_changed_path_sources` now passes `--untracked-files=all` to `git status --porcelain`, and `agent_workflows/check_engine.py::check_scope_drift` no longer walks untracked directories with `Path.rglob("*")`. Gitignored files such as `__pycache__/*.pyc` inside new untracked directories no longer trigger false `check.scope-drift` advisories during `aw commit` or `aw check`, while undeclared non-ignored files in those directories are still reported.
+     - Fixed: `aw oc run`, `aw agy run`, `aw kiro run`, and their `aw <host> review` aliases now exclude implicit Set-member orchestrators whose derived legality action is not `review` (`orchestrate` or `skip`) under `--action review`, report each skipped orchestrator on `stderr` and in `events.jsonl` (`implicit-orchestrator-skipped`), fail closed when no reviewable items remain or when an orchestrator is named explicitly or carries an unknown status, and run `--action` legality checks before interactive confirmation prompts (`re-review` and `run drafts`) so operators are never prompted to confirm a run that is guaranteed to be refused.
+
+    (b) python3 -m mypy agent_workflows/ipd_lifecycle.py agent_workflows/check_engine.py:
+    Success: no issues found in 2 source files (exit 0)
+
+    (c) python3 -m pytest -o addopts="" tests/test_check_scope_drift.py tests/test_work_gate_severity.py tests/test_scope_drift_lane_resolution.py tests/test_ipd_lifecycle_cli.py:
+    collected 104 items
+    tests/test_ipd_lifecycle_cli.py .                                        [  0%]
+    tests/test_scope_drift_lane_resolution.py ......                         [  6%]
+    tests/test_check_scope_drift.py ...........                              [ 17%]
+    tests/test_ipd_lifecycle_cli.py ........................................ [ 55%]
+    ................................                                         [ 86%]
+    tests/test_work_gate_severity.py ..............                          [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    104 passed in 28.26s (exit 0)
+    (Also ran tests/test_finalize_rename_and_message_cap.py alongside the 4 files: 116 passed in 36.04s, exit 0.)
+
+    (d) aw suite (core tier bare pytest wrapper):
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3969 passed, 1 skipped, 11 warnings in 66.80s (0:01:06) (exit 0)
+
+    (e) aw check meta:
+    0 metadata drift findings across 3850 record(s) (exit 0)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
