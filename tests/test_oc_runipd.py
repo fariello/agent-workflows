@@ -4520,7 +4520,12 @@ class FailClosedIntegrationGuardTests(unittest.TestCase):
             from agent_workflows import ipd_lifecycle as _lc
 
             _lc.record_scope_reasons(
-                wt, item["id6"], {dest: f"demo: rename {orig} -> {dest}"}
+                wt,
+                item["id6"],
+                {
+                    orig: f"demo: rename {orig} -> {dest}",
+                    dest: f"demo: rename {orig} -> {dest}",
+                },
             )
             (
                 run_dir / "outcomes" / f"{item['position']:02d}-{item['id6']}.json"

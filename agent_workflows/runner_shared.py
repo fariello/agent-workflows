@@ -19394,6 +19394,165 @@ def match_spec_selector(
     )
 
 
+def _resolve_selector_token(
+    manifest: dict[str, Any],
+    selector: str,
+    repo: Path | None = None,
+) -> tuple[list[str], str | None]:
+    """Resolve one non-status selector token against `manifest` and `repo`.
+
+    Returns `(candidates, matched_set)` where `matched_set` is the resolved Set name when
+    `selector` matched a Set (exact name or unique Set prefix) and `None` when `selector`
+    resolved an explicit item (file path, `id6` or canonical `id10`, spec selector, or
+    unique filename substring).
+    """
+    plans = manifest.get("plans", {})
+    sets = manifest.get("sets", {})
+    sel_str = str(selector).strip()
+    norm_id = _core.normalize_artifact_id_lookup(sel_str)
+    matched_set: str | None = None
+    candidates: list[str] = []
+
+    file_cand = Path(sel_str)
+    if repo and not file_cand.is_absolute():
+        repo_file_cand = repo / sel_str
+    else:
+        repo_file_cand = file_cand
+
+    matched_file_id: str | None = None
+    for fc in (file_cand, repo_file_cand):
+        try:
+            if fc.is_file():
+                if fc.name.endswith(".prompt.md"):
+                    from agent_workflows import prompt_run as _prompt_run
+
+                    tp = _prompt_run.resolve_tracked_prompt(
+                        repo or Path.cwd(), str(fc.resolve())
+                    )
+                    if tp is not None:
+                        populate_manifest_prompts(
+                            manifest, Path(repo) if repo is not None else Path(".")
+                        )
+                        matched_file_id = tp.id6
+                        break
+                rec = parse_plan_file(fc.resolve(), repo or Path.cwd())
+                if rec:
+                    matched_file_id = rec.id6
+                    if rec.id6 not in plans:
+                        plans[rec.id6] = {
+                            "set": rec.setid,
+                            "file": rec.rel_path,
+                            "status": rec.status,
+                            "order": rec.order,
+                            "dependencies": rec.dependencies,
+                            "kind": rec.kind,
+                        }
+                    break
+        except OSError:
+            pass
+
+    effective_repo = Path(repo) if repo is not None else Path(".")
+    from agent_workflows import selectors as _sel
+
+    if matched_file_id:
+        candidates = [matched_file_id]
+    elif norm_id is not None and norm_id in plans:
+        candidates = [norm_id]
+    elif (
+        norm_id is not None
+        and _sel.resolve(
+            effective_repo, "specs", norm_id, allow=frozenset({_sel.MATCH_ID6})
+        ).paths
+    ):
+        populate_manifest_specs(manifest, effective_repo)
+        candidates = [norm_id]
+    elif (
+        norm_id is not None
+        and _sel.resolve(
+            effective_repo, "backlog", norm_id, allow=frozenset({_sel.MATCH_ID6})
+        ).paths
+    ):
+        populate_manifest_backlog(manifest, effective_repo)
+        candidates = [norm_id]
+    elif (
+        norm_id is not None
+        and _sel.resolve(
+            effective_repo, "prompts", norm_id, allow=frozenset({_sel.MATCH_ID6})
+        ).paths
+    ):
+        populate_manifest_prompts(manifest, effective_repo)
+        candidates = [norm_id]
+    elif sel_str in sets:
+        matched_set = sel_str
+        candidates = list(sets[sel_str]["order"])
+    else:
+        prefix_matches = [s for s in sets if s.startswith(sel_str)]
+        if len(prefix_matches) == 1:
+            matched_set = prefix_matches[0]
+            candidates = list(sets[prefix_matches[0]]["order"])
+        elif len(prefix_matches) > 1:
+            raise DriverError(
+                f"Ambiguous Set selector prefix: {sel_str} matches {prefix_matches}"
+            )
+        else:
+            spec_match = match_spec_selector(repo, sel_str, plans)
+            if spec_match is not None:
+                populate_manifest_specs(manifest, effective_repo)
+                candidates = [spec_match.id6]
+            else:
+                matching_plans = [
+                    id6
+                    for id6, p in plans.items()
+                    if sel_str in p.get("file", "")
+                    or sel_str in Path(p.get("file", "")).name
+                ]
+                if len(matching_plans) == 1:
+                    candidates = matching_plans
+                elif len(matching_plans) > 1:
+                    raise DriverError(
+                        f"Ambiguous filename selector: {sel_str} matches multiple plans: {matching_plans}"
+                    )
+                else:
+                    raise DriverError(describe_unresolved_plan_selector(repo, sel_str))
+
+    if matched_set is not None and not candidates:
+        raise DriverError(f"Set '{matched_set}' has an empty order (no plans to run)")
+
+    return candidates, matched_set
+
+
+def implicit_set_member_ids(
+    manifest: dict[str, Any],
+    selectors: Iterable[str],
+    repo: Path | None = None,
+) -> frozenset[str]:
+    """Return candidate IDs that entered `selectors` solely through Set selectors.
+
+    Any item named explicitly (by file path, `id6`, canonical `id10`, spec selector, or
+    filename substring) is excluded from the returned frozenset even when also covered by
+    a Set selector, regardless of selector order. Status selectors (`reviews`, `all`)
+    return `frozenset()`.
+    """
+    selectors_list = [str(s).strip() for s in selectors]
+    if is_status_selector(selectors_list):
+        return frozenset()
+
+    set_matched_ids: set[str] = set()
+    explicit_ids: set[str] = set()
+    for selector in selectors_list:
+        try:
+            candidates, matched_set = _resolve_selector_token(
+                manifest, selector, repo=repo
+            )
+        except DriverError:
+            continue
+        if matched_set is not None:
+            set_matched_ids.update(candidates)
+        else:
+            explicit_ids.update(candidates)
+    return frozenset(set_matched_ids - explicit_ids)
+
+
 def expand_selectors(
     manifest: dict[str, Any],
     selectors: Iterable[str],
@@ -19560,119 +19719,9 @@ def expand_selectors(
     filtered_out: list[str] = []
 
     for selector in selectors:
-        sel_str = str(selector).strip()
-        norm_id = _core.normalize_artifact_id_lookup(sel_str)
-        matched_set: str | None = None
-        candidates: list[str] = []
-
-        file_cand = Path(sel_str)
-        if repo and not file_cand.is_absolute():
-            repo_file_cand = repo / sel_str
-        else:
-            repo_file_cand = file_cand
-
-        matched_file_id: str | None = None
-        for fc in (file_cand, repo_file_cand):
-            try:
-                if fc.is_file():
-                    if fc.name.endswith(".prompt.md"):
-                        from agent_workflows import prompt_run as _prompt_run
-
-                        tp = _prompt_run.resolve_tracked_prompt(
-                            repo or Path.cwd(), str(fc.resolve())
-                        )
-                        if tp is not None:
-                            populate_manifest_prompts(
-                                manifest, Path(repo) if repo is not None else Path(".")
-                            )
-                            matched_file_id = tp.id6
-                            break
-                    rec = parse_plan_file(fc.resolve(), repo or Path.cwd())
-                    if rec:
-                        matched_file_id = rec.id6
-                        if rec.id6 not in plans:
-                            plans[rec.id6] = {
-                                "set": rec.setid,
-                                "file": rec.rel_path,
-                                "status": rec.status,
-                                "order": rec.order,
-                                "dependencies": rec.dependencies,
-                                "kind": rec.kind,
-                            }
-                        break
-            except OSError:
-                pass
-
-        effective_repo = Path(repo) if repo is not None else Path(".")
-        from agent_workflows import selectors as _sel
-
-        if matched_file_id:
-            candidates = [matched_file_id]
-        elif norm_id is not None and norm_id in plans:
-            candidates = [norm_id]
-        elif (
-            norm_id is not None
-            and _sel.resolve(
-                effective_repo, "specs", norm_id, allow=frozenset({_sel.MATCH_ID6})
-            ).paths
-        ):
-            populate_manifest_specs(manifest, effective_repo)
-            candidates = [norm_id]
-        elif (
-            norm_id is not None
-            and _sel.resolve(
-                effective_repo, "backlog", norm_id, allow=frozenset({_sel.MATCH_ID6})
-            ).paths
-        ):
-            populate_manifest_backlog(manifest, effective_repo)
-            candidates = [norm_id]
-        elif (
-            norm_id is not None
-            and _sel.resolve(
-                effective_repo, "prompts", norm_id, allow=frozenset({_sel.MATCH_ID6})
-            ).paths
-        ):
-            populate_manifest_prompts(manifest, effective_repo)
-            candidates = [norm_id]
-        elif sel_str in sets:
-            matched_set = sel_str
-            candidates = sets[sel_str]["order"]
-        else:
-            prefix_matches = [s for s in sets if s.startswith(sel_str)]
-            if len(prefix_matches) == 1:
-                matched_set = prefix_matches[0]
-                candidates = sets[prefix_matches[0]]["order"]
-            elif len(prefix_matches) > 1:
-                raise DriverError(
-                    f"Ambiguous Set selector prefix: {sel_str} matches {prefix_matches}"
-                )
-            else:
-                spec_match = match_spec_selector(repo, sel_str, plans)
-                if spec_match is not None:
-                    populate_manifest_specs(manifest, effective_repo)
-                    candidates = [spec_match.id6]
-                else:
-                    matching_plans = [
-                        id6
-                        for id6, p in plans.items()
-                        if sel_str in p.get("file", "")
-                        or sel_str in Path(p.get("file", "")).name
-                    ]
-                    if len(matching_plans) == 1:
-                        candidates = matching_plans
-                    elif len(matching_plans) > 1:
-                        raise DriverError(
-                            f"Ambiguous filename selector: {sel_str} matches multiple plans: {matching_plans}"
-                        )
-                    else:
-                        raise DriverError(
-                            describe_unresolved_plan_selector(repo, sel_str)
-                        )
-
-        if matched_set is not None and not candidates:
-            raise DriverError(
-                f"Set '{matched_set}' has an empty order (no plans to run)"
-            )
+        candidates, matched_set = _resolve_selector_token(
+            manifest, str(selector), repo=repo
+        )
 
         # setidsel (`97tat-rac35`): EVERY branch above converges here, which is why the admission test
         # belongs at this one point rather than repeated per branch. Before this, only the `all`
@@ -44458,6 +44507,119 @@ def enforce_requested_action(
             )
 
 
+class _ActionPreflightEntry(NamedTuple):
+    id6: str
+    artifact_type: str
+    status: str
+    kind: str | None
+    action: str
+
+
+def _build_action_preflight_entries(
+    manifest: dict[str, Any],
+    repo: Path,
+    queue_ids: Sequence[str],
+) -> list[_ActionPreflightEntry]:
+    """Derive typed status, kind, and legality action for each ID in `queue_ids`.
+
+    Uses `lookup_manifest_artifact`, `resolve_manifest_kind`, `action_for(..., for_legality=True)`,
+    and `run_selection_policy.runner_action(..., for_legality=True)` so implicit orchestrator
+    filtering, pre-prompt legality checks, and final legality enforcement share one derivation.
+    """
+    from agent_workflows import run_selection_policy as _policy
+
+    entries: list[_ActionPreflightEntry] = []
+    for id6 in queue_ids:
+        atype, item_info = lookup_manifest_artifact(manifest, repo, id6)
+        if atype == "ipd":
+            st = item_info.get("status")
+            probe_path = None
+            try:
+                probe_path = resolve_plan_path(repo, item_info.get("file", ""), id6)
+            except Exception:
+                probe_path = None
+            if not st and probe_path is not None:
+                try:
+                    rec_probe = parse_plan_file(probe_path, repo)
+                    st = rec_probe.status if rec_probe else None
+                except Exception:
+                    st = None
+            st_str = str(st or "approved")
+            kind = resolve_manifest_kind(item_info, probe_path)
+            act = action_for(
+                kind,
+                st_str,
+                for_legality=True,
+            )
+            entries.append(
+                _ActionPreflightEntry(
+                    id6=id6,
+                    artifact_type="ipd",
+                    status=st_str,
+                    kind=kind,
+                    action=act,
+                )
+            )
+        else:
+            st_str = str(
+                item_info.get("status")
+                or (
+                    "to-review"
+                    if atype == "spec"
+                    else ("pending" if atype == "prompt" else "open")
+                )
+            )
+            uncited = (
+                _policy.implementing_spec_needs_plan(repo, id6)
+                if atype == "spec" and st_str == "implementing"
+                else None
+            )
+            act = _policy.runner_action(
+                atype, st_str, for_legality=True, uncited_trace_ids=uncited
+            )
+            entries.append(
+                _ActionPreflightEntry(
+                    id6=id6,
+                    artifact_type=atype,
+                    status=st_str,
+                    kind=None,
+                    action=act,
+                )
+            )
+    return entries
+
+
+def filter_implicit_set_orchestrators_for_review(
+    manifest: dict[str, Any],
+    repo: Path,
+    queue_ids: Sequence[str],
+    implicit_set_ids: Container[str],
+) -> tuple[list[str], list[tuple[str, str, str]]]:
+    """Exclude implicit Set-member orchestrators whose legality action is not `review`.
+
+    Returns `(kept_queue_ids, skipped_orchestrators)` where each skipped tuple is
+    `(id6, status, derived_action)`. Excludes an IPD only when its resolved kind is
+    `"orchestrator"`, its ID is in `implicit_set_ids`, and its derived legality action is
+    `"orchestrate"` or `"skip"`. Orchestrators awaiting review (`"review"`), unknown or
+    corrupt statuses (`"undetermined"`), and explicitly named orchestrators stay in the
+    selection so they are reviewed or fail closed in `enforce_requested_action`.
+    """
+    entries = _build_action_preflight_entries(manifest, repo, queue_ids)
+    kept: list[str] = []
+    skipped: list[tuple[str, str, str]] = []
+    for entry in entries:
+        if (
+            entry.artifact_type == "ipd"
+            and entry.kind == "orchestrator"
+            and entry.id6 in implicit_set_ids
+            and entry.action in ("orchestrate", "skip")
+        ):
+            skipped.append((entry.id6, entry.status, entry.action))
+        else:
+            kept.append(entry.id6)
+    return kept, skipped
+
+
 def format_generated_next_actions_section(
     state: Mapping[str, Any],
     *,
@@ -45853,7 +46015,32 @@ def _initialize_run_core_once(
                         f"No queued artifacts match the selector filters ({filter_summary})"
                     )
 
+        requested_action = getattr(args, "action", None)
+        normalized_action = (
+            str(requested_action).strip().lower()
+            if requested_action is not None
+            else None
+        )
+        action_labels = _resolve_host_labels(host=host, labels=labels)
+        skipped_orchestrators: list[tuple[str, str, str]] = []
+
         if is_status_selector(args.selectors):
+            if requested_action is not None:
+                pre_draft_entries = _build_action_preflight_entries(
+                    manifest, repo, queue_ids
+                )
+                non_draft_preflight_items = [
+                    (e.id6, e.status, e.action)
+                    for e in pre_draft_entries
+                    if not (
+                        e.artifact_type == "ipd" and e.status.strip().lower() == "draft"
+                    )
+                ]
+                enforce_requested_action(
+                    requested_action,
+                    non_draft_preflight_items,
+                    labels=action_labels,
+                )
             queue_ids, draft_verdict = enforce_draft_admission_gate(
                 manifest,
                 queue_ids,
@@ -45877,6 +46064,25 @@ def _initialize_run_core_once(
                 )
         else:
             draft_verdict = None
+            if normalized_action == "review":
+                implicit_set_ids = implicit_set_member_ids(
+                    manifest, args.selectors, repo=repo
+                )
+                queue_ids, skipped_orchestrators = (
+                    filter_implicit_set_orchestrators_for_review(
+                        manifest, repo, queue_ids, implicit_set_ids
+                    )
+                )
+                if skipped_orchestrators and not queue_ids:
+                    detail = ", ".join(
+                        f"{oid} (status {ost!r} -> action {oact!r})"
+                        for oid, ost, oact in skipped_orchestrators
+                    )
+                    raise DriverError(
+                        f"Skipped {len(skipped_orchestrators)} implicit Set-member "
+                        f"orchestrator(s) under --action review ({detail}), leaving "
+                        "no reviewable items. No run was started."
+                    )
 
         # depclosure 01 (`67kox-kak36`) E-04: THE SEAM. `--with-dependencies` REBINDS the selection here,
         # after selector expansion and the draft gate (whose rebind-rather-than-raise shape this borrows)
@@ -45927,7 +46133,6 @@ def _initialize_run_core_once(
         selected_plan_paths = list(selection.plan_paths)
         enforce_dependency_preflight_fn(repo, selected_plan_paths)
 
-        requested_action = getattr(args, "action", None)
         rereview_ids: set[str] = set()
         if requested_action is not None:
             # artdispatch 45fob-suf16 E-06: Preflight reads each id's status and action from its own typed map,
@@ -45935,54 +46140,44 @@ def _initialize_run_core_once(
             # action rather than fabricating `approved` -> `execute`.
             from agent_workflows import run_selection_policy as _policy
 
-            preflight_items: list[tuple[str, str, str]] = []
-            rereview_candidates: list[tuple[str, str, str]] = []
-            for id6 in queue_ids:
-                atype, item_info = lookup_manifest_artifact(manifest, repo, id6)
-                if atype == "ipd":
-                    st = item_info.get("status")
-                    probe_path = None
-                    try:
-                        probe_path = resolve_plan_path(
-                            repo, item_info.get("file", ""), id6
-                        )
-                    except Exception:
-                        probe_path = None
-                    if not st and probe_path is not None:
-                        try:
-                            rec_probe = parse_plan_file(probe_path, repo)
-                            st = rec_probe.status if rec_probe else None
-                        except Exception:
-                            st = None
-                    st = st or "approved"
-                    kind = resolve_manifest_kind(item_info, probe_path)
-                    act = action_for(
-                        kind,
-                        st,
-                        for_legality=True,
-                    )
-                    if (
-                        st in ("reviewed", "approved", "auto-approved")
-                        and kind != "orchestrator"
-                    ):
-                        rereview_candidates.append((id6, st, kind))
-                else:
-                    st = item_info.get("status") or (
-                        "to-review"
-                        if atype == "spec"
-                        else ("pending" if atype == "prompt" else "open")
-                    )
-                    uncited = (
-                        _policy.implementing_spec_needs_plan(repo, id6)
-                        if atype == "spec" and st == "implementing"
-                        else None
-                    )
-                    act = _policy.runner_action(
-                        atype, st, for_legality=True, uncited_trace_ids=uncited
-                    )
-                preflight_items.append((id6, st, act))
+            preflight_entries = _build_action_preflight_entries(
+                manifest, repo, queue_ids
+            )
+            preflight_items: list[tuple[str, str, str]] = [
+                (e.id6, e.status, e.action) for e in preflight_entries
+            ]
+            rereview_candidates: list[tuple[str, str, str]] = [
+                (e.id6, e.status, e.kind or "")
+                for e in preflight_entries
+                if e.artifact_type == "ipd"
+                and e.status in ("reviewed", "approved", "auto-approved")
+                and e.kind != "orchestrator"
+            ]
 
-            if requested_action == "review" and not is_status_selector(args.selectors):
+            if normalized_action == "review" and not is_status_selector(args.selectors):
+                rereview_candidate_ids = {c[0] for c in rereview_candidates}
+                provisional_preflight_items = [
+                    (id6, st, "review")
+                    if id6 in rereview_candidate_ids
+                    else (id6, st, act)
+                    for id6, st, act in preflight_items
+                ]
+                enforce_requested_action(
+                    requested_action,
+                    provisional_preflight_items,
+                    labels=action_labels,
+                )
+                if skipped_orchestrators:
+                    detail = ", ".join(
+                        f"{oid} (status {ost!r} -> action {oact!r})"
+                        for oid, ost, oact in skipped_orchestrators
+                    )
+                    print(
+                        f"Skipped {len(skipped_orchestrators)} implicit Set-member "
+                        f"orchestrator(s) under --action review (next legal action is "
+                        f"not 'review'): {detail}",
+                        file=sys.stderr,
+                    )
                 if rereview_candidates:
                     interactive = is_interactive_run(args)
                     assume_yes = bool(getattr(args, "yes", False))
@@ -46012,7 +46207,6 @@ def _initialize_run_core_once(
                         for id6, st, act in preflight_items
                     ]
 
-            action_labels = _resolve_host_labels(host=host, labels=labels)
             enforce_requested_action(
                 requested_action, preflight_items, labels=action_labels
             )
@@ -46986,6 +47180,24 @@ def _initialize_run_core_once(
                 "at": utc_now(),
                 "event": "dependency-closure",
                 **closure_record,
+            },
+        )
+    if skipped_orchestrators:
+        append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": utc_now(),
+                "event": "implicit-orchestrator-skipped",
+                "action": "review",
+                "skipped": [
+                    {
+                        "id6": oid,
+                        "status": ost,
+                        "action": oact,
+                        "reason": "implicit-set-orchestrator-not-reviewable",
+                    }
+                    for oid, ost, oact in skipped_orchestrators
+                ],
             },
         )
     write_report_fn(run_dir, state)
