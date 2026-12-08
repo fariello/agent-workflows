@@ -1,6 +1,6 @@
 ---
 id: 40zeq-sah82
-status: auto-approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/40zeq-sah82.jsonl; use `aw show 40zeq-sah82`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw adopt --retype wrong-type recovery and sync inbox README docs
