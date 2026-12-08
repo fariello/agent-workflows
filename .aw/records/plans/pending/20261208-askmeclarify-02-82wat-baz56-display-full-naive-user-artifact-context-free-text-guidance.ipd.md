@@ -110,6 +110,7 @@ flowchart TD
 
 - Worker directive updates (`technical-writing.md`, ASD-STE100) and `allow_free_text: false` worker validation are owned by child `11raf-mek32`.
   - Carrier: 11raf-mek32
+  - Carrier-Evidence: .aw/records/plans/executed/20261208-askmeclarify-01-11raf-mek32-enforce-askme-technical-writing-and-free-text-directives-and.ipd.md
 - Clarification-request classification in `build_answer_notice`, `clarifies_question_id` linkage, earlier-exchange rendering, and bounded `--question-rounds` re-ask loop (`14maq-vav20` R4) are owned by child `80zoc-hij59`.
   - Carrier: 80zoc-hij59
 - Live `aw oc run` trial and whole-Set verification (`14maq-vav20` acceptance item 6) are owned by child `80pih-beh89`.

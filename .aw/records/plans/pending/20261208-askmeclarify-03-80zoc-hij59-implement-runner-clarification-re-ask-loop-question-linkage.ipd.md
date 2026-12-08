@@ -122,6 +122,7 @@ flowchart TD
 
 - Worker directive updates for `technical-writing.md`, ASD-STE100, and `allow_free_text: false` worker rejection are owned by child `11raf-mek32`.
   - Carrier: 11raf-mek32
+  - Carrier-Evidence: .aw/records/plans/executed/20261208-askmeclarify-01-11raf-mek32-enforce-askme-technical-writing-and-free-text-directives-and.ipd.md
 - Artifact summary resolution, terminal box artifact context, `answers.md` summary rendering, free-text hints, and out-of-range numeric handling are owned by child `82wat-baz56`.
   - Carrier: 82wat-baz56
 - Live `aw oc run` clarification trial against a real model and whole-Set verification (`14maq-vav20` acceptance item 6) are owned by child `80pih-beh89`.
