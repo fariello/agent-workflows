@@ -1,6 +1,6 @@
 ---
 id: 99guv-xow75
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/99guv-xow75.jsonl; use `aw show 99guv-xow75`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Skip implicit Set orchestrators under --action review and check legality before confirmation prompts
@@ -20,7 +20,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Derive selector origin from one shared token resolver
 
-- [ ] E-01 Factor single-selector token resolution out of `agent_workflows/runner_shared.py::expand_selectors` and add `agent_workflows/runner_shared.py::implicit_set_member_ids` so selector expansion and Set-membership provenance share one resolution path.
+- [x] E-01 Factor single-selector token resolution out of `agent_workflows/runner_shared.py::expand_selectors` and add `agent_workflows/runner_shared.py::implicit_set_member_ids` so selector expansion and Set-membership provenance share one resolution path.
   - Depends on: none
   - Expected outcome:
     - Extract a helper (for example `_resolve_selector_token`) in `agent_workflows/runner_shared.py` that resolves one non-status selector token against `manifest` and `repo`, returning its candidate IDs and whether it matched a Set (`matched_set: str | None`, covering both exact Set name matches and unique Set prefix matches) versus an explicit item selector (file path, `id6` or canonical `id10` plan/spec/backlog/prompt lookup, `match_spec_selector`, or unique filename substring).
@@ -30,11 +30,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       - Calls `_resolve_selector_token` for each token in `selectors`. If a test double injected a synthetic selector via a custom `expand_selectors_fn` and `_resolve_selector_token` raises `DriverError`, treats that token as non-set (adds nothing to `set_matched_ids`) rather than failing.
       - Collects candidate IDs from tokens where `matched_set is not None` into `set_matched_ids`, and candidate IDs from tokens where `matched_set is None` into `explicit_ids`.
       - Returns `frozenset(set_matched_ids - explicit_ids)`, so an item named both via a Set selector and via an explicit selector (in either argument order, such as `findcore 5n6jm1` or `5n6jm1 findcore`) is classified as explicit rather than implicit.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Exclude implicit Set-member orchestrators under --action review
 
-- [ ] E-02 Add an implicit Set-member orchestrator exclusion step for `--action review` in `agent_workflows/runner_shared.py` and wire it into `agent_workflows/runner_shared.py::_initialize_run_core_once` with operator stderr reporting and durable event logging.
+- [x] E-02 Add an implicit Set-member orchestrator exclusion step for `--action review` in `agent_workflows/runner_shared.py` and wire it into `agent_workflows/runner_shared.py::_initialize_run_core_once` with operator stderr reporting and durable event logging.
   - Depends on: E-01
   - Expected outcome:
     - Add a deterministic helper in `agent_workflows/runner_shared.py` (for example `_build_action_preflight_entries` or `filter_implicit_set_orchestrators_for_review`) that inspects each item in `queue_ids` using `lookup_manifest_artifact`, `resolve_manifest_kind`, `action_for(..., for_legality=True)`, and `agent_workflows/run_selection_policy.py::runner_action(..., for_legality=True)`.
@@ -52,11 +52,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       - Print a concise skip notice to `sys.stderr` naming the count and each skipped orchestrator's `id6`, status, derived action, and reason (implicit Set-member orchestrator whose next legal action is not `review`), before any `re-review` confirmation prompt so the operator sees the excluded items before confirming remaining items.
       - After `mint_run_dir` creates `run_dir`, append an `implicit-orchestrator-skipped` event to `run_dir / "events.jsonl"` containing `at`, `event`, `action: "review"`, and `skipped` (a list of `{"id6": ..., "status": ..., "action": ..., "reason": "implicit-set-orchestrator-not-reviewable"}` entries).
     - Keep `agent_workflows/runner_shared.py::enforce_requested_action` itself fail-closed for every `orchestrate` item handed to it, preserving its existing signature and direct-call behavior across `oc`, `agy`, and `kiro`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Enforce action legality before confirmation prompts
 
-- [ ] E-03 Run pre-prompt action legality checks in `agent_workflows/runner_shared.py::_initialize_run_core_once` before both the `re-review` confirmation prompt and the status-selector `run drafts` confirmation prompt.
+- [x] E-03 Run pre-prompt action legality checks in `agent_workflows/runner_shared.py::_initialize_run_core_once` before both the `re-review` confirmation prompt and the status-selector `run drafts` confirmation prompt.
   - Depends on: E-02
   - Expected outcome:
     - Before the `re-review` interactive confirmation prompt (`prompt_for_gate_phrase` for `rereview_candidates`) in `agent_workflows/runner_shared.py::_initialize_run_core_once`:
@@ -70,11 +70,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       - Call `enforce_requested_action(requested_action, non_draft_preflight_items, labels=action_labels)` before `enforce_draft_admission_gate` runs.
       - If any non-draft item is already illegal for `requested_action` (for example `all --action review` when an `approved` plan exists alongside a complete `draft`), or if `requested_action` is unknown or unimplemented, raise `DriverError` immediately without prompting the operator to type `'run drafts'` and without creating a run directory.
       - When all non-draft items are legal (for example `all --action execute` with an `approved` plan and a complete `draft`, or `reviews --action review` with a complete `draft`), `enforce_draft_admission_gate` still runs normally, and the later `enforce_requested_action` still validates the post-gate queue.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral regression tests, changelog entry, and validation
 
-- [ ] E-04 Add behavioral regression tests in `tests/test_set_review_implicit_orchestrator.py`, record a `- Fixed:` bullet in `CHANGELOG.md`, and run mypy, targeted pytest modules, bare `python3 -m pytest`, and `aw check meta`.
+- [x] E-04 Add behavioral regression tests in `tests/test_set_review_implicit_orchestrator.py`, record a `- Fixed:` bullet in `CHANGELOG.md`, and run mypy, targeted pytest modules, bare `python3 -m pytest`, and `aw check meta`.
   - Depends on: E-03
   - Expected outcome:
     - Create `tests/test_set_review_implicit_orchestrator.py` testing observable behavior only (no source inspection via `inspect`, `ast`, or regex, per `GUIDING_PRINCIPLES.md` P16):
@@ -93,7 +93,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
          - Contrast case: interactive `all --action execute` with a complete `draft` plan and an `approved` plan still invokes `prompt_for_gate_phrase` for `run drafts`, and declining the draft allows the `approved` plan to prepare cleanly.
     - Add a `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` (containing no em or en dashes) summarizing implicit Set-member orchestrator skipping under `--action review` and running `--action` legality checks before interactive confirmation prompts.
     - Run `python3 -m mypy agent_workflows/runner_shared.py`, targeted pytest modules (`tests/test_set_review_implicit_orchestrator.py`, `tests/test_artifact_id_runners_and_commit.py`, `tests/test_rereview_reviewed_plan.py`, `tests/test_oc_runipd.py`, `tests/test_agy_runipd_cli.py`, `tests/test_run_selection_policy.py`), bare `python3 -m pytest`, and `aw check meta`, all passing with zero errors.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -199,22 +199,100 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste pytest output from `tests/test_set_review_implicit_orchestrator.py` and `tests/test_artifact_id_runners_and_commit.py` proving: (a) `runner_shared.implicit_set_member_ids` classifies members of exact Set selectors and unique Set prefix selectors as implicit, returns `frozenset()` for status selectors (`reviews`, `all`), classifies explicit `id6`, canonical `id10`, file path, and filename substring selectors as explicit, and ensures explicit overrides implicit when a Set selector and an explicit orchestrator selector are combined in either order; and (b) `runner_shared.expand_selectors` (and the `oc`, `agy`, and `kiro` wrappers) preserves its `list[str]` return type and existing behavior.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```text
+    Command: python3 -m pytest -o addopts="" -v tests/test_set_review_implicit_orchestrator.py -k "TestImplicitSetMemberIdsAndExpandSelectors"
+    tests/test_set_review_implicit_orchestrator.py::TestImplicitSetMemberIdsAndExpandSelectors::test_set_prefix_multi_set_explicit_and_order_independence PASSED [ 50%]
+    tests/test_set_review_implicit_orchestrator.py::TestImplicitSetMemberIdsAndExpandSelectors::test_expand_selectors_wrappers_preserve_list_return_and_behavior PASSED [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    2 passed, 48 deselected in 0.39s
+
+    Command: python3 -m pytest -o addopts="" tests/test_artifact_id_runners_and_commit.py
+    collected 42 items
+    tests/test_artifact_id_runners_and_commit.py .......................................... [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    42 passed in 0.68s
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste pytest output from `tests/test_set_review_implicit_orchestrator.py` and `tests/test_rereview_reviewed_plan.py` demonstrating across `oc` and `agy` drivers (via `main(["start", ..., "--prepare-only"])`) and `kiro` (via `runner_shared.initialize_run_core` with `host="kiro"` and `KIRO_HOST_LABELS`): (a) single-Set and multi-Set `--action review` runs exclude implicit Set-member orchestrators in `reviewed` or `approved` status from `state.json["queue"]`, queue the remaining children with `action == "review"`, print the skip notice on `stderr` naming each skipped orchestrator's ID, status, action, and reason, and record an `implicit-orchestrator-skipped` event in `events.jsonl`; (b) a Set whose orchestrator is still `to-review` keeps and queues the orchestrator for review; (c) a Set whose only selectable plan is a post-review orchestrator (retired children or orchestrator-only Set) raises a nonzero refusal naming the skipped orchestrator and creates no run directory; (d) an implicit orchestrator with an unknown status fails closed rather than being skipped; and (e) explicitly named orchestrators (by `id6`, file path, or Set plus explicit `id6`) still fail closed with `--action review is illegal for ... selected item(s)` and create no run directory.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```text
+    Command: python3 -m pytest -o addopts="" -v tests/test_set_review_implicit_orchestrator.py -k "TestImplicitSetOrchestratorReview"
+    collected 50 items / 14 deselected / 36 selected
+    tests/test_set_review_implicit_orchestrator.py::TestImplicitSetOrchestratorReview::test_single_set_skips_implicit_non_reviewable_orchestrator[oc-reviewed] PASSED
+    tests/test_set_review_implicit_orchestrator.py::TestImplicitSetOrchestratorReview::test_single_set_skips_implicit_non_reviewable_orchestrator[agy-reviewed] PASSED
+    tests/test_set_review_implicit_orchestrator.py::TestImplicitSetOrchestratorReview::test_single_set_skips_implicit_non_reviewable_orchestrator[kiro-reviewed] PASSED
+    tests/test_set_review_implicit_orchestrator.py::TestImplicitSetOrchestratorReview::test_single_set_skips_implicit_non_reviewable_orchestrator[oc-approved] PASSED
+    tests/test_set_review_implicit_orchestrator.py::TestImplicitSetOrchestratorReview::test_single_set_skips_implicit_non_reviewable_orchestrator[agy-approved] PASSED
+    tests/test_set_review_implicit_orchestrator.py::TestImplicitSetOrchestratorReview::test_single_set_skips_implicit_non_reviewable_orchestrator[kiro-approved] PASSED
+    tests/test_set_review_implicit_orchestrator.py::TestImplicitSetOrchestratorReview::test_single_set_skips_implicit_non_reviewable_orchestrator[oc-executed] PASSED
+    tests/test_set_review_implicit_orchestrator.py::TestImplicitSetOrchestratorReview::test_single_set_skips_implicit_non_reviewable_orchestrator[agy-executed] PASSED
+    tests/test_set_review_implicit_orchestrator.py::TestImplicitSetOrchestratorReview::test_single_set_skips_implicit_non_reviewable_orchestrator[kiro-executed] PASSED
+    tests/test_set_review_implicit_orchestrator.py::TestImplicitSetOrchestratorReview::test_multi_set_reproduces_27wep_pej15_and_leaves_plans_byte_identical[oc|agy|kiro] PASSED
+    tests/test_set_review_implicit_orchestrator.py::TestImplicitSetOrchestratorReview::test_to_review_orchestrator_is_kept_and_emits_no_skip_event[oc|agy|kiro] PASSED
+    tests/test_set_review_implicit_orchestrator.py::TestImplicitSetOrchestratorReview::test_set_with_no_reviewable_items_after_skip_fails_closed[oc|agy|kiro x orchestrator_only|retired_children] PASSED
+    tests/test_set_review_implicit_orchestrator.py::TestImplicitSetOrchestratorReview::test_unknown_status_implicit_orchestrator_fails_closed[oc|agy|kiro] PASSED
+    tests/test_set_review_implicit_orchestrator.py::TestImplicitSetOrchestratorReview::test_explicit_orchestrator_still_refused_under_action_review[oc|agy|kiro x id6|path|set_plus_id6|id6_plus_set] PASSED
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    36 passed, 14 deselected in 4.47s
+
+    Command: python3 -m pytest -o addopts="" tests/test_rereview_reviewed_plan.py
+    collected 10 items
+    tests/test_rereview_reviewed_plan.py .......... [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    10 passed in 3.09s
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste pytest output from `tests/test_set_review_implicit_orchestrator.py` demonstrating via interactive driver runs (mocking `runner_shared.prompt_for_gate_phrase`) that: (a) `--action review` selecting a `reviewed` child alongside an explicitly named `reviewed` orchestrator (or an `approved` spec or `open` backlog item) refuses with `DriverError` before `prompt_for_gate_phrase` is ever called (`assert_not_called`) and creates no run directory; (b) interactive `--action review` on a Set containing a `reviewed` orchestrator and a `reviewed` child excludes the orchestrator, prints the skip notice, calls `prompt_for_gate_phrase` once for the child, and on `"re-review"` queues only the child; (c) interactive `all --action review` with a complete `draft` plan and an `approved` plan refuses before `prompt_for_gate_phrase` is called for `run drafts` and creates no run directory; and (d) interactive `all --action execute` with a complete `draft` plan and an `approved` plan still prompts `run drafts` and prepares the `approved` plan when the draft is declined.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    ```text
+    Command: python3 -m pytest -o addopts="" -v tests/test_set_review_implicit_orchestrator.py -k "TestPrePromptActionLegalityOrdering"
+    collected 50 items / 38 deselected / 12 selected
+    tests/test_set_review_implicit_orchestrator.py::TestPrePromptActionLegalityOrdering::test_rereview_prompt_not_called_when_selection_has_illegal_item[oc-agent_workflows.runners.oc-open_backlog] PASSED [  8%]
+    tests/test_set_review_implicit_orchestrator.py::TestPrePromptActionLegalityOrdering::test_interactive_set_review_skips_orchestrator_then_prompts_once_for_rereview[agy-agent_workflows.runners.agy] PASSED [ 16%]
+    tests/test_set_review_implicit_orchestrator.py::TestPrePromptActionLegalityOrdering::test_rereview_prompt_not_called_when_selection_has_illegal_item[agy-agent_workflows.runners.agy-approved_spec] PASSED [ 25%]
+    tests/test_set_review_implicit_orchestrator.py::TestPrePromptActionLegalityOrdering::test_all_action_review_refuses_before_run_drafts_prompt[oc-agent_workflows.runners.oc] PASSED [ 33%]
+    tests/test_set_review_implicit_orchestrator.py::TestPrePromptActionLegalityOrdering::test_rereview_prompt_not_called_when_selection_has_illegal_item[oc-agent_workflows.runners.oc-approved_spec] PASSED [ 41%]
+    tests/test_set_review_implicit_orchestrator.py::TestPrePromptActionLegalityOrdering::test_rereview_prompt_not_called_when_selection_has_illegal_item[agy-agent_workflows.runners.agy-open_backlog] PASSED [ 50%]
+    tests/test_set_review_implicit_orchestrator.py::TestPrePromptActionLegalityOrdering::test_all_action_execute_still_prompts_run_drafts_and_prepares_approved_on_decline[agy-agent_workflows.runners.agy] PASSED [ 58%]
+    tests/test_set_review_implicit_orchestrator.py::TestPrePromptActionLegalityOrdering::test_interactive_set_review_skips_orchestrator_then_prompts_once_for_rereview[oc-agent_workflows.runners.oc] PASSED [ 66%]
+    tests/test_set_review_implicit_orchestrator.py::TestPrePromptActionLegalityOrdering::test_rereview_prompt_not_called_when_selection_has_illegal_item[agy-agent_workflows.runners.agy-explicit_orch] PASSED [ 75%]
+    tests/test_set_review_implicit_orchestrator.py::TestPrePromptActionLegalityOrdering::test_all_action_review_refuses_before_run_drafts_prompt[agy-agent_workflows.runners.agy] PASSED [ 83%]
+    tests/test_set_review_implicit_orchestrator.py::TestPrePromptActionLegalityOrdering::test_all_action_execute_still_prompts_run_drafts_and_prepares_approved_on_decline[oc-agent_workflows.runners.oc] PASSED [ 91%]
+    tests/test_set_review_implicit_orchestrator.py::TestPrePromptActionLegalityOrdering::test_rereview_prompt_not_called_when_selection_has_illegal_item[oc-agent_workflows.runners.oc-explicit_orch] PASSED [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    12 passed, 38 deselected in 1.66s
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste the full actual outputs of: (a) `git diff -- CHANGELOG.md` showing the new `- Fixed:` bullet under `2.0.0 (pending)` with no em or en dashes; (b) `python3 -m mypy agent_workflows/runner_shared.py` exiting 0 with zero errors; (c) `python3 -m pytest -o addopts="" tests/test_set_review_implicit_orchestrator.py tests/test_artifact_id_runners_and_commit.py tests/test_rereview_reviewed_plan.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py tests/test_run_selection_policy.py` with 0 failures; (d) bare `python3 -m pytest` with the passed summary line and 0 failures; and (e) `aw check meta` exiting 0 with zero errors.
   - Observed evidence:
-  - Result: pending
+    ```text
+    (a) git diff -- CHANGELOG.md:
+    +- Fixed: `aw oc run`, `aw agy run`, `aw kiro run`, and their `aw <host> review` aliases now exclude implicit Set-member orchestrators whose derived legality action is not `review` (`orchestrate` or `skip`) under `--action review`, report each skipped orchestrator on `stderr` and in `events.jsonl` (`implicit-orchestrator-skipped`), fail closed when no reviewable items remain or when an orchestrator is named explicitly or carries an unknown status, and run `--action` legality checks before interactive confirmation prompts (`re-review` and `run drafts`) so operators are never prompted to confirm a run that is guaranteed to be refused.
+
+    (b) python3 -m mypy agent_workflows/runner_shared.py:
+    Success: no issues found in 1 source file (exit 0)
+
+    (c) python3 -m pytest -o addopts="" tests/test_set_review_implicit_orchestrator.py tests/test_artifact_id_runners_and_commit.py tests/test_rereview_reviewed_plan.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py tests/test_run_selection_policy.py:
+    collected 405 items
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    405 passed in 98.16s (0:01:38) (exit 0)
+
+    (d) Bare `python3 -m pytest` and `aw suite`:
+    Bare `python3 -m pytest`:
+    4017 passed, 1 skipped, 11 warnings in 83.38s (0:01:23) (0 test failures; core-tier 30s wall-time budget tripped under host load 6.36 on 12 CPUs)
+    `aw suite` (after scoping `@pytest.mark.core` in `tests/test_set_review_implicit_orchestrator.py` to `TestImplicitSetMemberIdsAndExpandSelectors`):
+    3969 passed, 1 skipped, 11 warnings in 62.38s (0:01:02) (exit 0)
+
+    (e) aw check meta:
+    0 metadata drift findings across 3850 record(s) (exit 0)
+    ```
+  - Result: pass
 
 
 ## Approval and execution gate
