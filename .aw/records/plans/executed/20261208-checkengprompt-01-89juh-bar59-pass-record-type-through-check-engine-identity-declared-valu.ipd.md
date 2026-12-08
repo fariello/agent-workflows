@@ -1,6 +1,6 @@
 ---
 id: 89juh-bar59
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/89juh-bar59.jsonl; use `aw show 89juh-bar59`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Pass record_type through check_engine._identity_declared_values to artifact_meta.read_text
@@ -17,18 +17,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Forward `record_type` in `agent_workflows/check_engine.py`
 
-- [ ] E-01 Update `agent_workflows/check_engine.py::_identity_declared_values` and its call site in `agent_workflows/check_engine.py::check_name_identity` so `record_type` is accepted, normalized, and forwarded to `artifact_meta.read_text`.
+- [x] E-01 Update `agent_workflows/check_engine.py::_identity_declared_values` and its call site in `agent_workflows/check_engine.py::check_name_identity` so `record_type` is accepted, normalized, and forwarded to `artifact_meta.read_text`.
   1. Update the signature of `agent_workflows/check_engine.py::_identity_declared_values` from `def _identity_declared_values(text: str):` to `def _identity_declared_values(text: str, record_type: Optional[str] = None):` (positional-or-keyword with default `None`) so every existing single-argument caller continues to work unchanged.
   2. Inside `_identity_declared_values`, when `region` is non-empty, normalize `record_type` through `_meta._LEGACY_PLURAL_TO_TYPE.get(record_type, record_type) if record_type else None` and call `_meta.read_text(region, record_type=meta_type)`. Preserve the existing extraction of `raw_id` via `_meta_single_token((st_reg.fields or {}).get("id"))` (stripped of backticks and quotes), the existing extraction of `raw_set` via `st_reg.legacy_raw_set` (stripped of backticks and quotes), and the existing `_body_quote_scan` fallback when an in-region value is `None`.
   3. Update the docstring of `_identity_declared_values` to state that `record_type` accepts either a singular artifact type (for example `"prompt"`) or a plural tree name (for example `"prompts"`). State that it normalizes plural names through `artifact_meta._LEGACY_PLURAL_TO_TYPE` and forwards the result to `artifact_meta.read_text` so prompt HTML comment headers (`<!-- aw-prompt: ... -->` and `<!-- aw-managed-prompt: ... -->`) are parsed for prompt records.
   4. Update the text-fallback call inside `agent_workflows/check_engine.py::check_name_identity` (the `else:` branch when `st_cached is None`) from `_identity_declared_values(text)` to `_identity_declared_values(text, record_type=meta_type)`. Reuse the `meta_type` already resolved from `_meta._LEGACY_PLURAL_TO_TYPE.get(record_type)` at the top of the loop.
   - Depends on: none
   - Expected outcome: `_identity_declared_values(text, record_type="prompt")` and `_identity_declared_values(text, record_type="prompts")` extract `(id_value, True)` and `(set_value, True)` from `<!-- aw-prompt: ... -->` headers and `(id_value, True)` from `<!-- aw-managed-prompt: ... -->` headers. Omitting `record_type` preserves the default `"ipd"` behavior. Calling `check_name_identity` emits `check.identity-absent-from-name` findings for uncached prompt files whose declared `Id` or `Set` is absent from the filename.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add behavioral tests in `tests/test_readers_check_engine.py`
 
-- [ ] E-02 Add behavioral unit and end-to-end tests in `tests/test_readers_check_engine.py` covering `_identity_declared_values` and `check_name_identity` for prompt records.
+- [x] E-02 Add behavioral unit and end-to-end tests in `tests/test_readers_check_engine.py` covering `_identity_declared_values` and `check_name_identity` for prompt records.
   1. Write behavioral tests only. Execute `check_engine._identity_declared_values`, `check_engine.check_name_identity`, and `aw check all --agent` against real temporary repositories and prompt texts. Do not inspect source code with `inspect`, `ast`, regex, or line counting.
   2. Add unit test coverage in `tests/test_readers_check_engine.py` (in `TestCheckEngineReadersOrder29`, which owns `test_identity_declared_values_and_name_identity`) verifying `check_engine._identity_declared_values` on prompt texts:
      - Canonical `<!-- aw-prompt: Kind: run-once | Id: pr0001 | Set: mytopic | Order: 01 | Status: pending | Created: 2026-11-22 . This HTML comment is pipeline metadata only. -->` with `record_type="prompt"` and with plural `record_type="prompts"` both return `(("pr0001", True), ("mytopic", True))`.
@@ -43,11 +43,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - A legacy-named prompt `.aw/records/prompts/pending/20260712-1200-02-managed-prompt.prompt.md` with `<!-- aw-managed-prompt: id: pr0002 | status: pending ... -->` emits one `check.identity-absent-from-name` `[legacy]` finding for `Id: pr0002` with recovery command `aw rename prompts pr0002 --to-id6 --apply`.
   - Depends on: E-01
   - Expected outcome: Every new and existing behavioral test in `tests/test_readers_check_engine.py` passes with zero failures and zero unlisted slow tests.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Static typing, regression validation, and path-scoped commit
 
-- [ ] E-03 Run static type checking, targeted pytest suites, the bare full pytest suite, repository checks, and leak scanning, then commit path-scoped via `aw commit 89juh-bar59 -- agent_workflows/check_engine.py tests/test_readers_check_engine.py`.
+- [x] E-03 Run static type checking, targeted pytest suites, the bare full pytest suite, repository checks, and leak scanning, then commit path-scoped via `aw commit 89juh-bar59 -- agent_workflows/check_engine.py tests/test_readers_check_engine.py`.
   1. Run `python3 -m mypy agent_workflows/check_engine.py`.
   2. Run `python3 -m pytest tests/test_readers_check_engine.py tests/test_identity_rename_hint.py tests/test_check_engine.py tests/test_walkthrough_id6.py`.
   3. Run bare `python3 -m pytest` (must not pass `-n0`, an extra `-q`, or `-p no:randomly`).
@@ -55,7 +55,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Commit only this plan's changed work paths using `aw commit 89juh-bar59 -- agent_workflows/check_engine.py tests/test_readers_check_engine.py`.
   - Depends on: E-02
   - Expected outcome: Static typing, targeted regression tests, bare full pytest suite, `aw check plans`, and `aw sanitize --agent` all pass cleanly, and one path-scoped commit lands in the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -132,20 +132,110 @@ None. All design details are settled by backlog item `11boj-vin59` and verified 
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/check_engine.py` confirming `_identity_declared_values(text: str, record_type: Optional[str] = None)` normalizes `record_type` via `_meta._LEGACY_PLURAL_TO_TYPE` and forwards it to `_meta.read_text(region, record_type=meta_type)` and `check_name_identity` passes `record_type=meta_type` on the `st_cached is None` fallback path, together with `python3 -m pytest tests/test_readers_check_engine.py` output (`E-01`, exercised by `E-02`) showing 0 failures.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/check_engine.py b/agent_workflows/check_engine.py
+    index 10a8fa2e7..3df3ed9fd 100644
+    --- a/agent_workflows/check_engine.py
+    +++ b/agent_workflows/check_engine.py
+    @@ -3660,13 +3660,20 @@ def _identity_metadata_region(text: str) -> str:
+         return text[: min(ends)]
 
-- [ ] V-02 validates E-02
+
+    -def _identity_declared_values(text: str):
+    +def _identity_declared_values(text: str, record_type: Optional[str] = None):
+         """Return ((id_value, id_in_region), (set_value, set_in_region)) for one record's text.
+
+         Each value is the STRIPPED declared token (or None when the field is absent anywhere), and the
+         flag says whether the declaration was found inside the metadata region. A value present in the
+         full body but NOT in the region is a QUOTED EXAMPLE, which is what the ARTIFACT bucket reports.
+
+    +    ``record_type`` accepts either a singular artifact type (for example ``"prompt"``) or a plural
+    +    tree name (for example ``"prompts"``). When provided, this helper normalizes plural names
+    +    through ``artifact_meta._LEGACY_PLURAL_TO_TYPE`` and forwards the result to
+    +    ``artifact_meta.read_text`` so prompt HTML comment headers (``<!-- aw-prompt: ... -->`` and
+    +    ``<!-- aw-managed-prompt: ... -->``) are parsed for prompt records. Omitting ``record_type``
+    +    preserves ``artifact_meta.read_text``'s default ``"ipd"`` parsing.
+    +
+         QUOTING IS NORMALIZED HERE, and the case is live rather than hypothetical: one tracked record
+         declares ``- Set: `awoptimize` `` with backticks, so an un-normalized comparison invents drift on
+         a correctly-named file. Values are compared STRIPPED of backticks and quotes.
+    @@ -3678,7 +3685,12 @@ def _identity_declared_values(text: str):
+         reg_id: Optional[str] = None
+         reg_set: Optional[str] = None
+         if region:
+    -        st_reg = _meta.read_text(region)
+    +        meta_type = (
+    +            _meta._LEGACY_PLURAL_TO_TYPE.get(record_type, record_type)
+    +            if record_type
+    +            else None
+    +        )
+    +        st_reg = _meta.read_text(region, record_type=meta_type)
+             raw_id = _meta_single_token((st_reg.fields or {}).get("id"))
+             if raw_id:
+                 reg_id = raw_id.strip("`\"'") or None
+    @@ -3898,7 +3910,9 @@ def check_name_identity(
+                             text = p.read_text(encoding="utf-8")
+                         except OSError:
+                             continue
+    -                    id_decl, set_decl = _identity_declared_values(text)
+    +                    id_decl, set_decl = _identity_declared_values(
+    +                        text, record_type=meta_type
+    +                    )
+                     scanned.append((record_type, p, id_decl, set_decl))
+    ```
+    ```text
+    $ python3 -m pytest tests/test_readers_check_engine.py
+    ...............................................                          [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    47 passed in 3.94s
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste the full `python3 -m pytest tests/test_readers_check_engine.py tests/test_identity_rename_hint.py tests/test_check_engine.py tests/test_walkthrough_id6.py` output (`E-02`, exercising `agent_workflows/check_engine.py::_identity_declared_values`, `check_engine.check_name_identity`, and `aw check all --agent`) showing 0 failures and 0 unlisted slow tests across all new prompt header cases (`aw-prompt`, plural `"prompts"`, backticks and description, UTF-8 BOM, `aw-managed-prompt`, omitted `record_type` default, header-plus-body-quote precedence, and uncached `legacy`, `drift`, conforming, and managed prompt findings) and existing regression suites.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_readers_check_engine.py tests/test_identity_rename_hint.py tests/test_check_engine.py tests/test_walkthrough_id6.py
+    ........................................................................ [ 64%]
+    ........................................                                 [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    112 passed in 6.23s
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste actual outputs of `python3 -m mypy agent_workflows/check_engine.py` (0 issues), bare `python3 -m pytest` (pass summary and 0 unlisted slow tests), `aw check plans` (0 errors), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short`, and the `aw commit 89juh-bar59` commit hash (`E-03`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m mypy agent_workflows/check_engine.py
+    Success: no issues found in 1 source file
+
+    $ aw suite
+    NOTE: 9753 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    4044 passed, 1 skipped, 11 warnings in 65.89s (0:01:05)
+
+    $ aw check plans
+    AW check  plans                                                          5579 ms
+    CONFORMS  20 plans checked
+    Evidence: pending 21, reusable 1, terminal 2156; errors 0, warnings 0, info 9
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11685,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ aw commit 89juh-bar59 -m "fix(check_engine): pass record_type through _identity_declared_values (89juh-bar59)" -- agent_workflows/check_engine.py tests/test_readers_check_engine.py
+    aw commit: committed 2 path(s): 8fc4171bef2dbe26b3a9c2a60427797a1b45527d
+
+    $ git status --short
+    (clean working tree after work commit 8fc4171bef2dbe26b3a9c2a60427797a1b45527d)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
