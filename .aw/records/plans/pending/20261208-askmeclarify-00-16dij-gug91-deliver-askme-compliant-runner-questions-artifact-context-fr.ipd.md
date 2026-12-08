@@ -1,6 +1,6 @@
 ---
 id: 16dij-gug91
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/16dij-gug91.jsonl; use `aw show 16dij-gug91`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deliver askme-compliant runner questions, artifact context, free-text input, and clarification loop

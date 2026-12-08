@@ -1,6 +1,6 @@
 ---
 id: 82wat-baz56
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/82wat-baz56.jsonl; use `aw show 82wat-baz56`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Display full naive-user artifact context, free-text guidance, and out-of-range numeric handling on runner prompts
