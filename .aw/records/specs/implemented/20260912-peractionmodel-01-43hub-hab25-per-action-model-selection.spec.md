@@ -1,6 +1,6 @@
 ---
 id: 43hub-hab25
-status: approved
+status: implemented
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/43hub-hab25.jsonl; use `aw show 43hub-hab25`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Per-action model selection: the unit a model attaches to

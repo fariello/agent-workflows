@@ -1,6 +1,6 @@
 ---
 id: 62zek-fof27
-status: implementing
+status: implemented
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/62zek-fof27.jsonl; use `aw show 62zek-fof27`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Runner lifecycle: graceful-quit protocol and stop-state reconciliation

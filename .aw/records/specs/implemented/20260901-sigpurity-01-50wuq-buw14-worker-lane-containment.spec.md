@@ -1,6 +1,6 @@
 ---
 id: 50wuq-buw14
-status: implementing
+status: implemented
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/50wuq-buw14.jsonl; use `aw show 50wuq-buw14`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Worker lane containment: one authoritative signal per instruction
