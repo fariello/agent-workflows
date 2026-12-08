@@ -48,4 +48,4 @@ Write the evidence as a research record (`aw research new --apply`) and ask the 
 - The maintainer has chosen the syntax, and the choice is recorded in `DECISIONS.md` and in this item.
 - Installer, commands, docs, and tests match the choice, with test output pasted.
 - `33tar-jot15` gets a workflow note that points to the new decision (its adopted dispatcher decision is reversed).
-- This lands before 1.3.0 ships, because `main` currently tells users to prefer `/aw <verb>`.
+- This lands before 2.0.0 (`60zop-sep21`) ships (originally filed for 1.3.0; gated on release `60zop-sep21` per maintainer instruction on 2026-12-08).
