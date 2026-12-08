@@ -177,7 +177,7 @@ def driver_begin(
         id6,
         actor,
         env_builder=pinned_child_env,
-        argv_builder=runner_shared.aw_argv,
+        argv_builder=runner_shared.pinned_module_argv,
         isolated=isolated,
         run_id=run_id,
     )

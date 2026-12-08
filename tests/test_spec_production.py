@@ -1013,6 +1013,13 @@ class TestSpecProductionE08(unittest.TestCase):
             with self.subTest(host=host_label):
                 with tempfile.TemporaryDirectory() as td:
                     repo = _make_test_repo(Path(td))
+                    RecordBuilder(repo).release(
+                        version="1.0.0",
+                        id6="rel001",
+                        status="planned",
+                        when="2026-09-01",
+                        slug="v1",
+                    )
                     _write_spec(repo, id6="spcg01", status="approved", gate="next")
                     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
                     subprocess.run(

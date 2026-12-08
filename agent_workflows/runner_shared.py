@@ -27773,6 +27773,26 @@ def enforce_freeze_time_refusal(
                                     f"  Problem: structural checker error.\n"
                                     f"  Next:    repair it, run aw check plans {styled_id6}, then: aw {host} run {styled_id6}"
                                 )
+                        elif (
+                            action in ("execute", "orchestrate")
+                            and not lint_res.passing
+                        ):
+                            disp_label = str(lint_res.disposition or "non-conforming")
+                            if disp_label == "quarantined":
+                                next_hint = (
+                                    f"remove Quarantine metadata from {rel_path}, "
+                                    f"run aw check plans {styled_id6}, then: aw {host} run {styled_id6}"
+                                )
+                            else:
+                                next_hint = (
+                                    f"repair the legacy format in {rel_path} so it lints as conforming, "
+                                    f"run aw check plans {styled_id6}, then: aw {host} run {styled_id6}"
+                                )
+                            findings.append(
+                                f"[RUN-STRUCTURE-PREFLIGHT] ipd {styled_id6} ({rel_path}) in status {status} violates IPD-NON-CONFORMING:\n"
+                                f"  Problem: plan lint disposition is '{disp_label}' (must be 'conforming' to {action}; `aw ipd begin` refuses non-conforming plans).\n"
+                                f"  Next:    {next_hint}"
+                            )
                     except Exception as exc:
                         findings.append(
                             f"[RUN-STRUCTURE-PREFLIGHT] ipd {styled_id6} ({rel_path}) in status {status} violates IPD-READ-ERROR:\n"
@@ -28163,6 +28183,16 @@ def enforce_freeze_time_refusal(
             )
 
         findings.extend(ipd_findings)
+
+    from agent_workflows import run_preflight as _run_preflight
+
+    preflight_report = _run_preflight.evaluate_queue_preflight(repo, queue, host=host)
+    if not preflight_report.ok:
+        findings.extend(
+            _run_preflight.format_preflight_findings(
+                preflight_report, host=host, color=enabled_color
+            )
+        )
 
     if findings:
         all_findings = findings + waitable_findings
@@ -59505,7 +59535,9 @@ def execute_item_core(
                     # Advisory cross-tree check for mid-graduation warnings (E-02)
                     try:
                         for _drift in _ce.release_gate_warnings(target_tree):
-                            if item["id6"] in str(_drift.location):
+                            if item["id6"] in _pc.drift_location_rel_to_repo(
+                                str(_drift.location), target_tree
+                            ):
                                 print(
                                     f"[BACKLOG-CROSS-TREE] Warning: {_drift.rule}: {_drift.detail}",
                                     file=sys.stderr,
@@ -59701,7 +59733,9 @@ def execute_item_core(
                     # Advisory cross-tree check for mid-graduation warnings (E-02)
                     try:
                         for _drift in _ce.release_gate_warnings(target_tree):
-                            if item["id6"] in str(_drift.location):
+                            if item["id6"] in _pc.drift_location_rel_to_repo(
+                                str(_drift.location), target_tree
+                            ):
                                 print(
                                     f"[BACKLOG-CROSS-TREE] Warning: {_drift.rule}: {_drift.detail}",
                                     file=sys.stderr,
@@ -61830,6 +61864,186 @@ def execute_item_core(
                 remove_suite_baseline_checkout(repo, suite_baseline_run.checkout)
 
 
+def _repo_rule_affects_entry(
+    repo: Path,
+    rule: str,
+    entry: Mapping[str, Any],
+    *,
+    spec_uses_next_cache: dict[str, bool],
+) -> bool:
+    """Return True when a failing Category A repo rule guarantees fail-gate for ``entry``."""
+    atype = str(entry.get("artifact_type") or "ipd").strip().lower() or "ipd"
+    action = str(entry.get("action") or "").strip().lower()
+    if rule == "preflight.foreign-merge":
+        return action in ("execute", "review", "plan")
+    if rule in ("check.release-sentinel-absent", "check.release-sentinel-ambiguous"):
+        if atype == "backlog" and action == "plan":
+            return True
+        if atype == "spec" and action == "plan":
+            cache_key = str(entry.get("id6") or entry.get("configured_file") or "")
+            if cache_key not in spec_uses_next_cache:
+                from agent_workflows import production_checks as _pc
+                from agent_workflows import run_preflight as _rp
+
+                st = _rp._read_entry_state(repo, entry, record_type="spec")
+                spec_uses_next_cache[cache_key] = (
+                    _pc._blocks_release_from_state(st) == "next"
+                )
+            return spec_uses_next_cache[cache_key]
+        return False
+    return atype == "backlog" and action == "plan"
+
+
+def _enforce_dispatch_preflight(
+    repo: Path,
+    run_dir: Path,
+    state: dict[str, Any],
+    runnable: dict[str, Any],
+    *,
+    host: str,
+    save_state: Any,
+    append_jsonl: Any,
+    color: bool | None = None,
+) -> str:
+    """Evaluate Category A and Category B preflight before dispatching ``runnable``.
+
+    Returns ``"proceed"`` when preflight passes, ``"skip-item"`` when an item-local
+    guaranteed fail-gate refuses ``runnable`` without creating a lane or turn, or
+    ``"abort-run"`` when a repo-wide Category A invariant triggers the queue circuit-breaker.
+    """
+    from agent_workflows import run_preflight as _rp
+
+    report = _rp.evaluate_dispatch_preflight(
+        repo, runnable, queue=state.get("queue", []), host=host
+    )
+    if report.ok:
+        return "proceed"
+
+    if report.repo_findings:
+        display_blocks = _rp.format_preflight_findings(report, host=host, color=color)
+        repo_report = _rp.PreflightReport(findings=report.repo_findings)
+        reason = "\n".join(
+            _rp.format_preflight_findings(repo_report, host=host, color=False)
+        )
+        distinct_remedies = list(
+            dict.fromkeys(
+                f.remedy.strip()
+                for f in report.repo_findings
+                if f.remedy and f.remedy.strip()
+            )
+        )
+        remedy = (
+            " ".join(distinct_remedies)
+            if distinct_remedies
+            else f"Resolve the preflight failure(s) above, then re-run `aw {host} run ...`."
+        )
+        findings_dicts = [f._asdict() for f in report.repo_findings]
+        failing_rules = tuple(dict.fromkeys(f.rule for f in report.repo_findings))
+
+        state["preflight_repo_refusal"] = {
+            "at": utc_now(),
+            "code": _rp.RUN_PREFLIGHT_REPO_REFUSAL_CODE,
+            "findings": findings_dicts,
+            "reason": reason,
+            "remedy": remedy,
+        }
+
+        spec_uses_next_cache: dict[str, bool] = {}
+        affected: list[dict[str, Any]] = []
+        seen_targets: set[int] = set()
+        for entry in state.get("queue", []):
+            if not isinstance(entry, dict):
+                continue
+            if entry is runnable or (
+                entry.get("status") == "queued"
+                and any(
+                    _repo_rule_affects_entry(
+                        repo,
+                        rule,
+                        entry,
+                        spec_uses_next_cache=spec_uses_next_cache,
+                    )
+                    for rule in failing_rules
+                )
+            ):
+                if id(entry) not in seen_targets:
+                    seen_targets.add(id(entry))
+                    affected.append(entry)
+        if id(runnable) not in seen_targets:
+            affected.insert(0, runnable)
+
+        for target in affected:
+            target["status"] = "fail-gate"
+            record_refusal(
+                target,
+                code=_rp.RUN_PREFLIGHT_REPO_REFUSAL_CODE,
+                reason=reason,
+                remedy=remedy,
+            )
+
+        append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": utc_now(),
+                "event": "preflight-repo-refused",
+                "affected_ids": [
+                    str(t.get("id6") or "") for t in affected if t.get("id6")
+                ],
+                "rules": list(failing_rules),
+                "findings": findings_dicts,
+                "remedy": remedy,
+            },
+        )
+        print("\n".join(display_blocks), file=sys.stderr)
+        save_state(run_dir, state)
+        return "abort-run"
+
+    if report.item_findings:
+        display_blocks = _rp.format_preflight_findings(report, host=host, color=color)
+        reason = "\n".join(
+            _rp.format_preflight_findings(report, host=host, color=False)
+        )
+        distinct_remedies = list(
+            dict.fromkeys(
+                f.remedy.strip()
+                for f in report.item_findings
+                if f.remedy and f.remedy.strip()
+            )
+        )
+        item_id = str(runnable.get("id6") or "")
+        remedy = (
+            " ".join(distinct_remedies)
+            if distinct_remedies
+            else f"Resolve the preflight failure(s) above, then re-run `aw {host} run {item_id}`."
+        )
+        findings_dicts = [f._asdict() for f in report.item_findings]
+        failing_rules = tuple(dict.fromkeys(f.rule for f in report.item_findings))
+
+        runnable["status"] = "fail-gate"
+        record_refusal(
+            runnable,
+            code=_rp.RUN_PREFLIGHT_ITEM_REFUSAL_CODE,
+            reason=reason,
+            remedy=remedy,
+        )
+        append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": utc_now(),
+                "event": "preflight-item-refused",
+                "id6": item_id,
+                "rules": list(failing_rules),
+                "findings": findings_dicts,
+                "remedy": remedy,
+            },
+        )
+        print("\n".join(display_blocks), file=sys.stderr)
+        save_state(run_dir, state)
+        return "skip-item"
+
+    return "proceed"
+
+
 def run_queue_core(
     run_dir: Path,
     *,
@@ -62370,6 +62584,19 @@ def run_queue_core(
         recovery = bool(runnable.pop("recovery_next", False))
         _mod("update_execution_order", update_execution_order)(state, runnable)
         if runnable.get("action") == "orchestrate":
+            preflight_verdict = _enforce_dispatch_preflight(
+                Path(state["repo"]),
+                run_dir,
+                state,
+                runnable,
+                host=binding.host_key,
+                save_state=_save_state,
+                append_jsonl=_append_jsonl,
+            )
+            if preflight_verdict == "abort-run":
+                break
+            if preflight_verdict == "skip-item":
+                continue
             record_startup_first_execution(
                 run_dir,
                 state,
@@ -62420,6 +62647,19 @@ def run_queue_core(
             append_jsonl=_append_jsonl,
         ):
             _save_state(run_dir, state)
+            continue
+        preflight_verdict = _enforce_dispatch_preflight(
+            Path(state["repo"]),
+            run_dir,
+            state,
+            runnable,
+            host=binding.host_key,
+            save_state=_save_state,
+            append_jsonl=_append_jsonl,
+        )
+        if preflight_verdict == "abort-run":
+            break
+        if preflight_verdict == "skip-item":
             continue
         current_setid = runnable.get("setid")
         previous_id6 = runnable["id6"]
