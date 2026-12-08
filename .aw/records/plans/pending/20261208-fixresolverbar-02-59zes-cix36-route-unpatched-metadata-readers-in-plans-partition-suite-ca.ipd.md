@@ -1,6 +1,6 @@
 ---
 id: 59zes-cix36
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/59zes-cix36.jsonl; use `aw show 59zes-cix36`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route unpatched metadata readers in plans, partition, suite_cache, and check_engine through legacy_context
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Eliminate direct `project_context.resolve_project_context` metadata reads and stale `AW_HOME` directory assumptions across `agent_workflows/plans.py`, `agent_workflows/partition.py`, `agent_workflows/suite_cache.py`, and `agent_workflows/check_engine.py`, closing the four unpatched metadata-reader gaps deferred to open backlog item `34raq-qis62` (and recorded in executed plan `47zan-peh36`). After this Implementation Plan Document (IPD) executes, each of those four modules resolves its metadata records root and state root through `artifact_meta.legacy_context` (backed by `project_context.project_records_dir`), so bare repositories (unconfigured repositories without stored records placement in `.aw/config/`) never join paths against `AW_HOME`, miss D177 attribution logs, miss backlog Set clustering, or warm the wrong SQLite cache.
+Eliminate direct `project_context.resolve_project_context` metadata reads and stale `AW_HOME` directory assumptions across `agent_workflows/plans.py`, `agent_workflows/partition.py`, `agent_workflows/suite_cache.py`, and `agent_workflows/check_engine.py`, implementing the four unpatched metadata-reader fixes for graduated backlog item `34raq-qis62` (and recorded in executed plan `47zan-peh36`). After this Implementation Plan Document (IPD) executes, each of those four modules resolves its metadata records root and state root through `artifact_meta.legacy_context` (backed by `project_context.project_records_dir`), so bare repositories (unconfigured repositories without stored records placement in `.aw/config/`) never join paths against `AW_HOME`, miss D177 attribution logs, miss backlog Set clustering, or warm the wrong SQLite cache.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,10 +17,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Align `plans.py`, `partition.py`, and `suite_cache.py`
 
-- [ ] E-01 Switch `agent_workflows/plans.py::_cached_states_by_path` and `agent_workflows/plans.py::_scan_db_first` to `artifact_meta.legacy_context(root)`.
+- [ ] E-01 Switch `agent_workflows/plans.py::_cached_states_by_path`, `agent_workflows/plans.py::_resolve_area_dir`, and `agent_workflows/plans.py::_scan_db_first` to `artifact_meta.legacy_context(root)` and `project_context.project_records_dir(root)`.
   - Depends on: none
   - Expected outcome:
     - In `agent_workflows/plans.py::_cached_states_by_path`, replace `ctx = _proj_ctx.resolve_project_context(target_repo=str(root))` with `ctx = _meta.legacy_context(root)`. Because `records_root = Path(ctx.logical_roots["records"])` is passed to `_meta.source_path`, `by_path` keys now resolve under `<root>/.aw/records` on bare repositories (instead of `<AW_HOME>/projects/<project_id>/records`) while preserving configured `repository`, `home`, and `companion` layouts and legacy `.agents/` scanning via `_meta._scan_repo_root`.
+    - In `agent_workflows/plans.py::_resolve_area_dir`, resolve `base = project_records_dir(root) / area` directly (removing the unconfigured `resolve_record_path` branch that calls `resolve_project_context` and returns `<AW_HOME>/projects/<project_id>/records/<area>` whenever a conflicting `AW_HOME` area directory exists on a bare repository) while preserving the `if not base.is_dir() and (root / ".agents" / area).is_dir(): base = root / ".agents" / area` legacy fallback.
     - In `agent_workflows/plans.py::_scan_db_first`, replace the inline `resolve_project_context` plus `in_tree_records` fallback block with `ctx = _meta.legacy_context(root)` and `records_root = Path(ctx.logical_roots["records"])`, removing the divergence that occurs when `<AW_HOME>/projects/<project_id>/records/meta/` already exists on a bare repository.
   - Execution state: pending
 
@@ -28,7 +29,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Depends on: E-01
   - Expected outcome:
     - In `agent_workflows/partition.py::_cluster_backlog_sets`, replace `ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))` with `ctx = _meta.legacy_context(repo_root)` (keeping `with _meta.ephemeral_if_uninitialized():`), so backlog `set_id` clustering reads `<repo>/.aw/records/meta/` on bare repositories and configured roots on configured repositories.
-    - In `agent_workflows/suite_cache.py::_warm_metadata_index_cache`, replace `ctx = _proj_ctx.resolve_project_context(target_repo=str(checkout_path))` with `ctx = _meta.legacy_context(checkout_path)` (and check `(rec_root / "meta").is_dir()` after obtaining `rec_root = Path(ctx.logical_roots["records"])`, or keep the early guard compatible with both in-tree and configured layouts), so cache warming refreshes the repository's actual records tree and aligned `state_root` instead of warming `AW_HOME` on a bare checkout.
+    - In `agent_workflows/suite_cache.py::_warm_metadata_index_cache`, remove the hardcoded early `checkout_path / ".aw" / "records" / "meta"` guard (which skips configured `home` and `companion` checkouts), replace `ctx = _proj_ctx.resolve_project_context(target_repo=str(checkout_path))` with `ctx = _meta.legacy_context(checkout_path)`, obtain `rec_root = Path(ctx.logical_roots["records"])`, and return early when `not (rec_root / "meta").is_dir()`, so cache warming refreshes the repository's actual records tree and aligned `state_root` on both bare and configured (`home`/`companion`) checkouts without warming `AW_HOME` on a bare checkout or creating `.aw/state/index.db` when no `meta/` directory exists.
   - Execution state: pending
 
 ### Task group 2: Align `check_engine.py` metadata readers and revision context
@@ -39,7 +40,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - In `agent_workflows/check_engine.py::check_names` (the D177 filename attribution branch), replace `_ctx = _proj_ctx.resolve_project_context(str(repo_root))` with `_ctx = _meta.legacy_context(repo_root)` and wrap `_meta.read(_attr.id6, project_context=_ctx)` in `with _meta.ephemeral_if_uninitialized():` so D177 `ace`/`model` checks read `<repo>/.aw/records/meta/` on bare repositories without creating stray `.aw/state/index.db` files.
     - In `agent_workflows/check_engine.py::_meta_context_for_repo`, delegate directly to `_meta.legacy_context(Path(repo_root))` (removing the duplicate inline `resolve_project_context` / `meta/` existence check while preserving the helper signature for all existing callers).
     - In `agent_workflows/check_engine.py::_resolve_plan_state_from_text`, replace the inline `resolve_project_context` plus `in_tree_records` fallback block with `ctx = _meta.legacy_context(root)` and `records_root = Path(ctx.logical_roots["records"])`, keeping the `(records_root / "meta" / f"{id6}.jsonl").is_file()` pre-check and `with _meta.ephemeral_if_uninitialized():`.
-    - In `agent_workflows/check_engine.py::_git_read_at_context`, preserve companion and home-records git-root probing, the `target_repo` attribute, and the `.agents/` fallback, and set `use_in_tree` whenever `(root / ".git").exists()` and `not _proj_ctx.has_stored_records_placement(root)` (instead of requiring `AW_HOME`'s records directory to be missing or lack `meta/`), so a bare repository always reads its own in-tree records root even when `AW_HOME` sits inside an outer git repository and already holds a `meta/` directory.
+    - In `agent_workflows/check_engine.py::_git_read_at_context`, preserve companion and home-records git-root probing, the `target_repo` attribute, and the `.agents/` fallback, set `use_in_tree` whenever `(root / ".git").exists()` and `not _proj_ctx.has_stored_records_placement(root)` (instead of requiring `AW_HOME`'s records directory to be missing or lack `meta/`), and compute the `_GitReadAtCtx` `state` root via `_meta._meta_state_root(ctx)` (preserving any explicit `local.json` `state_root` override while resolving `<root>/.aw/state` on normal bare repositories), so a bare repository always reads its own in-tree records root even when `AW_HOME` sits inside an outer git repository and already holds a `meta/` directory.
   - Execution state: pending
 
 ### Task group 3: Behavioral tests and validation
@@ -48,9 +49,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Depends on: E-03
   - Expected outcome:
     - Add behavioral tests (no source-text inspection per `GUIDING_PRINCIPLES.md` P16) exercising bare repositories without `.aw/config/` under isolated `AW_HOME` (including a case where `<AW_HOME>/projects/<project_id>/records/meta/` exists with a conflicting record) plus configured `home` and `companion` controls:
-      1. `plans._cached_states_by_path` and `plans._scan_db_first` resolve plan paths under `<repo>/.aw/records` (matching `aw find`) rather than `AW_HOME`.
+      1. `plans._cached_states_by_path`, `plans._resolve_area_dir`, `plans._scan_db_first`, and `plans.scan` resolve plan paths under `<repo>/.aw/records` (matching `aw find`) even when `<AW_HOME>/projects/<project_id>/records/plans` and `meta/` exist on a bare repository, while preserving configured `home`/`companion` layouts and legacy `.agents/` fallback.
       2. `partition._cluster_backlog_sets` reads log-backed `set_id` values on a bare repository without falling back to filename parsing or creating `.aw/state/index.db` on an uninitialized repo.
-      3. `suite_cache._warm_metadata_index_cache` creates/refreshes `<repo>/.aw/state/index.db` indexing `<repo>/.aw/records` on a bare checkout instead of creating a cache under `AW_HOME`.
+      3. `suite_cache._warm_metadata_index_cache` creates/refreshes `<repo>/.aw/state/index.db` indexing `<repo>/.aw/records` on a bare checkout instead of creating a cache under `AW_HOME`, and also warms the aligned cache on configured `home` and `companion` checkouts that have no in-tree `.aw/records/meta`.
       4. `check_engine.check_names` accepts a valid D177 attributed filename on a bare repository without creating `.aw/state/index.db` when uninitialized, `check_engine._meta_context_for_repo` and `_resolve_plan_state_from_text` read `<repo>/.aw/records/meta/` even when `AW_HOME` holds a conflicting `meta/` log, and `check_engine._git_read_at_context` resolves `<repo>/.aw/records` with `target_repo` intact even when `AW_HOME` sits inside an outer git repository and contains a `meta/` directory.
   - Execution state: pending
 
@@ -75,7 +76,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | # | Finding | Consequence for this plan |
 |---|---|---|
-| F-1 | `plans._cached_states_by_path` computes `records_root = Path(ctx.logical_roots["records"])` from `resolve_project_context` and passes it to `artifact_meta.source_path`. Even after Order 01 (`76xes-jum50`) aligns `artifact_meta.query`, joining returned relative paths against an `AW_HOME` `records_root` yields wrong `by_path` keys on bare repositories. | Switch `plans._cached_states_by_path` and `plans._scan_db_first` to `artifact_meta.legacy_context(root)`. |
+| F-1 | `plans._cached_states_by_path` computes `records_root = Path(ctx.logical_roots["records"])` from `resolve_project_context` and passes it to `artifact_meta.source_path`, while `plans._resolve_area_dir` calls `resolve_record_path` (which calls `resolve_project_context`) on unconfigured repos and returns `<AW_HOME>/projects/<project_id>/records/<area>` whenever a conflicting `AW_HOME` area directory exists, causing `_scan_db_first` to bail out and `plans.scan` to walk `AW_HOME`. | Switch `plans._cached_states_by_path` and `plans._scan_db_first` to `artifact_meta.legacy_context(root)`, and resolve `plans._resolve_area_dir` directly from `project_context.project_records_dir(root)` (preserving `.agents/` fallback). |
 | F-2 | `partition._cluster_backlog_sets`, `suite_cache._warm_metadata_index_cache`, and `check_engine.check_names` call `resolve_project_context` directly without bare-repo alignment; `check_names` also lacks `ephemeral_if_uninitialized()`. | Switch all three to `artifact_meta.legacy_context` and wrap `check_names`'s `_meta.read` in `ephemeral_if_uninitialized()`. |
 | F-3 | `check_engine._meta_context_for_repo`, `check_engine._resolve_plan_state_from_text`, and `check_engine._git_read_at_context` fall back to in-tree records only when `AW_HOME`'s records directory is absent or lacks `meta/`, so a pre-existing `AW_HOME` `meta/` directory reintroduces divergence from `aw find`. | Delegate `_meta_context_for_repo` and `_resolve_plan_state_from_text` to `artifact_meta.legacy_context`, and gate `_git_read_at_context`'s `use_in_tree` on `not project_context.has_stored_records_placement(root)`. |
 
@@ -86,6 +87,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ```mermaid
 erDiagram
     PLANS_PY }o--|| LEGACY_CONTEXT : "uses (_cached_states_by_path, _scan_db_first)"
+    PLANS_PY }o--|| PROJECT_RECORDS_DIR : "uses (_resolve_area_dir)"
     PARTITION_PY }o--|| LEGACY_CONTEXT : "uses (_cluster_backlog_sets)"
     SUITE_CACHE_PY }o--|| LEGACY_CONTEXT : "uses (_warm_metadata_index_cache)"
     CHECK_ENGINE_PY }o--|| LEGACY_CONTEXT : "uses (check_names, _meta_context_for_repo, _resolve_plan_state_from_text)"
@@ -93,7 +95,7 @@ erDiagram
     LEGACY_CONTEXT ||--|| PROJECT_RECORDS_DIR : "resolves records root"
 ```
 
-1. **E-01**: Update `agent_workflows/plans.py::_cached_states_by_path` and `_scan_db_first` to use `artifact_meta.legacy_context`.
+1. **E-01**: Update `agent_workflows/plans.py::_cached_states_by_path`, `_resolve_area_dir`, and `_scan_db_first` to use `artifact_meta.legacy_context` and `project_context.project_records_dir`.
 2. **E-02**: Update `agent_workflows/partition.py::_cluster_backlog_sets` and `agent_workflows/suite_cache.py::_warm_metadata_index_cache` to use `artifact_meta.legacy_context`.
 3. **E-03**: Update `agent_workflows/check_engine.py` (`check_names`, `_meta_context_for_repo`, `_resolve_plan_state_from_text`, and `_git_read_at_context`).
 4. **E-04**: Extend `tests/test_records_root_resolver_alignment.py` with behavioral tests for all four modules across bare and configured repositories.
@@ -135,11 +137,11 @@ No specification or standalone documentation change is needed in Order 02. `CHAN
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste the `git diff` hunks in `agent_workflows/plans.py` showing `_cached_states_by_path` and `_scan_db_first` using `_meta.legacy_context(root)`, plus the passing `tests/test_records_root_resolver_alignment.py` test output verifying both functions resolve `<repo>/.aw/records` on bare repositories (even with a conflicting `AW_HOME` `meta/` directory) and preserve configured layouts.
+  - Required evidence: Paste the `git diff` hunks in `agent_workflows/plans.py` showing `_cached_states_by_path` and `_scan_db_first` using `_meta.legacy_context(root)` and `_resolve_area_dir` using `project_records_dir(root)` directly, plus the passing `tests/test_records_root_resolver_alignment.py` test output verifying `_cached_states_by_path`, `_resolve_area_dir`, `_scan_db_first`, and `plans.scan` resolve `<repo>/.aw/records` on bare repositories (even with conflicting `AW_HOME` `plans/` and `meta/` directories) and preserve configured and `.agents/` layouts.
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: Paste the `git diff` hunks in `agent_workflows/partition.py` (`_cluster_backlog_sets`) and `agent_workflows/suite_cache.py` (`_warm_metadata_index_cache`), plus the passing `tests/test_records_root_resolver_alignment.py` output confirming bare-repo backlog Set clustering and in-repo SQLite cache warming without touching `AW_HOME`.
+  - Required evidence: Paste the `git diff` hunks in `agent_workflows/partition.py` (`_cluster_backlog_sets`) and `agent_workflows/suite_cache.py` (`_warm_metadata_index_cache`, showing removal of the hardcoded in-tree `meta/` early return in favor of checking `(rec_root / "meta").is_dir()` after `legacy_context`), plus the passing `tests/test_records_root_resolver_alignment.py` output confirming bare-repo backlog Set clustering, bare-repo in-tree SQLite cache warming without touching `AW_HOME`, and configured `home`/`companion` cache warming.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
@@ -160,4 +162,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after human approval (`Status: approved`) and after dependency `76xes-jum50` reaches `executed`. All open questions are resolved. Scope fence: the paths in `Scope-Paths` are a declaration; do not expand scope casually, and if the work genuinely requires a file outside the fence, make the edit and justify it in two-way scope reconciliation at finalize (`--scope-reason`), and acknowledge any declared path left unmodified (`--scope-ack`). Commit only this plan's changed files through `aw commit 59zes-cix36 -- <paths>`; never run `git add -A`, bare `git add`, or `git commit -a`, and never push without an explicit human request. Report test and validation results only by pasting actual command output; never claim checks passed without running them. Lifecycle transition: after `aw ipd lint --phase pre-transition` conforms and every `V-*` item reads `pass` with pasted evidence, finalize through `aw ipd finalize 59zes-cix36 --actor <agent/model> --message "<summary>" --apply` (never a hand `git mv`).
+Execute only after human approval (`status: approved` in `aw show 59zes-cix36`) and after dependency `76xes-jum50` reaches `executed`. All open questions are resolved. Scope fence: the paths in `scope_paths` (inspected with `aw show 59zes-cix36`) are a declaration; do not expand scope casually, and if the work genuinely requires a file outside the fence, make the edit and justify it in two-way scope reconciliation at finalize (`--scope-reason`), and acknowledge any declared path left unmodified (`--scope-ack`). Commit only this plan's changed files through `aw commit 59zes-cix36 -- <paths>`; never run `git add -A`, bare `git add`, or `git commit -a`, and never push without an explicit human request. Report test and validation results only by pasting actual command output; never claim checks passed without running them. Lifecycle transition: this plan must be finalized through `aw ipd finalize 59zes-cix36` (never a hand `git mv` to `executed/`) only after `aw ipd lint --phase pre-transition` conforms and every `V-*` item reads `pass` with pasted evidence; under runner-managed execution (`aw oc run` / `aw agy run`), the runner owns `aw ipd finalize` after the executor commits its changes and evidence, whereas in standalone direct execution outside a runner the executor runs `aw ipd finalize 59zes-cix36 --actor <agent/model> --message "<summary>" --apply`.
