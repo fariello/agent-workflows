@@ -3,3 +3,6 @@
 {"actor":{"tool":"aw set"},"append":2,"at":"2026-12-08T19:15:31.922366+00:00","message":"set orchestrator scope_paths to own plan file","op":"note","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-08T19:16:34.940350+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-08T19:16:34.940350+00:00","message":"set Item-Dependencies to none","op":"note","seq":5,"v":1}
+{"actor":{"model":"uri/its_direct/pt3-claude-opus-5.5-1m-us","tool":"aw oc run"},"append":6,"at":"2026-12-08T19:17:12.910018+00:00","coverage":"pass","coverage_fingerprint":"27203dcc0f101ac3ff4743bdf1abfd709b00a1172bf9ffb5c7825e8ee33ffbbd","message":"fingerprint 27203dcc0f10, model uri/its_direct/pt3-claude-opus-5.5-1m-us","op":"coverage","seq":6,"v":1}
+{"actor":{"tool":"aw ipd sync"},"append":7,"at":"2026-12-08T19:18:35.345448+00:00","fields":{"highest_e_allocated":"02"},"op":"set","seq":7,"v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-08T19:19:25.701713+00:00","from":"draft","message":"Author review-ready orchestrator plan for backlog 87hum-dez85 (Set runpreflight)","op":"transition","seq":8,"to":"to-review","v":1}
