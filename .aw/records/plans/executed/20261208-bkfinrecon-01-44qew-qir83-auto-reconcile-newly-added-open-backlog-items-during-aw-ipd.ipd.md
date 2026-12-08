@@ -1,6 +1,6 @@
 ---
 id: 44qew-qir83
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/44qew-qir83.jsonl; use `aw show 44qew-qir83`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Auto-reconcile newly added open backlog items during aw ipd finalize
