@@ -1,6 +1,7 @@
 ---
 subject: 41jud-vog96
 subject_type: ipd
+ref: .aw/records/reviews/20261207-askmerequired-05-41jud-vog96-run-attended-multi-host-live-conversation-trials-and-target.review.md
 ---
 <!-- aw-managed: review metadata lives in .aw/records/meta/41jud-vog96.jsonl; use `aw show 41jud-vog96`; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 41jud-vog96

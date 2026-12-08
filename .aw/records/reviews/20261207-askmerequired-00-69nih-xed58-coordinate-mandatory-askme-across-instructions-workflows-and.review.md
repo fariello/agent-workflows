@@ -1,6 +1,7 @@
 ---
 subject: 69nih-xed58
 subject_type: ipd
+ref: .aw/records/reviews/20261207-askmerequired-00-69nih-xed58-coordinate-mandatory-askme-across-instructions-workflows-and.review.md
 ---
 <!-- aw-managed: review metadata lives in .aw/records/meta/69nih-xed58.jsonl; use `aw show 69nih-xed58`; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 69nih-xed58
