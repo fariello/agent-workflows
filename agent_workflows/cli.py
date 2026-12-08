@@ -849,14 +849,15 @@ _DESCRIPTIONS = {
         "disposition directories as required. Syntax: 'aw ipd set <status> <id6|setid|fname>...'."
     ),
     "adopt": (
-        "File ONE raw .aw/inbox/ drop into a typed records tree: mint a fresh repository-unique "
-        "id6, derive the conforming filename from the existing naming grammar, write the type's "
-        "starter front matter while preserving the dropped body VERBATIM, refresh the index, and "
-        "remove the inbox original only after all of that succeeds. Previews by default (that "
-        "preview IS the suggest-then-confirm surface); --apply writes. Refuses before writing "
-        "anything when the leak sanitizer reports a fail-severity finding, with a recorded "
-        "--allow-leaks override. Takes exactly one path: bulk adoption is deliberately refused. "
-        "Supports the research tree on day one."
+        "File ONE raw .aw/inbox/ drop into a typed records tree (research or prompts): mint a "
+        "fresh repository-unique id6, derive the conforming filename from the existing naming "
+        "grammar, write the type's metadata while preserving the dropped body VERBATIM, and "
+        "remove the inbox original only after all of that succeeds. Prompts preserve prompt "
+        "purity (a single leading aw-managed-prompt comment with provenance recorded in "
+        ".aw/records/meta/<id6>.jsonl). Previews by default (that preview IS the "
+        "suggest-then-confirm surface); --apply writes. Refuses before writing anything when "
+        "the leak sanitizer reports a fail-severity finding, with a recorded --allow-leaks "
+        "override. Takes exactly one path: bulk adoption is deliberately refused."
     ),
     "archive": (
         "Deliberately deep-shelve research docs: a targeted move, or a bare aged-and-uncited "
@@ -10246,22 +10247,28 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         epilog="""
 EXAMPLES
   aw adopt .aw/inbox/some-report.md                 # preview the proposed metadata; writes nothing
-  aw adopt .aw/inbox/some-report.md --apply         # adopt it (moves, then removes the original)
+  aw adopt .aw/inbox/some-report.md --apply         # adopt a research drop (moves, then removes original)
+  aw adopt .aw/inbox/task.prompt.md --apply         # adopt a prompt drop into .aw/records/prompts/pending/
   aw adopt .aw/inbox/r.md --kind findings --set mytopic --apply   # override any suggestion
 
 SAFETY & DEFAULTS
+  Supported destination types: research, prompts.
   Preview by default; --apply writes. The preview IS the suggest-then-confirm surface.
   Takes exactly ONE path: bulk adoption is deliberately refused.
   Only a path inside .aw/inbox/ is accepted.
   Refuses BEFORE writing when the leak sanitizer reports a fail-severity finding;
-    --allow-leaks proceeds and records the rule names (never the matched text) in the artifact.
-  The dropped body is preserved VERBATIM; the original is removed only after a successful
-    destination write AND index refresh.
+    --allow-leaks proceeds and records the rule names (never the matched text) in the
+    research provenance block or the prompt metadata log (.aw/records/meta/<id6>.jsonl).
+  The dropped body is preserved VERBATIM. Prompts preserve prompt purity: line 1 is an
+    aw-managed-prompt comment and provenance is recorded in .aw/records/meta/<id6>.jsonl
+    with no blockquote inserted into the prompt body.
+  The original is removed only after a successful destination write AND index refresh.
   An id6 found inside the dropped body is NEVER adopted (it is almost always a quoted example);
     a fresh repository-unique id6 is minted instead and the body's claim is reported.
 
 OUTPUT & EXITS
-  Exit codes: 0 adopted/previewed, 2 refused (leak gate, bulk input, path outside the inbox).
+  Exit codes: 0 adopted/previewed, 2 refused (leak gate, bulk input, path outside the inbox,
+    unsupported type, or incompatible options).
   Agent mode: --agent emits aw.agent/v1 JSONL.
 """,
     )
@@ -10278,12 +10285,12 @@ OUTPUT & EXITS
         "--type",
         dest="type",
         default=None,
-        help="Destination records type (research is the only supported type on day one).",
+        help="Destination records type (supported: research, prompts; suggested from filename and body when omitted).",
     )
     p_adopt.add_argument(
         "--kind",
         default=None,
-        help="Artifact kind (suggested from the filename when omitted).",
+        help="Artifact kind (suggested from the filename for the chosen type when omitted).",
     )
     p_adopt.add_argument(
         "--slug",
@@ -10299,12 +10306,36 @@ OUTPUT & EXITS
     p_adopt.add_argument(
         "--model",
         default=None,
-        help="Authorship-facet model (suggested from a filename facet when omitted).",
+        help="Research authorship-facet model (research only; suggested from a filename facet when omitted).",
     )
     p_adopt.add_argument("--summary", default="", help="One-line human summary.")
-    p_adopt.add_argument("--topic", default=None, help="Comma-separated topics.")
     p_adopt.add_argument(
-        "--date", default=None, help="Override the set date (YYYYMMDD)."
+        "--topic", default=None, help="Comma-separated research topics (research only)."
+    )
+    p_adopt.add_argument(
+        "--concerns",
+        default=None,
+        help="Prompt metadata: concerns covered by the prompt (prompts only).",
+    )
+    p_adopt.add_argument(
+        "--targets",
+        default=None,
+        help="Prompt metadata: target AI or audience for the prompt (prompts only).",
+    )
+    p_adopt.add_argument(
+        "--author",
+        default=None,
+        help="Prompt metadata: author of the prompt (prompts only).",
+    )
+    p_adopt.add_argument(
+        "--status",
+        default=None,
+        help="Prompt metadata: lifecycle status bucket (prompts only; default: pending).",
+    )
+    p_adopt.add_argument(
+        "--date",
+        default=None,
+        help="Override the set date (YYYYMMDD or YYYY-MM-DD for prompts).",
     )
     p_adopt.add_argument(
         "--order",

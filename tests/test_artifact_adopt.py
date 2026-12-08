@@ -93,6 +93,18 @@ class _AdoptRepo(unittest.TestCase):
         # appearing in the research tree would be counted here and fail the caller's assertion.
         return sorted(self.research.rglob("*.md"))
 
+    def _adopted_prompts(self):
+        prompts_dir = self.tmp / ".aw" / "records" / "prompts"
+        if not prompts_dir.is_dir():
+            return []
+        return sorted(
+            p
+            for p in prompts_dir.rglob("*.md")
+            if p.name.lower() != "readme.md"
+            and "local" not in p.relative_to(prompts_dir).parts
+            and "untracked" not in p.relative_to(prompts_dir).parts
+        )
+
 
 class BodyDeclaredId6IsNeverAdoptedTests(_AdoptRepo):
     """Case 1 + 2: neither front-matter dialect's id6 is ever adopted."""
@@ -560,7 +572,9 @@ class ScopeAndPreviewTests(_AdoptRepo):
         rc, out = self._run(["adopt", str(src), "--type", "specs", "--apply"])
         self.assertEqual(rc, 2, out)
         self.assertIn("unsupported destination type", out)
+        self.assertIn("research, prompts", out)
         self.assertEqual(self._adopted_files(), [])
+        self.assertEqual(self._adopted_prompts(), [])
 
     def test_agent_mode_emits_the_structured_envelope(self):
         src = self._drop("agentmode-research-report.md", "# Agent mode\n\nBody.\n")
@@ -624,7 +638,25 @@ class SuggestionTests(_AdoptRepo):
         plan, err = adopt.plan_adoption(repo_root=self.tmp, source=src)
         self.assertIsNone(err)
         assert plan is not None
+        self.assertEqual(plan.suggestion.type, "prompts")
+        self.assertEqual(plan.suggestion.kind, "run-once")
+        self.assertFalse(plan.suggestion.type_ambiguous)
+
+    def test_explicit_research_type_on_implementation_prompt_suggests_research_prompt(
+        self,
+    ):
+        src = self._drop(
+            "run-analytics-spa-implementation-prompt.md", "# Prompt\n\nBody.\n"
+        )
+        plan, err = adopt.plan_adoption(
+            repo_root=self.tmp, source=src, type_="research"
+        )
+        self.assertIsNone(err)
+        assert plan is not None
+        self.assertEqual(plan.suggestion.type, "research")
         self.assertEqual(plan.suggestion.kind, "research-prompt")
+        self.assertNotIn("type", plan.suggestion.suggested_fields)
+        self.assertFalse(plan.suggestion.type_ambiguous)
 
 
 class ConformanceOfTheAdoptedArtifactTests(_AdoptRepo):
@@ -735,8 +767,8 @@ class ConformanceOfTheAdoptedArtifactTests(_AdoptRepo):
 class ModuleContractTests(unittest.TestCase):
     """Small invariants that are cheap to assert and expensive to lose."""
 
-    def test_only_research_is_supported_on_day_one(self):
-        self.assertEqual(adopt.SUPPORTED_TYPES, ("research",))
+    def test_supported_types_include_research_and_prompts(self):
+        self.assertEqual(adopt.SUPPORTED_TYPES, ("research", "prompts"))
 
     def test_the_leak_note_never_contains_matched_text(self):
         report = adopt.LeakReport(
@@ -786,6 +818,448 @@ class ModuleContractTests(unittest.TestCase):
         )
         self.assertNotIn(secret, note)
         self.assertIn("<redacted>", note)
+
+
+class PromptsAdoptionTests(_AdoptRepo):
+    """Prompts destination adoption, prompt purity, metadata-log provenance, and rollback."""
+
+    VERBATIM_PROMPT = (
+        "# Audit Cache Tier \u2014 Prompt\n"
+        "\n"
+        "You are a systems architect auditing our cache layer.\n"
+        "Keep em dashes \u2014 en dashes \u2013 and trailing spaces.   \n"
+        "\tindented-line\n"
+        "\n"
+        "## Deliverable\n"
+        "\n"
+        "Return a downloadable markdown report with no final newline"
+    )
+
+    def test_prompt_dot_md_previews_prompts_destination_without_writing(self):
+        src = self._drop("audit-cache.prompt.md", self.VERBATIM_PROMPT)
+        rc, out = self._run(["adopt", str(src)])
+        self.assertEqual(rc, 0, out)
+        self.assertIn("type: prompts (suggested)", out)
+        self.assertIn("status: pending", out)
+        self.assertIn("author: (none)", out)
+        self.assertIn("targets: (none)", out)
+        self.assertIn("concerns: (none)", out)
+        self.assertNotIn("model:", out)
+        self.assertIn(".aw/records/prompts/pending/", out)
+        self.assertIn(".prompt.md", out)
+        self.assertIn(".aw/records/meta/", out)
+        self.assertIn("zero blockquote", out)
+        self.assertEqual(self._adopted_prompts(), [])
+        self.assertTrue(src.is_file())
+
+        rc_json, out_json = self._run(["adopt", str(src), "--json"])
+        self.assertEqual(rc_json, 0, out_json)
+        doc = json.loads(out_json)
+        self.assertEqual(doc["data"]["type"], "prompts")
+        self.assertEqual(doc["data"]["status"], "pending")
+        self.assertIs(doc["data"]["type_ambiguous"], False)
+        self.assertEqual(doc["data"]["type_alternatives"], [])
+
+    def test_prompt_apply_preserves_purity_verbatim_bytes_and_passes_check_prompts(
+        self,
+    ):
+        from agent_workflows import artifact_meta as _meta
+
+        src = self._drop("audit-cache.prompt.md", self.VERBATIM_PROMPT)
+        original_bytes = src.read_bytes()
+        rc, out = self._run(["adopt", str(src), "--apply"])
+        self.assertEqual(rc, 0, out)
+        self.assertFalse(src.exists(), "inbox copy must be removed after apply")
+        prompts = self._adopted_prompts()
+        self.assertEqual(len(prompts), 1, prompts)
+        dest = prompts[0]
+        self.assertTrue(dest.name.endswith(".prompt.md"), dest.name)
+        self.assertEqual(dest.parent.name, "pending")
+
+        raw_bytes = dest.read_bytes()
+        first_nl = raw_bytes.index(b"\n")
+        line1 = raw_bytes[:first_nl].decode("utf-8")
+        rest = raw_bytes[first_nl + 1 :]
+        self.assertTrue(line1.startswith("<!-- aw-managed-prompt: "), line1)
+        self.assertTrue(line1.endswith("-->"), line1)
+        self.assertEqual(
+            rest,
+            original_bytes,
+            "every byte after line 1 must match the dropped prompt identically",
+        )
+        self.assertNotIn(b"<!-- aw-adopt:", raw_bytes)
+
+        parsed = _meta.parse_staged_prompt_mirror(line1)
+        id6 = parsed["id"]
+        log_path = self.tmp / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+        self.assertTrue(log_path.is_file())
+        ev0 = _meta.history(id6, project_context=_meta.legacy_context(self.tmp))[0]
+        self.assertIn("audit-cache.prompt.md", ev0.get("message", ""))
+        self.assertIn("leak_sanitizer.scan_text", ev0.get("message", ""))
+        self.assertIn("fail=0", ev0.get("message", ""))
+
+        rc_chk, out_chk = self._run(["check", "prompts"])
+        self.assertEqual(rc_chk, 0, out_chk)
+
+    def test_prompt_metadata_flags_populate_log_and_incompatible_flags_exit_2(self):
+        from agent_workflows import artifact_meta as _meta
+
+        src = self._drop("release-prep.prompt.md", "# Release prep\n\nRun checks.\n")
+        rc, out = self._run(
+            [
+                "adopt",
+                str(src),
+                "--type",
+                "prompts",
+                "--kind",
+                "session-handoff",
+                "--set",
+                "relprep",
+                "--slug",
+                "custom-prep",
+                "--concerns",
+                "release readiness",
+                "--targets",
+                "gpt56high",
+                "--author",
+                "maintainer",
+                "--status",
+                "reusable",
+                "--order",
+                "4",
+                "--summary",
+                "Reusable release prep prompt",
+                "--date",
+                "20261207",
+                "--apply",
+                "--json",
+            ]
+        )
+        self.assertEqual(rc, 0, out)
+        payload = json.loads(out)
+        id6 = payload["data"]["id6"]
+        self.assertEqual(payload["data"]["status"], "reusable")
+        prompts = self._adopted_prompts()
+        self.assertEqual(len(prompts), 1)
+        self.assertEqual(prompts[0].parent.name, "reusable")
+        self.assertIn("-relprep-04-", prompts[0].name)
+        self.assertIn("-custom-prep.prompt.md", prompts[0].name)
+
+        st = _meta.read(id6, project_context=_meta.legacy_context(self.tmp))
+        self.assertEqual(st.type, "prompt")
+        self.assertEqual(st.status, "reusable")
+        self.assertEqual(st.fields.get("prompt_kind"), "session-handoff")
+        self.assertEqual(st.fields.get("set"), "relprep")
+        self.assertEqual(st.fields.get("order"), 4)
+        self.assertEqual(st.fields.get("concerns"), "release readiness")
+        self.assertEqual(st.fields.get("targets"), "gpt56high")
+        self.assertEqual(st.fields.get("author"), "maintainer")
+        self.assertEqual(
+            st.fields.get("short_description"), "Reusable release prep prompt"
+        )
+        self.assertEqual(st.fields.get("created_day"), "2026-12-07")
+
+        rc_chk, out_chk = self._run(["check", "prompts"])
+        self.assertEqual(rc_chk, 0, out_chk)
+
+        # Incompatible flag-vs-type combinations refuse with exit 2 and write nothing.
+        bad_drop = self._drop("incompat.prompt.md", "# Bad\n\nBody.\n")
+        for bad_flags in (
+            ["--type", "prompts", "--topic", "perf"],
+            ["--type", "prompts", "--model", "gpt56"],
+            ["--type", "research", "--concerns", "cache"],
+            ["--type", "research", "--targets", "claude"],
+            ["--type", "research", "--author", "alice"],
+            ["--type", "research", "--status", "reusable"],
+            ["--topic", "perf", "--author", "alice"],
+        ):
+            rc_bad, out_bad = self._run(
+                ["adopt", str(bad_drop)] + bad_flags + ["--apply"]
+            )
+            self.assertEqual(rc_bad, 2, f"{bad_flags}: {out_bad}")
+            self.assertIn("incompatible", out_bad.lower(), f"{bad_flags}: {out_bad}")
+            self.assertTrue(bad_drop.is_file())
+        self.assertEqual(len(self._adopted_prompts()), 1)
+        self.assertEqual(self._adopted_files(), [])
+
+    def test_prompt_allow_leaks_records_redacted_override_in_meta_log_only(self):
+        from unittest import mock
+
+        from agent_workflows import artifact_meta as _meta
+
+        secret_host = "privatehost" + "99"
+        src = self._drop(
+            "leaky-task.prompt.md",
+            "# Task\n\nYou are auditing.\n"
+            + _LEAK_LINE
+            + "\n## Deliverable\n\nReport.\n",
+        )
+        # Without --allow-leaks, refuses before writing.
+        rc_ref, out_ref = self._run(["adopt", str(src), "--apply"])
+        self.assertEqual(rc_ref, 2, out_ref)
+        self.assertEqual(self._adopted_prompts(), [])
+        self.assertTrue(src.is_file())
+
+        # Include a token-embedding hostname rule and derived warn rule to verify safe_rule_name redaction.
+        fake_report = adopt.LeakReport(
+            fail_rules=("home-path", "handle", "hostname:" + secret_host),
+            warn_rules=("derived:" + secret_host,),
+            fail_locations=(".aw/inbox/leaky-task.prompt.md:4",),
+            warn_locations=(".aw/inbox/leaky-task.prompt.md:4",),
+            scan_function="leak_sanitizer.scan_text",
+        )
+        with mock.patch.object(adopt, "scan_drop_for_leaks", return_value=fake_report):
+            rc, out = self._run(
+                [
+                    "adopt",
+                    str(src),
+                    "--allow-leaks",
+                    "--yes",
+                    "--actor",
+                    "prompt-reviewer",
+                    "--apply",
+                    "--json",
+                ]
+            )
+        self.assertEqual(rc, 0, out)
+        id6 = json.loads(out)["data"]["id6"]
+        dest = self._adopted_prompts()[0]
+        raw = dest.read_text(encoding="utf-8")
+        first_line, body_rest = raw.split("\n", 1)
+        self.assertTrue(first_line.startswith("<!-- aw-managed-prompt: "))
+        self.assertNotIn("<!-- aw-adopt:", raw)
+        self.assertNotIn(_LEAK_USER, first_line)
+        self.assertNotIn(secret_host, first_line)
+        self.assertIn(_LEAK_LINE, body_rest)
+
+        log_path = self.tmp / ".aw" / "records" / "meta" / f"{id6}.jsonl"
+        log_text = log_path.read_text(encoding="utf-8")
+        # Zero leaked text or unredacted hostname/derived token anywhere in meta log.
+        self.assertNotIn(_LEAK_USER, log_text)
+        self.assertNotIn("/home/", log_text)
+        self.assertNotIn(secret_host, log_text)
+        self.assertIn("hostname:<redacted>", log_text)
+        self.assertIn("derived:<redacted>", log_text)
+        self.assertIn("prompt-reviewer", log_text)
+        self.assertIn(".aw/inbox/leaky-task.prompt.md:4", log_text)
+
+        events = _meta.history(id6, project_context=_meta.legacy_context(self.tmp))
+        self.assertEqual(events[0]["op"], "create")
+        self.assertIn("leaky-task.prompt.md", events[0]["message"])
+        self.assertIn("derived:<redacted>", events[0]["message"])
+        note_events = [e for e in events if e.get("op") == "note"]
+        self.assertEqual(len(note_events), 1, events)
+        self.assertIn("leak-gate override", note_events[0]["message"])
+        self.assertIn("home-path", note_events[0]["message"])
+
+    def test_smart_type_suggestion_and_ambiguity_reporting(self):
+        # 1. .prompt.md (case-insensitive) -> prompts
+        s_ext = adopt.suggest_metadata("Review-Task.PROMPT.MD", "# Review\n\nBody.\n")
+        self.assertEqual(s_ext.type, "prompts")
+        self.assertEqual(s_ext.kind, "run-once")
+        self.assertFalse(s_ext.type_ambiguous)
+        self.assertIsNone(s_ext.model)
+
+        # 2. *handoff* -> prompts / session-handoff
+        s_ho = adopt.suggest_metadata("session-handoff.md", "# Handoff\n\nContext.\n")
+        self.assertEqual(s_ho.type, "prompts")
+        self.assertEqual(s_ho.kind, "session-handoff")
+        self.assertFalse(s_ho.type_ambiguous)
+
+        # 3. research prompt filename -> prompts / research, model omitted
+        s_rp = adopt.suggest_metadata(
+            "cache-research-prompt.gpt56.md", "# Research Prompt\n\nBody.\n"
+        )
+        self.assertEqual(s_rp.type, "prompts")
+        self.assertEqual(s_rp.kind, "research")
+        self.assertIsNone(s_rp.model)
+        self.assertFalse(s_rp.type_ambiguous)
+
+        # 4. Neutral filename + AI-addressed body -> prompts
+        ai_body = (
+            "# Architecture Audit\n\n"
+            "You are a staff engineer reviewing our storage tier.\n\n"
+            "## Deliverable\n\n"
+            "Return your answer as a markdown table.\n"
+        )
+        src_ai = self._drop("drop.md", ai_body)
+        plan_ai, err_ai = adopt.plan_adoption(repo_root=self.tmp, source=src_ai)
+        self.assertIsNone(err_ai)
+        assert plan_ai is not None
+        self.assertEqual(plan_ai.suggestion.type, "prompts")
+        self.assertFalse(plan_ai.suggestion.type_ambiguous)
+
+        # 5. Explicit research-only kind on prompt-named file infers research
+        s_exp_r = adopt.suggest_metadata(
+            "cache-prompt.md", "# Prompt\n\nBody.\n", kind="research-prompt"
+        )
+        self.assertEqual(s_exp_r.type, "research")
+        self.assertFalse(s_exp_r.type_ambiguous)
+
+        # 6. Explicit prompt-only option on neutral file infers prompts
+        s_exp_p = adopt.suggest_metadata(
+            "neutral.md", "# Neutral\n\nBody.\n", concerns="security"
+        )
+        self.assertEqual(s_exp_p.type, "prompts")
+        self.assertFalse(s_exp_p.type_ambiguous)
+
+        # 7. Ambiguous neutral drop -> preview reports AMBIGUOUS in human, --json, and --agent
+        src_amb = self._drop(
+            "notes-drop.md",
+            "# General Notes\n\nPlain observations without directives.\n",
+        )
+        rc_h, out_h = self._run(["adopt", str(src_amb)])
+        self.assertEqual(rc_h, 0, out_h)
+        self.assertIn("AMBIGUOUS", out_h)
+        self.assertIn("prompts", out_h)
+        self.assertIn("research", out_h)
+        self.assertIn("--type prompts", out_h)
+
+        rc_j, out_j = self._run(["adopt", str(src_amb), "--json"])
+        self.assertEqual(rc_j, 0, out_j)
+        doc_j = json.loads(out_j)
+        self.assertIs(doc_j["data"]["type_ambiguous"], True)
+        self.assertEqual(doc_j["data"]["type_alternatives"], ["prompts", "research"])
+        self.assertTrue(doc_j["data"]["type_signal"])
+        self.assertTrue(
+            any(d["rule"] == "adopt.type-ambiguous" for d in doc_j["diagnostics"]),
+            doc_j["diagnostics"],
+        )
+
+        rc_a, out_a = self._run(["adopt", str(src_amb), "--agent", "--verbose"])
+        self.assertEqual(rc_a, 0, out_a)
+        rec_a = json.loads([ln for ln in out_a.splitlines() if ln.strip()][0])
+        self.assertEqual(rec_a["schema"], "aw.agent/v1")
+        self.assertGreaterEqual(rec_a["findings_by_severity"]["warning"], 1)
+        amb_diags = [
+            d for d in rec_a["diagnostics"] if d["rule"] == "adopt.type-ambiguous"
+        ]
+        self.assertEqual(len(amb_diags), 1, rec_a["diagnostics"])
+        self.assertIn("prompts", amb_diags[0]["detail"])
+        self.assertIn("research", amb_diags[0]["detail"])
+
+        # 8. Conflicting research filename + AI-addressed body -> ambiguous
+        s_conf = adopt.suggest_metadata("audit-report.md", ai_body)
+        self.assertTrue(s_conf.type_ambiguous)
+        self.assertEqual(s_conf.type_alternatives, ("prompts", "research"))
+        self.assertIn("conflicting", s_conf.type_signal.lower())
+
+    def test_prompt_comment_body_identity_not_adopted_and_already_adopted_prompt_warned(
+        self,
+    ):
+        # 1. Leading aw-managed-prompt comment id6 is reported NOT ADOPTED and a fresh id6 minted.
+        drop_id = self._drop(
+            "copied.prompt.md",
+            "<!-- aw-managed-prompt: id: abc123 | status: pending -->\n# Copied\n\nBody.\n",
+        )
+        rc, out = self._run(["adopt", str(drop_id)])
+        self.assertEqual(rc, 0, out)
+        self.assertIn("abc123", out)
+        self.assertIn("NOT ADOPTED", out)
+        plan, err = adopt.plan_adoption(repo_root=self.tmp, source=drop_id)
+        self.assertIsNone(err)
+        assert plan is not None
+        self.assertIn("abc123", plan.body_identities.prompt_comment_declared)
+        self.assertIn("abc123", plan.body_identities.declared)
+        self.assertNotEqual(plan.id6, "abc123")
+
+        # Legacy <!-- aw-prompt: ... --> comment is also detected.
+        legacy_ids = adopt.scan_body_identities(
+            "<!-- aw-prompt: Kind: run-once | Id: def456 -->\n# Legacy\n"
+        )
+        self.assertEqual(legacy_ids.prompt_comment_declared, ("def456",))
+        self.assertIn(
+            "def456",
+            adopt.scan_declared_identities(
+                "<!-- aw-prompt: Kind: run-once | Id: def456 -->\n# Legacy\n"
+            ),
+        )
+
+        # 2. Already-adopted prompt triggers the same `may already be adopted` warning.
+        prompt_body = "# Unique Prompt\n\nYou are reviewing the indexer.\n\n## Task\n\nCheck drift.\n"
+        first = self._drop("first-task.prompt.md", prompt_body)
+        rc1, out1 = self._run(["adopt", str(first), "--apply", "--json"])
+        self.assertEqual(rc1, 0, out1)
+        adopted_id = json.loads(out1)["data"]["id6"]
+
+        second = self._drop("second-copy.prompt.md", prompt_body)
+        rc2, out2 = self._run(["adopt", str(second)])
+        self.assertEqual(rc2, 0, out2)
+        self.assertIn("may already be adopted", out2)
+        self.assertIn(adopted_id, out2)
+
+        # 3. Legacy pre-id6 prompt filename (parsed via fallback from leading comment) also warns.
+        legacy_dir = self.tmp / ".aw" / "records" / "prompts" / "executed"
+        legacy_dir.mkdir(parents=True, exist_ok=True)
+        legacy_body = "# Legacy Staged Prompt\n\nUnique legacy prompt instructions.\n"
+        (legacy_dir / "20260910-1200-01-legacy-staged.prompt.md").write_text(
+            "<!-- aw-prompt: Kind: run-once | Id: leg999 -->\n" + legacy_body,
+            encoding="utf-8",
+        )
+        found_legacy = adopt.find_already_adopted(self.tmp, legacy_body)
+        self.assertIsNotNone(found_legacy)
+        assert found_legacy is not None
+        self.assertEqual(found_legacy.id6, "leg999")
+        self.assertEqual(found_legacy.reason, "identical-body")
+
+    def test_prompt_rollback_on_refresh_and_note_append_failures(self):
+        from unittest import mock
+
+        from agent_workflows import artifact_meta as _meta
+
+        # 1. Rollback on refresh_index failure removes destination + newly created meta log.
+        src = self._drop("rollback.prompt.md", "# Rollback\n\nYou are testing.\n")
+        plan, err = adopt.plan_adoption(repo_root=self.tmp, source=src)
+        self.assertIsNone(err)
+        assert plan is not None
+        log_path = self.tmp / ".aw" / "records" / "meta" / f"{plan.id6}.jsonl"
+
+        def _boom(_root: Path) -> str:
+            raise RuntimeError("injected prompt refresh failure")
+
+        res, apply_err = adopt.apply_adoption(
+            plan, repo_root=self.tmp, refresh_index=_boom
+        )
+        self.assertIsNone(res)
+        self.assertIsNotNone(apply_err)
+        assert apply_err is not None
+        self.assertIn("rolled the destination back", apply_err)
+        self.assertFalse(plan.destination.exists())
+        self.assertFalse(log_path.exists())
+        self.assertTrue(src.is_file())
+
+        # 2. Rollback when note append returns committed=False removes destination + newly created log.
+        leaky_src = self._drop(
+            "note-fail.prompt.md",
+            "# Leaky\n\n" + _LEAK_LINE + "\n",
+        )
+        plan_l, err_l = adopt.plan_adoption(
+            repo_root=self.tmp,
+            source=leaky_src,
+            allow_leaks=True,
+            override_actor="tester",
+        )
+        self.assertIsNone(err_l)
+        assert plan_l is not None
+        self.assertEqual(len(plan_l.meta_notes), 1)
+        log_l = self.tmp / ".aw" / "records" / "meta" / f"{plan_l.id6}.jsonl"
+
+        real_append = _meta.append
+
+        def _fail_note_append(id6, events, **kw):
+            if any(ev.get("op") == "note" for ev in events):
+                return {"committed": False, "error": "injected note append refusal"}
+            return real_append(id6, events, **kw)
+
+        with mock.patch.object(_meta, "append", side_effect=_fail_note_append):
+            res_l, apply_err_l = adopt.apply_adoption(plan_l, repo_root=self.tmp)
+        self.assertIsNone(res_l)
+        self.assertIsNotNone(apply_err_l)
+        assert apply_err_l is not None
+        self.assertIn("injected note append refusal", apply_err_l)
+        self.assertFalse(plan_l.destination.exists())
+        self.assertFalse(log_l.exists())
+        self.assertTrue(leaky_src.is_file())
 
 
 if __name__ == "__main__":  # pragma: no cover

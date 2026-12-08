@@ -1,32 +1,34 @@
-"""``aw adopt``: file ONE raw ``.aw/inbox/`` drop into a typed records tree (Set awinbox, Order 01).
+"""``aw adopt``: file ONE raw ``.aw/inbox/`` drop into a typed records tree.
 
 Adoption is the single moment unvetted EXTERNAL text crosses into permanent tracked history, so it
 is the one moment where the mistake is still cheap to undo. Until this module existed the crossing
 was six manual steps with no tooling, no gate, and no provenance: choose a type/kind/slug/set by
-hand, mint an id6, derive the conforming name, write front matter, move the file, refresh the index.
+hand, mint an id6, derive the conforming name, write metadata, move the file, refresh the index.
 That is exactly the hand-naming the artifact-organization specs forbid everywhere else.
 
 WHAT THIS MODULE OWNS, and equally what it deliberately does NOT:
 
-* it DERIVES the conforming name by CALLING ``research_cmd.plan_new`` (the existing planner for the
-  research grammar) rather than re-encoding the grammar. There is no second name-deriver here;
-* it MINTS a fresh id6 through ``artifact_core.generate_id6`` against a REPOSITORY-WIDE,
-  DIALECT-COMPLETE collision set, injected through ``plan_new``'s ``existing_ids`` seam;
-* it NEVER adopts an id6 found in the dropped body, in EITHER front-matter dialect. ``AGENTS.md``
-  warns that such a line "is almost always a QUOTED EXAMPLE, and honoring it would forge an identity
-  claim that collides with a real artifact";
+* it DERIVES the conforming name by CALLING ``research_cmd.plan_new`` (for ``research``) or
+  ``prompts.plan_new`` (for ``prompts``) rather than re-encoding either grammar. There is no second
+  name-deriver here;
+* it MINTS a fresh artifact id against a REPOSITORY-WIDE, DIALECT-COMPLETE collision set, injected
+  through each planner's ``existing_ids`` seam;
+* it NEVER adopts an id6 found in the dropped body, in ANY metadata dialect (bullet ``- Id:``,
+  YAML ``id:``, or leading ``<!-- aw-managed-prompt: ... -->`` / ``<!-- aw-prompt: ... -->``
+  comment). ``AGENTS.md`` warns that such a line "is almost always a QUOTED EXAMPLE, and honoring
+  it would forge an identity claim that collides with a real artifact";
 * it GATES on the existing leak sanitizer via ``leak_sanitizer.scan_text`` (never
   ``scan_working_tree``, which enumerates TRACKED files and therefore cannot see a gitignored drop);
+* it PRESERVES prompt purity for ``prompts`` drops: line 1 is ``<!-- aw-managed-prompt: ... -->``
+  followed by the verbatim dropped bytes, with provenance and any ``--allow-leaks`` override
+  recorded in ``.aw/records/meta/<id6>.jsonl`` instead of a blockquote in the prompt body;
 * it MOVES rather than copies, with the destructive removal ordered LAST;
 * it PREVIEWS by default and writes only on ``--apply``: that pair IS the suggest-then-confirm
   interaction, not a second prompt layer.
 
-DESTINATION TREES SUPPORTED ON DAY ONE: research ONLY. This is a deliberate, stated limit rather
-than an oversight. The reusable planner (``research_cmd.plan_new``) normalizes against
-``research_contract``'s kind/model vocabularies and emits the spec-5.8 YAML frontmatter block, so it
-is research-specific; no equivalent planner exists for the bullet-dialect trees (plans/specs/
-backlog), and each has a different frontmatter dialect and vocabulary. A caller naming another type
-is REFUSED with that reason rather than served a half-correct artifact.
+DESTINATION TREES SUPPORTED: ``research`` and ``prompts``. Bullet-dialect trees (``plans``,
+``specs``, ``backlog``) have different frontmatter dialects and vocabularies and are not supported
+here. A caller naming an unsupported type is REFUSED with that reason before any write.
 
 Stdlib-only, Python 3.9 compatible, and pure apart from the explicit filesystem steps a caller
 requests with ``--apply``.
@@ -55,8 +57,8 @@ from typing import (
 
 from agent_workflows import artifact_core as _core
 
-# The one supported destination tree on day one (see the module docstring for why).
-SUPPORTED_TYPES: Tuple[str, ...] = ("research",)
+# Supported destination trees (see module docstring for why bullet-dialect trees are refused).
+SUPPORTED_TYPES: Tuple[str, ...] = ("research", "prompts")
 
 # The inbox lane. OQ-01 resolved NO: `aw adopt` accepts a path INSIDE this directory only, because
 # the leak gate, the untrusted-input stance, and the remove-the-original behavior are each justified
@@ -154,13 +156,18 @@ class BodyIdentities(NamedTuple):
     prose_tokens: Tuple[
         str, ...
     ]  # bare id6-shaped words (deliberately broad; see limit)
+    prompt_comment_declared: Tuple[
+        str, ...
+    ] = ()  # leading `<!-- aw-managed-prompt: ... -->` or `<!-- aw-prompt: ... -->`
 
     @property
     def declared(self) -> Tuple[str, ...]:
-        """Every id6 the body DECLARES, in either dialect (a claim, not a coincidence)."""
+        """Every id6 the body DECLARES, in any metadata dialect (a claim, not a coincidence)."""
 
         seen: List[str] = []
-        for tok in self.bullet_declared + self.yaml_declared:
+        for tok in (
+            self.bullet_declared + self.yaml_declared + self.prompt_comment_declared
+        ):
             if tok not in seen:
                 seen.append(tok)
         return tuple(seen)
@@ -168,6 +175,26 @@ class BodyIdentities(NamedTuple):
     @property
     def any_identity(self) -> bool:
         return bool(self.declared or self.prose_tokens)
+
+
+def _prompt_comment_declared_id6s(text: str) -> Tuple[str, ...]:
+    """Return any artifact id declared in a leading prompt metadata comment."""
+
+    if not text:
+        return ()
+    from agent_workflows import artifact_meta as _meta
+
+    first_line = text.lstrip("\ufeff").split("\n", 1)[0]
+    if not _meta.has_prompt_metadata_comment(first_line):
+        return ()
+    end_c = first_line.find("-->")
+    segment = first_line[:end_c] if end_c != -1 else first_line
+    found = [
+        tok
+        for tok in _PROMPT_COMMENT_ID_RE.findall(segment)
+        if _core.is_valid_artifact_id(tok)
+    ]
+    return tuple(dict.fromkeys(found))
 
 
 def _yaml_frontmatter_block(text: str) -> Optional[str]:
@@ -193,7 +220,7 @@ def _yaml_frontmatter_block(text: str) -> Optional[str]:
 
 
 def scan_declared_identities(text: str) -> FrozenSet[str]:
-    """Return only the id6s explicitly DECLARED in bullet or YAML front matter.
+    """Return only the id6s explicitly DECLARED in bullet, YAML, or prompt-comment headers.
 
     Matches `scan_body_identities(text).declared` without scanning the full prose body
     for 6-char tokens (`iter_id6_in_text`), which is orders of magnitude faster on large corpora.
@@ -202,11 +229,12 @@ def scan_declared_identities(text: str) -> FrozenSet[str]:
     block = _yaml_frontmatter_block(text)
     if block:
         declared.update(_YAML_ID_RE.findall(block))
+    declared.update(_prompt_comment_declared_id6s(text))
     return frozenset(declared)
 
 
 def scan_body_identities(text: str) -> BodyIdentities:
-    """Report every id6 the body DECLARES or MENTIONS, in BOTH front-matter dialects.
+    """Report every id6 the body DECLARES or MENTIONS, across all metadata dialects.
 
     This is a REPORTING function, never a source of a minted id. It exists so a human sees that the
     document mentions an identity and that the verb is deliberately not using it: silence here would
@@ -216,14 +244,18 @@ def scan_body_identities(text: str) -> BodyIdentities:
     bullet = tuple(dict.fromkeys(_iter_body_bullet_id6s(text)))
     block = _yaml_frontmatter_block(text)
     yaml_ids = tuple(dict.fromkeys(_YAML_ID_RE.findall(block))) if block else ()
-    declared = set(bullet) | set(yaml_ids)
+    prompt_ids = _prompt_comment_declared_id6s(text)
+    declared = set(bullet) | set(yaml_ids) | set(prompt_ids)
     prose = tuple(
         dict.fromkeys(
             tok for tok in _core.iter_artifact_ids_in_text(text) if tok not in declared
         )
     )
     return BodyIdentities(
-        bullet_declared=bullet, yaml_declared=yaml_ids, prose_tokens=prose
+        bullet_declared=bullet,
+        yaml_declared=yaml_ids,
+        prose_tokens=prose,
+        prompt_comment_declared=prompt_ids,
     )
 
 
@@ -240,6 +272,11 @@ def describe_body_identities(found: BodyIdentities) -> List[str]:
         out.append(
             f"body declares YAML `id: {tok}` (research dialect): PRESENT BUT NOT ADOPTED; "
             "a fresh id6 is minted instead"
+        )
+    for tok in found.prompt_comment_declared:
+        out.append(
+            f"body declares prompt metadata comment `id: {tok}` (prompt dialect): "
+            "PRESENT BUT NOT ADOPTED; a fresh id6 is minted instead"
         )
     if found.prose_tokens:
         shown = ", ".join(found.prose_tokens[:BODY_TOKEN_PREVIEW_LIMIT])
@@ -432,10 +469,19 @@ def repository_id6s(repo_root: Path) -> Set[str]:
 
 
 def _body_after_frontmatter(text: str) -> str:
-    """Return ``text`` with a leading ``---`` fenced block removed, for content comparison."""
+    """Return ``text`` with a leading YAML fence or prompt metadata comment removed, for comparison."""
+
+    if not text:
+        return text
+    from agent_workflows import artifact_meta as _meta
 
     lines = text.splitlines(keepends=True)
-    if not lines or lines[0].strip() != "---":
+    if not lines:
+        return text
+    first_clean = lines[0].lstrip("\ufeff")
+    if _meta.has_prompt_metadata_comment(first_clean):
+        return "".join(lines[1:])
+    if first_clean.strip() != "---":
         return text
     for i in range(1, len(lines)):
         if lines[i].strip() == "---":
@@ -473,38 +519,88 @@ def find_already_adopted(
     already has one, which is NOT an id6 collision, so ``aw check`` cannot detect it, which makes it
     worse than the forged-identity case the verb does guard.
 
-    Two cheap tests, in order of confidence: an identical normalized body, then an identical first
-    heading. This is a WARNING surface; the human decides, exactly as with the leak gate.
+    Scans both the research tree and the prompts tree when ``search_root`` is ``None``. Two cheap
+    tests, in order of confidence: an identical normalized body, then an identical first heading.
+    This is a WARNING surface; the human decides, exactly as with the leak gate.
     """
 
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import artifact_naming as _naming
+    from agent_workflows import prompts as _prompts
     from agent_workflows import research_contract as _R
 
-    root = (
-        search_root if search_root is not None else _R.resolve_research_root(repo_root)
-    )
-    if not Path(root).is_dir():
-        return None
     want_digest = _content_digest(text)
     want_title = _first_heading(text)
     title_match: Optional[AlreadyAdopted] = None
-    for p in sorted(Path(root).rglob("*.md")):
-        if _R.companion_owner_stem(p, root) is not None:
-            continue
-        parsed, _err = _R.parse_name(p.name)
-        if parsed is None:
-            continue
-        try:
-            existing = p.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue
-        if _content_digest(existing) == want_digest:
-            return AlreadyAdopted(parsed.id6, str(p), "identical-body")
-        if (
-            title_match is None
-            and want_title
-            and _first_heading(existing) == want_title
-        ):
-            title_match = AlreadyAdopted(parsed.id6, str(p), "same-title")
+
+    research_root = (
+        Path(search_root)
+        if search_root is not None
+        else _R.resolve_research_root(repo_root)
+    )
+    if research_root.is_dir():
+        for p in sorted(research_root.rglob("*.md")):
+            if _R.companion_owner_stem(p, research_root) is not None:
+                continue
+            parsed, _err = _R.parse_name(p.name)
+            if parsed is None:
+                continue
+            try:
+                existing = p.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            if _content_digest(existing) == want_digest:
+                return AlreadyAdopted(parsed.id6, str(p), "identical-body")
+            if (
+                title_match is None
+                and want_title
+                and _first_heading(existing) == want_title
+            ):
+                title_match = AlreadyAdopted(parsed.id6, str(p), "same-title")
+
+    if search_root is None:
+        p_root = _prompts.prompts_root(repo_root)
+        if p_root.is_dir():
+            for p in sorted(p_root.rglob("*.md")):
+                if not p.is_file():
+                    continue
+                rel_parts = set(p.relative_to(p_root).parts)
+                if "local" in rel_parts or "untracked" in rel_parts:
+                    continue
+                if p.name.lower() == "readme.md":
+                    continue
+                try:
+                    existing = p.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError):
+                    continue
+                prompt_id: Optional[str] = None
+                m = (
+                    None
+                    if _naming.parse_legacy_timestamp(p.name) is not None
+                    else _naming.parse_clustered(p.name)
+                )
+                if m is not None:
+                    prompt_id = m.group("id6")
+                else:
+                    first_line = existing.lstrip("\ufeff").split("\n", 1)[0]
+                    if _meta.has_prompt_metadata_comment(first_line):
+                        try:
+                            prompt_id = _meta.read_text(
+                                first_line, record_type="prompt"
+                            ).id6
+                        except Exception:  # pragma: no cover - defensive
+                            prompt_id = None
+                if not prompt_id:
+                    continue
+                if _content_digest(existing) == want_digest:
+                    return AlreadyAdopted(prompt_id, str(p), "identical-body")
+                if (
+                    title_match is None
+                    and want_title
+                    and _first_heading(existing) == want_title
+                ):
+                    title_match = AlreadyAdopted(prompt_id, str(p), "same-title")
+
     return title_match
 
 
@@ -546,6 +642,58 @@ _KIND_FILENAME_HINTS: Tuple[Tuple[str, str], ...] = (
 )
 
 DEFAULT_KIND = "research-report"
+DEFAULT_PROMPT_KIND = "run-once"
+
+_RESEARCH_FILENAME_HINTS: Tuple[str, ...] = (
+    "research-report",
+    "reconciliation",
+    "findings",
+    "requirements",
+    "advisory",
+    "howto",
+    "survey",
+    "assessment",
+    "roadmap",
+    "report",
+    "research",
+)
+
+_PROMPT_BODY_DIRECTIVE_RE = re.compile(
+    r"(?i)\b(?:"
+    r"you\s+are\s+|"
+    r"act\s+as\s+|"
+    r"your\s+task\b|"
+    r"your\s+goal\b|"
+    r"read\s+and\s+execute\b|"
+    r"return\s+your\s+answer\b"
+    r")"
+)
+_PROMPT_BODY_HEADING_RE = re.compile(
+    r"(?im)^#{1,3}[ \t]+(?:deliverables?|output|required[ \t]+output|instructions?|task)\b"
+)
+
+
+def _body_has_prompt_structure(text: str) -> bool:
+    """Return True when the body (after any leading header) has AI-directed prompt structure."""
+
+    body = _body_after_frontmatter(text)
+    if not body:
+        return False
+    return bool(
+        _PROMPT_BODY_DIRECTIVE_RE.search(body) and _PROMPT_BODY_HEADING_RE.search(body)
+    )
+
+
+def _suggest_prompt_kind(core_lower: str) -> str:
+    """Map filename hints onto the prompts kind vocabulary."""
+
+    if "handoff" in core_lower:
+        return "session-handoff"
+    if "research" in core_lower:
+        return "research"
+    if "implementation" in core_lower or "run-once" in core_lower:
+        return "run-once"
+    return DEFAULT_PROMPT_KIND
 
 
 class Suggestion(NamedTuple):
@@ -557,6 +705,9 @@ class Suggestion(NamedTuple):
     set_id: str
     model: Optional[str]
     suggested_fields: Tuple[str, ...]
+    type_ambiguous: bool = False
+    type_alternatives: Tuple[str, ...] = ()
+    type_signal: str = ""
 
 
 def suggest_metadata(
@@ -569,46 +720,160 @@ def suggest_metadata(
     set_id: Optional[str] = None,
     model: Optional[str] = None,
     repo_root: Optional[Union[str, Path]] = None,
+    concerns: Optional[str] = None,
+    targets: Optional[str] = None,
+    author: Optional[str] = None,
+    status: Optional[str] = None,
+    topic: Optional[Sequence[str]] = None,
 ) -> Suggestion:
     """Propose type/kind/slug/set/model from the drop, keeping any caller-supplied value.
 
-    Reads the FILENAME and the first heading only. It does not need to be clever: whatever it
-    proposes is shown for confirmation before anything is written, and a wrong guess costs the human
-    one flag rather than a bad artifact.
+    Uses explicit caller flags first, then filename and body signals, and explicitly flags
+    ambiguous drops with ``type_ambiguous=True`` and ``type_alternatives`` so the preview never
+    presents an uncertain guess as settled.
     """
 
-    stem = filename[: -len(".md")] if filename.endswith(".md") else filename
-    # Strip the model/agent facets an external drop often carries (`....gemini31prohigh.agy.md`).
+    from agent_workflows import prompts as _prompts
+    from agent_workflows import research_contract as _R
+
+    stem = filename[: -len(".md")] if filename.lower().endswith(".md") else filename
+    # Strip the model/agent/prompt facets an external drop often carries (`....gemini31prohigh.agy.md`).
     facets = stem.split(".")
     core = facets[0]
     trailing = [f for f in facets[1:] if f]
 
-    suggested: List[str] = []
+    core_lower = core.lower()
+    stem_lower = stem.lower()
+    lower_name = filename.lower()
 
-    s_type = type_ or "research"
-    if type_ is None:
+    recognized_model: Optional[str] = None
+    for facet in trailing:
+        res = _R.normalize_model(facet, repo_root=repo_root)
+        if res.recognized:
+            recognized_model = res.value
+            break
+
+    suggested: List[str] = []
+    type_ambiguous = False
+    type_alternatives: Tuple[str, ...] = ()
+    type_signal = ""
+
+    if type_ is not None:
+        s_type = type_
+        type_signal = f"explicit --type {type_}"
+    else:
         suggested.append("type")
+        research_only_kinds = (_R.KINDS | set(_R.KIND_NORMALIZATIONS.keys())) - {
+            "research"
+        }
+        prompt_only_kinds = frozenset(_prompts.PROMPT_KINDS) - {"research"}
+
+        kind_clean = kind.strip() if isinstance(kind, str) and kind.strip() else None
+        inferred_from_kind: Optional[str] = None
+        if kind_clean in research_only_kinds:
+            inferred_from_kind = "research"
+        elif kind_clean in prompt_only_kinds:
+            inferred_from_kind = "prompts"
+
+        prompt_opts = [
+            name
+            for name, val in (
+                ("--concerns", concerns),
+                ("--targets", targets),
+                ("--author", author),
+                ("--status", status),
+            )
+            if val is not None and str(val).strip()
+        ]
+        research_opts: List[str] = []
+        if topic and any(str(t).strip() for t in topic):
+            research_opts.append("--topic")
+        if model is not None and str(model).strip():
+            research_opts.append("--model")
+
+        inferred_from_opts: Optional[str] = None
+        opts_conflict = bool(prompt_opts and research_opts)
+        if not opts_conflict:
+            if prompt_opts:
+                inferred_from_opts = "prompts"
+            elif research_opts:
+                inferred_from_opts = "research"
+
+        explicit_conflict = opts_conflict or (
+            inferred_from_kind is not None
+            and inferred_from_opts is not None
+            and inferred_from_kind != inferred_from_opts
+        )
+
+        if not explicit_conflict and inferred_from_kind is not None:
+            s_type = inferred_from_kind
+            type_signal = f"explicit kind {kind_clean!r}"
+        elif not explicit_conflict and inferred_from_opts is not None:
+            s_type = inferred_from_opts
+            chosen_opts = (
+                prompt_opts if inferred_from_opts == "prompts" else research_opts
+            )
+            type_signal = f"explicit option(s) {', '.join(chosen_opts)}"
+        else:
+            prompt_fn_signal = (
+                lower_name.endswith(".prompt.md")
+                or "prompt" in core_lower
+                or "handoff" in core_lower
+            )
+            has_prompt_word = "prompt" in stem_lower
+            research_hint_hit = not has_prompt_word and any(
+                hint in stem_lower for hint in _RESEARCH_FILENAME_HINTS
+            )
+            research_model_hit = not has_prompt_word and recognized_model is not None
+            research_fn_signal = research_hint_hit or research_model_hit
+            body_prompt_signal = _body_has_prompt_structure(text)
+
+            if prompt_fn_signal and not research_fn_signal:
+                s_type = "prompts"
+                if lower_name.endswith(".prompt.md"):
+                    type_signal = "filename ends with .prompt.md"
+                elif "prompt" in core_lower:
+                    type_signal = "filename contains 'prompt'"
+                else:
+                    type_signal = "filename contains 'handoff'"
+            elif research_fn_signal and not prompt_fn_signal and not body_prompt_signal:
+                s_type = "research"
+                if research_hint_hit:
+                    type_signal = "filename matches research hint"
+                else:
+                    type_signal = (
+                        f"filename carries recognized model facet {recognized_model!r}"
+                    )
+            elif not prompt_fn_signal and not research_fn_signal and body_prompt_signal:
+                s_type = "prompts"
+                type_signal = "body has AI-directed prompt structure"
+            else:
+                s_type = "research"
+                type_ambiguous = True
+                type_alternatives = ("prompts", "research")
+                if (prompt_fn_signal and research_fn_signal) or (
+                    research_fn_signal and body_prompt_signal
+                ):
+                    type_signal = "conflicting signals between filename and prompt/research indicators"
+                else:
+                    type_signal = "no decisive type signal found in filename or body"
 
     s_kind = kind
     if s_kind is None:
-        lowered = core.lower()
-        s_kind = DEFAULT_KIND
-        for hint, mapped in _KIND_FILENAME_HINTS:
-            if hint in lowered:
-                s_kind = mapped
-                break
+        if s_type == "prompts":
+            s_kind = _suggest_prompt_kind(core_lower)
+        else:
+            s_kind = DEFAULT_KIND
+            for hint, mapped in _KIND_FILENAME_HINTS:
+                if hint in core_lower:
+                    s_kind = mapped
+                    break
         suggested.append("kind")
 
     s_model = model
-    if s_model is None:
-        from agent_workflows import research_contract as _R
-
-        for facet in trailing:
-            res = _R.normalize_model(facet, repo_root=repo_root)
-            if res.recognized:
-                s_model = res.value
-                suggested.append("model")
-                break
+    if s_type == "research" and s_model is None and recognized_model is not None:
+        s_model = recognized_model
+        suggested.append("model")
 
     s_slug = slug
     if s_slug is None:
@@ -620,10 +885,12 @@ def suggest_metadata(
     s_set = set_id
     if s_set is None:
         # A singleton whose set-id is a letter-first mnemonic derived from the slug, matching
-        # `aw research new`'s omitted-set behavior (spec `76yeh-wib20` R2.4).
+        # `aw research new` and `aw prompts new` omitted-set behavior (spec `76yeh-wib20` R2.4).
         from agent_workflows import artifact_naming as _naming
 
-        s_set = _naming.derive_mnemonic_set_id(s_slug, default="research")
+        s_set = _naming.derive_mnemonic_set_id(
+            s_slug, default="prompt" if s_type == "prompts" else "research"
+        )
         suggested.append("set")
 
     return Suggestion(
@@ -633,6 +900,9 @@ def suggest_metadata(
         set_id=s_set,
         model=s_model,
         suggested_fields=tuple(suggested),
+        type_ambiguous=type_ambiguous,
+        type_alternatives=type_alternatives,
+        type_signal=type_signal,
     )
 
 
@@ -832,12 +1102,69 @@ class AdoptionPlan(NamedTuple):
     collision_set_size: int
     short_description: Optional[str] = None
     fields: Optional[Dict[str, Any]] = None
+    meta_message: Optional[str] = None
+    meta_notes: Tuple[str, ...] = ()
+    status: Optional[str] = None
 
     @property
     def content(self) -> str:
         """The full adopted document: front matter, provenance, then the VERBATIM body."""
 
         return self.frontmatter + self.provenance + self.body
+
+
+def _build_prompt_meta_provenance(
+    *,
+    original_name: str,
+    adopted_on: str,
+    leaks: LeakReport,
+    allow_leaks: bool,
+    override_actor: str,
+) -> Tuple[str, Tuple[str, ...]]:
+    """Build leak-free metadata-log message and optional leak-override note for prompts.
+
+    Prompts stay pure (no ``aw-adopt`` blockquote in the prompt body), so provenance and any
+    ``--allow-leaks`` override live in ``.aw/records/meta/<id6>.jsonl``. Rule names go through
+    :func:`safe_rule_name`, locations are relative or basenames, and matched leak text is never
+    reproduced.
+    """
+
+    safe_warns = [safe_rule_name(r) for r in leaks.warn_rules]
+    warn_part = f"; warn_rules={', '.join(safe_warns)}" if safe_warns else ""
+    meta_message = (
+        f"adopted from inbox file {original_name} on {adopted_on}; "
+        f"leak_scan={leaks.scan_function} fail={len(leaks.fail_rules)} "
+        f"warn={len(leaks.warn_rules)}{warn_part}"
+    )
+
+    if not (leaks.has_fail and allow_leaks):
+        return meta_message, ()
+
+    safe_fails = [safe_rule_name(r) for r in leaks.fail_rules]
+    actor_label = override_actor.strip() or "unrecorded-actor"
+    safe_locs: List[str] = []
+    for loc in leaks.fail_locations:
+        # Defensive guard: keep only relative path or basename (never an absolute path).
+        loc_str = str(loc)
+        if loc_str.startswith("/") or (
+            len(loc_str) >= 3 and loc_str[1:3] in (":/", ":\\")
+        ):
+            head, sep, line_no = loc_str.rpartition(":")
+            if sep and line_no.isdigit():
+                loc_str = f"{Path(head).name}:{line_no}"
+            else:
+                loc_str = Path(loc_str).name
+        safe_locs.append(loc_str)
+    fail_locs_str = ", ".join(safe_locs) or "none"
+    warn_suffix = f"; warn_rules={', '.join(safe_warns)}" if safe_warns else ""
+    override_note = (
+        f"leak-gate override with --allow-leaks by {actor_label}; "
+        f"scan={leaks.scan_function}; "
+        f"fail_rules={', '.join(safe_fails) or 'none'}; "
+        f"fail_locations={fail_locs_str}{warn_suffix}; "
+        "matched leak text is deliberately omitted"
+    )
+    return meta_message, (override_note,)
 
 
 def plan_adoption(
@@ -855,6 +1182,10 @@ def plan_adoption(
     allow_leaks: bool = False,
     override_actor: str = "",
     order: Optional[int] = None,
+    concerns: Optional[str] = None,
+    targets: Optional[str] = None,
+    author: Optional[str] = None,
+    status: Optional[str] = None,
 ) -> Tuple[Optional[AdoptionPlan], Optional[str]]:
     """Plan ONE adoption. Returns ``(plan, None)`` or ``(None, error)``. Writes NOTHING.
 
@@ -867,9 +1198,9 @@ def plan_adoption(
     if type_ is not None and type_ not in SUPPORTED_TYPES:
         return None, (
             f"unsupported destination type {type_!r}; `aw adopt` supports "
-            f"{', '.join(SUPPORTED_TYPES)} on day one (the reusable planner is research-specific: "
-            "the bullet-dialect trees have different frontmatter dialects and vocabularies and no "
-            "equivalent planner)"
+            f"{', '.join(SUPPORTED_TYPES)} (bullet-dialect trees such as specs, plans, and "
+            "backlog have different frontmatter dialects and vocabularies and are not supported "
+            "destinations)"
         )
 
     inbox_dir, inbox_label = resolve_inbox_dir(repo_root)
@@ -889,7 +1220,7 @@ def plan_adoption(
             "justified by the inbox being a drop zone for unvetted external material. Filing an "
             "arbitrary in-repo file is a different verb with different defaults."
         )
-    if resolved.suffix != ".md":
+    if resolved.suffix.lower() != ".md":
         return None, f"expected a .md drop, got {resolved.name}"
 
     try:
@@ -934,9 +1265,8 @@ def plan_adoption(
     # precise thing `AGENTS.md` forbids), while a quoted id6 that owns nothing is reported and
     # allowed, because refusing every document that happens to quote the grammar would make the verb
     # unusable on exactly the research reports it exists to adopt.
-    colliding = sorted(
-        set(identities.bullet_declared) & set(repository_id6s(repo_root))
-    )
+    existing = repository_id6s(repo_root)
+    colliding = sorted(set(identities.bullet_declared) & set(existing))
     if colliding:
         return None, (
             "refusing to adopt: the body contains a bullet `- Id: "
@@ -948,6 +1278,28 @@ def plan_adoption(
             "so it is no longer a top-level `- Id:` bullet) before it can be adopted."
         )
 
+    research_only_flags: List[str] = []
+    if topic and any(str(t).strip() for t in topic):
+        research_only_flags.append("--topic")
+    if model is not None and str(model).strip():
+        research_only_flags.append("--model")
+    prompt_only_flags = [
+        flag
+        for flag, val in (
+            ("--concerns", concerns),
+            ("--targets", targets),
+            ("--author", author),
+            ("--status", status),
+        )
+        if val is not None and str(val).strip()
+    ]
+    if research_only_flags and prompt_only_flags:
+        return None, (
+            "incompatible options: cannot combine research-only "
+            f"({', '.join(research_only_flags)}) with prompt-only "
+            f"({', '.join(prompt_only_flags)})"
+        )
+
     suggestion = suggest_metadata(
         resolved.name,
         text,
@@ -956,15 +1308,102 @@ def plan_adoption(
         slug=slug,
         set_id=set_id,
         model=model,
+        repo_root=repo_root,
+        concerns=concerns,
+        targets=targets,
+        author=author,
+        status=status,
+        topic=topic,
     )
 
-    # E-01/E-02: CALL the existing planner, injecting a repository-wide dialect-complete collision
-    # set through its `existing_ids` seam rather than accepting its tree-scoped `_existing_id6s`
-    # default. This is why calling remains preferable to copying: one name-deriver, one grammar.
+    if suggestion.type == "prompts" and research_only_flags:
+        return None, (
+            f"incompatible options for destination type 'prompts': "
+            f"{', '.join(research_only_flags)} only apply to 'research' adoptions"
+        )
+    if suggestion.type == "research" and prompt_only_flags:
+        return None, (
+            f"incompatible options for destination type 'research': "
+            f"{', '.join(prompt_only_flags)} only apply to 'prompts' adoptions"
+        )
+
+    if suggestion.type == "prompts":
+        from agent_workflows import prompts as _prompts
+
+        if "set" in suggestion.suggested_fields and suggestion.set_id in existing:
+            from agent_workflows import artifact_naming as _naming
+
+            suggestion = suggestion._replace(
+                set_id=_naming.derive_mnemonic_set_id(
+                    suggestion.slug, default="prompt", forbidden_ids=existing
+                )
+            )
+
+        planned_prompt, plan_err = _prompts.plan_new(
+            repo_root=repo_root,
+            slug=suggestion.slug,
+            kind=suggestion.kind,
+            status=status or _prompts.DEFAULT_STATUS,
+            set_id=suggestion.set_id,
+            author=author,
+            targets=targets,
+            concerns=concerns,
+            summary=summary or None,
+            date_str=date_str,
+            order=order,
+            existing_ids=existing,
+        )
+        if plan_err or planned_prompt is None:
+            return None, plan_err or "could not derive a conforming prompt name"
+        if (
+            planned_prompt.id6 in identities.declared
+        ):  # pragma: no cover - astronomically unlikely
+            return None, (
+                "refusing: the freshly minted id6 collides with an id6 DECLARED in the dropped body; "
+                "retry (the mint is random and the next attempt will differ)"
+            )
+
+        suggestion = suggestion._replace(
+            set_id=planned_prompt.set_id,
+            kind=planned_prompt.kind,
+        )
+        adopted_on = str(
+            planned_prompt.fields.get("created_day") or date.today().isoformat()
+        )
+        meta_message, meta_notes = _build_prompt_meta_provenance(
+            original_name=resolved.name,
+            adopted_on=adopted_on,
+            leaks=leaks,
+            allow_leaks=allow_leaks,
+            override_actor=override_actor,
+        )
+        return (
+            AdoptionPlan(
+                source=resolved,
+                destination=planned_prompt.path,
+                id6=planned_prompt.id6,
+                suggestion=suggestion,
+                frontmatter=planned_prompt.content,
+                provenance="",
+                body=text,
+                body_identities=identities,
+                leaks=leaks,
+                already_adopted=already,
+                collision_set_size=len(existing),
+                short_description=(summary if summary and summary.strip() else None),
+                fields=dict(planned_prompt.fields),
+                meta_message=meta_message,
+                meta_notes=meta_notes,
+                status=planned_prompt.status,
+            ),
+            None,
+        )
+
+    # Research path: CALL the existing planner, injecting a repository-wide dialect-complete
+    # collision set through its `existing_ids` seam rather than accepting its tree-scoped default.
     from agent_workflows import research_cmd as _rc
     from agent_workflows import research_contract as _R
 
-    existing = repository_id6s(repo_root)
     if "set" in suggestion.suggested_fields and suggestion.set_id in existing:
         from agent_workflows import artifact_naming as _naming
 
@@ -1031,6 +1470,9 @@ def plan_adoption(
             collision_set_size=len(existing),
             short_description=(summary if summary and summary.strip() else None),
             fields=dict(planned.fields) if planned.fields is not None else None,
+            status=(
+                planned.fields.get("status") if planned.fields is not None else None
+            ),
         ),
         None,
     )
@@ -1090,12 +1532,29 @@ def apply_adoption(
             f"refusing to overwrite existing path (pass --overwrite): {plan.destination}",
         )
 
-    # Step 1: write the destination through artifact_meta.create.
+    # Step 1: write the destination through artifact_meta.create and append any meta_notes.
     log_path: Optional[Path] = None
     log_existed_before = False
+    created_in_step1 = False
+
+    def _rollback_destination_and_log() -> None:
+        try:
+            plan.destination.unlink()
+        except OSError:  # pragma: no cover - defensive
+            pass
+        if log_path is not None and not log_existed_before:
+            try:
+                log_path.unlink()
+            except OSError:  # pragma: no cover - defensive
+                pass
+
     try:
         from agent_workflows import artifact_meta as _meta
+        from agent_workflows import prompts as _prompts
         from agent_workflows import research_contract as _R
+
+        is_prompt = plan.suggestion.type == "prompts"
+        artifact_type = "prompt" if is_prompt else "research"
 
         fields: Dict[str, Any] = {}
         if plan.fields is not None:
@@ -1107,6 +1566,12 @@ def apply_adoption(
                 and plan.short_description
                 and plan.short_description.strip()
             ):
+                fields["short_description"] = plan.short_description
+        elif is_prompt:
+            fields["set"] = plan.suggestion.set_id
+            fields["prompt_kind"] = plan.suggestion.kind
+            fields["status"] = plan.status or _prompts.DEFAULT_STATUS
+            if plan.short_description and plan.short_description.strip():
                 fields["short_description"] = plan.short_description
         else:
             fm = _meta.front_matter_mapping(plan.frontmatter)
@@ -1157,7 +1622,11 @@ def apply_adoption(
                     fields["short_description"] = plan.short_description
 
         base_ctx = _meta.legacy_context(repo_root)
-        records_root = _R.resolve_research_root(repo_root).resolve().parent
+        records_root = (
+            _prompts.prompts_root(repo_root).resolve().parent
+            if is_prompt
+            else _R.resolve_research_root(repo_root).resolve().parent
+        )
         ctx = type(
             "LegacyContext",
             (),
@@ -1173,13 +1642,15 @@ def apply_adoption(
         log_existed_before = log_path.exists()
         create_res = _meta.create(
             plan.id6,
-            "research",
+            artifact_type,
             fields,
             plan.provenance + plan.body,
             destination=plan.destination,
             dry_run=False,
             overwrite=overwrite,
             migration_import=plan.leaks.has_fail,
+            message=plan.meta_message,
+            verbatim=True,
             project_context=ctx,
             actor={"tool": "aw adopt"},
         )
@@ -1190,7 +1661,25 @@ def apply_adoption(
                     or f"metadata create did not commit for {plan.id6}"
                 )
             )
+        created_in_step1 = True
+        for note_text in plan.meta_notes:
+            note_res = _meta.append(
+                plan.id6,
+                [{"op": "note", "message": note_text}],
+                migration_import=plan.leaks.has_fail,
+                project_context=ctx,
+                actor={"tool": "aw adopt"},
+            )
+            if not note_res.get("committed"):
+                raise RuntimeError(
+                    str(
+                        note_res.get("error")
+                        or f"metadata note append did not commit for {plan.id6}"
+                    )
+                )
     except Exception as exc:  # noqa: BLE001
+        if created_in_step1:
+            _rollback_destination_and_log()
         return None, f"destination write failed (original left in place): {exc}"
 
     # Step 2: run the injected refresher, if any (no INDEX file is regenerated by default).
@@ -1201,15 +1690,7 @@ def apply_adoption(
             index_detail = refresh_index(repo_root)
     except Exception as exc:  # noqa: BLE001
         # Roll back the destination (and newly created companion log) so no partial artifact remains.
-        try:
-            plan.destination.unlink()
-        except OSError:  # pragma: no cover - defensive
-            pass
-        if log_path is not None and not log_existed_before:
-            try:
-                log_path.unlink()
-            except OSError:  # pragma: no cover - defensive
-                pass
+        _rollback_destination_and_log()
         _inbox_dir, inbox_label = resolve_inbox_dir(repo_root)
         return None, (
             f"index refresh failed after the destination write; rolled the destination back and "
@@ -1254,19 +1735,52 @@ def _preview_lines(plan: AdoptionPlan, repo_root: Path) -> List[str]:
 
     s = plan.suggestion
     marked = lambda f: " (suggested)" if f in s.suggested_fields else ""  # noqa: E731
+    if s.type_ambiguous:
+        alts = ", ".join(s.type_alternatives or ("prompts", "research"))
+        signal_part = f"; {s.type_signal}" if s.type_signal else ""
+        type_line = (
+            f"  type: {s.type} (suggested; AMBIGUOUS -- alternatives: {alts}"
+            f"{signal_part}; pass --type prompts or --type research to confirm)"
+        )
+    else:
+        type_line = f"  type: {s.type}{marked('type')}"
+
     out = [
         f"--- would adopt {_relative_or_name(plan.source, repo_root)} ---",
-        f"  type: {s.type}{marked('type')}",
+        type_line,
         f"  kind: {s.kind}{marked('kind')}",
         f"  slug: {s.slug}{marked('slug')}",
         f"  set:  {s.set_id}{marked('set')}",
-        f"  model: {s.model or '(none)'}{marked('model')}",
-        f"  id6:  {plan.id6} (freshly minted against {plan.collision_set_size} "
-        "repository-wide ids, both dialects)",
-        f"  destination: {_relative_or_name(plan.destination, repo_root)}",
-        f"  leak scan: {plan.leaks.scan_function}; "
-        f"fail={len(plan.leaks.fail_rules)} warn={len(plan.leaks.warn_rules)}",
     ]
+    if s.type == "prompts":
+        p_fields = plan.fields or {}
+        out.extend(
+            [
+                f"  status: {plan.status or p_fields.get('status') or 'pending'}",
+                f"  author: {p_fields.get('author') or '(none)'}",
+                f"  targets: {p_fields.get('targets') or '(none)'}",
+                f"  concerns: {p_fields.get('concerns') or '(none)'}",
+            ]
+        )
+    else:
+        out.append(f"  model: {s.model or '(none)'}{marked('model')}")
+
+    out.extend(
+        [
+            f"  id6:  {plan.id6} (freshly minted against {plan.collision_set_size} "
+            "repository-wide ids, all dialects)",
+            f"  destination: {_relative_or_name(plan.destination, repo_root)}",
+        ]
+    )
+    if s.type == "prompts":
+        out.append(
+            f"  provenance: recorded in .aw/records/meta/{plan.id6}.jsonl "
+            "(prompt purity preserved; zero blockquote added to prompt body)"
+        )
+    out.append(
+        f"  leak scan: {plan.leaks.scan_function}; "
+        f"fail={len(plan.leaks.fail_rules)} warn={len(plan.leaks.warn_rules)}"
+    )
     # Rule names go through `safe_rule_name` even on STDOUT, because a preview is routinely pasted
     # into a plan or a run report, and the `derived:<token>` namespace embeds the matched token.
     if plan.leaks.warn_rules:
@@ -1299,7 +1813,7 @@ def _preview_lines(plan: AdoptionPlan, repo_root: Path) -> List[str]:
 
 
 def run_adopt(args: argparse.Namespace) -> int:
-    """``aw adopt <path> [--type/--kind/--slug/--set/--model] [--apply]`` (preview by default)."""
+    """``aw adopt <path> [--type/--kind/--slug/--set/...] [--apply]`` (preview by default)."""
 
     from agent_workflows.project_context import resolve_verb_repo_root
     from agent_workflows.renderers import get_renderer
@@ -1379,11 +1893,29 @@ def run_adopt(args: argparse.Namespace) -> int:
         allow_leaks=allow_leaks,
         override_actor=getattr(args, "actor", "") or "",
         order=getattr(args, "order", None),
+        concerns=getattr(args, "concerns", None),
+        targets=getattr(args, "targets", None),
+        author=getattr(args, "author", None),
+        status=getattr(args, "status", None),
     )
     if err or plan is None:
         return _emit("cannot-run", 2, err or "could not plan the adoption")
 
     diagnostics: List[Diagnostic] = []
+    if plan.suggestion.type_ambiguous:
+        alts = ", ".join(plan.suggestion.type_alternatives or ("prompts", "research"))
+        signal_detail = plan.suggestion.type_signal or "no decisive type signal found"
+        diagnostics.append(
+            Diagnostic(
+                location=_relative_or_name(plan.source, repo_root),
+                rule="adopt.type-ambiguous",
+                detail=(
+                    f"destination type is ambiguous ({signal_detail}); "
+                    f"alternatives: {alts}; pass --type prompts or --type research to confirm"
+                ),
+                severity="warning",
+            )
+        )
     if plan.already_adopted is not None:
         a = plan.already_adopted
         diagnostics.append(
@@ -1421,6 +1953,28 @@ def run_adopt(args: argparse.Namespace) -> int:
 
     if not getattr(args, "apply", False):
         if machine:
+            preview_data: Dict[str, Any] = {
+                "repo_root": str(repo_root),
+                "id6": plan.id6,
+                "type": plan.suggestion.type,
+                "type_ambiguous": plan.suggestion.type_ambiguous,
+                "type_alternatives": list(plan.suggestion.type_alternatives),
+                "type_signal": plan.suggestion.type_signal,
+                "kind": plan.suggestion.kind,
+                "slug": plan.suggestion.slug,
+                "set": plan.suggestion.set_id,
+                "model": plan.suggestion.model,
+                "suggested_fields": list(plan.suggestion.suggested_fields),
+                "leak_scan_function": plan.leaks.scan_function,
+                "leak_fail_rules": [safe_rule_name(r) for r in plan.leaks.fail_rules],
+                "leak_warn_rules": [safe_rule_name(r) for r in plan.leaks.warn_rules],
+                "body_declared_id6s": list(plan.body_identities.declared),
+                "already_adopted": (
+                    plan.already_adopted._asdict() if plan.already_adopted else None
+                ),
+            }
+            if plan.suggestion.type == "prompts":
+                preview_data["status"] = plan.status
             return _emit(
                 "preview",
                 0,
@@ -1431,27 +1985,7 @@ def run_adopt(args: argparse.Namespace) -> int:
                     Change(path=str(plan.source), kind="delete", applied=False),
                 ],
                 applied=False,
-                data={
-                    "repo_root": str(repo_root),
-                    "id6": plan.id6,
-                    "type": plan.suggestion.type,
-                    "kind": plan.suggestion.kind,
-                    "slug": plan.suggestion.slug,
-                    "set": plan.suggestion.set_id,
-                    "model": plan.suggestion.model,
-                    "suggested_fields": list(plan.suggestion.suggested_fields),
-                    "leak_scan_function": plan.leaks.scan_function,
-                    "leak_fail_rules": [
-                        safe_rule_name(r) for r in plan.leaks.fail_rules
-                    ],
-                    "leak_warn_rules": [
-                        safe_rule_name(r) for r in plan.leaks.warn_rules
-                    ],
-                    "body_declared_id6s": list(plan.body_identities.declared),
-                    "already_adopted": (
-                        plan.already_adopted._asdict() if plan.already_adopted else None
-                    ),
-                },
+                data=preview_data,
             )
         for line in _preview_lines(plan, repo_root):
             print(line)
@@ -1481,6 +2015,18 @@ def run_adopt(args: argparse.Namespace) -> int:
             )
         )
     if machine:
+        apply_data: Dict[str, Any] = {
+            "repo_root": str(repo_root),
+            "id6": result.id6,
+            "type": plan.suggestion.type,
+            "type_ambiguous": plan.suggestion.type_ambiguous,
+            "type_alternatives": list(plan.suggestion.type_alternatives),
+            "type_signal": plan.suggestion.type_signal,
+            "index_refreshed": result.index_refreshed,
+            "index_detail": result.index_detail,
+        }
+        if plan.suggestion.type == "prompts":
+            apply_data["status"] = plan.status
         return _emit(
             "clean",
             0,
@@ -1495,12 +2041,7 @@ def run_adopt(args: argparse.Namespace) -> int:
                 ),
             ],
             applied=True,
-            data={
-                "repo_root": str(repo_root),
-                "id6": result.id6,
-                "index_refreshed": result.index_refreshed,
-                "index_detail": result.index_detail,
-            },
+            data=apply_data,
         )
     for d in diagnostics:
         if d.severity != "info":

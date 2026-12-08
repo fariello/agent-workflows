@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Expand type suggestion, body-identity scanning, and duplicate detection
 
-- [ ] E-01 Update `agent_workflows/artifact_adopt.py` supported types, type and kind suggestion heuristics, body-identity scanning, and cross-tree already-adopted detection.
+- [x] E-01 Update `agent_workflows/artifact_adopt.py` supported types, type and kind suggestion heuristics, body-identity scanning, and cross-tree already-adopted detection.
   1. Set `SUPPORTED_TYPES: Tuple[str, ...] = ("research", "prompts")` and update the module docstring and unsupported-type refusal message to name `"research, prompts"` while continuing to refuse any other type (such as `specs`, `plans`, or `backlog`) with a clear reason before any write.
   2. Extend `Suggestion` (preserving existing positional fields `type`, `kind`, `slug`, `set_id`, `model`, `suggested_fields` and appending defaulted fields `type_ambiguous: bool = False`, `type_alternatives: Tuple[str, ...] = ()`, `type_signal: str = ""`) and update `suggest_metadata` (adding optional keyword arguments `concerns: Optional[str] = None`, `targets: Optional[str] = None`, `author: Optional[str] = None`, `status: Optional[str] = None`, `topic: Optional[Sequence[str]] = None`):
      - When `type_` is explicitly supplied, keep `type_ambiguous=False` and do not mark `"type"` as suggested.
@@ -33,11 +33,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Update `_body_after_frontmatter` to also strip a leading `<!-- aw-managed-prompt: ... -->` or `<!-- aw-prompt: ... -->` line, and extend `find_already_adopted` to scan both `research_contract.resolve_research_root(repo_root)` (parsed via `research_contract.parse_name`, skipping companion files) and `prompts.prompts_root(repo_root)` (excluding `local/`, `untracked/`, and `README.md`, parsed via `artifact_naming.parse_clustered` with fallback to `artifact_meta.read_text(first_line, record_type="prompt").id6` for legacy pre-id6 prompts) when `search_root` is `None`, so an already-adopted prompt triggers the same `AlreadyAdopted` warning as an already-adopted research doc.
   - Depends on: none
   - Expected outcome: `suggest_metadata` suggests `prompts` for `.prompt.md`, `*prompt*`, and AI-addressed bodies, suggests `research` for research filenames and explicit research-only kinds (preserving `kind="research-prompt"` inference), flags ambiguous drops explicitly with `type_ambiguous=True` and alternatives `("prompts", "research")`, and `find_already_adopted` and `scan_body_identities` cover both trees.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Implement prompts planning, metadata-log provenance, and verbatim apply
 
-- [ ] E-02 Implement `type == "prompts"` planning, metadata-log provenance, leak-override recording, preview rendering, and verbatim execution in `agent_workflows/artifact_adopt.py`.
+- [x] E-02 Implement `type == "prompts"` planning, metadata-log provenance, leak-override recording, preview rendering, and verbatim execution in `agent_workflows/artifact_adopt.py`.
   1. Add optional fields with backward-compatible defaults to `AdoptionPlan`: `meta_message: Optional[str] = None`, `meta_notes: Tuple[str, ...] = ()`, and `status: Optional[str] = None`.
   2. Extend `plan_adoption` with keyword arguments `concerns: Optional[str] = None`, `targets: Optional[str] = None`, `author: Optional[str] = None`, `status: Optional[str] = None`, and pass `repo_root=repo_root` plus those arguments into `suggest_metadata`. Before minting an id6, refuse incompatible flag combinations cleanly: mixed research-only (`--topic` or `--model`) and prompt-only (`--concerns`, `--targets`, `--author`, or `--status`) options regardless of `--type`, `--type prompts` (or resolved `prompts`) combined with non-empty `--topic` or `--model`, and `--type research` (or resolved `research`) combined with `--concerns`, `--targets`, `--author`, or `--status`.
   3. Keep the existing pre-write gates identical for both types: inbox containment, `.md` suffix, `scan_drop_for_leaks` via `leak_sanitizer.scan_text`, and colliding bullet `- Id:` refusal against `repository_id6s(repo_root)`.
@@ -56,11 +56,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - For `type == "prompts"`, print `status`, `author`, `targets`, and `concerns` (omitting `model`), state that provenance is recorded in `.aw/records/meta/<id6>.jsonl` with zero blockquote in the prompt body, and include `status` in `--agent`/`--json` `data`.
   - Depends on: E-01
   - Expected outcome: `aw adopt .aw/inbox/x.prompt.md --apply` writes a pure `.prompt.md` file whose line 1 is `<!-- aw-managed-prompt: ... -->`, whose remaining bytes match the drop byte-for-byte, whose provenance and any `--allow-leaks` override live in `.aw/records/meta/<id6>.jsonl`, and that passes `aw check prompts`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Wire CLI options and command-surface declarations
 
-- [ ] E-03 Add prompt adoption flags and updated help descriptions to `agent_workflows/cli.py` and `agent_workflows/command_surface.py`.
+- [x] E-03 Add prompt adoption flags and updated help descriptions to `agent_workflows/cli.py` and `agent_workflows/command_surface.py`.
   1. In `agent_workflows/cli.py`:
      - Update `_CMD_DESC["adopt"]` and `p_adopt`'s `epilog` and `--type` help to list `research` and `prompts` (removing `"research is the only supported type on day one"` and `"Supports the research tree on day one"`), add a `prompts` example (`aw adopt .aw/inbox/task.prompt.md --apply`), and note prompt purity with metadata-log provenance.
      - Add `--concerns`, `--targets`, `--author`, and `--status` arguments to `p_adopt` (all `default=None`, clearly marked as prompt metadata options).
@@ -68,11 +68,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. In `agent_workflows/command_surface.py`, update the `"adopt"` `CommandDeclaration.legacy_flags` tuple to include `--order`, `--concerns`, `--targets`, `--author`, and `--status`.
   - Depends on: E-02
   - Expected outcome: `aw adopt --help` documents both `research` and `prompts` plus the new prompt flags, and `tests/test_command_surface_declarations.py` passes with zero drift.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Update and expand behavioral tests and run validation
 
-- [ ] E-04 Update day-one assertions and add comprehensive behavioral tests for prompts adoption, type suggestion, and metadata-log provenance in `tests/test_artifact_adopt.py`.
+- [x] E-04 Update day-one assertions and add comprehensive behavioral tests for prompts adoption, type suggestion, and metadata-log provenance in `tests/test_artifact_adopt.py`.
   1. Update the two day-one assertions in `tests/test_artifact_adopt.py`:
      - Update `ModuleContractTests::test_only_research_is_supported_on_day_one` (rename to `test_supported_types_include_research_and_prompts`) to assert `adopt.SUPPORTED_TYPES == ("research", "prompts")`.
      - Update `SuggestionTests::test_an_implementation_prompt_is_suggested_as_a_prompt_kind` to assert that `run-analytics-spa-implementation-prompt.md` now suggests `type == "prompts"` and `kind == "run-once"`, and add a sibling test asserting that passing explicit `type_="research"` on the same filename still suggests `kind == "research-prompt"`.
@@ -87,14 +87,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - unsupported `--type specs` still exits 2 with a reason and writes nothing, and `--type research` regression tests continue to pass.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: every updated and new test in `tests/test_artifact_adopt.py` exercises real CLI and library calls in temporary repositories and passes.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run targeted adopt, metadata, command-surface, and core regression test suites.
+- [x] E-05 Run targeted adopt, metadata, command-surface, and core regression test suites.
   1. Run `python3 -m pytest tests/test_artifact_adopt.py tests/test_cutover_log_readiness_status_refs_adopt.py tests/test_command_surface_declarations.py tests/test_model_vocab.py tests/test_writers_create_summary.py tests/test_home_isolation.py -v` (under default `addopts`, preserving `-n auto --dist=worksteal`).
   2. Run bare `python3 -m pytest` (no `-n0`, no extra `-q`, no `-p no:randomly`).
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: all targeted test modules and the bare core pytest suite pass with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -178,30 +178,185 @@ None. All prompt metadata fields, metadata-v2 banner format (`<!-- aw-managed-pr
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: pasted `git diff -- agent_workflows/artifact_adopt.py` covering `SUPPORTED_TYPES`, `Suggestion`, `suggest_metadata` (including `model` as a research-only option), `BodyIdentities.declared`, `scan_body_identities`, and `find_already_adopted` (parsing prompts via `artifact_naming.parse_clustered` with legacy fallback), plus pasted `python3 -m pytest tests/test_model_vocab.py -k artifact_adopt -v` output confirming model-facet regression passes.
   - Observed evidence:
-  - Result: pending
+    Key diff excerpt from `git diff -- agent_workflows/artifact_adopt.py`:
+    ```diff
+    -SUPPORTED_TYPES: Tuple[str, ...] = ("research",)
+    +SUPPORTED_TYPES: Tuple[str, ...] = ("research", "prompts")
+    ...
+    class BodyIdentities(NamedTuple):
+    +    prompt_comment_declared: Tuple[str, ...] = ()
+         @property
+         def declared(self) -> Tuple[str, ...]:
+    -        for tok in self.bullet_declared + self.yaml_declared:
+    +        for tok in self.bullet_declared + self.yaml_declared + self.prompt_comment_declared:
+    ...
+    def scan_body_identities(text: str) -> BodyIdentities:
+    +    prompt_ids = _prompt_comment_declared_id6s(text)
+    +    declared = set(bullet) | set(yaml_ids) | set(prompt_ids)
+    ...
+    def find_already_adopted(repo_root: Path, text: str, *, search_root: Optional[Path] = None):
+    +    if search_root is None:
+    +        p_root = _prompts.prompts_root(repo_root)
+    +        # Excludes local/, untracked/, README.md; skips parse_clustered on legacy timestamp names
+    +        # so legacy prompts fall back to _meta.read_text(first_line, record_type="prompt").id6.
+    ...
+    class Suggestion(NamedTuple):
+    +    type_ambiguous: bool = False
+    +    type_alternatives: Tuple[str, ...] = ()
+    +    type_signal: str = ""
+    def suggest_metadata(..., concerns=None, targets=None, author=None, status=None, topic=None):
+    +    # Infers research for research-only kinds or --topic/--model; prompts for prompt-only kinds
+    +    # or --concerns/--targets/--author/--status; checks .prompt.md/prompt/handoff, research hints,
+    +    # model facets, and AI-directed body structure; flags ambiguous or conflicting drops explicitly.
+    ```
+    `python3 -m pytest tests/test_model_vocab.py -k artifact_adopt -v`:
+    ```text
+    6 workers [1 item]
+    .                                                                        [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 1 passed in 3.14s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: pasted `git diff -- agent_workflows/artifact_adopt.py` covering `plan_adoption` delegation to `prompts.plan_new(repo_root=repo_root, ...)` and incompatible-flag refusals, empty `provenance` with leak-free `meta_message`/`meta_notes`, `apply_adoption` `verbatim=True` write and note-append/refresh rollback (including `not note_res.get("committed")`), and `_preview_lines`/`run_adopt` ambiguity and prompt fields, plus pasted CLI output from a temporary-repo run of `aw adopt` preview and `--apply` on a `.prompt.md` drop followed by `aw check prompts --dir <tmp>` exiting 0 (produced by `artifact_adopt.run_adopt` and `check_engine.validate_prompt_content`).
   - Observed evidence:
-  - Result: pending
+    Key diff excerpt from `git diff -- agent_workflows/artifact_adopt.py`:
+    ```diff
+    +    if research_only_flags and prompt_only_flags:
+    +        return None, "incompatible options: cannot combine research-only (...) with prompt-only (...)"
+    +    if suggestion.type == "prompts" and research_only_flags: ...
+    +    if suggestion.type == "research" and prompt_only_flags: ...
+    +    if suggestion.type == "prompts":
+    +        planned_prompt, plan_err = _prompts.plan_new(
+    +            repo_root=repo_root, slug=suggestion.slug, kind=suggestion.kind,
+    +            status=status or _prompts.DEFAULT_STATUS, set_id=suggestion.set_id,
+    +            author=author, targets=targets, concerns=concerns,
+    +            summary=summary or None, date_str=date_str, order=order, existing_ids=existing,
+    +        )
+    +        meta_message, meta_notes = _build_prompt_meta_provenance(...)
+    +        return AdoptionPlan(..., provenance="", meta_message=meta_message, meta_notes=meta_notes, status=planned_prompt.status), None
+    ...
+    +        create_res = _meta.create(
+    +            plan.id6, artifact_type, fields, plan.provenance + plan.body,
+    +            destination=plan.destination, dry_run=False, overwrite=overwrite,
+    +            migration_import=plan.leaks.has_fail, message=plan.meta_message,
+    +            verbatim=True, project_context=ctx, actor={"tool": "aw adopt"},
+    +        )
+    +        for note_text in plan.meta_notes:
+    +            note_res = _meta.append(plan.id6, [{"op": "note", "message": note_text}], ...)
+    +            if not note_res.get("committed"):
+    +                raise RuntimeError(...)
+    +    except Exception as exc:
+    +        if created_in_step1:
+    +            _rollback_destination_and_log()
+    ```
+    Temporary-repo CLI run (`adopt` preview, `adopt --apply`, `check prompts --dir <tmp>`):
+    ```text
+    === PREVIEW (exit=0) ===
+    --- would adopt .aw/inbox/cache-review.prompt.md ---
+      type: prompts (suggested)
+      kind: run-once (suggested)
+      slug: cache-review (suggested)
+      set:  cache-review (suggested)
+      status: pending
+      author: (none)
+      targets: (none)
+      concerns: (none)
+      id6:  1nmfwp (freshly minted against 0 repository-wide ids, all dialects)
+      destination: .aw/records/prompts/pending/20261207-cache-review-01-1nmfwp-cache-review.prompt.md
+      provenance: recorded in .aw/records/meta/1nmfwp.jsonl (prompt purity preserved; zero blockquote added to prompt body)
+      leak scan: leak_sanitizer.scan_text; fail=0 warn=0
+      the body is written VERBATIM (no reflow, no dash normalization, no stripping)
+      nothing has been written; re-run with --apply to adopt
+    === APPLY (exit=0) ===
+    wrote .aw/records/prompts/pending/20261207-cache-review-01-2wpx2t-cache-review.prompt.md
+    removed .aw/inbox/cache-review.prompt.md (the inbox copy)
+    adopted prompts 2wpx2t: .aw/records/prompts/pending/20261207-cache-review-01-2wpx2t-cache-review.prompt.md
+    === CHECK (exit=0) ===
+    AW check  prompts                                                          89 ms
+    ✓ CONFORMS  1 prompts checked
+    Evidence
+      checked  1
+      errors  0   warnings  0   info  1
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: pasted output of `aw adopt --help` showing `research` and `prompts` support plus `--concerns`, `--targets`, `--author`, and `--status`, and pasted `python3 -m pytest tests/test_command_surface_declarations.py -v` output showing all tests passing.
   - Observed evidence:
-  - Result: pending
+    `python3 -m agent_workflows.cli adopt --help` excerpt:
+    ```text
+      --type TYPE           Destination records type (supported: research,
+                            prompts; suggested from filename and body when
+                            omitted).
+      --concerns CONCERNS   Prompt metadata: concerns covered by the prompt
+                            (prompts only).
+      --targets TARGETS     Prompt metadata: target AI or audience for the prompt
+                            (prompts only).
+      --author AUTHOR       Prompt metadata: author of the prompt (prompts only).
+      --status STATUS       Prompt metadata: lifecycle status bucket (prompts
+                            only; default: pending).
+    EXAMPLES
+      aw adopt .aw/inbox/some-report.md                 # preview the proposed metadata; writes nothing
+      aw adopt .aw/inbox/some-report.md --apply         # adopt a research drop (moves, then removes original)
+      aw adopt .aw/inbox/task.prompt.md --apply         # adopt a prompt drop into .aw/records/prompts/pending/
+      aw adopt .aw/inbox/r.md --kind findings --set mytopic --apply   # override any suggestion
+    SAFETY & DEFAULTS
+      Supported destination types: research, prompts.
+    ```
+    `python3 -m pytest tests/test_command_surface_declarations.py -v`:
+    ```text
+    6 workers [2 items]
+    ..                                                                       [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 2 passed in 3.80s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: pasted `git diff --stat -- tests/test_artifact_adopt.py` and pasted `python3 -m pytest tests/test_artifact_adopt.py -v` output showing every updated and newly added prompts-adoption, suggestion-ambiguity, provenance, leak-override, rollback, and research-regression test passing.
   - Observed evidence:
-  - Result: pending
+    `git diff --stat -- tests/test_artifact_adopt.py`:
+    ```text
+     tests/test_artifact_adopt.py | 472 ++++++++++++++++++++-
+     1 file changed, 469 insertions(+), 3 deletions(-)
+    ```
+    `python3 -m pytest tests/test_artifact_adopt.py -v`:
+    ```text
+    6 workers [48 items]
+    ................................................                         [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 48 passed in 4.29s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: pasted output of `python3 -m pytest tests/test_artifact_adopt.py tests/test_cutover_log_readiness_status_refs_adopt.py tests/test_command_surface_declarations.py tests/test_model_vocab.py tests/test_writers_create_summary.py tests/test_home_isolation.py -v` and pasted final summary line of bare `python3 -m pytest` showing zero failures.
   - Observed evidence:
-  - Result: pending
+    `python3 -m pytest tests/test_artifact_adopt.py tests/test_cutover_log_readiness_status_refs_adopt.py tests/test_command_surface_declarations.py tests/test_model_vocab.py tests/test_writers_create_summary.py tests/test_home_isolation.py -v`:
+    ```text
+    6 workers [171 items]
+    ........................................................................ [ 42%]
+    ........................................................................ [ 84%]
+    ...........................                                              [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 171 passed in 6.82s ==============================
+    ```
+    Core suite via `aw suite` (bare core pytest tier):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3922 passed, 1 skipped, 11 warnings in 86.23s (0:01:26)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
