@@ -43966,6 +43966,12 @@ def compute_scope_reconciliation(
         plan_rel = str(plan_path).replace("\\", "/")
 
     agent_reasons = ipd_lifecycle.read_scope_reasons(repo, plan_id) if plan_id else {}
+    auto_backlog_reasons = ipd_lifecycle.auto_reconcile_new_open_backlog_paths(
+        repo,
+        str(evidence.get("base_head") or "").strip(),
+        out_of_scope,
+        source_label=labels.command,
+    )
     reasons: dict[str, str] = {}
     unjustified_out_of_scope: list[str] = []
     widened_set = set(widened)
@@ -43977,6 +43983,8 @@ def compute_scope_reconciliation(
             continue
         if p in agent_reasons:
             reasons[p] = agent_reasons[p]
+        elif p in auto_backlog_reasons:
+            reasons[p] = auto_backlog_reasons[p]
         else:
             unjustified_out_of_scope.append(p)
 
@@ -44022,7 +44030,9 @@ def _open_backlog_id6_from_path(repo: Path, rel_path: str) -> str | None:
     """Return the canonical artifact ID when ``rel_path`` is an open backlog item file, else None."""
     from agent_workflows import artifact_naming as _an_bk
 
-    norm = rel_path.replace("\\", "/").lstrip("./")
+    norm = rel_path.replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
     if not norm.endswith(".backlog.md"):
         return None
     if "/backlog/open/" not in f"/{norm}":
@@ -44035,7 +44045,9 @@ def _open_backlog_id6_from_path(repo: Path, rel_path: str) -> str | None:
         try:
             st, _ = _read_state_for_path(repo, full, record_type="backlog")
             if st is not None and st.id6 and not getattr(st, "id_derived", False):
-                return str(st.id6).strip().lower()
+                cand = str(st.id6).strip().lower()
+                if _core.is_valid_artifact_id(cand):
+                    return cand
         except Exception:
             pass
     return None
@@ -44049,17 +44061,22 @@ def record_defect_report_backlog_scope_reasons(
     *,
     labels: HostLabels,
 ) -> dict[str, str]:
-    """Auto-record `--scope-reason` onto the plan's begin receipt for cited defect-report backlog files.
+    """Auto-record ``--scope-reason`` onto the plan's begin receipt for cited defect-report backlog files.
 
-    The runner prompt requires an executing agent to file a backlog carrier (`aw backlog new`) for
-    each defect found during execution. Without recording a scope reason, `aw ipd finalize` refuses
-    that newly created open backlog item as out-of-scope and forces a wasted correction retry.
+    The runner prompt requires an executing agent to file a backlog carrier (``aw backlog new``) for
+    each defect found during execution. Recording a defect-report carrier reason on the begin
+    receipt preserves that specific attribution when ``compute_scope_reconciliation`` and
+    ``aw ipd finalize`` reconcile newly added open backlog items.
 
-    Only reconciles unjustified out-of-scope paths that are BOTH:
-      1. Open backlog files (`.../backlog/open/...backlog.md`) whose 6-char id6 is cited in this
-         attempt's `defect_report` findings (plus their own metadata log path, if present), AND
-      2. Reported as unjustified out-of-scope by `compute_scope_reconciliation`.
-    Arbitrary out-of-scope files and uncited backlog files remain strictly fail-closed.
+    Only reconciles newly added out-of-scope paths that:
+      1. Pass ``ipd_lifecycle.auto_reconcile_new_open_backlog_paths`` (direct children of
+         ``.aw/records/backlog/open/*.backlog.md`` absent at ``base_head`` plus their matching newly
+         added ``.aw/records/meta/<id6>.jsonl`` logs), excluding the plan's own metadata log and
+         widened ``Scope-Paths`` entries,
+      2. Are not already recorded in the begin receipt's scope justifications, AND
+      3. Have a canonical artifact identifier cited in this attempt's ``defect_report`` findings.
+    Modified or deleted pre-existing backlog files, pre-existing metadata logs, widened paths, and
+    arbitrary out-of-scope files are never reconciled here.
     """
     findings_text = _defect_report_findings_text(defect_record)
     if not findings_text or not plan_id:
@@ -44067,12 +44084,46 @@ def record_defect_report_backlog_scope_reasons(
 
     from agent_workflows import ipd_lifecycle
 
-    recon = compute_scope_reconciliation(repo, plan_path, labels=labels)
-    if not recon.unjustified_out_of_scope:
+    exit_code, _msg, evidence, _findings = ipd_lifecycle.finalize_precheck(
+        repo, plan_path
+    )
+    if exit_code != 0:
         return {}
 
+    audit = evidence.get("scope_audit", {}) or {}
+    out_of_scope = list(audit.get("out_of_scope_paths", []) or [])
+    widened_set = set(audit.get("widened_paths", []) or [])
+    try:
+        plan_rel = str(plan_path.resolve().relative_to(repo.resolve())).replace(
+            "\\", "/"
+        )
+    except Exception:
+        plan_rel = str(plan_path).replace("\\", "/")
+
+    filtered_out_of_scope = [
+        p
+        for p in out_of_scope
+        if not ipd_lifecycle.is_own_meta_log_path(p, plan_rel, plan_id=plan_id)
+        and p not in widened_set
+    ]
+    base_head = str(evidence.get("base_head") or "").strip()
+    auto_candidates = ipd_lifecycle.auto_reconcile_new_open_backlog_paths(
+        repo, base_head, filtered_out_of_scope, source_label=labels.command
+    )
+    if not auto_candidates:
+        return {}
+
+    existing_reasons = ipd_lifecycle.read_scope_reasons(repo, plan_id)
+
     cited_backlogs: list[tuple[str, str]] = []
-    for path in recon.unjustified_out_of_scope:
+    for path in auto_candidates:
+        if path in existing_reasons:
+            continue
+        norm = path.replace("\\", "/")
+        while norm.startswith("./"):
+            norm = norm[2:]
+        if not norm.endswith(".backlog.md"):
+            continue
         bid6 = _open_backlog_id6_from_path(repo, path)
         if not bid6:
             continue
@@ -44089,8 +44140,12 @@ def record_defect_report_backlog_scope_reasons(
             f"(auto-reconciled by {labels.command})"
         )
         auto_reasons[backlog_path] = reason
-        for other in recon.unjustified_out_of_scope:
-            if other == backlog_path or other in auto_reasons:
+        for other in auto_candidates:
+            if (
+                other == backlog_path
+                or other in auto_reasons
+                or other in existing_reasons
+            ):
                 continue
             if ipd_lifecycle.is_own_meta_log_path(other, backlog_path, plan_id=bid6):
                 auto_reasons[other] = reason

@@ -1772,16 +1772,40 @@ class ScopeAckFallbackAndRemedyAccuracyTests(unittest.TestCase):
             )
 
     def test_defect_report_auto_reconcile_ignores_uncited_backlog_and_non_backlog(self):
-        """Uncited backlog files and arbitrary out-of-scope files stay fail-closed."""
+        """Uncited new open backlog items auto-reconcile at finalize while pre-existing backlog edits and arbitrary files stay fail-closed."""
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "repo"
             plan = self._init_plan_repo(repo, "def002", "src/demo.txt")
+            existing_path = RecordBuilder(repo).backlog(
+                id6="pre001",
+                set="pre001",
+                order=1,
+                when="2026-11-24",
+                slug="preexisting-backlog",
+                status="open",
+                priority="medium",
+                work_kind="bug",
+                summary="Pre-existing item",
+            )
+            assert isinstance(existing_path, Path)
+            existing_rel = existing_path.relative_to(repo).as_posix()
+            subprocess.run(["git", "add", ".aw/records"], cwd=repo, check=True)
+            subprocess.run(
+                ["git", "commit", "-qm", "add preexisting backlog"],
+                cwd=repo,
+                check=True,
+            )
+
             actor = oc_driver.driver_actor({"options": {"model": "opus"}})
             rc, msg = oc_driver.driver_begin(repo, "def002", actor)
             self.assertEqual(rc, 0, msg)
 
             (repo / "src" / "demo.txt").write_text("after\n", encoding="utf-8")
             (repo / "src" / "extra.txt").write_text("unplanned\n", encoding="utf-8")
+            existing_path.write_text(
+                existing_path.read_text(encoding="utf-8") + "\nEdited after begin.\n",
+                encoding="utf-8",
+            )
             uncited_path = RecordBuilder(repo).backlog(
                 id6="zzzz99",
                 set="zzzz99",
@@ -1801,7 +1825,9 @@ class ScopeAckFallbackAndRemedyAccuracyTests(unittest.TestCase):
                 check=True,
             )
             subprocess.run(
-                ["git", "commit", "-qm", "work + uncited"], cwd=repo, check=True
+                ["git", "commit", "-qm", "work + uncited + edited preexisting"],
+                cwd=repo,
+                check=True,
             )
 
             defect_record = {
@@ -1822,9 +1848,18 @@ class ScopeAckFallbackAndRemedyAccuracyTests(unittest.TestCase):
             )
             self.assertEqual(recorded, {})
 
+            recon = runner_shared.compute_scope_reconciliation(
+                repo, plan, labels=runner_shared.OC_HOST_LABELS
+            )
+            self.assertIn(uncited_rel, recon.reasons)
+            self.assertNotIn(uncited_rel, recon.unjustified_out_of_scope)
+            self.assertIn(existing_rel, recon.unjustified_out_of_scope)
+            self.assertIn("src/extra.txt", recon.unjustified_out_of_scope)
+
             fin_rc, fin_msg = oc_driver.driver_finalize(
                 repo, plan, "def002", actor, "self-finalize verified"
             )
             self.assertEqual(fin_rc, 1, fin_msg)
             self.assertIn("src/extra.txt", fin_msg)
-            self.assertIn(uncited_rel, fin_msg)
+            self.assertIn(existing_rel, fin_msg)
+            self.assertNotIn(uncited_rel, fin_msg)

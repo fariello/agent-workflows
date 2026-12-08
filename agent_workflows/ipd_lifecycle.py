@@ -35,6 +35,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 from functools import lru_cache
 from pathlib import Path
 from typing import (
@@ -4832,6 +4833,261 @@ def land_worktree_commit(
     return ReconcileLanding(RECONCILED_RACED, rc, detail)
 
 
+_OPEN_BACKLOG_PREFIX = ".aw/records/backlog/open/"
+_META_LOG_PREFIX = ".aw/records/meta/"
+_BACKLOG_SUMMARY_CTRL_RE = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def _normalize_reconcile_rel_path(raw_path: str) -> str:
+    """Normalize separators to POSIX slashes and strip leading ``./`` prefixes."""
+    norm = raw_path.replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm
+
+
+def _extract_markdown_summary_paragraph(text: str) -> str:
+    """Return the first non-empty paragraph under a ``## Summary`` heading, or ``""``."""
+    lines = text.lstrip("\ufeff").splitlines()
+    in_summary = False
+    para_lines: List[str] = []
+    for line in lines:
+        stripped = line.strip()
+        if not in_summary:
+            if re.match(r"^##[ \t]+Summary[ \t]*$", stripped, re.IGNORECASE):
+                in_summary = True
+            continue
+        if stripped.startswith("#"):
+            break
+        if not stripped:
+            if para_lines:
+                break
+            continue
+        para_lines.append(stripped)
+    return " ".join(para_lines).strip()
+
+
+def _sanitize_backlog_summary(raw: Optional[str]) -> str:
+    """Sanitize a backlog item summary for metadata-log output safety."""
+    if not raw:
+        return ""
+    cleaned = str(raw).replace("\u2014", "-").replace("\u2013", "-")
+    cleaned = re.sub(r"[\r\n\t\v\f]+", " ", cleaned)
+    cleaned = _BACKLOG_SUMMARY_CTRL_RE.sub("", cleaned)
+    cleaned = (
+        unicodedata.normalize("NFKD", cleaned).encode("ascii", "ignore").decode("ascii")
+    )
+    cleaned = _BACKLOG_SUMMARY_CTRL_RE.sub("", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if len(cleaned) > 120:
+        cleaned = cleaned[:117] + "..."
+    return cleaned
+
+
+def auto_reconcile_new_open_backlog_paths(
+    repo_root: Path,
+    base_head: str,
+    out_of_scope: Sequence[str],
+    *,
+    source_label: str = "aw ipd finalize",
+) -> Dict[str, str]:
+    """Return audited scope-reconciliation reasons for newly added open backlog items.
+
+    Inspects ``out_of_scope`` for direct children under ``.aw/records/backlog/open/*.backlog.md``
+    that did not exist at ``base_head`` (along with their optional newly added companion metadata
+    logs ``.aw/records/meta/<id6>.jsonl``). Fails closed and excludes any modified, deleted, moved,
+    symlinked, unreadable, malformed, non-``open``, or corrupt-log path, and excludes any orphan
+    metadata log.
+    """
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import artifact_naming as _naming
+    from agent_workflows import backlog as _backlog
+    from agent_workflows.migrations.chain import MetadataSchemaError
+
+    base = (base_head or "").strip()
+    if not base or base == "unversioned" or base.startswith("-") or not out_of_scope:
+        return {}
+
+    repo_root = Path(repo_root)
+    try:
+        repo_resolved = repo_root.resolve()
+    except OSError:
+        return {}
+
+    out_of_scope_by_norm: Dict[str, List[str]] = {}
+    raw_backlog_entries: List[Tuple[str, str, str]] = []
+    for raw_path in out_of_scope:
+        if not isinstance(raw_path, str):
+            continue
+        norm_path = _normalize_reconcile_rel_path(raw_path)
+        out_of_scope_by_norm.setdefault(norm_path, []).append(raw_path)
+        if not norm_path.startswith(_OPEN_BACKLOG_PREFIX):
+            continue
+        filename = norm_path[len(_OPEN_BACKLOG_PREFIX) :]
+        if (
+            not filename
+            or "/" in filename
+            or not filename.endswith(".backlog.md")
+            or filename == ".backlog.md"
+            or ".." in norm_path.split("/")
+        ):
+            continue
+        raw_backlog_entries.append((raw_path, norm_path, filename))
+
+    if not raw_backlog_entries:
+        return {}
+
+    candidates: List[Tuple[str, str, str, str, Any, Optional[bool]]] = []
+    for raw_path, norm_path, filename in raw_backlog_entries:
+        try:
+            full_path = repo_root / norm_path
+            if not full_path.is_file() or full_path.is_symlink():
+                continue
+            resolved_full = full_path.resolve()
+            try:
+                resolved_full.relative_to(repo_resolved)
+            except ValueError:
+                continue
+
+            text = full_path.read_text(encoding="utf-8")
+
+            mirror_id_raw = _meta.read_mirror_id6(text)
+            if mirror_id_raw and _core.is_valid_artifact_id(mirror_id_raw):
+                mirror_meta_path = (
+                    repo_root / f"{_META_LOG_PREFIX}{mirror_id_raw}.jsonl"
+                )
+                if mirror_meta_path.is_symlink():
+                    try:
+                        mirror_meta_path.resolve().relative_to(repo_resolved)
+                    except ValueError:
+                        continue
+
+            st, log_has_history, log_error = _backlog.read_item_state(
+                full_path, text, repo_root=repo_root
+            )
+            if log_error is not None:
+                continue
+
+            fname_parts = _naming.identity_parts(filename)
+            fname_id: Optional[str] = None
+            if fname_parts and fname_parts[3]:
+                cand_f = fname_parts[3].strip().lower()
+                if _core.is_valid_artifact_id(cand_f):
+                    fname_id = cand_f
+
+            content_id_raw: Optional[str] = mirror_id_raw
+            if (
+                not content_id_raw
+                and st is not None
+                and not getattr(st, "id_derived", False)
+            ):
+                st_id = getattr(st, "id6", None)
+                if isinstance(st_id, str) and st_id.strip():
+                    content_id_raw = st_id
+
+            content_id: Optional[str] = None
+            if content_id_raw is not None and content_id_raw.strip():
+                cand_c = content_id_raw.strip().lower()
+                if not _core.is_valid_artifact_id(cand_c):
+                    continue
+                content_id = cand_c
+
+            if fname_id and content_id and fname_id != content_id:
+                continue
+
+            bid6 = content_id or fname_id
+            if not bid6 or not _core.is_valid_artifact_id(bid6):
+                continue
+
+            if log_has_history is None:
+                meta_disk = repo_root / f"{_META_LOG_PREFIX}{bid6}.jsonl"
+                if meta_disk.is_file() and not meta_disk.is_symlink():
+                    try:
+                        meta_disk.resolve().relative_to(repo_resolved)
+                    except ValueError:
+                        continue
+                    ctx = _meta.legacy_context(repo_root)
+                    with _meta.ephemeral_if_uninitialized():
+                        _meta.read(bid6, project_context=ctx)
+                        _meta.history(bid6, project_context=ctx)
+
+            candidates.append((raw_path, norm_path, bid6, text, st, log_has_history))
+        except (OSError, UnicodeDecodeError, ValueError, MetadataSchemaError):
+            continue
+
+    if not candidates:
+        return {}
+
+    query_set: Set[str] = set()
+    for _raw_path, norm_path, bid6, _text, _st, _log_has_history in candidates:
+        query_set.add(norm_path)
+        query_set.add(f"{_META_LOG_PREFIX}{bid6}.jsonl")
+    query_paths = sorted(query_set)
+
+    rc, stdout, _stderr = _git(
+        repo_root,
+        ["ls-tree", "-r", "-z", "--name-only", base, "--", *query_paths],
+    )
+    if rc != 0:
+        return {}
+    existed_at_base: Set[str] = {
+        _normalize_reconcile_rel_path(entry) for entry in stdout.split("\x00") if entry
+    }
+
+    label = (source_label or "aw ipd finalize").strip() or "aw ipd finalize"
+    reasons: Dict[str, str] = {}
+    for raw_path, norm_path, bid6, text, st, log_has_history in candidates:
+        meta_norm = f"{_META_LOG_PREFIX}{bid6}.jsonl"
+        if norm_path in existed_at_base or meta_norm in existed_at_base:
+            continue
+
+        raw_summary: Optional[str] = None
+        try:
+            if log_has_history is not None and st is not None:
+                raw_summary = _backlog.item_from_state(st).summary
+            else:
+                raw_summary = _backlog.item_from_text(text).summary
+        except (OSError, ValueError, MetadataSchemaError):
+            raw_summary = None
+        if not (raw_summary or "").strip():
+            raw_summary = _extract_markdown_summary_paragraph(text)
+        summary = _sanitize_backlog_summary(raw_summary)
+
+        if summary:
+            backlog_reason = (
+                f"newly added open backlog item {bid6}: {summary} "
+                f"(auto-reconciled by {label})"
+            )
+            meta_reason = (
+                f"metadata log for newly added open backlog item {bid6}: {summary} "
+                f"(auto-reconciled by {label})"
+            )
+        else:
+            backlog_reason = (
+                f"newly added open backlog item {bid6} " f"(auto-reconciled by {label})"
+            )
+            meta_reason = (
+                f"metadata log for newly added open backlog item {bid6} "
+                f"(auto-reconciled by {label})"
+            )
+
+        reasons[raw_path] = backlog_reason
+
+        meta_raw_paths = out_of_scope_by_norm.get(meta_norm)
+        if meta_raw_paths:
+            try:
+                meta_full = repo_root / meta_norm
+                if meta_full.is_file() and not meta_full.is_symlink():
+                    meta_full.resolve().relative_to(repo_resolved)
+                    for meta_raw in meta_raw_paths:
+                        reasons[meta_raw] = meta_reason
+            except (OSError, ValueError):
+                pass
+
+    return reasons
+
+
 class ReconcileOutcome(NamedTuple):
     """The result of the two-way scope reconciliation (Order 05, 62hom-hab21).
 
@@ -6582,7 +6838,17 @@ def finalize(
         except OSError:
             plan_id = ""
     receipt_reasons = read_scope_reasons(repo_root, plan_id) if plan_id else {}
-    effective_scope_reasons = {**receipt_reasons, **(scope_reasons or {})}
+    auto_backlog_reasons = auto_reconcile_new_open_backlog_paths(
+        repo_root,
+        str(evidence.get("base_head") or "").strip(),
+        out_of_scope,
+        source_label="aw ipd finalize",
+    )
+    effective_scope_reasons = {
+        **auto_backlog_reasons,
+        **receipt_reasons,
+        **{k: v for k, v in (scope_reasons or {}).items() if str(v).strip()},
+    }
     reconcile = _reconcile_scope(
         plan_selector or (plan_path.name),
         actor,
@@ -6600,6 +6866,7 @@ def finalize(
         "acks": reconcile.acks,
         "resolved": reconcile.ok,
         "widened_paths": list(widened),
+        "auto_reconciled_backlog_paths": sorted(auto_backlog_reasons),
     }
     if not reconcile.ok:
         findings_list: List[str] = []
