@@ -53,6 +53,7 @@ from tests.support import REPO_ROOT, git, init_repo, run_installer, SOURCE_WORKF
 # the subprocess-based end-to-end tests via run_installer().
 from agent_workflows import engine as INS
 from agent_workflows import cli as CLI
+from agent_workflows import manifest as M
 from agent_workflows import reporting_contract
 from agent_workflows.term import Term
 
@@ -6192,6 +6193,68 @@ class AwGitignoreSystemUnignoreTests(unittest.TestCase):
                 self.assertEqual(proc2.returncode, 0, proc2.stderr)
                 self.assertEqual(plans_readme.read_bytes(), cur_bytes)
                 self.assertEqual(prompts_readme.read_bytes(), custom_prompts)
+
+    def test_fresh_scratch_repo_install_has_no_plan_review_long(self):
+        """34var-nim29 AC-15: a fresh install_into_repo leaves zero plan-review-long workflows, shims, skills, or index rows."""
+        with tempfile.TemporaryDirectory() as d:
+            repo = init_repo(Path(d) / "scratch_no_prl")
+            INS.install_into_repo(repo, SOURCE_WORKFLOWS, yes=True, no_color=True)
+
+            # Non-vacuous anchor: plan-review itself and its step files ARE installed.
+            workflows_dir = repo / ".aw" / "system" / "workflows"
+            self.assertTrue(
+                (workflows_dir / "plan-review" / "plan-review.md").is_file()
+            )
+            self.assertTrue((workflows_dir / "plan-review" / "steps").is_dir())
+            self.assertTrue(
+                (repo / ".claude" / "commands" / "plan-review.md").is_file()
+            )
+            self.assertTrue(
+                (repo / ".opencode" / "commands" / "plan-review.md").is_file()
+            )
+            self.assertTrue(
+                (repo / ".agents" / "skills" / "plan-review" / "SKILL.md").is_file()
+            )
+
+            # Zero plan-review-long files under workflows, command shims, or skills.
+            self.assertFalse((workflows_dir / "plan-review-long").exists())
+            self.assertFalse(
+                (repo / ".claude" / "commands" / "plan-review-long.md").exists()
+            )
+            self.assertFalse(
+                (repo / ".opencode" / "commands" / "plan-review-long.md").exists()
+            )
+            self.assertFalse(
+                (repo / ".agents" / "skills" / "plan-review-long").exists()
+            )
+
+            prl_paths = [
+                str(p.relative_to(repo))
+                for p in repo.rglob("*")
+                if ".git" not in p.parts and "plan-review-long" in p.name
+            ]
+            self.assertEqual(
+                prl_paths, [], f"unexpected plan-review-long paths: {prl_paths}"
+            )
+
+            # Zero plan-review-long rows in installed index.md, aw router skill, or manifest.
+            installed_index = (workflows_dir / "index.md").read_text(encoding="utf-8")
+            self.assertIn("| plan-review |", installed_index)
+            self.assertNotIn("plan-review-long", installed_index)
+
+            aw_skill = (repo / ".agents" / "skills" / "aw" / "SKILL.md").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("`plan-review`", aw_skill)
+            self.assertNotIn("plan-review-long", aw_skill)
+
+            mf = M.load(M.resolve_manifest_path(repo))
+            prl_manifest = [k for k in mf.files if "plan-review-long" in k]
+            self.assertEqual(
+                prl_manifest,
+                [],
+                f"unexpected plan-review-long manifest entries: {prl_manifest}",
+            )
 
 
 if __name__ == "__main__":

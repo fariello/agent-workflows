@@ -1,9 +1,8 @@
 """Tests for the V-item demonstration reachability rule (IPD 50pub-jev33, set vreach; IPD 33kes-yah81, set 46keh-gup64).
 
 Exemption from source-text-pin prohibition (GUIDING_PRINCIPLES P16):
-The two review-surface tests (test_single_file_plan_review_reachability_rule and
-test_long_form_review_rubric_reachability_rule_parity) read WORKFLOW BODY markdown and
-no agent_workflows/*.py, so they sit inside GUIDING_PRINCIPLES P16's stated narrow
+The review-surface test (test_single_file_plan_review_reachability_rule) reads WORKFLOW BODY
+markdown and no agent_workflows/*.py, so it sits inside GUIDING_PRINCIPLES P16's stated narrow
 exception ('Content verification is permissible only where the text or file itself is
 the artifact under test') and outside its 'No production source inspection' prohibition,
 whose enumerated targets are all production code. This follows the precedent of
@@ -33,7 +32,7 @@ from tests import support
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS_DIR = REPO_ROOT / ".aw" / "system" / "workflows"
 R2_EXECUTABILITY_FILE = WORKFLOWS_DIR / "plan-review" / "steps" / "r2-executability.md"
-REVIEW_RUBRIC_FILE = WORKFLOWS_DIR / "plan-review-long" / "review-rubric.md"
+REVIEW_RUBRIC_FILE = WORKFLOWS_DIR / "plan-review" / "steps" / "r2-executability.md"
 
 # Distinctive semantic anchors covering the three load-bearing elements of the reachability rule:
 # 1. The runtime-demonstration scope:
@@ -52,33 +51,14 @@ REACHABILITY_ANCHOR_PHRASES = [
 class TestVItemDemonstrationReachability(unittest.TestCase):
     def test_single_file_plan_review_reachability_rule(self) -> None:
         """Assert r2-executability.md carries the reachability rule in rubric G."""
-        content = R2_EXECUTABILITY_FILE.read_text(encoding="utf-8")
+        content = REVIEW_RUBRIC_FILE.read_text(encoding="utf-8")
         section_g = support.section(content, "### G. Plan executability", "## ")
 
         for phrase in REACHABILITY_ANCHOR_PHRASES:
             self.assertIn(
                 phrase,
                 section_g,
-                f"Anchor phrase '{phrase}' not found in section G of {R2_EXECUTABILITY_FILE}",
-            )
-
-    def test_long_form_review_rubric_reachability_rule_parity(self) -> None:
-        """Assert long-form review-rubric.md carries the reachability rule in section A.
-
-        Notice: the two rubric surfaces do NOT share section letters. plan-review.md
-        carries Plan executability in '### G.', whereas in review-rubric.md '## G.' is
-        'UX and accessibility' and its plan-executability content lives in
-        '## A. Plan completeness'. Slicing on '## G.' would erroneously assert against
-        accessibility text; we specifically slice on '## A. Plan completeness'.
-        """
-        content = REVIEW_RUBRIC_FILE.read_text(encoding="utf-8")
-        section_a = support.section(content, "## A. Plan completeness", "## ")
-
-        for phrase in REACHABILITY_ANCHOR_PHRASES:
-            self.assertIn(
-                phrase,
-                section_a,
-                f"Anchor phrase '{phrase}' not found in section A of {REVIEW_RUBRIC_FILE}",
+                f"Anchor phrase '{phrase}' not found in section G of {REVIEW_RUBRIC_FILE}",
             )
 
     def test_scaffolded_validation_intro_carries_reachability_rule(self) -> None:

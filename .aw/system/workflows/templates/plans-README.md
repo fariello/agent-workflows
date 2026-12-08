@@ -141,5 +141,5 @@ safe to hand to any agent from its path alone:
    which finalize deliberately does not perform.
 
 This restates, at the plan level, the standing `AGENT-WORKFLOWS` execution contract (see the
-managed block in `AGENTS.md` and `CONTRIBUTING.md`); `/plan-review` and `/plan-review-long`
-verify it is present and add it if missing.
+managed block in `AGENTS.md` and `CONTRIBUTING.md`); `/plan-review` verifies it is present and
+adds it if missing.

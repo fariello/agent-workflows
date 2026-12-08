@@ -176,16 +176,19 @@ class InventoryCompletenessTests(unittest.TestCase):
         ),
         (
             "an ALIAS whose canonical target is its own id",
-            ("field", ("plan-review-long", "canonical_package", "plan-review-long")),
             (
-                "disposition 'plan-review-long': alias must not target its own subject id",
-                "alias 'plan-review-long' targets its own id (not distinguishable from an "
+                "field",
+                ("release-review-plan", "canonical_package", "release-review-plan"),
+            ),
+            (
+                "disposition 'release-review-plan': alias must not target its own subject id",
+                "alias 'release-review-plan' targets its own id (not distinguishable from an "
                 "independent workflow)",
             ),
             2,
             "AN ALIAS MUST BE DISTINGUISHABLE FROM AN INDEPENDENT WORKFLOW, which is the whole "
             "content of `is_alias`: an alias pointing at itself claims to be its own canonical "
-            "package, and the plan-review collapse (two names, ONE package) is then unprovable. BOTH "
+            "package, making alias tracking unprovable. BOTH "
             "findings are asserted deliberately, where the old test asserted only the second: the "
             "rule is enforced twice, once per-row in `Disposition.validate` and once across the "
             "inventory, so a validator that stopped policing the field would still pass a "
@@ -193,9 +196,9 @@ class InventoryCompletenessTests(unittest.TestCase):
         ),
         (
             "an ALIAS targeting a canonical package that does not exist",
-            ("field", ("plan-review-long", "canonical_package", "no-such-package")),
+            ("field", ("release-review-plan", "canonical_package", "no-such-package")),
             (
-                "alias 'plan-review-long' targets unknown canonical package 'no-such-package'",
+                "alias 'release-review-plan' targets unknown canonical package 'no-such-package'",
             ),
             1,
             "A DANGLING TARGET IS A BROKEN HANDOFF, exactly as `check.from-backlog-dangling` treats "
@@ -407,16 +410,20 @@ class InventoryCompletenessTests(unittest.TestCase):
         """Kept separate: the claim is about the shipped alias SET, not a per-row expectation.
 
         The table above proves a MALFORMED alias is detected; this proves the live inventory actually
-        contains the two aliases the plan names and that no alias targets its own id, which is the
-        property the detection row would be vacuous without.
+        contains the surviving alias `release-review-plan`, treats `plan-review` as independent
+        (with `plan-review-long` retired), and ensures no alias targets its own id.
         """
         aliases = {s for s, d in self.result.dispositions.items() if d.is_alias}
-        self.assertIn("plan-review-long", aliases)
+        self.assertNotIn("plan-review-long", self.result.dispositions)
         self.assertIn("release-review-plan", aliases)
         for subject in sorted(aliases):
             self.assertNotEqual(
                 self.result.dispositions[subject].canonical_package, subject
             )
+        plan_review = self.result.dispositions["plan-review"]
+        self.assertFalse(plan_review.is_alias)
+        self.assertEqual(plan_review.canonical_package, "plan-review")
+        self.assertEqual(plan_review.aliases, ())
         independent = self.result.dispositions["setup-repo"]
         self.assertFalse(independent.is_alias)
         self.assertEqual(independent.canonical_package, "setup-repo")
@@ -452,9 +459,12 @@ class InventoryCompletenessTests(unittest.TestCase):
             list(report["dispositions"].keys()),
             sorted(report["dispositions"].keys()),
         )
-        alias_row = report["dispositions"]["plan-review-long"]
+        alias_row = report["dispositions"]["release-review-plan"]
         self.assertTrue(alias_row["is_alias"])
-        self.assertEqual(alias_row["canonical_package"], "plan-review")
+        self.assertEqual(alias_row["canonical_package"], "release-review")
+        plan_review_row = report["dispositions"]["plan-review"]
+        self.assertFalse(plan_review_row["is_alias"])
+        self.assertEqual(plan_review_row["aliases"], [])
 
     def test_failing_inventory_result_ok_and_to_dict(self):
         """InventoryResult.ok is False when findings exist; to_dict serializes failing results."""

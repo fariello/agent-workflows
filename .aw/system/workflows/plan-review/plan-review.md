@@ -4,11 +4,9 @@ before implementation, then improving that plan in place.
 Review the plan's writing against the technical writing standard (`../technical-writing/technical-writing.md`), including requirement 12 (diagrams), and check that
 every wording fix preserves the plan's meaning, obligations, and recorded evidence.
 
-This portable single-file checklist is SERIAL BY DESIGN: it does not auto-fan-out into parallel audit
-lanes (a lone portable file spawning subagents is awkward and not universally available). For a
-multi-plan batch that should review plans in parallel, use `../plan-review-long/plan-review-long.md`,
-which auto-engages the read-only audit-lane convention (`../release-review/00-run-protocol.md`) when the
-scope ledger has 2 or more eligible plans. The two variants are otherwise kept in deliberate parity.
+This checklist is SERIAL BY DESIGN when run interactively from a single prompt: it does not
+auto-fan-out into parallel audit lanes. Detailed check instructions live in the step files under
+`steps/`, which both interactive `/plan-review` runs and the tiered runner review sequence execute.
 
 ## Step 0: Scope and pre-pass
 

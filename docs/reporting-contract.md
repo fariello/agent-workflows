@@ -49,8 +49,8 @@ observed to work. None of the four found evidence that any written rule is suffi
 
 1. **An explicit user request.** If the user asks for detail, give detail.
 2. **A controlling workflow that specifies a required report.** `plan-review` mandates a full
-   findings table and an enumeration it calls the literal final output; `release-review`,
-   `plan-review-long`, and `exec-set` carry comparable required reports. Those reports are
+   findings table and an enumeration it calls the literal final output; `release-review` and
+   `exec-set` carry comparable required reports. Those reports are
    produced IN FULL and the word cap does not apply to them. Be concise only in the prose
    around them.
 3. **Completeness obligations.** Required evidence (including actual pasted runner output),

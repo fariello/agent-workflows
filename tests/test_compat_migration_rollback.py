@@ -182,10 +182,10 @@ class SurfaceGoldenTests(unittest.TestCase):
         row = self._row("manifest-commands")
         self.assertEqual(row.status, cm.STATUS_PRESERVED)
         self.assertFalse(row.breaking)
-        # the legacy alias names are still live manifest rows (existing invocations keep working).
+        # plan-review is live; plan-review-long was retired under spec 34var-nim29 MD-4.
         commands = {w.command for w in self.workflows}
         self.assertIn("plan-review", commands)
-        self.assertIn("plan-review-long", commands)
+        self.assertNotIn("plan-review-long", commands)
 
     def test_surface_command_arguments_preserved(self):
         row = self._row("command-arguments")

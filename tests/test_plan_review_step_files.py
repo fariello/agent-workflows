@@ -17,7 +17,6 @@ pytestmark = pytest.mark.core
 ROUTED_ASKME_WORKFLOWS = (
     "spec-review/spec-review.md",
     "plan-review/steps/s5-questions.md",
-    "plan-review-long/03-resolve-and-finalize.md",
     "spec/spec.md",
     "advise/advise.md",
     "release-review/00-run-protocol.md",
@@ -135,8 +134,8 @@ def test_installed_workflows_route_through_askme_with_resolving_links(
 ) -> None:
     """Every routed workflow installed under .aw/system/workflows/ links to askme/askme.md via a resolving relative path."""
     assert (
-        len(ROUTED_ASKME_WORKFLOWS) == 23
-    ), f"Expected 23 routed workflows, got {len(ROUTED_ASKME_WORKFLOWS)}"
+        len(ROUTED_ASKME_WORKFLOWS) == 22
+    ), f"Expected 22 routed workflows, got {len(ROUTED_ASKME_WORKFLOWS)}"
     workflows_dir = installed_repo / ".aw" / "system" / "workflows"
     expected_askme = (workflows_dir / "askme" / "askme.md").resolve()
     assert (
@@ -166,7 +165,7 @@ def test_installed_workflows_route_through_askme_with_resolving_links(
 def test_installed_review_workflows_drop_batching_and_keep_ownership_rules(
     installed_repo: Path,
 ) -> None:
-    """Installed spec-review, plan-review, and plan-review-long drop 'one to three' batching while keeping ownership and non-interactive rules."""
+    """Installed spec-review and plan-review drop 'one to three' batching while keeping ownership and non-interactive rules."""
     workflows_dir = installed_repo / ".aw" / "system" / "workflows"
     review_expectations = (
         (
@@ -184,16 +183,6 @@ def test_installed_review_workflows_drop_batching_and_keep_ownership_rules(
                 "Reversible: no",
                 "### Decisions",
                 "### 3.3 Non-interactive exception",
-                "REVIEWED - OPEN QUESTIONS",
-                "NO-GO",
-            ),
-        ),
-        (
-            "plan-review-long/03-resolve-and-finalize.md",
-            (
-                "Reversible: no",
-                "- Blocking: yes",
-                "non-interactive",
                 "REVIEWED - OPEN QUESTIONS",
                 "NO-GO",
             ),

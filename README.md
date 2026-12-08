@@ -247,7 +247,7 @@ command for your tool. `/list-workflows` shows the full catalog.
 ## What you can run
 
 A family of core workflows spanning onboarding (`/getting-started`), discovery (`/spec`),
-build/review (`/release-review`, `/release-review-plan`, `/plan-review`, `/plan-review-long`,
+build/review (`/release-review`, `/release-review-plan`, `/plan-review`,
 `/verify`, `/verify-execution`), performance (`/benchmark`), ship (`/release-notes`), operate
 (`/incident`), high-risk change (`/migrate`), setup (`/setup-repo`, `/scaffold`), and discovery
 of the toolkit itself (`/list-workflows`), decisions (`/askme`, which asks or
@@ -357,7 +357,6 @@ installer will not clobber your version. See the
 | `/release-review` | Deep, all-concerns pre-release review of the repo; finds and fixes issues, produces an auditable run record and a GO / NO-GO recommendation. | Yes (the fix-in-place review) |
 | `/release-review-plan` | The release review in planning-only mode: audit plus a consolidated implementation plan, stopping before changes. | No |
 | `/plan-review` | Review and improve a proposed implementation plan (IPD) **before** any code is written. | No (edits the plan doc) |
-| `/plan-review-long` | Same as `/plan-review`, in a multi-file orchestrator form (loads one step at a time to reduce drift on long runs). | No (edits the plan doc) |
 | `/verify-execution` | Cross-check that an **executed** plan was actually done: read the diff, check each required change, re-run real validation, and emit a corrective plan for any gap. | No (emits a plan; never fixes in place) |
 | `/ipd-lifecycle` | Authoritative gate for **beginning execution** of an approved IPD and its **terminal transition**: runs `aw ipd lint` at pre-execution/pre-transition/post-transition and fails closed. | Executes the approved plan; never approves or tags/releases |
 | `/exec-set` | Autonomous IPD **Set** execution: a thin entry point over the deterministic Set coordinator that runs every approved, runnable child with maximal safe parallelism (isolated worktrees + per-path leases), routes each lane to a configured model role, integrates on the combined HEAD, records decisions/deferred questions, and stops only under the exact two-part rule. `--plan-only` inspects without launching. | Executes the approved plans; never approves, pushes, tags, or releases |

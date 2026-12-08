@@ -210,18 +210,17 @@ _COMMAND_FAMILY: Dict[str, str] = {
     "release-review": "release review modes",
     "release-review-plan": "release review modes",
     "plan-review": "plan review aliases",
-    "plan-review-long": "plan review aliases",
     # revsweep `27xuw-yag50`: the SPEC reviewer. Registered here because this table FAILS CLOSED by design
     # (`_command_disposition` raises `InventoryError` for an unassigned command), so a new manifest row
     # MUST be dispositioned rather than silently defaulted. That is the table working, not a defect.
     #
     # ITS OWN FAMILY, deliberately NOT "plan review aliases", and the distinction is the whole point of
-    # this inventory: that family exists to record that `plan-review-long` is an ALIAS of `plan-review`
-    # (one canonical package, two command names, collapsed by Order 14 E-03). `spec-review` is the
-    # opposite claim - an INDEPENDENT package with its own body, produced by a maintainer ruling that
-    # explicitly rejected generalizing `plan-review` - so filing it under the alias family would assert
-    # a collapse that does not exist and would put it inside Order-14's migration scope, which the
-    # ownership fence at `check_completeness` would then have to be told to allow.
+    # this inventory: that family historically recorded the Order 14 E-03 plan-review package collapse
+    # (before the retired `plan-review-long` alias was removed under spec `34var-nim29` MD-4).
+    # `spec-review` is the opposite claim - an INDEPENDENT package with its own body, produced by a
+    # maintainer ruling that explicitly rejected generalizing `plan-review` - so filing it under the
+    # alias family would assert a collapse that does not exist and would put it inside Order-14's
+    # migration scope, which the ownership fence at `check_completeness` would then have to be told to allow.
     "spec-review": "spec review",
     "verify-execution": "verification/lifecycle",
     "ipd-lifecycle": "verification/lifecycle",
@@ -407,9 +406,9 @@ _FAMILY_DEFAULTS: Dict[str, Dict[str, str]] = {
     },
 }
 
-# The A/B alias pair this Order collapses: `plan-review-long` is an alias of `plan-review`.
+# `plan-review` is the sole canonical plan-review workflow (its former `plan-review-long` alias was
+# retired under spec `34var-nim29` MD-4).
 _PLAN_REVIEW_CANONICAL = "plan-review"
-_PLAN_REVIEW_ALIAS = "plan-review-long"
 
 # `release-review-plan` is a mode/alias of `release-review` (Order 15 owns it, but the inventory must
 # still record it as an alias so it is distinguishable from an independent workflow).
@@ -431,16 +430,13 @@ def _command_disposition(workflow: Workflow) -> Disposition:
         )
     defaults = _FAMILY_DEFAULTS[family]
 
-    is_alias = cmd in (_PLAN_REVIEW_ALIAS, _RELEASE_REVIEW_ALIAS)
-    if cmd == _PLAN_REVIEW_ALIAS:
-        canonical = _PLAN_REVIEW_CANONICAL
-        aliases: Tuple[str, ...] = ()
-    elif cmd == _RELEASE_REVIEW_ALIAS:
+    is_alias = cmd == _RELEASE_REVIEW_ALIAS
+    if cmd == _RELEASE_REVIEW_ALIAS:
         canonical = _RELEASE_REVIEW_CANONICAL
-        aliases = ()
+        aliases: Tuple[str, ...] = ()
     elif cmd == _PLAN_REVIEW_CANONICAL:
         canonical = cmd
-        aliases = (_PLAN_REVIEW_ALIAS,)
+        aliases = ()
     elif cmd == _RELEASE_REVIEW_CANONICAL:
         canonical = cmd
         aliases = (_RELEASE_REVIEW_ALIAS,)

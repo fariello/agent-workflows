@@ -2067,9 +2067,9 @@ def check_prose_dashes(text: str) -> List[Diagnostic]:
 #
 # DELIBERATELY EVIDENCE-BASED, NOT AUTHORSHIP-BASED: it would be tempting to key this on `Status`
 # (e.g. "only a reviewed plan may carry Readiness"), but a review legitimately writes the field in the
-# SAME pass that sets `reviewed`, and `plan-review-long` can leave a plan at `to-review` with a
-# recorded NO-GO readiness. Keying on the history evidence admits both while still refusing a value
-# with nothing behind it.
+# SAME pass that sets `reviewed`, and a review can leave a plan at `to-review` with a recorded NO-GO
+# readiness. Keying on the history evidence admits both (including historical `plan-review-long`
+# entries from before retirement) while still refusing a value with nothing behind it.
 _REVIEW_EVIDENCE_RE = re.compile(
     r"(?i)\b(?:/?plan-review(?:-long)?\b|APPROVE\b|NO-GO\b|REJECT\b)"
 )
@@ -2839,9 +2839,8 @@ ORCH_ROW_REMEDIES = (
 )
 #: The canonical form, derived from the single grammar datum that compiles _ORCH_ROW_RE,
 #: so the instruction an author reads, the regex that refuses them, and the scaffold
-#: skeleton have ONE source (spec OQ-01's proposed direction applied to code; the two
-#: prose copies in plan-review-long and spec 94van-duw76 R1a, plus the absent documentation
-#: surface, survive outside this plan's reach).
+#: skeleton have ONE source (spec OQ-01's proposed direction applied to code; the prose copy
+#: in spec 94van-duw76 R1a, plus the absent documentation surface, survive outside this plan's reach).
 ORCH_ROW_CANONICAL = orch_row_canonical()
 
 

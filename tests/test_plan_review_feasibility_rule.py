@@ -37,11 +37,8 @@ WORKFLOWS_DIR = REPO_ROOT / ".aw" / "system" / "workflows"
 PLAN_REVIEW_FILE = WORKFLOWS_DIR / "plan-review" / "plan-review.md"
 S5_QUESTIONS_FILE = WORKFLOWS_DIR / "plan-review" / "steps" / "s5-questions.md"
 R2_EXECUTABILITY_FILE = WORKFLOWS_DIR / "plan-review" / "steps" / "r2-executability.md"
-PLAN_REVIEW_LONG_FILE = (
-    WORKFLOWS_DIR / "plan-review-long" / "03-resolve-and-finalize.md"
-)
 SPEC_REVIEW_FILE = WORKFLOWS_DIR / "spec-review" / "spec-review.md"
-REVIEW_RUBRIC_FILE = WORKFLOWS_DIR / "plan-review-long" / "review-rubric.md"
+REVIEW_RUBRIC_FILE = WORKFLOWS_DIR / "plan-review" / "steps" / "r2-executability.md"
 
 # Anchor phrases for the canonical no-error-added proof shape (IPD 79fud-weq66, set findtier):
 # 1. Gate-consequence measurement function
@@ -89,42 +86,6 @@ class TestPlanReviewFeasibilityRule(unittest.TestCase):
                 f"Anchor phrase '{phrase}' not found in section 3.1 of {S5_QUESTIONS_FILE}",
             )
 
-    def test_long_form_plan_review_feasibility_rule(self) -> None:
-        """Assert long-form 03-resolve-and-finalize.md carries all five points plus parity pointer."""
-        content = PLAN_REVIEW_LONG_FILE.read_text(encoding="utf-8")
-
-        # Locate section 1 by heading boundaries
-        start_heading = "## 1. Resolve open questions"
-        section_1 = support.section(content, start_heading, "## ")
-
-        # Assert subsection heading exists in section 1
-        subheading = "### Resolving HOW questions: demonstrate, do not describe"
-        self.assertIn(
-            subheading,
-            section_1,
-            f"Subsection heading '{subheading}' not found in section 1 of {PLAN_REVIEW_LONG_FILE}",
-        )
-
-        # Assert every one of the five points is present in full
-        for phrase in ANCHOR_PHRASES:
-            self.assertIn(
-                phrase,
-                section_1,
-                f"Anchor phrase '{phrase}' not found in section 1 of {PLAN_REVIEW_LONG_FILE}",
-            )
-
-        # Assert parity pointer naming the single-file form
-        self.assertIn(
-            "../plan-review/plan-review.md",
-            section_1,
-            f"Parity pointer to '../plan-review/plan-review.md' not found in {PLAN_REVIEW_LONG_FILE}",
-        )
-        self.assertIn(
-            "per the parity note in `plan-review-long.md`",
-            section_1,
-            f"Parity note reference not found in {PLAN_REVIEW_LONG_FILE}",
-        )
-
     def test_spec_review_feasibility_rule_reference(self) -> None:
         """Assert spec-review.md references plan-review's rule without copying the five points."""
         content = SPEC_REVIEW_FILE.read_text(encoding="utf-8")
@@ -154,32 +115,22 @@ class TestPlanReviewFeasibilityRule(unittest.TestCase):
         )
 
     def test_no_error_added_proof_shape_in_rubrics(self) -> None:
-        """Assert both step-file and long-form rubrics carry the canonical no-error-added proof shape.
+        """Assert the plan-review step-file rubric carries the canonical no-error-added proof shape.
 
         Exemption from source-text-pin prohibition (GUIDING_PRINCIPLES P16):
         This test is explicitly within P16's narrow exception ('only where the text or file
-        itself is the artifact under test') because the workflow bodies (r2-executability.md and
-        review-rubric.md) are the exact artifacts under change by IPD 79fud-weq66. The test reads
-        no code under agent_workflows/*.
+        itself is the artifact under test') because the workflow body (r2-executability.md)
+        is the exact artifact under change by IPD 79fud-weq66. The test reads no code under
+        agent_workflows/*.
         """
-        # 1. Step-file rubric: check section G (Plan executability) in r2-executability.md
-        single_content = R2_EXECUTABILITY_FILE.read_text(encoding="utf-8")
-        single_section = support.section(
-            single_content, "### G. Plan executability", "## "
+        # Step-file rubric: check section G (Plan executability) in r2-executability.md
+        rubric_content = REVIEW_RUBRIC_FILE.read_text(encoding="utf-8")
+        rubric_section = support.section(
+            rubric_content, "### G. Plan executability", "## "
         )
         for phrase in NO_ERROR_ADDED_ANCHOR_PHRASES:
             self.assertIn(
                 phrase,
-                single_section,
-                f"Anchor phrase '{phrase}' not found in section G of {R2_EXECUTABILITY_FILE}",
-            )
-
-        # 2. Long-form rubric: check section A (Plan completeness)
-        long_content = REVIEW_RUBRIC_FILE.read_text(encoding="utf-8")
-        long_section = support.section(long_content, "## A. Plan completeness", "## ")
-        for phrase in NO_ERROR_ADDED_ANCHOR_PHRASES:
-            self.assertIn(
-                phrase,
-                long_section,
-                f"Anchor phrase '{phrase}' not found in section A of {REVIEW_RUBRIC_FILE}",
+                rubric_section,
+                f"Anchor phrase '{phrase}' not found in section G of {REVIEW_RUBRIC_FILE}",
             )

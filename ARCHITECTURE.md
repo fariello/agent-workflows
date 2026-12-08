@@ -30,8 +30,7 @@ agent-workflows/
       workflows/            Reusable agent workflows (nested bundle root)
         index.md            Workflow manifest (installer reads it to generate shims)
         release-review/     The full, all-concerns pre-release review framework
-        plan-review/        Pre-execution plan reviewer (plan-time sibling)
-        plan-review-long/   Modular multi-file variant of plan-review (parity)
+        plan-review/        Pre-execution plan reviewer and its steps/ files
         assess/             Single-concern assessment harness plus per-concern lenses
           assess.md         Shared harness (assess one concern -> IPD, no auto-execute)
           lenses/           One lens per concern (performance, security, etc.)

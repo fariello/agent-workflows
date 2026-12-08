@@ -159,7 +159,7 @@ while the plan still reads `approved`.
 
 ### Each step in detail
 
-1. **Review** (`to-review` -> `reviewed`). Run `/plan-review` (or `/plan-review-long`). It writes a
+1. **Review** (`to-review` -> `reviewed`). Run `/plan-review`. It writes a
    typed review record to `.aw/records/reviews/` (see section 7), records the gate review round
    (including `readiness`: `go`, `go-pending-approval`, or `no-go`, and `review_depth`) in the plan's
    metadata log with `aw reviews record`, and moves the plan to `reviewed` with

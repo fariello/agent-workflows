@@ -18,9 +18,6 @@ WORKFLOW_BODIES = [
     "plan-review/plan-review.md",
     "plan-review/steps/p-proofread.md",
     "plan-review/steps/_kernel.md",
-    "plan-review-long/plan-review-long.md",
-    "plan-review-long/02-review-and-revise.md",
-    "plan-review-long/review-rubric.md",
     "ipd-lifecycle/ipd-lifecycle.md",
     "advise/personas/spec-editor.md",
     "research-prompt/research-prompt.md",
@@ -47,15 +44,15 @@ def installed_repo():
 
 
 def test_workflow_bodies_writing_standard_pointers(installed_repo: Path) -> None:
-    """For each of the eleven installed workflow bodies in Scope-Paths, find every backticked
+    """For each of the eight installed workflow bodies, find every backticked
 
     reference ending in technical-writing/technical-writing.md, resolve it relative to that
     body's directory, and assert that at least one reference exists and that every one resolves
     to an existing file.
     """
     assert (
-        len(WORKFLOW_BODIES) == 11
-    ), f"Expected 11 workflow bodies, got {len(WORKFLOW_BODIES)}"
+        len(WORKFLOW_BODIES) == 8
+    ), f"Expected 8 workflow bodies, got {len(WORKFLOW_BODIES)}"
     workflows_dir = installed_repo / ".aw" / "system" / "workflows"
 
     for rel_body in WORKFLOW_BODIES:

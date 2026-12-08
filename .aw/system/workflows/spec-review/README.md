@@ -27,8 +27,8 @@ optional prose, and there are three of them in a 601-line body:
 | `plan-review/steps/s7-finalize.md`, "Record the review round" | The REQUIRED `aw reviews record --readiness` recording (replacing the legacy `- Readiness:` front-matter write) | `readiness` is a plan field. Spec `76hik-sih74` Section 3.3 stops a reviewed spec at an unconditional human approval gate even under `--full-auto`, so a spec has no automated readiness to record, and `aw reviews record` refuses `--readiness` on a spec subject. Manufacturing a readiness value on a spec would create a machine signal no consumer may act on. |
 | `plan-review/steps/r2-executability.md`, "G. Plan executability" and `steps/r4-engineering.md`, "Executability: Right-sizing and conceptual density" | The E/V-bijection and per-E-item right-sizing rubric | A spec has no `E-*`/`V-*` checklists at all. Applying the rubric to a spec produces findings about a structure the artifact does not have. |
 
-`plan-review` and `plan-review-long` are held in DELIBERATE PARITY (`plan-review.md`), so three
-conditionals would have become SIX sites, in two long bodies, each read by an agent under load. A
+Maintaining three type-conditional branches inside the `plan-review` workflow and its step files
+would have put fragile branching logic inside a complex review body read by an agent under load. A
 mis-taken branch there does not merely produce a bad report: it writes a wrong lifecycle value onto
 a real artifact. That is the cost that decided the ruling.
 

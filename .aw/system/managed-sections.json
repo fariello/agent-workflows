@@ -400,7 +400,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "b3a3e8114fcabb3777d3d61c8715c1ab974d17fed12a0ae56122e3fa4da0f3f5"
+      "sha256": "b092218687bb0994d8f6270bf6c687a09a2ccb40f6c175c3e20c2a71ab2a24db"
     },
     ".aw/system/workflows/ipd-lifecycle/README.md": {
       "host": "",
@@ -438,48 +438,6 @@
       "logical_id": "",
       "sha256": "699db55cfd2317fdb34e2a1e6a8923b3bd74839cd34af7eadd9aaa021643b064"
     },
-    ".aw/system/workflows/plan-review-long/01-discover-and-snapshot.md": {
-      "host": "",
-      "kind": "file",
-      "logical_id": "",
-      "sha256": "132091c90e3b975a98906a96bcc134aa528405fd49958993f64dc8a60781be1b"
-    },
-    ".aw/system/workflows/plan-review-long/02-review-and-revise.md": {
-      "host": "",
-      "kind": "file",
-      "logical_id": "",
-      "sha256": "e7b95cae19be5c7f4a1ed5060abd2f7a6ac6c87dcbc01dbc6d5fdd968b5acacc"
-    },
-    ".aw/system/workflows/plan-review-long/03-resolve-and-finalize.md": {
-      "host": "",
-      "kind": "file",
-      "logical_id": "",
-      "sha256": "21c6386d2e16df4556a705ffedd38c740cb821acc64749f29b0051e65e5dc8f2"
-    },
-    ".aw/system/workflows/plan-review-long/README.md": {
-      "host": "",
-      "kind": "file",
-      "logical_id": "",
-      "sha256": "7cce2571bbbf1d2a6863162b8326c14618fbec5a726561f6f574f1b87a065dd1"
-    },
-    ".aw/system/workflows/plan-review-long/plan-review-long.md": {
-      "host": "",
-      "kind": "file",
-      "logical_id": "",
-      "sha256": "abee459b7584b2eb98679e63477a2195adde30868db8df71f9c8f5b80b726ac5"
-    },
-    ".aw/system/workflows/plan-review-long/report-template.md": {
-      "host": "",
-      "kind": "file",
-      "logical_id": "",
-      "sha256": "d8cdece9cf3ae21758af22290e797cef7228a43672670004695d97674be83fdb"
-    },
-    ".aw/system/workflows/plan-review-long/review-rubric.md": {
-      "host": "",
-      "kind": "file",
-      "logical_id": "",
-      "sha256": "d7fae7f18a24ed15b514c48534dd0037848097c5d3ae760804aee3ec99cabc18"
-    },
     ".aw/system/workflows/plan-review/README.md": {
       "host": "",
       "kind": "file",
@@ -490,7 +448,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "7c9862808214b20d756280082cce9e6eff64cd8553ad48685cc7b48f70716f8b"
+      "sha256": "831d855eb845edcfa156dc573ea8844f5500527f547d819c2d423ac176aa5cd8"
     },
     ".aw/system/workflows/release-notes/README.md": {
       "host": "",
@@ -778,7 +736,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "267c98fa9eea2381f510380294eee054c4c8c466ca6dbec111f439687a24be62"
+      "sha256": "c058d413909b73ad76acfd56e44c97f5673245139c0150404d686f4712724a90"
     },
     ".aw/system/workflows/templates/plans-executed-README.md": {
       "host": "",
@@ -984,12 +942,6 @@
       "logical_id": "migrate",
       "sha256": "fbc3e9a3cc82a096fd291ecd24579106358bdf917e78b522936d3380237c31f3"
     },
-    ".claude/commands/plan-review-long.md": {
-      "host": "claude",
-      "kind": "shim",
-      "logical_id": "plan-review-long",
-      "sha256": "89e187c431da7b6912ca185f4e818514166043c9d22b062923f01992f1eaa054"
-    },
     ".claude/commands/plan-review.md": {
       "host": "claude",
       "kind": "shim",
@@ -1133,12 +1085,6 @@
       "kind": "shim",
       "logical_id": "migrate",
       "sha256": "839b179df8499b16bf00815bcb017abfab615618b0020fd50d36f84e9575cadf"
-    },
-    ".opencode/commands/plan-review-long.md": {
-      "host": "opencode",
-      "kind": "shim",
-      "logical_id": "plan-review-long",
-      "sha256": "cfa99782c027ebc68cc4ce3eb6d98d4722b7eaa56496fc89971a6977f662b30a"
     },
     ".opencode/commands/plan-review.md": {
       "host": "opencode",
