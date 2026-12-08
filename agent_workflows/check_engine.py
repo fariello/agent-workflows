@@ -1534,7 +1534,6 @@ def check_names(
         # `ace`/`model` fields, while continuing to reject stray unattributed dots in slugs.
         from agent_workflows import artifact_meta as _meta
         from agent_workflows import artifact_naming as _naming
-        from agent_workflows import project_context as _proj_ctx
 
         _attr = _naming.parse_attributed(p.name)
         if (
@@ -1543,8 +1542,9 @@ def check_names(
             and (_attr.ace is not None or _attr.model is not None)
         ):
             try:
-                _ctx = _proj_ctx.resolve_project_context(str(repo_root))
-                _st = _meta.read(_attr.id6, project_context=_ctx)
+                _ctx = _meta.legacy_context(repo_root)
+                with _meta.ephemeral_if_uninitialized():
+                    _st = _meta.read(_attr.id6, project_context=_ctx)
             except Exception:
                 _st = None
             if _st is not None:
@@ -4091,6 +4091,7 @@ def _plan_lifecycle_bucket(
 
 def _git_read_at_context(repo_root: Path, *, rel_path: Optional[str] = None) -> Any:
     """Resolve a project_context whose records root sits inside a git repo for ``read_at``."""
+    from agent_workflows import artifact_meta as _meta
     from agent_workflows import project_context as _proj_ctx
     from agent_workflows import storage as _storage
 
@@ -4167,19 +4168,8 @@ def _git_read_at_context(repo_root: Path, *, rel_path: Optional[str] = None) -> 
     records_root = Path(ctx.logical_roots["records"])
     in_tree_records = root / ".aw" / "records"
     use_in_tree = (
-        (root / ".git").exists()
-        and in_tree_records.is_dir()
-        and Path(_proj_ctx.project_records_dir(root)).resolve()
-        == in_tree_records.resolve()
-        and (
-            not records_root.is_dir()
-            or (
-                in_tree_records.resolve() != records_root.resolve()
-                and not (records_root / "meta").is_dir()
-                and (in_tree_records / "meta").is_dir()
-            )
-        )
-    )
+        root / ".git"
+    ).exists() and not _proj_ctx.has_stored_records_placement(root)
     if not use_in_tree and _proj_ctx.record_git_root(records_root) is not None:
         return ctx
     if (root / ".git").exists():
@@ -4191,7 +4181,7 @@ def _git_read_at_context(repo_root: Path, *, rel_path: Optional[str] = None) -> 
             "_GitReadAtCtx",
             (),
             {
-                "logical_roots": {"records": rec, "state": root / ".aw" / "state"},
+                "logical_roots": {"records": rec, "state": _meta._meta_state_root(ctx)},
                 "repo_root": root,
                 "target_repo": str(root),
             },
@@ -6569,24 +6559,10 @@ def _meta_from_backlog(st: Any) -> Optional[str]:
 
 
 def _meta_context_for_repo(repo_root: Path) -> Any:
-    """Resolve `artifact_meta` context for `repo_root`, falling back to `legacy_context` on bare repos."""
+    """Resolve the canonical records-aligned `artifact_meta` context for `repo_root`."""
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import project_context as _proj_ctx
 
-    root = Path(repo_root)
-    ctx = _proj_ctx.resolve_project_context(target_repo=str(root))
-    records_root = Path(ctx.logical_roots["records"])
-    in_tree_records = root / ".aw" / "records"
-    if in_tree_records.is_dir():
-        if not records_root.is_dir():
-            return _meta.legacy_context(root)
-        if (
-            in_tree_records.resolve() != records_root.resolve()
-            and not (records_root / "meta").is_dir()
-            and (in_tree_records / "meta").is_dir()
-        ):
-            return _meta.legacy_context(root)
-    return ctx
+    return _meta.legacy_context(Path(repo_root))
 
 
 def _normalize_id6_filter(
@@ -7112,22 +7088,16 @@ def _meta_state_for_cached_path(
 def _resolve_plan_state_from_text(repo_root: Path, plan_text: str) -> Optional[Any]:
     """Resolve companion ``artifact_meta.State`` for a log-format plan text, or None."""
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import project_context as _proj_ctx
 
     id6 = _meta.read_mirror_id6(plan_text)
     if not id6:
         return None
     root = Path(repo_root)
     try:
-        ctx = _proj_ctx.resolve_project_context(target_repo=str(root))
+        ctx = _meta.legacy_context(root)
         records_root = Path(ctx.logical_roots["records"])
-        in_tree_records = root / ".aw" / "records"
         if not (records_root / "meta" / f"{id6}.jsonl").is_file():
-            if (in_tree_records / "meta" / f"{id6}.jsonl").is_file():
-                ctx = _meta.legacy_context(root)
-                records_root = Path(ctx.logical_roots["records"])
-            else:
-                return None
+            return None
         with _meta.ephemeral_if_uninitialized():
             return _meta.read(id6, project_context=ctx)
     except Exception:

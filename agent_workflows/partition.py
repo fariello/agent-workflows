@@ -2244,11 +2244,10 @@ def _cluster_backlog_sets(
 ) -> Tuple[List[Tuple[str, str]], Dict[str, str]]:
     """Cluster backlog candidates that share a non-singleton Set so Set orders stay serialized."""
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import project_context as _proj_ctx
 
     set_by_id6: Dict[str, str] = {}
     try:
-        ctx = _proj_ctx.resolve_project_context(target_repo=str(repo_root))
+        ctx = _meta.legacy_context(repo_root)
         with _meta.ephemeral_if_uninitialized():
             rows = _meta.query(project_context=ctx, type="backlog").rows
         for row in rows:

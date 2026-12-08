@@ -1423,22 +1423,20 @@ def _confirm_failing_node_ids(
 
 
 def _warm_metadata_index_cache(checkout_path: Path) -> None:
-    """Ensure ``.aw/state/index.db`` is fresh once before spawning parallel pytest workers.
+    """Ensure ``index.db`` is fresh once before spawning parallel pytest workers.
 
     Without a single upfront refresh on a fresh worktree or post-commit checkout, all
     xdist workers and their live-repo CLI subprocesses contend on the SQLite refresh lock
     and fall back to repeated full-corpus in-memory scans. Fails open so index issues
     never block suite execution.
     """
-    meta_dir = checkout_path / ".aw" / "records" / "meta"
-    if not meta_dir.is_dir():
-        return
     try:
         from agent_workflows import artifact_meta as _meta
-        from agent_workflows import project_context as _proj_ctx
 
-        ctx = _proj_ctx.resolve_project_context(target_repo=str(checkout_path))
+        ctx = _meta.legacy_context(checkout_path)
         rec_root = Path(ctx.logical_roots["records"])
+        if not (rec_root / "meta").is_dir():
+            return
         state_root = _meta._meta_state_root(ctx)
         conn = _meta.open_cache(rec_root, state_root)
         try:

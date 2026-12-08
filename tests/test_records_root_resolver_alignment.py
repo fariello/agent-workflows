@@ -1,6 +1,6 @@
 """Core behavioral tests aligning artifact_meta records-root resolution with project_records_dir.
 
-Validates IPD 76xes-jum50 (Set fixresolverbar, Order 01; backlog 34raq-qis62).
+Validates IPD 76xes-jum50 (Set fixresolverbar, Order 01) and IPD 59zes-cix36 (Order 02; backlog 34raq-qis62).
 """
 
 from __future__ import annotations
@@ -9,13 +9,25 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import shutil
+import sqlite3
 import subprocess
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from agent_workflows import artifact_meta, cli, meta_cli, project_context
+from agent_workflows import (
+    artifact_meta,
+    attention,
+    check_engine,
+    cli,
+    meta_cli,
+    partition,
+    plans,
+    project_context,
+    suite_cache,
+)
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
@@ -784,3 +796,655 @@ def test_default_meta_context_fallback_without_aw_marker(
         Path(ctx_plain.logical_roots["records"]).resolve()
         == (plain_dir / ".aw" / "records").resolve()
     )
+
+
+def _sqlite_indexed_artifacts(db_path: Path) -> dict[str, str]:
+    """Return ``{id6: title}`` rows currently stored in a metadata cache DB."""
+    conn = sqlite3.connect(str(db_path))
+    try:
+        rows = conn.execute("SELECT id6, title FROM artifacts").fetchall()
+    finally:
+        conn.close()
+    return {str(r[0]): str(r[1]) for r in rows}
+
+
+def test_plans_readers_align_with_in_tree_and_configured_layouts(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """plans readers resolve <repo>/.aw/records on bare repos and preserve configured/.agents layouts."""
+    _home, aw_home, _xdg = _isolate_env(tmp_path, monkeypatch)
+
+    # 1. Bare repo with conflicting AW_HOME plans/ AND meta/
+    bare = _init_git_repo(tmp_path / "plans_bare_repo")
+    plan_id = "12bab-cac12"
+    plan_path = RecordBuilder(bare).plan(
+        id6=plan_id,
+        set="bareplan",
+        order=1,
+        when="2026-12-08",
+        slug="in-tree-plan",
+        plan_role="child",
+        status="draft",
+        title="In-Tree Bare Plan",
+        body="## Summary\nIn-tree plan body.\n",
+    )
+    resolved_bare = project_context.resolve_project_context(target_repo=str(bare))
+    aw_home_rec = Path(resolved_bare.logical_roots["records"])
+    _write_conflicting_aw_home_meta(
+        aw_home_rec,
+        conflicting_id6=plan_id,
+        extra_id6="98zaz-zaz98",
+    )
+    aw_home_plan = (
+        aw_home_rec
+        / "plans"
+        / "pending"
+        / f"20261208-awhome-01-{plan_id}-conflict.ipd.md"
+    )
+    aw_home_plan.parent.mkdir(parents=True, exist_ok=True)
+    aw_home_plan.write_text(
+        f"---\nid: {plan_id}\nstatus: approved\n---\n# Conflicting AW_HOME Plan\n",
+        encoding="utf-8",
+    )
+
+    area_dir = plans._resolve_area_dir(bare, "plans")
+    assert area_dir.resolve() == (bare / ".aw" / "records" / "plans").resolve()
+
+    by_path = plans._cached_states_by_path(bare)
+    assert plan_path.resolve() in by_path
+    assert aw_home_plan.resolve() not in by_path
+    assert getattr(by_path[plan_path.resolve()], "status") == "draft"
+
+    db_recs = plans._scan_db_first(
+        bare,
+        {"plans": area_dir},
+        disposition=None,
+        status_norm=None,
+        status_not_set=set(),
+    )
+    assert db_recs is not None
+    assert [r.path.resolve() for r in db_recs] == [plan_path.resolve()]
+    assert db_recs[0].status == "draft"
+    assert db_recs[0].set_id == "bareplan"
+
+    scanned = plans.scan(bare, include_prompts=False)
+    assert [r.path.resolve() for r in scanned] == [plan_path.resolve()]
+    assert [
+        r.path.resolve().relative_to(bare.resolve()).as_posix() for r in scanned
+    ] == _aw_find_paths(bare)
+
+    # 2. Configured home repo
+    t_home = _init_git_repo(tmp_path / "plans_home_repo")
+    (t_home / ".aw" / "config").mkdir(parents=True)
+    (t_home / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"delivery_mode": "tracked", "records_backend": "home"}),
+        encoding="utf-8",
+    )
+    home_ctx = artifact_meta.legacy_context(t_home)
+    home_rec_root = Path(home_ctx.logical_roots["records"])
+    home_id = "14dad-faf14"
+    home_rel = f"plans/pending/20261208-homeset-01-{home_id}-home-plan.ipd.md"
+    artifact_meta.create(
+        home_id,
+        "ipd",
+        {
+            "status": "to-review",
+            "title": "Configured Home Plan",
+            "set": "homeset",
+            "order": 1,
+            "plan_role": "child",
+        },
+        "## Summary\nConfigured home plan.\n",
+        destination=home_rel,
+        project_context=home_ctx,
+    )
+    home_plan_abs = (home_rec_root / home_rel).resolve()
+    assert home_plan_abs.is_relative_to(aw_home.resolve())
+    assert (
+        plans._resolve_area_dir(t_home, "plans").resolve()
+        == (home_rec_root / "plans").resolve()
+    )
+    assert home_plan_abs in plans._cached_states_by_path(t_home)
+    home_scanned = plans.scan(t_home, include_prompts=False)
+    assert [r.path.resolve() for r in home_scanned] == [home_plan_abs]
+    assert home_scanned[0].status == "to-review"
+
+    # 3. Configured companion repo
+    t_comp = _init_git_repo(tmp_path / "plans_comp_repo")
+    comp_dir = tmp_path / "plans_companion_store"
+    comp_dir.mkdir()
+    (t_comp / ".aw" / "config").mkdir(parents=True)
+    (t_comp / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"delivery_mode": "tracked", "records_backend": "companion"}),
+        encoding="utf-8",
+    )
+    (t_comp / ".aw" / "config" / "local.json").write_text(
+        json.dumps({"companion_dir": str(comp_dir)}),
+        encoding="utf-8",
+    )
+    comp_ctx = artifact_meta.legacy_context(t_comp)
+    comp_rec_root = Path(comp_ctx.logical_roots["records"])
+    comp_id = "15faf-gag15"
+    comp_rel = f"plans/pending/20261208-compset-01-{comp_id}-comp-plan.ipd.md"
+    artifact_meta.create(
+        comp_id,
+        "ipd",
+        {
+            "status": "reviewed",
+            "title": "Configured Companion Plan",
+            "set": "compset",
+            "order": 1,
+            "plan_role": "child",
+        },
+        "## Summary\nConfigured companion plan.\n",
+        destination=comp_rel,
+        project_context=comp_ctx,
+    )
+    comp_plan_abs = (comp_rec_root / comp_rel).resolve()
+    assert comp_plan_abs.is_relative_to(comp_dir.resolve())
+    assert (
+        plans._resolve_area_dir(t_comp, "plans").resolve()
+        == (comp_dir / "records" / "plans").resolve()
+    )
+    assert comp_plan_abs in plans._cached_states_by_path(t_comp)
+    comp_scanned = plans.scan(t_comp, include_prompts=False)
+    assert [r.path.resolve() for r in comp_scanned] == [comp_plan_abs]
+    assert comp_scanned[0].status == "reviewed"
+
+    # 4. Legacy .agents/ fallback preserved even when AW_HOME has a plans/ directory
+    legacy_repo = _init_git_repo(tmp_path / "plans_legacy_agents_repo")
+    leg_plan = (
+        legacy_repo
+        / ".agents"
+        / "plans"
+        / "pending"
+        / "20261208-legset-01-16gag-hah16-legacy-plan.ipd.md"
+    )
+    leg_plan.parent.mkdir(parents=True, exist_ok=True)
+    leg_plan.write_text(
+        "# Legacy Plan\n\n- Id: 16gag-hah16\n- Status: draft\n- Set: legset\n- Order: 1\n",
+        encoding="utf-8",
+    )
+    leg_aw_rec = Path(
+        project_context.resolve_project_context(
+            target_repo=str(legacy_repo)
+        ).logical_roots["records"]
+    )
+    (leg_aw_rec / "plans" / "pending").mkdir(parents=True, exist_ok=True)
+    (
+        leg_aw_rec
+        / "plans"
+        / "pending"
+        / "20261208-awhome-01-97waw-waw97-conflict.ipd.md"
+    ).write_text("# AW_HOME Plan\n- Status: approved\n", encoding="utf-8")
+
+    assert (
+        plans._resolve_area_dir(legacy_repo, "plans").resolve()
+        == (legacy_repo / ".agents" / "plans").resolve()
+    )
+    leg_scanned = plans.scan(legacy_repo, include_prompts=False)
+    assert [r.path.resolve() for r in leg_scanned] == [leg_plan.resolve()]
+
+
+def test_partition_cluster_backlog_sets_reads_bare_and_configured_logs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """partition._cluster_backlog_sets reads log-backed set_id on bare and configured repos without index.db."""
+    _home, aw_home, _xdg = _isolate_env(tmp_path, monkeypatch)
+
+    # 1. Bare uninitialized repo where filenames use distinct per-item sets, but logs share "sharedset"
+    bare = _init_git_repo(tmp_path / "partition_bare_repo")
+    id_a = "21bab-cac21"
+    id_b = "22cac-dad22"
+    leg_ctx = artifact_meta.legacy_context(bare)
+    rel_a = f"backlog/open/20261208-{id_a}-01-{id_a}-first.backlog.md"
+    rel_b = f"backlog/open/20261208-{id_b}-02-{id_b}-second.backlog.md"
+    artifact_meta.create(
+        id_a,
+        "backlog",
+        {"status": "open", "title": "First", "set": "sharedset"},
+        "## Summary\nFirst item.\n",
+        destination=rel_a,
+        project_context=leg_ctx,
+    )
+    artifact_meta.create(
+        id_b,
+        "backlog",
+        {"status": "open", "title": "Second", "set": "sharedset"},
+        "## Summary\nSecond item.\n",
+        destination=rel_b,
+        project_context=leg_ctx,
+    )
+    if (bare / ".aw" / "state").exists():
+        shutil.rmtree(bare / ".aw" / "state")
+
+    # Populate conflicting AW_HOME meta logs with disjoint sets
+    bare_res_ctx = project_context.resolve_project_context(target_repo=str(bare))
+    aw_rec = Path(bare_res_ctx.logical_roots["records"])
+    (aw_rec / "meta").mkdir(parents=True, exist_ok=True)
+    for item_id, bad_set, rel in (
+        (id_a, "awonly1", rel_a),
+        (id_b, "awonly2", rel_b),
+    ):
+        (aw_rec / "meta" / f"{item_id}.jsonl").write_text(
+            artifact_meta.encode_event(
+                {
+                    "v": 1,
+                    "seq": 1,
+                    "append": 1,
+                    "at": "2026-12-08T00:00:00Z",
+                    "actor": {"tool": "test-fixture"},
+                    "op": "create",
+                    "path": rel,
+                    "fields": {
+                        "id": item_id,
+                        "type": "backlog",
+                        "status": "open",
+                        "title": "AW_HOME Conflict",
+                        "set": bad_set,
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    candidates = [
+        attention.Item(
+            id=id_a,
+            path=f".aw/records/{rel_a}",
+            tree="backlog",
+            native_status="open",
+            attention_class="ready",
+            gate=None,
+            last_history_at=None,
+        ),
+        attention.Item(
+            id=id_b,
+            path=f".aw/records/{rel_b}",
+            tree="backlog",
+            native_status="open",
+            attention_class="ready",
+            gate=None,
+            last_history_at=None,
+        ),
+    ]
+    edges, set_by_item = partition._cluster_backlog_sets(bare, candidates)
+    assert edges == [(id_a, id_b)]
+    assert set_by_item == {id_a: "sharedset", id_b: "sharedset"}
+    assert not (bare / ".aw" / "state" / "index.db").exists()
+    assert not (
+        aw_home / "projects" / bare_res_ctx.project_id / "state" / "index.db"
+    ).exists()
+
+    # 2. Configured home repo
+    t_home = _init_git_repo(tmp_path / "partition_home_repo")
+    (t_home / ".aw" / "config").mkdir(parents=True)
+    (t_home / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"delivery_mode": "tracked", "records_backend": "home"}),
+        encoding="utf-8",
+    )
+    home_ctx = artifact_meta.legacy_context(t_home)
+    hid_a = "23dad-faf23"
+    hid_b = "24faf-gag24"
+    hrel_a = f"backlog/open/20261208-{hid_a}-01-{hid_a}-hfirst.backlog.md"
+    hrel_b = f"backlog/open/20261208-{hid_b}-02-{hid_b}-hsecond.backlog.md"
+    artifact_meta.create(
+        hid_a,
+        "backlog",
+        {"status": "open", "title": "Home First", "set": "homeset"},
+        "## Summary\nHome first.\n",
+        destination=hrel_a,
+        project_context=home_ctx,
+    )
+    artifact_meta.create(
+        hid_b,
+        "backlog",
+        {"status": "open", "title": "Home Second", "set": "homeset"},
+        "## Summary\nHome second.\n",
+        destination=hrel_b,
+        project_context=home_ctx,
+    )
+    home_state = Path(home_ctx.logical_roots["state"])
+    if home_state.exists():
+        shutil.rmtree(home_state)
+    home_candidates = [
+        attention.Item(
+            id=hid_a,
+            path=hrel_a,
+            tree="backlog",
+            native_status="open",
+            attention_class="ready",
+            gate=None,
+            last_history_at=None,
+        ),
+        attention.Item(
+            id=hid_b,
+            path=hrel_b,
+            tree="backlog",
+            native_status="open",
+            attention_class="ready",
+            gate=None,
+            last_history_at=None,
+        ),
+    ]
+    h_edges, h_sets = partition._cluster_backlog_sets(t_home, home_candidates)
+    assert h_edges == [(hid_a, hid_b)]
+    assert h_sets == {hid_a: "homeset", hid_b: "homeset"}
+    assert not (home_state / "index.db").exists()
+    assert not (t_home / ".aw" / "state").exists()
+
+
+def test_suite_cache_warms_bare_home_and_companion_aligned_caches(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """suite_cache._warm_metadata_index_cache warms the aligned cache on bare, home, and companion repos."""
+    _home, aw_home, _xdg = _isolate_env(tmp_path, monkeypatch)
+
+    # 1. Bare repo with in-tree meta/ and conflicting AW_HOME meta/
+    bare = _init_git_repo(tmp_path / "suite_bare_repo")
+    bare_id = "31bab-cac31"
+    RecordBuilder(bare).plan(
+        id6=bare_id,
+        set="suiteset",
+        order=1,
+        when="2026-12-08",
+        slug="bare-suite-plan",
+        plan_role="child",
+        status="draft",
+        title="In-Tree Suite Plan",
+    )
+    if (bare / ".aw" / "state").exists():
+        shutil.rmtree(bare / ".aw" / "state")
+    bare_res = project_context.resolve_project_context(target_repo=str(bare))
+    _write_conflicting_aw_home_meta(
+        Path(bare_res.logical_roots["records"]),
+        conflicting_id6=bare_id,
+        extra_id6="96zaz-zaz96",
+    )
+    aw_home_bare_state = aw_home / "projects" / bare_res.project_id / "state"
+    assert not (bare / ".aw" / "state" / "index.db").exists()
+    assert not (aw_home_bare_state / "index.db").exists()
+
+    suite_cache._warm_metadata_index_cache(bare)
+    bare_db = bare / ".aw" / "state" / "index.db"
+    assert bare_db.is_file()
+    assert _sqlite_indexed_artifacts(bare_db) == {bare_id: "In-Tree Suite Plan"}
+    assert not (aw_home_bare_state / "index.db").exists()
+
+    # 2. Bare repo with NO in-tree meta/ returns early without creating index.db
+    no_meta = _init_git_repo(tmp_path / "suite_no_meta_repo")
+    no_meta_res = project_context.resolve_project_context(target_repo=str(no_meta))
+    _write_conflicting_aw_home_meta(
+        Path(no_meta_res.logical_roots["records"]),
+        conflicting_id6="95bab-cac95",
+        extra_id6="94cac-dad94",
+    )
+    suite_cache._warm_metadata_index_cache(no_meta)
+    assert not (no_meta / ".aw" / "state" / "index.db").exists()
+    assert not (
+        aw_home / "projects" / no_meta_res.project_id / "state" / "index.db"
+    ).exists()
+
+    # 3. Configured home repo with NO in-tree .aw/records/meta warms AW_HOME state/index.db
+    t_home = _init_git_repo(tmp_path / "suite_home_repo")
+    (t_home / ".aw" / "config").mkdir(parents=True)
+    (t_home / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"delivery_mode": "tracked", "records_backend": "home"}),
+        encoding="utf-8",
+    )
+    home_ctx = artifact_meta.legacy_context(t_home)
+    home_id = "32cac-dad32"
+    artifact_meta.create(
+        home_id,
+        "backlog",
+        {"status": "open", "title": "Home Suite Item"},
+        "## Summary\nHome item.\n",
+        destination=f"backlog/open/20261208-{home_id}-01-{home_id}-home.backlog.md",
+        project_context=home_ctx,
+    )
+    home_state = Path(home_ctx.logical_roots["state"])
+    shutil.rmtree(home_state)
+    assert not (t_home / ".aw" / "records" / "meta").exists()
+
+    suite_cache._warm_metadata_index_cache(t_home)
+    home_db = home_state / "index.db"
+    assert home_db.is_file()
+    assert _sqlite_indexed_artifacts(home_db) == {home_id: "Home Suite Item"}
+    assert not (t_home / ".aw" / "state").exists()
+
+    # 4. Configured companion repo with NO in-tree .aw/records/meta warms <repo>/.aw/state/index.db
+    t_comp = _init_git_repo(tmp_path / "suite_comp_repo")
+    comp_dir = tmp_path / "suite_companion_store"
+    comp_dir.mkdir()
+    (t_comp / ".aw" / "config").mkdir(parents=True)
+    (t_comp / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"delivery_mode": "tracked", "records_backend": "companion"}),
+        encoding="utf-8",
+    )
+    (t_comp / ".aw" / "config" / "local.json").write_text(
+        json.dumps({"companion_dir": str(comp_dir)}),
+        encoding="utf-8",
+    )
+    comp_ctx = artifact_meta.legacy_context(t_comp)
+    comp_id = "33dad-faf33"
+    artifact_meta.create(
+        comp_id,
+        "backlog",
+        {"status": "open", "title": "Companion Suite Item"},
+        "## Summary\nCompanion item.\n",
+        destination=f"backlog/open/20261208-{comp_id}-01-{comp_id}-comp.backlog.md",
+        project_context=comp_ctx,
+    )
+    shutil.rmtree(t_comp / ".aw" / "state")
+    assert not (t_comp / ".aw" / "records" / "meta").exists()
+
+    suite_cache._warm_metadata_index_cache(t_comp)
+    comp_db = t_comp / ".aw" / "state" / "index.db"
+    assert comp_db.is_file()
+    assert _sqlite_indexed_artifacts(comp_db) == {comp_id: "Companion Suite Item"}
+
+
+def test_check_engine_metadata_readers_and_git_read_at_context(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """check_engine D177 checks, meta helpers, and _git_read_at_context align with in-tree and configured roots."""
+    _home, _aw_home, _xdg = _isolate_env(tmp_path, monkeypatch)
+
+    # 1. check_names accepts valid D177 attributed filename on uninitialized bare repo without creating index.db
+    bare = _init_git_repo(tmp_path / "check_engine_bare_repo")
+    d177_id = "41bab-cac41"
+    d177_rel = (
+        f"specs/draft/20261208-d177set-01-{d177_id}-sample.codex.gpt-5-high.spec.md"
+    )
+    d177_path = bare / ".aw" / "records" / d177_rel
+    d177_path.parent.mkdir(parents=True, exist_ok=True)
+    d177_path.write_text(
+        f"---\nid: {d177_id}\nstatus: draft\n---\n# D177 Sample Spec\n",
+        encoding="utf-8",
+    )
+    meta_dir = bare / ".aw" / "records" / "meta"
+    meta_dir.mkdir(parents=True, exist_ok=True)
+    (meta_dir / f"{d177_id}.jsonl").write_text(
+        artifact_meta.encode_event(
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 1,
+                "at": "2026-12-08T00:00:00Z",
+                "actor": {"tool": "test-fixture"},
+                "op": "create",
+                "path": d177_rel,
+                "fields": {
+                    "id": d177_id,
+                    "type": "spec",
+                    "status": "draft",
+                    "title": "D177 Sample Spec",
+                    "ace": "codex",
+                    "model": "gpt-5-high",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    bare_plan_id = "42cac-dad42"
+    bare_plan_path = RecordBuilder(bare).plan(
+        id6=bare_plan_id,
+        set="chkplan",
+        order=1,
+        when="2026-12-08",
+        slug="check-engine-plan",
+        plan_role="child",
+        status="to-review",
+        title="In-Tree Check Plan",
+    )
+    if (bare / ".aw" / "state").exists():
+        shutil.rmtree(bare / ".aw" / "state")
+
+    # Populate conflicting AW_HOME meta logs for both D177 spec (wrong ace/model) and plan (wrong status/title)
+    bare_res = project_context.resolve_project_context(target_repo=str(bare))
+    aw_rec = Path(bare_res.logical_roots["records"])
+    _write_conflicting_aw_home_meta(
+        aw_rec,
+        conflicting_id6=bare_plan_id,
+        extra_id6="93waw-waw93",
+    )
+    (aw_rec / "meta" / f"{d177_id}.jsonl").write_text(
+        artifact_meta.encode_event(
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 1,
+                "at": "2026-12-08T00:00:00Z",
+                "actor": {"tool": "test-fixture"},
+                "op": "create",
+                "path": d177_rel,
+                "fields": {
+                    "id": d177_id,
+                    "type": "spec",
+                    "status": "draft",
+                    "title": "Conflicting AW_HOME Spec",
+                    "ace": "wrong-ace",
+                    "model": "wrong-model",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert check_engine.check_names(bare, "specs") == []
+    assert not (bare / ".aw" / "state" / "index.db").exists()
+
+    # 2. _meta_context_for_repo and _resolve_plan_state_from_text read in-tree records despite conflicting AW_HOME
+    mctx = check_engine._meta_context_for_repo(bare)
+    assert (
+        Path(mctx.logical_roots["records"]).resolve()
+        == (bare / ".aw" / "records").resolve()
+    )
+    st = check_engine._resolve_plan_state_from_text(
+        bare, bare_plan_path.read_text(encoding="utf-8")
+    )
+    assert st is not None
+    assert st.status == "to-review"
+    assert st.title == "In-Tree Check Plan"
+    assert not (bare / ".aw" / "state" / "index.db").exists()
+
+    # 3. _git_read_at_context resolves <repo>/.aw/records with target_repo intact even when AW_HOME
+    # sits inside an outer git repository and already holds a populated meta/ directory
+    outer_git = _init_git_repo(tmp_path / "outer_git_for_aw_home")
+    outer_aw_home = outer_git / "aw_home"
+    outer_aw_home.mkdir()
+    monkeypatch.setenv("AW_HOME", str(outer_aw_home))
+
+    bare_git = _init_git_repo(tmp_path / "bare_git_with_outer_aw_home")
+    git_plan_id = "43dad-faf43"
+    RecordBuilder(bare_git).plan(
+        id6=git_plan_id,
+        set="gitctx",
+        order=1,
+        when="2026-12-08",
+        slug="git-read-at-plan",
+        plan_role="child",
+        status="draft",
+        title="In-Tree Git Plan",
+    )
+    subprocess.run(
+        ["git", "add", ".aw/records"],
+        cwd=bare_git,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "commit", "-qm", "commit bare git records"],
+        cwd=bare_git,
+        check=True,
+        capture_output=True,
+    )
+
+    outer_res = project_context.resolve_project_context(target_repo=str(bare_git))
+    _write_conflicting_aw_home_meta(
+        Path(outer_res.logical_roots["records"]),
+        conflicting_id6=git_plan_id,
+        extra_id6="92waw-waw92",
+    )
+    subprocess.run(
+        ["git", "add", "aw_home"],
+        cwd=outer_git,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "commit", "-qm", "commit conflicting aw_home meta"],
+        cwd=outer_git,
+        check=True,
+        capture_output=True,
+    )
+
+    gctx = check_engine._git_read_at_context(bare_git)
+    assert (
+        Path(gctx.logical_roots["records"]).resolve()
+        == (bare_git / ".aw" / "records").resolve()
+    )
+    assert (
+        Path(gctx.logical_roots["state"]).resolve()
+        == (bare_git / ".aw" / "state").resolve()
+    )
+    assert getattr(gctx, "target_repo", None) == str(bare_git.resolve())
+
+    # Bare repo with explicit local.json state_root override preserves custom state root in _git_read_at_context
+    bare_state_override = _init_git_repo(tmp_path / "bare_git_state_override")
+    custom_state = tmp_path / "custom_git_read_at_state"
+    (bare_state_override / ".aw" / "config").mkdir(parents=True)
+    (bare_state_override / ".aw" / "config" / "local.json").write_text(
+        json.dumps({"state_root": str(custom_state)}),
+        encoding="utf-8",
+    )
+    gctx_override = check_engine._git_read_at_context(bare_state_override)
+    assert (
+        Path(gctx_override.logical_roots["records"]).resolve()
+        == (bare_state_override / ".aw" / "records").resolve()
+    )
+    assert (
+        Path(gctx_override.logical_roots["state"]).resolve() == custom_state.resolve()
+    )
+    assert getattr(gctx_override, "target_repo", None) == str(
+        bare_state_override.resolve()
+    )
+
+    # Configured home repo inside outer_git keeps AW_HOME records/state in _git_read_at_context
+    cfg_home = _init_git_repo(tmp_path / "cfg_home_in_outer_git")
+    (cfg_home / ".aw" / "config").mkdir(parents=True)
+    (cfg_home / ".aw" / "config" / "project.json").write_text(
+        json.dumps({"delivery_mode": "tracked", "records_backend": "home"}),
+        encoding="utf-8",
+    )
+    cfg_home_res = project_context.resolve_project_context(target_repo=str(cfg_home))
+    cfg_home_rec = Path(cfg_home_res.logical_roots["records"])
+    cfg_home_rec.mkdir(parents=True, exist_ok=True)
+    gctx_home = check_engine._git_read_at_context(cfg_home)
+    assert Path(gctx_home.logical_roots["records"]).resolve() == cfg_home_rec.resolve()
+    assert getattr(gctx_home, "target_repo", None) == str(cfg_home.resolve())

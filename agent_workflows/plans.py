@@ -186,9 +186,8 @@ def _resolve_companion_state(md: Path, text: str) -> Optional[object]:
 def _cached_states_by_path(root: Path) -> Dict[Path, object]:
     """Return cached `artifact_meta.State` rows keyed by resolved Path for ``root``."""
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import project_context as _proj_ctx
 
-    ctx = _proj_ctx.resolve_project_context(target_repo=str(root))
+    ctx = _meta.legacy_context(root)
     records_root = Path(ctx.logical_roots["records"])
     scan_repo = _meta._scan_repo_root(ctx, records_root)
     has_tree = records_root.is_dir() or (
@@ -235,28 +234,15 @@ def read_set(md: Path) -> "tuple[Optional[str], Optional[int]]":
 def _resolve_area_dir(root: Path, area: str) -> Path:
     """Resolve the physical dir for a records ``area`` (plans|prompts), layout-aware.
 
-    Prefers the migrated ``.aw/records/<area>`` (via ``resolve_record_path``); falls back to the
-    legacy ``<root>/.agents/<area>`` only when the resolved dir is absent AND the legacy dir exists
+    Prefers ``project_records_dir(root) / area``; falls back to the legacy
+    ``<root>/.agents/<area>`` only when the resolved dir is absent AND the legacy dir exists
     (the retention-window read-fallback, mirroring ``plans_index._dirs``). IPD awretrofit Order 01.
     """
-    from agent_workflows.record_producers import resolve_record_path
-    from agent_workflows.project_context import (
-        project_records_dir,
-        has_stored_records_placement,
-    )
+    from agent_workflows.project_context import project_records_dir
 
-    modern = project_records_dir(root) / area
-    if has_stored_records_placement(root):
-        base = modern
-    else:
-        try:
-            base = resolve_record_path(area, target_repo=str(root))
-        except Exception:
-            base = modern
+    base = project_records_dir(root) / area
     if not base.is_dir() and (root / ".agents" / area).is_dir():
         base = root / ".agents" / area
-    elif not base.is_dir() and modern.is_dir():
-        base = modern
     return base
 
 
@@ -274,19 +260,9 @@ def _scan_db_first(
     outside ``records_root``, allowing ``scan()`` to fall back to directory walking.
     """
     from agent_workflows import artifact_meta as _meta
-    from agent_workflows import project_context as _proj_ctx
 
-    ctx = _proj_ctx.resolve_project_context(target_repo=str(root))
+    ctx = _meta.legacy_context(root)
     records_root = Path(ctx.logical_roots["records"])
-    in_tree_records = root / ".aw" / "records"
-    if in_tree_records.is_dir():
-        if not records_root.is_dir() or (
-            in_tree_records.resolve() != records_root.resolve()
-            and not (records_root / "meta").is_dir()
-            and (in_tree_records / "meta").is_dir()
-        ):
-            ctx = _meta.legacy_context(root)
-            records_root = Path(ctx.logical_roots["records"])
     if not (records_root / "meta").is_dir():
         return None
 
