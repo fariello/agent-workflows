@@ -1,6 +1,6 @@
 ---
 id: 65wog-tev34
-status: reviewed
+status: auto-approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/65wog-tev34.jsonl; use `aw show 65wog-tev34`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Amend spec 22moq-row81 Section 6 companion config placement and verify install probe
