@@ -1,6 +1,6 @@
 ---
 id: 11raf-mek32
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/11raf-mek32.jsonl; use `aw show 11raf-mek32`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Enforce askme, technical-writing, and free-text directives and validation on runner worker questions
