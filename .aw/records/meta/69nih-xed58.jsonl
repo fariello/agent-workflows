@@ -3,3 +3,6 @@
 {"actor":{"tool":"aw set"},"append":2,"at":"2026-12-08T00:49:35.273222+00:00","message":"set Scope-Paths to .aw/records/plans/pending/20261207-askmerequired-00-69nih-xed58-coordinate-mandatory-askme-across-instructions-workflows-and.ipd.md","op":"note","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-08T00:51:29.787201+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-08T00:51:29.787201+00:00","message":"set Item-Dependencies to none","op":"note","seq":5,"v":1}
+{"actor":{"tool":"aw ipd sync"},"append":6,"at":"2026-12-08T00:53:48.101914+00:00","fields":{"highest_e_allocated":"05"},"op":"set","seq":6,"v":1}
+{"actor":{"model":"uri/its_direct/pt3-claude-opus-5.5-1m-us","tool":"aw oc run"},"append":7,"at":"2026-12-08T00:55:08.726682+00:00","coverage":"pass","coverage_fingerprint":"d3964d977ea7852c4d38ba99eedd55349886c507df0155ae9f3de31fe2584f44","message":"fingerprint d3964d977ea7, model uri/its_direct/pt3-claude-opus-5.5-1m-us","op":"coverage","seq":7,"v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-08T00:55:13.149760+00:00","from":"draft","message":"Author review-ready orchestrator IPD for backlog 34xiw-boc63 (Set askmerequired)","op":"transition","seq":8,"to":"to-review","v":1}

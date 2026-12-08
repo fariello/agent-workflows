@@ -3,3 +3,7 @@
 {"actor":{"tool":"aw set"},"append":2,"at":"2026-12-08T00:51:14.589782+00:00","message":"set Scope-Paths to .aw/records/research/**/*-askme-mandatory-trials.findings.md, .aw/records/plans/**/*-askmerequired-*.ipd.md","op":"note","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-08T00:52:59.306416+00:00","fields":{"item_dependencies":"executed:25cix-suh33"},"op":"set","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-08T00:52:59.306416+00:00","message":"set Item-Dependencies to executed:25cix-suh33","op":"note","seq":5,"v":1}
+{"actor":{"tool":"aw ipd sync"},"append":6,"at":"2026-12-08T00:54:17.395305+00:00","fields":{"highest_e_allocated":"05"},"op":"set","seq":6,"v":1}
+{"actor":{"tool":"aw run"},"append":7,"at":"2026-12-08T00:54:22.318689+00:00","fields":{"attended":"required"},"op":"set","seq":7,"v":1}
+{"actor":{"tool":"aw run"},"append":7,"at":"2026-12-08T00:54:22.318689+00:00","message":"marked `Attended: required` from the agent's needs-attended proposal: E-02..E-04 require a human answering live multi-host /askme conversation trials","op":"note","seq":8,"v":1}
+{"actor":{"tool":"aw set"},"append":9,"at":"2026-12-08T00:54:54.380492+00:00","from":"draft","message":"Author review-ready child IPD for backlog 34xiw-boc63 (Set askmerequired)","op":"transition","seq":9,"to":"to-review","v":1}
