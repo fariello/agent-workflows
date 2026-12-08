@@ -1,6 +1,6 @@
 ---
 id: 52kup-rir39
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/52kup-rir39.jsonl; use `aw show 52kup-rir39`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Register from_plan in spec metadata registry, fix m0001 spec mapping, and backfill migrated specs
