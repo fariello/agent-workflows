@@ -191,6 +191,7 @@ def driver_finalize(
     message: str,
     *,
     run_id: str | None = None,
+    evidence_out: dict[str, Any] | None = None,
 ) -> tuple[int, str]:
     return runner_shared.driver_finalize(
         repo,
@@ -200,8 +201,9 @@ def driver_finalize(
         message,
         labels=KIRO_HOST_LABELS,
         env_builder=pinned_child_env,
-        argv_builder=runner_shared.aw_argv,
+        argv_builder=runner_shared.pinned_module_argv,
         run_id=run_id,
+        evidence_out=evidence_out,
     )
 
 

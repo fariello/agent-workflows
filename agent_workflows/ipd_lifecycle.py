@@ -2999,11 +2999,18 @@ class ChangedPathSources(NamedTuple):
     They are not interchangeable, which is why they are no longer collapsed at the point of
     collection (scopeattrib Order 01, 47wew-dam97 E-01):
 
-    * ``committed`` - `git diff --name-only <base>..HEAD`. A commit EXISTS for each of these paths,
-      so the change is durably attributable (to *someone*: see the honest bound below).
-    * ``working_tree`` - `git status --porcelain` (staged + unstaged + untracked). Carries NO
-      author at all. In a SHARED checkout a concurrent agent's dirty file is indistinguishable
-      from this execution's own, which is the whole defect scopeattrib Order 01 fixes.
+    * ``committed`` - `git diff --name-only --no-renames <base>..HEAD`. A commit EXISTS for each of
+      these paths, so the change is durably attributable (to *someone*: see the honest bound below).
+      Rename detection is disabled (`--no-renames`) so both the deleted source path and the added
+      destination path of a `git mv` are emitted; literal file, directory, and glob `Scope-Paths`
+      entries whose tracked files were moved away therefore count as modified rather than
+      `in_scope_unmodified`.
+    * ``working_tree`` - `git status --porcelain --no-renames` (staged + unstaged + untracked).
+      Rename detection is disabled so staged renames emit separate `D  <old>` and `A  <new>` rows
+      (with defensive parsing for any `R` rename pair containing ` -> `), including rename source
+      paths while keeping copy (`C`) sources unmarked. Carries NO author at all. In a SHARED
+      checkout a concurrent agent's dirty file is indistinguishable from this execution's own,
+      which is the whole defect scopeattrib Order 01 fixes.
 
     HONEST BOUND: ``committed`` is attributable to a COMMIT, not to an AGENT. Every agent in a
     shared checkout may commit under one git identity, so this split does NOT let finalize tell a
@@ -3029,24 +3036,43 @@ class ChangedPathSources(NamedTuple):
 def _changed_path_sources(repo_root: Path, base_head: str) -> ChangedPathSources:
     """Collect the committed and working-tree change sources SEPARATELY (no union here).
 
-    Asks git for exactly what the pre-split implementation asked for; only the shape of the result
-    changes. See :class:`ChangedPathSources` for why the two halves must stay distinguishable.
+    Includes git rename source paths (via ``--no-renames`` and defensive ``R`` vs ``C`` porcelain
+    parsing) so literal file, directory, and glob ``Scope-Paths`` entries whose tracked files were
+    moved away count as modified rather than ``in_scope_unmodified``. See :class:`ChangedPathSources`
+    for why the two halves must stay distinguishable.
     """
     committed: set = set()
-    rc, out, _err = _git(repo_root, ["diff", "--name-only", f"{base_head}..HEAD"])
+    rc, out, _err = _git(
+        repo_root, ["diff", "--name-only", "--no-renames", f"{base_head}..HEAD"]
+    )
     if rc == 0:
         committed.update(ln.strip() for ln in out.splitlines() if ln.strip())
     working_tree: set = set()
-    rc, out, _err = _git(repo_root, ["status", "--porcelain"])
+    rc, out, _err = _git(repo_root, ["status", "--porcelain", "--no-renames"])
     if rc == 0:
         for ln in out.splitlines():
-            # porcelain: 'XY <path>' or 'XY <old> -> <new>' for renames.
+            # porcelain: 'XY <path>' or (defensively) 'XY <old> -> <new>' for renames/copies.
+            status_xy = ln[:2] if len(ln) > 3 else ""
             body = ln[3:] if len(ln) > 3 else ln.strip()
             if " -> " in body:
-                body = body.split(" -> ", 1)[1]
-            p = body.strip().strip('"')
-            if p:
-                working_tree.add(p)
+                src_raw, dst_raw = body.split(" -> ", 1)
+                src_p = src_raw.strip().strip('"')
+                dst_p = dst_raw.strip().strip('"')
+                if "R" in status_xy:
+                    if src_p:
+                        working_tree.add(src_p)
+                    if dst_p:
+                        working_tree.add(dst_p)
+                elif "C" in status_xy:
+                    if dst_p:
+                        working_tree.add(dst_p)
+                else:
+                    if dst_p:
+                        working_tree.add(dst_p)
+            else:
+                p = body.strip().strip('"')
+                if p:
+                    working_tree.add(p)
     return ChangedPathSources(tuple(sorted(committed)), tuple(sorted(working_tree)))
 
 
@@ -3123,7 +3149,9 @@ def _intervening_commits_touching(
     """
     if not scope_paths:
         return []
-    rc, out, _err = _git(repo_root, ["diff", "--name-only", f"{base_head}..HEAD"])
+    rc, out, _err = _git(
+        repo_root, ["diff", "--name-only", "--no-renames", f"{base_head}..HEAD"]
+    )
     if rc != 0:
         return []
     committed = [ln.strip() for ln in out.splitlines() if ln.strip()]
@@ -3281,7 +3309,8 @@ def _run_record_committed_paths(
         if rc == 0:
             continue
         rc, out, _err = _git(
-            repo_root, ["show", "--no-merges", "--format=", "--name-only", sha]
+            repo_root,
+            ["show", "--no-merges", "--no-renames", "--format=", "--name-only", sha],
         )
         if rc != 0:
             continue
@@ -3344,7 +3373,14 @@ def _execution_cohesive_committed_paths(
         return CommittedAttribution(False, frozenset())
     rc, out, _err = _git(
         repo_root,
-        ["log", "--no-merges", "--format=%H", "--name-only", f"{base_head}..HEAD"],
+        [
+            "log",
+            "--no-merges",
+            "--no-renames",
+            "--format=%H",
+            "--name-only",
+            f"{base_head}..HEAD",
+        ],
     )
     if rc != 0:
         return CommittedAttribution(False, frozenset())
@@ -3456,7 +3492,14 @@ def _trailer_owned_committed_paths(
     fmt = f"%x1e%H%x00%(trailers:key={TRAILER_KEY_ITEM},valueonly,separator=%x2C)%x1f"
     rc, out, _err = _git(
         repo_root,
-        ["log", "--no-merges", f"--format={fmt}", "--name-only", f"{base_head}..HEAD"],
+        [
+            "log",
+            "--no-merges",
+            "--no-renames",
+            f"--format={fmt}",
+            "--name-only",
+            f"{base_head}..HEAD",
+        ],
     )
     if rc != 0:
         return TrailerAttribution(frozenset(), 0, 0, 0)
@@ -5029,6 +5072,268 @@ def _empty_declared_scope_history_note(
     )
 
 
+def _disregarded_history_note_compact(
+    paths: Sequence[str],
+    attribution_source: Optional[str],
+    max_len: int,
+) -> str:
+    """Count-only fallback for ``_disregarded_history_note`` when history message nears the cap."""
+    if not paths:
+        return ""
+    total = len(paths)
+    source = attribution_source or "unknown"
+    return (
+        f"Scope attribution - {total} changed path(s) OUTSIDE Scope-Paths were DISREGARDED as not "
+        f"attributable to this execution (evidence: {source}; sample paths omitted to stay within "
+        f"{max_len}-character cap; see disregarded_no_evidence_paths in finalize evidence)"
+    )
+
+
+def _empty_declared_scope_history_note_compact(
+    all_declared_unmodified: bool,
+    paths: Sequence[str],
+    max_len: int,
+) -> str:
+    """Count-only fallback for ``_empty_declared_scope_history_note`` when history message nears the cap."""
+    if not all_declared_unmodified:
+        return ""
+    total = len(paths)
+    return (
+        f"Scope delta - no declared Scope-Paths were modified since the frozen base "
+        f"({total} declared path(s) unmodified; sample paths omitted to stay within "
+        f"{max_len}-character cap; see in_scope_unmodified in finalize evidence)"
+    )
+
+
+def _join_history_notes(base_message: str, notes: Sequence[str]) -> str:
+    """Append each non-empty bracketed note to ``base_message`` in order."""
+    out = base_message
+    for note in notes:
+        if note:
+            out = f"{out} [{note}]"
+    return out
+
+
+class _ComposedHistoryMessage(NamedTuple):
+    """Result of composing the bounded metadata history message and unabridged commit body."""
+
+    history_message: str
+    full_message: str
+    reduced: bool
+    reduction: Optional[Dict[str, Any]]
+
+
+def _compose_finalize_history_message(
+    base_message: str,
+    *,
+    reasons: Dict[str, str],
+    acks: Dict[str, str],
+    widened: Sequence[str],
+    disregarded_paths: Sequence[str],
+    attribution_source: Optional[str],
+    all_declared_unmodified: bool,
+    in_scope_unmodified: Sequence[str],
+    receiptless_note: str,
+    has_lifecycle_commit: bool,
+    run_id: Optional[str],
+    max_len: Optional[int] = None,
+) -> _ComposedHistoryMessage:
+    """Compose the finalize history message within ``MAX_PROSE_DESCRIPTIVE_LEN``.
+
+    Preserves exact verbatim output when the composed message is at most ``max_len`` characters.
+    Never silently truncates the caller's bare ``base_message``: if ``base_message`` alone exceeds
+    ``max_len`` or leaves insufficient room for the minimal count-only summary and reduction
+    notice, returns the unabridged message unchanged so ``artifact_meta._check_string_safety``
+    refuses fail-closed.
+
+    When auto-assembled scope notes push the composed message over ``max_len``, summarizes the
+    reconciliation note (and falls back disregarded/empty-declared notes to counts-only if needed)
+    with explicit inline and structured content-alteration recording pointing only to durable
+    locations that actually exist for this finalize.
+    """
+    from agent_workflows import attention_contract as _ac
+
+    cap = _ac.MAX_PROSE_DESCRIPTIVE_LEN if max_len is None else max_len
+
+    recon_note = _reconciliation_history_note(reasons, acks, widened)
+    disregarded_note = _disregarded_history_note(disregarded_paths, attribution_source)
+    empty_declared_note = _empty_declared_scope_history_note(
+        all_declared_unmodified, in_scope_unmodified
+    )
+    full_message = _join_history_notes(
+        base_message,
+        (recon_note, disregarded_note, empty_declared_note, receiptless_note),
+    )
+    original_length = len(full_message)
+
+    if original_length <= cap:
+        return _ComposedHistoryMessage(full_message, full_message, False, None)
+
+    # Never silently truncate a caller's bare message.
+    if len(base_message) > cap:
+        return _ComposedHistoryMessage(full_message, full_message, False, None)
+
+    widened_set = set(widened or [])
+
+    def _one_line(text: object) -> str:
+        return re.sub(r"\s+", " ", str(text or "")).strip()
+
+    out_of_scope_entries = [
+        f"out-of-scope {p}: {_one_line(reasons[p])}"
+        for p in sorted(reasons)
+        if p not in widened_set
+    ]
+    widened_entries = [
+        f"widened-scope {p}: {_one_line(reasons[p])}"
+        for p in sorted(reasons)
+        if p in widened_set
+    ]
+    unmodified_entries = [
+        f"in-scope-unmodified {p}: {_one_line(acks[p])}" for p in sorted(acks)
+    ]
+
+    categorized: Tuple[Tuple[str, str, List[str]], ...] = (
+        ("out_of_scope", "out-of-scope", out_of_scope_entries),
+        ("widened_scope", "widened-scope", widened_entries),
+        ("in_scope_unmodified", "in-scope-unmodified", unmodified_entries),
+    )
+    total_counts: Dict[str, int] = {
+        key: len(entries) for key, _label, entries in categorized
+    }
+    all_entries: List[Tuple[str, str]] = [
+        (key, entry) for key, _label, entries in categorized for entry in entries
+    ]
+
+    full_record_locations: List[str] = []
+    if has_lifecycle_commit:
+        full_record_locations.append("lifecycle commit message")
+    full_record_locations.append("finalize evidence (scope_reconciliation)")
+    clean_run_id = _one_line(run_id) if run_id else ""
+    if clean_run_id:
+        full_record_locations.append(f"run record ({clean_run_id})")
+    if reasons:
+        full_record_locations.append("meta log out_of_scope_paths/widened_paths")
+    locations_str = ", ".join(full_record_locations)
+
+    count_parts = [
+        f"{label}={len(entries)}" for _key, label, entries in categorized if entries
+    ]
+    counts_summary = ", ".join(count_parts)
+
+    def _counts_for(
+        included_items: Sequence[Tuple[str, str]],
+    ) -> Tuple[Dict[str, int], Dict[str, int]]:
+        inc: Dict[str, int] = {
+            "out_of_scope": 0,
+            "widened_scope": 0,
+            "in_scope_unmodified": 0,
+        }
+        for cat_key, _entry in included_items:
+            inc[cat_key] += 1
+        omit: Dict[str, int] = {
+            k: total_counts[k] - inc[k]
+            for k in ("out_of_scope", "widened_scope", "in_scope_unmodified")
+        }
+        return inc, omit
+
+    def _render_summarized_recon(included_items: Sequence[Tuple[str, str]]) -> str:
+        _inc, omit = _counts_for(included_items)
+        total_omit = sum(omit.values())
+        omit_parts = [
+            f"{label}={omit[k]}" for k, label, _entries in categorized if omit[k] > 0
+        ]
+        omit_str = (
+            f"{total_omit} omitted ({', '.join(omit_parts)})"
+            if total_omit > 0
+            else "0 omitted"
+        )
+        notice = (
+            f"history message reduced from {original_length} to fit {cap}-character cap; "
+            f"{omit_str}; full verbatim list in {locations_str}"
+        )
+        if included_items:
+            entries_str = "; ".join(entry for _cat_key, entry in included_items)
+            return (
+                f"Scope reconciliation (summarized: {counts_summary}) - "
+                f"{entries_str}; ({notice})"
+            )
+        return f"Scope reconciliation (summarized: {counts_summary}) - {notice}"
+
+    has_recon = bool(all_entries)
+    min_recon = _render_summarized_recon(()) if has_recon else ""
+
+    cur_disregarded = disregarded_note
+    cur_empty = empty_declared_note
+
+    def _candidate_len(r_note: str, d_note: str, e_note: str) -> int:
+        return len(
+            _join_history_notes(
+                base_message, (r_note, d_note, e_note, receiptless_note)
+            )
+        )
+
+    if _candidate_len(min_recon, cur_disregarded, cur_empty) > cap and cur_empty:
+        cur_empty = _empty_declared_scope_history_note_compact(
+            all_declared_unmodified, in_scope_unmodified, cap
+        )
+    if _candidate_len(min_recon, cur_disregarded, cur_empty) > cap and cur_disregarded:
+        cur_disregarded = _disregarded_history_note_compact(
+            disregarded_paths, attribution_source, cap
+        )
+
+    # If minimal fallback notes still cannot fit, do not slice base_message; let artifact_meta refuse.
+    if _candidate_len(min_recon, cur_disregarded, cur_empty) > cap:
+        return _ComposedHistoryMessage(full_message, full_message, False, None)
+
+    if has_recon:
+        if (
+            cur_disregarded != disregarded_note or cur_empty != empty_declared_note
+        ) and _candidate_len(recon_note, cur_disregarded, cur_empty) <= cap:
+            best_recon = recon_note
+            included_counts = dict(total_counts)
+            omitted_counts = {
+                "out_of_scope": 0,
+                "widened_scope": 0,
+                "in_scope_unmodified": 0,
+            }
+        else:
+            included: List[Tuple[str, str]] = []
+            best_recon = min_recon
+            for entry in all_entries:
+                trial_included = included + [entry]
+                trial_recon = _render_summarized_recon(trial_included)
+                if _candidate_len(trial_recon, cur_disregarded, cur_empty) <= cap:
+                    included = trial_included
+                    best_recon = trial_recon
+                else:
+                    break
+            included_counts, omitted_counts = _counts_for(included)
+    else:
+        best_recon = ""
+        included_counts = dict(total_counts)
+        omitted_counts = {
+            "out_of_scope": 0,
+            "widened_scope": 0,
+            "in_scope_unmodified": 0,
+        }
+
+    history_message = _join_history_notes(
+        base_message,
+        (best_recon, cur_disregarded, cur_empty, receiptless_note),
+    )
+    reduction: Dict[str, Any] = {
+        "reason": f"composed finalize history message exceeded {cap}-character metadata cap",
+        "original_length": original_length,
+        "final_length": len(history_message),
+        "cap": cap,
+        "total_counts": total_counts,
+        "included_counts": included_counts,
+        "omitted_counts": omitted_counts,
+        "full_record_locations": full_record_locations,
+    }
+    return _ComposedHistoryMessage(history_message, full_message, True, reduction)
+
+
 def classify_commit_refusal(
     repo_root: Path, git_stderr: str, staged: Sequence[str]
 ) -> Optional[str]:
@@ -6346,27 +6651,36 @@ def finalize(
             (),
         )
 
-    # Fold the verbatim reconciliation note into the attributed history message so the deviation is
-    # permanently on the record and attributable.
-    recon_note = _reconciliation_history_note(
-        reconcile.reasons, reconcile.acks, widened
+    # Resolve storage context before composing the finalize history message so reduction metadata
+    # cites "lifecycle commit message" only when a lifecycle git commit will actually be written.
+    storage_ctx = _plan_storage_context(repo_root, plan_path)
+
+    # Compose the metadata history message within MAX_PROSE_DESCRIPTIVE_LEN while preserving the
+    # complete unabridged message body for the lifecycle git commit.
+    composed = _compose_finalize_history_message(
+        message,
+        reasons=reconcile.reasons,
+        acks=reconcile.acks,
+        widened=widened,
+        disregarded_paths=evidence.get("scope_audit", {}).get(
+            "disregarded_no_evidence_paths", []
+        ),
+        attribution_source=evidence.get("attribution_source"),
+        all_declared_unmodified=evidence.get("scope_audit", {}).get(
+            "all_declared_unmodified", False
+        ),
+        in_scope_unmodified=evidence.get("scope_audit", {}).get(
+            "in_scope_unmodified", []
+        ),
+        receiptless_note=receiptless_note,
+        has_lifecycle_commit=storage_ctx.git_root is not None,
+        run_id=run_id,
     )
-    if recon_note:
-        message = f"{message} [{recon_note}]"
-    disregarded_note = _disregarded_history_note(
-        evidence.get("scope_audit", {}).get("disregarded_no_evidence_paths", []),
-        evidence.get("attribution_source"),
-    )
-    if disregarded_note:
-        message = f"{message} [{disregarded_note}]"
-    empty_declared_note = _empty_declared_scope_history_note(
-        evidence.get("scope_audit", {}).get("all_declared_unmodified", False),
-        evidence.get("scope_audit", {}).get("in_scope_unmodified", []),
-    )
-    if empty_declared_note:
-        message = f"{message} [{empty_declared_note}]"
-    if receiptless_note:
-        message = f"{message} [{receiptless_note}]"
+    evidence["scope_reconciliation"]["history_message_reduced"] = composed.reduced
+    if composed.reduction is not None:
+        evidence["scope_reconciliation"]["history_message_reduction"] = (
+            composed.reduction
+        )
 
     # --- E-02/E-03 forward transition, wrapped in the durable two-phase journal (Order 72vir-voh28) ---
     rec = _ss.read_artifact_record(plan_path, repo_root, default_type="plans")
@@ -6382,7 +6696,6 @@ def finalize(
 
     # Acquire the exclusive finalize lock(s) in canonical root order (a live second writer fails
     # with a retry diagnostic; any already-acquired lock is released if a subsequent one fails).
-    storage_ctx = _plan_storage_context(repo_root, plan_path)
     lock_roots = _finalize_lock_roots(repo_root, storage_ctx.git_root)
     acquired_locks: List[Path] = []
     try:
@@ -6402,12 +6715,13 @@ def finalize(
             plan_id,
             rec,
             actor,
-            message,
+            composed.history_message,
             evidence,
             fault_injection,
             run_id=run_id,
             item_id6=plan_id,
             env=env,
+            commit_message_body=composed.full_message,
         )
     finally:
         for lock_root in reversed(acquired_locks):
@@ -6428,6 +6742,7 @@ def _finalize_transaction(
     run_id: Optional[str] = None,
     item_id6: Optional[str] = None,
     env: Optional[Mapping[str, str]] = None,
+    commit_message_body: Optional[str] = None,
 ) -> FinalizeResult:
     """The journaled two-phase terminal transaction (called under the finalize lock).
 
@@ -6760,7 +7075,7 @@ def _finalize_transaction(
     # hand-written copy in any one of them drifts silently (see `artifact_core.finalize_commit_subject`).
     raw_commit_msg = (
         f"{_core.finalize_commit_subject(plan_id)} {plan_id} -> executed"
-        f"\n\n{message}\n\n"
+        f"\n\n{commit_message_body or message}\n\n"
         f"Executed by {actor} via aw ipd finalize."
     )
     _fin_model = _gch.model_from_actor(actor)

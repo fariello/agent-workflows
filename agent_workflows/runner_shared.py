@@ -11791,6 +11791,22 @@ def finalize_refusal_is_hook_refusal(fin_msg: str) -> bool:
     )
 
 
+def finalize_refusal_is_message_length_cap(fin_msg: str) -> bool:
+    """Return True when finalize failed because the metadata history message exceeded its character cap."""
+    text = (fin_msg or "").strip()
+    return (
+        bool(text)
+        and "exceeds maximum length of" in text
+        and ("artifact_meta" in text or "finalize mutation failed" in text)
+    )
+
+
+def finalize_refusal_is_mutation_failure(fin_msg: str) -> bool:
+    """Return True when finalize failed during metadata or plan mutation."""
+    text = (fin_msg or "").strip()
+    return bool(text) and "finalize mutation failed" in text
+
+
 def finalize_retry_attempts(
     item: Mapping[str, Any], count_key: str = FINALIZE_RETRY_COUNT_KEY
 ) -> int:
@@ -12081,6 +12097,10 @@ def handle_finalize_refusal(
     }
     if decision.lock_contention:
         refused_event["cause"] = "lock-contention"
+    elif finalize_refusal_is_message_length_cap(fin_msg):
+        refused_event["cause"] = "metadata-message-length-cap"
+    elif finalize_refusal_is_mutation_failure(fin_msg):
+        refused_event["cause"] = "finalize-mutation-failed"
     append_jsonl(run_dir / "events.jsonl", refused_event)
     print(
         pal(
@@ -12143,6 +12163,15 @@ def finalize_retry_remedy(
     # renders `aw oc run run resume <run-id>` (plan `62vus-com18`). The fallback carries the verb for the
     # same reason, matching `turn_retry_remedy`.
     command = getattr(labels, "command", None) or "aw oc run"
+    argv_tokens = getattr(labels, "argv_tokens", None)
+    host_token = (
+        str(argv_tokens[0]).strip()
+        if isinstance(argv_tokens, (tuple, list))
+        and argv_tokens
+        and str(argv_tokens[0]).strip()
+        else "oc"
+    )
+    integrate_cmd = f"aw {host_token} integrate"
     if retry:
         return (
             "no action needed yet: the run is handing this item back to the same agent in this run "
@@ -12150,6 +12179,22 @@ def finalize_retry_remedy(
             "nothing was forced"
         )
     text = (fin_msg or "").strip()
+    if finalize_refusal_is_message_length_cap(text):
+        return (
+            f"the finalize metadata history message exceeded the character cap; retrying or "
+            f"running `{command} resume <run-id>` alone will repeat the same deterministic refusal. "
+            f"Finalize inside the preserved lane with shorter `--message`, `--scope-ack`, or "
+            f"`--scope-reason` notes (for example `aw ipd finalize {id6} --run-id <run-id> --apply ...`), "
+            f"then integrate the lane with `{integrate_cmd} {id6} --run-id <run-id>`. "
+            f"Do NOT discard the lane: the verified work itself is preserved there"
+        )
+    if finalize_refusal_is_mutation_failure(text):
+        return (
+            f"inspect and resolve the reported metadata mutation error inside the preserved lane, "
+            f"finalize with `aw ipd finalize {id6} --apply`, and integrate the lane with "
+            f"`{integrate_cmd} {id6} --run-id <run-id>`. Do NOT discard the lane: the work itself "
+            f"is preserved there"
+        )
     if RETRYABLE_SCOPE_RECONCILIATION_SUMMARY in text:
         return (
             f"supply the missing `--scope-reason` / `--scope-ack` answers shown in the refusal "
@@ -47628,6 +47673,7 @@ def driver_finalize(
     env_builder: Callable[[], Mapping[str, str]],
     argv_builder: Callable[[Sequence[str]], list[str]],
     run_id: str | None = None,
+    evidence_out: dict[str, Any] | None = None,
 ) -> tuple[int, str]:
     """Run `aw ipd finalize <id6> --actor --message --apply` after a verified turn.
 
@@ -47635,7 +47681,8 @@ def driver_finalize(
     changed paths, `--scope-ack` for declared-but-unmodified paths) from the plan's Scope-Paths vs the
     actual changed paths, then invokes the SAME gated finalize surface (no forked path). Never forces
     the transition (mirrors `finalize_orchestrator`): a refusal returns nonzero and the caller records
-    the child NOT-executed. Returns (exit_code, stderr).
+    the child NOT-executed. Returns (exit_code, stderr). When ``evidence_out`` is provided, clears it
+    unconditionally at entry and copies ``payload["data"]["evidence"]`` into it when present.
 
     SHARED SINCE hostdedup Order 01 (`54zay-qid96`) E-02/E-08. `labels` reaches
     `compute_scope_reconciliation`, whose reason and ack strings name the driver INSIDE A PLAN'S
@@ -47643,6 +47690,9 @@ def driver_finalize(
     for the same reason `driver_begin`'s are (the pin helpers bind per host and this module may not
     import a runner).
     """
+    if evidence_out is not None:
+        evidence_out.clear()
+
     _recon = compute_scope_reconciliation(repo, plan_path, labels=labels)
     if isinstance(_recon, tuple) and len(_recon) == 2:
         reasons, acks = dict(_recon[0]), dict(_recon[1])
@@ -47719,6 +47769,12 @@ def driver_finalize(
                 )
             result, payload = _run_once()
     if payload is not None:
+        if evidence_out is not None and isinstance(payload, Mapping):
+            data = payload.get("data")
+            if isinstance(data, Mapping):
+                ev = data.get("evidence")
+                if isinstance(ev, Mapping):
+                    evidence_out.update(ev)
         prefix = {0: "", 1: "refused: ", 2: "error: "}.get(result.returncode, "")
         summary = payload.get("summary") or ""
         diags = payload.get("diagnostics") or []
@@ -51288,7 +51344,21 @@ def _call_driver_finalize(
     actor: str,
     message: str,
     run_id: str | None = None,
+    evidence_out: dict[str, Any] | None = None,
 ) -> tuple[int, str]:
+    if evidence_out is not None:
+        try:
+            return driver_finalize_fn(
+                repo,
+                plan_path,
+                id6,
+                actor,
+                message,
+                run_id=run_id,
+                evidence_out=evidence_out,
+            )
+        except TypeError:
+            pass
     try:
         return driver_finalize_fn(
             repo,
@@ -51317,6 +51387,7 @@ def finalize_with_contention_retry(
     message: str,
     *,
     run_id: str | None = None,
+    evidence_out: dict[str, Any] | None = None,
     item: dict[str, Any],
     run_dir: Path,
     append_jsonl: Callable[..., Any],
@@ -51339,6 +51410,7 @@ def finalize_with_contention_retry(
         actor,
         message,
         run_id=run_id,
+        evidence_out=evidence_out,
     )
     if fin_rc == 0 or not finalize_refusal_is_lock_contention(fin_msg):
         return fin_rc, fin_msg
@@ -51366,11 +51438,50 @@ def finalize_with_contention_retry(
             actor,
             message,
             run_id=run_id,
+            evidence_out=evidence_out,
         )
         if fin_rc == 0 or not finalize_refusal_is_lock_contention(fin_msg):
             return fin_rc, fin_msg
 
     return fin_rc, fin_msg
+
+
+def _persist_finalize_scope_reconciliation(
+    *,
+    run_dir: Path,
+    state: MutableMapping[str, Any],
+    item: Mapping[str, Any],
+    attempt: MutableMapping[str, Any],
+    attempt_no: int,
+    finalize_evidence: Mapping[str, Any],
+    append_jsonl: Callable[..., Any],
+    save_state: Callable[[Path, Any], Any] | None = None,
+) -> None:
+    """Persist finalize scope_reconciliation in attempt state and events.jsonl when populated."""
+    raw = finalize_evidence.get("scope_reconciliation")
+    if not isinstance(raw, Mapping):
+        return
+    reasons = raw.get("reasons")
+    acks = raw.get("acks")
+    reduced = raw.get("history_message_reduced") is True
+    if not (bool(reasons) or bool(acks) or reduced):
+        return
+    attempt["scope_reconciliation"] = dict(raw)
+    if save_state is not None:
+        save_state(run_dir, state)
+    event: dict[str, Any] = {
+        "at": utc_now(),
+        "event": "ipd-scope-reconciliation",
+        "id6": item["id6"],
+        "attempt": attempt_no,
+        "reasons": dict(reasons) if isinstance(reasons, Mapping) else {},
+        "acks": dict(acks) if isinstance(acks, Mapping) else {},
+        "widened_paths": list(raw.get("widened_paths") or ()),
+        "history_message_reduced": bool(raw.get("history_message_reduced", False)),
+    }
+    if raw.get("history_message_reduction") is not None:
+        event["history_message_reduction"] = raw["history_message_reduction"]
+    append_jsonl(run_dir / "events.jsonl", event)
 
 
 # ---- rununify: execute_item_core -----------------------------------------------------------------
@@ -52321,9 +52432,14 @@ def execute_item_core(
     driver_finalize = getattr(
         driver_module,
         "driver_finalize",
-        lambda repo, plan_path, id6, actor, message, *, run_id=None: globals()[
-            "driver_finalize"
-        ](
+        lambda repo,
+        plan_path,
+        id6,
+        actor,
+        message,
+        *,
+        run_id=None,
+        evidence_out=None: globals()["driver_finalize"](
             repo,
             plan_path,
             id6,
@@ -52333,6 +52449,7 @@ def execute_item_core(
             env_builder=globals()["pinned_child_env"],
             argv_builder=globals()["pinned_module_argv"],
             run_id=run_id,
+            evidence_out=evidence_out,
         ),
     )
     if observe_host_model is None and driver_module is not None:
@@ -59253,6 +59370,7 @@ def execute_item_core(
                     # (FINALIZE_LOCK_REATTEMPTS) keeping the LANE worktree `finalize_repo` argument.
                     # Re-attempts ONLY the driver_finalize subprocess; never re-runs the surrounding
                     # integration or merge step, and keeps the lane repo.
+                    finalize_evidence: dict[str, Any] = {}
                     fin_rc, fin_msg = finalize_with_contention_retry(
                         driver_finalize,
                         finalize_repo,
@@ -59261,11 +59379,22 @@ def execute_item_core(
                         actor,
                         fin_message,
                         run_id=str(state.get("run_id") or "") or None,
+                        evidence_out=finalize_evidence,
                         item=item,
                         run_dir=run_dir,
                         append_jsonl=append_jsonl,
                     )
                     if fin_rc == 0:
+                        _persist_finalize_scope_reconciliation(
+                            run_dir=run_dir,
+                            state=state,
+                            item=item,
+                            attempt=attempt,
+                            attempt_no=attempt_no,
+                            finalize_evidence=finalize_evidence,
+                            append_jsonl=append_jsonl,
+                            save_state=save_state,
+                        )
                         perform_carrier_verification(
                             target_repo=finalize_repo,
                             b_id6=item["id6"],
@@ -60338,6 +60467,7 @@ def execute_item_core(
                     # finlockwait-01 (`13geq-tus77`) E-03: Non-lane arm finalize (second handle_finalize_refusal
                     # call site). If driver_finalize meets writer-lock contention, re-attempt bounded times
                     # (FINALIZE_LOCK_REATTEMPTS) keeping `repo`.
+                    finalize_evidence_nonlane: dict[str, Any] = {}
                     fin_rc, fin_msg = finalize_with_contention_retry(
                         driver_finalize,
                         repo,
@@ -60346,6 +60476,7 @@ def execute_item_core(
                         actor,
                         fin_message,
                         run_id=str(state.get("run_id") or "") or None,
+                        evidence_out=finalize_evidence_nonlane,
                         item=item,
                         run_dir=run_dir,
                         append_jsonl=append_jsonl,
@@ -60353,6 +60484,16 @@ def execute_item_core(
                     attempt["ending_head"] = git_head(repo)
                     attempt["ending_status"] = git_status(repo)
                     if fin_rc == 0:
+                        _persist_finalize_scope_reconciliation(
+                            run_dir=run_dir,
+                            state=state,
+                            item=item,
+                            attempt=attempt,
+                            attempt_no=attempt_no,
+                            finalize_evidence=finalize_evidence_nonlane,
+                            append_jsonl=append_jsonl,
+                            save_state=None,
+                        )
                         perform_carrier_verification(
                             target_repo=repo,
                             b_id6=item["id6"],

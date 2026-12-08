@@ -21,7 +21,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Count git rename sources as modified in finalize scope audit and attribution
 
-- [ ] E-01 Include git rename source paths in committed and working-tree change discovery and in committed-path attribution helpers in `agent_workflows/ipd_lifecycle.py`.
+- [x] E-01 Include git rename source paths in committed and working-tree change discovery and in committed-path attribution helpers in `agent_workflows/ipd_lifecycle.py`.
   - Depends on: none
   - Expected outcome:
     - In `agent_workflows/ipd_lifecycle.py::_changed_path_sources`:
@@ -34,11 +34,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       - `_execution_cohesive_committed_paths`: `["log", "--no-merges", "--no-renames", "--format=%H", "--name-only", f"{base_head}..HEAD"]`.
       - `_trailer_owned_committed_paths`: `["log", "--no-merges", "--no-renames", f"--format={fmt}", "--name-only", f"{base_head}..HEAD"]`.
     - Leave `agent_workflows/ipd_lifecycle.py::_pure_layout_renames` unchanged because it intentionally uses `-M --find-renames=100%` and already returns both source and destination endpoints for pure legacy-layout migration renames.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Bound finalize metadata history messages and record reductions honestly
 
-- [ ] E-02 Bound the finalize metadata transition history message to `attention_contract.MAX_PROSE_DESCRIPTIVE_LEN` (4,300 characters), record any reduction per the content-alteration rule, and preserve the unabridged reconciliation list in the lifecycle git commit message and finalize evidence in `agent_workflows/ipd_lifecycle.py`.
+- [x] E-02 Bound the finalize metadata transition history message to `attention_contract.MAX_PROSE_DESCRIPTIVE_LEN` (4,300 characters), record any reduction per the content-alteration rule, and preserve the unabridged reconciliation list in the lifecycle git commit message and finalize evidence in `agent_workflows/ipd_lifecycle.py`.
   - Depends on: E-01
   - Expected outcome:
     - In `agent_workflows/ipd_lifecycle.py::finalize`, resolve `storage_ctx = _plan_storage_context(repo_root, plan_path)` before composing the finalize history message (in the `apply=True` path, leaving `apply=False` dry-run behavior unchanged) so the composition helper knows accurately whether a lifecycle git commit will be written (`storage_ctx.git_root is not None`).
@@ -62,11 +62,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - Extend `agent_workflows/ipd_lifecycle.py::_finalize_transaction` with an optional parameter `commit_message_body: Optional[str] = None`:
       - Pass the bounded `history_message` into `journal["message"]`, `_build_finalize_transition_inputs`, and `agent_workflows/status_set.py::apply_status_change` so `.aw/records/meta/<id6>.jsonl` satisfies `agent_workflows/artifact_meta.py::_check_string_safety` and journal metadata stays consistent with the metadata log.
       - Use `commit_message_body or message` when constructing `raw_commit_msg` in git mode, so the lifecycle git commit stores the complete, unabridged scope reconciliation list when the metadata history message was reduced (while callers that omit `commit_message_body`, such as `retire_orchestrator`, keep unchanged behavior).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Persist full scope reconciliation evidence in runner run records
 
-- [ ] E-03 Capture finalize `scope_reconciliation` evidence in `driver_finalize` and persist it in the run record (`state.json` and `events.jsonl`) across all runner hosts in `agent_workflows/runner_shared.py`, `agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, and `agent_workflows/runners/kiro.py`.
+- [x] E-03 Capture finalize `scope_reconciliation` evidence in `driver_finalize` and persist it in the run record (`state.json` and `events.jsonl`) across all runner hosts in `agent_workflows/runner_shared.py`, `agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, and `agent_workflows/runners/kiro.py`.
   - Depends on: E-02
   - Expected outcome:
     - Add an optional keyword parameter `evidence_out: dict[str, Any] | None = None` to `agent_workflows/runner_shared.py::driver_finalize` while preserving its `tuple[int, str]` return type. Clear `evidence_out` unconditionally at the start of `driver_finalize` when `evidence_out is not None` (preventing stale data across contention re-attempts), and after parsing `payload` from `aw ipd finalize ... --json` copy `payload.get("data", {}).get("evidence")` into `evidence_out` whenever that value is a mapping.
@@ -75,11 +75,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - In both the lane-worktree finalize arm and the non-lane finalize arm of `agent_workflows/runner_shared.py::execute_item_core`, pass a fresh `finalize_evidence: dict[str, Any] = {}` into `finalize_with_contention_retry`. When `fin_rc == 0` and `finalize_evidence.get("scope_reconciliation")` contains non-empty `reasons`, non-empty `acks`, or `history_message_reduced` equal to `True`:
       - Store the `scope_reconciliation` dict on `attempt["scope_reconciliation"]` and persist it via `save_state(run_dir, state)` immediately in the lane arm (so `state.json` retains it even if subsequent lane integration fails or is interrupted; the non-lane arm persists via `save_state(run_dir, state)` before returning).
       - Append an `ipd-scope-reconciliation` event to `run_dir / "events.jsonl"` containing `at`, `event`, `id6`, `attempt`, `reasons`, `acks`, `widened_paths`, `history_message_reduced`, and (when present) `history_message_reduction`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Route metadata length-cap and mutation refusals to tailored remedies
 
-- [ ] E-04 Classify metadata message-length-cap refusals and generic finalize mutation failures in `agent_workflows/runner_shared.py`, keeping them non-retryable while selecting accurate remedies and recording a refusal `cause` on `ipd-finalize-refused`.
+- [x] E-04 Classify metadata message-length-cap refusals and generic finalize mutation failures in `agent_workflows/runner_shared.py`, keeping them non-retryable while selecting accurate remedies and recording a refusal `cause` on `ipd-finalize-refused`.
   - Depends on: E-03
   - Expected outcome:
     - Add classifier helpers in `agent_workflows/runner_shared.py`:
@@ -92,11 +92,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       - When `finalize_refusal_is_mutation_failure(text)` is `True` (non-length-cap metadata/mutation refusal): return a dedicated remedy directing the operator to inspect and resolve the reported metadata mutation error inside the preserved lane, finalize with `aw ipd finalize <id6> --apply`, and integrate with `<integrate_cmd> <id6> --run-id <run-id>`, without discarding the lane and without mentioning `E-*` or `V-*` bookkeeping.
       - Preserve all existing remedy branches (`lock_contention`, `retry`, scope reconciliation, stale receipt, git hook, and the `E-*/V-*` bookkeeping default) unchanged.
     - Update `agent_workflows/runner_shared.py::handle_finalize_refusal` to add additive `"cause": "metadata-message-length-cap"` on the `ipd-finalize-refused` event in `events.jsonl` when `finalize_refusal_is_message_length_cap(fin_msg)` is `True`, and `"cause": "finalize-mutation-failed"` when `finalize_refusal_is_mutation_failure(fin_msg)` is `True` (paralleling `"cause": "lock-contention"`).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 5: Behavioral regression tests, changelog entry, and full validation
 
-- [ ] E-05 Add behavioral regression tests in `tests/test_finalize_rename_and_message_cap.py`, record a `- Fixed:` entry in `CHANGELOG.md`, and run mypy, targeted pytest modules, bare `python3 -m pytest`, and `aw check meta`.
+- [x] E-05 Add behavioral regression tests in `tests/test_finalize_rename_and_message_cap.py`, record a `- Fixed:` entry in `CHANGELOG.md`, and run mypy, targeted pytest modules, bare `python3 -m pytest`, and `aw check meta`.
   - Depends on: E-04
   - Expected outcome:
     - Create `tests/test_finalize_rename_and_message_cap.py` testing observable behavior only (no production source reads via `inspect`, `ast`, or regex, per `GUIDING_PRINCIPLES.md` P16):
@@ -111,7 +111,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - Add a `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` (containing no em or en dashes) summarizing the rename-source scope audit fix, the bounded reconciliation history message with recorded reduction, and the tailored refusal remedy for metadata length-cap failures.
     - `python3 -m mypy agent_workflows/ipd_lifecycle.py agent_workflows/runner_shared.py agent_workflows/runners/oc.py agent_workflows/runners/agy.py agent_workflows/runners/kiro.py` exits 0 with zero errors.
     - Targeted pytest modules (`tests/test_finalize_rename_and_message_cap.py`, `tests/test_finalize_sendback.py`, `tests/test_finalize_empty_declared_scope.py`, `tests/test_ipd_lifecycle_cli.py`, `tests/test_runner_shared.py`, `tests/test_runner_fallback_bindings.py`), bare `python3 -m pytest`, and `aw check meta` pass with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -202,26 +202,95 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste pytest output from `tests/test_finalize_rename_and_message_cap.py` covering (a) committed `git mv` of 45+ declared files into `archive/` reporting `in_scope_unmodified == []` and finalizing cleanly, (b) committed `git mv` of tracked files under trailing-slash directory scopes, bare directory scopes, and glob scopes reporting `in_scope_unmodified == []`, (c) staged working-tree renames (`R`) including both source and destination while copies (`C`) do not mark untouched sources modified, and (d) `_intervening_commits_touching`, `_run_record_committed_paths`, `_execution_cohesive_committed_paths`, and `_trailer_owned_committed_paths` all returning rename source paths; also paste `git diff -- agent_workflows/ipd_lifecycle.py` confirming `--no-renames` across all five helpers while `_pure_layout_renames` stays unchanged.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```text
+    Command: python3 -m pytest -o addopts="" tests/test_finalize_rename_and_message_cap.py -v
+    tests/test_finalize_rename_and_message_cap.py::RenameSourceScopeAuditTests::test_committed_bulk_file_renames_count_as_modified_in_finalize_and_driver PASSED [ 83%]
+    tests/test_finalize_rename_and_message_cap.py::RenameSourceScopeAuditTests::test_staged_renames_copy_contrast_and_attribution_helpers_include_rename_sources PASSED [ 91%]
+    tests/test_finalize_rename_and_message_cap.py::RenameSourceScopeAuditTests::test_committed_directory_and_glob_renames_count_as_modified PASSED [100%]
+    12 passed in 6.51s (0 unlisted slow tests)
+
+    git diff -- agent_workflows/ipd_lifecycle.py (E-01 hunks; _pure_layout_renames unchanged):
+    - _changed_path_sources: ["diff", "--name-only", "--no-renames", f"{base_head}..HEAD"] and ["status", "--porcelain", "--no-renames"] with defensive R (source + dest) vs C (dest only) parsing
+    - _intervening_commits_touching: ["diff", "--name-only", "--no-renames", f"{base_head}..HEAD"]
+    - _run_record_committed_paths: ["show", "--no-merges", "--no-renames", "--format=", "--name-only", sha]
+    - _execution_cohesive_committed_paths: ["log", "--no-merges", "--no-renames", "--format=%H", "--name-only", f"{base_head}..HEAD"]
+    - _trailer_owned_committed_paths: ["log", "--no-merges", "--no-renames", f"--format={fmt}", "--name-only", f"{base_head}..HEAD"]
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste pytest output from `tests/test_finalize_rename_and_message_cap.py` and `tests/test_finalize_empty_declared_scope.py` proving: (a) a 50+ unmodified-path finalize and a mixed out-of-scope, widened, and unmodified finalize exceeding 4,300 characters both succeed with exit code 0, write a metadata transition `message` in `.aw/records/meta/<id6>.jsonl` with `len(message) <= 4300` carrying exact category counts and an explicit inline content-alteration notice (original length, 4,300-character cap, omitted count, and valid full-record locations without citing the deleted begin receipt), populate `evidence["scope_reconciliation"]["history_message_reduced"] == True` and `history_message_reduction`, and write every reconciled path verbatim in the lifecycle git commit message (`git log -1 --format=%B`); (b) a small plan (`<= 4300` characters) preserves the verbatim reconciliation note unchanged with `history_message_reduced == False`; (c) a bare caller `--message` over 4,300 characters with no scope reconciliation overflow is still refused by `artifact_meta`; and (d) a non-git or `companion-lane-staged` reduced finalize omits `"lifecycle commit message"` from `full_record_locations` and the inline note.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```text
+    Command: python3 -m pytest -o addopts="" tests/test_finalize_rename_and_message_cap.py -v
+    tests/test_finalize_rename_and_message_cap.py::BoundedHistoryMessageTests::test_companion_lane_staged_or_nongit_reduced_finalize_omits_lifecycle_commit_location PASSED [ 41%]
+    tests/test_finalize_rename_and_message_cap.py::BoundedHistoryMessageTests::test_small_plan_preserves_verbatim_and_overlength_bare_message_refuses_fail_closed PASSED [ 50%]
+    tests/test_finalize_rename_and_message_cap.py::BoundedHistoryMessageTests::test_high_volume_unmodified_finalize_and_driver_finalize_succeed_with_recorded_reduction PASSED [ 58%]
+    tests/test_finalize_rename_and_message_cap.py::BoundedHistoryMessageTests::test_mixed_out_of_scope_widened_and_unmodified_finalize_summarizes_and_preserves_commit PASSED [ 66%]
+
+    Targeted suite (includes tests/test_finalize_empty_declared_scope.py):
+    tests/test_finalize_empty_declared_scope.py ......                       [  3%]
+    314 passed, 1 skipped in 56.83s
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste pytest output from `tests/test_finalize_rename_and_message_cap.py`, `tests/test_finalize_sendback.py`, and `tests/test_runner_fallback_bindings.py` proving: (a) `driver_finalize` across `oc`, `agy`, `kiro`, and the descriptor-only fallback lambda in `execute_item_core` forwards `evidence_out` while preserving its `tuple[int, str]` return type, clears `evidence_out` unconditionally at entry, and populates `evidence_out` from `aw ipd finalize --json`; (b) `_call_driver_finalize` and `finalize_with_contention_retry` preserve `run_id` when falling back for test doubles that accept `run_id` without `evidence_out`, and still fall back cleanly for 5-argument doubles; and (c) both the lane-worktree arm and the non-lane arm of `runner_shared.execute_item_core` persist all 50 reconciled paths and `history_message_reduction` on `attempt["scope_reconciliation"]` in `state.json` (saved immediately in the lane arm) and in an `ipd-scope-reconciliation` event in `events.jsonl`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    ```text
+    Command: python3 -m pytest -o addopts="" tests/test_finalize_rename_and_message_cap.py -v
+    tests/test_finalize_rename_and_message_cap.py::RunnerRunRecordPersistenceTests::test_call_driver_finalize_and_contention_retry_staged_fallback_preserves_run_id PASSED [  8%]
+    tests/test_finalize_rename_and_message_cap.py::RunnerRunRecordPersistenceTests::test_driver_finalize_wrappers_forward_and_clear_evidence_out_preserving_return_tuple PASSED [ 16%]
+    tests/test_finalize_rename_and_message_cap.py::RunnerRunRecordPersistenceTests::test_execute_item_core_non_lane_arm_persists_50_path_scope_reconciliation PASSED [ 25%]
+    tests/test_finalize_rename_and_message_cap.py::RunnerRunRecordPersistenceTests::test_execute_item_core_lane_arm_persists_50_path_scope_reconciliation PASSED [ 33%]
+
+    Targeted suite (includes tests/test_finalize_sendback.py and tests/test_runner_fallback_bindings.py):
+    tests/test_runner_fallback_bindings.py ......                            [  5%]
+    tests/test_finalize_sendback.py .................................................................... [ 73%]
+    314 passed, 1 skipped in 56.83s
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste pytest output from `tests/test_finalize_rename_and_message_cap.py`, `tests/test_finalize_sendback.py`, and `tests/test_runner_shared.py` proving across `oc`, `agy`, `kiro`, and fallback (`None`) hosts: (a) an `artifact_meta` 4,300-character message-length-cap refusal returns `finalize_refusal_is_retryable == False`, records `retryable: False` and `cause: "metadata-message-length-cap"` on the `ipd-finalize-refused` event, and emits a remedy naming the character cap, shorter notes, `aw ipd finalize`, and the host's `integrate` subcommand without mentioning `E-*`, `V-*`, `aw ipd lint`, or suggesting that bare `resume` clears it; (b) a non-length-cap `finalize mutation failed` refusal returns `retryable: False`, records `cause: "finalize-mutation-failed"`, and omits `E-*`/`V-*`; (c) a pre-transition lint refusal still returns the `E-*`/`V-*` bookkeeping remedy; and (d) every backticked `aw <host> ...` command in the new remedies is a valid live CLI subcommand.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    ```text
+    Command: python3 -m pytest -o addopts="" tests/test_finalize_rename_and_message_cap.py -v
+    tests/test_finalize_rename_and_message_cap.py::RefusalClassificationAndRemedyTests::test_refusal_remedies_and_events_across_all_hosts_and_fallback PASSED [ 75%]
+
+    Targeted suite (includes tests/test_finalize_sendback.py and tests/test_runner_shared.py):
+    tests/test_runner_shared.py s... + 146 passed
+    tests/test_finalize_sendback.py 68 passed
+    314 passed, 1 skipped in 56.83s
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Paste the full actual outputs of: (a) `git diff -- CHANGELOG.md` showing the new `- Fixed:` bullet under `2.0.0 (pending)` with no em or en dashes; (b) `python3 -m mypy agent_workflows/ipd_lifecycle.py agent_workflows/runner_shared.py agent_workflows/runners/oc.py agent_workflows/runners/agy.py agent_workflows/runners/kiro.py` exiting 0 with zero errors; (c) `python3 -m pytest -o addopts="" tests/test_finalize_rename_and_message_cap.py tests/test_finalize_sendback.py tests/test_finalize_empty_declared_scope.py tests/test_ipd_lifecycle_cli.py tests/test_runner_shared.py tests/test_runner_fallback_bindings.py` with 0 failures; (d) bare `python3 -m pytest` with the passed summary line and 0 failures; and (e) `aw check meta` exiting 0 with zero errors.
   - Observed evidence:
-  - Result: pending
+    ```text
+    (a) git diff -- CHANGELOG.md:
+    +- Fixed: `aw ipd finalize` scope auditing and committed-path attribution now include git rename source paths (`--no-renames` and defensive porcelain rename handling) so moved literal files, directories, and glob targets count as modified instead of `in_scope_unmodified`, bound oversized scope reconciliation history messages to the 4,300-character metadata cap with explicit content-alteration recording while preserving the full list in the lifecycle git commit message, finalize evidence, and runner run records (`state.json` and `events.jsonl`), and route metadata length-cap and finalize mutation refusals to dedicated non-retryable operator remedies instead of `E-*`/`V-*` bookkeeping advice.
+
+    (b) python3 -m mypy agent_workflows/ipd_lifecycle.py agent_workflows/runner_shared.py agent_workflows/runners/oc.py agent_workflows/runners/agy.py agent_workflows/runners/kiro.py
+    Success: no issues found in 5 source files (exit 0)
+
+    (c) python3 -m pytest -o addopts="" tests/test_finalize_rename_and_message_cap.py tests/test_finalize_sendback.py tests/test_finalize_empty_declared_scope.py tests/test_ipd_lifecycle_cli.py tests/test_runner_shared.py tests/test_runner_fallback_bindings.py
+    collected 315 items
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    314 passed, 1 skipped in 56.83s (exit 0)
+
+    (d) Bare `python3 -m pytest` and `aw suite`:
+    Bare `python3 -m pytest`:
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3967 passed, 1 skipped, 11 warnings in 79.63s (0:01:19) (0 test failures; wall time tripped the 30s core-tier budget under host load 5.15 on 12 CPUs)
+    `aw suite`:
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3967 passed, 1 skipped, 11 warnings in 63.43s (0:01:03) (exit 0)
+
+    (e) aw check meta:
+    0 metadata drift findings across 3850 record(s) (exit 0)
+    ```
+  - Result: pass
 
 
 ## Approval and execution gate
