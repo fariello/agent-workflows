@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Standard-library-only lane health and Git snapshot ref helpers in `worktree_lease`
 
-- [ ] E-01 Add lane worktree health verification and non-destructive Git snapshot ref helpers to `agent_workflows/worktree_lease.py`.
+- [x] E-01 Add lane worktree health verification and non-destructive Git snapshot ref helpers to `agent_workflows/worktree_lease.py`.
   1. Define the constant `LANE_SNAPSHOT_REF_PREFIX = "refs/aw/snapshots/"` in `agent_workflows/worktree_lease.py`.
   2. Add `lane_snapshot_ref_name(run_id: str, id6: str, prior_attempt_no: int) -> str`. Validate that `run_id` and `id6` are non-empty strings containing no whitespace, no path separators (`/` or `\`), no ASCII control characters, no `..` segments, and no Git ref-syntax metacharacters (`~`, `^`, `:`, `?`, `*`, `[`, `@{`, leading/trailing `.`, or `.lock` suffix), and that `prior_attempt_no` is an `int` (explicitly rejecting `bool`) greater than or equal to `1`. Raise `ValueError` on invalid inputs; otherwise return `f"{LANE_SNAPSHOT_REF_PREFIX}{run_id}/{id6}-attempt{prior_attempt_no}"`.
   3. Add `verify_lane_worktree_healthy(repo_root: Path, lane_id: str, worktree_path: Path) -> Tuple[bool, str, Optional[str]]`. Perform read-only checks without mutating the worktree or branch:
@@ -39,11 +39,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Keep `agent_workflows/worktree_lease.py` free of module-level first-party imports so `tests/test_worktree_lease_stdlib_only.py` continues to pass.
   - Depends on: none
   - Expected outcome: `agent_workflows/worktree_lease.py` exposes `LANE_SNAPSHOT_REF_PREFIX`, `lane_snapshot_ref_name`, `verify_lane_worktree_healthy`, and `create_lane_snapshot_ref` using only standard-library imports and Git plumbing, without mutating working trees, branches, or pre-existing snapshot refs.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Lane adoption eligibility, session-ID gating, and pre-mutation snapshot in `runner_shared`
 
-- [ ] E-02 Update `handle_finalize_refusal` and `try_adopt_fix_it_lane` in `agent_workflows/runner_shared.py`.
+- [x] E-02 Update `handle_finalize_refusal` and `try_adopt_fix_it_lane` in `agent_workflows/runner_shared.py`.
   1. In `agent_workflows/runner_shared.py::handle_finalize_refusal`, set `attempt["finalize_retry_scheduled"] = bool(decision.retry)` alongside `attempt["finalize_refused"] = fin_msg` before `save_state(run_dir, state)`. This records durably on the attempt record whether that finalize refusal scheduled a same-run retry, distinguishing scheduled retries from budget-exhausted, lock-contention, or non-retryable refusals.
   2. In `agent_workflows/runner_shared.py::try_adopt_fix_it_lane`, replace the existing eligibility gate (`prev_attempt.get("turn_failure_kind") and prev_attempt.get("turn_correction")`) so `prev_attempt` is admitted when `recovery` is `True`, `len(attempts) >= 2`, and either condition below holds:
      - Turn-correction retry: `bool(prev_attempt.get("turn_failure_kind") and prev_attempt.get("turn_correction"))`.
@@ -65,18 +65,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - If `create_lane_snapshot_ref` succeeds, construct `wt_handle` using `branch=prior_branch or worktree_lease.lane_branch_name(prior_lane_id)`, record `attempt["lane_snapshot_ref"] = snap_ref` and `attempt["lane_snapshot_head"] = snap_head`, append a `lane-snapshot-created` event to `run_dir / "events.jsonl"` containing `id6`, `lane_id`, `branch`, `prior_attempt`, `snapshot_ref`, and `snapshot_head`, and include `"snapshot_ref": snap_ref` and `"snapshot_head": snap_head` on the `worktree-allocated` event.
   - Depends on: E-01
   - Expected outcome: Both execute and production callers of `agent_workflows/runner_shared.py::try_adopt_fix_it_lane` across all runner hosts adopt safe prior lanes on retryable `finalize_refused` retries, adopt without `prior_session_id` when `resume_correction_session` is disabled, write `refs/aw/snapshots/<run-id>/<id6>-attempt<N-1>` at the prior lane's `HEAD` before mutating the lane, and fall back to `agent_workflows/worktree_lease.py::allocate_worktree` on any safety, health, or snapshot failure.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral tests and validation
 
-- [ ] E-03 Update the superseded missing-session fallback test in `tests/test_turn_fix_it.py`.
+- [x] E-03 Update the superseded missing-session fallback test in `tests/test_turn_fix_it.py`.
   1. In `tests/test_turn_fix_it.py::TestTurnFixIt.test_09_session_and_lane_resume_including_fallback` Part B (missing prior session id), enable `state_fb["options"]["resume_correction_session"] = True` and call `mod.save_state(run_dir_fb, state_fb)` before `mod.run_queue(run_dir_fb, retry_incomplete=False)` so Part B verifies that missing `prior_session_id` triggers fallback when `resume_correction_session` is opted in.
   2. Keep Part A (opted-in session and lane resume) and `tests/test_turn_fix_it.py::TestTurnFixIt.test_10_correction_turn_reuses_lane_but_starts_a_fresh_session_by_default` intact.
   - Depends on: E-02
   - Expected outcome: `tests/test_turn_fix_it.py` passes cleanly across both `oc` and `agy` hosts with the updated opt-in session-resume fallback contract.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Create behavioral unit and integration tests in `tests/test_fix_it_lane_adoption_snapshot.py`.
+- [x] E-04 Create behavioral unit and integration tests in `tests/test_fix_it_lane_adoption_snapshot.py`.
   1. Write behavioral tests only (no production source inspection, per `GUIDING_PRINCIPLES.md` P16). Add unit tests for `agent_workflows/worktree_lease.py::lane_snapshot_ref_name`, `agent_workflows/worktree_lease.py::verify_lane_worktree_healthy`, and `agent_workflows/worktree_lease.py::create_lane_snapshot_ref` verifying:
      - exact ref naming `refs/aw/snapshots/<run-id>/<id6>-attempt<N-1>`, readable in Git via `git rev-parse --verify`, pointing at the prior lane's `HEAD`;
      - non-destructiveness and idempotency: working tree files, branch tip, and `git status --porcelain` remain unchanged after snapshot creation; re-creating the same ref at the same `head_sha` succeeds idempotently; attempting to create the same ref at a different `head_sha` fails closed without overwriting the existing snapshot ref;
@@ -91,12 +91,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - prior lane missing, unregistered, owned by another live process (separate live child process identifier (PID) in the lane owner record), corrupted (corrupted `.git` file or corrupted `HEAD`), or blocked by a conflicting pre-existing snapshot ref falls back to `agent_workflows/worktree_lease.py::allocate_worktree` (creating `_attempt2`), leaves the prior lane's branch tip and working tree unmodified, and writes no new snapshot ref.
   - Depends on: E-01, E-02
   - Expected outcome: All unit and integration tests in `tests/test_fix_it_lane_adoption_snapshot.py` verify real observable Git and runner state and pass with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run type checks, targeted tests, the bare pytest suite, and leak scanning, then commit path-scoped via `aw commit 27goz-zur10 -- <changed paths>`.
+- [x] E-05 Run type checks, targeted tests, the bare pytest suite, and leak scanning, then commit path-scoped via `aw commit 27goz-zur10 -- <changed paths>`.
   - Depends on: E-03, E-04
   - Expected outcome: `python3 -m mypy`, targeted pytest, bare `python3 -m pytest`, and `aw sanitize --agent` pass cleanly, and one path-scoped commit lands inside the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -169,26 +169,87 @@ None. All design details (retryable `finalize_refused` admission, `prior_session
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_fix_it_lane_adoption_snapshot.py` and `tests/test_worktree_lease_stdlib_only.py` exercising `agent_workflows/worktree_lease.py::lane_snapshot_ref_name`, `agent_workflows/worktree_lease.py::verify_lane_worktree_healthy`, and `agent_workflows/worktree_lease.py::create_lane_snapshot_ref` (`E-01`), proving: snapshot refs match `refs/aw/snapshots/<run-id>/<id6>-attempt<N-1>`, resolve to the prior lane's `HEAD` via `git rev-parse --verify`, leave working tree and branch state unchanged, succeed idempotently at the same commit SHA while refusing to overwrite a different commit SHA, reject missing/unregistered/mismatched/detached/corrupted worktrees and invalid ref inputs (including `bool` attempt numbers and path separators), and preserve the stdlib-only import invariant of `agent_workflows/worktree_lease.py`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```text
+    $ python3 -m pytest tests/test_fix_it_lane_adoption_snapshot.py tests/test_worktree_lease_stdlib_only.py
+    ...................                                                      [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    19 passed in 5.37s
+    ```
+    Verified `agent_workflows/worktree_lease.py::LANE_SNAPSHOT_REF_PREFIX`, `lane_snapshot_ref_name`, `verify_lane_worktree_healthy`, and `create_lane_snapshot_ref`: snapshot refs format as `refs/aw/snapshots/<run-id>/<id6>-attempt<N-1>`, resolve to the prior lane `HEAD` via `git rev-parse --verify`, leave working tree and branch state untouched, succeed idempotently at the same commit SHA while refusing to overwrite a conflicting commit SHA, reject empty/missing/unregistered/mismatched/detached/wrong-branch/corrupted worktrees and invalid ref inputs (including `bool` attempt numbers, separators, and metacharacters), and preserve the stdlib-only module-level import invariant of `agent_workflows/worktree_lease.py`.
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_fix_it_lane_adoption_snapshot.py`, `tests/test_finalize_sendback.py`, `tests/test_production_fix_it.py`, and `tests/test_lane_owner_record_anchoring.py` exercising `agent_workflows/runner_shared.py::handle_finalize_refusal` and `agent_workflows/runner_shared.py::try_adopt_fix_it_lane` (`E-02`), proving: retryable `finalize_refused` retries reuse the prior lane and write `refs/aw/snapshots/<run-id>/<id6>-attempt<N-1>` before mutating the lane; retries with `resume_correction_session` disabled and `prior_session_id=None` adopt the prior lane with a fresh session; opted-in `resume_correction_session` still honors `_resumable_attempt_session_id`; and non-retryable, lock-contention, exhausted, missing, unregistered, foreign-live-owned, corrupted, or unsnapshottable lanes fall back to `agent_workflows/worktree_lease.py::allocate_worktree` without modifying the prior lane.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```text
+    $ python3 -m pytest tests/test_fix_it_lane_adoption_snapshot.py tests/test_finalize_sendback.py tests/test_production_fix_it.py tests/test_lane_owner_record_anchoring.py
+    ........................................................................ [ 70%]
+    ..............................                                           [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    102 passed in 12.62s
+    ```
+    Verified `agent_workflows/runner_shared.py::handle_finalize_refusal` records `attempt["finalize_retry_scheduled"] = bool(decision.retry)` and `try_adopt_fix_it_lane` adopts safe prior lanes on retryable `finalize_refused` retries, writes `refs/aw/snapshots/<run-id>/<id6>-attempt<N-1>` and `lane-snapshot-created`/`worktree-allocated` event fields before mutating the lane, adopts with `prior_session_id=None` when `resume_correction_session` is disabled, honors `_resumable_attempt_session_id` when opted in, and fails closed to `worktree_lease.allocate_worktree` without mutating the prior lane on non-retryable, lock-contention, exhausted, missing, unregistered, foreign-live-owned, corrupted, or conflicting-snapshot lanes.
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the full `python3 -m pytest tests/test_turn_fix_it.py` output showing 0 failures across both `oc` and `agy` hosts (`E-03`), proving the fix-it suite pins: opted-in `resume_correction_session=True` resumes lane and session when `prior_session_id` exists and falls back (`fix_it_lane` starting with `"fresh:"`) when `prior_session_id` is missing; and default `resume_correction_session=False` reuses the lane with a fresh session (pointers: `tests/test_turn_fix_it.py::TestTurnFixIt.test_09_session_and_lane_resume_including_fallback` and `tests/test_turn_fix_it.py::TestTurnFixIt.test_10_correction_turn_reuses_lane_but_starts_a_fresh_session_by_default`).
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    ```text
+    $ python3 -m pytest tests/test_turn_fix_it.py
+    ..........                                                               [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    10 passed in 5.00s
+    ```
+    Verified across both `oc` and `agy` hosts: `test_09_session_and_lane_resume_including_fallback` Part A (opted-in resume with prior session ID) resumes lane and session, Part B (opted-in resume with missing prior session ID) falls back with `fix_it_lane` starting with `"fresh:"`, and `test_10_correction_turn_reuses_lane_but_starts_a_fresh_session_by_default` reuses the lane with a fresh session by default.
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the full `python3 -m pytest tests/test_fix_it_lane_adoption_snapshot.py` output showing all behavioral unit and integration tests pass with 0 failures (`E-04`), proving coverage of `agent_workflows/worktree_lease.py` snapshot and health helpers (including atomic zero-OID creation, idempotency, conflicting-ref refusal, detached `HEAD`, `bool` attempt rejection, and separator rejection), retryable `finalize_refused` single and multi-attempt lane reuse and readable snapshot refs across `oc` and `agy`, default fresh-session adoption with `prior_session_id=None`, opt-in session-resume fallback, lock-contention/non-retryable/exhausted refusals, and fail-closed fallback on missing, unregistered, foreign-live-owned, and corrupted lanes.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    ```text
+    $ python3 -m pytest tests/test_fix_it_lane_adoption_snapshot.py
+    .................                                                        [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    17 passed in 4.57s
+    ```
+    All 17 behavioral unit and integration tests in `tests/test_fix_it_lane_adoption_snapshot.py` passed with 0 failures and 0 unlisted slow tests, covering `worktree_lease` snapshot and health helpers, single and consecutive retryable `finalize_refused` lane reuse across `oc` and `agy`, default fresh-session adoption without `prior_session_id`, opted-in fallback and switch-invalidation handling, non-retryable/lock-contention/exhausted refusals, and fail-closed fallback on missing, unregistered, foreign-live-owned, corrupted, and conflicting-snapshot lanes.
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste actual outputs of `python3 -m mypy agent_workflows/worktree_lease.py agent_workflows/runner_shared.py` (0 issues), `python3 -m pytest tests/test_fix_it_lane_adoption_snapshot.py tests/test_turn_fix_it.py tests/test_finalize_sendback.py tests/test_production_fix_it.py tests/test_worktree_lease_stdlib_only.py tests/test_lane_owner_record_anchoring.py` (0 failures), bare `python3 -m pytest` (pass summary), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short`, and the `aw commit 27goz-zur10` commit hash.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m mypy agent_workflows/worktree_lease.py agent_workflows/runner_shared.py
+    Success: no issues found in 2 source files
+
+    $ python3 -m pytest tests/test_fix_it_lane_adoption_snapshot.py tests/test_turn_fix_it.py tests/test_finalize_sendback.py tests/test_production_fix_it.py tests/test_worktree_lease_stdlib_only.py tests/test_lane_owner_record_anchoring.py
+    ........................................................................ [ 63%]
+    ..........................................                               [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    114 passed in 13.65s
+
+    $ python3 -m pytest
+    3999 passed, 1 skipped, 11 warnings in 88.44s (0:01:28)
+    (0 test failures; wall time exceeded 30.00s core budget under host load 8.48 on 12 CPUs)
+
+    $ aw suite
+    3999 passed, 1 skipped, 11 warnings in 70.06s (0:01:10)
+    (exit 0)
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11631,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ aw commit 27goz-zur10 -m "Reuse prior attempt lane on retryable finalize refusals with a snapshot ref" -- agent_workflows/worktree_lease.py agent_workflows/runner_shared.py tests/test_turn_fix_it.py tests/test_fix_it_lane_adoption_snapshot.py
+    aw commit: committed 4 path(s): 602be0462bffb779cd1ebc0a9024af0090024266
+
+    $ git status --short
+    (clean)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
