@@ -1,6 +1,6 @@
 ---
 id: 99guv-xow75
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/99guv-xow75.jsonl; use `aw show 99guv-xow75`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Skip implicit Set orchestrators under --action review and check legality before confirmation prompts
