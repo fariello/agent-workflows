@@ -468,24 +468,46 @@ if _REPO_ROOT not in _current_pp.split(os.pathsep):
 #
 # THE FIX HAS TWO PARTS. The sandbox is established here UNCONDITIONALLY, before any test
 # module is imported, so an exported value cannot opt a run out of it. Then an autouse
-# fixture restores both variables after EVERY test, so a test that pops or rewrites them
-# damages only itself. A test that wants a different home still sets one for its own
-# duration, exactly as before.
+# fixture restores all sandbox variables after EVERY test, so a test that pops or rewrites
+# them damages only itself. A test that wants a different home or lock directory still sets
+# one for its own duration, exactly as before.
+#
+# Suite-slot isolation (backlog `74dod-vaz90`, following per-file fixes `27yid-wig47` and
+# `34tak-toc33`): point `AW_SUITE_LOCK_DIR` at a process-private, `0o700`-permissioned
+# directory under `_AW_TEST_SANDBOX` so unit tests calling `runner_shared.run_suite_check`
+# or `suite_cache.run_full_suite` never acquire slots from the host-global suite lock
+# directory. `AW_SUITE_SLOT_HELD` is intentionally left untouched so production slot locking
+# behavior remains testable.
 _HOME_KEYS = ("AW_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME")
 _AW_TEST_SANDBOX = _tempfile.mkdtemp(prefix="aw-test-home-")
 _atexit.register(_shutil.rmtree, _AW_TEST_SANDBOX, True)
+_AW_TEST_SUITE_LOCK_DIR = os.path.join(_AW_TEST_SANDBOX, "suite-locks")
+os.makedirs(_AW_TEST_SUITE_LOCK_DIR, mode=0o700, exist_ok=True)
+if os.name != "nt":
+    os.chmod(_AW_TEST_SUITE_LOCK_DIR, 0o700)
 _SANDBOX_ENV = {
     "AW_HOME": _AW_TEST_SANDBOX,
     "XDG_CONFIG_HOME": os.path.join(_AW_TEST_SANDBOX, "xdg-config"),
     "XDG_DATA_HOME": os.path.join(_AW_TEST_SANDBOX, "xdg-data"),
     "AW_PROJECT_CEILING": _tempfile.gettempdir(),
+    "AW_SUITE_LOCK_DIR": _AW_TEST_SUITE_LOCK_DIR,
 }
 os.environ.update(_SANDBOX_ENV)
 
 
 @pytest.fixture(autouse=True)
 def _restore_home_sandbox():
-    """Re-point AW_HOME/XDG_CONFIG_HOME/XDG_DATA_HOME at the session sandbox around every test."""
+    """Restore session home and suite-lock sandbox variables around every test.
+
+    Re-points `AW_HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `AW_PROJECT_CEILING`,
+    and `AW_SUITE_LOCK_DIR` (backlog `74dod-vaz90`, following per-file fixes
+    `27yid-wig47` and `34tak-toc33`) at the process-private sandbox and recreates
+    `_AW_TEST_SUITE_LOCK_DIR` with `0o700` permissions if a test deleted it.
+    """
+    if not os.path.exists(_AW_TEST_SUITE_LOCK_DIR):
+        os.makedirs(_AW_TEST_SUITE_LOCK_DIR, mode=0o700, exist_ok=True)
+        if os.name != "nt":
+            os.chmod(_AW_TEST_SUITE_LOCK_DIR, 0o700)
     os.environ.update(_SANDBOX_ENV)
     os.environ.pop("AW_CONFIG_DIR", None)
     os.environ.pop("AW_DRIVER_RESTART", None)
@@ -493,6 +515,10 @@ def _restore_home_sandbox():
     for _zellij_key in ("ZELLIJ", "ZELLIJ_SESSION_NAME", "ZELLIJ_PANE_ID"):
         os.environ.pop(_zellij_key, None)
     yield
+    if not os.path.exists(_AW_TEST_SUITE_LOCK_DIR):
+        os.makedirs(_AW_TEST_SUITE_LOCK_DIR, mode=0o700, exist_ok=True)
+        if os.name != "nt":
+            os.chmod(_AW_TEST_SUITE_LOCK_DIR, 0o700)
     os.environ.update(_SANDBOX_ENV)
     os.environ.pop("AW_CONFIG_DIR", None)
     os.environ.pop("AW_DRIVER_RESTART", None)
