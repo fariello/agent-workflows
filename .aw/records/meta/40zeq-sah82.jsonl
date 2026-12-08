@@ -3,3 +3,5 @@
 {"actor":{"tool":"aw set"},"append":2,"at":"2026-12-08T01:10:05.360041+00:00","message":"set Scope-Paths to agent_workflows/artifact_adopt.py, agent_workflows/cli.py, agent_workflows/command_surface.py, .aw/inbox/README.md, .aw/system/workflows/templates/aw-inbox-README.md, CHANGELOG.md, tests/test_artifact_adopt.py, tests/test_install_inbox_lane.py","op":"note","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-08T01:11:13.018987+00:00","fields":{"item_dependencies":"executed:49hog-res12"},"op":"set","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-08T01:11:13.018987+00:00","message":"set Item-Dependencies to executed:49hog-res12","op":"note","seq":5,"v":1}
+{"actor":{"tool":"aw ipd sync"},"append":6,"at":"2026-12-08T01:12:52.796175+00:00","fields":{"highest_e_allocated":"05"},"op":"set","seq":6,"v":1}
+{"actor":{"tool":"aw set"},"append":7,"at":"2026-12-08T01:14:08.761635+00:00","from":"draft","message":"Author review-ready child IPDs for backlog 56set-xes12 (Set adopttypes)","op":"transition","seq":7,"to":"to-review","v":1}

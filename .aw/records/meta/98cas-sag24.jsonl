@@ -3,3 +3,6 @@
 {"actor":{"tool":"aw set"},"append":2,"at":"2026-12-08T01:09:13.834031+00:00","message":"set Scope-Paths to .aw/records/plans/pending/20261207-adopttypes-00-98cas-sag24-coordinate-prompts-tree-support-smart-type-suggestion-and-re.ipd.md","op":"note","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-08T01:10:20.074225+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-08T01:10:20.074225+00:00","message":"set Item-Dependencies to none","op":"note","seq":5,"v":1}
+{"actor":{"tool":"aw ipd sync"},"append":6,"at":"2026-12-08T01:12:28.440236+00:00","fields":{"highest_e_allocated":"03"},"op":"set","seq":6,"v":1}
+{"actor":{"model":"uri/its_direct/pt3-claude-opus-5.5-1m-us","tool":"aw oc run"},"append":7,"at":"2026-12-08T01:13:58.274946+00:00","coverage":"pass","coverage_fingerprint":"3844d21f4dacd073a3e1f3c107e6149bbd5633fb4dd7efa47cf8b8934fa857d2","message":"fingerprint 3844d21f4dac, model uri/its_direct/pt3-claude-opus-5.5-1m-us","op":"coverage","seq":7,"v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-08T01:14:33.208095+00:00","from":"draft","message":"Author review-ready orchestrator IPD for backlog 56set-xes12 (Set adopttypes)","op":"transition","seq":8,"to":"to-review","v":1}
