@@ -125,6 +125,7 @@ flowchart TD
 
 - Core preflight evaluators (`agent_workflows/run_preflight.py`) and `production_checks.py::backlog_cross_tree` worktree-relative matching fix: owned by prerequisite sibling plan `91caz-qon19` (dependency `executed:91caz-qon19`).
   - Carrier: 91caz-qon19
+  - Carrier-Evidence: .aw/records/plans/executed/20261208-runpreflight-01-91caz-qon19-fix-worktree-relative-drift-matching-and-add-shared-runner-g.ipd.md
 - Preflight gating for uncommitted tracked changes on `main` overlapping queued plans or `Scope-Paths`: owned by open backlog item `51roq-tew40`.
   - Carrier: 51roq-tew40
 - Net-new literal `.aw/records/` `Scope-Paths` false positives in `stale_record_scope_paths`: owned by graduated backlog item `32saq-nid92`.
