@@ -1,6 +1,6 @@
 ---
 id: 98xuv-how20
-status: reviewed
+status: auto-approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/98xuv-how20.jsonl; use `aw show 98xuv-how20`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Extract prompts.plan_new planner and verbatim write seam for aw adopt
