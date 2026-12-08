@@ -2430,3 +2430,173 @@ def test_drain_and_answers_md_host_symmetry_opencode_and_antigravity(
         f"{runner_shared.OC_HOST_LABELS.command} resume ",
     )
     assert normalized_host_md == oc_md
+
+
+def test_drain_displays_earlier_exchange_and_exhausts_question_rounds(
+    tmp_path: Path,
+) -> None:
+    """80zoc-hij59 E-03/E-04: drain renders chronological Earlier exchange and honors --question-rounds exhaustion."""
+    repo = _create_test_repo(tmp_path)
+    plans_dir = repo / ".aw" / "records" / "plans" / "pending"
+    plans_dir.mkdir(parents=True, exist_ok=True)
+    plan = plans_dir / "20261208-clarify-01-clr001-clarification-drain.ipd.md"
+    plan.write_text(
+        "---\nid: clr001\nstatus: approved\n---\n"
+        "# IPD: Clarification Drain Test\n\n"
+        "## Goal\n\n"
+        "Verify chronological Earlier exchange display and bounded rounds during drain.\n",
+        encoding="utf-8",
+    )
+
+    run_id = "run-clarify-drain"
+    run_dir = repo / ".aw" / "records" / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    item: dict[str, Any] = {
+        "id6": "clr001",
+        "setid": "clarify",
+        "position": 1,
+        "action": "execute",
+        "status": runner_shared.AWAITING_HUMAN_STATUS,
+        "configured_file": str(plan),
+        "attempts": [{"number": 1}, {"number": 2}],
+        "question_ids": [],
+    }
+    state: dict[str, Any] = {
+        "repo": str(repo),
+        "run_id": run_id,
+        "queue": [item],
+        "options": {"question_timeout": 60, "question_rounds": 2},
+    }
+
+    p1 = question_inbox.write_question(
+        run_dir,
+        item,
+        {
+            "schema": "aw.question/v2",
+            "qid": "q-mode",
+            "artifact_id": "clr001",
+            "set_id": "clarify",
+            "question_kind": "choice",
+            "subject_and_purpose": "Choose storage mode for cache entries.",
+            "evidence": ["cache.py defaults to in-memory storage."],
+            "options": [
+                {"label": "SQLite file", "description": "Persists across restarts."},
+                {"label": "In-memory map", "description": "Clears on restart."},
+            ],
+            "recommendation": {
+                "option": 1,
+                "reason": "Preserves state across restarts.",
+                "strength": "strong",
+            },
+            "uncertainty": None,
+            "blocking": True,
+            "allow_free_text": True,
+        },
+        attempt=1,
+        repo=repo,
+    )
+    qid1 = p1.stem
+    assert question_inbox.write_answer(
+        run_dir,
+        qid1,
+        answer="I do not understand what option 2 changes",
+        channel="terminal",
+        sender="tester",
+        actor="human",
+    ).recorded
+    assert question_inbox.set_question_status(
+        run_dir, qid1, question_inbox.QUESTION_STATUS_ANSWERED, reason="consumed"
+    )
+
+    p2 = question_inbox.write_question(
+        run_dir,
+        item,
+        {
+            "schema": "aw.question/v2",
+            "qid": "q-mode",
+            "artifact_id": "clr001",
+            "set_id": "clarify",
+            "question_kind": "choice",
+            "subject_and_purpose": "Option 2 drops cached entries on restart. Choose storage mode.",
+            "evidence": ["cache.py defaults to in-memory storage."],
+            "options": [
+                {"label": "SQLite file", "description": "Persists across restarts."},
+                {"label": "In-memory map", "description": "Clears on restart."},
+            ],
+            "recommendation": {
+                "option": 1,
+                "reason": "Preserves state across restarts.",
+                "strength": "strong",
+            },
+            "uncertainty": None,
+            "blocking": True,
+            "allow_free_text": True,
+            "clarifies_question_id": qid1,
+        },
+        attempt=2,
+        repo=repo,
+    )
+    qid2 = p2.stem
+    item["question_ids"] = [qid2]
+
+    # 1. Interactive drain with rounds_used < question_rounds shows Earlier exchange in box
+    captured_prompts: list[str] = []
+    err = io.StringIO()
+    with (
+        mock.patch(
+            "agent_workflows.runner_shared.is_interactive_run", return_value=True
+        ),
+        mock.patch(
+            "agent_workflows.runner_shared.prompt_for_free_text",
+            side_effect=lambda p, **_kw: (captured_prompts.append(str(p)), None)[1],
+        ),
+    ):
+        act_skip = runner_shared.drain_parked_questions(
+            run_dir, state, rounds_used=1, stderr=err
+        )
+    assert act_skip == "exit"
+    assert len(captured_prompts) == 1
+    box_prompt = captured_prompts[0]
+    assert (
+        "├─ Earlier exchange ─" in box_prompt or "+- Earlier exchange -" in box_prompt
+    )
+    earlier_marker = (
+        "├─ Earlier exchange ─"
+        if "├─ Earlier exchange ─" in box_prompt
+        else "+- Earlier exchange -"
+    )
+    ev_marker = "├─ Evidence ─" if "├─ Evidence ─" in box_prompt else "+- Evidence -"
+    assert f"Round 1 ({qid1}): Choose storage mode for cache entries." in box_prompt
+    assert "Your reply: I do not understand what option 2 changes" in box_prompt
+    assert (
+        box_prompt.index("Subject and purpose:")
+        < box_prompt.index(earlier_marker)
+        < box_prompt.index(ev_marker)
+    )
+
+    # 2. Exhausted rounds (rounds_used == DEFAULT_QUESTION_ROUNDS == 2) emits event, writes answers.md with Earlier exchange, and leaves item parked
+    assert runner_shared.DEFAULT_QUESTION_ROUNDS == 2
+    with mock.patch(
+        "agent_workflows.runner_shared.is_interactive_run", return_value=True
+    ):
+        act_exhausted = runner_shared.drain_parked_questions(
+            run_dir, state, rounds_used=2, stderr=io.StringIO()
+        )
+    assert act_exhausted == "exit"
+    assert item["status"] == runner_shared.AWAITING_HUMAN_STATUS
+    assert (
+        question_inbox.read_question(run_dir, qid2)["status"]
+        == question_inbox.QUESTION_STATUS_OPEN
+    )
+    assert question_inbox.read_answer(run_dir, qid2) is None
+
+    events = [
+        json.loads(line)
+        for line in (run_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert any(e.get("event") == "question-rounds-exhausted" for e in events)
+    answers_md = (run_dir / "answers.md").read_text(encoding="utf-8")
+    assert "#### Earlier exchange" in answers_md
+    assert f"> Round 1 ({qid1}): Choose storage mode for cache entries." in answers_md
+    assert ">   Your reply: I do not understand what option 2 changes" in answers_md

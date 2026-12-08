@@ -955,6 +955,7 @@ _READ_QUESTION_V2_ENVELOPE_KEYS: tuple[str, ...] = (
     "oq_id",
     "format",
     "position",
+    "clarifies_question_id",
 )
 
 _V2_CONTENT_KEYS: tuple[str, ...] = (
@@ -974,7 +975,10 @@ _V2_CONTENT_KEYS: tuple[str, ...] = (
     "carrier",
     "carrier_evidence",
     "carrier_declined",
+    "clarifies_question_id",
 )
+
+MAX_QUESTION_THREAD_DEPTH = 20
 
 
 def read_question_v2(record: Mapping[str, Any]) -> dict[str, Any]:
@@ -991,6 +995,8 @@ def read_question_v2(record: Mapping[str, Any]) -> dict[str, Any]:
     normalized = question_schema.normalize_v1_question(record)
     for key in _READ_QUESTION_V2_ENVELOPE_KEYS:
         if key in record:
+            if key == "clarifies_question_id" and record[key] is None:
+                continue
             normalized[key] = record[key]
     return normalized
 
@@ -1270,6 +1276,93 @@ def read_answer(run_dir: Path | str, qid: str) -> dict[str, Any] | None:
         return data if isinstance(data, dict) else None
     except Exception:
         return None
+
+
+def _read_json_dict_safe(path: Path) -> dict[str, Any] | None:
+    """Read a JSON object from ``path``, returning ``None`` on missing or invalid files."""
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def resolve_question_thread(
+    run_dir: Path | str,
+    qid: str,
+) -> list[dict[str, Any]]:
+    """Walk ``clarifies_question_id`` backward from ``qid`` and return prior exchanges.
+
+    Uses ``resolve_question_path`` and ``resolve_answer_path`` for path-traversal safety,
+    guards against cycles with a visited set, caps traversal depth at
+    ``MAX_QUESTION_THREAD_DEPTH`` (20), and returns prior rounds in chronological order
+    (oldest first, excluding ``qid`` itself). Never raises on malformed IDs or files.
+    """
+    if not isinstance(qid, str) or not qid.strip():
+        return []
+    try:
+        run_dir_p = Path(run_dir).resolve()
+        current_path = resolve_question_path(run_dir_p, qid)
+    except (ValueError, OSError):
+        return []
+
+    current = _read_json_dict_safe(current_path)
+    if current is None:
+        return []
+
+    visited: set[str] = {qid}
+    chain: list[dict[str, Any]] = []
+    prior_qid = current.get("clarifies_question_id")
+    depth = 0
+
+    while (
+        isinstance(prior_qid, str) and prior_qid and depth < MAX_QUESTION_THREAD_DEPTH
+    ):
+        if prior_qid in visited:
+            break
+        visited.add(prior_qid)
+        depth += 1
+
+        try:
+            prior_q_path = resolve_question_path(run_dir_p, prior_qid)
+        except (ValueError, OSError):
+            break
+        prior_q = _read_json_dict_safe(prior_q_path)
+        if prior_q is None:
+            break
+
+        prior_a: dict[str, Any] | None = None
+        try:
+            prior_a_path = resolve_answer_path(run_dir_p, prior_qid)
+            prior_a = _read_json_dict_safe(prior_a_path)
+        except (ValueError, OSError):
+            prior_a = None
+
+        raw_subj = prior_q.get("subject_and_purpose")
+        if raw_subj is None or not str(raw_subj).strip():
+            raw_subj = prior_q.get("text") or ""
+
+        raw_ans = prior_a.get("answer") if prior_a is not None else None
+        raw_ch = prior_a.get("channel") if prior_a is not None else None
+        raw_at = prior_a.get("answered_at") if prior_a is not None else None
+
+        chain.append(
+            {
+                "question_id": str(
+                    prior_q.get("question_id") or prior_q.get("qid") or prior_qid
+                ),
+                "subject_and_purpose": str(raw_subj).strip(),
+                "answer": str(raw_ans) if raw_ans is not None else "",
+                "channel": str(raw_ch) if raw_ch is not None else "",
+                "answered_at": str(raw_at) if raw_at is not None else "",
+            }
+        )
+        prior_qid = prior_q.get("clarifies_question_id")
+
+    chain.reverse()
+    return chain
 
 
 def _record_rejection(
@@ -1800,6 +1893,66 @@ def set_question_status(
         return True
 
 
+def _annotate_open_questions_clarifications(
+    content: str,
+    run_dir: Path,
+    clarifies_by_qid: Mapping[str, str],
+) -> str:
+    """Post-process rendered ``open-questions.md`` to append linkage and earlier-exchange lines."""
+    if not clarifies_by_qid:
+        return content
+
+    had_trailing_nl = content.endswith("\n")
+    in_lines = content.splitlines()
+    out_lines: list[str] = []
+    current_qid: str | None = None
+
+    def _emit_linkage(qid: str) -> None:
+        clarifies_id = clarifies_by_qid.get(qid, "")
+        prior_exchanges = resolve_question_thread(run_dir, qid)
+        if not clarifies_id and not prior_exchanges:
+            return
+        if clarifies_id:
+            clean_cid = _clean_single_line_for_answers_file(clarifies_id)
+            if clean_cid:
+                out_lines.append(f"- Clarifies: {clean_cid}")
+        if prior_exchanges:
+            out_lines.append("- Earlier exchange:")
+            for ex_idx, ex in enumerate(prior_exchanges, 1):
+                ex_qid = _clean_single_line_for_answers_file(ex.get("question_id"))
+                ex_q = _clean_single_line_for_answers_file(
+                    ex.get("subject_and_purpose")
+                )
+                ex_ans = _clean_single_line_for_answers_file(ex.get("answer"))
+                head = f"Round {ex_idx} ({ex_qid})" if ex_qid else f"Round {ex_idx}"
+                q_part = ex_q or "(question text unavailable)"
+                if ex_ans:
+                    out_lines.append(f"  - {head}: {q_part} | Reply: {ex_ans}")
+                else:
+                    out_lines.append(f"  - {head}: {q_part}")
+
+    for line in in_lines:
+        if line.startswith("## "):
+            if current_qid is not None:
+                _emit_linkage(current_qid)
+            current_qid = line[3:].strip()
+            out_lines.append(line)
+        elif line == "" and current_qid is not None:
+            _emit_linkage(current_qid)
+            current_qid = None
+            out_lines.append(line)
+        else:
+            out_lines.append(line)
+
+    if current_qid is not None:
+        _emit_linkage(current_qid)
+
+    result = "\n".join(out_lines)
+    if had_trailing_nl:
+        result += "\n"
+    return result
+
+
 def write_projection(run_dir: Path | str) -> Path | None:
     """Write run_dir/open-questions.md using set_records.render_open_questions (E-03).
 
@@ -1814,6 +1967,7 @@ def write_projection(run_dir: Path | str) -> Path | None:
     try:
         with FileLock(str(lock_file)):
             records: list[dict[str, Any]] = []
+            clarifies_by_qid: dict[str, str] = {}
 
             # Gather question records
             if questions_dir.is_dir():
@@ -1828,6 +1982,9 @@ def write_projection(run_dir: Path | str) -> Path | None:
                                 or q_data.get("qid")
                                 or q_file.stem
                             )
+                            raw_cid = q_data.get("clarifies_question_id")
+                            if isinstance(raw_cid, str) and raw_cid.strip():
+                                clarifies_by_qid[str(qid)] = raw_cid.strip()
                             art_id6 = q_data.get("artifact_id") or q_data.get(
                                 "artifact_id6"
                             )
@@ -1877,6 +2034,9 @@ def write_projection(run_dir: Path | str) -> Path | None:
                         pass
 
             content = set_records.render_open_questions(records)
+            content = _annotate_open_questions_clarifications(
+                content, run_dir, clarifies_by_qid
+            )
             out_file = run_dir / set_records.OPEN_QUESTIONS_FILE
 
             tmp_out = (
@@ -2528,6 +2688,36 @@ def write_answers_file(
                 lines.append(bullet)
         lines.append(f"- Unblocks: {g.unblock_count} item(s)")
         lines.append("")
+
+        primary_qid = g.members[0].question_id if g.members else ""
+        prior_exchanges = (
+            resolve_question_thread(run_dir, primary_qid) if primary_qid else []
+        )
+        if prior_exchanges:
+            lines.append("#### Earlier exchange")
+            lines.append("")
+            for ex_idx, ex in enumerate(prior_exchanges, 1):
+                ex_qid = _clean_single_line_for_answers_file(ex.get("question_id"))
+                ex_q = str(ex.get("subject_and_purpose") or "").strip()
+                ex_ans = str(ex.get("answer") or "").strip()
+                round_prefix = (
+                    f"Round {ex_idx} ({ex_qid}): " if ex_qid else f"Round {ex_idx}: "
+                )
+                lines.extend(
+                    _quote_worker_lines_for_answers_file(
+                        ex_q or "(question text unavailable)",
+                        first_prefix=round_prefix,
+                        cont_prefix="  ",
+                    )
+                )
+                lines.extend(
+                    _quote_worker_lines_for_answers_file(
+                        ex_ans or "(no reply recorded)",
+                        first_prefix="  Your reply: ",
+                        cont_prefix="    ",
+                    )
+                )
+            lines.append("")
 
         # Subject and purpose (every worker line prefixed `> `)
         lines.append("#### Subject and purpose")

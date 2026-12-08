@@ -1397,3 +1397,171 @@ def test_runs_answer_displays_artifact_context_and_reprompts_out_of_range_numeri
     )
     assert ans2["choice"] is None
     assert ans2["answer"] == "Wait until Friday"
+
+
+def test_runs_answer_and_questions_surface_earlier_exchange_and_linkage(
+    tmp_path: Path,
+) -> None:
+    """80zoc-hij59 E-01/E-04 / V-04: aw runs answer (human, interactive, --json, --agent) and aw runs questions surface clarifies_question_id and chronological Earlier exchange."""
+    repo = _create_test_repo(tmp_path)
+    plan_file = _create_plan_file(repo, "clr099", setid="askmeclarify", order=1)
+
+    run_id = "run-20261208T110000Z-clarify1"
+    run_dir = repo / ".aw" / "records" / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    item: dict[str, Any] = {
+        "position": 1,
+        "id6": "clr099",
+        "setid": "askmeclarify",
+        "action": "execute",
+        "status": runner_shared.AWAITING_HUMAN_STATUS,
+        "configured_file": str(plan_file),
+        "repo": str(repo),
+        "run_id": run_id,
+        "attempts": [{"number": 1}, {"number": 2}],
+        "question_ids": [],
+    }
+
+    p1 = question_inbox.write_question(
+        run_dir,
+        item,
+        {
+            "schema": "aw.question/v2",
+            "qid": "q-policy",
+            "artifact_id": "clr099",
+            "set_id": "askmeclarify",
+            "question_kind": "choice",
+            "subject_and_purpose": "Choose retry policy for failed lane merges.",
+            "evidence": ["runner_shared.py currently aborts on conflict."],
+            "options": [
+                {"label": "Retry once", "description": "Rebases once automatically."},
+                {"label": "Park immediately", "description": "Leaves lane for review."},
+            ],
+            "recommendation": {
+                "option": 1,
+                "reason": "Resolves transient drift automatically.",
+                "strength": "medium",
+            },
+            "uncertainty": None,
+            "blocking": True,
+            "allow_free_text": True,
+        },
+        attempt=1,
+        repo=repo,
+    )
+    qid1 = p1.stem
+    assert question_inbox.write_answer(
+        run_dir,
+        qid1,
+        answer="what does option 2 leave on disk?",
+        channel="terminal",
+        sender="tester",
+        actor="human",
+    ).recorded
+    assert question_inbox.set_question_status(
+        run_dir, qid1, question_inbox.QUESTION_STATUS_ANSWERED, reason="consumed"
+    )
+
+    p2 = question_inbox.write_question(
+        run_dir,
+        item,
+        {
+            "schema": "aw.question/v2",
+            "qid": "q-policy",
+            "artifact_id": "clr099",
+            "set_id": "askmeclarify",
+            "question_kind": "choice",
+            "subject_and_purpose": "Option 2 keeps the parked branch and worktree untouched on disk. Choose retry policy.",
+            "evidence": [
+                "runner_shared.py preserves parked branches under .aw/worktrees/."
+            ],
+            "options": [
+                {"label": "Retry once", "description": "Rebases once automatically."},
+                {"label": "Park immediately", "description": "Leaves lane for review."},
+            ],
+            "recommendation": {
+                "option": 1,
+                "reason": "Resolves transient drift automatically.",
+                "strength": "medium",
+            },
+            "uncertainty": None,
+            "blocking": True,
+            "allow_free_text": True,
+            "clarifies_question_id": qid1,
+        },
+        attempt=2,
+        repo=repo,
+    )
+    qid2 = p2.stem
+    item["question_ids"] = [qid2]
+    runner_shared.save_state(
+        run_dir,
+        {
+            "run_id": run_id,
+            "repo": str(repo),
+            "queue": [item],
+        },
+    )
+    question_inbox.write_projection(run_dir)
+
+    # 1. aw runs questions shows - Clarifies: and - Earlier exchange:
+    proc_qs = _run_cli(repo, ["runs", "questions", run_id])
+    assert proc_qs.returncode == 0, proc_qs.stdout + proc_qs.stderr
+    assert f"- Clarifies: {qid1}" in proc_qs.stdout
+    assert "- Earlier exchange:" in proc_qs.stdout
+    assert "what does option 2 leave on disk?" in proc_qs.stdout
+
+    # 2. Non-interactive human list shows Earlier exchange box section
+    proc_list = _run_cli(repo, ["runs", "answer", run_id])
+    assert proc_list.returncode == 0, proc_list.stdout + proc_list.stderr
+    assert "Earlier exchange" in proc_list.stdout
+    assert (
+        f"Round 1 ({qid1}): Choose retry policy for failed lane merges."
+        in proc_list.stdout
+    )
+    assert "Your reply: what does option 2 leave on disk?" in proc_list.stdout
+    assert (
+        proc_list.stdout.index("Subject and purpose:")
+        < proc_list.stdout.index("Earlier exchange")
+        < proc_list.stdout.index("Evidence")
+    )
+
+    # 3. --json includes clarifies_question_id and prior_exchanges while preserving existing keys
+    proc_json = _run_cli(repo, ["runs", "answer", run_id, "--json"])
+    assert proc_json.returncode == 0, proc_json.stdout + proc_json.stderr
+    payload = json.loads(proc_json.stdout)
+    assert len(payload["questions"]) == 1
+    q_obj = payload["questions"][0]
+    assert q_obj["question_id"] == qid2
+    assert q_obj["clarifies_question_id"] == qid1
+    assert len(q_obj["prior_exchanges"]) == 1
+    assert q_obj["prior_exchanges"][0]["question_id"] == qid1
+    assert (
+        q_obj["prior_exchanges"][0]["subject_and_purpose"]
+        == "Choose retry policy for failed lane merges."
+    )
+    assert q_obj["prior_exchanges"][0]["answer"] == "what does option 2 leave on disk?"
+    assert q_obj["prior_exchanges"][0]["channel"] == "terminal"
+    assert q_obj["prior_exchanges"][0]["answered_at"]
+
+    # 4. --agent emits valid aw.agent/v1 record with clarifies_question_id and prior_exchanges
+    proc_agent = _run_cli(repo, ["runs", "answer", run_id, "--agent"])
+    assert proc_agent.returncode == 0, proc_agent.stdout + proc_agent.stderr
+    agent_rec = json.loads(proc_agent.stdout.strip())
+    assert agent_schema.validate_agent_record(agent_rec) == []
+    assert agent_rec["questions"][0]["clarifies_question_id"] == qid1
+    assert agent_rec["questions"][0]["prior_exchanges"][0]["question_id"] == qid1
+
+    # 5. Interactive mode renders Earlier exchange and records option 1
+    proc_int = _run_cli(
+        repo,
+        ["runs", "answer", run_id, "--interactive"],
+        input_str="1\n",
+    )
+    assert proc_int.returncode == 0, proc_int.stdout + proc_int.stderr
+    assert "Earlier exchange" in proc_int.stdout
+    assert "what does option 2 leave on disk?" in proc_int.stdout
+    stored_ans = question_inbox.read_answer(run_dir, qid2)
+    assert stored_ans is not None
+    assert stored_ans["choice"] == 0
+    assert stored_ans["answer"] == "Retry once"

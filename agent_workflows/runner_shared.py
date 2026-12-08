@@ -7760,6 +7760,27 @@ def build_answer_notice(
         if channel:
             lines.append(f"Channel: {channel}")
         lines.append("")
+    lines.extend(
+        [
+            "## Classify each answer before acting",
+            "",
+            "Classify each human reply above before acting as either a **definite decision** or a **clarification request**.",
+            "",
+            '- Examples of a clarification request: `"I do not understand"`, `"what does X mean?"`, '
+            'a request for more context, or an askme invocation such as `"/askme that again"` or `"use /askme"`.',
+            "- If a reply is a **clarification request**:",
+            "  1. Do not guess a decision, do not pick your own recommendation, and do not treat the request as consent. "
+            "A complaint or clarification request is not a decision.",
+            "  2. Answer the human's question inside a rewritten `aw.question/v2` entry in `questions[]` "
+            "(`blocking: true`, `allow_free_text: true`) with all required fields (`subject_and_purpose`, "
+            "`evidence`, `options`, `recommendation`, and `uncertainty` when material) and the missing background added.",
+            '  3. Set `"clarifies_question_id"` on the rewritten entry to the `### Question: <qid>` identifier being rewritten.',
+            "  4. Exit normally without applying edits or recording a decision that depends on the unanswered question.",
+            "- If a reply makes an unambiguous choice and also criticizes the wording "
+            '(following `.aw/system/workflows/askme/askme.md` "Ask and wait"), record and follow the unambiguous choice.',
+            "",
+        ]
+    )
     if submission_paths is not None:
         lines.extend(
             [
@@ -31904,6 +31925,12 @@ def drain_parked_questions(
                 if not ctxs and len(g.members) > 1
                 else None
             )
+            primary_qid = g.members[0].question_id if g.members else ""
+            prior_exchanges = (
+                question_inbox.resolve_question_thread(p_run_dir, primary_qid)
+                if primary_qid
+                else []
+            )
             box = question_render.render_question_box(
                 q_v2,
                 position=idx,
@@ -31911,6 +31938,7 @@ def drain_parked_questions(
                 stream=stream_err,
                 affects=affects,
                 artifact_contexts=ctxs or None,
+                prior_exchanges=prior_exchanges or None,
             )
             has_opts = (
                 bool(q_v2.get("options")) and q_v2.get("question_kind") != "free_text"
@@ -32932,7 +32960,8 @@ def questions_schema_literal(artifact_id6: str = "id6", set_id: str = "") -> str
         f"      }},\n"
         f'      "uncertainty": "Material unknowns that could change the answer (<= {qs.MAX_UNCERTAINTY_LENGTH} chars), or null if none",\n'
         f'      "blocking": true,\n'
-        f'      "allow_free_text": true\n'
+        f'      "allow_free_text": true,\n'
+        f'      "clarifies_question_id": null\n'
         f"    }}\n"
         f"  ],"
     )
@@ -33607,6 +33636,217 @@ class QuestionsVerdict(NamedTuple):
     def is_malformed(self) -> bool:
         """True when questions were attempted but missed schema, bounds, or trust rules."""
         return self.verdict == QUESTIONS_VERDICT_MALFORMED
+
+
+_RUN_QID_PARTS_RE = re.compile(
+    rf"\A(?P<pos>[0-9]{{2,}})-(?P<aid>{_core.ARTIFACT_ID_PATTERN})-a(?P<attempt>[0-9]+)-(?P<local>[A-Za-z0-9._-]{{1,40}})\Z",
+    re.ASCII,
+)
+
+
+def _split_run_qid(qid: str) -> tuple[str, int, str] | None:
+    """Split a canonical run-scoped QID into ``(artifact_id_lower, attempt, local_qid)``."""
+    m = _RUN_QID_PARTS_RE.match(qid)
+    if not m:
+        return None
+    return (m.group("aid").lower(), int(m.group("attempt")), m.group("local"))
+
+
+def _resolve_clarifies_question_id(
+    question_entry: Mapping[str, Any],
+    *,
+    consumed_answers: Sequence[Mapping[str, Any]] | None,
+    is_answer_resume: bool,
+    run_dir: Path | str,
+    current_question_id: str | None = None,
+) -> str | None:
+    """Resolve optional clarification linkage to a canonical prior run-scoped ``question_id``.
+
+    1. When ``question_entry.get("clarifies_question_id")`` is non-empty, resolve it against
+       ``consumed_answers`` first (exact run-scoped match or trailing local-qid suffix match),
+       then fall back to existing files in ``run_dir/questions/`` (exact run-scoped match or
+       most recent prior attempt for the same artifact matching the local suffix), never
+       self-linking. Unresolved values return ``None``.
+    2. Otherwise, when ``is_answer_resume`` is True and ``question_entry``'s local ``qid``
+       matches the trailing worker-local suffix of an answered entry in ``consumed_answers``,
+       link to that prior run-scoped ``question_id``.
+    3. Otherwise return ``None`` so unrelated follow-up questions remain unlinked.
+    """
+    from agent_workflows import question_inbox
+
+    entry_qid = str(
+        question_entry.get("qid") or question_entry.get("question_id") or ""
+    ).strip()
+    self_qid = (
+        current_question_id
+        if current_question_id
+        else (entry_qid if _question_schema.RUN_QID_RE.match(entry_qid) else None)
+    )
+    self_parts = _split_run_qid(self_qid) if self_qid else None
+    entry_art_id = (
+        str(
+            question_entry.get("artifact_id")
+            or question_entry.get("artifact_id6")
+            or ""
+        )
+        .strip()
+        .lower()
+    )
+    if not entry_art_id and self_parts is not None:
+        entry_art_id = self_parts[0]
+    self_attempt = self_parts[1] if self_parts is not None else None
+
+    answered_consumed: list[tuple[int, int, str, str, str]] = []
+    for idx, ans in enumerate(consumed_answers or ()):
+        if not isinstance(ans, Mapping):
+            continue
+        if ans.get("unanswered") or ans.get("answer") is None:
+            continue
+        aqid = str(ans.get("question_id") or "").strip()
+        if not aqid or aqid == self_qid or not _question_schema.RUN_QID_RE.match(aqid):
+            continue
+        aparts = _split_run_qid(aqid)
+        if aparts is None:
+            continue
+        answered_consumed.append((aparts[1], idx, aqid, aparts[0], aparts[2]))
+
+    raw_cid = question_entry.get("clarifies_question_id")
+    if isinstance(raw_cid, str) and raw_cid.strip():
+        cand = raw_cid.strip()
+        if cand == self_qid:
+            return None
+
+        exact_consumed = [row for row in answered_consumed if row[2] == cand]
+        if exact_consumed:
+            return max(exact_consumed, key=lambda r: (r[0], r[1]))[2]
+
+        suffix_consumed = [
+            row
+            for row in answered_consumed
+            if row[4] == cand and (not entry_art_id or row[3] == entry_art_id)
+        ]
+        if suffix_consumed:
+            return max(suffix_consumed, key=lambda r: (r[0], r[1]))[2]
+
+        if _question_schema.RUN_QID_RE.match(cand):
+            existing_exact = question_inbox.read_question(run_dir, cand)
+            if existing_exact is not None:
+                return cand
+            return None
+
+        disk_matches: list[tuple[int, str, str]] = []
+        for q_rec in question_inbox.read_questions(run_dir):
+            q_run_id = str(q_rec.get("question_id") or q_rec.get("qid") or "").strip()
+            if (
+                not q_run_id
+                or q_run_id == self_qid
+                or not _question_schema.RUN_QID_RE.match(q_run_id)
+            ):
+                continue
+            qparts = _split_run_qid(q_run_id)
+            if qparts is None:
+                continue
+            q_aid, q_att, q_local = qparts
+            if entry_art_id and q_aid != entry_art_id:
+                continue
+            if self_attempt is not None and q_att >= self_attempt:
+                continue
+            if q_local == cand:
+                disk_matches.append(
+                    (q_att, str(q_rec.get("created_at") or ""), q_run_id)
+                )
+        if disk_matches:
+            return max(disk_matches)[2]
+        return None
+
+    if is_answer_resume and entry_qid:
+        eparts = _split_run_qid(entry_qid)
+        local_target = eparts[2] if eparts is not None else entry_qid
+        matched_local = [
+            row
+            for row in answered_consumed
+            if row[4] == local_target and (not entry_art_id or row[3] == entry_art_id)
+        ]
+        if matched_local:
+            return max(matched_local, key=lambda r: (r[0], r[1]))[2]
+
+    return None
+
+
+def _park_gating_questions(
+    *,
+    run_dir: Path,
+    item: Mapping[str, Any],
+    gating_questions: Sequence[Mapping[str, Any]],
+    attempt_no: int,
+    repo: Path,
+    consumed_answers: Sequence[Mapping[str, Any]] | None,
+    is_answer_resume: bool,
+) -> list[str]:
+    """Write per-run question inbox files for gating questions and log clarification re-asks."""
+    from agent_workflows import question_inbox
+
+    written_qids: list[str] = []
+    pos = int(item.get("position", 1))
+    id6 = str(item.get("id6") or "").strip().lower()
+    for gq in gating_questions:
+        try:
+            gq_to_write = dict(gq)
+            worker_qid = str(
+                gq_to_write.get("qid") or gq_to_write.get("question_id") or ""
+            ).strip()
+            current_qid = (
+                worker_qid
+                if question_inbox.is_valid_qid(worker_qid)
+                else f"{pos:02d}-{id6}-a{int(attempt_no)}-{worker_qid}"
+            )
+            resolved_cid = _resolve_clarifies_question_id(
+                gq_to_write,
+                consumed_answers=consumed_answers,
+                is_answer_resume=is_answer_resume,
+                run_dir=run_dir,
+                current_question_id=current_qid,
+            )
+            if resolved_cid is not None:
+                gq_to_write["clarifies_question_id"] = resolved_cid
+            else:
+                gq_to_write.pop("clarifies_question_id", None)
+            q_path = question_inbox.write_question(
+                run_dir=run_dir,
+                item=item,
+                question=gq_to_write,
+                attempt=attempt_no,
+                repo=repo,
+            )
+            written_qid = q_path.stem
+            written_qids.append(written_qid)
+            if resolved_cid is not None:
+                prior_thread = question_inbox.resolve_question_thread(
+                    run_dir, written_qid
+                )
+                append_jsonl(
+                    run_dir / "events.jsonl",
+                    {
+                        "at": utc_now(),
+                        "event": "question-clarification-reasked",
+                        "id6": item.get("id6"),
+                        "question_id": written_qid,
+                        "clarifies_question_id": resolved_cid,
+                        "round": 1 + len(prior_thread),
+                    },
+                )
+        except Exception as q_err:
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "question-write-failed",
+                    "id6": item.get("id6"),
+                    "question_id": gq.get("qid") or gq.get("question_id"),
+                    "error": str(q_err),
+                },
+            )
+    return written_qids
 
 
 def _sanitize_v2_question_entry(entry: dict[str, Any]) -> dict[str, Any]:
@@ -38501,7 +38741,12 @@ def render_nogo_answer_prompt(
         f"Record human answer(s) for reviewed + no-go plan: {plan_rel}",
         "",
         "A human answered one or more `Blocking: yes` open questions on this plan.",
-        "Complete these steps in order:",
+        "First classify each reply using the rules under `## Classify each answer before acting` below. "
+        "If the human's reply is a clarification request rather than a definite decision, do NOT call "
+        "`aw oq resolve` or mark the question resolved; instead return a rewritten `aw.question/v2` entry "
+        'in `questions[]` (setting `"clarifies_question_id"` to the `### Question: <qid>` identifier) or '
+        "revise the open question so the runner re-asks the human without guessing a decision.",
+        "For definite decisions, complete these steps in order:",
         "",
         "1. Record each answer on the open question: for structured `aw.question/v2` "
         "questions run `aw oq resolve <id6> <qid> --answer <text> --by user --source runner --yes`; "
@@ -54805,29 +55050,17 @@ def execute_item_core(
 
                 from agent_workflows import question_inbox
 
-                # qchan-03 (19niq-dom55) E-03: write per-run question inbox files for gating questions
-                written_qids: list[str] = []
-                for gq in gating_questions:
-                    try:
-                        q_path = question_inbox.write_question(
-                            run_dir=run_dir,
-                            item=item,
-                            question=gq,
-                            attempt=attempt_no,
-                            repo=repo,
-                        )
-                        written_qids.append(q_path.stem)
-                    except Exception as q_err:
-                        append_jsonl(
-                            run_dir / "events.jsonl",
-                            {
-                                "at": utc_now(),
-                                "event": "question-write-failed",
-                                "id6": item.get("id6"),
-                                "question_id": gq.get("qid") or gq.get("question_id"),
-                                "error": str(q_err),
-                            },
-                        )
+                # qchan-03 (19niq-dom55) E-03 / askmeclarify (80zoc-hij59) E-03:
+                # write per-run question inbox files with clarification linkage
+                written_qids = _park_gating_questions(
+                    run_dir=run_dir,
+                    item=item,
+                    gating_questions=gating_questions,
+                    attempt_no=attempt_no,
+                    repo=repo,
+                    consumed_answers=consumed_answers,
+                    is_answer_resume=is_answer_resume,
+                )
                 item["question_ids"] = written_qids
                 attempt["question_ids"] = written_qids
                 try:
@@ -56587,29 +56820,17 @@ def execute_item_core(
 
                 from agent_workflows import question_inbox
 
-                # qchan-03 (19niq-dom55) E-03: write per-run question inbox files for gating questions
-                written_qids = []
-                for gq in review_gating_questions:
-                    try:
-                        q_path = question_inbox.write_question(
-                            run_dir=run_dir,
-                            item=item,
-                            question=gq,
-                            attempt=attempt_no,
-                            repo=repo,
-                        )
-                        written_qids.append(q_path.stem)
-                    except Exception as q_err:
-                        append_jsonl(
-                            run_dir / "events.jsonl",
-                            {
-                                "at": utc_now(),
-                                "event": "question-write-failed",
-                                "id6": item.get("id6"),
-                                "question_id": gq.get("qid") or gq.get("question_id"),
-                                "error": str(q_err),
-                            },
-                        )
+                # qchan-03 (19niq-dom55) E-03 / askmeclarify (80zoc-hij59) E-03:
+                # write per-run question inbox files with clarification linkage
+                written_qids = _park_gating_questions(
+                    run_dir=run_dir,
+                    item=item,
+                    gating_questions=review_gating_questions,
+                    attempt_no=attempt_no,
+                    repo=repo,
+                    consumed_answers=consumed_answers,
+                    is_answer_resume=is_answer_resume,
+                )
                 item["question_ids"] = written_qids
                 attempt["question_ids"] = written_qids
                 try:

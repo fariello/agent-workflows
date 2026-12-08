@@ -42,6 +42,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -2516,3 +2517,873 @@ class TestQuestionResume:
             e.get("event") == "answer-stale" and e.get("id6") == "v2r002"
             for e in events
         )
+
+
+def _v2_clarify_question(
+    *,
+    qid: str,
+    artifact_id: str,
+    set_id: str,
+    subject: str,
+    clarifies_question_id: str | None = None,
+) -> dict[str, Any]:
+    entry: dict[str, Any] = {
+        "schema": "aw.question/v2",
+        "qid": qid,
+        "artifact_id": artifact_id,
+        "set_id": set_id,
+        "question_kind": "choice",
+        "subject_and_purpose": subject,
+        "evidence": [
+            "agent_workflows/runner_shared.py manages parked question drains."
+        ],
+        "options": [
+            {"label": "Keep SQLite", "description": "Persists run metadata on disk."},
+            {
+                "label": "Use memory only",
+                "description": "Clears state when the process exits.",
+            },
+        ],
+        "recommendation": {
+            "option": 1,
+            "reason": "Persisting metadata avoids losing state across restarts.",
+            "strength": "strong",
+        },
+        "uncertainty": "Disk latency under high parallel load is unmeasured.",
+        "blocking": True,
+        "allow_free_text": True,
+    }
+    if clarifies_question_id is not None:
+        entry["clarifies_question_id"] = clarifies_question_id
+    return entry
+
+
+def _make_clarification_fake_agent_script(
+    tmp_path: Path,
+    *,
+    capture_dir: Path,
+    behavior_file: Path,
+) -> Path:
+    """Create a scripted fake worker that captures prompts and checks clarification directives."""
+    return support.make_fake_executable(
+        tmp_path / "fake_clarify_agent",
+        f"""#!/usr/bin/env python3
+import json, os, re, subprocess, sys
+from pathlib import Path
+
+if any(a in sys.argv for a in ("--version", "-v", "version", "--help", "-h")):
+    print("1.0.0")
+    sys.exit(0)
+if any(a in sys.argv for a in ("debug", "config", "export")):
+    print("{{}}")
+    sys.exit(0)
+
+print(json.dumps({{"event": "init", "conversation_id": "ses-clarify-1", "init": {{"model": "test-model"}}}}), flush=True)
+print(json.dumps({{"type": "text", "sessionID": "ses-clarify-1", "part": {{"text": "working"}}}}), flush=True)
+
+all_text = ""
+for arg in sys.argv[1:]:
+    if "Required JSON outcome:" in arg or "## Answers from the maintainer" in arg:
+        all_text = arg
+        break
+    if Path(arg).is_file():
+        try:
+            content = Path(arg).read_text(encoding="utf-8")
+            if "Required JSON outcome:" in content or "## Answers from the maintainer" in content:
+                all_text = content
+                break
+        except Exception:
+            pass
+
+repo_root = None
+try:
+    c_git = Path(subprocess.check_output(["git", "rev-parse", "--git-common-dir"], text=True).strip())
+    repo_root = c_git.resolve().parent
+except Exception:
+    repo_root = Path.cwd()
+
+run_id_val = os.environ.get("AW_RUN_ID")
+rd = repo_root / ".aw" / "records" / "runs" / run_id_val if run_id_val else None
+
+pos = 1
+id6 = os.environ.get("AW_ITEM_ID6", "clr001")
+att_no = 1
+if rd and (rd / "state.json").is_file():
+    st_data = json.loads((rd / "state.json").read_text(encoding="utf-8"))
+    for it in st_data.get("queue", []):
+        if it.get("id6") == id6:
+            pos = it.get("position", pos)
+            att_no = max(len(it.get("attempts", [])), 1)
+            break
+
+m_req = re.search(r"Required JSON outcome:\\s+(\\S+)", all_text)
+if m_req:
+    outcome_file_path = m_req.group(1)
+    m_att = re.search(r"attempt-(\\d+)", outcome_file_path)
+    if m_att:
+        att_no = int(m_att.group(1))
+else:
+    lane_sub_dir = Path.cwd() / ".aw" / "state" / "lane-submissions" / (run_id_val or "run") / f"{{pos:02d}}-{{id6}}" / f"attempt-{{att_no}}"
+    outcome_file_path = str(lane_sub_dir / "outcomes" / f"{{pos:02d}}-{{id6}}.json")
+
+cap_dir = Path({str(capture_dir)!r})
+cap_dir.mkdir(parents=True, exist_ok=True)
+(cap_dir / f"attempt-{{att_no}}.txt").write_text(all_text, encoding="utf-8")
+
+cfg = json.loads(Path({str(behavior_file)!r}).read_text(encoding="utf-8"))
+step = cfg.get(f"a{{att_no}}") or cfg.get("default")
+assert step is not None, f"no scripted step for attempt {{att_no}}"
+
+for required_sub in step.get("assert_in_prompt", []):
+    if required_sub not in all_text:
+        print(f"MISSING_IN_PROMPT: {{required_sub}}", file=sys.stderr)
+        sys.exit(2)
+
+outcome = json.loads(json.dumps(step["outcome"]))
+if step.get("link_from_prompt_question"):
+    m_q = re.search(r"^### Question:\\s*(\\S+)\\s*$", all_text, re.MULTILINE)
+    if not m_q:
+        print("MISSING_QUESTION_HEADER_IN_PROMPT", file=sys.stderr)
+        sys.exit(3)
+    for q in outcome.get("questions") or []:
+        q["clarifies_question_id"] = m_q.group(1)
+
+if step.get("commit"):
+    wf = Path(f"work_{{id6}}.txt")
+    wf.write_text(f"applied: {{step['commit']}}\\n", encoding="utf-8")
+    subprocess.run(["git", "add", str(wf)], check=True)
+    subprocess.run(["git", "commit", "-qm", str(step["commit"])], check=True)
+
+payload_content = json.dumps(outcome)
+out_p = Path(outcome_file_path)
+out_p.parent.mkdir(parents=True, exist_ok=True)
+out_p.write_text(payload_content, encoding="utf-8")
+if rd and pos and id6:
+    run_out = rd / "outcomes"
+    run_out.mkdir(parents=True, exist_ok=True)
+    (run_out / f"{{pos:02d}}-{{id6}}.json").write_text(payload_content, encoding="utf-8")
+
+sys.exit(0)
+""",
+    )
+
+
+class TestClarificationReaskLoop:
+    """80zoc-hij59 E-02..E-05: classification directives, linkage, and E2E clarification loops on oc and agy."""
+
+    def test_build_answer_notice_and_nogo_prompt_classification_directives(
+        self,
+    ) -> None:
+        """80zoc-hij59 E-02 / V-02: answer notice and nogo prompt instruct classification of definite decisions vs clarification requests."""
+        answers = [
+            {
+                "question_id": "01-clr001-a1-q-storage",
+                "subject_and_purpose": "Choose storage backend for runner state.",
+                "answer": "I do not understand what option 2 changes",
+                "channel": "terminal",
+            }
+        ]
+        notice = runner_shared.build_answer_notice(answers)
+        for expected in (
+            "## Classify each answer before acting",
+            "definite decision",
+            "clarification request",
+            '"I do not understand"',
+            '"what does X mean?"',
+            "request for more context",
+            '"/askme that again"',
+            '"use /askme"',
+            "Do not guess a decision",
+            "do not pick your own recommendation",
+            "do not treat the request as consent",
+            "A complaint or clarification request is not a decision.",
+            "`aw.question/v2`",
+            '"clarifies_question_id"',
+            "### Question: <qid>",
+            "unambiguous choice",
+            "criticizes the wording",
+            "Ask and wait",
+        ):
+            assert expected in notice, f"Missing {expected!r} in build_answer_notice"
+
+        nogo_prompt = runner_shared.render_nogo_answer_prompt(
+            ".aw/records/plans/pending/20261208-askmeclarify-01-clr001-test.ipd.md",
+            answers,
+        )
+        assert "## Classify each answer before acting" in nogo_prompt
+        assert "do NOT call `aw oq resolve`" in nogo_prompt
+        assert "clarification request" in nogo_prompt
+        assert '"clarifies_question_id"' in nogo_prompt
+
+    def test_resolve_clarifies_question_id_rules_and_non_linking(
+        self, tmp_path: Path
+    ) -> None:
+        """80zoc-hij59 E-03 / V-03: verifies explicit, suffix, disk fallback, self-link refusal, hallucination stripping, and unrelated non-linking."""
+        repo = _create_test_repo(tmp_path)
+        plan = _create_plan_file(repo, "lnk001", setid="askmeclarify", order=1)
+        run_dir = repo / ".aw" / "records" / "runs" / "run-link-unit"
+        run_dir.mkdir(parents=True, exist_ok=True)
+        item = {
+            "position": 1,
+            "id6": "lnk001",
+            "setid": "askmeclarify",
+            "configured_file": str(plan),
+            "repo": str(repo),
+            "run_id": "run-link-unit",
+        }
+
+        q1_path = question_inbox.write_question(
+            run_dir,
+            item,
+            _v2_clarify_question(
+                qid="q-step-1",
+                artifact_id="lnk001",
+                set_id="askmeclarify",
+                subject="Round 1 question",
+            ),
+            attempt=1,
+            repo=repo,
+        )
+        qid1 = q1_path.stem
+
+        q2_path = question_inbox.write_question(
+            run_dir,
+            item,
+            _v2_clarify_question(
+                qid="q-step-1",
+                artifact_id="lnk001",
+                set_id="askmeclarify",
+                subject="Round 2 question",
+                clarifies_question_id=qid1,
+            ),
+            attempt=2,
+            repo=repo,
+        )
+        qid2 = q2_path.stem
+
+        consumed_r2 = [
+            {
+                "question_id": qid2,
+                "answer": "still unclear",
+                "channel": "terminal",
+            }
+        ]
+
+        # 1. Explicit run-scoped match in consumed_answers
+        assert (
+            runner_shared._resolve_clarifies_question_id(
+                {
+                    "qid": "q-new",
+                    "artifact_id": "lnk001",
+                    "clarifies_question_id": qid2,
+                },
+                consumed_answers=consumed_r2,
+                is_answer_resume=True,
+                run_dir=run_dir,
+                current_question_id="01-lnk001-a3-q-new",
+            )
+            == qid2
+        )
+
+        # 2. Explicit worker-local suffix prefers consumed_answers (immediately preceding round qid2, not qid1)
+        assert (
+            runner_shared._resolve_clarifies_question_id(
+                {
+                    "qid": "q-new",
+                    "artifact_id": "lnk001",
+                    "clarifies_question_id": "q-step-1",
+                },
+                consumed_answers=consumed_r2,
+                is_answer_resume=True,
+                run_dir=run_dir,
+                current_question_id="01-lnk001-a3-q-new",
+            )
+            == qid2
+        )
+
+        # 3. Disk fallback resolves exact run-scoped ID and most-recent prior attempt local suffix
+        assert (
+            runner_shared._resolve_clarifies_question_id(
+                {
+                    "qid": "q-new",
+                    "artifact_id": "lnk001",
+                    "clarifies_question_id": qid1,
+                },
+                consumed_answers=[],
+                is_answer_resume=False,
+                run_dir=run_dir,
+                current_question_id="01-lnk001-a3-q-new",
+            )
+            == qid1
+        )
+        assert (
+            runner_shared._resolve_clarifies_question_id(
+                {
+                    "qid": "q-new",
+                    "artifact_id": "lnk001",
+                    "clarifies_question_id": "q-step-1",
+                },
+                consumed_answers=[],
+                is_answer_resume=False,
+                run_dir=run_dir,
+                current_question_id="01-lnk001-a3-q-new",
+            )
+            == qid2
+        )
+
+        # 4. Self-link and hallucinated/nonexistent IDs return None
+        assert (
+            runner_shared._resolve_clarifies_question_id(
+                {
+                    "qid": "q-step-1",
+                    "artifact_id": "lnk001",
+                    "clarifies_question_id": qid2,
+                },
+                consumed_answers=consumed_r2,
+                is_answer_resume=True,
+                run_dir=run_dir,
+                current_question_id=qid2,
+            )
+            is None
+        )
+        assert (
+            runner_shared._resolve_clarifies_question_id(
+                {
+                    "qid": "q-step-1",
+                    "artifact_id": "lnk001",
+                    "clarifies_question_id": "01-lnk001-a9-ghost",
+                },
+                consumed_answers=consumed_r2,
+                is_answer_resume=True,
+                run_dir=run_dir,
+                current_question_id="01-lnk001-a3-q-step-1",
+            )
+            is None
+        )
+
+        # 5. Implicit same-local-qid match when is_answer_resume=True
+        assert (
+            runner_shared._resolve_clarifies_question_id(
+                {"qid": "q-step-1", "artifact_id": "lnk001"},
+                consumed_answers=consumed_r2,
+                is_answer_resume=True,
+                run_dir=run_dir,
+                current_question_id="01-lnk001-a3-q-step-1",
+            )
+            == qid2
+        )
+
+        # 6. Distinct unrelated follow-up qid on resumed turn returns None (never falsely linked)
+        assert (
+            runner_shared._resolve_clarifies_question_id(
+                {"qid": "q-step-2", "artifact_id": "lnk001"},
+                consumed_answers=consumed_r2,
+                is_answer_resume=True,
+                run_dir=run_dir,
+                current_question_id="01-lnk001-a3-q-step-2",
+            )
+            is None
+        )
+
+    def test_review_park_path_links_clarifies_question_id_and_emits_event(
+        self, tmp_path: Path
+    ) -> None:
+        """80zoc-hij59 E-03 / V-03: resumed isolated review park resolves clarifies_question_id, strips hallucinated IDs, and logs question-clarification-reasked."""
+        repo = _create_test_repo(tmp_path)
+        plan = _create_plan_file(
+            repo, "rev091", setid="askmeclarify", order=1, status="to-review"
+        )
+        fake_bin = _make_fake_agent_script(tmp_path)
+
+        run_id = "run-rev-clarify"
+        run_dir = repo / ".aw" / "records" / "runs" / run_id
+        run_dir.mkdir(parents=True, exist_ok=True)
+        (run_dir / "outcomes").mkdir(parents=True, exist_ok=True)
+        (run_dir / "prompts").mkdir(parents=True, exist_ok=True)
+
+        item: dict[str, Any] = {
+            "id6": "rev091",
+            "setid": "askmeclarify",
+            "position": 1,
+            "action": "review",
+            "review_handler": "plan-review",
+            "status": "queued",
+            "configured_file": str(plan),
+            "attempts": [],
+        }
+        state: dict[str, Any] = {
+            "repo": str(repo),
+            "run_id": run_id,
+            "queue": [item],
+            "options": {
+                "no_verify": True,
+                "validate": False,
+                "self_finalize": False,
+                "isolate_review": True,
+                "output_mode": "quiet",
+                "opencode": str(fake_bin),
+            },
+        }
+        runner_shared.save_state(run_dir, state)
+
+        q1 = _v2_clarify_question(
+            qid="q-scope",
+            artifact_id="rev091",
+            set_id="askmeclarify",
+            subject="Should review allow adding a new config key?",
+        )
+        payload1 = {
+            "rev091": {
+                "review_commit": "review attempt 1",
+                "outcome": {
+                    "disposition": "partial",
+                    "defect_report": {"state": "none-found", "findings": []},
+                    "questions": [q1],
+                    "pushed": False,
+                },
+            }
+        }
+        with (
+            mock.patch.dict(
+                os.environ, {"FAKE_PAYLOAD_MAP_JSON": json.dumps(payload1)}
+            ),
+            coordinator_role(),
+        ):
+            oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+        assert item["status"] == runner_shared.AWAITING_HUMAN_STATUS
+        qid1 = item["question_ids"][0]
+        assert question_inbox.write_answer(
+            run_dir,
+            qid1,
+            answer="what does the new config key control?",
+            channel="terminal",
+            sender="tester",
+            actor="human",
+        ).recorded
+        assert runner_shared.consume_answers(run_dir, state) == ["rev091"]
+
+        q2_linked = _v2_clarify_question(
+            qid="q-scope-clarified",
+            artifact_id="rev091",
+            set_id="askmeclarify",
+            subject="The config key sets retry count. Should review allow adding it?",
+            clarifies_question_id="q-scope",
+        )
+        q2_hallucinated = _v2_clarify_question(
+            qid="q-other",
+            artifact_id="rev091",
+            set_id="askmeclarify",
+            subject="Should we also update the CLI help text?",
+            clarifies_question_id="q-does-not-exist",
+        )
+        payload2 = {
+            "rev091": {
+                "review_commit": "review attempt 2",
+                "outcome": {
+                    "disposition": "partial",
+                    "defect_report": {"state": "none-found", "findings": []},
+                    "questions": [q2_linked, q2_hallucinated],
+                    "pushed": False,
+                },
+            }
+        }
+        with (
+            mock.patch.dict(
+                os.environ, {"FAKE_PAYLOAD_MAP_JSON": json.dumps(payload2)}
+            ),
+            coordinator_role(),
+        ):
+            oc_runipd.execute_item(run_dir, state, item, recovery=False)
+
+        assert item["status"] == runner_shared.AWAITING_HUMAN_STATUS
+        assert len(item["question_ids"]) == 2
+        qid2_linked = next(
+            q for q in item["question_ids"] if q.endswith("q-scope-clarified")
+        )
+        qid2_other = next(q for q in item["question_ids"] if q.endswith("q-other"))
+
+        rec_linked = question_inbox.read_question(run_dir, qid2_linked)
+        rec_other = question_inbox.read_question(run_dir, qid2_other)
+        assert (
+            rec_linked is not None and rec_linked.get("clarifies_question_id") == qid1
+        )
+        assert rec_other is not None and "clarifies_question_id" not in rec_other
+
+        events = _read_events(run_dir)
+        reask_events = [
+            e for e in events if e.get("event") == "question-clarification-reasked"
+        ]
+        assert len(reask_events) == 1
+        assert reask_events[0]["id6"] == "rev091"
+        assert reask_events[0]["question_id"] == qid2_linked
+        assert reask_events[0]["clarifies_question_id"] == qid1
+        assert reask_events[0]["round"] == 2
+
+    @pytest.mark.parametrize("runner_name", ["oc", "agy"])
+    def test_e2e_clarification_loop_to_completion(
+        self, tmp_path: Path, runner_name: str
+    ) -> None:
+        """80zoc-hij59 E-05 / V-05 (14maq-vav20 AC-4 & AC-5): full clarification-to-completion sequence on both oc and agy."""
+        repo = _create_test_repo(tmp_path)
+        plan = _create_plan_file(repo, "clr001", setid="askmeclarify", order=1)
+
+        capture_dir = tmp_path / f"captures-{runner_name}"
+        behavior_file = tmp_path / f"behavior-{runner_name}.json"
+
+        q1 = _v2_clarify_question(
+            qid="q-storage",
+            artifact_id="clr001",
+            set_id="askmeclarify",
+            subject="Choose storage backend for runner state.",
+        )
+        q2 = _v2_clarify_question(
+            qid="q-storage-v2",
+            artifact_id="clr001",
+            set_id="askmeclarify",
+            subject=(
+                "Option 2 keeps run state in RAM only, so restarting the process "
+                "clears pending items. Choose storage backend for runner state."
+            ),
+        )
+        behavior = {
+            "a1": {
+                "outcome": {
+                    "disposition": "partial",
+                    "defect_report": {"state": "none-found", "findings": []},
+                    "questions": [q1],
+                    "pushed": False,
+                }
+            },
+            "a2": {
+                "assert_in_prompt": [
+                    "## Classify each answer before acting",
+                    "I do not understand what option 2 changes",
+                ],
+                "link_from_prompt_question": True,
+                "outcome": {
+                    "disposition": "partial",
+                    "defect_report": {"state": "none-found", "findings": []},
+                    "questions": [q2],
+                    "pushed": False,
+                },
+            },
+            "a3": {
+                "assert_in_prompt": [
+                    "## Classify each answer before acting",
+                    "Keep SQLite",
+                ],
+                "commit": "apply option 1 SQLite storage",
+                "outcome": {
+                    "disposition": "executed",
+                    "defect_report": {"state": "none-found", "findings": []},
+                    "pushed": False,
+                },
+            },
+        }
+        behavior_file.write_text(json.dumps(behavior), encoding="utf-8")
+        fake_bin = _make_clarification_fake_agent_script(
+            tmp_path, capture_dir=capture_dir, behavior_file=behavior_file
+        )
+
+        run_id = f"run-clarify-e2e-{runner_name}"
+        run_dir = repo / ".aw" / "records" / "runs" / run_id
+        run_dir.mkdir(parents=True, exist_ok=True)
+        (run_dir / "outcomes").mkdir(parents=True, exist_ok=True)
+        (run_dir / "prompts").mkdir(parents=True, exist_ok=True)
+
+        item: dict[str, Any] = {
+            "id6": "clr001",
+            "setid": "askmeclarify",
+            "position": 1,
+            "action": "execute",
+            "status": "queued",
+            "configured_file": str(plan),
+            "attempts": [],
+        }
+        state: dict[str, Any] = {
+            "repo": str(repo),
+            "run_id": run_id,
+            "queue": [item],
+            "options": {
+                "no_verify": True,
+                "validate": False,
+                "self_finalize": True,
+                "output_mode": "quiet",
+                "question_rounds": runner_shared.DEFAULT_QUESTION_ROUNDS,
+            },
+        }
+        if runner_name == "oc":
+            state["options"]["opencode"] = str(fake_bin)
+            driver_mod = oc_runipd
+        else:
+            state["options"]["agy"] = str(fake_bin)
+            driver_mod = agy_runipd
+        runner_shared.save_state(run_dir, state)
+
+        captured_drain_prompts: list[str] = []
+        round2_snapshots: dict[str, Any] = {}
+        replies = iter(["I do not understand what option 2 changes", "1"])
+
+        def _fake_prompt(prompt_text: str, **_kw: Any) -> str:
+            captured_drain_prompts.append(str(prompt_text))
+            if len(captured_drain_prompts) == 2:
+                # Inspect answers.md, open-questions.md, and aw runs answer --json while q2 is open
+                live_st = runner_shared.load_state(run_dir)
+                ans_path = question_inbox.write_answers_file(
+                    run_dir,
+                    live_st,
+                    resume_command=f"aw {runner_name} run resume {run_id} --repo {repo}",
+                )
+                round2_snapshots["answers_md"] = ans_path.read_text(encoding="utf-8")
+                round2_snapshots["open_questions_md"] = (
+                    run_dir / "open-questions.md"
+                ).read_text(encoding="utf-8")
+                cli_env = dict(os.environ)
+                cli_env["PYTHONPATH"] = str(Path.cwd())
+                cli_env.pop("CI", None)
+                cli_env.pop("AW_NONINTERACTIVE", None)
+                proc = subprocess.run(
+                    [
+                        sys.executable,
+                        "-m",
+                        "agent_workflows",
+                        "runs",
+                        "answer",
+                        run_id,
+                        "--json",
+                    ],
+                    cwd=repo,
+                    env=cli_env,
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                )
+                round2_snapshots["cli_rc"] = proc.returncode
+                round2_snapshots["cli_json"] = json.loads(proc.stdout)
+            return next(replies)
+
+        with (
+            mock.patch.object(driver_mod, "driver_begin", return_value=(0, "ok")),
+            mock.patch.object(
+                driver_mod, "driver_finalize", side_effect=_mock_finalize
+            ),
+            mock.patch.object(
+                driver_mod,
+                "run_suite_check",
+                return_value=runner_shared.SuiteCheckResult(
+                    True, 0, "ok", "ok", "", 1.0, 0.1
+                ),
+            ),
+            mock.patch(
+                "agent_workflows.runner_shared.is_interactive_run", return_value=True
+            ),
+            mock.patch(
+                "agent_workflows.runner_shared.prompt_for_free_text",
+                side_effect=_fake_prompt,
+            ),
+            coordinator_role(),
+        ):
+            rc = driver_mod.run_queue(run_dir, state)
+            assert rc == 0
+
+        final_state = runner_shared.load_state(run_dir)
+        final_item = final_state["queue"][0]
+        assert final_item["status"] == "executed"
+        assert len(final_item["attempts"]) == 3
+        assert len(captured_drain_prompts) == 2
+
+        # Attempt 2 received classification directive + exact clarification reply
+        att2_prompt = (capture_dir / "attempt-2.txt").read_text(encoding="utf-8")
+        assert "## Classify each answer before acting" in att2_prompt
+        assert "I do not understand what option 2 changes" in att2_prompt
+
+        # Drain round 2 rendered Earlier exchange with Attempt 1 question & human reply
+        box2 = captured_drain_prompts[1]
+        assert "Earlier exchange" in box2
+        assert (
+            "Round 1 (01-clr001-a1-q-storage): Choose storage backend for runner state."
+            in box2
+        )
+        assert "Your reply: I do not understand what option 2 changes" in box2
+        assert "Option 2 keeps run state in RAM only" in box2
+
+        # answers.md, open-questions.md, and aw runs answer --json all showed ordered linkage
+        assert "#### Earlier exchange" in round2_snapshots["answers_md"]
+        assert (
+            "> Round 1 (01-clr001-a1-q-storage): Choose storage backend for runner state."
+            in round2_snapshots["answers_md"]
+        )
+        assert (
+            ">   Your reply: I do not understand what option 2 changes"
+            in round2_snapshots["answers_md"]
+        )
+        assert (
+            "- Clarifies: 01-clr001-a1-q-storage"
+            in round2_snapshots["open_questions_md"]
+        )
+        assert "- Earlier exchange:" in round2_snapshots["open_questions_md"]
+        assert round2_snapshots["cli_rc"] == 0
+        cli_q = round2_snapshots["cli_json"]["questions"][0]
+        assert cli_q["clarifies_question_id"] == "01-clr001-a1-q-storage"
+        assert len(cli_q["prior_exchanges"]) == 1
+        assert (
+            cli_q["prior_exchanges"][0]["answer"]
+            == "I do not understand what option 2 changes"
+        )
+
+        # question-clarification-reasked event recorded with round 2
+        events = _read_events(run_dir)
+        reask = [
+            e for e in events if e.get("event") == "question-clarification-reasked"
+        ]
+        assert len(reask) == 1
+        assert reask[0]["question_id"] == "01-clr001-a2-q-storage-v2"
+        assert reask[0]["clarifies_question_id"] == "01-clr001-a1-q-storage"
+        assert reask[0]["round"] == 2
+
+        # Attempt 3 applied option 1 commit and integrated to main
+        assert (repo / "work_clr001.txt").is_file()
+
+    @pytest.mark.parametrize("runner_name", ["oc", "agy"])
+    def test_e2e_clarification_loop_question_rounds_exhaustion(
+        self, tmp_path: Path, runner_name: str
+    ) -> None:
+        """80zoc-hij59 E-05 / V-05 (14maq-vav20 AC-4 & AC-5): reaching --question-rounds leaves rewritten question open and item parked without forcing a decision."""
+        repo = _create_test_repo(tmp_path)
+        plan = _create_plan_file(repo, "exh001", setid="askmeclarify", order=1)
+
+        capture_dir = tmp_path / f"captures-exh-{runner_name}"
+        behavior_file = tmp_path / f"behavior-exh-{runner_name}.json"
+
+        q1 = _v2_clarify_question(
+            qid="q-policy",
+            artifact_id="exh001",
+            set_id="askmeclarify",
+            subject="Round 1: choose timeout policy.",
+        )
+        q2 = _v2_clarify_question(
+            qid="q-policy-v2",
+            artifact_id="exh001",
+            set_id="askmeclarify",
+            subject="Round 2: option 2 aborts immediately. Choose timeout policy.",
+        )
+        behavior = {
+            "a1": {
+                "outcome": {
+                    "disposition": "partial",
+                    "defect_report": {"state": "none-found", "findings": []},
+                    "questions": [q1],
+                    "pushed": False,
+                }
+            },
+            "a2": {
+                "assert_in_prompt": [
+                    "## Classify each answer before acting",
+                    "I do not understand what option 2 changes",
+                ],
+                "link_from_prompt_question": True,
+                "outcome": {
+                    "disposition": "partial",
+                    "defect_report": {"state": "none-found", "findings": []},
+                    "questions": [q2],
+                    "pushed": False,
+                },
+            },
+        }
+        behavior_file.write_text(json.dumps(behavior), encoding="utf-8")
+        fake_bin = _make_clarification_fake_agent_script(
+            tmp_path, capture_dir=capture_dir, behavior_file=behavior_file
+        )
+
+        run_id = f"run-clarify-exhaust-{runner_name}"
+        run_dir = repo / ".aw" / "records" / "runs" / run_id
+        run_dir.mkdir(parents=True, exist_ok=True)
+        (run_dir / "outcomes").mkdir(parents=True, exist_ok=True)
+        (run_dir / "prompts").mkdir(parents=True, exist_ok=True)
+
+        item: dict[str, Any] = {
+            "id6": "exh001",
+            "setid": "askmeclarify",
+            "position": 1,
+            "action": "execute",
+            "status": "queued",
+            "configured_file": str(plan),
+            "attempts": [],
+        }
+        state: dict[str, Any] = {
+            "repo": str(repo),
+            "run_id": run_id,
+            "queue": [item],
+            "options": {
+                "no_verify": True,
+                "validate": False,
+                "self_finalize": True,
+                "output_mode": "quiet",
+                "question_rounds": 1,
+            },
+        }
+        if runner_name == "oc":
+            state["options"]["opencode"] = str(fake_bin)
+            driver_mod = oc_runipd
+        else:
+            state["options"]["agy"] = str(fake_bin)
+            driver_mod = agy_runipd
+        runner_shared.save_state(run_dir, state)
+
+        prompt_calls = 0
+
+        def _fake_prompt(_prompt_text: str, **_kw: Any) -> str:
+            nonlocal prompt_calls
+            prompt_calls += 1
+            return "I do not understand what option 2 changes"
+
+        with (
+            mock.patch.object(driver_mod, "driver_begin", return_value=(0, "ok")),
+            mock.patch.object(
+                driver_mod, "driver_finalize", side_effect=_mock_finalize
+            ),
+            mock.patch.object(
+                driver_mod,
+                "run_suite_check",
+                return_value=runner_shared.SuiteCheckResult(
+                    True, 0, "ok", "ok", "", 1.0, 0.1
+                ),
+            ),
+            mock.patch(
+                "agent_workflows.runner_shared.is_interactive_run", return_value=True
+            ),
+            mock.patch(
+                "agent_workflows.runner_shared.prompt_for_free_text",
+                side_effect=_fake_prompt,
+            ),
+            coordinator_role(),
+        ):
+            driver_mod.run_queue(run_dir, state)
+
+        # Prompted only once (question_rounds=1), then exhausted after Attempt 2 parked q2
+        assert prompt_calls == 1
+        final_state = runner_shared.load_state(run_dir)
+        final_item = final_state["queue"][0]
+        assert final_item["status"] == runner_shared.AWAITING_HUMAN_STATUS
+        assert len(final_item["attempts"]) == 2
+        assert not (repo / "work_exh001.txt").exists()
+
+        qid2 = final_item["question_ids"][0]
+        q2_rec = question_inbox.read_question(run_dir, qid2)
+        assert q2_rec is not None
+        assert q2_rec["status"] == question_inbox.QUESTION_STATUS_OPEN
+        assert q2_rec.get("clarifies_question_id") == "01-exh001-a1-q-policy"
+        assert question_inbox.read_answer(run_dir, qid2) is None
+
+        events = _read_events(run_dir)
+        assert any(e.get("event") == "question-rounds-exhausted" for e in events)
+        assert any(e.get("event") == "question-clarification-reasked" for e in events)
+
+        answers_md = (run_dir / "answers.md").read_text(encoding="utf-8")
+        assert "#### Earlier exchange" in answers_md
+        assert (
+            "> Round 1 (01-exh001-a1-q-policy): Round 1: choose timeout policy."
+            in answers_md
+        )
+        assert ">   Your reply: I do not understand what option 2 changes" in answers_md

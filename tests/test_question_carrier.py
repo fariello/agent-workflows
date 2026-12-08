@@ -1574,10 +1574,28 @@ class TestA30CarrierSeparation(unittest.TestCase):
         self.assertIn('"schema": "aw.question/v2"', schema_lit)
         self.assertIn('"subject_and_purpose"', schema_lit)
         self.assertIn('"blocking"', schema_lit)
+        self.assertIn('"clarifies_question_id": null', schema_lit)
         self.assertIn("recommendation_absence_reason", schema_lit)
         self.assertIn("uncertainty", schema_lit)
         self.assertNotIn("option_details", schema_lit)
         self.assertNotIn("gates_verdict", schema_lit)
+
+        linked_q = dict(
+            good_q,
+            qid="q-clarify",
+            clarifies_question_id="01-ask001-a1-q-orig",
+        )
+        v_linked = runner_shared.validate_questions(
+            {"questions": [linked_q]}, item_id6="ask001"
+        )
+        self.assertTrue(
+            v_linked.is_valid,
+            f"expected valid linked question, got {v_linked.violations}",
+        )
+        self.assertEqual(
+            v_linked.questions[0].get("clarifies_question_id"),
+            "01-ask001-a1-q-orig",
+        )
 
     def test_e06_malformed_question_reask_repairs_and_parks(self) -> None:
         """One-shot questions-reask repairs a malformed gating question and parks cleanly as awaiting-human."""

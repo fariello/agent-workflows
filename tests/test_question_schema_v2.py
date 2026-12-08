@@ -1781,3 +1781,151 @@ def test_normalize_v1_oversized_lossless_and_fingerprint_parity() -> None:
         )
         == fp_schema_v2
     )
+
+
+def test_clarifies_question_id_validation_and_preservation_matrix() -> None:
+    """80zoc-hij59 E-01 / V-01: validates optional clarifies_question_id across worker and run scopes."""
+    rows: list[tuple[str, str, Any, bool, Any, str, str]] = [
+        (
+            "worker_valid_run_qid",
+            "worker",
+            "01-80zoc-hij59-a1-q1",
+            True,
+            "01-80zoc-hij59-a1-q1",
+            "",
+            "worker rewrite citing canonical run-scoped parent QID must be accepted and preserved",
+        ),
+        (
+            "worker_valid_local_qid",
+            "worker",
+            "q-cache-mode",
+            True,
+            "q-cache-mode",
+            "",
+            "worker rewrite citing worker-local parent QID must be accepted and preserved",
+        ),
+        (
+            "run_valid_run_qid",
+            "run",
+            "01-80zoc-hij59-a1-q1",
+            True,
+            "01-80zoc-hij59-a1-q1",
+            "",
+            "run-scope record preserves validated clarifies_question_id",
+        ),
+        (
+            "worker_none_omitted",
+            "worker",
+            None,
+            True,
+            None,
+            "",
+            "explicit null clarifies_question_id is valid and stays absent from clean output",
+        ),
+        (
+            "run_none_omitted",
+            "run",
+            None,
+            True,
+            None,
+            "",
+            "explicit null clarifies_question_id stays absent in run scope too",
+        ),
+        (
+            "worker_empty_rejected",
+            "worker",
+            "",
+            False,
+            None,
+            "clarifies_question_id must be non-empty",
+            "empty string clarifies_question_id must be refused",
+        ),
+        (
+            "worker_control_char_rejected",
+            "worker",
+            "q1\n",
+            False,
+            None,
+            "control characters",
+            "control characters in clarifies_question_id must be refused",
+        ),
+        (
+            "run_control_char_null_rejected",
+            "run",
+            "01-80zoc-hij59-a1-q1\x00",
+            False,
+            None,
+            "control characters",
+            "NUL control character in clarifies_question_id must be refused in run scope",
+        ),
+        (
+            "worker_overlength_rejected",
+            "worker",
+            "a" * 121,
+            False,
+            None,
+            "exceeds 120 characters",
+            "clarifies_question_id over 120 chars must be refused",
+        ),
+        (
+            "run_traversal_rejected",
+            "run",
+            "../secrets",
+            False,
+            None,
+            "does not match run or worker QID pattern",
+            "path-traversal string must be rejected by QID grammar",
+        ),
+        (
+            "worker_non_string_rejected",
+            "worker",
+            123,
+            False,
+            None,
+            "must be a string or null",
+            "non-string clarifies_question_id must be refused",
+        ),
+    ]
+    failures: list[str] = []
+    for case, scope, raw_cid, expect_ok, expect_val, expect_substr, why in rows:
+        qid = "01-26mew-ziv99-a2-q1" if scope == "run" else "q1"
+        payload = _base_choice_payload(qid=qid, clarifies_question_id=raw_cid)
+        verdict = question_schema.validate_question_v2(payload, scope=scope)
+        if verdict.ok != expect_ok:
+            failures.append(
+                f"[{case}] ok={verdict.ok} != {expect_ok} (violations={verdict.violations!r}); "
+                f"this row exists because: {why}"
+            )
+            continue
+        if expect_ok:
+            assert verdict.clean is not None
+            if expect_val is None:
+                if "clarifies_question_id" in verdict.clean:
+                    failures.append(
+                        f"[{case}] expected clarifies_question_id absent, got {verdict.clean['clarifies_question_id']!r}; "
+                        f"this row exists because: {why}"
+                    )
+            elif verdict.clean.get("clarifies_question_id") != expect_val:
+                failures.append(
+                    f"[{case}] clean clarifies_question_id={verdict.clean.get('clarifies_question_id')!r} != {expect_val!r}; "
+                    f"this row exists because: {why}"
+                )
+        else:
+            joined = " ; ".join(verdict.violations)
+            if expect_substr not in joined:
+                failures.append(
+                    f"[{case}] expected {expect_substr!r} in violations {verdict.violations!r}; "
+                    f"this row exists because: {why}"
+                )
+    _assert_table_empty(failures, len(rows), "clarifies_question_id validation")
+
+    # Verify v1 normalization and inbox read_question_v2 preserve non-None and omit None
+    v1_linked = _sample_v1_record(clarifies_question_id="01-19niq-dom55-a1-q1")
+    norm_linked = question_schema.normalize_v1_question(v1_linked)
+    assert norm_linked.get("clarifies_question_id") == "01-19niq-dom55-a1-q1"
+    read_linked = question_inbox.read_question_v2(v1_linked)
+    assert read_linked.get("clarifies_question_id") == "01-19niq-dom55-a1-q1"
+
+    v1_null = _sample_v1_record(clarifies_question_id=None)
+    assert "clarifies_question_id" not in question_schema.normalize_v1_question(v1_null)
+    assert "clarifies_question_id" not in question_inbox.read_question_v2(v1_null)

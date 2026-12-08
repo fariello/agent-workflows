@@ -591,13 +591,30 @@ def _run_answer(args: argparse.Namespace) -> int:
             qs_payload = []
             for r_dir, g in groups_to_list:
                 is_blocking = any(m.blocking for m in g.members)
+                primary_qid = g.members[0].question_id if g.members else ""
+                primary_raw = g.members[0].raw if g.members else {}
+                raw_cid = (
+                    primary_raw.get("clarifies_question_id")
+                    if isinstance(primary_raw, Mapping)
+                    else None
+                )
+                clarifies_qid = (
+                    str(raw_cid).strip()
+                    if isinstance(raw_cid, str) and raw_cid.strip()
+                    else None
+                )
+                prior_exchanges = (
+                    question_inbox.resolve_question_thread(r_dir, primary_qid)
+                    if primary_qid
+                    else []
+                )
                 qs_payload.append(
                     {
                         "run_id": r_dir.name,
                         "group_id": g.group_id,
                         "raisers": g.raisers,
                         "unblock_count": g.unblock_count,
-                        "question_id": g.members[0].question_id if g.members else "",
+                        "question_id": primary_qid,
                         "question_ids": [m.question_id for m in g.members],
                         "text": g.text,
                         "subject_and_purpose": g.subject_and_purpose,
@@ -606,6 +623,8 @@ def _run_answer(args: argparse.Namespace) -> int:
                         "gates_verdict": is_blocking,
                         "blocking": is_blocking,
                         "schema": g.schema,
+                        "clarifies_question_id": clarifies_qid,
+                        "prior_exchanges": prior_exchanges,
                     }
                 )
             return _emit_answer_record(args, exit_code=exit_code, questions=qs_payload)
@@ -637,6 +656,12 @@ def _run_answer(args: argparse.Namespace) -> int:
                 if not artifact_contexts and len(g.members) > 1
                 else None
             )
+            primary_qid = g.members[0].question_id if g.members else ""
+            prior_exchanges = (
+                question_inbox.resolve_question_thread(r_dir, primary_qid)
+                if primary_qid
+                else []
+            )
             _print_human(
                 question_render.render_question_box(
                     q_v2,
@@ -645,6 +670,7 @@ def _run_answer(args: argparse.Namespace) -> int:
                     stream=sys.stdout,
                     affects=affects,
                     artifact_contexts=artifact_contexts or None,
+                    prior_exchanges=prior_exchanges or None,
                 )
             )
         return 0
@@ -703,6 +729,12 @@ def _run_answer(args: argparse.Namespace) -> int:
                 bool(q_v2.get("options")) and q_v2.get("question_kind") != "free_text"
             )
 
+            primary_qid = g.members[0].question_id if g.members else ""
+            prior_exchanges = (
+                question_inbox.resolve_question_thread(r_dir, primary_qid)
+                if primary_qid
+                else []
+            )
             _print_human(
                 "\n"
                 + question_render.render_question_box(
@@ -712,6 +744,7 @@ def _run_answer(args: argparse.Namespace) -> int:
                     stream=sys.stdout,
                     affects=affects,
                     artifact_contexts=artifact_contexts or None,
+                    prior_exchanges=prior_exchanges or None,
                 )
             )
 

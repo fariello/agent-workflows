@@ -1052,3 +1052,69 @@ def test_render_question_box_artifact_contexts_matrix() -> None:
         f"{len(failures)} failure(s) across {len(_ARTIFACT_CONTEXT_MATRIX)} artifact-context rows:\n"
         + "\n".join(failures)
     )
+
+
+def test_render_question_box_prior_exchanges_order_placement_and_sanitization() -> None:
+    """80zoc-hij59 E-04 / V-04: Earlier exchange renders between Subject and purpose and Evidence with ANSI stripping."""
+    stream = _FakeStream(is_tty=False, encoding="utf-8")
+    with mock.patch.dict(
+        os.environ, {"NO_COLOR": "1", "TERM": "xterm-256color"}, clear=False
+    ):
+        os.environ.pop("FORCE_COLOR", None)
+        os.environ.pop("AW_ASCII_ONLY", None)
+        os.environ.pop("FORCE_ASCII", None)
+
+        base_q = _base_choice_question()
+        box_default = question_render.render_question_box(
+            base_q, position=1, total=1, stream=stream, width=96
+        )
+        box_empty = question_render.render_question_box(
+            base_q, position=1, total=1, stream=stream, width=96, prior_exchanges=[]
+        )
+        assert box_empty == box_default
+        assert "Earlier exchange" not in box_default
+
+        exchanges = [
+            {
+                "question_id": "01-41yev-hew25-a1-q1",
+                "subject_and_purpose": "\x1b[31mInitial cache question?\x1b[0m",
+                "answer": "I do not understand what option 2 changes.\x07",
+                "channel": "terminal",
+                "answered_at": "2026-12-08T10:00:00+00:00",
+            },
+            {
+                "question_id": "01-41yev-hew25-a2-q1",
+                "subject_and_purpose": "Clarified cache question explaining option 2.",
+                "answer": "What does restart persistence affect?",
+                "channel": "answers-file",
+                "answered_at": "2026-12-08T10:05:00+00:00",
+            },
+        ]
+        box_with = question_render.render_question_box(
+            base_q,
+            position=1,
+            total=1,
+            stream=stream,
+            width=96,
+            prior_exchanges=exchanges,
+        )
+        _assert_box_geometry(box_with, 96, context="prior_exchanges_unicode")
+
+        assert "\x1b[" not in box_with
+        assert "\x07" not in box_with
+        subj_idx = box_with.index("Subject and purpose:")
+        earlier_idx = box_with.index("├─ Earlier exchange ─")
+        ev_idx = box_with.index("├─ Evidence ─")
+        assert subj_idx < earlier_idx < ev_idx
+
+        r1_idx = box_with.index(
+            "Round 1 (01-41yev-hew25-a1-q1): Initial cache question?"
+        )
+        rep1_idx = box_with.index(
+            "Your reply: I do not understand what option 2 changes."
+        )
+        r2_idx = box_with.index(
+            "Round 2 (01-41yev-hew25-a2-q1): Clarified cache question explaining option 2."
+        )
+        rep2_idx = box_with.index("Your reply: What does restart persistence affect?")
+        assert earlier_idx < r1_idx < rep1_idx < r2_idx < rep2_idx < ev_idx

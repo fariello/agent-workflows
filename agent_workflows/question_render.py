@@ -336,6 +336,7 @@ def render_question_box(
     width: Optional[int] = None,
     affects: Optional[Sequence[str]] = None,
     artifact_contexts: Optional[Sequence[Any]] = None,
+    prior_exchanges: Optional[Sequence[Mapping[str, Any]]] = None,
 ) -> str:
     """Render one ``aw.question/v2`` dict in the standard bordered box (spec ``95cah-bic45`` R-05)."""
     target_stream = sys.stdout if stream is None else stream
@@ -500,6 +501,44 @@ def render_question_box(
         subsequent_indent="",
     ):
         rows.append(_box_row(line))
+
+    # Optional Earlier exchange section (between Subject and purpose and Evidence)
+    clean_exchanges: list[tuple[str, str, str]] = []
+    if prior_exchanges:
+        for ex in prior_exchanges:
+            if not isinstance(ex, Mapping):
+                continue
+            ex_qid = _sanitize_single_line(ex.get("question_id") or ex.get("qid") or "")
+            ex_q = _sanitize_body_text(
+                ex.get("subject_and_purpose") or ex.get("text") or ""
+            ).strip()
+            ex_ans = _sanitize_body_text(ex.get("answer") or "").strip()
+            if ex_qid or ex_q or ex_ans:
+                clean_exchanges.append((ex_qid, ex_q, ex_ans))
+
+    if clean_exchanges:
+        rows.append(_border_with_label(ml, mr, "Earlier exchange"))
+        for ex_idx, (ex_qid, ex_q, ex_ans) in enumerate(clean_exchanges, 1):
+            round_head = f"Round {ex_idx} ({ex_qid}):" if ex_qid else f"Round {ex_idx}:"
+            styled_round_head = styler.colorize(round_head, "bold")
+            for line in _wrap_visible_block(
+                ex_q or "(question text unavailable)",
+                inner_width,
+                first_prefix=f"{round_head} ",
+                styled_first_prefix=f"{styled_round_head} ",
+                subsequent_indent="  ",
+            ):
+                rows.append(_box_row(line))
+            reply_label = "  Your reply:"
+            styled_reply_label = styler.colorize(reply_label, "bold")
+            for line in _wrap_visible_block(
+                ex_ans or "(no reply recorded)",
+                inner_width,
+                first_prefix=f"{reply_label} ",
+                styled_first_prefix=f"{styled_reply_label} ",
+                subsequent_indent="    ",
+            ):
+                rows.append(_box_row(line))
 
     # Evidence section
     rows.append(_border_with_label(ml, mr, "Evidence"))

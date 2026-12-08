@@ -58,6 +58,7 @@ MAX_OWNER_LENGTH = 120
 MAX_CARRIER_DECLINED_LENGTH = 400
 MAX_ANSWER_LENGTH = 4000
 MAX_DEFER_TRIGGER_LENGTH = 400
+MAX_CLARIFIES_QUESTION_ID_LENGTH = 120
 
 # Deterministic v1 fallback strings when migrating/normalizing aw.question/v1 records.
 V1_NO_RECOMMENDATION_REASON = (
@@ -102,6 +103,7 @@ RUN_ENVELOPE_KEYS: frozenset[str] = frozenset(
         "created_at",
         "oq_id",
         "format",
+        "clarifies_question_id",
     }
 )
 
@@ -698,9 +700,36 @@ def validate_question_v2(payload: Any, *, scope: str) -> QuestionVerdict:
         if clean_carrier_decl is not None:
             clean["carrier_declined"] = clean_carrier_decl
 
+    # 13b. Optional clarification linkage (validated across all scopes; None/omitted stays absent)
+    raw_clarifies = payload.get("clarifies_question_id")
+    if raw_clarifies is not None:
+        if not isinstance(raw_clarifies, str):
+            violations.append("clarifies_question_id must be a string or null")
+        elif any(_is_any_control_char(ch) for ch in raw_clarifies):
+            violations.append(
+                "clarifies_question_id must not contain control characters"
+            )
+        elif not raw_clarifies:
+            violations.append("clarifies_question_id must be non-empty")
+        elif len(raw_clarifies) > MAX_CLARIFIES_QUESTION_ID_LENGTH:
+            violations.append(
+                f"clarifies_question_id length {len(raw_clarifies)} exceeds "
+                f"{MAX_CLARIFIES_QUESTION_ID_LENGTH} characters"
+            )
+        elif not (
+            RUN_QID_RE.match(raw_clarifies) or WORKER_QID_RE.match(raw_clarifies)
+        ):
+            violations.append(
+                f"clarifies_question_id {raw_clarifies!r} does not match run or worker QID pattern"
+            )
+        else:
+            clean["clarifies_question_id"] = raw_clarifies
+
     # 14. Preserve run-envelope keys for scope="run"
     if scope == "run":
         for key in RUN_ENVELOPE_KEYS:
+            if key == "clarifies_question_id":
+                continue
             if key in payload:
                 clean[key] = payload[key]
 
@@ -985,6 +1014,8 @@ def normalize_v1_question(raw: Mapping[str, Any]) -> dict[str, Any]:
     # Preserve run-envelope and optional governance keys when present on the source record.
     for key in RUN_ENVELOPE_KEYS:
         if key in raw:
+            if key == "clarifies_question_id" and raw[key] is None:
+                continue
             result[key] = raw[key]
     for gov_key in (
         "owner",

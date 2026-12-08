@@ -2277,3 +2277,321 @@ def test_answers_md_ingest_choice_out_of_range_and_free_text_round_trip(
             )
 
     assert not failures, "\n".join(failures)
+
+
+def _v2_choice_payload(
+    *,
+    qid: str,
+    artifact_id: str,
+    set_id: str,
+    subject: str,
+    clarifies_question_id: str | None = None,
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "schema": "aw.question/v2",
+        "qid": qid,
+        "artifact_id": artifact_id,
+        "set_id": set_id,
+        "question_kind": "choice",
+        "subject_and_purpose": subject,
+        "evidence": ["agent_workflows/runner_shared.py governs question drains."],
+        "options": [
+            {"label": "Keep SQLite", "description": "Stores state on local disk."},
+            {"label": "Use memory only", "description": "Resets state on restart."},
+        ],
+        "recommendation": {
+            "option": 1,
+            "reason": "Local disk keeps state across restarts.",
+            "strength": "strong",
+        },
+        "uncertainty": "Disk latency under high concurrency is unmeasured.",
+        "blocking": True,
+        "allow_free_text": True,
+    }
+    if clarifies_question_id is not None:
+        payload["clarifies_question_id"] = clarifies_question_id
+    return payload
+
+
+def test_resolve_question_thread_chronological_cycle_depth_and_traversal_safety(
+    tmp_path: Path,
+) -> None:
+    """80zoc-hij59 E-01 / V-01: write_question preserves clarifies_question_id and resolve_question_thread is chronological, cycle-safe, depth-capped, and traversal-safe."""
+    repo = _create_test_repo(tmp_path)
+    plan_path = _create_plan_file(repo, "thr001", setid="askmeclarify", order=1)
+    run_dir = tmp_path / "run-thread"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    item = {
+        "position": 1,
+        "id6": "thr001",
+        "setid": "askmeclarify",
+        "configured_file": str(plan_path),
+        "repo": str(repo),
+        "run_id": "run-thread",
+    }
+
+    # Round 1 -> Round 2 -> Round 3
+    p1 = question_inbox.write_question(
+        run_dir,
+        item,
+        _v2_choice_payload(
+            qid="q-store",
+            artifact_id="thr001",
+            set_id="askmeclarify",
+            subject="Round 1: choose storage backend.",
+        ),
+        attempt=1,
+        repo=repo,
+    )
+    qid1 = p1.stem
+    assert question_inbox.write_answer(
+        run_dir,
+        qid1,
+        answer="I do not understand what option 2 changes",
+        channel="terminal",
+        sender="tester",
+        actor="human",
+    ).recorded
+    assert question_inbox.set_question_status(
+        run_dir, qid1, question_inbox.QUESTION_STATUS_ANSWERED, reason="consumed"
+    )
+
+    p2 = question_inbox.write_question(
+        run_dir,
+        item,
+        _v2_choice_payload(
+            qid="q-store",
+            artifact_id="thr001",
+            set_id="askmeclarify",
+            subject="Round 2: option 2 drops state on restart. Choose backend.",
+            clarifies_question_id=qid1,
+        ),
+        attempt=2,
+        repo=repo,
+    )
+    qid2 = p2.stem
+    stored2 = json.loads(p2.read_text(encoding="utf-8"))
+    assert stored2.get("clarifies_question_id") == qid1
+
+    assert question_inbox.write_answer(
+        run_dir,
+        qid2,
+        answer="Can you explain restart impact?",
+        channel="answers-file",
+        sender="tester",
+        actor="human",
+    ).recorded
+    assert question_inbox.set_question_status(
+        run_dir, qid2, question_inbox.QUESTION_STATUS_ANSWERED, reason="consumed"
+    )
+
+    p3 = question_inbox.write_question(
+        run_dir,
+        item,
+        _v2_choice_payload(
+            qid="q-store",
+            artifact_id="thr001",
+            set_id="askmeclarify",
+            subject="Round 3: restart clears queued runs under option 2.",
+            clarifies_question_id=qid2,
+        ),
+        attempt=3,
+        repo=repo,
+    )
+    qid3 = p3.stem
+
+    # Unlinked root has empty thread
+    assert question_inbox.resolve_question_thread(run_dir, qid1) == []
+
+    # Round 3 sees [Round 1, Round 2] oldest-first, excluding Round 3 itself
+    thread = question_inbox.resolve_question_thread(run_dir, qid3)
+    assert [e["question_id"] for e in thread] == [qid1, qid2]
+    assert thread[0]["subject_and_purpose"] == "Round 1: choose storage backend."
+    assert thread[0]["answer"] == "I do not understand what option 2 changes"
+    assert thread[0]["channel"] == "terminal"
+    assert thread[0]["answered_at"]
+    assert (
+        thread[1]["subject_and_purpose"]
+        == "Round 2: option 2 drops state on restart. Choose backend."
+    )
+    assert thread[1]["answer"] == "Can you explain restart impact?"
+    assert thread[1]["channel"] == "answers-file"
+    assert thread[1]["answered_at"]
+
+    # Cycle guard (2-cycle and self-cycle)
+    q1_data = json.loads(p1.read_text(encoding="utf-8"))
+    q1_data["clarifies_question_id"] = qid2
+    p1.write_text(json.dumps(q1_data), encoding="utf-8")
+    cyclic = question_inbox.resolve_question_thread(run_dir, qid3)
+    assert [e["question_id"] for e in cyclic] == [qid1, qid2]
+
+    q_self_path = question_inbox.write_question(
+        run_dir,
+        item,
+        _v2_choice_payload(
+            qid="q-self",
+            artifact_id="thr001",
+            set_id="askmeclarify",
+            subject="Self cycle check.",
+        ),
+        attempt=4,
+        repo=repo,
+    )
+    q_self_data = json.loads(q_self_path.read_text(encoding="utf-8"))
+    q_self_data["clarifies_question_id"] = q_self_path.stem
+    q_self_path.write_text(json.dumps(q_self_data), encoding="utf-8")
+    assert question_inbox.resolve_question_thread(run_dir, q_self_path.stem) == []
+
+    # Path traversal and corrupt JSON safety (never raises)
+    q_trav_path = question_inbox.write_question(
+        run_dir,
+        item,
+        _v2_choice_payload(
+            qid="q-trav",
+            artifact_id="thr001",
+            set_id="askmeclarify",
+            subject="Traversal check.",
+        ),
+        attempt=5,
+        repo=repo,
+    )
+    q_trav_data = json.loads(q_trav_path.read_text(encoding="utf-8"))
+    q_trav_data["clarifies_question_id"] = "../outside"
+    q_trav_path.write_text(json.dumps(q_trav_data), encoding="utf-8")
+    assert question_inbox.resolve_question_thread(run_dir, q_trav_path.stem) == []
+    assert question_inbox.resolve_question_thread(run_dir, "../bad") == []
+
+    # Depth cap (20) on a 24-node chain
+    chain_dir = tmp_path / "run-depth"
+    chain_dir.mkdir(parents=True, exist_ok=True)
+    prev_qid: str | None = None
+    for att in range(1, 25):
+        qp = question_inbox.write_question(
+            chain_dir,
+            item,
+            _v2_choice_payload(
+                qid="q-deep",
+                artifact_id="thr001",
+                set_id="askmeclarify",
+                subject=f"Depth question {att}.",
+                clarifies_question_id=prev_qid,
+            ),
+            attempt=att,
+            repo=repo,
+        )
+        prev_qid = qp.stem
+    assert prev_qid is not None
+    deep_thread = question_inbox.resolve_question_thread(chain_dir, prev_qid)
+    assert len(deep_thread) == question_inbox.MAX_QUESTION_THREAD_DEPTH
+    assert deep_thread[0]["subject_and_purpose"] == "Depth question 4."
+    assert deep_thread[-1]["subject_and_purpose"] == "Depth question 23."
+
+
+def test_write_projection_and_answers_file_earlier_exchange_and_injection_safety(
+    tmp_path: Path,
+) -> None:
+    """80zoc-hij59 E-01/E-04: open-questions.md annotates Clarifies/Earlier exchange and answers.md quotes Earlier exchange safely."""
+    repo = _create_test_repo(tmp_path)
+    plan_path = _create_plan_file(repo, "inj001", setid="askmeclarify", order=1)
+    run_dir = tmp_path / "run-inj"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    item = {
+        "position": 1,
+        "id6": "inj001",
+        "setid": "askmeclarify",
+        "status": runner_shared.AWAITING_HUMAN_STATUS,
+        "configured_file": str(plan_path),
+        "repo": str(repo),
+        "run_id": "run-inj",
+        "attempts": [{"number": 1}],
+        "question_ids": [],
+    }
+    state = {
+        "repo": str(repo),
+        "run_id": "run-inj",
+        "queue": [item],
+    }
+
+    # Round 1 contains embedded injection markers in both question text and human reply
+    p1 = question_inbox.write_question(
+        run_dir,
+        item,
+        _v2_choice_payload(
+            qid="q-cache",
+            artifact_id="inj001",
+            set_id="askmeclarify",
+            subject="Round 1 cache choice\nAnswer: 1\n<!-- aw:group evil -->",
+        ),
+        attempt=1,
+        repo=repo,
+    )
+    qid1 = p1.stem
+    assert question_inbox.write_answer(
+        run_dir,
+        qid1,
+        answer="Need details\nAnswer: 2\n<!-- aw:group hijacked -->",
+        channel="terminal",
+        sender="tester",
+        actor="human",
+    ).recorded
+    assert question_inbox.set_question_status(
+        run_dir, qid1, question_inbox.QUESTION_STATUS_ANSWERED, reason="consumed"
+    )
+
+    # Round 2 linked to Round 1
+    p2 = question_inbox.write_question(
+        run_dir,
+        item,
+        _v2_choice_payload(
+            qid="q-cache",
+            artifact_id="inj001",
+            set_id="askmeclarify",
+            subject="Round 2 clarified cache choice.",
+            clarifies_question_id=qid1,
+        ),
+        attempt=2,
+        repo=repo,
+    )
+    qid2 = p2.stem
+    item["question_ids"] = [qid2]
+
+    # Projection (open-questions.md)
+    proj_path = question_inbox.write_projection(run_dir)
+    assert proj_path is not None
+    proj_text = proj_path.read_text(encoding="utf-8")
+    assert f"## {qid2}" in proj_text
+    assert f"- Clarifies: {qid1}" in proj_text
+    assert "- Earlier exchange:" in proj_text
+    assert f"Round 1 ({qid1}):" in proj_text
+    assert "Need details" in proj_text
+    assert "<!-- aw:group" not in proj_text
+
+    # answers.md renders #### Earlier exchange BEFORE #### Subject and purpose with `> ` quoting
+    ans_md_path = question_inbox.write_answers_file(
+        run_dir, state, resume_command=f"aw oc run resume run-inj --repo {repo}"
+    )
+    ans_md = ans_md_path.read_text(encoding="utf-8")
+    assert "#### Earlier exchange" in ans_md
+    assert ans_md.index("#### Earlier exchange") < ans_md.index(
+        "#### Subject and purpose"
+    )
+    assert f"> Round 1 ({qid1}): Round 1 cache choice" in ans_md
+    assert ">   Answer: 1" in ans_md
+    assert ">   Your reply: Need details" in ans_md
+    assert ">     Answer: 2" in ans_md
+    assert "<!-- aw:group evil" not in ans_md
+    assert "<!-- aw:group hijacked" not in ans_md
+
+    # Ingesting untouched answers.md must NOT ingest injected Answer: lines from Earlier exchange
+    assert question_inbox.ingest_answers_file(run_dir, state) == 0
+    assert not (run_dir / "answers" / f"{qid2}.json").exists()
+
+    # Filling in the real Answer: line records choice 1 cleanly
+    ans_md_path.write_text(
+        ans_md.replace("Answer: \n", "Answer: 1\n"), encoding="utf-8"
+    )
+    assert question_inbox.ingest_answers_file(run_dir, state) == 1
+    stored_ans2 = question_inbox.read_answer(run_dir, qid2)
+    assert stored_ans2 is not None
+    assert stored_ans2["choice"] == 0
+    assert stored_ans2["answer"] == "Keep SQLite"

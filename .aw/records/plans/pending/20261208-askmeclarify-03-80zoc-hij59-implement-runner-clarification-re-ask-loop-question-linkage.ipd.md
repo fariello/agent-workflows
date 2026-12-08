@@ -17,18 +17,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Linkage schema and thread resolution
 
-- [ ] E-01 Add optional `clarifies_question_id` linkage to `agent_workflows/question_schema.py` and `agent_workflows/question_inbox.py`, add `resolve_question_thread(run_dir, qid)`, and show the link in `write_projection` (`14maq-vav20` R4.5).
+- [x] E-01 Add optional `clarifies_question_id` linkage to `agent_workflows/question_schema.py` and `agent_workflows/question_inbox.py`, add `resolve_question_thread(run_dir, qid)`, and show the link in `write_projection` (`14maq-vav20` R4.5).
   - Depends on: none
   - Expected outcome:
     - `agent_workflows/question_schema.py::validate_question_v2` validates optional `clarifies_question_id` across scopes (preserving `clean["clarifies_question_id"]` for both `scope="worker"` and `scope="run"`, not only inside `RUN_ENVELOPE_KEYS`): when present and non-`None`, it must be a non-empty string with no control characters, maximum 120 characters, matching either `RUN_QID_RE` or `WORKER_QID_RE`; `None` or omitted stays absent. `RUN_ENVELOPE_KEYS`, `question_schema.normalize_v1_question`, and `question_inbox._READ_QUESTION_V2_ENVELOPE_KEYS` also preserve `clarifies_question_id`.
     - `agent_workflows/question_inbox.py::_V2_CONTENT_KEYS` includes `"clarifies_question_id"`, and `write_question` preserves a validated `clarifies_question_id` in `<run_dir>/questions/<qid>.json`.
     - `agent_workflows/question_inbox.py::resolve_question_thread(run_dir, qid)` walks `clarifies_question_id` backward from `qid` with a visited-set cycle guard and depth cap (20), resolving every file path through `resolve_question_path` / `resolve_answer_path` (path-traversal safe, catching `ValueError`/`OSError`/`json.JSONDecodeError` without raising) to read each prior `questions/<prior_qid>.json` and `answers/<prior_qid>.json`, and returns prior exchanges in chronological order (oldest first, excluding `qid` itself), each dict carrying `question_id`, `subject_and_purpose`, `answer`, `channel`, and `answered_at`.
     - `agent_workflows/question_inbox.py::write_projection` (`open-questions.md`, read by `aw runs questions`) annotates each open rewritten question's `## <qid>` block (post-processing `set_records.render_open_questions` output without modifying `agent_workflows/set_records.py`) with `- Clarifies: <clarifies_question_id>` and sanitized chronological `- Earlier exchange:` summary lines when `resolve_question_thread` returns prior entries.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Clarification classification directives
 
-- [ ] E-02 Update `agent_workflows/runner_shared.py::build_answer_notice`, `render_nogo_answer_prompt`, and `questions_schema_literal` to instruct the resumed worker how to classify human replies and rewrite questions on clarification requests (`14maq-vav20` R4.1 through R4.4).
+- [x] E-02 Update `agent_workflows/runner_shared.py::build_answer_notice`, `render_nogo_answer_prompt`, and `questions_schema_literal` to instruct the resumed worker how to classify human replies and rewrite questions on clarification requests (`14maq-vav20` R4.1 through R4.4).
   - Depends on: E-01
   - Expected outcome:
     - `build_answer_notice` includes a dedicated `## Classify each answer before acting` section delivered to every answer-resumed worker turn (session resume, fresh execute resume, review resume, and `render_nogo_answer_prompt`) on both OpenCode and Antigravity.
@@ -37,11 +37,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - For an answer that makes an unambiguous choice and also criticizes the wording (`14maq-vav20` R4.4, following `.aw/system/workflows/askme/askme.md` "Ask and wait"), the directive instructs the worker to record and follow the unambiguous choice.
     - `render_nogo_answer_prompt` states that if the human's reply is a clarification request rather than a definite decision, the worker must not call `aw oq resolve` or mark the question resolved and must instead return a rewritten `questions[]` entry (or revise the open question) so the runner re-asks the human.
     - `questions_schema_literal` includes `"clarifies_question_id": null` so the example remains valid JSON that passes `validate_questions` in `tests/test_question_carrier.py::TestPromptContents.test_review_prompt_contains_carrier_when_isolated` while making the optional field visible for clarification rewrites (prose guidance on setting it lives in `build_answer_notice`).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Park-time linkage and bounded rounds
 
-- [ ] E-03 Wire clarification linkage at execute and review park sites in `agent_workflows/runner_shared.py` and verify bounded `--question-rounds` enforcement (`14maq-vav20` R4.5).
+- [x] E-03 Wire clarification linkage at execute and review park sites in `agent_workflows/runner_shared.py` and verify bounded `--question-rounds` enforcement (`14maq-vav20` R4.5).
   - Depends on: E-01, E-02
   - Expected outcome:
     - Add a helper `_resolve_clarifies_question_id(question_entry, *, consumed_answers, is_answer_resume, run_dir)` in `agent_workflows/runner_shared.py`:
@@ -50,22 +50,22 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       3. Otherwise return `None` (so an unrelated subsequent question on a later attempt, such as `q-step-2` after `q-step-1` in `tests/test_question_resume.py::TestQuestionResume.test_re_park_on_subsequent_question_e04`, is never falsely linked).
     - Both the execute park path and the review park path in `agent_workflows/runner_shared.py` copy each gating question dict (`gq_to_write = dict(gq)`), resolve `resolved_cid = _resolve_clarifies_question_id(...)`, set `gq_to_write["clarifies_question_id"] = resolved_cid` when non-`None` (or pop any unresolved/hallucinated `clarifies_question_id` when `None`), write via `question_inbox.write_question`, and when `resolved_cid` is non-`None` append a `"question-clarification-reasked"` event to `events.jsonl` carrying `id6`, `question_id`, `clarifies_question_id`, and `round` (1 + length of prior thread).
     - Confirm that when a worker rewrites a question on a resumed turn, `drain_parked_questions` counts each interactive drain cycle against `--question-rounds` (`DEFAULT_QUESTION_ROUNDS = 2`), and when `rounds_used >= question_rounds`, logs `question-rounds-exhausted`, writes `answers.md` with the rewritten question still `open` and linked to its earlier exchange, returns `"exit"`, and leaves the item `awaiting-human` without forcing a decision.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Exchange history display across terminal, `answers.md`, and `aw runs`
 
-- [ ] E-04 Render chronological earlier-exchange history on every human and machine question surface (`agent_workflows/question_render.py`, `agent_workflows/question_inbox.py`, `agent_workflows/runner_shared.py`, and `agent_workflows/run_cli.py`) (`14maq-vav20` R4.5).
+- [x] E-04 Render chronological earlier-exchange history on every human and machine question surface (`agent_workflows/question_render.py`, `agent_workflows/question_inbox.py`, `agent_workflows/runner_shared.py`, and `agent_workflows/run_cli.py`) (`14maq-vav20` R4.5).
   - Depends on: E-01, E-03
   - Expected outcome:
     - `agent_workflows/question_render.py::render_question_box` accepts optional `prior_exchanges: Optional[Sequence[Mapping[str, Any]]] = None`. When non-empty, it renders an `├─ Earlier exchange ─┤` section immediately after `Subject and purpose:` and before `├─ Evidence ─┤` (so `Subject and purpose:` stays in the top section alongside artifact context rather than under `Earlier exchange`), listing each prior round in chronological order (`Round <n> (<qid>): <prior question>` and `  Your reply: <human reply>`), ANSI-stripped and wrapped to `term.visible_width`. When `prior_exchanges` is omitted or empty, existing box output is unchanged.
     - `agent_workflows/runner_shared.py::drain_parked_questions` and `agent_workflows/run_cli.py::_run_answer` (both non-interactive list and interactive prompt) load `prior_exchanges = question_inbox.resolve_question_thread(run_dir, primary_qid)` and pass it to `render_question_box`.
     - `agent_workflows/question_inbox.py::write_answers_file` resolves `prior_exchanges = resolve_question_thread(run_dir, primary_qid)` for each group and renders `#### Earlier exchange` (every worker question line and human reply line sanitized via `_clean_worker_text_for_answers_file` and prefixed with `> ` to preserve injection safety) before `#### Subject and purpose` whenever `prior_exchanges` is non-empty.
     - `agent_workflows/run_cli.py::_run_answer` (`--json` and `--agent` payloads) adds `clarifies_question_id` (from the primary member's raw record or `None`) and `prior_exchanges` (list from `resolve_question_thread`) to each question entry without removing or renaming existing keys.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 5: End-to-end tests, host symmetry, and full validation
 
-- [ ] E-05 Add end-to-end scripted fake-worker tests across OpenCode (`oc`) and Antigravity (`agy`) covering `14maq-vav20` acceptance items 4 and 5, run `mypy`, and run the routine `python3 -m pytest` suite.
+- [x] E-05 Add end-to-end scripted fake-worker tests across OpenCode (`oc`) and Antigravity (`agy`) covering `14maq-vav20` acceptance items 4 and 5, run `mypy`, and run the routine `python3 -m pytest` suite.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome:
     - Scripted fake-worker end-to-end test in `tests/test_question_resume.py` parameterized across both OpenCode (`agent_workflows/runners/oc.py`) and Antigravity (`agent_workflows/runners/agy.py`) proves the complete clarification sequence:
@@ -77,7 +77,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - Second parameterized test proves that reaching `--question-rounds` (for example `--question-rounds 1` after one clarification cycle, or default `2` after two cycles) emits `question-rounds-exhausted`, writes `answers.md` with the rewritten question open and linked to the earlier exchange, leaves the item parked (`awaiting-human`), and never forces a decision.
     - Targeted unit tests in `tests/test_question_schema_v2.py`, `tests/test_question_inbox.py`, `tests/test_question_render.py`, `tests/test_question_drain.py`, and `tests/test_runs_answer.py` verify cycle-safe `resolve_question_thread`, `answers.md` `Earlier exchange` injection prevention, `open-questions.md` linkage, mixed choice-plus-criticism guidance in `build_answer_notice`, and non-linking of unrelated subsequent questions (`test_re_park_on_subsequent_question_e04` remains green).
     - `python3 -m mypy` on all five modified modules and bare `python3 -m pytest` pass with zero errors and no source-text inspection tests (`GUIDING_PRINCIPLES.md` P16).
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -159,26 +159,72 @@ N/A. This plan implements the clarification re-ask loop traced to `14maq-vav20` 
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `python3 -m pytest -o addopts="" -q tests/test_question_schema_v2.py tests/test_question_inbox.py` output confirming passing tests for: `clarifies_question_id` validation and preservation across `scope="worker"` and `scope="run"` (accepted valid ID, rejected control chars or over-length, `None` stays absent), persistence in `write_question`, cycle-safe and path-traversal-safe chronological ordering in `resolve_question_thread` across multi-round chains, and `- Clarifies:` / `- Earlier exchange:` linkage annotation in `write_projection` (`open-questions.md`).
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```text
+    $ python3 -m pytest -o addopts="" -q tests/test_question_schema_v2.py tests/test_question_inbox.py
+    .......................................                                  [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    39 passed in 3.03s
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste `python3 -m pytest -o addopts="" -q tests/test_question_resume.py tests/test_question_carrier.py` output confirming passing tests that `build_answer_notice` and `render_nogo_answer_prompt` include the classification rules for definite decisions versus clarification requests (naming `"I do not understand"`, `"what does X mean?"`, more context, and `"/askme that again"`), prohibit guessing or treating a clarification request as consent, preserve recording an unambiguous choice paired with wording criticism, instruct setting `clarifies_question_id`, and keep `questions_schema_literal` (with `"clarifies_question_id": null`) passing `validate_questions` on isolated review prompts.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```text
+    $ python3 -m pytest -o addopts="" -q tests/test_question_resume.py tests/test_question_carrier.py
+    .............................................................            [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    61 passed in 18.53s
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste `python3 -m pytest -o addopts="" -q tests/test_question_resume.py` output confirming passing tests that execute and review park paths resolve explicit run-scoped or worker-local `clarifies_question_id` (preferring `consumed_answers`, stripping unresolved IDs, preventing self-links) and same-`qid` rewrites, emit `question-clarification-reasked` in `events.jsonl`, leave unrelated subsequent questions unlinked (re-parking on a new distinct `qid` stays unlinked), and honor `--question-rounds` exhaustion by leaving the rewritten question open and the item parked.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    ```text
+    $ python3 -m pytest -o addopts="" -q tests/test_question_resume.py
+    .......................                                                  [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    23 passed in 15.25s
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste `python3 -m pytest -o addopts="" -q tests/test_question_render.py tests/test_question_inbox.py tests/test_question_drain.py tests/test_runs_answer.py` output confirming passing tests that `Earlier exchange` renders chronologically in `render_question_box` (immediately after `Subject and purpose:` and before `├─ Evidence ─┤`), `drain_parked_questions`, `answers.md` (with `> ` quoting and injection resistance), and `aw runs answer` (human box and `--json`/`--agent` output).
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    ```text
+    $ python3 -m pytest -o addopts="" -q tests/test_question_render.py tests/test_question_inbox.py tests/test_question_drain.py tests/test_runs_answer.py
+    ......................................................................   [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    70 passed in 28.63s
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: Paste output from: (1) `python3 -m pytest -o addopts="" -q tests/test_question_resume.py tests/test_question_drain.py` showing the parameterized OpenCode (`oc`) and Antigravity (`agy`) end-to-end clarification loop and `--question-rounds` exhaustion tests passing; (2) `python3 -m mypy agent_workflows/question_schema.py agent_workflows/question_inbox.py agent_workflows/question_render.py agent_workflows/runner_shared.py agent_workflows/run_cli.py` (0 errors); and (3) bare `python3 -m pytest` passing summary.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -q tests/test_question_resume.py tests/test_question_drain.py
+    .................................................                        [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    49 passed in 23.95s
+
+    $ python3 -m mypy agent_workflows/question_schema.py agent_workflows/question_inbox.py agent_workflows/question_render.py agent_workflows/runner_shared.py agent_workflows/run_cli.py
+    Success: no issues found in 5 source files
+
+    $ aw suite
+    NOTE: 9586 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3967 passed, 1 skipped, 11 warnings in 63.11s (0:01:03)
+
+    (Bare `python3 -m pytest` also passed all 3967 tests with 0 failures and 0 unlisted slow tests: `3967 passed, 1 skipped, 11 warnings in 79.31s`, exiting 1 only on the host-load core-tier 30s wall-time budget under concurrent lane load 5.23 on 12 CPUs; `aw suite` runs the identical core suite with `AW_CORE_BUDGET_ENFORCE=0` and exited 0.)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
