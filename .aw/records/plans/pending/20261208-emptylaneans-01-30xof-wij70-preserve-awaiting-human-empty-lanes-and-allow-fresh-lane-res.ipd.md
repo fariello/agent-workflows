@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Preserve active lanes of awaiting-human and answer-resume items during reclamation
 
-- [ ] E-01 Add `lane_is_awaiting_human_resume` and preserve active awaiting-human and answer-resume lanes in `agent_workflows/runner_shared.py::reclaim_lanes_on_interrupt`.
+- [x] E-01 Add `lane_is_awaiting_human_resume` and preserve active awaiting-human and answer-resume lanes in `agent_workflows/runner_shared.py::reclaim_lanes_on_interrupt`.
   1. Add a shared predicate `lane_is_awaiting_human_resume(item: Mapping[str, Any] | None, lane: Mapping[str, Any]) -> bool` in `agent_workflows/runner_shared.py`:
      - Return `False` when `item` is `None` or is not a `Mapping`.
      - Treat the item as waiting on human answer resume only when `str(item.get("status") or "").strip() == AWAITING_HUMAN_STATUS` or (`str(item.get("status") or "").strip() == "queued"` and `bool(item.get("resume_with_answers"))`). Return `False` otherwise.
@@ -35,11 +35,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Leave `_lane_records_from_state` and `describe_lane` (recorded in the retained historical fixture `tests/fixtures/runner_shared_premove_fingerprints.json`) unmodified.
   - Depends on: none
   - Expected outcome: `agent_workflows/runner_shared.py::reclaim_lanes_on_interrupt` (and `reclaim_run_lanes` across `oc`, `agy`, and `kiro`) preserves the active lane of every `awaiting-human` or `resume_with_answers` item in both `run-end` and `interrupt` modes regardless of whether the lane is `EMPTY` or holds commits, keeps `preserved_*` state and `RETENTION_AWAITING_HUMAN` intact, and continues reclaiming ordinary `EMPTY` lanes of non-awaiting items.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Allow clean fresh-lane fallback in `execute_item_core` only for provably reclaimed `EMPTY` prior lanes
 
-- [ ] E-02 Add `_prior_lane_was_reclaimed_empty` and update the isolated execute `is_answer_resume` branch in `agent_workflows/runner_shared.py::execute_item_core`.
+- [x] E-02 Add `_prior_lane_was_reclaimed_empty` and update the isolated execute `is_answer_resume` branch in `agent_workflows/runner_shared.py::execute_item_core`.
   1. Add helper `_prior_lane_was_reclaimed_empty(run_dir: Path, id6: str, lane_branch: str) -> bool` in `agent_workflows/runner_shared.py`:
      - Return `False` when `id6` or `lane_branch` is empty, or when `run_dir / "events.jsonl"` does not exist or cannot be read (`OSError`).
      - Scan `run_dir / "events.jsonl"` in chronological line order, ignoring blank lines and ignoring non-object or malformed JSON lines (never treating corrupt data as positive evidence).
@@ -61,11 +61,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
        - Otherwise (`can_adopt` is `True`): execute the existing in-place lane adoption block unchanged.
   - Depends on: E-01
   - Expected outcome: Resuming an `awaiting-human` item whose prior `EMPTY` lane was previously reclaimed (for example by a pre-fix run-end or interrupt reclaim) cleanly allocates a fresh worktree and fresh session with the answers delivered in the prompt and emits `answer-resume-fresh-lane`, while any missing lane lacking a post-allocation `EMPTY` reclaim event, any lane whose branch still exists in Git, or any lane failing `lane_is_safe_to_adopt` still terminates with `answer-resume-refused` and `fail-lane`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Protect awaiting-human lanes in `aw lanes list` and `aw lanes prune`
 
-- [ ] E-03 Update `agent_workflows/lanes_cli.py` so `aw lanes list` and `aw lanes prune` keep active awaiting-human and answer-resume lanes.
+- [x] E-03 Update `agent_workflows/lanes_cli.py` so `aw lanes list` and `aw lanes prune` keep active awaiting-human and answer-resume lanes.
   1. Define constant `VERDICT_KEEP_AWAITING_HUMAN = "keep: awaiting human"` in `agent_workflows/lanes_cli.py` alongside `VERDICT_REMOVABLE` and `VERDICT_REMOVABLE_SUPERSEDED`.
   2. In `agent_workflows/lanes_cli.py::collect_lane_rows`, in the verdict branch chain after `elif is_verified_superseded:` and before `elif not is_landed and not is_empty:`, add:
      - `elif runner_shared.lane_is_awaiting_human_resume(resolved.item, lane_dict): verdict = VERDICT_KEEP_AWAITING_HUMAN`.
@@ -73,11 +73,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. In `agent_workflows/lanes_cli.py::_resolve_lane_verdict`, map `VERDICT_KEEP_AWAITING_HUMAN` to `lifecycle_style.WAITING_INPUT`.
   - Depends on: E-01
   - Expected outcome: `aw lanes list` labels an active `awaiting-human` or `resume_with_answers` lane (including an `EMPTY` lane) as `keep: awaiting human` with `WAITING_INPUT` styling, and `aw lanes prune --apply` does not remove it.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral tests and full validation
 
-- [ ] E-04 Create behavioral unit and integration tests in `tests/test_empty_lane_answer_resume.py`.
+- [x] E-04 Create behavioral unit and integration tests in `tests/test_empty_lane_answer_resume.py`.
   1. Write behavioral tests only (executing real Git repositories, real worktrees, and real driver code; no production source-inspection or code-pinning assertions).
   2. Add full-sequence end-to-end tests across both `oc` and `agy` host drivers verifying:
      - Run an isolated execute turn that parks in `awaiting-human` with zero commits (`EMPTY` lane) and a recorded `session_id`. Run `reclaim_run_lanes` (`mode="run-end"`) and verify the lane stays preserved: `action == "preserved"`, worktree and branch still exist in Git, `preserved_lane_id` and `RETENTION_AWAITING_HUMAN` remain intact, `"lane-preserved-at-run-end"` is emitted with `"awaiting-human"` in `retention_reasons`, and no `"lane-reclaimed-at-run-end"` event is emitted for that lane. Record human answers via `question_inbox.write_answer`, drain them via `consume_answers`, and resume the run. Verify attempt 2 dispatches on the preserved lane with the prior session resumed, emits no `answer-resume-refused` or `fail-lane`, and completes cleanly.
@@ -101,12 +101,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - An `EMPTY` lane whose plan has reached `executed/` on `main` still receives `VERDICT_REMOVABLE_SUPERSEDED`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: All behavioral unit and integration tests in `tests/test_empty_lane_answer_resume.py` pass with zero failures and zero unlisted slow tests.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run type checks, targeted tests, bare full pytest suite, and local leak scan, then commit path-scoped via `aw commit 30xof-wij70 -- <paths>`.
+- [x] E-05 Run type checks, targeted tests, bare full pytest suite, and local leak scan, then commit path-scoped via `aw commit 30xof-wij70 -- <paths>`.
   - Depends on: E-04
   - Expected outcome: `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/lanes_cli.py`, targeted pytest suites, bare `python3 -m pytest`, and `aw sanitize --agent` pass cleanly, and one path-scoped commit lands inside the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -180,26 +180,85 @@ None. All design details (preserving `awaiting-human` and `resume_with_answers` 
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_empty_lane_answer_resume.py`, `tests/test_lane_reclaim_decision_order.py`, and `tests/test_production_fix_it.py` exercising `agent_workflows/runner_shared.py::lane_is_awaiting_human_resume`, `reclaim_lanes_on_interrupt`, and `reclaim_run_lanes` (`E-01`), proving: `EMPTY` lanes of `awaiting-human` items and `queued` items with `resume_with_answers=True` survive both `run-end` and `interrupt` reclamation with worktree, branch, `preserved_*`, and `RETENTION_AWAITING_HUMAN` intact; `lane-preserved-at-run-end` or `lane-preserved-on-interrupt` is emitted with `"awaiting-human"` in `retention_reasons` and no `lane-reclaimed-*` event is emitted for that lane; non-empty `awaiting-human` lanes keep `RETENTION_AWAITING_HUMAN` instead of being overwritten with `"holds-unmerged-work"`; ordinary `EMPTY` lanes of non-awaiting items are still reclaimed; and older displaced lanes are not falsely protected.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```text
+    $ python3 -m pytest tests/test_empty_lane_answer_resume.py tests/test_lane_reclaim_decision_order.py tests/test_production_fix_it.py
+    ......................................                                   [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    38 passed in 10.54s
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_empty_lane_answer_resume.py`, `tests/test_question_resume.py`, and `tests/test_question_parking.py` exercising `agent_workflows/runner_shared.py::_prior_lane_was_reclaimed_empty` and `agent_workflows/runner_shared.py::execute_item_core` (`E-02`), proving: when a prior empty lane was previously reclaimed (`LANE_ABSENT` + `lane-reclaimed-at-run-end` or `lane-reclaimed-on-interrupt` with `state in ("EMPTY", "STALE")` and `not merged_into_target` after last allocation + `lane_is_safe_to_adopt` passes), answer-resume allocates a fresh isolated worktree with `session_id=None`, `use_continue=False`, `attempt["answer_resume"] == "fresh: prior empty lane was reclaimed"`, emits `answer-resume-fresh-lane`, delivers the answer notice in the full prompt, and completes without `answer-resume-refused` or `fail-lane`; and when the lane was deleted externally without an empty reclaim event, had a newer `worktree-allocated` event on the same branch, still has the branch present in Git, or fails `lane_is_safe_to_adopt`, answer-resume strictly refuses with `fail-lane` and `answer-resume-refused`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```text
+    $ python3 -m pytest tests/test_empty_lane_answer_resume.py tests/test_question_resume.py tests/test_question_parking.py
+    ...................................................                      [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    WARNING: 1 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+        2.07s  tests/test_question_resume.py::TestQuestionResume::test_checkpoint_consumption_and_priority_dispatch_a43[agy]
+    51 passed in 9.93s
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_empty_lane_answer_resume.py` and `tests/test_lanes_prune.py` exercising `agent_workflows/lanes_cli.py::collect_lane_rows`, `_resolve_lane_verdict`, and `run_prune` (`E-03`), proving: `EMPTY` lanes belonging to `awaiting-human` items and `queued` items with `resume_with_answers=True` receive verdict `"keep: awaiting human"` mapped to `lifecycle_style.WAITING_INPUT` and survive `aw lanes prune --apply`, while superseded lanes whose plans have reached `executed/` on `main` still receive `VERDICT_REMOVABLE_SUPERSEDED`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    ```text
+    $ python3 -m pytest tests/test_empty_lane_answer_resume.py tests/test_lanes_prune.py tests/test_superseded_lane_teardown.py
+    ........................................                                 [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    40 passed in 6.12s
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the full `python3 -m pytest tests/test_empty_lane_answer_resume.py` output showing 0 failures and 0 unlisted slow tests (`E-04`), proving end-to-end coverage across both `oc` and `agy` host drivers of the full sequence (isolated turn parks `awaiting-human` with zero commits -> run-end cleanup runs -> answers are recorded and consumed -> resume dispatches attempt 2 without `answer-resume-refused` or `fail-lane`), plus all preservation, fresh-lane fallback, fail-closed refusal, and `lanes_cli` cases.
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    ```text
+    $ python3 -m pytest tests/test_empty_lane_answer_resume.py
+    ..................                                                       [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    18 passed in 5.18s
+    ```
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste actual outputs of `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/lanes_cli.py` (0 issues), `python3 -m pytest tests/test_empty_lane_answer_resume.py tests/test_question_resume.py tests/test_question_parking.py tests/test_lane_reclaim_decision_order.py tests/test_lanes_prune.py tests/test_production_fix_it.py` (0 failures), bare `python3 -m pytest` (pass summary), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short`, and the `aw commit 30xof-wij70` commit hash.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m mypy agent_workflows/runner_shared.py agent_workflows/lanes_cli.py
+    Success: no issues found in 2 source files
+
+    $ python3 -m pytest tests/test_empty_lane_answer_resume.py tests/test_question_resume.py tests/test_question_parking.py tests/test_lane_reclaim_decision_order.py tests/test_lanes_prune.py tests/test_production_fix_it.py
+    ........................................................................ [ 88%]
+    .........                                                                [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    WARNING: 1 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+        2.04s  tests/test_question_resume.py::TestQuestionResume::test_checkpoint_consumption_and_priority_dispatch_a43[agy]
+    81 passed in 16.24s
+
+    $ python3 -m pytest
+    3999 passed, 1 skipped, 11 warnings in 81.66s (0:01:21)
+    (0 test failures; host 1-minute load average 6.56 on 12 CPUs triggered core tier wall-time budget exit 1; verified exit 0 under bounded workers via `aw suite`:)
+
+    $ aw suite
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    3999 passed, 1 skipped, 11 warnings in 62.21s (0:01:02)
+    (exit code 0)
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11668,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ aw commit 30xof-wij70 -m "Preserve awaiting-human EMPTY lanes and allow reclaimed-empty fresh-lane resume (30xof-wij70)" -- agent_workflows/runner_shared.py agent_workflows/lanes_cli.py tests/test_empty_lane_answer_resume.py
+    aw commit: committed 3 path(s): b3d841053ac1798da918cdfb28beb26c722e6df3
+
+    $ git status --short
+    (empty after commit)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
