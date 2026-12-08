@@ -9,3 +9,6 @@
 {"actor":{"tool":"aw set"},"append":8,"at":"2026-12-08T05:48:27.717707+00:00","fields":{"blocks_release":"next"},"op":"set","seq":9,"v":1}
 {"actor":{"tool":"aw set"},"append":8,"at":"2026-12-08T05:48:27.717707+00:00","fields":{"from_backlog":"43hiw-kiz68"},"op":"set","seq":10,"v":1}
 {"actor":{"tool":"aw set"},"append":8,"at":"2026-12-08T05:48:27.717707+00:00","fields":{"from_spec":"34var-nim29"},"op":"set","seq":11,"v":1}
+{"actor":{"model":"uri/its_direct/pt3-claude-opus-5.5-1m-us","tool":"aw oc run"},"append":12,"at":"2026-12-08T06:25:45.804575+00:00","coverage":"pass","coverage_fingerprint":"034cab2beb9d30497ee13a511ba04239391cb822ef4ad7ee287e90ebda227640","message":"fingerprint 034cab2beb9d, model uri/its_direct/pt3-claude-opus-5.5-1m-us","op":"coverage","seq":12,"v":1}
+{"actor":{"tool":"aw reviews record"},"append":13,"at":"2026-12-08T06:25:59.174576+00:00","findings_summary":"3 findings (2 MEDIUM, 1 LOW), all FIXED in place; 0 open questions","op":"review","readiness":"go-pending-approval","review_depth":"orchestrator","review_kind":"gate","reviewer":"antigravity/gemini","round":1,"seq":13,"v":1,"verdict":"APPROVE WITH REVISIONS APPLIED"}
+{"actor":{"tool":"aw set"},"append":14,"at":"2026-12-08T06:26:01.148201+00:00","from":"to-review","message":"APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003","op":"transition","seq":14,"to":"reviewed","v":1}
