@@ -1,6 +1,6 @@
 ---
 id: 56set-xes12
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/56set-xes12.jsonl; use `aw show 56set-xes12`; agents read .aw/AGENT_QUICKSTART.md -->
 ## Summary
