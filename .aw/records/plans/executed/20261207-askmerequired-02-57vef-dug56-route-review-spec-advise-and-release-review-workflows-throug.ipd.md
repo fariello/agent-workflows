@@ -1,6 +1,6 @@
 ---
 id: 57vef-dug56
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/57vef-dug56.jsonl; use `aw show 57vef-dug56`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route review, spec, advise, and release-review workflows through askme.md
