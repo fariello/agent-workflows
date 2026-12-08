@@ -1,6 +1,6 @@
 ---
 id: 59zes-cix36
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/59zes-cix36.jsonl; use `aw show 59zes-cix36`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Route unpatched metadata readers in plans, partition, suite_cache, and check_engine through legacy_context
