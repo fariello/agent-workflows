@@ -1,6 +1,6 @@
 ---
 id: 27goz-zur10
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/27goz-zur10.jsonl; use `aw show 27goz-zur10`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Reuse prior attempt lane on retryable finalize refusals with a snapshot ref

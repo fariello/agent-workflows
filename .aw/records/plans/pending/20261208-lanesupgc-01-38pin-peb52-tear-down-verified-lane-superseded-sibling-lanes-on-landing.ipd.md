@@ -1,6 +1,6 @@
 ---
 id: 38pin-peb52
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/38pin-peb52.jsonl; use `aw show 38pin-peb52`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Tear down verified LANE_SUPERSEDED sibling lanes on landing and allow aw lanes prune to remove them
