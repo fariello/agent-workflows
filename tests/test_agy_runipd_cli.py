@@ -1932,7 +1932,7 @@ class AgyActionLegalityTests(unittest.TestCase):
                 self.assertNotIn("Only 'review' is implemented", rendered)
                 self.assertNotIn("'plan' and 'execute' are accepted", rendered)
                 self.assertIn(
-                    "'all' and named selectors accept 'ipd', 'spec', and 'backlog'.",
+                    "'all' and named selectors accept 'ipd', 'spec', 'backlog', and 'prompt'.",
                     rendered,
                 )
                 self.assertNotIn("Honored by the review sweep ONLY", rendered)
