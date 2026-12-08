@@ -21,7 +21,13 @@ fact-checking, and content rules in this workflow:
 
 ## Recognize the request
 
-Use this workflow when the user invokes `/askme` or `/aw askme`, asks you
+`/askme` is the mandatory shared procedure whenever you ask the human a
+substantive project question or request a decision, clarification, or
+approval, even when the user did not invoke `/askme`. Preserve explicit user
+instructions and existing authorization; do not introduce unnecessary
+permission or confirmation questions for work the user already authorized.
+
+Also use this workflow when the user invokes `/askme` or `/aw askme`, asks you
 to "use /askme", or asks you to "/askme that question again".
 
 Choose the scope from the user's request:
@@ -161,7 +167,8 @@ that the user has not yet given.
 Explain necessary technical terms when introduced. Use established project
 names consistently, followed by a functional explanation when needed.
 Do not replace a specific name with vague wording such as "the mechanism"
-or "a pair of helpers".
+or "a pair of helpers". Include a concrete example whenever the distinction
+between options or behaviors is otherwise hard to understand.
 
 Use direct, literal language. Do not use flowery wording, metaphors,
 personification, invented jargon, or unnecessary adjectives and adverbs.
@@ -189,6 +196,7 @@ Read the complete question, including option descriptions. Verify:
 - Every factual claim, count, or premise from a record was checked against the repository.
 - The wording follows ASD-STE100 (short complete sentences, active voice, consistent terms), deviating on vocabulary only when that increases clarity without introducing jargon.
 - Every reference and necessary technical term is understandable.
+- A concrete example is included whenever the distinction between options or behaviors is otherwise hard to understand.
 - Each answer's practical consequence is clear.
 - The recommendation has a stated reason, or its absence is explained; uncertainty is omitted when no material uncertainty exists.
 - The user need not scroll, open a file, or remember earlier messages.
@@ -211,9 +219,12 @@ waiting. Continue independent work only when it does not presume an answer.
 
 If the user says they do not understand, rewrite the question from scratch
 with the missing context and clearer wording. A complaint or clarification
-request is not a decision. Apply this rule to free-text tool responses too.
-An answer that is an askme request is a rewrite request (the same treatment
-as "I don't understand").
+request is not a decision. A request for explanation (such as asking what a
+term means or how two options differ) is not a decision or consent: answer
+the explanation request inside a rewritten, self-contained question without
+proceeding on an inferred choice. Apply these rules to free-text tool
+responses too. An answer that is an askme request is a rewrite request (the
+same treatment as "I don't understand").
 
 If the user both makes an unambiguous choice and criticizes the wording,
 record the choice and fix the wording. If the choice is uncertain, clarify

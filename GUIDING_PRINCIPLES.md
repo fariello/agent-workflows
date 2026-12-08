@@ -111,13 +111,13 @@ that call it rather than eyeballing files.
 
 When user input is needed, ALWAYS prefer the interactive question tool if available.
 
-Within the question interface, provide clear, concise, self-contained context so the user can answer without rereading earlier messages or opening referenced files.
+The `/askme` workflow (`.aw/system/workflows/askme/askme.md`) is the mandatory shared procedure whenever an agent asks the human a substantive project question or requests a decision, clarification, or approval. Agents must apply it automatically without waiting for explicit user invocation. Preserve explicit user instructions and existing authorization; do not add unnecessary permission or confirmation questions for work the user already authorized.
 
-A question must contain the subject, relevant context, decision, practical consequences, and recommendation with its reason. Explain references and necessary technical terms. Prefer short wording, but never omit information needed for an informed answer to meet a screen-size or word-count target. The `askme` workflow applies these requirements to a current question, a question that needs rewriting, or unanswered questions in project records.
+Within the question interface, provide clear, concise, self-contained context so the user can answer without rereading earlier messages or opening referenced files. A question must state the subject and purpose, the current behavior or situation, the decision needed, the options and their practical consequences, the recommendation strength and factual reason, and relevant uncertainty when material. Explain references and necessary technical terms, and include a concrete example whenever a distinction is otherwise hard to understand. Ask one decision at a time, wait for the user's answer, and record each definite answer before asking the next. Treat a request for explanation or clarification as a rewrite or explanation request, never as a decision or consent. Prefer short wording, but never omit information needed for an informed answer to meet a screen-size or word-count target.
 
 Do not repeat, preview, or separately summarize the choices that the interactive tool will display. The context should explain the situation; the tool options should present the possible answers. Necessary context belongs in the actual question interface, or in a complete chat question when that interface cannot carry it.
 
-The `askme` workflow is the invocable entry point that applies this procedure: it sorts questions into what the repository can answer, what only the human can decide, and what can wait, then asks and records the answers. Its pre-flight self-check list lives in its "Check before sending" section. `aw ipd lint` refuses a question marked blocking that is still open, and names that workflow as the remedy (see DECISIONS D151).
+`.aw/system/workflows/askme/askme.md` sorts questions into what the repository can answer, what only the human can decide, and what can wait, then asks and records the answers. Its pre-flight self-check list lives in its "Check before sending" section. `aw ipd lint` refuses a question marked blocking that is still open, and names that workflow as the remedy (see DECISIONS D151).
 
 ## 13. Style rules for prose apply to user-facing text, not internal artifacts
 
