@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_workflows import engine, reporting_contract
+from agent_workflows import engine, manifest, reporting_contract
 from tests.support import SOURCE_WORKFLOWS, init_repo
 
 
@@ -75,19 +75,43 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 self.assertFalse(engine.is_stale_shim_customized(claude_shim))
 
     def test_agents_pointer_prose_names_askme(self):
-        """(b) Assert agents_pointer_prose for both layouts names the layout's askme/askme.md."""
-        aw_prose = engine.agents_pointer_prose("aw")
-        legacy_prose = engine.agents_pointer_prose("legacy")
-
-        self.assertIn(".aw/system/workflows/askme/askme.md", aw_prose)
-        self.assertIn(".agents/workflows/askme/askme.md", legacy_prose)
-
-        self.assertNotIn("keep it screen-sized", aw_prose)
-        self.assertNotIn("keep it screen-sized", legacy_prose)
-
-        for prose in (aw_prose, legacy_prose):
-            self.assertIn("commands, never answers", prose)
-            self.assertIn("even if you already applied it", prose)
+        """(b) Assert agents_pointer_prose for both layouts requires askme/askme.md proactively."""
+        for layout, expected_path in (
+            ("aw", ".aw/system/workflows/askme/askme.md"),
+            ("legacy", ".agents/workflows/askme/askme.md"),
+        ):
+            with self.subTest(layout=layout):
+                prose = engine.agents_pointer_prose(layout)
+                self.assertIn(expected_path, prose)
+                self.assertNotIn("keep it screen-sized", prose)
+                self.assertIn("commands, never answers", prose)
+                self.assertIn("even if you already applied it", prose)
+                self.assertIn(
+                    f"`{expected_path}` is the mandatory shared procedure whenever you ask the human a substantive project question",
+                    prose,
+                )
+                self.assertIn("The user must not have to invoke `/askme`", prose)
+                self.assertIn(f"read and follow `{expected_path}`", prose)
+                self.assertIn(
+                    f"`{expected_path}` is the single authority whenever you ask the human a substantive project question",
+                    prose,
+                )
+                self.assertIn(
+                    "Preserve explicit user instructions and existing authorization",
+                    prose,
+                )
+                self.assertIn(
+                    "do not add unnecessary permission or confirmation questions for work the user already authorized",
+                    prose,
+                )
+                self.assertIn(
+                    "include a concrete example when a distinction is otherwise hard to understand",
+                    prose,
+                )
+                self.assertIn(
+                    "Treat a request for explanation or clarification as a rewrite or explanation request, never as a decision or consent",
+                    prose,
+                )
 
     @pytest.mark.slow
     def test_installer_delivers_and_preserves_askme_shims(self):
@@ -130,8 +154,24 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 agents_text,
                 "AGENTS.md must contain the modern askme workflow path",
             )
+            self.assertIn(
+                "`.aw/system/workflows/askme/askme.md` is the mandatory shared procedure whenever you ask the human a substantive project question",
+                agents_text,
+                "AGENTS.md must mandate proactive askme use",
+            )
+            self.assertIn(
+                "The user must not have to invoke `/askme`",
+                agents_text,
+                "AGENTS.md must state the user need not invoke /askme",
+            )
+            self.assertIn(
+                "Preserve explicit user instructions and existing authorization",
+                agents_text,
+                "AGENTS.md must preserve existing authorization",
+            )
 
-            # Assert installed workflow body contains the "commands, never answers" rule
+            # Assert installed workflow body contains mandatory proactive, concrete-example,
+            # explanation-request, and "commands, never answers" rules
             installed_askme_body = (
                 repo / ".aw" / "system" / "workflows" / "askme" / "askme.md"
             )
@@ -139,10 +179,32 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 installed_askme_body.is_file(),
                 "Installed askme workflow body must exist",
             )
+            askme_text1 = installed_askme_body.read_text(encoding="utf-8")
+            askme_words1 = " ".join(askme_text1.split())
             self.assertIn(
                 "commands, never answers",
-                installed_askme_body.read_text(encoding="utf-8"),
+                askme_text1,
                 "Installed askme workflow body must contain commands, never answers rule",
+            )
+            self.assertIn(
+                "`/askme` is the mandatory shared procedure whenever you ask the human a substantive project question",
+                askme_words1,
+                "Installed askme workflow body must state mandatory proactive use",
+            )
+            self.assertIn(
+                "even when the user did not invoke `/askme`",
+                askme_words1,
+                "Installed askme workflow body must apply without explicit user invocation",
+            )
+            self.assertIn(
+                "Include a concrete example whenever the distinction between options or behaviors is otherwise hard to understand.",
+                askme_words1,
+                "Installed askme workflow body must include the concrete-example rule",
+            )
+            self.assertIn(
+                "A request for explanation (such as asking what a term means or how two options differ) is not a decision or consent",
+                askme_words1,
+                "Installed askme workflow body must treat explanation requests as non-decisions",
             )
 
             # (d) Re-run the installer
@@ -153,7 +215,7 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 )
             out2 = buf2.getvalue()
 
-            # Assert askme shims are unchanged
+            # Assert askme shims, AGENTS.md, and askme.md body are unchanged on idempotent re-install
             self.assertEqual(
                 opencode_shim.read_text(encoding="utf-8"),
                 opencode_text1,
@@ -164,15 +226,25 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 claude_text1,
                 "Claude askme shim should be unchanged on re-install",
             )
+            self.assertEqual(
+                agents_md.read_text(encoding="utf-8"),
+                agents_text,
+                "AGENTS.md should be unchanged on re-install",
+            )
+            self.assertEqual(
+                installed_askme_body.read_text(encoding="utf-8"),
+                askme_text1,
+                "Installed askme workflow body should be unchanged on re-install",
+            )
 
             # Assert not reported as customized (no [preserved] tag and no manual modifications warning)
             skipped = res2.get("skipped", [])
             for item in skipped:
-                if "askme.md" in item:
+                if "askme.md" in item or "AGENTS.md" in item:
                     self.assertNotIn(
                         "[preserved]",
                         item,
-                        f"askme.md should not be skipped as [preserved]: {item}",
+                        f"Managed askme/AGENTS file should not be skipped as [preserved]: {item}",
                     )
 
             self.assertNotIn(
@@ -180,6 +252,144 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
             )
             self.assertNotIn(
                 "Warning: .claude/commands/askme.md has manual modifications", out2
+            )
+            self.assertNotIn("has manual modifications", out2)
+
+    @pytest.mark.slow
+    def test_installer_upgrades_pre_change_agents_pointer_and_askme_body(self):
+        """Assert consent-case-1 upgrade refreshes pre-change AGENTS.md#aw:pointer and askme.md cleanly."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = init_repo(Path(td) / "target")
+
+            with redirect_stdout(io.StringIO()):
+                engine.install_into_repo(
+                    repo, SOURCE_WORKFLOWS, yes=True, no_color=True
+                )
+
+            agents_md = repo / "AGENTS.md"
+            manifest_path = manifest.resolve_manifest_path(repo)
+            installed_askme = (
+                repo / ".aw" / "system" / "workflows" / "askme" / "askme.md"
+            )
+
+            # Seed pre-change AGENTS.md#aw:pointer with matching manifest hash (consent case 1)
+            pre_change_pointer = (
+                "## Agent workflows\n\n"
+                "### Guidelines for Antigravity & Other Agents\n"
+                'When the user says "use /askme", read and apply `.aw/system/workflows/askme/askme.md`.\n\n'
+                "### Ask self-contained questions\n"
+                "When you ask a human a decision through an interactive prompt, put the ENTIRE question set inside the prompt itself.\n"
+            )
+            parsed = engine.parse_aw_block(agents_md.read_text(encoding="utf-8"))
+            self.assertTrue(parsed.found, "Initial AGENTS.md must have an aw:block")
+            seeded_sections = [
+                engine.AwSection(
+                    slug=sec.slug,
+                    lines=(
+                        pre_change_pointer.splitlines()
+                        if sec.slug == "pointer"
+                        else sec.body.splitlines()
+                    ),
+                )
+                for sec in parsed.sections
+            ]
+            rendered_block = engine.render_aw_block(seeded_sections).rstrip("\n")
+            pieces = []
+            if parsed.before.strip("\n"):
+                pieces.append(parsed.before.rstrip("\n"))
+            pieces.append(rendered_block)
+            if parsed.after.strip("\n"):
+                pieces.append(parsed.after.lstrip("\n").rstrip("\n"))
+            seeded_agents = "\n\n".join(pieces) + "\n"
+            agents_md.write_text(seeded_agents, encoding="utf-8")
+
+            parsed_seeded = engine.parse_aw_block(seeded_agents)
+            seeded_pointer_sec = next(
+                s for s in parsed_seeded.sections if s.slug == "pointer"
+            )
+            m = manifest.load(manifest_path)
+            m.record(
+                "AGENTS.md#aw:pointer",
+                seeded_pointer_sec.body,
+                kind="section",
+                host="",
+                logical_id="pointer",
+            )
+            manifest.save(m, manifest_path)
+
+            # Seed pre-change askme.md body
+            pre_change_askme = (
+                "# Workflow: askme\n\n"
+                "## Recognize the request\n\n"
+                "Use this workflow when the user invokes `/askme`.\n\n"
+                "## Ask and wait\n\n"
+                "A complaint or clarification request is not a decision.\n"
+            )
+            installed_askme.write_text(pre_change_askme, encoding="utf-8")
+
+            # Sanity-check pre-change state lacks the new mandatory proactive rules
+            self.assertNotIn(
+                "mandatory shared procedure",
+                agents_md.read_text(encoding="utf-8"),
+            )
+            self.assertNotIn(
+                "mandatory shared procedure",
+                installed_askme.read_text(encoding="utf-8"),
+            )
+
+            # Run upgrade install
+            upgrade_buf = io.StringIO()
+            with redirect_stdout(upgrade_buf):
+                upgrade_res = engine.install_into_repo(
+                    repo, SOURCE_WORKFLOWS, yes=True, no_color=True
+                )
+            upgrade_out = upgrade_buf.getvalue()
+
+            upgraded_agents = agents_md.read_text(encoding="utf-8")
+            upgraded_askme_words = " ".join(
+                installed_askme.read_text(encoding="utf-8").split()
+            )
+
+            self.assertIn(
+                "`.aw/system/workflows/askme/askme.md` is the mandatory shared procedure whenever you ask the human a substantive project question",
+                upgraded_agents,
+            )
+            self.assertIn("The user must not have to invoke `/askme`", upgraded_agents)
+            self.assertIn(
+                "Preserve explicit user instructions and existing authorization",
+                upgraded_agents,
+            )
+            self.assertIn(
+                "`/askme` is the mandatory shared procedure whenever you ask the human a substantive project question",
+                upgraded_askme_words,
+            )
+            self.assertIn(
+                "even when the user did not invoke `/askme`",
+                upgraded_askme_words,
+            )
+            self.assertIn(
+                "Include a concrete example whenever the distinction between options or behaviors is otherwise hard to understand.",
+                upgraded_askme_words,
+            )
+            self.assertIn(
+                "A request for explanation (such as asking what a term means or how two options differ) is not a decision or consent",
+                upgraded_askme_words,
+            )
+
+            self.assertNotIn("has manual modifications", upgrade_out)
+            for item in upgrade_res.get("skipped", []):
+                if "askme.md" in item or "AGENTS.md" in item:
+                    self.assertNotIn("[preserved]", item)
+
+            # Manifest pointer hash is updated to match the upgraded AGENTS.md#aw:pointer
+            m_after = manifest.load(manifest_path)
+            parsed_after = engine.parse_aw_block(upgraded_agents)
+            pointer_after = next(
+                s for s in parsed_after.sections if s.slug == "pointer"
+            )
+            self.assertEqual(
+                m_after.recorded_hash("AGENTS.md#aw:pointer"),
+                manifest.hash_content(pointer_after.body),
             )
 
     @pytest.mark.slow
