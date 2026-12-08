@@ -113,7 +113,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | F-1 | `agent_workflows/runner_shared.py::expand_selectors` returns only `list[str]`, discarding whether each plan entered via a Set selector (`matched_set is not None`) or via an explicit selector (ID, path, or filename substring). | Factor single-token resolution into `_resolve_selector_token` and expose `implicit_set_member_ids` returning `frozenset(set_matched_ids - explicit_ids)` while preserving `expand_selectors`'s `list[str]` return type and signature (E-01). |
 | F-2 | Under `--action review <set>`, a Set selector implicitly pulls in its Order-0 orchestrator; once that orchestrator reaches `reviewed` or later, `action_for("orchestrator", status, for_legality=True)` returns `"orchestrate"` and `enforce_requested_action` refuses the entire run. | Exclude implicit Set-member orchestrators whose derived legality action is `"orchestrate"` or `"skip"` before dependency closure and path resolution, report them on `stderr` and in `events.jsonl`, fail closed if zero items remain or if status is `"undetermined"`, and keep hard refusal for explicitly named orchestrators (E-02). |
 | F-3 | In `agent_workflows/runner_shared.py::_initialize_run_core_once`, the interactive `re-review` prompt (`prompt_for_gate_phrase`) runs before `enforce_requested_action`, and `enforce_draft_admission_gate` (`run drafts`) also runs before `enforce_requested_action`, so an operator can be prompted to confirm a run that is already guaranteed to fail legality. | Run a pre-prompt `enforce_requested_action` check over provisional preflight items before the `re-review` prompt, and over non-draft items before `enforce_draft_admission_gate`, while keeping the final post-confirmation `enforce_requested_action` check intact (E-03). |
-| F-4 | `agent_workflows/partition.py` implements its own `--action review` selector filtering for `aw partition` with `--skip-ineligible`, separate from `runner_shared._initialize_run_core_once`. | Keep `agent_workflows/partition.py` out of scope because backlog `27wep-pej15` targets `aw agy/oc run --action review` in `runner_shared.py` (recorded in Deferred / out of scope). |
+| F-4 | `agent_workflows/partition.py` implements its own `--action review` selector filtering for `aw partition` with `--skip-ineligible`, separate from `runner_shared._initialize_run_core_once`. | Keep `agent_workflows/partition.py` out of scope because backlog `27wep-pej15` targets `aw agy/oc run --action review` in `runner_shared.py` (recorded under Deliberate non-goals in Scope check). |
 
 ## Proposed changes (ordered, validatable)
 
@@ -157,13 +157,13 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- `agent_workflows/partition.py`: `aw partition` has its own selector resolution and `--skip-ineligible` flag. Backlog `27wep-pej15` is scoped to `aw agy/oc run --action review` in `runner_shared.py`; aligning `aw partition` is separate work if ever requested.
-- Amending specification `76hik-sih74` Section 2.6 prose: omitted from this plan to avoid triggering the spec-edit acknowledgement gate (`--ack-spec-edits`) during execution, because no normative invariant of `76hik-sih74` is weakened (explicit orchestrator review remains refused, and `--action review` legality remains enforced on every queued item).
+- None.
 
 ## Scope check
 
 - Over-scope: none. Every declared path is directly required: `agent_workflows/runner_shared.py` holds the shared selector resolution, action legality enforcement, and run initialization for `oc`, `agy`, and `kiro`; `tests/test_set_review_implicit_orchestrator.py` verifies all behaviors; `CHANGELOG.md` records the bug fix.
 - Under-scope: none. Checked all three host runners (`agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/kiro.py`) and `agent_workflows/cli.py`: all three hosts delegate `expand_selectors`, `enforce_requested_action`, and `initialize_run` to `agent_workflows/runner_shared.py`, and `aw <host> review` rewrites into `--action review`, so no host-specific files require changes.
+- Deliberate non-goals: this plan leaves `agent_workflows/partition.py` unchanged (`aw partition` has its own selector resolution and `--skip-ineligible` flag, outside backlog `27wep-pej15`, which targets `aw agy/oc run --action review` in `runner_shared.py`), and leaves specification `76hik-sih74` Section 2.6 unchanged (no normative invariant of `76hik-sih74` is weakened: explicit orchestrator review remains refused and `--action review` legality remains enforced on every queued item).
 
 ## Required tests / validation
 
