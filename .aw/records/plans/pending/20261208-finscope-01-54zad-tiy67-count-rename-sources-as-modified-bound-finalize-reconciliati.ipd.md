@@ -1,6 +1,6 @@
 ---
 id: 54zad-tiy67
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/54zad-tiy67.jsonl; use `aw show 54zad-tiy67`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Count rename sources as modified, bound finalize reconciliation history, and tailor length-cap refusal remedies
