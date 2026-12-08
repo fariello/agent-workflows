@@ -98,6 +98,7 @@ erDiagram
   - Carrier-Evidence: .aw/records/plans/executed/20261207-rolefinish-01-77daj-nez85-add-aw-profile-set-role-and-clear-role-cli-commands-and-sche.ipd.md
 - Implementing OpenCode R-6b model-unavailable-at-launch fallback: owned by prerequisite child `63jod-top59`.
   - Carrier: 63jod-top59
+  - Carrier-Evidence: .aw/records/plans/executed/20261207-rolefinish-02-63jod-top59-implement-opencode-r-6b-model-unavailable-at-launch-warning.ipd.md
 - Promoting spec `43hub-hab25` status to `implemented`: stays `approved` until a maintainer explicitly transitions it with full attestation.
   - Carrier-Declined: human governance gate (`aw specs set implemented` requires maintainer review and cited evidence after execution); not a software backlog obligation.
 - Resolving `43hub-hab25` `OQ-01` (producing-plus-validating model pair): non-blocking maintainer design question; R-9's typed refusal stays enforced.
