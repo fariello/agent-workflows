@@ -24,6 +24,14 @@ from agent_workflows import (
 from agent_workflows import term as term_mod
 from agent_workflows.term import pad_visible, visible_width
 
+VERDICT_REMOVABLE = "removable"
+VERDICT_REMOVABLE_SUPERSEDED = "removable (superseded)"
+
+
+def _is_removable_verdict(verdict: str) -> bool:
+    """Return True when ``verdict`` denotes a lane eligible for ``aw lanes prune``."""
+    return verdict in (VERDICT_REMOVABLE, VERDICT_REMOVABLE_SUPERSEDED)
+
 
 def _run_git(cwd: Path, args: Sequence[str]) -> tuple[int, str, str]:
     """Run a git command and return (rc, stdout, stderr)."""
@@ -297,17 +305,30 @@ def collect_lane_rows(repo: Path, *, include_unrecorded: bool = False) -> list[L
             live_str = "-" if owner is None else "no"
 
         # Classification via classify_lane_integration
-        lane_dict = {
+        lane_dict: dict[str, Any] = {
             "branch": branch,
             "lane_id": lane_id,
             "worktree": str(raw_wt or ""),
         }
+        if resolved is not None:
+            resolved_id6 = (resolved.item or {}).get("id6") or resolved.lane_record.get(
+                "id6"
+            )
+            if resolved_id6:
+                lane_dict["id6"] = str(resolved_id6)
+            resolved_cfg = (resolved.item or {}).get("configured_file")
+            if resolved_cfg:
+                lane_dict["configured_file"] = str(resolved_cfg)
         classif = runner_shared.classify_lane_integration(repo, lane_dict)
+        lane_state_val = classif.get("lane_state")
         is_landed = bool(
-            classif.get("state") == runner_shared.LANE_LANDED
-            or classif.get("landed") is True
+            lane_state_val == runner_shared.LANE_LANDED or classif.get("landed") is True
         )
-        is_empty = bool(classif.get("state") == runner_shared.LANE_EMPTY_OF_WORK)
+        is_empty = bool(lane_state_val == runner_shared.LANE_EMPTY_OF_WORK)
+        is_verified_superseded = bool(
+            lane_state_val == runner_shared.LANE_SUPERSEDED
+            and runner_shared.lane_plan_is_executed_on_target(repo, lane_dict) is True
+        )
 
         if is_landed or is_empty:
             commits_not_landed = "0"
@@ -335,15 +356,17 @@ def collect_lane_rows(repo: Path, *, include_unrecorded: bool = False) -> list[L
             ):
                 unrecorded_verified_merged = True
             if include_unrecorded and unrecorded_verified_merged:
-                verdict = "removable"
+                verdict = VERDICT_REMOVABLE
             else:
                 verdict = "keep: no run record"
         elif lane_state.dirty:
             verdict = "keep: uncommitted changes"
+        elif is_verified_superseded:
+            verdict = VERDICT_REMOVABLE_SUPERSEDED
         elif not is_landed and not is_empty:
             verdict = "keep: unmerged work"
         else:
-            verdict = "removable"
+            verdict = VERDICT_REMOVABLE
 
         rows.append(
             LaneRow(
@@ -414,7 +437,7 @@ def collect_lane_rows(repo: Path, *, include_unrecorded: bool = False) -> list[L
 
 def _resolve_lane_verdict(verdict: str) -> lifecycle_style.Resolved:
     """Resolve a lane verdict into a shared lifecycle presentation stage."""
-    if verdict == "removable":
+    if _is_removable_verdict(verdict):
         stage = lifecycle_style.DONE
     elif verdict == "keep: live owner":
         stage = lifecycle_style.EXECUTING
@@ -598,7 +621,7 @@ def run_prune(args: argparse.Namespace, term: term_mod.Term | None = None) -> in
     as_json = getattr(args, "json", False)
     apply_mode = getattr(args, "apply", False)
 
-    removable_rows = [r for r in rows if r.verdict == "removable"]
+    removable_rows = [r for r in rows if _is_removable_verdict(r.verdict)]
     broken_rows = [r for r in rows if r.verdict.startswith("broken:")]
     no_record_rows = [r for r in rows if r.verdict == "keep: no run record"]
     unrecorded_eligible_count = (
@@ -770,11 +793,19 @@ def run_prune(args: argparse.Namespace, term: term_mod.Term | None = None) -> in
                     ),
                 )
         else:
+            matched_attempts = (
+                lane_containment.item_lane_attempt_numbers(resolved.item, handle)
+                if (resolved and resolved.item)
+                else ()
+            )
             decision = lane_containment.teardown_lane_if_classified(
                 repo=repo,
                 handle=handle,
                 run_dir=resolved.run_dir if resolved else None,
                 item=resolved.item if resolved else None,
+                attempt=(matched_attempts[-1] if matched_attempts else None),
+                attempts=(matched_attempts or None),
+                allow_superseded=(r.verdict == VERDICT_REMOVABLE_SUPERSEDED),
             )
 
         if decision.torn_down:

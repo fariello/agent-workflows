@@ -3753,6 +3753,7 @@ class LaneInventory(NamedTuple):
     failure: str | None = None
     submission_detail: str | None = None
     unlanded_commits: bool = False
+    superseded_verified: bool = False
 
     @property
     def unknown(self) -> tuple[str, ...]:
@@ -3857,6 +3858,7 @@ class LaneInventory(NamedTuple):
             "uncollected_submission": self.uncollected_submission,
             "submission_detail": self.submission_detail,
             "unlanded_commits": self.unlanded_commits,
+            "superseded_verified": self.superseded_verified,
             "retention_reasons": list(self.reason_codes),
         }
 
@@ -4121,6 +4123,80 @@ def _is_within(candidate: str, prefixes: Sequence[str]) -> bool:
     return False
 
 
+def _resolve_repo_root_from_lane(lane: Path) -> Path | None:
+    """Resolve the main repository working root from a lane path, or None if unresolvable."""
+    from agent_workflows import ipd_lifecycle
+
+    common_dir = ipd_lifecycle.checkout_git_common_dir(lane)
+    if common_dir is None:
+        return None
+    if common_dir.name == ".git" and common_dir.parent.is_dir():
+        return common_dir.parent
+    rc, out, _err = runner_shared._run_git(lane, ["worktree", "list", "--porcelain"])
+    if rc == 0:
+        for line in out.splitlines():
+            if line.startswith("worktree "):
+                candidate = Path(line[len("worktree ") :].strip())
+                if candidate.is_dir():
+                    return candidate
+                break
+    return None
+
+
+def _verify_superseded_lane(
+    *,
+    lane: Path,
+    branch: str,
+    repo: Path | None,
+    item: dict[str, Any] | None,
+    target: str | None,
+    ignore_self_owner: bool,
+) -> bool:
+    """Fail-closed check authorizing teardown of a verified LANE_SUPERSEDED lane."""
+    try:
+        from agent_workflows import worktree_lease
+
+        effective_repo = (
+            Path(repo) if repo is not None else _resolve_repo_root_from_lane(lane)
+        )
+        if effective_repo is None:
+            return False
+        lane_id = worktree_lease.lane_id_from_branch(branch)
+        if lane_id is None:
+            return False
+        safe, _reason = worktree_lease.lane_is_safe_to_adopt(effective_repo, lane_id)
+        if not safe:
+            return False
+        if not ignore_self_owner:
+            st = worktree_lease.inspect_lane(effective_repo, lane_id)
+            if st.owner_live is True:
+                return False
+        lane_dict: dict[str, Any] = {
+            "branch": branch,
+            "lane_id": lane_id,
+            "worktree": str(lane),
+            "id6": str((item or {}).get("id6") or ""),
+            "configured_file": str((item or {}).get("configured_file") or ""),
+        }
+        effective_target = target or runner_shared.LANE_INTEGRATION_TARGET_FALLBACK
+        classif = runner_shared.classify_lane_integration(
+            effective_repo,
+            lane_dict,
+            target=effective_target,
+            ignore_self_owner=ignore_self_owner,
+        )
+        if classif.get("lane_state") != runner_shared.LANE_SUPERSEDED:
+            return False
+        return (
+            runner_shared.lane_plan_is_executed_on_target(
+                effective_repo, lane_dict, target=effective_target
+            )
+            is True
+        )
+    except Exception:
+        return False
+
+
 def inventory_lane(
     *,
     lane_root: Path | str,
@@ -4129,6 +4205,11 @@ def inventory_lane(
     attempt: int | None = None,
     git_runner: Callable[[Path, list[str]], tuple[int, str, str]] | None = None,
     branch: str | None = None,
+    repo: Path | None = None,
+    attempts: Sequence[int] | None = None,
+    allow_superseded: bool = False,
+    target: str | None = None,
+    ignore_self_owner: bool = False,
 ) -> LaneInventory:
     """Classify everything a lane holds BEFORE any teardown decision (spec R5.5, R5.7, criterion A15, A21).
 
@@ -4174,18 +4255,61 @@ def inventory_lane(
             ),
         )
 
-    submissions = submission_retention(
-        run_dir=run_dir, item=item, lane_root=lane, attempt=attempt
-    )
+    if attempts:
+        uncollected_any = False
+        collected_union: set[str] = set()
+        failing_details: list[str] = []
+        last_detail: str | None = None
+        for att_no in attempts:
+            res = submission_retention(
+                run_dir=run_dir, item=item, lane_root=lane, attempt=att_no
+            )
+            collected_union.update(res.collected_paths)
+            if res.detail:
+                last_detail = res.detail
+            if res.uncollected:
+                uncollected_any = True
+                if res.detail:
+                    failing_details.append(f"attempt {att_no}: {res.detail}")
+        if uncollected_any:
+            agg_detail: str | None = (
+                "; ".join(failing_details) if failing_details else last_detail
+            )
+        else:
+            agg_detail = last_detail
+        submissions = SubmissionRetention(
+            uncollected=uncollected_any,
+            detail=agg_detail,
+            collected_paths=tuple(sorted(collected_union)),
+        )
+    else:
+        submissions = submission_retention(
+            run_dir=run_dir, item=item, lane_root=lane, attempt=attempt
+        )
     accounted = sorted(
         driver_written_lane_paths(lane) | set(submissions.collected_paths)
     )
 
+    effective_target = target or runner_shared.LANE_INTEGRATION_TARGET_FALLBACK
+    superseded_verified = False
     if not branch:
         unlanded = True
     else:
-        landed = runner_shared.lane_work_has_landed(lane, str(branch))
+        landed = runner_shared.lane_work_has_landed(
+            lane, str(branch), target=effective_target
+        )
         unlanded = landed is not True
+        if unlanded and allow_superseded:
+            if _verify_superseded_lane(
+                lane=lane,
+                branch=str(branch),
+                repo=repo,
+                item=item,
+                target=effective_target,
+                ignore_self_owner=ignore_self_owner,
+            ):
+                unlanded = False
+                superseded_verified = True
 
     dirty_tracked: list[str] = []
     unknown_untracked: list[str] = []
@@ -4268,6 +4392,7 @@ def inventory_lane(
         uncollected_submission=submissions.uncollected,
         submission_detail=submissions.detail,
         unlanded_commits=unlanded,
+        superseded_verified=superseded_verified,
     )
 
 
@@ -4300,6 +4425,10 @@ def teardown_lane_if_classified(
     run_dir: Path | None = None,
     item: dict[str, Any] | None = None,
     attempt: int | None = None,
+    attempts: Sequence[int] | None = None,
+    allow_superseded: bool = False,
+    target: str | None = None,
+    ignore_self_owner: bool = False,
     teardown: Callable[[Path, Any], None] | None = None,
     git_runner: Callable[[Path, list[str]], tuple[int, str, str]] | None = None,
 ) -> LaneTeardownDecision:
@@ -4323,8 +4452,13 @@ def teardown_lane_if_classified(
         run_dir=run_dir,
         item=item,
         attempt=attempt,
+        attempts=attempts,
         git_runner=git_runner,
         branch=getattr(handle, "branch", None),
+        repo=repo,
+        allow_superseded=allow_superseded,
+        target=target,
+        ignore_self_owner=ignore_self_owner,
     )
     if not inventory.classified:
         return LaneTeardownDecision(torn_down=False, inventory=inventory)
@@ -4364,6 +4498,57 @@ def item_recorded_attempt_in_lane(item: Mapping[str, Any], handle: Any) -> bool:
         if lane_branch and w_branch == lane_branch:
             return True
     return False
+
+
+def item_lane_attempt_numbers(
+    item: Mapping[str, Any] | None, handle: Any
+) -> tuple[int, ...]:
+    """Return every positive 1-based attempt number in ``item`` matching ``handle``."""
+    if not isinstance(item, Mapping):
+        return ()
+    lane_id = getattr(handle, "lane_id", None)
+    lane_path = str(getattr(handle, "path", ""))
+    lane_branch = getattr(handle, "branch", None)
+    matched: list[int] = []
+    for idx, attempt in enumerate(item.get("attempts") or [], start=1):
+        if not isinstance(attempt, Mapping):
+            continue
+        w_id = attempt.get("worktree_lane_id")
+        w_path = attempt.get("worktree")
+        w_branch = attempt.get("worktree_branch")
+        is_match = False
+        if lane_id and w_id == lane_id:
+            is_match = True
+        if not is_match and lane_path and w_path:
+            if str(w_path) == lane_path:
+                is_match = True
+            else:
+                try:
+                    if Path(w_path).resolve() == Path(lane_path).resolve():
+                        is_match = True
+                except Exception:
+                    pass
+        if not is_match and lane_branch and w_branch == lane_branch:
+            is_match = True
+        if not is_match:
+            continue
+        num: int | None = None
+        for key in ("number", "attempt"):
+            val = attempt.get(key)
+            if isinstance(val, bool) or val is None:
+                continue
+            try:
+                parsed = int(val)
+            except (TypeError, ValueError):
+                continue
+            if parsed > 0:
+                num = parsed
+                break
+        if num is None:
+            num = idx
+        if num not in matched:
+            matched.append(num)
+    return tuple(matched)
 
 
 def _lane_submission_root_is_empty(sub_root: Path | None) -> bool:

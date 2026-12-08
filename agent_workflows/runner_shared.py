@@ -2088,6 +2088,25 @@ def lane_work_landed_by_content(
     return any(ln.startswith("-") for ln in lines)
 
 
+_LANE_ATTEMPT_SUFFIX_RE = re.compile(r"[:_]attempt\d+$")
+
+
+def _lane_plan_id6(lane: Mapping[str, Any]) -> str:
+    """Resolve the owning plan/backlog id6 from a lane mapping.
+
+    Prefers explicit ``lane["id6"]``; only when empty, strips a trailing
+    ``[:_]attempt\\d+$`` suffix from ``lane["lane_id"]`` so attempt-scoped
+    lanes such as ``<id6>_attempt2`` resolve to ``<id6>``.
+    """
+    explicit = str(lane.get("id6") or "").strip()
+    if explicit:
+        return explicit
+    raw_lane_id = str(lane.get("lane_id") or "").strip()
+    if not raw_lane_id:
+        return ""
+    return _LANE_ATTEMPT_SUFFIX_RE.sub("", raw_lane_id).strip()
+
+
 def lane_plan_is_terminal(repo: Path, lane: Mapping[str, Any]) -> Optional[bool]:
     """Has this lane's PLAN reached a terminal lifecycle directory? Three-valued; no git, no content.
 
@@ -2116,7 +2135,7 @@ def lane_plan_is_terminal(repo: Path, lane: Mapping[str, Any]) -> Optional[bool]
     REPORTED for an operator to prune rather than silently dropped.
     """
 
-    id6 = str(lane.get("id6") or lane.get("lane_id") or "").strip()
+    id6 = _lane_plan_id6(lane)
     if not id6:
         return None
     try:
@@ -2162,11 +2181,119 @@ def lane_plan_is_terminal(repo: Path, lane: Mapping[str, Any]) -> Optional[bool]
     return _rsp.is_in_terminal_directory(plan_path)
 
 
+def lane_plan_is_executed_on_target(
+    repo: Path,
+    lane: Mapping[str, Any],
+    *,
+    target: str = LANE_INTEGRATION_TARGET_FALLBACK,
+) -> Optional[bool]:
+    """Return True only when the lane's IPD is in ``executed`` and committed on ``target``.
+
+    Three-valued (``True`` / ``False`` / ``None``), strictly narrower than
+    :func:`lane_plan_is_terminal`:
+
+    * Returns ``None`` when the plan cannot be resolved (including backlog items and
+      missing/unresolvable selectors), when the path is not in a recognized plan bucket,
+      when Git common-dir or target commit lookup fails, or when an external records
+      backend is unversioned.
+    * Returns ``False`` when the plan is in a non-executed bucket (``pending``,
+      ``superseded``, ``not-executed``, ``reusable``) or exists in ``executed/`` on disk
+      without being committed in ``target`` (or companion repository ``HEAD``).
+    * Returns ``True`` only when the resolved plan is in ``executed`` and present in the
+      checkout-anchored ``target`` commit tree (or companion repository ``HEAD``).
+    """
+    id6 = _lane_plan_id6(lane)
+    if not id6:
+        return None
+    try:
+        plan_path = resolve_plan_path(repo, str(lane.get("configured_file") or ""), id6)
+    except Exception:
+        return None
+    bucket = plan_bucket(plan_path)
+    if bucket is None:
+        return None
+    if bucket != "executed":
+        return False
+
+    from agent_workflows import ipd_lifecycle
+
+    common_dir = ipd_lifecycle.checkout_git_common_dir(repo)
+    if common_dir is None:
+        return None
+    rc, out, _err = _run_git(
+        repo,
+        [
+            f"--git-dir={common_dir}",
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            f"{target}^{{commit}}",
+        ],
+    )
+    if rc != 0:
+        return None
+    resolved_target = out.strip()
+    if not resolved_target:
+        return None
+
+    try:
+        plan_resolved = plan_path.resolve()
+        repo_resolved = repo.resolve()
+    except OSError:
+        return None
+
+    rel_path: Optional[str] = None
+    try:
+        rel_path = plan_resolved.relative_to(repo_resolved).as_posix()
+    except ValueError:
+        rel_path = None
+
+    if rel_path is not None:
+        rc, _out, _err = _run_git(
+            repo,
+            [
+                f"--git-dir={common_dir}",
+                "cat-file",
+                "-e",
+                f"{resolved_target}:{rel_path}",
+            ],
+        )
+        return rc == 0
+
+    if _is_companion_records_context(_resolve_companion_context(repo)):
+        comp_common_dir = ipd_lifecycle.checkout_git_common_dir(plan_path.parent)
+        if comp_common_dir is None:
+            return None
+        rc_top, out_top, _err_top = _run_git(
+            plan_path.parent, ["rev-parse", "--show-toplevel"]
+        )
+        if rc_top != 0 or not out_top.strip():
+            return None
+        comp_root = Path(out_top.strip())
+        try:
+            rel_in_companion = plan_resolved.relative_to(comp_root.resolve()).as_posix()
+        except (OSError, ValueError):
+            return None
+        rc_comp, _out_comp, _err_comp = _run_git(
+            comp_root,
+            [
+                f"--git-dir={comp_common_dir}",
+                "cat-file",
+                "-e",
+                f"HEAD:{rel_in_companion}",
+            ],
+        )
+        return rc_comp == 0
+
+    return None
+
+
 def classify_lane_integration(
     repo: Path,
     lane: dict[str, Any],
     *,
     target: str = LANE_INTEGRATION_TARGET_FALLBACK,
+    ignore_self_owner: bool = False,
 ) -> dict[str, Any]:
     """Classify ONE recorded lane as `STRANDED` / `LANDED` / `EMPTY` / `LIVE` / `UNKNOWN`.
 
@@ -2222,7 +2349,10 @@ def classify_lane_integration(
     branch = described.get("branch") or lane.get("branch") or ""
 
     owner_live = described.get("owner_live")
-    live = bool(described.get("owned_by_other_live_process")) or owner_live is True
+    if ignore_self_owner:
+        live = bool(described.get("owned_by_other_live_process"))
+    else:
+        live = bool(described.get("owned_by_other_live_process")) or owner_live is True
 
     #: Which reading settled a LANDED verdict. Only the landing question below can set it, so LIVE and
     #: EMPTY (which are silent WITHOUT asking whether the work landed) correctly leave it None.
@@ -2331,6 +2461,287 @@ def classify_lane_integration(
     record["why"] = why
     record["needs_attention"] = state in LANE_ATTENTION_STATES
     return record
+
+
+def _norm_lane_worktree_path(wt: Any) -> str:
+    """Normalize a worktree path string for equality comparisons without raising."""
+    if not wt:
+        return ""
+    raw = str(wt).strip()
+    if not raw:
+        return ""
+    try:
+        return str(Path(raw).resolve())
+    except OSError:
+        return raw.rstrip("/")
+
+
+def _parse_positive_attempt_number(att: Mapping[str, Any], fallback: int) -> int:
+    """Extract a positive 1-based attempt number from an attempt dict, rejecting bool."""
+    for key in ("number", "attempt"):
+        val = att.get(key)
+        if isinstance(val, bool) or val is None:
+            continue
+        try:
+            parsed = int(val)
+        except (TypeError, ValueError):
+            continue
+        if parsed > 0:
+            return parsed
+    return fallback
+
+
+def _preserved_state_matches_handle(item: Mapping[str, Any], handle: Any) -> bool:
+    """Return True when ``item``'s ``preserved_*`` fields point at ``handle``."""
+    p_wt = str(item.get("preserved_worktree") or "").strip()
+    p_br = str(item.get("preserved_branch") or "").strip().removeprefix("refs/heads/")
+    p_lid = str(item.get("preserved_lane_id") or "").strip()
+    h_wt = _norm_lane_worktree_path(getattr(handle, "path", None))
+    h_br = str(getattr(handle, "branch", "") or "").strip().removeprefix("refs/heads/")
+    h_lid = str(getattr(handle, "lane_id", "") or "").strip()
+    if p_wt and h_wt and _norm_lane_worktree_path(p_wt) == h_wt:
+        return True
+    if p_br and h_br and p_br == h_br:
+        return True
+    if p_lid and h_lid and p_lid == h_lid:
+        return True
+    return False
+
+
+def teardown_superseded_sibling_lanes(
+    repo: Path,
+    run_dir: Path,
+    item: dict[str, Any],
+    *,
+    active_handle: Any = None,
+    target: str = LANE_INTEGRATION_TARGET_FALLBACK,
+) -> list[dict[str, Any]]:
+    """Attempt verified-superseded teardown for prior attempt lanes (1..N-1) after landing.
+
+    Runs after attempt N transitions ``item`` to ``executed`` on ``target``. Never raises and
+    never fails the landed item: if any prior sibling lane fails the verified-superseded
+    inventory gate (or encounters an unexpected error), it is preserved on disk and a
+    ``worktree-preserved`` event with ``superseded_sibling: True`` is recorded in
+    ``run_dir / "events.jsonl"``.
+    """
+    attempts = item.get("attempts") or []
+    if len(attempts) <= 1:
+        return []
+
+    from agent_workflows import lane_containment, worktree_lease
+
+    last_attempt = attempts[-1]
+    superseded_by_attempt = (
+        _parse_positive_attempt_number(last_attempt, len(attempts))
+        if isinstance(last_attempt, Mapping)
+        else len(attempts)
+    )
+
+    active_branch = (
+        str(getattr(active_handle, "branch", "") or "")
+        .strip()
+        .removeprefix("refs/heads/")
+        if active_handle is not None
+        else ""
+    )
+    active_wt = (
+        _norm_lane_worktree_path(getattr(active_handle, "path", None))
+        if active_handle is not None
+        else ""
+    )
+
+    # Collect unique prior lanes from attempts 1..N-1 keyed by (branch, normalized_worktree).
+    prior_lanes: dict[tuple[str, str], dict[str, Any]] = {}
+    for idx, att in enumerate(attempts[:-1], start=1):
+        if not isinstance(att, Mapping):
+            continue
+        raw_branch = str(att.get("worktree_branch") or "").strip()
+        if not raw_branch:
+            continue
+        branch = raw_branch.removeprefix("refs/heads/")
+        att_wt = str(att.get("worktree") or "").strip()
+        norm_wt = _norm_lane_worktree_path(att_wt)
+        if active_branch and branch == active_branch:
+            continue
+        if active_wt and norm_wt and norm_wt == active_wt:
+            continue
+
+        att_no = _parse_positive_attempt_number(att, idx)
+        key = (branch, norm_wt)
+        entry = prior_lanes.get(key)
+        if entry is None:
+            prior_lanes[key] = {
+                "branch": branch,
+                "att_wt": att_wt,
+                "lane_id": str(att.get("worktree_lane_id") or "").strip(),
+                "base_commit": str(att.get("worktree_base") or "").strip(),
+                "disposition": str(att.get("worktree_disposition") or "created"),
+                "attempt_nos": [att_no],
+            }
+        else:
+            if att_no not in entry["attempt_nos"]:
+                entry["attempt_nos"].append(att_no)
+            if not entry["lane_id"] and att.get("worktree_lane_id"):
+                entry["lane_id"] = str(att.get("worktree_lane_id") or "").strip()
+            if not entry["base_commit"] and att.get("worktree_base"):
+                entry["base_commit"] = str(att.get("worktree_base") or "").strip()
+
+    results: list[dict[str, Any]] = []
+    for entry in prior_lanes.values():
+        branch = str(entry["branch"])
+        att_wt = str(entry["att_wt"])
+        attempt_nos: list[int] = list(entry["attempt_nos"])
+        sib_lane_id = (
+            entry["lane_id"] or worktree_lease.lane_id_from_branch(branch) or ""
+        )
+        if not sib_lane_id:
+            continue
+
+        try:
+            st = worktree_lease.inspect_lane(repo, sib_lane_id)
+        except Exception as exc:
+            sib_handle = worktree_lease.WorktreeHandle(
+                lane_id=sib_lane_id,
+                path=Path(att_wt) if att_wt else Path(""),
+                branch=branch,
+                base_commit=str(entry["base_commit"]),
+                disposition=str(entry["disposition"]),
+            )
+            reason = f"superseded sibling inspection raised {type(exc).__name__}: {exc}"
+            reason_codes: tuple[str, ...] = (
+                lane_containment.RETENTION_INVENTORY_FAILED,
+            )
+            detail: dict[str, Any] = {
+                "lane_root": str(sib_handle.path),
+                "inventory_readable": False,
+                "inventory_failure": f"{type(exc).__name__}: {exc}",
+                "superseded_sibling": True,
+                "attempts": list(attempt_nos),
+            }
+            existing_p_wt = str(item.get("preserved_worktree") or "").strip()
+            if existing_p_wt and not _preserved_state_matches_handle(item, sib_handle):
+                ev: dict[str, Any] = {
+                    "at": utc_now(),
+                    "event": lane_containment.LANE_PRESERVED_EVENT,
+                    "id6": item.get("id6"),
+                    "worktree": str(sib_handle.path),
+                    "branch": sib_handle.branch,
+                    "lane_id": sib_handle.lane_id,
+                    "base_commit": sib_handle.base_commit,
+                    "status": item.get("status"),
+                    "reason": reason,
+                    "retention_reasons": list(reason_codes),
+                }
+                ev.update(detail)
+                append_jsonl(run_dir / "events.jsonl", ev)
+            else:
+                ev = lane_containment.record_lane_preserved(
+                    run_dir=run_dir,
+                    item=item,
+                    handle=sib_handle,
+                    reason=reason,
+                    reason_codes=reason_codes,
+                    detail=detail,
+                )
+            results.append({"torn_down": False, **ev})
+            continue
+
+        if st.state == worktree_lease.LANE_ABSENT:
+            continue
+
+        wt_path = st.worktree_path if st.worktree_path is not None else Path(att_wt)
+        if active_wt and _norm_lane_worktree_path(wt_path) == active_wt:
+            continue
+
+        sib_handle = worktree_lease.WorktreeHandle(
+            lane_id=sib_lane_id,
+            path=wt_path,
+            branch=branch,
+            base_commit=str(entry["base_commit"] or st.base_sha or ""),
+            disposition=str(entry["disposition"]),
+        )
+
+        decision: Any = None
+        teardown_exc: Exception | None = None
+        try:
+            decision = lane_containment.teardown_lane_if_classified(
+                repo=repo,
+                handle=sib_handle,
+                run_dir=run_dir,
+                item=item,
+                attempt=attempt_nos[-1],
+                attempts=attempt_nos,
+                allow_superseded=True,
+                target=target,
+                ignore_self_owner=True,
+            )
+        except Exception as exc:
+            teardown_exc = exc
+
+        if decision is not None and decision.torn_down:
+            if _preserved_state_matches_handle(item, sib_handle):
+                lane_containment.clear_preserved_lane_state(item)
+            torn_ev: dict[str, Any] = {
+                "at": utc_now(),
+                "event": "superseded-lane-torn-down",
+                "id6": item.get("id6"),
+                "attempts": list(attempt_nos),
+                "lane_id": sib_handle.lane_id,
+                "branch": sib_handle.branch,
+                "worktree": str(sib_handle.path),
+                "superseded_by_attempt": superseded_by_attempt,
+            }
+            append_jsonl(run_dir / "events.jsonl", torn_ev)
+            results.append({"torn_down": True, **torn_ev})
+        else:
+            if teardown_exc is not None:
+                reason = (
+                    f"superseded sibling teardown raised "
+                    f"{type(teardown_exc).__name__}: {teardown_exc}"
+                )
+                reason_codes = (lane_containment.RETENTION_INVENTORY_FAILED,)
+                detail = {
+                    "lane_root": str(sib_handle.path),
+                    "inventory_readable": False,
+                    "inventory_failure": f"{type(teardown_exc).__name__}: {teardown_exc}",
+                    "superseded_sibling": True,
+                    "attempts": list(attempt_nos),
+                }
+            else:
+                reason = decision.reason
+                reason_codes = tuple(decision.reason_codes)
+                detail = dict(decision.inventory.as_dict())
+                detail["superseded_sibling"] = True
+                detail["attempts"] = list(attempt_nos)
+
+            existing_p_wt = str(item.get("preserved_worktree") or "").strip()
+            if existing_p_wt and not _preserved_state_matches_handle(item, sib_handle):
+                pres_ev: dict[str, Any] = {
+                    "at": utc_now(),
+                    "event": lane_containment.LANE_PRESERVED_EVENT,
+                    "id6": item.get("id6"),
+                    "worktree": str(sib_handle.path),
+                    "branch": sib_handle.branch,
+                    "lane_id": sib_handle.lane_id,
+                    "base_commit": sib_handle.base_commit,
+                    "status": item.get("status"),
+                    "reason": reason,
+                    "retention_reasons": list(reason_codes),
+                }
+                pres_ev.update(detail)
+                append_jsonl(run_dir / "events.jsonl", pres_ev)
+            else:
+                pres_ev = lane_containment.record_lane_preserved(
+                    run_dir=run_dir,
+                    item=item,
+                    handle=sib_handle,
+                    reason=reason,
+                    reason_codes=reason_codes,
+                    detail=detail,
+                )
+            results.append({"torn_down": False, **pres_ev})
+
+    return results
 
 
 def stranded_lane_records(
@@ -15653,6 +16064,12 @@ def retry_deferred_integrations(
             )
         else:
             lane_containment.clear_preserved_lane_state(item)
+        teardown_superseded_sibling_lanes(
+            repo,
+            run_dir,
+            item,
+            active_handle=handle,
+        )
         with contextlib.suppress(DriverError):
             item["last_plan_path"] = str(
                 resolve_plan_path(repo, item.get("configured_file", ""), item["id6"])
@@ -60703,6 +61120,7 @@ def execute_item_core(
                             )
                             attempt["ending_head"] = git_head(repo)
                             attempt["ending_status"] = git_status(repo)
+                            active_wt_handle = wt_handle
                             if (
                                 wt_handle is not None
                                 and lane_containment.lane_preserved_for_missing_input(
@@ -60746,6 +61164,10 @@ def execute_item_core(
                                     item=item,
                                 )
                                 if decision.torn_down:
+                                    if _preserved_state_matches_handle(item, wt_handle):
+                                        lane_containment.clear_preserved_lane_state(
+                                            item
+                                        )
                                     wt_handle = None
                                 else:
                                     lane_containment.record_lane_preserved(
@@ -60792,6 +61214,12 @@ def execute_item_core(
                                     item,
                                     process_backlog_close=process_backlog_close,
                                 )
+                            teardown_superseded_sibling_lanes(
+                                repo,
+                                run_dir,
+                                item,
+                                active_handle=active_wt_handle,
+                            )
                             save_state(run_dir, state)
                             append_jsonl(
                                 run_dir / "events.jsonl",
@@ -60947,12 +61375,19 @@ def execute_item_core(
                         attempt["disposition"] = "executed"
                         attempt["finalized"] = True
                         disposition = "executed"
+                        item["status"] = "executed"
                         try:
                             plan_path = resolve_plan_path(
                                 repo, item.get("configured_file", ""), item["id6"]
                             )
                         except DriverError:
                             pass
+                        teardown_superseded_sibling_lanes(
+                            repo,
+                            run_dir,
+                            item,
+                            active_handle=None,
+                        )
                     else:
                         # finalback (`77tin-nad45`): the TWIN of the lane-worktree arm above, delegated to the same
                         # shared performer so the no-lane path cannot drift from the lane path.
