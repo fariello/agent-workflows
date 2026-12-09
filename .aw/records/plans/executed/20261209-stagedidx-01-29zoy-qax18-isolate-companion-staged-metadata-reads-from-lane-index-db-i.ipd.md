@@ -1,6 +1,6 @@
 ---
 id: 29zoy-qax18
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/29zoy-qax18.jsonl; use `aw show 29zoy-qax18`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Isolate companion-staged metadata reads from lane index.db in check_engine and coverage_record
