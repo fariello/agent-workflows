@@ -1,6 +1,6 @@
 ---
 id: 86yuv-bon73
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/86yuv-bon73.jsonl; use `aw show 86yuv-bon73`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Resolve spec id6 and selector tokens in aw specs note
