@@ -18503,6 +18503,7 @@ def _read_state_for_path(
         from agent_workflows import lane_containment as _lc_rsp
 
         staged_root = _lc_rsp.companion_staged_records_root(repo)
+        is_staged = False
         if staged_root is not None:
             staged_res = staged_root.resolve()
             if staged_res != records_root.resolve() and resolved.is_relative_to(
@@ -18522,6 +18523,7 @@ def _read_state_for_path(
                     },
                 )()
                 records_root = staged_res
+                is_staged = True
         state_root = Path(ctx.logical_roots["state"])
         scan_repo = _meta._scan_repo_root(ctx, records_root)
         records_root_res = records_root.resolve()
@@ -18537,7 +18539,12 @@ def _read_state_for_path(
             except ValueError:
                 stored_p = None
             if stored_p is not None:
-                with _meta.ephemeral_if_uninitialized():
+                cache_cm: Any = (
+                    _meta.force_in_memory_cache()
+                    if is_staged
+                    else contextlib.nullcontext()
+                )
+                with _meta.ephemeral_if_uninitialized(), cache_cm:
                     cand_ids: list[str] = []
                     if id6 and ID6_RE.fullmatch(id6):
                         cand_ids.append(id6)
@@ -25714,6 +25721,53 @@ class RetirementDecision(NamedTuple):
     detail: str = ""
 
 
+def _set_member_from_state(path: Path, st: Any) -> SetMember | None:
+    """Build a :class:`SetMember` from an ``artifact_meta.State``, or ``None`` if unusable."""
+    if st is None:
+        return None
+    id6 = (
+        (st.id6 or "").strip()
+        if not getattr(st, "id_derived", False)
+        else (getattr(st, "loose_id", None) or "").strip()
+    )
+    if not id6:
+        return None
+    fields = getattr(st, "fields", None) or {}
+    raw_order = fields.get("order")
+    if raw_order is None:
+        raw_order = getattr(st, "order_nn", None)
+    try:
+        order: int | None = (
+            int(str(raw_order).strip()) if raw_order is not None else None
+        )
+    except (ValueError, TypeError):
+        order = None
+    raw_kind = fields.get("plan_role")
+    raw_legacy_st = getattr(st, "legacy_raw_status", None)
+    raw_st_tok = (
+        str(raw_legacy_st).strip().split()[0]
+        if raw_legacy_st and str(raw_legacy_st).strip()
+        else ""
+    )
+    canon_status = (_plan_status_from_state(st) or "").strip()
+    if (
+        raw_st_tok
+        and canon_status
+        and raw_st_tok.lower() == canon_status.lower()
+        and raw_st_tok != canon_status
+    ):
+        member_status = raw_st_tok
+    else:
+        member_status = canon_status
+    return SetMember(
+        id6=id6,
+        order=order,
+        kind=(str(raw_kind) if raw_kind is not None else "").strip(),
+        status=member_status,
+        path=path,
+    )
+
+
 def read_set_membership(repo: Path, setid: str) -> SetMembership:
     """Return every member of `setid` FROM THE PLANS TREE, with its Id/Order/Kind/Status.
 
@@ -25740,6 +25794,10 @@ def read_set_membership(repo: Path, setid: str) -> SetMembership:
     """
 
     from agent_workflows import artifact_meta as _meta
+    from agent_workflows import lane_containment as _lane_containment
+    from agent_workflows import layout as _layout
+    from agent_workflows import plans_index as _plans_index
+    from agent_workflows import project_context as _project_context
     from agent_workflows import (
         selectors as _selectors,
     )  # local: see the section note above
@@ -25760,50 +25818,109 @@ def read_set_membership(repo: Path, setid: str) -> SetMembership:
                 "not resolved (refusing rather than reading one plan as a whole Set)"
             )
 
+        staged_root = (
+            None
+            if resolution.rejected_kind
+            else _lane_containment.companion_staged_records_root(repo)
+        )
+
+        members: list[SetMember] = []
+        if staged_root is None:
+            for path in sorted(resolution.paths):
+                st, _raw = _read_state_for_path(repo, path, record_type="ipd")
+                member = _set_member_from_state(path, st)
+                if member is not None:
+                    members.append(member)
+        else:
+            staged_root_res = staged_root.resolve()
+            records_root_res = _project_context.project_records_dir(repo).resolve()
+            baseline = _lane_containment.read_companion_staged_baseline(repo)
+            staged_rels: set[str] = set()
+            staged_ids: set[str] = set()
+            staged_members: list[SetMember] = []
+            staged_plans = staged_root / "plans"
+            if staged_plans.is_dir():
+                with _meta.force_in_memory_cache():
+                    for sp in sorted(staged_plans.rglob("*.md")):
+                        if sp.name in _selectors._SKIP_NAMES:
+                            continue
+                        try:
+                            rel_parts = sp.relative_to(staged_plans).parts[:-1]
+                        except ValueError:
+                            continue
+                        if any(
+                            part in _layout.RECORD_SCAN_EXCLUDED_DIRS
+                            for part in rel_parts
+                        ):
+                            continue
+                        if not sp.is_file():
+                            continue
+                        try:
+                            rel_rec = (
+                                sp.resolve(strict=True)
+                                .relative_to(staged_root_res)
+                                .as_posix()
+                            )
+                        except (OSError, ValueError):
+                            continue
+                        staged_rels.add(rel_rec)
+                        st, _raw = _read_state_for_path(repo, sp, record_type="ipd")
+                        member = _set_member_from_state(sp, st)
+                        if member is None:
+                            continue
+                        staged_ids.add(member.id6.lower())
+                        if member.id6.lower() == token.lower():
+                            collision_note = (
+                                f"selector {token!r} resolved only as a "
+                                f"{'id6'!r} match, not as a Set name; Set membership was "
+                                "not resolved (refusing rather than reading one plan as a whole Set)"
+                            )
+                            return SetMembership(
+                                setid=token,
+                                orchestrator=None,
+                                children=(),
+                                resolution_note=collision_note,
+                            )
+                        raw_set = _selectors._state_set_for_resolve(st)
+                        if not raw_set:
+                            raw_set = _plans_index.set_terse_id(
+                                str(
+                                    (getattr(st, "fields", None) or {}).get("set") or ""
+                                )
+                            )
+                        if raw_set == token:
+                            staged_members.append(member)
+
+            for path in sorted(resolution.paths):
+                rel_rec_base: str | None
+                try:
+                    rel_rec_base = (
+                        path.resolve().relative_to(records_root_res).as_posix()
+                    )
+                except (OSError, ValueError):
+                    rel_rec_base = None
+                if rel_rec_base is not None:
+                    if rel_rec_base in staged_rels:
+                        continue
+                    if (
+                        rel_rec_base in baseline
+                        and not (staged_root / rel_rec_base).exists()
+                    ):
+                        continue
+                st, _raw = _read_state_for_path(repo, path, record_type="ipd")
+                member = _set_member_from_state(path, st)
+                if member is None:
+                    continue
+                if member.id6.lower() in staged_ids:
+                    continue
+                members.append(member)
+
+            members.extend(staged_members)
+            members.sort(key=lambda m: m.path)
+
         orchestrator: SetMember | None = None
         children: list[SetMember] = []
-        for path in sorted(resolution.paths):
-            st, _raw = _read_state_for_path(repo, path, record_type="ipd")
-            if st is None:
-                continue
-            id6 = (
-                (st.id6 or "").strip()
-                if not getattr(st, "id_derived", False)
-                else (getattr(st, "loose_id", None) or "").strip()
-            )
-            if not id6:
-                continue
-            raw_order = (getattr(st, "fields", None) or {}).get("order")
-            try:
-                order: int | None = (
-                    int(str(raw_order).strip()) if raw_order is not None else None
-                )
-            except (ValueError, TypeError):
-                order = None
-            raw_kind = (getattr(st, "fields", None) or {}).get("plan_role")
-            raw_legacy_st = getattr(st, "legacy_raw_status", None)
-            raw_st_tok = (
-                str(raw_legacy_st).strip().split()[0]
-                if raw_legacy_st and str(raw_legacy_st).strip()
-                else ""
-            )
-            canon_status = (_plan_status_from_state(st) or "").strip()
-            if (
-                raw_st_tok
-                and canon_status
-                and raw_st_tok.lower() == canon_status.lower()
-                and raw_st_tok != canon_status
-            ):
-                member_status = raw_st_tok
-            else:
-                member_status = canon_status
-            member = SetMember(
-                id6=id6,
-                order=order,
-                kind=(str(raw_kind) if raw_kind is not None else "").strip(),
-                status=member_status,
-                path=path,
-            )
+        for member in members:
             if member.is_orchestrator:
                 # A Set with two Order-0 plans is malformed; keep the FIRST deterministically (paths are
                 # sorted) and treat the rest as children, so the extra one shows up as an unfinished

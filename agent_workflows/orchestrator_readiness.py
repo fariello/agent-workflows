@@ -16,6 +16,7 @@ All first-party imports are function-local.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -173,6 +174,7 @@ def _read_plan_state(repo_path: Path, path: Path, text: str | None = None) -> An
     ctx = _am.legacy_context(repo_path)
     records_root = Path(ctx.logical_roots["records"])
     staged_root = _lc.companion_staged_records_root(repo_path)
+    is_staged = False
     if staged_root is not None:
         staged_res = staged_root.resolve()
         if staged_res != records_root.resolve() and resolved.is_relative_to(staged_res):
@@ -190,6 +192,7 @@ def _read_plan_state(repo_path: Path, path: Path, text: str | None = None) -> An
                 },
             )()
             records_root = staged_res
+            is_staged = True
     scan_repo = _am._scan_repo_root(ctx, records_root) or Path(repo_path).resolve()
 
     try:
@@ -198,7 +201,10 @@ def _read_plan_state(repo_path: Path, path: Path, text: str | None = None) -> An
         stored = None
 
     if stored is not None:
-        with _am.scan_once(), _am.ephemeral_if_uninitialized():
+        cache_cm: Any = (
+            _am.force_in_memory_cache() if is_staged else contextlib.nullcontext()
+        )
+        with _am.scan_once(), _am.ephemeral_if_uninitialized(), cache_cm:
             try:
                 canonical_stored = _am.resolve(stored, project_context=ctx)
             except Exception:
@@ -238,7 +244,10 @@ def _read_plan_state(repo_path: Path, path: Path, text: str | None = None) -> An
 def resolve_all_set_memberships(repo: Path | str) -> dict[str, Any]:
     """Query the plans metadata cache once and return {setid: SetMembership} for batch lookups."""
     from agent_workflows import artifact_meta as _am
+    from agent_workflows import lane_containment as _lc
+    from agent_workflows import layout as _layout
     from agent_workflows import runner_shared as _rs
+    from agent_workflows import selectors as _selectors
 
     root = Path(repo)
     ctx = _am.legacy_context(root)
@@ -262,6 +271,74 @@ def resolve_all_set_memberships(repo: Path | str) -> dict[str, Any]:
         if path.name == "README.md":
             continue
         resolved_entries.append((path, st))
+
+    staged_root = _lc.companion_staged_records_root(root)
+    if staged_root is not None:
+        staged_root_res = staged_root.resolve()
+        records_root_res = records_root.resolve()
+        baseline = _lc.read_companion_staged_baseline(root)
+        staged_rels: set[str] = set()
+        staged_ids: set[str] = set()
+        staged_entries: list[tuple[Path, Any]] = []
+        staged_plans = staged_root / "plans"
+        if staged_plans.is_dir():
+            with _am.scan_once(), _am.force_in_memory_cache():
+                for sp in sorted(staged_plans.rglob("*.md")):
+                    if sp.name in _selectors._SKIP_NAMES:
+                        continue
+                    try:
+                        rel_parts = sp.relative_to(staged_plans).parts[:-1]
+                    except ValueError:
+                        continue
+                    if any(
+                        part in _layout.RECORD_SCAN_EXCLUDED_DIRS for part in rel_parts
+                    ):
+                        continue
+                    if not sp.is_file():
+                        continue
+                    try:
+                        rel_rec = (
+                            sp.resolve(strict=True)
+                            .relative_to(staged_root_res)
+                            .as_posix()
+                        )
+                    except (OSError, ValueError):
+                        continue
+                    staged_rels.add(rel_rec)
+                    try:
+                        st = _read_plan_state(root, sp)
+                    except OSError:
+                        continue
+                    if getattr(st, "id_derived", False):
+                        continue
+                    st_id6 = (getattr(st, "id6", None) or "").strip()
+                    if not st_id6:
+                        continue
+                    staged_ids.add(st_id6.lower())
+                    staged_entries.append((sp, st))
+
+        filtered_base: list[tuple[Path, Any]] = []
+        for base_path, base_st in resolved_entries:
+            rel_rec_base: str | None
+            try:
+                rel_rec_base = (
+                    base_path.resolve().relative_to(records_root_res).as_posix()
+                )
+            except (OSError, ValueError):
+                rel_rec_base = None
+            if rel_rec_base is not None:
+                if rel_rec_base in staged_rels:
+                    continue
+                if (
+                    rel_rec_base in baseline
+                    and not (staged_root / rel_rec_base).exists()
+                ):
+                    continue
+            if (getattr(base_st, "id6", None) or "").strip().lower() in staged_ids:
+                continue
+            filtered_base.append((base_path, base_st))
+
+        resolved_entries = filtered_base + staged_entries
 
     resolved_entries.sort(key=lambda item: item[0])
 

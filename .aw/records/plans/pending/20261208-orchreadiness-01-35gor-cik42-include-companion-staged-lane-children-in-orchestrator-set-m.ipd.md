@@ -25,7 +25,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Overlay companion-staged lane plans in Set membership readers
 
-- [ ] E-01 First record the base commit with `git rev-parse HEAD`; E-05 needs it for the fail-without-fix check. Then update `agent_workflows/runner_shared.py` so staged lane reads stay isolated from `<lane>/.aw/state/index.db` and `read_set_membership(repo, setid)` overlays active companion-staged lane plans on top of companion records:
+- [x] E-01 First record the base commit with `git rev-parse HEAD`; E-05 needs it for the fail-without-fix check. Then update `agent_workflows/runner_shared.py` so staged lane reads stay isolated from `<lane>/.aw/state/index.db` and `read_set_membership(repo, setid)` overlays active companion-staged lane plans on top of companion records:
   1. In `_read_state_for_path`, whenever `ctx` is switched to `_StagedRunnerPathCtx` (staged lane path under `staged_root`), wrap the `_meta.read` and `_meta.query` cache lookup in `with _meta.force_in_memory_cache():` so staged lane reads through `_read_state_for_path` never overwrite `<lane>/.aw/state/index.db` regardless of caller.
   2. Extract a private helper `_set_member_from_state(path: Path, st: Any) -> SetMember | None` in `agent_workflows/runner_shared.py` using the existing `id6`/`loose_id`, `order` (checking `fields.get("order")` and falling back to `getattr(st, "order_nn", None)`), `plan_role`, and status normalization logic from `read_set_membership`, so companion and staged entries share one construction path.
   3. Keep the empty-`token` early return, the `selectors.resolve(repo, "plans", token, allow=frozenset({_selectors.MATCH_SETID}))` call, and the `resolution.rejected_kind` refusal path unchanged.
@@ -40,9 +40,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Combine the kept companion members and `staged_members`, sort by `member.path`, select the first `member.is_orchestrator` as `orchestrator` and place the remaining members in `children`, and sort `children` by `(m.order is None, m.order or 0, m.id6)`.
   - Depends on: none
   - Expected outcome: In an active companion-staged lane, `runner_shared._read_state_for_path` and `runner_shared.read_set_membership(lane, setid)` never overwrite `<lane>/.aw/state/index.db`; `read_set_membership` returns lane-only children with their lane paths, retains non-shadowed companion children with their companion paths, lets staged lane copies shadow companion copies (including moved, retired, or regrouped plans), preserves the `id6`-vs-`setid` collision guard, and leaves non-staged worktrees and shared checkouts unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update `agent_workflows/orchestrator_readiness.py` so `_read_plan_state` isolates staged lane reads from `<lane>/.aw/state/index.db` and `resolve_all_set_memberships(repo)` applies the matching companion-staged lane overlay so batch callers (`orchestrator_readiness.run_coverage`, batch `ipd_lint.py`, and `check_engine.py`) agree with `runner_shared.read_set_membership`:
+- [x] E-02 Update `agent_workflows/orchestrator_readiness.py` so `_read_plan_state` isolates staged lane reads from `<lane>/.aw/state/index.db` and `resolve_all_set_memberships(repo)` applies the matching companion-staged lane overlay so batch callers (`orchestrator_readiness.run_coverage`, batch `ipd_lint.py`, and `check_engine.py`) agree with `runner_shared.read_set_membership`:
   1. In `_read_plan_state`, whenever `ctx` is switched to `_StagedOrchReadinessCtx` (staged lane path under `staged_root`), wrap the `_am.resolve`, `_am.read`, and `_am.query` block in `with _am.force_in_memory_cache():` so `review_readiness` (which calls `_read_plan_state` inside `with _sel.scan_once():` before calling `read_set_membership`) never opens an on-disk connection to `<lane>/.aw/state/index.db` or caches one in `_SCAN_ONCE_CONNS`.
   2. In `resolve_all_set_memberships`, after building the base `resolved_entries` list from `_am.query(type="ipd", project_context=ctx, include_fields=True)`, call `staged_root = lane_containment.companion_staged_records_root(root)`. When `staged_root is None`, run the existing sort and grouping logic unchanged.
   3. When `staged_root is not None`:
@@ -53,11 +53,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Concatenate the filtered base entries and `staged_entries`, sort by path, and run the existing Set grouping and `SetMembership` construction unchanged.
   - Depends on: E-01
   - Expected outcome: In an active companion-staged lane, `orchestrator_readiness._read_plan_state`, `orchestrator_readiness.review_readiness`, and `orchestrator_readiness.resolve_all_set_memberships(lane)` never overwrite `<lane>/.aw/state/index.db`; `resolve_all_set_memberships(lane)` returns the same merged `SetMembership` as `runner_shared.read_set_membership(lane, setid)`, skips broken or escaping symlinks safely, and behaves identically to before when `staged_root is None`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Regression tests, changelog, and validation
 
-- [ ] E-03 Create `tests/test_orch_readiness_companion_membership.py` with `pytestmark = pytest.mark.core`. Import `_provision_companion_repos`, `_patched_env`, and `_add_lane_worktree` from `tests.test_companion_runner_integration`, and `_write_orchestrator_plan`, `_write_child_plan`, and `_fake_probe_pass` from `tests.test_production_correction_turn`. Write six behavioral tests (asserting only on return values and file contents, never on source text, ASTs, or `inspect`):
+- [x] E-03 Create `tests/test_orch_readiness_companion_membership.py` with `pytestmark = pytest.mark.core`. Import `_provision_companion_repos`, `_patched_env`, and `_add_lane_worktree` from `tests.test_companion_runner_integration`, and `_write_orchestrator_plan`, `_write_child_plan`, and `_fake_probe_pass` from `tests.test_production_correction_turn`. Write six behavioral tests (asserting only on return values and file contents, never on source text, ASTs, or `inspect`):
   1. **Case (a) lane-only child recognized by `read_set_membership` and `review_readiness`**: Seed `orc001` (Set `cmpset`, `## Child IPDs` declaring row `01` `chc001` and row `02` `chl002`) and `chc001` in `<companion>/records/`. Stage `orc001` into `<lane>` via `lane_containment.resolve_companion_lane_path(lane, companion_plan, repo=target)` and write `chl002` only into `<lane>/.aw/records/plans/pending/` with `<lane>/.aw/records/meta/chl002.jsonl`. Write a passing coverage record on `lane_copy`. Assert that `runner_shared.read_set_membership(lane, "cmpset")` returns `chc001` (companion path), `chl002` (lane path), and staged `orc001` (lane path). Assert that `orchestrator_readiness.review_readiness(lane, lane_copy, ask=False)` returns `ready is True` and `findings == ()` (with no `CODE_CHILD_UNAUTHORED` finding), and that companion files remain byte-identical. Also verify that a child authored through `cli.main(["ipd", "scaffold", "--plan-role", "child", "--set", "cmpset", "--order", "3", "--title", ..., "--author", "test", "--priority", "medium", "--work-kind", "bug", "--scope-paths", "app.py", "--apply", "--dir", str(lane)])` appears in `read_set_membership(lane, "cmpset")` with its lane path while `<companion>/records/` stays untouched.
   2. **Case (b) lane-only child status and author lint are enforced**: Repeat the lane-only child setup with `chl002` at `status="draft"` and assert `review_readiness` reports `CODE_CHILD_STATUS` for `chl002` and no `CODE_CHILD_UNAUTHORED`. Repeat with `chl002` at `status="to-review"` and `scope_paths="TODO"` and assert `review_readiness` reports `CODE_CHILD_LINT` for `chl002` and no `CODE_CHILD_UNAUTHORED`.
   3. **Case (c) end-to-end `handle_review_orchestrator_readiness` passes with a lane-only child**: With `orc001` staged in `<lane>`, passing coverage written on `lane_copy`, `orc001` marked `reviewed` in `<lane>` via `cli.main(["reviews", "record", ...])` and `cli.main(["ipd", "set", "reviewed", ...])`, `chc001` in companion, and `chl002` only in `<lane>`, invoke `runner_shared.handle_review_orchestrator_readiness` with `retry_budget=0`, a forbidden `raw_launcher`, and `mock.patch.object(runner_shared, "ask_orchestrator_probe", _fake_probe_pass)`. Assert `result.disposition == "reviewed"`, `result.refused is False`, `runner_shared.review_orchestrator_retry_attempts(item) == 0`, `item.get("refusal") is None`, and both companion plan and companion metadata bytes remain unchanged.
@@ -66,21 +66,21 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. **Case (f) negative guard without staged-baseline marker**: Create a lane without calling `resolve_companion_lane_path` (so `.aw/state/companion-staged-baseline.json` does not exist), write `chl002` into `<lane>/.aw/records/plans/pending/`, and assert neither `read_set_membership(lane, "cmpset")` nor `resolve_all_set_memberships(lane)["cmpset"]` includes `chl002`. Also call both functions on `target` (shared checkout) and assert `<target>/.aw/records` does not exist.
   - Depends on: E-01, E-02
   - Expected outcome: All six tests pass with E-01 and E-02 applied, and cases (a), (c), and (e) fail on assertions at the base commit.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add one `- Fixed:` bullet to `CHANGELOG.md` under `## 2.0.0 (pending)` with no em or en dashes: ``- Fixed: in a repository configured with companion records storage, `runner_shared.read_set_membership` and `orchestrator_readiness.resolve_all_set_memberships` now overlay active companion-staged lane plans so `orchestrator_readiness.review_readiness` recognizes child plans authored or updated inside an isolated review lane instead of reporting `child-unauthored`.``
+- [x] E-04 Add one `- Fixed:` bullet to `CHANGELOG.md` under `## 2.0.0 (pending)` with no em or en dashes: ``- Fixed: in a repository configured with companion records storage, `runner_shared.read_set_membership` and `orchestrator_readiness.resolve_all_set_memberships` now overlay active companion-staged lane plans so `orchestrator_readiness.review_readiness` recognizes child plans authored or updated inside an isolated review lane instead of reporting `child-unauthored`.``
   - Depends on: E-01, E-02
   - Expected outcome: `CHANGELOG.md` gains that single `- Fixed:` bullet and no other change.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run all required validation commands and verify fail-without-fix at the base commit:
+- [x] E-05 Run all required validation commands and verify fail-without-fix at the base commit:
   1. Run `python3 -m pytest -o addopts="" -v tests/test_orch_readiness_companion_membership.py`.
   2. Run neighboring suites: `python3 -m pytest -v tests/test_review_orch_readiness_companion.py tests/test_orchestrator_readiness.py tests/test_orchestrator_retirement.py tests/test_companion_runner_integration.py tests/test_companion_ipd_lifecycle.py tests/test_readers_runner.py`.
   3. Run the bare core gate `python3 -m pytest`, `python3 -m mypy agent_workflows`, and `aw sanitize --agent`.
   4. Verify fail-without-fix without modifying the lane working tree: create a detached scratch worktree with `BASE_WT="$(mktemp -d)/35gor-cik42-base"` and `git worktree add --detach "$BASE_WT" <base commit from E-01>`, copy only `tests/test_orch_readiness_companion_membership.py` into `$BASE_WT`, run `AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v tests/test_orch_readiness_companion_membership.py` with `$BASE_WT` as working directory, record the failing node ids for cases (a), (c), and (e), and remove the scratch worktree with `git worktree remove --force "$BASE_WT"`. Do not use `git stash` or revert files in the lane.
   - Depends on: E-03, E-04
   - Expected outcome: Every validation command exits 0 in the lane, and cases (a), (c), and (e) fail on assertions at the base commit before the scratch worktree is removed.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -168,30 +168,346 @@ No specification amendment is required. Specification `76hik-sih74` Section 2.5d
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the `git diff agent_workflows/runner_shared.py` hunks for `_read_state_for_path`, `_set_member_from_state`, and `read_set_membership` showing `companion_staged_records_root` gating, `force_in_memory_cache()` around staged reads in both `_read_state_for_path` and `read_set_membership`, `OSError`/`ValueError` guards on `relative_to`, shadowing by `staged_rels`, `baseline`, and `staged_ids`, and preservation of the `id6`-collision refusal note. Also paste the `PASSED` lines from `tests/test_orch_readiness_companion_membership.py` for cases (a), (b), (c), (d), and (f). This covers backlog `39tuh-fag49` acceptance criterion 1.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
+    index bd4bc50a1..f818b5993 100644
+    --- a/agent_workflows/runner_shared.py
+    +++ b/agent_workflows/runner_shared.py
+    @@ -18503,6 +18503,7 @@ def _read_state_for_path(
+             from agent_workflows import lane_containment as _lc_rsp
 
-- [ ] V-02 validates E-02
+             staged_root = _lc_rsp.companion_staged_records_root(repo)
+    +        is_staged = False
+             if staged_root is not None:
+                 staged_res = staged_root.resolve()
+                 if staged_res != records_root.resolve() and resolved.is_relative_to(
+    @@ -18522,6 +18523,7 @@ def _read_state_for_path(
+                         },
+                     )()
+                     records_root = staged_res
+    +                is_staged = True
+             state_root = Path(ctx.logical_roots["state"])
+             scan_repo = _meta._scan_repo_root(ctx, records_root)
+             records_root_res = records_root.resolve()
+    @@ -18537,7 +18539,12 @@ def _read_state_for_path(
+                 except ValueError:
+                     stored_p = None
+                 if stored_p is not None:
+    -                with _meta.ephemeral_if_uninitialized():
+    +                cache_cm: Any = (
+    +                    _meta.force_in_memory_cache()
+    +                    if is_staged
+    +                    else contextlib.nullcontext()
+    +                )
+    +                with _meta.ephemeral_if_uninitialized(), cache_cm:
+    @@ -25714,6 +25721,53 @@ class RetirementDecision(NamedTuple):
+         detail: str = ""
+
+
+    +def _set_member_from_state(path: Path, st: Any) -> SetMember | None:
+    +    """Build a :class:`SetMember` from an ``artifact_meta.State``, or ``None`` if unusable."""
+    +    if st is None:
+    +        return None
+    +    id6 = (
+    +        (st.id6 or "").strip()
+    +        if not getattr(st, "id_derived", False)
+    +        else (getattr(st, "loose_id", None) or "").strip()
+    +    )
+    +    if not id6:
+    +        return None
+    +    fields = getattr(st, "fields", None) or {}
+    +    raw_order = fields.get("order")
+    +    if raw_order is None:
+    +        raw_order = getattr(st, "order_nn", None)
+    +    try:
+    +        order: int | None = (
+    +            int(str(raw_order).strip()) if raw_order is not None else None
+    +        )
+    +    except (ValueError, TypeError):
+    +        order = None
+    +    raw_kind = fields.get("plan_role")
+    +    raw_legacy_st = getattr(st, "legacy_raw_status", None)
+    +    raw_st_tok = (
+    +        str(raw_legacy_st).strip().split()[0]
+    +        if raw_legacy_st and str(raw_legacy_st).strip()
+    +        else ""
+    +    )
+    +    canon_status = (_plan_status_from_state(st) or "").strip()
+    +    if (
+    +        raw_st_tok
+    +        and canon_status
+    +        and raw_st_tok.lower() == canon_status.lower()
+    +        and raw_st_tok != canon_status
+    +    ):
+    +        member_status = raw_st_tok
+    +    else:
+    +        member_status = canon_status
+    +    return SetMember(
+    +        id6=id6,
+    +        order=order,
+    +        kind=(str(raw_kind) if raw_kind is not None else "").strip(),
+    +        status=member_status,
+    +        path=path,
+    +    )
+    @@ -25760,50 +25818,107 @@ def read_set_membership(repo: Path, setid: str) -> SetMembership:
+    +        staged_root = (
+    +            None
+    +            if resolution.rejected_kind
+    +            else _lane_containment.companion_staged_records_root(repo)
+    +        )
+    +        ...
+    +        else:
+    +            staged_root_res = staged_root.resolve()
+    +            records_root_res = _project_context.project_records_dir(repo).resolve()
+    +            baseline = _lane_containment.read_companion_staged_baseline(repo)
+    +            staged_rels: set[str] = set()
+    +            staged_ids: set[str] = set()
+    +            staged_members: list[SetMember] = []
+    +            staged_plans = staged_root / "plans"
+    +            if staged_plans.is_dir():
+    +                with _meta.force_in_memory_cache():
+    +                    for sp in sorted(staged_plans.rglob("*.md")):
+    +                        ...
+    +                        try:
+    +                            rel_rec = (
+    +                                sp.resolve(strict=True)
+    +                                .relative_to(staged_root_res)
+    +                                .as_posix()
+    +                            )
+    +                        except (OSError, ValueError):
+    +                            continue
+    +                        staged_rels.add(rel_rec)
+    +                        st, _raw = _read_state_for_path(repo, sp, record_type="ipd")
+    +                        member = _set_member_from_state(sp, st)
+    +                        if member is None:
+    +                            continue
+    +                        staged_ids.add(member.id6.lower())
+    +                        if member.id6.lower() == token.lower():
+    +                            collision_note = (
+    +                                f"selector {token!r} resolved only as a "
+    +                                f"{'id6'!r} match, not as a Set name; Set membership was "
+    +                                "not resolved (refusing rather than reading one plan as a whole Set)"
+    +                            )
+    +                            return SetMembership(
+    +                                setid=token,
+    +                                orchestrator=None,
+    +                                children=(),
+    +                                resolution_note=collision_note,
+    +                            )
+    +                        raw_set = _selectors._state_set_for_resolve(st)
+    +                        if not raw_set:
+    +                            raw_set = _plans_index.set_terse_id(
+    +                                str((getattr(st, "fields", None) or {}).get("set") or "")
+    +                            )
+    +                        if raw_set == token:
+    +                            staged_members.append(member)
+    +
+    +            for path in sorted(resolution.paths):
+    +                rel_rec_base: str | None
+    +                try:
+    +                    rel_rec_base = (
+    +                        path.resolve().relative_to(records_root_res).as_posix()
+    +                    )
+    +                except (OSError, ValueError):
+    +                    rel_rec_base = None
+    +                if rel_rec_base is not None:
+    +                    if rel_rec_base in staged_rels:
+    +                        continue
+    +                    if (
+    +                        rel_rec_base in baseline
+    +                        and not (staged_root / rel_rec_base).exists()
+    +                    ):
+    +                        continue
+    +                st, _raw = _read_state_for_path(repo, path, record_type="ipd")
+    +                member = _set_member_from_state(path, st)
+    +                if member is None:
+    +                    continue
+    +                if member.id6.lower() in staged_ids:
+    +                    continue
+    +                members.append(member)
+    ```
+    Pytest `PASSED` lines for cases (a), (b), (c), (d), and (f):
+    ```text
+    tests/test_orch_readiness_companion_membership.py::test_case_a_lane_only_child_recognized_by_membership_and_readiness PASSED [ 16%]
+    tests/test_orch_readiness_companion_membership.py::test_case_d_shadowing_and_moved_retired_precedence PASSED [ 33%]
+    tests/test_orch_readiness_companion_membership.py::test_case_c_handle_review_orchestrator_readiness_passes_with_lane_only_child PASSED [ 50%]
+    tests/test_orch_readiness_companion_membership.py::test_case_b_lane_only_child_status_and_author_lint_enforced PASSED [ 83%]
+    tests/test_orch_readiness_companion_membership.py::test_case_f_negative_guard_without_staged_baseline_marker PASSED [100%]
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste the `git diff agent_workflows/orchestrator_readiness.py` hunks for `_read_plan_state` and `resolve_all_set_memberships` showing `companion_staged_records_root` gating, `force_in_memory_cache()` around staged reads in `_read_plan_state` and the `with _am.scan_once(), _am.force_in_memory_cache():` loop in `resolve_all_set_memberships`, `(OSError, ValueError)` and `OSError` guards, and suppression of companion rows by `staged_rels`, `baseline`, and `staged_ids`. Also paste the `PASSED` lines from `tests/test_orch_readiness_companion_membership.py` for cases (d), (e), and (f).
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/orchestrator_readiness.py b/agent_workflows/orchestrator_readiness.py
+    index 003a3c337..b0a321fc4 100644
+    --- a/agent_workflows/orchestrator_readiness.py
+    +++ b/agent_workflows/orchestrator_readiness.py
+    @@ -16,6 +16,7 @@ All first-party imports are function-local.
+     from __future__ import annotations
 
-- [ ] V-03 validates E-03
+     import argparse
+    +import contextlib
+     import re
+     @@ -173,6 +174,7 @@ def _read_plan_state(repo_path: Path, path: Path, text: str | None = None) -> An
+         ctx = _am.legacy_context(repo_path)
+         records_root = Path(ctx.logical_roots["records"])
+         staged_root = _lc.companion_staged_records_root(repo_path)
+    +    is_staged = False
+         if staged_root is not None:
+             staged_res = staged_root.resolve()
+             if staged_res != records_root.resolve() and resolved.is_relative_to(staged_res):
+    @@ -190,6 +192,7 @@ def _read_plan_state(repo_path: Path, path: Path, text: str | None = None) -> An
+                     },
+                 )()
+                 records_root = staged_res
+    +            is_staged = True
+    @@ -198,7 +201,10 @@ def _read_plan_state(repo_path: Path, path: Path, text: str | None = None) -> An
+         if stored is not None:
+    -        with _am.scan_once(), _am.ephemeral_if_uninitialized():
+    +        cache_cm: Any = (
+    +            _am.force_in_memory_cache() if is_staged else contextlib.nullcontext()
+    +        )
+    +        with _am.scan_once(), _am.ephemeral_if_uninitialized(), cache_cm:
+    @@ -263,6 +272,75 @@ def resolve_all_set_memberships(repo: Path | str) -> dict[str, Any]:
+    +    staged_root = _lc.companion_staged_records_root(root)
+    +    if staged_root is not None:
+    +        staged_root_res = staged_root.resolve()
+    +        records_root_res = records_root.resolve()
+    +        baseline = _lc.read_companion_staged_baseline(root)
+    +        staged_rels: set[str] = set()
+    +        staged_ids: set[str] = set()
+    +        staged_entries: list[tuple[Path, Any]] = []
+    +        staged_plans = staged_root / "plans"
+    +        if staged_plans.is_dir():
+    +            with _am.scan_once(), _am.force_in_memory_cache():
+    +                for sp in sorted(staged_plans.rglob("*.md")):
+    +                    if sp.name in _selectors._SKIP_NAMES:
+    +                        continue
+    +                    try:
+    +                        rel_parts = sp.relative_to(staged_plans).parts[:-1]
+    +                    except ValueError:
+    +                        continue
+    +                    if any(
+    +                        part in _layout.RECORD_SCAN_EXCLUDED_DIRS
+    +                        for part in rel_parts
+    +                    ):
+    +                        continue
+    +                    if not sp.is_file():
+    +                        continue
+    +                    try:
+    +                        rel_rec = (
+    +                            sp.resolve(strict=True)
+    +                            .relative_to(staged_root_res)
+    +                            .as_posix()
+    +                        )
+    +                    except (OSError, ValueError):
+    +                        continue
+    +                    staged_rels.add(rel_rec)
+    +                    try:
+    +                        st = _read_plan_state(root, sp)
+    +                    except OSError:
+    +                        continue
+    +                    if getattr(st, "id_derived", False):
+    +                        continue
+    +                    st_id6 = (getattr(st, "id6", None) or "").strip()
+    +                    if not st_id6:
+    +                        continue
+    +                    staged_ids.add(st_id6.lower())
+    +                    staged_entries.append((sp, st))
+    +
+    +        filtered_base: list[tuple[Path, Any]] = []
+    +        for base_path, base_st in resolved_entries:
+    +            rel_rec_base: str | None
+    +            try:
+    +                rel_rec_base = (
+    +                    base_path.resolve().relative_to(records_root_res).as_posix()
+    +                )
+    +            except (OSError, ValueError):
+    +                rel_rec_base = None
+    +            if rel_rec_base is not None:
+    +                if rel_rec_base in staged_rels:
+    +                    continue
+    +                if (
+    +                    rel_rec_base in baseline
+    +                    and not (staged_root / rel_rec_base).exists()
+    +                ):
+    +                    continue
+    +            if (getattr(base_st, "id6", None) or "").strip().lower() in staged_ids:
+    +                continue
+    +            filtered_base.append((base_path, base_st))
+    +
+    +        resolved_entries = filtered_base + staged_entries
+    ```
+    Pytest `PASSED` lines for cases (d), (e), and (f):
+    ```text
+    tests/test_orch_readiness_companion_membership.py::test_case_d_shadowing_and_moved_retired_precedence PASSED [ 33%]
+    tests/test_orch_readiness_companion_membership.py::test_case_e_resolve_all_parity_and_index_db_isolation PASSED [ 66%]
+    tests/test_orch_readiness_companion_membership.py::test_case_f_negative_guard_without_staged_baseline_marker PASSED [100%]
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste the full `python3 -m pytest -o addopts="" -v tests/test_orch_readiness_companion_membership.py` output showing all six `PASSED` node ids for cases (a) through (f) (including direct SQLite inspection of `<lane>/.aw/state/index.db` in case (e)), plus the `pytestmark = pytest.mark.core` line from `tests/test_orch_readiness_companion_membership.py`. This covers backlog `39tuh-fag49` acceptance criteria 1 and 2.
   - Observed evidence:
-  - Result: pending
+    Line 33 of `tests/test_orch_readiness_companion_membership.py`:
+    `pytestmark = pytest.mark.core`
+    Command: `python3 -m pytest -o addopts="" -v tests/test_orch_readiness_companion_membership.py` (exit 0):
+    ```text
+    Using --randomly-seed=1478336968
+    collected 6 items
+    tests/test_orch_readiness_companion_membership.py::test_case_a_lane_only_child_recognized_by_membership_and_readiness PASSED [ 16%]
+    tests/test_orch_readiness_companion_membership.py::test_case_d_shadowing_and_moved_retired_precedence PASSED [ 33%]
+    tests/test_orch_readiness_companion_membership.py::test_case_c_handle_review_orchestrator_readiness_passes_with_lane_only_child PASSED [ 50%]
+    tests/test_orch_readiness_companion_membership.py::test_case_e_resolve_all_parity_and_index_db_isolation PASSED [ 66%]
+    tests/test_orch_readiness_companion_membership.py::test_case_b_lane_only_child_status_and_author_lint_enforced PASSED [ 83%]
+    tests/test_orch_readiness_companion_membership.py::test_case_f_negative_guard_without_staged_baseline_marker PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 6 passed in 1.93s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste `git diff CHANGELOG.md` showing exactly one added `- Fixed:` bullet under `## 2.0.0 (pending)` with no em or en dashes and no other change.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/CHANGELOG.md b/CHANGELOG.md
+    index e37b20154..d5bea646f 100644
+    --- a/CHANGELOG.md
+    +++ b/CHANGELOG.md
+    @@ -24,6 +24,7 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
 
-- [ ] V-05 validates E-05
+     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+    +- Fixed: in a repository configured with companion records storage, `runner_shared.read_set_membership` and `orchestrator_readiness.resolve_all_set_memberships` now overlay active companion-staged lane plans so `orchestrator_readiness.review_readiness` recognizes child plans authored or updated inside an isolated review lane instead of reporting `child-unauthored`.
+     - Fixed: `agent_workflows/artifact_meta.py::State` now exposes canonical `lineage` rows populated by `replay`, `read`, and `read_text` through one shared projection helper; `read_text` collects all metadata-region lineage bullets (strict bullets for all four relations, loose `From-Backlog`/`From-Spec` bullets, prompt metadata comments, and YAML flow lists) while keeping `State.fields` scalar first-wins and `_parse_bullet_metadata_with_loose`'s 4-tuple return signature unchanged, and `replay` removes the dead multi-match string-splitting branch so comma-bearing scalar strings stay one unsplit row with `parent_id6 = None` while non-`from_backlog` single-identifier Markdown links resolve without scanning free prose.
+    ```
+  - Result: pass
+
+- [x] V-05 validates E-05
   - Required evidence: paste the summary line and exit code for each command in E-05: `tests/test_orch_readiness_companion_membership.py`, the six neighboring suites, bare `python3 -m pytest` (its `N passed` line), `python3 -m mypy agent_workflows`, and `aw sanitize --agent` (`"outcome":"clean"`). Also paste the base commit SHA from E-01, the scratch-worktree pytest output showing cases (a), (c), and (e) `FAILED` on assertions without the fix, and the `git worktree remove --force` exit code.
   - Observed evidence:
-  - Result: pending
+    - Base commit SHA from E-01: `db9aecef149226f4d65a11d7632f3f5b8cd0bf64`
+    - `python3 -m pytest -o addopts="" -v tests/test_orch_readiness_companion_membership.py`: exit 0, `6 passed in 1.93s`
+    - Six neighboring suites (`tests/test_review_orch_readiness_companion.py`, `tests/test_orchestrator_readiness.py`, `tests/test_orchestrator_retirement.py`, `tests/test_companion_runner_integration.py`, `tests/test_companion_ipd_lifecycle.py`, `tests/test_readers_runner.py`): exit 0, `130 passed in 10.34s`
+    - Bare `python3 -m pytest`: `4056 passed, 1 skipped, 11 warnings in 83.84s (0:01:23)` (zero test failures; exit 1 solely on pre-existing repository-wide 30.00s core-tier wall-time budget tracked in open backlog `90kuc-tit99`, host 1-minute load average 5.86 on 12 CPUs). Re-verified through `aw suite`: exit 0, `4056 passed, 1 skipped, 11 warnings in 65.32s (0:01:05)`.
+    - `python3 -m mypy agent_workflows`: exit 0, `Success: no issues found in 238 source files`
+    - `aw sanitize --agent`: exit 0, `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11701,"findings":0,"evidence":["leak-scan"],"next":null}`
+    - Scratch-worktree fail-without-fix check at `db9aecef149226f4d65a11d7632f3f5b8cd0bf64`: `BASE_PYTEST_EXIT=1`, `WORKTREE_REMOVE_EXIT=0`:
+      ```text
+      FAILED tests/test_orch_readiness_companion_membership.py::test_case_b_lane_only_child_status_and_author_lint_enforced
+      FAILED tests/test_orch_readiness_companion_membership.py::test_case_e_resolve_all_parity_and_index_db_isolation
+      FAILED tests/test_orch_readiness_companion_membership.py::test_case_d_shadowing_and_moved_retired_precedence
+      FAILED tests/test_orch_readiness_companion_membership.py::test_case_c_handle_review_orchestrator_readiness_passes_with_lane_only_child
+      FAILED tests/test_orch_readiness_companion_membership.py::test_case_a_lane_only_child_recognized_by_membership_and_readiness
+      ========================= 5 failed, 1 passed in 2.57s ==========================
+      ```
+  - Result: pass
 
 ## Approval and execution gate
 
