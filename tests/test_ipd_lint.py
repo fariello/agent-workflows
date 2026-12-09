@@ -4812,5 +4812,203 @@ class DateMetadataLintTests(unittest.TestCase):
         self.assertIn("IPD-M104", codes)
 
 
+class CommonMarkFenceParsingTests(unittest.TestCase):
+    """Behavioral tests for CommonMark fence character, run-length, and closing-info-string rules (82deg-xup91)."""
+
+    def test_four_backtick_diff_regression_86yuv_bon73(self):
+        """Four-backtick evidence wrapping a diff with a literal three-backtick line preserves V-01, V-02, and Approval gate."""
+        fixture = (
+            _conforming_child_fixture(highest_e_allocated="02")
+            .replace(
+                "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
+                "- [x] E-01 do a thing.\n"
+                "  - Depends on: none\n"
+                "  - Expected outcome: the thing exists.\n"
+                "  - Execution state: performed\n"
+                "- [x] E-02 do a second thing.\n"
+                "  - Depends on: E-01\n"
+                "  - Expected outcome: the second thing exists.\n"
+                "  - Execution state: performed",
+            )
+            .replace(
+                "- [ ] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n  - Result: pending",
+                "- [x] V-01 validates E-01\n"
+                "  - Required evidence: the thing is present at path X.\n"
+                "  - Observed evidence:\n"
+                "    ````diff\n"
+                "    --- a/docs/artifact-lifecycles.md\n"
+                "    +++ b/docs/artifact-lifecycles.md\n"
+                "    ```markdown\n"
+                "    +example line\n"
+                "    ```\n"
+                "    ````\n"
+                "  - Result: pass\n"
+                "- [x] V-02 validates E-02\n"
+                "  - Required evidence: the second thing is present at path Y.\n"
+                "  - Observed evidence: verified at path Y.\n"
+                "  - Result: pass",
+            )
+        )
+        doc = L.parse(fixture.text)
+        self.assertEqual([v.ident for v in doc.valid_leaves], ["V-01", "V-02"])
+        self.assertIn("```markdown", doc.valid_leaves[0].fields["Observed evidence"])
+        self.assertIn("```", doc.valid_leaves[0].fields["Observed evidence"])
+        self.assertIn("+example line", doc.valid_leaves[0].fields["Observed evidence"])
+        self.assertEqual(doc.valid_leaves[0].fields["Result"], "pass")
+        self.assertEqual(
+            doc.valid_leaves[1].fields["Observed evidence"], "verified at path Y."
+        )
+        self.assertEqual(doc.valid_leaves[1].fields["Result"], "pass")
+        self.assertIn(S.H_APPROVAL_GATE, [h.title for h in doc.h2])
+
+        res = fixture.lint(checkpoint="pre-transition")
+        self.assertEqual(
+            res.disposition,
+            S.DISPOSITION_CONFORMING,
+            f"expected conforming, got diagnostics: {res.diagnostics}",
+        )
+        self.assertEqual(res.diagnostics, [])
+
+    def test_longer_closing_fence_with_trailing_whitespace(self):
+        """A five-backtick closing fence with trailing whitespace closes a four-backtick fence."""
+        text = (
+            "# IPD: sample\n\n"
+            "## Goal\n\n"
+            "````text\n"
+            "## Hidden Heading\n"
+            "`````   \n\n"
+            "## Visible Heading\n"
+        )
+        titles = [h.title for h in L.parse(text).h2]
+        self.assertEqual(titles, ["Goal", "Visible Heading"])
+
+    def test_closing_fence_rejects_trailing_info_string(self):
+        """A four-backtick line with a trailing info string inside a four-backtick fence does not close it."""
+        text = (
+            "# IPD: sample\n\n"
+            "## Goal\n\n"
+            "````diff\n"
+            "````markdown\n"
+            "## Hidden After Info Line\n"
+            "````\n\n"
+            "## Visible After Real Close\n"
+        )
+        titles = [h.title for h in L.parse(text).h2]
+        self.assertEqual(titles, ["Goal", "Visible After Real Close"])
+
+    def test_mismatched_fence_character_and_tilde_symmetry(self):
+        """Tilde lines do not close backtick fences, and four-tilde fences ignore inner three-tilde lines."""
+        text = (
+            "# IPD: sample\n\n"
+            "## Goal\n\n"
+            "````text\n"
+            "~~~~\n"
+            "## Hidden In Backtick Fence\n"
+            "````\n\n"
+            "## Between Fences\n\n"
+            "~~~~diff\n"
+            "~~~\n"
+            "## Hidden In Tilde Fence\n"
+            "~~~~~\n\n"
+            "## Visible After Tilde Fence\n"
+        )
+        titles = [h.title for h in L.parse(text).h2]
+        self.assertEqual(
+            titles,
+            ["Goal", "Between Fences", "Visible After Tilde Fence"],
+        )
+
+    def test_inline_backtick_span_does_not_open_fence(self):
+        """A line beginning with triple backticks that closes inline on the same line does not open a fence."""
+        text = (
+            "# IPD: sample\n\n"
+            "## Goal\n\n"
+            "```inline code``` followed by prose.\n\n"
+            "## Visible Heading\n"
+        )
+        titles = [h.title for h in L.parse(text).h2]
+        self.assertEqual(titles, ["Goal", "Visible Heading"])
+
+    def test_empty_four_backtick_evidence_rejected_at_pre_transition(self):
+        """An empty four-backtick block under Observed evidence is not counted as evidence."""
+        fixture = (
+            _conforming_child_fixture()
+            .replace(
+                "- [ ] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: pending",
+                "- [x] E-01 do a thing.\n  - Depends on: none\n  - Expected outcome: the thing exists.\n  - Execution state: performed",
+            )
+            .replace(
+                "- [ ] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n  - Result: pending",
+                "- [x] V-01 validates E-01\n"
+                "  - Required evidence: the thing is present at path X.\n"
+                "  - Observed evidence:\n"
+                "    ````\n"
+                "    ````\n"
+                "  - Result: pass",
+            )
+        )
+        res = fixture.lint(checkpoint="pre-transition")
+        self.assertEqual(res.disposition, S.DISPOSITION_ERROR)
+        codes = {d.code for d in res.diagnostics}
+        self.assertIn(L.C_VALID_STATE, codes)
+        self.assertIn(L.C_CHECKPOINT, codes)
+
+    def test_parse_meta_fields_parity_with_four_backtick_fence(self):
+        """parse_meta_fields matches parse().meta_fields across a four-backtick fence in the metadata region."""
+        text = (
+            "# IPD: sample\n\n"
+            "- Id: abc123\n"
+            "- Status: to-review\n"
+            "````markdown\n"
+            "```\n"
+            "- Status: executed\n"
+            "## Fake Heading Inside Fence\n"
+            "````\n"
+            "- Kind: child\n\n"
+            "## Goal\n\n"
+            "Real body.\n"
+        )
+        self.assertEqual(L.parse_meta_fields(text), L.parse(text).meta_fields)
+        self.assertEqual(L.parse_meta_fields(text)["Status"], "to-review")
+        self.assertEqual(L.parse_meta_fields(text)["Kind"], "child")
+        self.assertEqual([h.title for h in L.parse(text).h2], ["Goal"])
+
+    def test_disguised_oq_ignores_four_backtick_fence_and_flags_unfenced_after(self):
+        """IPD-Q502 ignores stop-if-missing prose inside a four-backtick fence with inner triple backticks and flags unfenced prose after it."""
+        base_fenced = (
+            _conforming_child_fixture(when="2026-12-09")
+            .replace(
+                "### OQ-01: a question\n\n- Blocking: no\n- Status: open\n- Owner: none\n- Resolution or deferral rationale: n/a",
+                "No open questions.",
+            )
+            .replace(
+                "## Goal\n\nSample goal.",
+                "## Goal\n\n"
+                "````markdown\n"
+                "```\n"
+                "## Goal\n"
+                "Awaiting explicit owner sign-off before proceeding.\n"
+                "````\n",
+            )
+        )
+        self.assertIn("````markdown", base_fenced.text)
+        doc_fenced = L.parse(base_fenced.text, state=base_fenced.state)
+        diags_fenced = L.check_disguised_open_questions(
+            doc_fenced, base_fenced.text, state=base_fenced.state
+        )
+        self.assertEqual(diags_fenced, [])
+
+        with_unfenced = base_fenced.replace(
+            "Awaiting explicit owner sign-off before proceeding.\n````\n",
+            "Awaiting explicit owner sign-off before proceeding.\n````\n\n"
+            "Awaiting explicit owner sign-off before proceeding.\n",
+        )
+        doc_unfenced = L.parse(with_unfenced.text, state=with_unfenced.state)
+        diags_unfenced = L.check_disguised_open_questions(
+            doc_unfenced, with_unfenced.text, state=with_unfenced.state
+        )
+        self.assertEqual([d.code for d in diags_unfenced], [L.C_DISGUISED_OQ])
+
+
 if __name__ == "__main__":
     unittest.main()

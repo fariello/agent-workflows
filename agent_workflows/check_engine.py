@@ -3338,23 +3338,23 @@ def check_setid_mnemonic(
 def _fenced_line_numbers(text: str) -> set:
     """1-based numbers of every line inside (or opening/closing) a fenced code block.
 
-    Uses ``ipd_lint._FENCE_RE`` so this and the IPD structural reader agree on what a fence is: a
-    fence closes only on the SAME marker (```` ``` ```` or ``~~~``) that opened it.
+    Delegates to ``ipd_lint._fence_step`` so this helper and the IPD structural reader agree
+    on CommonMark fence rules: a fence closes only on a line using the same fence character
+    (backtick or tilde) with run length greater than or equal to the opening fence length
+    and no trailing info string.
     """
     from agent_workflows import ipd_lint as _lint
 
     out: set = set()
-    marker = ""
+    fence_char = ""
+    fence_len = 0
     for i, raw in enumerate(text.splitlines(), start=1):
-        m = _lint._FENCE_RE.match(raw)
-        if m:
-            out.add(i)
-            if not marker:
-                marker = m.group(2)
-            elif m.group(2) == marker:
-                marker = ""
-            continue
-        if marker:
+        is_delim = False
+        if "`" in raw or "~" in raw:
+            fence_char, fence_len, is_delim = _lint._fence_step(
+                raw, fence_char, fence_len
+            )
+        if is_delim or fence_char:
             out.add(i)
     return out
 

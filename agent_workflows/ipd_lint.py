@@ -222,7 +222,32 @@ class ParsedDoc(NamedTuple):
     log_format: bool = False
 
 
-_FENCE_RE = re.compile(r"^(\s*)(```|~~~)")
+_FENCE_RE = re.compile(r"^(\s*)(`{3,}|~{3,})(.*)$")
+
+
+def _fence_step(raw: str, fence_char: str, fence_len: int) -> Tuple[str, int, bool]:
+    """Advance fenced code block state by one line using CommonMark fence rules.
+
+    Returns ``(new_char, new_len, is_delimiter)``. Outside a fence (``not fence_char``),
+    three or more leading backticks or tildes open a fence unless a backtick opening line
+    contains another backtick in its info string. Inside a fence, a line closes the fence
+    only when it starts with at least ``fence_len`` copies of ``fence_char`` and nothing
+    but optional whitespace follows.
+    """
+    m = _FENCE_RE.match(raw)
+    if not m:
+        return fence_char, fence_len, False
+    run = m.group(2)
+    rest = m.group(3)
+    if not fence_char:
+        if run[0] == "`" and "`" in rest:
+            return "", 0, False
+        return run[0], len(run), True
+    if run[0] == fence_char and len(run) >= fence_len and rest.strip() == "":
+        return "", 0, True
+    return fence_char, fence_len, False
+
+
 _H1_RE = re.compile(r"^# (.+)$")
 _H2_RE = re.compile(r"^## (.+?)\s*$")
 _H3_RE = re.compile(r"^### (.+?)\s*$")
@@ -477,8 +502,8 @@ def _structural_lines(
     out: List[Tuple[int, str]] = []
     if lines is None:
         lines = text.splitlines()
-    in_fence = False
-    fence_marker = ""
+    fence_char = ""
+    fence_len = 0
     # YAML front matter: only if the very first line is exactly '---'.
     idx = 0
     n = len(lines)
@@ -506,17 +531,10 @@ def _structural_lines(
         raw = lines[i]
         lineno = i + 1
         if "`" in raw or "~" in raw:
-            m = _FENCE_RE.match(raw)
-            if m:
-                marker = m.group(2)
-                if not in_fence:
-                    in_fence = True
-                    fence_marker = marker
-                elif marker == fence_marker:
-                    in_fence = False
-                    fence_marker = ""
+            fence_char, fence_len, is_delim = _fence_step(raw, fence_char, fence_len)
+            if is_delim:
                 continue
-        if in_fence:
+        if fence_char:
             continue
         if raw:
             ch0 = raw[0]
@@ -928,8 +946,8 @@ def parse_meta_fields(text: str) -> Dict[str, str]:
     scanning the document body past the first H2 heading.
     """
     lines = (text or "").splitlines()
-    in_fence = False
-    fence_marker = ""
+    fence_char = ""
+    fence_len = 0
     idx = 0
     n = len(lines)
     if n and lines[0].strip() == "---":
@@ -941,17 +959,11 @@ def parse_meta_fields(text: str) -> Dict[str, str]:
     seen_h1 = False
     for i in range(idx, n):
         raw = lines[i]
-        m = _FENCE_RE.match(raw)
-        if m:
-            marker = m.group(2)
-            if not in_fence:
-                in_fence = True
-                fence_marker = marker
-            elif marker == fence_marker:
-                in_fence = False
-                fence_marker = ""
-            continue
-        if in_fence:
+        if "`" in raw or "~" in raw:
+            fence_char, fence_len, is_delim = _fence_step(raw, fence_char, fence_len)
+            if is_delim:
+                continue
+        if fence_char:
             continue
         if raw.startswith("    ") or raw.startswith("\t"):
             continue
@@ -1137,22 +1149,16 @@ def parse(
                 if key in _CONTINUATION_SUBFIELDS:
                     parent_indent = _indent_width(raw)
                     collected = [val] if val else []
-                    in_fence = False
-                    fence_marker = ""
+                    fence_char = ""
+                    fence_len = 0
                     for cont_raw in raw_lines[lineno:]:
                         if "`" in cont_raw or "~" in cont_raw:
-                            m_fence = _FENCE_RE.match(cont_raw)
-                            if m_fence:
-                                marker = m_fence.group(2)
-                                if not in_fence:
-                                    in_fence = True
-                                    fence_marker = marker
-                                    continue
-                                elif marker == fence_marker:
-                                    in_fence = False
-                                    fence_marker = ""
-                                    continue
-                        if in_fence:
+                            fence_char, fence_len, is_delim = _fence_step(
+                                cont_raw, fence_char, fence_len
+                            )
+                            if is_delim:
+                                continue
+                        if fence_char:
                             stripped = cont_raw.strip()
                             if stripped:
                                 collected.append(stripped)
@@ -1732,12 +1738,14 @@ _DISGUISED_OQ_SECTIONS: frozenset[str] = frozenset(
 def _strip_fences_and_inline_code(lines: List[Tuple[int, str]]) -> str:
     """Join section lines while stripping fenced blocks and inline backticks."""
     out: List[str] = []
-    in_fence = False
+    fence_char = ""
+    fence_len = 0
     for _ln, raw in lines:
-        if _FENCE_RE.match(raw):
-            in_fence = not in_fence
-            continue
-        if in_fence:
+        if "`" in raw or "~" in raw:
+            fence_char, fence_len, is_delim = _fence_step(raw, fence_char, fence_len)
+            if is_delim:
+                continue
+        if fence_char:
             continue
         out.append(_INLINE_CODE_RE.sub(" ", raw))
     return "\n".join(out)
@@ -1748,17 +1756,19 @@ def _extract_disguised_oq_sections(
 ) -> List[Tuple[str, int, List[Tuple[int, str]]]]:
     """Return `(heading, start_line, [(line_no, line), ...])` for target H2 sections."""
     sections: List[Tuple[str, int, List[Tuple[int, str]]]] = []
-    in_fence = False
+    fence_char = ""
+    fence_len = 0
     cur_name: Optional[str] = None
     cur_line = 0
     cur_buf: List[Tuple[int, str]] = []
     for idx, line in enumerate(text.splitlines(), 1):
-        if _FENCE_RE.match(line):
-            in_fence = not in_fence
-            if cur_name is not None:
-                cur_buf.append((idx, line))
-            continue
-        if not in_fence:
+        if "`" in line or "~" in line:
+            fence_char, fence_len, is_delim = _fence_step(line, fence_char, fence_len)
+            if is_delim:
+                if cur_name is not None:
+                    cur_buf.append((idx, line))
+                continue
+        if not fence_char:
             m_h2 = _H2_RE.match(line)
             if m_h2:
                 if cur_name is not None:

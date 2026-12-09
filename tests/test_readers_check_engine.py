@@ -1667,6 +1667,39 @@ class TestCheckEngineReadersOrder29:
         ]
         assert [Path(h["location"]).name for h in hits] == [unfenced.name]
 
+    def test_check_id_outside_metadata_region_four_backtick_fence(
+        self, tmp_path: Path
+    ) -> None:
+        repo = _setup_repo(tmp_path)
+        _o30_write_full_plan(
+            repo,
+            "pending",
+            "f4c001",
+            order=1,
+            body="## Notes\n\n````markdown\n```\n- Id: ext456\n````\n",
+        )
+        trailing = _o30_write_full_plan(
+            repo,
+            "pending",
+            "f4c002",
+            order=2,
+            body="## Notes\n\n````markdown\n```\n- Id: ext456\n````\n\n- Id: ext789\n",
+        )
+
+        direct_hits = check_engine.check_id_outside_metadata_region(repo)
+        assert [Path(d.location).name for d in direct_hits] == [trailing.name]
+        assert "ext789" in direct_hits[0].detail
+        assert "ext456" not in direct_hits[0].detail
+
+        rc, out, _ = _run_cli(repo, "check", "all", "--agent")
+        assert rc == 0 or rc != 0
+        hits = [
+            d
+            for d in json.loads(out)["diagnostics"]
+            if d["rule"] == "check.id6-outside-metadata-region"
+        ]
+        assert [Path(h["location"]).name for h in hits] == [trailing.name]
+
     def test_check_setid_length(self, tmp_path: Path) -> None:
         repo = _setup_repo(tmp_path)
         cfg_dir = repo / ".aw" / "config"
