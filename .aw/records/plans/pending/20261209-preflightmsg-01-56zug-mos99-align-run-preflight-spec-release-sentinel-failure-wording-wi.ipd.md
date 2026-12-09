@@ -1,6 +1,6 @@
 ---
 id: 56zug-mos99
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/56zug-mos99.jsonl; use `aw show 56zug-mos99`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Align run_preflight spec release-sentinel failure wording with aw check release-gates
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Align the spec release-gate preflight diagnostic wording in `agent_workflows/run_preflight.py` with the implemented behavior of `agent_workflows/production_checks.py::spec_plan_gate_carry` and `aw check release-gates` (`agent_workflows/releases.py::check_blocks_release`). Keep `spec_plan_gate_carry` unchanged as the exact `Blocks-Release` copy check specified in `76hik-sih74` Section 4.8 and `52zoy-zeg35` OQ-02. Update both spec release-gate findings in `agent_workflows/run_preflight.py` to cite `aw check release-gates` instead of claiming a guaranteed `SPEC-PLAN-GATE-CARRY` fail-gate, and add behavioral tests in `tests/test_run_preflight.py` locking in the aligned wording and behavior. This plan completes backlog item `27gah-dug70`.
+Align the spec release-gate preflight diagnostic wording in `agent_workflows/run_preflight.py` with the implemented behavior of `agent_workflows/production_checks.py::spec_plan_gate_carry` and `aw check release-gates` (`agent_workflows/releases.py::check_blocks_release`). Keep `spec_plan_gate_carry` unchanged as the exact `Blocks-Release` copy check specified in `76hik-sih74` Section 4.8 and `52zoy-zeg35` OQ-02. Update both spec release-gate findings in `agent_workflows/run_preflight.py` to cite `aw check release-gates` instead of claiming a guaranteed `SPEC-PLAN-GATE-CARRY` fail-gate, and add behavioral tests in `tests/test_run_preflight.py` locking in the aligned wording and behavior. This plan implements graduated backlog item `27gah-dug70`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -107,7 +107,7 @@ N/A: keeping `agent_workflows/production_checks.py::spec_plan_gate_carry` unchan
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `git diff agent_workflows/run_preflight.py` showing the updated detail wording in both `evaluate_repo_preflight` and `evaluate_item_preflight`, plus `git grep -n "SPEC-PLAN-GATE-CARRY" agent_workflows/run_preflight.py` returning no matches (exit 1) and `git diff agent_workflows/production_checks.py` returning empty output (confirming `spec_plan_gate_carry` is untouched).
+  - Required evidence: paste the diff of `agent_workflows/run_preflight.py` (`git diff agent_workflows/run_preflight.py` before committing in `E-03`, or `git show HEAD -- agent_workflows/run_preflight.py` after `E-03` commits) showing the updated detail wording in both `evaluate_repo_preflight` and `evaluate_item_preflight`, plus `git grep -n "SPEC-PLAN-GATE-CARRY" agent_workflows/run_preflight.py` returning no matches (exit 1) and the diff of `agent_workflows/production_checks.py` (`git diff agent_workflows/production_checks.py` before commit or `git diff HEAD~1 -- agent_workflows/production_checks.py` after commit) returning empty output (confirming `spec_plan_gate_carry` is untouched).
   - Observed evidence:
   - Result: pending
 
@@ -117,7 +117,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste actual command output from `python3 -m mypy agent_workflows/run_preflight.py`, bare `python3 -m pytest` summary line, `python3 -m agent_workflows check-local-leaks --agent`, and `git show --stat HEAD` confirming one path-scoped commit via `aw commit 56zug-mos99` touching only `agent_workflows/run_preflight.py` and `tests/test_run_preflight.py`.
+  - Required evidence: paste actual command output from `python3 -m mypy agent_workflows/run_preflight.py`, bare `python3 -m pytest` summary line, `python3 -m agent_workflows check-local-leaks --agent` (or `aw sanitize --agent`), and `git show --stat HEAD` confirming one path-scoped commit via `aw commit 56zug-mos99` touching only `agent_workflows/run_preflight.py` and `tests/test_run_preflight.py`.
   - Observed evidence:
   - Result: pending
 
@@ -126,4 +126,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execution contract: (1) Do not execute until this plan reaches `- Status: approved` through a human-attested transition (`aw ipd set approved 56zug-mos99 --by-human --message "<why>"`). (2) Declared `Scope-Paths` are `agent_workflows/run_preflight.py` and `tests/test_run_preflight.py`; keep edits within this fence, and if a genuine out-of-scope edit or unmodified path arises, justify it in two-way scope reconciliation at finalize (`--scope-reason` / `--scope-ack`). (3) Paste real observed command outputs into `V-01` through `V-03`; never claim validation you did not run. (4) Commit only this plan's changed files path-scoped through `aw commit 56zug-mos99 -- agent_workflows/run_preflight.py tests/test_run_preflight.py`; never run raw `git commit`, `git add -A`, or `git push`. (5) Lifecycle transition: finalize this plan to `executed/` via `aw ipd finalize 56zug-mos99` (never via hand-rolled `git mv`) once every `E-*` reads `performed`, every `V-*` reads `pass` with pasted evidence, and `aw ipd lint --phase pre-transition` conforms. Under a managed runner (`aw agy run`, `aw oc run`, or `aw kiro run`), the runner owns `aw ipd finalize` after the turn.
+Execution contract: (1) Do not execute until this plan reaches `status: approved` in `aw show 56zug-mos99` through a human-attested transition (`aw ipd set approved 56zug-mos99 --by-human --message "<why>"`). (2) Isolation and shared-checkout safety: execute in an isolated git worktree (`aw work begin 56zug-mos99` or under a managed runner); uncommitted changes and untracked files you did not create are not yours, so never revert, stage, commit, discard, or clean up another party's work. (3) Declared `scope_paths` in `.aw/records/meta/56zug-mos99.jsonl` are `agent_workflows/run_preflight.py` and `tests/test_run_preflight.py`; keep edits within this fence, and if a genuine out-of-scope edit or unmodified path arises, justify it in two-way scope reconciliation at finalize (`--scope-reason` / `--scope-ack`). (4) Paste real observed command outputs into `V-01` through `V-03`; never claim validation you did not run, and write no code-pinning tests (`inspect`, `ast`, regex, or source-reading assertions). (5) Commit only this plan's changed files path-scoped through `aw commit 56zug-mos99 -- agent_workflows/run_preflight.py tests/test_run_preflight.py`; never run raw `git commit`, `git add -A`, `git stash`, or `git push`. (6) Lifecycle transition: never hand-`git mv` this plan to `.aw/records/plans/executed/`. When executing under a managed runner (`aw agy run`, `aw oc run`, or `aw codex run`), the runner owns the begin receipt and self-finalizes; leave this plan in `.aw/records/plans/pending/`. In a standalone session, begin with `aw ipd begin 56zug-mos99 --actor <agent/model>` and finalize only via `aw ipd finalize 56zug-mos99 --actor <agent/model> --message "<summary>" --apply` after every `E-*` reads `performed`, every `V-*` reads `pass` with pasted evidence, and `aw ipd lint --phase pre-transition 56zug-mos99` reports conforming.
