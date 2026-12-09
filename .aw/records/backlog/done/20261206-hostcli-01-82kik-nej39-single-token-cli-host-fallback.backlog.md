@@ -1,6 +1,6 @@
 ---
 id: 82kik-nej39
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/82kik-nej39.jsonl; use `aw show 82kik-nej39`; agents read .aw/AGENT_QUICKSTART.md -->
 
