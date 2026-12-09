@@ -1,6 +1,6 @@
 ---
 id: 14jen-nip63
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/14jen-nip63.jsonl; use `aw show 14jen-nip63`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Check filenames via artifact_naming directly in check_names and ipd_lint

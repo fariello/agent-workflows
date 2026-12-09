@@ -1,6 +1,6 @@
 ---
 id: 40jox-wok93
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/40jox-wok93.jsonl; use `aw show 40jox-wok93`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Normalize paths via _finding_rel_path in check_engine._check_identity_slots

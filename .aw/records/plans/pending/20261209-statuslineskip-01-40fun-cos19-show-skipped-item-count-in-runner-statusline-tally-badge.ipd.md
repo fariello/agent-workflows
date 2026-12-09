@@ -1,6 +1,6 @@
 ---
 id: 40fun-cos19
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/40fun-cos19.jsonl; use `aw show 40fun-cos19`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Show skipped item count in runner statusline tally badge
