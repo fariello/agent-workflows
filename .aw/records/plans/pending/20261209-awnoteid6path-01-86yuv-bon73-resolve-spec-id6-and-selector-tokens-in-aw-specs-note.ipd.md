@@ -1,6 +1,6 @@
 ---
 id: 86yuv-bon73
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/86yuv-bon73.jsonl; use `aw show 86yuv-bon73`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Resolve spec id6 and selector tokens in aw specs note
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Fix `agent_workflows/specs.py::run_note` so `aw specs note` and its singular alias `aw spec note` resolve spec identifiers (`id6`) and other selector tokens through `agent_workflows/selectors.py::resolve`, instead of opening `Path(args.path)` directly and failing with `FileNotFoundError` (exit `2`). This Implementation Plan Document (IPD) implements open backlog item `98kuc-mah15` by routing `specs.run_note` through `selectors.resolve` with `--dir` support matching `agent_workflows/backlog.py::run_note` and `agent_workflows/specs.py::run_set`, updating Command-Line Interface (CLI) parser help and documentation examples, and adding behavioral regression tests in `tests/test_specs_verbs.py`.
+Fix `agent_workflows/specs.py::run_note` so `aw specs note` and its singular alias `aw spec note` resolve spec identifiers (`id10` and legacy `id6`) and other selector tokens through `agent_workflows/selectors.py::resolve`, instead of opening `Path(args.path)` directly and failing with `FileNotFoundError` (exit `2`). This Implementation Plan Document (IPD) implements graduated backlog item `98kuc-mah15` by routing `specs.run_note` through `selectors.resolve` with `--dir` support matching `agent_workflows/backlog.py::run_note` and `agent_workflows/specs.py::run_set`, updating Command-Line Interface (CLI) parser help and documentation examples, and adding behavioral regression tests in `tests/test_specs_verbs.py`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,9 +17,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Route specs.run_note through selectors.resolve
 
-- [ ] E-01 In `agent_workflows/specs.py::run_note`, validate the selector (`getattr(args, "path", None) or getattr(args, "selector", None)`) and `--message` (checking `_refuse_unsafe_descriptive` on the raw unstripped message before refusing empty or whitespace-only values), derive `repo_root` with `project_context.resolve_verb_repo_root(getattr(args, "dir", None))`, and resolve the target through `selectors.resolve(repo_root, "specs", target)`. Refuse rejected selector kinds, unmatched selectors (`no such spec`), and multi-match ambiguous selectors (listing candidate paths) on stderr with exit `2` without mutating any file or metadata log. Keep the existing `OSError` read guard, `_meta.legacy_context(_repo_root_of(path))` metadata context, `same_status_message_is_duplicate` deduplication, `_meta.append` error handling, and stdout confirmation, and document the selector contract in the `run_note` docstring.
+- [ ] E-01 In `agent_workflows/specs.py::run_note`, extract the selector from `args.path` (falling back to `args.selector` when `args.path` is `None` or whitespace-only), trim only ASCII spaces and horizontal tabs (`strip(" \t")`) to preserve the `artifact_core.normalize_artifact_id_lookup` and `selectors.resolve` contract, refuse empty/whitespace-only or newline/carriage-return-bearing selectors at exit `2`, validate `--message` (checking `_refuse_unsafe_descriptive` on the raw unstripped message before refusing empty or whitespace-only values), derive `repo_root` with `project_context.resolve_verb_repo_root(getattr(args, "dir", None))`, and resolve the target through `selectors.resolve(repo_root, "specs", target)`. Refuse rejected selector kinds, unmatched selectors (`no such spec`), and multi-match ambiguous selectors (listing candidate paths) on stderr with exit `2` without mutating any file or metadata log. Keep the existing `OSError` read guard, `_meta.legacy_context(_repo_root_of(path))` metadata context, `same_status_message_is_duplicate` deduplication, `_meta.append` error handling, and stdout confirmation; wrap `_meta.file_id6(path, id6)` in `try/except ValueError` so ID-less or unmigrated direct paths exit `2` cleanly instead of raising a traceback; and document the selector contract in the `run_note` docstring.
   - Depends on: none
-  - Expected outcome: `specs.run_note` resolves canonical 10-character id6 tokens, case-insensitive id6 tokens, legacy 6-character id6 tokens, setids, filenames, stems, filename substrings, and direct absolute, repo-relative, or records-relative paths through `selectors.resolve(repo_root, "specs", target)`. Empty selectors, empty or unsafe `--message` values, rejected selector kinds, unknown selectors, and ambiguous selectors all exit `2` with clear stderr diagnostics and leave all files and metadata logs unchanged. Direct absolute paths in temporary directories without `--dir` continue to resolve and write to their owning repository metadata log. Both `python3 -m ruff check --select F agent_workflows/specs.py` and `python3 -m mypy agent_workflows/specs.py` exit `0`.
+  - Expected outcome: `specs.run_note` resolves canonical `id10` tokens (`12com-duv52`), case-insensitive and compact hyphen-less `id10` tokens (`12COM-DUV52`, `12COMDUV52`), legacy 6-character `id6` tokens (`sp3001`), setids, filenames, bare stems, filename substrings, and direct absolute, repo-relative, or records-relative paths through `selectors.resolve(repo_root, "specs", target)`. Empty or newline-bearing selectors, empty or unsafe `--message` values, rejected selector kinds, unknown selectors, ambiguous selectors, and ID-less direct paths all exit `2` with clear stderr diagnostics and leave all files and metadata logs unchanged. Direct absolute paths in temporary directories without `--dir` continue to resolve and write to their owning repository metadata log. Both `python3 -m ruff check --select F agent_workflows/specs.py` and `python3 -m mypy agent_workflows/specs.py` exit `0`.
   - Execution state: pending
 
 ### Task group 2: Align CLI parser flags, help text, and documentation examples
@@ -31,7 +31,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 3: Add behavioral regression tests in tests/test_specs_verbs.py
 
-- [ ] E-03 In `tests/test_specs_verbs.py`, extend `NoteTests` (or add a dedicated `NoteSelectorTests` `unittest.TestCase`) with behavioral tests driving `specs.run_note`, `cli.main(["specs", "note", ...])`, and `cli.main(["spec", "note", ...])` and asserting only observable exit codes, stdout/stderr, file bytes, and `artifact_meta.history` events (zero source-inspection or code-pinning assertions). Cover seven scenarios: (a) 10-character id6 (`12com-duv52`), uppercase id6 (`12COM-DUV52`), and legacy 6-character id6 (`sp3001`) via both `aw specs note` and `aw spec note` with `--dir` and via working directory without `--dir` (from repo root and a subdirectory); (b) non-id6 selectors (`setid`, filename, unique substring) and direct paths (absolute, repo-relative, and records-relative `specs/draft/...`); (c) legacy `.agents/docs/specs/` spec with a companion metadata log resolved by id6; (d) unmatched selector (unknown id6 and non-existent path) exiting `2` with `"no such spec"` on stderr and writing no events; (e) ambiguous selector (two specs sharing a `setid`, `status`, or filename substring) exiting `2` with `"is ambiguous"` and both candidate paths on stderr and writing no events to either spec; (f) empty/whitespace selector and empty/whitespace `--message` exiting `2`, while newline and control-character `--message` values still fail at exit `2` with descriptive-safety refusals; and (g) `aw specs note --help` documenting `--dir` and selector forms and `aw specs --help` showing `--message`.
+- [ ] E-03 In `tests/test_specs_verbs.py`, extend `NoteTests` (or add a dedicated `NoteSelectorTests` `unittest.TestCase`) with behavioral tests driving `specs.run_note`, `cli.main(["specs", "note", ...])`, and `cli.main(["spec", "note", ...])` and asserting only observable exit codes, stdout/stderr, file bytes, and `artifact_meta.history` events (zero source-inspection or code-pinning assertions). Cover seven scenarios: (a) canonical `id10` (`12com-duv52`), uppercase `id10` (`12COM-DUV52`), compact hyphen-less `id10` (`12COMDUV52`), and legacy 6-character `id6` (`sp3001`) via both `aw specs note` and `aw spec note` with `--dir` and via working directory without `--dir` (from repo root and a subdirectory); (b) non-id selectors (`setid`, filename, bare stem, unique substring) and direct paths (absolute, repo-relative, and records-relative `specs/draft/...`); (c) legacy `.agents/docs/specs/` spec with a companion metadata log resolved by id6; (d) unmatched selector (unknown id6 and non-existent path) exiting `2` with `"no such spec"` on stderr and writing no events; (e) ambiguous selector (two specs sharing a `setid`, `status`, or filename substring) exiting `2` with `"is ambiguous"` and both candidate paths on stderr and writing no events to either spec; (f) empty/whitespace selector, newline-bearing selector (`"12com-duv52\n"`), ID-less direct path, and empty/whitespace `--message` exiting `2` without mutating files or metadata logs, while newline and control-character `--message` values still fail at exit `2` with descriptive-safety refusals; and (g) `aw specs note --help` documenting `--dir` and selector forms and `aw specs --help` showing `--message`.
   - Depends on: E-01, E-02
   - Expected outcome: Every existing and new test in `tests/test_specs_verbs.py` passes via `python3 -m pytest tests/test_specs_verbs.py` without source inspection, and `python3 -m ruff check --select F tests/test_specs_verbs.py` exits `0`.
   - Execution state: pending
@@ -61,7 +61,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | `specs.run_note` opens `Path(args.path)` directly instead of resolving selectors through `selectors.resolve`. | `agent_workflows/specs.py::run_note` | Reproduced directly at HEAD on a temporary repo containing spec `12com-duv52`: `cli.main(["specs", "note", "12com-duv52", "--message", "test note"])` exits `2` with `aw specs note: cannot read 12com-duv52: [Errno 2] No such file or directory: '12com-duv52'`. In contrast, `selectors.resolve(root, "specs", "12com-duv52")` resolves the spec via `kind='id6'`. | Any operator or agent passing a spec id6 or selector token to `aw specs note` (or `aw spec note`) fails with `FileNotFoundError`, unlike `aw specs set` and `aw backlog note`. |
 | `p_specs_note` omits `--dir` and describes `path` only as a file path, while `p_specs` epilog omits `--message`. | `agent_workflows/cli.py::_build_parser_impl` (`p_specs`, `p_specs_note`) | Confirmed via `aw specs note --help` and source inspection: `p_specs_note` defines only `path` (`Spec file to annotate.`), `--message`, and `--date`, with no `--dir`; `p_specs` epilog displays `aw specs note <id6> "Reviewed with team"` without `--message`. | Callers outside a repository checkout cannot pass `--dir` when resolving an id6 selector on `aw specs note`, and the `aw specs --help` example fails argument parsing. |
 | Spec documentation still shows `<path>` only and `docs/artifact-lifecycles.md` uses an unsupported `-m` flag. | `.aw/records/specs/README.md`, `docs/artifact-lifecycles.md` | `.aw/records/specs/README.md` documents `aw specs note <path> --message <text>`; `docs/artifact-lifecycles.md` documents `aw specs note <path> -m "..."`, although `p_specs_note` accepts only `--message`. | Operators following the lifecycle guide hit an unknown-flag error or believe `aw specs note` only accepts file paths. |
-| Direct-path tests call `specs.run_note` on temp-directory specs without `--dir` while `cwd` is the main repo. | `tests/test_specs_verbs.py::NoteTests`, `tests/test_artifact_id_lifecycle_readers.py::test_run_note_appends_to_companion_log_for_both_formats`, `tests/test_record_owner_root.py::test_specs_note_history_lands_in_project_records`, `tests/test_companion_record_owner_root.py::test_specs_note_history_lands_in_companion_records_root` | `selectors.resolve_path_selector` checks `cand.is_absolute()` and `cand.is_file()` before scanning `repo_root`, and `specs._repo_root_of(path)` resolves the spec's own owner root (including `AW_HOME` and companion roots). | Routing through `selectors.resolve(repo_root, "specs", target)` and keeping `_meta.legacy_context(_repo_root_of(path))` preserves every existing direct-path and companion-root caller with zero regressions. |
+| Direct-path tests call `specs.run_note` on temp-directory specs without `--dir` while `cwd` is the main repo. | `tests/test_specs_verbs.py::NoteTests`, `tests/test_artifact_id_lifecycle_readers.py::TestSpecsReaders.test_run_note_appends_to_companion_log_for_both_formats`, `tests/test_record_owner_root.py::test_specs_note_history_lands_in_project_records`, `tests/test_companion_record_owner_root.py::test_specs_note_history_lands_in_companion_records_root` | `selectors.resolve_path_selector` checks `cand.is_absolute()` and `cand.is_file()` before scanning `repo_root`, and `specs._repo_root_of(path)` resolves the spec's own owner root (including `AW_HOME` and companion roots). | Routing through `selectors.resolve(repo_root, "specs", target)` and keeping `_meta.legacy_context(_repo_root_of(path))` preserves every existing direct-path and companion-root caller with zero regressions. |
 
 ## Proposed changes (ordered, validatable)
 
@@ -69,16 +69,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 Update `agent_workflows/specs.py::run_note` to follow the same resolution and refusal structure as `agent_workflows/backlog.py::run_note` while preserving all spec-specific guards and deduplication:
 
-1. Extract and validate the selector token before touching disk:
+1. Extract and validate the selector token before touching disk (trimming only ASCII spaces and horizontal tabs so newline/carriage-return-bearing tokens fail closed instead of being silently stripped, matching `artifact_core.normalize_artifact_id_lookup`, `selectors.resolve`, and `status_set.match_selector`):
    ```python
    raw_target = getattr(args, "path", None)
    if raw_target is None or not str(raw_target).strip():
        raw_target = getattr(args, "selector", None)
-   target = str(raw_target).strip() if raw_target is not None else ""
-   if not target:
+   target = str(raw_target).strip(" \t") if raw_target is not None else ""
+   if not target or not target.strip():
        sys.stderr.write(
            "aw specs note: a selector (id6, filename, or path) is required\n"
        )
+       return 2
+   if "\n" in target or "\r" in target:
+       sys.stderr.write(f"aw specs note: no such spec: {target!r}\n")
        return 2
    ```
 2. Validate `--message` before resolving or reading files:
@@ -94,13 +97,13 @@ Update `agent_workflows/specs.py::run_note` to follow the same resolution and re
    - Set `path = res.paths[0]`.
 4. Read `path` and append the note event with existing behavior preserved:
    - Read `text = path.read_text(encoding="utf-8")`, catching `OSError` to write `f"aw specs note: cannot read {path}: {exc}\n"` and return `2`.
-   - Keep `date = getattr(args, "date", None) or core.utc_history_date()`, `raw_id = _meta.read_text(text, record_type="spec").id6`, `meta_ctx = _meta.legacy_context(_repo_root_of(path))`, `target_id6 = _meta.file_id6(path, id6)`, `_meta.history(...)`, `same_status_message_is_duplicate(..., message=msg, history_events=_log_history)`, `_meta.append(target_id6, [{"op": "note", "message": msg}], project_context=meta_ctx, actor={"tool": "aw specs"})`, `ValueError` exit `2`, uncommitted exit `1`, and stdout `f"aw specs note: appended a note event to {path}\n"` exit `0`.
+   - Keep `date = getattr(args, "date", None) or core.utc_history_date()`, `raw_id = _meta.read_text(text, record_type="spec").id6`, `id6 = raw_id if (raw_id and core.is_valid_artifact_id(raw_id)) else None`, and `meta_ctx = _meta.legacy_context(_repo_root_of(path))`. Wrap `target_id6 = _meta.file_id6(path, id6)` in `try/except ValueError as exc:` (writing `f"aw specs note: {exc}\n"` to stderr and returning `2`) so an ID-less or unmigrated direct path fails closed at exit `2` instead of raising an uncaught traceback. Keep `_meta.history(...)`, `same_status_message_is_duplicate(..., message=msg, history_events=_log_history)`, `_meta.append(target_id6, [{"op": "note", "message": msg}], project_context=meta_ctx, actor={"tool": "aw specs"})`, `ValueError` exit `2`, uncommitted exit `1`, and stdout `f"aw specs note: appended a note event to {path}\n"` exit `0`.
 5. Add a docstring on `run_note` summarizing accepted selector forms, `--dir` resolution, fail-closed exit-`2` refusals, and non-transition semantics.
 
 ```mermaid
 flowchart TD
-    A["Caller invokes aw specs note or specs.run_note"] --> B{"Non-empty selector?"}
-    B -->|No| C["Write selector-required error to stderr; exit 2"]
+    A["Caller invokes aw specs note or specs.run_note"] --> B{"Valid single-line non-empty selector?"}
+    B -->|No| C["Write selector error to stderr; exit 2"]
     B -->|Yes| D{"Raw --message passes _refuse_unsafe_descriptive?"}
     D -->|No| E["Write descriptive-safety refusal to stderr; exit 2"]
     D -->|Yes| F{"Stripped --message non-empty?"}
@@ -110,7 +113,7 @@ flowchart TD
     I -->|rejected_kind set| J["Write rejected-kind error to stderr; exit 2"]
     I -->|0 paths| K["Write no such spec error to stderr; exit 2"]
     I -->|More than 1 path| L["Write ambiguous selector and candidates to stderr; exit 2"]
-    I -->|Exactly 1 path| M["Read resolved spec file; catch OSError as exit 2"]
+    I -->|Exactly 1 path| M["Read resolved spec file and extract target_id6; catch OSError or ValueError as exit 2"]
     M --> N{"Duplicate note for date and message?"}
     N -->|Yes| O["Skip append; print confirmation; exit 0"]
     N -->|No| P["Append op note via artifact_meta.append using _repo_root_of(path)"]
@@ -134,19 +137,19 @@ flowchart TD
 
 Add behavioral tests in `tests/test_specs_verbs.py` (using `RecordBuilder`, `cli.main`, `specs.run_note`, `_chdir`, `assert_field`, and `artifact_meta.history`) covering:
 
-1. **id6 resolution (`aw specs note` and `aw spec note`)**:
-   - Create specs with a 10-character id6 (`12com-duv52`) and a legacy 6-character id6 (`sp3001`).
-   - Run `cli.main(["specs", "note", "12com-duv52", "--message", "by 10-char id6", "--dir", str(root)])`, uppercase `"12COM-DUV52"`, `cli.main(["spec", "note", "sp3001", "--message", "via singular alias", "--dir", str(root)])`, and cwd-based calls without `--dir` from both `root` and a subdirectory `root / "nested"`. Assert exit `0`, status unchanged, and matching `op == "note"` events in `artifact_meta.history`.
-2. **Non-id6 selectors and direct path forms**:
-   - Verify exact `setid`, unique filename, unique filename substring, repo-relative path (`.aw/records/specs/draft/...`), records-relative path (`specs/draft/...`), and direct absolute path (without `--dir` from another working directory) each exit `0` and record the note on the expected spec.
+1. **Identifier resolution (`aw specs note` and `aw spec note`)**:
+   - Create specs with a canonical `id10` (`12com-duv52`) and a legacy 6-character `id6` (`sp3001`).
+   - Run `cli.main(["specs", "note", "12com-duv52", "--message", "by id10", "--dir", str(root)])`, uppercase `"12COM-DUV52"`, compact hyphen-less `"12COMDUV52"`, `cli.main(["spec", "note", "sp3001", "--message", "via singular alias", "--dir", str(root)])`, and cwd-based calls without `--dir` from both `root` and a subdirectory `root / "nested"`. Assert exit `0`, status unchanged, and matching `op == "note"` events in `artifact_meta.history`.
+2. **Non-id selectors and direct path forms**:
+   - Verify exact `setid`, unique filename, bare filename stem, unique filename substring, repo-relative path (`.aw/records/specs/draft/...`), records-relative path (`specs/draft/...`), and direct absolute path (without `--dir` from another working directory) each exit `0` and record the note on the expected spec.
 3. **Legacy `.agents/docs/specs/` spec by id6**:
    - Seed a spec under `.agents/docs/specs/` together with its initialized companion metadata log under `.aw/records/meta/<id6>.jsonl`, run `cli.main(["specs", "note", "<id6>", "--message", "legacy note", "--dir", str(legacy_repo)])`, and assert exit `0` and the recorded `note` event.
 4. **Unmatched selector fail-closed**:
    - Pass an unknown id6 (`99zzz-zzz99`) and a non-existent path (`missing.spec.md`) with `--dir`; assert exit `2`, `"no such spec"` in stderr, and unchanged history event counts on existing specs.
 5. **Ambiguous selector fail-closed**:
    - Seed two draft specs sharing a setid (`sharedset`) and substring (`shared-slug`); pass `"sharedset"`, `"draft"`, and `"shared-slug"`; assert exit `2`, `"is ambiguous"` and both candidate filenames in stderr, and zero new events written to either spec.
-6. **Empty selector, empty `--message`, and unsafe `--message` guards**:
-   - Call `specs.run_note` with empty/whitespace `path` (`""`, `"   "`) and empty/whitespace `message` (`""`, `"   "`); assert exit `2` with `"a selector"` and `"--message is required"` on stderr and no events written.
+6. **Empty/newline selector, ID-less direct path, empty `--message`, and unsafe `--message` guards**:
+   - Call `specs.run_note` with empty/whitespace `path` (`""`, `"   "`), a newline-bearing selector (`"12com-duv52\n"`), a direct path to a file without an artifact ID, and empty/whitespace `message` (`""`, `"   "`); assert exit `2` with clear stderr diagnostics (`"a selector"`, `"no such spec"`, ID-less refusal, `"--message is required"`) and no events written.
    - Confirm newline (`"ok\n- Status: approved"`) and control-character (`"ok\x07bad"`) `--message` values still fail at exit `2` with `"newline"` / `"control"` on stderr and leave the spec and metadata log unchanged.
 7. **CLI `--help` contract**:
    - Capture `cli.main(["specs", "note", "--help"])` and `cli.main(["specs", "--help"])` (catching `SystemExit(0)`); assert `--dir` and `"Spec selector:"` appear in `specs note --help` and `aw specs note <id6> --message` appears in `specs --help`.
@@ -197,7 +200,7 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `git diff agent_workflows/specs.py` showing `run_note` validating selector and `--message`, deriving `repo_root` via `resolve_verb_repo_root`, calling `selectors.resolve(repo_root, "specs", target)`, handling rejected/empty/ambiguous results at exit `2`, and preserving existing read/dedup/append logic, together with passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/specs.py` and `python3 -m mypy agent_workflows/specs.py`.
+  - Required evidence: paste `git diff agent_workflows/specs.py` showing `run_note` extracting and validating the selector with space/tab-only trimming and newline/carriage-return refusal, validating `--message`, deriving `repo_root` via `resolve_verb_repo_root`, calling `selectors.resolve(repo_root, "specs", target)`, handling rejected/empty/ambiguous results and `_meta.file_id6` `ValueError` at exit `2`, and preserving existing read/dedup/append logic, together with passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/specs.py` and `python3 -m mypy agent_workflows/specs.py`.
   - Observed evidence:
   - Result: pending
 
