@@ -1,6 +1,6 @@
 ---
 id: 24pec-jum74
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/24pec-jum74.jsonl; use `aw show 24pec-jum74`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Use argv_tokens[-1] for single-token CLI host resolution
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Fix `agent_workflows/runner_shared.py::resolve_cli_host` and `agent_workflows/runner_shared.py::execute_item_core` so a `HostLabels` descriptor with a single command-line interface (CLI) token in `argv_tokens` resolves to `argv_tokens[-1]` instead of falling back to `host_labels.id`. This Implementation Plan Document (IPD) implements open backlog item `82kik-nej39` so capability detection, per-state profile inference, and `RUN-HOST-CAPABILITY` recovery messages receive the real CLI host noun (`'opencode'`, `'antigravity'`, `'kiro'`, `'codex'`, or a custom single-token noun) instead of a driver identifier (`'kiro_runipd'`, `'codex_runipd'`, or `'custom_runipd'`), and adds behavioral regression tests in `tests/test_single_token_cli_host.py`.
+Fix `agent_workflows/runner_shared.py::resolve_cli_host` and `agent_workflows/runner_shared.py::execute_item_core` so a `HostLabels` descriptor with a single command-line interface (CLI) token in `argv_tokens` resolves to `argv_tokens[-1]` instead of falling back to `host_labels.id`. This Implementation Plan Document (IPD) implements graduated backlog item `82kik-nej39` so capability detection, per-state profile inference, and `RUN-HOST-CAPABILITY` recovery messages receive the real CLI host noun (`'opencode'`, `'antigravity'`, `'kiro'`, `'codex'`, or a custom single-token noun) instead of a driver identifier (`'kiro_runipd'`, `'codex_runipd'`, or `'custom_runipd'`). It also adds behavioral regression tests in `tests/test_single_token_cli_host.py`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -43,10 +43,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - `AGY_HOST_LABELS`: `id="agy_runipd"`, `argv_tokens=("agy", "antigravity")`;
   - `KIRO_HOST_LABELS`: `id="kiro_runipd"`, `argv_tokens=("kiro",)`;
   - `CODEX_HOST_LABELS`: `id="codex_runipd"`, `argv_tokens=("codex",)`.
-- Across the entire repository, only two sites guard `argv_tokens` with `len(...) > 1` and index `argv_tokens[1]`: `agent_workflows/runner_shared.py::resolve_cli_host` and the host-capability preflight block in `agent_workflows/runner_shared.py::execute_item_core`. All other consumers of `argv_tokens` (`run_dashboard._run_host`, `runners_monitor`, `detect_driver_command`, and `runner_shared`'s short host-token helpers) intentionally read `argv_tokens[0]` or membership in `argv_tokens` and do not require changes.
-- `agent_workflows/runner_shared.py::_initialize_run_core_once` calls `resolve_cli_host(labels=labels, host=host)` and passes the returned `cli_host` to two downstream consumers: `agent_workflows/host_sandbox_profile.py::detect_host_capabilities` and `agent_workflows/runner_profiles.py::state_profile_for_action` (followed by `runner_profiles.canonical_runner`).
-- `agent_workflows/runner_shared.py::execute_item_core` guarantees `assert host_labels is not None` before the host-capability preflight block, then passes `cli_host` to `ensure_frozen_host_capabilities(state, cli_host, run_dir=run_dir)` and `host_sandbox_profile.preflight_host_capabilities(contract_action, caps, host=cli_host, item=item_id)`.
-- `agent_workflows/host_sandbox_profile.py::_canonical_capability_host` normalizes `'kiro_runipd'` and `'codex_runipd'` defensively, and `preflight_host_capabilities` special-cases `'kiro_runipd'` (but not `'codex_runipd'` or any other single-token host). Existing tests in `tests/test_host_sandbox_profile.py::KiroDriverProbeTests::test_unqualified_or_v2_kiro_still_refuses_execute_despite_driver_probes` and `tests/test_host_sandbox_profile.py::CodexDriverProbeTests::test_detect_host_capabilities_for_codex_and_codex_runipd` explicitly require that direct normalization to remain intact.
+- Across the entire repository, only two sites guard `argv_tokens` with `len(...) > 1` and index `argv_tokens[1]`: `agent_workflows/runner_shared.py::resolve_cli_host` and the host-capability preflight block in `agent_workflows/runner_shared.py::execute_item_core`. All other consumers of `argv_tokens` (`agent_workflows/run_dashboard.py::_run_host`, `agent_workflows/runners_monitor.py`, `agent_workflows/runner_shared.py::detect_driver_command`, and `agent_workflows/runner_shared.py`'s short host-token helpers) intentionally read `argv_tokens[0]` or membership in `argv_tokens` and do not require changes.
+- `agent_workflows/runner_shared.py::_initialize_run_core_once` calls `resolve_cli_host(labels=labels, host=host)` and passes the returned `cli_host` to two downstream consumers: `agent_workflows/host_sandbox_profile.py::detect_host_capabilities` and `agent_workflows/runner_profiles.py::state_profile_for_action` (followed by `agent_workflows/runner_profiles.py::canonical_runner`).
+- `agent_workflows/runner_shared.py::execute_item_core` guarantees `assert host_labels is not None` before the host-capability preflight block, then passes `cli_host` to `agent_workflows/runner_shared.py::ensure_frozen_host_capabilities` (`ensure_frozen_host_capabilities(state, cli_host, run_dir=run_dir)`) and `agent_workflows/host_sandbox_profile.py::preflight_host_capabilities` (`preflight_host_capabilities(contract_action, caps, host=cli_host, item=item_id)`).
+- `agent_workflows/host_sandbox_profile.py::_canonical_capability_host` normalizes `'kiro_runipd'` and `'codex_runipd'` defensively, and `agent_workflows/host_sandbox_profile.py::preflight_host_capabilities` special-cases `'kiro_runipd'` (but not `'codex_runipd'` or any other single-token host). Existing tests in `tests/test_host_sandbox_profile.py::KiroDriverProbeTests.test_unqualified_or_v2_kiro_still_refuses_execute_despite_driver_probes` and `tests/test_host_sandbox_profile.py::CodexDriverProbeTests.test_detect_host_capabilities_for_codex_and_codex_runipd` explicitly require that direct normalization to remain intact.
 - `agent_workflows/runner_profiles.py::RUNNER_REGISTRY` registers `'oc'` (alias `'opencode'`), `'agy'` (alias `'antigravity'`), `'kiro'` (alias `'kiro-cli'`), and `'codex'` (alias `'openai-codex'`). It does not register `'kiro_runipd'` or `'codex_runipd'`.
 - Bare `python3 -m pytest` selects tests marked `pytest.mark.core` and enforces the repository core-tier wall-time budget. Do not pass `-n0`, an extra `-q`, or `-p no:randomly`. Tests must assert on observable outcomes rather than source inspection.
 - Code citations use repository-relative paths and symbol names (`path::Symbol`), without standalone line numbers (`IPD-C801`).
@@ -143,17 +143,19 @@ Create `tests/test_single_token_cli_host.py` with `pytestmark = pytest.mark.core
    - Verify empty `argv_tokens=()` and whitespace-only `argv_tokens=("   ",)` fall back to `host_labels.id`.
    - Verify `resolve_cli_host(labels=None, host="unregistered_host")` returns `'unregistered_host'` and `resolve_cli_host(labels=None, host=None)` returns `'opencode'`.
 2. **`initialize_run_core` capability-detection host argument**:
-   - Build a temporary repository with one approved plan using `tests.repo_template.copy_template_repo` and `tests.record_builder.RecordBuilder`, and patch `agent_workflows.host_sandbox_profile.detect_host_capabilities` to capture its `host` argument and return `HostSandboxCapabilities()`.
-   - Run `runner_shared.initialize_run_core` with `prepare_only=True` for `KIRO_HOST_LABELS`, `CODEX_HOST_LABELS`, and a custom single-token descriptor (`id="custom_runipd"`, `argv_tokens=("custom",)`).
+   - Build a temporary repository with one approved plan using `tests/repo_template.py::copy_template_repo` and `tests/record_builder.py::RecordBuilder`, and patch `agent_workflows/host_sandbox_profile.py::detect_host_capabilities` to capture its `host` argument and return `HostSandboxCapabilities()`.
+   - Run `agent_workflows/runner_shared.py::initialize_run_core` with `prepare_only=True` for `KIRO_HOST_LABELS`, `CODEX_HOST_LABELS`, and a custom single-token descriptor (`id="custom_runipd"`, `argv_tokens=("custom",)`).
    - Assert the captured `host` arguments are `'kiro'`, `'codex'`, and `'custom'` respectively, and never `*_runipd`.
 3. **`initialize_run_core` unmocked per-state profile resolution for Kiro and Codex**:
-   - Construct a real `runner_profiles.ProfileConfig` containing a `LaunchProfile(runner="kiro", model="kiro-state-model", effort="high")` and a `LaunchProfile(runner="codex", model="codex-state-model", effort="high")` mapped under `states={"execute": ...}`.
-   - Patch only `runner_profiles.load` to return that `ProfileConfig`, leaving `runner_profiles.state_profile_for_action`, `runner_profiles.canonical_runner`, and `runner_profiles.resolve` unmocked.
-   - Run `runner_shared.initialize_run_core` for `KIRO_HOST_LABELS` and `CODEX_HOST_LABELS` and assert the persisted `state.json` options carry the state profile's `model` and `effort`.
-4. **`execute_item_core` host-capability preflight for single-token and multi-token hosts**:
-   - Reuse the pattern from `tests/test_host_capability_wiring.py::test_execute_item_core_refuses_when_host_capability_unavailable_and_starts_no_session` (`forced_runner_safety_verdicts`, `synthetic_gated_action`, and `bound_contract_action`) while wrapping `host_sandbox_profile.detect_host_capabilities` to record the `host` argument passed through `ensure_frozen_host_capabilities`.
-   - Parametrize across `KIRO_HOST_LABELS` (`'kiro'`), `CODEX_HOST_LABELS` (`'codex'`), a custom single-token descriptor (`'custom'`, `id='custom_runipd'`), `OC_HOST_LABELS` (`'opencode'`), and `AGY_HOST_LABELS` (`'antigravity'`).
+   - Construct one real `agent_workflows/runner_profiles.py::ProfileConfig` per host (because `ProfileConfig.states` maps `"execute"` to a single profile name at a time): one for Kiro with `profiles={"kiro-exec": LaunchProfile(runner="kiro", model="kiro-state-model", effort="high")}` and `states={"execute": "kiro-exec"}`, and one for Codex with `profiles={"codex-exec": LaunchProfile(runner="codex", model="codex-state-model", effort="high")}` and `states={"execute": "codex-exec"}`.
+   - For each host case, patch only `agent_workflows/runner_profiles.py::load` to return that host's `ProfileConfig`, leaving `agent_workflows/runner_profiles.py::state_profile_for_action`, `agent_workflows/runner_profiles.py::canonical_runner`, and `agent_workflows/runner_profiles.py::resolve` unmocked.
+   - Run `agent_workflows/runner_shared.py::initialize_run_core` for `KIRO_HOST_LABELS` and `CODEX_HOST_LABELS` and assert the persisted `state.json` options carry each host's state-profile `model` and `effort`.
+4. **`execute_item_core` host-capability preflight refusal for single-token hosts**:
+   - Reuse the pattern from `tests/test_host_capability_wiring.py::test_execute_item_core_refuses_when_host_capability_unavailable_and_starts_no_session` using `agent_workflows/host_sandbox_profile.py::forced_runner_safety_verdicts`, `tests/test_host_capability_extension.py::synthetic_gated_action`, and `tests/test_host_capability_wiring.py::bound_contract_action`, while wrapping `agent_workflows/host_sandbox_profile.py::detect_host_capabilities` to record the `host` argument passed through `ensure_frozen_host_capabilities`.
+   - Parametrize across single-token hosts: `KIRO_HOST_LABELS` (`'kiro'`), `CODEX_HOST_LABELS` (`'codex'`), and a custom single-token descriptor (`'custom'`, `id='custom_runipd'`).
    - For each case, assert: (i) `detect_host_capabilities` was called with the expected CLI host noun; (ii) `spawn_executor` and `spawn_verifier` were not called; (iii) `item["status"] == "fail-gate"`; (iv) `render_stream.refusal_of_item(item).reason` contains `[RUN-HOST-CAPABILITY] Host <noun> cannot enforce` and `then run: aw <noun> run tst001`, and does not contain `host_labels.id`; and (v) `events.jsonl` records a `host-capability-unavailable` event whose `detail` matches that refusal message.
+5. **`execute_item_core` host-capability preflight refusal for multi-token hosts**:
+   - Using the same preflight harness as scenario 4, parametrize across multi-token hosts `OC_HOST_LABELS` (`'opencode'`) and `AGY_HOST_LABELS` (`'antigravity'`) and verify assertions (i) through (v) above hold without regression.
 
 ### 3. Verification pass (`E-03`)
 
@@ -161,12 +163,13 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 
 ## Deferred / out of scope (with reason)
 
-- None.
+- Removing the defensive `'kiro_runipd'` and `'codex_runipd'` normalization in `agent_workflows/host_sandbox_profile.py::_canonical_capability_host` and `agent_workflows/host_sandbox_profile.py::preflight_host_capabilities`: out of scope for backlog item `82kik-nej39`, and existing direct-caller tests in `tests/test_host_sandbox_profile.py` explicitly require that backward-compatible normalization to remain intact (see `OQ-01`).
+  - Carrier-Declined: defensive driver-id normalization in `agent_workflows/host_sandbox_profile.py` is intentionally preserved for direct callers and existing tests, so no follow-up removal is planned.
 
 ## Scope check
 
 - Over-scope: none. Only `agent_workflows/runner_shared.py` and `tests/test_single_token_cli_host.py` are declared in `Scope-Paths`. `agent_workflows/host_sandbox_profile.py` is intentionally left unchanged so existing defensive normalization of `'kiro_runipd'` and `'codex_runipd'` for direct callers and existing tests in `tests/test_host_sandbox_profile.py` remains intact.
-- Under-scope: none for backlog item `82kik-nej39`. Searching `agent_workflows/` for `len(...argv_tokens)` and `argv_tokens[1]` confirmed that `runner_shared.py::resolve_cli_host` and `runner_shared.py::execute_item_core` are the only two sites with the `len(argv_tokens) > 1` fallback defect. Every other `argv_tokens` consumer in `agent_workflows/` (`run_dashboard.py`, `runners_monitor.py`, `runner_shared.py::detect_driver_command`, and short host-token helpers) intentionally indexes `argv_tokens[0]` or checks membership in `argv_tokens`.
+- Under-scope: none for backlog item `82kik-nej39`. Searching `agent_workflows/` for `len(...argv_tokens)` and `argv_tokens[1]` confirmed that `agent_workflows/runner_shared.py::resolve_cli_host` and `agent_workflows/runner_shared.py::execute_item_core` are the only two sites with the `len(argv_tokens) > 1` fallback defect. Every other `argv_tokens` consumer in `agent_workflows/` (`agent_workflows/run_dashboard.py`, `agent_workflows/runners_monitor.py`, `agent_workflows/runner_shared.py::detect_driver_command`, and short host-token helpers) intentionally indexes `argv_tokens[0]` or checks membership in `argv_tokens`.
 
 ## Required tests / validation
 
@@ -178,7 +181,7 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 
 ## Spec / documentation sync
 
-- N/A. No specification under `.aw/records/specs/` or user-facing document prescribes falling back to `host_labels.id` when `len(argv_tokens) == 1`. Updating `resolve_cli_host` and `execute_item_core` to select `argv_tokens[-1]` aligns both call sites with the existing `RUN-HOST-CAPABILITY` recovery-command format (`aw <host> run <selector>`) and `runner_profiles.RUNNER_REGISTRY` runner names without changing any documented interface.
+- N/A. No specification under `.aw/records/specs/` or user-facing document prescribes falling back to `host_labels.id` when `len(argv_tokens) == 1`. Updating `agent_workflows/runner_shared.py::resolve_cli_host` and `agent_workflows/runner_shared.py::execute_item_core` to select `argv_tokens[-1]` aligns both call sites with the existing `RUN-HOST-CAPABILITY` recovery-command format (`aw <host> run <selector>`) and `agent_workflows/runner_profiles.py::RUNNER_REGISTRY` runner names without changing any documented interface.
 
 ## Open questions
 
@@ -187,7 +190,7 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 - Blocking: no
 - Status: resolved
 - Owner: plan author
-- Resolution or deferral rationale: No. Backlog item `82kik-nej39` scopes the fix to updating `runner_shared.resolve_cli_host` and `runner_shared.execute_item_core` to use `argv_tokens[-1]`. Existing tests in `tests/test_host_sandbox_profile.py` (`KiroDriverProbeTests::test_unqualified_or_v2_kiro_still_refuses_execute_despite_driver_probes` and `CodexDriverProbeTests::test_detect_host_capabilities_for_codex_and_codex_runipd`) directly invoke `detect_host_capabilities` and `preflight_host_capabilities` with `'kiro_runipd'` and `'codex_runipd'` and require that backward-compatible normalization to continue working. Leaving `agent_workflows/host_sandbox_profile.py` untouched preserves compatibility for direct callers and avoids unnecessary merge contention. Recommendation strength: strong.
+- Resolution or deferral rationale: No. Backlog item `82kik-nej39` scopes the fix to updating `agent_workflows/runner_shared.py::resolve_cli_host` and `agent_workflows/runner_shared.py::execute_item_core` to use `argv_tokens[-1]`. Existing tests in `tests/test_host_sandbox_profile.py` (`tests/test_host_sandbox_profile.py::KiroDriverProbeTests.test_unqualified_or_v2_kiro_still_refuses_execute_despite_driver_probes` and `tests/test_host_sandbox_profile.py::CodexDriverProbeTests.test_detect_host_capabilities_for_codex_and_codex_runipd`) directly invoke `detect_host_capabilities` and `preflight_host_capabilities` with `'kiro_runipd'` and `'codex_runipd'` and require that backward-compatible normalization to continue working. Leaving `agent_workflows/host_sandbox_profile.py` untouched preserves compatibility for direct callers and avoids unnecessary merge contention. Recommendation strength: strong.
 
 ## Validation and cross-check (verify before reporting done)
 
