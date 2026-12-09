@@ -1,6 +1,6 @@
 ---
 id: 86vig-kaf63
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/86vig-kaf63.jsonl; use `aw show 86vig-kaf63`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete uncalled artifact_core.aggregate_index_results helper
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Delete the uncalled `aggregate_index_results` helper function and the three typing imports that become unused when it is removed from `agent_workflows/artifact_core.py`. This Implementation Plan Document (IPD) graduates open backlog item `20bif-duc90` by removing dead index-aggregation code left behind after executed plan `19bip-xat53` deleted the per-type `INDEX` writers and helpers.
+Delete the uncalled `aggregate_index_results` helper function and the three typing imports that become unused when it is removed from `agent_workflows/artifact_core.py`. This Implementation Plan Document (IPD) implements graduated backlog item `20bif-duc90` by removing dead index-aggregation code left behind after executed plan `19bip-xat53` deleted the per-type `INDEX` writers and helpers.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -45,7 +45,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | --- | --- | --- | --- |
 | `aggregate_index_results` has no caller anywhere in the repository. | `agent_workflows/artifact_core.py::aggregate_index_results` | `git grep -n "aggregate_index_results" -- . ':!.aw/records/'` prints only `def aggregate_index_results(` in `agent_workflows/artifact_core.py`. `agent_workflows/__init__.py` and `docs/` do not export or document it. | Dead code remains in the shared artifact core module after the `INDEX` writers it aggregated were deleted. |
 | Three typing imports in `agent_workflows/artifact_core.py` serve only `aggregate_index_results`. | `agent_workflows/artifact_core.py` top-level `typing` import and `if TYPE_CHECKING:` block | Searching `agent_workflows/artifact_core.py` for `TYPE_CHECKING`, `Sequence`, `CommandResult`, and `result_types` shows no usage outside those imports and `aggregate_index_results`. | Leaving those imports after deleting `aggregate_index_results` introduces unused-import lint failures (`ruff` `F401`). |
-| Both candidate owners named in backlog item `20bif-duc90` have already reached `executed`. | `.aw/records/plans/executed/` (`99vep-riv91` and `45mih-hop53`) | `aw show 99vep-riv91` and `aw show 45mih-hop53` both report `status executed`. | This cleanup belongs in a standalone child plan graduating `20bif-duc90` with `Item-Dependencies: none`. |
+| Both candidate owners named in backlog item `20bif-duc90` have already reached `executed`. | `.aw/records/plans/executed/` (`99vep-riv91` and `45mih-hop53`) | `aw show 99vep-riv91` and `aw show 45mih-hop53` both report `status executed`. | This cleanup belongs in a standalone child plan implementing graduated backlog item `20bif-duc90` with `Item-Dependencies: none`. |
 
 ## Proposed changes (ordered, validatable)
 
