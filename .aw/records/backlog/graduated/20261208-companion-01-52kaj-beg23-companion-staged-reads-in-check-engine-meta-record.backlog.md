@@ -1,6 +1,6 @@
 ---
 id: 52kaj-beg23
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/52kaj-beg23.jsonl; use `aw show 52kaj-beg23`; agents read .aw/AGENT_QUICKSTART.md -->
 
