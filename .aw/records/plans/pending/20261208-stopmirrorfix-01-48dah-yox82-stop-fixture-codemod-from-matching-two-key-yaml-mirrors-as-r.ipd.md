@@ -1,6 +1,6 @@
 ---
 id: 48dah-yox82
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/48dah-yox82.jsonl; use `aw show 48dah-yox82`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop fixture_codemod from matching two-key YAML mirrors as research records
