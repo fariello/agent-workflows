@@ -1881,3 +1881,148 @@ def test_replay_read_and_read_text_lineage_parity_markdown_prose_scalar_and_cach
     legacy_dict = json.loads(serialized)
     del legacy_dict["lineage"]
     assert meta.State(**legacy_dict).lineage == []
+
+
+def test_read_text_prompt_plural_and_singular_comment_parity():
+    """read_text parses legacy aw-prompt (plain and BOM) and aw-managed-prompt identically for 'prompts' and 'prompt'."""
+    legacy_prompt = (
+        "<!-- aw-prompt: Kind: research | Id: prm701 | Set: promptset | Order: 01 | "
+        "Status: pending | Created: 2026-12-08 | From-Spec: 45xew-rij49 "
+        f". {meta.PROMPT_METADATA_TRAILER} -->\n"
+        "# Research Prompt\n\n"
+        "Investigate prompt metadata parsing.\n"
+    )
+    for sample in (legacy_prompt, "\ufeff" + legacy_prompt):
+        st_plural = meta.read_text(sample, record_type="prompts")
+        st_singular = meta.read_text(sample, record_type="prompt")
+        assert st_plural == st_singular
+        assert st_plural.id6 == "prm701"
+        assert st_plural.type == "prompt"
+        assert st_plural.status == "pending"
+        assert st_plural.legacy_raw_status == "pending"
+        assert st_plural.set_id == "promptset"
+        assert st_plural.legacy_raw_set == "promptset"
+        assert st_plural.fields["created"] == "2026-12-08"
+        assert st_plural.fields["order"] == "01"
+        assert st_plural.lineage == [
+            {
+                "child_id6": "prm701",
+                "relation": "from_spec",
+                "parent_raw": "45xew-rij49",
+                "parent_id6": "45xew-rij49",
+            }
+        ]
+
+    v2_prompt = (
+        "<!-- aw-managed-prompt: id: prm702 | status: executed "
+        ". Pipeline metadata only; do not edit. -->\n"
+        "# Managed Prompt\n\n"
+        "Body.\n"
+    )
+    st_v2_plural = meta.read_text(v2_prompt, record_type="prompts")
+    st_v2_singular = meta.read_text(v2_prompt, record_type="prompt")
+    assert st_v2_plural == st_v2_singular
+    assert st_v2_plural.id6 == "prm702"
+    assert st_v2_plural.type == "prompt"
+    assert st_v2_plural.status == "executed"
+
+
+def test_read_text_plural_to_singular_parity_all_supported_trees():
+    """Every plural tree name in _LEGACY_PLURAL_TO_TYPE matches its canonical singular type across all branches."""
+    expected_plurals = {
+        "plans",
+        "specs",
+        "backlog",
+        "research",
+        "releases",
+        "prompts",
+        "walkthroughs",
+        "roadmaps",
+    }
+    assert set(meta._LEGACY_PLURAL_TO_TYPE.keys()) == expected_plurals
+
+    fixtures = {
+        "plans": "# Plan\n\n- Id: pln801\n- Status: draft\n- kind: child\n",
+        "specs": "# Spec\n\n- Id: spc801\n- Status: to-review\n",
+        "backlog": "# Backlog\n\n- Id: bkl801\n- Status: open\n- Kind: bug\n",
+        "research": "# Research\n\n- Id: rsh801\n- Status: active\n",
+        "releases": "# Release\n\n- Id: rel801\n- Status: planned\n",
+        "prompts": (
+            "<!-- aw-prompt: Id: prm801 | Status: pending | Set: pset -->\n"
+            "# Prompt\n\nBody.\n"
+        ),
+        "walkthroughs": "# Walkthrough\n\n- Id: wlk801\n",
+        "roadmaps": "# Roadmap\n\n- Id: rdm801\n",
+    }
+    yaml_fixture = (
+        "---\n"
+        "id: yml801\n"
+        "status: active\n"
+        "set: yset\n"
+        "---\n\n"
+        "# YAML Record\n"
+    )
+
+    for plural, singular in meta._LEGACY_PLURAL_TO_TYPE.items():
+        st_plural = meta.read_text(fixtures[plural], record_type=plural)
+        st_singular = meta.read_text(fixtures[plural], record_type=singular)
+        assert st_plural == st_singular
+        assert st_plural.type == singular
+        assert st_plural.id6 != ""
+        if plural == "plans":
+            assert st_plural.fields["plan_role"] == "child"
+
+        st_yaml_plural = meta.read_text(yaml_fixture, record_type=plural)
+        st_yaml_singular = meta.read_text(yaml_fixture, record_type=singular)
+        assert st_yaml_plural == st_yaml_singular
+        assert st_yaml_plural.type == singular
+        assert st_yaml_plural.id6 == "yml801"
+        assert st_yaml_plural.status == "active"
+
+        st_empty_plural = meta.read_text("", record_type=plural)
+        st_empty_singular = meta.read_text("", record_type=singular)
+        assert st_empty_plural == st_empty_singular
+        assert st_empty_plural.id6 == ""
+        assert st_empty_plural.type == singular
+
+
+def test_read_text_record_type_case_whitespace_and_none_default():
+    """read_text normalizes case and surrounding whitespace and preserves None -> 'ipd' default."""
+    prompt_text = (
+        "<!-- aw-prompt: Id: prm901 | Status: pending | Set: cset -->\n"
+        "# Case And Whitespace Prompt\n"
+    )
+    expected_prompt = meta.read_text(prompt_text, record_type="prompt")
+    for variant in ("Prompts", " prompts ", "PROMPT", "  Prompt  ", "\tPROMPTS\n"):
+        assert meta.read_text(prompt_text, record_type=variant) == expected_prompt
+
+    plan_text = "# Plan\n\n- Id: pln901\n- Status: approved\n- kind: child\n"
+    expected_plan = meta.read_text(plan_text, record_type="ipd")
+    for variant in ("PLANS", " plans ", "  IPD  "):
+        st = meta.read_text(plan_text, record_type=variant)
+        assert st == expected_plan
+        assert st.type == "ipd"
+        assert st.fields["plan_role"] == "child"
+
+    st_omitted = meta.read_text(prompt_text)
+    st_none = meta.read_text(prompt_text, record_type=None)
+    assert st_omitted == st_none
+    assert st_omitted.type == "ipd"
+    assert st_omitted.id6 == ""
+    assert st_omitted.status is None
+
+    assert meta.read_text("") == meta.State(id6="", type="ipd")
+    assert meta.read_text("", record_type=None) == meta.State(id6="", type="ipd")
+
+
+@pytest.mark.parametrize(
+    "bad_record_type",
+    ["", "   ", "promptz", "unknown", "other", "plan", "ipds", 123],
+)
+def test_read_text_rejects_invalid_record_type_with_value_error(bad_record_type):
+    """Unrecognized, empty, whitespace-only, or non-string record_type raises ValueError."""
+    prompt_text = "<!-- aw-prompt: Id: prm902 | Status: pending -->\n# Prompt\n"
+    for sample in (prompt_text, ""):
+        with pytest.raises(ValueError) as exc_info:
+            meta.read_text(sample, record_type=bad_record_type)
+        assert repr(bad_record_type) in str(exc_info.value)
