@@ -210,6 +210,7 @@ def terminate_process(
     *,
     sigint_grace: float | None = None,
     sigterm_grace: float | None = None,
+    close_streams: bool = True,
 ) -> None:
     """Reap a child agent process AND its process group without leaving orphans (spec R1).
 
@@ -219,6 +220,8 @@ def terminate_process(
 
     This is the SINGLE reaper implementation for the toolkit: both drivers bind their own grace
     constants and delegate here rather than keeping a copy (spec R5, orchestrator CID-1).
+    When ``close_streams=False``, the caller owns draining and closing ``process`` streams
+    (used when reading partial pipe output on Windows after a ``TimeoutExpired`` kill).
     """
 
     with _TERMINATE_LOCK:
@@ -234,7 +237,8 @@ def terminate_process(
         )
 
         if process.poll() is not None:
-            _close_process_streams(process)
+            if close_streams:
+                _close_process_streams(process)
             return
 
         for sig, grace in (
@@ -245,7 +249,8 @@ def terminate_process(
                 break
             try:
                 process.wait(timeout=grace)
-                _close_process_streams(process)
+                if close_streams:
+                    _close_process_streams(process)
                 return
             except subprocess.TimeoutExpired:
                 continue
@@ -253,7 +258,8 @@ def terminate_process(
         signal_process(process, getattr(signal, "SIGKILL", signal.SIGTERM))
         with contextlib.suppress(Exception):
             process.wait(timeout=sigterm_wait)
-        _close_process_streams(process)
+        if close_streams:
+            _close_process_streams(process)
 
 
 # --------------------------------------------------------------------------------------

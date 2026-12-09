@@ -2343,9 +2343,41 @@ def run_kiro_v3_subprocess(
                     if isinstance(exc.stderr, bytes)
                     else (exc.stderr or "")
                 )
+                # Terminate first while keeping pipes open, then drain communicate(): on Windows,
+                # Popen.communicate(timeout=...) leaves TimeoutExpired.stdout as None until the
+                # child dies and its pipe closes, so draining after kill preserves partial JSONL
+                # (such as Codex thread.started) on Windows as well as POSIX.
                 runner_shutdown.terminate_process(
-                    proc, sigint_grace=0.5, sigterm_grace=0.5
+                    proc, sigint_grace=0.5, sigterm_grace=0.5, close_streams=False
                 )
+                post_out: Any = ""
+                post_err: Any = ""
+                try:
+                    post_out, post_err = proc.communicate(timeout=2.0)
+                except Exception:
+                    post_out, post_err = "", ""
+                finally:
+                    runner_shutdown._close_process_streams(proc)
+                if post_out:
+                    post_out_s = (
+                        post_out.decode("utf-8", errors="replace")
+                        if isinstance(post_out, bytes)
+                        else str(post_out)
+                    )
+                    if not raw_stdout:
+                        raw_stdout = post_out_s
+                    elif post_out_s not in raw_stdout:
+                        raw_stdout = raw_stdout + post_out_s
+                if post_err:
+                    post_err_s = (
+                        post_err.decode("utf-8", errors="replace")
+                        if isinstance(post_err, bytes)
+                        else str(post_err)
+                    )
+                    if not raw_stderr:
+                        raw_stderr = post_err_s
+                    elif post_err_s not in raw_stderr:
+                        raw_stderr = raw_stderr + post_err_s
                 exit_code = 124
     except FileNotFoundError as exc:
         exit_code = 127

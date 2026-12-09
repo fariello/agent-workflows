@@ -40178,6 +40178,7 @@ class SuiteBaselineRun:
         self._stderr = ""
         self._result: SuiteBaseline | None = None
         self._custom_popen = popen
+        self._win_job_handle: Any = None
         spawn = popen or subprocess.Popen
         if popen is None:
             from agent_workflows import tab_status as _tab_status
@@ -40203,6 +40204,8 @@ class SuiteBaselineRun:
                 text=True,
                 **popen_kwargs,
             )
+            if os.name == "nt":
+                self._win_job_handle = self._attach_windows_job(self.process)
         else:
             self.process = spawn(
                 self.argv,
@@ -40214,9 +40217,90 @@ class SuiteBaselineRun:
         self._drain = threading.Thread(target=self._pump, daemon=True)
         self._drain.start()
 
+    @staticmethod
+    def _attach_windows_job(proc: Any) -> Any:
+        """Assign ``proc`` to a Windows Job Object so teardown reaps orphaned grandchildren too."""
+        if os.name != "nt":
+            return None
+        try:
+            import ctypes
+
+            windll = getattr(ctypes, "windll", None)
+            if windll is None:
+                return None
+            kernel32 = windll.kernel32
+            kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
+            kernel32.CreateJobObjectW.restype = ctypes.c_void_p
+            kernel32.AssignProcessToJobObject.argtypes = [
+                ctypes.c_void_p,
+                ctypes.c_void_p,
+            ]
+            kernel32.AssignProcessToJobObject.restype = ctypes.c_int
+            kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+            kernel32.CloseHandle.restype = ctypes.c_int
+            proc_handle = getattr(proc, "_handle", None)
+            if not proc_handle:
+                return None
+            job = kernel32.CreateJobObjectW(None, None)
+            if not job:
+                return None
+            if not kernel32.AssignProcessToJobObject(
+                job, ctypes.c_void_p(int(proc_handle))
+            ):
+                kernel32.CloseHandle(job)
+                return None
+            return job
+        except Exception:
+            return None
+
+    def _close_windows_job(self) -> None:
+        job = self._win_job_handle
+        if not job:
+            return
+        self._win_job_handle = None
+        if os.name != "nt":
+            return
+        try:
+            import ctypes
+
+            windll = getattr(ctypes, "windll", None)
+            if windll is None:
+                return
+            kernel32 = windll.kernel32
+            kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+            kernel32.CloseHandle.restype = ctypes.c_int
+            kernel32.CloseHandle(job)
+        except Exception:
+            pass
+
+    def _terminate_windows_job(self) -> None:
+        job = self._win_job_handle
+        if not job:
+            return
+        self._win_job_handle = None
+        if os.name != "nt":
+            return
+        try:
+            import ctypes
+
+            windll = getattr(ctypes, "windll", None)
+            if windll is None:
+                return
+            kernel32 = windll.kernel32
+            kernel32.TerminateJobObject.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+            kernel32.TerminateJobObject.restype = ctypes.c_int
+            kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+            kernel32.CloseHandle.restype = ctypes.c_int
+            kernel32.TerminateJobObject(job, 1)
+            kernel32.CloseHandle(job)
+        except Exception:
+            pass
+
     def _kill_process(self) -> None:
         """Kill the baseline process and any descendant processes (e.g. pytest and xdist workers)."""
         if self._custom_popen is None:
+            if os.name == "nt":
+                self._terminate_windows_job()
             pid = getattr(self.process, "pid", None)
             if isinstance(pid, int) and pid > 0:
                 if os.name == "nt":
@@ -40274,6 +40358,7 @@ class SuiteBaselineRun:
             return
         self._stdout = out or ""
         self._stderr = err or ""
+        self._close_windows_job()
 
     def collect(self, *, wait_seconds: float = 0.0) -> SuiteBaseline:
         """The baseline, or an ABSENT record. NEVER raises and NEVER waits unboundedly.

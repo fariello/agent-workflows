@@ -1041,6 +1041,64 @@ class FakeCodexCliFixtureTests(unittest.TestCase):
             self.assertNotIn(syn_api_key, str(redacted["stderr"]))
             self.assertNotIn(syn_access, str(redacted["stderr"]))
 
+    def test_timeout_drains_buffered_stdout_when_timeout_exception_has_none_output(
+        self,
+    ) -> None:
+        """On Windows, Popen.communicate(timeout=...) leaves TimeoutExpired.stdout as None until
+        the child dies and communicate() is called again; verify run_kiro_v3_subprocess preserves
+        the flushed thread.started record in that case."""
+        from unittest import mock
+
+        flushed_jsonl = (
+            json.dumps({"type": "thread.started", "thread_id": "thr-win-drain-01"})
+            + "\n"
+            + json.dumps({"type": "turn.started"})
+            + "\n"
+        )
+
+        class _FakeWindowsPopen:
+            def __init__(self, *args: object, **kwargs: object) -> None:
+                self.pid = 99999
+                self.returncode: int | None = None
+                self.stdout = None
+                self.stderr = None
+                self._calls = 0
+
+            def poll(self) -> int | None:
+                return self.returncode
+
+            def communicate(self, timeout: float | None = None) -> tuple[str, str]:
+                self._calls += 1
+                if self._calls == 1:
+                    raise subprocess.TimeoutExpired(
+                        cmd=["codex"], timeout=timeout or 1.0, output=None, stderr=None
+                    )
+                return flushed_jsonl, ""
+
+        def _fake_terminate(proc: object, **kwargs: object) -> None:
+            self.assertFalse(kwargs.get("close_streams", True))
+            setattr(proc, "returncode", 1)
+
+        with (
+            mock.patch.object(subprocess, "Popen", _FakeWindowsPopen),
+            mock.patch.object(
+                hcr.runner_shutdown, "terminate_process", side_effect=_fake_terminate
+            ),
+            mock.patch.object(hcr.runner_shutdown, "_close_process_streams"),
+        ):
+            rc, out, err, timed_out, _ = hcr.run_kiro_v3_subprocess(
+                ["codex", "exec", "stall"],
+                cwd=Path("."),
+                env={},
+                timeout_seconds=0.5,
+            )
+
+        self.assertTrue(timed_out)
+        self.assertEqual(rc, 124)
+        cls = hcr.classify_codex_jsonl_stream(out, rc, stderr=err, timed_out=timed_out)
+        self.assertEqual(cls.classification, hcr.CODEX_OUTCOME_TIMEOUT)
+        self.assertEqual(cls.thread_id, "thr-win-drain-01")
+
 
 if __name__ == "__main__":
     unittest.main()

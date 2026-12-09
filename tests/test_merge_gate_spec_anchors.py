@@ -48,6 +48,18 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
 
     def setUp(self) -> None:
         support.declare_execution_role(self)
+        baseline_patcher = mock.patch.object(
+            runner_shared,
+            "start_suite_baseline",
+            return_value=(
+                None,
+                runner_shared.suite_baseline_absent(
+                    "disabled in unit fixture", base_commit=""
+                ),
+            ),
+        )
+        baseline_patcher.start()
+        self.addCleanup(baseline_patcher.stop)
 
     def _setup_fixture(
         self, td: str, id6: str = "spc001", retry_budget: int = 2
