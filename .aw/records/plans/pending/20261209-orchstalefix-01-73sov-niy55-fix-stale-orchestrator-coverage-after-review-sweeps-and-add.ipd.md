@@ -1,6 +1,6 @@
 ---
 id: 73sov-niy55
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/73sov-niy55.jsonl; use `aw show 73sov-niy55`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix stale orchestrator coverage after review sweeps and add aw attention plan-kind filtering
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Resolve the stale orchestrator coverage defects tracked in open backlog item `72keg-cuc75`. This Implementation Plan Document (IPD) reconciles stale parent orchestrator coverage records after review sweeps (by refreshing them automatically when a model host is reachable, or reporting one deduplicated `aw ipd coverage <id6>` next step), updates `agent_workflows/orchestrator_readiness.py` and `agent_workflows/runner_shared.py::enforce_freeze_time_refusal` so stale coverage continues to gate orchestrator retirement and status advancement while unblocking approved executable children of unfinished Sets, and adds `--kind`/`--not-kind` plan-role filtering to `aw attention` (canonical command `aw next`).
+Resolve the stale orchestrator coverage defects tracked in graduated backlog item `72keg-cuc75`. This Implementation Plan Document (IPD) reconciles stale parent orchestrator coverage records after review sweeps (by refreshing them automatically when a model host is reachable, or reporting one deduplicated `aw ipd coverage <id6>` next step), updates `agent_workflows/orchestrator_readiness.py` and `agent_workflows/runner_shared.py::enforce_freeze_time_refusal` so stale coverage continues to gate orchestrator retirement and status advancement while unblocking approved executable children of unfinished Sets, and adds `--kind`/`--not-kind` plan-role filtering to `aw attention` (canonical command `aw next`).
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -52,7 +52,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Project conventions discovered (Step 0)
 
-- **Shared runner execution across all four hosts**: All four host drivers (`agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/codex.py`, `agent_workflows/runners/kiro.py`) delegate queue startup to `agent_workflows/runner_shared.py::initialize_run` (which calls `enforce_freeze_time_refusal`, `enforce_orchestrator_shape_gate`, and `enforce_orchestrator_probe_gate`) and queue execution to `agent_workflows/runner_shared.py::run_queue_core` (which calls `retire_review_sweep_lane`, `_write_report`, and `render_run_summary_table`). Implementing the freeze-time distinction and post-sweep reconciliation in `runner_shared.py` covers every host identically.
+- **Shared runner execution across all four hosts**: All four host drivers (`agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/codex.py`, `agent_workflows/runners/kiro.py`) delegate queue startup to `agent_workflows/runner_shared.py::initialize_run_core` (which calls `enforce_freeze_time_refusal`, `enforce_orchestrator_shape_gate`, and `enforce_orchestrator_probe_gate`) and queue execution to `agent_workflows/runner_shared.py::run_queue_core` (which calls `retire_review_sweep_lane`, `_write_report`, and `render_run_summary_table`). Implementing the freeze-time distinction and post-sweep reconciliation in `runner_shared.py` covers every host identically.
 - **Governing orchestrator coverage contract (`76hik-sih74` Sections 2.5b, 2.5d, 2.5e)**:
   - `agent_workflows/runner_shared.py::probe_cache_digest` hashes only `child_table_rows`, sorted `e_items` action blocks, and unattached prose from `PROBE_PROSE_SECTIONS`. Editing a child plan without changing those orchestrator regions keeps `coverage_record.is_current` `True`.
   - `agent_workflows/ipd_lint.py::_merge_s408` formats each `orchestrator_readiness.Finding` as `f"{f.code} ({f.subject}): ..."` under rule `IPD-S408` (`C_ORCH_NOT_READY`) at checkpoints `review-finalize` and `pre-execution`.
@@ -185,9 +185,9 @@ flowchart TD
      - Parse repeatable and comma-separated tokens (strip and lowercase, ignoring empty segments).
      - Reject any token not in `_schema.KINDS` by raising `ValueError(f"{flag}: unrecognized plan kind {tok!r}. Valid kinds: child, orchestrator.")`.
      - Return `frozenset` of normalized valid tokens.
-   - In `run(...)` (inside the existing `try ... except ValueError` block alongside `parse_selector_namespace`) and in `_run_with_scan_once(...)`:
+   - In `run(...)` (inside the existing `try ... except ValueError` block alongside `parse_selector_namespace`) and in `_run_with_scan_once(...)` (wrapping `parse_plan_kind_filters` in a matching `try ... except ValueError` handler that emits the same exit-code `2` / `cannot-run` diagnostic so direct callers of `_run_with_scan_once` also fail closed):
      - Parse `kind_filters = parse_plan_kind_filters(getattr(args, "plan_kind", None), flag="--kind")` and `not_kind_filters = parse_plan_kind_filters(getattr(args, "not_plan_kind", None), flag="--not-kind")`.
-     - Include `bool(kind_filters or not_kind_filters)` in `early_need_terminal_fields` so `_scan_db_first` loads `fields["plan_role"]` even under `--all` or selector pushdown.
+     - Include `bool(kind_filters or not_kind_filters)` in `early_need_terminal_fields` so `_scan_db_first` loads `fields["plan_role"]` even under `--all` or selector pushdown, and require `not kind_filters and not not_kind_filters` inside `is_unfiltered_full_json_audit` so `--all --format json --kind ...` stays on the filtered path.
      - Apply filtering in `_run_with_scan_once`:
        - If `kind_filters`: `items = [it for it in items if it.tree == "plans" and it.plan_role in kind_filters]`.
        - If `not_kind_filters`: `items = [it for it in items if not (it.tree == "plans" and it.plan_role in not_kind_filters)]`.
@@ -199,7 +199,7 @@ flowchart TD
    - Update `_DESCRIPTIONS["next"]` to document `--kind child` / `--kind orchestrator` and `--not-kind orchestrator` (including piping `aw attention -s approved --kind child --id6-only` into a runner).
 3. In `agent_workflows/command_surface.py`:
    - Add `"--kind"` and `"--not-kind"` to `legacy_flags` on the `"next"` `CommandDeclaration` (and `"--kind"` on `"attention"` if appropriate for alias parity).
-4. In `docs/cli-output-contract.md`:
+4. In `docs/cli-output-contract.md` (Section `16. Artifact Selector Flags`, specifically `16.4 Command Coverage, Exceptions, Renamed Flags, and Exemptions`):
    - Document `--kind` / `--plan-role` and `--not-kind` / `--not-plan-role` on `aw next` / `aw attention` (valid values `child`, `orchestrator`; exit code `2` on invalid token; JSON `schema_version` `7` adding `plan_role`).
 
 ### 4. Behavioral tests for orchestrator coverage preflight and post-sweep reconciliation (`E-04`)
@@ -241,7 +241,7 @@ flowchart TD
 ## Scope check
 
 - Over-scope: none. Every work path in `Scope-Paths` (`agent_workflows/orchestrator_readiness.py`, `agent_workflows/runner_shared.py`, `agent_workflows/render_stream.py`, `agent_workflows/attention.py`, `agent_workflows/cli.py`, `agent_workflows/command_surface.py`, `docs/cli-output-contract.md`) and every test path directly implements, documents, or verifies the four acceptance criteria of `72keg-cuc75`.
-- Under-scope: none. Because all four host drivers (`oc`, `agy`, `codex`, `kiro`) execute through `runner_shared.initialize_run` and `runner_shared.run_queue_core`, no per-host runner edits are required.
+- Under-scope: none. Because all four host drivers (`oc`, `agy`, `codex`, `kiro`) execute through `runner_shared.initialize_run_core` and `runner_shared.run_queue_core`, no per-host runner edits are required.
 
 ## Required tests / validation
 
@@ -250,7 +250,7 @@ flowchart TD
 - Static type check on all modified source modules:
   `python3 -m mypy agent_workflows/orchestrator_readiness.py agent_workflows/runner_shared.py agent_workflows/render_stream.py agent_workflows/attention.py agent_workflows/cli.py agent_workflows/command_surface.py` (expect exit `0`, `Success: no issues found in 6 source files`).
 - Targeted behavioral test suites:
-  `python3 -m pytest tests/test_orchestrator_readiness.py tests/test_freeze_time_refusal.py tests/test_orchestrator_stale_coverage_sweep.py tests/test_attention.py tests/test_attended_first_class_and_drain_fixes.py tests/test_review_staleness_advisory.py tests/test_command_surface.py` (expect exit `0`).
+  `python3 -m pytest tests/test_orchestrator_readiness.py tests/test_freeze_time_refusal.py tests/test_orchestrator_stale_coverage_sweep.py tests/test_attention.py tests/test_attended_first_class_and_drain_fixes.py tests/test_review_staleness_advisory.py tests/test_command_surface_declarations.py` (expect exit `0`).
 - Full repository test suite (bare invocation):
   `python3 -m pytest` (expect exit `0`; if exit `1` occurs solely from the core-tier wall-time budget under host load, corroborate with `aw suite` exit `0` and paste both summaries).
 - Repository integrity gates:
@@ -258,7 +258,7 @@ flowchart TD
 
 ## Spec / documentation sync
 
-- Update `docs/cli-output-contract.md` and `agent_workflows/cli.py::_DESCRIPTIONS["next"]` to document `--kind`/`--plan-role` and `--not-kind`/`--not-plan-role` on `aw next` / `aw attention` and the `plan_role` field in JSON schema version `7`.
+- Update `docs/cli-output-contract.md` (Section `16. Artifact Selector Flags` / `16.4 Command Coverage, Exceptions, Renamed Flags, and Exemptions`) and `agent_workflows/cli.py::_DESCRIPTIONS["next"]` to document `--kind`/`--plan-role` and `--not-kind`/`--not-plan-role` on `aw next` / `aw attention` and the `plan_role` field in JSON schema version `7`.
 - Update `agent_workflows/command_surface.py` (`next` declaration) with `--kind` and `--not-kind`.
 - No amendment to spec `76hik-sih74` Sections 2.5b, 2.5d, or 2.5e is required: `IPD-S408` remains unchanged on `aw ipd lint`, `aw check plans`, `aw ipd set`, direct orchestrator runs, ready-to-retire Sets, and the retirement-time re-check before `retire_orchestrator`, while `enforce_orchestrator_probe_gate` continues to run before any agent turn.
 
@@ -300,7 +300,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste `git diff agent_workflows/attention.py agent_workflows/cli.py agent_workflows/command_surface.py docs/cli-output-contract.md` showing `SCHEMA_VERSION = 7`, `Item.plan_role`, `parse_plan_kind_filters`, `--kind`/`--plan-role` and `--not-kind`/`--not-plan-role` CLI wiring, and docs sync, together with pasted CLI output (exit `0`) demonstrating `aw attention -s approved --kind child --id6-only`, `aw attention -s approved --kind orchestrator --id6-only`, `aw attention -s approved --not-kind orchestrator --id6-only`, and exit `2` for `aw attention --kind bogus`, plus passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/attention.py agent_workflows/cli.py agent_workflows/command_surface.py` and `python3 -m mypy agent_workflows/attention.py agent_workflows/cli.py agent_workflows/command_surface.py`.
+  - Required evidence: paste `git diff agent_workflows/attention.py agent_workflows/cli.py agent_workflows/command_surface.py docs/cli-output-contract.md` showing `SCHEMA_VERSION = 7`, `Item.plan_role`, `parse_plan_kind_filters`, `--kind`/`--plan-role` and `--not-kind`/`--not-plan-role` CLI wiring, and docs sync, together with pasted CLI output (exit `0`) against a temporary fixture repository containing approved child and orchestrator plans (via `--dir <tmp-repo>` or the behavioral CLI test) demonstrating `aw attention -s approved --kind child --id6-only`, `aw attention -s approved --kind orchestrator --id6-only`, `aw attention -s approved --not-kind orchestrator --id6-only`, and exit `2` for `aw attention --kind bogus`, plus passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/attention.py agent_workflows/cli.py agent_workflows/command_surface.py` and `python3 -m mypy agent_workflows/attention.py agent_workflows/cli.py agent_workflows/command_surface.py`.
   - Observed evidence:
   - Result: pending
 
