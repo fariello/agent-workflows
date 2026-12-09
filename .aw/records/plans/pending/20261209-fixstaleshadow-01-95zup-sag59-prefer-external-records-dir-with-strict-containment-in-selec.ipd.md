@@ -1,6 +1,6 @@
 ---
 id: 95zup-sag59
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/95zup-sag59.jsonl; use `aw show 95zup-sag59`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prefer external records_dir with strict containment in selectors._resolve_physical_path

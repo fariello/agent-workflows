@@ -1,6 +1,6 @@
 ---
 id: 71pij-gek38
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/71pij-gek38.jsonl; use `aw show 71pij-gek38`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Order aw check next_actions deterministically by severity
