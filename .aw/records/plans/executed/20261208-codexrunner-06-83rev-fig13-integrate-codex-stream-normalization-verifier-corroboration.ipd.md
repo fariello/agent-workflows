@@ -1,6 +1,6 @@
 ---
 id: 83rev-fig13
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/83rev-fig13.jsonl; use `aw show 83rev-fig13`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Integrate Codex stream normalization, verifier corroboration, profiling, and parity suites
