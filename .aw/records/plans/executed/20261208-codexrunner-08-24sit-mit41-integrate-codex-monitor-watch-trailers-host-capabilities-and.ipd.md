@@ -1,6 +1,6 @@
 ---
 id: 24sit-mit41
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/24sit-mit41.jsonl; use `aw show 24sit-mit41`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Integrate Codex monitor, watch, trailers, host capabilities, and documentation
