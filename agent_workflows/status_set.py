@@ -2853,6 +2853,10 @@ def apply_status_change(
 # Mode flags (--agent, --json, --color, --no-color, --interactive, --no-interactive,
 # --dry-run) and --yes are excluded because they are rendering/safety options, not part
 # of the requested mutation.
+# Target --status (args.status, used by flag-spelling `aw specs set` and `aw backlog set`)
+# is excluded because `specs.run_set` and `backlog.run_set` already prepend the target
+# status into `raw_args`. Selector filter `--status`/`-s` on `aw set` (`args.sel_status`)
+# continues to be emitted separately by `selectors.selector_cli_args(args, dest_prefix="sel_")`.
 _RETRY_FLAG_ALLOWLIST: tuple[tuple[str, str, bool], ...] = (
     # (dest, flag_name, is_value_flag)
     (
@@ -2877,7 +2881,6 @@ _RETRY_FLAG_ALLOWLIST: tuple[tuple[str, str, bool], ...] = (
     ("allow_unreviewed", "--allow-unreviewed", False),
     ("no_commit", "--no-commit", False),
     ("commit", "--commit", False),
-    ("status", "--status", True),
     ("history_date", "--history-date", True),
     ("skip_refused", "--skip-refused", False),
 )
@@ -2915,6 +2918,9 @@ def _retry_command(
       --dry-run) and --yes are not echoed; extra tokens are supplied by the caller.
       The flag --message is always echoed in long form because the -m alias is not declared
       on `aw specs set` or `aw backlog set`.
+      Target --status (`args.status`) is omitted because `specs.run_set` and `backlog.run_set`
+      already prepend the target status into `raw_args`, so retry commands always emit one
+      runnable positional `<status> <selector>` spelling.
     """
     cmd = getattr(args, "command", None) if args is not None else None
     family_dest = (

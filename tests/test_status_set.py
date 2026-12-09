@@ -4017,6 +4017,421 @@ class SetterRefusalRetryCommandTests(StatusSetTestBase):
         self.assertTrue(done_file.is_file())
         assert_field(done_file, "status", "done")
 
+    def test_flag_spelling_specs_and_spec_set_json_retry_omits_status_and_reexecutes(
+        self,
+    ) -> None:
+        """Flag-spelling `aw specs set` and `aw spec set` omit --status in --json retry and exit 0 on re-execution."""
+        spec1 = self.create_spec(
+            "20261209-sp0011-01-sp0011-flag-retry.spec.md",
+            "sp0011",
+            "sp0011",
+            "draft",
+        )
+        buf1 = io.StringIO()
+        with patch("sys.stdout", buf1):
+            rc1 = cli.main(
+                [
+                    "specs",
+                    "set",
+                    "sp0011",
+                    "--status",
+                    "to-review",
+                    "--message",
+                    "spec flag note",
+                    "--no-commit",
+                    "--dir",
+                    str(self.repo_root),
+                    "--json",
+                ]
+            )
+        self.assertEqual(rc1, 2)
+        cmd1 = json.loads(buf1.getvalue())["next_actions"][0]["command"]
+        self.assertTrue(
+            cmd1.startswith("aw specs set to-review sp0011"),
+            f"Expected positional specs retry, got: {cmd1}",
+        )
+        self.assertIn("--message 'spec flag note'", cmd1)
+        self.assertIn("--yes", cmd1)
+        self.assertNotIn("--status", cmd1)
+
+        tokens1 = shlex.split(cmd1)
+        self.assertEqual(tokens1[0], "aw")
+        rc1_exec = cli.main(tokens1[1:] + ["--dir", str(self.repo_root)])
+        self.assertEqual(rc1_exec, 0)
+        dest1 = self.repo_root / ".aw" / "records" / "specs" / "to-review" / spec1.name
+        self.assertTrue(dest1.is_file())
+        assert_field(dest1, "status", "to-review")
+        self.assertIn("spec flag note", _history_text(self.repo_root, "sp0011"))
+
+        spec2 = self.create_spec(
+            "20261209-sp0012-01-sp0012-alias-retry.spec.md",
+            "sp0012",
+            "sp0012",
+            "draft",
+        )
+        buf2 = io.StringIO()
+        with patch("sys.stdout", buf2):
+            rc2 = cli.main(
+                [
+                    "spec",
+                    "set",
+                    "sp0012",
+                    "--status",
+                    "to-review",
+                    "--message",
+                    "alias note",
+                    "--no-commit",
+                    "--dir",
+                    str(self.repo_root),
+                    "--json",
+                ]
+            )
+        self.assertEqual(rc2, 2)
+        cmd2 = json.loads(buf2.getvalue())["next_actions"][0]["command"]
+        self.assertTrue(
+            cmd2.startswith("aw spec set to-review sp0012"),
+            f"Expected positional spec alias retry, got: {cmd2}",
+        )
+        self.assertIn("--message 'alias note'", cmd2)
+        self.assertIn("--yes", cmd2)
+        self.assertNotIn("--status", cmd2)
+
+        tokens2 = shlex.split(cmd2)
+        self.assertEqual(tokens2[0], "aw")
+        rc2_exec = cli.main(tokens2[1:] + ["--dir", str(self.repo_root)])
+        self.assertEqual(rc2_exec, 0)
+        dest2 = self.repo_root / ".aw" / "records" / "specs" / "to-review" / spec2.name
+        self.assertTrue(dest2.is_file())
+        assert_field(dest2, "status", "to-review")
+        self.assertIn("alias note", _history_text(self.repo_root, "sp0012"))
+
+    def test_flag_spelling_backlog_set_json_retry_omits_status_and_reexecutes(
+        self,
+    ) -> None:
+        """Flag-spelling `aw backlog set` omits --status in --json retry and exits 0 on re-execution."""
+        bk = self.create_backlog(
+            "20261209-bk0011-01-bk0011-flag-retry.backlog.md",
+            "bk0011",
+            "bk0011",
+            "open",
+        )
+        buf = io.StringIO()
+        with patch("sys.stdout", buf):
+            rc = cli.main(
+                [
+                    "backlog",
+                    "set",
+                    "bk0011",
+                    "--status",
+                    "done",
+                    "--message",
+                    "backlog flag note",
+                    "--no-commit",
+                    "--dir",
+                    str(self.repo_root),
+                    "--json",
+                ]
+            )
+        self.assertEqual(rc, 2)
+        cmd = json.loads(buf.getvalue())["next_actions"][0]["command"]
+        self.assertTrue(
+            cmd.startswith("aw backlog set done bk0011"),
+            f"Expected positional backlog retry, got: {cmd}",
+        )
+        self.assertIn("--message 'backlog flag note'", cmd)
+        self.assertIn("--yes", cmd)
+        self.assertNotIn("--status", cmd)
+
+        tokens = shlex.split(cmd)
+        self.assertEqual(tokens[0], "aw")
+        rc_exec = cli.main(tokens[1:] + ["--dir", str(self.repo_root)])
+        self.assertEqual(rc_exec, 0)
+        done_file = self.repo_root / ".aw" / "records" / "backlog" / "done" / bk.name
+        self.assertTrue(done_file.is_file())
+        assert_field(done_file, "status", "done")
+        self.assertIn("backlog flag note", _history_text(self.repo_root, "bk0011"))
+
+    def test_flag_spelling_specs_and_backlog_set_agent_retry_omits_status_and_reexecutes(
+        self,
+    ) -> None:
+        """Flag-spelling `aw specs set` and `aw backlog set` in --agent mode emit valid records whose next omits --status."""
+        spec = self.create_spec(
+            "20261209-sp0013-01-sp0013-agent-retry.spec.md",
+            "sp0013",
+            "sp0013",
+            "draft",
+        )
+        buf_spec = io.StringIO()
+        with patch("sys.stdout", buf_spec):
+            rc_spec = cli.main(
+                [
+                    "specs",
+                    "set",
+                    "sp0013",
+                    "--status",
+                    "to-review",
+                    "--message",
+                    "agent spec note",
+                    "--no-commit",
+                    "--dir",
+                    str(self.repo_root),
+                    "--agent",
+                ]
+            )
+        self.assertEqual(rc_spec, 2)
+        spec_record = json.loads(buf_spec.getvalue().strip())
+        self.assertEqual(agent_schema.validate_agent_record(spec_record), [])
+        spec_next = spec_record["next"]
+        self.assertIsInstance(spec_next, str)
+        self.assertTrue(
+            spec_next.startswith("aw specs set to-review sp0013"),
+            f"Expected positional specs agent next, got: {spec_next}",
+        )
+        self.assertIn("--yes", spec_next)
+        self.assertNotIn("--status", spec_next)
+
+        spec_tokens = shlex.split(spec_next)
+        self.assertEqual(spec_tokens[0], "aw")
+        self.assertEqual(cli.main(spec_tokens[1:] + ["--dir", str(self.repo_root)]), 0)
+        dest_spec = (
+            self.repo_root / ".aw" / "records" / "specs" / "to-review" / spec.name
+        )
+        self.assertTrue(dest_spec.is_file())
+        assert_field(dest_spec, "status", "to-review")
+        self.assertIn("agent spec note", _history_text(self.repo_root, "sp0013"))
+
+        bk = self.create_backlog(
+            "20261209-bk0013-01-bk0013-agent-retry.backlog.md",
+            "bk0013",
+            "bk0013",
+            "open",
+        )
+        buf_bk = io.StringIO()
+        with patch("sys.stdout", buf_bk):
+            rc_bk = cli.main(
+                [
+                    "backlog",
+                    "set",
+                    "bk0013",
+                    "--status",
+                    "done",
+                    "--message",
+                    "agent backlog note",
+                    "--no-commit",
+                    "--dir",
+                    str(self.repo_root),
+                    "--agent",
+                ]
+            )
+        self.assertEqual(rc_bk, 2)
+        bk_record = json.loads(buf_bk.getvalue().strip())
+        self.assertEqual(agent_schema.validate_agent_record(bk_record), [])
+        bk_next = bk_record["next"]
+        self.assertIsInstance(bk_next, str)
+        self.assertTrue(
+            bk_next.startswith("aw backlog set done bk0013"),
+            f"Expected positional backlog agent next, got: {bk_next}",
+        )
+        self.assertIn("--yes", bk_next)
+        self.assertNotIn("--status", bk_next)
+
+        bk_tokens = shlex.split(bk_next)
+        self.assertEqual(bk_tokens[0], "aw")
+        self.assertEqual(cli.main(bk_tokens[1:] + ["--dir", str(self.repo_root)]), 0)
+        dest_bk = self.repo_root / ".aw" / "records" / "backlog" / "done" / bk.name
+        self.assertTrue(dest_bk.is_file())
+        assert_field(dest_bk, "status", "done")
+        self.assertIn("agent backlog note", _history_text(self.repo_root, "bk0013"))
+
+    def test_flag_spelling_retry_does_not_mutate_unrelated_artifact_in_target_status(
+        self,
+    ) -> None:
+        """Re-executing a flag-spelling retry command does not touch unrelated artifacts already in the target status."""
+        ctx = artifact_meta.legacy_context(self.repo_root)
+
+        self.create_spec(
+            "20261209-sp0014-01-sp0014-already-review.spec.md",
+            "sp0014",
+            "sp0014",
+            "to-review",
+        )
+        target_spec = self.create_spec(
+            "20261209-sp0016-01-sp0016-draft-target.spec.md",
+            "sp0016",
+            "sp0016",
+            "draft",
+        )
+        unrelated_spec_hist_before = len(
+            artifact_meta.history("sp0014", project_context=ctx)
+        )
+
+        buf_spec = io.StringIO()
+        with patch("sys.stdout", buf_spec):
+            rc_spec = cli.main(
+                [
+                    "specs",
+                    "set",
+                    "sp0016",
+                    "--status",
+                    "to-review",
+                    "--message",
+                    "move draft spec",
+                    "--no-commit",
+                    "--dir",
+                    str(self.repo_root),
+                    "--json",
+                ]
+            )
+        self.assertEqual(rc_spec, 2)
+        cmd_spec = json.loads(buf_spec.getvalue())["next_actions"][0]["command"]
+        self.assertNotIn("--status", cmd_spec)
+        tokens_spec = shlex.split(cmd_spec)
+        self.assertEqual(tokens_spec[0], "aw")
+        self.assertEqual(cli.main(tokens_spec[1:] + ["--dir", str(self.repo_root)]), 0)
+
+        dest_spec = (
+            self.repo_root
+            / ".aw"
+            / "records"
+            / "specs"
+            / "to-review"
+            / target_spec.name
+        )
+        self.assertTrue(dest_spec.is_file())
+        assert_field(dest_spec, "status", "to-review")
+        self.assertEqual(
+            len(artifact_meta.history("sp0014", project_context=ctx)),
+            unrelated_spec_hist_before,
+        )
+
+        self.create_backlog(
+            "20261209-bk0014-01-bk0014-already-done.backlog.md",
+            "bk0014",
+            "bk0014",
+            "done",
+        )
+        target_bk = self.create_backlog(
+            "20261209-bk0016-01-bk0016-open-target.backlog.md",
+            "bk0016",
+            "bk0016",
+            "open",
+        )
+        unrelated_bk_hist_before = len(
+            artifact_meta.history("bk0014", project_context=ctx)
+        )
+
+        buf_bk = io.StringIO()
+        with patch("sys.stdout", buf_bk):
+            rc_bk = cli.main(
+                [
+                    "backlog",
+                    "set",
+                    "bk0016",
+                    "--status",
+                    "done",
+                    "--message",
+                    "close open backlog",
+                    "--no-commit",
+                    "--dir",
+                    str(self.repo_root),
+                    "--json",
+                ]
+            )
+        self.assertEqual(rc_bk, 2)
+        cmd_bk = json.loads(buf_bk.getvalue())["next_actions"][0]["command"]
+        self.assertNotIn("--status", cmd_bk)
+        tokens_bk = shlex.split(cmd_bk)
+        self.assertEqual(tokens_bk[0], "aw")
+        self.assertEqual(cli.main(tokens_bk[1:] + ["--dir", str(self.repo_root)]), 0)
+
+        dest_bk = (
+            self.repo_root / ".aw" / "records" / "backlog" / "done" / target_bk.name
+        )
+        self.assertTrue(dest_bk.is_file())
+        assert_field(dest_bk, "status", "done")
+        self.assertEqual(
+            len(artifact_meta.history("bk0014", project_context=ctx)),
+            unrelated_bk_hist_before,
+        )
+
+    def test_hand_built_namespace_specs_and_backlog_run_set_omits_status_and_reexecutes(
+        self,
+    ) -> None:
+        """Hand-built Namespace calls to specs.run_set and backlog.run_set emit `aw set ...` without --status and exit 0 on re-execution."""
+        from agent_workflows import backlog, specs
+
+        spec = self.create_spec(
+            "20261209-sp0015-01-sp0015-ns-retry.spec.md",
+            "sp0015",
+            "sp0015",
+            "draft",
+        )
+        buf_spec = io.StringIO()
+        with patch("sys.stdout", buf_spec):
+            rc_spec = specs.run_set(
+                argparse.Namespace(
+                    path="sp0015",
+                    status="to-review",
+                    message="ns spec",
+                    no_commit=True,
+                    json=True,
+                    dir=str(self.repo_root),
+                )
+            )
+        self.assertEqual(rc_spec, 2)
+        cmd_spec = json.loads(buf_spec.getvalue())["next_actions"][0]["command"]
+        self.assertTrue(
+            cmd_spec.startswith("aw set to-review sp0015"),
+            f"Expected aw set fallback for specs.run_set, got: {cmd_spec}",
+        )
+        self.assertIn("--yes", cmd_spec)
+        self.assertNotIn("--status", cmd_spec)
+
+        tokens_spec = shlex.split(cmd_spec)
+        self.assertEqual(tokens_spec[0], "aw")
+        self.assertEqual(cli.main(tokens_spec[1:] + ["--dir", str(self.repo_root)]), 0)
+        dest_spec = (
+            self.repo_root / ".aw" / "records" / "specs" / "to-review" / spec.name
+        )
+        self.assertTrue(dest_spec.is_file())
+        assert_field(dest_spec, "status", "to-review")
+        self.assertIn("ns spec", _history_text(self.repo_root, "sp0015"))
+
+        bk = self.create_backlog(
+            "20261209-bk0015-01-bk0015-ns-retry.backlog.md",
+            "bk0015",
+            "bk0015",
+            "open",
+        )
+        buf_bk = io.StringIO()
+        with patch("sys.stdout", buf_bk):
+            rc_bk = backlog.run_set(
+                argparse.Namespace(
+                    path="bk0015",
+                    status="done",
+                    message="ns backlog",
+                    no_commit=True,
+                    json=True,
+                    dir=str(self.repo_root),
+                )
+            )
+        self.assertEqual(rc_bk, 2)
+        cmd_bk = json.loads(buf_bk.getvalue())["next_actions"][0]["command"]
+        self.assertTrue(
+            cmd_bk.startswith("aw set done bk0015"),
+            f"Expected aw set fallback for backlog.run_set, got: {cmd_bk}",
+        )
+        self.assertIn("--yes", cmd_bk)
+        self.assertNotIn("--status", cmd_bk)
+
+        tokens_bk = shlex.split(cmd_bk)
+        self.assertEqual(tokens_bk[0], "aw")
+        self.assertEqual(cli.main(tokens_bk[1:] + ["--dir", str(self.repo_root)]), 0)
+        dest_bk = self.repo_root / ".aw" / "records" / "backlog" / "done" / bk.name
+        self.assertTrue(dest_bk.is_file())
+        assert_field(dest_bk, "status", "done")
+        self.assertIn("ns backlog", _history_text(self.repo_root, "bk0015"))
+
 
 class TestDryRunMachineDisposition(StatusSetTestBase):
     """E-03: Machine dry-run disposition tests asserting on observable payloads."""

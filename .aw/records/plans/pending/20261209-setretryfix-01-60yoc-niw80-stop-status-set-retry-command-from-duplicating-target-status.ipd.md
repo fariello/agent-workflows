@@ -17,24 +17,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Remove duplicate target --status from _RETRY_FLAG_ALLOWLIST
 
-- [ ] E-01 In `agent_workflows/status_set.py`, remove `("status", "--status", True)` from `_RETRY_FLAG_ALLOWLIST`. Add a brief comment above `_RETRY_FLAG_ALLOWLIST` explaining why target `--status` (`args.status`) is excluded while selector `--status`/`-s` (`args.sel_status`) continues to be emitted by `selectors.selector_cli_args(args, dest_prefix="sel_")`. Update the `_retry_command` docstring to state that target `--status` is omitted because `specs.run_set` and `backlog.run_set` already prepend the target status into `raw_args`.
+- [x] E-01 In `agent_workflows/status_set.py`, remove `("status", "--status", True)` from `_RETRY_FLAG_ALLOWLIST`. Add a brief comment above `_RETRY_FLAG_ALLOWLIST` explaining why target `--status` (`args.status`) is excluded while selector `--status`/`-s` (`args.sel_status`) continues to be emitted by `selectors.selector_cli_args(args, dest_prefix="sel_")`. Update the `_retry_command` docstring to state that target `--status` is omitted because `specs.run_set` and `backlog.run_set` already prepend the target status into `raw_args`.
   - Depends on: none
   - Expected outcome: Flag-spelling `aw specs set`, `aw spec set`, and `aw backlog set` refusals emit positional retry commands (`aw specs set to-review sp0010 --message m --yes`, `aw spec set to-review sp0010 --message m --yes`, `aw backlog set done bk0010 --message m --yes`) with no duplicate `--status` flag. Hand-built `argparse.Namespace` refusals emit `aw set <status> <selector> ... --yes` with no `--status` flag. Untyped `aw set` refusals with selector filter `-s`/`--status` continue to emit `--status <filter>` via `selectors.selector_cli_args`. Both `python3 -m ruff check --select F agent_workflows/status_set.py` and `python3 -m mypy agent_workflows/status_set.py` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add behavioral regression tests in tests/test_status_set.py
 
-- [ ] E-02 In `tests/test_status_set.py` (`SetterRefusalRetryCommandTests`), add behavioral regression tests that drive `cli.main`, `specs.run_set`, and `backlog.run_set`, parse `next_actions[0]["command"]` (for `--json`) and `next` (for `--agent`), split with `shlex.split`, and re-execute the emitted command through `cli.main` (with `--dir` re-supplied), asserting observable exit codes, file locations, front-matter status, and metadata history without inspecting source code. Cover five scenarios: (a) flag-spelling `aw specs set sp0010 --status to-review --message m --json` and singular alias `aw spec set sp0010 --status to-review --message m --json` omitting `--status` and re-executing with exit `0`; (b) flag-spelling `aw backlog set bk0010 --status done --message m --json` omitting `--status` and re-executing with exit `0`; (c) `--agent` mode for both `aw specs set` and `aw backlog set` flag spellings emitting valid `aw.agent/v1` records whose `next` command omits `--status` and re-executes with exit `0`; (d) no cross-artifact mutation when an unrelated spec is already in `to-review` or an unrelated backlog item is already in `done` (the unrelated artifact's metadata history length does not grow when re-executing the emitted command); and (e) hand-built `argparse.Namespace` calls to `specs.run_set` and `backlog.run_set` with `status=...` emitting `aw set <status> <selector> ... --yes` with no `--status` flag and re-executing with exit `0`.
+- [x] E-02 In `tests/test_status_set.py` (`SetterRefusalRetryCommandTests`), add behavioral regression tests that drive `cli.main`, `specs.run_set`, and `backlog.run_set`, parse `next_actions[0]["command"]` (for `--json`) and `next` (for `--agent`), split with `shlex.split`, and re-execute the emitted command through `cli.main` (with `--dir` re-supplied), asserting observable exit codes, file locations, front-matter status, and metadata history without inspecting source code. Cover five scenarios: (a) flag-spelling `aw specs set sp0010 --status to-review --message m --json` and singular alias `aw spec set sp0010 --status to-review --message m --json` omitting `--status` and re-executing with exit `0`; (b) flag-spelling `aw backlog set bk0010 --status done --message m --json` omitting `--status` and re-executing with exit `0`; (c) `--agent` mode for both `aw specs set` and `aw backlog set` flag spellings emitting valid `aw.agent/v1` records whose `next` command omits `--status` and re-executes with exit `0`; (d) no cross-artifact mutation when an unrelated spec is already in `to-review` or an unrelated backlog item is already in `done` (the unrelated artifact's metadata history length does not grow when re-executing the emitted command); and (e) hand-built `argparse.Namespace` calls to `specs.run_set` and `backlog.run_set` with `status=...` emitting `aw set <status> <selector> ... --yes` with no `--status` flag and re-executing with exit `0`.
   - Depends on: E-01
   - Expected outcome: Every new and existing test in `tests/test_status_set.py` (including `test_set_refused_bulk_write_retry_command_keeps_selector_flags` for selector `-s`/`--status`) passes via `python3 -m pytest tests/test_status_set.py`, asserting only on observable CLI output, exit codes, file state, and metadata history (zero source-inspection or code-pinning assertions). `python3 -m ruff check --select F tests/test_status_set.py` exits `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Run static checks, test suites, and repository integrity gates
 
-- [ ] E-03 Run static checks (`python3 -m ruff check --select F agent_workflows/status_set.py tests/test_status_set.py` and `python3 -m mypy agent_workflows/status_set.py`), targeted pytest suites (`python3 -m pytest tests/test_status_set.py tests/test_specs_set_adapter.py tests/test_backlog_set_adapter.py tests/test_specs_from_backlog.py tests/test_specs_status_dirs.py`), bare `python3 -m pytest` (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and `aw check meta`, `aw check release-gates`, and `aw sanitize --agent`.
+- [x] E-03 Run static checks (`python3 -m ruff check --select F agent_workflows/status_set.py tests/test_status_set.py` and `python3 -m mypy agent_workflows/status_set.py`), targeted pytest suites (`python3 -m pytest tests/test_status_set.py tests/test_specs_set_adapter.py tests/test_backlog_set_adapter.py tests/test_specs_from_backlog.py tests/test_specs_status_dirs.py`), bare `python3 -m pytest` (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and `aw check meta`, `aw check release-gates`, and `aw sanitize --agent`.
   - Depends on: E-01, E-02
   - Expected outcome: `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (or `aw suite` corroboration with zero test failures), `aw check meta`, `aw check release-gates`, and `aw sanitize --agent` all exit `0` with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -141,20 +141,76 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/status_set.py` showing `("status", "--status", True)` removed from `_RETRY_FLAG_ALLOWLIST`, the comment above `_RETRY_FLAG_ALLOWLIST`, and the updated `_retry_command` docstring, together with the passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/status_set.py` and `python3 -m mypy agent_workflows/status_set.py`.
   - Observed evidence:
-  - Result: pending
+    `git diff agent_workflows/status_set.py` (exit `0`):
+    ```diff
+    diff --git a/agent_workflows/status_set.py b/agent_workflows/status_set.py
+    index cb55f16b6..0f02a4dad 100644
+    --- a/agent_workflows/status_set.py
+    +++ b/agent_workflows/status_set.py
+    @@ -2853,6 +2853,10 @@ def apply_status_change(
+     # Mode flags (--agent, --json, --color, --no-color, --interactive, --no-interactive,
+     # --dry-run) and --yes are excluded because they are rendering/safety options, not part
+     # of the requested mutation.
+    +# Target --status (args.status, used by flag-spelling `aw specs set` and `aw backlog set`)
+    +# is excluded because `specs.run_set` and `backlog.run_set` already prepend the target
+    +# status into `raw_args`. Selector filter `--status`/`-s` on `aw set` (`args.sel_status`)
+    +# continues to be emitted separately by `selectors.selector_cli_args(args, dest_prefix="sel_")`.
+     _RETRY_FLAG_ALLOWLIST: tuple[tuple[str, str, bool], ...] = (
+         # (dest, flag_name, is_value_flag)
+         (
+    @@ -2877,7 +2881,6 @@ _RETRY_FLAG_ALLOWLIST: tuple[tuple[str, str, bool], ...] = (
+         ("allow_unreviewed", "--allow-unreviewed", False),
+         ("no_commit", "--no-commit", False),
+         ("commit", "--commit", False),
+    -    ("status", "--status", True),
+         ("history_date", "--history-date", True),
+         ("skip_refused", "--skip-refused", False),
+     )
+    @@ -2915,6 +2918,9 @@ def _retry_command(
+           --dry-run) and --yes are not echoed; extra tokens are supplied by the caller.
+           The flag --message is always echoed in long form because the -m alias is not declared
+           on `aw specs set` or `aw backlog set`.
+    +      Target --status (`args.status`) is omitted because `specs.run_set` and `backlog.run_set`
+    +      already prepend the target status into `raw_args`, so retry commands always emit one
+    +      runnable positional `<status> <selector>` spelling.
+         """
+         cmd = getattr(args, "command", None) if args is not None else None
+         family_dest = (
+    ```
+    `python3 -m ruff check --select F agent_workflows/status_set.py` (exit `0`): `All checks passed!`
+    `python3 -m mypy agent_workflows/status_set.py` (exit `0`): `Success: no issues found in 1 source file`
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff --stat tests/test_status_set.py` and the passing outputs (exit `0`) of `python3 -m pytest tests/test_status_set.py` and `python3 -m ruff check --select F tests/test_status_set.py`, naming the new test methods covering flag-spelling `aw specs set`, `aw spec set`, `aw backlog set` (`--json` and `--agent`), no cross-artifact mutation when an unrelated record already holds the target status, hand-built `argparse.Namespace` fallback, and confirming `test_set_refused_bulk_write_retry_command_keeps_selector_flags` passes.
   - Observed evidence:
-  - Result: pending
+    Added five behavioral test methods to `SetterRefusalRetryCommandTests` in `tests/test_status_set.py`:
+    (a) `test_flag_spelling_specs_and_spec_set_json_retry_omits_status_and_reexecutes`;
+    (b) `test_flag_spelling_backlog_set_json_retry_omits_status_and_reexecutes`;
+    (c) `test_flag_spelling_specs_and_backlog_set_agent_retry_omits_status_and_reexecutes`;
+    (d) `test_flag_spelling_retry_does_not_mutate_unrelated_artifact_in_target_status`;
+    (e) `test_hand_built_namespace_specs_and_backlog_run_set_omits_status_and_reexecutes`.
+    `git diff --stat tests/test_status_set.py`:
+    `tests/test_status_set.py | 425 +++++++++++++++++++++++++++++++++++++++++++++++`
+    `1 file changed, 425 insertions(+)`
+    `python3 -m ruff check --select F tests/test_status_set.py` (exit `0`): `All checks passed!`
+    `python3 -m pytest tests/test_status_set.py -k "SetterRefusalRetryCommandTests or test_set_refused_bulk_write_retry_command_keeps_selector_flags" -v` (exit `0`): `14 passed in 3.64s` (confirming all 5 new tests and `test_set_refused_bulk_write_retry_command_keeps_selector_flags` pass).
+    `python3 -m pytest tests/test_status_set.py` (exit `0`): `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 122 passed in 4.54s`
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste the exit code and summary output of all verification commands from `## Required tests / validation`: (1) `python3 -m ruff check --select F agent_workflows/status_set.py tests/test_status_set.py`; (2) `python3 -m mypy agent_workflows/status_set.py`; (3) `python3 -m pytest tests/test_status_set.py tests/test_specs_set_adapter.py tests/test_backlog_set_adapter.py tests/test_specs_from_backlog.py tests/test_specs_status_dirs.py`; (4) bare `python3 -m pytest` (plus `aw suite` if the core-tier wall-time budget triggers under host load); (5) `aw check meta` and `aw check release-gates`; and (6) `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    (1) `python3 -m ruff check --select F agent_workflows/status_set.py tests/test_status_set.py`: exit `0`, `All checks passed!`.
+    (2) `python3 -m mypy agent_workflows/status_set.py`: exit `0`, `Success: no issues found in 1 source file`.
+    (3) `python3 -m pytest tests/test_status_set.py tests/test_specs_set_adapter.py tests/test_backlog_set_adapter.py tests/test_specs_from_backlog.py tests/test_specs_status_dirs.py`: exit `0`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 155 passed in 7.50s`.
+    (4) Bare `python3 -m pytest`: exit `1` solely due to core-tier wall-time budget under host load (`Core tier wall time: 95.85s exceeded budget of 30.00s. Host 1-minute load average: 7.75 on 12 CPUs`), `0 unlisted slow tests`, `4317 passed, 1 skipped, 11 warnings in 95.85s (0:01:35)` (zero test failures). Corroborated with `aw suite`: exit `0`, `0 unlisted slow tests`, `4317 passed, 1 skipped, 11 warnings in 78.10s (0:01:18)`.
+    (5) `aw check meta`: exit `0`, `0 metadata drift findings across 3904 record(s)`. `aw check release-gates`: exit `0`, `CONFORMS 81 release-gates checked (backlog 56, specs 14, plans 10, releases 1; errors 0, warnings 0, info 0)`.
+    (6) `aw sanitize --agent`: exit `0`, `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11794,"findings":0,"evidence":["leak-scan"],"next":null}`.
+  - Result: pass
 
 
 ## Approval and execution gate
