@@ -225,6 +225,7 @@ _COMMAND_FAMILY: Dict[str, str] = {
     "verify-execution": "verification/lifecycle",
     "ipd-lifecycle": "verification/lifecycle",
     "exec-set": "verification/lifecycle",
+    "drain": "verification/lifecycle",
     "verify": "list-workflows/verify",
     "list-workflows": "list-workflows/verify",
     "assess": "assess + lenses",

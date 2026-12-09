@@ -945,7 +945,7 @@ def _format_status_transition_line(
     norm_stat_clean = norm_stat.strip().lower()
     arrow = term.glyph("arrow")
 
-    if not changed or old_status == norm_stat_clean:
+    if not changed:
         # `unchanged` IS NOT A LIFECYCLE STATUS AND MUST NOT BE ROUTED THROUGH THE RESOLVER
         # (plan `98doy-rax27` E-02, spec `40guz-bip54` R10.3). It is a no-op OUTCOME word: it appears in no
         # Section 6 or 7 table, it greps to zero in the spec, and it is not a value any artifact's
@@ -957,6 +957,14 @@ def _format_status_transition_line(
             term.status_256("unchanged")
             if getattr(term, "color", False)
             else "unchanged"
+        )
+    elif old_status == norm_stat_clean:
+        # Status stayed the same, but metadata (such as gate_kind/gate_ref, attended,
+        # blocks_release, priority, or scope_paths) was updated.
+        status_part = (
+            term.color256("updated", 39, bold=False)
+            if getattr(term, "color", False)
+            else "updated"
         )
     else:
         # THE SHARED RESOLVER, for both ends of the transition (R10.3). The glyph precedes the
@@ -980,8 +988,18 @@ def _format_status_transition_line(
     else:
         blocks_release = _single_field_token(fields.get("blocks_release"))
 
-    gk = _first_field_token(fields.get("gate_kind"))
-    gr = _first_field_token(fields.get("gate_ref"))
+    gate_status = _GATE_STATUS_BY_TYPE.get(rec.record_type)
+    if gate_status is not None and norm_stat_clean != gate_status:
+        gk = None
+        gr = None
+    else:
+        arg_gk = _first_field_token(getattr(args, "gate_kind", None)) if args else None
+        arg_gr = _first_field_token(getattr(args, "gate_ref", None)) if args else None
+        if arg_gk and arg_gr:
+            gk, gr = arg_gk, arg_gr
+        else:
+            gk = _first_field_token(fields.get("gate_kind"))
+            gr = _first_field_token(fields.get("gate_ref"))
     gate = f"{gk}:{gr}" if (gk and gr) else None
 
     prio_txt = ""
@@ -2205,12 +2223,18 @@ def _prepare_status_change(
             gr = getattr(args, "gate_ref", None)
             gs = getattr(args, "gate_summary", None)
             if gk and gr:
-                gate_fields: dict[str, Any] = {"gate_kind": gk, "gate_ref": gr}
+                gate_fields: dict[str, Any] = {}
+                if current_state.get("gate_kind") != gk:
+                    gate_fields["gate_kind"] = gk
+                if current_state.get("gate_ref") != gr:
+                    gate_fields["gate_ref"] = gr
                 if gs:
-                    gate_fields["gate_summary"] = gs
+                    if current_state.get("gate_summary") != gs:
+                        gate_fields["gate_summary"] = gs
                 elif current_state.get("gate_summary") is not None:
                     events.append({"op": "unset", "fields": ["gate_summary"]})
-                events.append({"op": "set", "fields": gate_fields})
+                if gate_fields:
+                    events.append({"op": "set", "fields": gate_fields})
 
     br = _normalize_id_flag(
         getattr(args, "blocks_release", None), sentinels=("-", "next")

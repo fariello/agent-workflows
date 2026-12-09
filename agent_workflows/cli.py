@@ -2727,6 +2727,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "(or 'grandfathered'). Omit to initialize the draft scaffold placeholder.",
     )
     p_ipd_scaffold.add_argument(
+        "--attended",
+        dest="attended",
+        default=None,
+        help="Mark a plan as requiring a live human at the keyboard, terminal, or desktop while executing ('required').",
+    )
+    p_ipd_scaffold.add_argument(
         "--apply", action="store_true", help="Write the file (default is preview only)."
     )
     p_ipd_scaffold.add_argument(
@@ -16669,6 +16675,64 @@ def _run_plans(
             records[i] for i, r in enumerate(norm_board_recs) if id(r) in kept_obj_ids
         ]
 
+    # Identify non-terminal Set orchestrators waiting exclusively on attended: required children
+    # (matching `aw attention`'s `[waits-attended: ...]` visibility).
+    from agent_workflows import artifact_meta as _board_am
+    from agent_workflows import plans_refs as _board_refs
+
+    def _board_set_and_order(rec_obj: Any) -> Tuple[str, Optional[int]]:
+        sid = (rec_obj.set_id or "").strip()
+        ord_val: Optional[int] = None
+        if rec_obj.order is not None:
+            try:
+                ord_val = int(str(rec_obj.order).strip())
+            except (TypeError, ValueError):
+                ord_val = None
+        if not sid or ord_val is None:
+            m_cl = _board_refs._CLUSTERED_RE.match(rec_obj.path.name)
+            if m_cl is not None:
+                if not sid and m_cl.group("set"):
+                    sid = str(m_cl.group("set")).strip()
+                if ord_val is None and m_cl.group("nn") is not None:
+                    try:
+                        ord_val = int(str(m_cl.group("nn")).strip())
+                    except (TypeError, ValueError):
+                        ord_val = None
+        return sid, ord_val
+
+    _terminal_plan_statuses = frozenset({"executed", "superseded", "not-executed"})
+    _set_children: Dict[str, Tuple[List[str], List[str]]] = {}
+    for _r in records:
+        _sid, _ord = _board_set_and_order(_r)
+        if not _sid or _ord is None or _ord == 0:
+            continue
+        _st_low = (_r.status or "").strip().lower()
+        if (
+            _st_low in _terminal_plan_statuses
+            or _r.disposition in _terminal_plan_statuses
+        ):
+            continue
+        _att_list, _unatt_list = _set_children.setdefault(_sid, ([], []))
+        _child_label = _board_am.file_id6(_r.path) or _r.path.stem
+        if _r.attended == "required":
+            _att_list.append(_child_label)
+        else:
+            _unatt_list.append(_child_label)
+    _orch_waits_attended: Dict[Path, List[str]] = {}
+    for _r in records:
+        _sid, _ord = _board_set_and_order(_r)
+        if not _sid or _ord != 0:
+            continue
+        _st_low = (_r.status or "").strip().lower()
+        if (
+            _st_low in _terminal_plan_statuses
+            or _r.disposition in _terminal_plan_statuses
+        ):
+            continue
+        _pair = _set_children.get(_sid)
+        if _pair and _pair[0] and not _pair[1]:
+            _orch_waits_attended[_r.path] = sorted(_pair[0])
+
     attended_filter = getattr(args, "attended_filter", None)
     if attended_filter == "only":
         records = [r for r in records if r.attended == "required"]
@@ -16690,6 +16754,7 @@ def _run_plans(
                     "set_id": r.set_id,
                     "order": r.order,
                     "attended": r.attended,
+                    "attended_waiting_on": list(_orch_waits_attended.get(r.path, ())),
                 }
             )
         filters_map = {}
@@ -16774,6 +16839,14 @@ def _run_plans(
                         "  " + term.color256("[attended]", 214, bold=True)
                         if term.color
                         else "  [attended]"
+                    )
+                elif rec.path in _orch_waits_attended:
+                    _w_ids = ", ".join(_orch_waits_attended[rec.path])
+                    att_badge = (
+                        "  "
+                        + term.color256(f"[waits-attended: {_w_ids}]", 214, bold=True)
+                        if term.color
+                        else f"  [waits-attended: {_w_ids}]"
                     )
                 term.line(f"    {_core.repo_relative_posix(rec.path, root)}{att_badge}")
     return 0

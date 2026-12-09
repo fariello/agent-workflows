@@ -42929,6 +42929,7 @@ def build_spec_production_prompt(
             f"8. Mandatory uncited requirement and acceptance items awaiting coverage: {uncited_str}. "
             f"Each must be cited qualified with the spec id6 (for example `{spec_id6} R-2`) in an E-* (requirement) or V-* (acceptance) item, per spec 72wad-nit19 6.2b.",
             _writing_standard_contract_line(root, 9),
+            "10. Blunt Open Question rule (`IPD-Q502`): if execution requires any unresolved human decision, Path A vs Path B choice, sign-off, authorization, or owner-supplied input/credentials, declare it as a `- Blocking: yes` `OQ-*` item under `## Open questions` (never bury stop-if-absent human preconditions in prose under `No open questions`). Use `--attended required` strictly for steps that require a live human at the keyboard, terminal, or desktop while executing, never as a substitute for an unanswered pre-execution decision.",
         ]
         _append_continue_handoff_section(
             lines, root, "spec", spec_id6, repo=repo, lane_root=lane_root
@@ -42965,6 +42966,7 @@ def build_spec_production_prompt(
         f"8. Mandatory uncited requirement and acceptance items awaiting coverage: {uncited_str}. "
         f"Each must be cited qualified with the spec id6 (for example `{spec_id6} R-2`) in an E-* (requirement) or V-* (acceptance) item, per spec 72wad-nit19 6.2b.",
         _writing_standard_contract_line(root, 9),
+        "10. Blunt Open Question rule (`IPD-Q502`): if execution requires any unresolved human decision, Path A vs Path B choice, sign-off, authorization, or owner-supplied input/credentials, declare it as a `- Blocking: yes` `OQ-*` item under `## Open questions` (never bury stop-if-absent human preconditions in prose under `No open questions`). Use `--attended required` strictly for steps that require a live human at the keyboard, terminal, or desktop while executing, never as a substitute for an unanswered pre-execution decision.",
     ]
     _append_continue_handoff_section(
         lines, root, "spec", spec_id6, repo=repo, lane_root=lane_root
@@ -43013,6 +43015,7 @@ def build_backlog_production_prompt(
         "6. Every produced plan must lint conforming via `aw ipd lint`.",
         "7. Do NOT modify the backlog item's requirements.",
         _writing_standard_contract_line(root, 8),
+        "9. Blunt Open Question rule (`IPD-Q502`): if execution requires any unresolved human decision, Path A vs Path B choice, sign-off, authorization, or owner-supplied input/credentials, declare it as a `- Blocking: yes` `OQ-*` item under `## Open questions` (never bury stop-if-absent human preconditions in prose under `No open questions`). Use `--attended required` strictly for steps that require a live human at the keyboard, terminal, or desktop while executing, never as a substitute for an unanswered pre-execution decision.",
     ]
     _append_continue_handoff_section(
         lines, root, "backlog", item_id6, repo=repo, lane_root=lane_root

@@ -602,6 +602,17 @@ def run_scaffold(args: argparse.Namespace) -> int:
             return _refuse_scaffold(f"--scope-paths: {scope_err}", ctx)
         scope_paths_field = parsed_scope
 
+    raw_attended = getattr(args, "attended", None)
+    attended_value: Optional[str] = None
+    if raw_attended is not None:
+        norm_att = str(raw_attended).strip().lower()
+        if norm_att != S.ATTENDED_REQUIRED:
+            return _refuse_scaffold(
+                f"--attended must be '{S.ATTENDED_REQUIRED}' (got {raw_attended!r})",
+                ctx,
+            )
+        attended_value = S.ATTENDED_REQUIRED
+
     when = date.today().strftime("%Y-%m-%d")
     # History records record UTC per spec 45xew-rij49 Section 4.2b (reusing artifact_core.utc_history_date,
     # added by 34sip-fob64 E-01); human-facing names (- Date: and filename prefixes) remain machine-local
@@ -629,6 +640,8 @@ def run_scaffold(args: argparse.Namespace) -> int:
         fields["blocks_release"] = blocks_release
     if short_description:
         fields["short_description"] = short_description
+    if attended_value:
+        fields["attended"] = attended_value
 
     def _emit_overwrite_refusal(target_str: str) -> int:
         if ctx.is_agent or ctx.is_json:

@@ -106,6 +106,10 @@ C_GATE_HAND_ROLLED_MOVE = (
 # route on and a test can assert without matching prose.
 C_SETID_LENGTH = "IPD-M109"  # setid over `max_length` (setidlen 90noc-joc23)
 C_OQ = "IPD-Q501"
+C_DISGUISED_OQ = "IPD-Q502"  # disguised stop-if-missing-human-input prose under No open questions without Attended: required
+
+#: Plans dated before this get no disguised-OQ finding, so the historical corpus is grandfathered.
+DISGUISED_OQ_CUTOVER_DATE = "20261208"
 C_SIZE = "IPD-Z601"
 C_SIZE_DENSITY = "IPD-Z602"
 C_SCOPE_PATHS = "IPD-M106"  # Scope-Paths declared-scope allowlist (Order 74set-jog30)
@@ -1645,6 +1649,224 @@ def check_open_questions_list(
 
 def check_open_questions(doc: ParsedDoc) -> List[Diagnostic]:
     return check_open_questions_list(doc.open_questions)
+
+
+_INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
+
+# Targeted high-precision patterns for prose preconditions that disguise unresolved human
+# decisions, Path A vs Path B branches, owner/counsel sign-offs, credentials/assets, or
+# live interactive sessions as "stop immediately" gates while declaring No open questions.
+_DISGUISED_OQ_PATTERNS: Tuple[Tuple[str, re.Pattern[str]], ...] = (
+    (
+        "branching-human-choice",
+        re.compile(
+            r"\b(?:path|option)\s+a\b.{0,220}\b(?:path|option)\s+b\b.{0,220}"
+            r"\b(?:stop(?:\s+immediately)?|halt|abort|if\s+neither\b)",
+            re.IGNORECASE | re.DOTALL,
+        ),
+    ),
+    (
+        "neither-provided-stop",
+        re.compile(
+            r"\bif\s+neither\s+(?:is|was|has\s+been)\s+"
+            r"(?:provided|supplied|signed|selected|chosen|approved)\b.{0,80}\bstop\b",
+            re.IGNORECASE | re.DOTALL,
+        ),
+    ),
+    (
+        "missing-owner-counsel-stop",
+        re.compile(
+            r"\b(?:if|unless)\s+(?:the\s+)?"
+            r"(?:owner|counsel|legal|stakeholder)s?\b.{0,120}"
+            r"\b(?:not\s+(?:supplied|provided|signed|authorized|selected|approved)"
+            r"|absent|missing)\b.{0,80}\bstop(?:\s+immediately)?\b",
+            re.IGNORECASE | re.DOTALL,
+        ),
+    ),
+    (
+        "without-signed-decision-stop",
+        re.compile(
+            r"\b(?:without|absent|missing)\s+(?:a\s+|an\s+|explicit\s+|dated\s+|written\s+)?"
+            r"(?:signed\s+|written\s+)?(?:owner|counsel|legal|stakeholder)[-\s]"
+            r"(?:signed\s+|supplied\s+|provided\s+)?(?:decisions?|sign-?offs?|authorizations?"
+            r"|dispositions?|approvals?|credentials|assets|selections?|inputs?)"
+            r".{0,80}\bstop(?:\s+immediately)?\b",
+            re.IGNORECASE | re.DOTALL,
+        ),
+    ),
+    (
+        "awaiting-owner-disposition",
+        re.compile(
+            r"\b(?:awaiting|pending)\s+(?:explicit\s+|dated\s+|written\s+)?"
+            r"(?:owner|counsel|legal|stakeholder)[-\s]"
+            r"(?:signed\s+|supplied\s+|provided\s+)?"
+            r"(?:dispositions?|sign-?offs?|authorizations?|decisions?|selections?|credentials|assets)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "execute-after-owner-otherwise-stop",
+        re.compile(
+            r"\bexecute\s+only\s+after\s+(?:explicit\s+|dated\s+|written\s+)?"
+            r"(?:owner|counsel|legal|stakeholder)\b.{0,220}"
+            r"\b(?:otherwise\s+stop|stop\s+immediately)\b",
+            re.IGNORECASE | re.DOTALL,
+        ),
+    ),
+    (
+        "unmarked-interactive-session-stop",
+        re.compile(
+            r"\b(?:execute|run|perform)\s+(?:an?\s+)?(?:attended|interactive)\s+"
+            r"(?:screen[-\s]reader|browser|login|sudo|desktop|keyboard)\s+"
+            r"(?:pass|session|check)\b.{0,180}"
+            r"\b(?:otherwise\s+stop|stop\s+immediately|risk\s+acceptance)\b",
+            re.IGNORECASE | re.DOTALL,
+        ),
+    ),
+)
+
+_DISGUISED_OQ_SECTIONS: frozenset[str] = frozenset(
+    {
+        "goal",
+        "detailed implementation checklist",
+        "detailed implementation checklist (todo)",
+        "approval and execution gate",
+    }
+)
+
+
+def _strip_fences_and_inline_code(lines: List[Tuple[int, str]]) -> str:
+    """Join section lines while stripping fenced blocks and inline backticks."""
+    out: List[str] = []
+    in_fence = False
+    for _ln, raw in lines:
+        if _FENCE_RE.match(raw):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        out.append(_INLINE_CODE_RE.sub(" ", raw))
+    return "\n".join(out)
+
+
+def _extract_disguised_oq_sections(
+    text: str,
+) -> List[Tuple[str, int, List[Tuple[int, str]]]]:
+    """Return `(heading, start_line, [(line_no, line), ...])` for target H2 sections."""
+    sections: List[Tuple[str, int, List[Tuple[int, str]]]] = []
+    in_fence = False
+    cur_name: Optional[str] = None
+    cur_line = 0
+    cur_buf: List[Tuple[int, str]] = []
+    for idx, line in enumerate(text.splitlines(), 1):
+        if _FENCE_RE.match(line):
+            in_fence = not in_fence
+            if cur_name is not None:
+                cur_buf.append((idx, line))
+            continue
+        if not in_fence:
+            m_h2 = _H2_RE.match(line)
+            if m_h2:
+                if cur_name is not None:
+                    sections.append((cur_name, cur_line, cur_buf))
+                heading = m_h2.group(1).strip()
+                if heading.lower() in _DISGUISED_OQ_SECTIONS:
+                    cur_name = heading
+                    cur_line = idx
+                    cur_buf = []
+                else:
+                    cur_name = None
+                    cur_buf = []
+                continue
+        if cur_name is not None:
+            cur_buf.append((idx, line))
+    if cur_name is not None:
+        sections.append((cur_name, cur_line, cur_buf))
+    return sections
+
+
+def check_disguised_open_questions(
+    doc: ParsedDoc,
+    text: str,
+    *,
+    state: Any = None,
+) -> List[Diagnostic]:
+    """Flag prose-only stop-if-missing-human-input gates when no open OQ-* or attended: required exists.
+
+    Enforces the blunt Open Question contract (`IPD-Q502`): unresolved pre-execution human
+    decisions, choices (Path A vs Path B), sign-offs, or owner-supplied inputs MUST be declared
+    as `- Blocking: yes` `OQ-*` items in `## Open questions`, and live interactive steps MUST be
+    marked `--attended required`. Grandfathered before `DISGUISED_OQ_CUTOVER_DATE` and skipped
+    on terminal dispositions.
+    """
+    status = (
+        str(
+            (getattr(state, "status", None) if state is not None else None)
+            or doc.meta_fields.get("Status")
+            or ""
+        )
+        .strip()
+        .lower()
+    )
+    if status in ("executed", "superseded", "not-executed"):
+        return []
+
+    raw_date = (doc.meta_fields.get("Date") or "").strip()
+    m_date = re.match(r"^(\d{4})-(\d{2})-(\d{2})$", raw_date)
+    if (
+        m_date is not None
+        and "{0}{1}{2}".format(*m_date.groups()) < DISGUISED_OQ_CUTOVER_DATE
+    ):
+        return []
+
+    # If the plan carries Attended: required (in metadata log or body), it is explicitly marked.
+    state_fields = getattr(state, "fields", None) if state is not None else None
+    meta_attended = (
+        str(state_fields.get("attended") or "").strip().lower()
+        if isinstance(state_fields, dict)
+        else ""
+    )
+    doc_attended = str(doc.meta_fields.get(S.META_ATTENDED) or "").strip().lower()
+    if (
+        meta_attended == S.ATTENDED_REQUIRED
+        or doc_attended == S.ATTENDED_REQUIRED
+        or S.plan_requires_attended(text)
+    ):
+        return []
+
+    # If any open OQ-* item is already declared, human gating is already surfaced.
+    has_open_oq = any(
+        str(oq.get("Status") or "").strip().lower() == "open"
+        for oq in (doc.open_questions or [])
+    )
+    if has_open_oq:
+        return []
+
+    diags: List[Diagnostic] = []
+    for sec_name, sec_line, sec_lines in _extract_disguised_oq_sections(text):
+        cleaned = _strip_fences_and_inline_code(sec_lines)
+        if not cleaned.strip():
+            continue
+        for _pat_name, pat in _DISGUISED_OQ_PATTERNS:
+            m = pat.search(cleaned)
+            if m:
+                snippet = re.sub(r"\s+", " ", m.group(0)).strip()
+                if len(snippet) > 120:
+                    snippet = snippet[:117] + "..."
+                diags.append(
+                    Diagnostic(
+                        sec_line,
+                        1,
+                        C_DISGUISED_OQ,
+                        f"disguised human gate in '## {sec_name}' while '## Open questions' has no "
+                        f"open OQ-* items and 'Attended: required' is unset (matched: {snippet!r}). "
+                        "Declare a '- Blocking: yes' OQ-* item in '## Open questions' for each "
+                        "unresolved pre-execution human decision/input, or set '--attended required' "
+                        "if execution requires a live human at the keyboard/terminal/desktop.",
+                    )
+                )
+                break
+    return diags
 
 
 def check_size(doc: ParsedDoc) -> List[Diagnostic]:
@@ -3324,6 +3546,7 @@ def lint_text(
     diags += check_states(doc)
     diags += check_gate_contract(doc)
     diags += check_open_questions(doc)
+    diags += check_disguised_open_questions(doc, text, state=state)
     diags += check_size(doc)
     diags += check_checkpoint(
         doc,

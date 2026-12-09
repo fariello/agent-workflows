@@ -6787,7 +6787,7 @@ Most creation verbs preview by default; pass `--apply` to write files and initia
 
 | Record or field | Owner command | Notes |
 |---|---|---|
-| Create a plan (IPD): `plan_role`, `set`, `order`, `priority`, `work_kind`, `scope_paths`, `from_backlog`, `blocks_release`, `short_description` | `aw ipd scaffold --kind <child|orchestrator> --title "..." --set <set-id> --order <n> --priority <low|medium|high> --work-kind <kind> [--scope-paths <paths>] --apply` | Use `--from-backlog <id6>` to inherit `priority`, `work_kind`, and `blocks_release`. |
+| Create a plan (IPD): `plan_role`, `set`, `order`, `priority`, `work_kind`, `scope_paths`, `attended`, `from_backlog`, `blocks_release`, `short_description` | `aw ipd scaffold --kind <child|orchestrator> --title "..." --set <set-id> --order <n> --priority <low|medium|high> --work-kind <kind> [--scope-paths <paths>] [--attended required] --apply` | Use `--from-backlog <id6>` to inherit `priority`, `work_kind`, and `blocks_release`; use `--attended required` strictly for live keyboard/terminal/desktop execution. |
 | Plan status, `scope_paths`, `attended`, `from_spec`, `from_backlog`, `blocks_release`, `priority`, `work_kind`, notes | `aw ipd set <status> <id6>` (or `aw ipd set --attended <required|-> <id6>`) | Human approval requires `aw ipd set approved <id6> --by-human --message "<why>"`; use `--attended required` to mark a plan human-gated and `--attended -` to clear it. |
 | Plan scope (`scope_paths`) | `aw ipd scope set|add|remove <id6> <path...>` | Declares repo-relative paths/pathspecs in the metadata log (required before `to-review` / `approved`). |
 | Plan dependencies (`item_dependencies`) | `aw ipd dependencies set <id6> ...` | Replaces hand-edited dependency bullets. |

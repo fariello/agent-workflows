@@ -1197,6 +1197,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
             "--legacy-name",
             "--author",
             "--summary",
+            "--attended",
             "--apply",
             "--overwrite",
         ),

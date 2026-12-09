@@ -12,6 +12,16 @@ Collect and deduplicate:
 Resolve questions from authoritative evidence first. Cite the source. Do not
 ask the human what the repository already answers.
 
+#### Blunt Open Question rule (no disguised prose preconditions; `IPD-Q502`)
+
+Apply one sharp boundary between Open Questions and `attended: required`:
+
+1. **Any unresolved pre-execution human decision, choice, sign-off, authorization, or owner-supplied input MUST be declared as a `- Blocking: yes` `OQ-*` item in `## Open questions`.** Burying an unresolved human choice or precondition in prose (for example `"Execute Path A if the owner supplies X, or Path B if the owner signs Y; if neither is provided, stop immediately"`, `"without signed counsel decisions, stop"`, or `"execute only after owner selection of providers/credentials; otherwise stop"`) while declaring `No open questions` (or leaving zero open `OQ-*` items) is forbidden.
+2. **`attended: required` (`aw ipd set --attended required <id6>` or `aw ipd scaffold --attended required`) is strictly for execution steps that require a live human at the keyboard, terminal, or desktop while the plan runs** (for example typing a `sudo` password, completing an interactive browser login, or driving a live screen reader). It is NEVER a substitute for an unanswered pre-execution decision.
+3. **Reviewer obligation:** Whenever a plan hides an unresolved human decision, missing asset/credential, or required sign-off inside `## Approval and execution gate`, `## Goal`, or `E-*` prose under `No open questions` (and without `attended: required`), raise a blocking finding and either:
+   - convert each unresolved pre-execution human decision into a `- Blocking: yes` `OQ-*` item in `## Open questions` (blocking approval until answered via `aw runs answer` or a recorded decision), or
+   - stamp `attended: required` (`aw ipd set --attended required <id6>`) when live interactive execution is genuinely needed (and still raise a `- Blocking: yes` `OQ-*` item for any unresolved pre-execution choice such as "interactive screen-reader pass vs. owner-signed risk acceptance").
+
 #### Resolving HOW questions: demonstrate, do not describe
 
 1. A question is a HOW question when its resolution chooses a mechanism rather than a fact or a scope (such as a code shape, a placeholder form, a flag, an algorithm).
