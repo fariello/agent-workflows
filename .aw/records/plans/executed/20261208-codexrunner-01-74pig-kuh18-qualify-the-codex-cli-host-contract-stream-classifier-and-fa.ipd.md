@@ -1,6 +1,6 @@
 ---
 id: 74pig-kuh18
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/74pig-kuh18.jsonl; use `aw show 74pig-kuh18`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Qualify the Codex CLI host contract, stream classifier, and fake-CLI fixture
@@ -13,22 +13,22 @@ Establish the verified OpenAI Codex command-line interface (CLI) host contract i
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
-- [ ] E-01 Update the stale `codex` host definition in `.aw/system/workflows/conformance/tools/host_matrix.json` and `agent_workflows/host_capability_registry.py::load_host_matrix`, and add Codex CLI version parsing and offline qualification helpers.
+- [x] E-01 Update the stale `codex` host definition in `.aw/system/workflows/conformance/tools/host_matrix.json` and `agent_workflows/host_capability_registry.py::load_host_matrix`, and add Codex CLI version parsing and offline qualification helpers.
   - Depends on: none
   - Expected outcome: Both `.aw/system/workflows/conformance/tools/host_matrix.json` (`DEFAULT_MATRIX_PATH`) and the missing-file fallback dictionary in `agent_workflows/host_capability_registry.py::load_host_matrix` replace the nonexistent `--repo` flag and `["codex status", "codex inspect-context"]` commands with `-C {target_repo}` and `["codex --version", "codex doctor --json"]`, while preserving matching `t1_policy`, `t2_layout`, and `t3_global` keys with no static `supported` booleans. `agent_workflows/host_capability_registry.py` adds `parse_codex_version` (parsing strings such as `codex-cli 0.166.0` and returning `None` on empty or malformed output) and `qualify_codex_cli`, which verifies the installed binary offline using `[executable, "--version"]`, `[executable, "exec", "--help"]`, and `[executable, "exec", "resume", "--help"]` (`shell=False`, bounded timeout, zero network or paid API calls; optional opt-in `check_doctor: bool = False` that tolerates nonzero `codex doctor --json` exit codes caused by `TERM=dumb` or offline network probes).
-  - Execution state: pending
-- [ ] E-02 Add `build_codex_exec_argv` to `agent_workflows/host_capability_registry.py` covering both fresh `codex exec` and resumed `codex exec resume` invocations.
+  - Execution state: performed
+- [x] E-02 Add `build_codex_exec_argv` to `agent_workflows/host_capability_registry.py` covering both fresh `codex exec` and resumed `codex exec resume` invocations.
   - Depends on: E-01
   - Expected outcome: `build_codex_exec_argv` accepts `executable: str = "codex"`, non-empty `prompt` (including `"-"` for stdin), optional `work_dir`, `session_id`, `model`, `reasoning_effort`, `sandbox`, `add_dirs`, `approval_policy`, `approve_for_me`, `dangerously_bypass`, `output_last_message`, `skip_git_repo_check`, `ephemeral`, and `extra_args`, and returns a shell-safe list `argv`. For fresh turns, it emits `[executable, "exec", "--json", ...]` with optional `-C <work_dir>`, `-m <model>`, `-c model_reasoning_effort=<toml_str>`, `-s <sandbox>`, repeatable `--add-dir <dir>`, `-c approval_policy=<toml_str>` (or `--approve-for-me`), explicit opt-in `--dangerously-bypass-approvals-and-sandbox` (never default), `--skip-git-repo-check`, `--ephemeral`, and `-o <last_message_file>`. For resumed turns, it emits `[executable, "exec", "resume", "--json", ...]` with `-c sandbox_mode=<toml_str>`, `-c sandbox_workspace_write.writable_roots=<toml_array>`, `-c approval_policy=<toml_str>`, optional `-m`, `-c model_reasoning_effort=<toml_str>`, `-o`, `<session_id>`, and `<prompt>` (never emitting `-C`, `-s`, `--add-dir`, or `--approve-for-me`). All `-c` string and array values use `json.dumps` for valid TOML escaping. The builder inserts `"--"` before positional arguments whenever `session_id` or a non-`"-"` `prompt` starts with `"-"`, and raises `ValueError` on invalid `sandbox` values, mutually exclusive flag combinations (`approve_for_me` with `sandbox`, `dangerously_bypass`, or `resume`; `dangerously_bypass` with `sandbox`), or forbidden `extra_args` (`--repo`, resume-unsupported flags, or `--dangerously-bypass-approvals-and-sandbox` without explicit `dangerously_bypass=True`).
-  - Execution state: pending
-- [ ] E-03 Add `CodexStreamClassification` and `classify_codex_jsonl_stream` to `agent_workflows/host_capability_registry.py` for fail-closed JSONL event parsing.
+  - Execution state: performed
+- [x] E-03 Add `CodexStreamClassification` and `classify_codex_jsonl_stream` to `agent_workflows/host_capability_registry.py` for fail-closed JSONL event parsing.
   - Depends on: E-02
   - Expected outcome: `CodexStreamClassification` exposes `ok`, `classification`, `exit_code`, `thread_id`, `terminal_event`, `error_message`, `agent_text`, `usage`, `tool_events`, `item_errors`, `malformed_lines`, and `event_count` (with `to_dict()`). `classify_codex_jsonl_stream` parses Codex `exec --json` `ThreadEvent` records: `thread.started` (extracting `thread_id`), `turn.started`, `item.started`, `item.updated`, and `item.completed` (covering `command_execution`, `file_change`, `mcp_tool_call`, `web_search`, `agent_message`, `reasoning`, `todo_list`, `collab_tool_call`, and non-fatal item-level `error` recorded in `item_errors`), `turn.completed` (extracting token `usage`), `turn.failed`, and top-level `error`. Non-object JSON lines and invalid JSON lines are recorded in `malformed_lines`. Classification enforces strict fail-closed precedence (`timed_out`, `interrupted`, `turn.failed`, top-level `error` even with exit code `0`, nonzero exit code, `malformed_lines`, missing `turn.completed`), returning `ok=True` only when exit code is `0`, no failure or malformed line occurred, and a valid `turn.completed` event was observed.
-  - Execution state: pending
-- [ ] E-04 Implement the offline fake Codex CLI fixture in `tests/fake_codex_cli.py` and add behavioral tests in `tests/test_codex_capability_probes.py`.
+  - Execution state: performed
+- [x] E-04 Implement the offline fake Codex CLI fixture in `tests/fake_codex_cli.py` and add behavioral tests in `tests/test_codex_capability_probes.py`.
   - Depends on: E-03
   - Expected outcome: `tests/fake_codex_cli.py` provides `FakeCodexScenario`, `FakeCodexInstall`, and `install_fake_codex_cli` (using `tests/support.py::make_fake_executable`, pure stdlib Python, zero network calls) with JSONL invocation logging and `scripted_turns` support matching `tests/fake_kiro_cli.py`. The executable fake `codex` CLI supports `--version`, `exec --help`, `exec resume --help`, `doctor --json`, `debug models --bundled`, `exec --json`, `exec resume --json`, `-` stdin prompt input, `-C` working root handling, `-o`/`--output-last-message` file output, streaming tool/file/message/usage `ThreadEvent` records, exit-2 rejection of invalid or conflicting flags (`--repo`, resume-unsupported flags, and `--approve-for-me` conflicts), and deterministic fault modes (`turn_failed`, `error_exit_0`, `nonzero_exit`, `malformed_terminal`, `missing_terminal`, `stall`, `model_unavailable`, `secret_echo` using runtime-constructed synthetic `OPENAI_API_KEY` and `CODEX_ACCESS_TOKEN` values). `tests/test_codex_capability_probes.py` verifies shipped and fallback matrix entries, version parsing, offline qualification, fresh and resume `argv` shapes and validation guards, every stream classification outcome and precedence rule, and all fake-CLI subcommands and fault modes offline.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -96,22 +96,22 @@ No user-facing documentation changes are needed in this child. User documentatio
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `python3 -m pytest tests/test_codex_capability_probes.py tests/test_host_capability_registry.py tests/test_kiro_capability_probes.py` output confirming both shipped `.aw/system/workflows/conformance/tools/host_matrix.json` (`load_host_matrix(DEFAULT_MATRIX_PATH)`) and the missing-file fallback (`load_host_matrix(nonexistent_path)`) report `-C {target_repo}` and `["codex --version", "codex doctor --json"]` with matching required keys and zero static `supported` booleans, and confirming `parse_codex_version` and offline `qualify_codex_cli` classify installed, missing, malformed-version, and missing-help-flag binaries accurately without making network calls.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: `python3 -m pytest tests/test_codex_capability_probes.py tests/test_host_capability_registry.py tests/test_kiro_capability_probes.py` -> exit 0 (`59 passed in 3.81s`; `0 unlisted slow tests`). Confirmed shipped and fallback `codex` matrix entries match with `-C {target_repo}`, `["codex --version", "codex doctor --json"]`, matching `t1_policy`/`t2_layout`/`t3_global`, and zero `supported` booleans, and `parse_codex_version` + `qualify_codex_cli` classify installed, missing, malformed-version, missing-help-flag, and opt-in `check_doctor` cases offline (plus live offline sanity check against local `codex-cli 0.166.0` returning `True supported 0.166.0 [] []`).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste `python3 -m pytest tests/test_codex_capability_probes.py` output confirming `build_codex_exec_argv` produces exact verified list `argv` for fresh `exec` (`--json`, `-C`, `-s`, `-m`, `-c model_reasoning_effort=...`, `-c approval_policy="never"`, repeatable `--add-dir`, `-o`, stdin `"-"`) and `exec resume` (`resume`, `--json`, `-c sandbox_mode=...`, `-c sandbox_workspace_write.writable_roots=[...]` with spaces/quotes properly TOML-escaped, `-c approval_policy="never"`, `<session_id>`, `<prompt>`), inserts `"--"` before dash-prefixed prompts/session IDs, emits no default `--dangerously-bypass-approvals-and-sandbox`, and raises `ValueError` on conflicting or forbidden flags.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: `python3 -m pytest tests/test_codex_capability_probes.py` -> exit 0 (`13 passed in 2.73s`; `0 unlisted slow tests`). `CodexExecArgvTests` verified fresh `exec` and `exec resume` exact `argv` lists, `json.dumps` TOML escaping for spaces/quotes/backslashes, `"--"` insertion before dash-prefixed `session_id` and non-`"-"` prompts, absence of default `--dangerously-bypass-approvals-and-sandbox`, and `ValueError` refusal on invalid sandbox modes, conflicting flags, and forbidden `extra_args`.
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste `python3 -m pytest tests/test_codex_capability_probes.py` output confirming `classify_codex_jsonl_stream` populates `CodexStreamClassification` fields (`thread_id`, `usage`, `tool_events`, `item_errors`, `agent_text`, `malformed_lines`, `event_count`), distinguishes non-fatal `item.completed` (`item.type == "error"`) from fatal errors, returns `ok=True` only when exit code is `0` with a valid `turn.completed` event and zero failures/malformed lines, and returns `ok=False` for `turn.failed`, top-level `error` with exit `0`, nonzero exit, timeout, interruption, malformed or non-object JSONL, and missing `turn.completed`.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+  - Observed evidence: `python3 -m pytest tests/test_codex_capability_probes.py` -> exit 0 (`13 passed in 2.73s`; `0 unlisted slow tests`). `CodexStreamClassificationTests` verified all `CodexStreamClassification` fields across every `ThreadEvent` item type, non-fatal `item.completed` (`item.type == "error"`) recorded in `item_errors` without failing `turn.completed`, and strict fail-closed precedence (`timed_out` > `interrupted` > `turn.failed` > top-level `error` > nonzero exit > malformed/non-object JSONL > missing `turn.completed`).
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste (1) `python3 -m pytest tests/test_codex_capability_probes.py` output executing `tests/fake_codex_cli.py` across `--version`, `exec --help`, `exec resume --help`, `doctor --json`, `debug models --bundled`, `exec --json`, `exec resume --json`, stdin `"-"`, `-C`, `-o`, invocation logging, `scripted_turns`, exit-2 invalid/conflicting flag rejection, and all fault modes, and (2) `python3 -m mypy agent_workflows/host_capability_registry.py` exiting `0`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: (1) `python3 -m pytest tests/test_codex_capability_probes.py` -> exit 0 (`13 passed in 2.73s`; `0 unlisted slow tests`), exercising `FakeCodexCliFixtureTests` across `--version`, `exec --help`, `exec resume --help`, `doctor --json`, `debug models --bundled`, `exec --json`, `exec resume --json`, stdin `"-"`, `-C`, `-o`, invocation logging, `scripted_turns`, exit-2 rejection of `--repo`/resume-unsupported/conflicting flags, and all 8 fault modes (`turn_failed`, `error_exit_0`, `nonzero_exit`, `malformed_terminal`, `missing_terminal`, `stall`, `model_unavailable`, `secret_echo`). (2) `python3 -m mypy agent_workflows/host_capability_registry.py` -> exit 0 (`Success: no issues found in 1 source file`).
+  - Result: pass
 
 ## Approval and execution gate
 
