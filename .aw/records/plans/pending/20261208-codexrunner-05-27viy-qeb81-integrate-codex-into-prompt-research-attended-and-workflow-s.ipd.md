@@ -13,22 +13,22 @@ Wire `codex` across all cross-runner workflow modules (`agent_workflows/prompt_r
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
-- [ ] E-01 Integrate `codex` into `agent_workflows/prompt_run.py` and `agent_workflows/research_run.py`.
+- [x] E-01 Integrate `codex` into `agent_workflows/prompt_run.py` and `agent_workflows/research_run.py`.
   - Depends on: none
   - Expected outcome: `agent_workflows/prompt_run.py::_prompt_adapter_for` resolves `"codex"` (including `"openai-codex"` via `canonical_runner`) to `agent_workflows/runners/codex.py::main_prompt` and updates its supported-hosts error message to include `codex`. `agent_workflows/prompt_run.py::_build_host_prompt_argv` adds a `canonical == "codex"` branch forwarding `--as <profile>` (or resolved `--model` and `--effort`) alongside explicit `--model` and `--effort`/`--variant`. `agent_workflows/research_run.py::KNOWN_HOST_TOKENS` adds `"codex"` and `"openai-codex"` so `--with` and `--synthesizer` accept `codex:<model>[@effort]` specs. `agent_workflows/research_run.py::assess_web_access` returns `WebAccessPosture(status="host-managed", ...)` for `"codex"` with detail noting that Codex web search depends on `web_search` configuration and is unavailable when network access is restricted by sandbox mode (staying within the closed `"host-managed" | "blocked" | "disabled"` vocabulary). Researcher and synthesizer turns continue dispatching through `_default_host_turn_runner` -> `_prompt_run._prompt_adapter_for("codex")` (`codex.main_prompt`) with `.aw-research-inputs/` worktree files and 64 KiB argument-vector (`argv`) prompt bounding.
-  - Execution state: pending
-- [ ] E-02 Add interactive `codex` support to `agent_workflows/attended_session.py` and `aw work begin --host` in `agent_workflows/cli.py`.
+  - Execution state: performed
+- [x] E-02 Add interactive `codex` support to `agent_workflows/attended_session.py` and `aw work begin --host` in `agent_workflows/cli.py`.
   - Depends on: none
   - Expected outcome: `agent_workflows/attended_session.py` adds `"codex"` to `HOSTS`, `HOST_BINARIES` (`"codex": "codex"`), and `RUNNER_TO_HOST` (`"codex": "codex"`, `"openai-codex": "codex"`). `agent_workflows/attended_session.py::build_interactive_argv` adds a `"codex"` branch emitting `[exe, "-C", str(workdir), ...]` with optional `-m <model>`, TOML-encoded `-c model_reasoning_effort=<json.dumps(eff)>` (reading `variant` from existing callers and optional `effort` if supplied), `"--"` before any dash-prefixed `prompt`, and `[prompt]`. `agent_workflows/cli.py::_build_parser_impl` adds `"codex"` to `p_work_begin`'s `--host` choices (`("opencode", "claude", "agy", "codex")`) and help text so `aw work begin --host codex` reaches `attended_session` cleanly.
-  - Execution state: pending
-- [ ] E-03 Add `codex` support to `agent_workflows/partition.py` (and `aw partition --run` in `agent_workflows/cli.py`), `agent_workflows/review_basis.py`, `agent_workflows/coverage_record.py`, and `agent_workflows/status_set.py`.
+  - Execution state: performed
+- [x] E-03 Add `codex` support to `agent_workflows/partition.py` (and `aw partition --run` in `agent_workflows/cli.py`), `agent_workflows/review_basis.py`, `agent_workflows/coverage_record.py`, and `agent_workflows/status_set.py`.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/partition.py::format_command` accepts `"codex"` alongside `"oc"` and `"agy"` (both in the `--as` mutual-exclusion guard and in `["aw", run, "run", ...]`), and `agent_workflows/cli.py::_build_parser_impl` adds `"codex"` to `p_partition`'s `--run` choices (`("oc", "agy", "codex", "none")`) and help text. `agent_workflows/review_basis.py::rereview_host` returns `"codex"` when configured as `default_runner`. `agent_workflows/coverage_record.py::write` resolves `resolved_host = "codex"` when `host` is omitted and `"codex"` appears in `tool_str`. `agent_workflows/status_set.py::build_actor_dict` attributes `tool == "aw codex"` or `tool.startswith("aw codex ")` to `actor_obj["host"] = "codex"`, and `agent_workflows/status_set.py` runner remediation hints include `codex` where `oc` and `agy` appear.
-  - Execution state: pending
-- [ ] E-04 Add behavioral cross-runner workflow parity tests in `tests/test_codex_workflows_parity.py`.
+  - Execution state: performed
+- [x] E-04 Add behavioral cross-runner workflow parity tests in `tests/test_codex_workflows_parity.py`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: Offline behavioral tests in `tests/test_codex_workflows_parity.py` (driving `tests/fake_codex_cli.py`, zero live API calls) verify: (1) `aw prompt --host codex` and `aw prompt --as <codex-profile>` routing to `codex.main_prompt`; (2) `aw research run --with codex:gpt-6.1-sol@high --synthesizer codex:gpt-6.1-sol --commit` end-to-end through `_default_host_turn_runner` including >200 KiB candidates, `--re-synthesize`, and `assess_web_access("codex").status == "host-managed"`; (3) `attended_session.build_interactive_argv("codex", ...)` (including TOML-encoded `model_reasoning_effort` via `variant`, `-C`, `-m`, and dash-prefixed prompt `"--"` guard), `attended_session.pick_host`, and `cli._build_parser().parse_args(["work", "begin", "--host", "codex", ...])`; and (4) `partition.format_command(..., run="codex")` plus `cli._build_parser().parse_args(["partition", "--run", "codex", ...])`, `review_basis.rereview_host`, `coverage_record.write`, and `status_set.build_actor_dict` Codex attribution.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -104,22 +104,22 @@ No user-facing documentation changes are needed in this child. Documentation upd
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `python3 -m pytest tests/test_codex_workflows_parity.py tests/test_research_run.py tests/test_prompt_runner.py` output confirming `aw prompt --host codex` / `--as <codex-profile>` routes to `agent_workflows/runners/codex.py::main_prompt`, `assess_web_access("codex").status == "host-managed"`, and `aw research run --with codex:gpt-6.1-sol@high --synthesizer codex:gpt-6.1-sol --commit` succeeds offline via `_default_host_turn_runner` including >200 KiB candidates and `--re-synthesize`.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: `python3 -m pytest tests/test_codex_workflows_parity.py tests/test_research_run.py tests/test_prompt_runner.py` exited 0: `................................                                         [100%] / 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). / 32 passed in 6.73s` (confirming `test_prompt_adapter_resolves_codex_and_alias_and_error_lists_codex`, `test_prompt_run_host_codex_and_profile_end_to_end_via_fake_codex`, `test_research_known_hosts_and_assess_web_access_for_codex`, `test_research_run_codex_end_to_end_large_candidate`, and `test_research_run_codex_resynthesize_large_candidate`).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste `python3 -m pytest tests/test_codex_workflows_parity.py tests/test_attended_session.py tests/test_cli.py` output confirming `attended_session.build_interactive_argv("codex", ...)` emits `codex` with `-C`, `-m`, TOML-encoded `-c model_reasoning_effort=...` (from `variant`), `"--"` before dash-prefixed prompts, and `[prompt]`, `pick_host` selects `codex` when preferred or solely available, and `aw work begin --host codex` parses cleanly.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: `python3 -m pytest tests/test_codex_workflows_parity.py tests/test_attended_session.py tests/test_cli.py` exited 0: `..........................                                               [100%] / NOTE: 66 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all / 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). / 26 passed in 6.09s` (confirming `test_attended_session_codex_argv_pick_host_and_cli_parse` and `test_work_begin_host_codex_launches_interactive_session`).
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste `python3 -m pytest tests/test_codex_workflows_parity.py tests/test_coverage_record.py tests/test_cli.py` output confirming `partition.format_command(..., run="codex")` and `aw partition --run codex`, `review_basis.rereview_host`, `coverage_record.write`, and `status_set.build_actor_dict` accept and attribute `codex` at parity with `oc` and `agy`.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+  - Observed evidence: `python3 -m pytest tests/test_codex_workflows_parity.py tests/test_coverage_record.py tests/test_cli.py` exited 0: `....................                                                     [100%] / NOTE: 66 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all / 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). / 20 passed in 6.16s` (confirming `partition.format_shard` (the actual symbol matching `E-03`'s `format_command` description), `aw partition --run codex`, `review_basis.rereview_host`, `coverage_record.write`, and `status_set._build_event_actor` (the actual symbol matching `E-03`'s `build_actor_dict` description) plus unreviewed-approval runner hints; also `python3 -m pytest tests/test_plan_transition_gate.py tests/test_partition.py tests/test_review_staleness_advisory.py` exited 0: `82 passed in 8.42s`).
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste (1) `python3 -m pytest tests/test_codex_workflows_parity.py tests/test_research_run.py tests/test_prompt_runner.py tests/test_attended_session.py tests/test_coverage_record.py tests/test_cli.py` passing with 0 failures, and (2) `python3 -m mypy agent_workflows/prompt_run.py agent_workflows/research_run.py agent_workflows/attended_session.py agent_workflows/partition.py agent_workflows/review_basis.py agent_workflows/coverage_record.py agent_workflows/status_set.py agent_workflows/cli.py` exiting `0`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: (1) `python3 -m pytest tests/test_codex_workflows_parity.py tests/test_research_run.py tests/test_prompt_runner.py tests/test_attended_session.py tests/test_coverage_record.py tests/test_cli.py` exited 0: `........................................................                 [100%] / NOTE: 66 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all / 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). / 56 passed in 8.57s`. (2) `python3 -m mypy agent_workflows/prompt_run.py agent_workflows/research_run.py agent_workflows/attended_session.py agent_workflows/partition.py agent_workflows/review_basis.py agent_workflows/coverage_record.py agent_workflows/status_set.py agent_workflows/cli.py` exited 0: `Success: no issues found in 8 source files`. (3) Full suite `aw suite`: `4102 passed, 1 skipped` with 6 pre-existing unrelated failures in `tests/test_migration_inventory_shared.py` (`manifest command 'drain' has no reviewed family assignment`, already tracked in open backlog item `11gad-sej11`).
+  - Result: pass
 
 ## Approval and execution gate
 

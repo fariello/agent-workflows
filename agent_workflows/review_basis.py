@@ -84,14 +84,18 @@ def clear_basis(repo: Path, consumer_id6: str) -> bool:
 
 
 def rereview_host() -> str:
-    """Return the user's configured default runner host ('oc' or 'agy'), falling back to 'oc'."""
+    """Return the user's configured default runner host ('oc', 'agy', or 'codex'), falling back to 'oc'."""
     from agent_workflows import runner_profiles
 
     try:
         cfg = runner_profiles.load()
         host = cfg.default_runner
-        if host in ("oc", "agy"):
+        if host in ("oc", "agy", "codex"):
             return host
+        if host:
+            canonical = runner_profiles.canonical_runner(host)
+            if canonical in ("oc", "agy", "codex"):
+                return canonical
     except (runner_profiles.RunnerProfileError, OSError):
         pass
     return "oc"

@@ -1711,7 +1711,7 @@ def format_shard(
         return ""
 
     if profile:
-        if run in ("oc", "agy"):
+        if run in ("oc", "agy", "codex"):
             raise ValueError(f"--as cannot be combined with --run {run}")
         parts = ["aw", "run", "as", shlex.quote(profile)]
         if action in ("plan", "review"):
@@ -1728,7 +1728,7 @@ def format_shard(
 
     if run == "none":
         return " ".join(shlex.quote(i) for i in ids)
-    elif run in ("oc", "agy"):
+    elif run in ("oc", "agy", "codex"):
         parts = ["aw", run, "run"]
         if action in ("plan", "review"):
             parts.extend(["--action", action])
