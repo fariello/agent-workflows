@@ -1,6 +1,6 @@
 ---
 id: 86vig-kaf63
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/86vig-kaf63.jsonl; use `aw show 86vig-kaf63`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Delete uncalled artifact_core.aggregate_index_results helper
