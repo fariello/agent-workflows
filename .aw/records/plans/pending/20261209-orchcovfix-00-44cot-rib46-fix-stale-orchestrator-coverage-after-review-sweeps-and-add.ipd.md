@@ -1,6 +1,6 @@
 ---
 id: 44cot-rib46
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/44cot-rib46.jsonl; use `aw show 44cot-rib46`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix stale orchestrator coverage after review sweeps and add aw attention plan-kind filtering (Set orchcovfix)

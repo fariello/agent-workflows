@@ -1,6 +1,6 @@
 ---
 id: 56cuq-wur40
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/56cuq-wur40.jsonl; use `aw show 56cuq-wur40`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add post-review-sweep orchestrator coverage reconciliation and summary reporting
