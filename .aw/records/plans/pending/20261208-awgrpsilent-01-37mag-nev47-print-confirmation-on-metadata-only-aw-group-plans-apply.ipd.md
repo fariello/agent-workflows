@@ -21,7 +21,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Print human-mode confirmation for metadata-only apply in `agent_workflows/plans_refs.py`
 
-- [ ] E-01 Capture a pre-edit check baseline, then update `agent_workflows/plans_refs.py::apply_renames` to print a confirmation line in human mode when applying a metadata-only update (`p.old_path == p.new_path`):
+- [x] E-01 Capture a pre-edit check baseline, then update `agent_workflows/plans_refs.py::apply_renames` to print a confirmation line in human mode when applying a metadata-only update (`p.old_path == p.new_path`):
   1. Before editing any tracked file, create `.aw/state/37mag-nev47` and capture the unmodified `aw check` baseline (`.aw/state/` is gitignored, so this file is never committed):
      - `aw check all --agent > .aw/state/37mag-nev47/check-before.jsonl` (record exit code and `{location, rule}` diagnostics so `E-04` can prove zero new diagnostics are introduced).
   2. In `agent_workflows/plans_refs.py::apply_renames`, compute `set_k = _core.kebab(set_id)` once before the apply preparation loop and pass `set_k` to `_set_value(set_k, descriptive)`.
@@ -46,11 +46,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Leave the `p.old_path != p.new_path` branch (`renamed {src_rel} -> {dst_rel}`), the dry-run preview branch (`if not apply:`), the `emit_human=False` machine-output path, and all returned `MutationResult` fields unchanged.
   - Depends on: none
   - Expected outcome: `.aw/state/37mag-nev47/check-before.jsonl` exists, and `agent_workflows/plans_refs.py::apply_renames` prints `set Set=<set_k> Order=<NN> on <old_rel>` in human mode for each applied plan whose path does not change, while keeping rename output, preview output, and machine output unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Update the two existing exact-stdout pins in `tests/test_mutation_result_facts.py` and `tests/test_rename_group_machine_output.py`
 
-- [ ] E-02 Update the `# 3. group plans apply` human-stdout assertions in `tests/test_mutation_result_facts.py` and `tests/test_rename_group_machine_output.py` from the old empty-string pin to the new confirmation line:
+- [x] E-02 Update the `# 3. group plans apply` human-stdout assertions in `tests/test_mutation_result_facts.py` and `tests/test_rename_group_machine_output.py` from the old empty-string pin to the new confirmation line:
   1. In `tests/test_mutation_result_facts.py::test_human_stdout_byte_identical`, update `expected3` (under `# 3. group plans apply`) from `""` to:
      `"set Set=newgrp Order=01 on .aw/records/plans/pending/20261001-45rag-fuf93-01-abc123-renamed-demo.ipd.md\n"`
   2. In `tests/test_rename_group_machine_output.py::test_human_stdout_byte_identical`, update `expected3` (under `# 3. group plans apply`) from `""` to:
@@ -59,11 +59,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Run `python3 -m pytest -o addopts="" -n 0 -v tests/test_mutation_result_facts.py tests/test_rename_group_machine_output.py` and confirm every test passes with `0 unlisted slow tests`.
   - Depends on: E-01
   - Expected outcome: Both `test_human_stdout_byte_identical` tests assert the new confirmation line for `# 3. group plans apply`, and all tests in both files pass.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Add fast in-process behavioral tests in `tests/test_plans_group_confirmation.py`
 
-- [ ] E-03 Create `tests/test_plans_group_confirmation.py` marked `pytestmark = pytest.mark.core` with fast, in-process behavioral tests invoking `agent_workflows.cli.main` (capturing stdout and standard error (stderr) with `contextlib.redirect_stdout` and `contextlib.redirect_stderr` against temporary git repositories seeded with `tests.record_builder.RecordBuilder`, with zero `inspect`, `ast`, or source-regex checks against production code):
+- [x] E-03 Create `tests/test_plans_group_confirmation.py` marked `pytestmark = pytest.mark.core` with fast, in-process behavioral tests invoking `agent_workflows.cli.main` (capturing stdout and standard error (stderr) with `contextlib.redirect_stdout` and `contextlib.redirect_stderr` against temporary git repositories seeded with `tests.record_builder.RecordBuilder`, with zero `inspect`, `ast`, or source-regex checks against production code):
   1. **Single-plan metadata-only regroup in human mode**: run `aw group plans <id6> --set newset --apply --no-commit --dir <repo>` on a child plan at Order `1` and assert exit code `0`, exact stdout `"set Set=newset Order=01 on .aw/records/plans/pending/<filename>\n"`, `str(repo)` absent from stdout (no absolute path leak), metadata updated (`set == "newset"`, `order == 1`), and original filename unchanged on disk.
   2. **Multi-plan metadata-only regroup (preserved order and explicit `--order`)**:
      - Regroup two child plans (Orders `1` and `3`) without `--rename` and without `--order`; assert exit code `0` and two confirmation lines preserving `Order=01` and `Order=03`.
@@ -81,11 +81,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   8. Run `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_plans_group_confirmation.py` and confirm every test passes, `0 unlisted slow tests`, and all tests combined run in under 2.0 seconds.
   - Depends on: E-01
   - Expected outcome: All tests in `tests/test_plans_group_confirmation.py` pass in-process with `0 unlisted slow tests` and total duration under 2.0 seconds.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Run repository validation gates and commit
 
-- [ ] E-04 Run all required validation gates after the final edit and commit only the declared `scope_paths` files:
+- [x] E-04 Run all required validation gates after the final edit and commit only the declared `scope_paths` files:
   1. Run `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_plans_group_confirmation.py tests/test_plans_group_order_preservation.py tests/test_mutation_result_facts.py tests/test_rename_group_machine_output.py`.
   2. Run bare `python3 -m pytest` (core suite; do not pass `-n0`, extra `-q`, or `-p no:randomly`).
   3. Run `make typecheck`.
@@ -95,7 +95,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   7. Commit only the four declared `scope_paths` files through `aw commit 37mag-nev47 -- agent_workflows/plans_refs.py tests/test_plans_group_confirmation.py tests/test_mutation_result_facts.py tests/test_rename_group_machine_output.py`.
   - Depends on: E-02, E-03
   - Expected outcome: Targeted tests, the core pytest suite, `make typecheck`, the code-pinning check, `aw check all --agent` (zero added diagnostics), and `aw sanitize --agent` all pass, and only the four declared `scope_paths` files are committed.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -199,22 +199,194 @@ N/A with reason: internal defect fix in `agent_workflows/plans_refs.py::apply_re
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `ls -l .aw/state/37mag-nev47/check-before.jsonl` and `git diff -- agent_workflows/plans_refs.py` showing `set_k = _core.kebab(set_id)`, `order_val` carried in `prepared`, and `if emit_human: print(f"set Set={set_k} Order={order_val:02d} on {old_rel}")` in the `p.old_path == p.new_path` branch of `apply_renames`, with all other branches unchanged.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    `ls -ln .aw/state/37mag-nev47/check-before.jsonl` (numeric uid/gid to avoid leaking local username):
+    ```text
+    -rw-r--r-- 1 1000 1000 5734 Dec  8 20:20 .aw/state/37mag-nev47/check-before.jsonl
+    ```
+    `git diff -- agent_workflows/plans_refs.py`:
+    ```diff
+    diff --git a/agent_workflows/plans_refs.py b/agent_workflows/plans_refs.py
+    index d8da3e417..c8cc18510 100644
+    --- a/agent_workflows/plans_refs.py
+    +++ b/agent_workflows/plans_refs.py
+    @@ -636,12 +636,13 @@ def apply_renames(
+
+         meta_ctx = _meta.legacy_context(repo_root)
+         meta_records = Path(meta_ctx.logical_roots["records"])
+    -    set_val = _set_value(_core.kebab(set_id), descriptive)
+    +    set_k = _core.kebab(set_id)
+    +    set_val = _set_value(set_k, descriptive)
+
+         # IPD 29rez-mac77 E-03 / 30xob-jaj38 E-01: Pre-validate every plan in a first pass (both the - Order:
+         # fail-safe and artifact_meta.append(..., dry_run=True)) before any write, git_mv, or
+         # rename-ledger record is touched.
+    -    prepared: List[Tuple[RenamePlan, str, List[dict]]] = []
+    +    prepared: List[Tuple[RenamePlan, str, List[dict], int]] = []
+         for i, p in enumerate(plans):
+             raw_text = p.old_path.read_text(encoding="utf-8")
+             target_label = p.old_path.name or _read_id(raw_text) or "plan"
+    @@ -670,9 +671,9 @@ def apply_renames(
+                 raise ValueError(
+                     f"plan '{target_label}': expected an integer order after metadata update"
+                 )
+    -        prepared.append((p, meta_id6, events))
+    +        prepared.append((p, meta_id6, events, order_val))
+
+    -    for p, meta_id6, events in prepared:
+    +    for p, meta_id6, events, order_val in prepared:
+             res = _meta.append(
+                 meta_id6,
+                 events,
+    @@ -705,6 +706,8 @@ def apply_renames(
+                 )
+             else:
+                 old_rel = _rel(p.old_path)
+    +            if emit_human:
+    +                print(f"set Set={set_k} Order={order_val:02d} on {old_rel}")
+                 touched.append(old_rel)
+                 targets_applied.append(
+                     MutationTarget(
+    @@ -712,7 +715,7 @@ def apply_renames(
+                         new_path=old_rel,
+                         id6=p.id6,
+                         kind="update",
+    -                    detail=f"Set: {_core.kebab(set_id)}",
+    +                    detail=f"Set: {set_k}",
+                     )
+                 )
+         if emit_human:
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff -- tests/test_mutation_result_facts.py tests/test_rename_group_machine_output.py` showing only `expected3` updated in each `test_human_stdout_byte_identical`, plus the full `python3 -m pytest -o addopts="" -n 0 -v tests/test_mutation_result_facts.py tests/test_rename_group_machine_output.py` output showing every test `PASSED` and `0 unlisted slow tests`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    Note (`D-01`): `tests/test_rename_group_machine_output.py::_seed_plan_root` seeds the plan under `.aw/records/plans/` (matching `F-03` and `expected2`), not `.aw/records/plans/pending/` as mistakenly typed in `E-02` step 2; `expected3` uses the real seeded path `.aw/records/plans/20261001-45rag-fuf93-01-abc123-renamed-demo.ipd.md`.
+    `git diff -- tests/test_mutation_result_facts.py tests/test_rename_group_machine_output.py`:
+    ```diff
+    diff --git a/tests/test_mutation_result_facts.py b/tests/test_mutation_result_facts.py
+    index eb9d77ab8..e838518ab 100644
+    --- a/tests/test_mutation_result_facts.py
+    +++ b/tests/test_mutation_result_facts.py
+    @@ -441,7 +441,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
+             str(temp_repo),
+         ]
+         p3 = subprocess.run(cmd3, capture_output=True, text=True, check=True)
+    -    expected3 = ""
+    +    expected3 = "set Set=newgrp Order=01 on .aw/records/plans/pending/20261001-45rag-fuf93-01-abc123-renamed-demo.ipd.md\n"
+         assert p3.stdout == expected3
+
+         # 4. rename specs apply
+    diff --git a/tests/test_rename_group_machine_output.py b/tests/test_rename_group_machine_output.py
+    index c4ec734cf..a708bf675 100644
+    --- a/tests/test_rename_group_machine_output.py
+    +++ b/tests/test_rename_group_machine_output.py
+    @@ -753,7 +753,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
+             str(temp_repo),
+         ]
+         p3 = subprocess.run(cmd3, capture_output=True, text=True, check=True)
+    -    expected3 = ""
+    +    expected3 = "set Set=newgrp Order=01 on .aw/records/plans/20261001-45rag-fuf93-01-abc123-renamed-demo.ipd.md\n"
+         assert p3.stdout == expected3
+
+         # 4. rename specs apply
+    ```
+    `python3 -m pytest -o addopts="" -n 0 -v tests/test_mutation_result_facts.py tests/test_rename_group_machine_output.py` (exit 0):
+    ```text
+    collected 22 items
+
+    tests/test_mutation_result_facts.py::test_human_stdout_byte_identical PASSED [  4%]
+    tests/test_rename_group_machine_output.py::test_human_stdout_byte_identical PASSED [  9%]
+    tests/test_rename_group_machine_output.py::test_stdout_parses_plans_and_research PASSED [ 13%]
+    tests/test_mutation_result_facts.py::test_research_backend_facts_preview_and_apply PASSED [ 18%]
+    tests/test_mutation_result_facts.py::test_plans_backend_facts_preview_and_apply PASSED [ 22%]
+    tests/test_mutation_result_facts.py::test_refusals_carry_diagnostics PASSED [ 27%]
+    tests/test_mutation_result_facts.py::test_research_mv_beside_drift_regenerates_no_manifest PASSED [ 31%]
+    tests/test_mutation_result_facts.py::test_artifact_rename_backend_facts_preview_and_apply PASSED [ 36%]
+    tests/test_mutation_result_facts.py::test_self_commit_path_set_unchanged PASSED [ 40%]
+    tests/test_mutation_result_facts.py::test_research_index_clean_no_drift_diagnostic PASSED [ 45%]
+    tests/test_rename_group_machine_output.py::test_nested_line_gone_from_human_surface PASSED [ 50%]
+    tests/test_rename_group_machine_output.py::test_applied_record_differs_and_destination_discoverable PASSED [ 54%]
+    tests/test_rename_group_machine_output.py::test_rename_payload_lists_no_manifest_change PASSED [ 59%]
+    tests/test_rename_group_machine_output.py::test_preview_record_contract PASSED [ 63%]
+    tests/test_rename_group_machine_output.py::test_no_absolute_path_leaks PASSED [ 68%]
+    tests/test_rename_group_machine_output.py::test_index_verbs_rebuild_cache_without_index_files PASSED [ 72%]
+    tests/test_rename_group_machine_output.py::test_refusals_are_error_records PASSED [ 77%]
+    tests/test_rename_group_machine_output.py::test_no_prompt_in_machine_mode PASSED [ 81%]
+    tests/test_rename_group_machine_output.py::test_all_expansion_single_record PASSED [ 86%]
+    tests/test_rename_group_machine_output.py::test_stdout_parses_specs_and_backlog PASSED [ 90%]
+    tests/test_rename_group_machine_output.py::test_early_refusals_are_records PASSED [ 95%]
+    tests/test_rename_group_machine_output.py::test_commit_path_set_unchanged_plans PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================= 22 passed in 12.77s ==============================
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste `git status --short -- tests/test_plans_group_confirmation.py` and the full `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_plans_group_confirmation.py` output showing every test `PASSED` (all seven behavioral areas exercised through `agent_workflows/cli.py::main` -> `agent_workflows/plans_refs.py::apply_renames`), total duration under 2.0 seconds, and `0 unlisted slow tests`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    `git status --short -- tests/test_plans_group_confirmation.py` (pre-commit):
+    ```text
+    ?? tests/test_plans_group_confirmation.py
+    ```
+    `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_plans_group_confirmation.py` (re-run after final commit formatting, exit 0):
+    ```text
+    collected 7 items
+
+    tests/test_plans_group_confirmation.py::test_machine_modes_json_and_agent_uncontaminated PASSED [ 14%]
+    tests/test_plans_group_confirmation.py::test_rename_control_prints_only_renamed_line PASSED [ 28%]
+    tests/test_plans_group_confirmation.py::test_same_path_rename_plans_prints_confirmation PASSED [ 42%]
+    tests/test_plans_group_confirmation.py::test_set_id_normalization_and_order_formatting PASSED [ 57%]
+    tests/test_plans_group_confirmation.py::test_multi_plan_metadata_only_regroup_preserved_and_explicit_order PASSED [ 71%]
+    tests/test_plans_group_confirmation.py::test_single_plan_metadata_only_regroup_prints_confirmation PASSED [ 85%]
+    tests/test_plans_group_confirmation.py::test_refusal_path_prints_no_confirmation PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== slowest durations ===============================
+    0.10s call     tests/test_plans_group_confirmation.py::test_machine_modes_json_and_agent_uncontaminated
+    0.07s call     tests/test_plans_group_confirmation.py::test_set_id_normalization_and_order_formatting
+    0.07s call     tests/test_plans_group_confirmation.py::test_multi_plan_metadata_only_regroup_preserved_and_explicit_order
+    0.04s call     tests/test_plans_group_confirmation.py::test_single_plan_metadata_only_regroup_prints_confirmation
+    0.04s call     tests/test_plans_group_confirmation.py::test_rename_control_prints_only_renamed_line
+    0.04s setup    tests/test_plans_group_confirmation.py::test_machine_modes_json_and_agent_uncontaminated
+    0.03s setup    tests/test_plans_group_confirmation.py::test_rename_control_prints_only_renamed_line
+    0.03s setup    tests/test_plans_group_confirmation.py::test_refusal_path_prints_no_confirmation
+    0.03s call     tests/test_plans_group_confirmation.py::test_same_path_rename_plans_prints_confirmation
+    0.03s setup    tests/test_plans_group_confirmation.py::test_multi_plan_metadata_only_regroup_preserved_and_explicit_order
+    0.03s setup    tests/test_plans_group_confirmation.py::test_single_plan_metadata_only_regroup_prints_confirmation
+    0.03s setup    tests/test_plans_group_confirmation.py::test_set_id_normalization_and_order_formatting
+    0.02s setup    tests/test_plans_group_confirmation.py::test_same_path_rename_plans_prints_confirmation
+    0.01s call     tests/test_plans_group_confirmation.py::test_refusal_path_prints_no_confirmation
+
+    (7 durations < 0.005s hidden.  Use -vv to show these durations.)
+    ============================== 7 passed in 0.78s ===============================
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the actual summary output and exit codes from `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_plans_group_confirmation.py tests/test_plans_group_order_preservation.py tests/test_mutation_result_facts.py tests/test_rename_group_machine_output.py`, bare `python3 -m pytest`, `make typecheck`, `rg -n "inspect\.|getsource|ast\." tests/test_plans_group_confirmation.py` (returning no matches), `aw check all --agent` (with the diff of added `{location, rule}` diagnostics versus `.aw/state/37mag-nev47/check-before.jsonl`, which must be empty), and `aw sanitize --agent`, plus `git show --stat` of the `aw commit 37mag-nev47` commit(s) confirming only `agent_workflows/plans_refs.py`, `tests/test_plans_group_confirmation.py`, `tests/test_mutation_result_facts.py`, and `tests/test_rename_group_machine_output.py` changed.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_plans_group_confirmation.py tests/test_plans_group_order_preservation.py tests/test_mutation_result_facts.py tests/test_rename_group_machine_output.py`: exit 0, `37 passed in 15.03s`, `0 unlisted slow tests`.
+    - Bare `python3 -m pytest`: `4067 passed, 1 skipped, 11 warnings in 86.18s (0:01:26)`, `0 unlisted slow tests` (zero test failures; exit 1 solely on pre-existing repository-wide 30.00s core-tier wall-time budget under host 1-minute load average 6.22 on 12 CPUs, tracked in open backlog `90kuc-tit99`). Verified via `aw suite`: exit 0, `4067 passed, 1 skipped, 11 warnings in 68.02s (0:01:08)`, `0 unlisted slow tests`.
+    - `make typecheck`: exit 0, `Success: no issues found in 238 source files`.
+    - `rg -n "inspect\.|getsource|ast\." tests/test_plans_group_confirmation.py`: exit 1 (empty output, zero matches).
+    - `aw check all --agent` vs `.aw/state/37mag-nev47/check-before.jsonl`: `check_after_exit=1`, `before=51 after=51 added=[] removed=[]` (zero added diagnostics).
+    - `aw sanitize --agent`: exit 0, `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11704,"findings":0,"evidence":["leak-scan"],"next":null}`.
+    - `git show --stat c62c9307011ce21ea42302dde27274bafbab913d`:
+      ```text
+      commit c62c9307011ce21ea42302dde27274bafbab913d
+      fix(plans_refs): print confirmation on metadata-only aw group plans apply (37mag-nev47)
+
+       agent_workflows/plans_refs.py             |  13 +-
+       tests/test_mutation_result_facts.py       |   2 +-
+       tests/test_plans_group_confirmation.py    | 326 ++++++++++++++++++++++++++++++
+       tests/test_rename_group_machine_output.py |   2 +-
+       4 files changed, 336 insertions(+), 7 deletions(-)
+      ```
+  - Result: pass
 
 ## Approval and execution gate
 
