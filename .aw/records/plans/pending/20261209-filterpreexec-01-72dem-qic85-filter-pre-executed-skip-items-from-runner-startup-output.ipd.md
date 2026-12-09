@@ -113,13 +113,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Deferred / out of scope (with reason)
 
-- **Adding a command-line interface (CLI) flag (such as `--show-skipped`) to `aw agy run` / `aw oc run` / `status`**: Out of scope for backlog item `59rof-sey41`, which requests omitting pre-executed skip items by default with a concise omitted count while keeping durable run logs complete. Exposing `include_skipped: bool = False` on `format_slated_artifacts_table` and `print_status` keeps programmatic opt-in available if a future CLI flag is requested.
-- **Modifying `agent_workflows/runners/*.py` host modules**: Unnecessary because all four host modules (`agy.py`, `oc.py`, `codex.py`, `kiro.py`) already delegate startup gating, announcements, and `print_status` directly to `agent_workflows/runner_shared.py`.
-- **Changing `is_pre_executed_skip_item` semantics for non-executed skipped statuses (such as `reviewed` awaiting human approval)**: Out of scope; `reviewed` items require human action and must stay visible at startup.
+- None.
 
 ## Scope check
 
-- Over-scope: none. Declared scope is strictly limited to `agent_workflows/runner_shared.py`, `agent_workflows/render_stream.py`, and the new behavioral test file `tests/test_runner_startup_omit_pre_executed.py`.
+- Over-scope: none. Declared scope is strictly limited to `agent_workflows/runner_shared.py`, `agent_workflows/render_stream.py`, and the new behavioral test file `tests/test_runner_startup_omit_pre_executed.py`. No command-line interface (CLI) flag is added, no host module under `agent_workflows/runners/` is modified (all four delegate through `agent_workflows/runner_shared.py`), and `is_pre_executed_skip_item` semantics for non-executed statuses (such as `reviewed` awaiting human approval) remain unchanged.
 - Under-scope: none. Both startup queue tables (`format_slated_artifacts_table` during live run startup and `print_status` during `--prepare-only`/`status`), both spec-edit surfaces (`enforce_spec_edit_ack_gate` and `format_spec_impact_announcement` via `spec_impacts_for_queue`/`queue_with_plan_paths`), and the run-order announcement (`announce_run_order` -> `format_run_order_announcement`) are covered, and all four host runners inherit the changes through the shared modules.
 
 ## Required tests / validation
