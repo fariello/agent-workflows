@@ -14,9 +14,9 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 - **Baseline commit**: `09e027e23`
 - **Status**: `in-progress`
 - **Scope filter**: all actionable unclaimed backlog items and pending IPDs
-- **Last processed unit**: `31bed-fub55` (`fixrelresattr` / `41bem-tat88`), `80vih-xeh17` (`normpaths` / `40jox-wok93`), `12nef-qut86` (`statuslineskip` / `40fun-cos19`), and `46dow-nur16` (`checknamess` / `14jen-nip63`) planned, reviewed, executed, verified, and auto-closed (`011983b08`), plus already-implemented `11gad-sej11` closed
+- **Last processed unit**: `69toq-vaf16` (`runsanswer` / `96yeb-box15`), `22sef-xux91` (`runsummary` / `58xud-sub14`), `79dow-qek56` (`setretryfix` / `60yoc-niw80`), and `49kax-jah92` (`fileid6decode` / `85rab-tem35`) planned, reviewed, executed, verified, and auto-closed (`530a81ba1`), plus CI fix `8ba58a6b0`
 - **Active peers observed**: no live peer runs in `aw runs --active`; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
-- **Unpushed commits on `main`**: `0` (Push Checkpoint #3 pushed `834b11e96..1475a3474`)
+- **Unpushed commits on `main`**: `34` (`1475a3474..HEAD`)
 
 ## 2. Queue Progress Snapshots
 
@@ -46,6 +46,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-09T05:47Z | `4ba4281f4` | 59 | 3 | 6 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2104 | 0 | 0 |
 | 2026-12-09T07:50Z | `613dbfe35` | 55 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2108 | 0 | 0 |
 | 2026-12-09T10:15Z | `011983b08` | 50 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2112 | 0 | 0 |
+| 2026-12-09T12:31Z | `530a81ba1` | 46 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2116 | 0 | 0 |
 
 ## 3. Unit Ledger Table
 
@@ -99,6 +100,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-09T07:50Z | `35kiv-nap10`/`50roj-gif33`, `38hon-mig98`/`52mav-der63`, `24qiq-tem33`/`57mam-pay35`, `20bif-duc90`/`86vig-kaf63` | backlog + plan (4) | `open` | Relevant and actionable | Landed remote CI fix (`4324c6d2b`: pinned `COLUMNS=120` in 4 question-box tests and normalized Windows `target_repo` path comparison); planned (`run-20261209T055200Z-3239280`), reviewed (`run-20261209T062738Z-3268392`), approved (`8237b10b5`), executed & verified (`run-20261209T064548Z-3283699`); all four auto-closed cleanly (`613dbfe35`). | `done` / `executed` | Yes (all 4) | `4324c6d2b`, `8237b10b5`, `613dbfe35` | Replaced `str.splitlines` with LF/CRLF splitting, added `has_loose_field`, updated stale test comments, deleted uncalled `aggregate_index_results`; 0 metadata drift (`50gov-zib19` unblocked to `open` by maintainer D178). |
 | 2026-12-09T10:15Z | `31bed-fub55`/`41bem-tat88`, `80vih-xeh17`/`40jox-wok93`, `12nef-qut86`/`40fun-cos19`, `46dow-nur16`/`14jen-nip63` | backlog + plan (4) | `open` | Relevant and actionable | Planned (`run-20261209T075312Z-3823688`), reviewed (`run-20261209T084649Z-3863743`), approved (`4399ca3ad`), executed & verified (`run-20261209T090441Z-3878693`); all four auto-closed cleanly (`011983b08`). | `done` / `executed` | Yes (all 4) | `4399ca3ad`, `011983b08` | Fixed `release_gates` cache refresh attribute mismatch, normalized `_check_identity_slots` paths, added skip count to statusline tally badge, checked filenames directly via `artifact_naming` in `check_names`; 0 metadata drift. |
 | 2026-12-09T10:15Z | `11gad-sej11` | backlog | `open` | Already implemented or fixed | Verified `agent_workflows/migration_inventory.py:228` already maps `'drain'` to `'verification/lifecycle'` (landed in `30045a471`) and `tests/test_migration_inventory_shared.py` passes (24 passed in 1.74s); closed with `--blocks-release -`. | `done` | N/A (already fixed) | `30045a471` | Filed against a pre-`30045a471` worktree; release gate satisfied and cleared. |
+| 2026-12-09T12:31Z | `69toq-vaf16`/`96yeb-box15`, `22sef-xux91`/`58xud-sub14`, `79dow-qek56`/`60yoc-niw80`, `49kax-jah92`/`85rab-tem35` | backlog + plan (4) | `open` | Relevant and actionable | Landed remote CI fix (`8ba58a6b0`: caught `ENAMETOOLONG` on Python <3.14 in `tests/test_question_drain.py` fake agent and normalized Windows paths in `tests/test_check_engine.py`, verified on py3.14 and py3.11); planned (`run-20261209T102539Z-517835`), reviewed (`run-20261209T110409Z-548677`), approved (`f8a94f394`), executed & verified (`run-20261209T112334Z-572933`); all four auto-closed cleanly (`530a81ba1`). | `done` / `executed` | Yes (all 4) | `8ba58a6b0`, `f8a94f394`, `530a81ba1` | Fixed 1-based `--choice` indexing, distinguished `awaiting-human` in run summary, fixed duplicated `--status` in `_retry_command`, handled `UnicodeDecodeError` in `file_id6`; 0 metadata drift. |
 
 ## 4. Missed Auto-Closeout Audit
 
