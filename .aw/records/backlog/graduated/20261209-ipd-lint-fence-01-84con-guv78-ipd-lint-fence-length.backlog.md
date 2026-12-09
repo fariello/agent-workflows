@@ -1,6 +1,6 @@
 ---
 id: 84con-guv78
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/84con-guv78.jsonl; use `aw show 84con-guv78`; agents read .aw/AGENT_QUICKSTART.md -->
 
