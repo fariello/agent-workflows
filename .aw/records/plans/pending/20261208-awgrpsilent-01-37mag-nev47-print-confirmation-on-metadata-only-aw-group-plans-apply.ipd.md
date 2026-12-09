@@ -1,6 +1,6 @@
 ---
 id: 37mag-nev47
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/37mag-nev47.jsonl; use `aw show 37mag-nev47`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Print confirmation on metadata-only aw group plans apply
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Graduate open backlog item `87riq-keb46` (`priority: low`, `work_kind: bug`, `blocks_release: next`) so that applying a metadata-only plan regroup without `--rename` (`aw group plans <id6> --set <set-id> --apply`) prints a confirmation line in human output mode instead of exiting `0` silently:
+Implement graduated backlog item `87riq-keb46` (`priority: low`, `work_kind: bug`, `blocks_release: next`) so that applying a metadata-only plan regroup without `--rename` (`aw group plans <id6> --set <set-id> --apply`) prints a confirmation line in human output mode instead of exiting `0` silently:
 
 1. Emit `set Set=<kebab-set> Order=<NN> on <repo-relative-posix-path>` on standard output (stdout) in `agent_workflows/plans_refs.py::apply_renames` when `apply=True`, `emit_human=True`, and `p.old_path == p.new_path`.
 2. Preserve existing behavior on every other path: file-rename confirmation (`renamed <src_rel> -> <dst_rel>`), dry-run preview output, `--json` and `--agent` machine output (`emit_human=False`), refusal exit codes, and `MutationResult` fields.
@@ -75,8 +75,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. **`--rename` control (path changes)**: run `aw group plans <id6> --set renameset --rename --apply --no-commit --dir <repo>` and assert exit code `0`, stdout contains `renamed <src_rel> -> <dst_rel>\n`, and stdout contains no `set Set=` line.
   5. **Same-path `aw rename plans` metadata-only apply**: run `aw rename plans <id6> --apply --no-commit --dir <repo>` on a clustered plan whose computed target filename equals its existing filename and assert exit code `0` and stdout `"set Set=<set> Order=<NN> on <rel_path>\n"`.
   6. **Machine modes (`--json` and `--agent`) stay uncontaminated**:
-     - Run `aw group plans <id6> --set machjson --apply --no-commit --json --dir <repo>`; assert exit code `0`, `json.loads(out)` succeeds with `schema == "aw.agent/v1"`, `status == "clean"`, and `applied is True`, and `"set Set="` is absent from stdout.
-     - Run `aw group plans <id6> --set machagent --apply --no-commit --agent --dir <repo>`; assert exit code `0`, stdout is one non-blank JavaScript Object Notation Lines (JSONL) record passing `agent_workflows.agent_schema.assert_valid_agent_record`, and `"set Set="` is absent from stdout.
+     - Run `aw group plans <id6> --set machjson --apply --no-commit --json --dir <repo>`; assert exit code `0`, `payload = json.loads(out)` succeeds with `payload["schema"] == "aw.agent/v1"`, `payload["status"] == "clean"`, `len(payload["changes"]) >= 1`, `payload["changes"][0]["kind"] == "update"`, and `payload["changes"][0]["applied"] is True`, and `"set Set="` is absent from stdout.
+     - Run `aw group plans <id6> --set machagent --apply --no-commit --agent --dir <repo>`; assert exit code `0`, stdout is one non-blank JavaScript Object Notation Lines (JSONL) record `rec` passing `agent_workflows.agent_schema.assert_valid_agent_record(rec)` with `rec["applied"] is True` and `rec["outcome"] == "clean"`, and `"set Set="` is absent from stdout.
   7. **Refusal path prints no confirmation**: run `aw group plans <child-id6> --set badset --order 0 --apply --no-commit --dir <repo>` without `--allow-invalid-order`; assert exit code `2` and `"set Set="` is absent from stdout and stderr.
   8. Run `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_plans_group_confirmation.py` and confirm every test passes, `0 unlisted slow tests`, and all tests combined run in under 2.0 seconds.
   - Depends on: E-01
@@ -208,11 +208,11 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
-  - Required evidence: paste `git status --short -- tests/test_plans_group_confirmation.py`, the full `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_plans_group_confirmation.py` output showing every test `PASSED` (all seven behavioral areas exercised through `agent_workflows/cli.py::main` -> `agent_workflows/plans_refs.py::apply_renames`), total duration under 2.0 seconds, `0 unlisted slow tests`, and `rg -n "inspect\.|getsource|ast\." tests/test_plans_group_confirmation.py` returning no matches.
+  - Required evidence: paste `git status --short -- tests/test_plans_group_confirmation.py` and the full `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_plans_group_confirmation.py` output showing every test `PASSED` (all seven behavioral areas exercised through `agent_workflows/cli.py::main` -> `agent_workflows/plans_refs.py::apply_renames`), total duration under 2.0 seconds, and `0 unlisted slow tests`.
   - Observed evidence:
   - Result: pending
 - [ ] V-04 validates E-04
-  - Required evidence: paste the actual summary output and exit codes from `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_plans_group_confirmation.py tests/test_plans_group_order_preservation.py tests/test_mutation_result_facts.py tests/test_rename_group_machine_output.py`, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent` (with the diff of added `{location, rule}` diagnostics versus `.aw/state/37mag-nev47/check-before.jsonl`, which must be empty), and `aw sanitize --agent`, plus `git show --stat` of the `aw commit 37mag-nev47` commit(s) confirming only `agent_workflows/plans_refs.py`, `tests/test_plans_group_confirmation.py`, `tests/test_mutation_result_facts.py`, and `tests/test_rename_group_machine_output.py` changed.
+  - Required evidence: paste the actual summary output and exit codes from `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_plans_group_confirmation.py tests/test_plans_group_order_preservation.py tests/test_mutation_result_facts.py tests/test_rename_group_machine_output.py`, bare `python3 -m pytest`, `make typecheck`, `rg -n "inspect\.|getsource|ast\." tests/test_plans_group_confirmation.py` (returning no matches), `aw check all --agent` (with the diff of added `{location, rule}` diagnostics versus `.aw/state/37mag-nev47/check-before.jsonl`, which must be empty), and `aw sanitize --agent`, plus `git show --stat` of the `aw commit 37mag-nev47` commit(s) confirming only `agent_workflows/plans_refs.py`, `tests/test_plans_group_confirmation.py`, `tests/test_mutation_result_facts.py`, and `tests/test_rename_group_machine_output.py` changed.
   - Observed evidence:
   - Result: pending
 
@@ -229,4 +229,4 @@ HONESTY. Every `V-*` evidence block must paste the actual observed output from c
 
 COMMIT. Commit only files changed for this plan through `aw commit 37mag-nev47 -- <paths>`; verify `git diff --cached --name-only` contains only your paths; never use `git add -A`, a bare `git add`, or `git commit -a`; never push without an explicit human request or directive.
 
-POST-GATE LIFECYCLE MOVE. After every `E-*` item is `performed` and every `V-*` item is `pass` with pasted observed evidence, run `aw ipd finalize 37mag-nev47 --actor <agent/model> --message "<summary>" --apply` so the plan transitions to `executed` with verified scope reconciliation and a path-scoped lifecycle commit.
+POST-GATE LIFECYCLE MOVE. Never hand-`git mv` this plan to `.aw/records/plans/executed/`. When executing under `aw oc run` or `aw agy run`, the runner owns the begin receipt and self-finalizes; leave the plan in `.aw/records/plans/pending/`. In a standalone session, start with `aw ipd begin 37mag-nev47 --actor <agent/model>` and, after every `E-*` item is `performed`, every `V-*` item is `pass` with pasted observed evidence, and `aw ipd lint --phase pre-transition 37mag-nev47` reports conforming, run `aw ipd finalize 37mag-nev47 --actor <agent/model> --message "<summary>" --apply` so the plan transitions to `executed` with verified scope reconciliation and a path-scoped lifecycle commit.
