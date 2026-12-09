@@ -86,6 +86,10 @@ SECTION_1_3_EXEMPT_LEAVES: Dict[str, str] = {
     "kiro prompt": "Forwarded driver leaf: delegates argv verbatim to Kiro CLI V3 prompt parser.",
     "kiro review": "Forwarded driver leaf: canonical driver invocation forwarding to Kiro CLI V3 runner.",
     "kiro integrate": "Forwarded driver leaf: canonical driver invocation forwarding to Kiro CLI V3 runner.",
+    "codex runipd": "Forwarded driver leaf: delegates argv verbatim to OpenAI Codex CLI runner parser.",
+    "codex prompt": "Forwarded driver leaf: delegates argv verbatim to OpenAI Codex CLI prompt parser.",
+    "codex review": "Forwarded driver leaf: canonical driver invocation forwarding to OpenAI Codex CLI runner.",
+    "codex integrate": "Forwarded driver leaf: canonical driver invocation forwarding to OpenAI Codex CLI runner.",
     "__complete": "Internal shell completion hook: machine-only suppressed leaf.",
 }
 

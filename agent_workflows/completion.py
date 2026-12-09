@@ -100,6 +100,7 @@ _COMMAND_ALIASES: Dict[str, str] = {
     "opencode": "oc",
     "antigravity": "agy",
     "kiro-cli": "kiro",
+    "openai-codex": "codex",
 }
 
 
@@ -287,6 +288,7 @@ def _attach_delegated_subtrees(
     oc_tree: Optional[Dict[str, Any]] = None
     agy_tree: Optional[Dict[str, Any]] = None
     kiro_tree: Optional[Dict[str, Any]] = None
+    codex_tree: Optional[Dict[str, Any]] = None
 
     def _get_oc_tree() -> Dict[str, Any]:
         nonlocal oc_tree
@@ -311,6 +313,14 @@ def _attach_delegated_subtrees(
 
             kiro_tree = walk(kiro.build_parser())
         return kiro_tree
+
+    def _get_codex_tree() -> Dict[str, Any]:
+        nonlocal codex_tree
+        if codex_tree is None:
+            from agent_workflows.runners import codex
+
+            codex_tree = walk(codex.build_parser())
+        return codex_tree
 
     def _attach_runner(
         runipd_path: Tuple[str, ...],
@@ -354,11 +364,22 @@ def _attach_delegated_subtrees(
     _attach_runner(
         ("kiro", "runipd"), ("kiro", "review"), ("kiro", "integrate"), _get_kiro_tree
     )
+    _attach_runner(
+        ("codex", "runipd"),
+        ("codex", "review"),
+        ("codex", "integrate"),
+        _get_codex_tree,
+    )
 
     for path in (("run", "as"), ("run", "ipd")):
         node = _ready(path)
         if node is not None:
-            for get_rt in (_get_oc_tree, _get_agy_tree, _get_kiro_tree):
+            for get_rt in (
+                _get_oc_tree,
+                _get_agy_tree,
+                _get_kiro_tree,
+                _get_codex_tree,
+            ):
                 rtree = get_rt()
                 _merge_flag_metadata(node, rtree)
                 start_node = rtree.get("subcommands", {}).get("start")
@@ -373,16 +394,21 @@ def _attach_delegated_subtrees(
             },
             {
                 "flag": "--host",
-                "help": "Override the runner host (oc, agy, or kiro).",
+                "help": "Override the runner host (oc, agy, kiro, or codex).",
             },
         ],
-        "flag_choices": {"--host": ["agy", "kiro", "oc"]},
+        "flag_choices": {"--host": ["agy", "codex", "kiro", "oc"]},
         "flag_takes_value": ["--as", "--host"],
     }
     for path in (("review",), ("exec",), ("plan",)):
         node = _ready(path)
         if node is not None:
-            for get_rt in (_get_oc_tree, _get_agy_tree, _get_kiro_tree):
+            for get_rt in (
+                _get_oc_tree,
+                _get_agy_tree,
+                _get_kiro_tree,
+                _get_codex_tree,
+            ):
                 rtree = get_rt()
                 _merge_flag_metadata(node, rtree)
                 start_node = rtree.get("subcommands", {}).get("start")
@@ -409,6 +435,12 @@ def _attach_delegated_subtrees(
             ("kiro", "prompt"),
             lambda: __import__(
                 "agent_workflows.runners.kiro", fromlist=["build_prompt_parser"]
+            ).build_prompt_parser(),
+        ),
+        (
+            ("codex", "prompt"),
+            lambda: __import__(
+                "agent_workflows.runners.codex", fromlist=["build_prompt_parser"]
             ).build_prompt_parser(),
         ),
         (
@@ -1688,7 +1720,16 @@ def _is_status_position(words: List[str], cword: int) -> Optional[str]:
                     ):
                         return words[i + 1]
                 return "plans"
-            if cmd in ("oc", "opencode", "agy", "antigravity", "kiro", "kiro-cli"):
+            if cmd in (
+                "oc",
+                "opencode",
+                "agy",
+                "antigravity",
+                "kiro",
+                "kiro-cli",
+                "codex",
+                "openai-codex",
+            ):
                 if len(words) > 2 and words[2] in ("run", "runipd", "runagy", "review"):
                     return "all"
                 return None
@@ -1880,11 +1921,21 @@ def complete_query(
         except Exception:
             return []
 
-    # 2c. `aw oc|agy|kiro integrate <lane>` -> lane ids + branches.
+    # 2c. `aw oc|agy|kiro|codex integrate <lane>` -> lane ids + branches.
     if (
         cword >= 3
         and len(words) > 2
-        and words[1] in ("oc", "opencode", "agy", "antigravity", "kiro", "kiro-cli")
+        and words[1]
+        in (
+            "oc",
+            "opencode",
+            "agy",
+            "antigravity",
+            "kiro",
+            "kiro-cli",
+            "codex",
+            "openai-codex",
+        )
         and words[2] == "integrate"
     ):
         try:

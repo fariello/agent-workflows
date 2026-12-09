@@ -64,6 +64,9 @@ OUT_OF_RANGE_DECLARATION_ALLOWLIST: Dict[str, str] = {
     "kiro runipd": (
         "Kiro CLI V3 driver run execution command admitting exit 3 for human gate / needs-input."
     ),
+    "codex runipd": (
+        "OpenAI Codex CLI driver run execution command admitting exit 3 for human gate / needs-input."
+    ),
 }
 
 
