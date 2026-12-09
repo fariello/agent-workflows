@@ -137,25 +137,19 @@ C_PROSE_DASH = "IPD-C802"
 
 
 def _name_conformant(path: Path, legacy: bool) -> bool:
-    """True if the plan's FILENAME conforms to the clustered `.ipd.md` grammar. Loads the shipped
-    normalizer the portable way (engine.resolve_source_root, like check_engine). When it cannot be
-    located, returns True (do not flag on an unavailable normalizer). With legacy=True, a name that
-    fails is_conformant but is a recognized legacy shape (parse_name non-None) is accepted."""
-    try:
-        # Reuse the portable normalizer loader in check_engine (the `agent_workflows` package is
-        # whitelisted for this stdlib-only module; check_engine owns the layout-agnostic path logic).
-        from agent_workflows import check_engine as _ce
+    """Return True if the plan filename conforms to the clustered ``.ipd.md`` grammar.
 
-        npn = _ce._load_normalizer()
-        if npn is None:
-            return True
-        if npn.is_conformant(path.name, expected_type="ipd"):
-            return True
-        if legacy and npn.parse_name(path.name) is not None:
-            return True
-        return False
-    except Exception:
-        return True  # never let a name-check failure produce a false structural error
+    Validates filenames directly against ``agent_workflows.artifact_naming``. When ``legacy=True``,
+    a filename that fails ``is_plan_name_conformant`` but matches a recognized legacy shape
+    (``parse_legacy_plan_name`` non-None) is accepted.
+    """
+    from agent_workflows import artifact_naming as _naming
+
+    if _naming.is_plan_name_conformant(path.name, expected_type="ipd"):
+        return True
+    if legacy and _naming.parse_legacy_plan_name(path.name) is not None:
+        return True
+    return False
 
 
 def _with_name_check(res, path: Path, legacy: bool):
@@ -3045,7 +3039,7 @@ def check_item_dependencies(
 # EVERY FIRST-PARTY IMPORT THIS SECTION NEEDS IS FUNCTION-LOCAL, AND THAT IS REQUIRED RATHER THAN
 # STYLISTIC: `ipd_set_plan` imports `ipd_lint` AT MODULE LEVEL, so a module-level import of it here
 # would close an import cycle. The established precedent in this file is `_name_conformant`, which
-# imports `check_engine` in its body for the same reason.
+# imports `artifact_naming` in its body.
 
 #: The machine reasons a row can be refused for. A consumer routes on these; humans read `message`.
 ORCH_ROW_NOT_TYPED = "not-a-typed-child-tracking-row"

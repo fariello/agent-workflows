@@ -288,6 +288,48 @@ LEGACY_RENAMABLE_RES = (
 )
 
 
+class LegacyPlanName(NamedTuple):
+    date: Optional[str]  # compact YYYYMMDD, or None if the name has no leading date
+    time: Optional[str]  # HHMM if present in the name, else None
+    nn: Optional[str]  # NN if present in the name, else None
+    slug: str
+    conformant: bool
+
+
+def parse_legacy_plan_name(filename: str) -> Optional[LegacyPlanName]:
+    """Parse a filename matching the canonical legacy timestamp or a renamable legacy shape.
+
+    Strips at most one closed-enum type facet from ``ARTIFACT_TYPE_FACETS`` before matching
+    ``_LEGACY_TIMESTAMP_CONFORMANT_RE`` or ``LEGACY_RENAMABLE_RES``. Returns a
+    ``LegacyPlanName`` with a compact ``YYYYMMDD`` ``date`` (normalizing hyphenated
+    ``YYYY-MM-DD`` dates), or ``None`` when ``filename`` matches no recognized legacy shape.
+    """
+
+    for facet in ARTIFACT_TYPE_FACETS:
+        suffix = f".{facet}.md"
+        if filename.endswith(suffix):
+            filename = filename[: -len(suffix)] + ".md"
+            break
+
+    m = _LEGACY_TIMESTAMP_CONFORMANT_RE.match(filename)
+    if m:
+        return LegacyPlanName(
+            m.group("date"), m.group("hhmm"), m.group("nn"), m.group("slug"), True
+        )
+    for rx in LEGACY_RENAMABLE_RES:
+        m = rx.match(filename)
+        if not m:
+            continue
+        gd = m.groupdict()
+        if "date" in gd and gd.get("date"):
+            date = gd["date"]
+        else:
+            # Hyphenated YYYY-MM-DD -> compact YYYYMMDD (no hyphens survive into date).
+            date = f"{gd['y']}{gd['mo']}{gd['d']}"
+        return LegacyPlanName(date, gd.get("time"), gd.get("nn"), gd["slug"], False)
+    return None
+
+
 def parse_legacy_timestamp(name: str):
     """Return the ``re.Match`` for a legacy ``YYYYMMDD-HHMM-NN-<slug>[.<facet>].md`` name, or None.
 

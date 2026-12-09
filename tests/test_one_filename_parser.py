@@ -137,6 +137,48 @@ def test_lint_and_check_judge_plan_names_exactly_as_the_library():
     assert not N.is_plan_name_conformant("20261109-s-1000-abc123-x.ipd.md")
 
 
+def test_parse_name_matches_artifact_naming_parse_legacy_plan_name():
+    """`normalize_plan_names.parse_name` delegates to `artifact_naming.parse_legacy_plan_name`
+    and returns identical field tuples (wrapped in `Parsed`) across all shapes."""
+    npn = check_engine._load_normalizer()
+    assert npn is not None
+    extra_shapes = (
+        "20260101-1200-slug.md",
+        "20260101-01-slug.md",
+        "2026-01-01-01-slug.md",
+        "2026-01-01-slug.md",
+        "20260101-slug.md",
+        "2026-01-01-slug.ipd.md",
+        "20260101-1200-01-slug.spec.md",
+        "not-a-grammar.md",
+    )
+    for name in ALL_NAMES + extra_shapes:
+        want = N.parse_legacy_plan_name(name)
+        got = npn.parse_name(name)
+        if want is None:
+            assert got is None, (name, got)
+        else:
+            assert isinstance(want, N.LegacyPlanName), (name, want)
+            assert isinstance(got, npn.Parsed), (name, got)
+            assert tuple(got) == tuple(want), (name, got, want)
+    # Pin key representative parsed results so parity cannot pass vacuously on all-None.
+    assert tuple(npn.parse_name("20260101-1200-01-slug.spec.md")) == (
+        "20260101",
+        "1200",
+        "01",
+        "slug",
+        True,
+    )
+    assert tuple(npn.parse_name("2026-01-01-slug.ipd.md")) == (
+        "20260101",
+        None,
+        None,
+        "slug",
+        False,
+    )
+    assert npn.parse_name("not-a-grammar.md") is None
+
+
 def test_every_tracked_record_name_is_valid_under_the_one_strict_grammar():
     """No tracked clustered-looking record carries a name the strict grammar rejects (the 8
     trailing-hyphen names were renamed when the grammar became strict)."""

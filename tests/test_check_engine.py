@@ -403,6 +403,160 @@ class NameGrammarTests(unittest.TestCase):
             + "\n".join(wrong),
         )
 
+    def test_check_names_does_not_drop_diagnostics_when_normalizer_is_unavailable(self):
+        """`check_names` validates through `artifact_naming` directly and never drops diagnostics
+        when `resolve_source_root` or `_load_normalizer` cannot locate `normalize_plan_names.py`."""
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            cfg_dir = root / ".aw" / "config"
+            cfg_dir.mkdir(parents=True)
+            (cfg_dir / "project.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": 2,
+                        "metadata_schema": 2,
+                        "cutovers": {"spec_id6": "2026-09-10"},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            plans_dir = root / PLANS
+            plans_dir.mkdir(parents=True)
+            _plan_text("aaa111")(root, f"{PLANS}/20260101-demo-01-aaa111-ok.ipd.md")
+            (plans_dir / "2026-01-01-old-hyphenated.md").write_text(
+                RecordBuilder().plan(
+                    id6="ccc333", status="draft", body="## Goal\n\nx", text_only=True
+                ),
+                encoding="utf-8",
+            )
+            (plans_dir / "not-a-grammar.md").write_text(
+                RecordBuilder().plan(
+                    title="bad",
+                    id6="bbb222",
+                    status="draft",
+                    body="## Goal\n\nx",
+                    text_only=True,
+                ),
+                encoding="utf-8",
+            )
+            specs_dir = root / SPECS
+            specs_dir.mkdir(parents=True)
+            (specs_dir / "20260828-1200-01-pre.spec.md").write_text(
+                RecordBuilder().spec(status="draft", text_only=True), encoding="utf-8"
+            )
+            (specs_dir / "20260910-1200-01-post.spec.md").write_text(
+                RecordBuilder().spec(status="draft", text_only=True), encoding="utf-8"
+            )
+
+            faults = (
+                (
+                    "resolve_source_root raises SystemExit",
+                    lambda: mock.patch(
+                        "agent_workflows.engine.resolve_source_root",
+                        side_effect=SystemExit("missing"),
+                    ),
+                ),
+                (
+                    "_load_normalizer returns None",
+                    lambda: mock.patch.object(
+                        ce, "_load_normalizer", return_value=None
+                    ),
+                ),
+            )
+            for label, patch_factory in faults:
+                with self.subTest(fault=label), patch_factory():
+                    default_plan_drift = ce.check_names(root, "plans")
+                    default_plan_bad = sorted(
+                        Path(item.location).name for item in default_plan_drift
+                    )
+                    self.assertEqual(
+                        default_plan_bad,
+                        ["2026-01-01-old-hyphenated.md", "not-a-grammar.md"],
+                    )
+                    self.assertEqual(
+                        [item.rule for item in default_plan_drift],
+                        [NONCONFORMANT, NONCONFORMANT],
+                    )
+
+                    legacy_plan_drift = ce.check_names(root, "plans", legacy=True)
+                    self.assertEqual(
+                        [Path(item.location).name for item in legacy_plan_drift],
+                        ["not-a-grammar.md"],
+                    )
+                    self.assertEqual(
+                        [item.rule for item in legacy_plan_drift],
+                        [NONCONFORMANT],
+                    )
+
+                    for legacy_flag in (False, True):
+                        spec_drift = ce.check_names(root, "specs", legacy=legacy_flag)
+                        self.assertEqual(
+                            [Path(item.location).name for item in spec_drift],
+                            ["20260910-1200-01-post.spec.md"],
+                        )
+                        self.assertEqual(
+                            [item.rule for item in spec_drift],
+                            [NONCONFORMANT],
+                        )
+
+    def test_cli_check_plans_names_flags_bad_name_when_source_root_unavailable(self):
+        """`aw check plans names --agent` still exits 1 with `check.name-nonconformant` when
+        `engine.resolve_source_root` raises `SystemExit`."""
+        import io
+        from contextlib import redirect_stdout
+        from unittest import mock
+
+        from agent_workflows import cli
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            cfg_dir = root / ".aw" / "config"
+            cfg_dir.mkdir(parents=True)
+            (cfg_dir / "project.json").write_text(
+                json.dumps({"schema_version": 2, "metadata_schema": 2}),
+                encoding="utf-8",
+            )
+            bad = root / PLANS / "not-a-grammar.md"
+            bad.parent.mkdir(parents=True)
+            bad.write_text(
+                RecordBuilder().plan(
+                    title="bad",
+                    id6="bbb222",
+                    status="draft",
+                    body="## Goal\n\nx",
+                    text_only=True,
+                ),
+                encoding="utf-8",
+            )
+            buf = io.StringIO()
+            with (
+                mock.patch(
+                    "agent_workflows.engine.resolve_source_root",
+                    side_effect=SystemExit("missing"),
+                ),
+                redirect_stdout(buf),
+            ):
+                rc = cli.main(
+                    ["check", "plans", "names", "--agent", "--dir", str(root)]
+                )
+            self.assertEqual(rc, 1)
+            records = [
+                json.loads(line) for line in buf.getvalue().splitlines() if line.strip()
+            ]
+            result_records = [r for r in records if r.get("kind") == "result"]
+            self.assertEqual(len(result_records), 1)
+            diagnostics = result_records[0].get("diagnostics", [])
+            self.assertTrue(
+                any(
+                    item.get("rule") == NONCONFORMANT
+                    and "not-a-grammar.md" in str(item.get("location", ""))
+                    for item in diagnostics
+                ),
+                f"expected {NONCONFORMANT} for not-a-grammar.md in {diagnostics!r}",
+            )
+
 
 class CollisionTests(unittest.TestCase):
     """The cross-tree uniqueness rules: id6 identity, setid descriptives, and the filename slot.

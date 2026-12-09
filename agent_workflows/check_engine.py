@@ -1474,8 +1474,13 @@ def _iter_type_files(
 
 
 def _load_normalizer():
-    """Single loader for the shipped plan-name normalizer layout-agnostically (source checkout
-    AND installed wheel). Returns the module or None if it cannot be located."""
+    """Load the standalone ``normalize_plan_names.py`` script layout-agnostically (source checkout
+    and installed wheel) for parity checks and script callers.
+
+    Returns the loaded module, or ``None`` if the script cannot be located. ``check_names`` and
+    ``ipd_lint`` do not call this loader; they validate filenames directly through
+    ``agent_workflows.artifact_naming``.
+    """
     try:
         root = _engine.resolve_source_root(None)
     except SystemExit:
@@ -1499,14 +1504,14 @@ def check_names(
     include_untracked: bool = False,
     include_retired: bool = False,
 ) -> List[_core.Drift]:
-    """Filename-grammar conformity for a type's files. Research is skipped (own grammar). If the
-    normalizer cannot be located, returns [] (names simply not checked)."""
+    """Validate filename-grammar conformity for a record type directly through
+    ``agent_workflows.artifact_naming`` rather than loading ``normalize_plan_names.py`` from disk.
+
+    Research and any other type without a clustered facet entry in ``_TYPE_FACET`` are skipped.
+    """
     facet = _TYPE_FACET.get(record_type)
     if facet is None:
         return []  # research + any type without a clustered facet
-    npn = _load_normalizer()
-    if npn is None:
-        return []
     drift: List[_core.Drift] = []
     for p in _iter_type_files(
         repo_root,
@@ -1526,7 +1531,9 @@ def check_names(
             require_id6 = _walkthrough_requires_id6(p.name, repo_root=repo_root)
         else:
             require_id6 = False
-        if npn.is_conformant(p.name, expected_type=facet, require_id6=require_id6):
+        if _naming.is_plan_name_conformant(
+            p.name, expected_type=facet, require_id6=require_id6
+        ):
             continue
         # D177 attribution facets (`YYYYMMDD-<set>-<NN>-<id6>-<slug>[.<ace>][.<model>].<type>.md`):
         # `meta_cli.py` explicitly enforces that filename `ace`/`model` facets match the metadata
@@ -1534,7 +1541,6 @@ def check_names(
         # parses it with the expected type facet AND the artifact's metadata log declares matching
         # `ace`/`model` fields, while continuing to reject stray unattributed dots in slugs.
         from agent_workflows import artifact_meta as _meta
-        from agent_workflows import artifact_naming as _naming
 
         _attr = _naming.parse_attributed(p.name)
         if (
@@ -1561,11 +1567,16 @@ def check_names(
                     _attr.model or None
                 ) == _exp_model:
                     continue
-        # legacy=True allows a name that FAILS is_conformant but is a RECOGNIZED legacy shape
-        # (parse_name non-None) - e.g. hyphenated-date YYYY-MM-DD-<slug>.md. The classic
-        # YYYYMMDD-HHMM-NN form is already is_conformant, so it never reaches here. This grandfather
-        # path does NOT apply once require_id6 is in force (a post-cutover legacy spec must convert).
-        if legacy and not require_id6 and npn.parse_name(p.name) is not None:
+        # legacy=True allows a name that fails is_plan_name_conformant but matches a recognized
+        # legacy shape (parse_legacy_plan_name non-None) - e.g. hyphenated-date YYYY-MM-DD-<slug>.md.
+        # The classic YYYYMMDD-HHMM-NN form is already conformant, so it never reaches here. This
+        # grandfather path does NOT apply once require_id6 is in force (a post-cutover legacy spec
+        # must convert).
+        if (
+            legacy
+            and not require_id6
+            and _naming.parse_legacy_plan_name(p.name) is not None
+        ):
             continue
         detail = f"filename does not match the {record_type} grammar"
         if require_id6:

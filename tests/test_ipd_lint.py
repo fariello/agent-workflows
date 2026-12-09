@@ -2193,6 +2193,82 @@ class NameConformityTests(unittest.TestCase):
             + "\n".join(wrong),
         )
 
+    def test_name_check_does_not_drop_diagnostics_when_normalizer_is_unavailable(self):
+        """`_with_name_check` validates through `artifact_naming` directly and still emits
+        `IPD-N001` when `resolve_source_root` raises `SystemExit` or `_load_normalizer` is None."""
+        from unittest import mock
+
+        cases = (
+            (
+                "conformant plan name",
+                ".aw/records/plans/pending/20260101-demo-01-aaa111-ok.ipd.md",
+                False,
+                False,
+                S.DISPOSITION_CONFORMING,
+            ),
+            (
+                "nonconformant plan name",
+                ".aw/records/plans/pending/not-a-grammar.md",
+                False,
+                True,
+                S.DISPOSITION_ERROR,
+            ),
+            (
+                "recognized legacy name with --legacy",
+                ".aw/records/plans/pending/2026-01-01-old-hyphenated.md",
+                True,
+                False,
+                S.DISPOSITION_CONFORMING,
+            ),
+            (
+                "recognized legacy name without --legacy",
+                ".aw/records/plans/pending/2026-01-01-old-hyphenated.md",
+                False,
+                True,
+                S.DISPOSITION_ERROR,
+            ),
+            (
+                "unrecognized name with --legacy",
+                ".aw/records/plans/pending/not-a-grammar.md",
+                True,
+                True,
+                S.DISPOSITION_ERROR,
+            ),
+        )
+        faults = (
+            (
+                "resolve_source_root raises SystemExit",
+                lambda: mock.patch(
+                    "agent_workflows.engine.resolve_source_root",
+                    side_effect=SystemExit("missing"),
+                ),
+            ),
+            (
+                "_load_normalizer returns None",
+                lambda: mock.patch(
+                    "agent_workflows.check_engine._load_normalizer",
+                    return_value=None,
+                ),
+            ),
+        )
+        for label, patch_factory in faults:
+            with patch_factory():
+                for case, path, legacy, fires, expected_disp in cases:
+                    with self.subTest(fault=label, case=case):
+                        diags, disp = L._with_name_check(
+                            L.LintResult(
+                                disposition=S.DISPOSITION_CONFORMING, diagnostics=[]
+                            ),
+                            Path(path),
+                            legacy=legacy,
+                        )
+                        codes = [d.code for d in diags]
+                        if fires:
+                            self.assertIn(L.C_NAME, codes)
+                        else:
+                            self.assertNotIn(L.C_NAME, codes)
+                        self.assertEqual(disp, expected_disp)
+
 
 class DensityAdvisoryLintTests(unittest.TestCase):
     """Order 07: Per-E-item density heuristic surfacing in linter (spec Section 8.1)."""
