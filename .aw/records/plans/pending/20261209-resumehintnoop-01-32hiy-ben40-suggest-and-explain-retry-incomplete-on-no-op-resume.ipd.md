@@ -130,12 +130,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Deferred / out of scope (with reason)
 
-- **Automatic re-queuing without `--retry-incomplete`**: Out of scope. Spec `76hik-sih74` and backlog item `39fak-nib51` intentionally preserve `--retry-incomplete` as an explicit operator opt-in so bare `resume` never silently re-runs failed items.
-- **Re-writing existing `resume` switch notices (`apply_resume_host_and_model_switch`)**: Out of scope. Host and model switch persistence and stderr reporting remain unchanged.
+- None.
 
 ## Scope check
 
-- Over-scope: none. Declared scope is strictly `agent_workflows/runner_shared.py`, the four thin host runner wrappers (`agent_workflows/runners/agy.py`, `agent_workflows/runners/oc.py`, `agent_workflows/runners/codex.py`, `agent_workflows/runners/kiro.py`), and the new behavioral test file `tests/test_resume_retry_incomplete_hint.py`. No new Command-Line Interface (CLI) flag is added, no status semantics change, and no existing test file needs modification.
+- Over-scope: none. Declared scope is strictly `agent_workflows/runner_shared.py`, the four thin host runner wrappers (`agent_workflows/runners/agy.py`, `agent_workflows/runners/oc.py`, `agent_workflows/runners/codex.py`, `agent_workflows/runners/kiro.py`), and the new behavioral test file `tests/test_resume_retry_incomplete_hint.py`. No new Command-Line Interface (CLI) flag is added, no status semantics change, `--retry-incomplete` remains an explicit operator opt-in (bare `resume` never auto-re-queues failed items), `apply_resume_host_and_model_switch` stderr reporting remains unchanged, and no existing test file needs modification.
 - Under-scope: none. Both `render_continuation_hint` and the no-op bare `resume` notice are covered across `agy` and `oc` (as well as `codex` and `kiro` via the shared `run_queue_core` path), including `--model` override forwarding, mixed `queued`/`not-run` preservation, `skip` and `reviewed` handling, indeterminate exclusions, and all-success preservation.
 
 ## Required tests / validation
