@@ -30,13 +30,15 @@ import pytest
 from agent_workflows import runner_shared
 from agent_workflows.runners import (
     agy as agy_runipd,
+    codex as codex_runipd,
     kiro as kiro_runipd,
     oc as oc_runipd,
 )
 from tests.record_builder import RecordBuilder
 from tests.repo_template import copy_template_repo
 
-_CLI_HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))
+_CLI_HOSTS = (("oc", oc_runipd), ("agy", agy_runipd), ("codex", codex_runipd))
+_CLI_HOST_MAP = {"oc": oc_runipd, "agy": agy_runipd, "codex": codex_runipd}
 
 
 def _make_repo(tmp_dir: Path) -> Path:
@@ -488,8 +490,9 @@ class TestImplicitSetMemberIdsAndExpandSelectors:
         oc_res = oc_runipd.expand_selectors(manifest, ["findcore"], repo=repo)
         agy_res = agy_runipd.expand_selectors(manifest, ["findcore"], repo=repo)
         kiro_res = kiro_runipd.expand_selectors(manifest, ["findcore"], repo=repo)
+        codex_res = codex_runipd.expand_selectors(manifest, ["findcore"], repo=repo)
 
-        for res in (shared_res, oc_res, agy_res, kiro_res):
+        for res in (shared_res, oc_res, agy_res, kiro_res, codex_res):
             assert isinstance(res, list)
             assert res == ["5n6jm1", "ixowuu"]
 
@@ -503,7 +506,7 @@ class TestImplicitSetOrchestratorReview:
     """Validate E-02 across oc, agy, and kiro."""
 
     @pytest.mark.parametrize("orch_status", ["reviewed", "approved", "executed"])
-    @pytest.mark.parametrize("host_name", ["oc", "agy", "kiro"])
+    @pytest.mark.parametrize("host_name", ["oc", "agy", "kiro", "codex"])
     def test_single_set_skips_implicit_non_reviewable_orchestrator(
         self, tmp_path: Path, host_name: str, orch_status: str
     ) -> None:
@@ -536,7 +539,7 @@ class TestImplicitSetOrchestratorReview:
                     repo, ["findcore"], action="review", yes=False, unattended=True
                 )
             else:
-                mod = oc_runipd if host_name == "oc" else agy_runipd
+                mod = _CLI_HOST_MAP[host_name]
                 rc = mod.main(
                     [
                         "start",
@@ -581,7 +584,7 @@ class TestImplicitSetOrchestratorReview:
             }
         ]
 
-    @pytest.mark.parametrize("host_name", ["oc", "agy", "kiro"])
+    @pytest.mark.parametrize("host_name", ["oc", "agy", "kiro", "codex"])
     def test_multi_set_reproduces_27wep_pej15_and_leaves_plans_byte_identical(
         self, tmp_path: Path, host_name: str
     ) -> None:
@@ -651,7 +654,7 @@ class TestImplicitSetOrchestratorReview:
                     unattended=True,
                 )
             else:
-                mod = oc_runipd if host_name == "oc" else agy_runipd
+                mod = _CLI_HOST_MAP[host_name]
                 rc = mod.main(
                     [
                         "start",
@@ -699,7 +702,7 @@ class TestImplicitSetOrchestratorReview:
         for p, expected in before_bytes.items():
             assert p.read_bytes() == expected
 
-    @pytest.mark.parametrize("host_name", ["oc", "agy", "kiro"])
+    @pytest.mark.parametrize("host_name", ["oc", "agy", "kiro", "codex"])
     def test_to_review_orchestrator_is_kept_and_emits_no_skip_event(
         self, tmp_path: Path, host_name: str
     ) -> None:
@@ -730,7 +733,7 @@ class TestImplicitSetOrchestratorReview:
                     repo, ["findcore"], action="review", yes=False, unattended=True
                 )
             else:
-                mod = oc_runipd if host_name == "oc" else agy_runipd
+                mod = _CLI_HOST_MAP[host_name]
                 rc = mod.main(
                     [
                         "start",
@@ -759,7 +762,7 @@ class TestImplicitSetOrchestratorReview:
         ]
 
     @pytest.mark.parametrize("case", ["orchestrator_only", "retired_children"])
-    @pytest.mark.parametrize("host_name", ["oc", "agy", "kiro"])
+    @pytest.mark.parametrize("host_name", ["oc", "agy", "kiro", "codex"])
     def test_set_with_no_reviewable_items_after_skip_fails_closed(
         self, tmp_path: Path, host_name: str, case: str
     ) -> None:
@@ -792,7 +795,7 @@ class TestImplicitSetOrchestratorReview:
                 )
             msg = str(exc_info.value)
         else:
-            mod = oc_runipd if host_name == "oc" else agy_runipd
+            mod = _CLI_HOST_MAP[host_name]
             err_buf = io.StringIO()
             with contextlib.redirect_stderr(err_buf):
                 rc = mod.main(
@@ -817,7 +820,7 @@ class TestImplicitSetOrchestratorReview:
         assert "no reviewable items" in msg.lower()
         assert _run_dirs(repo) == []
 
-    @pytest.mark.parametrize("host_name", ["oc", "agy", "kiro"])
+    @pytest.mark.parametrize("host_name", ["oc", "agy", "kiro", "codex"])
     def test_unknown_status_implicit_orchestrator_fails_closed(
         self, tmp_path: Path, host_name: str
     ) -> None:
@@ -858,7 +861,7 @@ class TestImplicitSetOrchestratorReview:
                 )
             msg = str(exc_info.value)
         else:
-            mod = oc_runipd if host_name == "oc" else agy_runipd
+            mod = _CLI_HOST_MAP[host_name]
             err_buf = io.StringIO()
             with contextlib.redirect_stderr(err_buf):
                 rc = mod.main(
@@ -885,7 +888,7 @@ class TestImplicitSetOrchestratorReview:
     @pytest.mark.parametrize(
         "selector_mode", ["id6", "path", "set_plus_id6", "id6_plus_set"]
     )
-    @pytest.mark.parametrize("host_name", ["oc", "agy", "kiro"])
+    @pytest.mark.parametrize("host_name", ["oc", "agy", "kiro", "codex"])
     def test_explicit_orchestrator_still_refused_under_action_review(
         self, tmp_path: Path, host_name: str, selector_mode: str
     ) -> None:
@@ -926,7 +929,7 @@ class TestImplicitSetOrchestratorReview:
                 )
             msg = str(exc_info.value)
         else:
-            mod = oc_runipd if host_name == "oc" else agy_runipd
+            mod = _CLI_HOST_MAP[host_name]
             err_buf = io.StringIO()
             with contextlib.redirect_stderr(err_buf):
                 rc = mod.main(

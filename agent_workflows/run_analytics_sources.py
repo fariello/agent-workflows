@@ -141,9 +141,11 @@ DRIVER_GENERATIONS: dict[str, str] = {
     "oc.py": "oc_runipd",
     "agy.py": "agy_runipd",
     "kiro.py": "kiro_runipd",
+    "codex.py": "codex_runipd",
     "oc_runipd.py": "oc_runipd",
     "agy_runipd.py": "agy_runipd",
     "kiro_runipd.py": "kiro_runipd",
+    "codex_runipd.py": "codex_runipd",
     "runipd.py": "runipd",
     "ipdrunner.py": "ipdrunner",
 }
@@ -160,6 +162,7 @@ _GENERATION_HOSTS: dict[str, str] = {
     "ipdrunner": "opencode",
     "agy_runipd": "agy",
     "kiro_runipd": "kiro",
+    "codex_runipd": "codex",
     "scripted": "scripted",
 }
 
@@ -174,6 +177,11 @@ FIXTURE_ONLY_SOURCES: dict[str, str] = {
         "zero live Kiro CLI V3 runs in the measured corpus; the Kiro adapter is validated "
         "against runners/kiro.py and offline fake-CLI fixtures only until an operator runs "
         "a live V3 qualification probe and live Kiro runs exist"
+    ),
+    "codex": (
+        "zero live Codex CLI runs in the measured corpus; the Codex adapter is validated "
+        "against agent_workflows/runners/codex.py and offline fake-CLI fixtures only until "
+        "live Codex runs exist in the corpus"
     ),
     "ledger": "ledger.jsonl present in zero of the measured runs",
     "telemetry": (

@@ -88,8 +88,8 @@ def _registered_third_host(
             if isinstance(v, runner_shared.HostLabels)
         ]
         assert (
-            len(discovered) == 3
-        ), f"Teardown must restore shipped three-host registry, found: {[d.id for d in discovered]}"
+            len(discovered) == 4
+        ), f"Teardown must restore shipped four-host registry, found: {[d.id for d in discovered]}"
 
 
 def _init_git_repo(repo_root: Path) -> None:

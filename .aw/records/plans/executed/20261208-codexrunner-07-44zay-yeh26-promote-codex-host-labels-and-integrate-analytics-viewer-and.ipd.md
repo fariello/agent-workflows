@@ -1,6 +1,6 @@
 ---
 id: 44zay-yeh26
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/44zay-yeh26.jsonl; use `aw show 44zay-yeh26`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Promote CODEX_HOST_LABELS and integrate analytics, viewer, and dashboard
@@ -13,22 +13,22 @@ Promote `CODEX_HOST_LABELS` into `agent_workflows/runner_shared.py` as the singl
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
-- [ ] E-01 Promote `CODEX_HOST_LABELS` into `agent_workflows/runner_shared.py`, add Codex state-profile handling in `initialize_run_core`, and re-import `CODEX_HOST_LABELS` in `agent_workflows/runners/codex.py`.
+- [x] E-01 Promote `CODEX_HOST_LABELS` into `agent_workflows/runner_shared.py`, add Codex state-profile handling in `initialize_run_core`, and re-import `CODEX_HOST_LABELS` in `agent_workflows/runners/codex.py`.
   - Depends on: none
   - Expected outcome: `agent_workflows/runner_shared.py::CODEX_HOST_LABELS` is the single canonical `HostLabels` definition (preserving `runner_shared.py` driver independence with zero import of `agent_workflows/runners/codex.py`). `agent_workflows/runner_shared.py::host_labels_for_driver_id` resolves `"codex_runipd"` and `"codex"` to `CODEX_HOST_LABELS`. `agent_workflows/runner_shared.py::initialize_run_core` handles `_canon_host == "codex"` during single-action state-profile resolution (passing `effort` for `("kiro", "codex")` and `validate` for `("oc", "agy", "kiro", "codex")`, populating `effective_host_options["effort"]`, updating `launch_profile`, respecting `no_verify`, and setting `cost_attribution_record(host="codex", ..., resolve_card=False)`). `agent_workflows/runners/codex.py` imports `CODEX_HOST_LABELS` from `agent_workflows/runner_shared.py` instead of keeping a duplicate definition.
-  - Execution state: pending
-- [ ] E-02 Register `codex_runipd` in `agent_workflows/run_analytics_sources.py`.
+  - Execution state: performed
+- [x] E-02 Register `codex_runipd` in `agent_workflows/run_analytics_sources.py`.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/run_analytics_sources.py::DRIVER_GENERATIONS` maps `"codex.py": "codex_runipd"` and `"codex_runipd.py": "codex_runipd"`. `agent_workflows/run_analytics_sources.py::_GENERATION_HOSTS` maps `"codex_runipd": "codex"`. `agent_workflows/run_analytics_sources.py::FIXTURE_ONLY_SOURCES["codex"]` records an honest note explaining that Codex analytics are validated against `agent_workflows/runners/codex.py` and offline fake-CLI fixtures until live Codex runs exist in the corpus.
-  - Execution state: pending
-- [ ] E-03 Register `codex_runipd` and Codex JSONL log stats in `agent_workflows/run_viewer.py` and `agent_workflows/run_dashboard.py`.
+  - Execution state: performed
+- [x] E-03 Register `codex_runipd` and Codex JSONL log stats in `agent_workflows/run_viewer.py` and `agent_workflows/run_dashboard.py`.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/run_viewer.py::load_run_summary` identifies `"codex_runipd"` and `lower_driver_parts[-2:] == ("runners", "codex.py")` as `"Codex"` in driver-path fallback while leaving unrelated paths (such as `/tmp/other/codex.py`) as `"codex"`. `agent_workflows/run_viewer.py::extract_log_metrics` reads Codex `turn.completed.usage` (`input_tokens`, `cached_input_tokens`, `output_tokens`) without double-counting `cached_input_tokens` inside `input` or `total`. `agent_workflows/run_dashboard.py::TOOL_CATEGORIES` maps Codex tools (`"command_execution": "shell"`, `"file_change": "edit"`, `"collab_tool_call": "subagent"`, `"web_search": "web"`, `"todo_list": "todo"`, `"mcp_tool_call": "other"`), while `DASHBOARD_SCHEMA_VERSION` remains `9`. `agent_workflows/run_dashboard.py::session_stats` detects Codex JSONL records via `agent_workflows/verifier_corroboration.py::session_event_host` (preserving `"agy"` and `"oc"` precedence), sets `stats["format"] = "codex"`, and delegates to `_codex_line` to extract `host_session` (`thread.started.thread_id`), steps and token usage (`turn.completed.usage`, recording uncached `input`, `cache_read`, `output`, and context window without double-counting `cached_input_tokens`), tool calls and output bytes (`item.completed` via `tool_call_from_event`), and error counts (`turn.failed` and top-level `error`). `agent_workflows/run_dashboard.py::_run_host` resolves `"codex"` via `host_labels_for_driver_id`, `options.codex` / `options.codex_executable`, `cost_attribution.host`, and session `format == "codex"`.
-  - Execution state: pending
-- [ ] E-04 Extend `tests/test_hostdedup_third_host.py`, `tests/test_runner_queue_binding.py`, and `tests/test_set_review_implicit_orchestrator.py`, and add `tests/test_codex_observability.py`.
+  - Execution state: performed
+- [x] E-04 Extend `tests/test_hostdedup_third_host.py`, `tests/test_runner_queue_binding.py`, and `tests/test_set_review_implicit_orchestrator.py`, and add `tests/test_codex_observability.py`.
   - Depends on: E-02, E-03
   - Expected outcome: `tests/test_hostdedup_third_host.py` registers `runner_shared.CODEX_HOST_LABELS.id: (codex_runipd, "codex")` in `host_runner_map`, adds `"codex_runipd"` and `"codex"` to `test_host_labels_for_driver_id_resolves_all_historical_viewer_spellings`, moves `"codex"` out of the `"unknown"` negative-control block in `test_run_dashboard_run_host_resolves_registered_and_avoids_prefix_misrouting` (asserting `"codex_runipd"` and `"codex"` -> `"codex"` and `"codexx"` -> `"unknown"`), and updates `len(discovered_after) == 4`. `tests/test_runner_queue_binding.py::_registered_third_host` updates its teardown assertion from `len(discovered) == 3` to `4`. `tests/test_set_review_implicit_orchestrator.py` verifies implicit orchestrator review behavior on `"codex"` alongside `"oc"`, `"agy"`, and `"kiro"`. `tests/test_codex_observability.py` verifies `CODEX_HOST_LABELS` identity, `runner_shared` fresh-subprocess import independence, `initialize_run_core` Codex state-profile resolution, `run_analytics_sources`, `run_viewer` driver attribution (including `/tmp/other/codex.py` negative control) and `extract_log_metrics` `cached_input_tokens` accounting, and `run_dashboard` `_run_host`, `TOOL_CATEGORIES`, and `session_stats` Codex JSONL parsing.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -95,22 +95,59 @@ No user-facing documentation changes are needed in this child. Documentation upd
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `python3 -m pytest tests/test_codex_observability.py tests/test_hostdedup_third_host.py` output confirming `runner_shared.CODEX_HOST_LABELS is codex_runner.CODEX_HOST_LABELS`, `host_labels_for_driver_id("codex_runipd")` and `host_labels_for_driver_id("codex")` return `CODEX_HOST_LABELS`, `initialize_run_core` populates Codex state-profile `effort`/`launch_profile`/`cost_attribution`, and importing `agent_workflows.runner_shared` in a fresh Python subprocess does not import `agent_workflows.runners.codex`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```text
+    $ python3 -m pytest tests/test_codex_observability.py tests/test_hostdedup_third_host.py
+    ...............................                                          [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    31 passed in 6.61s
+    ```
+    Covers `TestCodexHostLabelsAndStateProfile` (`test_codex_host_labels_identity_and_resolver`, `test_runner_shared_import_is_independent_of_codex_driver`, `test_initialize_run_core_resolves_codex_state_profile_and_respects_no_verify`) and `HostLabelsDriverIdResolverAndConsumerTests` (`test_host_labels_for_driver_id_resolves_all_historical_viewer_spellings`).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste `python3 -m pytest tests/test_codex_observability.py tests/test_hostdedup_third_host.py` output confirming `run_analytics_sources.DRIVER_GENERATIONS["codex.py"] == "codex_runipd"`, `run_analytics_sources.DRIVER_GENERATIONS["codex_runipd.py"] == "codex_runipd"`, `generation_host("codex_runipd") == "codex"`, and `FIXTURE_ONLY_SOURCES["codex"]` is present.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```text
+    $ python3 -m pytest tests/test_codex_observability.py tests/test_hostdedup_third_host.py
+    ...............................                                          [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    31 passed in 6.61s
+    ```
+    Covers `TestCodexAnalyticsSources::test_codex_driver_generations_host_and_fixture_only_note` and `ThirdHostInitializationAndLimitTests::test_registry_closure_every_host_labels_routable_by_analytics`.
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste `python3 -m pytest tests/test_codex_observability.py tests/test_hostdedup_third_host.py tests/test_run_dashboard.py tests/test_run_viewer.py` output confirming `run_viewer` identifies `codex_runipd` and `runners/codex.py` as `"Codex"` (leaving `/tmp/other/codex.py` as `"codex"`) and accounts for `cached_input_tokens` without double-counting, and confirming `run_dashboard` keeps `DASHBOARD_SCHEMA_VERSION == 9`, maps Codex `TOOL_CATEGORIES`, parses Codex JSONL stats (`format == "codex"`, `host_session`, `steps`, `input`/`cache_read`/`output`, tool calls, and errors), and routes `_run_host` to `"codex"` without returning `"unknown"`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    ```text
+    $ python3 -m pytest tests/test_codex_observability.py tests/test_hostdedup_third_host.py tests/test_run_dashboard.py tests/test_run_viewer.py
+    ........................................................................ [ 60%]
+    ...............................................                          [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    119 passed in 4.08s
+    ```
+    Covers `TestCodexRunViewer`, `TestCodexRunDashboard`, `ThirdHostAttributionTests::test_dual_era_driver_path_attribution_analytics_viewer_and_profile`, `tests/test_run_dashboard.py`, and `tests/test_run_viewer.py`.
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste (1) `python3 -m pytest tests/test_hostdedup_third_host.py tests/test_runner_queue_binding.py tests/test_set_review_implicit_orchestrator.py tests/test_codex_observability.py tests/test_codex_runipd.py` passing with 0 failures (`len(discovered_after) == 4` and `len(discovered) == 4`), and (2) `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/runners/codex.py agent_workflows/run_analytics_sources.py agent_workflows/run_viewer.py agent_workflows/run_dashboard.py` exiting `0`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_hostdedup_third_host.py tests/test_runner_queue_binding.py tests/test_set_review_implicit_orchestrator.py tests/test_codex_observability.py tests/test_codex_runipd.py
+    ........................................................................ [ 51%]
+    ...................................................................      [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    139 passed in 6.88s
+
+    $ python3 -m mypy agent_workflows/runner_shared.py agent_workflows/runners/codex.py agent_workflows/run_analytics_sources.py agent_workflows/run_viewer.py agent_workflows/run_dashboard.py
+    Success: no issues found in 5 source files
+    ```
+    Exit code `0` for both commands.
+  - Result: pass
 
 ## Approval and execution gate
 

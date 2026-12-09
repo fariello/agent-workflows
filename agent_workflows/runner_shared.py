@@ -43696,6 +43696,26 @@ KIRO_HOST_LABELS = HostLabels(
     ),
 )
 
+#: The OpenAI Codex CLI host's canonical labels (`44zay-yeh26` E-01).
+#: Re-exported by `agent_workflows/runners/codex.py` so `runner_shared.py` stays driver-independent.
+CODEX_HOST_LABELS = HostLabels(
+    id="codex_runipd",
+    command="aw codex run",
+    review_command="aw codex review",
+    argv_tokens=("codex",),
+    argv_subcommands=("run", "runipd"),
+    product="Codex",
+    report_title="# Codex IPD Driver Execution Report:",
+    shell_tool="command_execution",
+    emits_launch_identity=True,
+    full_auto_actor="aw codex run --full-auto",
+    dependency_block_recovery=(
+        "resolve the named cause, then re-queue with "
+        "`aw codex runipd resume --repo <repo> --retry-incomplete <run-id>`; "
+        "a bare `resume` does NOT re-queue a dependency-blocked item"
+    ),
+)
+
 
 def host_labels_for_driver_id(driver_id: str | None) -> HostLabels | None:
     """Return the HostLabels descriptor a recorded driver.id denotes, or None.
@@ -47773,11 +47793,11 @@ def _initialize_run_core_once(
                         if _canon_host == "oc"
                         else None,
                         effort=getattr(args, "effort", None)
-                        if _canon_host == "kiro"
+                        if _canon_host in ("kiro", "codex")
                         else None,
                         agent=_eff_agent,
                         validate=getattr(args, "validate", None)
-                        if _canon_host in ("oc", "agy", "kiro")
+                        if _canon_host in ("oc", "agy", "kiro", "codex")
                         else None,
                     )
                     effective_host_options["model"] = _resolved.model
@@ -47848,6 +47868,43 @@ def _initialize_run_core_once(
                         effective_host_options[COST_ATTRIBUTION_KEY] = (
                             cost_attribution_record(
                                 host="kiro",
+                                model=_resolved.model,
+                                model_source=(_resolved.provenance or {}).get(
+                                    "model", "profile"
+                                ),
+                                resolve_card=False,
+                            )
+                        )
+                    elif _canon_host == "codex":
+                        effective_host_options["explicit_model"] = _resolved.model
+                        effective_host_options["effort"] = _resolved.effort
+                        if isinstance(
+                            effective_host_options.get("launch_profile"), dict
+                        ):
+                            lp = dict(effective_host_options["launch_profile"])
+                            lp.update(
+                                {
+                                    "requested": _resolved.requested_profile,
+                                    "applied": _resolved.applied_profile,
+                                    "model": _resolved.model,
+                                    "effort": _resolved.effort,
+                                    "validate": _resolved.validate,
+                                    "provenance": dict(_resolved.provenance),
+                                }
+                            )
+                            effective_host_options["launch_profile"] = lp
+                        if getattr(args, "validate", None) is None and not getattr(
+                            args, "no_verify", False
+                        ):
+                            effective_host_options["validate"] = bool(
+                                _resolved.validate
+                            )
+                            effective_host_options["no_verify"] = not bool(
+                                _resolved.validate
+                            )
+                        effective_host_options[COST_ATTRIBUTION_KEY] = (
+                            cost_attribution_record(
+                                host="codex",
                                 model=_resolved.model,
                                 model_source=(_resolved.provenance or {}).get(
                                     "model", "profile"

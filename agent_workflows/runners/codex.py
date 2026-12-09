@@ -91,24 +91,8 @@ from agent_workflows.runner_shared import (
 from agent_workflows.term import should_unicode
 from agent_workflows.worktree_lease import worktrees_root
 
-#: Local Codex host labels (promoted to `runner_shared.py` by child `44zay-yeh26`).
-CODEX_HOST_LABELS = runner_shared.HostLabels(
-    id="codex_runipd",
-    command="aw codex run",
-    review_command="aw codex review",
-    argv_tokens=("codex",),
-    argv_subcommands=("run", "runipd"),
-    product="Codex",
-    report_title="# Codex IPD Driver Execution Report:",
-    shell_tool="command_execution",
-    emits_launch_identity=True,
-    full_auto_actor="aw codex run --full-auto",
-    dependency_block_recovery=(
-        "resolve the named cause, then re-queue with "
-        "`aw codex runipd resume --repo <repo> --retry-incomplete <run-id>`; "
-        "a bare `resume` does NOT re-queue a dependency-blocked item"
-    ),
-)
+#: Canonical Codex host labels (re-exported from `runner_shared.py`).
+CODEX_HOST_LABELS = runner_shared.CODEX_HOST_LABELS
 
 DEFAULT_CODEX_EXECUTABLE = "codex"
 DEFAULT_TIMEOUT = "480m"
