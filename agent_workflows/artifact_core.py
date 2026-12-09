@@ -32,7 +32,6 @@ import tempfile
 import time
 from pathlib import Path
 from typing import (
-    TYPE_CHECKING,
     Any,
     Callable,
     Iterable,
@@ -40,15 +39,11 @@ from typing import (
     List,
     NamedTuple,
     Optional,
-    Sequence,
     Set,
     Tuple,
 )
 
 from agent_workflows import layout
-
-if TYPE_CHECKING:
-    from agent_workflows.result_types import CommandResult
 
 # --------------------------------------------------------------------------------------
 # Identity: the stable, greppable artifact IDs (`id10` and legacy `id6`; spec 76yeh-wib20 R1)
@@ -1715,67 +1710,3 @@ def drift_exit_code(drift: List[Drift]) -> int:
     """
 
     return 1 if any(getattr(d, "severity", "") != "info" for d in drift) else 0
-
-
-def aggregate_index_results(
-    results: Sequence[CommandResult],
-    *,
-    check: bool,
-    rc: int = 0,
-) -> CommandResult:
-    """Aggregate per-type index CommandResult objects into a single result for 'all'."""
-    from agent_workflows.result_types import CommandResult
-
-    exit_code = max([rc, *(r.exit_code for r in results)])
-    diagnostics = [d for r in results for d in r.diagnostics]
-    changes = [c for r in results for c in r.changes]
-    if check:
-        status = "conforms" if exit_code == 0 else "findings"
-        applied = None
-        complete = True
-        summary = (
-            "all index --check: clean"
-            if exit_code == 0 and not diagnostics
-            else f"{len(diagnostics)} finding(s) detected across all"
-        )
-        by_type = {
-            (r.target or r.data.get("target", "")): {
-                "status": r.status,
-                "exit_code": r.exit_code,
-                "findings": len(r.diagnostics),
-            }
-            for r in results
-        }
-    else:
-        status = "findings" if exit_code == 1 else "ok"
-        applied = any(bool(r.applied) for r in results)
-        complete = all(r.complete for r in results)
-        summary = "; ".join(r.summary for r in results if r.summary)
-        by_type = {
-            (r.target or r.data.get("target", "")): {
-                "status": r.status,
-                "exit_code": r.exit_code,
-                "applied": bool(r.applied),
-                "complete": r.complete,
-                "count": r.data.get("count", 0),
-                "noun": r.data.get("noun", ""),
-                "json_changed": bool(r.data.get("json_changed", False)),
-                "md_changed": bool(r.data.get("md_changed", False)),
-                "index_dir": r.data.get("index_dir", ""),
-            }
-            for r in results
-        }
-
-    return CommandResult(
-        command="index",
-        target="all",
-        status=status,
-        exit_code=exit_code,
-        summary=summary,
-        applied=applied,
-        changes=changes,
-        diagnostics=diagnostics,
-        data={"target": "all", "by_type": by_type},
-        verified=True,
-        complete=complete,
-    )
