@@ -23,10 +23,14 @@ from agent_workflows import (
     runner_shared,
     runner_stop,
 )
-from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
+from agent_workflows.runners import (
+    agy as agy_runipd,
+    codex as codex_runipd,
+    oc as oc_runipd,
+)
 from tests.record_builder import RecordBuilder
 
-_HOSTS = (("oc", oc_runipd), ("agy", agy_runipd))
+_HOSTS = (("oc", oc_runipd), ("agy", agy_runipd), ("codex", codex_runipd))
 
 
 def _make_test_repo(path: Path) -> Path:
@@ -552,9 +556,12 @@ class TestConsumerCases(unittest.TestCase):
                         # Stop execution upon dispatching first runnable item
                         raise _StopDispatch("stop dispatch")
 
-                    with mock.patch.object(
-                        mod, "execute_item", side_effect=fake_execute
-                    ), contextlib.suppress(_StopDispatch):
+                    with (
+                        mock.patch.object(
+                            mod, "execute_item", side_effect=fake_execute
+                        ),
+                        contextlib.suppress(_StopDispatch),
+                    ):
                         with mod.locked_run(run_dir):
                             mod.run_queue(run_dir, retry_incomplete=True)
 

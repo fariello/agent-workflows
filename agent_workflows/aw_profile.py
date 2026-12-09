@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Standalone, strictly de-identified profiling trace cache and bundle tool (`aw-profile`).
 
-Extracts deep, analytically lossless, per-run behavioral traces from `aw [agy|oc] run`
+Extracts deep, analytically lossless, per-run behavioral traces from `aw [agy|oc|codex] run`
 directories into compact zstd-compressed JSON files (`.trace.json.zst`) with resume-safe
 stat watermarks, portable `.tar.zst` packaging (`pack`), and fail-closed validated
 aggregation (`ingest`) across multiple servers and external contributors.
@@ -60,6 +60,7 @@ from agent_workflows.run_dashboard import (
 )
 from agent_workflows.verifier_corroboration import (
     AGY_TERMINAL_STATES,
+    session_event_host,
     tool_call_from_event,
 )
 
@@ -166,6 +167,25 @@ _ATTEMPT_FILE_RE = re.compile(
 _DRIVE_PATH_RE = re.compile(r"^[A-Za-z]:[/\\]")
 
 _LIVE_QUEUE_STATES: frozenset[str] = frozenset({"queued", "running", "interrupted", ""})
+
+# Fallback tool categories for Codex item types when `run_dashboard.TOOL_CATEGORIES`
+# has not yet registered them (child `44zay-yeh26` owns `run_dashboard.py`).
+_CODEX_TOOL_CATEGORY_FALLBACK: dict[str, str] = {
+    "command_execution": "shell",
+    "file_change": "edit",
+    "collab_tool_call": "subagent",
+    "web_search": "web",
+    "todo_list": "todo",
+    "mcp_tool_call": "other",
+}
+
+
+def _profile_tool_category(tool_name: str) -> str:
+    cat = tool_category(tool_name)
+    if cat == "other":
+        return _CODEX_TOOL_CATEGORY_FALLBACK.get(tool_name, cat)
+    return cat
+
 
 # --------------------------------------------------------------------------------------
 # Zstandard codec (stdlib Python 3.14+ compression.zstd -> zstandard -> backports -> CLI)
@@ -676,8 +696,14 @@ def _infer_host(state: Mapping[str, Any], formats: Sequence[str]) -> str:
             return "agy"
         if "oc" in did or "oc_runipd" in dpath or dparts[-2:] == ("runners", "oc.py"):
             return "oc"
+        if (
+            "codex" in did
+            or "codex_runipd" in dpath
+            or dparts[-2:] == ("runners", "codex.py")
+        ):
+            return "codex"
     for fmt in formats:
-        if fmt in ("agy", "oc"):
+        if fmt in ("agy", "oc", "codex"):
             return fmt
     return "unknown"
 
@@ -687,14 +713,22 @@ def _infer_driver_name(state: Mapping[str, Any], host: str) -> str:
     if isinstance(drv, Mapping):
         did = _clean_label(drv.get("id"))
         if did:
+            if did.lower() in ("codex", "openai-codex"):
+                return "codex_runipd"
             return did
         dpath = drv.get("path")
         if isinstance(dpath, str) and dpath.strip():
+            norm_path = dpath.replace("\\", "/").lower()
+            dparts = tuple(p for p in norm_path.split("/") if p)
+            if dparts[-2:] == ("runners", "codex.py") or "codex_runipd" in norm_path:
+                return "codex_runipd"
             stem = Path(dpath).stem
             cleaned = _clean_label(stem)
             if cleaned:
+                if cleaned.lower() == "codex" and host != "codex":
+                    return "unknown"
                 return cleaned
-    return f"{host}_runipd" if host in ("agy", "oc") else "unknown"
+    return f"{host}_runipd" if host in ("agy", "oc", "codex") else "unknown"
 
 
 def _extract_toolkit_version(state: Mapping[str, Any]) -> str | None:
@@ -742,7 +776,7 @@ def _parse_session_deep(
     repo_str: str | None,
     salt: str,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
-    """Parse one `oc` or `agy` session JSONL into attempt summary, steps, and tool_calls."""
+    """Parse one `oc`, `agy`, or `codex` session JSONL into attempt summary, steps, and tool_calls."""
     fmt = "unknown"
     steps: list[dict[str, Any]] = []
     tool_calls: list[dict[str, Any]] = []
@@ -762,6 +796,12 @@ def _parse_session_deep(
 
     # Antigravity per-step tracking
     agy_step_idx = 0
+
+    # Codex per-turn tracking
+    codex_step_idx = 0
+    codex_step_tool_calls = 0
+    codex_step_tool_errors = 0
+
     call_idx = 0
 
     try:
@@ -837,7 +877,7 @@ def _parse_session_deep(
         nonlocal call_idx, tool_seconds, has_tool_seconds, tool_output_bytes
         call_idx += 1
         t_clean = _clean_label(tool_name, default="other") or "other"
-        cat = tool_category(t_clean)
+        cat = _profile_tool_category(t_clean)
         cmd_k: str | None = None
         cmd_fams: list[str] = []
         if cat == "shell" and command is not None:
@@ -1167,6 +1207,177 @@ def _parse_session_deep(
                                 steps[-1]["tool_error_count"] += 1
                 elif stype == "error_message":
                     error_messages += 1
+
+            # Codex `exec --json` ThreadEvent JSONL format
+            elif session_event_host(obj) == "codex":
+                fmt = "codex"
+                kind = obj.get("type")
+                if kind == "turn.started":
+                    codex_step_idx += 1
+                    codex_step_tool_calls = 0
+                    codex_step_tool_errors = 0
+                elif kind == "item.completed":
+                    tc = tool_call_from_event(obj)
+                    if tc is not None:
+                        item = (
+                            obj.get("item")
+                            if isinstance(obj.get("item"), Mapping)
+                            else {}
+                        )
+                        raw_exit = item.get("exit_code")
+                        exit_code = (
+                            int(raw_exit)
+                            if isinstance(raw_exit, int)
+                            and not isinstance(raw_exit, bool)
+                            else None
+                        )
+                        raw_err = item.get("error")
+                        if raw_err is None and tc.error:
+                            raw_err = item.get("aggregated_output")
+                        err_cls = (
+                            _classify_tool_error(raw_err, exit_code)
+                            if tc.error
+                            else None
+                        )
+                        if tc.tool == "command_execution":
+                            in_b = _output_bytes(item.get("command"))
+                            out_b = _output_bytes(item.get("aggregated_output"))
+                        elif tc.tool == "file_change":
+                            in_b = _output_bytes(item.get("changes"))
+                            out_b = _output_bytes(item.get("error"))
+                        elif tc.tool == "mcp_tool_call":
+                            in_b = _output_bytes(item.get("arguments"))
+                            out_b = _output_bytes(item.get("result")) + _output_bytes(
+                                item.get("error")
+                            )
+                        elif tc.tool == "web_search":
+                            in_b = _output_bytes(item.get("query"))
+                            out_b = _output_bytes(item.get("result"))
+                        elif tc.tool == "collab_tool_call":
+                            in_b = _output_bytes(
+                                item.get("arguments")
+                                if item.get("arguments") is not None
+                                else item.get("prompt")
+                            )
+                            out_b = _output_bytes(
+                                item.get("result")
+                                if item.get("result") is not None
+                                else item.get("error")
+                            )
+                        else:
+                            in_b = _output_bytes(item.get("items"))
+                            out_b = 0
+                        dur_ms = (
+                            round(tc.seconds * 1000.0, 3)
+                            if tc.seconds and tc.seconds > 0
+                            else None
+                        )
+                        step_for_call = max(1, codex_step_idx)
+                        _append_tool_call(
+                            step_index=step_for_call,
+                            tool_name=tc.tool,
+                            is_error=bool(tc.error),
+                            error_class=err_cls,
+                            started_ms=None,
+                            ended_ms=None,
+                            duration_ms=dur_ms,
+                            command=tc.command,
+                            path=tc.path,
+                            in_bytes=in_b,
+                            out_bytes=out_b,
+                        )
+                        if tc.tool == "file_change":
+                            changes = item.get("changes")
+                            if isinstance(changes, list):
+                                for ch in changes:
+                                    if isinstance(ch, Mapping):
+                                        raw_p = ch.get("path")
+                                        if isinstance(raw_p, str) and raw_p.strip():
+                                            norm_p = _normalize_target_for_hash(
+                                                raw_p, repo_str
+                                            )
+                                            if norm_p:
+                                                edit_file_ids.add(
+                                                    pseudonym(
+                                                        norm_p,
+                                                        salt=salt,
+                                                        domain="file",
+                                                    )
+                                                )
+                        codex_step_tool_calls += 1
+                        if tc.error:
+                            codex_step_tool_errors += 1
+                elif kind == "turn.completed":
+                    if codex_step_idx == 0:
+                        codex_step_idx = 1
+                    usage = (
+                        obj.get("usage")
+                        if isinstance(obj.get("usage"), Mapping)
+                        else None
+                    )
+                    s_in = s_out = s_reason = s_cread = None
+                    s_ctx = None
+                    if usage:
+                        has_tokens = True
+                        raw_in = _finite_nonneg(usage.get("input_tokens")) or 0.0
+                        s_cread = (
+                            _finite_nonneg(usage.get("cached_input_tokens")) or 0.0
+                        )
+                        # Codex input_tokens includes cached_input_tokens; store uncached
+                        # input separately so tokens_total does not double-count cache hits.
+                        s_in = max(0.0, raw_in - s_cread)
+                        s_out = _finite_nonneg(usage.get("output_tokens")) or 0.0
+                        s_reason = _finite_nonneg(usage.get("reasoning_tokens")) or 0.0
+                        tot_in += s_in
+                        tot_out += s_out
+                        tot_reason += s_reason
+                        tot_cread += s_cread
+                        s_ctx = s_in + s_cread
+                        _note_ctx(s_ctx)
+                    step_rec = {
+                        "attempt_key": attempt_key,
+                        "step_idx": codex_step_idx,
+                        "tool_call_count": codex_step_tool_calls,
+                        "tool_error_count": codex_step_tool_errors,
+                    }
+                    if s_in is not None:
+                        step_rec["tokens_input"] = int(round(s_in))
+                    if s_out is not None:
+                        step_rec["tokens_output"] = int(round(s_out))
+                    if s_reason is not None:
+                        step_rec["tokens_reasoning"] = int(round(s_reason))
+                    if s_cread is not None:
+                        step_rec["tokens_cache_read"] = int(round(s_cread))
+                    if s_ctx is not None:
+                        step_rec["context_size"] = int(round(s_ctx))
+                    steps.append(step_rec)
+                    codex_step_tool_calls = 0
+                    codex_step_tool_errors = 0
+                elif kind == "turn.failed":
+                    error_messages += 1
+                    if codex_step_idx == 0:
+                        codex_step_idx = 1
+                    steps.append(
+                        {
+                            "attempt_key": attempt_key,
+                            "step_idx": codex_step_idx,
+                            "tool_call_count": codex_step_tool_calls,
+                            "tool_error_count": codex_step_tool_errors,
+                        }
+                    )
+                    codex_step_tool_calls = 0
+                    codex_step_tool_errors = 0
+
+            # Top-level error events without a `part` payload (Codex `{"type": "error", "message": ...}`
+            # or OpenCode `{"type": "error", "error": {...}}`)
+            elif obj.get("type") == "error":
+                error_messages += 1
+                if (
+                    fmt == "unknown"
+                    and isinstance(obj.get("message"), str)
+                    and "error" not in obj
+                ):
+                    fmt = "codex"
 
     tok_total: int | None = None
     if has_tokens:
@@ -2315,12 +2526,10 @@ def _entry_timestamp_str(entry: Mapping[str, Any]) -> str | None:
 def _accumulate_entry_counters(stats: dict[str, Any], entry: Mapping[str, Any]) -> None:
     hosts = stats["hosts"]
     host = str(entry.get("host") or "unknown").strip().lower()
-    if host == "agy":
-        hosts["agy"] += 1
-    elif host == "oc":
-        hosts["oc"] += 1
+    if host in ("agy", "oc", "codex"):
+        hosts[host] = int(hosts.get(host, 0)) + 1
     else:
-        hosts["other"] += 1
+        hosts["other"] = int(hosts.get("other", 0)) + 1
     stats["items_processed"] += int(entry.get("items_count") or 0)
     stats["attempts_processed"] += int(entry.get("attempts_count") or 0)
     stats["steps_processed"] += int(entry.get("steps_count") or 0)
@@ -2329,7 +2538,7 @@ def _accumulate_entry_counters(stats: dict[str, Any], entry: Mapping[str, Any]) 
 
 def _compute_corpus_metrics(entries: Mapping[str, Any]) -> dict[str, Any]:
     """Compute aggregate run/item/timing/date-range/size metrics across index entries."""
-    hosts = {"agy": 0, "oc": 0, "other": 0}
+    hosts = {"agy": 0, "oc": 0, "codex": 0, "other": 0}
     runs_succeeded = 0
     runs_partial = 0
     runs_failed = 0
@@ -2353,10 +2562,8 @@ def _compute_corpus_metrics(entries: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(meta, Mapping):
             continue
         host = str(meta.get("host") or "unknown").strip().lower()
-        if host == "agy":
-            hosts["agy"] += 1
-        elif host == "oc":
-            hosts["oc"] += 1
+        if host in ("agy", "oc", "codex"):
+            hosts[host] += 1
         else:
             hosts["other"] += 1
 
@@ -2777,7 +2984,7 @@ def collect_runs(
         "skipped_active": 0,
         "errors": 0,
         "compressed_bytes_written": 0,
-        "hosts": {"agy": 0, "oc": 0, "other": 0},
+        "hosts": {"agy": 0, "oc": 0, "codex": 0, "other": 0},
         "items_processed": 0,
         "attempts_processed": 0,
         "steps_processed": 0,
@@ -3130,7 +3337,7 @@ def ingest_bundles(
         "skipped_same_or_older": 0,
         "rejected": 0,
         "dry_run": dry_run,
-        "hosts": {"agy": 0, "oc": 0, "other": 0},
+        "hosts": {"agy": 0, "oc": 0, "codex": 0, "other": 0},
         "items_processed": 0,
         "attempts_processed": 0,
         "steps_processed": 0,
@@ -3549,6 +3756,7 @@ class _ProfileProgress:
         hosts = stats.get("hosts") if isinstance(stats.get("hosts"), Mapping) else {}
         agy_n = int(hosts.get("agy", 0))
         oc_n = int(hosts.get("oc", 0))
+        codex_n = int(hosts.get("codex", 0))
         items_n = int(stats.get("items_processed", 0))
         steps_n = int(stats.get("steps_processed", 0))
         tools_n = int(stats.get("tool_calls_processed", 0))
@@ -3582,12 +3790,11 @@ class _ProfileProgress:
                 parts.append(self.term.colorize(f"{_fmt_int(arch_n)} arch", "cyan"))
             if errs:
                 parts.append(self.term.colorize(f"{_fmt_int(errs)} err", "red", "bold"))
-            if agy_n or oc_n:
-                parts.append(
-                    self.term.colorize(
-                        f"agy {_fmt_int(agy_n)}/oc {_fmt_int(oc_n)}", "cyan"
-                    )
-                )
+            if agy_n or oc_n or codex_n:
+                host_tag = f"agy {_fmt_int(agy_n)}/oc {_fmt_int(oc_n)}"
+                if codex_n:
+                    host_tag += f"/codex {_fmt_int(codex_n)}"
+                parts.append(self.term.colorize(host_tag, "cyan"))
             if items_n:
                 parts.append(self.term.colorize(f"items {_fmt_int(items_n)}", "dim"))
             if steps_n:
@@ -3612,7 +3819,7 @@ class _ProfileProgress:
                 f"(new={_fmt_int(int(stats.get('extracted', 0)))}, "
                 f"updated={_fmt_int(int(stats.get('updated', 0)))}, "
                 f"cached={_fmt_int(int(stats.get('cached_hits', 0)))}, "
-                f"agy={_fmt_int(agy_n)}, oc={_fmt_int(oc_n)}, "
+                f"agy={_fmt_int(agy_n)}, oc={_fmt_int(oc_n)}, codex={_fmt_int(codex_n)}, "
                 f"items={_fmt_int(items_n)}, steps={_fmt_int(steps_n)}, tools={_fmt_int(tools_n)})"
             )
 
@@ -3651,6 +3858,7 @@ class _ProfileProgress:
         hosts = stats.get("hosts") if isinstance(stats.get("hosts"), Mapping) else {}
         agy_n = int(hosts.get("agy", 0))
         oc_n = int(hosts.get("oc", 0))
+        codex_n = int(hosts.get("codex", 0))
         steps_n = int(stats.get("steps_processed", 0))
         tools_n = int(stats.get("tool_calls_processed", 0))
         if self.is_tty:
@@ -3674,12 +3882,11 @@ class _ProfileProgress:
                         f"{_fmt_int(int(stats['rejected']))} rejected", "red", "bold"
                     )
                 )
-            if agy_n or oc_n:
-                parts.append(
-                    self.term.colorize(
-                        f"agy {_fmt_int(agy_n)}/oc {_fmt_int(oc_n)}", "cyan"
-                    )
-                )
+            if agy_n or oc_n or codex_n:
+                host_tag = f"agy {_fmt_int(agy_n)}/oc {_fmt_int(oc_n)}"
+                if codex_n:
+                    host_tag += f"/codex {_fmt_int(codex_n)}"
+                parts.append(self.term.colorize(host_tag, "cyan"))
             if steps_n:
                 parts.append(self.term.colorize(f"steps {_fmt_int(steps_n)}", "dim"))
             if tools_n:
@@ -3709,7 +3916,7 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         description=(
             "Collect, pack, and ingest compact zstd-compressed, strictly de-identified\n"
-            "behavioral profiling traces from `aw agy run` / `aw oc run` directories.\n"
+            "behavioral profiling traces from `aw agy run` / `aw oc run` / `aw codex run` directories.\n"
             "\n"
             "Designed for deep performance and cost profiling across multiple repos,\n"
             "multiple servers, and external contributors without shipping raw logs,\n"
@@ -4074,7 +4281,7 @@ def _render_corpus_and_cache_summary(
             metrics.get("hosts") if isinstance(metrics.get("hosts"), Mapping) else {}
         )
         host_bits: list[str] = []
-        for hkey in ("agy", "oc", "other"):
+        for hkey in ("agy", "oc", "codex", "other"):
             hv = int(hosts.get(hkey, 0))
             if hv:
                 host_bits.append(f"{hkey} {out_term.colorize(_fmt_int(hv), 'cyan')}")

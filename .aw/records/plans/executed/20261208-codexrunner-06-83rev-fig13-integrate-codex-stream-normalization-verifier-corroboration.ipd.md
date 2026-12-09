@@ -1,6 +1,6 @@
 ---
 id: 83rev-fig13
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/83rev-fig13.jsonl; use `aw show 83rev-fig13`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Integrate Codex stream normalization, verifier corroboration, profiling, and parity suites
@@ -13,22 +13,22 @@ Add Codex JSON Lines (JSONL) session-log support to `agent_workflows/render_stre
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
-- [ ] E-01 Add Codex runner-label normalization and stream error extraction to `agent_workflows/render_stream.py`.
+- [x] E-01 Add Codex runner-label normalization and stream error extraction to `agent_workflows/render_stream.py`.
   - Depends on: none
   - Expected outcome: `agent_workflows/render_stream.py::format_runner_name` normalizes `"codex"` and `"openai-codex"` to `"codex"` alongside `"opencode"` and `"agy"`. `agent_workflows/render_stream.py::host_error_of_event` (and `scan_last_host_error` via it) extracts Codex `turn.failed` events (`("turn.failed", message)` from `event["error"]["message"]` or `str(event["error"])`) and falls back to top-level `event.get("message")` on Codex `type == "error"` events (bounded to 80/300 single-line chars), without altering OpenCode nested `error.data.message` or Antigravity `event == "result"` handling.
-  - Execution state: pending
-- [ ] E-02 Add Codex session-log parsing and delegation detection to `agent_workflows/verifier_corroboration.py`.
+  - Execution state: performed
+- [x] E-02 Add Codex session-log parsing and delegation detection to `agent_workflows/verifier_corroboration.py`.
   - Depends on: none
   - Expected outcome: `agent_workflows/verifier_corroboration.py` preserves its pure-stdlib, zero-first-party-import invariant (no imports of `agent_workflows.*`) and strict observational fail-open policy. `session_event_host` preserves `"agy"` (`"event" in obj`) and `"oc"` (`"type" in obj and "part" in obj`) precedence before identifying Codex `exec --json` `ThreadEvent` records (`thread.started`, `turn.started`, `turn.completed`, `turn.failed`, `item.started`, `item.updated`, `item.completed`) as `"codex"`. `SUBAGENT_TOOLS` adds `"collab_tool_call"`. `tool_call_from_event` extracts `ToolCall` records strictly on terminal `item.completed` events (never double-counting `item.started` or `item.updated`): `command_execution` (command text, `command_missing=True` when absent or whitespace-only, `error=True` on failed/error status or nonzero `exit_code`), `file_change` (first affected path), `mcp_tool_call`, and `collab_tool_call` (with `delegation=True` so `extract_session_commands` and `corroborate_verifier_turn` resolve to `indeterminate` / `delegation-present`, matching `task` on OpenCode and `browser_subagent`/`subagent` on Antigravity).
-  - Execution state: pending
-- [ ] E-03 Add Codex driver recognition, de-identified JSONL trace extraction, and host-summary aggregation to `agent_workflows/aw_profile.py`.
+  - Execution state: performed
+- [x] E-03 Add Codex driver recognition, de-identified JSONL trace extraction, and host-summary aggregation to `agent_workflows/aw_profile.py`.
   - Depends on: E-02
   - Expected outcome: `agent_workflows/aw_profile.py::_infer_host` and `_infer_driver_name` recognize `"codex"`, `"codex_runipd"`, `("runners", "codex.py")`, and session format `"codex"` as host `"codex"` / driver `"codex_runipd"` while keeping unrelated paths (such as `/tmp/other/codex.py`) as `"unknown"`. `_parse_session_deep` parses Codex JSONL logs into attempt summaries, steps, pseudonymized `tool_calls` (never storing raw file paths, prompts, or secrets), `error_messages` (counting `turn.failed` and top-level `error`), and token usage from `turn.completed.usage` (`input_tokens`, `cached_input_tokens`, `output_tokens`). Multi-host counters (`_accumulate_entry_counters`, `_compute_corpus_metrics`, `collect` JSON payload `hosts`, progress reporters, and summary formatting) track `"codex"` alongside `"agy"`, `"oc"`, and `"other"`.
-  - Execution state: pending
-- [ ] E-04 Add `tests/test_codex_corroboration_profile.py`, extend `tests/test_runner_parity_capabilities.py` and `tests/test_action_table_runner_parity.py` for Codex, and update `tests/test_aw_profile.py` for the `"codex"` host counter.
+  - Execution state: performed
+- [x] E-04 Add `tests/test_codex_corroboration_profile.py`, extend `tests/test_runner_parity_capabilities.py` and `tests/test_action_table_runner_parity.py` for Codex, and update `tests/test_aw_profile.py` for the `"codex"` host counter.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `tests/test_codex_corroboration_profile.py` verifies `render_stream.format_runner_name`, `render_stream.host_error_of_event` / `scan_last_host_error`, `verifier_corroboration` (`session_event_host`, `tool_call_from_event`, `extract_session_commands`, `corroborate_verifier_turn` across `command_execution`, `file_change`, `mcp_tool_call`, error/missing-command cases, and `collab_tool_call` `delegation-present`), and `aw_profile` deep trace extraction (steps, pseudonymized tool calls, token usage, host counters, and negative path controls) on realistic Codex JSONL logs. `tests/test_runner_parity_capabilities.py` verifies repeatable `--add-dir` and Turn-2 `--audit`/`--verify-only` on `agent_workflows/runners/codex.py` alongside `oc` and `agy`. `tests/test_action_table_runner_parity.py` adds `("codex", codex_runipd)` to `_HOSTS` and passes every action-table parity assertion. `tests/test_aw_profile.py::test_human_progress_narration_color_and_json_silence` updates its `payload["hosts"]` assertion to `{"agy": 1, "oc": 2, "codex": 0, "other": 0}` and stays green alongside `tests/test_verifier_corroboration.py` and `tests/test_review_failure_reason.py`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -94,22 +94,22 @@ No user-facing documentation changes are needed in this child. Documentation upd
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `python3 -m pytest tests/test_codex_corroboration_profile.py tests/test_review_failure_reason.py tests/test_statusline_behavior.py` output confirming `format_runner_name` normalizes `"codex"` / `"openai-codex"` and `host_error_of_event` / `scan_last_host_error` extract Codex `turn.failed` and top-level `error` messages without regressing OpenCode or Antigravity.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: `python3 -m pytest tests/test_codex_corroboration_profile.py tests/test_review_failure_reason.py tests/test_statusline_behavior.py` exited 0: `103 passed in 2.73s` (`NOTE: 1 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all`; `0 unlisted slow tests`).
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste `python3 -m pytest tests/test_codex_corroboration_profile.py tests/test_verifier_corroboration.py` output confirming `verifier_corroboration` preserves zero-first-party import purity, identifies Codex JSONL logs as `"codex"`, extracts terminal `item.completed` `command_execution`, `file_change`, and `mcp_tool_call` records without double-counting `item.started`/`item.updated`, and resolves `collab_tool_call` to `indeterminate` (`delegation-present`).
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: `python3 -m pytest tests/test_codex_corroboration_profile.py tests/test_verifier_corroboration.py` exited 0: `80 passed in 4.03s` (`0 unlisted slow tests`).
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste `python3 -m pytest tests/test_codex_corroboration_profile.py tests/test_aw_profile.py` output confirming `aw_profile` identifies `codex_runipd` / `runners/codex.py` as `"codex"` (keeping unrelated paths `"unknown"`), extracts steps, pseudonymized tool calls, error counts, and token usage from `turn.completed.usage`, and counts `"codex"` runs alongside `"agy"`, `"oc"`, and `"other"`.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+  - Observed evidence: `python3 -m pytest tests/test_codex_corroboration_profile.py tests/test_aw_profile.py` exited 0: `29 passed in 3.41s` (`0 unlisted slow tests`).
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste (1) `python3 -m pytest tests/test_codex_corroboration_profile.py tests/test_aw_profile.py tests/test_verifier_corroboration.py tests/test_review_failure_reason.py tests/test_statusline_behavior.py tests/test_runner_parity_capabilities.py tests/test_action_table_runner_parity.py` passing with 0 failures across `oc`, `agy`, and `codex`, and (2) `python3 -m mypy agent_workflows/render_stream.py agent_workflows/verifier_corroboration.py agent_workflows/aw_profile.py` exiting `0`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: (1) `python3 -m pytest tests/test_codex_corroboration_profile.py tests/test_aw_profile.py tests/test_verifier_corroboration.py tests/test_review_failure_reason.py tests/test_statusline_behavior.py tests/test_runner_parity_capabilities.py tests/test_action_table_runner_parity.py` exited 0: `224 passed in 9.61s` (`NOTE: 1 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all`; `0 unlisted slow tests`). (2) `python3 -m mypy agent_workflows/render_stream.py agent_workflows/verifier_corroboration.py agent_workflows/aw_profile.py` exited 0: `Success: no issues found in 3 source files`.
+  - Result: pass
 
 ## Approval and execution gate
 
