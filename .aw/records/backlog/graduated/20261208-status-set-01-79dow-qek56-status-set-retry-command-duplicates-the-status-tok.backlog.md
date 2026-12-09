@@ -1,6 +1,6 @@
 ---
 id: 79dow-qek56
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/79dow-qek56.jsonl; use `aw show 79dow-qek56`; agents read .aw/AGENT_QUICKSTART.md -->
 
