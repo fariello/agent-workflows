@@ -181,14 +181,14 @@ for arg in sys.argv[1:]:
     if "Required JSON outcome:" in arg:
         all_text = arg
         break
-    if Path(arg).is_file():
-        try:
+    try:
+        if Path(arg).is_file():
             content = Path(arg).read_text(encoding="utf-8")
             if "Required JSON outcome:" in content:
                 all_text = content
                 break
-        except Exception:
-            pass
+    except Exception:
+        pass
 
 m_pos = re.search(r"Queue position: (\d+)", all_text)
 m_id6 = re.search(r"Assigned IPD: (\w+)", all_text)

@@ -1050,54 +1050,72 @@ class CollisionTests(unittest.TestCase):
 
     def test_check_identity_slots_direct_without_repo_root_normalizes_paths(self):
         """Kept separate: exercises direct 1-argument `_check_identity_slots(records)` fallback with `repo_root=None` (IPD 40jox-wok93)."""
+        tmp_root = Path(tempfile.gettempdir()).resolve()
+        fake_repo = tmp_root / "fake-repo"
+        external = tmp_root / "external"
         records = [
             (
-                "/tmp/fake-repo/.aw/records/plans/pending/20260101-demo-01-abc123-owner.ipd.md",
+                str(
+                    fake_repo
+                    / ".aw/records/plans/pending/20260101-demo-01-abc123-owner.ipd.md"
+                ),
                 "abc123",
                 "abc123",
             ),
             (
-                "/tmp/fake-repo/.aw/records/plans/pending/20260101-demo-02-abc123-mismatch.ipd.md",
+                str(
+                    fake_repo
+                    / ".aw/records/plans/pending/20260101-demo-02-abc123-mismatch.ipd.md"
+                ),
                 "def456",
                 "abc123",
             ),
             (
-                "/tmp/fake-repo/.aw/records/walkthroughs/20260101-demo-01-abc123-w1.walkthrough.md",
+                str(
+                    fake_repo
+                    / ".aw/records/walkthroughs/20260101-demo-01-abc123-w1.walkthrough.md"
+                ),
                 None,
                 "abc123",
             ),
             (
-                "/tmp/fake-repo/.aw/records/walkthroughs/20260101-demo-01-xyz789-w2.walkthrough.md",
+                str(
+                    fake_repo
+                    / ".aw/records/walkthroughs/20260101-demo-01-xyz789-w2.walkthrough.md"
+                ),
                 None,
                 "xyz789",
             ),
             (
-                "/tmp/fake-repo/.aw/records/walkthroughs/20260101-demo-02-xyz789-w3.walkthrough.md",
+                str(
+                    fake_repo
+                    / ".aw/records/walkthroughs/20260101-demo-02-xyz789-w3.walkthrough.md"
+                ),
                 None,
                 "xyz789",
             ),
             (
-                "/tmp/external/20260101-demo-01-ext111-owner.ipd.md",
+                str(external / "20260101-demo-01-ext111-owner.ipd.md"),
                 "ext111",
                 "ext111",
             ),
             (
-                "/tmp/external/20260101-demo-02-ext111-mismatch.ipd.md",
+                str(external / "20260101-demo-02-ext111-mismatch.ipd.md"),
                 "ext222",
                 "ext111",
             ),
             (
-                "/tmp/external/20260101-demo-01-ext111-w1.walkthrough.md",
+                str(external / "20260101-demo-01-ext111-w1.walkthrough.md"),
                 None,
                 "ext111",
             ),
             (
-                "/tmp/external/20260101-demo-01-ext333-w2.walkthrough.md",
+                str(external / "20260101-demo-01-ext333-w2.walkthrough.md"),
                 None,
                 "ext333",
             ),
             (
-                "/tmp/external/20260101-demo-02-ext333-w3.walkthrough.md",
+                str(external / "20260101-demo-02-ext333-w3.walkthrough.md"),
                 None,
                 "ext333",
             ),
@@ -1134,8 +1152,10 @@ class CollisionTests(unittest.TestCase):
         for name, expected in expected_substrings.items():
             detail = by_name[name].detail
             self.assertIn(expected, detail)
-            self.assertNotIn("/tmp/fake-repo", detail)
-            self.assertNotIn("/tmp/external", detail)
+            self.assertNotIn(str(fake_repo), detail)
+            self.assertNotIn(fake_repo.as_posix(), detail)
+            self.assertNotIn(str(external), detail)
+            self.assertNotIn(external.as_posix(), detail)
 
     def test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths(self):
         """Kept separate: drives subprocess `aw check all --json` and `--agent --verbose` to verify normalized `detail` on both CLI surfaces (IPD 40jox-wok93)."""
@@ -1168,7 +1188,9 @@ class CollisionTests(unittest.TestCase):
 
         def _assert_findings(surface: str, entries: list[dict]) -> None:
             slot_entries = [e for e in entries if e.get("rule") == IDENTITY_SLOT]
-            by_loc = {e.get("location"): e for e in slot_entries}
+            by_loc = {
+                str(e.get("location") or "").replace("\\", "/"): e for e in slot_entries
+            }
             self.assertEqual(
                 set(by_loc),
                 set(expected_substrings),
