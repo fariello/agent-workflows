@@ -1,6 +1,6 @@
 ---
 id: 98dut-cix72
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/98dut-cix72.jsonl; use `aw show 98dut-cix72`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Normalize plural record_type and reject unknown types in artifact_meta.read_text
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Update `agent_workflows/artifact_meta.py::read_text` so callers that pass a plural record tree name (such as `"prompts"`, `"plans"`, `"specs"`, `"releases"`, `"walkthroughs"`, or `"roadmaps"`) receive the same canonical singular parsing behavior and `State.type` as callers that pass a singular `SUPPORTED_TYPES` name. Reject unrecognized, empty, whitespace-only, or non-string `record_type` values with `ValueError` instead of silently ignoring prompt metadata comments and returning an empty `id6` and `status`. This Implementation Plan Document (IPD) graduates backlog item `60sit-pax21`.
+Update `agent_workflows/artifact_meta.py::read_text` so callers that pass a plural record tree name (such as `"prompts"`, `"plans"`, `"specs"`, `"releases"`, `"walkthroughs"`, or `"roadmaps"`) receive the same canonical singular parsing behavior and `State.type` as callers that pass a singular `SUPPORTED_TYPES` name. Reject unrecognized, empty, whitespace-only, or non-string `record_type` values with `ValueError` instead of silently ignoring prompt metadata comments and returning an empty `id6` and `status`. This Implementation Plan Document (IPD) implements graduated backlog item `60sit-pax21`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -44,7 +44,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | `read_text` assigns `art_type = record_type or "ipd"` without normalizing plural tree names or validating the value. | `agent_workflows/artifact_meta.py::read_text` | `if art_type == "prompt" and text.startswith("<!--"):` only triggers when `art_type` is literally `"prompt"`. | Calling `read_text(prompt_text, record_type="prompts")` skips `_parse_metadata_comment`, ignores both `<!-- aw-prompt: ... -->` and `<!-- aw-managed-prompt: ... -->` headers, and returns `State(id6="", type="prompts", status=None)` with no error. |
 | Plural `"plans"` also misses `art_type == "ipd"` checks and returns non-canonical `State.type`. | `agent_workflows/artifact_meta.py::read_text` | `elif bk.lower() == "kind" and art_type == "ipd":` and every `State(..., type=art_type)` return statement compare or store the unnormalized `art_type`. | Passing `"plans"`, `"specs"`, `"releases"`, `"walkthroughs"`, or `"roadmaps"` produces a `State` whose `type` is not in `SUPPORTED_TYPES`, and `"plans"` skips lowercase `- kind:` normalization into `fields["plan_role"]`. |
 | Callers normalize plural names locally before calling `read_text`. | `agent_workflows/check_engine.py::_identity_declared_values`, `agent_workflows/status_set.py::_RECORD_TYPE_TO_META_TYPE`, `agent_workflows/selectors.py::_META_TYPE_FOR_RECORD` | `_identity_declared_values` explicitly maps `_meta._LEGACY_PLURAL_TO_TYPE.get(record_type, record_type)` before calling `_meta.read_text`; backlog `60sit-pax21` was filed during IPD `66jaj-ney82` after callers had to replace `"prompts"` with `"prompt"`. | Any new caller that passes a plural tree name or a misspelled `record_type` hits silent metadata loss instead of canonical parsing or a clear `ValueError`. |
-| Existing repository callers only pass `None`, a canonical `SUPPORTED_TYPES` value, or a `_LEGACY_PLURAL_TO_TYPE` value to `read_text`. | Audit across `agent_workflows/` and `tests/` (`read_text` call sites) | Every non-`None` literal `record_type` passed to `read_text` in `agent_workflows/` and `tests/` is a `SUPPORTED_TYPES` member, and dynamic call sites pass `None`, `SUPPORTED_TYPES`, or `_LEGACY_PLURAL_TO_TYPE` keys. | Normalizing `_LEGACY_PLURAL_TO_TYPE` and rejecting unknown, empty, whitespace-only, or non-string values with `ValueError` is backward-compatible with all valid callers. |
+| Existing repository callers pass `None`, a canonical `SUPPORTED_TYPES` value, or a `_LEGACY_PLURAL_TO_TYPE` value to `read_text`, with one exception guarded by `except Exception`. | Audit across `agent_workflows/` and `tests/` (`read_text` call sites) | Of 202 `read_text(..., record_type=...)` call sites across `agent_workflows/` and `tests/`, 201 pass `None`, a `SUPPORTED_TYPES` member, or a `_LEGACY_PLURAL_TO_TYPE` key. The sole exception is `agent_workflows/runner_shared.py` (`L51528-51538`), which calls `_meta.read_text(..., record_type="review")` inside `try ... except Exception: r_kind = "gate"` to read a nonexistent `review_kind` attribute on `State` and always falls back to `"gate"`. | Normalizing `_LEGACY_PLURAL_TO_TYPE` and rejecting unknown, empty, whitespace-only, or non-string values with `ValueError` is backward-compatible with all valid callers and preserves the `"gate"` fallback in `agent_workflows/runner_shared.py` (`L51528-51538`). |
 
 ## Proposed changes (ordered, validatable)
 
@@ -121,14 +121,14 @@ flowchart TD
 - Blocking: no
 - Status: resolved
 - Owner: plan author
-- Resolution or deferral rationale: Normalize every plural tree name in `artifact_meta._LEGACY_PLURAL_TO_TYPE` to its canonical singular `artifact_meta.SUPPORTED_TYPES` value, and raise `ValueError` on any unrecognized, empty, whitespace-only, or non-string `record_type`. Repository callers across `status_set.py`, `check_engine.py`, `selectors.py`, and `cli.py` use all eight plural tree names (`"plans"`, `"specs"`, `"backlog"`, `"research"`, `"releases"`, `"prompts"`, `"walkthroughs"`, and `"roadmaps"`), and `_identity_declared_values` in `agent_workflows/check_engine.py` already maps `_LEGACY_PLURAL_TO_TYPE` locally to avoid this defect. Normalizing known plurals eliminates the recurring mismatch while raising `ValueError` on unknown values ensures a misspelled or unsupported `record_type` never silently returns empty metadata.
+- Resolution or deferral rationale: Normalize every plural tree name in `artifact_meta._LEGACY_PLURAL_TO_TYPE` to its canonical singular `artifact_meta.SUPPORTED_TYPES` value, and raise `ValueError` on any unrecognized, empty, whitespace-only, or non-string `record_type`. Repository callers across `status_set.py`, `check_engine.py`, `selectors.py`, and `cli.py` use all eight plural tree names (`"plans"`, `"specs"`, `"backlog"`, `"research"`, `"releases"`, `"prompts"`, `"walkthroughs"`, and `"roadmaps"`), and `_identity_declared_values` in `agent_workflows/check_engine.py` already maps `_LEGACY_PLURAL_TO_TYPE` locally to avoid this defect. Normalizing known plurals eliminates the recurring mismatch while raising `ValueError` on unknown values ensures a misspelled or unsupported `record_type` never silently returns empty metadata. Recommendation strength: very strong.
 
 ### OQ-02: Should `read_text` also accept CLI aliases from `status_set.TYPE_ALIASES` (such as `"plan"` or `"ipds"`)?
 
 - Blocking: no
 - Status: resolved
 - Owner: plan author
-- Resolution or deferral rationale: No. Accept only `None` (defaulting to `"ipd"`), `artifact_meta.SUPPORTED_TYPES`, and `artifact_meta._LEGACY_PLURAL_TO_TYPE`. Both `artifact_meta._normalize_legacy_types` and `artifact_meta._infer_record_type_from_rel_path` treat `SUPPORTED_TYPES` and `_LEGACY_PLURAL_TO_TYPE` as the single internal type mapping in `artifact_meta.py`, whereas `status_set.TYPE_ALIASES` is a CLI input alias table that also includes `"other"` and `"misc"`. Reusing the existing mapping inside `artifact_meta.py` preserves one authoritative table and avoids coupling `artifact_meta.py` to `status_set.py`.
+- Resolution or deferral rationale: No. Accept only `None` (defaulting to `"ipd"`), `artifact_meta.SUPPORTED_TYPES`, and `artifact_meta._LEGACY_PLURAL_TO_TYPE`. Both `artifact_meta._normalize_legacy_types` and `artifact_meta._infer_record_type_from_rel_path` treat `SUPPORTED_TYPES` and `_LEGACY_PLURAL_TO_TYPE` as the single internal type mapping in `artifact_meta.py`, whereas `status_set.TYPE_ALIASES` is a CLI input alias table that also includes `"other"` and `"misc"`. Reusing the existing mapping inside `artifact_meta.py` preserves one authoritative table and avoids coupling `artifact_meta.py` to `status_set.py`. Recommendation strength: strong.
 
 ## Validation and cross-check (verify before reporting done)
 
@@ -149,4 +149,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after explicit human approval (`Status: approved`). Every `E-*` and `V-*` item must be performed and validated with real pasted command output before finalization. Commit all changes inside an isolated worktree using `aw commit 98dut-cix72 -- <paths>` (never raw `git commit`, never push). At completion, run `aw ipd lint --phase pre-transition` and `aw ipd finalize 98dut-cix72 --actor <agent/model> --message "<summary>" --apply` (unless the runner owns finalization for the turn).
+Execute only after explicit human approval (`status: approved`). EXECUTION CONTRACT:
+1. Open questions: all open questions are resolved (`OQ-01` and `OQ-02` resolved, non-blocking).
+2. Scope fence: restrict edits to the declared `scope_paths` (`agent_workflows/artifact_meta.py`, `tests/test_artifact_meta_legacy.py`). Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize.
+3. Honesty rule: every `E-*` and `V-*` item must be performed and validated with real pasted command output before finalization; never claim a test or check passed without running it and pasting its output.
+4. Commit discipline: commit all changes inside an isolated worktree using `aw commit 98dut-cix72 -- <paths>`; never use `git add -A`, bare `git add`, `git commit -a`, or raw `git commit`, and never push without an explicit human request.
+5. Lifecycle transition: never perform a hand-rolled `git mv` to `.aw/records/plans/executed/`. Under runner-driven execution (`aw oc run` / `aw agy run`), the runner owns the begin receipt and finalization, so leave the plan in `.aw/records/plans/pending/` after recording all `E-*` and `V-*` evidence. Under standalone execution, run `aw ipd begin 98dut-cix72` before editing and run `aw ipd lint --phase pre-transition` followed by `aw ipd finalize 98dut-cix72 --actor <agent/model> --message "<summary>" --apply` on completion.
