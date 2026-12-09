@@ -1,6 +1,6 @@
 ---
 id: 96yeb-box15
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/96yeb-box15.jsonl; use `aw show 96yeb-box15`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix off-by-one --choice indexing in aw runs answer
