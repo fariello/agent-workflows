@@ -1,6 +1,6 @@
 ---
 id: 68tax-veh22
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/68tax-veh22.jsonl; use `aw show 68tax-veh22`; agents read .aw/AGENT_QUICKSTART.md -->
 
