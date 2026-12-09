@@ -60,11 +60,16 @@ for exactly this reason (backlog `42ben-sim93`); this spec follows that ruling r
 similar `.aw/system/VERSION` precedent, which is a tiny, human-meaningful marker rather than a regenerated
 document.
 
-CONSEQUENCE, which implementing plans MUST handle rather than discover: a FRESH CLONE has no
-`layout.json` until an install or update runs. Therefore every non-Python reader MUST tolerate the file
-being absent, any CI job that reads it MUST run an install first, and the `aw check` presence/drift rule
-(Section 6.2) is REQUIRED rather than optional, because it is the only loud-failure backstop for an absent
-or stale emitted file. Git will never show a diff for a file it does not track.
+CONSEQUENCE, which implementing plans MUST handle rather than discover: a FRESH CLONE or isolated git
+worktree carries tracked `.aw/system/VERSION` without `.aw/system/layout.json` until an install runs (or
+worktree allocation copies matching already-emitted gitignored files from the primary checkout;
+`engine.install_into_repo()` remains the sole emission site per Section 6.1). Therefore every non-Python
+reader MUST tolerate the file being absent, and any CI job that reads it MUST run `aw install` first. The
+`aw check` and `aw doctor` rules (Section 6.2) split absence from drift: `check.system-layout-missing` is
+registered at `info` (advisory) severity so fresh clones and isolated git worktrees surface recovery
+guidance while still exiting `0`, whereas `check.system-layout-drift` remains `warning` severity (exiting
+`1`) as the failing backstop whenever an emitted `.aw/system/layout.json` exists and is stale,
+unparseable, or schema-invalid. Git will never show a diff for a file it does not track.
 
 ### 2.4 What the existing CLI already provides (scope boundary)
 
@@ -408,7 +413,7 @@ There is likewise no `aw update` verb; `aw install` is the idempotent update pat
 - `aw layout`: Prints the resolved layout model for the active workspace.
 - `aw layout --json`: Emits raw machine-readable JSON to stdout.
 - `aw layout --schema`: Emits the JSON Schema.
-- `aw check` / `aw doctor`: Verifies that `.aw/system/layout.json` exists in an initialized workspace and conforms to the installed package version.
+- `aw check` / `aw doctor`: Checks `.aw/system/layout.json` and `.aw/system/layout.schema.json` in an initialized workspace (gated on `.aw/system/VERSION`) using two severities: `check.system-layout-missing` is registered at `info` (advisory) severity so fresh clones and isolated git worktrees where `.aw/system/VERSION` is tracked and the emitted files are gitignored still surface recovery guidance while exiting `0`; `check.system-layout-drift` remains `warning` severity (exiting `1`) as the failing backstop whenever an emitted `.aw/system/layout.json` exists and is stale, unparseable, or schema-invalid. `engine.install_into_repo()` remains the sole emission site (Section 6.1); worktree allocation may copy matching already-emitted gitignored files from the primary checkout.
 
 ---
 

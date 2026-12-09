@@ -1120,6 +1120,67 @@ def _seed_worktree_index_db(repo_root: Path, wt_path: Path) -> bool:
         return False
 
 
+def _seed_worktree_layout_artifacts(repo_root: Path, wt_path: Path) -> List[str]:
+    """Copy version-matching gitignored layout artifacts from ``repo_root`` into ``wt_path``.
+
+    Copies ``.aw/system/layout.json`` and ``.aw/system/layout.schema.json`` when
+    ``repo_root/.aw/system/layout.json`` is valid JSON whose ``framework_version`` matches
+    ``wt_path/.aw/system/VERSION``. Skips any file that already exists in ``wt_path`` or is not
+    gitignored in ``wt_path`` (verified via ``git check-ignore -q``). Writes atomically with
+    mode ``0o644`` via ``os.replace``. Uses only the Python standard library and never raises.
+    """
+    seeded: List[str] = []
+    try:
+        wt_version_path = Path(wt_path) / ".aw" / "system" / "VERSION"
+        if not wt_version_path.is_file():
+            return []
+        wt_version = wt_version_path.read_text(encoding="utf-8").strip()
+        if not wt_version:
+            return []
+
+        src_json = Path(repo_root) / ".aw" / "system" / "layout.json"
+        if not src_json.is_file():
+            return []
+
+        doc = json.loads(src_json.read_text(encoding="utf-8"))
+        if not isinstance(doc, dict):
+            return []
+        if str(doc.get("framework_version") or "").strip() != wt_version:
+            return []
+
+        candidates = (
+            (".aw/system/layout.json", src_json),
+            (
+                ".aw/system/layout.schema.json",
+                Path(repo_root) / ".aw" / "system" / "layout.schema.json",
+            ),
+        )
+        for rel_path, src_path in candidates:
+            dst = Path(wt_path) / rel_path
+            if not src_path.is_file() or dst.exists():
+                continue
+            ig_rc, _ig_out, _ig_err = _git(wt_path, ["check-ignore", "-q", rel_path])
+            if ig_rc != 0:
+                continue
+
+            tmp_path = dst.parent / f".{dst.name}.seed.{os.getpid()}.tmp"
+            try:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                tmp_path.write_bytes(src_path.read_bytes())
+                os.chmod(str(tmp_path), 0o644)
+                os.replace(str(tmp_path), str(dst))
+                seeded.append(rel_path)
+            except OSError:
+                try:
+                    if tmp_path.exists():
+                        tmp_path.unlink()
+                except OSError:
+                    pass
+    except Exception:
+        return seeded
+    return seeded
+
+
 def allocate_worktree(
     repo_root: Path,
     lane_id: str,
@@ -1181,6 +1242,7 @@ def allocate_worktree(
             except Exception:
                 pass
             _seed_worktree_index_db(repo_root, existing.worktree_path)
+            _seed_worktree_layout_artifacts(repo_root, existing.worktree_path)
             write_lane_owner(
                 repo_root,
                 lane_id,
@@ -1241,6 +1303,7 @@ def allocate_worktree(
     except Exception:
         pass
     _seed_worktree_index_db(repo_root, wt_path)
+    _seed_worktree_layout_artifacts(repo_root, wt_path)
     write_lane_owner(
         repo_root,
         target_lane,

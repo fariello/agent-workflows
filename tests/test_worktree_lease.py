@@ -6,12 +6,14 @@ at most once per pass, and restores cache state cleanly upon exit.
 
 from __future__ import annotations
 
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_workflows import worktree_lease
+from agent_workflows import check_engine, layout, worktree_lease
+from tests.support import init_repo
 
 
 class WorktreeLeaseMemoizationTests(unittest.TestCase):
@@ -78,6 +80,133 @@ class WorktreeLeaseMemoizationTests(unittest.TestCase):
                 self.assertIsNone(worktree_lease._WORKTREE_CACHE)
                 self.assertIsNone(worktree_lease._BRANCH_CACHE)
                 self.assertIsNone(worktree_lease._HEAD_SHA_CACHE)
+
+
+class WorktreeLeaseLayoutSeedingTests(unittest.TestCase):
+    """Behavioral tests for gitignored layout artifact seeding in allocate_worktree."""
+
+    def _git(self, cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", *args],
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+
+    def test_allocate_worktree_seeds_matching_gitignored_layout_artifacts_on_create_and_adopt(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = init_repo(Path(td) / "repo")
+            (repo / ".aw" / "system").mkdir(parents=True, exist_ok=True)
+            (repo / ".aw" / ".gitignore").write_text(
+                "worktrees/\nsystem/layout.json\nsystem/layout.schema.json\n",
+                encoding="utf-8",
+            )
+            (repo / ".aw" / "system" / "VERSION").write_text(
+                "2.0.0\n", encoding="utf-8"
+            )
+            self._git(repo, "add", ".aw/.gitignore", ".aw/system/VERSION")
+            self._git(repo, "commit", "-qm", "track version and aw gitignore")
+
+            model = layout.build_default_layout()
+            (repo / ".aw" / "system" / "layout.json").write_text(
+                model.to_json("2.0.0"), encoding="utf-8"
+            )
+            (repo / ".aw" / "system" / "layout.schema.json").write_text(
+                model.to_schema_json(), encoding="utf-8"
+            )
+
+            handle = worktree_lease.allocate_worktree(repo, "lane-seed-create")
+            self.assertEqual(handle.disposition, worktree_lease.DISPOSITION_CREATED)
+            wt_json = handle.path / ".aw" / "system" / "layout.json"
+            wt_schema = handle.path / ".aw" / "system" / "layout.schema.json"
+            self.assertTrue(wt_json.is_file())
+            self.assertTrue(wt_schema.is_file())
+            self.assertEqual(
+                self._git(handle.path, "status", "--porcelain").stdout.strip(), ""
+            )
+            self.assertEqual(check_engine.check_system_layout(handle.path), [])
+
+            wt_json.unlink()
+            self.assertFalse(wt_json.exists())
+
+            adopted = worktree_lease.allocate_worktree(
+                repo, "lane-seed-create", allow_adopt=True
+            )
+            self.assertEqual(adopted.disposition, worktree_lease.DISPOSITION_ADOPTED)
+            self.assertTrue((adopted.path / ".aw" / "system" / "layout.json").is_file())
+            self.assertEqual(
+                self._git(adopted.path, "status", "--porcelain").stdout.strip(), ""
+            )
+            self.assertEqual(check_engine.check_system_layout(adopted.path), [])
+
+    def test_allocate_worktree_skips_seeding_when_primary_layout_version_mismatches_base(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = init_repo(Path(td) / "repo")
+            (repo / ".aw" / "system").mkdir(parents=True, exist_ok=True)
+            (repo / ".aw" / ".gitignore").write_text(
+                "worktrees/\nsystem/layout.json\nsystem/layout.schema.json\n",
+                encoding="utf-8",
+            )
+            (repo / ".aw" / "system" / "VERSION").write_text(
+                "1.0.0\n", encoding="utf-8"
+            )
+            self._git(repo, "add", ".aw/.gitignore", ".aw/system/VERSION")
+            self._git(repo, "commit", "-qm", "commit v1")
+            v1_sha = self._git(repo, "rev-parse", "HEAD").stdout.strip()
+
+            (repo / ".aw" / "system" / "VERSION").write_text(
+                "2.0.0\n", encoding="utf-8"
+            )
+            self._git(repo, "add", ".aw/system/VERSION")
+            self._git(repo, "commit", "-qm", "commit v2")
+
+            model = layout.build_default_layout()
+            (repo / ".aw" / "system" / "layout.json").write_text(
+                model.to_json("2.0.0"), encoding="utf-8"
+            )
+            (repo / ".aw" / "system" / "layout.schema.json").write_text(
+                model.to_schema_json(), encoding="utf-8"
+            )
+
+            handle = worktree_lease.allocate_worktree(
+                repo, "lane-old-base", base_commit=v1_sha
+            )
+            self.assertFalse((handle.path / ".aw" / "system" / "layout.json").exists())
+            drift = check_engine.check_system_layout(handle.path)
+            self.assertEqual(len(drift), 1, drift)
+            self.assertEqual(drift[0].rule, "check.system-layout-missing")
+            self.assertEqual(drift[0].severity, "info")
+
+    def test_allocate_worktree_skips_seeding_when_layout_paths_not_gitignored(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = init_repo(Path(td) / "repo")
+            (repo / ".aw" / "system").mkdir(parents=True, exist_ok=True)
+            (repo / ".aw" / "system" / "VERSION").write_text(
+                "2.0.0\n", encoding="utf-8"
+            )
+            self._git(repo, "add", ".aw/system/VERSION")
+            self._git(repo, "commit", "-qm", "commit version without aw gitignore")
+
+            model = layout.build_default_layout()
+            (repo / ".aw" / "system" / "layout.json").write_text(
+                model.to_json("2.0.0"), encoding="utf-8"
+            )
+            (repo / ".aw" / "system" / "layout.schema.json").write_text(
+                model.to_schema_json(), encoding="utf-8"
+            )
+
+            handle = worktree_lease.allocate_worktree(repo, "lane-no-ignore")
+            self.assertFalse((handle.path / ".aw" / "system" / "layout.json").exists())
+            self.assertEqual(
+                self._git(handle.path, "status", "--porcelain").stdout.strip(), ""
+            )
 
 
 if __name__ == "__main__":

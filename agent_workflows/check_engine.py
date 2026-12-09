@@ -760,27 +760,27 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.push-unauthorized": RuleSpec(
         "error", ASSURANCE_AUTHORITY, DET_HEURISTIC, "I-02"
     ),
-    # wslayout Order 05 (97hag-wup16), spec 69pev-qin86 Section 6.2: the emitted machine-readable layout
-    # document is ABSENT from, or STALE relative to, an INSTALLED workspace.
+    # wslayout Order 05 (97hag-wup16), spec 69pev-qin86 Section 6.2, and IPD 75keb-caz16
+    # (backlog 19kat-quh92): emitted machine-readable layout document presence and drift checks.
     #
-    # WHY THIS RULE EXISTS AT ALL, since the reason decides its severity. Spec Section 2.3 rules the
-    # emitted `.aw/system/layout.json` GITIGNORED, so git will never show a diff for it: there is no
-    # review surface and no history to inspect. That makes this rule the ONLY loud-failure backstop
-    # telling a user or a CI job to run an install before a non-Python tool tries to read the layout.
+    # Gating on `.aw/system/VERSION` silences repositories where `agent-workflows` was never
+    # installed or that use the legacy `.agents/` layout.
     #
-    # `warning`, NOT `error`, and the distinction is honest rather than cosmetic. Behaviorally these
-    # are equally loud: `artifact_core.drift_exit_code` fails the gate for anything that is not
-    # `info`, so either severity exits 1 and fails CI. The class is what differs. An `error` in this
-    # registry means a RECORD is malformed and a human authored it wrong; here the artifact is
-    # GENERATED and the remedy is mechanical ("run `aw install`"), so `warning` states the condition
-    # truthfully without weakening the gate.
+    # Because `.aw/system/VERSION` is tracked in git while `.aw/system/layout.json` and
+    # `.aw/system/layout.schema.json` are gitignored in `.aw/.gitignore` (spec Section 2.3),
+    # fresh clones and isolated git worktrees carry `.aw/system/VERSION` without the emitted
+    # layout files. Registering `check.system-layout-missing` at `info` (the only severity
+    # exempt from `artifact_core.drift_exit_code`) surfaces the recovery guidance
+    # (`run 'aw install' to regenerate the emitted layout document`) without causing
+    # `aw check all` or `aw doctor` to exit 1 on fresh clones and worktrees, following the
+    # `check.stale-index-missing` precedent.
     #
-    # NEITHER RULE FIRES WITHOUT THE INSTALL MARKER (`.aw/system/VERSION`). A repo that has simply
-    # never been installed has nothing to be missing or stale, and because the emitted files are
-    # gitignored, EVERY fresh clone is in that state; keying on the marker is what keeps `aw check`
-    # from failing on a fresh clone by design (97hag-wup16 E-02, DECISION 05-97hag-wup16-D1).
+    # Keeping `check.system-layout-drift` at `warning` preserves the failing exit-1 gate
+    # whenever an emitted `.aw/system/layout.json` exists and is unreadable, invalid JSON,
+    # missing required schema keys, wrong `schema_version`, or stale relative to
+    # `.aw/system/VERSION`.
     "check.system-layout-missing": RuleSpec(
-        "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+        "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
     ),
     "check.system-layout-drift": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
@@ -5929,26 +5929,28 @@ def load_emitted_layout(repo_root: Path) -> Tuple[Optional[Dict], str]:
 
 
 def check_system_layout(repo_root: Path) -> List[_core.Drift]:
-    """The workspace layout presence/drift rule (spec 69pev-qin86 Section 6.2).
+    """Check workspace layout artifact presence and consistency (spec 69pev-qin86 Section 6.2).
 
-    Emits at most ONE finding, in one of two flavors:
+    Emits at most one finding, using one of two rules:
 
-    * ``check.system-layout-missing`` - the workspace is INSTALLED but `.aw/system/layout.json`
-      (or its sibling schema) is absent, so a non-Python consumer has nothing to read.
-    * ``check.system-layout-drift`` - the document is present but unparseable, structurally
-      invalid against the model's own required keys, or its ``framework_version`` disagrees with
-      the installed `.aw/system/VERSION`. The version comparison is the ONLY way a stale emitted
-      file is detectable at all: it is gitignored, so there is no diff to review.
+    * ``check.system-layout-missing`` (severity ``info``, advisory; ``drift_exit_code`` returns 0) -
+      the workspace carries ``.aw/system/VERSION`` but ``.aw/system/layout.json`` (or its sibling
+      schema) is absent. Because ``.aw/system/VERSION`` is tracked in git while the emitted layout
+      files are gitignored in ``.aw/.gitignore``, fresh clones and isolated git worktrees land in
+      this state by design. Reporting at ``info`` surfaces the ``aw install`` recovery guidance
+      without causing ``aw check all`` or ``aw doctor`` to exit 1, following the
+      ``check.stale-index-missing`` precedent.
+    * ``check.system-layout-drift`` (severity ``warning``, failing; ``drift_exit_code`` returns 1) -
+      the emitted ``.aw/system/layout.json`` file exists on disk but is unreadable, invalid JSON,
+      missing required schema keys, declares the wrong ``schema_version``, or has a
+      ``framework_version`` that disagrees with ``.aw/system/VERSION``. Because the emitted files
+      are gitignored, this rule is the failing backstop for stale or invalid emitted documents.
 
-    SILENT WHEN THE WORKSPACE IS NOT INSTALLED. The gate is `.aw/system/VERSION`, the same install
-    marker `engine.read_installed_version` consults. Three states are distinguished exactly as
-    97hag-wup16 E-02 requires: (a) no marker -> NO finding (never installed, or a deliberately-legacy
-    `.agents/` layout, which `engine.emit_layout_artifacts` also skips); (b) marker present and the
-    document absent -> ``missing``; (c) marker present and the document present but stale or
-    invalid -> ``drift``. Without gate (a) every fresh clone would fail `aw check` by design, since
-    the emitted artifacts are gitignored and therefore never present until an install runs.
+    Gating on ``.aw/system/VERSION`` (the marker read by ``engine.read_installed_version``)
+    silences repositories where ``agent-workflows`` was never installed and legacy ``.agents/``
+    layouts that ``engine.emit_layout_artifacts`` skips.
 
-    Read-only and deterministic: it reads at most three files and writes nothing.
+    Read-only and deterministic: reads at most three files and writes nothing.
     """
 
     root = Path(repo_root)
