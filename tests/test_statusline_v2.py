@@ -831,10 +831,10 @@ def test_tg3v86_seed_from_state_dep_blocked_tally_full_labels_and_unified_oc_col
     tracker.update(inp=100, out=5000, cache=1000000, cost=10.0)
     assert tracker.cost == pytest.approx(140.0)
 
-    passed, failed, dep_blocked = rs.compute_queue_tally_detailed(
+    passed, failed, dep_blocked, skipped = rs.compute_queue_tally_detailed(
         state["queue"], in_flight_id6="cur001"
     )
-    assert (passed, failed, dep_blocked) == (2, 1, 10)
+    assert (passed, failed, dep_blocked, skipped) == (2, 1, 10, 0)
 
     tel = _sl.compute_queue_telemetry(state, current_item=state["queue"][-1])
     assert tel["attempted_items"] == 4
@@ -1306,3 +1306,100 @@ def test_statusline_validating_activity_uses_microscope_and_aligns() -> None:
 
         restored = sl.render_line()
         assert "▶Executing" in restored
+
+
+def test_live_statusline_renders_skipped_count_and_excludes_pre_executed_and_in_flight() -> (
+    None
+):
+    """Live Statusline renders skipped non-executed items while excluding pre-executed and in-flight items."""
+    state = {
+        "run_id": "run-live-skip",
+        "queue": [
+            {
+                "id6": "pre001",
+                "setid": "statuslineskip",
+                "action": "skip",
+                "initial_status": "executed",
+                "status": "executed",
+                "attempts": [],
+            },
+            {
+                "id6": "ok0001",
+                "setid": "statuslineskip",
+                "action": "execute",
+                "initial_status": "approved",
+                "status": "executed",
+                "attempts": [{"n": 1}],
+            },
+            {
+                "id6": "bad001",
+                "setid": "statuslineskip",
+                "action": "execute",
+                "initial_status": "approved",
+                "status": "failed",
+                "attempts": [{"n": 1}],
+            },
+            {
+                "id6": "dep001",
+                "setid": "statuslineskip",
+                "action": "execute",
+                "initial_status": "approved",
+                "status": "fail-depend",
+                "attempts": [],
+            },
+            {
+                "id6": "skp001",
+                "setid": "statuslineskip",
+                "action": "skip",
+                "initial_status": "graduated",
+                "status": "not-run",
+                "attempts": [],
+            },
+            {
+                "id6": "frz001",
+                "setid": "statuslineskip",
+                "action": "execute",
+                "initial_status": "reviewed",
+                "status": "reviewed",
+                "attempts": [],
+            },
+            {
+                "id6": "cur001",
+                "setid": "statuslineskip",
+                "action": "execute",
+                "initial_status": "approved",
+                "status": "running",
+                "attempts": [],
+            },
+        ],
+    }
+
+    tty = _FakeTTY()
+    sl = rs.Statusline(
+        rs.Palette(False, use_unicode=True),
+        tty,
+        interval=0.0,
+        current_idx=4,
+        total_items=5,
+        setid="statuslineskip",
+        id6="cur001",
+        action="execute",
+        artifact_kind="child",
+        activity="executing",
+        runner="agy",
+        model="Gemini 4",
+        state=state,
+        item=state["queue"][-1],
+        width=160,
+    )
+    rendered = sl.render_line()
+    assert "[✓ 1 ok · ✗ 1 fail · ⊘ 1 dep · ↷ 2 skip]" in rendered, rendered
+    assert "3 skip" not in rendered
+    assert "2 ok" not in rendered
+    assert len({_T.visible_width(ln) for ln in rendered.splitlines()}) == 1
+
+    # Explicit update_tally override with skipped and dep_blocked also renders cleanly.
+    sl.update_tally(3, 0, dep_blocked=1, skipped=4)
+    updated = sl.render_line()
+    assert "[✓ 3 ok · ✗ 0 fail · ⊘ 1 dep · ↷ 4 skip]" in updated, updated
+    assert len({_T.visible_width(ln) for ln in updated.splitlines()}) == 1

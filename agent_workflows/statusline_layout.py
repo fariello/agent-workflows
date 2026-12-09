@@ -899,6 +899,7 @@ def render_option2_statusline_lines(
     items_passed: int | None = None,
     items_failed: int | None = None,
     items_dep_blocked: int = 0,
+    items_skipped: int = 0,
     cwd: str | Path | None = None,
     run_id: str | None = None,
     parked_questions: int | None = None,
@@ -1142,11 +1143,17 @@ def render_option2_statusline_lines(
     # -------------------------------------------------------------------------
     # BOTTOM BORDER: tally left, rounded questions pill + stop badge right
     # -------------------------------------------------------------------------
-    if items_passed is not None or items_failed is not None or items_dep_blocked > 0:
+    if (
+        items_passed is not None
+        or items_failed is not None
+        or items_dep_blocked > 0
+        or items_skipped > 0
+    ):
         tc, tp = format_tally_badge(
             items_passed or 0,
             items_failed or 0,
             dep_blocked=items_dep_blocked,
+            skipped=items_skipped,
             use_unicode=use_unicode,
             color=color_enabled,
             depth=tier,

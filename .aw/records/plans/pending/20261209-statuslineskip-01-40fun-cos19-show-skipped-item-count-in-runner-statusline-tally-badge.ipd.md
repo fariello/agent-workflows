@@ -17,31 +17,31 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Extend tally computation, badge formatting, and statusline wiring in render_stream.py
 
-- [ ] E-01 In `agent_workflows/render_stream.py`, update `format_tally_badge`, `compute_queue_tally_detailed`, `compute_queue_tally`, `format_statusline_lines`, `format_statusline`, `Statusline`, and `print_final_statusline` to compute and forward the skipped item count (`skipped` / `items_skipped`).
+- [x] E-01 In `agent_workflows/render_stream.py`, update `format_tally_badge`, `compute_queue_tally_detailed`, `compute_queue_tally`, `format_statusline_lines`, `format_statusline`, `Statusline`, and `print_final_statusline` to compute and forward the skipped item count (`skipped` / `items_skipped`).
   - Depends on: none
   - Expected outcome: `format_tally_badge` accepts keyword-only `skipped: int = 0`, appends ` · ↷ {skipped} skip` (Unicode) or `, {skipped} skip` (ASCII) after any `dep` segment only when `skipped > 0`, leaves output unchanged when `skipped == 0`, styles the skip segment via `_sgr256(110, bold=True, depth=tier)` when styled, and does not add any in-flight or running count segment. `compute_queue_tally_detailed` returns a 4-tuple `(passed, failed, dep_blocked, skipped)` that excludes entries with `initial_status == "executed"`, counts `action == "skip"` entries (with `initial_status != "executed"`) and unattempted `reviewed` entries awaiting approval (`status == "reviewed"` and `action != "review"` and no `attempts`) as `skipped`, and keeps `compute_queue_tally` returning the 2-tuple `(passed, failed + dep_blocked)`. `format_statusline_lines`, `format_statusline`, `Statusline` (`__init__`, `update_tally`, and `_render_lines_unlocked`), and `print_final_statusline` thread `items_skipped` (default `0`) cleanly without breaking existing callers. `python3 -m ruff check --select F agent_workflows/render_stream.py` and `python3 -m mypy agent_workflows/render_stream.py` both exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Thread items_skipped into statusline_layout.py bottom-border rendering
 
-- [ ] E-02 In `agent_workflows/statusline_layout.py::render_option2_statusline_lines`, add keyword parameter `items_skipped: int = 0`, include `items_skipped > 0` in the bottom-border tally-badge presence condition, and pass `skipped=items_skipped` to `format_tally_badge`.
+- [x] E-02 In `agent_workflows/statusline_layout.py::render_option2_statusline_lines`, add keyword parameter `items_skipped: int = 0`, include `items_skipped > 0` in the bottom-border tally-badge presence condition, and pass `skipped=items_skipped` to `format_tally_badge`.
   - Depends on: E-01
   - Expected outcome: `render_option2_statusline_lines` renders the tally badge whenever `items_passed is not None or items_failed is not None or items_dep_blocked > 0 or items_skipped > 0`, forwards `skipped=items_skipped` to `format_tally_badge`, keeps bottom-border rendering unchanged when `items_skipped == 0`, and preserves strict rectangularity across terminal widths. `python3 -m ruff check --select F agent_workflows/statusline_layout.py` and `python3 -m mypy agent_workflows/statusline_layout.py` both exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Add behavioral tests across badge formatting, tally counting, color depth, and statusline rendering
 
-- [ ] E-03 Update the existing 3-tuple unpack of `compute_queue_tally_detailed` in `tests/test_statusline_v2.py::test_tg3v86_seed_from_state_dep_blocked_tally_full_labels_and_unified_oc_col5` to unpack 4 values `(passed, failed, dep_blocked, skipped)` (asserting `skipped == 0`), and add behavioral tests in `tests/test_statusline_stop_tally.py`, `tests/test_statusline_v2.py`, and `tests/test_generic_color_depth.py` covering badge formatting, queue tally computation, live and final statusline rendering, color depths, and box rectangularity.
+- [x] E-03 Update the existing 3-tuple unpack of `compute_queue_tally_detailed` in `tests/test_statusline_v2.py::test_tg3v86_seed_from_state_dep_blocked_tally_full_labels_and_unified_oc_col5` to unpack 4 values `(passed, failed, dep_blocked, skipped)` (asserting `skipped == 0`), and add behavioral tests in `tests/test_statusline_stop_tally.py`, `tests/test_statusline_v2.py`, and `tests/test_generic_color_depth.py` covering badge formatting, queue tally computation, live and final statusline rendering, color depths, and box rectangularity.
   - Depends on: E-02
   - Expected outcome: Behavioral tests verify (a) `format_tally_badge(0, 0, skipped=1, use_unicode=True, color=False)` returns plain `[✓ 0 ok · ✗ 0 fail · ↷ 1 skip]` and `use_unicode=False` returns `[0 ok, 0 fail, 1 skip]` (pure ASCII); (b) `format_tally_badge(2, 0, skipped=0, use_unicode=True, color=False)` returns `[✓ 2 ok · ✗ 0 fail]`; (c) combined `dep_blocked > 0` and `skipped > 0` renders `dep` before `skip` in both Unicode and ASCII modes; (d) `format_tally_badge` with `skipped > 0` honors `none`, `16`, `vt100`, and `256` color depths and strips American National Standards Institute (ANSI) escapes to the exact plain badge; (e) `compute_queue_tally_detailed` counts `action == "skip"` with `initial_status != "executed"` (such as an already-graduated backlog item with `status == "not-run"`) and unattempted `reviewed` items awaiting approval (`action != "review"` and empty `attempts`) in `skipped`, excludes `initial_status == "executed"` items (whether `action == "skip"` or `action == "execute"`), does not double-count `action == "skip"` entries whose status is `reviewed`, and leaves `compute_queue_tally` returning `(passed, failed + dep_blocked)`; (f) `Statusline` and `print_final_statusline` render `↷ 1 skip` for a single skipped graduated backlog item while omitting `skip` when only pre-executed items are skipped; and (g) statusline box rectangularity holds with `items_skipped > 0` across Unicode/ASCII and styled/plain modes. All assertions test observable behavior only (zero source inspection or code-pinning checks). `python3 -m pytest tests/test_statusline_stop_tally.py tests/test_statusline_v2.py tests/test_generic_color_depth.py tests/test_run_progress_count.py` exits `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Run full validation and integrity checks
 
-- [ ] E-04 Run static checks (`ruff`, `mypy`), targeted statusline test suites, bare `python3 -m pytest` (with `aw suite` corroboration if host load triggers the core-tier wall-time budget), `aw check meta`, and `aw sanitize --agent`.
+- [x] E-04 Run static checks (`ruff`, `mypy`), targeted statusline test suites, bare `python3 -m pytest` (with `aw suite` corroboration if host load triggers the core-tier wall-time budget), `aw check meta`, and `aw sanitize --agent`.
   - Depends on: E-03
   - Expected outcome: Static checks, targeted tests, full test suite, metadata check, and leak-sanitization check all pass with exit `0` and zero new failures or warnings.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -189,25 +189,337 @@ Run static checks, targeted tests, the full test suite, and repository integrity
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/render_stream.py` showing `skipped: int = 0` and the conditional `· ↷ {skipped} skip` / `, {skipped} skip` segment in `format_tally_badge`, the 4-tuple `(passed, failed, dep_blocked, skipped)` classification in `compute_queue_tally_detailed`, the unchanged 2-tuple return in `compute_queue_tally`, and `items_skipped` forwarding in `format_statusline_lines`, `format_statusline`, `Statusline`, and `print_final_statusline`, together with the passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/render_stream.py` and `python3 -m mypy agent_workflows/render_stream.py`.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m ruff check --select F agent_workflows/render_stream.py` -> exit `0`: `All checks passed!`
+    - `python3 -m mypy agent_workflows/render_stream.py` -> exit `0`: `Success: no issues found in 1 source file`
+    - `git diff agent_workflows/render_stream.py`:
 
-- [ ] V-02 validates E-02
+```diff
+diff --git a/agent_workflows/render_stream.py b/agent_workflows/render_stream.py
+index d36ed7db5..47cef3b5a 100644
+--- a/agent_workflows/render_stream.py
++++ b/agent_workflows/render_stream.py
+@@ -1963,6 +1963,7 @@ def format_tally_badge(
+     failed: int,
+     *,
+     dep_blocked: int = 0,
++    skipped: int = 0,
+     use_unicode: bool = True,
+     color: bool = True,
+     depth: str | None = None,
+@@ -1979,28 +1980,38 @@ def format_tally_badge(
+             if dep_blocked > 0
+             else _sgr256(244, depth=tier)
+         )
++        c_skip = (
++            _sgr256(110, bold=True, depth=tier)
++            if skipped > 0
++            else _sgr256(244, depth=tier)
++        )
+     else:
+         c_fail = ""
+         c_dep = ""
++        c_skip = ""
+     bdr_color = _sgr256(67, depth=tier) if styled else ""
+     reset = _ANSI_RESET if styled else ""
+
+     if use_unicode:
+         dep_p = f" · ⊘ {dep_blocked} dep" if dep_blocked > 0 else ""
+-        plain = f"[✓ {passed} ok · ✗ {failed} fail{dep_p}]"
++        skip_p = f" · ↷ {skipped} skip" if skipped > 0 else ""
++        plain = f"[✓ {passed} ok · ✗ {failed} fail{dep_p}{skip_p}]"
+         if styled:
+             dep_c = (
+                 f"{bdr_color} · {c_dep}⊘ {dep_blocked} dep" if dep_blocked > 0 else ""
+             )
+-            colored = f"{bdr_color}[{c_ok}✓ {passed} ok{bdr_color} · {c_fail}✗ {failed} fail{dep_c}{bdr_color}]{reset}"
++            skip_c = f"{bdr_color} · {c_skip}↷ {skipped} skip" if skipped > 0 else ""
++            colored = f"{bdr_color}[{c_ok}✓ {passed} ok{bdr_color} · {c_fail}✗ {failed} fail{dep_c}{skip_c}{bdr_color}]{reset}"
+         else:
+             colored = plain
+     else:
+         dep_p = f", {dep_blocked} dep" if dep_blocked > 0 else ""
+-        plain = f"[{passed} ok, {failed} fail{dep_p}]"
++        skip_p = f", {skipped} skip" if skipped > 0 else ""
++        plain = f"[{passed} ok, {failed} fail{dep_p}{skip_p}]"
+         if styled:
+             dep_c = f"{bdr_color}, {c_dep}{dep_blocked} dep" if dep_blocked > 0 else ""
+-            colored = f"{bdr_color}[{c_ok}{passed} ok{bdr_color}, {c_fail}{failed} fail{dep_c}{bdr_color}]{reset}"
++            skip_c = f"{bdr_color}, {c_skip}{skipped} skip" if skipped > 0 else ""
++            colored = f"{bdr_color}[{c_ok}{passed} ok{bdr_color}, {c_fail}{failed} fail{dep_c}{skip_c}{bdr_color}]{reset}"
+         else:
+             colored = plain
+
+@@ -2017,31 +2028,38 @@ def compute_queue_tally_detailed(
+     queue: Sequence[Mapping[str, Any]] | None,
+     *,
+     in_flight_id6: str | None = None,
+-) -> tuple[int, int, int]:
+-    """Compute (passed_count, failed_count, dep_blocked_count) for dispatchable items settled in this run.
+-
+-    Separates ``fail-depend`` and ``dependency-blocked`` items into ``dep_blocked_count`` so direct
+-    failures are not inflated by cascading upstream dependency blocks.
++) -> tuple[int, int, int, int]:
++    """Compute (passed_count, failed_count, dep_blocked_count, skipped_count) for queue items in this run.
++
++    Excludes pre-executed historical items (``initial_status == "executed"``). Counts non-executed
++    ``action == "skip"`` items and unattempted ``reviewed`` items held awaiting approval
++    (``action != "review"`` and no ``attempts``) in ``skipped_count``. Separates ``fail-depend``
++    and ``dependency-blocked`` items into ``dep_blocked_count`` so direct failures are not inflated
++    by cascading upstream dependency blocks.
+     """
+     if not queue:
+-        return 0, 0, 0
++        return 0, 0, 0, 0
+     passed = 0
+     failed = 0
+     dep_blocked = 0
++    skipped = 0
+     from agent_workflows.runner_shared import item_reached_success, TERMINAL_STATES
+
+     for it in queue:
+         if not isinstance(it, Mapping):
+             continue
++        initial_status = str(it.get("initial_status") or "").strip()
++        if initial_status == "executed":
++            continue
+         action = str(it.get("action") or "").strip()
+         if action == "skip":
+-            continue
+-        if str(it.get("initial_status") or "").strip() == "executed":
++            skipped += 1
+             continue
+         st = it.get("status")
+         if not st or st in ("queued", "not-run", "not-started"):
+             continue
+         if st == "reviewed" and action != "review" and not it.get("attempts"):
++            skipped += 1
+             continue
+         if item_reached_success(it):
+             passed += 1
+@@ -2051,7 +2069,7 @@ def compute_queue_tally_detailed(
+             dep_blocked += 1
+         elif st in TERMINAL_STATES or str(st).startswith("fail") or "error" in str(st):
+             failed += 1
+-    return passed, failed, dep_blocked
++    return passed, failed, dep_blocked, skipped
+
+
+ def compute_queue_tally(
+@@ -2067,7 +2085,7 @@ def compute_queue_tally(
+     progress counter (`completed_work_count` / `dispatchable_work_total`) so prior completed work
+     never inflates `ok` or `fail`.
+     """
+-    passed, failed, dep_blocked = compute_queue_tally_detailed(
++    passed, failed, dep_blocked, _skipped = compute_queue_tally_detailed(
+         queue, in_flight_id6=in_flight_id6
+     )
+     return passed, failed + dep_blocked
+@@ -2132,6 +2150,7 @@ def format_statusline_lines(
+     parked_questions: int | None = None,
+     stall_timeout: float | None = None,
+     *,
++    items_skipped: int = 0,
+     width: int | None = None,
+     artifact_title: str | None = None,
+     eta_seconds: float | None = None,
+@@ -2179,6 +2198,7 @@ def format_statusline_lines(
+         items_passed=items_passed,
+         items_failed=items_failed,
+         items_dep_blocked=items_dep_blocked,
++        items_skipped=items_skipped,
+         cwd=cwd,
+         run_id=run_id,
+         parked_questions=parked_questions,
+@@ -2245,6 +2265,7 @@ def format_statusline(
+     parked_questions: int | None = None,
+     stall_timeout: float | None = None,
+     *,
++    items_skipped: int = 0,
+     width: int | None = None,
+     artifact_title: str | None = None,
+     eta_seconds: float | None = None,
+@@ -2286,6 +2307,7 @@ def format_statusline(
+         items_passed=items_passed,
+         items_failed=items_failed,
+         items_dep_blocked=items_dep_blocked,
++        items_skipped=items_skipped,
+         cwd=cwd,
+         run_id=run_id,
+         parked_questions=parked_questions,
+@@ -2446,6 +2468,9 @@ class Statusline:
+         item: Mapping[str, Any] | None = None,
+         artifact_title: str | None = None,
+         width: int | None = None,
++        *,
++        items_dep_blocked: int = 0,
++        items_skipped: int = 0,
+     ) -> None:
+         self.pal = pal
+         self.use_unicode = use_unicode if use_unicode is not None else pal.use_unicode
+@@ -2477,6 +2502,8 @@ class Statusline:
+         self.stop_level = stop_level
+         self.items_passed = items_passed
+         self.items_failed = items_failed
++        self.items_dep_blocked = items_dep_blocked
++        self.items_skipped = items_skipped
+         self.cwd = cwd
+         self.run_id = run_id
+         self._stall_timeout = stall_timeout
+@@ -2571,11 +2598,20 @@ class Statusline:
+             pass
+         return None
+
+-    def update_tally(self, passed: int | None, failed: int | None) -> None:
+-        """Update explicit queue passed / failed count for the statusline bottom border."""
++    def update_tally(
++        self,
++        passed: int | None,
++        failed: int | None,
++        *,
++        dep_blocked: int = 0,
++        skipped: int = 0,
++    ) -> None:
++        """Update explicit queue tally counts for the statusline bottom border."""
+         with self._lock:
+             self.items_passed = passed
+             self.items_failed = failed
++            self.items_dep_blocked = dep_blocked
++            self.items_skipped = skipped
+
+     def update_stop(self, level: int | str | None) -> None:
+         """Update explicit stop level indicator for the statusline bottom border."""
+@@ -2682,16 +2718,22 @@ class Statusline:
+             except Exception:
+                 stop_level = None
+
+-        if self.items_passed is not None or self.items_failed is not None:
+-            passed = self.items_passed or 0
+-            failed = self.items_failed or 0
+-            dep_blocked = 0
++        if (
++            self.items_passed is not None
++            or self.items_failed is not None
++            or self.items_dep_blocked > 0
++            or self.items_skipped > 0
++        ):
++            passed: int | None = self.items_passed or 0
++            failed: int | None = self.items_failed or 0
++            dep_blocked = self.items_dep_blocked
++            skipped = self.items_skipped
+         elif self.state is not None and self.state.get("queue"):
+-            passed, failed, dep_blocked = compute_queue_tally_detailed(
++            passed, failed, dep_blocked, skipped = compute_queue_tally_detailed(
+                 self.state.get("queue"), in_flight_id6=self.id6 or None
+             )
+         else:
+-            passed, failed, dep_blocked = None, None, 0
++            passed, failed, dep_blocked, skipped = None, None, 0, 0
+
+         # Resolve CWD
+         cwd = self.cwd
+@@ -2774,6 +2816,7 @@ class Statusline:
+             items_passed=passed,
+             items_failed=failed,
+             items_dep_blocked=dep_blocked,
++            items_skipped=skipped,
+             cwd=cwd,
+             run_id=run_id,
+             parked_questions=parked_questions,
+@@ -2966,7 +3009,7 @@ def print_final_statusline(
+                 pass
+
+     queue = state.get("queue") if state else None
+-    passed, failed, dep_blocked = compute_queue_tally_detailed(queue)
++    passed, failed, dep_blocked, skipped = compute_queue_tally_detailed(queue)
+     total_items = progress_display_total(queue) if queue else 0
+     finished_count = (
+         sum(
+@@ -3103,6 +3146,7 @@ def print_final_statusline(
+         items_passed=passed if queue else None,
+         items_failed=failed if queue else None,
+         items_dep_blocked=dep_blocked if queue else 0,
++        items_skipped=skipped if queue else 0,
+         cwd=cwd,
+         run_id=run_id,
+         parked_questions=parked_questions,
+```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff agent_workflows/statusline_layout.py` showing `items_skipped: int = 0` on `render_option2_statusline_lines`, `items_skipped > 0` added to the bottom-border tally-badge condition, and `skipped=items_skipped` passed to `format_tally_badge`, together with the passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/statusline_layout.py` and `python3 -m mypy agent_workflows/statusline_layout.py`.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m ruff check --select F agent_workflows/statusline_layout.py` -> exit `0`: `All checks passed!`
+    - `python3 -m mypy agent_workflows/statusline_layout.py` -> exit `0`: `Success: no issues found in 1 source file`
+    - `git diff agent_workflows/statusline_layout.py`:
 
-- [ ] V-03 validates E-03
+```diff
+diff --git a/agent_workflows/statusline_layout.py b/agent_workflows/statusline_layout.py
+index e4bdffcd5..ace2effed 100644
+--- a/agent_workflows/statusline_layout.py
++++ b/agent_workflows/statusline_layout.py
+@@ -899,6 +899,7 @@ def render_option2_statusline_lines(
+     items_passed: int | None = None,
+     items_failed: int | None = None,
+     items_dep_blocked: int = 0,
++    items_skipped: int = 0,
+     cwd: str | Path | None = None,
+     run_id: str | None = None,
+     parked_questions: int | None = None,
+@@ -1142,11 +1143,17 @@ def render_option2_statusline_lines(
+     # -------------------------------------------------------------------------
+     # BOTTOM BORDER: tally left, rounded questions pill + stop badge right
+     # -------------------------------------------------------------------------
+-    if items_passed is not None or items_failed is not None or items_dep_blocked > 0:
++    if (
++        items_passed is not None
++        or items_failed is not None
++        or items_dep_blocked > 0
++        or items_skipped > 0
++    ):
+         tc, tp = format_tally_badge(
+             items_passed or 0,
+             items_failed or 0,
+             dep_blocked=items_dep_blocked,
++            skipped=items_skipped,
+             use_unicode=use_unicode,
+             color=color_enabled,
+             depth=tier,
+```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste the names of all updated and newly added test functions across `tests/test_statusline_stop_tally.py`, `tests/test_statusline_v2.py`, and `tests/test_generic_color_depth.py` (covering Unicode, ASCII, color depths, `skipped == 0` vs `skipped > 0`, combined `dep_blocked` + `skipped`, graduated skipped backlog item, frozen unattempted `reviewed` item, exclusion of `initial_status == "executed"`, live `Statusline`, `print_final_statusline`, and box rectangularity), together with the passing output (exit `0`, including pass count) of `python3 -m pytest tests/test_statusline_stop_tally.py tests/test_statusline_v2.py tests/test_generic_color_depth.py tests/test_run_progress_count.py`.
   - Observed evidence:
-  - Result: pending
+    - Updated and added tests in `tests/test_statusline_stop_tally.py`:
+      - `TestBadgeFormatters::test_format_tally_badge_skipped_unicode_and_ascii` (added)
+      - `TestBadgeFormatters::test_format_tally_badge_dep_blocked_before_skipped_and_styled` (added)
+      - `TestComputeQueueTally::test_compute_queue_tally_detailed_single_skipped_graduated_backlog` (added)
+      - `TestComputeQueueTally::test_compute_queue_tally_detailed_excludes_pre_executed_items` (added)
+      - `TestComputeQueueTally::test_compute_queue_tally_detailed_mixed_queue_classification` (added)
+      - `TestStatuslineStopTallyRendering::test_statusline_rectangular_and_ascii_with_skipped_badge` (added)
+      - `TestPrintFinalStatusline::test_print_final_statusline_excludes_pre_executed_skips_from_progress` (updated)
+      - `TestPrintFinalStatusline::test_print_final_statusline_shows_skipped_graduated_backlog_item` (added)
+    - Updated and added tests in `tests/test_statusline_v2.py`:
+      - `test_tg3v86_seed_from_state_dep_blocked_tally_full_labels_and_unified_oc_col5` (updated 4-tuple unpack)
+      - `test_live_statusline_renders_skipped_count_and_excludes_pre_executed_and_in_flight` (added)
+    - Updated test in `tests/test_generic_color_depth.py`:
+      - `TestRenderStreamColorDepth::test_statusline_badges_and_lines_honor_pinned_color_depths` (updated `format_tally_badge` loop to include `(0, 0, 1)` and assert `_strip_ansi(tc) == tp`)
+    - `python3 -m pytest tests/test_statusline_stop_tally.py tests/test_statusline_v2.py tests/test_generic_color_depth.py tests/test_run_progress_count.py` -> exit `0`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 60 passed in 4.77s`
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste the exit code and summary output of every command in `## Required tests / validation`: (1) `python3 -m ruff check --select F agent_workflows/render_stream.py agent_workflows/statusline_layout.py tests/test_statusline_stop_tally.py tests/test_statusline_v2.py tests/test_generic_color_depth.py`; (2) `python3 -m mypy agent_workflows/render_stream.py agent_workflows/statusline_layout.py`; (3) `python3 -m pytest tests/test_statusline_stop_tally.py tests/test_statusline_v2.py tests/test_generic_color_depth.py tests/test_run_progress_count.py tests/test_statusline_behavior.py`; (4) bare `python3 -m pytest` (plus `aw suite` if the core-tier wall-time budget triggers under host load); (5) `aw check meta`; and (6) `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m ruff check --select F agent_workflows/render_stream.py agent_workflows/statusline_layout.py tests/test_statusline_stop_tally.py tests/test_statusline_v2.py tests/test_generic_color_depth.py` -> exit `0`: `All checks passed!`
+    2. `python3 -m mypy agent_workflows/render_stream.py agent_workflows/statusline_layout.py` -> exit `0`: `Success: no issues found in 2 source files`
+    3. `python3 -m pytest tests/test_statusline_stop_tally.py tests/test_statusline_v2.py tests/test_generic_color_depth.py tests/test_run_progress_count.py tests/test_statusline_behavior.py` -> exit `0`: `122 passed in 7.49s` (0 unlisted slow tests)
+    4. Bare `python3 -m pytest` -> exit `1` solely due to core-tier wall-time budget under host load (`Core tier wall time: 87.56s exceeded budget of 30.00s. Host 1-minute load average: 6.19 on 12 CPUs`; `4304 passed, 1 skipped, 11 warnings in 87.56s (0:01:27)`). Corroborated with `aw suite` -> exit `0`: `4304 passed, 1 skipped, 11 warnings in 73.18s (0:01:13)`.
+    5. `aw check meta` -> exit `0`: `0 metadata drift findings across 3900 record(s)`
+    6. `aw sanitize --agent` -> exit `0`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11782,"findings":0,"evidence":["leak-scan"],"next":null}`
+  - Result: pass
 
 
 ## Approval and execution gate

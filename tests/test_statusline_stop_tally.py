@@ -75,6 +75,47 @@ class TestBadgeFormatters:
         assert plain == "[3 ok, 1 fail]"
         assert all(ord(c) < 128 for c in plain)
 
+    def test_format_tally_badge_skipped_unicode_and_ascii(self) -> None:
+        """Assert tally badge conditionally renders the skipped segment in Unicode and ASCII modes."""
+        col_u, plain_u = rs.format_tally_badge(
+            0, 0, skipped=1, use_unicode=True, color=False
+        )
+        assert plain_u == "[✓ 0 ok · ✗ 0 fail · ↷ 1 skip]"
+        assert col_u == plain_u
+
+        col_a, plain_a = rs.format_tally_badge(
+            0, 0, skipped=1, use_unicode=False, color=False
+        )
+        assert plain_a == "[0 ok, 0 fail, 1 skip]"
+        assert col_a == plain_a
+        assert all(ord(c) < 128 for c in plain_a)
+
+        col_zero, plain_zero = rs.format_tally_badge(
+            2, 0, skipped=0, use_unicode=True, color=False
+        )
+        assert plain_zero == "[✓ 2 ok · ✗ 0 fail]"
+        assert col_zero == plain_zero
+
+    def test_format_tally_badge_dep_blocked_before_skipped_and_styled(self) -> None:
+        """Assert dep_blocked renders before skipped in both modes and ANSI strips cleanly."""
+        _c_u, plain_u = rs.format_tally_badge(
+            2, 1, dep_blocked=3, skipped=4, use_unicode=True, color=False
+        )
+        assert plain_u == "[✓ 2 ok · ✗ 1 fail · ⊘ 3 dep · ↷ 4 skip]"
+
+        _c_a, plain_a = rs.format_tally_badge(
+            2, 1, dep_blocked=3, skipped=4, use_unicode=False, color=False
+        )
+        assert plain_a == "[2 ok, 1 fail, 3 dep, 4 skip]"
+        assert all(ord(c) < 128 for c in plain_a)
+
+        col_styled, plain_styled = rs.format_tally_badge(
+            0, 0, skipped=2, use_unicode=True, color=True
+        )
+        assert "\033[" in col_styled
+        assert plain_styled == "[✓ 0 ok · ✗ 0 fail · ↷ 2 skip]"
+        assert rs._strip_ansi(col_styled) == "[✓ 0 ok · ✗ 0 fail · ↷ 2 skip]"
+
 
 class TestComputeQueueTally:
     def test_compute_queue_tally(self) -> None:
@@ -254,6 +295,129 @@ class TestComputeQueueTally:
         assert "1 ok" in text and "0 fail" in text, text
         assert "3 ok" not in text, text
 
+    def test_compute_queue_tally_detailed_single_skipped_graduated_backlog(
+        self,
+    ) -> None:
+        """A single skipped already-graduated backlog item produces skipped == 1."""
+        queue = [
+            {
+                "id6": "45buw-six18",
+                "action": "skip",
+                "initial_status": "graduated",
+                "status": "not-run",
+                "attempts": [],
+            }
+        ]
+        assert rs.compute_queue_tally_detailed(queue) == (0, 0, 0, 1)
+        assert rs.compute_queue_tally(queue) == (0, 0)
+
+    def test_compute_queue_tally_detailed_excludes_pre_executed_items(self) -> None:
+        """Pre-executed items with initial_status == 'executed' never increment skipped."""
+        queue = [
+            {
+                "id6": "pre001",
+                "action": "skip",
+                "initial_status": "executed",
+                "status": "executed",
+                "attempts": [],
+            },
+            {
+                "id6": "pre002",
+                "action": "execute",
+                "initial_status": "executed",
+                "status": "executed",
+                "attempts": [],
+            },
+        ]
+        assert rs.compute_queue_tally_detailed(queue) == (0, 0, 0, 0)
+        assert rs.compute_queue_tally(queue) == (0, 0)
+
+    def test_compute_queue_tally_detailed_mixed_queue_classification(self) -> None:
+        """Mixed queue classifies ok, fail, dep_blocked, and skipped without double-counting."""
+        queue = [
+            # Pre-executed items: excluded from every counter
+            {
+                "id6": "pre001",
+                "action": "skip",
+                "initial_status": "executed",
+                "status": "executed",
+                "attempts": [],
+            },
+            {
+                "id6": "pre002",
+                "action": "execute",
+                "initial_status": "executed",
+                "status": "executed",
+                "attempts": [],
+            },
+            # Non-executed skip with status="not-run" -> skipped (+1)
+            {
+                "id6": "skp001",
+                "action": "skip",
+                "initial_status": "graduated",
+                "status": "not-run",
+                "attempts": [],
+            },
+            # Non-executed skip with status="reviewed" -> skipped (+1, not double-counted)
+            {
+                "id6": "skp002",
+                "action": "skip",
+                "initial_status": "reviewed",
+                "status": "reviewed",
+                "attempts": [],
+            },
+            # Frozen unattempted reviewed item awaiting approval -> skipped (+1)
+            {
+                "id6": "frz001",
+                "action": "execute",
+                "initial_status": "reviewed",
+                "status": "reviewed",
+                "attempts": [],
+            },
+            # Active review action reaching status="reviewed" -> passed (+1)
+            {
+                "id6": "rev001",
+                "action": "review",
+                "initial_status": "to-review",
+                "status": "reviewed",
+                "attempts": [{"n": 1}],
+            },
+            # Executed plan in this run -> passed (+1)
+            {
+                "id6": "exe001",
+                "action": "execute",
+                "initial_status": "approved",
+                "status": "executed",
+                "attempts": [{"n": 1}],
+            },
+            # Direct failure -> failed (+1)
+            {
+                "id6": "bad001",
+                "action": "execute",
+                "initial_status": "approved",
+                "status": "failed",
+                "attempts": [{"n": 1}],
+            },
+            # Upstream dependency block -> dep_blocked (+1)
+            {
+                "id6": "dep001",
+                "action": "execute",
+                "initial_status": "approved",
+                "status": "fail-depend",
+                "attempts": [],
+            },
+            # Queued item not yet started -> ignored
+            {
+                "id6": "que001",
+                "action": "execute",
+                "initial_status": "approved",
+                "status": "queued",
+                "attempts": [],
+            },
+        ]
+        assert rs.compute_queue_tally_detailed(queue) == (2, 1, 1, 3)
+        assert rs.compute_queue_tally(queue) == (2, 2)
+
 
 class TestStatuslineStopTallyRendering:
     def test_statusline_rectangular_with_badges(self) -> None:
@@ -346,6 +510,66 @@ class TestStatuslineStopTallyRendering:
         bot = lines[-1]
         assert "[✓ 3 ok · ✗ 1 fail]" in bot
         assert " ⏹ STOP: finish current " in bot
+
+    def test_statusline_rectangular_and_ascii_with_skipped_badge(self) -> None:
+        """Assert statusline stays strictly rectangular and pure ASCII when items_skipped > 0."""
+        cases = [
+            (0, 0, 0, 1),
+            (None, None, 0, 2),
+            (2, 1, 3, 4),
+        ]
+        for passed, failed, dep_blocked, skipped in cases:
+            for styled in (False, True):
+                for use_unicode in (True, False):
+                    pal = rs.Palette(styled, use_unicode=use_unicode)
+                    lines = rs.format_statusline_lines(
+                        now_ts=1700000000.0,
+                        run_start_ts=1700000000.0 - 600.0,
+                        item_start_ts=1700000000.0 - 30.0,
+                        last_act_ts=1700000000.0 - 5.0,
+                        current_idx=1,
+                        total_items=5,
+                        setid="statuslineskip",
+                        id6="40fun-cos19",
+                        runner="agy",
+                        model="Gemini 4",
+                        pal=pal,
+                        use_unicode=use_unicode,
+                        items_passed=passed,
+                        items_failed=failed,
+                        items_dep_blocked=dep_blocked,
+                        items_skipped=skipped,
+                        width=120,
+                    )
+                    assert len(lines) == 5
+                    widths = {_T.visible_width(line) for line in lines}
+                    assert len(widths) == 1, (
+                        f"Non-rectangular lines for {(passed, failed, dep_blocked, skipped)} "
+                        f"styled={styled} unicode={use_unicode}: {widths}"
+                    )
+                    bot_plain = rs._strip_ansi(lines[-1])
+                    if use_unicode:
+                        assert f"↷ {skipped} skip]" in bot_plain
+                    else:
+                        assert f", {skipped} skip]" in bot_plain
+                        for line in lines:
+                            assert all(ord(c) < 128 for c in line)
+
+        box_str = rs.format_statusline(
+            now_ts=1700000000.0,
+            start_ts=1700000000.0 - 600.0,
+            last_act_ts=1700000000.0 - 5.0,
+            current_idx=1,
+            total_items=2,
+            setid="statuslineskip",
+            id6="40fun-cos19",
+            pal=rs.Palette(False, use_unicode=True),
+            items_passed=0,
+            items_failed=0,
+            items_skipped=1,
+            width=120,
+        )
+        assert "[✓ 0 ok · ✗ 0 fail · ↷ 1 skip]" in box_str
 
 
 class TestCursorControl:
@@ -475,3 +699,50 @@ class TestPrintFinalStatusline:
         assert (
             "1 ok" in rendered and "1 fail" in rendered and "1 dep" in rendered
         ), rendered
+        assert "[✓ 1 ok · ✗ 1 fail · ⊘ 1 dep]" in rendered, rendered
+        assert "↷" not in rendered, rendered
+        assert " skip]" not in rendered, rendered
+
+    def test_print_final_statusline_shows_skipped_graduated_backlog_item(self) -> None:
+        """Final statusline shows skipped count for a single skipped graduated backlog item."""
+        queue = [
+            {
+                "id6": "45buw-six18",
+                "setid": "45buw-six18",
+                "action": "skip",
+                "initial_status": "graduated",
+                "status": "not-run",
+                "attempts": [],
+            }
+        ]
+        stream_u = _TtyStringIO()
+        rs.print_final_statusline(
+            {
+                "run_id": "run-20261201T024545Z-3079830",
+                "setid": "45buw-six18",
+                "queue": queue,
+            },
+            run_dir=None,
+            pal=rs.Palette(False, use_unicode=True),
+            stream=stream_u,
+            width=120,
+        )
+        rendered_u = stream_u.getvalue()
+        assert "[✓ 0 ok · ✗ 0 fail · ↷ 1 skip]" in rendered_u, rendered_u
+
+        stream_a = _TtyStringIO()
+        rs.print_final_statusline(
+            {
+                "run_id": "run-20261201T024545Z-3079830",
+                "setid": "45buw-six18",
+                "queue": queue,
+            },
+            run_dir=None,
+            pal=rs.Palette(False, use_unicode=False),
+            stream=stream_a,
+            width=120,
+        )
+        rendered_a = stream_a.getvalue()
+        assert "[0 ok, 0 fail, 1 skip]" in rendered_a, rendered_a
+        clean_a = rs._strip_ansi(rendered_a)
+        assert all(ord(c) < 128 for c in clean_a)

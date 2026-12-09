@@ -724,10 +724,11 @@ class RawLiteralColorDepthTests(_DepthTestBase):
                         else:
                             self.assertIn("\033", sc)
 
-                for passed, failed in ((2, 0), (2, 1)):
+                for passed, failed, skipped in ((2, 0, 0), (2, 1, 0), (0, 0, 1)):
                     tc, tp = render_stream.format_tally_badge(
-                        passed, failed, use_unicode=u, color=True
+                        passed, failed, skipped=skipped, use_unicode=u, color=True
                     )
+                    self.assertEqual(render_stream._strip_ansi(tc), tp)
                     if pin == "none":
                         self.assertEqual(tc, tp)
                         self.assertNotIn("\033", tc)

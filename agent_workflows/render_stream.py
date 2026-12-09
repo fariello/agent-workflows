@@ -1963,6 +1963,7 @@ def format_tally_badge(
     failed: int,
     *,
     dep_blocked: int = 0,
+    skipped: int = 0,
     use_unicode: bool = True,
     color: bool = True,
     depth: str | None = None,
@@ -1979,28 +1980,38 @@ def format_tally_badge(
             if dep_blocked > 0
             else _sgr256(244, depth=tier)
         )
+        c_skip = (
+            _sgr256(110, bold=True, depth=tier)
+            if skipped > 0
+            else _sgr256(244, depth=tier)
+        )
     else:
         c_fail = ""
         c_dep = ""
+        c_skip = ""
     bdr_color = _sgr256(67, depth=tier) if styled else ""
     reset = _ANSI_RESET if styled else ""
 
     if use_unicode:
         dep_p = f" · ⊘ {dep_blocked} dep" if dep_blocked > 0 else ""
-        plain = f"[✓ {passed} ok · ✗ {failed} fail{dep_p}]"
+        skip_p = f" · ↷ {skipped} skip" if skipped > 0 else ""
+        plain = f"[✓ {passed} ok · ✗ {failed} fail{dep_p}{skip_p}]"
         if styled:
             dep_c = (
                 f"{bdr_color} · {c_dep}⊘ {dep_blocked} dep" if dep_blocked > 0 else ""
             )
-            colored = f"{bdr_color}[{c_ok}✓ {passed} ok{bdr_color} · {c_fail}✗ {failed} fail{dep_c}{bdr_color}]{reset}"
+            skip_c = f"{bdr_color} · {c_skip}↷ {skipped} skip" if skipped > 0 else ""
+            colored = f"{bdr_color}[{c_ok}✓ {passed} ok{bdr_color} · {c_fail}✗ {failed} fail{dep_c}{skip_c}{bdr_color}]{reset}"
         else:
             colored = plain
     else:
         dep_p = f", {dep_blocked} dep" if dep_blocked > 0 else ""
-        plain = f"[{passed} ok, {failed} fail{dep_p}]"
+        skip_p = f", {skipped} skip" if skipped > 0 else ""
+        plain = f"[{passed} ok, {failed} fail{dep_p}{skip_p}]"
         if styled:
             dep_c = f"{bdr_color}, {c_dep}{dep_blocked} dep" if dep_blocked > 0 else ""
-            colored = f"{bdr_color}[{c_ok}{passed} ok{bdr_color}, {c_fail}{failed} fail{dep_c}{bdr_color}]{reset}"
+            skip_c = f"{bdr_color}, {c_skip}{skipped} skip" if skipped > 0 else ""
+            colored = f"{bdr_color}[{c_ok}{passed} ok{bdr_color}, {c_fail}{failed} fail{dep_c}{skip_c}{bdr_color}]{reset}"
         else:
             colored = plain
 
@@ -2017,31 +2028,38 @@ def compute_queue_tally_detailed(
     queue: Sequence[Mapping[str, Any]] | None,
     *,
     in_flight_id6: str | None = None,
-) -> tuple[int, int, int]:
-    """Compute (passed_count, failed_count, dep_blocked_count) for dispatchable items settled in this run.
+) -> tuple[int, int, int, int]:
+    """Compute (passed_count, failed_count, dep_blocked_count, skipped_count) for queue items in this run.
 
-    Separates ``fail-depend`` and ``dependency-blocked`` items into ``dep_blocked_count`` so direct
-    failures are not inflated by cascading upstream dependency blocks.
+    Excludes pre-executed historical items (``initial_status == "executed"``). Counts non-executed
+    ``action == "skip"`` items and unattempted ``reviewed`` items held awaiting approval
+    (``action != "review"`` and no ``attempts``) in ``skipped_count``. Separates ``fail-depend``
+    and ``dependency-blocked`` items into ``dep_blocked_count`` so direct failures are not inflated
+    by cascading upstream dependency blocks.
     """
     if not queue:
-        return 0, 0, 0
+        return 0, 0, 0, 0
     passed = 0
     failed = 0
     dep_blocked = 0
+    skipped = 0
     from agent_workflows.runner_shared import item_reached_success, TERMINAL_STATES
 
     for it in queue:
         if not isinstance(it, Mapping):
             continue
+        initial_status = str(it.get("initial_status") or "").strip()
+        if initial_status == "executed":
+            continue
         action = str(it.get("action") or "").strip()
         if action == "skip":
-            continue
-        if str(it.get("initial_status") or "").strip() == "executed":
+            skipped += 1
             continue
         st = it.get("status")
         if not st or st in ("queued", "not-run", "not-started"):
             continue
         if st == "reviewed" and action != "review" and not it.get("attempts"):
+            skipped += 1
             continue
         if item_reached_success(it):
             passed += 1
@@ -2051,7 +2069,7 @@ def compute_queue_tally_detailed(
             dep_blocked += 1
         elif st in TERMINAL_STATES or str(st).startswith("fail") or "error" in str(st):
             failed += 1
-    return passed, failed, dep_blocked
+    return passed, failed, dep_blocked, skipped
 
 
 def compute_queue_tally(
@@ -2067,7 +2085,7 @@ def compute_queue_tally(
     progress counter (`completed_work_count` / `dispatchable_work_total`) so prior completed work
     never inflates `ok` or `fail`.
     """
-    passed, failed, dep_blocked = compute_queue_tally_detailed(
+    passed, failed, dep_blocked, _skipped = compute_queue_tally_detailed(
         queue, in_flight_id6=in_flight_id6
     )
     return passed, failed + dep_blocked
@@ -2132,6 +2150,7 @@ def format_statusline_lines(
     parked_questions: int | None = None,
     stall_timeout: float | None = None,
     *,
+    items_skipped: int = 0,
     width: int | None = None,
     artifact_title: str | None = None,
     eta_seconds: float | None = None,
@@ -2179,6 +2198,7 @@ def format_statusline_lines(
         items_passed=items_passed,
         items_failed=items_failed,
         items_dep_blocked=items_dep_blocked,
+        items_skipped=items_skipped,
         cwd=cwd,
         run_id=run_id,
         parked_questions=parked_questions,
@@ -2245,6 +2265,7 @@ def format_statusline(
     parked_questions: int | None = None,
     stall_timeout: float | None = None,
     *,
+    items_skipped: int = 0,
     width: int | None = None,
     artifact_title: str | None = None,
     eta_seconds: float | None = None,
@@ -2286,6 +2307,7 @@ def format_statusline(
         items_passed=items_passed,
         items_failed=items_failed,
         items_dep_blocked=items_dep_blocked,
+        items_skipped=items_skipped,
         cwd=cwd,
         run_id=run_id,
         parked_questions=parked_questions,
@@ -2446,6 +2468,9 @@ class Statusline:
         item: Mapping[str, Any] | None = None,
         artifact_title: str | None = None,
         width: int | None = None,
+        *,
+        items_dep_blocked: int = 0,
+        items_skipped: int = 0,
     ) -> None:
         self.pal = pal
         self.use_unicode = use_unicode if use_unicode is not None else pal.use_unicode
@@ -2477,6 +2502,8 @@ class Statusline:
         self.stop_level = stop_level
         self.items_passed = items_passed
         self.items_failed = items_failed
+        self.items_dep_blocked = items_dep_blocked
+        self.items_skipped = items_skipped
         self.cwd = cwd
         self.run_id = run_id
         self._stall_timeout = stall_timeout
@@ -2571,11 +2598,20 @@ class Statusline:
             pass
         return None
 
-    def update_tally(self, passed: int | None, failed: int | None) -> None:
-        """Update explicit queue passed / failed count for the statusline bottom border."""
+    def update_tally(
+        self,
+        passed: int | None,
+        failed: int | None,
+        *,
+        dep_blocked: int = 0,
+        skipped: int = 0,
+    ) -> None:
+        """Update explicit queue tally counts for the statusline bottom border."""
         with self._lock:
             self.items_passed = passed
             self.items_failed = failed
+            self.items_dep_blocked = dep_blocked
+            self.items_skipped = skipped
 
     def update_stop(self, level: int | str | None) -> None:
         """Update explicit stop level indicator for the statusline bottom border."""
@@ -2682,16 +2718,22 @@ class Statusline:
             except Exception:
                 stop_level = None
 
-        if self.items_passed is not None or self.items_failed is not None:
-            passed = self.items_passed or 0
-            failed = self.items_failed or 0
-            dep_blocked = 0
+        if (
+            self.items_passed is not None
+            or self.items_failed is not None
+            or self.items_dep_blocked > 0
+            or self.items_skipped > 0
+        ):
+            passed: int | None = self.items_passed or 0
+            failed: int | None = self.items_failed or 0
+            dep_blocked = self.items_dep_blocked
+            skipped = self.items_skipped
         elif self.state is not None and self.state.get("queue"):
-            passed, failed, dep_blocked = compute_queue_tally_detailed(
+            passed, failed, dep_blocked, skipped = compute_queue_tally_detailed(
                 self.state.get("queue"), in_flight_id6=self.id6 or None
             )
         else:
-            passed, failed, dep_blocked = None, None, 0
+            passed, failed, dep_blocked, skipped = None, None, 0, 0
 
         # Resolve CWD
         cwd = self.cwd
@@ -2774,6 +2816,7 @@ class Statusline:
             items_passed=passed,
             items_failed=failed,
             items_dep_blocked=dep_blocked,
+            items_skipped=skipped,
             cwd=cwd,
             run_id=run_id,
             parked_questions=parked_questions,
@@ -2966,7 +3009,7 @@ def print_final_statusline(
                 pass
 
     queue = state.get("queue") if state else None
-    passed, failed, dep_blocked = compute_queue_tally_detailed(queue)
+    passed, failed, dep_blocked, skipped = compute_queue_tally_detailed(queue)
     total_items = progress_display_total(queue) if queue else 0
     finished_count = (
         sum(
@@ -3103,6 +3146,7 @@ def print_final_statusline(
         items_passed=passed if queue else None,
         items_failed=failed if queue else None,
         items_dep_blocked=dep_blocked if queue else 0,
+        items_skipped=skipped if queue else 0,
         cwd=cwd,
         run_id=run_id,
         parked_questions=parked_questions,
