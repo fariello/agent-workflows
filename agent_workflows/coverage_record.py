@@ -367,7 +367,14 @@ def write(
         hist_model = clean_model or "by host-default"
 
     tool_str = (tool or "").strip() or "aw oc run"
-    resolved_host = host if host is not None else ("agy" if "agy" in tool_str else "oc")
+    if host is not None:
+        resolved_host = host
+    elif "codex" in tool_str:
+        resolved_host = "codex"
+    elif "agy" in tool_str:
+        resolved_host = "agy"
+    else:
+        resolved_host = "oc"
 
     if repo is not None:
         resolved_repo = Path(repo)

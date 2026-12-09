@@ -19,6 +19,7 @@ THE INTERACTIVE FORMS, checked against each host's ``--help`` (OpenCode re-check
 - OpenCode: ``opencode mini --prompt <text> [--model M] [--agent A]`` (minimal interactive TUI run with ``cwd=workdir``; bare ``opencode`` v2.3.2 rejects ``--model`` and ``--agent`` with exit 1).
 - Claude Code: ``claude [--model M] <prompt>`` (interactive session with an initial prompt).
 - Antigravity: ``agy --prompt-interactive <text> [--model M] [--effort E]``.
+- Codex: ``codex -C <workdir> [-m M] [-c model_reasoning_effort=<toml>] [--] <prompt>``.
 
 THE CHILD OWNS THE TERMINAL. It inherits stdin, stdout and stderr, and is NOT started in a new
 session, so the human can type to it and Ctrl-C reaches it. The parent ignores SIGINT while waiting
@@ -27,6 +28,7 @@ session, so the human can type to it and Ctrl-C reaches it. The parent ignores S
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import signal
@@ -44,13 +46,14 @@ __all__ = [
 ]
 
 #: The hosts that can be opened interactively, by the name used on the command line.
-HOSTS: tuple[str, ...] = ("opencode", "claude", "agy")
+HOSTS: tuple[str, ...] = ("opencode", "claude", "agy", "codex")
 
 #: The default binary for each host, looked up on PATH.
 HOST_BINARIES: dict[str, str] = {
     "opencode": "opencode",
     "claude": "claude",
     "agy": "agy",
+    "codex": "codex",
 }
 
 #: Runner ids as the runners and profiles name them, mapped to the interactive host.
@@ -59,6 +62,8 @@ RUNNER_TO_HOST: dict[str, str] = {
     "opencode": "opencode",
     "agy": "agy",
     "claude": "claude",
+    "codex": "codex",
+    "openai-codex": "codex",
 }
 
 
@@ -97,13 +102,15 @@ def build_interactive_argv(
     binary: str | None = None,
     model: str | None = None,
     variant: str | None = None,
+    effort: str | None = None,
     agent: str | None = None,
 ) -> list[str]:
     """The argv that opens ``host`` interactively in ``workdir`` with ``prompt`` already given.
 
     ``variant`` is passed only where the host's interactive mode accepts one (Antigravity's
-    ``--effort``); OpenCode's interactive TUI has no ``--variant`` flag, so its variant comes from
-    the TUI's own default.
+    ``--effort``, and Codex's ``-c model_reasoning_effort=<toml>``, where explicit ``effort``
+    takes precedence over ``variant``); OpenCode's interactive TUI has no ``--variant`` flag, so
+    its variant comes from the TUI's own default.
     """
 
     name = RUNNER_TO_HOST.get(host, host)
@@ -129,11 +136,21 @@ def build_interactive_argv(
         if variant:
             argv += ["--effort", variant]
         return argv
+    if name == "codex":
+        argv = [exe, "-C", str(workdir)]
+        if model:
+            argv += ["-m", model]
+        eff = effort or variant
+        if eff:
+            argv += ["-c", f"model_reasoning_effort={json.dumps(eff)}"]
+        if prompt.startswith("-"):
+            argv.append("--")
+        return argv + [prompt]
     raise ValueError(f"unknown interactive host {host!r}; known: {', '.join(HOSTS)}")
 
 
 def pick_host(preferred: Sequence[str] = ()) -> str | None:
-    """The first host in ``preferred`` (then OpenCode, Claude Code, Antigravity) found on PATH."""
+    """The first host in ``preferred`` (then OpenCode, Claude Code, Antigravity, Codex) found on PATH."""
 
     order = [RUNNER_TO_HOST.get(h, h) for h in preferred if h] + list(HOSTS)
     seen: set[str] = set()

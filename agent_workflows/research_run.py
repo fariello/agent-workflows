@@ -1,7 +1,7 @@
 """Multi-model research fan-out and synthesis runner (`aw research run` & `aw research roster`).
 
 Aligned with reviewed spec `37jip-mej96` (`aw synth`): runs N independent researchers (often
-across different hosts: `oc`, `agy`, `kiro`) in parallel isolated worktrees with explicit
+across different hosts: `oc`, `agy`, `kiro`, `codex`) in parallel isolated worktrees with explicit
 web-access posture reporting, publishes each candidate report as a conforming `.aw/records/research/`
 sibling via `research_cmd` owner machinery, and runs a chosen synthesizer model to produce the
 final `reconciliation-report` sibling citing each candidate's minted `id6`.
@@ -38,7 +38,16 @@ from agent_workflows.project_context import resolve_verb_repo_root
 from agent_workflows.term import Term
 
 KNOWN_HOST_TOKENS = frozenset(
-    {"oc", "opencode", "agy", "antigravity", "kiro", "kiro-cli"}
+    {
+        "oc",
+        "opencode",
+        "agy",
+        "antigravity",
+        "kiro",
+        "kiro-cli",
+        "codex",
+        "openai-codex",
+    }
 )
 OUTBOX_REL_DIR = ".aw-research-outbox"
 INPUTS_REL_DIR = ".aw-research-inputs"
@@ -57,7 +66,7 @@ class ParticipantSpec:
 
     label: str
     raw_spec: str
-    runner: str  # canonical: "oc" | "agy" | "kiro"
+    runner: str  # canonical: "oc" | "agy" | "kiro" | "codex"
     model: Optional[str]
     effort: Optional[str]
     profile_name: Optional[str]
@@ -216,7 +225,7 @@ def parse_participant_spec(
         if host_low not in KNOWN_HOST_TOKENS:
             raise ValueError(
                 f"unknown runner host {host_part!r} in {raw_spec!r} "
-                "(expected oc, opencode, agy, antigravity, kiro, or kiro-cli)"
+                "(expected oc, opencode, agy, antigravity, kiro, kiro-cli, codex, or openai-codex)"
             )
         canonical_runner = _runner_profiles.canonical_runner(host_low)
         model_raw = model_part.strip()
@@ -259,7 +268,7 @@ def parse_participant_spec(
             model_token=token,
         )
 
-    # Case 3: bare runner host name (`oc`, `agy`, `kiro`)
+    # Case 3: bare runner host name (`oc`, `agy`, `kiro`, `codex`)
     target_low = target.lower()
     if target_low in KNOWN_HOST_TOKENS:
         canonical_runner = _runner_profiles.canonical_runner(target_low)
@@ -282,7 +291,7 @@ def parse_participant_spec(
     )
     raise ValueError(
         f"unknown participant {raw_spec!r}: expected a saved profile name, "
-        f"<host>:<model>[@effort] (host in oc|agy|kiro), or a bare host name.{prof_hint}"
+        f"<host>:<model>[@effort] (host in oc|agy|kiro|codex), or a bare host name.{prof_hint}"
     )
 
 
@@ -352,6 +361,14 @@ def assess_web_access(
         return WebAccessPosture(
             status="host-managed",
             detail="kiro web search depends on enabled tools/MCP in your Kiro agent config",
+        )
+    if canonical == "codex":
+        return WebAccessPosture(
+            status="host-managed",
+            detail=(
+                "codex web search depends on web_search configuration and is unavailable "
+                "when network access is restricted by sandbox mode"
+            ),
         )
     return WebAccessPosture(
         status="host-managed",

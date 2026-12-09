@@ -210,9 +210,13 @@ def _prompt_adapter_for(runner: str) -> Callable[[list[str]], int]:
         from agent_workflows.runners import kiro
 
         return kiro.main_prompt
+    if canonical == "codex":
+        from agent_workflows.runners import codex
+
+        return codex.main_prompt
     raise _run_dispatch.RunDispatchError(
         f"runner {canonical!r} does not have a prompt driver in this build "
-        "(supported: oc, agy, kiro)."
+        "(supported: oc, agy, kiro, codex)."
     )
 
 
@@ -261,6 +265,19 @@ def _build_host_prompt_argv(
             argv += ["--effort", str(eff_effort)]
         if getattr(args, "sandbox", False):
             argv.append("--sandbox")
+    elif canonical == "codex":
+        prof_model = None
+        prof_effort = None
+        if profile_name:
+            prof = profile_cfg.get(profile_name)
+            prof_model = prof.model
+            prof_effort = prof.effort or prof.variant
+        eff_model = model_arg or prof_model
+        eff_effort = effort_arg or variant_arg or prof_effort
+        if eff_model:
+            argv += ["--model", str(eff_model)]
+        if eff_effort:
+            argv += ["--effort", str(eff_effort)]
 
     if getattr(args, "isolate_worktree", False):
         argv.append("--isolate-worktree")

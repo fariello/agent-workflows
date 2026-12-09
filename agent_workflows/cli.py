@@ -3500,11 +3500,11 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     )
     p_work_begin.add_argument(
         "--host",
-        choices=("opencode", "claude", "agy"),
+        choices=("opencode", "claude", "agy", "codex"),
         default=None,
         help=(
             "Agent to open (default: the runner profiles' default runner, else the first of "
-            "opencode, claude, agy found on PATH)."
+            "opencode, claude, agy, codex found on PATH)."
         ),
     )
     p_work_begin.add_argument(
@@ -6493,9 +6493,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_partition.add_argument(
         "--run",
         dest="run",
-        choices=("oc", "agy", "none"),
+        choices=("oc", "agy", "codex", "none"),
         default=None,
-        help="Runner command format: 'oc' (aw oc run), 'agy' (aw agy run), or 'none' (space-separated IDs). Default: agy.",
+        help="Runner command format: 'oc' (aw oc run), 'agy' (aw agy run), 'codex' (aw codex run), or 'none' (space-separated IDs). Default: agy.",
     )
     p_partition.add_argument(
         "--as",
