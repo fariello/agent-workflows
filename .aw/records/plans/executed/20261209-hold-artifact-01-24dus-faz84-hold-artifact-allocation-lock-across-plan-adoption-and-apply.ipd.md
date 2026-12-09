@@ -1,6 +1,6 @@
 ---
 id: 24dus-faz84
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/24dus-faz84.jsonl; use `aw show 24dus-faz84`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Hold artifact_allocation_lock across plan_adoption and apply_adoption in aw adopt --apply
