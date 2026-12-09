@@ -1283,10 +1283,12 @@ _CAPTURING_TURN_ARGV: bool = False
 
 
 def _canonical_capability_host(host: str) -> str:
-    """Normalize driver-id spellings (e.g. 'kiro_runipd') to their canonical capability host."""
+    """Normalize driver-id spellings (e.g. 'kiro_runipd', 'codex_runipd') to their canonical capability host."""
     norm = host.strip().lower()
     if norm == "kiro_runipd":
         return "kiro"
+    if norm == "codex_runipd":
+        return "codex"
     return norm
 
 
@@ -1367,6 +1369,26 @@ def _capture_turn_argv(host: str, force: bool = False) -> List[str]:
                     session_id=sentinel,
                     use_continue=False,
                 )
+        elif canonical_host == "codex":
+            from agent_workflows.runners import codex as _codex
+
+            def invoker(
+                state: Dict[str, Any],
+                run_dir: Path,
+                item: Dict[str, Any],
+                plan: Path,
+                prompt: Path,
+                sentinel: str,
+            ) -> Any:
+                return _codex.run_codex_turn(
+                    state,
+                    run_dir,
+                    item,
+                    prompt,
+                    1,
+                    session_id=sentinel,
+                    use_continue=False,
+                )
         else:
             return []
         sentinel = "ses-probe-sentinel"
@@ -1410,10 +1432,12 @@ def _capture_turn_argv(host: str, force: bool = False) -> List[str]:
                 "set_sessions": {},
                 "session_turn_counts": {},
                 "kiro_session_worktrees": {sentinel: str(repo.resolve())},
+                "codex_session_worktrees": {sentinel: str(repo.resolve())},
                 "options": {
                     "opencode": str(dummy_exe),
                     "agy_executable": str(dummy_exe),
                     "kiro_executable": str(dummy_exe),
+                    "codex_executable": str(dummy_exe),
                 },
                 "queue": [],
             }
@@ -1471,6 +1495,42 @@ def _probe_session_resume(host: str) -> Tuple[bool, str]:
     _PROBING_SESSION_RESUME = True
     try:
         canonical_host = _canonical_capability_host(host)
+        sentinel = "ses-probe-sentinel"
+        if canonical_host == "codex":
+            argv = _capture_turn_argv(canonical_host)
+            exec_resume_idx: Optional[int] = None
+            for i in range(len(argv) - 1):
+                if argv[i] == "exec" and argv[i + 1] == "resume":
+                    exec_resume_idx = i
+                    break
+            if exec_resume_idx is not None:
+                tail = argv[exec_resume_idx + 2 :]
+                codex_value_flags = {
+                    "-m",
+                    "--model",
+                    "-c",
+                    "--config",
+                    "-o",
+                    "--output-last-message",
+                    "-C",
+                    "--cd",
+                    "-s",
+                    "--sandbox",
+                    "--add-dir",
+                }
+                for pos_idx, tok in enumerate(tail):
+                    if tok == sentinel and (
+                        pos_idx == 0 or tail[pos_idx - 1] not in codex_value_flags
+                    ):
+                        return (
+                            True,
+                            f"observed exec resume ... {sentinel} in the host's own resume argv "
+                            "(launch refused before exec; git subprocess executed in temp tree)",
+                        )
+            return (
+                False,
+                f"consecutive 'exec' 'resume' followed by positional {sentinel} not observed in argv: {argv!r}",
+            )
         resume_flags: Dict[str, str] = {
             "opencode": "--session",
             "antigravity": "--conversation",
@@ -1480,7 +1540,6 @@ def _probe_session_resume(host: str) -> Tuple[bool, str]:
             return False, f"no resume argv builder is known for host {host!r}"
 
         flag = resume_flags[canonical_host]
-        sentinel = "ses-probe-sentinel"
         argv = _capture_turn_argv(canonical_host)
         if flag in argv:
             idx = argv.index(flag)
@@ -1571,6 +1630,27 @@ def _probe_host_event_renderer(host: str) -> Tuple[bool, str]:
             render_fn = _kiro.render_kiro_event
             tool_needle = "execute_bash"
             label = "canonical kiro tool event"
+        elif canonical_host == "codex":
+            from agent_workflows.runners import codex as _codex
+
+            tool_spec = {
+                "type": "item.completed",
+                "item": {
+                    "id": "item_probe_1",
+                    "type": "command_execution",
+                    "command": "pytest -q",
+                    "aggregated_output": "",
+                    "exit_code": 0,
+                    "status": "completed",
+                },
+            }
+            nontool_spec = {
+                "type": "thread.started",
+                "thread_id": "019c0de0-0000-7000-8000-000000000001",
+            }
+            render_fn = _codex.render_codex_event
+            tool_needle = "command_execution"
+            label = "canonical codex tool event"
         else:
             return False, f"no event renderer is known for host {host!r}"
         tool_event = json.dumps(tool_spec)
@@ -1607,6 +1687,17 @@ def _probe_host_stream_argv(host: str) -> Tuple[bool, str]:
     Reuses captured argv from _capture_turn_argv to avoid re-driving a full turn.
     """
     canonical_host = _canonical_capability_host(host)
+    if canonical_host == "codex":
+        try:
+            argv = _capture_turn_argv(canonical_host)
+            if "exec" in argv:
+                exec_idx = argv.index("exec")
+                if "--json" in argv[exec_idx + 1 :]:
+                    return True, "observed exec ... --json in the host's own turn argv"
+            return False, f"'exec' and '--json' not observed in argv: {argv!r}"
+        except Exception as exc:
+            return False, f"argv probe failed for {host!r}: {type(exc).__name__}: {exc}"
+
     expected_flags: Dict[str, Tuple[str, str]] = {
         "opencode": ("--format", "json"),
         "antigravity": ("--output-format", "stream-json"),
