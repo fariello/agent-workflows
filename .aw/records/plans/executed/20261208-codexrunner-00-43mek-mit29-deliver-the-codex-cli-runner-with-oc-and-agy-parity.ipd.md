@@ -1,6 +1,6 @@
 ---
 id: 43mek-mit29
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/43mek-mit29.jsonl; use `aw show 43mek-mit29`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deliver the Codex CLI runner with oc and agy parity
@@ -10,6 +10,9 @@ status: approved
 Coordinate the `codexrunner` implementation plan set to add an OpenAI Codex command-line interface (CLI) runner (`aw codex` and `agent_workflows/runners/codex.py`). Deliver functional, safety, workflow, observability, and documentation parity with the existing OpenCode (`oc`) and Antigravity (`agy`) runners through the eight child plans below.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
