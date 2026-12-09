@@ -1,6 +1,6 @@
 ---
 id: 11gad-sej11
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/11gad-sej11.jsonl; use `aw show 11gad-sej11`; agents read .aw/AGENT_QUICKSTART.md -->
 
