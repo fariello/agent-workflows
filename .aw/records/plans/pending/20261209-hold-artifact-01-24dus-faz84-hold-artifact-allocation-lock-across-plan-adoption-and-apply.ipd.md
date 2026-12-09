@@ -1,6 +1,6 @@
 ---
 id: 24dus-faz84
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/24dus-faz84.jsonl; use `aw show 24dus-faz84`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Hold artifact_allocation_lock across plan_adoption and apply_adoption in aw adopt --apply
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Hold `artifact_core.artifact_allocation_lock(repo_root)` across both `plan_adoption` and `apply_adoption` in `agent_workflows/artifact_adopt.py::run_adopt` when `--apply` is set, closing the cross-worktree artifact identifier (ID) time-of-check to time-of-use (TOCTOU) window while keeping default preview lock-free. This Implementation Plan Document (IPD) graduates open backlog item `50jap-nep71` and completes `aw adopt --apply` conformance with specification `76yeh-wib20` (`R3.3`, `R3.4`, `R3.5`, and `AC-5`).
+Hold `artifact_core.artifact_allocation_lock(repo_root)` across both `plan_adoption` and `apply_adoption` in `agent_workflows/artifact_adopt.py::run_adopt` when `--apply` is set, closing the cross-worktree artifact identifier (ID) time-of-check to time-of-use (TOCTOU) window while keeping default preview lock-free. This Implementation Plan Document (IPD) implements graduated backlog item `50jap-nep71` and completes `aw adopt --apply` conformance with specification `76yeh-wib20` (`R3.3`, `R3.4`, `R3.5`, and `AC-5`).
 
 Terms used in this plan:
 
@@ -38,9 +38,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 3: Changelog entry
 
-- [ ] E-03 Add one `- Fixed:` bullet under `## 2.0.0 (pending)` in `CHANGELOG.md` (with no em or en dashes per `GEMINI.md` Rule 3) describing the `aw adopt --apply` allocation-lock fix.
+- [ ] E-03 Add one `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` (with no em or en dashes per `GEMINI.md` Rule 3) describing the `aw adopt --apply` allocation-lock fix.
   - Depends on: E-01
-  - Expected outcome: `CHANGELOG.md` contains one accurate `- Fixed:` entry under `## 2.0.0 (pending)` with no em or en dashes and no unrelated edits.
+  - Expected outcome: `CHANGELOG.md` contains one accurate `- Fixed:` entry under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` with no em or en dashes and no unrelated edits.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -105,7 +105,7 @@ flowchart TD
      6. `test_linked_git_worktrees_concurrent_adopt_apply_avoid_duplicate_id`: create a temporary Git repository with `artifact_ids.issuance_mode: "id10"`, commit a baseline record, create a linked Git worktree via `git worktree add`, materialize `.aw/state/index.db` in both worktrees via `artifact_meta.query`, place inbox drops in both worktrees, and run two concurrent `adopt.run_adopt(argparse.Namespace(...))` threads synchronized on `threading.Barrier(2)` with a thread-local deterministic sequence `["43bim-tox82", fallback_id]` patched onto `artifact_core._draw_id10_candidate` plus a brief delay (`0.05s`) before `artifact_meta.create` to widen the TOCTOU window. Verify for both `research` and `prompts` destinations that both threads return exit `0`, create two distinct canonical `id10` artifacts (`"43bim-tox82"` plus one fallback) with matching `.aw/records/meta/<id>.jsonl` logs, and remove both inbox drops despite stale `index.db`.
 
 3. **`CHANGELOG.md` (E-03)**:
-   - Add one `- Fixed:` bullet under `## 2.0.0 (pending)` with no em or en dashes noting that `aw adopt --apply` (`agent_workflows/artifact_adopt.py::run_adopt`) now holds `artifact_core.artifact_allocation_lock` across `plan_adoption` and `apply_adoption` (closing the cross-worktree ID TOCTOU window for `research`, `prompts`, and `--retype` adoptions and returning exit 2 on lock-wait timeout), while preview remains lock-free.
+   - Add one `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` with no em or en dashes noting that `aw adopt --apply` (`agent_workflows/artifact_adopt.py::run_adopt`) now holds `artifact_core.artifact_allocation_lock` across `plan_adoption` and `apply_adoption` (closing the cross-worktree ID TOCTOU window for `research`, `prompts`, and `--retype` adoptions and returning exit 2 on lock-wait timeout), while preview remains lock-free.
 
 ## Deferred / out of scope (with reason)
 
@@ -125,7 +125,7 @@ flowchart TD
 
 1. Targeted adoption suite:
    - `python3 -m pytest -o addopts="" -v tests/test_artifact_adopt.py`
-2. Base-commit falsification check: run `tests/test_artifact_adopt.py::AllocationLockTests` against the pre-fix base commit in a temporary detached worktree (removed immediately afterward) and confirm non-zero exit with failures on `test_adopt_apply_holds_lock_across_plan_and_apply`, `test_adopt_lock_timeout_refuses_exit_2_without_writing`, and `test_linked_git_worktrees_concurrent_adopt_apply_avoid_duplicate_id`.
+2. Base-commit falsification check: run the new lock-ownership, timeout-refusal, and concurrent linked-worktree duplicate-ID tests in `tests/test_artifact_adopt.py` against the pre-fix `agent_workflows/artifact_adopt.py` (either in a temporary detached scratch worktree removed immediately afterward when `.git` is writable, or inside the lane before applying `E-01` when a hardened sandbox makes the shared git common dir read-only) and confirm non-zero exit with failures on those three behaviors (for example `test_adopt_apply_holds_lock_across_plan_and_apply`, `test_adopt_lock_timeout_refuses_exit_2_without_writing`, and `test_linked_git_worktrees_concurrent_adopt_apply_avoid_duplicate_id`).
 3. Related allocator and adoption suites:
    - `python3 -m pytest -o addopts="" -v tests/test_artifact_id_allocator.py tests/test_artifact_id_remaining_minters.py tests/test_cutover_log_readiness_status_refs_adopt.py`
 4. Bare full test suite: `python3 -m pytest` (no `-n0`, no extra `-q`, no `-p no:randomly`).
@@ -134,7 +134,7 @@ flowchart TD
 
 ## Spec / documentation sync
 
-- `CHANGELOG.md`: add one `- Fixed:` bullet under `## 2.0.0 (pending)` (E-03).
+- `CHANGELOG.md`: add one `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` (E-03).
 - Specifications: N/A. This fix completes `aw adopt --apply` conformance with already-approved specification `76yeh-wib20` (`R3.3`, `R3.4`, `R3.5`, and `AC-5`) without changing any command-line interface (CLI) flag, schema, or exit-code contract (`command_surface.py` already declares `exit_contract=(0, 2)` for `adopt`).
 
 ## Open questions
@@ -146,17 +146,17 @@ None.
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: `blocked`, `failed`, `pass`, `pending`; the pre-transition gate requires `pass`. Runtime-demonstration reachability rule: each `V-*` item below cites either a diff check, a direct CLI or Python invocation, or a test result produced by the matching `E-*` item.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `git diff agent_workflows/artifact_adopt.py` showing `_core.artifact_allocation_lock(repo_root)` wrapping both `plan_adoption` and `apply_adoption` in `run_adopt` when `apply` is true, `_core.ArtifactIdAllocationError` returning `_emit("cannot-run", 2, str(exc))`, lock-free preview when `not apply`, pre-lock usage checks preserved before locking, and updated docstrings, plus passing `pytest` output for `tests/test_artifact_adopt.py::AllocationLockTests`.
+  - Required evidence: paste `git diff agent_workflows/artifact_adopt.py` showing `_core.artifact_allocation_lock(repo_root)` wrapping both `plan_adoption` and `apply_adoption` in `run_adopt` when `apply` is true, `_core.ArtifactIdAllocationError` returning `_emit("cannot-run", 2, str(exc))`, lock-free preview when `not apply`, pre-lock usage checks preserved before locking, and updated docstrings, plus passing `pytest` output pinning continuous lock ownership across planning and applying, exit-`2` refusal without writes on lock timeout, lock-free preview without lock-file creation, pre-lock refusal ordering, lock release on plan refusal and apply error, and concurrent linked-worktree `aw adopt --apply` distinct-ID issuance with stale `index.db` (for example `tests/test_artifact_adopt.py::AllocationLockTests`).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste exact commands, outputs, and exit codes for (a) `python3 -m pytest -o addopts="" -v tests/test_artifact_adopt.py` (exit 0, including all six `AllocationLockTests` methods), (b) the detached scratch-worktree base-commit falsification run confirming `test_adopt_apply_holds_lock_across_plan_and_apply`, `test_adopt_lock_timeout_refuses_exit_2_without_writing`, and `test_linked_git_worktrees_concurrent_adopt_apply_avoid_duplicate_id` fail before the fix (and scratch worktree removal exit 0), (c) `python3 -m pytest -o addopts="" -v tests/test_artifact_id_allocator.py tests/test_artifact_id_remaining_minters.py tests/test_cutover_log_readiness_status_refs_adopt.py` (exit 0), (d) bare `python3 -m pytest` (exit 0), (e) `python3 -m mypy agent_workflows` (exit 0), and (f) `aw sanitize --agent` (exit 0, `findings: 0`).
+  - Required evidence: paste exact commands, outputs, and exit codes for (a) `python3 -m pytest -o addopts="" -v tests/test_artifact_adopt.py` (exit 0, passing every existing adoption test plus the behavioral lock-ownership, timeout-refusal, lock-free preview, pre-lock refusal, error-release, and concurrent linked-worktree tests, for example `AllocationLockTests`), (b) the pre-fix falsification run confirming the lock-ownership, timeout-refusal, and concurrent linked-worktree duplicate-ID assertions fail against pre-fix `agent_workflows/artifact_adopt.py` (including scratch worktree removal exit 0 if a detached scratch worktree was used), (c) `python3 -m pytest -o addopts="" -v tests/test_artifact_id_allocator.py tests/test_artifact_id_remaining_minters.py tests/test_cutover_log_readiness_status_refs_adopt.py` (exit 0), (d) bare `python3 -m pytest` (exit 0), (e) `python3 -m mypy agent_workflows` (exit 0), and (f) `aw sanitize --agent` (exit 0, `findings: 0`).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste `git diff CHANGELOG.md` showing one added `- Fixed:` bullet under `## 2.0.0 (pending)` with no em or en dashes and no unrelated edits.
+  - Required evidence: paste `git diff CHANGELOG.md` showing one added `- Fixed:` bullet under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` with no em or en dashes and no unrelated edits.
   - Observed evidence:
   - Result: pending
 
