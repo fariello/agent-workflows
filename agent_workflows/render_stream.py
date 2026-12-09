@@ -917,7 +917,7 @@ def strip_system_protocol_prefix(text: str) -> str:
 
 
 def host_error_of_event(event: Any) -> tuple[str, str] | None:
-    """Extract host error (name, message) from an OpenCode or Antigravity session event.
+    """Extract host error (name, message) from an OpenCode, Antigravity, or Codex session event.
 
     Pure helper shared between render_event and session log scanners (IPD 81cop-gid51 E-02).
     Returns (name, message) bounded to one line (name <= 80 chars, message <= 300 chars),
@@ -928,17 +928,36 @@ def host_error_of_event(event: Any) -> tuple[str, str] | None:
     etype = event.get("type")
     if etype == "error":
         err = event.get("error")
-        err = err if isinstance(err, dict) else {}
-        name = str(err.get("name") or "error")
-        data = err.get("data")
+        err_dict = err if isinstance(err, dict) else {}
+        name = str(err_dict.get("name") or "error")
+        data = err_dict.get("data")
         message = ""
         if isinstance(data, dict):
             message = str(data.get("message") or "")
         elif isinstance(data, str):
             message = data
         if not message:
-            message = str(err.get("message") or "")
+            message = str(err_dict.get("message") or "")
+        if not message:
+            if isinstance(err, str):
+                message = err
+            elif event.get("message") is not None:
+                message = str(event.get("message") or "")
         return _one_line(name, 80), _one_line(message, 300)
+    if etype == "turn.failed":
+        err = event.get("error")
+        message = ""
+        if isinstance(err, dict):
+            raw_msg = err.get("message")
+            if raw_msg is not None and str(raw_msg):
+                message = str(raw_msg)
+            elif err:
+                message = str(err)
+        elif err is not None:
+            message = str(err)
+        if not message and event.get("message") is not None:
+            message = str(event.get("message") or "")
+        return _one_line("turn.failed", 80), _one_line(message, 300)
     event_type = event.get("event")
     if event_type == "result":
         res = event.get("result")
@@ -1482,12 +1501,15 @@ def format_runner_name(runner: str) -> str:
     """Format runner name according to conventions:
     - 'agy' is always lowercase
     - 'oc' is expanded to 'opencode' (lowercase)
+    - 'codex' and 'openai-codex' normalize to 'codex' (lowercase)
     """
     r = runner.lower().strip()
     if r in ("oc", "opencode"):
         return "opencode"
     if r in ("agy", "antigravity"):
         return "agy"
+    if r in ("codex", "openai-codex"):
+        return "codex"
     return r
 
 

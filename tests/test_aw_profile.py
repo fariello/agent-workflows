@@ -945,7 +945,7 @@ class AwProfileTests(unittest.TestCase):
             payload["index_path"], str((cache_dir / "index.json").resolve())
         )
         self.assertGreater(payload["total_cache_bytes"], 0)
-        self.assertEqual(payload["hosts"], {"agy": 1, "oc": 2, "other": 0})
+        self.assertEqual(payload["hosts"], {"agy": 1, "oc": 2, "codex": 0, "other": 0})
         metrics = payload["metrics"]
         self.assertEqual(metrics["runs_succeeded"], 2)
         self.assertEqual(metrics["runs_failed"], 1)

@@ -35,7 +35,9 @@ from agent_workflows import (
     runner_shared,
 )
 from agent_workflows.runners import agy as agy_runner
+from agent_workflows.runners import codex as codex_runner
 from agent_workflows.runners import oc as oc_runner
+from tests.fake_codex_cli import codex_qualified_scenario, install_fake_codex_cli
 from tests.support import clean_git_env, make_fake_executable
 
 
@@ -188,6 +190,16 @@ class TestAddDirCapabilities:
         )
         assert oc_prompt.add_dirs == [d1, d2]
 
+        codex_start = codex_runner.build_parser().parse_args(
+            ["start", "abc123", "--add-dir", d1, "--add-dir", d2]
+        )
+        assert codex_start.add_dirs == [d1, d2]
+
+        codex_prompt = codex_runner.build_prompt_parser().parse_args(
+            ["--add-dir", d1, "--add-dir", d2, "hello"]
+        )
+        assert codex_prompt.add_dirs == [d1, d2]
+
     def test_initialize_run_core_freezes_add_dirs_and_fails_closed_before_durable_state(
         self, tmp_path: Path
     ) -> None:
@@ -268,6 +280,41 @@ class TestAddDirCapabilities:
         assert runner_shared.load_state(oc_run_dir)["options"]["add_dirs"] == [
             str(ext2.resolve()),
             str(ext1.resolve()),
+        ]
+
+        bad_codex_args = codex_runner.build_parser().parse_args(
+            [
+                "start",
+                "abc123",
+                "--repo",
+                str(repo),
+                "--prepare-only",
+                "--add-dir",
+                str(tmp_path / "does-not-exist"),
+            ]
+        )
+        with pytest.raises(runner_shared.DriverError, match="does not exist"):
+            codex_runner.initialize_run(bad_codex_args)
+
+        good_codex_args = codex_runner.build_parser().parse_args(
+            [
+                "start",
+                "abc123",
+                "--repo",
+                str(repo),
+                "--prepare-only",
+                "--add-dir",
+                str(ext1),
+                "--add-dir",
+                str(ext2),
+                "--add-dir",
+                str(ext1),
+            ]
+        )
+        codex_run_dir = codex_runner.initialize_run(good_codex_args)
+        assert runner_shared.load_state(codex_run_dir)["options"]["add_dirs"] == [
+            str(ext1.resolve()),
+            str(ext2.resolve()),
         ]
 
     def test_agy_run_turn_and_prompt_forward_add_dir_argv(self, tmp_path: Path) -> None:
@@ -569,6 +616,123 @@ class TestAddDirCapabilities:
             )
         assert not capture.exists()
 
+    def test_codex_run_turn_prompt_and_hardened_sandbox_add_dir_parity(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        repo = _init_git_repo(tmp_path, name="repo_codex_add_dir")
+        lane = _init_git_repo(tmp_path, name="lane_codex_add_dir")
+        ext1 = (tmp_path / "ext_codex_1").resolve()
+        ext2 = (tmp_path / "ext_codex_2").resolve()
+        ext1.mkdir()
+        ext2.mkdir()
+        install = install_fake_codex_cli(
+            tmp_path / "fake_codex_add_dir",
+            codex_qualified_scenario(),
+        )
+
+        # 1. Fresh queue turn forwards repeatable --add-dir to `codex exec --json`.
+        run_dir = repo / ".aw" / "records" / "runs" / "run-codex-add-dir"
+        run_dir.mkdir(parents=True, exist_ok=True)
+        prompt_path = run_dir / "prompt.md"
+        prompt_path.write_text("codex queue prompt", encoding="utf-8")
+        state: dict[str, Any] = {
+            "run_id": "run-codex-add-dir",
+            "repo": str(repo),
+            "queue": [],
+            "codex_session_worktrees": {},
+            "options": {
+                "codex_executable": str(install.executable),
+                "output_mode": "quiet",
+                "stall_timeout": 0,
+                "add_dirs": [str(ext1), str(ext2)],
+            },
+        }
+        item = {"position": 1, "id6": "abc123", "setid": "demo", "attempts": []}
+        rc, sid, _log, argv = codex_runner.run_codex_turn(
+            state,
+            run_dir,
+            item,
+            prompt_path=prompt_path,
+            attempt_no=1,
+            session_id=None,
+            use_continue=False,
+            work_dir=str(lane),
+        )
+        assert rc == 0
+        assert sid is not None
+        pairs = [
+            (argv[i], argv[i + 1])
+            for i in range(len(argv) - 1)
+            if argv[i] == "--add-dir"
+        ]
+        assert pairs == [
+            ("--add-dir", str(ext1)),
+            ("--add-dir", str(ext2)),
+        ]
+
+        # 2. Resumed queue turn encodes add_dirs via `-c sandbox_workspace_write.writable_roots=...`
+        #    and never emits `--add-dir` on `codex exec resume`.
+        rc_res, sid_res, _log_res, argv_res = codex_runner.run_codex_turn(
+            state,
+            run_dir,
+            item,
+            prompt_path=prompt_path,
+            attempt_no=2,
+            session_id=sid,
+            use_continue=False,
+            work_dir=str(lane),
+        )
+        assert rc_res == 0
+        assert sid_res == sid
+        assert "--add-dir" not in argv_res
+        expected_roots = f"sandbox_workspace_write.writable_roots={json.dumps([str(ext1), str(ext2)])}"
+        assert expected_roots in argv_res
+
+        # 3. Ad-hoc prompt turn via codex_runner.main_prompt deduplicates and forwards --add-dir.
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            prompt_rc = codex_runner.main_prompt(
+                [
+                    "--repo",
+                    str(repo),
+                    "--codex",
+                    str(install.executable),
+                    "--quiet",
+                    "--stall-timeout",
+                    "0",
+                    "--add-dir",
+                    str(ext1),
+                    "--add-dir",
+                    str(ext1),
+                    "--add-dir",
+                    str(ext2),
+                    "hello codex with dirs",
+                ]
+            )
+        assert prompt_rc == 0, err.getvalue()
+        invocations = install.read_invocations()
+        assert invocations[-1]["add_dirs"] == [str(ext1), str(ext2)]
+
+        # 4. Hardened execution profile refuses --add-dir fail-closed with SandboxProfileError.
+        caps = host_sandbox_profile.HostSandboxCapabilities(supports_os_sandbox=True)
+        monkeypatch.setattr(
+            codex_runner,
+            "detect_host_capabilities",
+            lambda _host="codex": caps,
+        )
+        hard_state = {
+            "run_id": "run-codex-hard-add-dir",
+            "repo": str(repo),
+            "options": {
+                "execution_profile": "hardened",
+                "add_dirs": [str(ext1)],
+            },
+        }
+        with pytest.raises(host_sandbox_profile.SandboxProfileError, match="--add-dir"):
+            codex_runner._apply_execution_profile(
+                hard_state, item, ["codex", "exec", "--json"], str(lane), str(lane)
+            )
+
 
 # ---------------------------------------------------------------------------
 # E-02 / V-02: Shared same-session Turn-2 prompt audit
@@ -588,7 +752,7 @@ class TestSharedTurn2PromptAudit:
         assert "make test" not in text
         assert "~40s" not in text
 
-    @pytest.mark.parametrize("host", ["agy", "oc"])
+    @pytest.mark.parametrize("host", ["agy", "oc", "codex"])
     @pytest.mark.parametrize("audit_flag", ["--audit", "--verify"])
     def test_audit_flag_runs_turn2_in_same_session_and_same_isolated_worktree(
         self,
@@ -609,9 +773,7 @@ class TestSharedTurn2PromptAudit:
             prompt_path = kwargs["prompt_path"]
             attempt_no = kwargs["attempt_no"]
             suffix = kwargs.get("log_suffix", "")
-            session_arg = kwargs.get(
-                "session_id" if host == "agy" else "resume_session"
-            )
+            session_arg = kwargs.get("resume_session" if host == "oc" else "session_id")
             calls.append(
                 {
                     "attempt_no": attempt_no,
@@ -634,26 +796,24 @@ class TestSharedTurn2PromptAudit:
             patch_target = mock.patch.object(
                 agy_runner, "run_agy_turn", side_effect=fake_spawn
             )
-            argv = [
-                "--repo",
-                str(repo),
-                "--isolate-worktree",
-                audit_flag,
-                "Implement feature X",
-            ]
             entry = agy_runner.main_prompt
+        elif host == "codex":
+            patch_target = mock.patch.object(
+                codex_runner, "run_codex_turn", side_effect=fake_spawn
+            )
+            entry = codex_runner.main_prompt
         else:
             patch_target = mock.patch.object(
                 oc_runner, "run_opencode", side_effect=fake_spawn
             )
-            argv = [
-                "--repo",
-                str(repo),
-                "--isolate-worktree",
-                audit_flag,
-                "Implement feature X",
-            ]
             entry = oc_runner.main_prompt
+        argv = [
+            "--repo",
+            str(repo),
+            "--isolate-worktree",
+            audit_flag,
+            "Implement feature X",
+        ]
 
         with patch_target, redirect_stdout(out), redirect_stderr(err):
             rc = entry(argv)
@@ -669,7 +829,7 @@ class TestSharedTurn2PromptAudit:
         assert calls[1]["suffix"] == "audit"
         assert calls[1]["prompt_text"] == runner_shared.load_adhoc_prompt_audit_text()
 
-    @pytest.mark.parametrize("host", ["agy", "oc"])
+    @pytest.mark.parametrize("host", ["agy", "oc", "codex"])
     def test_audit_skips_turn2_when_turn1_fails(
         self, tmp_path: Path, host: str
     ) -> None:
@@ -692,8 +852,16 @@ class TestSharedTurn2PromptAudit:
             return 7, "session-failed-t1", log_path, [host]
 
         out, err = io.StringIO(), io.StringIO()
-        target = agy_runner if host == "agy" else oc_runner
-        fn_name = "run_agy_turn" if host == "agy" else "run_opencode"
+        target = (
+            agy_runner
+            if host == "agy"
+            else (codex_runner if host == "codex" else oc_runner)
+        )
+        fn_name = (
+            "run_agy_turn"
+            if host == "agy"
+            else ("run_codex_turn" if host == "codex" else "run_opencode")
+        )
         with (
             mock.patch.object(target, fn_name, side_effect=fake_spawn),
             redirect_stdout(out),
@@ -703,7 +871,7 @@ class TestSharedTurn2PromptAudit:
         assert rc == 7
         assert calls == [1]
 
-    @pytest.mark.parametrize("host", ["agy", "oc"])
+    @pytest.mark.parametrize("host", ["agy", "oc", "codex"])
     def test_audit_refuses_turn2_fail_closed_when_turn1_returns_no_session_id(
         self, tmp_path: Path, host: str
     ) -> None:
@@ -726,8 +894,16 @@ class TestSharedTurn2PromptAudit:
             return 0, None, log_path, [host]
 
         out, err = io.StringIO(), io.StringIO()
-        target = agy_runner if host == "agy" else oc_runner
-        fn_name = "run_agy_turn" if host == "agy" else "run_opencode"
+        target = (
+            agy_runner
+            if host == "agy"
+            else (codex_runner if host == "codex" else oc_runner)
+        )
+        fn_name = (
+            "run_agy_turn"
+            if host == "agy"
+            else ("run_codex_turn" if host == "codex" else "run_opencode")
+        )
         with (
             mock.patch.object(target, fn_name, side_effect=fake_spawn),
             redirect_stdout(out),
@@ -738,7 +914,7 @@ class TestSharedTurn2PromptAudit:
         assert calls == [1]
         assert "session_id" in err.getvalue()
 
-    @pytest.mark.parametrize("host", ["agy", "oc"])
+    @pytest.mark.parametrize("host", ["agy", "oc", "codex"])
     @pytest.mark.parametrize("only_flag", ["--verify-only", "--audit-only"])
     @pytest.mark.parametrize(
         "session_args,expected_sid,expected_continue",
@@ -772,7 +948,7 @@ class TestSharedTurn2PromptAudit:
             calls.append(
                 {
                     "session_id": kwargs.get(
-                        "session_id" if host == "agy" else "resume_session"
+                        "resume_session" if host == "oc" else "session_id"
                     ),
                     "use_continue": kwargs.get("use_continue"),
                     "suffix": kwargs.get("log_suffix", ""),
@@ -787,8 +963,16 @@ class TestSharedTurn2PromptAudit:
             return 0, expected_sid or "session-cont-1", log_path, [host]
 
         out, err = io.StringIO(), io.StringIO()
-        target = agy_runner if host == "agy" else oc_runner
-        fn_name = "run_agy_turn" if host == "agy" else "run_opencode"
+        target = (
+            agy_runner
+            if host == "agy"
+            else (codex_runner if host == "codex" else oc_runner)
+        )
+        fn_name = (
+            "run_agy_turn"
+            if host == "agy"
+            else ("run_codex_turn" if host == "codex" else "run_opencode")
+        )
 
         class _TTYStdin(io.StringIO):
             def isatty(self) -> bool:
@@ -802,6 +986,13 @@ class TestSharedTurn2PromptAudit:
         ):
             rc = target.main_prompt(["--repo", str(repo), only_flag, *session_args])
 
+        if host == "codex" and expected_continue:
+            # Codex CLI requires an explicit --session <THREAD_ID>; bare --continue fails closed.
+            assert rc == 2
+            assert calls == []
+            assert "--session" in err.getvalue()
+            return
+
         assert rc == 0, err.getvalue()
         assert len(calls) == 1
         assert calls[0]["session_id"] == expected_sid
@@ -809,14 +1000,18 @@ class TestSharedTurn2PromptAudit:
         assert calls[0]["suffix"] == "audit"
         assert calls[0]["prompt_text"] == runner_shared.load_adhoc_prompt_audit_text()
 
-    @pytest.mark.parametrize("host", ["agy", "oc"])
+    @pytest.mark.parametrize("host", ["agy", "oc", "codex"])
     def test_invalid_audit_flag_combinations_fail_closed_exit_2(
         self, tmp_path: Path, host: str
     ) -> None:
         repo = _init_git_repo(tmp_path, name=f"repo_badflags_{host}")
         prompt_file = tmp_path / "p.md"
         prompt_file.write_text("file prompt", encoding="utf-8")
-        target = agy_runner if host == "agy" else oc_runner
+        target = (
+            agy_runner
+            if host == "agy"
+            else (codex_runner if host == "codex" else oc_runner)
+        )
 
         bad_invocations = [
             (["--repo", str(repo), "--verify-only"], "requires --session"),
@@ -883,7 +1078,7 @@ class TestSharedTurn2PromptAudit:
                 assert needle in err.getvalue()
         assert list((repo / ".aw" / "records" / "runs").iterdir()) == []
 
-    @pytest.mark.parametrize("host", ["agy", "oc"])
+    @pytest.mark.parametrize("host", ["agy", "oc", "codex"])
     def test_single_turn_default_behavior_preserved(
         self, tmp_path: Path, host: str
     ) -> None:
@@ -906,8 +1101,16 @@ class TestSharedTurn2PromptAudit:
             return 0, "session-single", log_path, [host]
 
         out, err = io.StringIO(), io.StringIO()
-        target = agy_runner if host == "agy" else oc_runner
-        fn_name = "run_agy_turn" if host == "agy" else "run_opencode"
+        target = (
+            agy_runner
+            if host == "agy"
+            else (codex_runner if host == "codex" else oc_runner)
+        )
+        fn_name = (
+            "run_agy_turn"
+            if host == "agy"
+            else ("run_codex_turn" if host == "codex" else "run_opencode")
+        )
         with (
             mock.patch.object(target, fn_name, side_effect=fake_spawn),
             redirect_stdout(out),

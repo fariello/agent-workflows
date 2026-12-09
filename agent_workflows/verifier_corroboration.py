@@ -1,9 +1,9 @@
 """Verifier test evidence corroboration.
 
 Compares claimed test commands from verifier outcomes against observed tool calls
-extracted from the verifier turn's session log (OpenCode or Antigravity), returning
-a three-state fail-open corroboration verdict: `corroborated`, `uncorroborated`,
-or `indeterminate`.
+extracted from the verifier turn's session log (OpenCode, Antigravity, or Codex),
+returning a three-state fail-open corroboration verdict: `corroborated`,
+`uncorroborated`, or `indeterminate`.
 
 DESIGN CONSTRAINTS AND SCOPE BOUNDARIES:
 - Pure stdlib-only reader: never imports runner_shared, run_dashboard, or either
@@ -51,8 +51,9 @@ The turn-level corroboration verdict is partitioned into a closed set of conditi
    (b) "log-empty": The session log exists but contains zero valid JSON event lines.
    (c) "claims-empty": The list of claimed test commands is empty.
    (d) "delegation-present": The turn delegated work to a subagent (`task` on OpenCode,
-       or `browser_subagent` or a `step_type == "subagent"` step on Antigravity). Subagent
-       tool calls do not appear in the parent session log, making commands unobservable.
+       `browser_subagent` or a `step_type == "subagent"` step on Antigravity, or
+       `collab_tool_call` on Codex). Subagent tool calls do not appear in the parent
+       session log, making commands unobservable.
    (e) "missing-command-text": Shell calls were executed, but every shell call lacked
        command text (or no shell command text was observable).
    (f) "indirection-unresolved": An observed command is an unresolved indirection
@@ -78,6 +79,7 @@ from typing import Any, NamedTuple
 __all__ = [
     "AGY_ERROR_STATES",
     "AGY_TERMINAL_STATES",
+    "CODEX_THREAD_EVENT_TYPES",
     "CORROBORATED",
     "INDETERMINATE_CLAIMS_EMPTY",
     "INDETERMINATE_DELEGATION",
@@ -186,6 +188,34 @@ SUBAGENT_TOOLS: frozenset[str] = frozenset(
         "browser_subagent",  # Antigravity
         "subagent",
         "invoke_subagent",
+        "collab_tool_call",  # Codex
+    }
+)
+
+# Codex `exec --json` ThreadEvent types used for host format identification.
+# Top-level `"error"` is intentionally excluded here because OpenCode error events
+# also carry `"type": "error"` without a `"part"` key.
+CODEX_THREAD_EVENT_TYPES: frozenset[str] = frozenset(
+    {
+        "thread.started",
+        "turn.started",
+        "turn.completed",
+        "turn.failed",
+        "item.started",
+        "item.updated",
+        "item.completed",
+    }
+)
+
+# Codex `item.completed` item types that represent tool calls.
+_CODEX_TOOL_ITEM_TYPES: frozenset[str] = frozenset(
+    {
+        "command_execution",
+        "file_change",
+        "mcp_tool_call",
+        "collab_tool_call",
+        "web_search",
+        "todo_list",
     }
 )
 
@@ -222,8 +252,8 @@ class ObservedCommand:
     """One shell command invocation observed in a session log."""
 
     command: str
-    tool: str  # e.g. "bash" or "run_command"
-    host: str  # "oc" or "agy"
+    tool: str  # e.g. "bash", "run_command", or "command_execution"
+    host: str  # "oc", "agy", or "codex"
     error: bool = False
 
 
@@ -235,7 +265,7 @@ class SessionReadResult:
     delegation_count: int = 0
     missing_command_count: int = 0
     reason_code: str = ""
-    format: str = ""  # "oc", "agy", or ""
+    format: str = ""  # "oc", "agy", "codex", or ""
 
 
 @dataclass(frozen=True)
@@ -426,9 +456,10 @@ def normalize_event(event: Any) -> Any:
 
 
 def session_event_host(obj: Any) -> str:
-    """Identify session event host format ('agy', 'oc', or '').
+    """Identify session event host format ('agy', 'oc', 'codex', or '').
 
-    Checks 'event' in obj first, then 'type' and 'part' in obj.
+    Checks 'event' in obj first, then 'type' and 'part' in obj, then Codex
+    `exec --json` ThreadEvent types.
     """
     if not isinstance(obj, (dict, Mapping)):
         return ""
@@ -436,6 +467,9 @@ def session_event_host(obj: Any) -> str:
         return "agy"
     if "type" in obj and "part" in obj:
         return "oc"
+    raw_type = obj.get("type")
+    if isinstance(raw_type, str) and raw_type in CODEX_THREAD_EVENT_TYPES:
+        return "codex"
     return ""
 
 
@@ -675,6 +709,72 @@ def tool_call_from_event(obj: Any) -> ToolCall | None:
         return ToolCall(
             tool_name,
             "oc",
+            command,
+            path,
+            secs,
+            is_error,
+            is_delegation,
+            command_missing,
+        )
+
+    if obj.get("type") == "item.completed":
+        item = obj.get("item")
+        if not isinstance(item, (dict, Mapping)):
+            return None
+        raw_item_type = item.get("type")
+        if not isinstance(raw_item_type, str):
+            return None
+        item_type = raw_item_type.strip()
+        if item_type not in _CODEX_TOOL_ITEM_TYPES:
+            return None
+
+        raw_status = item.get("status")
+        status_low = raw_status.strip().lower() if isinstance(raw_status, str) else ""
+        is_error = status_low in ("failed", "error")
+        is_delegation = item_type in SUBAGENT_TOOLS
+        secs = _to_float(item.get("duration_seconds"))
+
+        command = None
+        command_missing = False
+        path = None
+
+        if item_type == "command_execution":
+            raw_cmd = item.get("command")
+            if raw_cmd is None:
+                command_missing = True
+            else:
+                s_cmd = str(raw_cmd)
+                if not s_cmd.strip():
+                    command_missing = True
+                else:
+                    command = s_cmd
+            exit_code = item.get("exit_code")
+            if (
+                isinstance(exit_code, int)
+                and not isinstance(exit_code, bool)
+                and exit_code != 0
+            ):
+                is_error = True
+        elif item_type == "file_change":
+            changes = item.get("changes")
+            if isinstance(changes, list):
+                for ch in changes:
+                    if isinstance(ch, (dict, Mapping)):
+                        raw_p = ch.get("path")
+                        if isinstance(raw_p, str) and raw_p.strip():
+                            path = raw_p.strip()
+                            break
+            if path is None:
+                raw_p = item.get("path")
+                if isinstance(raw_p, str) and raw_p.strip():
+                    path = raw_p.strip()
+        elif item_type in ("mcp_tool_call", "collab_tool_call"):
+            if item.get("error"):
+                is_error = True
+
+        return ToolCall(
+            item_type,
+            "codex",
             command,
             path,
             secs,
