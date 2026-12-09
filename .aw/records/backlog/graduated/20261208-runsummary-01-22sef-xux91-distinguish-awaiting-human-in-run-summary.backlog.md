@@ -1,6 +1,6 @@
 ---
 id: 22sef-xux91
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/22sef-xux91.jsonl; use `aw show 22sef-xux91`; agents read .aw/AGENT_QUICKSTART.md -->
 
