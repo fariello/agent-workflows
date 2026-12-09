@@ -1,6 +1,6 @@
 ---
 id: 40jox-wok93
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/40jox-wok93.jsonl; use `aw show 40jox-wok93`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Normalize paths via _finding_rel_path in check_engine._check_identity_slots
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Stop `agent_workflows/check_engine.py::_check_identity_slots` from interpolating raw machine-local absolute paths into `Drift.detail` for `check.id6-identity-slot` findings. This Implementation Plan Document (IPD) implements open backlog item `80vih-xeh17` by passing `repo_root` into `_check_identity_slots`, formatting every interpolated `owner` and `other_slot_holders[0]` path through `agent_workflows/check_engine.py::_finding_rel_path`, and pinning the normalized output across unit tests and command-line interface (CLI) surfaces (`--json` and `--agent --verbose`).
+Stop `agent_workflows/check_engine.py::_check_identity_slots` from interpolating raw machine-local absolute paths into `Drift.detail` for `check.id6-identity-slot` findings. This Implementation Plan Document (IPD) implements graduated backlog item `80vih-xeh17` by passing `repo_root` into `_check_identity_slots`, formatting every interpolated `owner` and `other_slot_holders[0]` path through `agent_workflows/check_engine.py::_finding_rel_path`, and pinning the normalized output across unit tests and command-line interface (CLI) surfaces (`--json` and `--agent --verbose`).
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -108,7 +108,7 @@ Add focused test methods to `tests/test_check_engine.py::CollisionTests`:
    - Rule (a): a plan declaring `abc123` (`20260101-demo-01-abc123-owner.ipd.md`) and a second plan with slot `abc123` declaring `def456` (`20260101-demo-02-abc123-mismatch.ipd.md`). Assert the finding's `detail` contains `.aw/records/plans/pending/20260101-demo-01-abc123-owner.ipd.md` and does not contain `str(root)`.
    - Rule (b), declared-owner branch: an undeclared walkthrough with slot `abc123` (`20260101-demo-01-abc123-w1.walkthrough.md`). Assert the finding's `detail` contains `(declared by .aw/records/plans/pending/20260101-demo-01-abc123-owner.ipd.md)` and does not contain `str(root)`.
    - Rule (b), shared-slot branch: two undeclared walkthroughs sharing real slot `xyz789` (`20260101-demo-01-xyz789-w2.walkthrough.md` and `20260101-demo-02-xyz789-w3.walkthrough.md`). Assert each finding's `detail` contains `.aw/records/walkthroughs/` for the counterpart and does not contain `str(root)`.
-2. **Direct `_check_identity_slots(records)` fallback without `repo_root`**: Call `ce._check_identity_slots(records)` with 1 argument using synthetic absolute paths (one pair under `/tmp/fake-repo/.aw/records/...` and one pair outside any records segment such as `/tmp/external/20260101-demo-01-abc123-owner.ipd.md`). Assert that no finding's `detail` contains `/tmp/fake-repo` or `/tmp/external`, and that `.aw/records/...` truncates to the records-relative path while the external path falls back to its bare filename.
+2. **Direct `_check_identity_slots(records)` fallback without `repo_root`**: Call `ce._check_identity_slots(records)` with 1 argument using synthetic absolute paths (one pair under `/tmp/fake-repo/.aw/records/...` and one pair outside any records segment such as `/tmp/external/20260101-demo-01-abc123-owner.ipd.md`). Assert that no finding's `detail` contains `/tmp/fake-repo` or `/tmp/external`, and that the path under `/tmp/fake-repo/.aw/records/...` truncates to `.aw/records/...` (from the `.aw/records/` segment onward) while the external path falls back to its bare filename.
 3. **CLI machine-surface parity (`--json` and `--agent --verbose`)**: Run `python3 -m agent_workflows.cli check all --json --dir <root>` and `python3 -m agent_workflows.cli check all --agent --verbose --dir <root>` against the fixture tree from (1). Assert that `check.id6-identity-slot` appears in `diagnostics` (both surfaces) and `data.policy_findings` (`--json`), that every `check.id6-identity-slot` `detail` contains the expected repo-relative POSIX path, and that `str(root)` does not appear in any `check.id6-identity-slot` `detail` on either surface.
 
 ### 3. Verification pass (`E-03`)
