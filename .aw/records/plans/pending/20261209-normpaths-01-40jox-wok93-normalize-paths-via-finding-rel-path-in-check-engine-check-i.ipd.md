@@ -17,24 +17,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Normalize interpolated paths in check_engine._check_identity_slots
 
-- [ ] E-01 In `agent_workflows/check_engine.py`, widen `_finding_rel_path`'s `repo_root` type annotation from `Path` to `Optional[Path]`, add `repo_root: Optional[Path] = None` to `_check_identity_slots`, pass `repo_root` from the call site in `check_collisions` (`_check_identity_slots(records, repo_root)`), and wrap all three `Drift.detail` path interpolations in `_check_identity_slots` with `_finding_rel_path(repo_root, ...)` (rule (a) `owner`, rule (b) declared `owner`, and rule (b) `other_slot_holders[0]`).
+- [x] E-01 In `agent_workflows/check_engine.py`, widen `_finding_rel_path`'s `repo_root` type annotation from `Path` to `Optional[Path]`, add `repo_root: Optional[Path] = None` to `_check_identity_slots`, pass `repo_root` from the call site in `check_collisions` (`_check_identity_slots(records, repo_root)`), and wrap all three `Drift.detail` path interpolations in `_check_identity_slots` with `_finding_rel_path(repo_root, ...)` (rule (a) `owner`, rule (b) declared `owner`, and rule (b) `other_slot_holders[0]`).
   - Depends on: none
   - Expected outcome: Every `check.id6-identity-slot` finding emitted by `_check_identity_slots` renders `owner` and `other_slot_holders[0]` via `_finding_rel_path(repo_root, ...)` as repo-relative POSIX paths (or leak-free fallbacks when `repo_root` is `None` or a path is outside the repository root); self-comparisons (`owner != path_str` and `h != path_str`) remain on raw `path_str` values; `Drift.location` remains `path_str`; `python3 -m ruff check --select F agent_workflows/check_engine.py` and `python3 -m mypy agent_workflows/check_engine.py` both exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add behavioral regression tests for path normalization in identity-slot findings
 
-- [ ] E-02 In `tests/test_check_engine.py::CollisionTests`, add behavioral regression tests verifying that: (a) all three `_check_identity_slots` branches invoked through `check_collisions(root)` (rule (a) mismatched declared `Id` with another file owning the slot `id6`, rule (b) undeclared file reusing a declared owner's `id6`, and rule (b) two undeclared files sharing a real slot `id6`) emit repo-relative POSIX paths in `Drift.detail` and never emit `str(root)`; (b) calling `_check_identity_slots(records)` directly without `repo_root` succeeds and normalizes absolute paths without leaking machine-local prefixes; and (c) running `aw check all --json --dir <root>` and `aw check all --agent --verbose --dir <root>` emits repo-relative POSIX paths with zero `str(root)` occurrences in `diagnostics[*].detail` (both surfaces) and `data.policy_findings[*].detail` (`--json`).
+- [x] E-02 In `tests/test_check_engine.py::CollisionTests`, add behavioral regression tests verifying that: (a) all three `_check_identity_slots` branches invoked through `check_collisions(root)` (rule (a) mismatched declared `Id` with another file owning the slot `id6`, rule (b) undeclared file reusing a declared owner's `id6`, and rule (b) two undeclared files sharing a real slot `id6`) emit repo-relative POSIX paths in `Drift.detail` and never emit `str(root)`; (b) calling `_check_identity_slots(records)` directly without `repo_root` succeeds and normalizes absolute paths without leaking machine-local prefixes; and (c) running `aw check all --json --dir <root>` and `aw check all --agent --verbose --dir <root>` emits repo-relative POSIX paths with zero `str(root)` occurrences in `diagnostics[*].detail` (both surfaces) and `data.policy_findings[*].detail` (`--json`).
   - Depends on: E-01
   - Expected outcome: Every new and existing test in `tests/test_check_engine.py` passes via `python3 -m pytest tests/test_check_engine.py`, asserting only on observable outputs, exit codes, and returned `Drift` values (zero source-inspection or code-pinning assertions).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Verify across static checks, targeted suites, full test suite, and integrity gates
 
-- [ ] E-03 Run static checks (`python3 -m ruff check --select F agent_workflows/check_engine.py tests/test_check_engine.py` and `python3 -m mypy agent_workflows/check_engine.py`), run targeted pytest suites (`python3 -m pytest tests/test_check_engine.py tests/test_collision_population_parity.py tests/test_repo_relative_posix.py tests/test_readers_check_engine.py tests/test_walkthrough_id6.py tests/test_doctor.py`), run bare `python3 -m pytest` (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load per open backlog `90kuc-tit99`), and run `aw check all` and `aw sanitize --agent`.
+- [x] E-03 Run static checks (`python3 -m ruff check --select F agent_workflows/check_engine.py tests/test_check_engine.py` and `python3 -m mypy agent_workflows/check_engine.py`), run targeted pytest suites (`python3 -m pytest tests/test_check_engine.py tests/test_collision_population_parity.py tests/test_repo_relative_posix.py tests/test_readers_check_engine.py tests/test_walkthrough_id6.py tests/test_doctor.py`), run bare `python3 -m pytest` (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load per open backlog `90kuc-tit99`), and run `aw check all` and `aw sanitize --agent`.
   - Depends on: E-01, E-02
   - Expected outcome: `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (or `aw suite` corroboration with zero test failures), `aw check all`, and `aw sanitize --agent` all exit `0` with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -156,20 +156,98 @@ Run `ruff`, `mypy`, the targeted pytest modules, bare `python3 -m pytest` (with 
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/check_engine.py` showing `_finding_rel_path`'s `repo_root: Optional[Path]` annotation, `_check_identity_slots(records: List[tuple], repo_root: Optional[Path] = None)`, all three `_finding_rel_path(repo_root, ...)` interpolations in `Drift.detail`, and `_check_identity_slots(records, repo_root)` in `check_collisions`, together with the passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/check_engine.py` and `python3 -m mypy agent_workflows/check_engine.py`.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m ruff check --select F agent_workflows/check_engine.py` -> exit `0`: `All checks passed!`
+    - `python3 -m mypy agent_workflows/check_engine.py` -> exit `0`: `Success: no issues found in 1 source file`
+    - `git diff agent_workflows/check_engine.py`:
+      ```diff
+      diff --git a/agent_workflows/check_engine.py b/agent_workflows/check_engine.py
+      index 637d7a710..c053051cb 100644
+      --- a/agent_workflows/check_engine.py
+      +++ b/agent_workflows/check_engine.py
+      @@ -1200,7 +1200,7 @@ def finding_dict(
+           }
 
-- [ ] V-02 validates E-02
+
+      -def _finding_rel_path(repo_root: Path, path: Path | str) -> str:
+      +def _finding_rel_path(repo_root: Optional[Path], path: Path | str) -> str:
+           """Render ONE path as repo-relative POSIX text for interpolation into finding prose.
+
+           Delegates to :func:`agent_workflows.artifact_core.repo_relative_posix` (IPD 44sub-qek13).
+      @@ -2484,7 +2484,7 @@ def check_collisions(
+                           else:
+                               seen_sets[set_key] = (desc, str(p))
+
+      -    drift.extend(_check_identity_slots(records))
+      +    drift.extend(_check_identity_slots(records, repo_root))
+           return drift
+
+
+      @@ -3435,7 +3435,9 @@ def check_id_outside_metadata_region(
+           return drift
+
+
+      -def _check_identity_slots(records: List[tuple]) -> List[_core.Drift]:
+      +def _check_identity_slots(
+      +    records: List[tuple], repo_root: Optional[Path] = None
+      +) -> List[_core.Drift]:
+           """Validate the filename identity-slot id6 invariant (D140) over pre-gathered file records.
+
+           ``records`` is a list of ``(path_str, declared_id_or_None, slot_id6_or_None)``. Returns
+      @@ -3501,7 +3503,7 @@ def _check_identity_slots(records: List[tuple]) -> List[_core.Drift]:
+                   if slot_id6 != declared_id:
+                       owner = declared_owner.get(slot_id6)
+                       owner_str = (
+      -                    f"; id6 {slot_id6} is owned by {owner}"
+      +                    f"; id6 {slot_id6} is owned by {_finding_rel_path(repo_root, owner)}"
+                           if owner and owner != path_str
+                           else ""
+                       )
+      @@ -3528,7 +3530,7 @@ def _check_identity_slots(records: List[tuple]) -> List[_core.Drift]:
+                           _core.Drift(
+                               path_str,
+                               "check.id6-identity-slot",
+      -                        f"filename identity-slot id6 {slot_id6} is another file's identity (declared by {owner}); this file declares no Id",
+      +                        f"filename identity-slot id6 {slot_id6} is another file's identity (declared by {_finding_rel_path(repo_root, owner)}); this file declares no Id",
+                           )
+                       )
+                   elif other_slot_holders:
+      @@ -3536,7 +3538,7 @@ def _check_identity_slots(records: List[tuple]) -> List[_core.Drift]:
+                           _core.Drift(
+                               path_str,
+                               "check.id6-identity-slot",
+      -                        f"filename identity-slot id6 {slot_id6} is also in the identity slot of {other_slot_holders[0]}; this file declares no Id",
+      +                        f"filename identity-slot id6 {slot_id6} is also in the identity slot of {_finding_rel_path(repo_root, other_slot_holders[0])}; this file declares no Id",
+                           )
+                       )
+           return drift
+      ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste the names of the new test methods added to `tests/test_check_engine.py::CollisionTests` covering all three `check_collisions` branches, direct `_check_identity_slots(records)` calls with `repo_root=None`, and subprocess `aw check all --json` plus `aw check all --agent --verbose` assertions (exercising the normalized `check_collisions` / `_check_identity_slots` path updated in `E-01`), together with the passing output (exit `0`, including pass count) of `python3 -m pytest tests/test_check_engine.py`.
   - Observed evidence:
-  - Result: pending
+    - Added test methods in `tests/test_check_engine.py::CollisionTests`:
+      - `test_identity_slot_details_normalize_paths_across_all_three_branches`
+      - `test_check_identity_slots_direct_without_repo_root_normalizes_paths`
+      - `test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths`
+    - `python3 -m pytest tests/test_check_engine.py` -> exit `0`:
+      `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+      `60 passed in 4.23s`
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste the exit code and summary output of all verification commands from `## Required tests / validation`: (1) `python3 -m ruff check --select F agent_workflows/check_engine.py tests/test_check_engine.py`; (2) `python3 -m mypy agent_workflows/check_engine.py`; (3) `python3 -m pytest tests/test_check_engine.py tests/test_collision_population_parity.py tests/test_repo_relative_posix.py tests/test_readers_check_engine.py tests/test_walkthrough_id6.py tests/test_doctor.py`; (4) bare `python3 -m pytest` (plus `aw suite` if the core-tier wall-time budget triggers under host load); (5) `aw check all`; and (6) `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m ruff check --select F agent_workflows/check_engine.py tests/test_check_engine.py` -> exit `0`: `All checks passed!`
+    2. `python3 -m mypy agent_workflows/check_engine.py` -> exit `0`: `Success: no issues found in 1 source file`
+    3. `python3 -m pytest tests/test_check_engine.py tests/test_collision_population_parity.py tests/test_repo_relative_posix.py tests/test_readers_check_engine.py tests/test_walkthrough_id6.py tests/test_doctor.py` -> exit `0`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `178 passed in 6.55s`
+    4. Bare `python3 -m pytest` -> exit `1` solely from `CORE TIER BUDGET EXCEEDED` (`Core tier wall time: 88.20s exceeded budget of 30.00s. Host 1-minute load average: 6.27 on 12 CPUs`, open backlog `90kuc-tit99`), with zero test failures (`0 unlisted slow tests`; `4303 passed, 1 skipped, 11 warnings in 88.19s (0:01:28)`). Corroborated with `aw suite` -> exit `0`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `4303 passed, 1 skipped, 11 warnings in 68.61s (0:01:08)` (`WARNING: Core tier wall time: 68.61s exceeded budget of 30.00s. Host 1-minute load average: 6.54 on 12 CPUs`).
+    5. `aw check all` -> initial run in fresh isolated worktree exited `1` with `errors 0, warnings 1, info 50` solely on `check.system-layout-missing` (`.aw/system/layout.json`, gitignored, tracked by open backlog `19kat-quh92`). After emitting the gitignored layout artifacts via `engine.emit_layout_artifacts(Path("."))`, `aw check all` -> exit `0`: `✓ CONFORMS 4109 all checked` (`errors 0, warnings 0, info 50`).
+    6. `aw sanitize --agent` -> exit `0`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11782,"findings":0,"evidence":["leak-scan"],"next":null}`
+  - Result: pass
 
 ## Approval and execution gate
 

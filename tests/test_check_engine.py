@@ -32,6 +32,10 @@ from __future__ import annotations
 
 import collections
 import json
+import os
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -826,6 +830,265 @@ class CollisionTests(unittest.TestCase):
         self.assertEqual(err.determinism, ce.DET_DETERMINISTIC)
         # The length rules must NOT have been homed on the semantics invariant.
         self.assertNotEqual(warn.invariant, ce.rule_spec(SETID_COLLISION).invariant)
+
+    def _identity_slot_normalization_tree(self) -> Path:
+        root = _tree(
+            (
+                (
+                    f"{PLANS}/20260101-demo-01-abc123-owner.ipd.md",
+                    _plan_text("abc123"),
+                ),
+                (
+                    f"{PLANS}/20260101-demo-02-abc123-mismatch.ipd.md",
+                    _plan_text("def456"),
+                ),
+                (
+                    f"{WALK}/20260101-demo-01-abc123-w1.walkthrough.md",
+                    _walk_text(),
+                ),
+                (
+                    f"{WALK}/20260101-demo-01-xyz789-w2.walkthrough.md",
+                    _walk_text(),
+                ),
+                (
+                    f"{WALK}/20260101-demo-02-xyz789-w3.walkthrough.md",
+                    _walk_text(),
+                ),
+            )
+        )
+        self.addCleanup(shutil.rmtree, root, True)
+        return root
+
+    def test_identity_slot_details_normalize_paths_across_all_three_branches(self):
+        """Kept separate: pins repo-relative POSIX normalization across all three `_check_identity_slots` branches (IPD 40jox-wok93)."""
+        root = self._identity_slot_normalization_tree()
+        root_markers = {str(root), str(root.resolve())}
+        drift = [d for d in ce.check_collisions(root) if d.rule == IDENTITY_SLOT]
+        by_name = {Path(d.location).name: d for d in drift}
+        self.assertEqual(
+            set(by_name),
+            {
+                "20260101-demo-02-abc123-mismatch.ipd.md",
+                "20260101-demo-01-abc123-w1.walkthrough.md",
+                "20260101-demo-01-xyz789-w2.walkthrough.md",
+                "20260101-demo-02-xyz789-w3.walkthrough.md",
+            },
+        )
+        expected_substrings = {
+            "20260101-demo-02-abc123-mismatch.ipd.md": (
+                f"; id6 abc123 is owned by {PLANS}/20260101-demo-01-abc123-owner.ipd.md"
+            ),
+            "20260101-demo-01-abc123-w1.walkthrough.md": (
+                f"(declared by {PLANS}/20260101-demo-01-abc123-owner.ipd.md)"
+            ),
+            "20260101-demo-01-xyz789-w2.walkthrough.md": (
+                f"in the identity slot of {WALK}/20260101-demo-02-xyz789-w3.walkthrough.md"
+            ),
+            "20260101-demo-02-xyz789-w3.walkthrough.md": (
+                f"in the identity slot of {WALK}/20260101-demo-01-xyz789-w2.walkthrough.md"
+            ),
+        }
+        for name, expected in expected_substrings.items():
+            finding = by_name[name]
+            self.assertIn(expected, finding.detail)
+            for marker in root_markers:
+                self.assertNotIn(marker, finding.detail)
+
+    def test_check_identity_slots_direct_without_repo_root_normalizes_paths(self):
+        """Kept separate: exercises direct 1-argument `_check_identity_slots(records)` fallback with `repo_root=None` (IPD 40jox-wok93)."""
+        records = [
+            (
+                "/tmp/fake-repo/.aw/records/plans/pending/20260101-demo-01-abc123-owner.ipd.md",
+                "abc123",
+                "abc123",
+            ),
+            (
+                "/tmp/fake-repo/.aw/records/plans/pending/20260101-demo-02-abc123-mismatch.ipd.md",
+                "def456",
+                "abc123",
+            ),
+            (
+                "/tmp/fake-repo/.aw/records/walkthroughs/20260101-demo-01-abc123-w1.walkthrough.md",
+                None,
+                "abc123",
+            ),
+            (
+                "/tmp/fake-repo/.aw/records/walkthroughs/20260101-demo-01-xyz789-w2.walkthrough.md",
+                None,
+                "xyz789",
+            ),
+            (
+                "/tmp/fake-repo/.aw/records/walkthroughs/20260101-demo-02-xyz789-w3.walkthrough.md",
+                None,
+                "xyz789",
+            ),
+            (
+                "/tmp/external/20260101-demo-01-ext111-owner.ipd.md",
+                "ext111",
+                "ext111",
+            ),
+            (
+                "/tmp/external/20260101-demo-02-ext111-mismatch.ipd.md",
+                "ext222",
+                "ext111",
+            ),
+            (
+                "/tmp/external/20260101-demo-01-ext111-w1.walkthrough.md",
+                None,
+                "ext111",
+            ),
+            (
+                "/tmp/external/20260101-demo-01-ext333-w2.walkthrough.md",
+                None,
+                "ext333",
+            ),
+            (
+                "/tmp/external/20260101-demo-02-ext333-w3.walkthrough.md",
+                None,
+                "ext333",
+            ),
+        ]
+        drift = ce._check_identity_slots(records)
+        by_name = {Path(d.location).name: d for d in drift}
+        expected_substrings = {
+            "20260101-demo-02-abc123-mismatch.ipd.md": (
+                "; id6 abc123 is owned by .aw/records/plans/pending/20260101-demo-01-abc123-owner.ipd.md"
+            ),
+            "20260101-demo-01-abc123-w1.walkthrough.md": (
+                "(declared by .aw/records/plans/pending/20260101-demo-01-abc123-owner.ipd.md)"
+            ),
+            "20260101-demo-01-xyz789-w2.walkthrough.md": (
+                "in the identity slot of .aw/records/walkthroughs/20260101-demo-02-xyz789-w3.walkthrough.md"
+            ),
+            "20260101-demo-02-xyz789-w3.walkthrough.md": (
+                "in the identity slot of .aw/records/walkthroughs/20260101-demo-01-xyz789-w2.walkthrough.md"
+            ),
+            "20260101-demo-02-ext111-mismatch.ipd.md": (
+                "; id6 ext111 is owned by 20260101-demo-01-ext111-owner.ipd.md"
+            ),
+            "20260101-demo-01-ext111-w1.walkthrough.md": (
+                "(declared by 20260101-demo-01-ext111-owner.ipd.md)"
+            ),
+            "20260101-demo-01-ext333-w2.walkthrough.md": (
+                "in the identity slot of 20260101-demo-02-ext333-w3.walkthrough.md"
+            ),
+            "20260101-demo-02-ext333-w3.walkthrough.md": (
+                "in the identity slot of 20260101-demo-01-ext333-w2.walkthrough.md"
+            ),
+        }
+        self.assertEqual(set(by_name), set(expected_substrings))
+        for name, expected in expected_substrings.items():
+            detail = by_name[name].detail
+            self.assertIn(expected, detail)
+            self.assertNotIn("/tmp/fake-repo", detail)
+            self.assertNotIn("/tmp/external", detail)
+
+    def test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths(self):
+        """Kept separate: drives subprocess `aw check all --json` and `--agent --verbose` to verify normalized `detail` on both CLI surfaces (IPD 40jox-wok93)."""
+        root = self._identity_slot_normalization_tree()
+        root_markers = {str(root), str(root.resolve())}
+        repo_root = Path(__file__).resolve().parents[1]
+        env = dict(os.environ)
+        existing_pythonpath = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = (
+            f"{repo_root}{os.pathsep}{existing_pythonpath}"
+            if existing_pythonpath
+            else str(repo_root)
+        )
+        env["AW_NO_REEXEC"] = "1"
+
+        expected_substrings = {
+            f"{PLANS}/20260101-demo-02-abc123-mismatch.ipd.md": (
+                f"; id6 abc123 is owned by {PLANS}/20260101-demo-01-abc123-owner.ipd.md"
+            ),
+            f"{WALK}/20260101-demo-01-abc123-w1.walkthrough.md": (
+                f"(declared by {PLANS}/20260101-demo-01-abc123-owner.ipd.md)"
+            ),
+            f"{WALK}/20260101-demo-01-xyz789-w2.walkthrough.md": (
+                f"in the identity slot of {WALK}/20260101-demo-02-xyz789-w3.walkthrough.md"
+            ),
+            f"{WALK}/20260101-demo-02-xyz789-w3.walkthrough.md": (
+                f"in the identity slot of {WALK}/20260101-demo-01-xyz789-w2.walkthrough.md"
+            ),
+        }
+
+        def _assert_findings(surface: str, entries: list[dict]) -> None:
+            slot_entries = [e for e in entries if e.get("rule") == IDENTITY_SLOT]
+            by_loc = {e.get("location"): e for e in slot_entries}
+            self.assertEqual(
+                set(by_loc),
+                set(expected_substrings),
+                f"{surface}: unexpected check.id6-identity-slot locations: {slot_entries!r}",
+            )
+            for loc, expected in expected_substrings.items():
+                detail = by_loc[loc].get("detail", "")
+                self.assertIn(expected, detail, f"{surface} ({loc}): {detail!r}")
+                for marker in root_markers:
+                    self.assertNotIn(marker, detail, f"{surface} ({loc}): {detail!r}")
+
+        # 1. --json surface: diagnostics and data.policy_findings
+        json_proc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "agent_workflows.cli",
+                "check",
+                "all",
+                "--json",
+                "--dir",
+                str(root),
+            ],
+            cwd=str(repo_root),
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            json_proc.returncode,
+            1,
+            f"--json exit={json_proc.returncode} stdout={json_proc.stdout!r} stderr={json_proc.stderr!r}",
+        )
+        json_payload = json.loads(json_proc.stdout)
+        _assert_findings("--json diagnostics", json_payload.get("diagnostics", []))
+        _assert_findings(
+            "--json data.policy_findings",
+            json_payload.get("data", {}).get("policy_findings", []),
+        )
+
+        # 2. --agent --verbose surface: diagnostics
+        agent_proc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "agent_workflows.cli",
+                "check",
+                "all",
+                "--agent",
+                "--verbose",
+                "--dir",
+                str(root),
+            ],
+            cwd=str(repo_root),
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            agent_proc.returncode,
+            1,
+            f"--agent --verbose exit={agent_proc.returncode} stdout={agent_proc.stdout!r} stderr={agent_proc.stderr!r}",
+        )
+        agent_records = [
+            json.loads(line)
+            for line in agent_proc.stdout.splitlines()
+            if line.strip().startswith("{")
+        ]
+        agent_diags: list[dict] = []
+        for rec in agent_records:
+            agent_diags.extend(rec.get("diagnostics", []))
+        _assert_findings("--agent --verbose diagnostics", agent_diags)
 
 
 class LifecyclePlacementTests(unittest.TestCase):

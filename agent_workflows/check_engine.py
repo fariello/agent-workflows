@@ -1200,7 +1200,7 @@ def finding_dict(
     }
 
 
-def _finding_rel_path(repo_root: Path, path: Path | str) -> str:
+def _finding_rel_path(repo_root: Optional[Path], path: Path | str) -> str:
     """Render ONE path as repo-relative POSIX text for interpolation into finding prose.
 
     Delegates to :func:`agent_workflows.artifact_core.repo_relative_posix` (IPD 44sub-qek13).
@@ -2484,7 +2484,7 @@ def check_collisions(
                     else:
                         seen_sets[set_key] = (desc, str(p))
 
-    drift.extend(_check_identity_slots(records))
+    drift.extend(_check_identity_slots(records, repo_root))
     return drift
 
 
@@ -3435,7 +3435,9 @@ def check_id_outside_metadata_region(
     return drift
 
 
-def _check_identity_slots(records: List[tuple]) -> List[_core.Drift]:
+def _check_identity_slots(
+    records: List[tuple], repo_root: Optional[Path] = None
+) -> List[_core.Drift]:
     """Validate the filename identity-slot id6 invariant (D140) over pre-gathered file records.
 
     ``records`` is a list of ``(path_str, declared_id_or_None, slot_id6_or_None)``. Returns
@@ -3501,7 +3503,7 @@ def _check_identity_slots(records: List[tuple]) -> List[_core.Drift]:
             if slot_id6 != declared_id:
                 owner = declared_owner.get(slot_id6)
                 owner_str = (
-                    f"; id6 {slot_id6} is owned by {owner}"
+                    f"; id6 {slot_id6} is owned by {_finding_rel_path(repo_root, owner)}"
                     if owner and owner != path_str
                     else ""
                 )
@@ -3528,7 +3530,7 @@ def _check_identity_slots(records: List[tuple]) -> List[_core.Drift]:
                     _core.Drift(
                         path_str,
                         "check.id6-identity-slot",
-                        f"filename identity-slot id6 {slot_id6} is another file's identity (declared by {owner}); this file declares no Id",
+                        f"filename identity-slot id6 {slot_id6} is another file's identity (declared by {_finding_rel_path(repo_root, owner)}); this file declares no Id",
                     )
                 )
             elif other_slot_holders:
@@ -3536,7 +3538,7 @@ def _check_identity_slots(records: List[tuple]) -> List[_core.Drift]:
                     _core.Drift(
                         path_str,
                         "check.id6-identity-slot",
-                        f"filename identity-slot id6 {slot_id6} is also in the identity slot of {other_slot_holders[0]}; this file declares no Id",
+                        f"filename identity-slot id6 {slot_id6} is also in the identity slot of {_finding_rel_path(repo_root, other_slot_holders[0])}; this file declares no Id",
                     )
                 )
     return drift
