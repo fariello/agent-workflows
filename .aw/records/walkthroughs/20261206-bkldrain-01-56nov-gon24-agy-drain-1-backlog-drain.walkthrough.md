@@ -14,9 +14,9 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 - **Baseline commit**: `09e027e23`
 - **Status**: `in-progress`
 - **Scope filter**: all actionable unclaimed backlog items and pending IPDs
-- **Last processed unit**: Push Checkpoint #2 (`a2d4a8b06..834b11e96` pushed cleanly to `origin/main` after aligning 5 pre-push thorough-suite test fixtures in `834b11e96`)
+- **Last processed unit**: `39tuh-fag49` (`orchreadiness` / `35gor-cik42`), `81beg-zah22` (`stopmirrorfix` / `48dah-yox82`), and `87riq-keb46` (`awgrpsilent` / `37mag-nev47`) planned, reviewed, executed, verified, and auto-closed (`a4743a06a`)
 - **Active peers observed**: no live peer runs in `aw runs --active`; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
-- **Unpushed commits on `main`**: `0` (pushed `834b11e96` to `origin/main`)
+- **Unpushed commits on `main`**: `26` (`834b11e96..a4743a06a`)
 
 ## 2. Queue Progress Snapshots
 
@@ -41,6 +41,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-08T18:56Z | `f4eef9f93` | 69 | 3 | 6 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2076 | 0 | 0 |
 | 2026-12-08T21:54Z | `54287d751` | 68 | 3 | 6 | 18 | 17 (`8 awaiting human/dep` + `9 codexrunner` peer-authored) | 2081 | 0 | 0 |
 | 2026-12-08T23:27Z | `c71c88c10` | 65 | 3 | 6 | 18 | 17 (`8 awaiting human/dep` + `9 codexrunner` peer-reviewed) | 2084 | 0 | 0 |
+| 2026-12-09T01:35Z | `a4743a06a` | 63 | 3 | 6 | 18 | 17 (`8 awaiting human/dep` + `9 codexrunner` peer-reviewed) | 2087 | 0 | 0 |
 
 ## 3. Unit Ledger Table
 
@@ -88,6 +89,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-08T18:56Z | `13vew-sab61`/`44qew-qir83`, `49nef-hup66`/`27goz-zur10`, `54qih-gus74`/`38pin-peb52` (`laneretry`) | backlog + plan (3) | `open` | Relevant and actionable | Planned (`run-20261208T164348Z-2530706`), reviewed (`run-20261208T172050Z-2555473`), approved (`8210f6253`), executed & verified (`run-20261208T174206Z-2578187`); all three auto-closed cleanly (`f4eef9f93`). | `done` / `executed` | Yes (all 3) | `8210f6253`, `f4eef9f93` | Auto-reconciled newly added open backlog items in finalize, reused retry lanes with snapshot refs, and enabled `LANE_SUPERSEDED` teardown/prune; 0 metadata drift. |
 | 2026-12-08T21:54Z | `87hum-dez85`/`runpreflight` (`61sas-dan80`, `91caz-qon19`, `67gaq-zij25`), `31bar-ror67`/`30xof-wij70`, `32saq-nid92`/`91kob-tap31` | backlog + plans (5) | `open` | Relevant and actionable | Planned (`run-20261208T185830Z-3051431`), reviewed (`run-20261208T194723Z-3121310`), approved (`66eccbf69`), executed & verified (`run-20261208T202246Z-3155045`); orchestrator `61sas-dan80` auto-retired and all three backlog items auto-closed cleanly (`54287d751`). | `done` / `executed` | Yes (all 3 + orchestrator) | `66eccbf69`, `54287d751` | Added guaranteed-fail-gate preflight, preserved `awaiting-human` empty lanes, exempted net-new literal non-artifact files under `.aw/records/`; 0 metadata drift. |
 | 2026-12-08T23:27Z | `11boj-vin59`/`89juh-bar59`, `19saf-tez33`/`95sig-pib90`, `74dod-vaz90`/`26viw-yeb87` | backlog + plan (3) | `open` | Relevant and actionable | Planned (`run-20261208T215534Z-3820230`), reviewed (`run-20261208T222556Z-3845304`), approved (`2e3da9cfa`), executed & verified (`run-20261208T224204Z-3862141`) concurrently with peer `codexrunner` review; all three auto-closed cleanly (`c71c88c10`). | `done` / `executed` | Yes (all 3) | `2e3da9cfa`, `c71c88c10` | Forwarded `record_type` to `read_text`, fixed `ipd_lint` indentation continuation loop, isolated `suite_slot` in unit tests; 0 metadata drift. |
+| 2026-12-09T01:35Z | `39tuh-fag49`/`35gor-cik42`, `81beg-zah22`/`48dah-yox82`, `87riq-keb46`/`37mag-nev47` | backlog + plan (3) | `open` | Relevant and actionable | Planned (`run-20261208T234924Z-618780`), reviewed (`run-20261209T002302Z-644854`), approved (`db9aecef1`), executed & verified (`run-20261209T004407Z-660813`); all three auto-closed cleanly (`a4743a06a`). | `done` / `executed` | Yes (all 3) | `db9aecef1`, `a4743a06a` | Included companion-staged lane children in orchestrator membership, fixed `fixture_codemod` mirror regex, added `aw group plans --apply` confirmation; 0 metadata drift. |
 
 ## 4. Missed Auto-Closeout Audit
 
