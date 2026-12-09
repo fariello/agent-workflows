@@ -1,6 +1,6 @@
 ---
 id: 22dor-bav40
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/22dor-bav40.jsonl; use `aw show 22dor-bav40`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Match status-agnostic spec globs in check_plan_spec_link_missing
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Fix `agent_workflows/check_engine.py::check_plan_spec_link_missing` so its `Scope-Paths` spec-edit exemption matches concrete specification file paths against spec-targeted status-agnostic globs using `agent_workflows/ipd_lifecycle.py::_scope_match`, while continuing to reject broad directory and catch-all wildcard entries. This Implementation Plan Document (IPD) implements open backlog item `67cek-doj88`. It prevents false-positive `check.plan-spec-link-missing` advisory findings on pending plans that declare a specification edit with a status-agnostic glob (such as `.aw/records/specs/**/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md`), and adds behavioral regression tests in `tests/test_check_engine_from_spec_missing.py`.
+Fix `agent_workflows/check_engine.py::check_plan_spec_link_missing` so its `Scope-Paths` spec-edit exemption matches concrete specification file paths against spec-targeted status-agnostic globs using `agent_workflows/ipd_lifecycle.py::_scope_match`, while continuing to reject broad directory and catch-all wildcard entries. This Implementation Plan Document (IPD) implements graduated backlog item `67cek-doj88`. It prevents false-positive `check.plan-spec-link-missing` advisory findings on pending plans that declare a specification edit with a status-agnostic glob (such as `.aw/records/specs/**/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md`), and adds behavioral regression tests in `tests/test_check_engine_from_spec_missing.py`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -40,7 +40,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - `agent_workflows/ipd_lifecycle.py::_scope_match` is the shared `Scope-Paths` matcher used by `agent_workflows/check_engine.py::check_scope_drift`, `agent_workflows/ipd_lifecycle.py`, `agent_workflows/work_cmd.py`, and `agent_workflows/runner_shared.py`. Its segment helper `_glob_segments_match` matches `**` against zero or more whole path segments and matches `*`, `?`, and `[...]` within a single segment.
 - `agent_workflows/ipd_lifecycle.py::_scope_match` also matches directory-bounded entries (`dir/`, `dir/**`) and bare directory prefixes (`p.startswith(pat + "/")`). Calling `_scope_match` directly without filtering would allow a broad directory entry to match every specification file beneath that directory.
-- Executed IPD `42tuz-wuf50` (`E-02` and `F-06`) established that broad directory entries must not exempt cited specifications from `check.plan-spec-link-missing`, and `tests/test_check_engine_from_spec_missing.py::TestCheckPlanSpecLinkMissing::test_plan_with_directory_scope_paths_fires` pins that `.aw/records/specs/approved/` continues to emit a finding.
+- Executed IPD `42tuz-wuf50` (`E-02` and `F-06`) established that broad directory entries must not exempt cited specifications from `check.plan-spec-link-missing`, and `tests/test_check_engine_from_spec_missing.py::TestCheckPlanSpecLinkMissing.test_plan_with_directory_scope_paths_fires` pins that `.aw/records/specs/approved/` continues to emit a finding.
 - `agent_workflows/check_engine.py` imports `ipd_lifecycle` inside function bodies (as in `check_scope_drift` and `check_plan_lifecycle_history`) rather than at module top level to avoid circular imports.
 - `agent_workflows/check_engine.py::parse_cited_spec_ids` extracts known specification IDs from `## Concern`, `## Scope`, legacy `Concern`/`Scope`/`Scope-Paths` bullets, and metadata-log `scope_paths` (both `list` and `str` forms) using `agent_workflows/artifact_core.py::iter_artifact_ids_in_text`.
 - Bare `python3 -m pytest` runs the repository test suite with parallel workers (`pytest-xdist`) and randomized test order (`pytest-randomly`). Do not pass `-n0`, an extra `-q`, or `-p no:randomly`. Tests must assert observable behavior and outcomes and must not inspect source code with `inspect`, `ast`, regex, or line counts.
@@ -138,11 +138,11 @@ flowchart TD
 
 ### 2. Add behavioral regression tests in `tests/test_check_engine_from_spec_missing.py` (`E-02`)
 
-Extend `tests/test_check_engine_from_spec_missing.py::TestCheckPlanSpecLinkMissing` with behavioral tests using `_create_minimal_repo`, `_create_spec`, `_create_plan`, and `RecordBuilder` (asserting only on `check_engine.check_plan_spec_link_missing(repo)` outputs):
+Extend `tests/test_check_engine_from_spec_missing.py::TestCheckPlanSpecLinkMissing` with behavioral tests using `_create_minimal_repo`, `_create_spec`, `_create_plan`, `tests/record_builder.py::RecordBuilder`, and `agent_workflows/artifact_meta.py::create` (asserting only on `agent_workflows/check_engine.py::check_plan_spec_link_missing` outputs):
 
 1. **Status-agnostic double-star glob (cited in `## Concern`)**: a plan citing `62zek-fof27` in `## Concern` with `scope_paths=".aw/records/specs/**/20260901-62zek-fof27-01-62zek-fof27-test.spec.md"` returns zero findings.
 2. **Status-agnostic double-star glob (cited only via `Scope-Paths`)**: a plan whose `## Concern` and `## Scope` do not mention any specification ID, and whose `scope_paths` contains `f"agent_workflows/check_engine.py, .aw/records/specs/**/{spec_path.name}"`, returns zero findings.
-3. **Flat zero-segment `**` match**: a specification placed directly at `.aw/records/specs/<spec-filename>` (no status subdirectory) matched by `.aw/records/specs/**/<spec-filename>` returns zero findings.
+3. **Flat zero-segment `**` match**: create a specification directly at `.aw/records/specs/<spec-filename>` (no status subdirectory) using `agent_workflows/artifact_meta.py::create` with `destination=repo / ".aw" / "records" / "specs" / <spec-filename>` and `project_context=artifact_meta.legacy_context(repo)` (because `RecordBuilder.spec` enforces a status-subdirectory disposition), and verify that `scope_paths=".aw/records/specs/**/<spec-filename>"` returns zero findings.
 4. **Single-segment status wildcard**: `scope_paths=f".aw/records/specs/*/{spec_path.name}"` matching `.aw/records/specs/approved/<spec-filename>` returns zero findings.
 5. **ID-targeted filename glob**: `scope_paths=".aw/records/specs/**/*62zek-fof27*.spec.md"` returns zero findings.
 6. **Partial exemption with status-agnostic glob**: a plan citing both `62zek-fof27` and `90noc-joc23` whose `Scope-Paths` declares `.aw/records/specs/**/<spec1-filename>` returns 1 finding naming `90noc-joc23` only (and not `62zek-fof27`).
@@ -182,7 +182,7 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 - Blocking: no
 - Status: resolved
 - Owner: plan author
-- Resolution or deferral rationale: No. Executed IPD `42tuz-wuf50` (`E-02` and `F-06`) and the existing regression test `tests/test_check_engine_from_spec_missing.py::TestCheckPlanSpecLinkMissing::test_plan_with_directory_scope_paths_fires` establish that broad directory entries such as `.aw/records/specs/approved/` must not exempt cited specifications because a broad entry would silence every specification beneath it. The same false-negative risk applies to `.aw/records/specs/**`, bare directory prefixes such as `.aw/records/specs/approved`, and catch-all filename globs such as `.aw/records/specs/**/*.spec.md`. Routing matching through `_scope_entry_targets_spec_file` uses the shared `ipd_lifecycle._scope_match` matcher for glob evaluation while requiring each exempting entry to target the specific specification file (exact literal path, exact literal basename after a glob directory segment, or a wildcard basename naming the cited specification ID). Recommendation strength: strong.
+- Resolution or deferral rationale: No. Executed IPD `42tuz-wuf50` (`E-02` and `F-06`) and the existing regression test `tests/test_check_engine_from_spec_missing.py::TestCheckPlanSpecLinkMissing.test_plan_with_directory_scope_paths_fires` establish that broad directory entries such as `.aw/records/specs/approved/` must not exempt cited specifications because a broad entry would silence every specification beneath it. The same false-negative risk applies to `.aw/records/specs/**`, bare directory prefixes such as `.aw/records/specs/approved`, and catch-all filename globs such as `.aw/records/specs/**/*.spec.md`. Routing matching through `_scope_entry_targets_spec_file` uses the shared `agent_workflows/ipd_lifecycle.py::_scope_match` matcher for glob evaluation while requiring each exempting entry to target the specific specification file (exact literal path, exact literal basename after a glob directory segment, or a wildcard basename naming the cited specification ID). Recommendation strength: strong.
 
 ## Validation and cross-check (verify before reporting done)
 
