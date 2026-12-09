@@ -619,6 +619,8 @@ values.
 | Modified time | `--modified-time`, `--mtime` | `-mtime` (hidden) | `--not-modified-time`, `--not-mtime` | `--mtime-not`, `-nmtime` |
 | Created time | `--created-time`, `--ctime` | `-ctime` (hidden) | `--not-created-time`, `--not-ctime` | `--ctime-not`, `-nctime` |
 
+In `aw attention` (canonical `aw next`, aliases `aw att` and `aw todo`), `-s`/`--status` and `-S`/`--not-status`/`--status-not` validate every token fail-closed against the native statuses and attention classes of the selected tracked trees (`-t`/`-T`). An unrecognized token exits `2`, quotes the invalid token, suggests a close match when one exists, and lists the valid statuses for the selected trees. On `plans`, `-s approved` matches both human `approved` plans and automated `auto-approved` plans (`ipd_schema.READY_TO_EXECUTE`).
+
 ### 16.2 Date and Timestamp Expression Grammar
 
 Filename-date filters (`-d`/`--date`, `-D`/`--not-date`) match the leading `YYYYMMDD` date in an
@@ -645,6 +647,13 @@ token verbatim.
 
 - Filters combine with logical **AND** across dimensions and logical **OR** within one dimension.
 - Any matching exclusion removes the artifact even if an include filter also matched it.
+- On `plans` records, human `approved` (explicit human sign-off) and automated `auto-approved` (gate-satisfied automatic approval without human sign-off) are distinct native statuses that both belong to `ipd_schema.READY_TO_EXECUTE`:
+  - `-s approved` matches both `approved` and `auto-approved` plans so operators selecting runnable plans do not drop `auto-approved` prerequisites.
+  - `-s auto-approved` matches only `auto-approved` plans.
+  - `-s approved -S auto-approved` matches strictly human `approved` plans.
+  - `-S approved` excludes both `approved` and `auto-approved` plans symmetrically.
+  - Non-plan trees (such as `specs`) are unchanged and match `approved` only.
+- In `aw attention`, unrecognized `-s`/`-S` tokens fail closed with exit code `2` (writing an error to `stderr` with empty `stdout` in human and list modes, or a `cannot-run` record in `--agent`/`--json` mode) instead of silently returning empty or unfiltered output.
 - For filename-date, modified-time, and created-time filters, an artifact that lacks a value on
   that dimension does not match an include filter and is not excluded by an exclude filter.
 - When no selector flag is supplied, `filter_records` performs no extra metadata reads and no git

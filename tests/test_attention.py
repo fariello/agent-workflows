@@ -789,35 +789,35 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
         lines = [line for line in stripped.splitlines() if line.strip()]
         self.assertEqual(
             lines[0],
-            "Type     SetID       N  ID            Status   Run Priority Blocks Readiness OQs Exec Valid Date     Deps",
+            "Type     SetID       N  ID            Status       Run Priority Blocks Readiness OQs Exec Valid Date     Deps",
         )
         self.assertEqual(
             lines[1],
-            "backlog  runnerlayer 01 34saw-rug18 ◕ open     -   medium    2.0.0 -           -    -     - 20260903 -",
+            "backlog  runnerlayer 01 34saw-rug18 ◕ open         -   medium    2.0.0 -           -    -     - 20260903 -",
         )
         self.assertEqual(
             lines[2],
-            "backlog  rununbound  01 17jif-paj90 ◕ open     -   medium    2.0.0 -           -    -     - 20260904 -",
+            "backlog  rununbound  01 17jif-paj90 ◕ open         -   medium    2.0.0 -           -    -     - 20260904 -",
         )
         self.assertEqual(
             lines[3],
-            "plan     runprofile  02 83goj-huj21 ◑ reviewed -   -             - -           -    -     - 20260829 -",
+            "plan     runprofile  02 83goj-huj21 ◑ reviewed     -   -             - -           -    -     - 20260829 -",
         )
         self.assertEqual(
             lines[4],
-            "plan     rununify    00 25fuk-xir76 ◕ approved -   -         2.0.0 -           -    -     - 20260829 -",
+            "plan     rununify    00 25fuk-xir76 ◕ approved     -   -         2.0.0 -           -    -     - 20260829 -",
         )
         self.assertEqual(
             lines[5],
-            "plan     runcodes    01 68nec-ber27 ◑ reviewed -   -         2.0.0 go-pend?    -    -     - 20260830 -",
+            "plan     runcodes    01 68nec-ber27 ◑ reviewed     -   -         2.0.0 go-pend?    -    -     - 20260830 -",
         )
         self.assertEqual(
             lines[6],
-            "plan     revsweep    01 91kat-jer88 ◔ to-revie -   -         2.0.0 -           -    -     - 20260904 -",
+            "plan     revsweep    01 91kat-jer88 ◔ to-review    -   -         2.0.0 -           -    -     - 20260904 -",
         )
         self.assertEqual(
             lines[7],
-            "spec     62zek-fof27 01 62zek-fof27 ▶ implmntg -   -         2.0.0 -           -    -     - 20260829 -",
+            "spec     62zek-fof27 01 62zek-fof27 ▶ implementing -   -         2.0.0 -           -    -     - 20260829 -",
         )
         self.assertEqual(
             lines[8],
@@ -852,10 +852,10 @@ class AttentionTableFormattingAndSortingTests(unittest.TestCase):
         lines_oq = [line for line in out_oq.splitlines() if line.strip()]
         self.assertEqual(
             lines_oq[0],
-            "Type     SetID N  ID       Status   Run Priority Blocks Readiness OQs Exec Valid Date     Deps",
+            "Type     SetID N  ID       Status    Run Priority Blocks Readiness OQs Exec Valid Date     Deps",
         )
         self.assertIn(
-            "plan     p     -  1      ◔ to-revie -   -             - -         2/3    -     - -        -",
+            "plan     p     -  1      ◔ to-review -   -             - -         2/3    -     - -        -",
             lines_oq[1],
         )
 
@@ -1626,20 +1626,21 @@ class ExecValidAndDepsColumnsTests(unittest.TestCase):
         )
         lines_on = plain_on.splitlines()
         # Run column sizes dynamically to the widest visible run state ('executed' = 8 chars + 2-char glyph gutter)
+        # Status column sizes dynamically to 'to-review' (9 chars + 2-char glyph gutter)
         self.assertTrue(
             lines_on[0].startswith(
-                "Type     SetID N  ID       Status     Run      Priority"
+                "Type     SetID N  ID       Status      Run      Priority"
             )
         )
         self.assertIn("Run = Active runner state", plain_on)
         row1 = [ln for ln in lines_on if "111111" in ln][0]
-        self.assertIn("111111 ◕ approved ● running  -", row1)
+        self.assertIn("111111 ◕ approved  ● running  -", row1)
         row2 = [ln for ln in lines_on if "222222" in ln][0]
-        self.assertIn("222222 ◔ to-revie ⇪ queued   -", row2)
+        self.assertIn("222222 ◔ to-review ⇪ queued   -", row2)
         row3 = [ln for ln in lines_on if "333333" in ln][0]
-        self.assertIn("333333 ○ draft    ✓ executed -", row3)
+        self.assertIn("333333 ○ draft     ✓ executed -", row3)
         row4 = [ln for ln in lines_on if "444444" in ln][0]
-        self.assertIn("444444 ○ draft      -        -", row4)
+        self.assertIn("444444 ○ draft       -        -", row4)
 
         colored_r = att.render_table(
             r_items,
@@ -3155,6 +3156,7 @@ class StatusAndReadinessColumnCollisionTests(unittest.TestCase):
             "to-review",
             "reviewed",
             "approved",
+            "auto-approved",
             "executed",
             "implementing",
             "implemented",
@@ -3166,8 +3168,16 @@ class StatusAndReadinessColumnCollisionTests(unittest.TestCase):
         widths = {att.T.visible_width(ln) for ln in body}
         self.assertEqual(len(widths), 1)
 
-        for status in ("implementing", "implemented"):
-            self.assertLessEqual(len(att._abbrev_status(status)), 8)
+        for status in (
+            "implementing",
+            "implemented",
+            "to-review",
+            "superseded",
+            "not-executed",
+            "auto-approved",
+        ):
+            self.assertEqual(att._abbrev_status(status), status)
+            self.assertIn(status, plain)
         self.assertLessEqual(len(att._abbrev_readiness("go-pending-approval")), 9)
 
 
@@ -5283,3 +5293,342 @@ class TestEnrichBodyMetricsV2OpenQuestionsFallback(unittest.TestCase):
             cold_by_id = {it.id: (it.oqs, it.rqs) for it in cold}
             self.assertEqual(cold_by_id["pln099"], (1, 1))
             self.assertEqual(cold_by_id, warm_by_id)
+
+
+class AttentionStatusValidationDisplayAndApprovedTests(unittest.TestCase):
+    """Behavioral tests for IPD 52peq-maz16: fail-closed status validation, full status display,
+    and approved/auto-approved plan filtering."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        from tests.repo_template import copy_template_repo
+
+        cls._td = tempfile.TemporaryDirectory(prefix="aw_att_52peq_")
+        repo = copy_template_repo(Path(cls._td.name) / "repo")
+        cfg_dir = repo / ".aw" / "config"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "project.json").write_text(
+            json.dumps({"metadata_schema": 2}, indent=2) + "\n", encoding="utf-8"
+        )
+        rb = RecordBuilder(repo)
+        rb.plan(
+            id6="plap01",
+            title="Human Approved Plan",
+            when="2026-12-01",
+            set_name="attfix",
+            order=1,
+            status="approved",
+            priority="high",
+            approval='2026-12-01, human ("approved"): approved for test',
+        )
+        rb.plan(
+            id6="plau02",
+            title="Auto Approved Plan",
+            when="2026-12-02",
+            set_name="attfix",
+            order=2,
+            status="auto-approved",
+            priority="medium",
+        )
+        rb.plan(
+            id6="plrv03",
+            title="To Review Plan",
+            when="2026-12-03",
+            set_name="attfix",
+            order=3,
+            status="to-review",
+            priority="low",
+        )
+        rb.plan(
+            id6="plsu04",
+            title="Superseded Plan",
+            when="2026-12-04",
+            set_name="attfix",
+            order=4,
+            status="superseded",
+            disposition="superseded",
+        )
+        rb.plan(
+            id6="plne05",
+            title="Not Executed Plan",
+            when="2026-12-05",
+            set_name="attfix",
+            order=5,
+            status="not-executed",
+            disposition="not-executed",
+        )
+        rb.spec(
+            id6="spim06",
+            title="Implementing Spec",
+            when="2026-12-06",
+            set_name="attfix",
+            order=1,
+            status="implementing",
+        )
+        rb.spec(
+            id6="spdn07",
+            title="Implemented Spec",
+            when="2026-12-07",
+            set_name="attfix",
+            order=2,
+            status="implemented",
+        )
+        rb.spec(
+            id6="spap08",
+            title="Approved Spec",
+            when="2026-12-08",
+            set_name="attfix",
+            order=3,
+            status="approved",
+        )
+        cls._repo = repo
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._td.cleanup()
+
+    def _run_cli(self, argv: list[str]) -> tuple[int, str, str]:
+        import contextlib
+
+        from agent_workflows import cli
+
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                rc = cli.main(argv)
+            except SystemExit as exc:
+                rc = int(exc.code) if isinstance(exc.code, int) else 1
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_status_filter_validation_fail_closed_across_modes(self) -> None:
+        repo_str = str(self._repo)
+
+        # Human mode: unrecognized -s bogus
+        rc, out, err = self._run_cli(["attention", "--dir", repo_str, "-s", "bogus"])
+        self.assertEqual(rc, 2)
+        self.assertEqual(out, "")
+        self.assertIn("--status", err)
+        self.assertIn("'bogus'", err)
+        self.assertIn("Valid statuses:", err)
+
+        # Human mode: truncated -S supersed produces close-match suggestion 'superseded'
+        rc, out, err = self._run_cli(["att", "--dir", repo_str, "-S", "supersed"])
+        self.assertEqual(rc, 2)
+        self.assertEqual(out, "")
+        self.assertIn("--not-status", err)
+        self.assertIn("'supersed'", err)
+        self.assertIn("Did you mean 'superseded'?", err)
+        self.assertIn("Valid statuses:", err)
+
+        # List mode (--id6-only): truncated -s to-revie keeps stdout empty and suggests 'to-review'
+        rc, out, err = self._run_cli(
+            ["attention", "--dir", repo_str, "-s", "to-revie", "--id6-only"]
+        )
+        self.assertEqual(rc, 2)
+        self.assertEqual(out, "")
+        self.assertIn("'to-revie'", err)
+        self.assertIn("Did you mean 'to-review'?", err)
+
+        # Tree-scoped validation: 'open' is valid for backlog, not for plans
+        rc, out, err = self._run_cli(
+            ["attention", "--dir", repo_str, "-t", "plan", "-s", "open"]
+        )
+        self.assertEqual(rc, 2)
+        self.assertEqual(out, "")
+        self.assertIn("'open'", err)
+        self.assertIn("approved", err)
+        self.assertIn("auto-approved", err)
+
+        # --agent mode emits valid aw.agent/v1 cannot-run error record at exit 2
+        from agent_workflows import agent_schema
+
+        rc, out, err = self._run_cli(
+            ["attention", "--dir", repo_str, "-S", "supersed", "--agent"]
+        )
+        self.assertEqual(rc, 2)
+        rec = json.loads(out.strip().splitlines()[-1])
+        self.assertEqual(agent_schema.validate_agent_record(rec), [])
+        self.assertEqual(rec["kind"], "error")
+        self.assertEqual(rec["cmd"], "attention")
+        self.assertEqual(rec["outcome"], "cannot-run")
+        self.assertEqual(rec["exit"], 2)
+
+        # --json mode emits cannot-run CommandResult with message, suggestion, and valid statuses
+        rc, out, err = self._run_cli(
+            ["attention", "--dir", repo_str, "-S", "supersed", "--json"]
+        )
+        self.assertEqual(rc, 2)
+        payload = json.loads(out)
+        self.assertEqual(payload["status"], "cannot-run")
+        self.assertEqual(payload["exit_code"], 2)
+        self.assertIn("'supersed'", payload["summary"])
+        self.assertIn("Did you mean 'superseded'?", payload["summary"])
+        self.assertIn("Valid statuses:", payload["summary"])
+
+        rc, out, err = self._run_cli(
+            ["attention", "--dir", repo_str, "-s", "bogus", "--json"]
+        )
+        self.assertEqual(rc, 2)
+        payload = json.loads(out)
+        self.assertEqual(payload["status"], "cannot-run")
+        self.assertEqual(payload["exit_code"], 2)
+        self.assertIn("'bogus'", payload["summary"])
+        self.assertIn("Valid statuses:", payload["summary"])
+
+        # Unit checks: parse_status_filters validates fail-closed in deterministic order
+        with self.assertRaises(ValueError) as cm:
+            att.parse_status_filters(["firstbad,secondbad"])
+        self.assertIn("'firstbad'", str(cm.exception))
+
+        with self.assertRaises(ValueError):
+            att.parse_status_filters(["open"], trees=["plan"])
+        self.assertIn(
+            "to-review", att.parse_status_filters(["to_review"], trees=["plan"])
+        )
+
+    def test_table_renders_full_statuses_and_round_trips_into_filters(self) -> None:
+        repo_str = str(self._repo)
+        rc, out, err = self._run_cli(
+            ["attention", "--dir", repo_str, "--all", "--no-color"]
+        )
+        self.assertEqual(rc, 0, err)
+
+        expected_by_status = {
+            "to-review": {"plrv03"},
+            "auto-approved": {"plau02"},
+            "superseded": {"plsu04"},
+            "not-executed": {"plne05"},
+            "implementing": {"spim06"},
+            "implemented": {"spdn07"},
+        }
+        all_ids = {
+            "plap01",
+            "plau02",
+            "plrv03",
+            "plsu04",
+            "plne05",
+            "spim06",
+            "spdn07",
+            "spap08",
+        }
+
+        for status_word in expected_by_status:
+            self.assertIn(status_word, out)
+
+        for truncated in (
+            "to-revie ",
+            "auto-app ",
+            "supersed ",
+            "not-exec ",
+            "implmntg",
+            "implmntd",
+        ):
+            self.assertNotIn(truncated, out)
+
+        for status_word, expected_ids in expected_by_status.items():
+            rc_in, out_in, err_in = self._run_cli(
+                [
+                    "attention",
+                    "--dir",
+                    repo_str,
+                    "--all",
+                    "-s",
+                    status_word,
+                    "--id6-only",
+                ]
+            )
+            self.assertEqual(rc_in, 0, f"-s {status_word}: {err_in}")
+            got_in = {ln.strip() for ln in out_in.splitlines() if ln.strip()}
+            self.assertEqual(got_in, expected_ids, f"-s {status_word}")
+
+            rc_ex, out_ex, err_ex = self._run_cli(
+                [
+                    "attention",
+                    "--dir",
+                    repo_str,
+                    "--all",
+                    "-S",
+                    status_word,
+                    "--id6-only",
+                ]
+            )
+            self.assertEqual(rc_ex, 0, f"-S {status_word}: {err_ex}")
+            got_ex = {ln.strip() for ln in out_ex.splitlines() if ln.strip()}
+            self.assertEqual(got_ex, all_ids - expected_ids, f"-S {status_word}")
+
+    def test_approved_and_auto_approved_plan_cli_filtering(self) -> None:
+        repo_str = str(self._repo)
+
+        rc, out, err = self._run_cli(
+            [
+                "attention",
+                "--dir",
+                repo_str,
+                "-s",
+                "approved",
+                "-t",
+                "plan",
+                "--id6-only",
+            ]
+        )
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(
+            {ln.strip() for ln in out.splitlines() if ln.strip()},
+            {"plap01", "plau02"},
+        )
+
+        rc, out, err = self._run_cli(
+            [
+                "attention",
+                "--dir",
+                repo_str,
+                "-s",
+                "auto-approved",
+                "-t",
+                "plan",
+                "--id6-only",
+            ]
+        )
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(
+            {ln.strip() for ln in out.splitlines() if ln.strip()},
+            {"plau02"},
+        )
+
+        rc, out, err = self._run_cli(
+            [
+                "attention",
+                "--dir",
+                repo_str,
+                "-s",
+                "approved",
+                "-S",
+                "auto-approved",
+                "-t",
+                "plan",
+                "--id6-only",
+            ]
+        )
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(
+            {ln.strip() for ln in out.splitlines() if ln.strip()},
+            {"plap01"},
+        )
+
+        rc, out, err = self._run_cli(
+            [
+                "attention",
+                "--dir",
+                repo_str,
+                "-S",
+                "approved",
+                "-t",
+                "plan",
+                "--id6-only",
+            ]
+        )
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(
+            {ln.strip() for ln in out.splitlines() if ln.strip()},
+            {"plrv03"},
+        )

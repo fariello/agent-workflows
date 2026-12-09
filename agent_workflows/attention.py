@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import difflib
 import functools
 import json
 import os
@@ -4096,8 +4097,92 @@ def parse_filter_tokens(raw_values: Sequence[str] | None) -> set[str]:
     return _sel.parse_filter_tokens(raw_values)
 
 
-def parse_status_filters(raw_statuses: Sequence[str] | None) -> set[str]:
-    """Delegate to ``selectors.parse_status_filters`` (single authority)."""
+def valid_status_tokens(
+    trees: Optional[Collection[str]] = None,
+    *,
+    not_trees: Optional[Collection[str]] = None,
+) -> FrozenSet[str]:
+    """Return canonical lowercase status and attention-class tokens valid for the selected tracked trees."""
+    norm_trees = {
+        _sel.TYPE_ALIASES.get(str(t).strip().lower(), str(t).strip().lower())
+        for t in (trees or ())
+        if str(t).strip()
+    }
+    norm_not_trees = {
+        _sel.TYPE_ALIASES.get(str(t).strip().lower(), str(t).strip().lower())
+        for t in (not_trees or ())
+        if str(t).strip()
+    }
+    if norm_trees:
+        selected = {t for t in norm_trees if t in A.CLASS_MAPS and t != "lanes"}
+    else:
+        selected = set(A.TRACKED_TREES)
+    if norm_not_trees:
+        selected -= norm_not_trees
+    if not selected:
+        selected = set(A.TRACKED_TREES)
+
+    tokens: set[str] = set()
+    for tree in selected:
+        for native_st in A.CLASS_MAPS.get(tree, {}):
+            tokens.add(native_st.lower())
+    if "plans" in selected:
+        tokens.add("pending")
+    if "research" in selected:
+        for pipe_st in A._PROMPT_PIPELINE_MAP:
+            tokens.add(pipe_st.lower())
+        for legacy_st in research_contract.STATUS_NORMALIZATIONS:
+            tokens.add(legacy_st.lower())
+    for att_cls in A.ATTENTION_CLASSES:
+        tokens.add(att_cls.lower())
+    return frozenset(tokens)
+
+
+def validate_status_tokens(
+    raw_statuses: Sequence[str] | None,
+    *,
+    flag: str = "--status",
+    trees: Optional[Collection[str]] = None,
+    not_trees: Optional[Collection[str]] = None,
+) -> None:
+    """Validate raw ``--status`` / ``--not-status`` tokens fail-closed in deterministic input order."""
+    if not raw_statuses:
+        return
+    raw_items: Sequence[str] = (
+        [raw_statuses] if isinstance(raw_statuses, str) else raw_statuses
+    )
+    valid = valid_status_tokens(trees=trees, not_trees=not_trees)
+    valid_sorted = sorted(valid)
+    for raw in raw_items:
+        if not raw:
+            continue
+        for part in str(raw).split(","):
+            tok = part.strip()
+            if not tok:
+                continue
+            low = tok.lower()
+            if low in valid or low.replace("_", "-") in valid:
+                continue
+            close = difflib.get_close_matches(
+                low.replace("_", "-"), valid_sorted, n=1, cutoff=0.6
+            )
+            hint = f" Did you mean '{close[0]}'?" if close else ""
+            valid_str = ", ".join(valid_sorted)
+            raise ValueError(
+                f"Unrecognized {flag} '{tok}'.{hint} Valid statuses: {valid_str}."
+            )
+
+
+def parse_status_filters(
+    raw_statuses: Sequence[str] | None,
+    *,
+    trees: Optional[Collection[str]] = None,
+    not_trees: Optional[Collection[str]] = None,
+) -> set[str]:
+    """Validate status tokens fail-closed and delegate to ``selectors.parse_status_filters``."""
+    validate_status_tokens(
+        raw_statuses, flag="--status", trees=trees, not_trees=not_trees
+    )
     return _sel.parse_status_filters(raw_statuses)
 
 
@@ -4897,32 +4982,10 @@ def get_parked_question_counts(repo_root: Path) -> Dict[str, int]:
     return counts
 
 
-# Status words whose 8-character TRUNCATION collides with another real status, mapped to a distinct
-# 8-character abbreviation (attcor `83tuz-din21` E-11a).
-#
-# THE COLLISION: `implementing` and `implemented` both slice to `implemen`, so the table could not
-# distinguish ACTIVE work from FINISHED work. Color does distinguish them (`_resolve_item_lifecycle`
-# gives them different lifecycle stages), but ONLY on a color TTY: `--no-color` and every piped or
-# machine read saw one identical word for two opposite states.
-#
-# ABBREVIATED RATHER THAN WIDENED, deliberately. The Status column's width is pinned at 8 by the
-# header (`"Status".ljust(8)`) and by an exact-line table snapshot test; widening it would shift every
-# column in every row. Only the COLLIDING pair is remapped, so `not-exec`, `supersed`, `to-revie`,
-# `reviewed`, `approved`, `executed`, `graduate` and every other truncation are byte-unchanged.
-# The two abbreviations share the stem `implmnt` and differ in the FINAL LETTER, which carries the
-# grammatical distinction the full words carry: `g` for the gerund (implementinG, in progress) and `d`
-# for the past participle (implementeD, finished).
-_STATUS_ABBREV = {
-    "implementing": "implmntg",
-    "implemented": "implmntd",
-}
-
-
 def _abbrev_status(native_status: str) -> str:
-    """The <=8-character Status-column word for a native status, disambiguating 8-char collisions."""
+    """Return the canonical native status name for the Status column without truncation."""
 
-    st = native_status or ""
-    return _STATUS_ABBREV.get(st.lower(), st[:8])
+    return native_status or ""
 
 
 # The readiness word that collides at the column's 9-character width (attcor `83tuz-din21` E-11b).
@@ -5108,6 +5171,7 @@ def _render_table_row(
     runs_mode: bool = False,
     run_state: Optional[str] = None,
     columns: Optional[Sequence[str]] = None,
+    status_w: int = 8,
 ) -> str:
     st_raw = _abbrev_status(it.native_status)
     # ONE resolution per row, from the shared resolver (R10.3). Computed even when `colored` is
@@ -5121,11 +5185,10 @@ def _render_table_row(
     # THE GLYPH LIVES INSIDE THE STATUS COLUMN, immediately preceding the status word (Section 9.1:
     # "glyph MUST immediately precede either id6 or status so its referent is obvious"). Folded into
     # the existing column rather than added as a new one so Section 12's "existing column order MUST
-    # be preserved" holds literally: the column COUNT and their order are unchanged, and only the
-    # Status column's width grows from 8 to 10. `format_lifecycle_marker` pads by RENDERED width, so
-    # `⚠︎` (2 code points, 1 column) occupies the same 2 columns as `◕` (1 and 1).
+    # be preserved" holds literally. `status_w` sizes dynamically to the widest visible native status
+    # (minimum 8) so canonical status names render untruncated and copy cleanly into `-s`/`-S`.
     st_marker = term.format_lifecycle_marker(resolved, width=2, style=colored)
-    st_col = st_marker + T.pad_visible(st_styled, 8)
+    st_col = st_marker + T.pad_visible(st_styled, max(status_w, len(st_raw)))
 
     base_cols = TABLE_COLUMNS_LONG if long else TABLE_COLUMNS
     active_cols = (
@@ -5971,11 +6034,13 @@ def render_table(
     exec_w = max(len("Exec"), max(visible_exec_lens, default=1))
     valid_w = max(len("Valid"), max(visible_valid_lens, default=1))
 
-    # WIDENED FROM 8 TO 10 to match `_render_table_row`'s Status column, which now carries the
-    # lifecycle glyph in its first two columns ahead of the status word. Two leading spaces rather
-    # than a `ljust(10)` so the word `Status` still sits above the WORD it labels rather than above
-    # the glyph.
-    st_hdr = "  " + "Status".ljust(8)
+    status_w = max(
+        8, max((len(_abbrev_status(it.native_status)) for it in visible), default=8)
+    )
+    # Two leading spaces align the `Status` heading above the status word rather than above the
+    # 2-column lifecycle glyph gutter; `status_w` sizes dynamically (minimum 8) so full canonical
+    # status names render without truncation.
+    st_hdr = "  " + "Status".ljust(status_w)
     run_hdr = ("  " if run_has_glyph else "") + "Run".ljust(run_w)
     tp_hdr = "Type".ljust(8)
     blk_hdr = "Blocks"
@@ -6034,6 +6099,7 @@ def render_table(
                 runs_mode=include_run,
                 run_state=run_st,
                 columns=active_cols,
+                status_w=status_w,
             )
         )
 
@@ -7174,6 +7240,22 @@ def run(args) -> int:
 
     try:
         selector_spec = _att_sel.parse_selector_namespace(args)
+        raw_status = getattr(args, "status", None)
+        raw_not_status = getattr(args, "not_status", None) or getattr(
+            args, "status_not", None
+        )
+        validate_status_tokens(
+            raw_status,
+            flag="--status",
+            trees=selector_spec.types,
+            not_trees=selector_spec.not_types,
+        )
+        validate_status_tokens(
+            raw_not_status,
+            flag="--not-status",
+            trees=selector_spec.types,
+            not_trees=selector_spec.not_types,
+        )
     except ValueError as exc:
         msg = str(exc)
         if ctx.is_agent or ctx.is_json:
@@ -7292,7 +7374,38 @@ def _run_with_scan_once(
     )
 
     if selector_spec is None:
-        selector_spec = _sel.parse_selector_namespace(args)
+        try:
+            selector_spec = _sel.parse_selector_namespace(args)
+            raw_status = getattr(args, "status", None)
+            raw_not_status = getattr(args, "not_status", None) or getattr(
+                args, "status_not", None
+            )
+            validate_status_tokens(
+                raw_status,
+                flag="--status",
+                trees=selector_spec.types,
+                not_trees=selector_spec.not_types,
+            )
+            validate_status_tokens(
+                raw_not_status,
+                flag="--not-status",
+                trees=selector_spec.types,
+                not_trees=selector_spec.not_types,
+            )
+        except ValueError as exc:
+            msg = str(exc)
+            if ctx.is_agent or ctx.is_json:
+                res = CommandResult(
+                    command="attention",
+                    status="cannot-run",
+                    exit_code=2,
+                    summary=msg,
+                )
+                return get_renderer(ctx).emit(res, ctx)
+            T.Term(stream=sys.stderr, color=False).status(
+                "fail", f"aw attention: {msg}"
+            )
+            return EXIT_CANNOT_RUN
     order_by = getattr(args, "order_by", None) or A.ORDER_CLASS
     order_notices: List[str] = []
     type_filters = set(selector_spec.types)

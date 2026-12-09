@@ -2381,7 +2381,16 @@ def matches_status(it: Any, status_filters: Collection[str]) -> bool:
     )
     if any(c in status_filters for c in candidates):
         return True
-    tree = (getattr(it, "tree", None) or "").lower()
+    tree_raw = (getattr(it, "tree", None) or "").lower()
+    tree = TYPE_ALIASES.get(tree_raw, tree_raw)
+    if tree == "plans" and "approved" in status_filters:
+        from agent_workflows import ipd_schema as _ipd_schema
+
+        if (
+            ns in _ipd_schema.READY_TO_EXECUTE
+            or ns.replace("_", "-") in _ipd_schema.READY_TO_EXECUTE
+        ):
+            return True
     if tree == "plans" and "pending" in status_filters:
         disp = (getattr(it, "disposition", None) or "").lower()
         if not disp:
@@ -2719,7 +2728,12 @@ def add_selector_args(
         action="append",
         default=None,
         metavar="STATUS",
-        help="Filter by native status or attention class (repeatable, comma-separated).",
+        help=(
+            "Filter by native status or attention class (repeatable, comma-separated; "
+            "unknown status tokens fail closed with exit 2. On plans, 'approved' matches "
+            "both human 'approved' and automated 'auto-approved' plans; combine "
+            "'-s approved -S auto-approved' for strictly human-approved plans)."
+        ),
     )
     parser.add_argument(
         "-S",
@@ -2728,7 +2742,12 @@ def add_selector_args(
         action="append",
         default=None,
         metavar="STATUS",
-        help="Exclude by native status or attention class (repeatable, comma-separated).",
+        help=(
+            "Exclude by native status or attention class (repeatable, comma-separated; "
+            "unknown status tokens fail closed with exit 2. On plans, '-S approved' "
+            "excludes both 'approved' and 'auto-approved'; '-S auto-approved' excludes "
+            "only automated approvals)."
+        ),
     )
     parser.add_argument(
         "--status-not",

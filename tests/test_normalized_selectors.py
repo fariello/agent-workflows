@@ -1533,5 +1533,203 @@ class WholeSetSelectorParityTests(unittest.TestCase):
         self.assertTrue(runners_ns.tree)
 
 
+class ApprovedAutoApprovedParityTests(unittest.TestCase):
+    """Unit and cross-command CLI parity tests for approved / auto-approved plans (IPD 52peq-maz16)."""
+
+    def test_matches_status_and_filter_records_approved_expansion(self) -> None:
+        plan_approved = att.Item(
+            id="plap01",
+            path=".aw/records/plans/pending/20261201-demo-01-plap01-human.ipd.md",
+            tree="plans",
+            native_status="approved",
+            attention_class=A.READY,
+            gate=None,
+            last_history_at="2026-12-01",
+        )
+        plan_auto = att.Item(
+            id="plau02",
+            path=".aw/records/plans/pending/20261202-demo-02-plau02-auto.ipd.md",
+            tree="plans",
+            native_status="auto-approved",
+            attention_class=A.READY,
+            gate=None,
+            last_history_at="2026-12-02",
+        )
+        plan_reviewed = att.Item(
+            id="plrv03",
+            path=".aw/records/plans/pending/20261203-demo-03-plrv03-rev.ipd.md",
+            tree="plans",
+            native_status="reviewed",
+            attention_class=A.READY,
+            gate=None,
+            last_history_at="2026-12-03",
+        )
+        spec_approved = att.Item(
+            id="spap04",
+            path=".aw/records/specs/approved/20261204-demo-01-spap04-spec.spec.md",
+            tree="specs",
+            native_status="approved",
+            attention_class=A.READY,
+            gate=None,
+            last_history_at="2026-12-04",
+        )
+        spec_non_approved = att.Item(
+            id="spau05",
+            path=".aw/records/specs/reviewed/20261205-demo-02-spau05-spec.spec.md",
+            tree="specs",
+            native_status="auto-approved",
+            attention_class=A.READY,
+            gate=None,
+            last_history_at="2026-12-05",
+        )
+
+        self.assertTrue(sel.matches_status(plan_approved, {"approved"}))
+        self.assertTrue(sel.matches_status(plan_auto, {"approved"}))
+        self.assertFalse(sel.matches_status(plan_reviewed, {"approved"}))
+        self.assertFalse(sel.matches_status(plan_approved, {"auto-approved"}))
+        self.assertTrue(sel.matches_status(plan_auto, {"auto-approved"}))
+        self.assertTrue(sel.matches_status(spec_approved, {"approved"}))
+        self.assertFalse(sel.matches_status(spec_non_approved, {"approved"}))
+
+        plans = [plan_approved, plan_auto, plan_reviewed]
+        self.assertEqual(
+            [
+                r.id
+                for r in sel.filter_records(
+                    plans, sel.SelectorSpec(statuses=frozenset({"approved"}))
+                )
+            ],
+            ["plap01", "plau02"],
+        )
+        self.assertEqual(
+            [
+                r.id
+                for r in sel.filter_records(
+                    plans, sel.SelectorSpec(statuses=frozenset({"auto-approved"}))
+                )
+            ],
+            ["plau02"],
+        )
+        self.assertEqual(
+            [
+                r.id
+                for r in sel.filter_records(
+                    plans,
+                    sel.SelectorSpec(
+                        statuses=frozenset({"approved"}),
+                        not_statuses=frozenset({"auto-approved"}),
+                    ),
+                )
+            ],
+            ["plap01"],
+        )
+        self.assertEqual(
+            [
+                r.id
+                for r in sel.filter_records(
+                    plans, sel.SelectorSpec(not_statuses=frozenset({"approved"}))
+                )
+            ],
+            ["plrv03"],
+        )
+
+    def test_cross_command_approved_auto_approved_cli_parity(self) -> None:
+        import contextlib
+
+        from agent_workflows import artifact_naming, cli
+        from tests.record_builder import RecordBuilder
+        from tests.repo_template import copy_template_repo
+
+        with tempfile.TemporaryDirectory(prefix="aw_approved_parity_") as td:
+            repo = copy_template_repo(Path(td) / "repo")
+            cfg_dir = repo / ".aw" / "config"
+            cfg_dir.mkdir(parents=True, exist_ok=True)
+            (cfg_dir / "project.json").write_text(
+                json.dumps({"metadata_schema": 2}, indent=2) + "\n", encoding="utf-8"
+            )
+            rb = RecordBuilder(repo)
+            rb.plan(
+                id6="ap0001",
+                title="Approved Plan",
+                when="2026-12-01",
+                set_name="apprset",
+                order=1,
+                status="approved",
+                approval='2026-12-01, human ("approved"): approved',
+            )
+            rb.plan(
+                id6="au0002",
+                title="Auto Approved Plan",
+                when="2026-12-02",
+                set_name="apprset",
+                order=2,
+                status="auto-approved",
+            )
+            rb.plan(
+                id6="rv0003",
+                title="Reviewed Plan",
+                when="2026-12-03",
+                set_name="apprset",
+                order=3,
+                status="reviewed",
+            )
+
+            def _run_cli(argv: list[str]) -> tuple[int, str, str]:
+                out, err = io.StringIO(), io.StringIO()
+                with (
+                    contextlib.redirect_stdout(out),
+                    contextlib.redirect_stderr(err),
+                ):
+                    rc = cli.main(argv)
+                return rc, out.getvalue(), err.getvalue()
+
+            def _id6_from_path(path_str: str) -> str:
+                m = artifact_naming.parse_clustered(Path(path_str).name)
+                self.assertIsNotNone(m, f"unparseable path: {path_str}")
+                assert m is not None
+                return m.group("id6")
+
+            cases = [
+                ("approved", ["-s", "approved"], {"ap0001", "au0002"}),
+                ("auto-approved", ["-s", "auto-approved"], {"au0002"}),
+                (
+                    "human-only",
+                    ["-s", "approved", "-S", "auto-approved"],
+                    {"ap0001"},
+                ),
+                ("not-approved", ["-S", "approved"], {"rv0003"}),
+            ]
+            for label, flags, expected in cases:
+                with self.subTest(case=label):
+                    rc, out, err = _run_cli(
+                        ["att", "--dir", str(repo), "-t", "plan", "--id6-only", *flags]
+                    )
+                    self.assertEqual(rc, 0, f"att {label}: {err}")
+                    att_ids = {ln.strip() for ln in out.splitlines() if ln.strip()}
+
+                    rc, out, err = _run_cli(
+                        ["find", "plans", "--dir", str(repo), "--agent", *flags]
+                    )
+                    self.assertEqual(rc, 0, f"find {label}: {err}")
+                    find_ids = {
+                        json.loads(line)["id6"]
+                        for line in out.splitlines()
+                        if line.strip() and json.loads(line).get("kind") == "item"
+                    }
+
+                    rc, out, err = _run_cli(
+                        ["ipd", "board", "--dir", str(repo), "--json", *flags]
+                    )
+                    self.assertEqual(rc, 0, f"board {label}: {err}")
+                    board_ids = {
+                        _id6_from_path(row["path"])
+                        for row in json.loads(out)["data"]["plans"]
+                    }
+
+                    self.assertEqual(att_ids, expected, f"att {label}")
+                    self.assertEqual(find_ids, expected, f"find {label}")
+                    self.assertEqual(board_ids, expected, f"board {label}")
+
+
 if __name__ == "__main__":
     unittest.main()

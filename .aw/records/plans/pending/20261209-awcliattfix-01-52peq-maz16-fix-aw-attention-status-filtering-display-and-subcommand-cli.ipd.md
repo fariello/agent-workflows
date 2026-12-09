@@ -17,38 +17,38 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Fail-closed status filter validation in `agent_workflows/attention.py`
 
-- [ ] E-01 In `agent_workflows/attention.py`, add proposed helpers `valid_status_tokens` and `validate_status_tokens`, enforce validation in `parse_status_filters`, and validate raw `-s`/`--status` and `-S`/`--not-status`/`--status-not` tokens in `run` and `_run_with_scan_once`.
+- [x] E-01 In `agent_workflows/attention.py`, add proposed helpers `valid_status_tokens` and `validate_status_tokens`, enforce validation in `parse_status_filters`, and validate raw `-s`/`--status` and `-S`/`--not-status`/`--status-not` tokens in `run` and `_run_with_scan_once`.
   - Depends on: none
   - Expected outcome: Passing any unrecognized token to `attention.parse_status_filters` or to `aw attention` via `-s`/`--status` or `-S`/`--not-status`/`--status-not` (for example `-S supersed` or `-s bogus`) refuses fail-closed with exit code `2` (`EXIT_CANNOT_RUN`). Validation iterates raw status tokens in deterministic input order, normalizes `trees`/`not_trees` through `selectors.TYPE_ALIASES` before intersecting with `attention_contract.CLASS_MAPS`, and wraps the `_run_with_scan_once` fallback build in the same exit-`2` `ValueError` handler as `run`. The diagnostic names the flag, quotes the first unrecognized token verbatim, includes a `difflib.get_close_matches` suggestion when a close match exists, and lists the sorted valid native statuses and attention classes for the selected tracked trees (derived from `attention_contract.CLASS_MAPS`, `attention_contract.TRACKED_TREES`, `attention_contract.ATTENTION_CLASSES`, `attention_contract._PROMPT_PIPELINE_MAP`, `research_contract.STATUS_NORMALIZATIONS`, and `"pending"` for `"plans"`). Human and list modes (`--id6-only`, `--paths`, `--filenames`) write the error to `stderr` with empty `stdout`, while `--agent` and `--json` emit a `cannot-run` `CommandResult` at exit code `2`. Valid tokens across all selected trees, hyphen/underscore variants, and tree-scoped filters (`-t`/`-T`) continue to succeed. `python3 -m ruff check --select F agent_workflows/attention.py` and `python3 -m mypy agent_workflows/attention.py` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Full-width untruncated Status column in `agent_workflows/attention.py`
 
-- [ ] E-02 In `agent_workflows/attention.py`, update `_abbrev_status`, `_render_table_row`, and `render_table` to compute dynamic `Status` column width (`status_w = max(8, max_visible_status_len)`) and display full canonical native status names without truncation, and update exact-line table snapshots in `tests/test_attention.py`.
+- [x] E-02 In `agent_workflows/attention.py`, update `_abbrev_status`, `_render_table_row`, and `render_table` to compute dynamic `Status` column width (`status_w = max(8, max_visible_status_len)`) and display full canonical native status names without truncation, and update exact-line table snapshots in `tests/test_attention.py`.
   - Depends on: E-01
   - Expected outcome: The `aw attention` table renders full native status names (`to-review`, `auto-approved`, `superseded`, `not-executed`, `implementing`, `implemented`, `graduated`, `reference`, `synthesized`) without slicing to 8 characters. When all visible items have statuses of 8 characters or fewer, `status_w` stays `8` so column spacing is unchanged. All rows in a rendered table keep uniform visible width, `_abbrev_status` returns `native_status or ""` for compatibility, and every rendered status word copies verbatim into `-s` and `-S` without error. Existing table-rendering tests in `tests/test_attention.py` are updated to expect full canonical status words and pass.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: `auto-approved` plan filtering under `approved` and documentation sync
 
-- [ ] E-03 Update `agent_workflows/selectors.py::matches_status` and `add_selector_args` so `approved` on `plans` matches `ipd_schema.READY_TO_EXECUTE` (`approved` and `auto-approved`), update single-status pushdown in `agent_workflows/cli.py::_run_find_impl` and `_run_plans` so `auto-approved` plans are not pre-filtered out, and document status validation plus the distinction between human `approved` and automated `auto-approved` in `agent_workflows/cli.py::_DESCRIPTIONS["next"]` and `docs/cli-output-contract.md`.
+- [x] E-03 Update `agent_workflows/selectors.py::matches_status` and `add_selector_args` so `approved` on `plans` matches `ipd_schema.READY_TO_EXECUTE` (`approved` and `auto-approved`), update single-status pushdown in `agent_workflows/cli.py::_run_find_impl` and `_run_plans` so `auto-approved` plans are not pre-filtered out, and document status validation plus the distinction between human `approved` and automated `auto-approved` in `agent_workflows/cli.py::_DESCRIPTIONS["next"]` and `docs/cli-output-contract.md`.
   - Depends on: E-01
   - Expected outcome: In `agent_workflows/selectors.py::matches_status`, a `plans` record with `native_status == "auto-approved"` matches when `"approved"` is in `status_filters` (using `ipd_schema.READY_TO_EXECUTE`), while `-s auto-approved` matches only `auto-approved`, `-s approved -S auto-approved` matches strictly human `approved` plans, `-S approved` excludes both `approved` and `auto-approved`, and non-plan trees (such as `specs`) are unchanged. `agent_workflows/cli.py::_run_find_impl` and `_run_plans` skip exact single-status pushdown when `"approved"` is requested on `plans` so `selectors.filter_records` produces identical results across `aw attention`, `aw find`, and `aw ipd board`. CLI help (`aw next --help` / `aw attention --help`) and `docs/cli-output-contract.md` explicitly state both status validation and the exact distinction between human `approved` and automated `auto-approved`. `python3 -m ruff check --select F agent_workflows/selectors.py agent_workflows/cli.py` and `python3 -m mypy agent_workflows/selectors.py agent_workflows/cli.py` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Subcommand-scoped usage and `Next` help hint in `agent_workflows/cli.py`
 
-- [ ] E-04 In `agent_workflows/cli.py`, add proposed override `_AwArgumentParser.parse_args` and proposed helper `_AwArgumentParser._resolve_active_subparser` so unrecognized arguments appearing after a recognized subcommand delegate to that subcommand parser's `.error()` method.
+- [x] E-04 In `agent_workflows/cli.py`, add proposed override `_AwArgumentParser.parse_args` and proposed helper `_AwArgumentParser._resolve_active_subparser` so unrecognized arguments appearing after a recognized subcommand delegate to that subcommand parser's `.error()` method.
   - Depends on: none
   - Expected outcome: Passing an unrecognized argument after a recognized subcommand (such as `aw att --bogus-flag`, `aw attention --bogus-flag`, `aw ipd lint --bogus-flag`, `aw runs --bogus-flag`, or `aw show stale-reviews --bogus-flag`) exits `2` and prints that subcommand's usage block, error line, and `Next  aw <subcommand> --help` on `stderr` (for example `usage: agent-workflows next ...` and `Next  aw next --help` for `aw att` / `aw attention`, matching `aw att --order-by invalid`). Under `--agent` and `--json`, the emitted `aw.agent/v1` refusal record carries the matched subcommand `cmd` and `next` command (`aw <subcommand> --help`). An unrecognized argument passed before any subcommand (such as `aw --bogus-flag att` or `aw --fields att --bogus-flag att`) or between a parent family and its child (`aw ipd --bogus-flag lint`) reports at the enclosing parser (`Next  aw --help` with `cmd: "aw"`, or `Next  aw ipd --help` with `cmd: "ipd"`), never matching option values as subcommand names. `python3 -m ruff check --select F agent_workflows/cli.py` and `python3 -m mypy agent_workflows/cli.py` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 5: Behavioral CLI and unit tests plus full validation
 
-- [ ] E-05 Add behavioral CLI and unit tests in `tests/test_attention.py`, `tests/test_normalized_selectors.py`, and `tests/test_usage_refusal_agent_record.py` covering all four acceptance criteria of `77voz-cim13`, then run static checks, targeted tests, the full test suite, and repository integrity gates.
+- [x] E-05 Add behavioral CLI and unit tests in `tests/test_attention.py`, `tests/test_normalized_selectors.py`, and `tests/test_usage_refusal_agent_record.py` covering all four acceptance criteria of `77voz-cim13`, then run static checks, targeted tests, the full test suite, and repository integrity gates.
   - Depends on: E-02, E-03, E-04
   - Expected outcome: Behavioral tests verify (a) unknown and truncated `-s`/`-S` tokens on `aw attention` exit `2` with the unknown token, close-match suggestion, and valid status list across human, list (`--id6-only`), `--agent`, and `--json` modes, including tree-scoped `-t` validation; (b) `aw attention` table rendering displays full untruncated status names that round-trip cleanly into `-s` and `-S`; (c) `-s approved` matches both `approved` and `auto-approved` plans, `-s auto-approved` matches only `auto-approved`, `-s approved -S auto-approved` matches strictly human `approved`, and `-S approved` excludes both across `aw attention` (including `--id6-only`), `aw find plans`, `aw ipd board`, and `selectors.matches_status` unit tests; and (d) unrecognized subcommand flags on `aw att`, `aw attention`, `aw ipd lint`, pre-subcommand `aw --bogus-flag att` / `aw --fields att --bogus-flag att`, and family-level `aw ipd --bogus-flag lint` emit the expected usage, `Next  aw <subcommand> --help`, and `--agent`/`--json` refusal envelopes. All assertions test observable behavior only (zero source-code inspection). `ruff`, `mypy`, targeted `pytest`, bare `python3 -m pytest`, `aw check meta`, and `aw sanitize --agent` all pass with exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -227,30 +227,230 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/attention.py` showing `valid_status_tokens`, `validate_status_tokens`, `parse_status_filters` validation, and `run`/`_run_with_scan_once` validation hooks, together with pasted CLI output and exit code `2` for `aw attention -S supersed` and `aw attention -t plan -s open` (showing the unknown token, close-match hint where applicable, and valid status list), plus passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/attention.py` and `python3 -m mypy agent_workflows/attention.py`.
   - Observed evidence:
-  - Result: pending
+    Diff excerpt (`git diff agent_workflows/attention.py`):
+    ```diff
+    +import difflib
+    ...
+    +def valid_status_tokens(
+    +    trees: Optional[Collection[str]] = None,
+    +    *,
+    +    not_trees: Optional[Collection[str]] = None,
+    +) -> FrozenSet[str]:
+    +    norm_trees = {
+    +        _sel.TYPE_ALIASES.get(str(t).strip().lower(), str(t).strip().lower())
+    +        for t in (trees or ())
+    +        if str(t).strip()
+    +    }
+    +    norm_not_trees = {
+    +        _sel.TYPE_ALIASES.get(str(t).strip().lower(), str(t).strip().lower())
+    +        for t in (not_trees or ())
+    +        if str(t).strip()
+    +    }
+    +    if norm_trees:
+    +        selected = {t for t in norm_trees if t in A.CLASS_MAPS and t != "lanes"}
+    +    else:
+    +        selected = set(A.TRACKED_TREES)
+    +    if norm_not_trees:
+    +        selected -= norm_not_trees
+    +    if not selected:
+    +        selected = set(A.TRACKED_TREES)
+    +    tokens: set[str] = set()
+    +    for tree in selected:
+    +        for native_st in A.CLASS_MAPS.get(tree, {}):
+    +            tokens.add(native_st.lower())
+    +    if "plans" in selected:
+    +        tokens.add("pending")
+    +    if "research" in selected:
+    +        for pipe_st in A._PROMPT_PIPELINE_MAP:
+    +            tokens.add(pipe_st.lower())
+    +        for legacy_st in research_contract.STATUS_NORMALIZATIONS:
+    +            tokens.add(legacy_st.lower())
+    +    for att_cls in A.ATTENTION_CLASSES:
+    +        tokens.add(att_cls.lower())
+    +    return frozenset(tokens)
+    +
+    +def validate_status_tokens(raw_statuses, *, flag="--status", trees=None, not_trees=None) -> None:
+    +    # iterates raw_items split on commas in deterministic input order, uses difflib.get_close_matches(..., n=1, cutoff=0.6)
+    +    raise ValueError(f"Unrecognized {flag} '{tok}'.{hint} Valid statuses: {valid_str}.")
+    +
+    +def parse_status_filters(raw_statuses, *, trees=None, not_trees=None) -> set[str]:
+    +    validate_status_tokens(raw_statuses, flag="--status", trees=trees, not_trees=not_trees)
+    +    return _sel.parse_status_filters(raw_statuses)
+    ```
+    Both `run` and `_run_with_scan_once` (when `selector_spec is None`) call `validate_status_tokens` on raw `status` (`flag="--status"`) and raw `not_status` / `status_not` (`flag="--not-status"`) inside the `try ... except ValueError` exit-`2` handler.
 
-- [ ] V-02 validates E-02
+    CLI output:
+    ```text
+    $ python3 -m agent_workflows attention -S supersed
+    FAIL     aw attention: Unrecognized --not-status 'supersed'. Did you mean 'superseded'? Valid statuses: active, approved, archive, auto-approved, blocked, deferred, done, draft, executed, graduated, implemented, implementing, intake, not-executed, open, parked, partial, pending, planned, ready, reference, reusable, reviewed, shipped, superseded, synthesized, to-review, todo, unrun.
+    EXIT=2
+
+    $ python3 -m agent_workflows attention -t plan -s open
+    FAIL     aw attention: Unrecognized --status 'open'. Valid statuses: active, approved, auto-approved, blocked, done, draft, executed, not-executed, parked, pending, ready, reusable, reviewed, superseded, to-review.
+    EXIT=2
+
+    $ python3 -m ruff check --select F agent_workflows/attention.py && python3 -m mypy agent_workflows/attention.py
+    All checks passed!
+    Success: no issues found in 1 source file
+    EXIT=0
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff agent_workflows/attention.py` showing `_abbrev_status` returning full status names, dynamic `status_w = max(8, ...)` in `render_table`, and `status_w` padding in `_render_table_row`, together with pasted `aw attention` (or `aw attention --all`) table output containing at least one status longer than 8 characters (`to-review`, `auto-approved`, `superseded`, `not-executed`, or `implementing`) rendered untruncated with aligned columns, plus the passing output (exit `0`) of `python3 -m pytest tests/test_attention.py -k "table or abbrev"`.
   - Observed evidence:
-  - Result: pending
+    Diff excerpt (`git diff agent_workflows/attention.py`):
+    ```diff
+    -def _abbrev_status(native_status: str) -> str:
+    -    st = native_status or ""
+    -    return _STATUS_ABBREV.get(st.lower(), st[:8])
+    +def _abbrev_status(native_status: str) -> str:
+    +    """Return the canonical native status name for the Status column without truncation."""
+    +    return native_status or ""
+    ...
+    +    status_w: int = 8,
+    ...
+    -    st_col = st_marker + T.pad_visible(st_styled, 8)
+    +    st_col = st_marker + T.pad_visible(st_styled, max(status_w, len(st_raw)))
+    ...
+    +    status_w = max(
+    +        8, max((len(_abbrev_status(it.native_status)) for it in visible), default=8)
+    +    )
+    -    st_hdr = "  " + "Status".ljust(8)
+    +    st_hdr = "  " + "Status".ljust(status_w)
+    ...
+    +                status_w=status_w,
+    ```
+    Table output (`python3 -m agent_workflows attention --all --color -s to-review,not-executed,implementing` with ANSI stripped):
+    ```text
+    Type     SetID         N  ID            Status       Run Priority Blocks Readiness OQs Exec Valid Date     Deps
+    plan     verify-1041   00 22gav-mon60 ∅ not-executed -   -             - -           -    -     - 20260712 -
+    plan     docassess     00 59nux-wax51 ∅ not-executed -   -             - -           -    -     - 20260719 -
+    plan     hostprompt    02 23qup-qot76 ◔ to-review    -   low           - -         0/1  0/5   0/5 20261207 79qed-xof87
+    plan     hostprompt    03 32wub-tic83 ◔ to-review    -   low           - -           -  0/5   0/5 20261207 23qup-qot76
+    EXIT=0
+    ```
+    Targeted pytest:
+    ```text
+    $ python3 -m pytest tests/test_attention.py -k "table or abbrev"
+    7 passed in 3.03s
+    EXIT=0
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff agent_workflows/selectors.py agent_workflows/cli.py docs/cli-output-contract.md` showing `ipd_schema.READY_TO_EXECUTE` matching in `selectors.matches_status`, aligned pushdown and `filter_records` guard handling in `cli._run_find_impl` and `cli._run_plans`, updated CLI help text, and updated `docs/cli-output-contract.md#16. Artifact Selector Flags`, together with pasted CLI output (exit `0`) against a temporary fixture repository (`--dir <tmp-repo>` containing both an `approved` plan and an `auto-approved` plan, or the corresponding behavioral test output) demonstrating `aw attention -s approved -t plan --id6-only` returning both `approved` and `auto-approved` plans, `-s approved -S auto-approved` returning only human `approved`, and `-s auto-approved` returning only `auto-approved`, plus passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/selectors.py agent_workflows/cli.py` and `python3 -m mypy agent_workflows/selectors.py agent_workflows/cli.py`.
   - Observed evidence:
-  - Result: pending
+    Diff excerpt (`agent_workflows/selectors.py`, `agent_workflows/cli.py`, `docs/cli-output-contract.md`):
+    ```diff
+    +    tree_raw = (getattr(it, "tree", None) or "").lower()
+    +    tree = TYPE_ALIASES.get(tree_raw, tree_raw)
+    +    if tree == "plans" and "approved" in status_filters:
+    +        from agent_workflows import ipd_schema as _ipd_schema
+    +        if ns in _ipd_schema.READY_TO_EXECUTE or ns.replace("_", "-") in _ipd_schema.READY_TO_EXECUTE:
+    +            return True
+    ```
+    In `agent_workflows/cli.py`: `_run_plans` skips exact `single_want_status` / `push_status_not` pre-filtering when `"approved"` is included/excluded and widens the `_board_sel.filter_records` guard to include `want_statuses_norm`, `want_att_classes`, `status_not_set`, `not_att_classes`; `_run_find_impl` skips `_push_status` / `_push_status_not` when `"plans" in types` and `"approved"` is in `statuses` / `not_statuses`; `_DESCRIPTIONS["next"]`, `selectors.add_selector_args`, and `docs/cli-output-contract.md` (`### 16.1` and `### 16.3`) document fail-closed validation and the human `approved` vs automated `auto-approved` distinction.
 
-- [ ] V-04 validates E-04
+    Temporary fixture repo CLI output (fixture containing `plap01` `approved`, `plau02` `auto-approved`, `plrv03` `reviewed`):
+    ```text
+    CMD: aw attention -s approved -t plan --id6-only -> exit=0, stdout=['plap01', 'plau02']
+    CMD: aw attention -s approved -S auto-approved -t plan --id6-only -> exit=0, stdout=['plap01']
+    CMD: aw attention -s auto-approved -t plan --id6-only -> exit=0, stdout=['plau02']
+    CMD: aw attention -S approved -t plan --id6-only -> exit=0, stdout=['plrv03']
+    ```
+    Static checks:
+    ```text
+    $ python3 -m ruff check --select F agent_workflows/selectors.py agent_workflows/cli.py && python3 -m mypy agent_workflows/selectors.py agent_workflows/cli.py
+    All checks passed!
+    Success: no issues found in 2 source files
+    EXIT=0
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste `git diff agent_workflows/cli.py` showing `_AwArgumentParser._resolve_active_subparser` (with option-aware scanning and bundled short-flag matching) and `_AwArgumentParser.parse_args`, together with pasted CLI output and exit code `2` for (1) `aw att --bogus-flag`, (2) `aw ipd lint --bogus-flag`, (3) `aw --bogus-flag att`, (4) `aw --fields att --bogus-flag att`, (5) `aw ipd --bogus-flag lint`, and (6) `aw att --bogus-flag --agent` (showing subcommand usage + `Next  aw next --help` / `Next  aw ipd lint --help`, enclosing parser `Next  aw --help` / `Next  aw ipd --help` for pre-subcommand flags, and `cmd: "next"`, `next: "aw next --help"` in `--agent` mode), plus passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/cli.py` and `python3 -m mypy agent_workflows/cli.py`.
   - Observed evidence:
-  - Result: pending
+    Diff excerpt (`git diff agent_workflows/cli.py`):
+    Added `_AwArgumentParser._resolve_active_subparser` (matching exact or bundled short flags for `first_bad_idx`, walking `_SubParsersAction` with option-aware value-token skipping across `cur._option_string_actions`) and `_AwArgumentParser.parse_args` (delegating unrecognized arguments to `target.error(msg)` when `self.exit_on_error` is True).
 
-- [ ] V-05 validates E-05
+    CLI outputs (all exit `2`):
+    ```text
+    (1) python3 -m agent_workflows att --bogus-flag
+    usage: agent-workflows next [-h] ... [selectors ...]
+    agent-workflows next: error: unrecognized arguments: --bogus-flag
+    Next  aw next --help
+    EXIT=2
+
+    (2) python3 -m agent_workflows ipd lint --bogus-flag
+    usage: agent-workflows ipd lint [-h] ... [path ...]
+    agent-workflows ipd lint: error: unrecognized arguments: --bogus-flag
+    Next  aw ipd lint --help
+    EXIT=2
+
+    (3) python3 -m agent_workflows --bogus-flag att
+    usage: agent-workflows [-h] ... <command> ...
+    agent-workflows: error: unrecognized arguments: --bogus-flag
+    Next  aw --help
+    EXIT=2
+
+    (4) python3 -m agent_workflows --fields att --bogus-flag att
+    usage: agent-workflows [-h] ... <command> ...
+    agent-workflows: error: unrecognized arguments: --bogus-flag
+    Next  aw --help
+    EXIT=2
+
+    (5) python3 -m agent_workflows ipd --bogus-flag lint
+    usage: agent-workflows ipd [-h] ... {lint,scaffold,...} ...
+    agent-workflows ipd: error: unrecognized arguments: --bogus-flag
+    Next  aw ipd --help
+    EXIT=2
+
+    (6) python3 -m agent_workflows att --bogus-flag --agent
+    usage: agent-workflows next [-h] ... [selectors ...]
+    agent-workflows next: error: unrecognized arguments: --bogus-flag
+    Next  aw next --help
+    {"schema":"aw.agent/v1","kind":"error","cmd":"next","outcome":"cannot-run","exit":2,"verified":false,"complete":false,"findings":0,"next":"aw next --help"}
+    EXIT=2
+
+    $ python3 -m ruff check --select F agent_workflows/cli.py && python3 -m mypy agent_workflows/cli.py
+    All checks passed!
+    Success: no issues found in 1 source file
+    EXIT=0
+    ```
+  - Result: pass
+
+- [x] V-05 validates E-05
   - Required evidence: paste the names of all added and updated behavioral test functions across `tests/test_attention.py`, `tests/test_normalized_selectors.py`, and `tests/test_usage_refusal_agent_record.py`, together with the exit code and summary output of every command in `## Required tests / validation`: (1) `python3 -m ruff check --select F agent_workflows/attention.py agent_workflows/selectors.py agent_workflows/cli.py tests/test_attention.py tests/test_normalized_selectors.py tests/test_usage_refusal_agent_record.py`; (2) `python3 -m mypy agent_workflows/attention.py agent_workflows/selectors.py agent_workflows/cli.py`; (3) `python3 -m pytest tests/test_attention.py tests/test_normalized_selectors.py tests/test_usage_refusal_agent_record.py tests/test_fields_flag_reach.py tests/test_plans_board.py`; (4) bare `python3 -m pytest` (plus `aw suite` if the core-tier wall-time budget triggers under host load); (5) `aw check meta`; and (6) `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    Updated behavioral tests in `tests/test_attention.py`:
+    - `AttentionTableFormattingAndSortingTests::test_table_formatting_and_sorting`
+    - `ExecValidAndDepsColumnsTests::test_render_table_colors_and_runs_mode`
+    - `StatusAndReadinessColumnCollisionTests::test_status_and_readiness_column_collisions`
+
+    Added behavioral tests:
+    - `tests/test_attention.py`:
+      - `AttentionStatusValidationDisplayAndApprovedTests::test_status_filter_validation_fail_closed_across_modes`
+      - `AttentionStatusValidationDisplayAndApprovedTests::test_table_renders_full_statuses_and_round_trips_into_filters`
+      - `AttentionStatusValidationDisplayAndApprovedTests::test_approved_and_auto_approved_plan_cli_filtering`
+    - `tests/test_normalized_selectors.py`:
+      - `ApprovedAutoApprovedParityTests::test_matches_status_and_filter_records_approved_expansion`
+      - `ApprovedAutoApprovedParityTests::test_cross_command_approved_auto_approved_cli_parity`
+    - `tests/test_usage_refusal_agent_record.py`:
+      - `test_unrecognized_subcommand_flag_emits_subcommand_help_and_records`
+      - `test_bundled_short_unrecognized_flag_routes_to_active_subparser`
+
+    Validation command summaries:
+    1. `python3 -m ruff check --select F agent_workflows/attention.py agent_workflows/selectors.py agent_workflows/cli.py tests/test_attention.py tests/test_normalized_selectors.py tests/test_usage_refusal_agent_record.py`: exit `0`, `All checks passed!`
+    2. `python3 -m mypy agent_workflows/attention.py agent_workflows/selectors.py agent_workflows/cli.py`: exit `0`, `Success: no issues found in 3 source files`
+    3. `python3 -m pytest tests/test_attention.py tests/test_normalized_selectors.py tests/test_usage_refusal_agent_record.py tests/test_fields_flag_reach.py tests/test_plans_board.py`: exit `0`, `363 passed in 7.53s`
+    4. Bare `python3 -m pytest`: `4416 passed, 1 skipped, 11 warnings in 89.72s (0:01:29)` (exit `1` solely from `CORE TIER BUDGET EXCEEDED` at host 1-minute load average 6.53 on 12 CPUs); corroborated with `python3 -m agent_workflows suite`: exit `0`, `4416 passed, 1 skipped, 11 warnings in 68.24s (0:01:08)`
+    5. `python3 -m agent_workflows check meta`: exit `0`, `0 metadata drift findings across 3925 record(s)`
+    6. `python3 -m agent_workflows sanitize --agent`: exit `0`, `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11862,"findings":0,"evidence":["leak-scan"],"next":null}`
+  - Result: pass
 
 
 ## Approval and execution gate

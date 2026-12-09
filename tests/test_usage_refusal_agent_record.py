@@ -1126,3 +1126,105 @@ def test_scaffold_success_normalized_author_single_record(
         assert data["exit_code"] == 0
 
     assert "note: normalized --author" in err
+
+
+@pytest.mark.parametrize(
+    "argv, expected_cmd, expected_next, expected_usage_prefix",
+    [
+        (
+            ["att", "--bogus-flag"],
+            "next",
+            "aw next --help",
+            "usage: agent-workflows next",
+        ),
+        (
+            ["attention", "--bogus-flag"],
+            "next",
+            "aw next --help",
+            "usage: agent-workflows next",
+        ),
+        (
+            ["ipd", "lint", "--bogus-flag"],
+            "ipd lint",
+            "aw ipd lint --help",
+            "usage: agent-workflows ipd lint",
+        ),
+        (
+            ["runs", "--bogus-flag"],
+            "runs",
+            "aw runs --help",
+            "usage: agent-workflows runs",
+        ),
+        (
+            ["show", "stale-reviews", "--bogus-flag"],
+            "show stale-reviews",
+            "aw show stale-reviews --help",
+            "usage: agent-workflows show stale-reviews",
+        ),
+        (["--bogus-flag", "att"], "aw", "aw --help", "usage: agent-workflows"),
+        (
+            ["--fields", "att", "--bogus-flag", "att"],
+            "aw",
+            "aw --help",
+            "usage: agent-workflows",
+        ),
+        (
+            ["ipd", "--bogus-flag", "lint"],
+            "ipd",
+            "aw ipd --help",
+            "usage: agent-workflows ipd",
+        ),
+    ],
+)
+def test_unrecognized_subcommand_flag_emits_subcommand_help_and_records(
+    argv: list[str],
+    expected_cmd: str,
+    expected_next: str,
+    expected_usage_prefix: str,
+) -> None:
+    """IPD 52peq-maz16 E-04: Unrecognized flags route to the deepest matched subparser."""
+    # Human mode
+    rc, out, err = _capture_cli(argv)
+    assert rc == 2
+    assert out == ""
+    assert expected_usage_prefix in err
+    assert "unrecognized arguments: --bogus-flag" in err
+    assert f"Next  {expected_next}" in err
+
+    # --agent mode
+    rc_a, out_a, err_a = _capture_cli(argv + ["--agent"])
+    assert rc_a == 2
+    lines = [line for line in out_a.strip().splitlines() if line.strip()]
+    rec = json.loads(lines[-1])
+    assert agent_schema.validate_agent_record(rec) == []
+    assert rec["kind"] == "error"
+    assert rec["outcome"] == "cannot-run"
+    assert rec["exit"] == 2
+    assert rec["cmd"] == expected_cmd
+    assert rec["next"] == expected_next
+    assert f"Next  {expected_next}" in err_a
+
+    # --json mode
+    rc_j, out_j, err_j = _capture_cli(argv + ["--json"])
+    assert rc_j == 2
+    data = json.loads(out_j)
+    assert data["status"] == "cannot-run"
+    assert data["exit_code"] == 2
+    assert any(a.get("command") == expected_next for a in data["next_actions"])
+    assert f"Next  {expected_next}" in err_j
+
+
+def test_bundled_short_unrecognized_flag_routes_to_active_subparser() -> None:
+    """IPD 52peq-maz16 E-04: Bundled unknown short flags after a subcommand use subcommand help."""
+    rc, out, err = _capture_cli(["att", "-aZ"])
+    assert rc == 2
+    assert out == ""
+    assert "usage: agent-workflows next" in err
+    assert "Next  aw next --help" in err
+
+    rc_a, out_a, _err_a = _capture_cli(["att", "-aZ", "--agent"])
+    assert rc_a == 2
+    rec = json.loads(out_a.strip().splitlines()[-1])
+    assert agent_schema.validate_agent_record(rec) == []
+    assert rec["cmd"] == "next"
+    assert rec["next"] == "aw next --help"

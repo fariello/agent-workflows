@@ -740,10 +740,15 @@ _DESCRIPTIONS = {
         "order, and 'depth' sequences declared dependencies so a prerequisite comes before its "
         "dependents. Items lacking the selected key sort LAST; ordering never filters. --check fails "
         "closed on an invalid view (CI gate); --agent for machine output. --all reveals the hidden "
-        "done/parked groups. A SELECTOR THAT MATCHES NO ARTIFACT IS AN ERROR naming the token "
-        "(exit 2) on every surface rather than an empty board, so a typo cannot read as a quiet "
-        "repository; a vocabulary token (tree, class, status, priority, run state) that matches "
-        "nothing is still exit 0. Aliases: 'aw attention', 'aw att', 'aw todo'."
+        "done/parked groups. -s/--status and -S/--not-status validate tokens fail-closed (exit 2) "
+        "against known native statuses and attention classes for the selected trees. On plans, "
+        "-s approved matches both human 'approved' plans (explicit human sign-off) and automated "
+        "'auto-approved' plans (gate-satisfied automatic approval under ipd_schema.READY_TO_EXECUTE); "
+        "use -s auto-approved for automated approvals only, -s approved -S auto-approved for strictly "
+        "human-approved plans, and -S approved to exclude both. A SELECTOR THAT MATCHES NO ARTIFACT "
+        "IS AN ERROR naming the token (exit 2) on every surface rather than an empty board, so a typo "
+        "cannot read as a quiet repository; a vocabulary token (tree, class, status, priority, run "
+        "state) that matches nothing is still exit 0. Aliases: 'aw attention', 'aw att', 'aw todo'."
     ),
     # The `attention` and `att` keys are deliberately absent for the same reason as `todo` (see the
     # note above): they are aliases sharing the canonical parser object, so declaring them here would
@@ -1217,6 +1222,93 @@ class _AwArgumentParser(argparse.ArgumentParser):
                 return super().parse_known_args(args=args, namespace=namespace)
         finally:
             self._parsing_intermixed = False
+
+    def _resolve_active_subparser(
+        self,
+        namespace: argparse.Namespace,
+        raw_args: Sequence[str],
+        unrecognized: Sequence[str],
+    ) -> argparse.ArgumentParser:
+        """Return the deepest matched subparser that owns the first unrecognized argument."""
+        first_bad_idx = len(raw_args)
+        if unrecognized:
+            first_bad = unrecognized[0]
+            is_short = (
+                first_bad.startswith("-")
+                and not first_bad.startswith("--")
+                and len(first_bad) > 1
+            )
+            short_tail = first_bad[1:] if is_short else ""
+            for i, tok in enumerate(raw_args):
+                if tok == first_bad or (
+                    is_short
+                    and tok.startswith("-")
+                    and not tok.startswith("--")
+                    and len(tok) > len(short_tail) + 1
+                    and tok.endswith(short_tail)
+                ):
+                    first_bad_idx = i
+                    break
+
+        cur: argparse.ArgumentParser = self
+        search_from = 0
+        while True:
+            sub_act = next(
+                (a for a in cur._actions if isinstance(a, argparse._SubParsersAction)),
+                None,
+            )
+            if sub_act is None:
+                break
+            chosen = getattr(namespace, sub_act.dest, None)
+            if not isinstance(chosen, str) or chosen not in sub_act._name_parser_map:
+                break
+
+            chosen_idx: Optional[int] = None
+            idx = search_from
+            while idx < len(raw_args):
+                tok = raw_args[idx]
+                if tok == "--":
+                    break
+                if tok.startswith("-") and tok != "-":
+                    opt_key = tok.split("=", 1)[0]
+                    action = cur._option_string_actions.get(opt_key)
+                    idx += 1
+                    if action is not None and "=" not in tok:
+                        nargs = action.nargs
+                        if nargs is None:
+                            idx += 1
+                        elif isinstance(nargs, int):
+                            idx += nargs
+                        elif nargs == "?":
+                            if idx < len(raw_args) and not raw_args[idx].startswith(
+                                "-"
+                            ):
+                                idx += 1
+                    continue
+                if tok == chosen:
+                    chosen_idx = idx
+                    break
+                idx += 1
+
+            if chosen_idx is None or chosen_idx > first_bad_idx:
+                break
+            cur = sub_act._name_parser_map[chosen]
+            search_from = chosen_idx + 1
+
+        return cur
+
+    def parse_args(self, args=None, namespace=None):  # type: ignore[override]
+        """Delegate unrecognized arguments after a recognized subcommand to that subparser."""
+        raw_args = list(sys.argv[1:] if args is None else args)
+        parsed, argv = self.parse_known_args(raw_args, namespace)
+        if argv:
+            msg = f"unrecognized arguments: {' '.join(argv)}"
+            if self.exit_on_error:
+                target = self._resolve_active_subparser(parsed, raw_args, argv)
+                target.error(msg)
+            else:
+                raise argparse.ArgumentError(None, msg)
+        return parsed
 
 
 class _ViewerOrLeafSubParsersAction(argparse._SubParsersAction):
@@ -16608,14 +16700,23 @@ def _run_plans(
     pending_only = bool(getattr(args, "pending", False))
     single_want_status = (
         next(iter(want_statuses_norm))
-        if (len(want_statuses_norm) == 1 and not want_att_classes)
+        if (
+            len(want_statuses_norm) == 1
+            and not want_att_classes
+            and "approved" not in want_statuses_norm
+        )
+        else None
+    )
+    push_status_not = (
+        status_not_set
+        if (status_not_set and "approved" not in status_not_set)
         else None
     )
     records = plans_mod.scan(
         root,
         disposition="pending" if pending_only else None,
         status=single_want_status,
-        status_not=status_not_set or None,
+        status_not=push_status_not,
     )
     scan_issues = list(getattr(records, "invalid_records", ()))
     board_diagnostics: List[Diagnostic] = []
@@ -16640,13 +16741,19 @@ def _run_plans(
         records = [r for r in records if r.disposition == "pending"]
     if single_want_status:
         records = [r for r in records if r.status == single_want_status]
-    if status_not_set:
+    if push_status_not:
         records = [
             r
             for r in records
-            if r.status not in status_not_set and r.disposition not in status_not_set
+            if r.status not in push_status_not and r.disposition not in push_status_not
         ]
-    if not selector_spec.is_empty and records:
+    if (
+        not selector_spec.is_empty
+        or want_statuses_norm
+        or want_att_classes
+        or status_not_set
+        or not_att_classes
+    ) and records:
         board_sel_recs = _board_sel.selector_records(root, [r.path for r in records])
         norm_board_recs = []
         for plan_rec, sr in zip(records, board_sel_recs):
@@ -22754,12 +22861,19 @@ def _run_find_impl(
         if (len(selector_spec.set_ids) == 1 and not selector_spec.not_set_ids)
         else None
     )
+    _plans_approved_expand = "plans" in types and "approved" in {
+        s.lower() for s in selector_spec.statuses
+    }
+    _plans_not_approved_expand = "plans" in types and "approved" in {
+        s.lower() for s in selector_spec.not_statuses
+    }
     _push_status = (
         next(iter(selector_spec.statuses))
         if (
             len(selector_spec.statuses) == 1
             and not selector_spec.not_statuses
             and next(iter(selector_spec.statuses)).lower() not in _att_class_lowers
+            and not _plans_approved_expand
         )
         else None
     )
@@ -22770,6 +22884,7 @@ def _run_find_impl(
             and not any(
                 s.lower() in _att_class_lowers for s in selector_spec.not_statuses
             )
+            and not _plans_not_approved_expand
         )
         else None
     )
