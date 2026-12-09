@@ -1,6 +1,6 @@
 ---
 id: 97mow-quh72
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/97mow-quh72.jsonl; use `aw show 97mow-quh72`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Update check.live-bug-ungated comment to cite artifact_meta
