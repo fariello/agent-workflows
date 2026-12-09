@@ -1421,13 +1421,25 @@ def test_parse_bullet_metadata_with_loose_history_matches_history_records(text: 
 
 @pytest.mark.parametrize(
     "sep",
-    ["\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\r\n", "\x85", "\u2028", "\u2029"],
-    ids=["vt", "ff", "fs", "gs", "rs", "crlf", "nel", "ls", "ps"],
+    [
+        "\n",
+        "\r\n",
+        "\r",
+        "\x0b",
+        "\x0c",
+        "\x1c",
+        "\x1d",
+        "\x1e",
+        "\x85",
+        "\u2028",
+        "\u2029",
+    ],
+    ids=["lf", "crlf", "cr", "vt", "ff", "fs", "gs", "rs", "nel", "ls", "ps"],
 )
 def test_history_block_need_body_false_matches_need_body_true_for_all_splitlines_separators(
     sep: str,
 ):
-    """_history_block(text, need_body=False) matches need_body=True on records and record_lines for every str.splitlines separator."""
+    """_history_block splits only on LF/CRLF and keeps need_body=False/True in parity for all separators."""
     text = (
         "# Plan\n\n"
         "## Workflow history\n"
@@ -1443,15 +1455,30 @@ def test_history_block_need_body_false_matches_need_body_true_for_all_splitlines
     assert without_body.records == with_body.records
     assert without_body.record_lines == with_body.record_lines
     assert without_body.body == ""
-    assert with_body.records == [
-        "- 2026-11-20 approved (aw set): newest",
-        "- 2026-11-18 draft (aw ipd new): created",
-    ]
-    assert with_body.record_lines == [
-        "- 2026-11-20 approved (aw set): newest",
-        "  indented continuation",
-        "- 2026-11-18 draft (aw ipd new): created",
-    ]
+    if sep in ("\n", "\r\n"):
+        assert with_body.records == [
+            "- 2026-11-20 approved (aw set): newest",
+            "- 2026-11-18 draft (aw ipd new): created",
+        ]
+        assert with_body.record_lines == [
+            "- 2026-11-20 approved (aw set): newest",
+            "  indented continuation",
+            "- 2026-11-18 draft (aw ipd new): created",
+        ]
+        assert with_body.body == (
+            "Prose terminator\n- 2026-11-15 draft (aw ipd new): excluded after prose"
+        )
+    else:
+        single_line = (
+            f"- 2026-11-20 approved (aw set): newest{sep}"
+            f"  indented continuation{sep}"
+            f"- 2026-11-18 draft (aw ipd new): created{sep}"
+            f"Prose terminator{sep}"
+            f"- 2026-11-15 draft (aw ipd new): excluded after prose{sep}"
+        )
+        assert with_body.records == [single_line]
+        assert with_body.record_lines == [single_line]
+        assert with_body.body == ""
 
 
 def test_state_cache_deserialization_and_json_roundtrip_with_history_events():

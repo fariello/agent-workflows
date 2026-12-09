@@ -2559,6 +2559,67 @@ def replay(
 
 
 # --------------------------------------------------------------------------------------
+# 6b. Shared LF/CRLF-only line-splitting helpers
+# --------------------------------------------------------------------------------------
+
+
+def _strip_lf_eol(line: str) -> str:
+    """Strip a single trailing CRLF or LF line ending, preserving any bare CR."""
+    if line.endswith("\r\n"):
+        return line[:-2]
+    if line.endswith("\n"):
+        return line[:-1]
+    return line
+
+
+def _split_lf_lines(text: str) -> List[str]:
+    """Split text into lines on LF/CRLF only, matching str.splitlines() on empty/trailing LF."""
+    if not text:
+        return []
+    norm = text.replace("\r\n", "\n")
+    parts = norm.split("\n")
+    if norm.endswith("\n"):
+        parts.pop()
+    return parts
+
+
+def _split_lf_lines_keepends(text: str) -> List[str]:
+    """Split text on LF only while preserving exact LF/CRLF line endings."""
+    if not text:
+        return []
+    parts = text.split("\n")
+    if text.endswith("\n"):
+        return [f"{part}\n" for part in parts[:-1]]
+    out = [f"{part}\n" for part in parts[:-1]]
+    out.append(parts[-1])
+    return out
+
+
+def _split_lf_bytes_keepends(data: bytes) -> List[bytes]:
+    """Split bytes on LF only while preserving exact LF/CRLF line endings."""
+    if not data:
+        return []
+    parts = data.split(b"\n")
+    if data.endswith(b"\n"):
+        return [part + b"\n" for part in parts[:-1]]
+    out = [part + b"\n" for part in parts[:-1]]
+    out.append(parts[-1])
+    return out
+
+
+def _first_lf_line(text: str) -> str:
+    """Return the first LF/CRLF-delimited line of text without splitting the remainder."""
+    if not text:
+        return ""
+    nl = text.find("\n")
+    if nl == -1:
+        return text
+    if nl > 0 and text[nl - 1] == "\r":
+        return text[: nl - 1]
+    return text[:nl]
+
+
+# --------------------------------------------------------------------------------------
 # 7. Mirror Parsers (E-07)
 # --------------------------------------------------------------------------------------
 
@@ -2667,9 +2728,9 @@ def _strip_leading_yaml_mirror(text: str) -> str:
     """Strip a leading ``---`` front-matter block and any immediately following ``aw-managed`` banner."""
     rest = text
     if rest.startswith("---\n") or rest.startswith("---\r\n"):
-        lines = rest.splitlines(keepends=True)
+        lines = _split_lf_lines_keepends(rest)
         for idx in range(1, len(lines)):
-            if lines[idx].strip() == "---":
+            if _strip_lf_eol(lines[idx]).strip(" \t") == "---":
                 rest = "".join(lines[idx + 1 :])
                 break
     rest = _MANAGED_BANNER_LINE_RE.sub("", rest, count=1)
@@ -2682,7 +2743,7 @@ def strip_legacy_metadata_for_create(text: str, registry_type: str) -> str:
     if registry_type == "prompt":
         return _LEADING_PROMPT_COMMENT_LINE_RE.sub("", clean, count=1)
     clean = _strip_leading_yaml_mirror(clean)
-    lines = clean.splitlines(keepends=True)
+    lines = _split_lf_lines_keepends(clean)
     pre: List[str] = []
     rest: List[str] = []
     in_stripped_bullet = False
@@ -2691,7 +2752,7 @@ def strip_legacy_metadata_for_create(text: str, registry_type: str) -> str:
         if hit_h2:
             rest.append(line)
             continue
-        stripped = line.rstrip("\r\n")
+        stripped = _strip_lf_eol(line)
         if _HEADING_H2_PLUS_RE.match(stripped):
             hit_h2 = True
             rest.append(line)
@@ -2702,7 +2763,7 @@ def strip_legacy_metadata_for_create(text: str, registry_type: str) -> str:
         if (
             in_stripped_bullet
             and (line.startswith(" ") or line.startswith("\t"))
-            and stripped.strip()
+            and stripped.strip(" \t")
         ):
             continue
         in_stripped_bullet = False
@@ -2711,7 +2772,7 @@ def strip_legacy_metadata_for_create(text: str, registry_type: str) -> str:
     collapsed: List[str] = []
     prev_blank = False
     for line in pre:
-        is_blank = not line.strip()
+        is_blank = not _strip_lf_eol(line).strip(" \t")
         if is_blank and (not collapsed or prev_blank):
             continue
         collapsed.append(line)
@@ -2744,12 +2805,12 @@ def parse_artifact_mirror(
     1-key 'id' mirror (returning ``status: None``) or the standard 2-key 'id' and
     'status' mirror.
     """
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
+    lines = _split_lf_lines(text)
+    if not lines or lines[0].strip(" \t") != "---":
         raise ValueError("artifact must start with '---' front matter")
     closing_idx = -1
     for i in range(1, len(lines)):
-        if lines[i].strip() == "---":
+        if lines[i].strip(" \t") == "---":
             closing_idx = i
             break
     if closing_idx == -1:
@@ -2766,7 +2827,7 @@ def parse_artifact_mirror(
             f"mirror parse error: expected exactly 2 front-matter keys, got {len(fmlines)}"
         )
 
-    m1 = re.match(r"^id:\s*(\S+)$", fmlines[0].strip())
+    m1 = re.match(r"^id:[ \t]*(\S+)$", fmlines[0].strip(" \t"))
     if not m1:
         raise ValueError(
             f"mirror parse error: line 1 must be 'id: <id6>', got {fmlines[0]!r}"
@@ -2777,7 +2838,7 @@ def parse_artifact_mirror(
     if len(fmlines) == 1:
         return {"id": id_val, "status": None}
 
-    m2 = re.match(r"^status:\s*(\S+)$", fmlines[1].strip())
+    m2 = re.match(r"^status:[ \t]*(\S+)$", fmlines[1].strip(" \t"))
     if not m2:
         raise ValueError(
             f"mirror parse error: line 2 must be 'status: <status>', got {fmlines[1]!r}"
@@ -2789,12 +2850,12 @@ def parse_artifact_mirror(
 
 def parse_walkthrough_mirror(text: str) -> Dict[str, Any]:
     """Parse walkthrough front matter (exactly one key: id)."""
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
+    lines = _split_lf_lines(text)
+    if not lines or lines[0].strip(" \t") != "---":
         raise ValueError("walkthrough must start with '---' front matter")
     closing_idx = -1
     for i in range(1, len(lines)):
-        if lines[i].strip() == "---":
+        if lines[i].strip(" \t") == "---":
             closing_idx = i
             break
     if closing_idx == -1:
@@ -2805,7 +2866,7 @@ def parse_walkthrough_mirror(text: str) -> Dict[str, Any]:
         raise ValueError(
             f"mirror parse error: walkthrough front matter must have exactly 1 key, got {len(fmlines)}"
         )
-    m = re.match(r"^id:\s*(\S+)$", fmlines[0].strip())
+    m = re.match(r"^id:[ \t]*(\S+)$", fmlines[0].strip(" \t"))
     if not m:
         raise ValueError(
             f"mirror parse error: line must be 'id: <id6>', got {fmlines[0]!r}"
@@ -2820,12 +2881,12 @@ _REVIEW_MIRROR_ALLOWED_KEYS = frozenset({"subject", "subject_type", "ref"})
 
 def parse_review_mirror(text: str) -> Dict[str, Any]:
     """Parse review front matter: subject, subject_type, and optional ref."""
-    lines = (text or "").lstrip("\ufeff").splitlines()
-    if not lines or lines[0].strip() != "---":
+    lines = _split_lf_lines((text or "").lstrip("\ufeff"))
+    if not lines or lines[0].strip(" \t") != "---":
         raise ValueError("review must start with '---' front matter")
     closing_idx = -1
     for i in range(1, len(lines)):
-        if lines[i].strip() == "---":
+        if lines[i].strip(" \t") == "---":
             closing_idx = i
             break
     if closing_idx == -1:
@@ -2838,7 +2899,7 @@ def parse_review_mirror(text: str) -> Dict[str, Any]:
         )
     data: Dict[str, str] = {}
     for line in fmlines:
-        m = re.match(r"^([a-z_]+):\s*(\S+)$", line.strip())
+        m = re.match(r"^([a-z_]+):[ \t]*(\S+)$", line.strip(" \t"))
         if not m:
             raise ValueError(
                 f"mirror parse error: invalid review front matter line: {line!r}"
@@ -2865,26 +2926,28 @@ def parse_staged_prompt_mirror(text: str) -> Dict[str, Any]:
 
     <!-- aw-managed-prompt: id: <id> | status: <status> ... -->
     """
-    lines = (text or "").lstrip("\ufeff").splitlines()
-    if not lines:
+    clean = (text or "").lstrip("\ufeff")
+    if not clean:
         raise ValueError("empty prompt file")
-    m = _MANAGED_PROMPT_COMMENT_RE.match(lines[0].strip())
+    first_line = _first_lf_line(clean)
+    m = _MANAGED_PROMPT_COMMENT_RE.match(first_line.strip(" \t"))
     if not m:
         raise ValueError(
             "staged prompt line 1 must be <!-- aw-managed-prompt: ... --> comment"
         )
     inner = m.group(1)
-    parts = [p.strip() for p in inner.split("|")]
+    parts = [p.strip(" \t") for p in inner.split("|")]
     result: Dict[str, Any] = {}
     for part in parts:
         if ":" in part:
             k, v = part.split(":", 1)
-            k = k.strip()
-            tokens = v.strip().split()
+            k = k.strip(" \t")
+            v_clean = v.strip(" \t")
+            tokens = re.split(r"[ \t]+", v_clean) if v_clean else []
             if tokens and k in ("id", "status"):
                 result[k] = tokens[0]
     if "id" not in result or "status" not in result:
-        raise ValueError(f"managed prompt comment missing id or status: {lines[0]!r}")
+        raise ValueError(f"managed prompt comment missing id or status: {first_line!r}")
     validate_id6(result["id"])
     return result
 
@@ -2986,7 +3049,7 @@ def read_mirror_id6(text: str) -> Optional[str]:
             return str(parsed_prompt["id"])
         except ValueError:
             pass
-        first_line = stripped.splitlines()[0] if stripped.splitlines() else ""
+        first_line = _first_lf_line(stripped)
         if _MANAGED_PROMPT_COMMENT_RE.match(first_line):
             cand = _first_token(_parse_metadata_comment(first_line).get("id"))
             if cand and _core.is_valid_artifact_id(cand):
@@ -3573,15 +3636,15 @@ def open_cache(
 _BULLET_RE = re.compile(r"^\s*-\s*([A-Za-z0-9_-]+):\s*(.*)$")
 _STRICT_BULLET_RE = re.compile(r"^- ([A-Za-z0-9_-]+):[ \t]*(.*)$")
 _LOOSE_BULLET_RE = re.compile(r"^-[ \t]*([A-Za-z0-9_-]+):[ \t]*(.*)$")
-_YAML_KEY_RE = re.compile(r"^\s*([A-Za-z0-9_-]+):\s*(.*)$")
+_YAML_KEY_RE = re.compile(r"^[ \t]*([A-Za-z0-9_-]+):[ \t]*(.*)$")
 _HEADING2_RE = re.compile(r"^#{2,}(?:[ \t]|$)")
 
 
 def _normalize_yaml_scalar(value: str) -> str:
     """Strip symmetric outer quotes/backticks from a YAML scalar string."""
-    out = value.strip()
+    out = value.strip(" \t")
     while len(out) >= 2 and out[0] == out[-1] and out[0] in "`\"'":
-        out = out[1:-1].strip()
+        out = out[1:-1].strip(" \t")
     return out
 
 
@@ -3911,8 +3974,8 @@ def _iter_unfenced_lines(text: str) -> List[Tuple[int, int, int, str]]:
             raw_with_eol = text[pos : nl + 1]
             next_pos = nl + 1
         lineno += 1
-        line = raw_with_eol.rstrip("\r\n")
-        stripped = line.strip()
+        line = _strip_lf_eol(raw_with_eol)
+        stripped = line.strip(" \t")
         if not in_fence:
             if stripped.startswith("```") or stripped.startswith("~~~"):
                 ch = stripped[0]
@@ -3947,18 +4010,7 @@ def _history_block_from_after(after: str, *, need_body: bool = True) -> HistoryB
     continuing = False
     current_bullet_is_record = False
 
-    if (
-        not need_body
-        and "\r" not in after
-        and "\x0b" not in after
-        and "\x0c" not in after
-        and "\x1c" not in after
-        and "\x1d" not in after
-        and "\x1e" not in after
-        and "\x85" not in after
-        and "\u2028" not in after
-        and "\u2029" not in after
-    ):
+    if not need_body:
         # Fast path when caller only needs records/record_lines: avoid splitting the entire
         # remainder of large documents after the terminating heading.
         pos = 0
@@ -3969,12 +4021,16 @@ def _history_block_from_after(after: str, *, need_body: bool = True) -> HistoryB
                 line = after[pos:]
                 pos = n
             else:
-                line = after[pos:nl]
+                line = (
+                    after[pos : nl - 1]
+                    if (nl > pos and after[nl - 1] == "\r")
+                    else after[pos:nl]
+                )
                 pos = nl + 1
             if line.startswith("## "):
                 break
             is_indented = line.startswith(" ") or line.startswith("\t")
-            is_blank = not line.strip()
+            is_blank = not line.strip(" \t")
             if not is_blank and not is_indented and not line.startswith("- "):
                 break
             if not is_blank and is_indented and not continuing:
@@ -3984,7 +4040,7 @@ def _history_block_from_after(after: str, *, need_body: bool = True) -> HistoryB
                 continuing = False
                 current_bullet_is_record = False
             elif not is_indented and line.startswith("- "):
-                stripped_line = line.rstrip()
+                stripped_line = line.rstrip(" \t")
                 if _HISTORY_RECORD_RE.match(stripped_line):
                     records.append(stripped_line)
                     record_lines.append(stripped_line)
@@ -3995,19 +4051,19 @@ def _history_block_from_after(after: str, *, need_body: bool = True) -> HistoryB
                     current_bullet_is_record = False
             elif is_indented:
                 if current_bullet_is_record:
-                    record_lines.append(line.rstrip())
+                    record_lines.append(line.rstrip(" \t"))
         return HistoryBlock(records, record_lines, "")
 
-    lines = after.splitlines(keepends=True)
+    lines = _split_lf_lines_keepends(after)
     terminating_idx: Optional[int] = None
 
     for idx, raw_line in enumerate(lines):
-        line = raw_line.rstrip("\r\n")
+        line = _strip_lf_eol(raw_line)
         if line.startswith("## "):
             terminating_idx = idx
             break
         is_indented = line.startswith(" ") or line.startswith("\t")
-        is_blank = not line.strip()
+        is_blank = not line.strip(" \t")
         if not is_blank and not is_indented and not line.startswith("- "):
             terminating_idx = idx
             break
@@ -4019,7 +4075,7 @@ def _history_block_from_after(after: str, *, need_body: bool = True) -> HistoryB
             continuing = False
             current_bullet_is_record = False
         elif not is_indented and line.startswith("- "):
-            stripped_line = line.rstrip()
+            stripped_line = line.rstrip(" \t")
             if _HISTORY_RECORD_RE.match(stripped_line):
                 records.append(stripped_line)
                 record_lines.append(stripped_line)
@@ -4030,13 +4086,13 @@ def _history_block_from_after(after: str, *, need_body: bool = True) -> HistoryB
                 current_bullet_is_record = False
         elif is_indented:
             if current_bullet_is_record:
-                record_lines.append(line.rstrip())
+                record_lines.append(line.rstrip(" \t"))
 
     if not need_body or terminating_idx is None:
         body = ""
     else:
-        rem_lines = [ln.rstrip("\r\n") for ln in lines[terminating_idx:]]
-        while rem_lines and not rem_lines[0].strip():
+        rem_lines = [_strip_lf_eol(ln) for ln in lines[terminating_idx:]]
+        while rem_lines and not rem_lines[0].strip(" \t"):
             rem_lines.pop(0)
         body = "\n".join(rem_lines).rstrip()
 
@@ -4254,12 +4310,12 @@ def history_record_blocks(text: str) -> List[List[str]]:
             continue
         if line.startswith("## "):
             break
-        if not line.strip():
+        if not line.strip(" \t"):
             if current_block:
                 blocks.append(current_block)
                 current_block = []
             continue
-        stripped_right = line.rstrip()
+        stripped_right = line.rstrip(" \t")
         if _HISTORY_RECORD_RE.match(stripped_right):
             current_block.append(stripped_right)
 
@@ -4278,34 +4334,30 @@ def history_section_lines(text: str) -> List[Tuple[int, str]]:
     if not text or "## " not in text:
         return []
 
-    raw_lines = text.split("\n")
-    if raw_lines and raw_lines[-1] == "":
-        raw_lines.pop()
+    raw_lines = _split_lf_lines(text)
 
     has_fences = ("```" in text) or ("~~~" in text)
     in_hist = False
     out: List[Tuple[int, str]] = []
 
     if not has_fences:
-        for lineno, raw in enumerate(raw_lines, 1):
-            line = raw.rstrip("\r") if raw.endswith("\r") else raw
+        for lineno, line in enumerate(raw_lines, 1):
             if not in_hist:
                 if line.startswith("## ") and _HISTORY_SECTION_HEADING_RE.match(line):
                     in_hist = True
                 continue
             if line.startswith("## "):
                 break
-            if line.lstrip().startswith("- "):
+            if line.lstrip(" \t").startswith("- "):
                 out.append((lineno, line))
         return out
 
     in_fence = False
     fence_char = ""
     fence_len = 0
-    for lineno, raw in enumerate(raw_lines, 1):
-        line = raw.rstrip("\r") if raw.endswith("\r") else raw
+    for lineno, line in enumerate(raw_lines, 1):
         if "`" in line or "~" in line:
-            stripped = line.strip()
+            stripped = line.strip(" \t")
             if not in_fence:
                 if stripped.startswith("```") or stripped.startswith("~~~"):
                     ch = stripped[0]
@@ -4332,7 +4384,7 @@ def history_section_lines(text: str) -> List[Tuple[int, str]]:
             continue
         if line.startswith("## "):
             break
-        if line.lstrip().startswith("- "):
+        if line.lstrip(" \t").startswith("- "):
             out.append((lineno, line))
 
     return out
@@ -4500,21 +4552,21 @@ def _parse_frontmatter(text: str) -> Optional[Dict[str, object]]:
     wins, lists stay strings) and is not replaced by this.
     """
 
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
+    lines = _split_lf_lines(text)
+    if not lines or lines[0].strip(" \t") != "---":
         return None
     data: Dict[str, object] = {}
     for line in lines[1:]:
-        if line.strip() == "---":
+        if line.strip(" \t") == "---":
             return data
         if ":" not in line:
             continue
         key, _, val = line.partition(":")
-        key = key.strip()
-        val = val.strip()
+        key = key.strip(" \t")
+        val = val.strip(" \t")
         if val.startswith("[") and val.endswith("]"):
-            inner = val[1:-1].strip()
-            data[key] = [x.strip() for x in inner.split(",")] if inner else []
+            inner = val[1:-1].strip(" \t")
+            data[key] = [x.strip(" \t") for x in inner.split(",")] if inner else []
         else:
             data[key] = val
     return None
@@ -4533,24 +4585,25 @@ def front_matter_mapping(text: str) -> Optional[Dict[str, object]]:
 
 def _parse_yaml_front_matter(text: str) -> Tuple[Dict[str, str], Optional[str]]:
     """Parse YAML front matter (research reports)."""
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
+    lines = _split_lf_lines(text)
+    if not lines or lines[0].strip(" \t") != "---":
         return {}, None
     data: Dict[str, str] = {}
     closing_idx = -1
     for i in range(1, len(lines)):
-        if lines[i].strip() == "---":
+        if lines[i].strip(" \t") == "---":
             closing_idx = i
             break
         m = _YAML_KEY_RE.match(lines[i])
         if m:
-            data.setdefault(m.group(1).strip(), m.group(2).strip())
+            data.setdefault(m.group(1).strip(" \t"), m.group(2).strip(" \t"))
     if closing_idx == -1:
         return {}, None
     title: Optional[str] = None
     for j in range(closing_idx + 1, len(lines)):
-        if lines[j].strip().startswith("# "):
-            title = lines[j].strip()[2:].strip()
+        stripped_j = lines[j].strip(" \t")
+        if stripped_j.startswith("# "):
+            title = stripped_j[2:].strip(" \t")
             break
     return data, title
 
@@ -5270,10 +5323,8 @@ def _load_sources(
                 # Load jsonl log (normalize CRLF -> LF like read_text() in append/repair so
                 # Windows checkouts with core.autocrlf=true do not trip decode_line).
                 try:
-                    lines = (
-                        pre_bytes.decode("utf-8")
-                        .replace("\r\n", "\n")
-                        .splitlines(keepends=True)
+                    lines = _split_lf_lines_keepends(
+                        pre_bytes.decode("utf-8").replace("\r\n", "\n")
                     )
                     art_type = item.get("type")
                     if not art_type and lines:
@@ -6572,10 +6623,10 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
         return State(id6="", type=art_type)
 
     text = text.lstrip("\ufeff")
-    lines = text.splitlines()
+    first_line = _first_lf_line(text)
     _yaml_probe: Dict[str, str] = {}
     yaml_title: Optional[str] = None
-    if lines and lines[0].strip() == "---":
+    if first_line.strip(" \t") == "---":
         _yaml_probe, yaml_title = _parse_yaml_front_matter(text)
     _after_fence = text.split("\n", 1)[1][:200] if "\n" in text else ""
     is_yaml_record = bool(_yaml_probe and not _BULLET_RE.search(_after_fence))
@@ -6612,9 +6663,9 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
             rel = k.lower().replace("-", "_")
             if rel not in _LINEAGE_RELATIONS:
                 continue
-            raw_v = v.strip()
+            raw_v = v.strip(" \t")
             if raw_v.startswith("[") and raw_v.endswith("]"):
-                inner = raw_v[1:-1].strip()
+                inner = raw_v[1:-1].strip(" \t")
                 parsed_items = (
                     [
                         elem
@@ -6666,8 +6717,7 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
 
     comment_bullets: Dict[str, str] = {}
     if art_type == "prompt" and text.startswith("<!--"):
-        first_line = lines[0].strip() if lines else ""
-        comment_bullets = _parse_metadata_comment(first_line)
+        comment_bullets = _parse_metadata_comment(first_line.strip(" \t"))
 
     bullets, loose_bullets, lineage_values, title, history_lines = (
         _parse_bullet_metadata_full(text)
@@ -6866,11 +6916,11 @@ def read_multiline_bullets(text: str, keys: Sequence[str]) -> List[str]:
     if not text or not cleaned_keys:
         return []
     pat = re.compile(
-        r"^-\s*(?:" + "|".join(re.escape(k) for k in cleaned_keys) + r"):[ \t]*(.*)$"
+        r"^-[ \t]*(?:" + "|".join(re.escape(k) for k in cleaned_keys) + r"):[ \t]*(.*)$"
     )
     blocks: List[str] = []
     current: Optional[List[str]] = None
-    for line in text.splitlines():
+    for line in _split_lf_lines(text):
         m = pat.match(line)
         if m:
             if current is not None:
@@ -6878,7 +6928,7 @@ def read_multiline_bullets(text: str, keys: Sequence[str]) -> List[str]:
             current = [m.group(1)]
             continue
         if current is not None:
-            if line.startswith("- ") or line.startswith("#") or not line.strip():
+            if line.startswith("- ") or line.startswith("#") or not line.strip(" \t"):
                 blocks.append("\n".join(current))
                 current = None
             else:
@@ -6892,8 +6942,7 @@ def read_review_subject_id(text: str) -> Optional[str]:
     """Return the canonical subject artifact ID declared in a review record's front matter, or None."""
     if not text:
         return None
-    first_lines = text.lstrip("\ufeff").splitlines()
-    if first_lines and first_lines[0].strip() == "---":
+    if _first_lf_line(text.lstrip("\ufeff")).strip(" \t") == "---":
         try:
             mirror = parse_review_mirror(text)
             subj = str(mirror.get("subject") or "").strip()
@@ -8521,7 +8570,7 @@ def _git_blob_sha(repo_dir: Path, rev: str, repo_rel_path: str) -> Optional[str]
         )
         if res.returncode != 0 or not res.stdout.strip():
             return None
-        for line in res.stdout.splitlines():
+        for line in _split_lf_lines(res.stdout):
             meta_part, sep, path_part = line.partition("\t")
             if not sep or path_part.strip() != norm:
                 continue
@@ -8597,7 +8646,7 @@ def _peek_log_type(repo_dir: Path, log_blob_sha: str) -> Optional[str]:
     raw_log = _read_git_blob(repo_dir, log_blob_sha)
     if not raw_log:
         return None
-    for raw_ln in raw_log.replace("\r\n", "\n").splitlines(keepends=True):
+    for raw_ln in _split_lf_lines_keepends(raw_log.replace("\r\n", "\n")):
         if raw_ln.strip():
             with contextlib.suppress(Exception):
                 ev = decode_line(raw_ln)
@@ -8659,7 +8708,7 @@ def resolve_mirror_at(
             return None, None, False
 
         inferred_type = _infer_record_type_from_rel_path(rel_path, rel_records=rel_repo)
-        first_line = (text.lstrip("\ufeff").splitlines() or [""])[0].strip()
+        first_line = _first_lf_line(text.lstrip("\ufeff")).strip(" \t")
         if inferred_type is None and _MANAGED_PROMPT_COMMENT_RE.match(first_line):
             inferred_type = "prompt"
         art_type = inferred_type or "ipd"
@@ -8759,7 +8808,7 @@ def _mirror_id6_at_blob(
     inferred_type = _infer_record_type_from_rel_path(
         md_file_path, rel_records=rel_records
     )
-    first_line = (blob_text.lstrip("\ufeff").splitlines() or [""])[0].strip()
+    first_line = _first_lf_line(blob_text.lstrip("\ufeff")).strip(" \t")
     if inferred_type is None and _MANAGED_PROMPT_COMMENT_RE.match(first_line):
         inferred_type = "prompt"
     rec_prefix = _norm_git_rel_path(rel_records) if rel_records else ""
@@ -8912,8 +8961,8 @@ def _read_log_state_at(
                 hist_events: List[Dict[str, Any]] = []
                 raw_log = _read_git_blob(repo_dir, log_blob_sha)
                 if raw_log is not None:
-                    for raw_ln in raw_log.replace("\r\n", "\n").splitlines(
-                        keepends=True
+                    for raw_ln in _split_lf_lines_keepends(
+                        raw_log.replace("\r\n", "\n")
                     ):
                         if raw_ln.strip():
                             with contextlib.suppress(Exception):
@@ -8936,7 +8985,7 @@ def _read_log_state_at(
                 )
 
             try:
-                lines = raw_log.replace("\r\n", "\n").splitlines(keepends=True)
+                lines = _split_lf_lines_keepends(raw_log.replace("\r\n", "\n"))
                 decoded_events = [decode_line(ln) for ln in lines if ln.strip()]
                 art_type = "ipd"
                 if decoded_events:
@@ -9194,8 +9243,8 @@ def check_staged_log_append(
             return [f"{rel_log}: cannot read HEAD git blob {head_blob_sha}."]
 
         if not staged_bytes.startswith(head_bytes):
-            head_lines = head_bytes.splitlines(keepends=True)
-            staged_lines = staged_bytes.splitlines(keepends=True)
+            head_lines = _split_lf_bytes_keepends(head_bytes)
+            staged_lines = _split_lf_bytes_keepends(staged_bytes)
             first_diff = 0
             while (
                 first_diff < len(head_lines)
@@ -9240,7 +9289,7 @@ def check_staged_log_append(
             ]
 
         appended_text = appended_bytes.decode("utf-8")
-        appended_lines = appended_text.splitlines(keepends=True)
+        appended_lines = _split_lf_lines_keepends(appended_text)
         appended_events: List[Dict[str, Any]] = []
         for offset, raw_ln in enumerate(appended_lines, start=1):
             try:
@@ -9285,7 +9334,7 @@ def check_staged_log_append(
                 f"{rel_log}: new staged log does not end with LF (whole canonical JSONL "
                 "lines only); create metadata event logs through aw tools."
             ]
-        staged_lines = staged_text.splitlines(keepends=True)
+        staged_lines = _split_lf_lines_keepends(staged_text)
         try:
             first_ev = decode_line(staged_lines[0])
         except Exception as exc:
@@ -9411,8 +9460,8 @@ def metadata_region(text: str) -> str:
     m_open = _YAML_FENCE_OPEN_RE.match(text)
     if m_open is not None:
         pos = m_open.end()
-        for line in text[pos:].splitlines(keepends=True):
-            stripped = line.rstrip("\r\n")
+        for line in _split_lf_lines_keepends(text[pos:]):
+            stripped = _strip_lf_eol(line)
             pos += len(line)
             if stripped.rstrip(" \t") == "---":
                 return text[: pos - (len(line) - len(stripped))]
@@ -9735,8 +9784,8 @@ def append(
         existing_lines: List[str] = []
         current_seq = 0
         if log_path.exists():
-            existing_lines = log_path.read_text(encoding="utf-8").splitlines(
-                keepends=True
+            existing_lines = _split_lf_lines_keepends(
+                log_path.read_bytes().decode("utf-8").replace("\r\n", "\n")
             )
             if existing_lines:
                 last_ev = decode_line(existing_lines[-1])
@@ -10158,7 +10207,9 @@ def repair(
         if not log_path.exists():
             return {"status": "no log", "repaired": False}
 
-        lines = log_path.read_text(encoding="utf-8").splitlines(keepends=True)
+        lines = _split_lf_lines_keepends(
+            log_path.read_bytes().decode("utf-8").replace("\r\n", "\n")
+        )
         events = [decode_line(line) for line in lines]
 
         # Check for diverged merge (duplicate seq)
@@ -10202,7 +10253,7 @@ def repair(
             # Write reconciled log
             new_log_text = "".join(encode_event(e) for e in repaired_events)
             _atomic_replace_fsync(log_path, new_log_text)
-            lines = new_log_text.splitlines(keepends=True)
+            lines = _split_lf_lines_keepends(new_log_text)
 
         # Deterministic mirror repair
         art_type = "ipd"
