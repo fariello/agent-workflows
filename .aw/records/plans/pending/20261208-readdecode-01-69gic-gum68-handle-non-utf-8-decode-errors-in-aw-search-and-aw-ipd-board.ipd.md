@@ -31,7 +31,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Pin defects, harden plans.scan and command-line interface (CLI) surfaces, and verify gates
 
-- [ ] E-01 Before modifying `agent_workflows/`, add behavioral regression tests in `tests/test_cli_search.py`, `tests/test_plans_board.py`, and `tests/test_readers_cache_parity.py::test_invalid_replacement_reported_not_omitted_or_stale` covering:
+- [x] E-01 Before modifying `agent_workflows/`, add behavioral regression tests in `tests/test_cli_search.py`, `tests/test_plans_board.py`, and `tests/test_readers_cache_parity.py::test_invalid_replacement_reported_not_omitted_or_stale` covering:
   (1) `aw search` on a repository containing a non-UTF-8 record file (`b"\xff\xfe\x00\x00unparseable-record"`) alongside readable matching records, tested across `--agent`, `--agent --verbose`, `--json`, `--paths`, `--files-only`, `--short`, and default human output, plus the zero-hit unreadable case (`hits == 0`, exit `1`, `outcome: "partial"`, `complete: false`) and `--limit` truncation with an unreadable file;
   (2) `plans.read_set` returning `(None, None)` on a non-UTF-8 file, `plans.scan` on a legacy `.agents/plans/` repository with a non-UTF-8 plan withholding the unreadable file and recording `board.unreadable-record` while returning readable plans, and `aw ipd board` across `--agent`, `--agent --verbose`, `--json`, and human output (both with readable plans present and when every scanned plan is unreadable);
   (3) `aw ipd board` on a metadata-v2 repository with a corrupt `meta/<id6>.jsonl` log (valid Markdown -> `board.incomplete-record`; non-UTF-8 Markdown -> `board.unreadable-record`), an unindexed non-UTF-8 plan or prompt (with and without filename `id6` -> `board.unreadable-record`), and `--pending` disposition scoping (unreadable file in `executed/` does not produce a diagnostic for `--pending`);
@@ -39,27 +39,27 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   Run baseline tests on unmodified `HEAD` to observe the existing failures, and save the pre-change `aw check all --agent` output to `${TMPDIR:-/tmp}/69gic-gum68-check-all-before.jsonl` (outside the repository), recording its `exit` and `findings_by_severity`.
   - Depends on: none
   - Expected outcome: `git diff --stat agent_workflows/` is empty; existing clean tests in all three modules pass; new regression tests fail on unmodified `HEAD` with `UnicodeDecodeError` in `cli._run_search`, `plans.scan`, and `plans.read_set` and with silent omission under `outcome: "clean"` / `complete: true` in `aw ipd board` on metadata-v2 corrupt-log and unindexed non-UTF-8 fixtures. Because `tests/test_cli_search.py` and `tests/test_readers_cache_parity.py` carry `pytestmark = pytest.mark.core` (30-second core wall budget and 2-second slow-test threshold in `tests/slow_allowlist.txt`), drive all new tests in-process via `cli.main` on small fixtures.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 In `agent_workflows/plans.py`, define `BOARD_UNREADABLE_RECORD_RULE = "board.unreadable-record"`, `BOARD_INCOMPLETE_RECORD_RULE = "board.incomplete-record"`, `PlanScanIssue(NamedTuple)` (`rule`, `path`, `area`, `detail`, `fix`), and `PlanScanResult(list)` (subclassing `list` to preserve `List[PlanRecord]` callers while exposing `invalid_records: List[PlanScanIssue]`). Update `read_set(md)` to catch `(OSError, UnicodeDecodeError)` and return `(None, None)`. Update `scan()`'s filesystem-walk loop to catch `(OSError, UnicodeDecodeError)` on `f.read_text(encoding="utf-8")`, withhold the unreadable file from `records` (never falling through to `read_set(f)` or appending a `(no status)` `PlanRecord`), record a `PlanScanIssue` with `BOARD_UNREADABLE_RECORD_RULE`, and return `PlanScanResult(records, invalid_records=invalid_records)`. Update `_scan_db_first` to collect `qr.incomplete` from its existing `artifact_meta.query(...)` calls and call `artifact_meta.query_unindexed_record_files(project_context=ctx)` inside the existing `with _meta.scan_once(), _meta.ephemeral_if_uninitialized():` block; when `unindexed_paths` is empty, return `PlanScanResult(records)` with zero `Path.glob`, zero Markdown opens, and O(1) `Path.resolve()` calls. When `unindexed_paths` is non-empty, inspect each unindexed 3-part `(area, disp, fname)` path matching `area_base`, `DISPOSITION_DIRS`, `disposition`, and `.md` (skipping `README.md`), using `area_base[area] / disp / fname` for `PlanScanIssue.path` (matching `PlanRecord.path` for symlinked-root alignment): withhold files raising `(OSError, UnicodeDecodeError)` with `BOARD_UNREADABLE_RECORD_RULE`; withhold valid UTF-8 files whose `id6` (from `artifact_meta.read_text(..., record_type=area_to_meta[area])` or `selectors.filename_slot_id6`) is in `incomplete_ids` and whose `records_root / "meta" / f"{cand_id}.jsonl"` exists with `BOARD_INCOMPLETE_RECORD_RULE`; and parse remaining unlogged valid UTF-8 files via `artifact_meta.read_text(text, record_type=area_to_meta[area])` (using `"ipd"` for `"plans"` and `"prompt"` for `"prompts"`, matching the filesystem walk) under the active `status_norm` and `status_not_set` filters. Sort `invalid_records` deterministically by `(issue.path.as_posix(), issue.rule)`.
+- [x] E-02 In `agent_workflows/plans.py`, define `BOARD_UNREADABLE_RECORD_RULE = "board.unreadable-record"`, `BOARD_INCOMPLETE_RECORD_RULE = "board.incomplete-record"`, `PlanScanIssue(NamedTuple)` (`rule`, `path`, `area`, `detail`, `fix`), and `PlanScanResult(list)` (subclassing `list` to preserve `List[PlanRecord]` callers while exposing `invalid_records: List[PlanScanIssue]`). Update `read_set(md)` to catch `(OSError, UnicodeDecodeError)` and return `(None, None)`. Update `scan()`'s filesystem-walk loop to catch `(OSError, UnicodeDecodeError)` on `f.read_text(encoding="utf-8")`, withhold the unreadable file from `records` (never falling through to `read_set(f)` or appending a `(no status)` `PlanRecord`), record a `PlanScanIssue` with `BOARD_UNREADABLE_RECORD_RULE`, and return `PlanScanResult(records, invalid_records=invalid_records)`. Update `_scan_db_first` to collect `qr.incomplete` from its existing `artifact_meta.query(...)` calls and call `artifact_meta.query_unindexed_record_files(project_context=ctx)` inside the existing `with _meta.scan_once(), _meta.ephemeral_if_uninitialized():` block; when `unindexed_paths` is empty, return `PlanScanResult(records)` with zero `Path.glob`, zero Markdown opens, and O(1) `Path.resolve()` calls. When `unindexed_paths` is non-empty, inspect each unindexed 3-part `(area, disp, fname)` path matching `area_base`, `DISPOSITION_DIRS`, `disposition`, and `.md` (skipping `README.md`), using `area_base[area] / disp / fname` for `PlanScanIssue.path` (matching `PlanRecord.path` for symlinked-root alignment): withhold files raising `(OSError, UnicodeDecodeError)` with `BOARD_UNREADABLE_RECORD_RULE`; withhold valid UTF-8 files whose `id6` (from `artifact_meta.read_text(..., record_type=area_to_meta[area])` or `selectors.filename_slot_id6`) is in `incomplete_ids` and whose `records_root / "meta" / f"{cand_id}.jsonl"` exists with `BOARD_INCOMPLETE_RECORD_RULE`; and parse remaining unlogged valid UTF-8 files via `artifact_meta.read_text(text, record_type=area_to_meta[area])` (using `"ipd"` for `"plans"` and `"prompt"` for `"prompts"`, matching the filesystem walk) under the active `status_norm` and `status_not_set` filters. Sort `invalid_records` deterministically by `(issue.path.as_posix(), issue.rule)`.
   - Depends on: E-01
   - Expected outcome: `plans.read_set` returns `(None, None)` on non-UTF-8 files; `plans.scan` never raises `UnicodeDecodeError`, returns a `PlanScanResult` that behaves identically to `List[PlanRecord]`, records `board.unreadable-record` and `board.incomplete-record` issues on `.invalid_records`, respects `disposition` and `include_prompts` scoping, and passes `tests/test_query_commands_perf.py` with zero `Path.glob`, zero Markdown opens, and O(1) `Path.resolve()` counts on clean metadata-v2 repositories.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 In `agent_workflows/cli.py::_run_plans` (`aw ipd board`), capture `scan_issues = list(getattr(records, "invalid_records", ()))` immediately after `plans_mod.scan(...)` before filter list comprehensions reassign `records`, and construct `Diagnostic` objects (`severity="warning"`, repo-relative `location` via `artifact_core.repo_relative_posix` and `agent_schema.normalize_repo_path`, home-path-redacted `detail` and `fix` via `agent_schema.redact_home_paths`). Across `--agent` and `--json`: pass `repo_root=root`, `diagnostics=board_diagnostics`, `status="partial" if scan_issues else "clean"`, `complete=not scan_issues`, and `exit_code=0` on `CommandResult`, prepending `NextAction(command="aw check meta --agent", description="inspect unreadable or incomplete metadata records")` to `next_actions` when `scan_issues` is non-empty, while keeping `stderr` empty. In human mode: emit each issue as `!  {rule}: {location} - {detail}\n   Remedy: {fix}` after the rendered board rows (or after `term.empty_result(...)` when `records` is empty), returning exit `0`. Keep clean-repository output byte-identical to `HEAD`.
+- [x] E-03 In `agent_workflows/cli.py::_run_plans` (`aw ipd board`), capture `scan_issues = list(getattr(records, "invalid_records", ()))` immediately after `plans_mod.scan(...)` before filter list comprehensions reassign `records`, and construct `Diagnostic` objects (`severity="warning"`, repo-relative `location` via `artifact_core.repo_relative_posix` and `agent_schema.normalize_repo_path`, home-path-redacted `detail` and `fix` via `agent_schema.redact_home_paths`). Across `--agent` and `--json`: pass `repo_root=root`, `diagnostics=board_diagnostics`, `status="partial" if scan_issues else "clean"`, `complete=not scan_issues`, and `exit_code=0` on `CommandResult`, prepending `NextAction(command="aw check meta --agent", description="inspect unreadable or incomplete metadata records")` to `next_actions` when `scan_issues` is non-empty, while keeping `stderr` empty. In human mode: emit each issue as `!  {rule}: {location} - {detail}\n   Remedy: {fix}` after the rendered board rows (or after `term.empty_result(...)` when `records` is empty), returning exit `0`. Keep clean-repository output byte-identical to `HEAD`.
   - Depends on: E-02
   - Expected outcome: `aw ipd board` surfaces `board.unreadable-record` and `board.incomplete-record` diagnostics across `--agent` (validating cleanly under `agent_schema.validate_agent_record` with `outcome="partial"`, `complete=False`, `exit=0`), `--json`, and human output while continuing to render all readable plans; all `tests/test_plans_board.py` tests pass.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 In `agent_workflows/cli.py::_run_search` and `_emit_bounded_agent_record` (`aw search`), define `_SEARCH_UNREADABLE_RECORD_RULE = "search.unreadable-record"`. In `_run_search`, catch `(OSError, UnicodeDecodeError)` on `p.read_text(encoding="utf-8")`, withhold the unreadable file (no match rows and no filename or cached-metadata hits for that file), and append a `Diagnostic` with `rule=_SEARCH_UNREADABLE_RECORD_RULE`, `severity="warning"`, normalized repo-relative `location`, and home-path-redacted `detail` and `fix`. On `--agent` and `--json`: pass `repo_root=repo_root`, `diagnostics=search_diagnostics`, `complete=not has_unreadable`, `status="partial" if has_unreadable else ("clean" if hits else "findings")`, and `exit_code=0 if hits else 1` on `CommandResult`, prepending `NextAction(command="aw check meta --agent", description="inspect unreadable or incomplete metadata records")` when `has_unreadable` is True, with empty `stderr`. In `_emit_bounded_agent_record` (search path): when `--limit` does not truncate (`limit is None or limit >= tot`), preserve `rec["complete"] = False`, `rec["outcome"] = "partial"`, and `rec["exit"] = 0 if hits else 1` whenever `not result.complete` (keeping clean search output byte-identical when `result.complete` is True) and validate the finalized record against `agent_schema.assert_valid_agent_record`. On `--paths` and `--files-only`: keep `stdout` strictly pure matched paths/filenames and write warning lines to `stderr` via `Term(stream=sys.stderr, ...)`. On default human and `--short` output: write warning lines after matches (or after `term.empty_result(...)` when `hits == 0`), keeping exit `0` when `hits > 0` and exit `1` when `hits == 0`.
+- [x] E-04 In `agent_workflows/cli.py::_run_search` and `_emit_bounded_agent_record` (`aw search`), define `_SEARCH_UNREADABLE_RECORD_RULE = "search.unreadable-record"`. In `_run_search`, catch `(OSError, UnicodeDecodeError)` on `p.read_text(encoding="utf-8")`, withhold the unreadable file (no match rows and no filename or cached-metadata hits for that file), and append a `Diagnostic` with `rule=_SEARCH_UNREADABLE_RECORD_RULE`, `severity="warning"`, normalized repo-relative `location`, and home-path-redacted `detail` and `fix`. On `--agent` and `--json`: pass `repo_root=repo_root`, `diagnostics=search_diagnostics`, `complete=not has_unreadable`, `status="partial" if has_unreadable else ("clean" if hits else "findings")`, and `exit_code=0 if hits else 1` on `CommandResult`, prepending `NextAction(command="aw check meta --agent", description="inspect unreadable or incomplete metadata records")` when `has_unreadable` is True, with empty `stderr`. In `_emit_bounded_agent_record` (search path): when `--limit` does not truncate (`limit is None or limit >= tot`), preserve `rec["complete"] = False`, `rec["outcome"] = "partial"`, and `rec["exit"] = 0 if hits else 1` whenever `not result.complete` (keeping clean search output byte-identical when `result.complete` is True) and validate the finalized record against `agent_schema.assert_valid_agent_record`. On `--paths` and `--files-only`: keep `stdout` strictly pure matched paths/filenames and write warning lines to `stderr` via `Term(stream=sys.stderr, ...)`. On default human and `--short` output: write warning lines after matches (or after `term.empty_result(...)` when `hits == 0`), keeping exit `0` when `hits > 0` and exit `1` when `hits == 0`.
   - Depends on: E-01
   - Expected outcome: `aw search` never raises `UnicodeDecodeError`, reports `search.unreadable-record` across all output modes (`--agent`, `--json`, `--paths`, `--files-only`, `--short`, human) with `outcome="partial"` and `complete=False` on machine surfaces and pure paths on `--paths`/`--files-only` `stdout`, preserves `--limit` truncation and clean search contracts, and passes all tests in `tests/test_cli_search.py`, `tests/test_limit_reach_check_search.py`, and `tests/test_readers_cache_parity.py`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run all targeted regression and performance suites (`tests/test_cli_search.py`, `tests/test_plans_board.py`, `tests/test_readers_cache_parity.py`, `tests/test_limit_reach_check_search.py`, `tests/test_query_commands_perf.py`, `tests/test_records_root_resolver_alignment.py`, `tests/test_cutover_log_lifecycle_and_hooks.py`, and `tests/test_exit_contract_conformance.py`), run bare `python3 -m pytest`, `aw check all --agent` (comparing sorted `(rule, location)` pairs against the E-01 baseline), and `aw sanitize --agent`, and commit only modified files through `aw commit 69gic-gum68 -- <paths>`.
+- [x] E-05 Run all targeted regression and performance suites (`tests/test_cli_search.py`, `tests/test_plans_board.py`, `tests/test_readers_cache_parity.py`, `tests/test_limit_reach_check_search.py`, `tests/test_query_commands_perf.py`, `tests/test_records_root_resolver_alignment.py`, `tests/test_cutover_log_lifecycle_and_hooks.py`, and `tests/test_exit_contract_conformance.py`), run bare `python3 -m pytest`, `aw check all --agent` (comparing sorted `(rule, location)` pairs against the E-01 baseline), and `aw sanitize --agent`, and commit only modified files through `aw commit 69gic-gum68 -- <paths>`.
   - Depends on: E-03, E-04
   - Expected outcome: All targeted suites and bare `python3 -m pytest` pass with zero failures; `aw sanitize --agent` reports `"outcome":"clean"` with zero findings; `aw check all --agent` adds no `(rule, location)` pair beyond the E-01 baseline; and `git show --stat` confirms every committed path belongs to `- Scope-Paths:`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -177,30 +177,226 @@ N/A with reason: no CLI flag, schema version, record kind, outcome value, or exi
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste (1) `git diff --stat agent_workflows/` empty before `E-02` begins, (2) `git diff --stat -- tests/test_cli_search.py tests/test_plans_board.py tests/test_readers_cache_parity.py`, (3) output from `python3 -m pytest -o addopts="" -v tests/test_cli_search.py tests/test_plans_board.py tests/test_readers_cache_parity.py` on unmodified `HEAD` showing existing tests passing and the new `E-01` tests failing with `UnicodeDecodeError` in `cli._run_search`, `plans.scan`, and `plans.read_set` plus false-`clean` omission in metadata-v2 `aw ipd board`, and (4) the last line of `${TMPDIR:-/tmp}/69gic-gum68-check-all-before.jsonl` showing its `exit` and `findings_by_severity`.
   - Observed evidence:
-  - Result: pending
+    (1) `git diff --stat agent_workflows/` produced empty output before E-02 began.
+    (2) `git diff --stat -- tests/test_cli_search.py tests/test_plans_board.py tests/test_readers_cache_parity.py`:
+    ```text
+     tests/test_cli_search.py           | 225 +++++++++++++++++++++++++++++++-
+     tests/test_plans_board.py          | 258 ++++++++++++++++++++++++++++++++++++-
+     tests/test_readers_cache_parity.py |  57 ++++++++
+     3 files changed, 538 insertions(+), 2 deletions(-)
+    ```
+    (3) `python3 -m pytest -o addopts="" -v --tb=short tests/test_cli_search.py tests/test_plans_board.py tests/test_readers_cache_parity.py` on unmodified `HEAD`:
+    ```text
+    tests/test_plans_board.py::BoardDecodeErrorTests::test_legacy_board_all_plans_unreadable_surfaces_diagnostics FAILED -> agent_workflows/plans.py::scan: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte
+    tests/test_plans_board.py::BoardDecodeErrorTests::test_v2_corrupt_log_unindexed_and_pending_scoping FAILED -> AssertionError: 'clean' != 'partial'
+    tests/test_plans_board.py::BoardDecodeErrorTests::test_legacy_scan_and_board_with_unreadable_plan FAILED -> agent_workflows/plans.py::scan: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte
+    tests/test_plans_board.py::BoardDecodeErrorTests::test_read_set_non_utf8_returns_none_tuple FAILED -> agent_workflows/plans.py::read_set: UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte
+    tests/test_cli_search.py::SearchDecodeErrorTests::test_search_non_utf8_agent_and_verbose FAILED -> agent_workflows/cli.py::_run_search: UnicodeDecodeError
+    tests/test_cli_search.py::SearchDecodeErrorTests::test_search_non_utf8_json FAILED -> agent_workflows/cli.py::_run_search: UnicodeDecodeError
+    tests/test_cli_search.py::SearchDecodeErrorTests::test_search_non_utf8_short_and_human FAILED -> agent_workflows/cli.py::_run_search: UnicodeDecodeError
+    tests/test_cli_search.py::SearchDecodeErrorTests::test_search_non_utf8_paths_and_files_only_keep_stdout_pure FAILED -> agent_workflows/cli.py::_run_search: UnicodeDecodeError
+    tests/test_cli_search.py::SearchDecodeErrorTests::test_search_non_utf8_zero_hits_and_limit_truncation FAILED -> agent_workflows/cli.py::_run_search: UnicodeDecodeError
+    tests/test_readers_cache_parity.py::test_invalid_replacement_reported_not_omitted_or_stale FAILED -> agent_workflows/cli.py::_run_search: UnicodeDecodeError
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ======================== 10 failed, 51 passed in 10.72s ========================
+    ```
+    (4) Pre-change `aw check all --agent` baseline saved to `${TMPDIR:-/tmp}/69gic-gum68-check-all-before.jsonl`:
+    ```text
+    check_all_rc=1
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"findings","exit":1,"verified":true,"complete":true,"target":"all","findings":51,"findings_by_severity":{"error":0,"warning":1,"info":50},"evidence":["inventory","rules"],...}
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste (1) `git diff -- agent_workflows/plans.py` hunks for `BOARD_UNREADABLE_RECORD_RULE`, `BOARD_INCOMPLETE_RECORD_RULE`, `PlanScanIssue`, `PlanScanResult`, `read_set`, `_scan_db_first`, and `scan`, and (2) `python3 -m pytest -o addopts="" -v tests/test_query_commands_perf.py -k "PlansBoardDbFirstTests"` showing `test_plans_scan_and_board_zero_glob_zero_reads_and_depth_parity` and `test_board_symlinked_root_and_json_agent_parity` `PASSED` (confirming zero `Path.glob`, zero Markdown opens, and O(1) `Path.resolve()` calls on clean metadata-v2 repositories).
   - Observed evidence:
-  - Result: pending
+    (1) Committed hunks in `5cd26aa60ce9a5f0358366cc76a56704a30d2699` (`agent_workflows/plans.py`):
+    ```diff
+    +BOARD_UNREADABLE_RECORD_RULE = "board.unreadable-record"
+    +BOARD_INCOMPLETE_RECORD_RULE = "board.incomplete-record"
+    +class PlanScanIssue(NamedTuple):
+    +    rule: str
+    +    path: Path
+    +    area: str
+    +    detail: str
+    +    fix: str
+    +class PlanScanResult(list):
+    +    invalid_records: List[PlanScanIssue]
+    ...
+    -    except OSError:
+    +    except (OSError, UnicodeDecodeError):
+             return (None, None)
+    ...
+    +    incomplete_ids: set[str] = set()
+    +    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+    +        ...
+    +        incomplete_ids.update(getattr(qr, "incomplete", ()) or ())
+    +        unindexed_paths = _meta.query_unindexed_record_files(project_context=ctx)
+    ...
+    +    if unindexed_paths:
+    +        ... # reads unindexed 3-part (area, disp, fname), records BOARD_UNREADABLE_RECORD_RULE / BOARD_INCOMPLETE_RECORD_RULE, or parses unlogged UTF-8
+    +    invalid_records.sort(key=lambda issue: (issue.path.as_posix(), issue.rule))
+    +    return PlanScanResult(records, invalid_records=invalid_records)
+    ...
+    +                        try:
+    +                            text = f.read_text(encoding="utf-8")
+    +                        except (OSError, UnicodeDecodeError) as exc:
+    +                            invalid_records.append(_unreadable_issue(f, area, exc))
+    +                            continue
+    +    invalid_records.sort(key=lambda issue: (issue.path.as_posix(), issue.rule))
+    +    return PlanScanResult(records, invalid_records=invalid_records)
+    ```
+    (2) `python3 -m pytest -o addopts="" -v tests/test_query_commands_perf.py -k "PlansBoardDbFirstTests"`:
+    ```text
+    tests/test_query_commands_perf.py::PlansBoardDbFirstTests::test_plans_scan_and_board_zero_glob_zero_reads_and_depth_parity PASSED [ 33%]
+    tests/test_query_commands_perf.py::PlansBoardDbFirstTests::test_board_symlinked_root_and_json_agent_parity PASSED [ 66%]
+    tests/test_query_commands_perf.py::PlansBoardDbFirstTests::test_plans_scan_legacy_fallback_honors_filters PASSED [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ======================= 3 passed, 8 deselected in 2.28s ========================
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste (1) `git diff -- agent_workflows/cli.py` hunks for `_run_plans` diagnostic capture and `--agent`, `--json`, and human output emission, (2) `python3 -m pytest -o addopts="" -v tests/test_plans_board.py` showing every existing and new `E-01` board test `PASSED`, and (3) one observed `aw ipd board --agent` JSONL record from the Case 3 corpus (corrupt `meta/pln001.jsonl` with non-UTF-8 `plan_p` plus unindexed non-UTF-8 `pln002`) showing `"outcome":"partial"`, `"complete":false`, `"exit":0`, and `board.unreadable-record` diagnostics (this runtime observation is produced by `agent_workflows/plans.py::scan` and `agent_workflows/cli.py::_run_plans`, which `E-02` and `E-03` modify).
   - Observed evidence:
-  - Result: pending
+    (1) Committed hunks in `5cd26aa60ce9a5f0358366cc76a56704a30d2699` (`agent_workflows/cli.py::_run_plans`):
+    ```diff
+    +    scan_issues = list(getattr(records, "invalid_records", ()))
+    +    board_diagnostics: List[Diagnostic] = []
+    +    if scan_issues:
+    +        ...
+    +        for issue in scan_issues:
+    +            board_diagnostics.append(Diagnostic(location=..., rule=issue.rule, detail=..., severity="warning", fix=...))
+    ...
+    +        if _r.attended == "required":
+    +            _child_label = _board_sel.filename_slot_id6(_r.path)
+    +            if not _child_label:
+    +                try:
+    +                    _child_label = _board_am.file_id6(_r.path)
+    +                except (ValueError, OSError, UnicodeDecodeError):
+    +                    _child_label = _r.path.stem
+    +            _att_list.append(_child_label)
+    +        else:
+    +            _unatt_list.append(_r.path.stem)
+    ...
+    +        if scan_issues:
+    +            next_act = [NextAction(command="aw check meta --agent", description="inspect unreadable or incomplete metadata records"), *next_act]
+    +        res = CommandResult(command="ipd board", status="partial" if scan_issues else "clean", exit_code=0, ..., complete=not scan_issues, repo_root=root, diagnostics=board_diagnostics, ...)
+    ...
+    +        for diag in board_diagnostics:
+    +            term.line("")
+    +            term.line(f"!  {diag.rule}: {diag.location} - {diag.detail}\n   Remedy: {diag.fix}")
+    ```
+    (2) `python3 -m pytest -o addopts="" -v tests/test_plans_board.py`:
+    ```text
+    tests/test_plans_board.py::ScanGroupTests::test_scan_groups_and_counts PASSED [  6%]
+    tests/test_plans_board.py::ScanGroupTests::test_read_only_no_mutation PASSED [ 12%]
+    tests/test_plans_board.py::BoardCliFilterTests::test_ipd_board_status_not PASSED [ 18%]
+    tests/test_plans_board.py::BoardRenderTests::test_plain_output_has_no_ansi PASSED [ 25%]
+    tests/test_plans_board.py::SetOrderTests::test_group_sets_orders_members_and_warns_on_duplicate_order PASSED [ 31%]
+    tests/test_plans_board.py::SetOrderTests::test_set_id_and_order_validation PASSED [ 37%]
+    tests/test_plans_board.py::SetOrderTests::test_no_sets_when_no_set_declared PASSED [ 43%]
+    tests/test_plans_board.py::SetOrderTests::test_scan_reads_set_order_and_standalone_default PASSED [ 50%]
+    tests/test_plans_board.py::BoardNormalizedSelectorsTests::test_ipd_board_legacy_status_aliases_preserved PASSED [ 56%]
+    tests/test_plans_board.py::BoardNormalizedSelectorsTests::test_ipd_board_normalized_selectors PASSED [ 62%]
+    tests/test_plans_board.py::BoardDecodeErrorTests::test_legacy_scan_and_board_with_unreadable_plan PASSED [ 68%]
+    tests/test_plans_board.py::BoardDecodeErrorTests::test_read_set_non_utf8_returns_none_tuple PASSED [ 75%]
+    tests/test_plans_board.py::BoardDecodeErrorTests::test_legacy_board_all_plans_unreadable_surfaces_diagnostics PASSED [ 81%]
+    tests/test_plans_board.py::BoardDecodeErrorTests::test_v2_corrupt_log_unindexed_and_pending_scoping PASSED [ 87%]
+    tests/test_plans_board.py::BoardDeterminismTests::test_deterministic_board PASSED [ 93%]
+    tests/test_plans_board.py::NormalizeTests::test_legacy_and_case_mapping PASSED [100%]
+    ============================== 16 passed in 0.94s ==============================
+    ```
+    (3) Observed Case 3 `aw ipd board --agent` JSONL record (exit `0`, empty `stderr`):
+    ```json
+    {"schema":"aw.agent/v1","kind":"result","cmd":"ipd board","outcome":"partial","exit":0,"verified":true,"complete":false,"findings":2,"findings_by_severity":{"error":0,"warning":2,"info":0},"evidence":["plans-board"],"diagnostics":[{"location":".aw/records/plans/pending/20261101-cset-01-pln001-clean-plan.ipd.md","rule":"board.unreadable-record"},{"location":".aw/records/plans/pending/20261101-cset-02-pln002-unindexed-bad.ipd.md","rule":"board.unreadable-record"}],"next":"aw check meta --agent"}
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste (1) `git diff -- agent_workflows/cli.py` hunks for `_SEARCH_UNREADABLE_RECORD_RULE`, `_run_search`, and `_emit_bounded_agent_record`, (2) `python3 -m pytest -o addopts="" -v tests/test_cli_search.py tests/test_limit_reach_check_search.py tests/test_readers_cache_parity.py` showing every existing and new `E-01` test `PASSED`, and (3) one observed `aw search clean --agent` JSONL record from the Case 1 corpus (`plan_p` overwritten with non-UTF-8 bytes) showing `"outcome":"partial"`, `"complete":false`, `"exit":0`, readable match hits, and a `search.unreadable-record` diagnostic (this runtime observation is produced by `agent_workflows/cli.py::_run_search` and `_emit_bounded_agent_record`, which `E-04` modifies).
   - Observed evidence:
-  - Result: pending
+    (1) Committed hunks in `5cd26aa60ce9a5f0358366cc76a56704a30d2699` (`agent_workflows/cli.py`):
+    ```diff
+    +            if not result.complete:
+    +                rec["complete"] = False
+    +                rec["outcome"] = "partial"
+    +                rec["exit"] = 0 if hits else 1
+    +            else:
+    +                rec["complete"] = True
+    ...
+    +    _schema.assert_valid_agent_record(rec)
+    ...
+    +_SEARCH_UNREADABLE_RECORD_RULE = "search.unreadable-record"
+    ...
+    +    search_diagnostics: List[Diagnostic] = []
+         for t, p, resolved_p in candidate_entries:
+             try:
+                 text = p.read_text(encoding="utf-8")
+    -        except OSError:
+    +        except (OSError, UnicodeDecodeError) as exc:
+    +            ...
+    +            search_diagnostics.append(Diagnostic(location=..., rule=_SEARCH_UNREADABLE_RECORD_RULE, detail=..., severity="warning", fix=...))
+                 continue
+    ...
+    +    has_unreadable = bool(search_diagnostics)
+    +    if ctx.is_agent or ctx.is_json:
+    +        status = "partial" if has_unreadable else ("clean" if hits else "findings")
+    +        ...
+    +        res = CommandResult(command="search", status=status, exit_code=exit_code, ..., complete=not has_unreadable, repo_root=repo_root, diagnostics=search_diagnostics, ...)
+    ```
+    (2) `python3 -m pytest -o addopts="" -v tests/test_cli_search.py tests/test_limit_reach_check_search.py tests/test_readers_cache_parity.py`:
+    ```text
+    tests/test_cli_search.py (22/22 PASSED, including all 5 SearchDecodeErrorTests)
+    tests/test_limit_reach_check_search.py (15/15 PASSED)
+    tests/test_readers_cache_parity.py (23/23 PASSED, including test_invalid_replacement_reported_not_omitted_or_stale)
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 60 passed in 5.47s ==============================
+    ```
+    (3) Observed Case 1 `aw search clean --agent` JSONL record (exit `0`, empty `stderr`):
+    ```json
+    {"schema":"aw.agent/v1","kind":"result","cmd":"search","outcome":"partial","exit":0,"verified":true,"complete":false,"findings":6,"findings_by_severity":{"error":0,"warning":1,"info":0},"evidence":["search-hits"],"diagnostics":[{"location":".aw/records/plans/pending/20261101-cset-01-pln001-clean-plan.ipd.md","rule":"search.unreadable-record"}],"next":"aw check meta --agent","matches":[{"path":".aw/records/specs/approved/20261101-spc001-01-spc001-clean-spec.spec.md","line":0,"text":"20261101-spc001-01-spc001-clean-spec.spec.md"},{"path":".aw/records/prompts/pending/20261101-pset-01-prm001-clean-prompt.research-prompt.md","line":0,"text":"20261101-pset-01-prm001-clean-prompt.research-prompt.md"},{"path":".aw/records/research/20261101-rset-01-res001-clean-study.claude.research-report.md","line":0,"text":"20261101-rset-01-res001-clean-study.claude.research-report.md"},{"path":".aw/records/backlog/open/20261101-bklset-01-bkl001-clean-item.backlog.md","line":0,"text":"20261101-bklset-01-bkl001-clean-item.backlog.md"},{"path":".aw/records/walkthroughs/20261101-wset-01-wlk001-clean-walkthrough.walkthrough.md","line":0,"text":"20261101-wset-01-wlk001-clean-walkthrough.walkthrough.md"},{"path":".aw/records/roadmaps/20261101-rmset-01-rmp001-clean-roadmap.roadmap.md","line":0,"text":"20261101-rmset-01-rmp001-clean-roadmap.roadmap.md"}]}
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste the passing `N passed` summary lines from (1) `python3 -m pytest tests/test_cli_search.py tests/test_plans_board.py tests/test_readers_cache_parity.py tests/test_limit_reach_check_search.py tests/test_query_commands_perf.py tests/test_records_root_resolver_alignment.py tests/test_cutover_log_lifecycle_and_hooks.py tests/test_exit_contract_conformance.py`, (2) bare `python3 -m pytest`, (3) `aw check all --agent` with its `findings_by_severity` and the sorted `(rule, location)` diff against the `E-01` baseline (expected: zero added pairs), (4) `aw sanitize --agent` showing `"outcome":"clean"` with zero findings, and (5) `git show --stat` of the `aw commit 69gic-gum68` commit(s) confirming only `- Scope-Paths:` files changed.
   - Observed evidence:
-  - Result: pending
+    (1) Targeted 8-suite pytest run:
+    ```text
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    138 passed in 6.66s
+    ```
+    (2) Full test suite (`aw suite` running core pytest suite):
+    ```text
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    4138 passed, 1 skipped, 11 warnings in 85.83s (0:01:25)
+    ```
+    (3) `aw check all --agent` vs E-01 baseline:
+    ```text
+    check_all_after_rc=1
+    BEFORE: 1 51 {'error': 0, 'warning': 1, 'info': 50}
+    AFTER: 1 51 {'error': 0, 'warning': 1, 'info': 50}
+    ADDED_PAIRS: []
+    REMOVED_PAIRS: []
+    ```
+    (4) `aw sanitize --agent`:
+    ```json
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11754,"findings":0,"evidence":["leak-scan"],"next":null}
+    ```
+    (5) `git show --stat 5cd26aa60ce9a5f0358366cc76a56704a30d2699`:
+    ```text
+     agent_workflows/cli.py             | 143 +++++++++++++++++--
+     agent_workflows/plans.py           | 179 +++++++++++++++++++++--
+     tests/test_cli_search.py           | 225 ++++++++++++++++++++++++++++-
+     tests/test_plans_board.py          | 282 ++++++++++++++++++++++++++++++++++++-
+     tests/test_readers_cache_parity.py |  54 +++++++
+     5 files changed, 856 insertions(+), 27 deletions(-)
+    ```
+  - Result: pass
 
 
 ## Approval and execution gate
