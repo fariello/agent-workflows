@@ -1,6 +1,6 @@
 ---
 id: 49kax-jah92
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/49kax-jah92.jsonl; use `aw show 49kax-jah92`; agents read .aw/AGENT_QUICKSTART.md -->
 
