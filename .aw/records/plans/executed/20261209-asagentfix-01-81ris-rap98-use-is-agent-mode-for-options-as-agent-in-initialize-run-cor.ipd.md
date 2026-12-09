@@ -1,6 +1,6 @@
 ---
 id: 81ris-rap98
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/81ris-rap98.jsonl; use `aw show 81ris-rap98`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Use is_agent_mode for options.as_agent in _initialize_run_core_once
