@@ -1,6 +1,6 @@
 ---
 id: 82deg-xup91
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/82deg-xup91.jsonl; use `aw show 82deg-xup91`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Track fence character and run length in ipd_lint
