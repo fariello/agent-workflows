@@ -1,6 +1,6 @@
 ---
 id: 32hiy-ben40
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/32hiy-ben40.jsonl; use `aw show 32hiy-ben40`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Suggest and explain --retry-incomplete on no-op resume
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Update the shared runner continuation hint (`agent_workflows/runner_shared.py::render_continuation_hint`) and the `resume` path across all runner hosts (`aw agy run`, `aw oc run`, `aw codex run`, and `aw kiro run`) so operators receive an actionable `--retry-incomplete` command when zero runnable items remain and one or more failed, blocked, or incomplete items remain. This Implementation Plan Document (IPD) graduates open backlog item `39fak-nib51` (`.aw/records/backlog/open/20261201-resumehintnoop-01-39fak-nib51-resume-hint-and-noop-retry-incomplete.backlog.md`) without changing bare `resume` behavior when runnable items remain or changing the `aw runs <run_id>` hint when all items succeeded.
+Update the shared runner continuation hint (`agent_workflows/runner_shared.py::render_continuation_hint`) and the `resume` path across all runner hosts (`aw agy run`, `aw oc run`, `aw codex run`, and `aw kiro run`) so operators receive an actionable `--retry-incomplete` command when zero runnable items remain and one or more failed, blocked, or incomplete items remain. This Implementation Plan Document (IPD) implements graduated backlog item `39fak-nib51` (`.aw/records/backlog/graduated/20261201-resumehintnoop-01-39fak-nib51-resume-hint-and-noop-retry-incomplete.backlog.md`) without changing bare `resume` behavior when runnable items remain or changing the `aw runs <run_id>` hint when all items succeeded.
 
 ```mermaid
 flowchart TD
@@ -66,7 +66,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
        - States `0 queued items remain` and names the exact skipped count (`summary.retryable_incomplete_count`) plus the deterministic per-status breakdown from `summary.retryable_by_status` (for example, `1 fail-depend, 1 fail-gate`).
        - Explains that bare `resume` does not re-queue failed, blocked, or incomplete items.
        - Prints the exact re-run command `{cmd} resume --repo {repo} {run_id} --retry-incomplete`, appending ` --model {shlex.quote(model)}` when `model_override` strips to a non-empty string.
-    2. `agent_workflows/runner_shared.py::run_queue_core` accepts optional keyword-only parameters `resuming: bool = False` and `resume_model_override: str | None = None`. Immediately before printing `_render_continuation_hint(state, run_dir)`, when `resuming` is `True`, `retry_incomplete` is `False`, zero items were dispatched and zero deferred integrations progressed during this invocation (`previous_id6 is None and not integration_progressed`), and no graceful stop or runaway escalation terminated the loop (`wind_down is None and not stopped_at_checkpoint and not state.get("runaway_escalation")`), `run_queue_core` calls `format_noop_resume_notice(state, run_dir, labels=host_labels, model_override=resume_model_override)` and prints the notice if non-empty.
+    2. `agent_workflows/runner_shared.py::run_queue_core` accepts optional keyword-only parameters `resuming: bool = False` and `resume_model_override: str | None = None`, and tracks a monotonic boolean `any_integration_progressed = False` initialized outside the `while True:` loop (set to `True` whenever `integration_progressed` becomes `True` or any deferred item transitions to `"executed"` across deferred-integration retries, because `integration_progressed` resets on each loop iteration). Immediately before printing `_render_continuation_hint(state, run_dir)`, when `resuming` is `True`, `retry_incomplete` is `False`, zero items were dispatched and zero deferred integrations progressed during this invocation (`previous_id6 is None and not any_integration_progressed`), and no graceful stop or runaway escalation terminated the loop (`wind_down is None and not stopped_at_checkpoint and not state.get("runaway_escalation")`), `run_queue_core` calls `format_noop_resume_notice(state, run_dir, labels=host_labels, model_override=resume_model_override)` and prints the notice if non-empty.
     3. Each host runner module (`agent_workflows/runners/agy.py`, `agent_workflows/runners/oc.py`, `agent_workflows/runners/codex.py`, and `agent_workflows/runners/kiro.py`) adds optional keyword-only `resuming: bool = False` and `resume_model_override: str | None = None` to `run_queue`, forwards them to `runner_shared.run_queue_core`, and passes `resuming=True, resume_model_override=getattr(args, "model", None)` from its `resume` subcommand branch in `main`. Direct callers of `run_queue` without the new keyword arguments remain unaffected.
     4. Invoking `start` (where `resuming=False`), invoking `resume --retry-incomplete` (where `retry_incomplete=True`), invoking bare `resume` on a queue with remaining runnable items (where `previous_id6 is not None` or `bare_runnable_count > 0`), or invoking bare `resume` on an all-success run never emits the no-op resume notice.
   - Execution state: pending
@@ -90,17 +90,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
        - `resume --retry-incomplete` requeues the `fail-gate`/`fail-depend` items and does not emit the no-op resume notice.
   - Execution state: pending
 
-- [ ] E-05 Run targeted regression test suites and the full repository test suite, and capture passing evidence.
+- [ ] E-05 Run static checks, targeted regression test suites, the full repository test suite, and repository sanitization checks, and capture passing evidence.
   - Depends on: E-04
-  - Expected outcome: All targeted suites (`tests/test_resume_retry_incomplete_hint.py`, `tests/test_oc_runipd.py`, `tests/test_agy_runipd_cli.py`, `tests/test_ipdrunner_runagy_shim.py`, `tests/test_resume_switch.py`, `tests/test_runner_shared.py`, `tests/test_runner_queue_binding.py`, `tests/test_codex_runipd.py`) and the full bare `python3 -m pytest` suite pass with exit code 0.
+  - Expected outcome: `python3 -m ruff check --select F agent_workflows/runner_shared.py agent_workflows/runners/agy.py agent_workflows/runners/oc.py agent_workflows/runners/codex.py agent_workflows/runners/kiro.py tests/test_resume_retry_incomplete_hint.py`, `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/runners/agy.py agent_workflows/runners/oc.py agent_workflows/runners/codex.py agent_workflows/runners/kiro.py`, all targeted suites (`tests/test_resume_retry_incomplete_hint.py`, `tests/test_oc_runipd.py`, `tests/test_agy_runipd_cli.py`, `tests/test_ipdrunner_runagy_shim.py`, `tests/test_resume_switch.py`, `tests/test_runner_shared.py`, `tests/test_runner_queue_binding.py`, `tests/test_codex_runipd.py`), the full bare `python3 -m pytest` suite, and `aw sanitize --agent` all pass with exit code 0.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
 - **Shared runner architecture**: All four host runner drivers live under `agent_workflows/runners/` (`agy.py`, `oc.py`, `codex.py`, `kiro.py`). Every host wraps `agent_workflows/runner_shared.py::render_continuation_hint` and `agent_workflows/runner_shared.py::run_queue_core`, and every host's `main()` `resume` branch parses `--retry-incomplete` and `--model`, invokes `runner_shared.apply_resume_host_and_model_switch`, and then calls `run_queue(...)` inside `with locked_run(run_dir):`.
-- **Parser flag order compatibility**: Verified against `build_parser()` in `agent_workflows/runners/agy.py`, `agent_workflows/runners/oc.py`, `agent_workflows/runners/codex.py`, and `agent_workflows/runners/kiro.py`: all four parsers accept `--retry-incomplete` both before `--repo` and after `<run_id>` (including with trailing `--model <value>`). Emitting `{cmd} resume --repo {repo} {run_id} --retry-incomplete` matches existing `--retry-incomplete` hints in `agent_workflows/runner_shared.py` and preserves existing substring assertions in `tests/test_oc_runipd.py::ContinuationHintTests` and `tests/test_ipdrunner_runagy_shim.py::test_continuation_hint_rendering_failed`.
+- **Parser flag order compatibility**: Verified against `build_parser()` in `agent_workflows/runners/agy.py`, `agent_workflows/runners/oc.py`, `agent_workflows/runners/codex.py`, and `agent_workflows/runners/kiro.py`: all four parsers accept `--retry-incomplete` both before `--repo` and after `<run_id>` (including with trailing `--model <value>`). Emitting `{cmd} resume --repo {repo} {run_id} --retry-incomplete` matches existing `--retry-incomplete` hints in `agent_workflows/runner_shared.py` and preserves existing substring assertions in `tests/test_oc_runipd.py::ContinuationHintTests` and `tests/test_ipdrunner_runagy_shim.py::test_continuation_hint_rendering`.
 - **Raw-token classification rule**: Spec `76hik-sih74` requires retryability checks to key on raw item status tokens (not `canonical_terminal_status`) and preserves `--retry-incomplete` as the operator's manual retry route.
-- **Timing constraint already satisfied**: Backlog item `39fak-nib51` prohibited implementation until the `metastore` cutover plan `45mih-hop53` landed on `main`. `aw show 45mih-hop53 --history` confirms `45mih-hop53` transitioned `approved -> executed` on 2026-12-04 (cutover commit `5079765c0`), and `.aw/system/cutover/` no longer exists. Recording `executed:45mih-hop53` in `Item-Dependencies` records this prerequisite as satisfied.
+- **Timing constraint already satisfied**: Backlog item `39fak-nib51` prohibited implementation until the `metastore` cutover plan `45mih-hop53` landed on `main`. `aw show 45mih-hop53 --history` confirms `45mih-hop53` transitioned `approved -> executed` on 2026-12-04 (cutover commit `5079765c0`), and `.aw/system/cutover/` no longer exists. Recording `item_dependencies: executed:45mih-hop53` in `32hiy-ben40`'s metadata log (inspected with `aw show 32hiy-ben40`) records this prerequisite as satisfied.
 - **Test execution rules**: Run bare `python3 -m pytest` (no `-n0`, no extra `-q`, no `-p no:randomly`). Tests must assert observable behavior and outputs, never inspect source code via Abstract Syntax Tree (AST), regex, or `inspect`.
 - **Commit discipline**: Commit via `aw commit 32hiy-ben40 -- <paths>` inside the isolated worktree.
 
@@ -122,9 +122,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
    - If `resume_summary.needs_retry_incomplete` is `True`, append `To retry failed or blocked items in this run:` and `  {cmd} resume --repo {repo} {run_id} --retry-incomplete`.
    - Otherwise keep `To resume this run:` and `  {cmd} resume --repo {repo} {run_id}`.
 3. **`agent_workflows/runner_shared.py` (`format_noop_resume_notice`, `run_queue_core`) and host drivers (`agent_workflows/runners/agy.py`, `oc.py`, `codex.py`, `kiro.py`)**:
-   - Add `format_noop_resume_notice(state, run_dir, *, labels, driver_cmd=None, model_override=None) -> str | None` returning a multi-line notice that states `0 queued items remain`, reports the skipped failed/blocked count and status breakdown, explains that bare `resume` does not re-queue failed, blocked, or incomplete items, and prints `{cmd} resume --repo {repo} {run_id} --retry-incomplete` (plus ` --model {shlex.quote(model)}` when `model_override` is non-empty).
+   - Add `format_noop_resume_notice(state, run_dir, *, labels, driver_cmd=None, model_override=None) -> str | None` (importing `shlex` for `shlex.quote(model)`) returning a multi-line notice that states `0 queued items remain`, reports the skipped failed/blocked count and status breakdown, explains that bare `resume` does not re-queue failed, blocked, or incomplete items, and prints `{cmd} resume --repo {repo} {run_id} --retry-incomplete` (plus ` --model {shlex.quote(model)}` when `model_override` is non-empty).
    - Add optional keyword-only `resuming: bool = False` and `resume_model_override: str | None = None` to `run_queue_core` and to each host's `run_queue` wrapper; pass `resuming=True, resume_model_override=getattr(args, "model", None)` from each host's `resume` branch in `main()`.
-   - In `run_queue_core`, print the notice immediately before `_render_continuation_hint(state, run_dir)` when `resuming and not retry_incomplete and previous_id6 is None and not integration_progressed and wind_down is None and not stopped_at_checkpoint and not state.get("runaway_escalation")`.
+   - In `run_queue_core`, track a monotonic `any_integration_progressed = False` outside `while True:` (setting it `True` whenever `integration_progressed` becomes `True` or any deferred item transitions to `"executed"` after `_retry_deferred`), and print the notice immediately before `_render_continuation_hint(state, run_dir)` when `resuming and not retry_incomplete and previous_id6 is None and not any_integration_progressed and wind_down is None and not stopped_at_checkpoint and not state.get("runaway_escalation")`.
 4. **`tests/test_resume_retry_incomplete_hint.py`**:
    - Add deterministic behavioral tests covering `classify_resume_queue`, `render_continuation_hint`, `format_noop_resume_notice`, and end-to-end `resume` invocations on `agy` and `oc` (plus `codex` and `kiro` parity).
 
@@ -139,13 +139,22 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Required tests / validation
 
+- Static checks on modified and added files:
+  ```sh
+  python3 -m ruff check --select F agent_workflows/runner_shared.py agent_workflows/runners/agy.py agent_workflows/runners/oc.py agent_workflows/runners/codex.py agent_workflows/runners/kiro.py tests/test_resume_retry_incomplete_hint.py
+  python3 -m mypy agent_workflows/runner_shared.py agent_workflows/runners/agy.py agent_workflows/runners/oc.py agent_workflows/runners/codex.py agent_workflows/runners/kiro.py
+  ```
 - Targeted regression suites:
   ```sh
   python3 -m pytest tests/test_resume_retry_incomplete_hint.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py tests/test_ipdrunner_runagy_shim.py tests/test_resume_switch.py tests/test_runner_shared.py tests/test_runner_queue_binding.py tests/test_codex_runipd.py
   ```
-- Full repository test suite:
+- Full repository test suite (bare invocation; if exit 1 occurs solely from the core-tier wall-time budget under host load, corroborate with `aw suite` exit 0 and paste both summaries):
   ```sh
   python3 -m pytest
+  ```
+- Repository sanitization check:
+  ```sh
+  aw sanitize --agent
   ```
 
 ## Spec / documentation sync
@@ -166,7 +175,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Paste the `git diff -- agent_workflows/runner_shared.py` hunk for `render_continuation_hint`, plus the pasted `python3 -m pytest tests/test_resume_retry_incomplete_hint.py -k continuation_hint` and `python3 -m pytest tests/test_oc_runipd.py -k ContinuationHintTests tests/test_ipdrunner_runagy_shim.py -k continuation_hint` commands and passing summaries confirming `--retry-incomplete` is emitted on `fail-gate`/`fail-depend`-only runs for both `agy` and `oc` (and `codex`/`kiro`), omitted when `queued` or non-skip `not-run` items remain, and omitted on all-success runs (`aw runs <run_id>`).
+  - Required evidence: Paste the `git diff -- agent_workflows/runner_shared.py` hunk for `render_continuation_hint`, plus the pasted `python3 -m pytest tests/test_resume_retry_incomplete_hint.py -k continuation_hint` and `python3 -m pytest tests/test_oc_runipd.py tests/test_ipdrunner_runagy_shim.py -k "ContinuationHintTests or continuation_hint"` commands and passing summaries confirming `--retry-incomplete` is emitted on `fail-gate`/`fail-depend`-only runs for both `agy` and `oc` (and `codex`/`kiro`), omitted when `queued` or non-skip `not-run` items remain, and omitted on all-success runs (`aw runs <run_id>`).
   - Observed evidence:
   - Result: pending
 
@@ -181,7 +190,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: Paste the exact command and final pass summary for both the targeted regression suite (`tests/test_resume_retry_incomplete_hint.py`, `tests/test_oc_runipd.py`, `tests/test_agy_runipd_cli.py`, `tests/test_ipdrunner_runagy_shim.py`, `tests/test_resume_switch.py`, `tests/test_runner_shared.py`, `tests/test_runner_queue_binding.py`, `tests/test_codex_runipd.py`) and the full bare `python3 -m pytest` suite showing exit code 0.
+  - Required evidence: Paste the exact command and final pass summary for static checks (`python3 -m ruff check --select F agent_workflows/runner_shared.py agent_workflows/runners/agy.py agent_workflows/runners/oc.py agent_workflows/runners/codex.py agent_workflows/runners/kiro.py tests/test_resume_retry_incomplete_hint.py`, `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/runners/agy.py agent_workflows/runners/oc.py agent_workflows/runners/codex.py agent_workflows/runners/kiro.py`), the targeted regression suite (`tests/test_resume_retry_incomplete_hint.py`, `tests/test_oc_runipd.py`, `tests/test_agy_runipd_cli.py`, `tests/test_ipdrunner_runagy_shim.py`, `tests/test_resume_switch.py`, `tests/test_runner_shared.py`, `tests/test_runner_queue_binding.py`, `tests/test_codex_runipd.py`), the full bare `python3 -m pytest` suite (plus `aw suite` if the core-tier wall-time budget triggers under host load), and `aw sanitize --agent`, all showing exit code 0.
   - Observed evidence:
   - Result: pending
 
@@ -190,4 +199,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Do not execute this plan until it has been reviewed (`reviewed`) and approved by a human (`approved`). Before editing code, start execution with `aw ipd begin 32hiy-ben40 --actor <actor>`. Commit implementation and test changes via `aw commit 32hiy-ben40 -- <paths>`. After all `E-*` items are `performed`, all `V-*` items are `pass` with pasted evidence, and `aw ipd lint --phase pre-transition` reports conforming, complete the terminal lifecycle transition via `aw ipd finalize 32hiy-ben40 --actor <actor> -m "<summary>" --apply` (never via hand-editing front matter or manual `git mv`).
+Execute only after explicit human approval (`status: approved`). EXECUTION CONTRACT:
+1. Open questions: zero open questions remain.
+2. Scope fence: restrict edits to the declared `scope_paths` (`agent_workflows/runner_shared.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/oc.py`, `agent_workflows/runners/codex.py`, `agent_workflows/runners/kiro.py`, `tests/test_resume_retry_incomplete_hint.py`). Do not expand scope casually; if the work genuinely requires editing a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize (`--scope-reason` / `--scope-ack`).
+3. Honesty rule: every `E-*` and `V-*` item must be performed and validated with pasted command output before finalization. Never claim a test or static check passed without running it on the final code and pasting its real output.
+4. Commit discipline: commit all changes inside an isolated worktree using `aw commit 32hiy-ben40 -- <paths>`. Never use `git add -A`, bare `git add`, `git commit -a`, or raw `git commit`, and never push without an explicit human request.
+5. Lifecycle transition: never perform a manual `git mv` to `.aw/records/plans/executed/` or hand-edit front matter or metadata logs. Under runner-driven execution (`aw oc run` or `aw agy run`), the runner owns the begin receipt and finalization, so leave the plan in `.aw/records/plans/pending/` after recording all `E-*` and `V-*` evidence. Under standalone execution, run `aw ipd begin 32hiy-ben40 --actor <agent/model>` before editing, then run `aw ipd lint --phase pre-transition` followed by `aw ipd finalize 32hiy-ben40 --actor <agent/model> --message "<summary>" --apply` on completion.
