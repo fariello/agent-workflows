@@ -1,6 +1,6 @@
 ---
 id: 44zay-yeh26
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/44zay-yeh26.jsonl; use `aw show 44zay-yeh26`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Promote CODEX_HOST_LABELS and integrate analytics, viewer, and dashboard

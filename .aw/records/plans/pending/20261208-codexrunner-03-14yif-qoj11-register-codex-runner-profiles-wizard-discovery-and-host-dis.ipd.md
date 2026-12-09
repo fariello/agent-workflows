@@ -1,6 +1,6 @@
 ---
 id: 14yif-qoj11
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/14yif-qoj11.jsonl; use `aw show 14yif-qoj11`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Register Codex runner profiles, wizard discovery, and host dispatch

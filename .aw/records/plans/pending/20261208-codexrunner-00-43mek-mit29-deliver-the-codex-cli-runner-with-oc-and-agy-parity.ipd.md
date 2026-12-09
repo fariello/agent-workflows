@@ -1,6 +1,6 @@
 ---
 id: 43mek-mit29
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/43mek-mit29.jsonl; use `aw show 43mek-mit29`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Deliver the Codex CLI runner with oc and agy parity
