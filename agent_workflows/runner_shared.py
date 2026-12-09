@@ -47955,9 +47955,7 @@ def _initialize_run_core_once(
         "options": {
             "session": initial_session,
             "output_mode": getattr(args, "output_mode", "clean"),
-            "as_agent": bool(
-                getattr(args, "as_agent", False) or getattr(args, "agent", False)
-            ),
+            "as_agent": is_agent_mode(args),
             "verbosity": getattr(args, "verbosity", 0) or 0,
             "stall_timeout": stall_timeout,
             "turn_ceiling": turn_ceiling,

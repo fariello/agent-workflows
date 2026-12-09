@@ -17,24 +17,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Compute options["as_agent"] via is_agent_mode(args)
 
-- [ ] E-01 In `agent_workflows/runner_shared.py::_initialize_run_core_once`, replace `"as_agent": bool(getattr(args, "as_agent", False) or getattr(args, "agent", False))` in the `state["options"]` dictionary with `"as_agent": is_agent_mode(args)`. Leave `is_agent_mode` and all other keys in `state["options"]` unchanged.
+- [x] E-01 In `agent_workflows/runner_shared.py::_initialize_run_core_once`, replace `"as_agent": bool(getattr(args, "as_agent", False) or getattr(args, "agent", False))` in the `state["options"]` dictionary with `"as_agent": is_agent_mode(args)`. Leave `is_agent_mode` and all other keys in `state["options"]` unchanged.
   - Depends on: none
   - Expected outcome: `_initialize_run_core_once` delegates `state["options"]["as_agent"]` to `is_agent_mode(args)`, so a string `args.agent` value with `args.as_agent=False` records `state["options"]["as_agent"] == False`, while `args.as_agent=True` or `args.agent is True` records `True`. Both `python3 -m ruff check --select F agent_workflows/runner_shared.py` and `python3 -m mypy agent_workflows/runner_shared.py` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add behavioral regression tests in tests/test_initialize_as_agent_coercion.py
 
-- [ ] E-02 Create `tests/test_initialize_as_agent_coercion.py` marked with `pytestmark = pytest.mark.core` containing behavioral regression tests that exercise both `agent_workflows/runner_shared.py::initialize_run_core` directly and `agent_workflows/runners/oc.py::initialize_run` end-to-end with real parser output from `agent_workflows/runners/oc.py::build_parser`. Assert only on persisted `state.json` fields and return values, without inspecting source code. Cover six scenarios: (a) direct `initialize_run_core` with `agent="build", as_agent=False` records `state["options"]["as_agent"] is False`; (b) direct `initialize_run_core` with `agent=True, as_agent=False` (bare `--agent`) records `state["options"]["as_agent"] is True`; (c) direct `initialize_run_core` with `agent="custom-agent", as_agent=True` records `state["options"]["as_agent"] is True`; (d) direct `initialize_run_core` with `agent=None, as_agent=True` and with `as_agent=True` and no `agent` attribute (`agy`/`codex` parser shape) both record `state["options"]["as_agent"] is True`; (e) direct `initialize_run_core` with `agent=None, as_agent=False`, with `agent="", as_agent=False`, and with neither attribute present records `state["options"]["as_agent"] is False`; and (f) `oc.build_parser().parse_args(...)` passed into `oc.initialize_run` (with `XDG_CONFIG_HOME` and `AW_CONFIG_DIR` isolated to an empty temporary directory) confirms that `["start", "--repo", str(repo), "--prepare-only", "--agent", "build", "all"]` persists `options["as_agent"] is False` and `options["agent"] == "build"`, `["start", "--repo", str(repo), "--prepare-only", "all", "--agent"]` persists `options["as_agent"] is True` and `options["agent"] is None`, `["start", "--repo", str(repo), "--prepare-only", "--agent", "build", "--as-agent", "all"]` persists `options["as_agent"] is True` and `options["agent"] == "build"`, and `["start", "--repo", str(repo), "--prepare-only", "--as-agent", "all"]` persists `options["as_agent"] is True` and `options["agent"] is None`.
+- [x] E-02 Create `tests/test_initialize_as_agent_coercion.py` marked with `pytestmark = pytest.mark.core` containing behavioral regression tests that exercise both `agent_workflows/runner_shared.py::initialize_run_core` directly and `agent_workflows/runners/oc.py::initialize_run` end-to-end with real parser output from `agent_workflows/runners/oc.py::build_parser`. Assert only on persisted `state.json` fields and return values, without inspecting source code. Cover six scenarios: (a) direct `initialize_run_core` with `agent="build", as_agent=False` records `state["options"]["as_agent"] is False`; (b) direct `initialize_run_core` with `agent=True, as_agent=False` (bare `--agent`) records `state["options"]["as_agent"] is True`; (c) direct `initialize_run_core` with `agent="custom-agent", as_agent=True` records `state["options"]["as_agent"] is True`; (d) direct `initialize_run_core` with `agent=None, as_agent=True` and with `as_agent=True` and no `agent` attribute (`agy`/`codex` parser shape) both record `state["options"]["as_agent"] is True`; (e) direct `initialize_run_core` with `agent=None, as_agent=False`, with `agent="", as_agent=False`, and with neither attribute present records `state["options"]["as_agent"] is False`; and (f) `oc.build_parser().parse_args(...)` passed into `oc.initialize_run` (with `XDG_CONFIG_HOME` and `AW_CONFIG_DIR` isolated to an empty temporary directory) confirms that `["start", "--repo", str(repo), "--prepare-only", "--agent", "build", "all"]` persists `options["as_agent"] is False` and `options["agent"] == "build"`, `["start", "--repo", str(repo), "--prepare-only", "all", "--agent"]` persists `options["as_agent"] is True` and `options["agent"] is None`, `["start", "--repo", str(repo), "--prepare-only", "--agent", "build", "--as-agent", "all"]` persists `options["as_agent"] is True` and `options["agent"] == "build"`, and `["start", "--repo", str(repo), "--prepare-only", "--as-agent", "all"]` persists `options["as_agent"] is True` and `options["agent"] is None`.
   - Depends on: E-01
   - Expected outcome: Every test in `tests/test_initialize_as_agent_coercion.py` passes via `python3 -m pytest tests/test_initialize_as_agent_coercion.py`, verifies observable `state.json` output only (zero source-inspection or code-pinning assertions), and `python3 -m ruff check --select F tests/test_initialize_as_agent_coercion.py` exits `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Run static checks, test suites, and repository integrity gates
 
-- [ ] E-03 Run static checks (`python3 -m ruff check --select F agent_workflows/runner_shared.py tests/test_initialize_as_agent_coercion.py` and `python3 -m mypy agent_workflows/runner_shared.py`), targeted pytest suites (`python3 -m pytest tests/test_initialize_as_agent_coercion.py tests/test_runner_shared.py tests/test_oc_runipd.py tests/test_kiro_runipd.py`), bare `python3 -m pytest` (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and `aw check meta`, `aw check release-gates`, and `aw sanitize --agent`.
+- [x] E-03 Run static checks (`python3 -m ruff check --select F agent_workflows/runner_shared.py tests/test_initialize_as_agent_coercion.py` and `python3 -m mypy agent_workflows/runner_shared.py`), targeted pytest suites (`python3 -m pytest tests/test_initialize_as_agent_coercion.py tests/test_runner_shared.py tests/test_oc_runipd.py tests/test_kiro_runipd.py`), bare `python3 -m pytest` (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and `aw check meta`, `aw check release-gates`, and `aw sanitize --agent`.
   - Depends on: E-01, E-02
   - Expected outcome: `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (or `aw suite` corroboration with zero test failures), `aw check meta`, `aw check release-gates`, and `aw sanitize --agent` all exit `0` with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -153,20 +153,83 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/runner_shared.py` showing `options["as_agent"]` in `_initialize_run_core_once` changed from `bool(getattr(args, "as_agent", False) or getattr(args, "agent", False))` to `is_agent_mode(args)`, together with the passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/runner_shared.py` and `python3 -m mypy agent_workflows/runner_shared.py`.
   - Observed evidence:
-  - Result: pending
+    - `git diff agent_workflows/runner_shared.py`:
+      ```diff
+      diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
+      index 227b761ad..8099a45a9 100644
+      --- a/agent_workflows/runner_shared.py
+      +++ b/agent_workflows/runner_shared.py
+      @@ -47955,9 +47955,7 @@ def _initialize_run_core_once(
+               "options": {
+                   "session": initial_session,
+                   "output_mode": getattr(args, "output_mode", "clean"),
+      -            "as_agent": bool(
+      -                getattr(args, "as_agent", False) or getattr(args, "agent", False)
+      -            ),
+      +            "as_agent": is_agent_mode(args),
+                   "verbosity": getattr(args, "verbosity", 0) or 0,
+                   "stall_timeout": stall_timeout,
+                   "turn_ceiling": turn_ceiling,
+      ```
+    - `python3 -m ruff check --select F agent_workflows/runner_shared.py` -> exit `0`: `All checks passed!`
+    - `python3 -m mypy agent_workflows/runner_shared.py` -> exit `0`: `Success: no issues found in 1 source file`
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff --stat tests/test_initialize_as_agent_coercion.py` (or `git status --short tests/test_initialize_as_agent_coercion.py` if untracked before commit) and the passing outputs (exit `0`) of `python3 -m pytest tests/test_initialize_as_agent_coercion.py -v` and `python3 -m ruff check --select F tests/test_initialize_as_agent_coercion.py`, naming the test methods covering all six direct `initialize_run_core` and `oc.initialize_run` scenarios.
   - Observed evidence:
-  - Result: pending
+    - `git status --short tests/test_initialize_as_agent_coercion.py`: `?? tests/test_initialize_as_agent_coercion.py`
+    - Test methods covering scenarios (a)-(f) in `tests/test_initialize_as_agent_coercion.py`:
+      - Scenario (a): `TestInitializeRunCoreAsAgentMatrix::test_string_agent_without_as_agent_records_false`
+      - Scenario (b): `TestInitializeRunCoreAsAgentMatrix::test_bare_agent_true_without_as_agent_records_true`
+      - Scenario (c): `TestInitializeRunCoreAsAgentMatrix::test_string_agent_with_as_agent_true_records_true`
+      - Scenario (d): `TestInitializeRunCoreAsAgentMatrix::test_as_agent_true_with_none_or_absent_agent_records_true`
+      - Scenario (e): `TestInitializeRunCoreAsAgentMatrix::test_falsey_or_absent_flags_record_false`
+      - Scenario (f): `TestOcInitializeRunAsAgentParserIntegration::test_oc_custom_agent_only_records_as_agent_false`, `TestOcInitializeRunAsAgentParserIntegration::test_oc_bare_agent_flag_records_as_agent_true`, `TestOcInitializeRunAsAgentParserIntegration::test_oc_custom_agent_with_as_agent_records_as_agent_true`, `TestOcInitializeRunAsAgentParserIntegration::test_oc_as_agent_only_records_as_agent_true`
+    - `python3 -m pytest tests/test_initialize_as_agent_coercion.py -v` -> exit `0`:
+      ```text
+      6 workers [9 items]
+      .........                                                                [100%]
+      ============================== SLOW TESTS REPORT ===============================
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      ============================== 9 passed in 3.24s ===============================
+      ```
+    - `python3 -m ruff check --select F tests/test_initialize_as_agent_coercion.py` -> exit `0`: `All checks passed!`
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste the exit code and summary output of all verification commands from `## Required tests / validation`: (1) `python3 -m ruff check --select F agent_workflows/runner_shared.py tests/test_initialize_as_agent_coercion.py`; (2) `python3 -m mypy agent_workflows/runner_shared.py`; (3) `python3 -m pytest tests/test_initialize_as_agent_coercion.py tests/test_runner_shared.py tests/test_oc_runipd.py tests/test_kiro_runipd.py`; (4) bare `python3 -m pytest` (plus `aw suite` if the core-tier wall-time budget triggers under host load); (5) `aw check meta` and `aw check release-gates`; and (6) `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m ruff check --select F agent_workflows/runner_shared.py tests/test_initialize_as_agent_coercion.py` -> exit `0`: `All checks passed!`
+    2. `python3 -m mypy agent_workflows/runner_shared.py` -> exit `0`: `Success: no issues found in 1 source file`
+    3. `python3 -m pytest tests/test_initialize_as_agent_coercion.py tests/test_runner_shared.py tests/test_oc_runipd.py tests/test_kiro_runipd.py` -> exit `0`:
+       ```text
+       NOTE: 1 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+       ============================== SLOW TESTS REPORT ===============================
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       364 passed in 23.30s
+       ```
+    4. Bare `python3 -m pytest` -> exit `1` solely due to core-tier wall-time budget under host load (`Host 1-minute load average: 6.48 on 12 CPUs`), zero test failures:
+       ```text
+       Core tier wall time: 89.89s exceeded budget of 30.00s.
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       4336 passed, 1 skipped, 11 warnings in 89.89s (0:01:29)
+       ```
+       Corroborated with `aw suite` -> exit `0`:
+       ```text
+       Core tier wall time: 67.22s exceeded budget of 30.00s.
+       Host 1-minute load average: 6.69 on 12 CPUs
+       Core tier budget not enforced: AW_CORE_BUDGET_ENFORCE=0
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       4336 passed, 1 skipped, 11 warnings in 67.22s (0:01:07)
+       ```
+    5. `aw check meta` -> exit `0`: `0 metadata drift findings across 3913 record(s)`
+       `aw check release-gates` -> exit `0`: `✓ CONFORMS  78 release-gates checked` (`backlog 51, specs 14, plans 12, releases 1, errors 0, warnings 0, info 0`)
+    6. `aw sanitize --agent` -> exit `0`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11822,"findings":0,"evidence":["leak-scan"],"next":null}`
+  - Result: pass
 
 
 ## Approval and execution gate
