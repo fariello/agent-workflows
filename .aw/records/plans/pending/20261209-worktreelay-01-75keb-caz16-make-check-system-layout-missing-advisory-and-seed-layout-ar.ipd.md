@@ -1,6 +1,6 @@
 ---
 id: 75keb-caz16
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/75keb-caz16.jsonl; use `aw show 75keb-caz16`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Make check.system-layout-missing advisory and seed layout artifacts in worktrees
