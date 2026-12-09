@@ -1,6 +1,6 @@
 ---
 id: 69gic-gum68
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/69gic-gum68.jsonl; use `aw show 69gic-gum68`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Handle non-UTF-8 decode errors in aw search and aw ipd board

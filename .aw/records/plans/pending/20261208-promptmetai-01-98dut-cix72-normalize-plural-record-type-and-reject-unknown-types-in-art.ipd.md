@@ -1,6 +1,6 @@
 ---
 id: 98dut-cix72
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/98dut-cix72.jsonl; use `aw show 98dut-cix72`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Normalize plural record_type and reject unknown types in artifact_meta.read_text
