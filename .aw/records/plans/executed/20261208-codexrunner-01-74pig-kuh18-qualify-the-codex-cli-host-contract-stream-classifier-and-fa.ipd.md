@@ -1,6 +1,6 @@
 ---
 id: 74pig-kuh18
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/74pig-kuh18.jsonl; use `aw show 74pig-kuh18`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Qualify the Codex CLI host contract, stream classifier, and fake-CLI fixture
