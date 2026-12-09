@@ -14,9 +14,9 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 - **Baseline commit**: `09e027e23`
 - **Status**: `in-progress`
 - **Scope filter**: all actionable unclaimed backlog items and pending IPDs
-- **Last processed unit**: `40tat-vor96` (`fixcommitmsg` / `95goj-suy50`), `46kep-wur23` (`fixscopepath` / `35gap-sar89`), `60sit-pax21` (`promptmetai` / `98dut-cix72`), and `98yar-deg85` (`readdecode` / `69gic-gum68`) planned, reviewed, executed, verified, and auto-closed (`4ba4281f4`)
-- **Active peers observed**: no live peer runs in `aw runs --active` (peer completed Set `codexrunner` execution); pre-existing worktree `.aw/worktrees/backlog-triage` untouched
-- **Unpushed commits on `main`**: `133` (`834b11e96..4ba4281f4`)
+- **Last processed unit**: `35kiv-nap10` (`fixsplitlines` / `50roj-gif33`), `38hon-mig98` (`readtextloose` / `52mav-der63`), `24qiq-tem33` (`stalecomments` / `57mam-pay35`), and `20bif-duc90` (`uncalledagg` / `86vig-kaf63`) planned, reviewed, executed, verified, and auto-closed (`613dbfe35`), plus CI fix `4324c6d2b`
+- **Active peers observed**: no live peer runs in `aw runs --active`; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
+- **Unpushed commits on `main`**: `166` (`834b11e96..613dbfe35`)
 
 ## 2. Queue Progress Snapshots
 
@@ -44,6 +44,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-09T01:35Z | `a4743a06a` | 63 | 3 | 6 | 18 | 17 (`8 awaiting human/dep` + `9 codexrunner` peer-reviewed) | 2087 | 0 | 0 |
 | 2026-12-09T03:30Z | `c4b98f8fe` | 60 | 3 | 6 | 18 | 15 (`8 awaiting human/dep` + `7 codexrunner` in-flight-peer) | 2093 | 7 (`codexrunner`) | 0 |
 | 2026-12-09T05:47Z | `4ba4281f4` | 59 | 3 | 6 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2104 | 0 | 0 |
+| 2026-12-09T07:50Z | `613dbfe35` | 55 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2108 | 0 | 0 |
 
 ## 3. Unit Ledger Table
 
@@ -94,6 +95,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-09T01:35Z | `39tuh-fag49`/`35gor-cik42`, `81beg-zah22`/`48dah-yox82`, `87riq-keb46`/`37mag-nev47` | backlog + plan (3) | `open` | Relevant and actionable | Planned (`run-20261208T234924Z-618780`), reviewed (`run-20261209T002302Z-644854`), approved (`db9aecef1`), executed & verified (`run-20261209T004407Z-660813`); all three auto-closed cleanly (`a4743a06a`). | `done` / `executed` | Yes (all 3) | `db9aecef1`, `a4743a06a` | Included companion-staged lane children in orchestrator membership, fixed `fixture_codemod` mirror regex, added `aw group plans --apply` confirmation; 0 metadata drift. |
 | 2026-12-09T03:30Z | `86hiq-cuj23`/`52kuc-jib89`, `22way-fir25`/`84guw-maw50`, `13zin-duz53`/`69qak-suh16`, `18nir-soj29`/`97mow-quh72` | backlog + plan (4) | `open` | Relevant and actionable | Planned (`run-20261209T013626Z-1103930`), reviewed (`run-20261209T020929Z-1132531`), approved (`f191cb20b`), executed & verified (`run-20261209T022520Z-1146335`); all four auto-closed cleanly (`c4b98f8fe`). | `done` / `executed` | Yes (all 4) | `f191cb20b`, `c4b98f8fe` | Unified `aw specs set` actor, dropped hardcoded `REQUIRED_LEAVES` count, retargeted `status_set` docstring and `check_engine` comment; 0 metadata drift. |
 | 2026-12-09T05:47Z | `40tat-vor96`/`95goj-suy50`, `46kep-wur23`/`35gap-sar89`, `60sit-pax21`/`98dut-cix72`, `98yar-deg85`/`69gic-gum68` | backlog + plan (4) | `open` | Relevant and actionable | Planned (`run-20261209T033117Z-2067717`), reviewed (`run-20261209T041235Z-2328195`), approved (`052f06db5`), executed & verified (`run-20261209T043609Z-2460707`); all four auto-closed cleanly (`4ba4281f4`). | `done` / `executed` | Yes (all 4) | `052f06db5`, `4ba4281f4` | Cleaned archive commit messages, fixed `TODO.md` scope-paths false positive, normalized plural `prompts` in `read_text`, handled non-UTF-8 decode errors; 0 metadata drift. |
+| 2026-12-09T07:50Z | `35kiv-nap10`/`50roj-gif33`, `38hon-mig98`/`52mav-der63`, `24qiq-tem33`/`57mam-pay35`, `20bif-duc90`/`86vig-kaf63` | backlog + plan (4) | `open` | Relevant and actionable | Landed remote CI fix (`4324c6d2b`: pinned `COLUMNS=120` in 4 question-box tests and normalized Windows `target_repo` path comparison); planned (`run-20261209T055200Z-3239280`), reviewed (`run-20261209T062738Z-3268392`), approved (`8237b10b5`), executed & verified (`run-20261209T064548Z-3283699`); all four auto-closed cleanly (`613dbfe35`). | `done` / `executed` | Yes (all 4) | `4324c6d2b`, `8237b10b5`, `613dbfe35` | Replaced `str.splitlines` with LF/CRLF splitting, added `has_loose_field`, updated stale test comments, deleted uncalled `aggregate_index_results`; 0 metadata drift (`50gov-zib19` unblocked to `open` by maintainer D178). |
 
 ## 4. Missed Auto-Closeout Audit
 
