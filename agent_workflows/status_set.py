@@ -6176,14 +6176,15 @@ def _write_item_dependencies(
     *,
     default_message: str,
 ) -> int:
-    """Persist one plan's canonical ``Item-Dependencies`` value through the EXISTING write path.
+    """Persist one plan's canonical ``Item-Dependencies`` value through ``run_set_command``.
 
-    THE ONE WRITER for this field's CLI surface (depverb 89duq-jac70 E-03). Both ``set`` and ``remove``
-    call this, so ``remove`` inherits persistence-on-a-no-op rather than introducing a second
-    writer: it drives a SAME-STATUS (no-op) transition through ``run_set_command`` carrying the value
-    in ``args.item_dependencies``, exactly as ``aw ipd set --from-backlog`` does, and the actual line
-    edit happens in ``apply_status_change`` via the shared ``releases.set_item_dependencies_line``
-    primitive.
+    This helper is the single writer for the ``Item-Dependencies`` CLI surface (depverb
+    89duq-jac70 E-03). Both ``run_dependencies_set_command`` and ``run_dependencies_remove_command``
+    call it, so removal inherits same-status persistence instead of introducing a second writer. It
+    drives a same-status transition through ``run_set_command`` with ``args.item_dependencies`` set,
+    matching ``aw ipd set --from-backlog``. ``_prepare_status_change`` builds the ``item_dependencies``
+    event, and ``apply_status_change`` writes the event log and front-matter mirror through
+    ``artifact_meta.append``.
     """
     current = (rec.status or "draft").strip()
     deps_args = argparse.Namespace(
