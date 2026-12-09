@@ -29,46 +29,46 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Unify default actor in specs.run_set
 
-- [ ] E-01 First record the base commit with `git rev-parse HEAD` so E-05 can run the fail-without-fix check against it. Then edit `agent_workflows/specs.py::run_set` so the default history actor is `"aw specs"` for both spellings:
+- [x] E-01 First record the base commit with `git rev-parse HEAD` so E-05 can run the fail-without-fix check against it. Then edit `agent_workflows/specs.py::run_set` so the default history actor is `"aw specs"` for both spellings:
   1. Move `if getattr(args, "actor", None) is None: setattr(args, "actor", "aw specs")` out of the `if status is not None:` block so it runs for both the positional spelling (`status is None`) and the flag spelling (`status is not None`).
   2. Keep `if getattr(args, "_verb_label", None) is None: setattr(args, "_verb_label", "aw specs set")` inside `if status is not None:` so the positional stdout notice prefix (`aw set: inherited - Blocks-Release: ...`, pinned by `tests/test_set_dispatch_dedup.py::TestFromBacklogInheritanceDedup::test_inheritance_specs_set_positional_notice_prefix`) does not change.
   3. Preserve the `getattr(args, "actor", None) is None` guard so any caller-supplied non-`None` `args.actor` (including invalid values carrying newlines, control characters, absolute paths, leaked patterns, or parentheses that `agent_workflows/status_set.py::run_set_command` and `agent_workflows/status_set.py::validate_transition_allowed` validate and refuse) is passed through untouched.
   4. Update the adjacent inline comment in `agent_workflows/specs.py::run_set` to state accurately that `actor` defaults to `"aw specs"` for both spellings while `_verb_label` remains gated on `status is not None`.
   - Depends on: none
   - Expected outcome: `specs.run_set` defaults `args.actor` to `"aw specs"` for both `aw specs set <status> <selector>` and `aw specs set <selector> --status <status>` (and `aw spec set ...`), leaves `args._verb_label` gated on `status is not None`, and leaves non-`None` caller-supplied `args.actor` values unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Regression tests, changelog, and validation
 
-- [ ] E-02 Update the three specification entry-convergence tests in `tests/test_set_dispatch_parity.py::TestSetEntryConvergence` (`test_case_a_plain_transition_with_dir`, `test_case_b_subdirectory_id6_selector`, and `test_case_c_unrelated_cwd_absolute_path_selector`) to assert unified `"aw specs"` actor parity on both `aw specs set` spellings:
+- [x] E-02 Update the three specification entry-convergence tests in `tests/test_set_dispatch_parity.py::TestSetEntryConvergence` (`test_case_a_plain_transition_with_dir`, `test_case_b_subdirectory_id6_selector`, and `test_case_c_unrelated_cwd_absolute_path_selector`) to assert unified `"aw specs"` actor parity on both `aw specs set` spellings:
   1. In the `# Specs` block of each of those three tests, change `self.assertIn("(aw set)", inline_p)` to `self.assertIn("(aw specs)", inline_p)`.
   2. In those same three `# Specs` blocks, replace `self.assertEqual(normalize_history_line(inline_f), normalize_history_line(inline_p))` with `self.assertEqual(normalize_history_date(inline_f), normalize_history_date(inline_p))` so the assertion compares the recorded actor verbatim instead of masking it with `normalize_history_actor`.
   3. Leave `normalize_history_actor`, its unit test, and all `# Backlog` assertions in `tests/test_set_dispatch_parity.py` unchanged.
   - Depends on: E-01
   - Expected outcome: all three `# Specs` cases in `TestSetEntryConvergence` assert `(aw specs)` on both flag and positional spellings and compare the actor verbatim, while all `# Backlog` cases remain unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Add behavioral regression tests to `tests/test_specs_set_adapter.py::SpecsSetAdapterTests` driving `agent_workflows/cli.py::main` and `agent_workflows/specs.py::run_set` directly (asserting only on exit codes, files on disk, `agent_workflows/artifact_meta.py::history` event payloads, and `aw show <id6> --history` output; never reading production source with `inspect`, `ast`, or regex). Include `actor` in every new test method name so the `E-05` `-k "TestSetEntryConvergence or actor"` filter selects all of them:
+- [x] E-03 Add behavioral regression tests to `tests/test_specs_set_adapter.py::SpecsSetAdapterTests` driving `agent_workflows/cli.py::main` and `agent_workflows/specs.py::run_set` directly (asserting only on exit codes, files on disk, `agent_workflows/artifact_meta.py::history` event payloads, and `aw show <id6> --history` output; never reading production source with `inspect`, `ast`, or regex). Include `actor` in every new test method name so the `E-05` `-k "TestSetEntryConvergence or actor"` filter selects all of them:
   1. **Backlog `86hiq-cuj23` approved `--by-human` parity**: Seed two `reviewed` specs in `self.tmp` using `self._create_spec(id6="ap0001", status="reviewed")` and `self._create_spec(id6="ap0002", status="reviewed")` (no blocking open questions). Run `cli.main(["specs", "set", "approved", "ap0001", "--by-human", "--message", "m", "--yes", "--no-commit", "--dir", str(self.tmp)])` and `cli.main(["specs", "set", "ap0002", "--status", "approved", "--by-human", "--message", "m", "--yes", "--no-commit", "--dir", str(self.tmp)])`. Assert both exit `0`, both relocate to `.aw/records/specs/approved/`, both append a `transition` event in `.aw/records/meta/<id6>.jsonl` with `ev["to"] == "approved"`, `ev["actor"] == {"tool": "aw specs"}`, `ev.get("by_human") is True`, and `ev.get("message") == "m"`, and `cli.main(["show", id6, "--history", "--dir", str(self.tmp)])` displays `aw specs` and `by-human` (and not `aw set`) on the approval transition line for both `ap0001` and `ap0002`.
   2. **Same-status note event and `aw spec set` alias parity**: Drive positional `aw specs set draft <id6> --message "note msg" --yes --no-commit --dir <self.tmp>`, flag `aw specs set <id6> --status draft --message "note msg" --yes --no-commit --dir <self.tmp>`, and singular alias positional `aw spec set to-review <id6> --message "alias msg" --yes --no-commit --dir <self.tmp>` via `cli.main` on fresh specs in `self.tmp`. Assert each exits `0` and appends an event with `ev["actor"] == {"tool": "aw specs"}`.
   3. **Non-regression controls**: (a) Run top-level untyped `cli.main(["set", "to-review", id6, "--message", "untyped", "--yes", "--no-commit", "--dir", str(self.tmp)])` on a `draft` spec and assert it exits `0` and records `ev["actor"] == {"tool": "aw set"}`. (b) Call `specs.run_set(argparse.Namespace(args=["to-review", id6], actor="custom-tool", message="override", dir=str(self.tmp), yes=True, no_commit=True))` on a `draft` spec and assert it exits `0` and records `ev["actor"] == {"tool": "custom-tool"}`.
   - Depends on: E-01
   - Expected outcome: all new behavioral tests in `tests/test_specs_set_adapter.py` pass with E-01 applied, and the positional-actor parity tests fail on assertions at the base commit.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add one `- Fixed:` bullet to `CHANGELOG.md` under `## 2.0.0 (pending)` with no em or en dashes: ``- Fixed: `aw specs set` (and `aw spec set`) now records the same history actor (`aw specs`) in `.aw/records/meta/<id6>.jsonl` and `aw show <id6> --history` for both the positional (`aw specs set <status> <selector>`) and `--status` (`aw specs set <selector> --status <status>`) spellings, while top-level `aw set` keeps `aw set`.``
+- [x] E-04 Add one `- Fixed:` bullet to `CHANGELOG.md` under `## 2.0.0 (pending)` with no em or en dashes: ``- Fixed: `aw specs set` (and `aw spec set`) now records the same history actor (`aw specs`) in `.aw/records/meta/<id6>.jsonl` and `aw show <id6> --history` for both the positional (`aw specs set <status> <selector>`) and `--status` (`aw specs set <selector> --status <status>`) spellings, while top-level `aw set` keeps `aw set`.``
   - Depends on: E-01
   - Expected outcome: `CHANGELOG.md` gains that single `- Fixed:` bullet under `## 2.0.0 (pending)` with no em or en dashes and no unrelated edits.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run all required validation commands and verify fail-without-fix at the base commit from E-01:
+- [x] E-05 Run all required validation commands and verify fail-without-fix at the base commit from E-01:
   1. Run the targeted and neighboring test suites: `AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v tests/test_specs_set_adapter.py tests/test_set_dispatch_parity.py tests/test_set_dispatch_dedup.py tests/test_spec_review_attestation.py tests/test_event_overrides.py`.
   2. Run the bare core suite: `python3 -m pytest`.
   3. Run static type checking and local-leak checking: `python3 -m mypy agent_workflows` and `AW_NO_REEXEC=1 python3 -m agent_workflows sanitize --agent`.
   4. Verify fail-without-fix without modifying the lane working tree: create a detached scratch worktree with `BASE_WT="$(mktemp -d)/52kuc-jib89-base"` and `git worktree add --detach "$BASE_WT" <base commit from E-01>`, copy only `tests/test_specs_set_adapter.py` and `tests/test_set_dispatch_parity.py` into `$BASE_WT`, run `AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v tests/test_specs_set_adapter.py tests/test_set_dispatch_parity.py -k "TestSetEntryConvergence or actor"` inside `$BASE_WT` (confirming it selects every new `actor`-named positional-actor parity test from E-03 plus the three updated `# Specs` cases), record the failing test node IDs and assertion messages, and remove the scratch worktree with `git worktree remove --force "$BASE_WT"`. Do not use `git stash` or revert files in the lane.
   - Depends on: E-02, E-03, E-04
   - Expected outcome: all validation commands exit `0` in the lane; in the base-commit scratch worktree, the new positional-actor parity tests in `tests/test_specs_set_adapter.py` and the three updated `# Specs` cases in `tests/test_set_dispatch_parity.py::TestSetEntryConvergence` fail on actor assertions, and the scratch worktree is removed cleanly.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -158,30 +158,413 @@ No specification amendment is required. Specification `24mob-sas93` (`Canonical 
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the recorded E-01 base commit hash and the full `git diff agent_workflows/specs.py` hunk for `specs.run_set` showing that `if getattr(args, "actor", None) is None: setattr(args, "actor", "aw specs")` executes unconditionally before `if status is not None:`, while `args._verb_label` remains gated inside `if status is not None:`.
   - Observed evidence:
-  - Result: pending
+    Base commit (`git rev-parse HEAD`): `f191cb20b0d0d7add5d4e5ba64519ca05c1d7440`
+    ```diff
+    diff --git a/agent_workflows/specs.py b/agent_workflows/specs.py
+    index 2d0cd1aa9..890d6801e 100644
+    --- a/agent_workflows/specs.py
+    +++ b/agent_workflows/specs.py
+    @@ -1288,16 +1288,16 @@ def run_set(args, term=None) -> int:
+                 else:
+                     repo_root = resolve_verb_repo_root(None)
 
-- [ ] V-02 validates E-02
+    -    # 3. Set default actor and verb label if not specified (E-07 c)
+    +    # 3. Default actor to "aw specs" for both spellings; keep _verb_label gated on status is not None
+         if (
+             getattr(args, "history_date", None) is None
+             and isinstance(getattr(args, "date", None), str)
+             and getattr(args, "date", "").strip()
+         ):
+             setattr(args, "history_date", args.date)
+    +    if getattr(args, "actor", None) is None:
+    +        setattr(args, "actor", "aw specs")
+         if status is not None:
+    -        if getattr(args, "actor", None) is None:
+    -            setattr(args, "actor", "aw specs")
+             if getattr(args, "_verb_label", None) is None:
+                 setattr(args, "_verb_label", "aw specs set")
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste the `git diff tests/test_set_dispatch_parity.py` hunks for `test_case_a_plain_transition_with_dir`, `test_case_b_subdirectory_id6_selector`, and `test_case_c_unrelated_cwd_absolute_path_selector` showing `self.assertIn("(aw specs)", inline_p)` and `normalize_history_date(inline_f)` vs `normalize_history_date(inline_p)` on the three `# Specs` blocks with all `# Backlog` blocks untouched, plus the verbatim pytest `PASSED` lines for those three tests.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/tests/test_set_dispatch_parity.py b/tests/test_set_dispatch_parity.py
+    index 6b8d9a289..814686afb 100644
+    --- a/tests/test_set_dispatch_parity.py
+    +++ b/tests/test_set_dispatch_parity.py
+    @@ -2477,9 +2477,9 @@ class TestSetEntryConvergence(unittest.TestCase):
+                 inline_f = self._get_newest_inline_record(moved_f)
+                 inline_p = self._get_newest_inline_record(moved_p)
+                 self.assertIn("(aw specs)", inline_f)
+    -            self.assertIn("(aw set)", inline_p)
+    +            self.assertIn("(aw specs)", inline_p)
+                 self.assertEqual(
+    -                normalize_history_line(inline_f), normalize_history_line(inline_p)
+    +                normalize_history_date(inline_f), normalize_history_date(inline_p)
+                 )
 
-- [ ] V-03 validates E-03
+                 sc_f = self._get_sidecar_records(repo_f)
+    @@ -2620,9 +2620,9 @@ class TestSetEntryConvergence(unittest.TestCase):
+                 inline_f = self._get_newest_inline_record(moved_f)
+                 inline_p = self._get_newest_inline_record(moved_p)
+                 self.assertIn("(aw specs)", inline_f)
+    -            self.assertIn("(aw set)", inline_p)
+    +            self.assertIn("(aw specs)", inline_p)
+                 self.assertEqual(
+    -                normalize_history_line(inline_f), normalize_history_line(inline_p)
+    +                normalize_history_date(inline_f), normalize_history_date(inline_p)
+                 )
+
+                 sc_f = self._get_sidecar_records(repo_f)
+    @@ -2757,9 +2757,9 @@ class TestSetEntryConvergence(unittest.TestCase):
+                 inline_f = self._get_newest_inline_record(moved_f)
+                 inline_p = self._get_newest_inline_record(moved_p)
+                 self.assertIn("(aw specs)", inline_f)
+    -            self.assertIn("(aw set)", inline_p)
+    +            self.assertIn("(aw specs)", inline_p)
+                 self.assertEqual(
+    -                normalize_history_line(inline_f), normalize_history_line(inline_p)
+    +                normalize_history_date(inline_f), normalize_history_date(inline_p)
+                 )
+
+                 sc_f = self._get_sidecar_records(repo_f)
+    ```
+    Verbatim pytest `PASSED` lines:
+    ```text
+    tests/test_set_dispatch_parity.py::TestSetEntryConvergence::test_case_c_unrelated_cwd_absolute_path_selector PASSED [ 60%]
+    tests/test_set_dispatch_parity.py::TestSetEntryConvergence::test_case_b_subdirectory_id6_selector PASSED [ 62%]
+    tests/test_set_dispatch_parity.py::TestSetEntryConvergence::test_case_a_plain_transition_with_dir PASSED [ 63%]
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste the `git diff tests/test_specs_set_adapter.py` hunk and the verbatim pytest `PASSED` lines for the new `actor`-named behavioral tests proving: (1) positional and `--status` `aw specs set` `reviewed -> approved --by-human --message m` both record `actor == {"tool": "aw specs"}`, `by_human is True`, and `aw show <id6> --history` output naming `aw specs` and `by-human` (produced via `agent_workflows/cli.py::main` -> `agent_workflows/specs.py::run_set` -> `agent_workflows/status_set.py::run_set_command` -> `agent_workflows/artifact_meta.py::append` and `agent_workflows/meta_cli.py::show_history` -> `_collect` -> `normalize_event` -> `render_history_human` -> `_fmt_event_row`), (2) same-status notes and `aw spec set` alias record `actor == {"tool": "aw specs"}`, (3) top-level `aw set` still records `actor == {"tool": "aw set"}`, and (4) explicit caller `args.actor` is preserved.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/tests/test_specs_set_adapter.py b/tests/test_specs_set_adapter.py
+    index 46622cbe7..cd6bcc30e 100644
+    --- a/tests/test_specs_set_adapter.py
+    +++ b/tests/test_specs_set_adapter.py
+    @@ -22,6 +22,7 @@ from pathlib import Path
 
-- [ ] V-04 validates E-04
+     from agent_workflows import artifact_core as core
+     from agent_workflows import artifact_meta
+    +from agent_workflows import cli
+     from agent_workflows import specs
+     from tests.record_builder import RecordBuilder, assert_field
+
+    @@ -287,6 +288,233 @@ class SpecsSetAdapterTests(unittest.TestCase):
+             self.assertTrue(dest.exists())
+             assert_field(dest, "status", "to-review")
+
+    +    def test_approved_by_human_actor_parity_both_spellings(self) -> None:
+    +        """Backlog 86hiq-cuj23: positional and --status reviewed -> approved --by-human record 'aw specs'."""
+    +        self._create_spec(id6="ap0001", status="reviewed")
+    +        self._create_spec(id6="ap0002", status="reviewed")
+    +
+    +        cases = [
+    +            (
+    +                "ap0001",
+    +                [
+    +                    "specs",
+    +                    "set",
+    +                    "approved",
+    +                    "ap0001",
+    +                    "--by-human",
+    +                    "--message",
+    +                    "m",
+    +                    "--yes",
+    +                    "--no-commit",
+    +                    "--dir",
+    +                    str(self.tmp),
+    +                ],
+    +            ),
+    +            (
+    +                "ap0002",
+    +                [
+    +                    "specs",
+    +                    "set",
+    +                    "ap0002",
+    +                    "--status",
+    +                    "approved",
+    +                    "--by-human",
+    +                    "--message",
+    +                    "m",
+    +                    "--yes",
+    +                    "--no-commit",
+    +                    "--dir",
+    +                    str(self.tmp),
+    +                ],
+    +            ),
+    +        ]
+    +        ctx = artifact_meta.legacy_context(self.tmp)
+    +
+    +        for spec_id, argv in cases:
+    +            out, err = io.StringIO(), io.StringIO()
+    +            with redirect_stdout(out), redirect_stderr(err):
+    +                rc = cli.main(argv)
+    +            self.assertEqual(
+    +                rc, 0, f"{spec_id} expected rc=0, got {rc}: {err.getvalue()}"
+    +            )
+    +
+    +            dest = (
+    +                self.tmp
+    +                / ".aw"
+    +                / "records"
+    +                / "specs"
+    +                / "approved"
+    +                / f"20261009-{spec_id}-01-{spec_id}-fixture.spec.md"
+    +            )
+    +            self.assertTrue(dest.exists(), f"Expected relocated spec at {dest}")
+    +            assert_field(dest, "status", "approved")
+    +
+    +            events = artifact_meta.history(spec_id, project_context=ctx)
+    +            transitions = [
+    +                ev
+    +                for ev in events
+    +                if ev.get("op") == "transition" and ev.get("to") == "approved"
+    +            ]
+    +            self.assertEqual(
+    +                len(transitions),
+    +                1,
+    +                f"Expected one approval transition for {spec_id}: {events}",
+    +            )
+    +            ev = transitions[0]
+    +            self.assertEqual(ev.get("actor"), {"tool": "aw specs"})
+    +            self.assertIs(ev.get("by_human"), True)
+    +            self.assertEqual(ev.get("message"), "m")
+    +
+    +            show_out, show_err = io.StringIO(), io.StringIO()
+    +            with redirect_stdout(show_out), redirect_stderr(show_err):
+    +                show_rc = cli.main(["show", spec_id, "--history", "--dir", str(self.tmp)])
+    +            self.assertEqual(
+    +                show_rc,
+    +                0,
+    +                f"show --history failed for {spec_id}: {show_err.getvalue()}",
+    +            )
+    +            approval_lines = [
+    +                line
+    +                for line in show_out.getvalue().splitlines()
+    +                if "reviewed -> approved" in line
+    +            ]
+    +            self.assertEqual(
+    +                len(approval_lines),
+    +                1,
+    +                f"Expected one approval history line for {spec_id}: {show_out.getvalue()}",
+    +            )
+    +            self.assertIn("aw specs", approval_lines[0])
+    +            self.assertIn("by-human", approval_lines[0])
+    +            self.assertNotIn("aw set", approval_lines[0])
+    +
+    +    def test_same_status_note_and_spec_alias_actor_parity(self) -> None:
+    +        """Same-status notes (both spellings) and singular 'aw spec set' record 'aw specs'."""
+    +        self._create_spec(id6="nt0001", status="draft")
+    +        self._create_spec(id6="nt0002", status="draft")
+    +        self._create_spec(id6="al0001", status="draft")
+    +        ctx = artifact_meta.legacy_context(self.tmp)
+    +
+    +        cases = [
+    +            (
+    +                "nt0001",
+    +                "note msg",
+    +                [
+    +                    "specs",
+    +                    "set",
+    +                    "draft",
+    +                    "nt0001",
+    +                    "--message",
+    +                    "note msg",
+    +                    "--yes",
+    +                    "--no-commit",
+    +                    "--dir",
+    +                    str(self.tmp),
+    +                ],
+    +            ),
+    +            (
+    +                "nt0002",
+    +                "note msg",
+    +                [
+    +                    "specs",
+    +                    "set",
+    +                    "nt0002",
+    +                    "--status",
+    +                    "draft",
+    +                    "--message",
+    +                    "note msg",
+    +                    "--yes",
+    +                    "--no-commit",
+    +                    "--dir",
+    +                    str(self.tmp),
+    +                ],
+    +            ),
+    +            (
+    +                "al0001",
+    +                "alias msg",
+    +                [
+    +                    "spec",
+    +                    "set",
+    +                    "to-review",
+    +                    "al0001",
+    +                    "--message",
+    +                    "alias msg",
+    +                    "--yes",
+    +                    "--no-commit",
+    +                    "--dir",
+    +                    str(self.tmp),
+    +                ],
+    +            ),
+    +        ]
+    +
+    +        for spec_id, expected_msg, argv in cases:
+    +            out, err = io.StringIO(), io.StringIO()
+    +            with redirect_stdout(out), redirect_stderr(err):
+    +                rc = cli.main(argv)
+    +            self.assertEqual(
+    +                rc, 0, f"{spec_id} expected rc=0, got {rc}: {err.getvalue()}"
+    +            )
+    +            events = artifact_meta.history(spec_id, project_context=ctx)
+    +            matching = [ev for ev in events if ev.get("message") == expected_msg]
+    +            self.assertEqual(
+    +                len(matching),
+    +                1,
+    +                f"Expected one event with message {expected_msg!r} for {spec_id}: {events}",
+    +            )
+    +            self.assertEqual(matching[0].get("actor"), {"tool": "aw specs"})
+    +
+    +    def test_untyped_set_and_explicit_caller_actor_non_regression(self) -> None:
+    +        """Top-level 'aw set' keeps 'aw set' and explicit caller args.actor is preserved."""
+    +        self._create_spec(id6="nr0001", status="draft")
+    +        self._create_spec(id6="nr0002", status="draft")
+    +        ctx = artifact_meta.legacy_context(self.tmp)
+    +
+    +        out1, err1 = io.StringIO(), io.StringIO()
+    +        with redirect_stdout(out1), redirect_stderr(err1):
+    +            rc1 = cli.main(
+    +                [
+    +                    "set",
+    +                    "to-review",
+    +                    "nr0001",
+    +                    "--message",
+    +                    "untyped",
+    +                    "--yes",
+    +                    "--no-commit",
+    +                    "--dir",
+    +                    str(self.tmp),
+    +                ]
+    +            )
+    +        self.assertEqual(rc1, 0, f"Expected rc=0, got {rc1}: {err1.getvalue()}")
+    +        events1 = artifact_meta.history("nr0001", project_context=ctx)
+    +        matching1 = [
+    +            ev
+    +            for ev in events1
+    +            if ev.get("op") == "transition" and ev.get("message") == "untyped"
+    +        ]
+    +        self.assertEqual(len(matching1), 1, f"Expected transition event: {events1}")
+    +        self.assertEqual(matching1[0].get("actor"), {"tool": "aw set"})
+    +
+    +        out2, err2 = io.StringIO(), io.StringIO()
+    +        with redirect_stdout(out2), redirect_stderr(err2):
+    +            rc2 = specs.run_set(
+    +                argparse.Namespace(
+    +                    args=["to-review", "nr0002"],
+    +                    actor="custom-tool",
+    +                    message="override",
+    +                    dir=str(self.tmp),
+    +                    yes=True,
+    +                    no_commit=True,
+    +                )
+    +            )
+    +        self.assertEqual(rc2, 0, f"Expected rc=0, got {rc2}: {err2.getvalue()}")
+    +        events2 = artifact_meta.history("nr0002", project_context=ctx)
+    +        matching2 = [
+    +            ev
+    +            for ev in events2
+    +            if ev.get("op") == "transition" and ev.get("message") == "override"
+    +        ]
+    +        self.assertEqual(len(matching2), 1, f"Expected transition event: {events2}")
+    +        self.assertEqual(matching2[0].get("actor"), {"tool": "custom-tool"})
+    ```
+    Verbatim pytest `PASSED` lines:
+    ```text
+    tests/test_specs_set_adapter.py::SpecsSetAdapterTests::test_approved_by_human_actor_parity_both_spellings PASSED [ 48%]
+    tests/test_specs_set_adapter.py::SpecsSetAdapterTests::test_untyped_set_and_explicit_caller_actor_non_regression PASSED [ 53%]
+    tests/test_specs_set_adapter.py::SpecsSetAdapterTests::test_same_status_note_and_spec_alias_actor_parity PASSED [ 57%]
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste the `git diff CHANGELOG.md` hunk showing the single `- Fixed:` bullet added under `## 2.0.0 (pending)` and confirm zero em dashes (U+2014) or en dashes (U+2013) in the added line.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/CHANGELOG.md b/CHANGELOG.md
+    index d5bea646f..468d51568 100644
+    --- a/CHANGELOG.md
+    +++ b/CHANGELOG.md
+    @@ -24,6 +24,7 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
 
-- [ ] V-05 validates E-05
+     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+    +- Fixed: `aw specs set` (and `aw spec set`) now records the same history actor (`aw specs`) in `.aw/records/meta/<id6>.jsonl` and `aw show <id6> --history` for both the positional (`aw specs set <status> <selector>`) and `--status` (`aw specs set <selector> --status <status>`) spellings, while top-level `aw set` keeps `aw set`.
+     - Fixed: in a repository configured with companion records storage, `runner_shared.read_set_membership` and `orchestrator_readiness.resolve_all_set_memberships` now overlay active companion-staged lane plans so `orchestrator_readiness.review_readiness` recognizes child plans authored or updated inside an isolated review lane instead of reporting `child-unauthored`.
+    ```
+    Unicode dash check on added line: `added_lines=1 em_dash=0 en_dash=0` (exit 0).
+  - Result: pass
+
+- [x] V-05 validates E-05
   - Required evidence: paste the exact command lines, exit codes, and summary lines for: (1) the targeted/neighboring pytest run (`tests/test_specs_set_adapter.py`, `tests/test_set_dispatch_parity.py`, `tests/test_set_dispatch_dedup.py`, `tests/test_spec_review_attestation.py`, `tests/test_event_overrides.py`), (2) the bare core `python3 -m pytest` run, (3) `python3 -m mypy agent_workflows`, (4) `AW_NO_REEXEC=1 python3 -m agent_workflows sanitize --agent`, and (5) the base-commit detached scratch worktree pytest output showing the failing node IDs and assertion failures for every new `actor`-named positional-actor parity test from E-03 and the three updated `TestSetEntryConvergence` `# Specs` cases, plus confirmation that `git worktree remove --force "$BASE_WT"` succeeded.
   - Observed evidence:
-  - Result: pending
+    1. Targeted and neighboring pytest suites:
+       - Command: `AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v tests/test_specs_set_adapter.py tests/test_set_dispatch_parity.py tests/test_set_dispatch_dedup.py tests/test_spec_review_attestation.py tests/test_event_overrides.py`
+       - Exit code: `0`
+       - Summary: `94 passed in 21.14s` (`0 unlisted slow tests`)
+       - Additional targeted verification for the small adjacent fix in `agent_workflows/status_set.py::_retry_command` (preventing `--actor` emission on typed set verbs that do not declare `--actor`, which surfaced in `test_case_h_specs_and_backlog_set_emit_long_message_and_reexecute`):
+         - Command: `AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v tests/test_status_set.py -k "SetterRefusalRetryCommandTests"`
+         - Exit code: `0`
+         - Summary: `8 passed, 109 deselected in 0.94s`
+    2. Core pytest suite:
+       - Command: `python3 -m pytest`
+       - Exit code: `1` (all 4,067 tests passed; exit 1 was solely the known pre-existing 30s core-tier wall-time budget check under host load 5.79 on 12 CPUs, tracked in open backlog item `90kuc-tit99`)
+       - Summary: `4067 passed, 1 skipped, 11 warnings in 66.16s (0:01:06)` (`Core tier wall time: 66.16s exceeded budget of 30.00s.`, `0 unlisted slow tests`)
+       - Command: `AW_NO_REEXEC=1 python3 -m agent_workflows suite`
+       - Exit code: `0`
+       - Summary: `4067 passed, 1 skipped, 11 warnings in 68.25s (0:01:08)` (`Core tier budget not enforced: AW_CORE_BUDGET_ENFORCE=0`, `0 unlisted slow tests`)
+    3. Static type check:
+       - Command: `python3 -m mypy agent_workflows`
+       - Exit code: `0`
+       - Summary: `Success: no issues found in 238 source files`
+    4. Local-leak check:
+       - Command: `AW_NO_REEXEC=1 python3 -m agent_workflows sanitize --agent`
+       - Exit code: `0`
+       - Summary: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11717,"findings":0,"evidence":["leak-scan"],"next":null}`
+    5. Base-commit fail-without-fix verification (`f191cb20b0d0d7add5d4e5ba64519ca05c1d7440`, detached scratch worktree):
+       - Command: `AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v tests/test_specs_set_adapter.py tests/test_set_dispatch_parity.py -k "TestSetEntryConvergence or actor"`
+       - Exit code: `1` (`BASE_PYTEST_EXIT_CODE=1`)
+       - Cleanup: `git worktree remove --force "$BASE_WT"` succeeded (`WORKTREE_REMOVE_EXIT_CODE=0`)
+       - Verbatim failing node IDs and assertion messages:
+         ```text
+         FAILED tests/test_set_dispatch_parity.py::TestSetEntryConvergence::test_case_a_plain_transition_with_dir
+         AssertionError: '(aw specs)' not found in '- 2026-12-09 to-review (aw set): case a msg'
+
+         FAILED tests/test_set_dispatch_parity.py::TestSetEntryConvergence::test_case_b_subdirectory_id6_selector
+         AssertionError: '(aw specs)' not found in '- 2026-12-09 to-review (aw set): case b msg'
+
+         FAILED tests/test_set_dispatch_parity.py::TestSetEntryConvergence::test_case_c_unrelated_cwd_absolute_path_selector
+         AssertionError: '(aw specs)' not found in '- 2026-12-09 to-review (aw set): case c msg'
+
+         FAILED tests/test_specs_set_adapter.py::SpecsSetAdapterTests::test_approved_by_human_actor_parity_both_spellings
+         AssertionError: {'tool': 'aw set'} != {'tool': 'aw specs'}
+
+         FAILED tests/test_specs_set_adapter.py::SpecsSetAdapterTests::test_same_status_note_and_spec_alias_actor_parity
+         AssertionError: {'tool': 'aw set'} != {'tool': 'aw specs'}
+
+         5 failed, 7 passed, 37 deselected in 3.70s
+         ```
+  - Result: pass
 
 ## Approval and execution gate
 

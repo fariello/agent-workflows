@@ -2915,8 +2915,15 @@ def _retry_command(
     if raw_args:
         tokens.extend(raw_args)
 
+    # Only `aw set` and `aw ipd set` declare `--actor`; typed adapters (`aw specs set`,
+    # `aw spec set`, `aw backlog set`, `aw prompts set`) do not accept `--actor` on the CLI
+    # and populate `args.actor` internally as their default history actor.
+    _verb_accepts_actor = verb in ("aw set", "aw ipd set")
+
     if args is not None:
         for dest, flag, is_value in _RETRY_FLAG_ALLOWLIST:
+            if dest == "actor" and not _verb_accepts_actor:
+                continue
             val = getattr(args, dest, None)
             if is_value:
                 if val is not None and str(val).strip():

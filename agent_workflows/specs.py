@@ -1288,16 +1288,16 @@ def run_set(args, term=None) -> int:
             else:
                 repo_root = resolve_verb_repo_root(None)
 
-    # 3. Set default actor and verb label if not specified (E-07 c)
+    # 3. Default actor to "aw specs" for both spellings; keep _verb_label gated on status is not None
     if (
         getattr(args, "history_date", None) is None
         and isinstance(getattr(args, "date", None), str)
         and getattr(args, "date", "").strip()
     ):
         setattr(args, "history_date", args.date)
+    if getattr(args, "actor", None) is None:
+        setattr(args, "actor", "aw specs")
     if status is not None:
-        if getattr(args, "actor", None) is None:
-            setattr(args, "actor", "aw specs")
         if getattr(args, "_verb_label", None) is None:
             setattr(args, "_verb_label", "aw specs set")
 

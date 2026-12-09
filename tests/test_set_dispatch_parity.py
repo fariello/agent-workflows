@@ -2477,9 +2477,9 @@ class TestSetEntryConvergence(unittest.TestCase):
             inline_f = self._get_newest_inline_record(moved_f)
             inline_p = self._get_newest_inline_record(moved_p)
             self.assertIn("(aw specs)", inline_f)
-            self.assertIn("(aw set)", inline_p)
+            self.assertIn("(aw specs)", inline_p)
             self.assertEqual(
-                normalize_history_line(inline_f), normalize_history_line(inline_p)
+                normalize_history_date(inline_f), normalize_history_date(inline_p)
             )
 
             sc_f = self._get_sidecar_records(repo_f)
@@ -2620,9 +2620,9 @@ class TestSetEntryConvergence(unittest.TestCase):
             inline_f = self._get_newest_inline_record(moved_f)
             inline_p = self._get_newest_inline_record(moved_p)
             self.assertIn("(aw specs)", inline_f)
-            self.assertIn("(aw set)", inline_p)
+            self.assertIn("(aw specs)", inline_p)
             self.assertEqual(
-                normalize_history_line(inline_f), normalize_history_line(inline_p)
+                normalize_history_date(inline_f), normalize_history_date(inline_p)
             )
 
             sc_f = self._get_sidecar_records(repo_f)
@@ -2757,9 +2757,9 @@ class TestSetEntryConvergence(unittest.TestCase):
             inline_f = self._get_newest_inline_record(moved_f)
             inline_p = self._get_newest_inline_record(moved_p)
             self.assertIn("(aw specs)", inline_f)
-            self.assertIn("(aw set)", inline_p)
+            self.assertIn("(aw specs)", inline_p)
             self.assertEqual(
-                normalize_history_line(inline_f), normalize_history_line(inline_p)
+                normalize_history_date(inline_f), normalize_history_date(inline_p)
             )
 
             sc_f = self._get_sidecar_records(repo_f)
