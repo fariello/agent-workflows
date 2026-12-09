@@ -1,6 +1,6 @@
 ---
 id: 91qom-pef14
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/91qom-pef14.jsonl; use `aw show 91qom-pef14`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Classify staged companion review kind via review_kind_of_file
