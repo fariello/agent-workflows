@@ -1,6 +1,6 @@
 ---
 id: 81ris-rap98
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/81ris-rap98.jsonl; use `aw show 81ris-rap98`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Use is_agent_mode for options.as_agent in _initialize_run_core_once
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Fix `agent_workflows/runner_shared.py::_initialize_run_core_once` so it computes `state["options"]["as_agent"]` by calling `is_agent_mode(args)` instead of `bool(getattr(args, "as_agent", False) or getattr(args, "agent", False))`. This Implementation Plan Document (IPD) implements open backlog item `15suh-cud57` so runners that accept both a custom agent name (`--agent <name>`) and bare `--agent` machine-output mode via `nargs="?", const=True` do not coerce a string agent name into `options["as_agent"] = True`, and adds behavioral regression tests in `tests/test_initialize_as_agent_coercion.py`.
+Fix `agent_workflows/runner_shared.py::_initialize_run_core_once` so it computes `state["options"]["as_agent"]` by calling `is_agent_mode(args)` instead of `bool(getattr(args, "as_agent", False) or getattr(args, "agent", False))`. This Implementation Plan Document (IPD) implements graduated backlog item `15suh-cud57` so runners that accept both a custom agent name (`--agent <name>`) and bare `--agent` machine-output mode via `nargs="?", const=True` do not coerce a string agent name into `options["as_agent"] = True`. It also adds behavioral regression tests in `tests/test_initialize_as_agent_coercion.py`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -24,7 +24,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 2: Add behavioral regression tests in tests/test_initialize_as_agent_coercion.py
 
-- [ ] E-02 Create `tests/test_initialize_as_agent_coercion.py` marked with `pytestmark = pytest.mark.core` containing behavioral regression tests that exercise both `runner_shared.initialize_run_core` directly and `agent_workflows.runners.oc.initialize_run` end-to-end with real parser output from `agent_workflows.runners.oc.build_parser()`. Assert only on persisted `state.json` fields and return values, without inspecting source code. Cover six scenarios: (a) direct `initialize_run_core` with `agent="build", as_agent=False` records `state["options"]["as_agent"] is False`; (b) direct `initialize_run_core` with `agent=True, as_agent=False` (bare `--agent`) records `state["options"]["as_agent"] is True`; (c) direct `initialize_run_core` with `agent="custom-agent", as_agent=True` records `state["options"]["as_agent"] is True`; (d) direct `initialize_run_core` with `agent=None, as_agent=True` records `state["options"]["as_agent"] is True`; (e) direct `initialize_run_core` with `agent=None, as_agent=False`, with `agent="", as_agent=False`, and with neither attribute present records `state["options"]["as_agent"] is False`; and (f) `oc.build_parser().parse_args(...)` passed into `oc.initialize_run` (with `XDG_CONFIG_HOME` and `AW_CONFIG_DIR` isolated to an empty temporary directory) confirms that `["start", "--repo", str(repo), "--prepare-only", "--agent", "build", "all"]` persists `options["as_agent"] is False` and `options["agent"] == "build"`, `["start", "--repo", str(repo), "--prepare-only", "all", "--agent"]` persists `options["as_agent"] is True` and `options["agent"] is None`, `["start", "--repo", str(repo), "--prepare-only", "--agent", "build", "--as-agent", "all"]` persists `options["as_agent"] is True` and `options["agent"] == "build"`, and `["start", "--repo", str(repo), "--prepare-only", "--as-agent", "all"]` persists `options["as_agent"] is True` and `options["agent"] is None`.
+- [ ] E-02 Create `tests/test_initialize_as_agent_coercion.py` marked with `pytestmark = pytest.mark.core` containing behavioral regression tests that exercise both `agent_workflows/runner_shared.py::initialize_run_core` directly and `agent_workflows/runners/oc.py::initialize_run` end-to-end with real parser output from `agent_workflows/runners/oc.py::build_parser`. Assert only on persisted `state.json` fields and return values, without inspecting source code. Cover six scenarios: (a) direct `initialize_run_core` with `agent="build", as_agent=False` records `state["options"]["as_agent"] is False`; (b) direct `initialize_run_core` with `agent=True, as_agent=False` (bare `--agent`) records `state["options"]["as_agent"] is True`; (c) direct `initialize_run_core` with `agent="custom-agent", as_agent=True` records `state["options"]["as_agent"] is True`; (d) direct `initialize_run_core` with `agent=None, as_agent=True` and with `as_agent=True` and no `agent` attribute (`agy`/`codex` parser shape) both record `state["options"]["as_agent"] is True`; (e) direct `initialize_run_core` with `agent=None, as_agent=False`, with `agent="", as_agent=False`, and with neither attribute present records `state["options"]["as_agent"] is False`; and (f) `oc.build_parser().parse_args(...)` passed into `oc.initialize_run` (with `XDG_CONFIG_HOME` and `AW_CONFIG_DIR` isolated to an empty temporary directory) confirms that `["start", "--repo", str(repo), "--prepare-only", "--agent", "build", "all"]` persists `options["as_agent"] is False` and `options["agent"] == "build"`, `["start", "--repo", str(repo), "--prepare-only", "all", "--agent"]` persists `options["as_agent"] is True` and `options["agent"] is None`, `["start", "--repo", str(repo), "--prepare-only", "--agent", "build", "--as-agent", "all"]` persists `options["as_agent"] is True` and `options["agent"] == "build"`, and `["start", "--repo", str(repo), "--prepare-only", "--as-agent", "all"]` persists `options["as_agent"] is True` and `options["agent"] is None`.
   - Depends on: E-01
   - Expected outcome: Every test in `tests/test_initialize_as_agent_coercion.py` passes via `python3 -m pytest tests/test_initialize_as_agent_coercion.py`, verifies observable `state.json` output only (zero source-inspection or code-pinning assertions), and `python3 -m ruff check --select F tests/test_initialize_as_agent_coercion.py` exits `0`.
   - Execution state: pending
@@ -54,7 +54,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | --- | --- | --- | --- |
 | `_initialize_run_core_once` coerces any non-empty string `args.agent` to `True` when computing `state["options"]["as_agent"]`. | `agent_workflows/runner_shared.py::_initialize_run_core_once` | Reproduced directly at HEAD: `oc.build_parser().parse_args(["start", "--agent", "build", "all"])` yields `args.agent == "build"` and `args.as_agent == False`; `bool(getattr(args, "as_agent", False) or getattr(args, "agent", False))` evaluates to `True`, whereas `runner_shared.is_agent_mode(args)` evaluates to `False`. | Every `aw oc run --agent <name>` invocation (and any caller passing a string `args.agent` directly to `initialize_run_core`) wrongly persists `options["as_agent"] = True` in `state.json`. |
 | `is_agent_mode(args)` already handles all four runner parser combinations accurately. | `agent_workflows/runner_shared.py::is_agent_mode` | Reproduced directly at HEAD across all five cases: string `--agent` (`False`), bare `--agent` with `agent=True` (`True`), string `--agent` plus `--as-agent` (`True`), `--as-agent` only (`True`), and neither flag (`False`). | Replacing the inline boolean expression in `_initialize_run_core_once` with `is_agent_mode(args)` removes the divergence without altering `is_agent_mode` or any runner parser. |
-| `oc.py::build_parser` parses bare `--agent` with `nargs="?"`, which consumes a following non-flag token if placed before the positional selector. | `agent_workflows/runners/oc.py::build_parser` | Verified directly at HEAD: `["start", "--repo", "/tmp/r", "--prepare-only", "all", "--agent"]` parses `agent=True, as_agent=False, selectors=["all"]`, whereas `["start", "--repo", "/tmp/r", "--prepare-only", "--agent", "build", "all"]` parses `agent="build", as_agent=False, selectors=["all"]`. | End-to-end tests driving `oc.build_parser().parse_args` must place bare `--agent` after the positional selector so `argparse` sets `agent=True` rather than consuming `"all"` as the custom agent name. |
+| `agent_workflows/runners/oc.py::build_parser` parses bare `--agent` with `nargs="?"`, which consumes a following non-flag token if placed before the positional selector. | `agent_workflows/runners/oc.py::build_parser` | Verified directly at HEAD: `["start", "--repo", "/tmp/r", "--prepare-only", "all", "--agent"]` parses `agent=True, as_agent=False, selectors=["all"]`, whereas `["start", "--repo", "/tmp/r", "--prepare-only", "--agent", "build", "all"]` parses `agent="build", as_agent=False, selectors=["all"]`. | End-to-end tests driving `oc.build_parser().parse_args` must place bare `--agent` after the positional selector so `argparse` sets `agent=True` rather than consuming `"all"` as the custom agent name. |
 
 ## Proposed changes (ordered, validatable)
 
@@ -92,20 +92,21 @@ flowchart TD
 
 ### 2. Add behavioral regression tests in `tests/test_initialize_as_agent_coercion.py` (`E-02`)
 
-Create `tests/test_initialize_as_agent_coercion.py` with `pytestmark = pytest.mark.core`. Build isolated temporary git repositories using `tests.repo_template.copy_template_repo` and `tests.record_builder.RecordBuilder` with one approved plan, and assert on the persisted JSON loaded from `run_dir / "state.json"`:
+Create `tests/test_initialize_as_agent_coercion.py` with `pytestmark = pytest.mark.core`. Build isolated temporary git repositories using `tests/repo_template.py::copy_template_repo` and `tests/record_builder.py::RecordBuilder` with one approved plan, and assert on the persisted JSON loaded from `run_dir / "state.json"`:
 
-1. **Direct `runner_shared.initialize_run_core` matrix**:
-   - Call `runner_shared.initialize_run_core` with `prepare_only=True` and lightweight stub callbacks (matching the pattern in `tests/test_fix_it_global_caps.py::test_initialize_run_core_freezes_fix_it_caps`) across each combination of `agent` and `as_agent`:
+1. **Direct `agent_workflows/runner_shared.py::initialize_run_core` matrix**:
+   - Call `runner_shared.initialize_run_core` with `prepare_only=True` and lightweight stub callbacks (matching the pattern in `tests/test_fix_it_global_caps.py::TestFrozenFixItCaps.test_initialize_run_core_freezes_fix_it_caps`) across each combination of `agent` and `as_agent`:
      - `agent="build", as_agent=False` -> assert `state["options"]["as_agent"] is False`;
      - `agent=True, as_agent=False` -> assert `state["options"]["as_agent"] is True`;
      - `agent="custom-agent", as_agent=True` -> assert `state["options"]["as_agent"] is True`;
      - `agent=None, as_agent=True` -> assert `state["options"]["as_agent"] is True`;
+     - `argparse.Namespace` with `as_agent=True` and no `agent` attribute (`agy`/`codex` parser shape) -> assert `state["options"]["as_agent"] is True`;
      - `agent=None, as_agent=False` -> assert `state["options"]["as_agent"] is False`;
      - `agent="", as_agent=False` -> assert `state["options"]["as_agent"] is False`;
      - `argparse.Namespace` without `agent` or `as_agent` attributes -> assert `state["options"]["as_agent"] is False`.
-2. **Real `oc` CLI parser and `oc.initialize_run` integration**:
+2. **Real `oc` CLI parser and `agent_workflows/runners/oc.py::initialize_run` integration**:
    - Isolate `XDG_CONFIG_HOME` and `AW_CONFIG_DIR` to an empty temporary directory via `unittest.mock.patch.dict(os.environ, ..., clear=False)` so host user profile configuration cannot affect the test.
-   - Parse each argv vector with `agent_workflows.runners.oc.build_parser().parse_args(...)`, pass the resulting namespace to `agent_workflows.runners.oc.initialize_run`, and inspect `state.json`:
+   - Parse each argv vector with `agent_workflows/runners/oc.py::build_parser` (`oc.build_parser().parse_args(...)`), pass the resulting namespace to `agent_workflows/runners/oc.py::initialize_run`, and inspect `state.json`:
      - `["start", "--repo", str(repo), "--prepare-only", "--agent", "build", "all"]` -> assert `state["options"]["as_agent"] is False` and `state["options"]["agent"] == "build"`;
      - `["start", "--repo", str(repo), "--prepare-only", "all", "--agent"]` -> assert `state["options"]["as_agent"] is True` and `state["options"]["agent"] is None`;
      - `["start", "--repo", str(repo), "--prepare-only", "--agent", "build", "--as-agent", "all"]` -> assert `state["options"]["as_agent"] is True` and `state["options"]["agent"] == "build"`;
@@ -117,12 +118,15 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 
 ## Deferred / out of scope (with reason)
 
-- None.
+- Removing the `setattr(sanitized, "agent", False)` workaround in `agent_workflows/runners/kiro.py::_extract_kiro_agent_and_sanitize_args`: out of scope for backlog item `15suh-cud57`. That helper still extracts `kiro_agent` from `--kiro-agent` or `--agent` before `resolve_launch_profile`, and setting `sanitized.agent = False` on a shallow copy remains compatible with `is_agent_mode(args)` (see `OQ-01`).
+  - Carrier-Declined: `_extract_kiro_agent_and_sanitize_args` still performs `kiro_agent` extraction and remains safe alongside `is_agent_mode(args)`, so no follow-up removal is needed.
+- Changing downstream persisted-state readers `agent_workflows/runner_shared.py::report_red_ci_warning` and `agent_workflows/runner_shared.py::ring_bell_on_first_park`, which check `bool(options.get("agent"))` on persisted `state.json` dictionaries rather than CLI `args` during run initialization: separate from `15suh-cud57` and outside this plan's scope.
+  - Carrier-Declined: separate from backlog item `15suh-cud57` (which scopes the fix to CLI `args` handling in `_initialize_run_core_once`); persisted-state `options.get("agent")` readers are intentionally excluded from this plan.
 
 ## Scope check
 
 - Over-scope: none. Only `agent_workflows/runner_shared.py` and `tests/test_initialize_as_agent_coercion.py` are declared in `Scope-Paths`. `agent_workflows/runners/kiro.py::_extract_kiro_agent_and_sanitize_args` is intentionally left unchanged because it still extracts `kiro_agent` from `--kiro-agent` and `--agent` before `resolve_launch_profile` and does not conflict with `is_agent_mode(args)`.
-- Under-scope: none for backlog item `15suh-cud57`. Searching `agent_workflows/runner_shared.py` for `getattr(args, "agent"` confirmed three sites: `is_agent_mode` (canonical strict check `is True`), `_initialize_run_core_once`'s single-action state-profile block (already guards with `isinstance(_raw_agent, str)`), and `_initialize_run_core_once`'s `options["as_agent"]` assignment (fixed in `E-01`). Downstream state-dictionary readers (`report_red_ci_warning` and `ring_bell_on_first_park`, which read `options.get("agent")` from persisted `state.json` rather than `args` during run initialization) are separate from `15suh-cud57` and outside this plan's scope.
+- Under-scope: none for backlog item `15suh-cud57`. Searching `agent_workflows/runner_shared.py` for `getattr(args, "agent"` confirmed three sites: `is_agent_mode` (canonical strict check `is True`), `_initialize_run_core_once`'s single-action state-profile block (already guards with `isinstance(_raw_agent, str)`), and `_initialize_run_core_once`'s `options["as_agent"]` assignment (fixed in `E-01`). Downstream state-dictionary readers (`agent_workflows/runner_shared.py::report_red_ci_warning` and `agent_workflows/runner_shared.py::ring_bell_on_first_park`, which read `options.get("agent")` from persisted `state.json` rather than `args` during run initialization) are separate from `15suh-cud57` and outside this plan's scope.
 
 ## Required tests / validation
 
@@ -143,7 +147,7 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 - Blocking: no
 - Status: resolved
 - Owner: plan author
-- Resolution or deferral rationale: No. Backlog item `15suh-cud57` explicitly scopes the fix to replacing the `options["as_agent"]` expression in `agent_workflows/runner_shared.py::_initialize_run_core_once` with `is_agent_mode(args)`. `kiro.py::_extract_kiro_agent_and_sanitize_args` continues to perform the separate task of extracting `kiro_agent` from `--kiro-agent` or `--agent` before `resolve_launch_profile`, and setting `sanitized.agent = False` on a shallow copy remains safe and compatible with `is_agent_mode(args)` because `sanitized.as_agent` is preserved and bare `--agent` (`raw_agent is True`) is not a string. Leaving `agent_workflows/runners/kiro.py` untouched keeps the change minimal and avoids unnecessary merge contention. Recommendation strength: strong.
+- Resolution or deferral rationale: No. Backlog item `15suh-cud57` explicitly scopes the fix to replacing the `options["as_agent"]` expression in `agent_workflows/runner_shared.py::_initialize_run_core_once` with `is_agent_mode(args)`. `agent_workflows/runners/kiro.py::_extract_kiro_agent_and_sanitize_args` continues to perform the separate task of extracting `kiro_agent` from `--kiro-agent` or `--agent` before `resolve_launch_profile`, and setting `sanitized.agent = False` on a shallow copy remains safe and compatible with `is_agent_mode(args)` because `sanitized.as_agent` is preserved and bare `--agent` (`raw_agent is True`) is not a string. Leaving `agent_workflows/runners/kiro.py` untouched keeps the change minimal and avoids unnecessary merge contention. Recommendation strength: strong.
 
 ## Validation and cross-check (verify before reporting done)
 
