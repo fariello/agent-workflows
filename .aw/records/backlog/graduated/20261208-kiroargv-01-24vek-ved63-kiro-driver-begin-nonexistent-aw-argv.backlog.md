@@ -1,6 +1,6 @@
 ---
 id: 24vek-ved63
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/24vek-ved63.jsonl; use `aw show 24vek-ved63`; agents read .aw/AGENT_QUICKSTART.md -->
 
