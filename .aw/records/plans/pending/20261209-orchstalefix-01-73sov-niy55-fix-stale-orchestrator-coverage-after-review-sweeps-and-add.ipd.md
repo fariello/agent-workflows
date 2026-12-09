@@ -236,8 +236,7 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- Changing `runner_shared.probe_cache_digest` to exclude `child_table_rows` from the coverage fingerprint is deliberately out of scope: spec `76hik-sih74` Section 2.5e requires the fingerprint to cover `## Child IPDs` rows so edits that change child obligations or table mappings invalidate stale verdicts.
-- Adding a separate runner CLI flag such as `--children-only` to `aw oc run` / `aw agy run` is deliberately deferred: automatic deferral of `CODE_COVERAGE_STALE` for unfinished Sets with executable children unblocks `aw <host> run <set>` without a new flag, and operators who want strict child-only queues can pipe `aw attention -s approved --kind child --id6-only` directly into `aw <host> run`.
+- None. All four acceptance criteria of backlog item `72keg-cuc75` are covered in this plan. Rejected alternatives (weakening `runner_shared.probe_cache_digest` to exclude `child_table_rows`, which spec `76hik-sih74` Section 2.5e forbids, and adding a separate runner CLI opt-out flag instead of automatic unfinished-set deferral paired with `aw attention --kind child`) are recorded in `OQ-02` and `## Spec / documentation sync`.
 
 ## Scope check
 
