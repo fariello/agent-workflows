@@ -256,6 +256,49 @@ class CheckDriftTests(unittest.TestCase):
         drift = I.check_drift(self.root, self.rroot)
         self.assertTrue(any(d.rule == "dangling-citation" for d in drift))
 
+    def test_example_id6_dang01_is_not_flagged_as_dangling_citation(self):
+        fixture_name = "20260701-fx-00-dang01-dangle.research-report.md"
+        self.assertEqual(R.iter_id6_citations(fixture_name), [])
+        self.assertEqual(R.iter_id6_citations("RSCH-dang01"), [])
+
+        non_allowlisted = "qppqpp"
+        non_allowlisted_name = f"20260601-old-00-{non_allowlisted}-gone.notes.md"
+        non_allowlisted_handle = f"RSCH-{non_allowlisted}"
+        self.assertEqual(R.iter_id6_citations(non_allowlisted_name), [non_allowlisted])
+        self.assertEqual(
+            R.iter_id6_citations(non_allowlisted_handle), [non_allowlisted]
+        )
+
+        _stamp_schema_v2(self.root)
+        executed_dir = self.root / ".aw" / "records" / "plans" / "executed"
+        executed_dir.mkdir(parents=True, exist_ok=True)
+        executed_plan = (
+            executed_dir / "20261109-metastore-229-33wof-bop69-fixture.ipd.md"
+        )
+        v02_fixture_text = (
+            "# IPD Fixture\n\n"
+            "```text\n"
+            f"# Fixture: git-initialised tmp repo, one research doc .aw/records/research/{fixture_name}\n"
+            f"# (`ls -a .aw/records/research` -> `.  ..  {fixture_name}`).\n"
+            f'{{"diagnostics":[{{"location":"{fixture_name}","rule":"dangling-consumed-by"}}]}}\n'
+            "```\n"
+        )
+        executed_plan.write_text(v02_fixture_text, encoding="utf-8")
+
+        drift = I.check_drift(self.root, self.rroot)
+        dangling = [d for d in drift if d.rule == "dangling-citation"]
+        self.assertEqual(dangling, [])
+
+        executed_plan.write_text(
+            v02_fixture_text + f"\nReal dangling reference: {non_allowlisted_name}\n",
+            encoding="utf-8",
+        )
+        drift_after = I.check_drift(self.root, self.rroot)
+        dangling_after = [d for d in drift_after if d.rule == "dangling-citation"]
+        self.assertEqual(len(dangling_after), 1, dangling_after)
+        self.assertIn(non_allowlisted, dangling_after[0].detail)
+        self.assertFalse(any("dang01" in d.detail for d in dangling_after))
+
 
 class UnrunDerivationTests(unittest.TestCase):
     """IPD 50nec-bun25 E-01: structural unrun/RUN derivation over the manifest."""

@@ -64,6 +64,7 @@ EXAMPLE_ID6S: FrozenSet[str] = frozenset(
     (
         "k7m2xq",  # research-naming contract IPD (executed): id-regex + name-parse test evidence
         "ab12cd",  # research-naming contract IPD (executed): singleton no-model example name
+        "dang01",  # metastore Order 229 IPD 33wof-bop69 (executed): V-02 tmp-repo fixture evidence
     )
 )
 
