@@ -1,6 +1,6 @@
 ---
 id: 42zug-gey60
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/42zug-gey60.jsonl; use `aw show 42zug-gey60`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Expose Item.plan_role and add plan-kind filtering to aw attention
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Deliver the third child plan of Set `orchcovfix` for backlog item `72keg-cuc75`, independent of Orders 01 and 02 (`78xey-pud52`, `56cuq-wur40`). Expose `plan_role` on `agent_workflows/attention.py::Item` (bumping `attention.SCHEMA_VERSION` from `6` to `7`), implement fail-closed `--kind`/`--plan-role` and `--not-kind`/`--not-plan-role` filtering on `aw next` / `aw attention` across CLI, command-surface declarations, and `docs/cli-output-contract.md` Section `16.4`, and verify all output modes with behavioral tests.
+Deliver the third child Implementation Plan Document (IPD) of Set `orchcovfix` for backlog item `72keg-cuc75`, independent of Orders 01 and 02 (`78xey-pud52`, `56cuq-wur40`). Expose `plan_role` on `agent_workflows/attention.py::Item`, `render_json`, and `_item_dict`, bumping `attention.SCHEMA_VERSION` from `6` to `7`. Implement fail-closed `--kind`/`--plan-role` and `--not-kind`/`--not-plan-role` filtering on `aw next` / `aw attention` across the command-line interface (CLI), command-surface declarations, and `docs/cli-output-contract.md` Section `16.4`. Verify every output mode with behavioral tests.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,9 +17,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Core attention schema and plan-kind filtering
 
-- [ ] E-01 In `agent_workflows/attention.py`, bump `SCHEMA_VERSION` from `6` to `7`, add trailing optional `plan_role: Optional[str] = None` to `Item`, add `_plan_role_from_fields` and `parse_plan_kind_filters`, and wire fail-closed `--kind`/`--not-kind` filtering into both `run` and `_run_with_scan_once`.
+- [ ] E-01 In `agent_workflows/attention.py`, bump `SCHEMA_VERSION` from `6` to `7`, add trailing optional `plan_role: Optional[str] = None` to `Item`, emit `"plan_role"` in `render_json` (as well as `_item_dict`), add `_plan_role_from_fields` and `parse_plan_kind_filters`, and wire fail-closed `--kind`/`--not-kind` filtering into both `run` and `_run_with_scan_once`.
   - Depends on: none
-  - Expected outcome: `attention.SCHEMA_VERSION == 7`. `Item` exposes trailing optional `plan_role: Optional[str] = None` populated in both `_item_from_state` and `_plans_record` via `_plan_role_from_fields` (`ipd_schema.KIND_CHILD` or `ipd_schema.KIND_ORCHESTRATOR` for `tree == "plans"`, falling back to `order == 0` -> `orchestrator` else `child` for legacy plans without `plan_role`; `None` for non-plan trees), emitted by `_item_dict`. `parse_plan_kind_filters` accepts repeatable comma-separated values from `ipd_schema.KINDS` (`child`, `orchestrator`) and raises `ValueError` on any unrecognized token; both `run` and `_run_with_scan_once` catch `ValueError` and fail closed with exit code `2` (`EXIT_CANNOT_RUN`, stderr error and empty stdout in human/list modes; `status="cannot-run"` / `exit_code=2` `CommandResult` in `--agent`/`--json` modes). `is_unfiltered_full_json_audit` requires `not kind_filters and not not_kind_filters`, `early_need_terminal_fields` includes `bool(kind_filters or not_kind_filters)`, `--kind` keeps only `it.tree == "plans" and it.plan_role in kind_filters`, `--not-kind` excludes `it.tree == "plans" and it.plan_role in not_kind_filters`, and active filters prune `drift` via `prune_drift_to_selection`. `python3 -m ruff check --select F agent_workflows/attention.py` and `python3 -m mypy agent_workflows/attention.py` exit `0`.
+  - Expected outcome: `attention.SCHEMA_VERSION == 7`. `Item` exposes trailing optional `plan_role: Optional[str] = None` populated in both `_item_from_state` and `_plans_record` via `_plan_role_from_fields` (`ipd_schema.KIND_CHILD` or `ipd_schema.KIND_ORCHESTRATOR` for `tree == "plans"`, falling back to `order == 0` -> `orchestrator` else `child` for legacy plans without `plan_role`; `None` for non-plan trees). Both `render_json` (explicit `"plan_role": it.plan_role` entry in each serialized item dict) and `_item_dict` (via `it._asdict()`) emit `"plan_role"`. `parse_plan_kind_filters` accepts repeatable comma-separated values from `ipd_schema.KINDS` (`child`, `orchestrator`) and raises `ValueError` on any unrecognized token or when a non-empty argument list contains no non-empty tokens (such as `--kind ""` or `--kind ","`). Both `run` and `_run_with_scan_once` catch `ValueError` and fail closed with exit code `2` (`EXIT_CANNOT_RUN`, stderr error and empty stdout in human/list modes; `CommandResult(command="attention", status="cannot-run", exit_code=2)` emitted via `get_renderer(ctx)` in `--agent` and `--json` modes). `is_unfiltered_full_json_audit` requires `not kind_filters and not not_kind_filters`, `early_need_terminal_fields` includes `bool(kind_filters or not_kind_filters)`, and filtering runs right after `attended_filter` (after `_annotate_attended_orchestrators` and `stranded_lane_drift`): `--kind` keeps only `it.tree == "plans" and it.plan_role in kind_filters`, `--not-kind` excludes `it.tree == "plans" and it.plan_role in not_kind_filters`, and active filters prune `drift` via `prune_drift_to_selection`. `python3 -m ruff check --select F agent_workflows/attention.py` and `python3 -m mypy agent_workflows/attention.py` exit `0`.
   - Execution state: pending
 
 ### Task group 2: CLI parser, help text, command surface, and output contract sync
@@ -36,9 +36,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 3: Behavioral tests, schema-version updates, and full validation
 
-- [ ] E-04 In `tests/test_attention.py`, add behavioral CLI and unit tests for `--kind`/`--plan-role` and `--not-kind`/`--not-plan-role` across DB-first and disk-scan paths and update existing `schema_version` assertions from `6` to `7`.
+- [ ] E-04 In `tests/test_attention.py`, add behavioral CLI and unit tests for `--kind`/`--plan-role` and `--not-kind`/`--not-plan-role` across database (DB)-first and disk-scan paths and update existing `schema_version` assertions from `6` to `7`.
   - Depends on: E-01, E-02
-  - Expected outcome: Behavioral tests in `tests/test_attention.py` create a temporary fixture repository containing an approved Order-0 orchestrator, two approved Order-01/02 child plans, and an approved spec, and verify: (a) `-s approved --kind child --id6-only` returns only the two child IDs; (b) `-s approved --kind orchestrator --id6-only` returns only the orchestrator ID; (c) `-s approved --not-kind orchestrator --id6-only` excludes the orchestrator while retaining the children and spec; (d) `--plan-role child` and `--not-plan-role orchestrator` match `--kind` and `--not-kind`; (e) `--format json`, `--all --format json --kind child`, and `--agent` emit `schema_version == 7` and accurate `plan_role` values (`"child"`, `"orchestrator"`, `None` for non-plans); (f) `--kind bogus` and `--not-kind invalid` exit `2` with empty `stdout` and diagnostic `stderr` in human/`--id6-only` mode, and `status == "cannot-run"` / `exit == 2` in `--agent` and `--json` modes (both via `run` and direct `_run_with_scan_once`); and (g) metadata-v2 DB-first and disk-scan (`scan()`) paths produce identical filtering and `plan_role` values. All existing `schema_version` assertions in `tests/test_attention.py` pass at `7`. `python3 -m pytest tests/test_attention.py` exits `0`.
+  - Expected outcome: Behavioral tests in `tests/test_attention.py` create a temporary fixture repository containing an approved Order-0 orchestrator, two approved Order-01/02 child plans, and an approved spec, and verify seven cases: (a) `-s approved --kind child --id6-only` returns only the two child IDs; (b) `-s approved --kind orchestrator --id6-only` returns only the orchestrator ID; (c) `-s approved --not-kind orchestrator --id6-only` excludes the orchestrator while retaining the children and spec; (d) `--plan-role child` and `--not-plan-role orchestrator` match `--kind` and `--not-kind`; (e) `--format json`, `--json`, and `--all --format json --kind child` emit `schema_version == 7` with accurate `items[*]["plan_role"]` values (`"child"`, `"orchestrator"`, `None` for non-plans), while `--agent --verbose` emits `schema == "aw.agent/v1"` with accurate `data["items"][*]["plan_role"]` values; (f) `--kind bogus`, `--not-kind invalid`, and empty `--kind ""` exit `2` with empty `stdout` and diagnostic `stderr` in human/`--id6-only` mode, `outcome == "cannot-run"` / `exit == 2` in `--agent` mode, and `status == "cannot-run"` / `exit_code == 2` in `--json` mode (tested both via `run` and direct `_run_with_scan_once`); and (g) metadata-v2 DB-first and disk-scan (`scan()`) paths produce identical filtering and `plan_role` values. All existing `schema_version` assertions in `tests/test_attention.py` pass at `7`. `python3 -m pytest tests/test_attention.py` exits `0`.
   - Execution state: pending
 
 - [ ] E-05 Update pinned `schema_version` assertions from `6` to `7` in `tests/test_attended_first_class_and_drain_fixes.py` and `tests/test_review_staleness_advisory.py`, and run static checks, targeted tests, bare full test suite, and repository integrity gates.
@@ -50,7 +50,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - **Additive `attention.SCHEMA_VERSION` bump precedent**: `agent_workflows/attention.py::SCHEMA_VERSION` is currently `6` and was bumped additively for versions `3`, `4`, `5`, and `6` whenever `Item` or the JSON payload gained a field so machine consumers can distinguish `null` from older payloads. Across `tests/`, pinned `schema_version == 6` assertions exist only in `tests/test_attention.py`, `tests/test_attended_first_class_and_drain_fixes.py`, and `tests/test_review_staleness_advisory.py`.
 - **Fail-closed flag validation pattern in `attention.py`**: Executed plan `52peq-maz16` established `validate_status_tokens` inside `try ... except ValueError` blocks in both `attention.py::run` and `attention.py::_run_with_scan_once` (emitting exit code `2` / `EXIT_CANNOT_RUN` on stderr in human/list modes and `CommandResult(command="attention", status="cannot-run", exit_code=2, ...)` in `--agent`/`--json` modes). `parse_plan_kind_filters` follows this exact pattern.
-- **Canonical plan-role vocabulary**: `agent_workflows/ipd_schema.py` defines `KIND_CHILD = "child"`, `KIND_ORCHESTRATOR = "orchestrator"`, and `KINDS = (KIND_CHILD, KIND_ORCHESTRATOR)`, and `aw ipd scaffold` already exposes `--plan-role` with `--kind` as its alias.
+- **Canonical plan-role vocabulary**: `agent_workflows/ipd_schema.py` defines `KIND_CHILD = "child"`, `KIND_ORCHESTRATOR = "orchestrator"`, and `KINDS: FrozenSet[str] = frozenset((KIND_CHILD, KIND_ORCHESTRATOR))`, and `aw ipd scaffold` already exposes `--plan-role` with `--kind` as its alias.
 - **DB-first field loading and full-JSON audit shortcut**: In `attention.py::_run_with_scan_once`, `is_unfiltered_full_json_audit` bypasses DB-first when `--all --format json` has no active filters, and `_scan_db_first` reads `fields` eagerly when `early_need_terminal_fields` is `True`. Both must account for `kind_filters` and `not_kind_filters`.
 - **Behavioral testing rule**: Tests assert on observable CLI and function outcomes (exit codes, `stdout`, `stderr`, parsed JSON payloads, `Item` attributes) and never inspect source code via `inspect`, `ast`, regex, or line counting.
 
@@ -58,7 +58,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | ID | Location | Observation | Impact |
 |---|---|---|---|
-| F-01 | `agent_workflows/attention.py::Item`, `_item_from_state`, `_plans_record`, `_item_dict` | `attention.Item` does not expose `plan_role`, so neither human filter logic nor machine consumers (`--format json`, `--agent`) can distinguish `orchestrator` plans from executable `child` plans. | Operators piping `aw attention -s approved --id6-only` into a runner cannot exclude Order-0 orchestrators or select only executable children without manual inspection. |
+| F-01 | `agent_workflows/attention.py::Item`, `_item_from_state`, `_plans_record`, `render_json`, `_item_dict` | `attention.Item` and `render_json` do not expose `plan_role`, so neither human filter logic nor machine consumers (`--format json`, `--json`, `--agent --verbose`) can distinguish `orchestrator` plans from executable `child` plans. | Operators piping `aw attention -s approved --id6-only` into a runner cannot exclude Order-0 orchestrators or select only executable children without manual inspection. |
 | F-02 | `agent_workflows/cli.py` (`p_attention`, `_DESCRIPTIONS["next"]`), `agent_workflows/command_surface.py` (`next`, `attention`), `docs/cli-output-contract.md` Section `16.4` | `aw next` / `aw attention` exposes no `--kind`/`--plan-role` or `--not-kind`/`--not-plan-role` filter flags, and the command-surface declaration and CLI output contract have no record of plan-role filtering or JSON schema version `7`. | No documented, fail-closed CLI selector exists to separate executable child plans from Order-0 orchestrators. |
 
 ## Proposed changes (ordered, validatable)
@@ -81,29 +81,31 @@ flowchart TD
     C -->|Yes| E["Load Items via DB-first (with early_need_terminal_fields) or disk scan"]
     E --> F["Populate Item.plan_role for plans (orchestrator/child) and None for non-plans"]
     F --> G["Apply kind_filters and not_kind_filters; prune drift to selection"]
-    G --> H["Emit board, list (--id6-only/--paths/--filenames), JSON (schema_version 7), or --agent"]
+    G --> H["Emit board, list (--id6-only/--paths/--filenames), render_json (schema_version 7, plan_role), or --agent (aw.agent/v1, _item_dict)"]
 ```
 
 ### 1. Schema version 7, `Item.plan_role`, and plan-kind filtering in `agent_workflows/attention.py` (`E-01`)
 
 1. Bump `SCHEMA_VERSION` from `6` to `7` and add a concise version comment matching versions `3` through `6`:
    `# 7 (orchcovfix): items gained plan_role ("child" or "orchestrator" for plans, null for non-plans). BUMPED on the same additive precedent.`
-2. Append trailing optional field `plan_role: Optional[str] = None` to `Item(NamedTuple)` (after `attended_waiting_on`) so existing positional `Item(...)` constructions remain valid. `_item_dict` automatically emits `"plan_role"` via `it._asdict()`.
+2. Append trailing optional field `plan_role: Optional[str] = None` to `Item(NamedTuple)` (after `attended_waiting_on`) so existing positional `Item(...)` constructions remain valid. Add `"plan_role": it.plan_role` to the serialized item dict inside `render_json` (which builds item dicts explicitly rather than calling `_item_dict`); `_item_dict` automatically emits `"plan_role"` via `it._asdict()` for `--agent` (`--agent --verbose`).
 3. Add proposed helper `_plan_role_from_fields(fields: Optional[Mapping[str, Any]], rel: str) -> str`:
    - If `fields` is non-empty, read `raw = fields.get("plan_role")` and normalize `norm = str(raw).strip().lower()` when `raw is not None`.
    - If `norm in _schema.KINDS`, return `norm`.
    - Fallback for legacy plans lacking `plan_role`: extract `(_, order_int) = _plan_set_and_order(rel)` and return `_schema.KIND_ORCHESTRATOR` if `order_int == 0` else `_schema.KIND_CHILD`.
 4. Pass `plan_role=_plan_role_from_fields(fields, rel)` in `_item_from_state` (inside `if tree == "plans":`) and `plan_role=_plan_role_from_fields(state.fields, rel)` in `_plans_record`. Leave non-plan trees at default `plan_role=None`.
 5. Add proposed public helper `parse_plan_kind_filters(raw_values: Optional[Sequence[str]], *, flag: str = "--kind") -> FrozenSet[str]`:
-   - Flatten repeatable values and split each on `","`, stripping whitespace and lowercasing, ignoring empty segments.
-   - If any token is not in `_schema.KINDS`, raise `ValueError(f"{flag}: unrecognized plan kind {tok!r}. Valid kinds: child, orchestrator.")`.
+   - If `raw_values` is `None` or empty (`not raw_values`), return `frozenset()`.
+   - Flatten repeatable values (accepting a bare `str` or sequence of strings) and split each on `","`, stripping whitespace and lowercasing.
+   - Collect non-empty tokens; if any token is not in `_schema.KINDS`, raise `ValueError(f"{flag}: unrecognized plan kind {tok!r}. Valid kinds: child, orchestrator.")`.
+   - If `raw_values` was non-empty but yielded zero non-empty tokens (for example `--kind ""` or `--kind ","`), raise `ValueError(f"{flag}: empty plan kind value. Valid kinds: child, orchestrator.")` so empty inputs fail closed instead of silently disabling filtering.
    - Return `frozenset` of normalized tokens.
 6. Wire fail-closed validation and filtering in both `run` and `_run_with_scan_once`:
    - In `run` (inside the existing `try ... except ValueError` block alongside `validate_status_tokens`), call `parse_plan_kind_filters(getattr(args, "plan_kind", None), flag="--kind")` and `parse_plan_kind_filters(getattr(args, "not_plan_kind", None), flag="--not-kind")`.
    - In `_run_with_scan_once`, parse `kind_filters = parse_plan_kind_filters(getattr(args, "plan_kind", None), flag="--kind")` and `not_kind_filters = parse_plan_kind_filters(getattr(args, "not_plan_kind", None), flag="--not-kind")` inside a `try ... except ValueError` block unconditionally (not gated on `selector_spec is None`) so direct callers of `_run_with_scan_once` also fail closed with exit code `2` / `cannot-run`.
    - Require `and not kind_filters and not not_kind_filters` in `is_unfiltered_full_json_audit` so `--all --format json --kind ...` stays on the filtered path.
    - Include `or bool(kind_filters or not_kind_filters)` in `early_need_terminal_fields` so `_scan_db_first` fetches `fields["plan_role"]` even under selector pushdown or `--all`.
-   - Apply filtering after item loading (alongside `attended_filter` / `open_questions_filter`):
+   - Apply filtering immediately after `attended_filter` (after `_annotate_attended_orchestrators` and `stranded_lane_drift`, and before `sort_items_with_notices`):
      - If `kind_filters`: `items = [it for it in items if it.tree == "plans" and it.plan_role in kind_filters]`.
      - If `not_kind_filters`: `items = [it for it in items if not (it.tree == "plans" and it.plan_role in not_kind_filters)]`.
      - When `(kind_filters or not_kind_filters)` and `drift` is non-empty, prune `drift` via `prune_drift_to_selection(drift, items, repo_root, selected_trees=type_filters or None)`.
@@ -128,8 +130,8 @@ flowchart TD
      - `aw attention -s approved --kind orchestrator --id6-only` returns only the orchestrator ID.
      - `aw attention -s approved --not-kind orchestrator --id6-only` excludes the orchestrator while retaining the children and spec.
      - `--plan-role child` and `--not-plan-role orchestrator` behave identically to `--kind` and `--not-kind`.
-     - `--format json`, `--all --format json --kind child`, and `--agent` emit `schema_version == 7` and `plan_role` (`"child"`, `"orchestrator"`, `None` for spec).
-     - `--kind bogus` and `--not-kind invalid` exit `2` with empty `stdout` and diagnostic text on `stderr` in human/`--id6-only` mode, and `status == "cannot-run"` / `exit == 2` in `--agent` and `--json` modes (testing both `run()` and direct `_run_with_scan_once()`).
+     - `--format json`, `--json`, and `--all --format json --kind child` emit `schema_version == 7` and `items[*]["plan_role"]` (`"child"`, `"orchestrator"`, `None` for spec), while `--agent --verbose` emits `schema == "aw.agent/v1"` and `data["items"][*]["plan_role"]`.
+     - `--kind bogus`, `--not-kind invalid`, and empty `--kind ""` exit `2` with empty `stdout` and diagnostic text on `stderr` in human/`--id6-only` mode, `outcome == "cannot-run"` / `exit == 2` in `--agent` mode, and `status == "cannot-run"` / `exit_code == 2` in `--json` mode (testing both `run()` and direct `_run_with_scan_once()`).
      - Both metadata-v2 DB-first and disk-scan (`scan()`) paths produce identical `plan_role` values and filtering results, including legacy fallback by filename order (`00` -> `orchestrator`, `>= 01` -> `child`).
    - Update existing pinned `schema_version == 6` assertions in `tests/test_attention.py` to `7`.
 2. **`tests/test_attended_first_class_and_drain_fixes.py`** and **`tests/test_review_staleness_advisory.py`**:
@@ -171,14 +173,14 @@ flowchart TD
 - Blocking: no
 - Status: resolved
 - Owner: plan author
-- Resolution or deferral rationale: Add `--kind` (alias `--plan-role`) and `--not-kind` (alias `--not-plan-role`) on `aw next` / `aw attention` accepting repeatable comma-separated values from `ipd_schema.KINDS` (`child`, `orchestrator`), failing closed with exit `2` on invalid values, and expose `plan_role` on `attention.Item` with an additive bump of `attention.SCHEMA_VERSION` from `6` to `7`. This matches the existing `--plan-role` / `--kind` pairing on `aw ipd scaffold`, mirrors the fail-closed `validate_status_tokens` pattern in `attention.py`, and follows the documented additive `SCHEMA_VERSION` bump precedent in `agent_workflows/attention.py` (versions `3` through `6`) so machine consumers can distinguish `plan_role: null` from older payloads.
+- Resolution or deferral rationale: Add `--kind` (alias `--plan-role`) and `--not-kind` (alias `--not-plan-role`) on `aw next` / `aw attention`. Accept repeatable comma-separated values from `ipd_schema.KINDS` (`child`, `orchestrator`), fail closed with exit `2` on invalid or empty values, and expose `plan_role` on `attention.Item`, `render_json`, and `_item_dict` with an additive bump of `attention.SCHEMA_VERSION` from `6` to `7`. This matches the existing `--plan-role` / `--kind` pairing on `aw ipd scaffold`, mirrors the fail-closed `validate_status_tokens` pattern in `attention.py`, and follows the additive `SCHEMA_VERSION` bump precedent in `agent_workflows/attention.py` (versions `3` through `6`) so machine consumers can distinguish `plan_role: null` from older payloads.
 
 ## Validation and cross-check (verify before reporting done)
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `git diff agent_workflows/attention.py` showing `SCHEMA_VERSION = 7`, `Item.plan_role`, `_plan_role_from_fields`, `parse_plan_kind_filters`, fail-closed `ValueError` handling in both `run` and `_run_with_scan_once`, `is_unfiltered_full_json_audit`, `early_need_terminal_fields`, and `kind_filters`/`not_kind_filters` filtering, together with passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/attention.py` and `python3 -m mypy agent_workflows/attention.py`.
+  - Required evidence: paste `git diff agent_workflows/attention.py` showing `SCHEMA_VERSION = 7`, `Item.plan_role`, `"plan_role": it.plan_role` in `render_json`, `_plan_role_from_fields`, `parse_plan_kind_filters`, fail-closed `ValueError` handling in both `run` and `_run_with_scan_once`, `is_unfiltered_full_json_audit`, `early_need_terminal_fields`, and `kind_filters`/`not_kind_filters` filtering after `attended_filter`, together with passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/attention.py` and `python3 -m mypy agent_workflows/attention.py`.
   - Observed evidence:
   - Result: pending
 
