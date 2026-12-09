@@ -1,6 +1,6 @@
 ---
 id: 35gor-cik42
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/35gor-cik42.jsonl; use `aw show 35gor-cik42`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Include companion-staged lane children in orchestrator Set membership
