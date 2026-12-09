@@ -1273,8 +1273,10 @@ def test_runs_answer_v2_json_payload_and_choice_recording(tmp_path: Path) -> Non
 
 def test_runs_answer_displays_artifact_context_and_reprompts_out_of_range_numeric(
     tmp_path: Path,
+    monkeypatch: Any,
 ) -> None:
     """E-02/E-03/E-04: aw runs answer displays artifact title/type/path/summary, re-prompts on 0 and 99 naming 1..N, and cleans free-text control chars."""
+    monkeypatch.setenv("COLUMNS", "120")
     repo = _create_test_repo(tmp_path)
     run_id = "run-20261208T120000Z-000099"
     plan_file = (

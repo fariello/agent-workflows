@@ -1453,7 +1453,9 @@ def test_check_engine_metadata_readers_and_git_read_at_context(
     cfg_home_rec.mkdir(parents=True, exist_ok=True)
     gctx_home = check_engine._git_read_at_context(cfg_home)
     assert Path(gctx_home.logical_roots["records"]).resolve() == cfg_home_rec.resolve()
-    assert getattr(gctx_home, "target_repo", None) == str(cfg_home.resolve())
+    assert (
+        Path(str(getattr(gctx_home, "target_repo", ""))).resolve() == cfg_home.resolve()
+    )
 
 
 def _aw_search_paths(repo: Path, pattern: str) -> tuple[int, list[str]]:

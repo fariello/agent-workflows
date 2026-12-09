@@ -1837,8 +1837,10 @@ def test_answers_file_v2_round_trip_and_artifact_context(tmp_path: Path) -> None
 
 def test_resolve_group_artifact_context_summary_and_plain_type_matrix(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """E-01/V-01: resolve_group_artifact_context resolves summaries by priority and plain-language types."""
+    monkeypatch.setenv("COLUMNS", "120")
     # Backward compatibility: 5-argument ArtifactContext defaults summary to ""
     legacy_ctx = question_inbox.ArtifactContext(
         "set1", "abc123", "Legacy Title", "ipd", ".aw/records/plans/pending/a.ipd.md"

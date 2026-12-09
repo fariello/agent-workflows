@@ -1949,8 +1949,10 @@ def test_answers_file_v2_injection_prevention_all_sections(tmp_path: Path) -> No
 
 def test_drain_terminal_naive_user_context_single_and_multi_artifact(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """E-02/E-04 (14maq-vav20 AC-2): drain terminal prompt displays full artifact context, plain types, summaries, no bare [g- or id6 primary labels, and free-text guidance."""
+    monkeypatch.setenv("COLUMNS", "120")
     repo = _create_test_repo(tmp_path)
     plans_dir = repo / ".aw" / "records" / "plans" / "pending"
     plans_dir.mkdir(parents=True, exist_ok=True)
@@ -2326,8 +2328,10 @@ def test_drain_out_of_range_reprompt_and_tty_free_text_round_trip(
 def test_drain_and_answers_md_host_symmetry_opencode_and_antigravity(
     tmp_path: Path,
     host_labels: Any,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """E-04/V-04: OpenCode and Antigravity produce identical question box, artifact context, and free-text hint on drain and answers.md (differing only in resume_command)."""
+    monkeypatch.setenv("COLUMNS", "120")
     repo = _create_test_repo(tmp_path)
     plans_dir = repo / ".aw" / "records" / "plans" / "pending"
     plans_dir.mkdir(parents=True, exist_ok=True)
