@@ -2624,7 +2624,7 @@ def _first_lf_line(text: str) -> str:
 # --------------------------------------------------------------------------------------
 
 _MANAGED_PROMPT_COMMENT_RE = re.compile(
-    r"\A<!--\s*aw-managed-prompt:\s*(.*?)\s*-->", re.DOTALL
+    r"\A<!--[ \t]*aw-managed-prompt:[ \t]*(.*?)[ \t]*-->"
 )
 _MANAGED_BANNER_LINE_RE = re.compile(r"\A<!--\s*aw-managed:.*?-->\r?\n?", re.DOTALL)
 _LEADING_PROMPT_COMMENT_LINE_RE = re.compile(

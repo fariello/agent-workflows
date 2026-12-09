@@ -509,6 +509,32 @@ def test_strict_mirror_parsers_reject_non_lf_crafted_mirrors(sep: str) -> None:
     with pytest.raises(ValueError):
         meta.parse_staged_prompt_mirror(crafted_prompt_mid)
 
+    crafted_prompt_open_sep = (
+        f"<!--{sep}aw-managed-prompt: id: ab12cd | status: pending -->\nBody\n"
+    )
+    with pytest.raises(ValueError):
+        meta.parse_staged_prompt_mirror(crafted_prompt_open_sep)
+
+    crafted_prompt_key_sep = (
+        f"<!-- aw-managed-prompt:{sep}id: ab12cd | status: pending -->\nBody\n"
+    )
+    with pytest.raises(ValueError):
+        meta.parse_staged_prompt_mirror(crafted_prompt_key_sep)
+
+    crafted_prompt_trailing_id = (
+        f"<!-- aw-managed-prompt: status: pending | id: ab12cd{sep}-->\nBody\n"
+    )
+    with pytest.raises(ValueError):
+        meta.parse_staged_prompt_mirror(crafted_prompt_trailing_id)
+
+    crafted_prompt_trailing_status = (
+        f"<!-- aw-managed-prompt: id: ab12cd | status: pending{sep}-->\nBody\n"
+    )
+    parsed_trailing_status = meta.parse_staged_prompt_mirror(
+        crafted_prompt_trailing_status
+    )
+    assert parsed_trailing_status["status"] == f"pending{sep}"
+
     # read_mirror_id6 and read_review_subject_id do not honor crafted line-1 mirrors.
     assert meta.read_mirror_id6(f"---{sep}id: ab12cd\n---\n") is None
     assert (
@@ -663,10 +689,14 @@ def test_jsonl_roundtrip_with_literal_unicode_line_separators(
     assert len(r_cached.history) == 2
     assert r_cached.history[1]["message"] == note_val
 
-    # Resolve mirror at HEAD (exercises resolve_mirror_at + _peek_log_type + _mirror_id6_at_blob).
+    # Resolve mirror at HEAD (exercises resolve_mirror_at + _mirror_id6_at_blob) and
+    # verify _peek_log_type directly on the committed log blob carrying literal U+2028/U+2029.
     rel_md = f".aw/records/plans/pending/20261209-demo-01-{id6}-sample.ipd.md"
     mid, mstatus, exists = meta.resolve_mirror_at(rel_md, "HEAD", project_context=ctx)
     assert (mid, mstatus, exists) == (id6, "draft", True)
+    log_sha = meta._git_blob_sha(repo, "HEAD", f".aw/records/meta/{id6}.jsonl")
+    assert log_sha is not None
+    assert meta._peek_log_type(repo, log_sha) == "ipd"
 
     # Repair clean log and also diverged-tail repair with confirm=True.
     rep = meta.repair(id6, project_context=ctx)
@@ -764,6 +794,10 @@ def test_jsonl_roundtrip_with_u0085_migration_import_and_safety_refusal(
     assert r_at.state.title == nel_title
     assert r_at.history is not None
     assert len(r_at.history) == 2
+
+    log_sha = meta._git_blob_sha(repo, "HEAD", f".aw/records/meta/{id6}.jsonl")
+    assert log_sha is not None
+    assert meta._peek_log_type(repo, log_sha) == "ipd"
 
     rep = meta.repair(id6, project_context=ctx)
     assert rep["repaired"] is True
