@@ -1,6 +1,6 @@
 ---
 id: 84guw-maw50
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/84guw-maw50.jsonl; use `aw show 84guw-maw50`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Drop hardcoded REQUIRED_LEAVES count assertion in usage refusal tests
@@ -58,9 +58,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | Id | Finding | Evidence |
 |---|---|---|
-| F-01 | **The hardcoded count assertion has required repeated out-of-scope edits across ten CLI changes.** `tests/test_usage_refusal_agent_record.py::test_exclusion_set_size_and_members` currently asserts `assert len(REQUIRED_LEAVES) == 93`, with a comment block documenting ten bumps since initial creation (`68 -> 69 -> 70 -> 69 -> 70 -> 72 -> 76 -> 78 -> 86 -> 91 -> 93`), and pending plan `42kuw-rib95` is queued for an eleventh bump (`93 -> 96`). Backlog `22way-fir25` documents three failures (`20jez-pep11`, `77zot-vet48` / `86qob-nim46`, and `76wad-sax64`). | `tests/test_usage_refusal_agent_record.py::test_exclusion_set_size_and_members`; `git log -- tests/test_usage_refusal_agent_record.py`; `.aw/records/backlog/open/20261123-fixleafcount-01-22way-fir25-every-new-required-argument-cli-leaf-must-edit-the.backlog.md`. |
+| F-01 | **The hardcoded count assertion has required repeated out-of-scope edits across ten CLI changes.** `tests/test_usage_refusal_agent_record.py::test_exclusion_set_size_and_members` currently asserts `assert len(REQUIRED_LEAVES) == 93`, with a comment block documenting ten bumps since initial creation (`68 -> 69 -> 70 -> 69 -> 70 -> 72 -> 76 -> 78 -> 86 -> 91 -> 93`), and pending plan `42kuw-rib95` is queued for an eleventh bump (`93 -> 96`). Backlog `22way-fir25` documents three failures (`20jez-pep11`, `77zot-vet48` / `86qob-nim46`, and `76wad-sax64`). | `tests/test_usage_refusal_agent_record.py::test_exclusion_set_size_and_members`; `git log -- tests/test_usage_refusal_agent_record.py`; `.aw/records/backlog/graduated/20261123-fixleafcount-01-22way-fir25-every-new-required-argument-cli-leaf-must-edit-the.backlog.md`. |
 | F-02 | **The original plan (`12xoj-nar57` `E-05`) required exclusion-set visibility, not a pinned `REQUIRED_LEAVES` literal.** Executed IPD `12xoj-nar57` `E-05` required that excluded leaves live in a named, reasoned set whose size is visible or asserted (`EXCLUDED_LEAVES`), while `REQUIRED_LEAVES` was intended to be computed dynamically from the live parser tree so new required-argument leaves enter the sweep automatically. | `.aw/records/plans/executed/20261012-argparsesilent-01-12xoj-nar57-emit-an-aw-agent-v1-cannot-run-record-when-argparse-or-an-ea.ipd.md` (`## Goal` and `E-05`). |
-| F-03 | **`command_surface.CommandDeclaration` does not declare required arguments.** `agent_workflows/command_surface.py::CommandDeclaration` records `command`, `command_class`, `human_recipe`, `agent_record_kind`, `mutation_gate`, `empty_error_renderer`, `legacy_flags`, `exit_contract`, `migrated`, `in_boundary`, and `canonical_command`, with no required-argument field. Live measurement shows `226` canonical parser leaves, `237` declared leaves, `93` required-argument leaves, `0` leaves outside `discover_parser_leaves`, `0` undeclared required-argument leaves, and `0` excluded leaves. | `agent_workflows/command_surface.py::CommandDeclaration`; live probe of `command_surface.discover_parser_leaves(cli._build_parser())`, `command_surface.get_declared_leaves()`, and `tests/test_usage_refusal_agent_record.py::REQUIRED_LEAVES`. |
+| F-03 | **`agent_workflows/command_surface.py::CommandDeclaration` does not declare required arguments.** `agent_workflows/command_surface.py::CommandDeclaration` records `command`, `command_class`, `human_recipe`, `agent_record_kind`, `mutation_gate`, `empty_error_renderer`, `legacy_flags`, `exit_contract`, `migrated`, `in_boundary`, and `canonical_command`, with no required-argument field. Live measurement shows `226` canonical parser leaves, `237` declared leaves, `93` required-argument leaves, `0` leaves outside `agent_workflows/command_surface.py::discover_parser_leaves`, `0` undeclared required-argument leaves, and `0` excluded leaves. | `agent_workflows/command_surface.py::CommandDeclaration`; live probe of `agent_workflows/command_surface.py::discover_parser_leaves(agent_workflows/cli.py::_build_parser())`, `agent_workflows/command_surface.py::get_declared_leaves()`, and `tests/test_usage_refusal_agent_record.py::REQUIRED_LEAVES`. |
 | F-04 | **`cli._build_parser()` returns a fresh `argparse.ArgumentParser` on each call and all four anchor leaves remain present.** Live probe confirmed `cli._build_parser() is not cli._build_parser()` and `{"ipd scaffold", "research new", "research new-comparison", "storage move"}.issubset(REQUIRED_LEAVES)` is `True`. | Live interpreter probe at authoring HEAD `d4a32333e`. |
 
 ## Proposed changes (ordered, validatable)
@@ -88,7 +88,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
    Must exit `0` with `0` failures.
 2. Targeted invariant and synthetic-discovery tests:
    `python3 -m pytest tests/test_usage_refusal_agent_record.py -o addopts="" -v -k "test_exclusion_set_size_and_members or test_discover_required_arg_leaves_adds_new_leaf_without_count_edit"`
-   Must show both tests passing (`2 passed`).
+   Must show both named tests `PASSED` with `0` failures.
 3. Full test suite:
    `python3 -m pytest` (bare, with default `addopts` intact)
    Must exit `0` with `0` failures. If any failure appears, prove whether it reproduces on unmodified `HEAD` before calling it pre-existing.
@@ -106,10 +106,10 @@ N/A. No specification, user-facing documentation under `docs/`, or `CHANGELOG.md
 
 - Blocking: no
 - Status: resolved
-- Owner: none
+- Owner: plan author
 - Resolution or deferral rationale: Choose **Option 1** (drop the exact-count literal assertion and keep structural plus canonical-surface invariants). Repository evidence settles the choice cleanly:
-  1. `agent_workflows/command_surface.py::CommandDeclaration` does not declare whether a command has required arguments (`F-03`). Implementing Option 2 by adding a new boolean or required-argument field across all `237` entries in `COMMAND_INVENTORY` would duplicate what `argparse` already declares authoritatively in `cli._build_parser()`, introduce declaration-vs-parser drift, and still force extra edits whenever an existing command changes an argument between required and optional (as happened with `ipd sync` and `partition`).
-  2. Deriving the expected count from `command_surface.discover_parser_leaves(cli._build_parser())` cannot identify required arguments without running the same `argparse` action inspection already performed by `_discover_required_arg_leaves()`, which would be a circular self-comparison.
+  1. `agent_workflows/command_surface.py::CommandDeclaration` does not declare whether a command has required arguments (`F-03`). Implementing Option 2 by adding a new boolean or required-argument field across all `237` entries in `agent_workflows/command_surface.py::COMMAND_INVENTORY` would duplicate what `argparse` already declares authoritatively in `agent_workflows/cli.py::_build_parser`, introduce declaration-vs-parser drift, and still force extra edits whenever an existing command changes an argument between required and optional (as happened with `ipd sync` and `partition`).
+  2. Deriving the expected count from `agent_workflows/command_surface.py::discover_parser_leaves(agent_workflows/cli.py::_build_parser())` cannot identify required arguments without running the same `argparse` action inspection already performed by `_discover_required_arg_leaves()`, which would be a circular self-comparison.
   3. Executed IPD `12xoj-nar57` (`E-05`) asked only for explicit visibility of `EXCLUDED_LEAVES` (`F-02`), not a literal count of `REQUIRED_LEAVES`.
   4. Retaining `assert len(EXCLUDED_LEAVES) == 0` alongside non-vacuity, exclusion-integrity, anchor-leaf, and `command_surface.discover_parser_leaves` / `command_surface.get_declared_leaves` subset assertions prevents silent vacuity or drift without breaking whenever a required-argument leaf is added or changed.
 
@@ -123,7 +123,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Paste verbatim: (1) the output of `python3 -m pytest tests/test_usage_refusal_agent_record.py -o addopts="" -v -k "test_exclusion_set_size_and_members or test_discover_required_arg_leaves_adds_new_leaf_without_count_edit"` showing `2 passed` with `0` failures; (2) the summary output of bare `python3 -m pytest` showing `0` failures (or a verified unmodified-`HEAD` failure-set comparison); and (3) the outputs of `aw check` (showing `0` errors and zero findings on `tests/test_usage_refusal_agent_record.py` or `84guw-maw50`) and `aw ipd lint --phase pre-transition .aw/records/plans/pending/20261208-fixleafcount-01-84guw-maw50-drop-hardcoded-required-leaves-count-assertion-in-usage-refu.ipd.md` confirming conformance.
+  - Required evidence: Paste verbatim: (1) the output of `python3 -m pytest tests/test_usage_refusal_agent_record.py -o addopts="" -v -k "test_exclusion_set_size_and_members or test_discover_required_arg_leaves_adds_new_leaf_without_count_edit"` showing both `test_exclusion_set_size_and_members` and `test_discover_required_arg_leaves_adds_new_leaf_without_count_edit` as `PASSED` with `0` failures; (2) the summary output of bare `python3 -m pytest` showing `0` failures (or a verified unmodified-`HEAD` failure-set comparison); and (3) the outputs of `aw check` (showing `0` errors and zero findings on `tests/test_usage_refusal_agent_record.py` or `84guw-maw50`) and `aw ipd lint --phase pre-transition .aw/records/plans/pending/20261208-fixleafcount-01-84guw-maw50-drop-hardcoded-required-leaves-count-assertion-in-usage-refu.ipd.md` confirming conformance.
   - Observed evidence:
   - Result: pending
 
@@ -132,10 +132,10 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execution requires explicit human approval (`status: approved`). Do not execute this plan while its status is `to-review` or `reviewed`.
+Execution requires review completion, all blocking open questions resolved (none are open), and explicit human approval (`status: approved`). Do not execute this plan while its status is `to-review` or `reviewed`.
 
 Execution contract:
-- Scope fence (recorded in `.aw/records/meta/84guw-maw50.jsonl`): `tests/test_usage_refusal_agent_record.py`.
+- Scope fence (recorded in `.aw/records/meta/84guw-maw50.jsonl`): `tests/test_usage_refusal_agent_record.py`. If execution requires editing an out-of-scope path or leaving a declared path unchanged, proceed and justify each path at finalization with `--scope-reason` (out-of-scope edits) or `--scope-ack` (declared-but-unmodified paths). Do not stop solely over a scope question; stop only for an unsafe condition such as an unresolvable concurrent-edit conflict or absent prerequisite symbols.
 - Commit only declared scoped paths through `aw commit 84guw-maw50 -- <paths>`. Inspect `git diff --cached --name-only` before any fallback commit, never use `git add -A` or `git commit -a`, and never push.
-- Paste verbatim command outputs for every `V-*` item before marking `Result: pass`.
-- Post-gate lifecycle: under a managed runner lane (`aw oc run`, `aw agy run`, or `aw kiro run`), record all evidence, verify `aw ipd lint --phase pre-transition` conforms, commit scoped changes, and leave finalization to the runner. Outside a managed runner lane, finalize only via `aw ipd finalize 84guw-maw50 --actor <actor> --message "<summary>" --apply` after all `E-*` items are `performed`, all `V-*` items are `pass`, and `aw ipd lint --phase pre-transition` conforms. Do not move the plan with raw `git mv` and do not manually mark backlog item `22way-fir25` as `done`.
+- Honesty rule: the executor **MUST** paste the actual verbatim runner and command outputs into every `V-*` `Observed evidence` block before marking `Result: pass`, and **MUST NOT** fabricate, paraphrase, or summarize unrun validation results.
+- Post-gate lifecycle: finalizing this plan to `executed` via `aw ipd finalize 84guw-maw50` after all `E-*` items are `performed`, all `V-*` items are `pass`, and `aw ipd lint --phase pre-transition` conforms is unconditional, with conditional ownership: under a managed runner lane (`aw oc run`, `aw agy run`, or `aw kiro run`), record all evidence, verify `aw ipd lint --phase pre-transition` conforms, commit scoped changes, and leave finalization to the runner; outside a managed runner lane, finalize only via `aw ipd finalize 84guw-maw50 --actor <actor> --message "<summary>" --apply`. Do not move the plan with raw `git mv` and do not manually mark backlog item `22way-fir25` as `done`.
