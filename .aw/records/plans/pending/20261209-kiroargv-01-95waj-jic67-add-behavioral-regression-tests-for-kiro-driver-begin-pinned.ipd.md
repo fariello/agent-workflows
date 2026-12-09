@@ -119,8 +119,7 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 
 ## Deferred / out of scope (with reason)
 
-- Re-applying the one-line `argv_builder` change in `agent_workflows/runners/kiro.py::driver_begin`: already landed on `main` in commit `0044bef31` (IPD `67gaq-zij25`).
-- Removing `runner_shared.__getattr__` or re-enabling `attr-defined` in `[tool.mypy]`: tracked separately from this bug-fix regression-test plan; re-enabling disabled mypy error codes is an explicit future project per `pyproject.toml`.
+- None.
 
 ## Scope check
 
