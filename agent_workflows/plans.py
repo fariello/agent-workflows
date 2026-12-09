@@ -91,6 +91,52 @@ class PlanRecord(NamedTuple):
     )
 
 
+BOARD_UNREADABLE_RECORD_RULE = "board.unreadable-record"
+BOARD_INCOMPLETE_RECORD_RULE = "board.incomplete-record"
+
+
+class PlanScanIssue(NamedTuple):
+    rule: str
+    path: Path
+    area: str
+    detail: str
+    fix: str
+
+
+class PlanScanResult(list):
+    """List of ``PlanRecord`` objects that also carries withheld-record scan diagnostics."""
+
+    invalid_records: List[PlanScanIssue]
+
+    def __init__(
+        self,
+        records: Collection[PlanRecord] = (),
+        *,
+        invalid_records: Optional[List[PlanScanIssue]] = None,
+    ) -> None:
+        super().__init__(records)
+        self.invalid_records = list(invalid_records) if invalid_records else []
+
+
+def _unreadable_issue(path: Path, area: str, exc: Exception) -> PlanScanIssue:
+    if isinstance(exc, UnicodeDecodeError):
+        detail = f"cannot decode {area} record as UTF-8 ({exc})"
+        fix = (
+            "replace or re-encode the file as valid UTF-8 markdown, "
+            "then run aw check meta --agent"
+        )
+    else:
+        detail = f"cannot read {area} record ({getattr(exc, 'strerror', None) or exc})"
+        fix = "check file permissions and encoding, " "then run aw check meta --agent"
+    return PlanScanIssue(
+        rule=BOARD_UNREADABLE_RECORD_RULE,
+        path=path,
+        area=area,
+        detail=detail,
+        fix=fix,
+    )
+
+
 def normalize_status(raw: Optional[str]) -> Optional[str]:
     """Case-normalize and legacy-map a raw Status token to the canonical vocabulary.
 
@@ -237,7 +283,7 @@ def read_set(md: Path) -> "tuple[Optional[str], Optional[int]]":
 
     try:
         text = md.read_text(encoding="utf-8")
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return (None, None)
     st = _resolve_companion_state(md, text)
     if st is not None:
@@ -268,7 +314,7 @@ def _scan_db_first(
     disposition: Optional[str],
     status_norm: Optional[str],
     status_not_set: set[str],
-) -> Optional[List[PlanRecord]]:
+) -> Optional[PlanScanResult]:
     """Query plan/prompt records directly from `.aw/state/index.db` on metadata-v2 repos.
 
     Returns ``None`` when the repository has no ``meta/`` log tree or an active area lives
@@ -312,13 +358,16 @@ def _scan_db_first(
         base_kwargs["status_not"] = sorted(expanded_not)
 
     rows: List[Any] = []
+    incomplete_ids: set[str] = set()
     with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
         if disposition is not None:
             for area in area_base:
                 qkw = dict(base_kwargs)
                 qkw["type"] = area_to_meta[area]
                 qkw["path_contains"] = f"{area}/{disposition}/"
-                rows.extend(_meta.query(**qkw).rows)
+                qr = _meta.query(**qkw)
+                rows.extend(qr.rows)
+                incomplete_ids.update(getattr(qr, "incomplete", ()) or ())
         else:
             qkw = dict(base_kwargs)
             active_metas = [area_to_meta[a] for a in area_base]
@@ -326,7 +375,10 @@ def _scan_db_first(
                 qkw["type"] = active_metas[0]
             else:
                 qkw["types"] = tuple(active_metas)
-            rows = list(_meta.query(**qkw).rows)
+            qr = _meta.query(**qkw)
+            rows = list(qr.rows)
+            incomplete_ids.update(getattr(qr, "incomplete", ()) or ())
+        unindexed_paths = _meta.query_unindexed_record_files(project_context=ctx)
 
     disp_order_map = {d: i for i, d in enumerate(DISPOSITION_DIRS)}
     area_order_map = {"plans": 0, "prompts": 1}
@@ -383,6 +435,98 @@ def _scan_db_first(
             )
         )
 
+    invalid_records: List[PlanScanIssue] = []
+    if unindexed_paths:
+        from agent_workflows import artifact_core as _core
+        from agent_workflows import selectors as _sel
+
+        for raw_path in unindexed_paths:
+            try:
+                abs_p = Path(
+                    os.path.normpath(
+                        _meta.source_path(raw_path, records_root_res, scan_repo_res)
+                    )
+                )
+                rel_parts = abs_p.relative_to(records_root_res).parts
+            except Exception:
+                continue
+            if len(rel_parts) != 3:
+                continue
+            row_area, row_disp, fname = rel_parts
+            if (
+                row_area not in area_base
+                or row_disp not in disp_order_map
+                or fname == "README.md"
+                or not fname.endswith(".md")
+            ):
+                continue
+            if disposition is not None and row_disp != disposition:
+                continue
+            if not os.path.isfile(abs_p):
+                continue
+            dedup_key = (row_area, row_disp, fname)
+            if dedup_key in seen_keys:
+                continue
+            seen_keys.add(dedup_key)
+
+            rec_path = area_base[row_area] / row_disp / fname
+            try:
+                text = abs_p.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                invalid_records.append(_unreadable_issue(rec_path, row_area, exc))
+                continue
+
+            st_fb = _meta.read_text(text, record_type=area_to_meta[row_area])
+            if incomplete_ids:
+                st_id = (
+                    None
+                    if getattr(st_fb, "id_derived", False)
+                    else (getattr(st_fb, "id6", None) or None)
+                )
+                if (
+                    row_area == "prompts"
+                    and st_id
+                    and not _core.is_valid_artifact_id(st_id)
+                ):
+                    st_id = None
+                fname_id6 = _sel.filename_slot_id6(rec_path)
+                cand_id: Optional[str] = None
+                if st_id and st_id in incomplete_ids:
+                    cand_id = st_id
+                elif fname_id6 and fname_id6 in incomplete_ids:
+                    cand_id = fname_id6
+                if cand_id is not None and os.path.isfile(
+                    records_root_res / "meta" / f"{cand_id}.jsonl"
+                ):
+                    invalid_records.append(
+                        PlanScanIssue(
+                            rule=BOARD_INCOMPLETE_RECORD_RULE,
+                            path=rec_path,
+                            area=row_area,
+                            detail=(
+                                f"{row_area} record {cand_id} has an invalid or unreadable "
+                                f"metadata log (meta/{cand_id}.jsonl); markdown fallback withheld"
+                            ),
+                            fix="run aw check meta --agent to inspect and repair the metadata log",
+                        )
+                    )
+                    continue
+
+            rec_status = _status_from_state(st_fb)
+            if status_norm is not None and rec_status != status_norm:
+                continue
+            if status_not_set and (
+                rec_status in status_not_set or row_disp in status_not_set
+            ):
+                continue
+            set_id, order = _set_order_from_state(st_fb)
+            attended = _attended_from_state(st_fb) if row_area == "plans" else None
+            records.append(
+                PlanRecord(
+                    rec_path, row_area, row_disp, rec_status, set_id, order, attended
+                )
+            )
+
     records.sort(
         key=lambda r: (
             area_order_map.get(r.area, 99),
@@ -390,7 +534,8 @@ def _scan_db_first(
             r.path.name,
         )
     )
-    return records
+    invalid_records.sort(key=lambda issue: (issue.path.as_posix(), issue.rule))
+    return PlanScanResult(records, invalid_records=invalid_records)
 
 
 def scan(
@@ -400,7 +545,7 @@ def scan(
     disposition: Optional[str] = None,
     status: Optional[str] = None,
     status_not: Optional[Collection[str]] = None,
-) -> List[PlanRecord]:
+) -> PlanScanResult:
     """Scan the records ``plans`` (and ``prompts``) area for plan/prompt records via `artifact_meta`.
 
     Layout-aware (IPD awretrofit Order 01): resolves ``.aw/records/{plans,prompts}`` with a legacy
@@ -418,7 +563,7 @@ def scan(
         else None
     )
     if disp_filter is not None and disp_filter not in DISPOSITION_DIRS:
-        return []
+        return PlanScanResult()
 
     status_norm = normalize_status(status) if status is not None else None
 
@@ -440,7 +585,7 @@ def scan(
         if base.is_dir():
             area_base[area] = base
     if not area_base:
-        return []
+        return PlanScanResult()
 
     db_records = _scan_db_first(
         root,
@@ -453,6 +598,8 @@ def scan(
         return db_records
 
     records: List[PlanRecord] = []
+    invalid_records: List[PlanScanIssue] = []
+    area_to_meta = {"plans": "ipd", "prompts": "prompt"}
     by_path: Optional[Dict[Path, object]] = None
     target_disps = (disp_filter,) if disp_filter is not None else DISPOSITION_DIRS
     with _meta.scan_once():
@@ -474,11 +621,14 @@ def scan(
                     if st is None:
                         try:
                             text = f.read_text(encoding="utf-8")
-                            st = _resolve_companion_state(f, text)
-                            if st is None:
-                                st = _meta.read_text(text, record_type="ipd")
-                        except OSError:
-                            st = None
+                        except (OSError, UnicodeDecodeError) as exc:
+                            invalid_records.append(_unreadable_issue(f, area, exc))
+                            continue
+                        st = _resolve_companion_state(f, text)
+                        if st is None:
+                            st = _meta.read_text(
+                                text, record_type=area_to_meta.get(area, "ipd")
+                            )
                     rec_status = _status_from_state(st) if st is not None else None
                     if status_norm is not None and rec_status != status_norm:
                         continue
@@ -497,7 +647,8 @@ def scan(
                     records.append(
                         PlanRecord(f, area, disp, rec_status, set_id, order, attended)
                     )
-    return records
+    invalid_records.sort(key=lambda issue: (issue.path.as_posix(), issue.rule))
+    return PlanScanResult(records, invalid_records=invalid_records)
 
 
 def group(records: List[PlanRecord]) -> "Dict[str, Dict[str, List[PlanRecord]]]":

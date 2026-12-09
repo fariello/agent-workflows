@@ -634,6 +634,24 @@ def test_invalid_replacement_reported_not_omitted_or_stale(tmp_path: Path) -> No
         for v in att1["violations"]
     )
 
+    # Case 1 (aw search): withholds non-UTF-8 plan_p, reports search.unreadable-record, keeps readable hits.
+    rc_s1, out_s1, err_s1 = _run_cli(["search", "clean", "--agent", "--dir", str(repo)])
+    assert rc_s1 == 0 and err_s1 == ""
+    s1_rec = json.loads(out_s1.strip())
+    assert s1_rec["kind"] == "result"
+    assert s1_rec["outcome"] == "partial"
+    assert s1_rec["complete"] is False
+    assert s1_rec["exit"] == 0
+    assert s1_rec["findings"] > 0
+    assert s1_rec["matches"]
+    assert all("pln001" not in m.get("path", "") for m in s1_rec["matches"])
+    assert agent_schema.validate_agent_record(s1_rec) == []
+    assert any(
+        d.get("rule") == "search.unreadable-record"
+        and "pln001" in d.get("location", "")
+        for d in s1_rec.get("diagnostics", [])
+    )
+
     # Case 2: restore valid markdown and corrupt the authoritative metadata log ->
     # artifact_meta.query marks incomplete, attention fails invalid, check meta emits meta.invalid-log.
     plan_p.write_text(orig_plan_text, encoding="utf-8")
@@ -686,6 +704,26 @@ def test_invalid_replacement_reported_not_omitted_or_stale(tmp_path: Path) -> No
         for d in find_sum2.get("diagnostics", [])
     )
 
+    # Case 2 (aw ipd board): withholds fallback markdown row for pln001 and reports board.incomplete-record.
+    rc_b2, out_b2, err_b2 = _run_cli(["ipd", "board", "--agent", "--dir", str(repo)])
+    assert rc_b2 == 0 and err_b2 == ""
+    board_rec2 = json.loads(out_b2.strip())
+    assert board_rec2["kind"] == "result"
+    assert board_rec2["outcome"] == "partial"
+    assert board_rec2["complete"] is False
+    assert board_rec2["exit"] == 0
+    assert agent_schema.validate_agent_record(board_rec2) == []
+    assert any(
+        d.get("rule") == "board.incomplete-record" and "pln001" in d.get("location", "")
+        for d in board_rec2.get("diagnostics", [])
+    )
+    rc_bj2, out_bj2, err_bj2 = _run_cli(["ipd", "board", "--json", "--dir", str(repo)])
+    assert rc_bj2 == 0 and err_bj2 == ""
+    board_json2 = json.loads(out_bj2)
+    assert board_json2["status"] == "partial"
+    assert board_json2["complete"] is False
+    assert all("pln001" not in row["path"] for row in board_json2["data"]["plans"])
+
     # Case 3 (aw find): non-UTF-8 markdown paired with corrupt meta/pln001.jsonl plus an unindexed
     # non-UTF-8 plan (no meta/pln002.jsonl) -> no UnicodeDecodeError crash, each reported once.
     plan_p.write_bytes(b"\xff\xfe\x00\x00unparseable-record")
@@ -706,6 +744,22 @@ def test_invalid_replacement_reported_not_omitted_or_stale(tmp_path: Path) -> No
     assert all(d.get("rule") == "find.unreadable-record" for d in diags3)
     assert any("pln001" in d.get("location", "") for d in diags3)
     assert any("pln002" in d.get("location", "") for d in diags3)
+
+    # Case 3 (aw ipd board): corrupt meta/pln001.jsonl with non-UTF-8 plan_p plus unindexed
+    # non-UTF-8 pln002 -> no crash, reports board.unreadable-record for both.
+    rc_b3, out_b3, err_b3 = _run_cli(["ipd", "board", "--agent", "--dir", str(repo)])
+    assert rc_b3 == 0 and err_b3 == ""
+    board_rec3 = json.loads(out_b3.strip())
+    assert board_rec3["kind"] == "result"
+    assert board_rec3["outcome"] == "partial"
+    assert board_rec3["complete"] is False
+    assert board_rec3["exit"] == 0
+    assert agent_schema.validate_agent_record(board_rec3) == []
+    bdiags3 = board_rec3.get("diagnostics", [])
+    assert len(bdiags3) == 2
+    assert all(d.get("rule") == "board.unreadable-record" for d in bdiags3)
+    assert any("pln001" in d.get("location", "") for d in bdiags3)
+    assert any("pln002" in d.get("location", "") for d in bdiags3)
 
 
 # --------------------------------------------------------------------------------------------------

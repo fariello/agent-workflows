@@ -16429,6 +16429,7 @@ def _run_plans(
     from agent_workflows.renderers import get_renderer
     from agent_workflows.result_types import (
         CommandResult,
+        Diagnostic,
         Evidence,
         NextAction,
         select_output,
@@ -16611,6 +16612,24 @@ def _run_plans(
         status=single_want_status,
         status_not=status_not_set or None,
     )
+    scan_issues = list(getattr(records, "invalid_records", ()))
+    board_diagnostics: List[Diagnostic] = []
+    if scan_issues:
+        from agent_workflows import agent_schema as _board_schema
+        from agent_workflows import artifact_core as _board_core
+
+        for issue in scan_issues:
+            board_diagnostics.append(
+                Diagnostic(
+                    location=_board_schema.normalize_repo_path(
+                        _board_core.repo_relative_posix(issue.path, root), root
+                    ),
+                    rule=issue.rule,
+                    detail=_board_schema.redact_home_paths(issue.detail),
+                    severity="warning",
+                    fix=_board_schema.redact_home_paths(issue.fix),
+                )
+            )
 
     if pending_only:
         records = [r for r in records if r.disposition == "pending"]
@@ -16713,11 +16732,16 @@ def _run_plans(
         ):
             continue
         _att_list, _unatt_list = _set_children.setdefault(_sid, ([], []))
-        _child_label = _board_am.file_id6(_r.path) or _r.path.stem
         if _r.attended == "required":
+            _child_label = _board_sel.filename_slot_id6(_r.path)
+            if not _child_label:
+                try:
+                    _child_label = _board_am.file_id6(_r.path)
+                except (ValueError, OSError, UnicodeDecodeError):
+                    _child_label = _r.path.stem
             _att_list.append(_child_label)
         else:
-            _unatt_list.append(_child_label)
+            _unatt_list.append(_r.path.stem)
     _orch_waits_attended: Dict[Path, List[str]] = {}
     for _r in records:
         _sid, _ord = _board_set_and_order(_r)
@@ -16775,13 +16799,24 @@ def _run_plans(
             if not records
             else []
         )
+        if scan_issues:
+            next_act = [
+                NextAction(
+                    command="aw check meta --agent",
+                    description="inspect unreadable or incomplete metadata records",
+                ),
+                *next_act,
+            ]
         res = CommandResult(
             command="ipd board",
-            status="clean",
+            status="partial" if scan_issues else "clean",
             exit_code=0,
             summary=f"ipd board: {len(records)} plan(s)"
             if records
             else "no matching plans",
+            complete=not scan_issues,
+            repo_root=root,
+            diagnostics=board_diagnostics,
             evidence=[
                 Evidence(
                     key="plans-board",
@@ -16816,6 +16851,11 @@ def _run_plans(
             filters=filters_map if filters_map else None,
             next_action=next_act,
         )
+        for diag in board_diagnostics:
+            term.line("")
+            term.line(
+                f"!  {diag.rule}: {diag.location} - {diag.detail}\n   Remedy: {diag.fix}"
+            )
         return 0
 
     from agent_workflows import artifact_core as _core
@@ -16849,6 +16889,11 @@ def _run_plans(
                         else f"  [waits-attended: {_w_ids}]"
                     )
                 term.line(f"    {_core.repo_relative_posix(rec.path, root)}{att_badge}")
+    for diag in board_diagnostics:
+        term.line("")
+        term.line(
+            f"!  {diag.rule}: {diag.location} - {diag.detail}\n   Remedy: {diag.fix}"
+        )
     return 0
 
 
@@ -23504,13 +23549,18 @@ def _emit_bounded_agent_record(
             if continuation_cmd:
                 rec["next"] = _schema.redact_home_paths(continuation_cmd)
         else:
-            rec["complete"] = True
-            if hits == 0:
-                rec["outcome"] = "findings"
-                rec["exit"] = 1
+            if not result.complete:
+                rec["complete"] = False
+                rec["outcome"] = "partial"
+                rec["exit"] = 0 if hits else 1
             else:
-                rec["outcome"] = "clean"
-                rec["exit"] = 0
+                rec["complete"] = True
+                if hits == 0:
+                    rec["outcome"] = "findings"
+                    rec["exit"] = 1
+                else:
+                    rec["outcome"] = "clean"
+                    rec["exit"] = 0
 
     else:
         # Check path (E-04)
@@ -23534,6 +23584,8 @@ def _emit_bounded_agent_record(
     if ctx.fields:
         rec = _schema.filter_record_fields(rec, ctx.fields)
 
+    _schema.assert_valid_agent_record(rec)
+
     # 4. Serialize and write to stdout
     line = _schema.render_jsonl_record(rec)
     try:
@@ -23545,6 +23597,9 @@ def _emit_bounded_agent_record(
     return rec.get("exit", result.exit_code)
 
 
+_SEARCH_UNREADABLE_RECORD_RULE = "search.unreadable-record"
+
+
 def _run_search(
     args: argparse.Namespace, term: Term, context: Optional[Any] = None
 ) -> int:
@@ -23554,6 +23609,7 @@ def _run_search(
     (with line numbers if --line-numbers)."""
     import re
 
+    from agent_workflows import agent_schema as _search_schema
     from agent_workflows import artifact_types as at
     from agent_workflows.artifact_types import EXIT_CANNOT_RUN
     from agent_workflows.project_context import (
@@ -23565,6 +23621,7 @@ def _run_search(
     from agent_workflows.renderers import get_renderer
     from agent_workflows.result_types import (
         CommandResult,
+        Diagnostic,
         Evidence,
         NextAction,
         select_output,
@@ -23872,10 +23929,33 @@ def _run_search(
                 if id(r) in kept_obj_ids
             ]
 
+    search_diagnostics: List[Diagnostic] = []
     for t, p, resolved_p in candidate_entries:
         try:
             text = p.read_text(encoding="utf-8")
-        except OSError:
+        except (OSError, UnicodeDecodeError) as exc:
+            rel_bad = _core.repo_relative_posix(p, repo_root)
+            if isinstance(exc, UnicodeDecodeError):
+                detail = f"cannot decode {t} record as UTF-8 ({exc})"
+                fix = (
+                    "replace or re-encode the file as valid UTF-8 markdown, "
+                    "then run aw check meta --agent"
+                )
+            else:
+                detail = f"cannot read {t} record ({exc.strerror or exc})"
+                fix = (
+                    "check file permissions and encoding, "
+                    "then run aw check meta --agent"
+                )
+            search_diagnostics.append(
+                Diagnostic(
+                    location=_search_schema.normalize_repo_path(rel_bad, repo_root),
+                    rule=_SEARCH_UNREADABLE_RECORD_RULE,
+                    detail=_search_schema.redact_home_paths(detail),
+                    severity="warning",
+                    fix=_search_schema.redact_home_paths(fix),
+                )
+            )
             continue
 
         file_status = None
@@ -24038,9 +24118,10 @@ def _run_search(
     if full_search:
         filters_data["full"] = True
 
+    has_unreadable = bool(search_diagnostics)
     if ctx.is_agent or ctx.is_json:
         exit_code = 0 if hits else 1
-        status = "clean" if hits else "findings"
+        status = "partial" if has_unreadable else ("clean" if hits else "findings")
         next_actions = (
             [
                 NextAction(
@@ -24051,6 +24132,14 @@ def _run_search(
             if not hits
             else []
         )
+        if has_unreadable:
+            next_actions = [
+                NextAction(
+                    command="aw check meta --agent",
+                    description="inspect unreadable or incomplete metadata records",
+                ),
+                *next_actions,
+            ]
         res = CommandResult(
             command="search",
             status=status,
@@ -24058,6 +24147,9 @@ def _run_search(
             summary=f"found {hits} match(es)"
             if hits
             else f"no matching lines for '{pattern}'",
+            complete=not has_unreadable,
+            repo_root=repo_root,
+            diagnostics=search_diagnostics,
             evidence=[
                 Evidence(
                     key="search-hits",
@@ -24095,7 +24187,36 @@ def _run_search(
             ),
             status="findings",
         )
+        if has_unreadable:
+            if paths_only or files_only:
+                err_term = Term(
+                    stream=sys.stderr, color=term.color, unicode=term.unicode
+                )
+                for diag in search_diagnostics:
+                    err_term.line(
+                        f"!  {diag.rule}: {diag.location} - {diag.detail}\n   Remedy: {diag.fix}"
+                    )
+            else:
+                for diag in search_diagnostics:
+                    term.line("")
+                    term.line(
+                        f"!  {diag.rule}: {diag.location} - {diag.detail}\n   Remedy: {diag.fix}"
+                    )
         return 1
+
+    if has_unreadable:
+        if paths_only or files_only:
+            err_term = Term(stream=sys.stderr, color=term.color, unicode=term.unicode)
+            for diag in search_diagnostics:
+                err_term.line(
+                    f"!  {diag.rule}: {diag.location} - {diag.detail}\n   Remedy: {diag.fix}"
+                )
+        else:
+            for diag in search_diagnostics:
+                term.line("")
+                term.line(
+                    f"!  {diag.rule}: {diag.location} - {diag.detail}\n   Remedy: {diag.fix}"
+                )
 
     return 0
 

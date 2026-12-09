@@ -12,7 +12,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from agent_workflows import cli
+from agent_workflows import agent_schema, cli
 
 import pytest
 from tests.record_builder import RecordBuilder
@@ -460,3 +460,226 @@ class SearchOptionsTests(unittest.TestCase):
             self.assertIn("hi1111", out)
         finally:
             tmp2.cleanup()
+
+
+class SearchDecodeErrorTests(unittest.TestCase):
+    """Regression tests for non-UTF-8 decode errors in `aw search` (IPD 69gic-gum68)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.tmp.name)
+        cfg_dir = self.repo / ".aw" / "config"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "project.json").write_text(
+            json.dumps({"schema_version": 2, "metadata_schema": 2}) + "\n",
+            encoding="utf-8",
+        )
+        rb = RecordBuilder(self.repo)
+        rb.plan(
+            title="Readable Alpha Match One",
+            id6="rd1111",
+            status="approved",
+            disposition="pending",
+            when="2026-11-01",
+            set="rset",
+            order=1,
+            slug="readable-one",
+            body="## Goal\n\nBody text.",
+        )
+        rb.plan(
+            title="Readable Alpha Match Two",
+            id6="rd2222",
+            status="approved",
+            disposition="pending",
+            when="2026-11-01",
+            set="rset",
+            order=2,
+            slug="readable-two",
+            body="## Goal\n\nBody text.",
+        )
+        self.bad_plan = Path(
+            rb.plan(
+                title="Readable Alpha Match Bad",
+                id6="bd9999",
+                status="approved",
+                disposition="pending",
+                when="2026-11-01",
+                set="rset",
+                order=3,
+                slug="corrupt-alpha",
+                body="## Goal\n\nBody text.",
+            )
+        )
+        self.bad_plan.write_bytes(b"\xff\xfe\x00\x00unparseable-record")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _run_split(self, *argv: str) -> tuple[int, str, str]:
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with redirect_stdout(out_buf), redirect_stderr(err_buf):
+            rc = cli.main(list(argv) + ["--dir", str(self.repo)])
+        return rc, out_buf.getvalue(), err_buf.getvalue()
+
+    def test_search_non_utf8_agent_and_verbose(self):
+        rc, out, err = self._run_split("search", "plans", "Alpha", "--agent")
+        self.assertEqual(rc, 0)
+        self.assertEqual(err, "")
+        rec = json.loads(out.strip())
+        self.assertEqual(rec["kind"], "result")
+        self.assertEqual(rec["outcome"], "partial")
+        self.assertIs(rec["complete"], False)
+        self.assertEqual(rec["exit"], 0)
+        self.assertEqual(rec["findings"], 2)
+        self.assertEqual(len(rec["matches"]), 2)
+        self.assertTrue(all("bd9999" not in m["path"] for m in rec["matches"]))
+        self.assertEqual(rec["next"], "aw check meta --agent")
+        self.assertEqual(
+            rec["findings_by_severity"], {"error": 0, "warning": 1, "info": 0}
+        )
+        self.assertEqual(agent_schema.validate_agent_record(rec), [])
+        diags = rec.get("diagnostics", [])
+        self.assertEqual(len(diags), 1)
+        self.assertEqual(diags[0]["rule"], "search.unreadable-record")
+        self.assertIn("bd9999", diags[0]["location"])
+
+        rc_v, out_v, err_v = self._run_split(
+            "search", "plans", "Alpha", "--agent", "--verbose"
+        )
+        self.assertEqual(rc_v, 0)
+        self.assertEqual(err_v, "")
+        rec_v = json.loads(out_v.strip())
+        self.assertEqual(agent_schema.validate_agent_record(rec_v), [])
+        vdiags = rec_v.get("diagnostics", [])
+        self.assertEqual(len(vdiags), 1)
+        self.assertEqual(vdiags[0]["rule"], "search.unreadable-record")
+        self.assertEqual(vdiags[0]["severity"], "warning")
+        self.assertIn("UTF-8", vdiags[0]["detail"])
+        self.assertIn("aw check meta --agent", vdiags[0]["fix"])
+
+    def test_search_non_utf8_json(self):
+        rc, out, err = self._run_split("search", "plans", "Alpha", "--json")
+        self.assertEqual(rc, 0)
+        self.assertEqual(err, "")
+        payload = json.loads(out)
+        self.assertEqual(payload["status"], "partial")
+        self.assertIs(payload["complete"], False)
+        self.assertEqual(payload["exit_code"], 0)
+        self.assertEqual(payload["data"]["hits"], 2)
+        self.assertTrue(all("bd9999" not in p for p in payload["data"]["files"]))
+        self.assertEqual(payload["next_actions"][0]["command"], "aw check meta --agent")
+        diags = payload["diagnostics"]
+        self.assertEqual(len(diags), 1)
+        self.assertEqual(diags[0]["rule"], "search.unreadable-record")
+        self.assertEqual(diags[0]["severity"], "warning")
+        self.assertIn("bd9999", diags[0]["location"])
+
+    def test_search_non_utf8_paths_and_files_only_keep_stdout_pure(self):
+        rc_p, out_p, err_p = self._run_split("search", "plans", "Alpha", "--paths")
+        self.assertEqual(rc_p, 0)
+        path_lines = [ln for ln in out_p.splitlines() if ln.strip()]
+        self.assertEqual(len(path_lines), 2)
+        self.assertTrue(all("bd9999" not in ln for ln in path_lines))
+        self.assertTrue(all("search.unreadable-record" not in ln for ln in path_lines))
+        self.assertIn("search.unreadable-record", err_p)
+        self.assertIn("bd9999", err_p)
+
+        rc_f, out_f, err_f = self._run_split(
+            "search", "plans", "Alpha", "--files-only", "--no-color"
+        )
+        self.assertEqual(rc_f, 0)
+        file_lines = [ln for ln in out_f.splitlines() if ln.strip()]
+        self.assertEqual(len(file_lines), 2)
+        self.assertTrue(all("bd9999" not in ln for ln in file_lines))
+        self.assertTrue(all("search.unreadable-record" not in ln for ln in file_lines))
+        self.assertIn("search.unreadable-record", err_f)
+        self.assertIn("bd9999", err_f)
+
+    def test_search_non_utf8_short_and_human(self):
+        rc_s, out_s, err_s = self._run_split(
+            "search", "plans", "Alpha", "--short", "--no-color"
+        )
+        self.assertEqual(rc_s, 0)
+        self.assertEqual(err_s, "")
+        self.assertIn("rd1111", out_s)
+        self.assertIn("rd2222", out_s)
+        self.assertIn("!  search.unreadable-record:", out_s)
+        self.assertIn("bd9999", out_s)
+        self.assertGreater(
+            out_s.index("search.unreadable-record"), out_s.index("rd2222")
+        )
+
+        rc_h, out_h, err_h = self._run_split("search", "plans", "Alpha", "--no-color")
+        self.assertEqual(rc_h, 0)
+        self.assertEqual(err_h, "")
+        self.assertIn("rd1111", out_h)
+        self.assertIn("rd2222", out_h)
+        self.assertIn("!  search.unreadable-record:", out_h)
+        self.assertIn("Remedy:", out_h)
+        self.assertGreater(
+            out_h.index("search.unreadable-record"), out_h.index("rd2222")
+        )
+
+    def test_search_non_utf8_zero_hits_and_limit_truncation(self):
+        # Zero-hit case: exit 1, outcome partial, complete False.
+        rc_z, out_z, err_z = self._run_split(
+            "search", "plans", "NO_MATCH_TOKEN_XYZ", "--agent"
+        )
+        self.assertEqual(rc_z, 1)
+        self.assertEqual(err_z, "")
+        rec_z = json.loads(out_z.strip())
+        self.assertEqual(rec_z["outcome"], "partial")
+        self.assertIs(rec_z["complete"], False)
+        self.assertEqual(rec_z["exit"], 1)
+        self.assertEqual(rec_z["findings"], 0)
+        self.assertEqual(rec_z["matches"], [])
+        self.assertEqual(rec_z["next"], "aw check meta --agent")
+        self.assertEqual(agent_schema.validate_agent_record(rec_z), [])
+        self.assertEqual(len(rec_z.get("diagnostics", [])), 1)
+        self.assertEqual(rec_z["diagnostics"][0]["rule"], "search.unreadable-record")
+
+        rc_zj, out_zj, err_zj = self._run_split(
+            "search", "plans", "NO_MATCH_TOKEN_XYZ", "--json"
+        )
+        self.assertEqual(rc_zj, 1)
+        self.assertEqual(err_zj, "")
+        pj = json.loads(out_zj)
+        self.assertEqual(pj["status"], "partial")
+        self.assertIs(pj["complete"], False)
+        self.assertEqual(pj["exit_code"], 1)
+        self.assertEqual(pj["data"]["hits"], 0)
+        self.assertEqual(len(pj["diagnostics"]), 1)
+
+        rc_zh, out_zh, err_zh = self._run_split(
+            "search", "plans", "NO_MATCH_TOKEN_XYZ", "--no-color"
+        )
+        self.assertEqual(rc_zh, 1)
+        self.assertEqual(err_zh, "")
+        self.assertIn("no matching lines", out_zh)
+        self.assertIn("!  search.unreadable-record:", out_zh)
+
+        rc_zp, out_zp, err_zp = self._run_split(
+            "search", "plans", "NO_MATCH_TOKEN_XYZ", "--paths", "--no-color"
+        )
+        self.assertEqual(rc_zp, 1)
+        self.assertNotIn("search.unreadable-record", out_zp)
+        self.assertIn("search.unreadable-record", err_zp)
+
+        # --limit truncation with unreadable file preserves diagnostic, partial, complete False.
+        rc_l, out_l, err_l = self._run_split(
+            "search", "plans", "Alpha", "--agent", "--limit", "1"
+        )
+        self.assertEqual(rc_l, 0)
+        self.assertEqual(err_l, "")
+        rec_l = json.loads(out_l.strip())
+        self.assertEqual(rec_l["outcome"], "partial")
+        self.assertIs(rec_l["complete"], False)
+        self.assertEqual(rec_l["exit"], 0)
+        self.assertEqual(rec_l["total"], 2)
+        self.assertEqual(rec_l["emitted"], 1)
+        self.assertEqual(rec_l["omitted"], 1)
+        self.assertEqual(len(rec_l["matches"]), 1)
+        self.assertEqual(len(rec_l.get("diagnostics", [])), 1)
+        self.assertEqual(rec_l["diagnostics"][0]["rule"], "search.unreadable-record")
+        self.assertEqual(agent_schema.validate_agent_record(rec_l), [])
