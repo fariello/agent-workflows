@@ -359,7 +359,7 @@ def mint_id6(
 def artifact_allocation_lock(
     repo_root: os.PathLike[str] | str,
     *,
-    timeout: float = 5.0,
+    timeout: float = 30.0,
 ) -> Iterator[Any]:
     """Acquire the repository-scoped cross-worktree artifact ID allocation lock.
 
@@ -529,7 +529,7 @@ def allocate_artifact_id(
     existing: Optional[Iterable[str]] = None,
     _rng: Optional[Callable[[str], str]] = None,
     max_attempts: int = 10000,
-    timeout: float = 5.0,
+    timeout: float = 30.0,
     hold_lock: bool = True,
 ) -> str:
     """Allocate a fresh canonical artifact ID for ``repo_root`` in ``mode`` (or configured policy).
@@ -567,7 +567,7 @@ def allocate_and_create(
     existing: Optional[Iterable[str]] = None,
     _rng: Optional[Callable[[str], str]] = None,
     max_attempts: int = 10000,
-    timeout: float = 5.0,
+    timeout: float = 30.0,
     dry_run: bool = False,
 ) -> Tuple[str, Any]:
     """Allocate an artifact ID and run ``create_fn(candidate_id)`` under one cross-worktree lock.
