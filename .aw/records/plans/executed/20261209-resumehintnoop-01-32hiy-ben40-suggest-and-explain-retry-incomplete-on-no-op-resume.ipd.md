@@ -1,6 +1,6 @@
 ---
 id: 32hiy-ben40
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/32hiy-ben40.jsonl; use `aw show 32hiy-ben40`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Suggest and explain --retry-incomplete on no-op resume
