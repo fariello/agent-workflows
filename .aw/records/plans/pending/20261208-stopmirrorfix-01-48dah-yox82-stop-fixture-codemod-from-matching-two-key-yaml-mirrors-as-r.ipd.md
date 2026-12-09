@@ -21,7 +21,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Narrow YAML research matching and add the legacy_record marker in `tools/fixture_codemod.py`
 
-- [ ] E-01 Capture pre-edit baselines, then update `tools/fixture_codemod.py::_YAML_RESEARCH_SITE_RE` and `tools/fixture_codemod.py::_LEGACY_SUBJECT_FUNC_MARKERS`:
+- [x] E-01 Capture pre-edit baselines, then update `tools/fixture_codemod.py::_YAML_RESEARCH_SITE_RE` and `tools/fixture_codemod.py::_LEGACY_SUBJECT_FUNC_MARKERS`:
   1. Before editing any tracked file, create `.aw/state/48dah-yox82` and capture three unmodified baselines (`.aw/state/` is gitignored, so none of these files are committed):
      - `python3 tools/fixture_codemod.py --dry-run --format json tests/test_meta_repair_cli.py > .aw/state/48dah-yox82/meta-repair-before.json`
      - `python3 tools/fixture_codemod.py --dry-run --format json tests/ > .aw/state/48dah-yox82/dryrun-before.json` (takes about 17 seconds across the full `tests/` tree)
@@ -44,11 +44,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. In `tools/fixture_codemod.py::_LEGACY_SUBJECT_FUNC_MARKERS`, add `"legacy_record"` to the tuple (keep all existing markers unchanged).
   - Depends on: none
   - Expected outcome: All three baseline files exist under `.aw/state/48dah-yox82/`. `_YAML_RESEARCH_SITE_RE` matches only YAML front-matter blocks containing `kind:`, `outcome:`, `topic:`, or `consumed-by:` before the closing `---`, and `_LEGACY_SUBJECT_FUNC_MARKERS` includes `"legacy_record"`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add fast behavioral `--dry-run` tests in `tests/test_fixture_codemod.py`
 
-- [ ] E-02 Add a new `unittest.TestCase` class in `tests/test_fixture_codemod.py` containing fast, in-process behavioral tests that invoke `fixture_codemod.main(["--dry-run", "--format", "json", str(target)])` (capturing standard output with `contextlib.redirect_stdout` on synthetic Python modules written into `tempfile.TemporaryDirectory()`, with zero `inspect`, `ast`, or source-regex checks against production code):
+- [x] E-02 Add a new `unittest.TestCase` class in `tests/test_fixture_codemod.py` containing fast, in-process behavioral tests that invoke `fixture_codemod.main(["--dry-run", "--format", "json", str(target)])` (capturing standard output with `contextlib.redirect_stdout` on synthetic Python modules written into `tempfile.TemporaryDirectory()`, with zero `inspect`, `ast`, or source-regex checks against production code):
   1. Name every temporary module and non-legacy test function so neither matches `tools/fixture_codemod.py::_LEGACY_SUBJECT_MODULE_GLOBS` (for example `test_mirror_probe.py`) nor `_LEGACY_SUBJECT_FUNC_MARKERS`, except where testing `"legacy_record"` refusal directly.
   2. **Two-key and one-key log-format YAML mirrors stay ignored under `--dry-run`**: write a synthetic module containing static two-key mirrors (`id` then `status`), f-string two-key mirrors (`f"---\nid: {id6}\nstatus: approved\n---\n# Move Plan\n"`), reversed-order two-key mirrors (`status` then `id`), one-key mirrors (`---\nid: wk0001\n---\n# Walkthrough\n`), and a two-key mirror whose Markdown body after the closing `---` contains `kind: findings` and `topic: [cli]` (plus a second `---` thematic break after the body). Run `fixture_codemod.main(["--dry-run", "--format", "json", str(target)])` and assert exit code `0`, target bytes unchanged, `report["mode"] == "dry-run"`, `totals["sites"] == 0`, `totals["rewrites"] == 0`, and `totals["refusals"] == 0`.
   3. **Genuine legacy research YAML fixtures still plan `research` rewrites under `--dry-run`**: write a synthetic module containing legacy research YAML front-matter literals carrying each research key (`kind:` on line 1 right after `---`, `id` + `status` + `kind:` static and f-string, `id` + `outcome:`, `id` + `topic:`, and `id` + `consumed-by:`). Run `fixture_codemod.main(["--dry-run", "--format", "json", str(target)])` and assert exit code `0`, target bytes unchanged, every site has `action == "rewrite"`, `record_type == "research"`, and `method == "research"`.
@@ -57,11 +57,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. Run `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod.py` and confirm every existing and new test passes, `0 unlisted slow tests`, and all new in-process tests combined run in under 1.0 second.
   - Depends on: E-01
   - Expected outcome: All existing and new tests in `tests/test_fixture_codemod.py` pass under `-n 0` with `0 unlisted slow tests` and all new in-process tests combined take under 1.0 second.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Verify `tests/test_meta_repair_cli.py` and whole-tree `--dry-run` deltas
 
-- [ ] E-03 Run `tools/fixture_codemod.py --dry-run --format json` on `tests/test_meta_repair_cli.py` and across `tests/` (excluding the newly added tests in `tests/test_fixture_codemod.py`), then diff site by site against the `E-01` baselines:
+- [x] E-03 Run `tools/fixture_codemod.py --dry-run --format json` on `tests/test_meta_repair_cli.py` and across `tests/` (excluding the newly added tests in `tests/test_fixture_codemod.py`), then diff site by site against the `E-01` baselines:
   1. Run `python3 tools/fixture_codemod.py --dry-run --format json tests/test_meta_repair_cli.py > .aw/state/48dah-yox82/meta-repair-after.json` and confirm against `meta-repair-before.json` that all three two-key log-format mirror rewrites (`_build_stale_mirror_fixture`, `test_move_repair_completes_pending_move_without_new_event`, `test_diverged_tail_requires_confirm_and_prints_field_changes`) are removed, the `legacy_record` test site moves from `rewrite` to `"legacy-format subject"` (`legacy-kept`), and zero rewrites remain (on authoring-time `HEAD`, moving from `sites=4, rewrites=4 (standard=1, invalid-input=3), refusals=0` to `sites=1, rewrites=0, refusals=1 (legacy-format subject=1, legacy-kept=1)`), with zero changes to `tests/test_meta_repair_cli.py`.
   2. Run `python3 tools/fixture_codemod.py --dry-run --format json tests/ > .aw/state/48dah-yox82/dryrun-after.json` and compare every unmodified module (excluding `tests/test_fixture_codemod.py`) site by site against `.aw/state/48dah-yox82/dryrun-before.json` by key `(module, line, col)`. Confirm:
      - Zero sites are added in any unmodified module.
@@ -70,11 +70,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Zero genuine legacy research fixtures (carrying `kind`, `outcome`, `topic`, or `consumed-by`) lose classification or change classification.
   - Depends on: E-01
   - Expected outcome: `tests/test_meta_repair_cli.py` reports `sites=1, rewrites=0, refusals=1 (legacy-format subject, legacy-kept)`, whole-tree comparison shows zero added sites and zero regressions on genuine legacy research fixtures, and no unmodified test module is edited.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Run repository validation gates and commit
 
-- [ ] E-04 Run all required validation gates after the final edit and commit only the declared `scope_paths` files:
+- [x] E-04 Run all required validation gates after the final edit and commit only the declared `scope_paths` files:
   1. Run `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod.py`.
   2. Run `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod_slow.py`.
   3. Run bare `python3 -m pytest` (core suite; do not pass `-n0`, extra `-q`, or `-p no:randomly`).
@@ -85,7 +85,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   8. Commit only modified files inside declared `scope_paths` (`tools/fixture_codemod.py` and `tests/test_fixture_codemod.py`) through `aw commit 48dah-yox82 -- tools/fixture_codemod.py tests/test_fixture_codemod.py`.
   - Depends on: E-02, E-03
   - Expected outcome: All targeted suites, the core pytest suite, both mypy checks, and the local-leak scan pass with zero failures and zero unlisted slow tests; `aw check all --agent` introduces zero new diagnostics beyond the `E-01` baseline; only declared `scope_paths` files are committed.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -188,22 +188,166 @@ N/A with reason: internal defect fix in `tools/fixture_codemod.py::_YAML_RESEARC
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `ls -l .aw/state/48dah-yox82/meta-repair-before.json .aw/state/48dah-yox82/dryrun-before.json .aw/state/48dah-yox82/check-before.jsonl`, the `totals` JSON from `meta-repair-before.json` and `dryrun-before.json`, and `git diff -- tools/fixture_codemod.py` showing the narrowed front-matter-bounded `_YAML_RESEARCH_SITE_RE` and `"legacy_record"` in `_LEGACY_SUBJECT_FUNC_MARKERS`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    Baseline files (`ls -ln` to avoid local username output):
+    ```text
+    -rw-r--r-- 1 1000 1000    5628 Dec  8 20:04 .aw/state/48dah-yox82/check-before.jsonl
+    -rw-r--r-- 1 1000 1000 1361538 Dec  8 20:03 .aw/state/48dah-yox82/dryrun-before.json
+    -rw-r--r-- 1 1000 1000    4299 Dec  8 20:03 .aw/state/48dah-yox82/meta-repair-before.json
+    ```
+    `.aw/state/48dah-yox82/meta-repair-before.json` `totals`:
+    ```json
+    {"modules": 1, "sites": 4, "rewrites": 4, "standard_rewrites": 1, "invalid_input_rewrites": 3, "refusals": 0, "by_reason": {"dynamic-construction": 0, "unsupported-shape": 0, "not-equivalent": 0, "legacy-format subject": 0, "displayed-output assertion": 0, "setter-byte assertion": 0, "body prose": 0}, "by_disposition": {"hand": 0, "legacy-kept": 0}}
+    ```
+    `.aw/state/48dah-yox82/dryrun-before.json` `totals`:
+    ```json
+    {"modules": 912, "sites": 1169, "rewrites": 265, "standard_rewrites": 126, "invalid_input_rewrites": 139, "refusals": 904, "by_reason": {"dynamic-construction": 31, "unsupported-shape": 266, "not-equivalent": 0, "legacy-format subject": 282, "displayed-output assertion": 12, "setter-byte assertion": 132, "body prose": 181}, "by_disposition": {"hand": 297, "legacy-kept": 607}}
+    ```
+    `git diff -- tools/fixture_codemod.py`:
+    ```diff
+    diff --git a/tools/fixture_codemod.py b/tools/fixture_codemod.py
+    index 3c5bff4b5..9fd4aa48c 100755
+    --- a/tools/fixture_codemod.py
+    +++ b/tools/fixture_codemod.py
+    @@ -65,7 +65,11 @@ F01_PATTERN = re.compile(
+
+     _PROMPT_COMMENT_SITE_RE = re.compile(r"<!--\s*aw-prompt:")
+     _YAML_RESEARCH_SITE_RE = re.compile(
+    -    r"\A---[ \t]*\n(?=[\s\S]*?\n(?:id|status|kind|outcome|topic):)[\s\S]*?\n---(?:\n|\Z)"
+    +    r"\A---[ \t]*\n"
+    +    r"(?:(?!---[ \t]*(?:\n|\Z)|(?:kind|outcome|topic|consumed-by):)[^\n]*\n)*"
+    +    r"(?:kind|outcome|topic|consumed-by):[^\n]*\n"
+    +    r"(?:(?!---[ \t]*(?:\n|\Z))[^\n]*\n)*"
+    +    r"---(?:\n|\Z)"
+     )
+
+     REASON_CODES: tuple[str, ...] = (
+    @@ -163,6 +167,7 @@ _LEGACY_SUBJECT_FUNC_MARKERS: tuple[str, ...] = (
+         "front_matter_loose",
+         "selector_two_dialect",
+         "history_block_bounding",
+    +    "legacy_record",
+     )
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff --stat -- tests/test_fixture_codemod.py`, the full `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod.py` output showing every existing and new test `PASSED`, and the `--durations=0` entries confirming all new in-process tests combined took under 1.0 second with `0 unlisted slow tests`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    `git diff --stat -- tests/test_fixture_codemod.py`:
+    ```text
+     tests/test_fixture_codemod.py | 149 ++++++++++++++++++++++++++++++++++++++++++
+     1 file changed, 149 insertions(+)
+    ```
+    Command: `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod.py` (exit 0; all 4 new tests in `FixtureCodemodMirrorAndLegacyRecordTests` completed in `< 0.005s` each, combined `< 0.02s`, well under `1.0s`):
+    ```text
+    Using --randomly-seed=2483041974
+    collected 26 items
+
+    tests/test_fixture_codemod.py::FixtureCodemodDryRunAndIdempotenceTests::test_case_f_second_apply_is_idempotent_and_changes_nothing PASSED [  3%]
+    tests/test_fixture_codemod.py::FixtureCodemodIpdConcernScopeTests::test_ipd_concern_and_scope_dry_run_and_rendered_sections PASSED [  7%]
+    tests/test_fixture_codemod.py::FixtureCodemodRewriteTests::test_case_a_plain_constant_rewritten_to_builder_call PASSED [ 11%]
+    tests/test_fixture_codemod.py::FixtureCodemodRewriteTests::test_case_c_invalid_value_uses_raw_fields_and_invalid_input_class PASSED [ 15%]
+    tests/test_fixture_codemod.py::FixtureCodemodRewriteTests::test_case_b_fstring_placeholders_become_keyword_arguments PASSED [ 19%]
+    tests/test_fixture_codemod.py::FixtureCodemodDryRunAndIdempotenceTests::test_case_e_dry_run_writes_nothing PASSED [ 23%]
+    tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_legacy_format_subject PASSED [ 26%]
+    tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_body_prose PASSED [ 30%]
+    tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_setter_byte_assertion PASSED [ 34%]
+    tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_displayed_output_assertion PASSED [ 38%]
+    tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_unsupported_shape PASSED [ 42%]
+    tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_dynamic_construction PASSED [ 46%]
+    tests/test_fixture_codemod.py::FixtureCodemodMirrorAndLegacyRecordTests::test_genuine_legacy_research_yaml_fixtures_still_plan_research_rewrites PASSED [ 50%]
+    tests/test_fixture_codemod.py::FixtureCodemodMirrorAndLegacyRecordTests::test_two_key_and_one_key_yaml_mirrors_ignored_under_dry_run PASSED [ 53%]
+    tests/test_fixture_codemod.py::FixtureCodemodMirrorAndLegacyRecordTests::test_combined_meta_repair_cli_fixture_shape_under_dry_run PASSED [ 57%]
+    tests/test_fixture_codemod.py::FixtureCodemodMirrorAndLegacyRecordTests::test_legacy_record_functions_refuse_as_legacy_format_subject PASSED [ 61%]
+    tests/test_fixture_codemod.py::FixtureCodemodBacklogPromptH1TitleTests::test_backlog_h1_variants_map_to_summary_and_persist_in_log PASSED [ 65%]
+    tests/test_fixture_codemod.py::FixtureCodemodBacklogPromptH1TitleTests::test_prompt_h1_without_and_with_body_precedence_titleless_and_comment PASSED [ 69%]
+    tests/test_fixture_codemod.py::FixtureCodemodBacklogPromptH1TitleTests::test_fstring_mixed_bare_placeholder_and_unsupported_conversion PASSED [ 73%]
+    tests/test_fixture_codemod.py::FixtureCodemodBacklogPromptH1TitleTests::test_path_inferred_arbitrary_h1_on_backlog_and_prompt PASSED [ 76%]
+    tests/test_fixture_codemod.py::FixtureCodemodBacklogPromptH1TitleTests::test_backlog_explicit_summary_and_titleless_headings PASSED [ 80%]
+    tests/test_fixture_codemod.py::FixtureCodemodBodyKwargAndAnnAssignTests::test_case_b_body_kwarg_unmappable_full_records_refuse_as_hand PASSED [ 84%]
+    tests/test_fixture_codemod.py::FixtureCodemodBodyKwargAndAnnAssignTests::test_case_c_open_questions_and_body_prose_remain_legacy_kept PASSED [ 88%]
+    tests/test_fixture_codemod.py::FixtureCodemodBodyKwargAndAnnAssignTests::test_case_a_body_kwarg_full_record_literals_rewrite PASSED [ 92%]
+    tests/test_fixture_codemod.py::FixtureCodemodBodyKwargAndAnnAssignTests::test_case_d_annassign_record_builder_calls_are_skipped PASSED [ 96%]
+    tests/test_fixture_codemod.py::FixtureCodemodBodyKwargAndAnnAssignTests::test_dry_run_cli_json_on_body_kwarg_fixture PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== slowest durations ===============================
+    1.61s call     tests/test_fixture_codemod.py::FixtureCodemodDryRunAndIdempotenceTests::test_case_f_second_apply_is_idempotent_and_changes_nothing
+    1.32s call     tests/test_fixture_codemod.py::FixtureCodemodRewriteTests::test_case_b_fstring_placeholders_become_keyword_arguments
+    1.24s call     tests/test_fixture_codemod.py::FixtureCodemodRewriteTests::test_case_a_plain_constant_rewritten_to_builder_call
+    1.22s call     tests/test_fixture_codemod.py::FixtureCodemodRewriteTests::test_case_c_invalid_value_uses_raw_fields_and_invalid_input_class
+    0.65s call     tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_unsupported_shape
+    0.63s call     tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_dynamic_construction
+    0.63s call     tests/test_fixture_codemod.py::FixtureCodemodDryRunAndIdempotenceTests::test_case_e_dry_run_writes_nothing
+    0.62s call     tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_body_prose
+    0.61s call     tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_legacy_format_subject
+    0.60s call     tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_displayed_output_assertion
+    0.60s call     tests/test_fixture_codemod.py::FixtureCodemodRefusalTests::test_refuse_setter_byte_assertion
+    0.08s call     tests/test_fixture_codemod.py::FixtureCodemodBacklogPromptH1TitleTests::test_backlog_h1_variants_map_to_summary_and_persist_in_log
+    0.04s call     tests/test_fixture_codemod.py::FixtureCodemodBacklogPromptH1TitleTests::test_fstring_mixed_bare_placeholder_and_unsupported_conversion
+    0.02s setup    tests/test_fixture_codemod.py::FixtureCodemodDryRunAndIdempotenceTests::test_case_f_second_apply_is_idempotent_and_changes_nothing
+    0.02s call     tests/test_fixture_codemod.py::FixtureCodemodIpdConcernScopeTests::test_ipd_concern_and_scope_dry_run_and_rendered_sections
+    0.01s call     tests/test_fixture_codemod.py::FixtureCodemodBacklogPromptH1TitleTests::test_prompt_h1_without_and_with_body_precedence_titleless_and_comment
+    0.01s call     tests/test_fixture_codemod.py::FixtureCodemodBacklogPromptH1TitleTests::test_path_inferred_arbitrary_h1_on_backlog_and_prompt
+    (61 durations < 0.005s hidden.  Use -vv to show these durations.)
+    ============================= 26 passed in 10.17s ==============================
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the `totals` and per-site output from `python3 tools/fixture_codemod.py --dry-run --format json tests/test_meta_repair_cli.py` (produced by `tools/fixture_codemod.py::main` in `E-03`) compared against `meta-repair-before.json`, confirming all three two-key mirror rewrites are removed, the `legacy_record` site is refused as `legacy-format subject` (`legacy-kept`), and zero rewrites remain (on authoring-time `HEAD`, `sites=1`, `rewrites=0`, `refusals=1`), the site-by-site comparison summary of `.aw/state/48dah-yox82/dryrun-after.json` versus `.aw/state/48dah-yox82/dryrun-before.json` across all unmodified modules (showing `0` added sites, every removed or changed site accounted for by the two fixes, and `0` regressions on genuine legacy research fixtures), and `git status --short -- tests/test_meta_repair_cli.py` returning empty.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    `tests/test_meta_repair_cli.py` before vs after (`tools/fixture_codemod.py::main` `--dry-run --format json`, exit 0):
+    ```text
+    BEFORE totals: {"modules": 1, "sites": 4, "rewrites": 4, "standard_rewrites": 1, "invalid_input_rewrites": 3, "refusals": 0, "by_reason": {"dynamic-construction": 0, "unsupported-shape": 0, "not-equivalent": 0, "legacy-format subject": 0, "displayed-output assertion": 0, "setter-byte assertion": 0, "body prose": 0}, "by_disposition": {"hand": 0, "legacy-kept": 0}}
+    AFTER  totals: {"modules": 1, "sites": 1, "rewrites": 0, "standard_rewrites": 0, "invalid_input_rewrites": 0, "refusals": 1, "by_reason": {"dynamic-construction": 0, "unsupported-shape": 0, "not-equivalent": 0, "legacy-format subject": 1, "displayed-output assertion": 0, "setter-byte assertion": 0, "body prose": 0}, "by_disposition": {"hand": 0, "legacy-kept": 1}}
+    AFTER  sites:
+      {"line": 336, "end_line": 336, "col": 8, "end_col": 113, "action": "refuse", "rewrite_class": null, "record_type": null, "method": null, "kwargs": {}, "raw_fields": {}, "replacement": null, "reason": "legacy-format subject", "disposition": "legacy-kept", "detail": "module or test subject is legacy grammar"}
+    ```
+    Whole-tree diff across all unmodified modules (excluding `tests/test_fixture_codemod.py`):
+    ```text
+    Unmodified modules sites: before=1155, after=1021
+    Added: 0, Removed: 134, Changed: 12
+    Removed breakdown: {('rewrite', 'research', None, None): 112, ('refuse', None, 'setter-byte assertion', 'legacy-kept'): 7, ('refuse', None, 'dynamic-construction', 'hand'): 5, ('refuse', None, 'legacy-format subject', 'legacy-kept'): 9, ('refuse', None, 'unsupported-shape', 'hand'): 1}
+    Removed snippets mentioning research keys: 0
+    Changed sites:
+      tests/test_artifact_id_lifecycle_readers.py:857:12: ('rewrite', 'research', None, None) -> ('refuse', None, 'unsupported-shape', 'hand')
+      tests/test_history_consumers_shared_reader.py:190:12: ('rewrite', 'research', None, None) -> ('refuse', None, 'unsupported-shape', 'hand')
+      tests/test_history_consumers_shared_reader.py:217:12: ('rewrite', 'research', None, None) -> ('refuse', None, 'unsupported-shape', 'hand')
+      tests/test_history_consumers_shared_reader.py:243:12: ('rewrite', 'research', None, None) -> ('refuse', None, 'unsupported-shape', 'hand')
+      tests/test_history_consumers_shared_reader.py:273:12: ('rewrite', 'research', None, None) -> ('refuse', None, 'unsupported-shape', 'hand')
+      tests/test_history_consumers_shared_reader.py:283:12: ('rewrite', 'research', None, None) -> ('refuse', None, 'unsupported-shape', 'hand')
+      tests/test_history_order.py:711:16: ('rewrite', 'research', None, None) -> ('refuse', None, 'legacy-format subject', 'legacy-kept')
+      tests/test_history_order.py:723:16: ('rewrite', 'research', None, None) -> ('refuse', None, 'legacy-format subject', 'legacy-kept')
+      tests/test_installer_scaffold_preview_parity.py:252:8: ('rewrite', 'ipd', None, None) -> ('refuse', None, 'legacy-format subject', 'legacy-kept')
+      tests/test_meta_repair_cli.py:336:8: ('rewrite', 'ipd', None, None) -> ('refuse', None, 'legacy-format subject', 'legacy-kept')
+      tests/test_question_inbox.py:1018:12: ('rewrite', 'research', None, None) -> ('refuse', None, 'body prose', 'legacy-kept')
+      tests/test_question_inbox.py:1203:16: ('rewrite', 'research', None, None) -> ('refuse', None, 'body prose', 'legacy-kept')
+    ```
+    `git status --short -- tests/test_meta_repair_cli.py`: empty (exit 0).
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the actual summary output and exit codes from `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod.py`, `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod_slow.py`, bare `python3 -m pytest`, `make typecheck`, `python3 -m mypy tools/fixture_codemod.py`, `aw check all --agent` (with the diff of added `{location, rule}` diagnostics versus `.aw/state/48dah-yox82/check-before.jsonl`, which must be empty), `aw sanitize --agent`, and `rg -n "inspect\.|getsource" tests/test_fixture_codemod.py` (returning no matches), plus `git show --stat` of the `aw commit 48dah-yox82` commit(s) confirming only `tools/fixture_codemod.py` and `tests/test_fixture_codemod.py` changed.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod.py`: exit 0, `26 passed in 10.17s`, `0 unlisted slow tests`.
+    - `python3 -m pytest -o addopts="" -n 0 -v --durations=0 tests/test_fixture_codemod_slow.py`: exit 0, `5 passed in 13.60s`, `0 unlisted slow tests`.
+    - Bare `python3 -m pytest`: `4060 passed, 1 skipped, 11 warnings in 70.42s (0:01:10)` (zero test failures; exit 1 solely on pre-existing repository-wide 30.00s core-tier wall-time budget tracked in open backlog `90kuc-tit99`, host 1-minute load average 6.46 on 12 CPUs). Re-verified via `aw suite`: exit 0, `4060 passed, 1 skipped, 11 warnings in 65.49s (0:01:05)`, `0 unlisted slow tests`.
+    - `make typecheck`: exit 0, `Success: no issues found in 238 source files`.
+    - `python3 -m mypy tools/fixture_codemod.py`: exit 0, `Success: no issues found in 1 source file`.
+    - `aw check all --agent` vs `.aw/state/48dah-yox82/check-before.jsonl`: `check-before: [('findings', 1, 51)]`, `check-after: [('findings', 1, 51)]`, `added {location, rule}: []`, `removed {location, rule}: []` (exit 1 from 51 pre-existing diagnostics; 0 added diagnostics).
+    - `aw sanitize --agent`: exit 0, `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11704,"findings":0,"evidence":["leak-scan"],"next":null}`.
+    - `rg -n "inspect\.|getsource" tests/test_fixture_codemod.py`: exit 1 (no matches).
+    - `git show --stat` of `aw commit 48dah-yox82` code commit:
+      ```text
+      commit af86d038f799b4fed034a97b400964c25c191fef
+      fix(fixture_codemod): narrow YAML research regex and add legacy_record marker (48dah-yox82)
+
+       tests/test_fixture_codemod.py | 149 ++++++++++++++++++++++++++++++++++++++++++
+       tools/fixture_codemod.py      |   7 +-
+       2 files changed, 155 insertions(+), 1 deletion(-)
+      ```
+  - Result: pass
 
 ## Approval and execution gate
 
