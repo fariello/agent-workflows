@@ -1,6 +1,6 @@
 ---
 id: 69qak-suh16
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/69qak-suh16.jsonl; use `aw show 69qak-suh16`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retarget status_set._write_item_dependencies docstring to artifact_meta.append
