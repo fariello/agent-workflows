@@ -1,6 +1,6 @@
 ---
 id: 52mav-der63
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/52mav-der63.jsonl; use `aw show 52mav-der63`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add public loose field-presence query to artifact_meta and retarget plan_readiness
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Add a public loose bullet-field presence query `agent_workflows/artifact_meta.py::has_loose_field` beside the existing loose metadata readers (`read_loose_id`, `read_loose_status`, and `read_loose_blocks_release`), and retarget `agent_workflows/plan_readiness.py::readiness_field_present` to call it instead of the private helper `agent_workflows/artifact_meta.py::_parse_bullet_metadata_with_loose`. This Implementation Plan Document (IPD) implements open backlog item `38hon-mig98`, filed as a follow-up to executed IPD `37zin-yiv18` after deleting metadata regex literals from `plan_readiness.py`.
+Add a public loose bullet-field presence query `agent_workflows/artifact_meta.py::has_loose_field` beside the existing loose metadata readers (`read_loose_id`, `read_loose_status`, and `read_loose_blocks_release`), and retarget `agent_workflows/plan_readiness.py::readiness_field_present` to call it instead of the private helper `agent_workflows/artifact_meta.py::_parse_bullet_metadata_with_loose`. This Implementation Plan Document (IPD) implements graduated backlog item `38hon-mig98`, filed as a follow-up to executed IPD `37zin-yiv18` after deleting metadata regex literals from `plan_readiness.py`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -54,7 +54,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | `plan_readiness.readiness_field_present` calls a private `artifact_meta` parser directly. | `agent_workflows/plan_readiness.py::readiness_field_present` | Calls `_meta._parse_bullet_metadata_with_loose(_meta.metadata_region(text))` and tests `"Readiness" in loose`. It is the only caller of `_parse_bullet_metadata_with_loose` outside `agent_workflows/artifact_meta.py` and its internal legacy tests. | Cross-module coupling to a private parser violates single-owner encapsulation (spec `45xew-rij49` C5 / 4.3) and breaks if internal bullet-parser tuples are refactored. |
 | `artifact_meta.read_text` discards general loose bullet keys after extracting three specific fields. | `agent_workflows/artifact_meta.py::read_text` | Calls `_parse_bullet_metadata_full(text)`, extracts only `loose_id`, `loose_status`, `loose_blocks_release`, and six lineage keys, and drops the rest of `loose_bullets`. | Callers that need to distinguish an absent bullet from a present-but-corrupt or empty bullet (such as `plan_readiness.readiness_field_present`) have no public query in `artifact_meta`. |
 | `metadata_region` does not strip a leading UTF-8 BOM before checking the opening `---` fence. | `agent_workflows/artifact_meta.py::metadata_region` | `_YAML_FENCE_OPEN_RE` matches `\A---[ \t]*\r?\n` directly; callers such as `selectors.py` strip `\ufeff` before calling `metadata_region`. | Stripping leading `\ufeff` inside `has_loose_field` before calling `metadata_region` ensures BOM-prefixed YAML mirrors and BOM-prefixed bullet headers behave consistently. |
-| `State` is serialized into SQLite `rev_log_states.state_json` via `dataclasses.asdict`. | `agent_workflows/artifact_meta.py::State`, `read_path_at`, `read_at` | `json.dumps(dataclasses.asdict(state))` writes every `State` attribute to SQLite cache rows and reloads via `State(**s_dict)`. | Providing a standalone public predicate `has_loose_field(text, field)` avoids bloating cached `State` JSON blobs for log-backed artifacts that have no loose bullets. |
+| `State` is serialized into SQLite `rev_log_states.state_json` via `dataclasses.asdict`. | `agent_workflows/artifact_meta.py::State`, `_read_log_state_at`, `read_at` | `json.dumps(dataclasses.asdict(state))` writes every `State` attribute to SQLite cache rows and reloads via `State(**s_dict)`. | Providing a standalone public predicate `has_loose_field(text, field)` avoids bloating cached `State` JSON blobs for log-backed artifacts that have no loose bullets. |
 
 ## Proposed changes (ordered, validatable)
 
@@ -114,7 +114,7 @@ flowchart TD
    - Add a dedicated behavioral test module covering:
      - `artifact_meta.has_loose_field` positive cases: strict bullet with valid value, out-of-vocabulary value, empty value (`- Readiness:`), loose spellings (`-Readiness: bogus`, `-  Readiness: bogus`, `-\tReadiness: bogus`), arbitrary keys (`Id`, `Status`, `Blocks-Release`, `Custom-Field`), leading UTF-8 BOM (`\ufeff- Readiness: bogus` and `\ufeff# Plan\n\n-Readiness: bogus`), CRLF line endings (`\r\n`), and titleless bullet headers (backlog-style records).
      - `artifact_meta.has_loose_field` negative cases: empty `text`, empty or whitespace-only `field`, absent field, wrong case (`- readiness: bogus` queried with `"Readiness"`), quoted bullet after the first `##` heading, bullet inside ` ``` ` and `~~~` fenced code blocks before `##`, YAML-only front-matter records (with and without leading UTF-8 BOM, with `readiness: bogus` inside the YAML block or `- Readiness: bogus` after the closing `---`), and smuggled bullets after bare `\r` or U+2028 (`- Id: abc123\r- Readiness: bogus`, `- Id: abc123\u2028- Readiness: bogus`).
-     - `plan_readiness.readiness_field_present` parity on the same positive and negative fixtures, plus an end-to-end corrupt-readiness refusal test verifying that a legacy plan carrying a loose malformed `-Readiness: bogus` bullet is refused by `plan_readiness.is_plan_review_approved` (even when an approving review history entry is present), emits a corrupt-readiness refusal in `plan_readiness.approval_refusals`, and reports `may_write=False` with `readiness_present=True` in `plan_readiness.recheck_conditions`.
+     - `plan_readiness.readiness_field_present` parity on the same positive and negative fixtures, plus an end-to-end corrupt-readiness refusal test that writes a plain unlogged legacy plan file on disk (no companion `meta/<id6>.jsonl`, so the predicates take the inline `readiness_field_present` fallback path rather than the log-backed branch) carrying a loose malformed `-Readiness: bogus` bullet and verifies it is refused by `plan_readiness.is_plan_review_approved` (even when an approving review history entry is present), emits a corrupt-readiness refusal in `plan_readiness.approval_refusals`, and reports `may_write=False` with `readiness_present=True` in `plan_readiness.recheck_conditions`.
 
 ## Deferred / out of scope (with reason)
 
@@ -162,7 +162,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste `git diff agent_workflows/plan_readiness.py` showing `readiness_field_present` calling `_meta.has_loose_field(text, "Readiness")`; paste the output of `rg -n "_parse_bullet_metadata_with_loose" agent_workflows/` confirming zero call sites outside `agent_workflows/artifact_meta.py`; and paste passing output from `python3 -m pytest tests/test_readiness_absence_invariant.py tests/test_plan_readiness_recheck.py tests/test_artifact_meta_loose_field.py` including end-to-end corrupt-readiness refusal cases (code path: `agent_workflows/plan_readiness.py::readiness_field_present`, `is_plan_review_approved`, `approval_refusals`, and `recheck_conditions`, invoked by those test modules).
+  - Required evidence: paste `git diff agent_workflows/plan_readiness.py` showing `readiness_field_present` calling `_meta.has_loose_field(text, "Readiness")`; paste the shell audit output of `rg -n "_parse_bullet_metadata_with_loose" agent_workflows/` confirming zero call sites outside `agent_workflows/artifact_meta.py` (per spec `45xew-rij49` AC-1; keep pytest tests purely behavioral per `GUIDING_PRINCIPLES.md` P16); and paste passing output from `python3 -m pytest tests/test_readiness_absence_invariant.py tests/test_plan_readiness_recheck.py tests/test_artifact_meta_loose_field.py` including end-to-end corrupt-readiness refusal cases (code path: `agent_workflows/plan_readiness.py::readiness_field_present`, `is_plan_review_approved`, `approval_refusals`, and `recheck_conditions`, invoked by those test modules).
   - Observed evidence:
   - Result: pending
 
