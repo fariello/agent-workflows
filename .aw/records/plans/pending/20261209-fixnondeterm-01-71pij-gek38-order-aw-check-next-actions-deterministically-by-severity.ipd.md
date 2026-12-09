@@ -17,24 +17,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Replace unordered `seen_fixes` set in `agent_workflows/cli.py::_run_check`
 
-- [ ] E-01 In `agent_workflows/cli.py::_run_check`, replace `seen_fixes = set()` with `fixes_by_severity: dict[int, list[str]] = {0: [], 1: [], 2: []}`. Inside the `for d in drift:` loop, assign `sev_rank = 1` when `sev == "warning"`, `sev_rank = 2` when `sev == "info"`, and `sev_rank = 0` otherwise (keeping conservative `error`-tier handling for `"error"`, empty, and unknown severities, matching `err_cnt` and `artifact_core.drift_exit_code`), and append every truthy `fix` to `fixes_by_severity[sev_rank]`. Update the inline comment near `_doctor._categorize_drift` that references `seen_fixes` so it names `fixes_by_severity` while preserving the `93dey-gan24` direction-of-travel note. In the `exit_code != 0` branch of `# Next actions`, build `ordered_fixes = dict.fromkeys(f for rank in (0, 1, 2) for f in fixes_by_severity[rank])` and append `NextAction(command=f)` for each entry, preserving the `exit_code == 0` static-action branch and the empty-fix `aw check {norm}` fallback unchanged.
+- [x] E-01 In `agent_workflows/cli.py::_run_check`, replace `seen_fixes = set()` with `fixes_by_severity: dict[int, list[str]] = {0: [], 1: [], 2: []}`. Inside the `for d in drift:` loop, assign `sev_rank = 1` when `sev == "warning"`, `sev_rank = 2` when `sev == "info"`, and `sev_rank = 0` otherwise (keeping conservative `error`-tier handling for `"error"`, empty, and unknown severities, matching `err_cnt` and `artifact_core.drift_exit_code`), and append every truthy `fix` to `fixes_by_severity[sev_rank]`. Update the inline comment near `_doctor._categorize_drift` that references `seen_fixes` so it names `fixes_by_severity` while preserving the `93dey-gan24` direction-of-travel note. In the `exit_code != 0` branch of `# Next actions`, build `ordered_fixes = dict.fromkeys(f for rank in (0, 1, 2) for f in fixes_by_severity[rank])` and append `NextAction(command=f)` for each entry, preserving the `exit_code == 0` static-action branch and the empty-fix `aw check {norm}` fallback unchanged.
   - Depends on: none
   - Expected outcome: `agent_workflows/cli.py::_run_check` builds `next_actions` without iterating any Python `set`. When `exit_code != 0`, `next_actions` emits all unique truthy `error` fixes first, then `warning` fixes, then `info` fixes, preserving encounter order within each tier and promoting a duplicate fix string to its highest severity tier without repeating it. Clean and info-only runs (`exit_code == 0`) and empty-fix failure runs preserve their existing `next_actions`. Both `python3 -m ruff check --select F agent_workflows/cli.py` and `python3 -m mypy agent_workflows/cli.py` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add behavioral regression tests in `tests/test_check_next_actions_order.py`
 
-- [ ] E-02 Create `tests/test_check_next_actions_order.py` with behavioral `unittest.TestCase` tests (zero source-inspection or code-pinning assertions). Cover six scenarios: (a) end-to-end subprocess determinism across multiple `PYTHONHASHSEED` values (`1`, `2`, `3`, `7`, `42`) running `aw check all --strict-setid-length` in `--agent`, `--json`, and human (`--no-color`) modes on a temporary metadata-schema-2 repository containing three separate artifacts so `doctor._categorize_drift` emits three distinct fix strings - an `info` finding (`check.ipd-lint-diagnostic`) on one pending plan, an `error` finding (`check.scope-path-target-stale`) on a second lint-clean pending plan, and a `warning` finding (`check.setid-length-warn`) on a spec - asserting byte-identical `next_actions` in `--json`, byte-identical `next` in `--agent` equal to the `error` fix (never an `info` or `warning` fix), and identical `Next` line order in human output; (b) severity-first ordering when `info`, `warning`, and `error` findings arrive in reverse-severity order via `cli._run_check`; (c) encounter-order preservation across multiple distinct fixes inside each severity tier (`error`, `warning`, `info`); (d) cross-severity deduplication where a fix string seen on an `info` finding and later on an `error` finding appears once in the `error` tier at its error-tier encounter position and is not repeated in the `info` tier; (e) conservative `error`-tier ranking for a finding with empty or unknown severity (`""` or `"critical"`) ahead of `warning` and `info`; and (f) preserved fallbacks when `exit_code != 0` with no non-empty fixes (`aw check <norm>`) and when `exit_code == 0` on an info-only repository (`aw ipd board` for `plans`/`all`).
+- [x] E-02 Create `tests/test_check_next_actions_order.py` with behavioral `unittest.TestCase` tests (zero source-inspection or code-pinning assertions). Cover six scenarios: (a) end-to-end subprocess determinism across multiple `PYTHONHASHSEED` values (`1`, `2`, `3`, `7`, `42`) running `aw check all --strict-setid-length` in `--agent`, `--json`, and human (`--no-color`) modes on a temporary metadata-schema-2 repository containing three separate artifacts so `doctor._categorize_drift` emits three distinct fix strings - an `info` finding (`check.ipd-lint-diagnostic`) on one pending plan, an `error` finding (`check.scope-path-target-stale`) on a second lint-clean pending plan, and a `warning` finding (`check.setid-length-warn`) on a spec - asserting byte-identical `next_actions` in `--json`, byte-identical `next` in `--agent` equal to the `error` fix (never an `info` or `warning` fix), and identical `Next` line order in human output; (b) severity-first ordering when `info`, `warning`, and `error` findings arrive in reverse-severity order via `cli._run_check`; (c) encounter-order preservation across multiple distinct fixes inside each severity tier (`error`, `warning`, `info`); (d) cross-severity deduplication where a fix string seen on an `info` finding and later on an `error` finding appears once in the `error` tier at its error-tier encounter position and is not repeated in the `info` tier; (e) conservative `error`-tier ranking for a finding with empty or unknown severity (`""` or `"critical"`) ahead of `warning` and `info`; and (f) preserved fallbacks when `exit_code != 0` with no non-empty fixes (`aw check <norm>`) and when `exit_code == 0` on an info-only repository (`aw ipd board` for `plans`/`all`).
   - Depends on: E-01
   - Expected outcome: Every test in `tests/test_check_next_actions_order.py` passes via `python3 -m pytest tests/test_check_next_actions_order.py` without source inspection, and `python3 -m ruff check --select F tests/test_check_next_actions_order.py` exits `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Run static checks, test suites, and repository integrity gates
 
-- [ ] E-03 Run the static checks (`ruff` and `mypy`), the targeted check and Command-Line Interface (CLI) pytest suites, the full bare `python3 -m pytest` suite (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and the repository integrity gates (`aw check meta`, `aw check plans`, `aw check release-gates`, and `aw sanitize --agent`) specified in `## Required tests / validation`.
+- [x] E-03 Run the static checks (`ruff` and `mypy`), the targeted check and Command-Line Interface (CLI) pytest suites, the full bare `python3 -m pytest` suite (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and the repository integrity gates (`aw check meta`, `aw check plans`, `aw check release-gates`, and `aw sanitize --agent`) specified in `## Required tests / validation`.
   - Depends on: E-01, E-02
   - Expected outcome: `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (or `aw suite` corroboration with zero test failures), `aw check meta`, `aw check plans`, `aw check release-gates`, and `aw sanitize --agent` all exit `0` with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -190,20 +190,111 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/cli.py` showing `seen_fixes = set()` replaced by `fixes_by_severity`, three-tier `sev_rank` assignment (`error`/fallback -> `0`, `warning` -> `1`, `info` -> `2`), `dict.fromkeys` tier flattening in the `exit_code != 0` branch, updated comment, and unchanged `exit_code == 0` and empty-fix fallback branches, together with passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/cli.py` and `python3 -m mypy agent_workflows/cli.py`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Committed in `5b689e15cc69e6eea1ecf7af3720bd4ea68f3f36`.
+    ```diff
+    diff --git a/agent_workflows/cli.py b/agent_workflows/cli.py
+    index 3dd7f4e0c..fb59dd878 100644
+    --- a/agent_workflows/cli.py
+    +++ b/agent_workflows/cli.py
+    @@ -24773,7 +24773,7 @@ def _run_check(
+         # and the determinism tag under a policy schema_version. This rides in `data["findings"]` so the
+         # existing Diagnostic/compact-agent shape stays byte-compatible for current consumers.
+         findings: list = []  # type: ignore[no-redef]  # benign re-annotation in disjoint branch
+    -    seen_fixes = set()
+    +    fixes_by_severity: dict[int, list[str]] = {0: [], 1: [], 2: []}
+         err_cnt = 0
+         warn_cnt = 0
+         info_cnt = 0
+    @@ -24785,9 +24785,9 @@ def _run_check(
+             # Direction of travel: `recovery` is the rule's authored fix and travels to the
+             # machine record (policy_findings), while `Remediation.detailed_fix` (the local `fix`)
+             # is human prose travelling to `Diagnostic.fix` and `next_actions`; the two must not be
+    -        # crossed. `fix` is computed here because Diagnostic and seen_fixes need it.
+    +        # crossed. `fix` is computed here because Diagnostic and fixes_by_severity need it.
+             # Note this does NOT make `next_actions` fully runnable: next_actions is still built
+    -        # from seen_fixes (human prose), carried separately by 93dey-gan24.
+    +        # from fixes_by_severity (human prose), carried separately by 93dey-gan24.
+             # Prefer any determinism/assurance/severity already stamped on the Drift, else registry.
+             enriched = ce.enrich_drift(d)
+             sev = enriched.severity or "error"
+    @@ -24796,10 +24796,13 @@ def _run_check(
+             # _DEFAULT_RULESPEC and drift_exit_code.
+             if sev == "warning":
+                 warn_cnt += 1
+    +            sev_rank = 1
+             elif sev == "info":
+                 info_cnt += 1
+    +            sev_rank = 2
+             else:
+                 err_cnt += 1
+    +            sev_rank = 0
+             diagnostics.append(
+                 Diagnostic(
+                     location=d.location,
+    @@ -24810,8 +24813,8 @@ def _run_check(
+                 )
+             )
+             findings.append(ce.finding_dict(enriched, repo_root))
+    -        if fix and fix not in seen_fixes:
+    -            seen_fixes.add(fix)
+    +        if fix:
+    +            fixes_by_severity[sev_rank].append(fix)
 
-- [ ] V-02 validates E-02
+         exit_code = core.drift_exit_code(drift)
+         status = "conforms" if exit_code == 0 else "findings"
+    @@ -24891,7 +24894,10 @@ def _run_check(
+             elif norm == "release-gates":
+                 next_actions.append(NextAction(command="aw releases list"))
+         else:
+    -        for f in seen_fixes:
+    +        ordered_fixes = dict.fromkeys(
+    +            f for rank in (0, 1, 2) for f in fixes_by_severity[rank]
+    +        )
+    +        for f in ordered_fixes:
+                 next_actions.append(NextAction(command=f))
+             if not next_actions:
+                 next_actions.append(NextAction(command=f"aw check {norm}"))
+    ```
+    Static checks:
+    - `python3 -m ruff check --select F agent_workflows/cli.py` -> exit `0`: `All checks passed!`
+    - `python3 -m mypy agent_workflows/cli.py` -> exit `0`: `Success: no issues found in 1 source file`
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff --stat tests/test_check_next_actions_order.py`, list the test methods covering scenarios (a) through (f) (including real subprocess `PYTHONHASHSEED` checks over `--agent`, `--json`, and human `--no-color`), and paste passing outputs (exit `0`) of `python3 -m pytest tests/test_check_next_actions_order.py` and `python3 -m ruff check --select F tests/test_check_next_actions_order.py`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Committed in `5b689e15cc69e6eea1ecf7af3720bd4ea68f3f36`.
+    Diff stat (`git diff --stat 2a4025289ee3b605e5495f35f804d077a11df09d..HEAD -- tests/test_check_next_actions_order.py`):
+    ```text
+     tests/test_check_next_actions_order.py | 583 +++++++++++++++++++++++++++++++++
+     1 file changed, 583 insertions(+)
+    ```
+    Test methods in `tests/test_check_next_actions_order.py::TestCheckNextActionsOrder`:
+    - (a) `test_a_subprocess_pythonhashseed_determinism_all_modes` (subprocesses with `PYTHONHASHSEED` in `1, 2, 3, 7, 42` across `--json`, `--agent`, and `--no-color`)
+    - (b) `test_b_severity_first_ordering_from_reverse_severity_drift`
+    - (c) `test_c_within_tier_encounter_order_preserved`
+    - (d) `test_d_cross_severity_deduplication_promotes_to_error_tier`
+    - (e) `test_e_empty_and_unknown_severities_rank_in_error_tier`
+    - (f) `test_f_preserved_fallbacks_empty_fixes_and_info_only_clean_run`
+    Command outputs:
+    - `python3 -m pytest tests/test_check_next_actions_order.py` -> exit `0`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `6 passed in 3.06s`
+    - `python3 -m ruff check --select F tests/test_check_next_actions_order.py` -> exit `0`: `All checks passed!`
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste the exit code and summary output of every verification command from `## Required tests / validation`: (1) `python3 -m ruff check --select F agent_workflows/cli.py tests/test_check_next_actions_order.py`; (2) `python3 -m mypy agent_workflows/cli.py`; (3) the targeted pytest run across all eight test files; (4) bare `python3 -m pytest` (plus `aw suite` if core-tier wall-time budget triggers under host load); and (5) `aw check meta`, `aw check plans`, `aw check release-gates`, and `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m ruff check --select F agent_workflows/cli.py tests/test_check_next_actions_order.py` -> exit `0`: `All checks passed!`
+    2. `python3 -m mypy agent_workflows/cli.py` -> exit `0`: `Success: no issues found in 1 source file`
+    3. `python3 -m pytest tests/test_check_next_actions_order.py tests/test_check_severity_tally.py tests/test_check_recovery_fidelity.py tests/test_check_findings_grouping.py tests/test_check_finding_path_relativity.py tests/test_json_surface_leak_posture.py tests/test_scope_path_stale_companion.py tests/test_scope_path_target_stale.py` -> exit `0`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `80 passed in 5.88s` (2 tests deselected by marker filter skipping `slow` and `livecorpus`)
+    4. Bare `python3 -m pytest` -> exit `1` solely due to `conftest.py` core-tier wall-time budget under host load (`Core tier wall time: 87.90s exceeded budget of 30.00s. Host 1-minute load average: 6.38 on 12 CPUs`), with zero test failures (`0 unlisted slow tests` / `4321 passed, 1 skipped, 11 warnings in 87.90s (0:01:27)`). Corroborated with `aw suite` -> exit `0`: `4321 passed, 1 skipped, 11 warnings in 69.29s (0:01:09)`.
+    5. Repository integrity gates:
+       - `aw check meta` -> exit `0`: `0 metadata drift findings across 3909 record(s)`
+       - `aw check plans` -> exit `0`: `CONFORMS  11 plans checked` (`errors  0   warnings  0   info  9`)
+       - `aw check release-gates` -> exit `0`: `CONFORMS  80 release-gates checked` (`errors  0   warnings  0   info  0`)
+       - `aw sanitize --agent` -> exit `0`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11808,"findings":0,"evidence":["leak-scan"],"next":null}`
+  - Result: pass
 
 
 ## Approval and execution gate
