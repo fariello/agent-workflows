@@ -506,7 +506,7 @@ index e4bdffcd5..ace2effed 100644
       - `test_tg3v86_seed_from_state_dep_blocked_tally_full_labels_and_unified_oc_col5` (updated 4-tuple unpack)
       - `test_live_statusline_renders_skipped_count_and_excludes_pre_executed_and_in_flight` (added)
     - Updated test in `tests/test_generic_color_depth.py`:
-      - `TestRenderStreamColorDepth::test_statusline_badges_and_lines_honor_pinned_color_depths` (updated `format_tally_badge` loop to include `(0, 0, 1)` and assert `_strip_ansi(tc) == tp`)
+      - `RawLiteralColorDepthTests::test_render_stream_headers_statusline_and_palette_color_depth_ladder` (updated `format_tally_badge` loop to include `(0, 0, 1)` and assert `_strip_ansi(tc) == tp`)
     - `python3 -m pytest tests/test_statusline_stop_tally.py tests/test_statusline_v2.py tests/test_generic_color_depth.py tests/test_run_progress_count.py` -> exit `0`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 60 passed in 4.77s`
   - Result: pass
 
