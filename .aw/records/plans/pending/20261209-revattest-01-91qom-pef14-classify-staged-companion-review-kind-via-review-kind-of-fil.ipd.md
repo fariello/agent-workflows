@@ -17,24 +17,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Classify staged companion review kind via `artifact_meta.review_kind_of_file`
 
-- [ ] E-01 In `agent_workflows/runner_shared.py::_review_attestation_missing_in_tree`, replace the `try ... except Exception` block that calls `_meta.read_text(rev_p.read_text(encoding="utf-8"), record_type="review")` and inspects `getattr(r_state, "review_kind", None) or "gate"` with `r_kind = _meta.review_kind_of_file(rev_p.name)` followed by `if r_kind == "gate": return None`. Keep the existing delegation to `review_findings.review_attestation_missing(source, id6, subject_type)`, the companion-records context guard, the `lane_reviews.glob("*.review.md")` scan, and the `doc.subject_id`, `doc.subject_type`, and `not doc.diagnostics` conformance checks unchanged.
+- [x] E-01 In `agent_workflows/runner_shared.py::_review_attestation_missing_in_tree`, replace the `try ... except Exception` block that calls `_meta.read_text(rev_p.read_text(encoding="utf-8"), record_type="review")` and inspects `getattr(r_state, "review_kind", None) or "gate"` with `r_kind = _meta.review_kind_of_file(rev_p.name)` followed by `if r_kind == "gate": return None`. Keep the existing delegation to `review_findings.review_attestation_missing(source, id6, subject_type)`, the companion-records context guard, the `lane_reviews.glob("*.review.md")` scan, and the `doc.subject_id`, `doc.subject_type`, and `not doc.diagnostics` conformance checks unchanged.
   - Depends on: none
   - Expected outcome: In `agent_workflows/runner_shared.py::_review_attestation_missing_in_tree`, a conforming staged review file under `source/.aw/records/reviews/` in companion-records mode satisfies attestation only when `artifact_meta.review_kind_of_file(rev_p.name)` returns `"gate"`. A staged refinement review file (whose filename contains `"spec-refinement"` or `"refinement"`) evaluates to `"refinement"` and does not clear `missing`, so `_review_attestation_missing_in_tree` returns the refusal reason from `review_findings.review_attestation_missing`. Both `python3 -m ruff check --select F agent_workflows/runner_shared.py` and `python3 -m mypy agent_workflows/runner_shared.py` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add behavioral regression tests for staged companion review kinds
 
-- [ ] E-02 Create `tests/test_companion_review_attestation_kind.py` marked with `pytestmark = pytest.mark.core`. Add behavioral regression tests (with zero source-inspection assertions) covering five companion-records scenarios: (a) a lane worktree with a staged companion baseline (`lane_containment.stage_companion_lane_artifact`) whose only staged review file for a specification is a conforming refinement review (`spec-refinement` slug) returns a non-`None` refusal from `runner_shared._review_attestation_missing_in_tree` and yields disposition `"fail-gate"` (`disp, _ = runner_shared.reconcile_disposition(...)`) with `runner_shared.SPEC_REVIEW_REFUSAL_CODE` on `item["refusal"]`; (b) a lane worktree without a staged companion baseline file whose only staged review file under `source/.aw/records/reviews/` is a conforming refinement review (`refinement` slug) directly exercises the companion fallback loop and returns a non-`None` refusal from `runner_shared._review_attestation_missing_in_tree`; (c) a lane worktree for an IPD staged as `reviewed` with `readiness` whose only staged review file is a conforming refinement review returns a non-`None` refusal from `runner_shared._review_attestation_missing_in_tree` and yields disposition `"fail-gate"` with `runner_shared.IPD_REVIEW_ATTESTATION_REFUSAL_CODE` on `item["refusal"]`; (d) adding a conforming staged gate review alongside the staged refinement review causes `runner_shared._review_attestation_missing_in_tree` to return `None` and `runner_shared.reconcile_disposition` (called with a fresh `item` dict or cleared `item["refusal"]`) to yield disposition `"reviewed"` with no refusal; and (e) a conforming staged gate review inside a lane worktree lacking a baseline file whose ancestor directory path contains `"refinement"` returns `None` from `runner_shared._review_attestation_missing_in_tree`, proving classification uses `rev_p.name` rather than the full path.
+- [x] E-02 Create `tests/test_companion_review_attestation_kind.py` marked with `pytestmark = pytest.mark.core`. Add behavioral regression tests (with zero source-inspection assertions) covering five companion-records scenarios: (a) a lane worktree with a staged companion baseline (`lane_containment.stage_companion_lane_artifact`) whose only staged review file for a specification is a conforming refinement review (`spec-refinement` slug) returns a non-`None` refusal from `runner_shared._review_attestation_missing_in_tree` and yields disposition `"fail-gate"` (`disp, _ = runner_shared.reconcile_disposition(...)`) with `runner_shared.SPEC_REVIEW_REFUSAL_CODE` on `item["refusal"]`; (b) a lane worktree without a staged companion baseline file whose only staged review file under `source/.aw/records/reviews/` is a conforming refinement review (`refinement` slug) directly exercises the companion fallback loop and returns a non-`None` refusal from `runner_shared._review_attestation_missing_in_tree`; (c) a lane worktree for an IPD staged as `reviewed` with `readiness` whose only staged review file is a conforming refinement review returns a non-`None` refusal from `runner_shared._review_attestation_missing_in_tree` and yields disposition `"fail-gate"` with `runner_shared.IPD_REVIEW_ATTESTATION_REFUSAL_CODE` on `item["refusal"]`; (d) adding a conforming staged gate review alongside the staged refinement review causes `runner_shared._review_attestation_missing_in_tree` to return `None` and `runner_shared.reconcile_disposition` (called with a fresh `item` dict or cleared `item["refusal"]`) to yield disposition `"reviewed"` with no refusal; and (e) a conforming staged gate review inside a lane worktree lacking a baseline file whose ancestor directory path contains `"refinement"` returns `None` from `runner_shared._review_attestation_missing_in_tree`, proving classification uses `rev_p.name` rather than the full path.
   - Depends on: E-01
   - Expected outcome: Every test in `tests/test_companion_review_attestation_kind.py` passes via `python3 -m pytest tests/test_companion_review_attestation_kind.py` without source inspection, and `python3 -m ruff check --select F tests/test_companion_review_attestation_kind.py` exits `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Run static checks, test suites, and repository integrity gates
 
-- [ ] E-03 Run the static checks (`ruff` and `mypy`), the targeted review-attestation and companion-runner pytest suites, the full bare `python3 -m pytest` suite (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and the repository integrity gates (`aw check meta`, `aw check plans`, `aw check release-gates`, and `aw sanitize --agent`) specified in `## Required tests / validation`.
+- [x] E-03 Run the static checks (`ruff` and `mypy`), the targeted review-attestation and companion-runner pytest suites, the full bare `python3 -m pytest` suite (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and the repository integrity gates (`aw check meta`, `aw check plans`, `aw check release-gates`, and `aw sanitize --agent`) specified in `## Required tests / validation`.
   - Depends on: E-01, E-02
   - Expected outcome: `ruff`, `mypy`, the targeted pytest suites, bare `python3 -m pytest` (or `aw suite` corroboration with zero test failures), `aw check meta`, `aw check plans`, `aw check release-gates`, and `aw sanitize --agent` all exit `0` with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -169,20 +169,121 @@ Run `ruff`, `mypy`, the targeted pytest suites, bare `python3 -m pytest` (with `
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/runner_shared.py` showing the `try ... except Exception` block with `_meta.read_text(..., record_type="review")` and `getattr(r_state, "review_kind", None)` replaced by `r_kind = _meta.review_kind_of_file(rev_p.name)` and `if r_kind == "gate": return None`, together with passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/runner_shared.py` and `python3 -m mypy agent_workflows/runner_shared.py`.
   - Observed evidence:
-  - Result: pending
+    Commit `39eff913f8546e286c2751f2f1067b9f9ea02ec1` replaced the broken `read_text`/`State.review_kind` block in `agent_workflows/runner_shared.py::_review_attestation_missing_in_tree`.
 
-- [ ] V-02 validates E-02
+    `git diff 908cf189765f80f4a45a9586f1087291e5b37d22..HEAD -- agent_workflows/runner_shared.py`:
+    ```diff
+    diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
+    index 1e6b809a0..227b761ad 100644
+    --- a/agent_workflows/runner_shared.py
+    +++ b/agent_workflows/runner_shared.py
+    @@ -51584,18 +51584,7 @@ def _review_attestation_missing_in_tree(
+                     and (doc.subject_type or "").strip().lower() == want_type
+                     and not doc.diagnostics
+                 ):
+    -                try:
+    -                    r_state = _meta.read_text(
+    -                        rev_p.read_text(encoding="utf-8"),
+    -                        record_type="review",
+    -                    )
+    -                    r_kind = (
+    -                        (getattr(r_state, "review_kind", None) or "gate")
+    -                        .strip()
+    -                        .lower()
+    -                    )
+    -                except Exception:
+    -                    r_kind = "gate"
+    +                r_kind = _meta.review_kind_of_file(rev_p.name)
+                     if r_kind == "gate":
+                         return None
+         return missing
+    ```
+
+    `python3 -m ruff check --select F agent_workflows/runner_shared.py` (exit 0):
+    ```text
+    All checks passed!
+    ```
+
+    `python3 -m mypy agent_workflows/runner_shared.py` (exit 0):
+    ```text
+    Success: no issues found in 1 source file
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff --stat tests/test_companion_review_attestation_kind.py`, list the test functions covering scenarios (a) through (e) (specification refinement only with baseline, specification refinement only without baseline, IPD refinement only, refinement plus gate review, and gate review under an ancestor path containing `"refinement"`), and paste passing outputs (exit `0`) of `python3 -m pytest tests/test_companion_review_attestation_kind.py` and `python3 -m ruff check --select F tests/test_companion_review_attestation_kind.py`.
   - Observed evidence:
-  - Result: pending
+    `git diff --stat 908cf189765f80f4a45a9586f1087291e5b37d22..HEAD -- tests/test_companion_review_attestation_kind.py`:
+    ```text
+     tests/test_companion_review_attestation_kind.py | 363 ++++++++++++++++++++++++
+     1 file changed, 363 insertions(+)
+    ```
 
-- [ ] V-03 validates E-03
+    Test functions covering scenarios (a) through (e) in `tests/test_companion_review_attestation_kind.py` (marked with `pytestmark = pytest.mark.core`, zero source-inspection assertions):
+    - (a) `test_spec_staged_refinement_review_with_baseline_fails_attestation`
+    - (b) `test_spec_staged_refinement_review_without_baseline_fails_attestation`
+    - (c) `test_ipd_staged_refinement_review_fails_attestation`
+    - (d) `test_spec_staged_gate_review_alongside_refinement_passes_attestation` and `test_ipd_staged_gate_review_alongside_refinement_passes_attestation`
+    - (e) `test_gate_review_under_refinement_ancestor_path_passes_attestation`
+
+    `python3 -m pytest tests/test_companion_review_attestation_kind.py` (exit 0):
+    ```text
+    ......                                                                   [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    6 passed in 2.54s
+    ```
+
+    `python3 -m ruff check --select F tests/test_companion_review_attestation_kind.py` (exit 0):
+    ```text
+    All checks passed!
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste the exit code and summary output of every verification command from `## Required tests / validation`: (1) `python3 -m ruff check --select F agent_workflows/runner_shared.py tests/test_companion_review_attestation_kind.py`; (2) `python3 -m mypy agent_workflows/runner_shared.py`; (3) the targeted pytest run across all six test files; (4) bare `python3 -m pytest` (plus `aw suite` if the core-tier wall-time budget triggers under host load); and (5) `aw check meta`, `aw check plans`, `aw check release-gates`, and `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m ruff check --select F agent_workflows/runner_shared.py tests/test_companion_review_attestation_kind.py` (exit 0):
+       ```text
+       All checks passed!
+       ```
+    2. `python3 -m mypy agent_workflows/runner_shared.py` (exit 0):
+       ```text
+       Success: no issues found in 1 source file
+       ```
+    3. `python3 -m pytest tests/test_companion_review_attestation_kind.py tests/test_companion_runner_integration.py tests/test_first_review_reconcile_gate.py tests/test_spec_review_gate_kind.py tests/test_spec_review_attestation.py tests/test_review_orch_readiness_companion.py` (exit 0):
+       ```text
+       ......................................................................   [100%]
+       ============================== SLOW TESTS REPORT ===============================
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       70 passed in 6.56s
+       ```
+    4. Bare `python3 -m pytest` (exit 1 solely due to `conftest.py` 30.00s core-tier wall-time budget under host load average 6.21 on 12 CPUs; zero test failures):
+       ```text
+       Core tier wall time: 88.04s exceeded budget of 30.00s.
+       Host 1-minute load average: 6.21 on 12 CPUs
+       ============================== SLOW TESTS REPORT ===============================
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       4327 passed, 1 skipped, 11 warnings in 88.04s (0:01:28)
+       ```
+       Corroborated with `aw suite` (exit 0):
+       ```text
+       Core tier wall time: 67.74s exceeded budget of 30.00s.
+       Host 1-minute load average: 7.93 on 12 CPUs
+       Core tier budget not enforced: AW_CORE_BUDGET_ENFORCE=0
+       ============================== SLOW TESTS REPORT ===============================
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       4327 passed, 1 skipped, 11 warnings in 67.74s (0:01:07)
+       ```
+    5. Repository integrity gates:
+       - `aw check meta` (exit 0): `0 metadata drift findings across 3909 record(s)`
+       - `aw check plans` (exit 0): `CONFORMS  9 plans checked` (`errors 0 warnings 0 info 9`)
+       - `aw check release-gates` (exit 0): `CONFORMS  76 release-gates checked` (`errors 0 warnings 0 info 0`)
+       - `aw sanitize --agent` (exit 0): `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11809,"findings":0,"evidence":["leak-scan"],"next":null}`
+  - Result: pass
 
 
 ## Approval and execution gate
