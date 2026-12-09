@@ -1,6 +1,6 @@
 ---
 id: 37mag-nev47
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/37mag-nev47.jsonl; use `aw show 37mag-nev47`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Print confirmation on metadata-only aw group plans apply
