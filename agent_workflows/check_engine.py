@@ -483,8 +483,9 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # Widening the catalog wording is a SPEC edit outside this plan's `- Scope-Paths:`, so it is
     # PROPOSED (see the plan's spec-sync section) and deliberately not performed here.
     #
-    # Deterministic: a literal `- Work-Kind:` / `- Status:` / `- Blocks-Release:` token test through
-    # the shared `backlog.parse_item`, plus a literal carrier lookup. No inference.
+    # Deterministic: checks `work_kind`, `status`, `blocks_release`, and release-exemption fields
+    # read through `artifact_meta` (`_meta_records_with_fields`), plus a literal carrier lookup via
+    # `_from_backlog_carrier_index`. No inference.
     "check.live-bug-ungated": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
     ),
