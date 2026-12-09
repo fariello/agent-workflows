@@ -1,6 +1,6 @@
 ---
 id: 26muh-puz29
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/26muh-puz29.jsonl; use `aw show 26muh-puz29`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Resolve staged external-records lane metadata in check_engine.evaluate_blocking_close and status_set
