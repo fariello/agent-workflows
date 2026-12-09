@@ -24,32 +24,32 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Check-engine severity alignment and worktree layout seeding
 
-- [ ] E-01 Downgrade `check.system-layout-missing` from `warning` to `info` in `agent_workflows/check_engine.py::RULE_REGISTRY`, keep `check.system-layout-drift` at `warning`, and update the explanatory comments and docstring on `RULE_REGISTRY` and `check_system_layout`.
+- [x] E-01 Downgrade `check.system-layout-missing` from `warning` to `info` in `agent_workflows/check_engine.py::RULE_REGISTRY`, keep `check.system-layout-drift` at `warning`, and update the explanatory comments and docstring on `RULE_REGISTRY` and `check_system_layout`.
   - Depends on: none
   - Expected outcome: `RULE_REGISTRY["check.system-layout-missing"]` has severity `info` (`ASSURANCE_REPOSITORY`, `DET_DETERMINISTIC`, invariant `""`), `RULE_REGISTRY["check.system-layout-drift"]` keeps severity `warning`, `check_system_layout` stays silent when `.aw/system/VERSION` is absent, and `artifact_core.drift_exit_code` returns `0` for `check.system-layout-missing` while returning `1` for `check.system-layout-drift`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add a Python standard-library-only helper `_seed_worktree_layout_artifacts` in `agent_workflows/worktree_lease.py` and call it alongside `_seed_worktree_index_db` on both the adoption path and creation path of `allocate_worktree`.
+- [x] E-02 Add a Python standard-library-only helper `_seed_worktree_layout_artifacts` in `agent_workflows/worktree_lease.py` and call it alongside `_seed_worktree_index_db` on both the adoption path and creation path of `allocate_worktree`.
   - Depends on: none
   - Expected outcome: When `repo_root` holds `.aw/system/layout.json` whose `framework_version` matches `wt_path/.aw/system/VERSION`, `allocate_worktree` copies gitignored `.aw/system/layout.json` and `.aw/system/layout.schema.json` into `wt_path` atomically (mode `0o644`), leaves `git status --porcelain` clean, skips seeding on version mismatch or unignored repositories, never raises, and imports no first-party `agent_workflows` modules at module level.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Specification sync, behavioral regression tests, and changelog
 
-- [ ] E-03 Amend Sections 2.3 and 6.2 of specification `69pev-qin86` (`.aw/records/specs/implemented/20260901-unifiedws-01-69pev-qin86-unified-workspace-hierarchy-spec-and-install-time-layout-emi.spec.md`) to record the split severity contract (`check.system-layout-missing` at `info` for fresh clones and worktrees; `check.system-layout-drift` at `warning` for stale or invalid emitted files) and append a history note via `aw specs note 69pev-qin86 --message "..."`.
+- [x] E-03 Amend Sections 2.3 and 6.2 of specification `69pev-qin86` (`.aw/records/specs/implemented/20260901-unifiedws-01-69pev-qin86-unified-workspace-hierarchy-spec-and-install-time-layout-emi.spec.md`) to record the split severity contract (`check.system-layout-missing` at `info` for fresh clones and worktrees; `check.system-layout-drift` at `warning` for stale or invalid emitted files) and append a history note via `aw specs note 69pev-qin86 --message "..."`.
   - Depends on: E-01
   - Expected outcome: Specification `69pev-qin86` Sections 2.3 and 6.2 match the shipped severity contract without altering the gitignored-artifact rule, and `.aw/records/meta/69pev-qin86.jsonl` records the amendment note with status remaining `implemented`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Update `tests/test_cli_layout.py` and `tests/test_worktree_lease.py` with behavioral regression tests covering rule severities, fresh `git clone`, manual `git worktree add`, `allocate_worktree` seeding (create, adopt, version-mismatch skip, and unignored-repo skip), the stale-document drift backstop, and `aw doctor` parity. Run the targeted test suites, bare `python3 -m pytest`, `python3 -m mypy agent_workflows`, `aw check all --agent`, and `aw sanitize --agent`.
+- [x] E-04 Update `tests/test_cli_layout.py` and `tests/test_worktree_lease.py` with behavioral regression tests covering rule severities, fresh `git clone`, manual `git worktree add`, `allocate_worktree` seeding (create, adopt, version-mismatch skip, and unignored-repo skip), the stale-document drift backstop, and `aw doctor` parity. Run the targeted test suites, bare `python3 -m pytest`, `python3 -m mypy agent_workflows`, `aw check all --agent`, and `aw sanitize --agent`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: The new fresh-clone and `git worktree add` tests fail against the pre-fix base commit and pass after `E-01` and `E-02`. `tests/test_worktree_lease_stdlib_only.py`, bare `python3 -m pytest`, and `python3 -m mypy agent_workflows` exit `0`. Live `aw check all --agent` emits zero `warning` findings for `check.system-layout-missing`, and `aw sanitize --agent` reports clean (`findings: 0`).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Add one `- Fixed:` entry under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` summarizing the `check.system-layout-missing` severity fix and `worktree_lease.allocate_worktree` layout artifact seeding, using plain hyphens and no em or en dashes.
+- [x] E-05 Add one `- Fixed:` entry under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` summarizing the `check.system-layout-missing` severity fix and `worktree_lease.allocate_worktree` layout artifact seeding, using plain hyphens and no em or en dashes.
   - Depends on: E-01, E-02
   - Expected outcome: `CHANGELOG.md` contains one concise `- Fixed:` bullet under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` with no em or en dashes and no unrelated edits.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -182,30 +182,261 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: `blocked`, `failed`, `pass`, `pending`; the pre-transition gate requires `pass`. Runtime-demonstration reachability rule: each `V-*` item below cites either a diff check, a direct command-line interface (CLI) or Python invocation, or a test result produced by the matching `E-*` item.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/check_engine.py` showing `RULE_REGISTRY["check.system-layout-missing"]` changed to `info`, `RULE_REGISTRY["check.system-layout-drift"]` unchanged at `warning`, and updated explanatory comments/docstring, plus passing `pytest` output pinning the contrastive registry/exit-code contract (`check.system-layout-missing` at `info` -> `drift_exit_code == 0`, `check.system-layout-drift` at `warning` -> `drift_exit_code == 1`) and the fresh-clone, linked-worktree, missing-schema, and stale-drift workspace states (for example `tests/test_cli_layout.py::SystemLayoutRuleRegistrationTests` and `tests/test_cli_layout.py::SystemLayoutRuleStateTests`).
   - Observed evidence:
-  - Result: pending
+    `git diff agent_workflows/check_engine.py` (exit 0):
+    ```diff
+    --- a/agent_workflows/check_engine.py
+    +++ b/agent_workflows/check_engine.py
+    @@ -760,27 +760,27 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
+         "check.push-unauthorized": RuleSpec(
+             "error", ASSURANCE_AUTHORITY, DET_HEURISTIC, "I-02"
+         ),
+    -    # wslayout Order 05 (97hag-wup16), spec 69pev-qin86 Section 6.2: the emitted machine-readable layout
+    -    # document is ABSENT from, or STALE relative to, an INSTALLED workspace.
+    +    # wslayout Order 05 (97hag-wup16), spec 69pev-qin86 Section 6.2, and IPD 75keb-caz16
+    +    # (backlog 19kat-quh92): emitted machine-readable layout document presence and drift checks.
+         #
+    -    # WHY THIS RULE EXISTS AT ALL, since the reason decides its severity. Spec Section 2.3 rules the
+    -    # emitted `.aw/system/layout.json` GITIGNORED, so git will never show a diff for it: there is no
+    -    # review surface and no history to inspect. That makes this rule the ONLY loud-failure backstop
+    -    # telling a user or a CI job to run an install before a non-Python tool tries to read the layout.
+    +    # Gating on `.aw/system/VERSION` silences repositories where `agent-workflows` was never
+    +    # installed or that use the legacy `.agents/` layout.
+         #
+    -    # `warning`, NOT `error`, and the distinction is honest rather than cosmetic. Behaviorally these
+    -    # are equally loud: `artifact_core.drift_exit_code` fails the gate for anything that is not
+    -    # `info`, so either severity exits 1 and fails CI. The class is what differs. An `error` in this
+    -    # registry means a RECORD is malformed and a human authored it wrong; here the artifact is
+    -    # GENERATED and the remedy is mechanical ("run `aw install`"), so `warning` states the condition
+    -    # truthfully without weakening the gate.
+    +    # Because `.aw/system/VERSION` is tracked in git while `.aw/system/layout.json` and
+    +    # `.aw/system/layout.schema.json` are gitignored in `.aw/.gitignore` (spec Section 2.3),
+    +    # fresh clones and isolated git worktrees carry `.aw/system/VERSION` without the emitted
+    +    # layout files. Registering `check.system-layout-missing` at `info` (the only severity
+    +    # exempt from `artifact_core.drift_exit_code`) surfaces the recovery guidance
+    +    # (`run 'aw install' to regenerate the emitted layout document`) without causing
+    +    # `aw check all` or `aw doctor` to exit 1 on fresh clones and worktrees, following the
+    +    # `check.stale-index-missing` precedent.
+         #
+    -    # NEITHER RULE FIRES WITHOUT THE INSTALL MARKER (`.aw/system/VERSION`). A repo that has simply
+    -    # never been installed has nothing to be missing or stale, and because the emitted files are
+    -    # gitignored, EVERY fresh clone is in that state; keying on the marker is what keeps `aw check`
+    -    # from failing on a fresh clone by design (97hag-wup16 E-02, DECISION 05-97hag-wup16-D1).
+    +    # Keeping `check.system-layout-drift` at `warning` preserves the failing exit-1 gate
+    +    # whenever an emitted `.aw/system/layout.json` exists and is unreadable, invalid JSON,
+    +    # missing required schema keys, wrong `schema_version`, or stale relative to
+    +    # `.aw/system/VERSION`.
+         "check.system-layout-missing": RuleSpec(
+    -        "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+    +        "info", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+         ),
+         "check.system-layout-drift": RuleSpec(
+             "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+    @@ -5929,26 +5929,28 @@ def load_emitted_layout(repo_root: Path) -> Tuple[Optional[Dict], str]:
+     def check_system_layout(repo_root: Path) -> List[_core.Drift]:
+    -    """The workspace layout presence/drift rule (spec 69pev-qin86 Section 6.2).
+    ...
+    +    """Check workspace layout artifact presence and consistency (spec 69pev-qin86 Section 6.2).
+    +    * ``check.system-layout-missing`` (severity ``info``, advisory; ``drift_exit_code`` returns 0)
+    +    * ``check.system-layout-drift`` (severity ``warning``, failing; ``drift_exit_code`` returns 1)
+    ```
+    Passing pytest lines from `python3 -m pytest -o addopts="" -v tests/test_cli_layout.py tests/test_worktree_lease.py tests/test_worktree_lease_stdlib_only.py` (exit 0, 50 passed in 9.07s):
+    ```text
+    tests/test_cli_layout.py::SystemLayoutRuleRegistrationTests::test_missing_is_advisory_while_drift_still_fails_the_gate PASSED [ 86%]
+    tests/test_cli_layout.py::SystemLayoutRuleRegistrationTests::test_rules_are_registered_with_split_severities PASSED [ 88%]
+    tests/test_cli_layout.py::SystemLayoutRuleStateTests::test_stale_emitted_layout_in_clone_or_worktree_still_exits_one PASSED [ 32%]
+    tests/test_cli_layout.py::SystemLayoutRuleStateTests::test_fresh_git_clone_of_installed_repo_exits_zero_with_info_missing PASSED [ 34%]
+    tests/test_cli_layout.py::SystemLayoutRuleStateTests::test_a_missing_schema_sibling_reports_missing PASSED [ 42%]
+    tests/test_cli_layout.py::SystemLayoutRuleStateTests::test_manual_git_worktree_add_exits_zero_with_info_missing PASSED [ 50%]
+    tests/test_cli_layout.py::SystemLayoutRuleStateTests::test_an_installed_workspace_missing_the_document_reports_missing PASSED [ 54%]
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff agent_workflows/worktree_lease.py` showing `_seed_worktree_layout_artifacts` (with `VERSION` match, `git check-ignore`, atomic `os.replace`, mode `0o644`, and non-raising behavior) wired into both adoption and creation branches of `allocate_worktree`, plus passing `pytest` output pinning create/adopt layout seeding, version-mismatch skip, unignored-repo skip, clean `git status`, and stdlib-only module imports (for example `tests/test_worktree_lease.py::WorktreeLeaseLayoutSeedingTests` and `tests/test_worktree_lease_stdlib_only.py`).
   - Observed evidence:
-  - Result: pending
+    `git diff agent_workflows/worktree_lease.py` (exit 0):
+    ```diff
+    --- a/agent_workflows/worktree_lease.py
+    +++ b/agent_workflows/worktree_lease.py
+    @@ -1119,6 +1119,67 @@ def _seed_worktree_index_db(repo_root: Path, wt_path: Path) -> bool:
+             return False
 
-- [ ] V-03 validates E-03
+
+    +def _seed_worktree_layout_artifacts(repo_root: Path, wt_path: Path) -> List[str]:
+    +    """Copy version-matching gitignored layout artifacts from ``repo_root`` into ``wt_path``.
+    +
+    +    Copies ``.aw/system/layout.json`` and ``.aw/system/layout.schema.json`` when
+    +    ``repo_root/.aw/system/layout.json`` is valid JSON whose ``framework_version`` matches
+    +    ``wt_path/.aw/system/VERSION``. Skips any file that already exists in ``wt_path`` or is not
+    +    gitignored in ``wt_path`` (verified via ``git check-ignore -q``). Writes atomically with
+    +    mode ``0o644`` via ``os.replace``. Uses only the Python standard library and never raises.
+    +    """
+    +    seeded: List[str] = []
+    +    try:
+    +        wt_version_path = Path(wt_path) / ".aw" / "system" / "VERSION"
+    +        if not wt_version_path.is_file():
+    +            return []
+    +        wt_version = wt_version_path.read_text(encoding="utf-8").strip()
+    +        if not wt_version:
+    +            return []
+    +        src_json = Path(repo_root) / ".aw" / "system" / "layout.json"
+    +        if not src_json.is_file():
+    +            return []
+    +        doc = json.loads(src_json.read_text(encoding="utf-8"))
+    +        if not isinstance(doc, dict):
+    +            return []
+    +        if str(doc.get("framework_version") or "").strip() != wt_version:
+    +            return []
+    +        candidates = (
+    +            (".aw/system/layout.json", src_json),
+    +            (".aw/system/layout.schema.json", Path(repo_root) / ".aw" / "system" / "layout.schema.json"),
+    +        )
+    +        for rel_path, src_path in candidates:
+    +            dst = Path(wt_path) / rel_path
+    +            if not src_path.is_file() or dst.exists():
+    +                continue
+    +            ig_rc, _ig_out, _ig_err = _git(wt_path, ["check-ignore", "-q", rel_path])
+    +            if ig_rc != 0:
+    +                continue
+    +            tmp_path = dst.parent / f".{dst.name}.seed.{os.getpid()}.tmp"
+    +            try:
+    +                dst.parent.mkdir(parents=True, exist_ok=True)
+    +                tmp_path.write_bytes(src_path.read_bytes())
+    +                os.chmod(str(tmp_path), 0o644)
+    +                os.replace(str(tmp_path), str(dst))
+    +                seeded.append(rel_path)
+    +            except OSError:
+    +                try:
+    +                    if tmp_path.exists():
+    +                        tmp_path.unlink()
+    +                except OSError:
+    +                    pass
+    +    except Exception:
+    +        return seeded
+    +    return seeded
+    @@ -1180,6 +1241,7 @@ def allocate_worktree(
+                 _seed_worktree_index_db(repo_root, existing.worktree_path)
+    +            _seed_worktree_layout_artifacts(repo_root, existing.worktree_path)
+    @@ -1240,6 +1302,7 @@ def allocate_worktree(
+         _seed_worktree_index_db(repo_root, wt_path)
+    +    _seed_worktree_layout_artifacts(repo_root, wt_path)
+    ```
+    Passing pytest output (exit 0):
+    ```text
+    tests/test_worktree_lease.py::WorktreeLeaseMemoizationTests::test_registered_worktrees_memoized PASSED [ 90%]
+    tests/test_worktree_lease.py::WorktreeLeaseLayoutSeedingTests::test_allocate_worktree_seeds_matching_gitignored_layout_artifacts_on_create_and_adopt PASSED [ 92%]
+    tests/test_worktree_lease.py::WorktreeLeaseLayoutSeedingTests::test_allocate_worktree_skips_seeding_when_primary_layout_version_mismatches_base PASSED [ 94%]
+    tests/test_worktree_lease.py::WorktreeLeaseLayoutSeedingTests::test_allocate_worktree_skips_seeding_when_layout_paths_not_gitignored PASSED [ 96%]
+    tests/test_worktree_lease_stdlib_only.py::WorktreeLeaseStdlibOnlyTests::test_worktree_lease_imports_no_first_party_modules PASSED [ 98%]
+    tests/test_worktree_lease_stdlib_only.py::WorktreeLeaseStdlibOnlyTests::test_lane_merged_into_target_lazy_delegation PASSED [100%]
+    50 passed in 9.07s
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff .aw/records/specs/implemented/20260901-unifiedws-01-69pev-qin86-unified-workspace-hierarchy-spec-and-install-time-layout-emi.spec.md`, the `aw specs note 69pev-qin86` command output, and the tail of `aw show 69pev-qin86 --history` showing the recorded amendment note with `status: implemented` preserved.
   - Observed evidence:
-  - Result: pending
+    `git diff .aw/records/specs/implemented/20260901-unifiedws-01-69pev-qin86-unified-workspace-hierarchy-spec-and-install-time-layout-emi.spec.md` (exit 0):
+    ```diff
+    @@ -60,11 +60,16 @@ for exactly this reason (backlog `42ben-sim93`); this spec follows that ruling r
+     similar `.aw/system/VERSION` precedent, which is a tiny, human-meaningful marker rather than a regenerated
+     document.
 
-- [ ] V-04 validates E-04
+    -CONSEQUENCE, which implementing plans MUST handle rather than discover: a FRESH CLONE has no
+    -`layout.json` until an install or update runs. Therefore every non-Python reader MUST tolerate the file
+    -being absent, any CI job that reads it MUST run an install first, and the `aw check` presence/drift rule
+    -(Section 6.2) is REQUIRED rather than optional, because it is the only loud-failure backstop for an absent
+    -or stale emitted file. Git will never show a diff for a file it does not track.
+    +CONSEQUENCE, which implementing plans MUST handle rather than discover: a FRESH CLONE or isolated git
+    +worktree carries tracked `.aw/system/VERSION` without `.aw/system/layout.json` until an install runs (or
+    +worktree allocation copies matching already-emitted gitignored files from the primary checkout;
+    +`engine.install_into_repo()` remains the sole emission site per Section 6.1). Therefore every non-Python
+    +reader MUST tolerate the file being absent, and any CI job that reads it MUST run `aw install` first. The
+    +`aw check` and `aw doctor` rules (Section 6.2) split absence from drift: `check.system-layout-missing` is
+    +registered at `info` (advisory) severity so fresh clones and isolated git worktrees surface recovery
+    +guidance while still exiting `0`, whereas `check.system-layout-drift` remains `warning` severity (exiting
+    +`1`) as the failing backstop whenever an emitted `.aw/system/layout.json` exists and is stale,
+    +unparseable, or schema-invalid. Git will never show a diff for a file it does not track.
+    @@ -408,7 +413,7 @@ There is likewise no `aw update` verb; `aw install` is the idempotent update pat
+     - `aw layout`: Prints the resolved layout model for the active workspace.
+     - `aw layout --json`: Emits raw machine-readable JSON to stdout.
+     - `aw layout --schema`: Emits the JSON Schema.
+    -- `aw check` / `aw doctor`: Verifies that `.aw/system/layout.json` exists in an initialized workspace and conforms to the installed package version.
+    +- `aw check` / `aw doctor`: Checks `.aw/system/layout.json` and `.aw/system/layout.schema.json` in an initialized workspace (gated on `.aw/system/VERSION`) using two severities: `check.system-layout-missing` is registered at `info` (advisory) severity so fresh clones and isolated git worktrees where `.aw/system/VERSION` is tracked and the emitted files are gitignored still surface recovery guidance while exiting `0`; `check.system-layout-drift` remains `warning` severity (exiting `1`) as the failing backstop whenever an emitted `.aw/system/layout.json` exists and is stale, unparseable, or schema-invalid. `engine.install_into_repo()` remains the sole emission site (Section 6.1); worktree allocation may copy matching already-emitted gitignored files from the primary checkout.
+    ```
+    `aw specs note 69pev-qin86 --message "Amend Sections 2.3 and 6.2 to split check.system-layout-missing (info, non-failing on fresh clones and worktrees) from check.system-layout-drift (warning, failing on stale or invalid emitted files) (IPD 75keb-caz16, backlog 19kat-quh92)"` (exit 0):
+    ```text
+    aw specs note: appended a note event to .aw/records/specs/implemented/20260901-unifiedws-01-69pev-qin86-unified-workspace-hierarchy-spec-and-install-time-layout-emi.spec.md
+    ```
+    Tail of `aw show 69pev-qin86 --history` (exit 0):
+    ```text
+    == specs/implemented/20260901-unifiedws-01-69pev-qin86-unified-workspace-hierarchy-spec-and-install-time-layout-emi.spec.md (69pev-qin86, status implemented)
+      9  2026-12-08T15:49:15.928048+00:00  set         graduated_to=wslayout  aw set
+     10  2026-12-08T15:49:15.928048+00:00  note        aw set  Backfill graduated_to from m0001 body section (52kup-rir39)
+     11  2026-12-09T18:18:05.689527+00:00  note        aw specs  Amend Sections 2.3 and 6.2 to split check.system-layout-missing (info, non-failing on fresh clones and worktrees) from check.system-layout-drift (warning, failing on stale or invalid emitted files) (IPD 75keb-caz16, backlog 19kat-quh92)
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste exact commands, outputs, and exit codes for (a) `python3 -m pytest -o addopts="" -v tests/test_cli_layout.py tests/test_worktree_lease.py tests/test_worktree_lease_stdlib_only.py` (exit `0`), (b) `python3 -m pytest -o addopts="" -v tests/test_doctor.py tests/test_check_finding_path_relativity.py tests/test_system_root_accessor.py tests/test_renderer_boundary.py tests/test_run_preflight.py` (exit `0`), (c) the pre-fix falsification run showing the new fresh-clone and `git worktree add` tests in `tests/test_cli_layout.py` fail before `E-01` (including scratch worktree removal exit `0` if a detached scratch worktree was used), (d) live `aw check all --agent` in the executing worktree showing zero `warning` findings for `check.system-layout-missing`, (e) bare `python3 -m pytest` (exit `0`), (f) `python3 -m mypy agent_workflows` (exit `0`), and (g) `aw sanitize --agent` (exit `0`, `findings: 0`).
   - Observed evidence:
-  - Result: pending
+    - (a) `python3 -m pytest -o addopts="" -v tests/test_cli_layout.py tests/test_worktree_lease.py tests/test_worktree_lease_stdlib_only.py` -> exit `0`:
+      ```text
+      collected 50 items
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      50 passed in 9.07s
+      ```
+    - (b) `python3 -m pytest -o addopts="" -v tests/test_doctor.py tests/test_check_finding_path_relativity.py tests/test_system_root_accessor.py tests/test_renderer_boundary.py tests/test_run_preflight.py` -> exit `0`:
+      ```text
+      collected 83 items
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      83 passed in 14.16s
+      ```
+    - (c) Pre-fix falsification run (executed inside the lane against pre-fix `agent_workflows/check_engine.py` before applying `E-01`, no scratch worktree needed):
+      `python3 -m pytest -o addopts="" -v tests/test_cli_layout.py -k "test_fresh_git_clone_of_installed_repo_exits_zero_with_info_missing or test_manual_git_worktree_add_exits_zero_with_info_missing"` -> exit `1`:
+      ```text
+      FAILED tests/test_cli_layout.py::SystemLayoutRuleStateTests::test_manual_git_worktree_add_exits_zero_with_info_missing
+        AssertionError: 1 != 0 : {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"findings","exit":1,"verified":true,"complete":true,"target":"all","findings":1,"findings_by_severity":{"error":0,"warning":1,"info":0},"evidence":["inventory","rules"],"diagnostics":[{"location":".aw/system/layout.json","rule":"check.system-layout-missing"}],"next":"run 'aw install' to regenerate the emitted layout document"}
+      FAILED tests/test_cli_layout.py::SystemLayoutRuleStateTests::test_fresh_git_clone_of_installed_repo_exits_zero_with_info_missing
+        AssertionError: 'warning' != 'info'
+      2 failed, 42 deselected in 1.39s
+      ```
+    - (d) Live `aw check all --agent` in the executing isolated worktree -> exit `0`:
+      ```json
+      {"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":51,"findings_by_severity":{"error":0,"warning":0,"info":51},"evidence":["inventory","rules"],"diagnostics":[...,{"location":".aw/system/layout.json","rule":"check.system-layout-missing"}],"next":"aw ipd board"}
+      ```
+    - (e) Bare `python3 -m pytest` -> exit `0`:
+      ```text
+      4390 passed, 1 skipped, 11 warnings in 136.42s (0:02:16)
+      ```
+    - (f) `python3 -m mypy agent_workflows` -> exit `0`:
+      ```text
+      Success: no issues found in 240 source files
+      ```
+    - (g) `aw sanitize --agent` -> exit `0`:
+      ```json
+      {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11837,"findings":0,"evidence":["leak-scan"],"next":null}
+      ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste `git diff CHANGELOG.md` showing one added `- Fixed:` bullet under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` with no em or en dashes and no unrelated edits.
   - Observed evidence:
-  - Result: pending
+    `git diff CHANGELOG.md` (exit 0):
+    ```diff
+    --- a/CHANGELOG.md
+    +++ b/CHANGELOG.md
+    @@ -24,6 +24,7 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+
+     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+    +- Fixed: `check.system-layout-missing` now uses `info` severity so `aw check all` and `aw doctor` exit `0` in fresh clones and isolated git worktrees where `.aw/system/VERSION` is tracked and `.aw/system/layout.json` is gitignored, while `check.system-layout-drift` remains `warning` and exits `1` on stale or invalid emitted files. `worktree_lease.allocate_worktree` also seeds matching gitignored `.aw/system/layout.json` and `.aw/system/layout.schema.json` from the primary checkout when present.
+     - Fixed: in a repository configured with companion records storage, companion-staged metadata reads in `agent_workflows/check_engine.py` (`_meta_records_with_fields`, `_meta_state_for_path`, and `_meta_state_map`) and `agent_workflows/coverage_record.py` (`_resolve_log_state_and_history`) now enter `agent_workflows/artifact_meta.py::force_in_memory_cache`, so an isolated lane's on-disk `<lane>/.aw/state/index.db` retains its canonical companion rows and `meta.records_root`.
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

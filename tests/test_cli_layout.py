@@ -419,27 +419,50 @@ class LayoutIsReadOnlyTests(_LayoutRepoCase):
 class SystemLayoutRuleRegistrationTests(unittest.TestCase):
     """Both rules are REGISTERED, so their severity is a decision rather than a default."""
 
-    def test_both_rules_are_registered_as_warnings(self):
-        for rule in ("check.system-layout-missing", "check.system-layout-drift"):
-            spec = CE.RULE_REGISTRY.get(rule)
-            self.assertIsNotNone(spec, f"{rule} is not in RULE_REGISTRY")
-            assert spec is not None  # narrow for type-checkers
-            # `warning` is DELIBERATE (DECISION 05-97hag-wup16-D1): the remedy is mechanical
-            # ("run an install") rather than a malformed human-authored record. It is still LOUD,
-            # which the next test proves against `drift_exit_code` rather than by assumption.
-            self.assertEqual(spec.severity, "warning", f"{rule} severity changed")
-            self.assertEqual(spec.assurance, CE.ASSURANCE_REPOSITORY)
-            self.assertEqual(spec.determinism, CE.DET_DETERMINISTIC)
+    def test_rules_are_registered_with_split_severities(self):
+        missing_spec = CE.RULE_REGISTRY.get("check.system-layout-missing")
+        self.assertIsNotNone(
+            missing_spec, "check.system-layout-missing is not in RULE_REGISTRY"
+        )
+        assert missing_spec is not None  # narrow for type-checkers
+        # `info` is DELIBERATE (backlog 19kat-quh92, IPD 75keb-caz16): `.aw/system/VERSION` is
+        # tracked while `.aw/system/layout.json` is gitignored, so fresh clones and isolated git
+        # worktrees lack the emitted document by design and must still exit 0.
+        self.assertEqual(missing_spec.severity, "info")
+        self.assertEqual(missing_spec.assurance, CE.ASSURANCE_REPOSITORY)
+        self.assertEqual(missing_spec.determinism, CE.DET_DETERMINISTIC)
 
-    def test_warning_severity_still_fails_the_gate(self):
-        """`warning` is not advisory: only `info` is. This is what makes the rule a real backstop."""
+        drift_spec = CE.RULE_REGISTRY.get("check.system-layout-drift")
+        self.assertIsNotNone(
+            drift_spec, "check.system-layout-drift is not in RULE_REGISTRY"
+        )
+        assert drift_spec is not None  # narrow for type-checkers
+        # `warning` stays fail-closed for stale, unparseable, or schema-invalid emitted files.
+        self.assertEqual(drift_spec.severity, "warning")
+        self.assertEqual(drift_spec.assurance, CE.ASSURANCE_REPOSITORY)
+        self.assertEqual(drift_spec.determinism, CE.DET_DETERMINISTIC)
+
+    def test_missing_is_advisory_while_drift_still_fails_the_gate(self):
+        """Only `info` is exempt from `drift_exit_code`; `warning` remains a failing backstop."""
         from agent_workflows import artifact_core as core
 
-        for rule in ("check.system-layout-missing", "check.system-layout-drift"):
-            drift = CE.enrich_drift(core.Drift(LAYOUT_JSON, rule, "x"))
-            self.assertEqual(
-                core.drift_exit_code([drift]), 1, f"{rule} did not fail the gate"
-            )
+        missing_drift = CE.enrich_drift(
+            core.Drift(LAYOUT_JSON, "check.system-layout-missing", "x")
+        )
+        self.assertEqual(
+            core.drift_exit_code([missing_drift]),
+            0,
+            "check.system-layout-missing must be advisory (exit 0)",
+        )
+
+        drift_finding = CE.enrich_drift(
+            core.Drift(LAYOUT_JSON, "check.system-layout-drift", "x")
+        )
+        self.assertEqual(
+            core.drift_exit_code([drift_finding]),
+            1,
+            "check.system-layout-drift must still fail the gate (exit 1)",
+        )
 
 
 class SystemLayoutRuleStateTests(_LayoutRepoCase):
@@ -468,7 +491,7 @@ class SystemLayoutRuleStateTests(_LayoutRepoCase):
         drift = CE.check_system_layout(repo)
         self.assertEqual(len(drift), 1, drift)
         self.assertEqual(drift[0].rule, "check.system-layout-missing")
-        self.assertEqual(drift[0].severity, "warning")
+        self.assertEqual(drift[0].severity, "info")
         self.assertEqual(drift[0].location, LAYOUT_JSON)
         # The finding must TEACH the fix, since the file is gitignored and has no diff to read.
         self.assertIn("aw install", drift[0].recovery)
@@ -522,6 +545,7 @@ class SystemLayoutRuleStateTests(_LayoutRepoCase):
         drift = CE.check_system_layout(repo)
         self.assertEqual(len(drift), 1, drift)
         self.assertEqual(drift[0].rule, "check.system-layout-missing")
+        self.assertEqual(drift[0].severity, "info")
         self.assertEqual(drift[0].location, LAYOUT_SCHEMA)
 
     def test_the_rule_is_read_only(self):
@@ -533,6 +557,149 @@ class SystemLayoutRuleStateTests(_LayoutRepoCase):
         self.assertEqual(
             _snapshot(repo), before, "check_system_layout wrote to the workspace"
         )
+
+    def _make_committed_installed_repo(self, name: str) -> Path:
+        repo = self._copy_installed(name)
+        subprocess.run(
+            ["git", "add", "-A"],
+            cwd=str(repo),
+            capture_output=True,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "commit", "-qm", "commit installed aw files"],
+            cwd=str(repo),
+            capture_output=True,
+            check=True,
+        )
+        # Confirm VERSION is tracked while layout.json is gitignored.
+        ls_ver = subprocess.run(
+            ["git", "ls-files", "--error-unmatch", VERSION_MARKER],
+            cwd=str(repo),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(ls_ver.returncode, 0, ls_ver.stderr)
+        ign_layout = subprocess.run(
+            ["git", "check-ignore", "-q", LAYOUT_JSON],
+            cwd=str(repo),
+            capture_output=True,
+            check=False,
+        )
+        self.assertEqual(ign_layout.returncode, 0)
+        return repo
+
+    def test_fresh_git_clone_of_installed_repo_exits_zero_with_info_missing(self):
+        from agent_workflows import doctor as DOC
+
+        origin = self._make_committed_installed_repo("fresh-clone-origin")
+        clone = Path(tempfile.mkdtemp(dir=self._base_dir.name)) / "fresh-clone"
+        res_clone = subprocess.run(
+            ["git", "clone", "-q", str(origin), str(clone)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res_clone.returncode, 0, res_clone.stderr)
+        self.assertTrue((clone / VERSION_MARKER).is_file())
+        self.assertFalse((clone / LAYOUT_JSON).exists())
+
+        drift = CE.check_system_layout(clone)
+        self.assertEqual(len(drift), 1, drift)
+        self.assertEqual(drift[0].rule, "check.system-layout-missing")
+        self.assertEqual(drift[0].severity, "info")
+
+        res = _run_cli("check", "all", "--dir", str(clone), "--agent")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        record = json.loads(res.stdout.strip().splitlines()[-1])
+        self.assertEqual(record["exit"], 0)
+        self.assertEqual(record["findings_by_severity"]["warning"], 0)
+        self.assertGreaterEqual(record["findings_by_severity"]["info"], 1)
+        self.assertIn(
+            {"location": LAYOUT_JSON, "rule": "check.system-layout-missing"},
+            record["diagnostics"],
+        )
+
+        doc_res = DOC.inspect_repo(clone)
+        self.assertEqual(doc_res.exit_code, 0, doc_res.diagnostics)
+        self.assertEqual(doc_res.status, "clean")
+        layout_diags = [
+            d for d in doc_res.diagnostics if d.rule == "check.system-layout-missing"
+        ]
+        self.assertEqual(len(layout_diags), 1, doc_res.diagnostics)
+        self.assertEqual(layout_diags[0].severity, "info")
+
+    def test_manual_git_worktree_add_exits_zero_with_info_missing(self):
+        from agent_workflows import doctor as DOC
+
+        origin = self._make_committed_installed_repo("manual-wt-origin")
+        wt_path = Path(tempfile.mkdtemp(dir=self._base_dir.name)) / "wt-probe"
+        res_wt = subprocess.run(
+            ["git", "worktree", "add", "-q", "-b", "wt-probe", str(wt_path), "HEAD"],
+            cwd=str(origin),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res_wt.returncode, 0, res_wt.stderr)
+        self.assertTrue((wt_path / VERSION_MARKER).is_file())
+        self.assertFalse((wt_path / LAYOUT_JSON).exists())
+
+        res = _run_cli("check", "all", "--dir", str(wt_path), "--agent")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        record = json.loads(res.stdout.strip().splitlines()[-1])
+        self.assertEqual(record["exit"], 0)
+        self.assertEqual(record["findings_by_severity"]["warning"], 0)
+        self.assertGreaterEqual(record["findings_by_severity"]["info"], 1)
+        self.assertIn(
+            {"location": LAYOUT_JSON, "rule": "check.system-layout-missing"},
+            record["diagnostics"],
+        )
+
+        doc_res = DOC.inspect_repo(wt_path)
+        self.assertEqual(doc_res.exit_code, 0, doc_res.diagnostics)
+        self.assertEqual(doc_res.status, "clean")
+        layout_diags = [
+            d for d in doc_res.diagnostics if d.rule == "check.system-layout-missing"
+        ]
+        self.assertEqual(len(layout_diags), 1, doc_res.diagnostics)
+        self.assertEqual(layout_diags[0].severity, "info")
+
+    def test_stale_emitted_layout_in_clone_or_worktree_still_exits_one(self):
+        from agent_workflows import doctor as DOC
+
+        origin = self._make_committed_installed_repo("stale-wt-origin")
+        wt_path = Path(tempfile.mkdtemp(dir=self._base_dir.name)) / "wt-stale"
+        res_wt = subprocess.run(
+            ["git", "worktree", "add", "-q", "-b", "wt-stale", str(wt_path), "HEAD"],
+            cwd=str(origin),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res_wt.returncode, 0, res_wt.stderr)
+
+        stale_doc = LAYOUT.build_default_layout().to_json("0.0.1-definitely-stale")
+        (wt_path / LAYOUT_JSON).write_text(stale_doc, encoding="utf-8")
+
+        res = _run_cli("check", "all", "--dir", str(wt_path), "--agent")
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        record = json.loads(res.stdout.strip().splitlines()[-1])
+        self.assertEqual(record["exit"], 1)
+        self.assertGreaterEqual(record["findings_by_severity"]["warning"], 1)
+        self.assertIn(
+            {"location": LAYOUT_JSON, "rule": "check.system-layout-drift"},
+            record["diagnostics"],
+        )
+
+        doc_res = DOC.inspect_repo(wt_path)
+        self.assertEqual(doc_res.exit_code, 1, doc_res.diagnostics)
+        drift_diags = [
+            d for d in doc_res.diagnostics if d.rule == "check.system-layout-drift"
+        ]
+        self.assertEqual(len(drift_diags), 1, doc_res.diagnostics)
+        self.assertEqual(drift_diags[0].severity, "warning")
 
 
 class LoadEmittedLayoutTests(_LayoutRepoCase):
