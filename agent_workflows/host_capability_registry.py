@@ -169,6 +169,62 @@ ALL_KIRO_OUTCOMES: frozenset[str] = frozenset(
     )
 )
 
+# OpenAI Codex CLI Contract Constants (IPD 74pig-kuh18)
+DEFAULT_CODEX_PROBE_TIMEOUT_SECONDS: float = 15.0
+
+CODEX_SANDBOX_MODES: frozenset[str] = frozenset(
+    ("read-only", "workspace-write", "danger-full-access")
+)
+
+CODEX_REQUIRED_EXEC_HELP_TOKENS: Tuple[str, ...] = (
+    "--json",
+    "--cd",
+    "--model",
+    "--config",
+    "--sandbox",
+    "--add-dir",
+    "--skip-git-repo-check",
+    "--output-last-message",
+)
+
+CODEX_REQUIRED_RESUME_HELP_TOKENS: Tuple[str, ...] = (
+    "--json",
+    "--model",
+    "--config",
+    "--skip-git-repo-check",
+    "--output-last-message",
+)
+
+CODEX_RESUME_UNSUPPORTED_FLAGS: frozenset[str] = frozenset(
+    ("-C", "--cd", "-s", "--sandbox", "--add-dir", "--approve-for-me")
+)
+
+CODEX_FORBIDDEN_EXTRA_FLAGS: frozenset[str] = frozenset(("--repo",))
+
+CODEX_DANGEROUS_BYPASS_FLAG: str = "--dangerously-bypass-approvals-and-sandbox"
+
+CODEX_OUTCOME_COMPLETED: str = "completed"
+CODEX_OUTCOME_TURN_FAILED: str = "turn_failed"
+CODEX_OUTCOME_ERROR: str = "error"
+CODEX_OUTCOME_NONZERO_EXIT: str = "nonzero_exit"
+CODEX_OUTCOME_TIMEOUT: str = "timeout"
+CODEX_OUTCOME_INTERRUPTED: str = "interrupted"
+CODEX_OUTCOME_MALFORMED_STREAM: str = "malformed_stream"
+CODEX_OUTCOME_MISSING_TERMINAL: str = "missing_terminal"
+
+ALL_CODEX_OUTCOMES: frozenset[str] = frozenset(
+    (
+        CODEX_OUTCOME_COMPLETED,
+        CODEX_OUTCOME_TURN_FAILED,
+        CODEX_OUTCOME_ERROR,
+        CODEX_OUTCOME_NONZERO_EXIT,
+        CODEX_OUTCOME_TIMEOUT,
+        CODEX_OUTCOME_INTERRUPTED,
+        CODEX_OUTCOME_MALFORMED_STREAM,
+        CODEX_OUTCOME_MISSING_TERMINAL,
+    )
+)
+
 DEFAULT_MATRIX_PATH = (
     Path(__file__).resolve().parent.parent
     / ".aw"
@@ -459,12 +515,16 @@ def load_host_matrix(matrix_path: Optional[Path] = None) -> dict[str, Any]:
                 },
                 "codex": {
                     "display_name": "Codex CLI",
+                    "t1_policy": {
+                        "mechanism": "refuses out-of-repo absolute import without flag",
+                        "notes": "Strict workspace boundary",
+                    },
                     "t2_layout": {
                         "preferred_path": ".agents/skills/{skill_name}/SKILL.md"
                     },
                     "t3_global": {"global_path": ".codex/skills/{skill_name}/SKILL.md"},
-                    "command_template": 'codex exec --repo {target_repo} "Execute probe instruction in {tier_fixture}"',
-                    "diagnostic_commands": ["codex status", "codex inspect-context"],
+                    "command_template": 'codex exec -C {target_repo} "Execute probe instruction in {tier_fixture}"',
+                    "diagnostic_commands": ["codex --version", "codex doctor --json"],
                 },
                 "claude_code": {
                     "display_name": "Claude Code",
@@ -3356,6 +3416,830 @@ def load_kiro_qualification_registry(
             HostCapabilityRegistry(),
             f"failed to load Kiro qualification registry {p}: {type(exc).__name__}: {exc}",
         )
+
+
+# ==================================================================================================
+# OpenAI Codex CLI Host Contract, Argv Builder, and Stream Classifier (IPD 74pig-kuh18)
+# ==================================================================================================
+
+_CODEX_TOOL_ITEM_TYPES: frozenset[str] = frozenset(
+    (
+        "command_execution",
+        "file_change",
+        "mcp_tool_call",
+        "web_search",
+        "collab_tool_call",
+    )
+)
+
+_CODEX_KNOWN_ITEM_TYPES: frozenset[str] = frozenset(
+    (
+        *_CODEX_TOOL_ITEM_TYPES,
+        "agent_message",
+        "reasoning",
+        "todo_list",
+        "error",
+    )
+)
+
+
+def parse_codex_version(output: Optional[str]) -> Optional[str]:
+    """Parse Codex CLI version output (such as 'codex-cli 0.166.0') into a version string.
+
+    Returns None on empty, non-string, or malformed output.
+    """
+    if not output or not isinstance(output, str):
+        return None
+    stripped = output.strip()
+    if not stripped:
+        return None
+    prefixed = re.search(
+        r"(?i)(?:^|[\s(])codex(?:-cli)?\s+(?:version\s+)?v?"
+        r"(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)(?=$|[\s),;])",
+        stripped,
+    )
+    if prefixed:
+        return prefixed.group(1)
+    standalone = re.fullmatch(
+        r"v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)",
+        stripped,
+    )
+    if standalone:
+        return standalone.group(1)
+    return None
+
+
+@dataclass
+class CodexQualificationReport:
+    """Offline qualification report for an installed Codex CLI binary."""
+
+    qualified: bool
+    status: str
+    executable: str
+    version: Optional[str]
+    reasons: List[str] = field(default_factory=list)
+    exec_help_ok: bool = False
+    resume_help_ok: bool = False
+    missing_exec_flags: List[str] = field(default_factory=list)
+    missing_resume_flags: List[str] = field(default_factory=list)
+    doctor_checked: bool = False
+    doctor_exit_code: Optional[int] = None
+    doctor_json: Optional[dict[str, Any]] = None
+    doctor_error: Optional[str] = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def _run_codex_offline_probe(
+    argv: Sequence[str],
+    *,
+    cwd: Path,
+    env: Mapping[str, str],
+    timeout_seconds: float,
+    runner: Optional[Callable[[Sequence[str]], Tuple[int, str, str]]] = None,
+) -> Tuple[int, str, str, bool]:
+    """Run one offline Codex qualification probe command with `shell=False` and bounded timeout."""
+    if runner is not None:
+        try:
+            rc, out, err = runner(list(argv))
+            return int(rc), str(out), str(err), False
+        except FileNotFoundError as exc:
+            return 127, "", f"FileNotFoundError: {exc}", False
+        except subprocess.TimeoutExpired:
+            return 124, "", "probe timed out", True
+        except OSError as exc:
+            return 126, "", f"OSError: {exc}", False
+        except Exception as exc:
+            return 1, "", f"{type(exc).__name__}: {exc}", False
+
+    rc, out, err, timed_out, _ = run_kiro_v3_subprocess(
+        argv,
+        cwd=cwd,
+        env=env,
+        timeout_seconds=timeout_seconds,
+        stdin_devnull=True,
+        redaction_policy=None,
+    )
+    return rc, out, err, timed_out
+
+
+def qualify_codex_cli(
+    executable: str = "codex",
+    *,
+    timeout_seconds: float = DEFAULT_CODEX_PROBE_TIMEOUT_SECONDS,
+    env: Optional[Mapping[str, str]] = None,
+    cwd: Optional[Union[Path, str]] = None,
+    check_doctor: bool = False,
+    runner: Optional[Callable[[Sequence[str]], Tuple[int, str, str]]] = None,
+) -> CodexQualificationReport:
+    """Verify an installed Codex CLI binary offline with zero network or paid API calls.
+
+    Probes `[executable, "--version"]`, `[executable, "exec", "--help"]`, and
+    `[executable, "exec", "resume", "--help"]` using `shell=False` and a bounded timeout.
+    When `check_doctor=True`, also runs `[executable, "doctor", "--json"]` and records its
+    JSON payload while tolerating nonzero exit codes caused by `TERM=dumb` or offline
+    network reachability checks.
+    """
+    if not isinstance(executable, str) or not executable.strip():
+        return CodexQualificationReport(
+            qualified=False,
+            status=STATUS_UNSUPPORTED,
+            executable=str(executable),
+            version=None,
+            reasons=["executable must be a non-empty string"],
+        )
+
+    exe = executable.strip()
+    run_cwd = Path(cwd) if cwd is not None else Path.cwd()
+    run_env = dict(env) if env is not None else dict(os.environ)
+
+    # 1. Version check
+    ver_rc, ver_out, ver_err, ver_to = _run_codex_offline_probe(
+        [exe, "--version"],
+        cwd=run_cwd,
+        env=run_env,
+        timeout_seconds=timeout_seconds,
+        runner=runner,
+    )
+    if ver_to:
+        return CodexQualificationReport(
+            qualified=False,
+            status=STATUS_UNSUPPORTED,
+            executable=exe,
+            version=None,
+            reasons=[f"codex binary {exe!r} --version timed out"],
+        )
+    if ver_rc != 0:
+        return CodexQualificationReport(
+            qualified=False,
+            status=STATUS_UNSUPPORTED,
+            executable=exe,
+            version=None,
+            reasons=[f"codex binary {exe!r} missing or --version failed (rc={ver_rc})"],
+        )
+
+    ver_combined = f"{ver_out}\n{ver_err}".strip()
+    observed_version = parse_codex_version(ver_combined)
+    if observed_version is None:
+        return CodexQualificationReport(
+            qualified=False,
+            status=STATUS_UNSUPPORTED,
+            executable=exe,
+            version=None,
+            reasons=[
+                f"codex binary {exe!r} returned unparseable version output: {ver_combined[:200]!r}"
+            ],
+        )
+
+    reasons: List[str] = []
+
+    # 2. `exec --help` contract check
+    exec_rc, exec_out, exec_err, exec_to = _run_codex_offline_probe(
+        [exe, "exec", "--help"],
+        cwd=run_cwd,
+        env=run_env,
+        timeout_seconds=timeout_seconds,
+        runner=runner,
+    )
+    exec_combined = f"{exec_out}\n{exec_err}".strip()
+    if exec_to or exec_rc != 0:
+        exec_help_ok = False
+        missing_exec_flags = list(CODEX_REQUIRED_EXEC_HELP_TOKENS)
+        reasons.append(
+            "codex exec --help timed out"
+            if exec_to
+            else f"codex exec --help failed (rc={exec_rc})"
+        )
+    else:
+        missing_exec_flags = [
+            tok for tok in CODEX_REQUIRED_EXEC_HELP_TOKENS if tok not in exec_combined
+        ]
+        exec_help_ok = len(missing_exec_flags) == 0
+        if not exec_help_ok:
+            reasons.append(
+                f"codex {observed_version} exec --help is missing required flags: "
+                f"{', '.join(missing_exec_flags)}"
+            )
+
+    # 3. `exec resume --help` contract check
+    res_rc, res_out, res_err, res_to = _run_codex_offline_probe(
+        [exe, "exec", "resume", "--help"],
+        cwd=run_cwd,
+        env=run_env,
+        timeout_seconds=timeout_seconds,
+        runner=runner,
+    )
+    res_combined = f"{res_out}\n{res_err}".strip()
+    if res_to or res_rc != 0:
+        resume_help_ok = False
+        missing_resume_flags = list(CODEX_REQUIRED_RESUME_HELP_TOKENS)
+        reasons.append(
+            "codex exec resume --help timed out"
+            if res_to
+            else f"codex exec resume --help failed (rc={res_rc})"
+        )
+    else:
+        missing_resume_flags = [
+            tok for tok in CODEX_REQUIRED_RESUME_HELP_TOKENS if tok not in res_combined
+        ]
+        resume_help_ok = len(missing_resume_flags) == 0
+        if not resume_help_ok:
+            reasons.append(
+                f"codex {observed_version} exec resume --help is missing required flags: "
+                f"{', '.join(missing_resume_flags)}"
+            )
+
+    # 4. Optional opt-in `doctor --json` check (tolerates nonzero exit from TERM=dumb / offline checks)
+    doctor_checked = False
+    doctor_exit_code: Optional[int] = None
+    doctor_json: Optional[dict[str, Any]] = None
+    doctor_error: Optional[str] = None
+    if check_doctor:
+        doctor_checked = True
+        doc_rc, doc_out, doc_err, doc_to = _run_codex_offline_probe(
+            [exe, "doctor", "--json"],
+            cwd=run_cwd,
+            env=run_env,
+            timeout_seconds=timeout_seconds,
+            runner=runner,
+        )
+        doctor_exit_code = doc_rc
+        if doc_to:
+            doctor_error = "codex doctor --json timed out"
+        else:
+            raw_doc = (doc_out or "").strip()
+            if raw_doc:
+                try:
+                    parsed_doc = json.loads(raw_doc)
+                    if isinstance(parsed_doc, dict):
+                        doctor_json = parsed_doc
+                    else:
+                        doctor_error = f"codex doctor --json returned non-object JSON ({type(parsed_doc).__name__})"
+                except json.JSONDecodeError as exc:
+                    doctor_error = (
+                        f"codex doctor --json returned invalid JSON: {exc.msg}"
+                    )
+            elif doc_err.strip():
+                doctor_error = doc_err.strip()[:200]
+
+    qualified = exec_help_ok and resume_help_ok
+    if qualified:
+        reasons = [
+            f"codex-cli {observed_version} passed offline --version, exec --help, and exec resume --help checks."
+        ]
+
+    return CodexQualificationReport(
+        qualified=qualified,
+        status=STATUS_SUPPORTED if qualified else STATUS_UNSUPPORTED,
+        executable=exe,
+        version=observed_version,
+        reasons=reasons,
+        exec_help_ok=exec_help_ok,
+        resume_help_ok=resume_help_ok,
+        missing_exec_flags=missing_exec_flags,
+        missing_resume_flags=missing_resume_flags,
+        doctor_checked=doctor_checked,
+        doctor_exit_code=doctor_exit_code,
+        doctor_json=doctor_json,
+        doctor_error=doctor_error,
+    )
+
+
+def _codex_flag_name(arg: str) -> str:
+    """Return the normalized flag token name for a Codex CLI argument."""
+    stripped = arg.strip()
+    if stripped.startswith("--"):
+        return stripped.split("=", 1)[0]
+    if len(stripped) >= 2 and stripped.startswith("-"):
+        return stripped[:2]
+    return stripped
+
+
+def build_codex_exec_argv(
+    prompt: str,
+    *,
+    executable: str = "codex",
+    work_dir: Optional[Union[Path, str]] = None,
+    session_id: Optional[str] = None,
+    model: Optional[str] = None,
+    reasoning_effort: Optional[str] = None,
+    sandbox: Optional[str] = None,
+    add_dirs: Optional[Sequence[Union[Path, str]]] = None,
+    approval_policy: Optional[str] = None,
+    approve_for_me: bool = False,
+    dangerously_bypass: bool = False,
+    output_last_message: Optional[Union[Path, str]] = None,
+    skip_git_repo_check: bool = False,
+    ephemeral: bool = False,
+    extra_args: Optional[Sequence[str]] = None,
+) -> List[str]:
+    """Construct a shell-safe list argv for `codex exec` or `codex exec resume`.
+
+    Enforces the verified `codex-cli 0.166.0` flag contract:
+    - Fresh turns emit `[executable, "exec", "--json", ...]` with optional `-C`, `-m`,
+      `-c model_reasoning_effort=...`, `-s`, repeatable `--add-dir`, `-c approval_policy=...`
+      (or `--approve-for-me`), explicit opt-in `--dangerously-bypass-approvals-and-sandbox`,
+      `--skip-git-repo-check`, `--ephemeral`, and `-o`.
+    - Resumed turns emit `[executable, "exec", "resume", "--json", ...]` with TOML-encoded
+      `-c sandbox_mode=...`, `-c sandbox_workspace_write.writable_roots=[...]`, and
+      `-c approval_policy=...` while relying on subprocess `cwd` (never emitting `-C`, `-s`,
+      `--add-dir`, or `--approve-for-me`).
+    - All `-c` string and array values use `json.dumps` for valid TOML escaping.
+    - Inserts `"--"` before positional arguments whenever `session_id` or a non-`"-"` `prompt`
+      starts with `"-"`.
+    - Raises `ValueError` on invalid sandbox modes, mutually exclusive flag combinations, or
+      forbidden `extra_args`.
+    """
+    if not isinstance(executable, str) or not executable.strip():
+        raise ValueError("executable must be a non-empty string")
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise ValueError("prompt must be a non-empty string")
+
+    exe = executable.strip()
+    is_resume = session_id is not None
+    session_id_str = ""
+    if session_id is not None:
+        if not isinstance(session_id, str) or not session_id.strip():
+            raise ValueError("session_id must be a non-empty string when provided")
+        session_id_str = session_id.strip()
+
+    work_dir_str: Optional[str] = None
+    if work_dir is not None:
+        if not isinstance(work_dir, (str, Path)) or not str(work_dir).strip():
+            raise ValueError(
+                "work_dir must be a non-empty path or string when provided"
+            )
+        work_dir_str = str(work_dir).strip()
+
+    model_str: Optional[str] = None
+    if model is not None:
+        if not isinstance(model, str) or not model.strip():
+            raise ValueError("model must be a non-empty string when provided")
+        model_str = model.strip()
+
+    effort_str: Optional[str] = None
+    if reasoning_effort is not None:
+        if not isinstance(reasoning_effort, str) or not reasoning_effort.strip():
+            raise ValueError(
+                "reasoning_effort must be a non-empty string when provided"
+            )
+        effort_str = reasoning_effort.strip()
+
+    sandbox_str: Optional[str] = None
+    if sandbox is not None:
+        if not isinstance(sandbox, str) or sandbox.strip() not in CODEX_SANDBOX_MODES:
+            valid = ", ".join(sorted(CODEX_SANDBOX_MODES))
+            raise ValueError(
+                f"Invalid Codex sandbox mode {sandbox!r}; expected one of: {valid}"
+            )
+        sandbox_str = sandbox.strip()
+
+    approval_str: Optional[str] = None
+    if approval_policy is not None:
+        if not isinstance(approval_policy, str) or not approval_policy.strip():
+            raise ValueError("approval_policy must be a non-empty string when provided")
+        approval_str = approval_policy.strip()
+
+    output_last_str: Optional[str] = None
+    if output_last_message is not None:
+        if (
+            not isinstance(output_last_message, (str, Path))
+            or not str(output_last_message).strip()
+        ):
+            raise ValueError(
+                "output_last_message must be a non-empty path or string when provided"
+            )
+        output_last_str = str(output_last_message).strip()
+
+    clean_add_dirs: List[str] = []
+    if add_dirs is not None:
+        if isinstance(add_dirs, (str, bytes, Path)):
+            raise ValueError(
+                "add_dirs must be a sequence of directory paths, not a single path"
+            )
+        for entry in add_dirs:
+            if not isinstance(entry, (str, Path)) or not str(entry).strip():
+                raise ValueError("add_dirs entries must be non-empty paths or strings")
+            clean_add_dirs.append(str(entry).strip())
+
+    # Enforce mutually exclusive flag combinations
+    if approve_for_me and is_resume:
+        raise ValueError("--approve-for-me is not supported with codex exec resume")
+    if approve_for_me and sandbox_str is not None:
+        raise ValueError("--approve-for-me cannot be combined with --sandbox")
+    if approve_for_me and dangerously_bypass:
+        raise ValueError(
+            "--approve-for-me cannot be combined with --dangerously-bypass-approvals-and-sandbox"
+        )
+    if approve_for_me and approval_str is not None:
+        raise ValueError("--approve-for-me cannot be combined with approval_policy")
+    if dangerously_bypass and sandbox_str is not None:
+        raise ValueError(
+            "--dangerously-bypass-approvals-and-sandbox cannot be combined with --sandbox"
+        )
+
+    # Validate extra_args before building argv
+    validated_extra: List[str] = []
+    extra_has_separator = False
+    if extra_args is not None:
+        if isinstance(extra_args, (str, bytes)):
+            raise ValueError("extra_args must be a sequence of strings")
+        seen_extra_flags: set[str] = set()
+        after_sep = False
+        for arg in extra_args:
+            if not isinstance(arg, str):
+                raise ValueError(
+                    f"extra_args entries must be strings, got {type(arg).__name__}"
+                )
+            if arg == "--":
+                after_sep = True
+                extra_has_separator = True
+                validated_extra.append(arg)
+                continue
+            if not after_sep:
+                flag_name = _codex_flag_name(arg)
+                if flag_name in CODEX_FORBIDDEN_EXTRA_FLAGS:
+                    raise ValueError(
+                        f"Forbidden Codex CLI flag {flag_name!r} in extra_args"
+                    )
+                if flag_name == CODEX_DANGEROUS_BYPASS_FLAG:
+                    if not dangerously_bypass:
+                        raise ValueError(
+                            f"{CODEX_DANGEROUS_BYPASS_FLAG} requires explicit dangerously_bypass=True"
+                        )
+                    # Already emitted via dangerously_bypass=True; skip duplicate.
+                    continue
+                if is_resume and flag_name in CODEX_RESUME_UNSUPPORTED_FLAGS:
+                    raise ValueError(
+                        f"Flag {flag_name!r} is not supported by codex exec resume"
+                    )
+                if flag_name == "--approve-for-me" and (
+                    sandbox_str is not None
+                    or dangerously_bypass
+                    or approval_str is not None
+                    or "-s" in seen_extra_flags
+                    or "--sandbox" in seen_extra_flags
+                ):
+                    raise ValueError(
+                        "--approve-for-me in extra_args conflicts with sandbox, approval_policy, or dangerously_bypass"
+                    )
+                if flag_name in ("-s", "--sandbox") and (
+                    approve_for_me
+                    or dangerously_bypass
+                    or "--approve-for-me" in seen_extra_flags
+                ):
+                    raise ValueError(
+                        f"{flag_name} in extra_args conflicts with approve_for_me or dangerously_bypass"
+                    )
+                seen_extra_flags.add(flag_name)
+            validated_extra.append(arg)
+
+    if is_resume:
+        argv: List[str] = [exe, "exec", "resume", "--json"]
+        if model_str is not None:
+            argv.extend(["-m", model_str])
+        if effort_str is not None:
+            argv.extend(["-c", f"model_reasoning_effort={json.dumps(effort_str)}"])
+        if sandbox_str is not None:
+            argv.extend(["-c", f"sandbox_mode={json.dumps(sandbox_str)}"])
+        if clean_add_dirs:
+            argv.extend(
+                [
+                    "-c",
+                    f"sandbox_workspace_write.writable_roots={json.dumps(clean_add_dirs)}",
+                ]
+            )
+        if approval_str is not None:
+            argv.extend(["-c", f"approval_policy={json.dumps(approval_str)}"])
+        if dangerously_bypass:
+            argv.append(CODEX_DANGEROUS_BYPASS_FLAG)
+        if skip_git_repo_check:
+            argv.append("--skip-git-repo-check")
+        if ephemeral:
+            argv.append("--ephemeral")
+        if output_last_str is not None:
+            argv.extend(["-o", output_last_str])
+        if validated_extra:
+            argv.extend(validated_extra)
+
+        needs_sep = session_id_str.startswith("-") or (
+            prompt != "-" and prompt.startswith("-")
+        )
+        if needs_sep and not extra_has_separator:
+            argv.append("--")
+        argv.extend([session_id_str, prompt])
+        return argv
+
+    argv = [exe, "exec", "--json"]
+    if work_dir_str is not None:
+        argv.extend(["-C", work_dir_str])
+    if model_str is not None:
+        argv.extend(["-m", model_str])
+    if effort_str is not None:
+        argv.extend(["-c", f"model_reasoning_effort={json.dumps(effort_str)}"])
+    if sandbox_str is not None:
+        argv.extend(["-s", sandbox_str])
+    for add_dir in clean_add_dirs:
+        argv.extend(["--add-dir", add_dir])
+    if approval_str is not None:
+        argv.extend(["-c", f"approval_policy={json.dumps(approval_str)}"])
+    if approve_for_me:
+        argv.append("--approve-for-me")
+    if dangerously_bypass:
+        argv.append(CODEX_DANGEROUS_BYPASS_FLAG)
+    if skip_git_repo_check:
+        argv.append("--skip-git-repo-check")
+    if ephemeral:
+        argv.append("--ephemeral")
+    if output_last_str is not None:
+        argv.extend(["-o", output_last_str])
+    if validated_extra:
+        argv.extend(validated_extra)
+
+    if prompt != "-" and prompt.startswith("-") and not extra_has_separator:
+        argv.append("--")
+    argv.append(prompt)
+    return argv
+
+
+def parse_codex_jsonl_line(line: str) -> Tuple[Optional[dict[str, Any]], Optional[str]]:
+    """Parse one Codex `exec --json` JSONL line into `(event_dict, error_message)`.
+
+    Blank lines return `(None, None)`. Invalid JSON or non-object JSON values return
+    `(None, reason)` for fail-closed stream classification.
+    """
+    stripped = line.strip()
+    if not stripped:
+        return None, None
+    try:
+        parsed = json.loads(stripped)
+    except json.JSONDecodeError as exc:
+        return None, f"malformed JSONL line: {exc.msg}"
+    if not isinstance(parsed, dict):
+        return None, f"JSONL record must be a JSON object, got {type(parsed).__name__}"
+    return parsed, None
+
+
+def _extract_codex_error_message(event: Mapping[str, Any]) -> str:
+    err_field = event.get("error")
+    if isinstance(err_field, Mapping):
+        for key in ("message", "detail", "reason", "code"):
+            val = err_field.get(key)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+    elif isinstance(err_field, str) and err_field.strip():
+        return err_field.strip()
+    for key in ("message", "detail", "reason"):
+        val = event.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    return json.dumps(dict(event), sort_keys=True)
+
+
+@dataclass
+class CodexStreamClassification:
+    """Fail-closed classification of a Codex CLI `exec --json` JSON Lines stream."""
+
+    ok: bool
+    classification: str
+    exit_code: int
+    thread_id: Optional[str] = None
+    terminal_event: Optional[dict[str, Any]] = None
+    error_message: str = ""
+    agent_text: str = ""
+    usage: Optional[dict[str, Any]] = None
+    tool_events: List[dict[str, Any]] = field(default_factory=list)
+    item_errors: List[dict[str, Any]] = field(default_factory=list)
+    malformed_lines: List[str] = field(default_factory=list)
+    event_count: int = 0
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def classify_codex_jsonl_stream(
+    stdout: str,
+    exit_code: int,
+    *,
+    stderr: str = "",
+    timed_out: bool = False,
+    interrupted: bool = False,
+) -> CodexStreamClassification:
+    """Classify a Codex CLI `exec --json` JSONL stream fail-closed.
+
+    Enforces strict fail-closed precedence:
+    1. `timed_out` -> `timeout`
+    2. `interrupted` -> `interrupted`
+    3. `turn.failed` -> `turn_failed`
+    4. top-level `error` (even when `exit_code == 0`) -> `error`
+    5. `exit_code != 0` -> `nonzero_exit`
+    6. `malformed_lines` -> `malformed_stream`
+    7. missing `turn.completed` -> `missing_terminal`
+    8. otherwise -> `completed` (`ok=True`)
+
+    Non-fatal item-level errors (`item.*` with `item.type == "error"`) are recorded in
+    `item_errors` and do not fail an otherwise valid `turn.completed` stream.
+    """
+    thread_id: Optional[str] = None
+    turn_completed_event: Optional[dict[str, Any]] = None
+    turn_failed_event: Optional[dict[str, Any]] = None
+    top_error_event: Optional[dict[str, Any]] = None
+    usage: Optional[dict[str, Any]] = None
+    tool_events: List[dict[str, Any]] = []
+    item_errors: List[dict[str, Any]] = []
+    item_error_index: Dict[str, int] = {}
+    malformed_lines: List[str] = []
+    agent_chunks: List[str] = []
+    agent_chunk_index: Dict[str, int] = {}
+    event_count = 0
+
+    for raw_line in (stdout or "").splitlines():
+        if not raw_line.strip():
+            continue
+        ev, err = parse_codex_jsonl_line(raw_line)
+        if err is not None:
+            malformed_lines.append(f"{err}: {raw_line[:200]}")
+            continue
+        if ev is None:
+            continue
+
+        event_count += 1
+        ev_type = str(ev.get("type") or "").strip()
+
+        raw_tid = ev.get("thread_id")
+        if isinstance(raw_tid, str) and raw_tid.strip():
+            if ev_type == "thread.started" or thread_id is None:
+                thread_id = raw_tid.strip()
+
+        if ev_type == "turn.completed":
+            turn_completed_event = ev
+            raw_usage = ev.get("usage")
+            if isinstance(raw_usage, Mapping):
+                usage = dict(raw_usage)
+        elif ev_type == "turn.failed":
+            turn_failed_event = ev
+        elif ev_type == "error":
+            top_error_event = ev
+        elif ev_type in ("item.started", "item.updated", "item.completed"):
+            item = ev.get("item")
+            if isinstance(item, Mapping):
+                item_type = str(item.get("type") or "").strip()
+                item_id_raw = item.get("id")
+                item_id = (
+                    item_id_raw.strip()
+                    if isinstance(item_id_raw, str) and item_id_raw.strip()
+                    else None
+                )
+                if item_type in _CODEX_TOOL_ITEM_TYPES:
+                    tool_events.append(ev)
+                elif item_type == "agent_message":
+                    text_val = item.get("text")
+                    if isinstance(text_val, str) and text_val:
+                        if item_id is not None and item_id in agent_chunk_index:
+                            agent_chunks[agent_chunk_index[item_id]] = text_val
+                        else:
+                            if item_id is not None:
+                                agent_chunk_index[item_id] = len(agent_chunks)
+                            agent_chunks.append(text_val)
+                elif item_type == "error":
+                    if item_id is not None and item_id in item_error_index:
+                        item_errors[item_error_index[item_id]] = ev
+                    else:
+                        if item_id is not None:
+                            item_error_index[item_id] = len(item_errors)
+                        item_errors.append(ev)
+
+    agent_text = "\n".join(agent_chunks)
+    stderr_snippet = (stderr or "").strip()
+
+    if timed_out:
+        return CodexStreamClassification(
+            ok=False,
+            classification=CODEX_OUTCOME_TIMEOUT,
+            exit_code=exit_code,
+            thread_id=thread_id,
+            terminal_event=turn_failed_event or top_error_event or turn_completed_event,
+            error_message=stderr_snippet or "Codex CLI subprocess timed out.",
+            agent_text=agent_text,
+            usage=usage,
+            tool_events=tool_events,
+            item_errors=item_errors,
+            malformed_lines=malformed_lines,
+            event_count=event_count,
+        )
+
+    if interrupted:
+        return CodexStreamClassification(
+            ok=False,
+            classification=CODEX_OUTCOME_INTERRUPTED,
+            exit_code=exit_code,
+            thread_id=thread_id,
+            terminal_event=turn_failed_event or top_error_event or turn_completed_event,
+            error_message=stderr_snippet or "Codex CLI subprocess was interrupted.",
+            agent_text=agent_text,
+            usage=usage,
+            tool_events=tool_events,
+            item_errors=item_errors,
+            malformed_lines=malformed_lines,
+            event_count=event_count,
+        )
+
+    if turn_failed_event is not None:
+        return CodexStreamClassification(
+            ok=False,
+            classification=CODEX_OUTCOME_TURN_FAILED,
+            exit_code=exit_code,
+            thread_id=thread_id,
+            terminal_event=turn_failed_event,
+            error_message=_extract_codex_error_message(turn_failed_event),
+            agent_text=agent_text,
+            usage=usage,
+            tool_events=tool_events,
+            item_errors=item_errors,
+            malformed_lines=malformed_lines,
+            event_count=event_count,
+        )
+
+    if top_error_event is not None:
+        return CodexStreamClassification(
+            ok=False,
+            classification=CODEX_OUTCOME_ERROR,
+            exit_code=exit_code,
+            thread_id=thread_id,
+            terminal_event=top_error_event,
+            error_message=_extract_codex_error_message(top_error_event),
+            agent_text=agent_text,
+            usage=usage,
+            tool_events=tool_events,
+            item_errors=item_errors,
+            malformed_lines=malformed_lines,
+            event_count=event_count,
+        )
+
+    if exit_code != 0:
+        return CodexStreamClassification(
+            ok=False,
+            classification=CODEX_OUTCOME_NONZERO_EXIT,
+            exit_code=exit_code,
+            thread_id=thread_id,
+            terminal_event=turn_completed_event,
+            error_message=stderr_snippet
+            or f"Codex CLI exited with nonzero status {exit_code}.",
+            agent_text=agent_text,
+            usage=usage,
+            tool_events=tool_events,
+            item_errors=item_errors,
+            malformed_lines=malformed_lines,
+            event_count=event_count,
+        )
+
+    if malformed_lines:
+        return CodexStreamClassification(
+            ok=False,
+            classification=CODEX_OUTCOME_MALFORMED_STREAM,
+            exit_code=exit_code,
+            thread_id=thread_id,
+            terminal_event=turn_completed_event,
+            error_message="; ".join(malformed_lines[:3]),
+            agent_text=agent_text,
+            usage=usage,
+            tool_events=tool_events,
+            item_errors=item_errors,
+            malformed_lines=malformed_lines,
+            event_count=event_count,
+        )
+
+    if turn_completed_event is None:
+        return CodexStreamClassification(
+            ok=False,
+            classification=CODEX_OUTCOME_MISSING_TERMINAL,
+            exit_code=exit_code,
+            thread_id=thread_id,
+            terminal_event=None,
+            error_message="Codex exec --json stream ended with exit 0 but no turn.completed event.",
+            agent_text=agent_text,
+            usage=usage,
+            tool_events=tool_events,
+            item_errors=item_errors,
+            malformed_lines=malformed_lines,
+            event_count=event_count,
+        )
+
+    return CodexStreamClassification(
+        ok=True,
+        classification=CODEX_OUTCOME_COMPLETED,
+        exit_code=exit_code,
+        thread_id=thread_id,
+        terminal_event=turn_completed_event,
+        error_message="",
+        agent_text=agent_text,
+        usage=usage,
+        tool_events=tool_events,
+        item_errors=item_errors,
+        malformed_lines=malformed_lines,
+        event_count=event_count,
+    )
 
 
 # Backwards compatibility aliases for conformance tools
