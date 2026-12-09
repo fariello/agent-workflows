@@ -2,3 +2,4 @@
 {"actor":{"tool":"aw ipd sync"},"append":2,"at":"2026-12-09T06:17:46.832972+00:00","fields":{"highest_e_allocated":"03"},"op":"set","seq":2,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-09T06:18:30.980426+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-09T06:18:30.980426+00:00","message":"Standalone test-comment cleanup with no pending cross-IPD dependencies; 64mar-tej41 and hrbbhy are already executed.","op":"note","seq":4,"v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-09T06:18:39.443837+00:00","from":"draft","message":"Author review-ready IPD graduating backlog 24qiq-tem33.","op":"transition","seq":5,"to":"to-review","v":1}
