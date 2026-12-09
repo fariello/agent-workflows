@@ -1,6 +1,6 @@
 ---
 id: 85rab-tem35
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/85rab-tem35.jsonl; use `aw show 85rab-tem35`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Catch UnicodeDecodeError in artifact_meta.file_id6 and raise ValueError with path detail
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Fix `agent_workflows/artifact_meta.py::file_id6` so it catches `UnicodeDecodeError` alongside `OSError` when reading a candidate record file as UTF-8. On invalid UTF-8 bytes, `file_id6` must raise an exact `ValueError` naming the unreadable file path and the decode failure detail instead of letting an unhandled `UnicodeDecodeError` escape without the path. This Implementation Plan Document (IPD) implements open backlog item `49kax-jah92` by updating `agent_workflows/artifact_meta.py::file_id6` and adding behavioral regression tests in `tests/test_artifact_meta_read.py`.
+Fix `agent_workflows/artifact_meta.py::file_id6` so it catches `UnicodeDecodeError` alongside `OSError` when reading a candidate record file as UTF-8. On invalid UTF-8 bytes, `file_id6` must raise an exact `ValueError` naming the unreadable file path and the decode failure detail instead of letting an unhandled `UnicodeDecodeError` escape without the path. This Implementation Plan Document (IPD) implements graduated backlog item `49kax-jah92` by updating `agent_workflows/artifact_meta.py::file_id6` and adding behavioral regression tests in `tests/test_artifact_meta_read.py`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,14 +17,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Catch UnicodeDecodeError in agent_workflows/artifact_meta.py::file_id6
 
-- [ ] E-01 In `agent_workflows/artifact_meta.py::file_id6`, replace `except OSError as exc:` with `except (OSError, UnicodeDecodeError) as exc:` so both filesystem read failures and UTF-8 decode failures raise `ValueError(f"cannot read record {path}: {exc}") from exc`, and update the `file_id6` docstring to document that it raises `ValueError` naming `path` and the failure detail when `path` cannot be read or decoded as UTF-8, as well as when neither `declared` nor the in-file mirror supplies a valid artifact ID.
+- [ ] E-01 In `agent_workflows/artifact_meta.py::file_id6`, replace `except OSError as exc:` with `except (OSError, UnicodeDecodeError) as exc:` so both filesystem read failures and UTF-8 decode failures raise `ValueError(f"cannot read record {path}: {exc}") from exc`. Update the `file_id6` docstring to state that it raises `ValueError` naming `path` and the failure detail when `path` cannot be read or decoded as UTF-8, as well as when neither `declared` nor the in-file mirror supplies a valid artifact ID.
   - Depends on: none
   - Expected outcome: Calling `artifact_meta.file_id6(path)` on a file containing invalid UTF-8 bytes raises an exact `ValueError` (`type(exc) is ValueError`, not `UnicodeDecodeError`) whose message starts with `cannot read record <path>:` and includes the UTF-8 decode failure detail, chained from the original `UnicodeDecodeError` via `__cause__`. Existing behavior for valid `declared` IDs, missing or unreadable files (`OSError`), valid UTF-8 records, and UTF-8 files without an in-file mirror ID remains unchanged. `python3 -m ruff check --select F agent_workflows/artifact_meta.py` and `python3 -m mypy agent_workflows/artifact_meta.py` both exit `0`.
   - Execution state: pending
 
 ### Task group 2: Add behavioral regression tests in tests/test_artifact_meta_read.py
 
-- [ ] E-02 In `tests/test_artifact_meta_read.py`, add behavioral unit tests for `artifact_meta.file_id6` covering: (a) a file containing invalid UTF-8 bytes (such as `b"\xff\xfe\xfd invalid utf-8"`), asserting `type(exc_info.value) is ValueError` and `not isinstance(exc_info.value, UnicodeDecodeError)`, that `str(exc_info.value)` contains `str(path)` and the UTF-8 decode failure detail, and that `isinstance(exc_info.value.__cause__, UnicodeDecodeError)`; (b) a missing file path (`OSError`), asserting `type(exc_info.value) is ValueError`, that `str(exc_info.value)` contains `str(missing_path)`, and that `isinstance(exc_info.value.__cause__, OSError)`; (c) a non-UTF-8 file paired with a valid `declared` artifact ID, asserting `file_id6` returns the declared ID without reading the file; and (d) a valid UTF-8 file with no in-file mirror ID, asserting `type(exc_info.value) is ValueError` naming the file path and missing mirror ID. Assert only on observable return values and raised exceptions without inspecting source code.
+- [ ] E-02 In `tests/test_artifact_meta_read.py`, add behavioral unit tests for `artifact_meta.file_id6` covering four cases: (a) a file containing invalid UTF-8 bytes (such as `b"\xff\xfe\xfd invalid utf-8"`), asserting `type(exc_info.value) is ValueError` and `not isinstance(exc_info.value, UnicodeDecodeError)`, that `str(exc_info.value)` contains `str(path)` and the UTF-8 decode failure detail, and that `isinstance(exc_info.value.__cause__, UnicodeDecodeError)`; (b) a missing file path (`OSError`), asserting `type(exc_info.value) is ValueError`, that `str(exc_info.value)` contains `str(missing_path)`, and that `isinstance(exc_info.value.__cause__, OSError)`; (c) a non-UTF-8 file paired with a valid `declared` artifact ID, asserting `file_id6` returns the declared ID without reading the file; and (d) a valid UTF-8 file with no in-file mirror ID, asserting `type(exc_info.value) is ValueError` naming the file path and missing mirror ID. Assert only on observable return values and raised exceptions without inspecting source code.
   - Depends on: E-01
   - Expected outcome: Every new and existing test in `tests/test_artifact_meta_read.py` passes via `python3 -m pytest tests/test_artifact_meta_read.py` with zero source-inspection or code-pinning assertions, and `python3 -m ruff check --select F tests/test_artifact_meta_read.py` exits `0`.
   - Execution state: pending
