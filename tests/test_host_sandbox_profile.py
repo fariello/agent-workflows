@@ -1449,5 +1449,104 @@ class KiroDriverProbeTests(unittest.TestCase):
                 self.assertIn("aw kiro run kir001", preflight.message)
 
 
+class CodexDriverProbeTests(unittest.TestCase):
+    """17tux-bos32 E-04/E-05: verify Codex driver probes in host_sandbox_profile."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cm = hsp.memoized_runner_safety_verdicts()
+        cm.__enter__()
+        cls.addClassCleanup(cm.__exit__, None, None, None)
+
+    def test_codex_capture_turn_argv_carries_exec_resume_json_and_sentinel(
+        self,
+    ):
+        argv = hsp._capture_turn_argv("codex", force=True)
+        self.assertTrue(argv, "Codex turn argv capture must return a non-empty list")
+        exec_idx = argv.index("exec")
+        self.assertEqual(argv[exec_idx + 1], "resume")
+        self.assertIn("--json", argv[exec_idx + 2 :])
+        self.assertIn("ses-probe-sentinel", argv[exec_idx + 2 :])
+        for forbidden in (
+            "--repo",
+            "-C",
+            "-s",
+            "--add-dir",
+            "--approve-for-me",
+            "--dangerously-bypass-approvals-and-sandbox",
+        ):
+            self.assertNotIn(forbidden, argv)
+
+    def test_codex_session_resume_and_structured_tool_event_probes_pass(self):
+        ok_res, note_res = hsp._probe_session_resume("codex")
+        self.assertTrue(ok_res, note_res)
+        self.assertIn("exec resume", note_res)
+        self.assertIn("ses-probe-sentinel", note_res)
+
+        ok_rend, note_rend = hsp._probe_host_event_renderer("codex")
+        self.assertTrue(ok_rend, note_rend)
+        self.assertIn("command_execution", note_rend)
+
+        ok_stream, note_stream = hsp._probe_host_stream_argv("codex")
+        self.assertTrue(ok_stream, note_stream)
+        self.assertIn("--json", note_stream)
+
+        ok_ste, note_ste = hsp._probe_structured_tool_events("codex")
+        self.assertTrue(ok_ste, note_ste)
+
+    def test_codex_renderer_distinguishes_tool_nontool_and_unparseable_lines(self):
+        from agent_workflows import render_stream
+        from agent_workflows.runners import codex as codex_runner
+
+        pal = render_stream.Palette(False)
+        tool_line = json.dumps(
+            {
+                "type": "item.completed",
+                "item": {
+                    "id": "item_probe_1",
+                    "type": "command_execution",
+                    "command": "pytest -q",
+                    "aggregated_output": "",
+                    "exit_code": 0,
+                    "status": "completed",
+                },
+            }
+        )
+        rendered = codex_runner.render_codex_event(tool_line, pal)
+        self.assertIsNotNone(rendered)
+        assert rendered is not None
+        self.assertIn("command_execution", rendered)
+
+        nontool_line = json.dumps(
+            {
+                "type": "thread.started",
+                "thread_id": "019c0de0-0000-7000-8000-000000000001",
+            }
+        )
+        self.assertIsNone(codex_runner.render_codex_event(nontool_line, pal))
+
+        self.assertEqual(
+            codex_runner.render_codex_event("not json at all", pal),
+            "  not json at all",
+        )
+
+    def test_detect_host_capabilities_for_codex_and_codex_runipd(self):
+        for host_name in ("codex", "codex_runipd"):
+            with self.subTest(host=host_name):
+                caps = detect_host_capabilities(host_name)
+                self.assertTrue(caps.supports_session_resume)
+                self.assertTrue(caps.emits_structured_tool_events)
+                self.assertIn("supports_session_resume", caps.probe_notes)
+                self.assertIn("emits_structured_tool_events", caps.probe_notes)
+
+                # Platform-independent probes still pass when querying another platform.
+                caps_darwin = detect_host_capabilities(
+                    host_name, platform_name="darwin"
+                )
+                self.assertTrue(caps_darwin.supports_session_resume)
+                self.assertTrue(caps_darwin.emits_structured_tool_events)
+
+
 if __name__ == "__main__":
     unittest.main()
