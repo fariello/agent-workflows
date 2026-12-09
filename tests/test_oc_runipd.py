@@ -7594,6 +7594,28 @@ class EndOfRunDispositionSummaryTests(unittest.TestCase):
         self.assertIn("No turn was attempted", out_zero)
         self.assertIn("This is NOT a failed launch", out_zero)
 
+    def test_dispatched_awaiting_human_prints_answer_and_oc_resume_remedies(self):
+        from agent_workflows import run_selection_policy as pol
+
+        queue = [
+            self._entry(
+                1,
+                "awh001",
+                status="awaiting-human",
+                needs_input=True,
+                attempts=[{"number": 1, "disposition": "awaiting-human"}],
+            )
+        ]
+        out = self._run_and_capture(queue)
+        self.assertIn(pol.SUMMARY_HEADER, out)
+        self.assertIn("awaiting_human (1)", out)
+        self.assertIn("aw runs answer run-test", out)
+        self.assertIn("aw oc run resume run-test", out)
+        self.assertNotIn("needs_human_approval", out)
+        self.assertNotIn("aw ipd set approved", out)
+        self.assertNotIn("NO WORK WAS PERFORMED", out)
+        self.assertNotIn("dispatched but refused", out)
+
 
 # ==================================================================================================
 # THE VERIFIER VERDICT MAPPING (runverdict `88qit-gec28`)

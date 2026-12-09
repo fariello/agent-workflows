@@ -63008,6 +63008,8 @@ def run_queue_core(
         state.get("queue", []),
         refusal_reader=_mod("refusal_of_item", refusal_of_item),
         in_queue_id6s=in_queue_id6s,
+        host=binding.host_key,
+        run_id=str(state.get("run_id") or "") or None,
     ):
         print(_summary_line)
     if state.get("lanes_summary"):

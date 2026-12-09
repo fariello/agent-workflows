@@ -2962,6 +2962,35 @@ class AgyEndOfRunDispositionSummaryTests(AgyPerArtifactDispositionLineTests):
             self.assertNotIn("no OpenCode session exists", out)
             self.assertIn("--- Antigravity Session Continuity ---", out)
 
+    def test_dispatched_awaiting_human_prints_answer_and_agy_resume_remedies(self):
+        from agent_workflows import run_selection_policy as pol
+
+        with tempfile.TemporaryDirectory() as temp:
+            repo = Path(temp) / "repo"
+            _init_repo_with_conforming_plan(repo, "agy001")
+            out = self._run_and_capture(
+                repo,
+                [
+                    {
+                        "position": 1,
+                        "id6": "agy001",
+                        "setid": "wtiso",
+                        "action": "execute",
+                        "status": "awaiting-human",
+                        "attempts": [{"number": 1, "disposition": "awaiting-human"}],
+                        "needs_input": True,
+                    }
+                ],
+            )
+            self.assertIn(pol.SUMMARY_HEADER, out)
+            self.assertIn("awaiting_human (1)", out)
+            self.assertIn("aw runs answer run-test", out)
+            self.assertIn("aw agy run resume run-test", out)
+            self.assertNotIn("needs_human_approval", out)
+            self.assertNotIn("aw ipd set approved", out)
+            self.assertNotIn("NO WORK WAS PERFORMED", out)
+            self.assertNotIn("dispatched but refused", out)
+
 
 class AgyVerdictMappingTests(unittest.TestCase):
     def test_verdict_integration_decisions(self):

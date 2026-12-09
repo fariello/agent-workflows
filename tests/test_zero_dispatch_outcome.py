@@ -292,6 +292,32 @@ class ZeroDispatchOutcomeFalsifiableCoreTests(unittest.TestCase):
             else:
                 self.assertNotIn("NO WORK WAS PERFORMED", summary_text)
 
+    def test_queue_performed_no_work_distinguishes_dispatched_and_preflight_awaiting_human(
+        self,
+    ) -> None:
+        """Dispatched awaiting-human queues performed work (False); preflight-parked ones did not (True)."""
+        dispatched_awaiting = [
+            _item(
+                position=1,
+                id6="awh001",
+                status="awaiting-human",
+                needs_input=True,
+                attempts=[{"number": 1, "disposition": "awaiting-human"}],
+            )
+        ]
+        self.assertFalse(render_stream.queue_performed_no_work(dispatched_awaiting))
+
+        preflight_awaiting = [
+            _item(
+                position=1,
+                id6="awh002",
+                status="awaiting-human",
+                needs_input=True,
+                attempts=[],
+            )
+        ]
+        self.assertTrue(render_stream.queue_performed_no_work(preflight_awaiting))
+
 
 class _DepthTestBase(unittest.TestCase):
     def setUp(self) -> None:

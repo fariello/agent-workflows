@@ -2454,3 +2454,306 @@ def test_production_lane_integration_conformance_self_heal_retry(tmp_path: Path)
     assert stall2 is False
     assert non_conf_calls["n"] == 1
     assert non_conf_launches["n"] == 0
+
+
+# --------------------------------------------------------------------------------------------------
+# runsummary (`58xud-sub14`): distinguish awaiting-human worker questions from needs_human_approval
+# --------------------------------------------------------------------------------------------------
+
+
+def test_derive_item_disposition_classifies_awaiting_human_distinctly():
+    """`derive_item_disposition` classifies awaiting-human entries as DISPOSITION_AWAITING_HUMAN
+    (never SKIP_NEEDS_HUMAN_APPROVAL), while preserving Refusal precedence and reviewed needs_input.
+    """
+    from agent_workflows import render_stream
+
+    # Dispatched awaiting-human (worker questions parked after an attempt)
+    dispatched = _queue_entry(
+        position=1,
+        id6="awh001",
+        status="awaiting-human",
+        needs_input=True,
+        attempts=[{"number": 1, "disposition": "awaiting-human"}],
+    )
+    disp_dispatched = pol.derive_item_disposition(dispatched)
+    assert disp_dispatched.code == pol.DISPOSITION_AWAITING_HUMAN
+    assert disp_dispatched.code != pol.SKIP_NEEDS_HUMAN_APPROVAL
+    assert pol.DISPOSITION_AWAITING_HUMAN in str(disp_dispatched.reason)
+    assert pol.DISPOSITION_AWAITING_HUMAN_GLOSS in str(disp_dispatched.reason)
+
+    # Preflight-parked awaiting-human (needs_input=True, attempts=[])
+    preflight = _queue_entry(
+        position=2,
+        id6="awh002",
+        status="awaiting-human",
+        needs_input=True,
+        attempts=[],
+    )
+    disp_preflight = pol.derive_item_disposition(preflight)
+    assert disp_preflight.code == pol.DISPOSITION_AWAITING_HUMAN
+    assert disp_preflight.code != pol.SKIP_NEEDS_HUMAN_APPROVAL
+    assert pol.DISPOSITION_AWAITING_HUMAN_GLOSS in str(disp_preflight.reason)
+
+    # awaiting-human without needs_input flag
+    no_flag = _queue_entry(
+        position=3,
+        id6="awh003",
+        status="awaiting-human",
+        attempts=[],
+    )
+    disp_no_flag = pol.derive_item_disposition(no_flag)
+    assert disp_no_flag.code == pol.DISPOSITION_AWAITING_HUMAN
+    assert pol.DISPOSITION_AWAITING_HUMAN_GLOSS in str(disp_no_flag.reason)
+
+    # Recorded Refusal still takes precedence over status="awaiting-human"
+    refused = _queue_entry(
+        position=4,
+        id6="awh004",
+        status="awaiting-human",
+        needs_input=True,
+        attempts=[{"number": 1, "disposition": "awaiting-human"}],
+    )
+    render_stream.record_refusal(
+        refused,
+        code="custom-gate-refusal",
+        reason="explicit refusal takes precedence",
+        remedy="fix the refusal directly",
+    )
+    disp_refused = pol.derive_item_disposition(
+        refused, refusal_reader=render_stream.refusal_of_item
+    )
+    assert disp_refused.code == "custom-gate-refusal"
+    assert disp_refused.code != pol.DISPOSITION_AWAITING_HUMAN
+    assert disp_refused.remedy == "fix the refusal directly"
+
+    # Regression: reviewed + needs_input=True remains SKIP_NEEDS_HUMAN_APPROVAL
+    unapproved = _queue_entry(
+        position=5,
+        id6="rev005",
+        status="reviewed",
+        needs_input=True,
+        attempts=[],
+    )
+    disp_unapproved = pol.derive_item_disposition(unapproved)
+    assert disp_unapproved.code == pol.SKIP_NEEDS_HUMAN_APPROVAL
+    assert "aw ipd set approved" in (
+        pol.remedy_for_disposition(disp_unapproved.code) or ""
+    )
+
+
+def test_awaiting_human_closed_vocabulary_and_remedy_invariants():
+    """DISPOSITION_AWAITING_HUMAN stays outside SKIP_REASONS/SKIP_REASON_LABELS and has its own remedy."""
+    code = pol.DISPOSITION_AWAITING_HUMAN
+    assert code not in pol.SKIP_REASONS
+    assert code not in pol.SKIP_REASON_LABELS
+    assert code not in pol.DISPOSITIONS_NEEDING_NO_REMEDY
+
+    with pytest.raises(ValueError):
+        pol.skip_reason_text(code)
+
+    remedy = pol.remedy_for_disposition(code)
+    assert remedy is not None
+    assert remedy != pol.REMEDY_UNKNOWN_TEXT
+    assert "aw runs answer <run-id>" in remedy
+    assert "aw <host> run resume <run-id>" in remedy
+
+
+def test_render_disposition_summary_and_queue_lines_for_awaiting_human():
+    """Dispatched and preflight awaiting-human queues render accurate verdicts, glosses, remedies, and totals."""
+    dispatched = _queue_entry(
+        position=1,
+        id6="awh001",
+        status="awaiting-human",
+        needs_input=True,
+        attempts=[{"number": 1, "disposition": "awaiting-human"}],
+    )
+
+    # Default arguments keep <host> and <run-id> placeholders
+    lines_default = pol.render_disposition_summary([dispatched])
+    text_default = "\n".join(lines_default)
+    assert (
+        f"  {pol.DISPOSITION_AWAITING_HUMAN} (1): {pol.DISPOSITION_AWAITING_HUMAN_GLOSS}"
+        in text_default
+    )
+    assert "aw runs answer <run-id>" in text_default
+    assert "aw <host> run resume <run-id>" in text_default
+    assert (
+        "total: 1 matched, 0 acted on, 1 awaiting human, 0 not acted on" in text_default
+    )
+    assert "dispatched 1, with 1 parked awaiting human answers" in text_default
+    for forbidden in (
+        "needs_human_approval",
+        "aw ipd set approved",
+        "NO WORK WAS PERFORMED",
+        "nothing was dispatched",
+        "dispatched but refused",
+    ):
+        assert forbidden not in text_default
+
+    # Whitespace-only host/run_id fall back to placeholders
+    rows_ws = pol.summarize_dispositions([dispatched], host="   ", run_id="\t ")
+    assert len(rows_ws) == 1
+    assert rows_ws[0][0] == pol.DISPOSITION_AWAITING_HUMAN
+    assert "aw runs answer <run-id>" in (rows_ws[0][2] or "")
+    assert "aw <host> run resume <run-id>" in (rows_ws[0][2] or "")
+
+    # Concrete host and run_id substitution for oc and agy
+    text_oc = "\n".join(
+        pol.render_disposition_summary([dispatched], host="oc", run_id="run-oc-1")
+    )
+    assert "aw runs answer run-oc-1" in text_oc
+    assert "aw oc run resume run-oc-1" in text_oc
+    assert "<host>" not in text_oc
+    assert "<run-id>" not in text_oc
+
+    text_agy = "\n".join(
+        pol.render_disposition_summary([dispatched], host="agy", run_id="run-agy-2")
+    )
+    assert "aw runs answer run-agy-2" in text_agy
+    assert "aw agy run resume run-agy-2" in text_agy
+    assert "<host>" not in text_agy
+    assert "<run-id>" not in text_agy
+
+    # Queue disposition lines agree with summary
+    q_lines = pol.render_queue_dispositions([dispatched])
+    assert len(q_lines) == 2
+    assert pol.DISPOSITION_AWAITING_HUMAN in q_lines[1]
+    assert pol.DISPOSITION_AWAITING_HUMAN_GLOSS in q_lines[1]
+    assert "needs_human_approval" not in q_lines[1]
+
+    # Preflight-parked awaiting-human (attempts=[]): keeps zero-dispatch verdict and awaiting_human remedy
+    preflight = _queue_entry(
+        position=1,
+        id6="pre001",
+        status="awaiting-human",
+        needs_input=True,
+        attempts=[],
+    )
+    text_preflight = "\n".join(
+        pol.render_disposition_summary([preflight], host="oc", run_id="run-pre-1")
+    )
+    assert "NO WORK WAS PERFORMED" in text_preflight
+    assert "nothing was dispatched" in text_preflight
+    assert (
+        f"  {pol.DISPOSITION_AWAITING_HUMAN} (1): {pol.DISPOSITION_AWAITING_HUMAN_GLOSS}"
+        in text_preflight
+    )
+    assert "aw runs answer run-pre-1" in text_preflight
+    assert "aw oc run resume run-pre-1" in text_preflight
+    assert "total: 1 matched, 0 acted on, 1 not acted on" in text_preflight
+    assert "needs_human_approval" not in text_preflight
+
+
+def test_render_disposition_summary_mixed_queues_with_awaiting_human():
+    """Mixed queues with awaiting-human preserve partition sums, accurate verdicts, and line/summary agreement."""
+    from agent_workflows import render_stream
+
+    dispatched_awaiting = _queue_entry(
+        position=1,
+        id6="awh001",
+        status="awaiting-human",
+        needs_input=True,
+        attempts=[{"number": 1, "disposition": "awaiting-human"}],
+    )
+    executed_item = _queue_entry(
+        position=2,
+        id6="exe002",
+        status="executed",
+        attempts=[{"number": 1, "disposition": "executed"}],
+    )
+    dispatched_refused = _queue_entry(
+        position=3,
+        id6="ref003",
+        status="fail-gate",
+        attempts=[{"number": 1, "disposition": "fail-gate"}],
+    )
+    render_stream.record_refusal(
+        dispatched_refused,
+        code="FAIL-GATE",
+        reason="gate failed after attempt",
+        remedy="inspect gate failure",
+    )
+    unapproved = _queue_entry(
+        position=4,
+        id6="rev004",
+        status="reviewed",
+        needs_input=True,
+        attempts=[],
+    )
+
+    # (i) dispatched awaiting-human + executed (with attempts)
+    q1 = [dispatched_awaiting, executed_item]
+    rows1 = pol.summarize_dispositions(q1, refusal_reader=render_stream.refusal_of_item)
+    assert sum(count for _c, count, _r in rows1) == len(q1)
+    text1 = "\n".join(
+        pol.render_disposition_summary(q1, refusal_reader=render_stream.refusal_of_item)
+    )
+    assert "1 acted on" in text1
+    assert "1 parked awaiting human answers" in text1
+    assert "total: 2 matched, 1 acted on, 1 awaiting human, 0 not acted on" in text1
+    assert "NO WORK WAS PERFORMED" not in text1
+    qlines1 = pol.render_queue_dispositions(
+        q1, refusal_reader=render_stream.refusal_of_item
+    )
+    assert any(pol.DISPOSITION_AWAITING_HUMAN in ln for ln in qlines1[1:])
+    assert pol.DISPOSITION_AWAITING_HUMAN in text1
+
+    # (ii) dispatched awaiting-human + dispatched fail-gate Refusal
+    q2 = [dispatched_awaiting, dispatched_refused]
+    rows2 = pol.summarize_dispositions(q2, refusal_reader=render_stream.refusal_of_item)
+    assert sum(count for _c, count, _r in rows2) == len(q2)
+    text2 = "\n".join(
+        pol.render_disposition_summary(q2, refusal_reader=render_stream.refusal_of_item)
+    )
+    assert (
+        "dispatched 2: 1 parked awaiting human answers and 1 ended refused/blocked before landing"
+        in text2
+    )
+    assert (
+        "total: 2 matched, 0 acted on, 1 awaiting human, 1 dispatched but refused, 0 not acted on"
+        in text2
+    )
+    assert "NO WORK WAS PERFORMED" not in text2
+    qlines2 = pol.render_queue_dispositions(
+        q2, refusal_reader=render_stream.refusal_of_item
+    )
+    assert any(pol.DISPOSITION_AWAITING_HUMAN in ln for ln in qlines2[1:])
+    assert any("gate failed after attempt" in ln for ln in qlines2[1:])
+    assert f"{pol.DISPOSITION_AWAITING_HUMAN} (1)" in text2
+    assert "FAIL-GATE (1)" in text2
+    assert "remedy: inspect gate failure" in text2
+
+    # (iii) dispatched awaiting-human + unapproved reviewed (needs_input=True, attempts=[])
+    q3 = [dispatched_awaiting, unapproved]
+    rows3 = pol.summarize_dispositions(q3, refusal_reader=render_stream.refusal_of_item)
+    assert sum(count for _c, count, _r in rows3) == len(q3)
+    text3 = "\n".join(
+        pol.render_disposition_summary(q3, refusal_reader=render_stream.refusal_of_item)
+    )
+    assert "dispatched 1, with 1 parked awaiting human answers" in text3
+    assert "awaiting_human (1)" in text3
+    assert "needs_human_approval (1)" in text3
+    assert "total: 2 matched, 0 acted on, 1 awaiting human, 1 not acted on" in text3
+    assert "NO WORK WAS PERFORMED" not in text3
+    qlines3 = pol.render_queue_dispositions(
+        q3, refusal_reader=render_stream.refusal_of_item
+    )
+    for code in (pol.DISPOSITION_AWAITING_HUMAN, pol.SKIP_NEEDS_HUMAN_APPROVAL):
+        assert any(code in ln for ln in qlines3[1:])
+        assert code in text3
+
+    # (iv) all four categories together (acted + awaiting + refused + not_dispatched)
+    q4 = [dispatched_awaiting, executed_item, dispatched_refused, unapproved]
+    rows4 = pol.summarize_dispositions(q4, refusal_reader=render_stream.refusal_of_item)
+    assert sum(count for _c, count, _r in rows4) == len(q4)
+    text4 = "\n".join(
+        pol.render_disposition_summary(q4, refusal_reader=render_stream.refusal_of_item)
+    )
+    assert (
+        "This run matched 4 artifact(s): 1 acted on, 1 parked awaiting human answers, "
+        "1 ended refused/blocked, 1 not acted on. See the remedies below." in text4
+    )
+    assert (
+        "total: 4 matched, 1 acted on, 1 awaiting human, 1 dispatched but refused, 1 not acted on"
+        in text4
+    )

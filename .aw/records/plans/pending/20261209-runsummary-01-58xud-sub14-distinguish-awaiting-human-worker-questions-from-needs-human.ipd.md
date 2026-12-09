@@ -17,31 +17,31 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Classify `awaiting-human` distinctly and render its remedy and verdict
 
-- [ ] E-01 In `agent_workflows/run_selection_policy.py`, add `_AWAITING_HUMAN_STATUS = "awaiting-human"`, `DISPOSITION_AWAITING_HUMAN = "awaiting_human"`, and `DISPOSITION_AWAITING_HUMAN_GLOSS = "parked awaiting human answers to open questions"` outside `SKIP_REASONS` and `SKIP_REASON_LABELS`, and add `DISPOSITION_REMEDIES[DISPOSITION_AWAITING_HUMAN]` recommending `aw runs answer <run-id>` and `aw <host> run resume <run-id>`. In `derive_item_disposition`, check `status == _AWAITING_HUMAN_STATUS` after recorded `Refusal` and before `bool(get("needs_input"))`. Add `_format_remedy` plus optional `host` and `run_id` keyword parameters on `summarize_dispositions` and `render_disposition_summary`. In `render_disposition_summary`, render `DISPOSITION_AWAITING_HUMAN_GLOSS` and track `dispatched_awaiting` separately from `dispatched_refused` in verdicts and `total:` lines.
+- [x] E-01 In `agent_workflows/run_selection_policy.py`, add `_AWAITING_HUMAN_STATUS = "awaiting-human"`, `DISPOSITION_AWAITING_HUMAN = "awaiting_human"`, and `DISPOSITION_AWAITING_HUMAN_GLOSS = "parked awaiting human answers to open questions"` outside `SKIP_REASONS` and `SKIP_REASON_LABELS`, and add `DISPOSITION_REMEDIES[DISPOSITION_AWAITING_HUMAN]` recommending `aw runs answer <run-id>` and `aw <host> run resume <run-id>`. In `derive_item_disposition`, check `status == _AWAITING_HUMAN_STATUS` after recorded `Refusal` and before `bool(get("needs_input"))`. Add `_format_remedy` plus optional `host` and `run_id` keyword parameters on `summarize_dispositions` and `render_disposition_summary`. In `render_disposition_summary`, render `DISPOSITION_AWAITING_HUMAN_GLOSS` and track `dispatched_awaiting` separately from `dispatched_refused` in verdicts and `total:` lines.
   - Depends on: none
   - Expected outcome: `derive_item_disposition` returns `DISPOSITION_AWAITING_HUMAN` (never `SKIP_NEEDS_HUMAN_APPROVAL`) for any `status == "awaiting-human"` queue entry without a recorded `Refusal`. `SKIP_REASONS` and `SKIP_REASON_LABELS` retain spec `76hik-sih74`'s closed six-code vocabulary so `skip_reason_text(DISPOSITION_AWAITING_HUMAN)` raises `ValueError`. `render_queue_dispositions` and `render_disposition_summary` display `awaiting_human` with its gloss and `aw runs answer` plus `aw <host> run resume` remedy (substituting concrete `host` and `run_id` when supplied). Dispatched `awaiting-human` items do not trigger `NO WORK WAS PERFORMED` or `dispatched but refused`, and all `total:` components sum to `matched`. Both `python3 -m ruff check --select F agent_workflows/run_selection_policy.py` and `python3 -m mypy agent_workflows/run_selection_policy.py` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Pass host and run ID from shared runner exit and guard zero-dispatch predicate
 
-- [ ] E-02 In `agent_workflows/runner_shared.py::run_queue_core`, pass `host=binding.host_key` and `run_id=str(state.get("run_id") or "") or None` to the shared `render_disposition_summary` call so all hosts (`oc`, `agy`, `codex`, `kiro`) print concrete `aw runs answer <run-id>` and `aw <host> run resume <run-id>` commands. In `agent_workflows/render_stream.py::queue_performed_no_work`, return `False` when any queue entry is a mapping with truthy `attempts`.
+- [x] E-02 In `agent_workflows/runner_shared.py::run_queue_core`, pass `host=binding.host_key` and `run_id=str(state.get("run_id") or "") or None` to the shared `render_disposition_summary` call so all hosts (`oc`, `agy`, `codex`, `kiro`) print concrete `aw runs answer <run-id>` and `aw <host> run resume <run-id>` commands. In `agent_workflows/render_stream.py::queue_performed_no_work`, return `False` when any queue entry is a mapping with truthy `attempts`.
   - Depends on: E-01
   - Expected outcome: Live end-of-run summaries printed by `runner_shared.run_queue_core` substitute the active host key and run ID into `DISPOSITION_AWAITING_HUMAN` remedies. `render_stream.queue_performed_no_work` returns `False` for dispatched `awaiting-human` queues (`attempts` non-empty) and continues returning `True` for zero-dispatch queues (`attempts=[]`, including preflight-parked `awaiting-human` and `needs_human_approval` items). Both `python3 -m ruff check --select F agent_workflows/runner_shared.py agent_workflows/render_stream.py` and `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/render_stream.py` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Add behavioral unit tests and runner end-of-run summary tests
 
-- [ ] E-03 Add behavioral tests in `tests/test_run_selection_policy.py`, `tests/test_zero_dispatch_outcome.py`, `tests/test_oc_runipd.py`, and `tests/test_agy_runipd_cli.py` covering five areas: (a) `derive_item_disposition` for dispatched `awaiting-human`, preflight-parked `awaiting-human`, `awaiting-human` without `needs_input`, recorded `Refusal` precedence over `awaiting-human`, and unchanged `reviewed` + `needs_input=True` classification as `SKIP_NEEDS_HUMAN_APPROVAL`; (b) closed-vocabulary invariants (`DISPOSITION_AWAITING_HUMAN` absent from `SKIP_REASONS`, `SKIP_REASON_LABELS`, and `DISPOSITIONS_NEEDING_NO_REMEDY`; `skip_reason_text` raises `ValueError`; `remedy_for_disposition` returns the `aw runs answer` and `aw <host> run resume` remedy); (c) `render_queue_dispositions`, `summarize_dispositions`, and `render_disposition_summary` for dispatched `awaiting-human` (with default placeholders, whitespace-only fallback, and concrete `host`/`run_id`), preflight-parked `awaiting-human`, and mixed queues (with `executed`, dispatched `Refusal`, and `needs_human_approval`), verifying partition sums and line/summary agreement; (d) `render_stream.queue_performed_no_work` returning `False` for dispatched `awaiting-human` and `True` for preflight-parked `awaiting-human`; and (e) `EndOfRunDispositionSummaryTests` (`tests/test_oc_runipd.py`, via `driver.run_queue`) and `AgyEndOfRunDispositionSummaryTests` (`tests/test_agy_runipd_cli.py`, via `agy_runipd.run_queue`) exercising a dispatched `awaiting-human` item and asserting concrete `aw runs answer run-test` and `aw oc run resume run-test` / `aw agy run resume run-test` remedies in stdout.
+- [x] E-03 Add behavioral tests in `tests/test_run_selection_policy.py`, `tests/test_zero_dispatch_outcome.py`, `tests/test_oc_runipd.py`, and `tests/test_agy_runipd_cli.py` covering five areas: (a) `derive_item_disposition` for dispatched `awaiting-human`, preflight-parked `awaiting-human`, `awaiting-human` without `needs_input`, recorded `Refusal` precedence over `awaiting-human`, and unchanged `reviewed` + `needs_input=True` classification as `SKIP_NEEDS_HUMAN_APPROVAL`; (b) closed-vocabulary invariants (`DISPOSITION_AWAITING_HUMAN` absent from `SKIP_REASONS`, `SKIP_REASON_LABELS`, and `DISPOSITIONS_NEEDING_NO_REMEDY`; `skip_reason_text` raises `ValueError`; `remedy_for_disposition` returns the `aw runs answer` and `aw <host> run resume` remedy); (c) `render_queue_dispositions`, `summarize_dispositions`, and `render_disposition_summary` for dispatched `awaiting-human` (with default placeholders, whitespace-only fallback, and concrete `host`/`run_id`), preflight-parked `awaiting-human`, and mixed queues (with `executed`, dispatched `Refusal`, and `needs_human_approval`), verifying partition sums and line/summary agreement; (d) `render_stream.queue_performed_no_work` returning `False` for dispatched `awaiting-human` and `True` for preflight-parked `awaiting-human`; and (e) `EndOfRunDispositionSummaryTests` (`tests/test_oc_runipd.py`, via `driver.run_queue`) and `AgyEndOfRunDispositionSummaryTests` (`tests/test_agy_runipd_cli.py`, via `agy_runipd.run_queue`) exercising a dispatched `awaiting-human` item and asserting concrete `aw runs answer run-test` and `aw oc run resume run-test` / `aw agy run resume run-test` remedies in stdout.
   - Depends on: E-01, E-02
   - Expected outcome: Every new and existing test in `tests/test_run_selection_policy.py`, `tests/test_zero_dispatch_outcome.py`, `tests/test_oc_runipd.py`, and `tests/test_agy_runipd_cli.py` passes via `python3 -m pytest`, asserting observable return values, rendered text, and counts without source inspection or code-pinning assertions; `python3 -m ruff check --select F tests/test_run_selection_policy.py tests/test_zero_dispatch_outcome.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py` exits `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Verify across static checks, test suites, and repository integrity gates
 
-- [ ] E-04 Run static checks (`python3 -m ruff check --select F` on all modified files and `python3 -m mypy` on all modified source modules), targeted pytest suites (`python3 -m pytest tests/test_run_selection_policy.py tests/test_zero_dispatch_outcome.py tests/test_run_summary_table.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py`), bare `python3 -m pytest` (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and repository integrity checks (`aw check meta`, `aw check release-gates`, `aw sanitize --agent`).
+- [x] E-04 Run static checks (`python3 -m ruff check --select F` on all modified files and `python3 -m mypy` on all modified source modules), targeted pytest suites (`python3 -m pytest tests/test_run_selection_policy.py tests/test_zero_dispatch_outcome.py tests/test_run_summary_table.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py`), bare `python3 -m pytest` (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and repository integrity checks (`aw check meta`, `aw check release-gates`, `aw sanitize --agent`).
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (or `aw suite` corroboration with zero test failures), `aw check meta`, `aw check release-gates`, and `aw sanitize --agent` all exit `0` with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -233,25 +233,370 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/run_selection_policy.py` showing `_AWAITING_HUMAN_STATUS`, `DISPOSITION_AWAITING_HUMAN`, `DISPOSITION_AWAITING_HUMAN_GLOSS`, `DISPOSITION_REMEDIES[DISPOSITION_AWAITING_HUMAN]`, the `derive_item_disposition` check before `bool(get("needs_input"))`, `_format_remedy`, optional `host`/`run_id` parameters on `summarize_dispositions` and `render_disposition_summary`, and separate `dispatched_awaiting` handling in verdicts and `total:` lines, together with the passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/run_selection_policy.py` and `python3 -m mypy agent_workflows/run_selection_policy.py`.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/run_selection_policy.py b/agent_workflows/run_selection_policy.py
+    index c4fdf4be9..66a7f0d52 100644
+    --- a/agent_workflows/run_selection_policy.py
+    +++ b/agent_workflows/run_selection_policy.py
+    @@ -1809,6 +1809,16 @@ class ItemDisposition(NamedTuple):
+     #: acted-on artifacts fall outside the partition.
+     DISPOSITION_ACTED_ON = "acted_on"
 
-- [ ] V-02 validates E-02
+    +#: Queue status token matching ``runner_shared.AWAITING_HUMAN_STATUS`` (literal to keep module purity).
+    +_AWAITING_HUMAN_STATUS = "awaiting-human"
+    +
+    +#: Disposition count key for an item parked in ``awaiting-human`` waiting on human answers.
+    +#: Deliberately outside SKIP_REASONS and SKIP_REASON_LABELS (spec 76hik-sih74 closed vocabulary, F-13/F-14).
+    +DISPOSITION_AWAITING_HUMAN = "awaiting_human"
+    +
+    +#: Human gloss for an item parked awaiting human answers to open questions.
+    +DISPOSITION_AWAITING_HUMAN_GLOSS = "parked awaiting human answers to open questions"
+    +
+     #: The count key for a queue entry that is not a mapping (malformed or unreadable).
+     #: Deliberately NOT added to SKIP_REASONS (which mirrors spec 76hik-sih74's closed reason vocabulary, F-13)
+     #: and deliberately NOT added to SKIP_REASON_LABELS (which skip_reason_text tests membership against,
+    @@ -1886,13 +1896,16 @@ def derive_item_disposition(
+           1. A recorded `Refusal` (`orchprobe` `47sav-zer94`) wins, because a producer that explicitly said why
+              it refused THIS item is more specific than anything inferable from its status. Its own
+              ``code`` becomes the count key and its own ``remedy`` travels with it.
+    -      2. Then the durable needs-approval flag (`runnoop` `49bah-vox50`), which is the measured case this
+    +      2. Then ``status == "awaiting-human"`` (spec `21bis-mex58` R3.1), which parks an item on
+    +         open questions awaiting human answers (`DISPOSITION_AWAITING_HUMAN`) even though runner
+    +         producers also set `needs_input=True`.
+    +      3. Then the durable needs-approval flag (`runnoop` `49bah-vox50`), which is the measured case this
+              whole Set exists for.
+    -      3. Then the dependency reasons, which NAME the unmet edge.
+    -      4. Then `executed`, which is a real disposition and not a defect.
+    -      5. Then a queue status that is terminal without the run having acted, which is the honest
+    +      4. Then the dependency reasons, which NAME the unmet edge.
+    +      5. Then `executed`, which is a real disposition and not a defect.
+    +      6. Then a queue status that is terminal without the run having acted, which is the honest
+              "not runnable" answer.
+    -      6. Otherwise the artifact was acted on (or is still in flight) and carries
+    +      7. Otherwise the artifact was acted on (or is still in flight) and carries
+              :data:`DISPOSITION_ACTED_ON`, whose line text is :data:`ACTED_REASON_LABEL`.
+
+         ``in_queue_id6s`` is an optional membership signal (`31ned-waq94` `70feg-zeg88` E-01). When supplied,
+    @@ -1931,6 +1944,15 @@ def derive_item_disposition(
+                 str(remedy).strip() if isinstance(remedy, str) and remedy.strip() else None,
+             )
+
+    +    if status == _AWAITING_HUMAN_STATUS:
+    +        return ItemDisposition(
+    +            DISPOSITION_AWAITING_HUMAN,
+    +            "{0} ({1})".format(
+    +                DISPOSITION_AWAITING_HUMAN,
+    +                DISPOSITION_AWAITING_HUMAN_GLOSS,
+    +            ),
+    +        )
+    +
+         if bool(get("needs_input")):
+             return ItemDisposition(
+                 SKIP_NEEDS_HUMAN_APPROVAL,
+    @@ -2163,6 +2185,10 @@ DISPOSITION_REMEDIES: Mapping[str, str] = {
+             "inspect the refused capability with `aw host capabilities`, then run the item on a host that "
+             "satisfies it"
+         ),
+    +    DISPOSITION_AWAITING_HUMAN: (
+    +        "answer open questions with `aw runs answer <run-id>`, then resume the run with "
+    +        "`aw <host> run resume <run-id>`"
+    +    ),
+         DISPOSITION_MALFORMED_ENTRY: (
+             "inspect the run record with `aw runs show <target>` to diagnose the corrupt or "
+             "non-mapping entry; preserve the run directory as durable evidence rather than deleting it"
+    @@ -2244,6 +2270,21 @@ SUMMARY_DISPATCHED_REFUSED_VERDICT = (
+         "but {refused} ended refused/blocked before landing. See the remedies below."
+     )
+
+    +#: The verdict line when artifacts WERE dispatched (have recorded attempts) and ended parked
+    +#: awaiting human answers to open questions rather than refused/blocked.
+    +SUMMARY_DISPATCHED_AWAITING_HUMAN_VERDICT = (
+    +    "This run matched {matched} artifact(s) and dispatched {dispatched}, "
+    +    "with {awaiting} parked awaiting human answers. See the remedies below."
+    +)
+    +
+    +#: The verdict line when artifacts WERE dispatched and some ended parked awaiting human answers
+    +#: while others ended refused/blocked before landing.
+    +SUMMARY_DISPATCHED_MIXED_VERDICT = (
+    +    "This run matched {matched} artifact(s) and dispatched {dispatched}: "
+    +    "{awaiting} parked awaiting human answers and {refused} ended refused/blocked "
+    +    "before landing. See the remedies below."
+    +)
+    +
+     #: The verdict line for a run that acted on some but not all of what it matched.
+     SUMMARY_PARTIAL_VERDICT = "This run matched {matched} artifact(s) and acted on {acted}; {skipped} were not acted on."
+
+    @@ -2253,11 +2294,30 @@ SUMMARY_ALL_ACTED_VERDICT = (
+     )
+
+
+    +def _format_remedy(
+    +    remedy: Optional[str],
+    +    *,
+    +    host: Optional[str] = None,
+    +    run_id: Optional[str] = None,
+    +) -> Optional[str]:
+    +    """Substitute concrete host and run ID into remedy placeholders when non-empty."""
+    +    if remedy is None:
+    +        return None
+    +    formatted = remedy
+    +    if isinstance(host, str) and host.strip():
+    +        formatted = formatted.replace("<host>", host.strip())
+    +    if isinstance(run_id, str) and run_id.strip():
+    +        formatted = formatted.replace("<run-id>", run_id.strip())
+    +    return formatted
+    +
+    +
+     def summarize_dispositions(
+         entries: Sequence[Mapping[str, object]],
+         refusal_reader: Optional[Callable[..., object]] = None,
+         *,
+         in_queue_id6s: Optional[Iterable[object]] = None,
+    +    host: Optional[str] = None,
+    +    run_id: Optional[str] = None,
+     ) -> "Tuple[Tuple[str, int, Optional[str]], ...]":
+         """Count matched artifacts per DISPOSITION, with each disposition's remedy, in render order.
+
+    @@ -2269,7 +2329,8 @@ def summarize_dispositions(
+         ``remedy`` is the per-disposition remedy from :func:`remedy_for_disposition`, EXCEPT where a
+         recorded `Refusal` supplied its own (`orchprobe` `47sav-zer94`), in which case that record's remedy is
+         reported for its code. First record wins for a given code, so a second item refused under the
+    -    same code cannot silently replace the remedy the reader is shown.
+    +    same code cannot silently replace the remedy the reader is shown. When ``host`` or ``run_id``
+    +    is a non-empty string, ``<host>`` and ``<run-id>`` placeholders in the remedy are substituted.
+
+         ``in_queue_id6s`` is forwarded unchanged to :func:`derive_item_disposition`.
+
+    @@ -2289,7 +2350,8 @@ def summarize_dispositions(
+             if code not in counts:
+                 counts[code] = 0
+                 seen_order.append(code)
+    -            remedies[code] = decided.remedy or remedy_for_disposition(code)
+    +            raw_remedy = decided.remedy or remedy_for_disposition(code)
+    +            remedies[code] = _format_remedy(raw_remedy, host=host, run_id=run_id)
+             counts[code] += 1
+
+         ordered: List[str] = [code for code in SKIP_REASONS if code in counts]
+    @@ -2309,6 +2371,8 @@ def render_disposition_summary(
+         header: str = SUMMARY_HEADER,
+         refusal_reader: Optional[Callable[..., object]] = None,
+         in_queue_id6s: Optional[Iterable[object]] = None,
+    +    host: Optional[str] = None,
+    +    run_id: Optional[str] = None,
+     ) -> List[str]:
+         """The closing block: an honest verdict, per-disposition counts, and each remedy.
+
+    @@ -2327,13 +2391,20 @@ def render_disposition_summary(
+         construction rather than by test.
+         """
+
+    -    rows = summarize_dispositions(entries, refusal_reader, in_queue_id6s=in_queue_id6s)
+    +    rows = summarize_dispositions(
+    +        entries,
+    +        refusal_reader,
+    +        in_queue_id6s=in_queue_id6s,
+    +        host=host,
+    +        run_id=run_id,
+    +    )
+         if not rows:
+             return []
+
+         matched = sum(count for _code, count, _remedy in rows)
+         acted = sum(count for code, count, _remedy in rows if code == DISPOSITION_ACTED_ON)
+         skipped = matched - acted
+    +    dispatched_awaiting = 0
+         dispatched_refused = 0
+         for entry in entries:
+             if not isinstance(entry, Mapping) or not entry.get("attempts"):
+    @@ -2341,17 +2412,45 @@ def render_disposition_summary(
+             decided = derive_item_disposition(
+                 entry, refusal_reader, in_queue_id6s=in_queue_id6s
+             )
+    -        if decided.code != DISPOSITION_ACTED_ON:
+    +        if decided.code == DISPOSITION_AWAITING_HUMAN:
+    +            dispatched_awaiting += 1
+    +        elif decided.code != DISPOSITION_ACTED_ON:
+                 dispatched_refused += 1
+    +    not_dispatched = max(0, skipped - dispatched_awaiting - dispatched_refused)
+
+    -    if acted == 0 and dispatched_refused == 0:
+    +    if acted == 0 and dispatched_awaiting == 0 and dispatched_refused == 0:
+             verdict = SUMMARY_NO_ACTION_VERDICT.format(matched=matched)
+    -    elif acted == 0 and dispatched_refused > 0:
+    +    elif acted == 0 and dispatched_awaiting > 0 and dispatched_refused == 0:
+    +        verdict = SUMMARY_DISPATCHED_AWAITING_HUMAN_VERDICT.format(
+    +            matched=matched,
+    +            dispatched=dispatched_awaiting,
+    +            awaiting=dispatched_awaiting,
+    +        )
+    +    elif acted == 0 and dispatched_refused > 0 and dispatched_awaiting == 0:
+             verdict = SUMMARY_DISPATCHED_REFUSED_VERDICT.format(
+                 matched=matched,
+                 dispatched=dispatched_refused,
+                 refused=dispatched_refused,
+             )
+    +    elif acted == 0 and dispatched_awaiting > 0 and dispatched_refused > 0:
+    +        verdict = SUMMARY_DISPATCHED_MIXED_VERDICT.format(
+    +            matched=matched,
+    +            dispatched=dispatched_awaiting + dispatched_refused,
+    +            awaiting=dispatched_awaiting,
+    +            refused=dispatched_refused,
+    +        )
+    +    elif acted > 0 and dispatched_awaiting > 0:
+    +        verdict_parts = [
+    +            "{0} acted on".format(acted),
+    +            "{0} parked awaiting human answers".format(dispatched_awaiting),
+    +        ]
+    +        if dispatched_refused > 0:
+    +            verdict_parts.append("{0} ended refused/blocked".format(dispatched_refused))
+    +        if not_dispatched > 0:
+    +            verdict_parts.append("{0} not acted on".format(not_dispatched))
+    +        verdict = "This run matched {0} artifact(s): {1}. See the remedies below.".format(
+    +            matched, ", ".join(verdict_parts)
+    +        )
+         elif skipped:
+             verdict = SUMMARY_PARTIAL_VERDICT.format(
+                 matched=matched, acted=acted, skipped=skipped
+    @@ -2361,28 +2460,40 @@ def render_disposition_summary(
+
+         lines: List[str] = [header, verdict]
+         for code, count, remedy in rows:
+    -        label = (
+    -            ACTED_REASON_LABEL
+    -            if code == DISPOSITION_ACTED_ON
+    -            else SKIP_REASON_LABELS.get(code, "")
+    -        )
+    +        if code == DISPOSITION_ACTED_ON:
+    +            label = ACTED_REASON_LABEL
+    +        elif code == DISPOSITION_AWAITING_HUMAN:
+    +            label = DISPOSITION_AWAITING_HUMAN_GLOSS
+    +        else:
+    +            label = SKIP_REASON_LABELS.get(code, "")
+             head = "  {0} ({1})".format(code, count)
+             lines.append("{0}: {1}".format(head, label) if label else head)
+             if remedy:
+                 lines.append("    remedy: {0}".format(remedy))
+         # The counts are RESTATED as a total rather than left for the reader to add up, so the block's own
+         # guarantee (nothing matched is omitted) is checkable on its face by a `tail` reader.
+    -    if dispatched_refused > 0:
+    -        not_dispatched = max(0, skipped - dispatched_refused)
+    +    if dispatched_awaiting == 0 and dispatched_refused == 0:
+    +        lines.append(
+    +            "  total: {0} matched, {1} acted on, {2} not acted on".format(
+    +                matched, acted, skipped
+    +            )
+    +        )
+    +    elif dispatched_awaiting == 0 and dispatched_refused > 0:
+             lines.append(
+                 "  total: {0} matched, {1} acted on, {2} dispatched but refused, {3} not acted on".format(
+                     matched, acted, dispatched_refused, not_dispatched
+                 )
+             )
+    +    elif dispatched_awaiting > 0 and dispatched_refused == 0:
+    +        lines.append(
+    +            "  total: {0} matched, {1} acted on, {2} awaiting human, {3} not acted on".format(
+    +                matched, acted, dispatched_awaiting, not_dispatched
+    +            )
+    +        )
+         else:
+             lines.append(
+    -            "  total: {0} matched, {1} acted on, {2} not acted on".format(
+    -                matched, acted, skipped
+    +            "  total: {0} matched, {1} acted on, {2} awaiting human, {3} dispatched but refused, {4} not acted on".format(
+    +                matched, acted, dispatched_awaiting, dispatched_refused, not_dispatched
+                 )
+             )
+         return lines
+    ```
+    Static checks:
+    - `python3 -m ruff check --select F agent_workflows/run_selection_policy.py` -> exit `0`: `All checks passed!`
+    - `python3 -m mypy agent_workflows/run_selection_policy.py` -> exit `0`: `Success: no issues found in 1 source file`
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff agent_workflows/runner_shared.py agent_workflows/render_stream.py` showing `host=binding.host_key` and `run_id=...` passed in `run_queue_core` and the `attempts` guard in `queue_performed_no_work`, together with the passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/runner_shared.py agent_workflows/render_stream.py` and `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/render_stream.py`.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/render_stream.py b/agent_workflows/render_stream.py
+    index 47cef3b5a..c74e97539 100644
+    --- a/agent_workflows/render_stream.py
+    +++ b/agent_workflows/render_stream.py
+    @@ -4341,6 +4341,8 @@ def queue_performed_no_work(queue: Sequence[Mapping[str, Any]]) -> bool:
+         """
+         if not queue:
+             return False
+    +    if any(isinstance(it, Mapping) and bool(it.get("attempts")) for it in queue):
+    +        return False
+         in_queue_id6s = [
+             str(it["id6"]) for it in queue if isinstance(it, Mapping) and it.get("id6")
+         ]
+    diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
+    index c03e5c3d6..1e6b809a0 100644
+    --- a/agent_workflows/runner_shared.py
+    +++ b/agent_workflows/runner_shared.py
+    @@ -63008,6 +63008,8 @@ def run_queue_core(
+             state.get("queue", []),
+             refusal_reader=_mod("refusal_of_item", refusal_of_item),
+             in_queue_id6s=in_queue_id6s,
+    +        host=binding.host_key,
+    +        run_id=str(state.get("run_id") or "") or None,
+         ):
+             print(_summary_line)
+         if state.get("lanes_summary"):
+    ```
+    Static checks:
+    - `python3 -m ruff check --select F agent_workflows/runner_shared.py agent_workflows/render_stream.py` -> exit `0`: `All checks passed!`
+    - `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/render_stream.py` -> exit `0`: `Success: no issues found in 2 source files`
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff --stat tests/test_run_selection_policy.py tests/test_zero_dispatch_outcome.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py` and the passing outputs (exit `0`) of `python3 -m pytest tests/test_run_selection_policy.py tests/test_zero_dispatch_outcome.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py` and `python3 -m ruff check --select F tests/test_run_selection_policy.py tests/test_zero_dispatch_outcome.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py`, naming the new test functions covering `derive_item_disposition`, closed-vocabulary invariants, `render_queue_dispositions`, `render_disposition_summary` (single dispatched, preflight, mixed, and host/run substitution), `queue_performed_no_work`, and `oc`/`agy` `run_queue` end-of-run stdout.
   - Observed evidence:
-  - Result: pending
+    New behavioral test functions added:
+    - `tests/test_run_selection_policy.py::test_derive_item_disposition_classifies_awaiting_human_distinctly`
+    - `tests/test_run_selection_policy.py::test_awaiting_human_closed_vocabulary_and_remedy_invariants`
+    - `tests/test_run_selection_policy.py::test_render_disposition_summary_and_queue_lines_for_awaiting_human`
+    - `tests/test_run_selection_policy.py::test_render_disposition_summary_mixed_queues_with_awaiting_human`
+    - `tests/test_zero_dispatch_outcome.py::ZeroDispatchOutcomeFalsifiableCoreTests::test_queue_performed_no_work_distinguishes_dispatched_and_preflight_awaiting_human`
+    - `tests/test_oc_runipd.py::EndOfRunDispositionSummaryTests::test_dispatched_awaiting_human_prints_answer_and_oc_resume_remedies`
+    - `tests/test_agy_runipd_cli.py::AgyEndOfRunDispositionSummaryTests::test_dispatched_awaiting_human_prints_answer_and_agy_resume_remedies`
+    Diff stat:
+    ```text
+     tests/test_agy_runipd_cli.py        |  29 ++++
+     tests/test_oc_runipd.py             |  22 +++
+     tests/test_run_selection_policy.py  | 305 ++++++++++++++++++++++++++++++++++++
+     tests/test_zero_dispatch_outcome.py |  26 +++
+     4 files changed, 382 insertions(+)
+    ```
+    Checks:
+    - `python3 -m pytest tests/test_run_selection_policy.py tests/test_zero_dispatch_outcome.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py` -> exit `0`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 335 passed in 23.89s`
+    - `python3 -m ruff check --select F tests/test_run_selection_policy.py tests/test_zero_dispatch_outcome.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py` -> exit `0`: `All checks passed!`
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste the exit code and summary output of all verification commands from `## Required tests / validation`: (1) `python3 -m ruff check --select F agent_workflows/run_selection_policy.py agent_workflows/runner_shared.py agent_workflows/render_stream.py tests/test_run_selection_policy.py tests/test_zero_dispatch_outcome.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py`; (2) `python3 -m mypy agent_workflows/run_selection_policy.py agent_workflows/runner_shared.py agent_workflows/render_stream.py`; (3) `python3 -m pytest tests/test_run_selection_policy.py tests/test_zero_dispatch_outcome.py tests/test_run_summary_table.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py`; (4) bare `python3 -m pytest` (plus `aw suite` if the core-tier wall-time budget triggers under host load); (5) `aw check meta` and `aw check release-gates`; and (6) `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m ruff check --select F agent_workflows/run_selection_policy.py agent_workflows/runner_shared.py agent_workflows/render_stream.py tests/test_run_selection_policy.py tests/test_zero_dispatch_outcome.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py` -> exit `0`:
+       `All checks passed!`
+    2. `python3 -m mypy agent_workflows/run_selection_policy.py agent_workflows/runner_shared.py agent_workflows/render_stream.py` -> exit `0`:
+       `Success: no issues found in 3 source files`
+    3. `python3 -m pytest tests/test_run_selection_policy.py tests/test_zero_dispatch_outcome.py tests/test_run_summary_table.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py` -> exit `0`:
+       `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 383 passed in 30.35s`
+    4. Bare `python3 -m pytest` -> exit `1` solely from the 30.00s core-tier wall-time budget under host load (`Host 1-minute load average: 8.18 on 12 CPUs`, zero test failures):
+       `Core tier wall time: 95.06s exceeded budget of 30.00s.`
+       `4312 passed, 1 skipped, 11 warnings in 95.06s (0:01:35)`
+       Corroborated with `aw suite` -> exit `0`:
+       `4312 passed, 1 skipped, 11 warnings in 71.42s (0:01:11)`
+    5. `aw check meta` -> exit `0`:
+       `0 metadata drift findings across 3904 record(s)`
+       `aw check release-gates` -> exit `0`:
+       `✓ CONFORMS  83 release-gates checked (errors 0, warnings 0, info 0)`
+    6. `aw sanitize --agent` -> exit `0`:
+       `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11794,"findings":0,"evidence":["leak-scan"],"next":null}`
+  - Result: pass
 
 ## Approval and execution gate
 

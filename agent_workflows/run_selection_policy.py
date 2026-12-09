@@ -1809,6 +1809,16 @@ class ItemDisposition(NamedTuple):
 #: acted-on artifacts fall outside the partition.
 DISPOSITION_ACTED_ON = "acted_on"
 
+#: Queue status token matching ``runner_shared.AWAITING_HUMAN_STATUS`` (literal to keep module purity).
+_AWAITING_HUMAN_STATUS = "awaiting-human"
+
+#: Disposition count key for an item parked in ``awaiting-human`` waiting on human answers.
+#: Deliberately outside SKIP_REASONS and SKIP_REASON_LABELS (spec 76hik-sih74 closed vocabulary, F-13/F-14).
+DISPOSITION_AWAITING_HUMAN = "awaiting_human"
+
+#: Human gloss for an item parked awaiting human answers to open questions.
+DISPOSITION_AWAITING_HUMAN_GLOSS = "parked awaiting human answers to open questions"
+
 #: The count key for a queue entry that is not a mapping (malformed or unreadable).
 #: Deliberately NOT added to SKIP_REASONS (which mirrors spec 76hik-sih74's closed reason vocabulary, F-13)
 #: and deliberately NOT added to SKIP_REASON_LABELS (which skip_reason_text tests membership against,
@@ -1886,13 +1896,16 @@ def derive_item_disposition(
       1. A recorded `Refusal` (`orchprobe` `47sav-zer94`) wins, because a producer that explicitly said why
          it refused THIS item is more specific than anything inferable from its status. Its own
          ``code`` becomes the count key and its own ``remedy`` travels with it.
-      2. Then the durable needs-approval flag (`runnoop` `49bah-vox50`), which is the measured case this
+      2. Then ``status == "awaiting-human"`` (spec `21bis-mex58` R3.1), which parks an item on
+         open questions awaiting human answers (`DISPOSITION_AWAITING_HUMAN`) even though runner
+         producers also set `needs_input=True`.
+      3. Then the durable needs-approval flag (`runnoop` `49bah-vox50`), which is the measured case this
          whole Set exists for.
-      3. Then the dependency reasons, which NAME the unmet edge.
-      4. Then `executed`, which is a real disposition and not a defect.
-      5. Then a queue status that is terminal without the run having acted, which is the honest
+      4. Then the dependency reasons, which NAME the unmet edge.
+      5. Then `executed`, which is a real disposition and not a defect.
+      6. Then a queue status that is terminal without the run having acted, which is the honest
          "not runnable" answer.
-      6. Otherwise the artifact was acted on (or is still in flight) and carries
+      7. Otherwise the artifact was acted on (or is still in flight) and carries
          :data:`DISPOSITION_ACTED_ON`, whose line text is :data:`ACTED_REASON_LABEL`.
 
     ``in_queue_id6s`` is an optional membership signal (`31ned-waq94` `70feg-zeg88` E-01). When supplied,
@@ -1929,6 +1942,15 @@ def derive_item_disposition(
             str(code).strip() if isinstance(code, str) and code.strip() else "refused",
             refusal_reason,
             str(remedy).strip() if isinstance(remedy, str) and remedy.strip() else None,
+        )
+
+    if status == _AWAITING_HUMAN_STATUS:
+        return ItemDisposition(
+            DISPOSITION_AWAITING_HUMAN,
+            "{0} ({1})".format(
+                DISPOSITION_AWAITING_HUMAN,
+                DISPOSITION_AWAITING_HUMAN_GLOSS,
+            ),
         )
 
     if bool(get("needs_input")):
@@ -2163,6 +2185,10 @@ DISPOSITION_REMEDIES: Mapping[str, str] = {
         "inspect the refused capability with `aw host capabilities`, then run the item on a host that "
         "satisfies it"
     ),
+    DISPOSITION_AWAITING_HUMAN: (
+        "answer open questions with `aw runs answer <run-id>`, then resume the run with "
+        "`aw <host> run resume <run-id>`"
+    ),
     DISPOSITION_MALFORMED_ENTRY: (
         "inspect the run record with `aw runs show <target>` to diagnose the corrupt or "
         "non-mapping entry; preserve the run directory as durable evidence rather than deleting it"
@@ -2244,6 +2270,21 @@ SUMMARY_DISPATCHED_REFUSED_VERDICT = (
     "but {refused} ended refused/blocked before landing. See the remedies below."
 )
 
+#: The verdict line when artifacts WERE dispatched (have recorded attempts) and ended parked
+#: awaiting human answers to open questions rather than refused/blocked.
+SUMMARY_DISPATCHED_AWAITING_HUMAN_VERDICT = (
+    "This run matched {matched} artifact(s) and dispatched {dispatched}, "
+    "with {awaiting} parked awaiting human answers. See the remedies below."
+)
+
+#: The verdict line when artifacts WERE dispatched and some ended parked awaiting human answers
+#: while others ended refused/blocked before landing.
+SUMMARY_DISPATCHED_MIXED_VERDICT = (
+    "This run matched {matched} artifact(s) and dispatched {dispatched}: "
+    "{awaiting} parked awaiting human answers and {refused} ended refused/blocked "
+    "before landing. See the remedies below."
+)
+
 #: The verdict line for a run that acted on some but not all of what it matched.
 SUMMARY_PARTIAL_VERDICT = "This run matched {matched} artifact(s) and acted on {acted}; {skipped} were not acted on."
 
@@ -2253,11 +2294,30 @@ SUMMARY_ALL_ACTED_VERDICT = (
 )
 
 
+def _format_remedy(
+    remedy: Optional[str],
+    *,
+    host: Optional[str] = None,
+    run_id: Optional[str] = None,
+) -> Optional[str]:
+    """Substitute concrete host and run ID into remedy placeholders when non-empty."""
+    if remedy is None:
+        return None
+    formatted = remedy
+    if isinstance(host, str) and host.strip():
+        formatted = formatted.replace("<host>", host.strip())
+    if isinstance(run_id, str) and run_id.strip():
+        formatted = formatted.replace("<run-id>", run_id.strip())
+    return formatted
+
+
 def summarize_dispositions(
     entries: Sequence[Mapping[str, object]],
     refusal_reader: Optional[Callable[..., object]] = None,
     *,
     in_queue_id6s: Optional[Iterable[object]] = None,
+    host: Optional[str] = None,
+    run_id: Optional[str] = None,
 ) -> "Tuple[Tuple[str, int, Optional[str]], ...]":
     """Count matched artifacts per DISPOSITION, with each disposition's remedy, in render order.
 
@@ -2269,7 +2329,8 @@ def summarize_dispositions(
     ``remedy`` is the per-disposition remedy from :func:`remedy_for_disposition`, EXCEPT where a
     recorded `Refusal` supplied its own (`orchprobe` `47sav-zer94`), in which case that record's remedy is
     reported for its code. First record wins for a given code, so a second item refused under the
-    same code cannot silently replace the remedy the reader is shown.
+    same code cannot silently replace the remedy the reader is shown. When ``host`` or ``run_id``
+    is a non-empty string, ``<host>`` and ``<run-id>`` placeholders in the remedy are substituted.
 
     ``in_queue_id6s`` is forwarded unchanged to :func:`derive_item_disposition`.
 
@@ -2289,7 +2350,8 @@ def summarize_dispositions(
         if code not in counts:
             counts[code] = 0
             seen_order.append(code)
-            remedies[code] = decided.remedy or remedy_for_disposition(code)
+            raw_remedy = decided.remedy or remedy_for_disposition(code)
+            remedies[code] = _format_remedy(raw_remedy, host=host, run_id=run_id)
         counts[code] += 1
 
     ordered: List[str] = [code for code in SKIP_REASONS if code in counts]
@@ -2309,6 +2371,8 @@ def render_disposition_summary(
     header: str = SUMMARY_HEADER,
     refusal_reader: Optional[Callable[..., object]] = None,
     in_queue_id6s: Optional[Iterable[object]] = None,
+    host: Optional[str] = None,
+    run_id: Optional[str] = None,
 ) -> List[str]:
     """The closing block: an honest verdict, per-disposition counts, and each remedy.
 
@@ -2327,13 +2391,20 @@ def render_disposition_summary(
     construction rather than by test.
     """
 
-    rows = summarize_dispositions(entries, refusal_reader, in_queue_id6s=in_queue_id6s)
+    rows = summarize_dispositions(
+        entries,
+        refusal_reader,
+        in_queue_id6s=in_queue_id6s,
+        host=host,
+        run_id=run_id,
+    )
     if not rows:
         return []
 
     matched = sum(count for _code, count, _remedy in rows)
     acted = sum(count for code, count, _remedy in rows if code == DISPOSITION_ACTED_ON)
     skipped = matched - acted
+    dispatched_awaiting = 0
     dispatched_refused = 0
     for entry in entries:
         if not isinstance(entry, Mapping) or not entry.get("attempts"):
@@ -2341,16 +2412,46 @@ def render_disposition_summary(
         decided = derive_item_disposition(
             entry, refusal_reader, in_queue_id6s=in_queue_id6s
         )
-        if decided.code != DISPOSITION_ACTED_ON:
+        if decided.code == DISPOSITION_AWAITING_HUMAN:
+            dispatched_awaiting += 1
+        elif decided.code != DISPOSITION_ACTED_ON:
             dispatched_refused += 1
+    not_dispatched = max(0, skipped - dispatched_awaiting - dispatched_refused)
 
-    if acted == 0 and dispatched_refused == 0:
+    if acted == 0 and dispatched_awaiting == 0 and dispatched_refused == 0:
         verdict = SUMMARY_NO_ACTION_VERDICT.format(matched=matched)
-    elif acted == 0 and dispatched_refused > 0:
+    elif acted == 0 and dispatched_awaiting > 0 and dispatched_refused == 0:
+        verdict = SUMMARY_DISPATCHED_AWAITING_HUMAN_VERDICT.format(
+            matched=matched,
+            dispatched=dispatched_awaiting,
+            awaiting=dispatched_awaiting,
+        )
+    elif acted == 0 and dispatched_refused > 0 and dispatched_awaiting == 0:
         verdict = SUMMARY_DISPATCHED_REFUSED_VERDICT.format(
             matched=matched,
             dispatched=dispatched_refused,
             refused=dispatched_refused,
+        )
+    elif acted == 0 and dispatched_awaiting > 0 and dispatched_refused > 0:
+        verdict = SUMMARY_DISPATCHED_MIXED_VERDICT.format(
+            matched=matched,
+            dispatched=dispatched_awaiting + dispatched_refused,
+            awaiting=dispatched_awaiting,
+            refused=dispatched_refused,
+        )
+    elif acted > 0 and dispatched_awaiting > 0:
+        verdict_parts = [
+            "{0} acted on".format(acted),
+            "{0} parked awaiting human answers".format(dispatched_awaiting),
+        ]
+        if dispatched_refused > 0:
+            verdict_parts.append("{0} ended refused/blocked".format(dispatched_refused))
+        if not_dispatched > 0:
+            verdict_parts.append("{0} not acted on".format(not_dispatched))
+        verdict = (
+            "This run matched {0} artifact(s): {1}. See the remedies below.".format(
+                matched, ", ".join(verdict_parts)
+            )
         )
     elif skipped:
         verdict = SUMMARY_PARTIAL_VERDICT.format(
@@ -2361,28 +2462,40 @@ def render_disposition_summary(
 
     lines: List[str] = [header, verdict]
     for code, count, remedy in rows:
-        label = (
-            ACTED_REASON_LABEL
-            if code == DISPOSITION_ACTED_ON
-            else SKIP_REASON_LABELS.get(code, "")
-        )
+        if code == DISPOSITION_ACTED_ON:
+            label = ACTED_REASON_LABEL
+        elif code == DISPOSITION_AWAITING_HUMAN:
+            label = DISPOSITION_AWAITING_HUMAN_GLOSS
+        else:
+            label = SKIP_REASON_LABELS.get(code, "")
         head = "  {0} ({1})".format(code, count)
         lines.append("{0}: {1}".format(head, label) if label else head)
         if remedy:
             lines.append("    remedy: {0}".format(remedy))
     # The counts are RESTATED as a total rather than left for the reader to add up, so the block's own
     # guarantee (nothing matched is omitted) is checkable on its face by a `tail` reader.
-    if dispatched_refused > 0:
-        not_dispatched = max(0, skipped - dispatched_refused)
+    if dispatched_awaiting == 0 and dispatched_refused == 0:
+        lines.append(
+            "  total: {0} matched, {1} acted on, {2} not acted on".format(
+                matched, acted, skipped
+            )
+        )
+    elif dispatched_awaiting == 0 and dispatched_refused > 0:
         lines.append(
             "  total: {0} matched, {1} acted on, {2} dispatched but refused, {3} not acted on".format(
                 matched, acted, dispatched_refused, not_dispatched
             )
         )
+    elif dispatched_awaiting > 0 and dispatched_refused == 0:
+        lines.append(
+            "  total: {0} matched, {1} acted on, {2} awaiting human, {3} not acted on".format(
+                matched, acted, dispatched_awaiting, not_dispatched
+            )
+        )
     else:
         lines.append(
-            "  total: {0} matched, {1} acted on, {2} not acted on".format(
-                matched, acted, skipped
+            "  total: {0} matched, {1} acted on, {2} awaiting human, {3} dispatched but refused, {4} not acted on".format(
+                matched, acted, dispatched_awaiting, dispatched_refused, not_dispatched
             )
         )
     return lines

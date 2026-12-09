@@ -4341,6 +4341,8 @@ def queue_performed_no_work(queue: Sequence[Mapping[str, Any]]) -> bool:
     """
     if not queue:
         return False
+    if any(isinstance(it, Mapping) and bool(it.get("attempts")) for it in queue):
+        return False
     in_queue_id6s = [
         str(it["id6"]) for it in queue if isinstance(it, Mapping) and it.get("id6")
     ]
