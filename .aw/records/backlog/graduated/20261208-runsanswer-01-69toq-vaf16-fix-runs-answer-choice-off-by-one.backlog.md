@@ -1,6 +1,6 @@
 ---
 id: 69toq-vaf16
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/69toq-vaf16.jsonl; use `aw show 69toq-vaf16`; agents read .aw/AGENT_QUICKSTART.md -->
 
