@@ -544,7 +544,7 @@ class TestResolveForStatePrecedence(_IsolatedStoreTestCase):
                 which=_make_which(),
             )
         msg_neither = str(ctx_neither.exception)
-        self.assertIn("neither host binary", msg_neither)
+        self.assertIn("no host binary", msg_neither)
         self.assertIn("aw profile default-runner", msg_neither)
         self.assertIn("--host", msg_neither)
         self.assertIn("AW_HOST", msg_neither)

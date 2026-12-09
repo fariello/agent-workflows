@@ -354,70 +354,77 @@ class TestCodexHostLabelsParserAndProfileResolution:
     def test_bare_cli_launch_resolution_before_registry_registration(
         self, tmp_path: Path
     ) -> None:
-        # Ensure `"codex"` is not registered in RUNNER_REGISTRY for this test.
-        assert "codex" not in runner_profiles.RUNNER_REGISTRY
+        # Simulate `"codex"` not yet registered in RUNNER_REGISTRY to exercise the
+        # unregistered bare-CLI fallback path even after child 14yif-qoj11 registers it.
+        without_codex = {
+            k: v for k, v in runner_profiles.RUNNER_REGISTRY.items() if k != "codex"
+        }
+        with mock.patch.dict(
+            runner_profiles.RUNNER_REGISTRY, without_codex, clear=True
+        ):
+            assert "codex" not in runner_profiles.RUNNER_REGISTRY
 
-        repo = tmp_path / "repo"
-        _init_git_repo(repo)
-        _add_approved_plan(repo, id6="cdx101", order=1, slug="bare-cli")
+            repo = tmp_path / "repo"
+            _init_git_repo(repo)
+            _add_approved_plan(repo, id6="cdx101", order=1, slug="bare-cli")
 
-        parser = codex_runner.build_parser()
-        bare_args = parser.parse_args(
-            [
-                "start",
-                "cdx101",
-                "--repo",
-                str(repo),
-                "--model",
-                "o3",
-                "--effort",
-                "high",
-            ]
-        )
-        exec_launch, verify_launch = codex_runner.resolve_launch_pair(bare_args)
-        assert exec_launch.runner == "codex"
-        assert exec_launch.model == "o3"
-        assert exec_launch.effort == "high"
-        assert exec_launch.validate is True
-        assert verify_launch is None
+            parser = codex_runner.build_parser()
+            bare_args = parser.parse_args(
+                [
+                    "start",
+                    "cdx101",
+                    "--repo",
+                    str(repo),
+                    "--model",
+                    "o3",
+                    "--effort",
+                    "high",
+                ]
+            )
+            exec_launch, verify_launch = codex_runner.resolve_launch_pair(bare_args)
+            assert exec_launch.runner == "codex"
+            assert exec_launch.model == "o3"
+            assert exec_launch.effort == "high"
+            assert exec_launch.validate is True
+            assert verify_launch is None
 
-        no_val_args = parser.parse_args(
-            ["start", "cdx101", "--repo", str(repo), "--no-validate"]
-        )
-        assert codex_runner.resolve_launch_profile(no_val_args).validate is False
+            no_val_args = parser.parse_args(
+                ["start", "cdx101", "--repo", str(repo), "--no-validate"]
+            )
+            assert codex_runner.resolve_launch_profile(no_val_args).validate is False
 
-        no_ver_args = parser.parse_args(
-            ["start", "cdx101", "--repo", str(repo), "--no-verify"]
-        )
-        assert codex_runner.resolve_launch_profile(no_ver_args).validate is False
+            no_ver_args = parser.parse_args(
+                ["start", "cdx101", "--repo", str(repo), "--no-verify"]
+            )
+            assert codex_runner.resolve_launch_profile(no_ver_args).validate is False
 
-        # Named --profile and --verify-with fail closed before 14yif-qoj11 registers "codex".
-        named_args = parser.parse_args(["start", "cdx101", "--repo", str(repo)])
-        setattr(named_args, "profile", "fast")
-        with pytest.raises(runner_shared.DriverError, match="not registered"):
-            codex_runner.resolve_launch_profile(named_args)
+            # Named --profile and --verify-with fail closed when "codex" is unregistered.
+            named_args = parser.parse_args(["start", "cdx101", "--repo", str(repo)])
+            setattr(named_args, "profile", "fast")
+            with pytest.raises(runner_shared.DriverError, match="not registered"):
+                codex_runner.resolve_launch_profile(named_args)
 
-        verify_args = parser.parse_args(
-            ["start", "cdx101", "--repo", str(repo), "--verify-with", "auditor"]
-        )
-        with pytest.raises(runner_shared.DriverError, match="not registered"):
-            codex_runner.resolve_launch_pair(verify_args)
+            verify_args = parser.parse_args(
+                ["start", "cdx101", "--repo", str(repo), "--verify-with", "auditor"]
+            )
+            with pytest.raises(runner_shared.DriverError, match="not registered"):
+                codex_runner.resolve_launch_pair(verify_args)
 
-        # Bare CLI initialize_run succeeds and freezes launch identity cleanly.
-        run_dir = codex_runner.initialize_run(bare_args)
-        state = codex_runner.load_state(run_dir)
-        assert state["driver"]["id"] == "codex_runipd"
-        assert state["options"]["model"] == "o3"
-        assert state["options"]["effort"] == "high"
-        assert state["options"]["validate"] is True
-        assert state["options"]["no_verify"] is False
-        identity = codex_runner.render_launch_identity(state)
-        assert "model=o3 (explicit)" in identity
-        assert "effort=high (explicit)" in identity
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            codex_runner.print_launch_identity(run_dir)
-        assert "Launch: model=o3 (explicit)" in buf.getvalue()
+            # Bare CLI initialize_run succeeds and freezes launch identity cleanly.
+            run_dir = codex_runner.initialize_run(bare_args)
+            state = codex_runner.load_state(run_dir)
+            assert state["driver"]["id"] == "codex_runipd"
+            assert state["options"]["model"] == "o3"
+            assert state["options"]["effort"] == "high"
+            assert state["options"]["validate"] is True
+            assert state["options"]["no_verify"] is False
+            identity = codex_runner.render_launch_identity(state)
+            assert "model=o3 (explicit)" in identity
+            assert "effort=high (explicit)" in identity
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                codex_runner.print_launch_identity(run_dir)
+            assert "Launch: model=o3 (explicit)" in buf.getvalue()
 
     def test_profile_and_verify_with_resolution_with_temp_registry_registration(
         self, tmp_path: Path

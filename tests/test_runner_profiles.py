@@ -371,10 +371,11 @@ class RunnerCanonicalizationTests(unittest.TestCase):
     checked on the second.
 
     THE PROPERTY IS THAT THE SET IS CLOSED, not that it holds a particular row. `hostdefault-01`
-    added `agy`, which MOVED `agy`/`antigravity` from the refused side to the accepted side, and
-    `kirorunner` (`36gad-muc32`, spec `72zaw-gop28` R-07) added `kiro`/`kiro-cli`; the refusal rows
-    are what stop a future runtime from widening the accepted host set, so `codex`, `claude` and
-    `hermes` stay as rows naming hosts this module makes NO parity claim about.
+    added `agy`, which MOVED `agy`/`antigravity` from the refused side to the accepted side,
+    `kirorunner` (`36gad-muc32`, spec `72zaw-gop28` R-07) added `kiro`/`kiro-cli`, and
+    `codexrunner` (`14yif-qoj11`) added `codex`/`openai-codex`; the refusal rows are what stop a
+    future runtime from widening the accepted host set, so `aider`, `claude` and `hermes` stay as
+    rows naming hosts this module makes NO parity claim about.
     """
 
     #: (case, the input value, the expected canonical name or None if it must be REFUSED, whether the
@@ -443,12 +444,28 @@ class RunnerCanonicalizationTests(unittest.TestCase):
             "the Kiro CLI executable alias canonicalizes to `kiro`",
         ),
         (
-            "an unregistered host",
+            "the fourth registered host",
             "codex",
+            "codex",
+            True,
+            "`codexrunner` (`14yif-qoj11`) registers OpenAI Codex CLI with explicit "
+            "`supports_variant=False`, `supports_agent=False`, `supports_effort=True`, "
+            "and `validate_default=True`",
+        ),
+        (
+            "the fourth host's alias",
+            "openai-codex",
+            "codex",
+            True,
+            "the Codex alias canonicalizes to `codex`",
+        ),
+        (
+            "an unregistered host",
+            "aider",
             None,
             False,
             "THE CLOSURE GUARANTEE: an unregistered host is REFUSED rather than stored as-is. This "
-            "module makes no parity claim about Codex, and a stored `codex` profile would be a "
+            "module makes no parity claim about Aider, and a stored `aider` profile would be a "
             "launch identity nothing can dispatch",
         ),
         (
@@ -1756,11 +1773,11 @@ class MutationTests(unittest.TestCase):
         (
             "set the default runner to an UNREGISTERED host",
             "set_default_runner",
-            "codex",
+            "claude",
             None,
             None,
             "ProfileSchemaError",
-            "the other half of the same setter's contract: `codex` stands in as the still-"
+            "the other half of the same setter's contract: `claude` stands in as a still-"
             "unregistered host, so the closure of the registry is enforced on the WRITE path and "
             "not only on read",
         ),
@@ -2258,7 +2275,7 @@ class ResolutionPrecedenceTests(unittest.TestCase):
             RP.resolve(self.cfg, runner="agy", profile="gem")
         # An UNREGISTERED runner is still the schema refusal, so both halves stay covered.
         with self.assertRaises(RP.ProfileSchemaError):
-            RP.resolve(self.cfg, runner="codex", profile="gem")
+            RP.resolve(self.cfg, runner="claude", profile="gem")
         with self.assertRaises(RP.ProfileSchemaError):
             RP.resolve(self.cfg, runner="oc", profile="As")
 

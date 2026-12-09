@@ -59,8 +59,13 @@ cannot leave a half-applied configuration.
 
 from __future__ import annotations
 
+import json
+import os
+import shutil
+import subprocess
 from dataclasses import dataclass, field
-from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from agent_workflows import oc_models, runner_profiles as rp, term as _term
 
@@ -76,30 +81,258 @@ MAX_ATTEMPTS = 5
 #: accept none of these, and a provider may accept something not listed (hence the custom option).
 COMMON_VARIANTS: Tuple[str, ...] = ("low", "medium", "high", "max")
 
-#: The runner this wizard configures. The schema's registry (`runner_profiles.RUNNER_REGISTRY`)
-#: now holds a second row (`agy`), but this wizard still writes OpenCode profiles ONLY, and that
-#: is deliberate rather than an oversight: a second host needs its own adapter, not a widened
-#: wizard. `agy` has no dispatch adapter (`run_dispatch.RUNNER_ADAPTERS`), so offering it here
-#: would let a user create by wizard a profile nothing in this build can launch.
+#: Default Codex reasoning-effort choices offered when discovered model metadata does not narrow
+#: the set. Custom values are always accepted when valid under `runner_profiles.FIELD_RE`.
+COMMON_CODEX_EFFORTS: Tuple[str, ...] = (
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max",
+    "ultra",
+)
+
+#: Catalog sources emitted by :func:`discover_codex_models`.
+CATALOG_SOURCE_CODEX_CACHE = "codex-cache"
+CATALOG_SOURCE_CODEX_BUNDLED = "codex-bundled"
+
+#: Display labels used in runner-specific default prompts and save guidance.
+_RUNNER_LABELS: Mapping[str, str] = {
+    "oc": "OpenCode",
+    "agy": "Antigravity",
+    "kiro": "Kiro",
+    "codex": "Codex",
+}
+
+#: Default runner when callers omit `runner=`. Kept as `"oc"` for backward compatibility;
+#: `run_wizard`, `run_session`, `select_model`, `ask_model_manual`, and `validate_optional_field`
+#: accept any registered runner via `runner=`.
 RUNNER = "oc"
 
 _CANCEL_WORDS = frozenset(("q", "quit", "cancel", "abort"))
 
 
-def validate_optional_field(kind: str, value: str, model: str) -> str:
-    """Validate a ``variant``/``agent`` token through the SCHEMA's own public validator.
+class CodexModelCatalog(oc_models.ModelCatalog):
+    """Read-only Codex model catalog carrying optional per-model reasoning-effort metadata."""
+
+    reasoning_levels: Mapping[str, Tuple[str, ...]]
+
+    def __new__(
+        cls,
+        models: Tuple[str, ...] = (),
+        source: str = oc_models.CATALOG_SOURCE_NONE,
+        reason: str = "",
+        detail: str = "",
+        reasoning_levels: Optional[Mapping[str, Tuple[str, ...]]] = None,
+    ) -> "CodexModelCatalog":
+        obj = super().__new__(
+            cls, models=models, source=source, reason=reason, detail=detail
+        )
+        normalized: Dict[str, Tuple[str, ...]] = {
+            slug: tuple(levels) for slug, levels in (reasoning_levels or {}).items()
+        }
+        object.__setattr__(obj, "reasoning_levels", normalized)
+        return obj
+
+
+def _parse_codex_models_payload(
+    payload: Any,
+) -> Tuple[Tuple[str, ...], Dict[str, Tuple[str, ...]]]:
+    """Extract validated flat Codex model slugs and per-model reasoning levels from JSON."""
+
+    entries: Any = (
+        payload.get("models", []) if isinstance(payload, Mapping) else payload
+    )
+    if not isinstance(entries, list):
+        return (), {}
+    seen_models: Dict[str, None] = {}
+    reasoning: Dict[str, Tuple[str, ...]] = {}
+    for entry in entries:
+        if not isinstance(entry, Mapping):
+            continue
+        slug = entry.get("slug")
+        if (
+            not isinstance(slug, str)
+            or not slug
+            or len(slug) > rp.MAX_MODEL_LEN
+            or not rp.FLAT_MODEL_RE.match(slug)
+        ):
+            continue
+        seen_models.setdefault(slug, None)
+        raw_levels = entry.get("supported_reasoning_levels")
+        if isinstance(raw_levels, list):
+            seen_efforts: Dict[str, None] = {}
+            for item in raw_levels:
+                effort = item.get("effort") if isinstance(item, Mapping) else item
+                if isinstance(effort, str) and rp.FIELD_RE.match(effort):
+                    seen_efforts.setdefault(effort, None)
+            if seen_efforts:
+                reasoning[slug] = tuple(seen_efforts)
+    return tuple(seen_models), reasoning
+
+
+def discover_codex_models(
+    *,
+    codex: str = "codex",
+    which_fn: Optional[Callable[[str], Optional[str]]] = None,
+    runner: Optional[Callable[..., Any]] = None,
+    homedir: Optional[Path] = None,
+    env: Optional[Mapping[str, str]] = None,
+    timeout: float = oc_models.CATALOG_TIMEOUT,
+) -> CodexModelCatalog:
+    """Discover Codex models read-only via `~/.codex` cache with bundled CLI fallback.
+
+    First probes `~/.codex/models_cache.json` (and `~/.codex/config.toml`) via
+    :func:`agent_workflows.oc_models._probe_codex`. When the binary is installed but no local
+    models are cached, falls back to ``codex debug models --bundled`` through the injectable
+    ``runner`` callable (`shell=False`, bounded timeout). Every failure returns a named
+    unavailability reason so the wizard never green-washes discovery failures.
+    """
+
+    environ = os.environ if env is None else env
+    home = (
+        Path(environ.get("HOME", str(Path.home()))).expanduser()
+        if homedir is None
+        else Path(homedir)
+    )
+    if which_fn is not None:
+
+        def _probe_which(cmd: str) -> Optional[str]:
+            return which_fn(codex if cmd == "codex" else cmd)
+
+    else:
+
+        def _probe_which(cmd: str) -> Optional[str]:
+            return shutil.which(codex if cmd == "codex" else cmd)
+
+    harness = oc_models._probe_codex(_probe_which, home)
+    if not harness.installed or not harness.executable:
+        return CodexModelCatalog(
+            models=(),
+            source=oc_models.CATALOG_SOURCE_NONE,
+            reason=oc_models.CATALOG_MISSING_BINARY,
+            detail=harness.notes or f"{codex!r} not found on PATH",
+        )
+
+    if harness.models:
+        valid_seen: Dict[str, None] = {}
+        for slug in harness.models:
+            if (
+                isinstance(slug, str)
+                and 0 < len(slug) <= rp.MAX_MODEL_LEN
+                and rp.FLAT_MODEL_RE.match(slug)
+            ):
+                valid_seen.setdefault(slug, None)
+        reasoning: Dict[str, Tuple[str, ...]] = {}
+        cache_path = home / ".codex" / "models_cache.json"
+        if cache_path.is_file():
+            try:
+                raw_cache = json.loads(cache_path.read_text(encoding="utf-8"))
+                _, reasoning = _parse_codex_models_payload(raw_cache)
+            except (OSError, ValueError):
+                reasoning = {}
+        if valid_seen:
+            return CodexModelCatalog(
+                models=tuple(valid_seen),
+                source=CATALOG_SOURCE_CODEX_CACHE,
+                reasoning_levels=reasoning,
+            )
+
+    run_fn = subprocess.run if runner is None else runner
+    argv = [harness.executable, "debug", "models", "--bundled"]
+    try:
+        proc = run_fn(
+            argv,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            shell=False,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return CodexModelCatalog(
+            models=(),
+            source=oc_models.CATALOG_SOURCE_NONE,
+            reason=oc_models.CATALOG_TIMED_OUT,
+            detail=f"codex debug models --bundled timed out after {timeout:g}s",
+        )
+    except (FileNotFoundError, OSError) as exc:
+        return CodexModelCatalog(
+            models=(),
+            source=oc_models.CATALOG_SOURCE_NONE,
+            reason=oc_models.CATALOG_MISSING_BINARY,
+            detail=str(exc),
+        )
+
+    returncode = getattr(proc, "returncode", 1)
+    if returncode != 0:
+        stderr_text = oc_models.strip_ansi(getattr(proc, "stderr", "") or "").strip()
+        detail = (
+            stderr_text.splitlines()[0][:200] if stderr_text else f"exit {returncode}"
+        )
+        return CodexModelCatalog(
+            models=(),
+            source=oc_models.CATALOG_SOURCE_NONE,
+            reason=oc_models.CATALOG_NONZERO_EXIT,
+            detail=detail,
+        )
+
+    stdout_text = oc_models.strip_ansi(getattr(proc, "stdout", "") or "").strip()
+    if not stdout_text:
+        return CodexModelCatalog(
+            models=(),
+            source=oc_models.CATALOG_SOURCE_NONE,
+            reason=oc_models.CATALOG_NO_MODELS,
+            detail="codex debug models --bundled returned empty output",
+        )
+    try:
+        payload = json.loads(stdout_text)
+    except ValueError:
+        return CodexModelCatalog(
+            models=(),
+            source=oc_models.CATALOG_SOURCE_NONE,
+            reason=oc_models.CATALOG_UNPARSEABLE,
+            detail="codex debug models --bundled did not return valid JSON",
+        )
+
+    models, reasoning = _parse_codex_models_payload(payload)
+    if not models:
+        return CodexModelCatalog(
+            models=(),
+            source=oc_models.CATALOG_SOURCE_NONE,
+            reason=oc_models.CATALOG_NO_MODELS,
+            detail="codex debug models --bundled listed no usable models",
+        )
+    return CodexModelCatalog(
+        models=models,
+        source=CATALOG_SOURCE_CODEX_BUNDLED,
+        reasoning_levels=reasoning,
+    )
+
+
+def validate_optional_field(
+    kind: str, value: str, model: str, runner: str = RUNNER
+) -> str:
+    """Validate a ``variant``/``agent``/``effort`` token through the SCHEMA's own public validator.
 
     There is no public single-field validator in `runner_profiles`, and reaching for its private
     `_validate_field` would couple this module to an internal name. Instead this round-trips a
     minimal profile document through the public :func:`runner_profiles.parse_profile`, which is the
     exact code path a saved profile takes: a value accepted here is therefore guaranteed storable,
-    and one refused here would have been refused at save time anyway. ``kind`` is ``"variant"`` or
-    ``"agent"``; raises :class:`runner_profiles.ProfileSchemaError`.
+    and one refused here would have been refused at save time anyway. ``kind`` is ``"variant"``,
+    ``"agent"``, or ``"effort"``; raises :class:`runner_profiles.ProfileSchemaError`.
     """
 
-    if kind not in ("variant", "agent"):  # pragma: no cover - programming error
-        raise ValueError(f"kind must be 'variant' or 'agent', got {kind!r}")
-    probe = rp.parse_profile("probe", {"runner": RUNNER, "model": model, kind: value})
+    if kind not in (
+        "variant",
+        "agent",
+        "effort",
+    ):  # pragma: no cover - programming error
+        raise ValueError(f"kind must be 'variant', 'agent', or 'effort', got {kind!r}")
+    canonical = rp.canonical_runner(runner)
+    probe = rp.parse_profile(
+        "probe", {"runner": canonical, "model": model, kind: value}
+    )
     validated = getattr(probe, kind)
     assert isinstance(validated, str)  # parse_profile guarantees it for a present value
     return validated
@@ -242,11 +475,21 @@ def filter_models(models: Sequence[str], needle: str) -> Tuple[str, ...]:
     return tuple(m for m in models if lowered in m.lower())
 
 
-def _report_catalog(io: WizardIO, catalog: oc_models.ModelCatalog) -> None:
+def _report_catalog(
+    io: WizardIO, catalog: oc_models.ModelCatalog, runner: str = RUNNER
+) -> None:
     """State plainly where the list came from, or why there is no list. Never green-wash."""
 
     if catalog.source == oc_models.CATALOG_SOURCE_CLI:
         io.line(f"Found {len(catalog.models)} model(s) via 'opencode models'.")
+        return
+    if catalog.source == CATALOG_SOURCE_CODEX_CACHE:
+        io.line(f"Found {len(catalog.models)} Codex model(s) from ~/.codex.")
+        return
+    if catalog.source == CATALOG_SOURCE_CODEX_BUNDLED:
+        io.line(
+            f"Found {len(catalog.models)} Codex model(s) via 'codex debug models --bundled'."
+        )
         return
     if catalog.source == oc_models.CATALOG_SOURCE_CONFIG:
         io.line(
@@ -262,29 +505,43 @@ def _report_catalog(io: WizardIO, catalog: oc_models.ModelCatalog) -> None:
         f"Model discovery is unavailable ({catalog.reason or 'no models found'}"
         f"{': ' + catalog.detail if catalog.detail else ''})."
     )
-    io.line("Enter the exact provider/model identifier you want to use.")
+    canonical = rp.canonical_runner(runner)
+    if canonical in ("codex", "agy", "kiro"):
+        io.line("Enter the exact model identifier you want to use.")
+    else:
+        io.line("Enter the exact provider/model identifier you want to use.")
 
 
-def ask_model_manual(io: WizardIO) -> str:
-    """Ask for an EXACT `provider/model`, validated by the schema's own grammar.
+def ask_model_manual(io: WizardIO, runner: str = RUNNER) -> str:
+    """Ask for an EXACT model identifier, validated by the schema's own grammar.
 
     ALWAYS REACHABLE, by design: a private or brand-new model may be absent from any catalog, and
     a wizard that could only offer discovered models would simply refuse to configure it.
     """
 
+    canonical = rp.canonical_runner(runner)
+    if canonical == "codex":
+        prompt = "Exact model slug (e.g. gpt-5.3-codex or o3): "
+    elif canonical in ("agy", "kiro"):
+        prompt = "Exact model identifier: "
+    else:
+        prompt = "Exact provider/model (e.g. google/gemini-3.7-flash): "
+
     for _attempt in range(MAX_ATTEMPTS):
-        answer = _read(io, "Exact provider/model (e.g. google/gemini-3.7-flash): ")
+        answer = _read(io, prompt)
         if not answer:
             io.line("  A model identifier is required (or 'q' to cancel).")
             continue
         try:
-            return rp.validate_model(answer)
+            return rp.validate_model(answer, runner=canonical)
         except rp.ProfileSchemaError as exc:
             io.line(f"  {exc}")
     raise WizardCancelled("too many invalid model identifiers")
 
 
-def select_model(io: WizardIO, catalog: oc_models.ModelCatalog) -> str:
+def select_model(
+    io: WizardIO, catalog: oc_models.ModelCatalog, runner: str = RUNNER
+) -> str:
     """Choose a model: numeric pick from a filtered/paged catalog, or exact manual entry.
 
     The commands are deliberately few and always visible: a NUMBER picks, `/<text>` filters,
@@ -292,8 +549,9 @@ def select_model(io: WizardIO, catalog: oc_models.ModelCatalog) -> str:
     the caller never has to re-validate.
     """
 
+    canonical = rp.canonical_runner(runner)
     if not catalog.available:
-        return ask_model_manual(io)
+        return ask_model_manual(io, runner=canonical)
 
     models: Tuple[str, ...] = tuple(catalog.models)
     needle = ""
@@ -333,7 +591,7 @@ def select_model(io: WizardIO, catalog: oc_models.ModelCatalog) -> str:
             needle, page = answer[1:].strip(), 0
             continue
         if lowered == "m":
-            return ask_model_manual(io)
+            return ask_model_manual(io, runner=canonical)
         if lowered == "n":
             if page + 1 < pages:
                 page += 1
@@ -349,9 +607,8 @@ def select_model(io: WizardIO, catalog: oc_models.ModelCatalog) -> str:
         if answer.isdigit():
             index = int(answer)
             if 1 <= index <= len(shown):
-                # Validate even a DISCOVERED id: `parse_models_output` uses the same grammar, so
-                # this cannot fail today, and it is what keeps that true if either side changes.
-                return rp.validate_model(shown[index - 1])
+                # Validate even a DISCOVERED id against the schema's grammar for this runner.
+                return rp.validate_model(shown[index - 1], runner=canonical)
             io.line(f"  {index} is out of range (1-{len(shown)}).")
             continue
         io.line("  Unrecognized input. Enter a number, '/<text>', 'm', or 'q'.")
@@ -359,11 +616,11 @@ def select_model(io: WizardIO, catalog: oc_models.ModelCatalog) -> str:
 
 
 # ==================================================================================================
-# Variant and agent selection (E-02)
+# Variant, effort, and agent selection (E-02)
 # ==================================================================================================
 
 
-def select_variant(io: WizardIO, model: str) -> Optional[str]:
+def select_variant(io: WizardIO, model: str, runner: str = RUNNER) -> Optional[str]:
     """Choose a variant, or ``None`` for the provider's own default (stored as NO variant).
 
     The menu says PROVIDER-SPECIFIC because it is: OpenCode's `--variant` help calls it
@@ -393,7 +650,9 @@ def select_variant(io: WizardIO, model: str) -> Optional[str]:
                     io.line("  Enter a value, or 'q' to cancel.")
                     continue
                 try:
-                    return validate_optional_field("variant", custom, model)
+                    return validate_optional_field(
+                        "variant", custom, model, runner=runner
+                    )
                 except rp.ProfileSchemaError as exc:
                     io.line(f"  {exc}")
             raise WizardCancelled("too many invalid variant values")
@@ -405,15 +664,70 @@ def select_variant(io: WizardIO, model: str) -> Optional[str]:
     raise WizardCancelled("too many invalid variant selections")
 
 
-def ask_agent(io: WizardIO, model: str) -> Optional[str]:
-    """Optionally bind an OpenCode agent. Empty input means "no agent", which is the default."""
+def select_effort(
+    io: WizardIO,
+    model: str,
+    *,
+    runner: str = "codex",
+    supported_efforts: Optional[Sequence[str]] = None,
+) -> Optional[str]:
+    """Choose a reasoning effort, or ``None`` for the host/model default (stored as NO effort)."""
+
+    valid_supported: List[str] = []
+    seen: Dict[str, None] = {}
+    for item in supported_efforts or ():
+        if isinstance(item, str) and rp.FIELD_RE.match(item) and item not in seen:
+            seen[item] = None
+            valid_supported.append(item)
+    choices: Tuple[str, ...] = (
+        tuple(valid_supported) if valid_supported else COMMON_CODEX_EFFORTS
+    )
+
+    io.line("")
+    io.line(f"Reasoning effort for {model}:")
+    io.line("  [1] Host/model default (store no effort)")
+    for index, word in enumerate(choices, start=2):
+        io.line(f"  [{index}] {word}")
+    custom_choice = str(len(choices) + 2)
+    io.line(f"  [{custom_choice}] Enter an exact custom effort")
 
     for _attempt in range(MAX_ATTEMPTS):
-        answer = _read(io, "OpenCode agent (optional; press Enter for none): ")
+        answer = _read(io, "Reasoning effort [1]: ")
+        if not answer or answer == "1":
+            return None
+        if answer == custom_choice:
+            for _inner in range(MAX_ATTEMPTS):
+                custom = _read(io, "Exact effort value: ")
+                if not custom:
+                    io.line("  Enter a value, or 'q' to cancel.")
+                    continue
+                try:
+                    return validate_optional_field(
+                        "effort", custom, model, runner=runner
+                    )
+                except rp.ProfileSchemaError as exc:
+                    io.line(f"  {exc}")
+            raise WizardCancelled("too many invalid effort values")
+        if answer.isdigit():
+            index = int(answer)
+            if 2 <= index <= len(choices) + 1:
+                return validate_optional_field(
+                    "effort", choices[index - 2], model, runner=runner
+                )
+        io.line(f"  Pick 1-{custom_choice}, or 'q' to cancel.")
+    raise WizardCancelled("too many invalid effort selections")
+
+
+def ask_agent(io: WizardIO, model: str, runner: str = RUNNER) -> Optional[str]:
+    """Optionally bind an agent. Empty input means "no agent", which is the default."""
+
+    runner_label = _RUNNER_LABELS.get(rp.canonical_runner(runner), runner)
+    for _attempt in range(MAX_ATTEMPTS):
+        answer = _read(io, f"{runner_label} agent (optional; press Enter for none): ")
         if not answer:
             return None
         try:
-            return validate_optional_field("agent", answer, model)
+            return validate_optional_field("agent", answer, model, runner=runner)
         except rp.ProfileSchemaError as exc:
             io.line(f"  {exc}")
     raise WizardCancelled("too many invalid agent values")
@@ -452,6 +766,19 @@ def kiro_argv_fields(profile: rp.LaunchProfile) -> List[str]:
     return fields
 
 
+def codex_argv_fields(profile: rp.LaunchProfile) -> List[str]:
+    """The Codex CLI launch flags this profile expands to (`-m`, optional `-c model_reasoning_effort=...`).
+
+    Mirrors `host_capability_registry.build_codex_exec_argv`: `-m <model>` followed by
+    `-c model_reasoning_effort=<toml-quoted-effort>` when `profile.effort` is set.
+    """
+
+    fields: List[str] = ["-m", profile.model]
+    if profile.effort:
+        fields += ["-c", f"model_reasoning_effort={json.dumps(profile.effort)}"]
+    return fields
+
+
 def preview_lines(name: str, profile: rp.LaunchProfile) -> List[str]:
     """The exact preview block: stored fields, then the equivalent launch configuration.
 
@@ -473,6 +800,10 @@ def preview_lines(name: str, profile: rp.LaunchProfile) -> List[str]:
         lines.append(
             f"  agent:   {profile.agent if profile.agent else '(lane-local policy)'}"
         )
+    elif profile.runner == "codex":
+        lines.append(
+            f"  effort:  {profile.effort if profile.effort else '(host default)'}"
+        )
     else:
         lines.append(
             f"  variant: {profile.variant if profile.variant else '(provider default)'}"
@@ -491,6 +822,12 @@ def preview_lines(name: str, profile: rp.LaunchProfile) -> List[str]:
             "",
             "Equivalent Kiro CLI V3 launch fields (requires current V3 qualification):",
             f"  kiro-cli chat --v3 {' '.join(kiro_argv_fields(profile))}",
+        ]
+    elif profile.runner == "codex":
+        lines += [
+            "",
+            "Equivalent Codex launch:",
+            f"  codex exec {' '.join(codex_argv_fields(profile))}",
         ]
     else:
         lines += [
@@ -519,13 +856,15 @@ def emit_preview(io: WizardIO, name: str, profile: rp.LaunchProfile) -> None:
         if (
             stripped.endswith("will be stored as:")
             or stripped == "Equivalent OpenCode launch:"
+            or stripped == "Equivalent Codex launch:"
+            or stripped.startswith("Equivalent Kiro CLI V3 launch")
             or stripped.startswith("Antigravity effect")
         ):
             io.line(t.colorize(line, "bold"))
         elif any(stripped.startswith(f) for f in _PREVIEW_FIELDS):
             label, _, value = line.partition(":")
             io.line(f"{t.colorize(label, 'bold')}:{value}")
-        elif stripped.startswith("opencode run "):
+        elif stripped.startswith(("opencode run ", "codex exec ", "kiro-cli chat ")):
             io.line(t.colorize(line, "cyan"))
         else:
             io.line(line)
@@ -542,11 +881,13 @@ def run_wizard(
     *,
     replace: bool = False,
     ask_defaults: bool = True,
+    runner: str = RUNNER,
 ) -> WizardResult:
     """Run one profile interview end to end. Writes AT MOST ONCE, and never without confirmation.
 
-    Sequence: name -> model -> variant -> agent -> EXACT preview -> save? (default YES) ->
-    default-profile? (default YES only when NO default exists yet, else NO) -> default-runner?
+    Sequence: name -> model -> runner-supported options (`variant`/`agent` for OpenCode,
+    `effort` for Codex) -> EXACT preview -> save? (default YES) -> default-profile?
+    (default YES only when NO default exists yet, else NO) -> default-runner?
     (default NO, and only when it would change something) -> ONE atomic write of everything
     accepted.
 
@@ -574,6 +915,10 @@ def run_wizard(
         return WizardResult(saved=False, reason="unreadable-config", messages=messages)
 
     try:
+        canonical = rp.canonical_runner(runner)
+        spec = rp.RUNNER_REGISTRY[canonical]
+        runner_label = _RUNNER_LABELS.get(canonical, canonical)
+
         profile_name = (
             rp.validate_profile_name(name)
             if name is not None
@@ -589,20 +934,43 @@ def run_wizard(
                 saved=False, reason="exists", config=cfg, messages=messages
             )
 
-        catalog = io.discover()
-        _report_catalog(io, catalog)
-        model = select_model(io, catalog)
-        variant = select_variant(io, model)
-        agent = ask_agent(io, model)
+        discover_fn = (
+            discover_codex_models
+            if canonical == "codex" and io.discover is oc_models.discover_models
+            else io.discover
+        )
+        catalog = discover_fn()
+        _report_catalog(io, catalog, runner=canonical)
+        model = select_model(io, catalog, runner=canonical)
+
+        variant: Optional[str] = None
+        agent: Optional[str] = None
+        effort: Optional[str] = None
+        if spec.supports_variant:
+            variant = select_variant(io, model, runner=canonical)
+        if spec.supports_effort:
+            reasoning_map = getattr(catalog, "reasoning_levels", None)
+            supported_efforts = (
+                reasoning_map.get(model) if isinstance(reasoning_map, Mapping) else None
+            )
+            effort = select_effort(
+                io, model, runner=canonical, supported_efforts=supported_efforts
+            )
+        if spec.supports_agent:
+            agent = ask_agent(io, model, runner=canonical)
 
         profile = rp.LaunchProfile(
-            runner=RUNNER, model=model, variant=variant, agent=agent
+            runner=canonical,
+            model=model,
+            variant=variant,
+            agent=agent,
+            effort=effort,
         )
         emit_preview(io, profile_name, profile)
 
         io.line("")
-        # DEFAULT YES (maintainer request 2026-09-12): by this point the user has chosen a model,
-        # a variant and an agent, and just been shown a preview, so saving is the obvious intent.
+        # DEFAULT YES (maintainer request 2026-09-12): by this point the user has chosen a model
+        # and options, and just been shown a preview, so saving is the obvious intent.
         # Declining stays one keystroke away and still writes nothing.
         if not ask_yes_no(io, f"Save profile {profile_name!r}?", default=True):
             note("Not saved; nothing was changed.")
@@ -614,11 +982,13 @@ def run_wizard(
         make_default_profile = False
         make_default_runner = False
         if ask_defaults:
-            current_default = cfg.default_profile_for(RUNNER)
+            current_default = cfg.default_profile_for(canonical)
             if current_default == profile_name:
                 # Already the default: asking would imply it might be turned off, which this
                 # question cannot do. Say so instead of asking a question with one real answer.
-                io.line(f"{profile_name!r} is already your default OpenCode profile.")
+                io.line(
+                    f"{profile_name!r} is already your default {runner_label} profile."
+                )
                 make_default_profile = False
             else:
                 # THE DEFAULT POINTS YES ONLY WHEN NO DEFAULT EXISTS YET (maintainer request
@@ -631,19 +1001,19 @@ def run_wizard(
                 # SHOWS what would be replaced.
                 if current_default:
                     io.line(
-                        f"Your current default OpenCode profile is {current_default!r} "
+                        f"Your current default {runner_label} profile is {current_default!r} "
                         f"({cfg.profiles[current_default].model})."
                     )
                 make_default_profile = ask_yes_no(
                     io,
-                    f"Make {profile_name!r} the default OpenCode profile?",
+                    f"Make {profile_name!r} the default {runner_label} profile?",
                     default=not current_default,
                 )
-            if cfg.default_runner != RUNNER:
+            if cfg.default_runner != canonical:
                 # ONLY asked when it would change something. `default_runner` matters for
                 # host-neutral dispatch (`95fox-tew89`), so an unrelated user should not be quizzed.
                 make_default_runner = ask_yes_no(
-                    io, "Make OpenCode the default IPD runner?", default=False
+                    io, f"Make {runner_label} the default IPD runner?", default=False
                 )
 
         # ---- ONE atomic write of everything accepted ------------------------------------------
@@ -651,7 +1021,7 @@ def run_wizard(
         if make_default_profile:
             new_cfg = rp.set_default_profile(new_cfg, profile_name)
         if make_default_runner:
-            new_cfg = rp.set_default_runner(new_cfg, RUNNER)
+            new_cfg = rp.set_default_runner(new_cfg, canonical)
 
         if io.save is None:
             note("No writer was provided; nothing was written.")
@@ -669,12 +1039,12 @@ def run_wizard(
             )
 
         note(
-            f"Saved profile {profile_name!r}. Use it with: aw oc run as {profile_name}"
+            f"Saved profile {profile_name!r}. Use it with: aw {canonical} run as {profile_name}"
         )
         if make_default_profile:
-            note(f"{profile_name!r} is now your default OpenCode profile.")
+            note(f"{profile_name!r} is now your default {runner_label} profile.")
         if make_default_runner:
-            note("OpenCode is now your default IPD runner.")
+            note(f"{runner_label} is now your default IPD runner.")
         return WizardResult(
             saved=True,
             name=profile_name,
@@ -701,7 +1071,11 @@ def run_wizard(
 
 
 def run_session(
-    io: WizardIO, *, replace: bool = False, max_profiles: int = 10
+    io: WizardIO,
+    *,
+    replace: bool = False,
+    max_profiles: int = 10,
+    runner: str = RUNNER,
 ) -> List[WizardResult]:
     """Run the interview repeatedly, asking "Configure another profile?" between rounds.
 
@@ -713,7 +1087,7 @@ def run_session(
 
     results: List[WizardResult] = []
     for _round in range(max(1, max_profiles)):
-        result = run_wizard(io, replace=replace)
+        result = run_wizard(io, replace=replace, runner=runner)
         results.append(result)
         if result.cancelled:
             break
@@ -733,11 +1107,11 @@ def run_session(
 
 
 def profile_dict(name: str, profile: rp.LaunchProfile) -> Mapping[str, Any]:
-    """One profile as a JSON-ready mapping, including its exact OpenCode argv fields.
+    """One profile as a JSON-ready mapping, including its exact host argv fields.
 
-    Used by `aw oc profile list/show` for `--json`/`--agent` output. It carries only the schema's
-    own fields, so there is no channel through which a credential could appear: the schema has no
-    field for one (`runner_profiles.FORBIDDEN_PROFILE_KEYS`).
+    Used by `aw <host> profile list/show` for `--json`/`--agent` output. It carries only the
+    schema's own fields, so there is no channel through which a credential could appear: the
+    schema has no field for one (`runner_profiles.FORBIDDEN_PROFILE_KEYS`).
     """
 
     out: dict[str, Any] = {
@@ -751,8 +1125,10 @@ def profile_dict(name: str, profile: rp.LaunchProfile) -> Mapping[str, Any]:
         if profile.runner == "oc"
         else None,
     }
-    if profile.runner == "kiro" or profile.effort is not None:
+    if profile.runner in ("kiro", "codex") or profile.effort is not None:
         out["effort"] = profile.effort
     if profile.runner == "kiro":
         out["kiro_args"] = kiro_argv_fields(profile)
+    if profile.runner == "codex":
+        out["codex_args"] = codex_argv_fields(profile)
     return out

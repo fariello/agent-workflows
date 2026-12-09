@@ -508,7 +508,7 @@ class KiroDispatchCliAndCompletionTests(unittest.TestCase):
         self.assertIn("kiro", run_dispatch.registered_runners())
         for verb in ("review", "exec", "plan"):
             help_text = run_dispatch.verb_route_help(verb)
-            self.assertIn("--host <oc|agy|kiro>", help_text)
+            self.assertIn("--host <oc|agy|kiro|codex>", help_text)
             self.assertIn("aw kiro run --help", help_text)
 
         seen: list[list[str]] = []
