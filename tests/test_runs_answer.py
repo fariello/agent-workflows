@@ -153,6 +153,8 @@ def test_runs_answer_help(tmp_path: Path) -> None:
     assert "Answer open questions for a live or finished run" in proc.stdout
     assert "--answer" in proc.stdout
     assert "--choice" in proc.stdout
+    assert "1-based" in proc.stdout
+    assert "--choice 1" in proc.stdout
     assert "--replace" in proc.stdout
     assert "Exit codes: 0 recorded or questions listed" in proc.stdout
 
@@ -350,7 +352,7 @@ def test_runs_answer_interactive_eof_preserves_earlier(tmp_path: Path) -> None:
     # Re-answering Q1 reports already answered
     proc_rep = _run_cli(
         repo,
-        ["runs", "answer", "run-20261017T230000Z-000002", qid1, "--choice", "0"],
+        ["runs", "answer", "run-20261017T230000Z-000002", qid1, "--choice", "1"],
     )
     assert proc_rep.returncode == 1
     assert "already answered" in proc_rep.stdout
@@ -425,7 +427,7 @@ def test_runs_answer_non_interactive_and_agent(tmp_path: Path) -> None:
     assert len(rec_list["questions"]) == 2
     assert agent_schema.validate_agent_record(rec_list) == []
 
-    # 3. Non-interactive --choice answering under --agent
+    # 3. Non-interactive 1-based --choice answering under --agent
     proc_agent = _run_cli(
         repo,
         [
@@ -434,7 +436,7 @@ def test_runs_answer_non_interactive_and_agent(tmp_path: Path) -> None:
             "run-20261017T230000Z-000003",
             qid_choice,
             "--choice",
-            "0",
+            "1",
             "--agent",
         ],
     )
@@ -447,6 +449,11 @@ def test_runs_answer_non_interactive_and_agent(tmp_path: Path) -> None:
     assert rec_ans["answer"]["status"] == "recorded"
     assert rec_ans["answer"]["question_id"] == qid_choice
     assert agent_schema.validate_agent_record(rec_ans) == []
+    ans_choice_data = json.loads(
+        (run_dir / "answers" / f"{qid_choice}.json").read_text(encoding="utf-8")
+    )
+    assert ans_choice_data["answer"] == "Staging"
+    assert ans_choice_data["choice"] == 0
 
     # 4. Repeat answer exits 1 ("already")
     proc_repeat = _run_cli(
@@ -457,7 +464,7 @@ def test_runs_answer_non_interactive_and_agent(tmp_path: Path) -> None:
             "run-20261017T230000Z-000003",
             qid_choice,
             "--choice",
-            "0",
+            "1",
         ],
     )
     assert proc_repeat.returncode == 1
@@ -472,7 +479,7 @@ def test_runs_answer_non_interactive_and_agent(tmp_path: Path) -> None:
             "run-20261017T230000Z-000003",
             qid_choice,
             "--choice",
-            "0",
+            "1",
             "--agent",
         ],
     )
@@ -501,7 +508,7 @@ def test_runs_answer_non_interactive_and_agent(tmp_path: Path) -> None:
     assert data_json["answer"]["status"] == "recorded"
     assert data_json["answer"]["question_id"] == qid_free
 
-    # 6. Refusal: choice out of range (exits 1)
+    # 6. Refusal: choice out of range (exits 1, reports 1-based range 1..2, writes no answer)
     qid_choice2 = "01-ans003-a1-q-ch2"
     question_inbox.write_question(
         run_dir,
@@ -512,6 +519,7 @@ def test_runs_answer_non_interactive_and_agent(tmp_path: Path) -> None:
             "options": ["A", "B"],
         },
     )
+    ans_ch2_file = run_dir / "answers" / f"{qid_choice2}.json"
     proc_oor = _run_cli(
         repo,
         [
@@ -524,7 +532,120 @@ def test_runs_answer_non_interactive_and_agent(tmp_path: Path) -> None:
         ],
     )
     assert proc_oor.returncode == 1
-    assert "outside options" in proc_oor.stdout
+    assert "--choice 99 is outside options" in proc_oor.stdout
+    assert "1..2" in proc_oor.stdout
+    assert "98" not in proc_oor.stdout
+    assert not ans_ch2_file.exists()
+
+    proc_oor_zero = _run_cli(
+        repo,
+        [
+            "runs",
+            "answer",
+            "run-20261017T230000Z-000003",
+            qid_choice2,
+            "--choice",
+            "0",
+        ],
+    )
+    assert proc_oor_zero.returncode == 1
+    assert "--choice 0 is outside options" in proc_oor_zero.stdout
+    assert "valid range: 1..2" in proc_oor_zero.stdout
+    assert "-1" not in proc_oor_zero.stdout
+    assert not ans_ch2_file.exists()
+
+    proc_oor_neg = _run_cli(
+        repo,
+        [
+            "runs",
+            "answer",
+            "run-20261017T230000Z-000003",
+            qid_choice2,
+            "--choice",
+            "-1",
+            "--agent",
+        ],
+    )
+    assert proc_oor_neg.returncode == 1
+    rec_oor_neg = json.loads(proc_oor_neg.stdout.strip())
+    assert rec_oor_neg["schema"] == "aw.agent/v1"
+    assert rec_oor_neg["exit"] == 1
+    assert rec_oor_neg["answer"]["status"] == "rejected"
+    assert "--choice -1 is outside options" in rec_oor_neg["answer"]["reason"]
+    assert "valid range: 1..2" in rec_oor_neg["answer"]["reason"]
+    assert agent_schema.validate_agent_record(rec_oor_neg) == []
+    assert not ans_ch2_file.exists()
+
+    proc_oor_high = _run_cli(
+        repo,
+        [
+            "runs",
+            "answer",
+            "run-20261017T230000Z-000003",
+            qid_choice2,
+            "--choice",
+            "3",
+            "--json",
+        ],
+    )
+    assert proc_oor_high.returncode == 1
+    data_oor_high = json.loads(proc_oor_high.stdout.strip())
+    assert data_oor_high["answer"]["status"] == "rejected"
+    assert "--choice 3 is outside options" in data_oor_high["answer"]["reason"]
+    assert "valid range: 1..2" in data_oor_high["answer"]["reason"]
+    assert not ans_ch2_file.exists()
+
+    # Valid 1-based --choice 2 under --json records Option 2 ("B") with 0-based choice 1
+    proc_ch2_ok = _run_cli(
+        repo,
+        [
+            "runs",
+            "answer",
+            "run-20261017T230000Z-000003",
+            qid_choice2,
+            "--choice",
+            "2",
+            "--json",
+        ],
+    )
+    assert proc_ch2_ok.returncode == 0
+    data_ch2_ok = json.loads(proc_ch2_ok.stdout.strip())
+    assert data_ch2_ok["answer"]["status"] == "recorded"
+    assert data_ch2_ok["answer"]["question_id"] == qid_choice2
+    ans_ch2_data = json.loads(ans_ch2_file.read_text(encoding="utf-8"))
+    assert ans_ch2_data["answer"] == "B"
+    assert ans_ch2_data["choice"] == 1
+
+    # 6b. Refusal: --choice on a zero-option question exits 1 with count: 0 message
+    qid_noopts = "01-ans003-a1-q-noopts"
+    question_inbox.write_question(
+        run_dir,
+        item,
+        {
+            "question_id": qid_noopts,
+            "text": "Free-text only question",
+            "options": None,
+            "allow_free_text": True,
+        },
+    )
+    ans_noopts_file = run_dir / "answers" / f"{qid_noopts}.json"
+    proc_noopts = _run_cli(
+        repo,
+        [
+            "runs",
+            "answer",
+            "run-20261017T230000Z-000003",
+            qid_noopts,
+            "--choice",
+            "1",
+        ],
+    )
+    assert proc_noopts.returncode == 1
+    assert (
+        "--choice 1 is outside options (question has no options; count: 0)"
+        in proc_noopts.stdout
+    )
+    assert not ans_noopts_file.exists()
 
     # 7. Refusal: free text when allow_free_text is False (exits 1)
     qid_nofree = "01-ans003-a1-q-nofree"
@@ -561,7 +682,7 @@ def test_runs_answer_non_interactive_and_agent(tmp_path: Path) -> None:
             "run-20261017T230000Z-000003",
             "bad-qid!",
             "--choice",
-            "0",
+            "1",
         ],
     )
     assert proc_mal.returncode == 2
@@ -576,7 +697,7 @@ def test_runs_answer_non_interactive_and_agent(tmp_path: Path) -> None:
             "run-20261017T230000Z-000003",
             "01-ans003-a1-q-unknown",
             "--choice",
-            "0",
+            "1",
         ],
     )
     assert proc_unk.returncode == 2
@@ -735,14 +856,16 @@ def test_live_run_questions_and_answer_with_barrier(tmp_path: Path) -> None:
 
         # 4. Answer the question from another terminal / subprocess
         qid = "01-bar001-a1-q-arch-db"
-        proc_ans = _run_cli(repo, ["runs", "answer", run_id, qid, "--choice", "0"])
+        proc_ans = _run_cli(repo, ["runs", "answer", run_id, qid, "--choice", "1"])
         assert proc_ans.returncode == 0
         assert "recorded" in proc_ans.stdout
 
         # Answer file exists on disk
         ans_file = run_dir / "answers" / f"{qid}.json"
         assert ans_file.is_file()
-        assert json.loads(ans_file.read_text(encoding="utf-8"))["choice"] == 0
+        ans_payload = json.loads(ans_file.read_text(encoding="utf-8"))
+        assert ans_payload["choice"] == 0
+        assert ans_payload["answer"] == "Approve"
 
     finally:
         # Release the barrier so Item 2 and the driver finish cleanly
@@ -836,8 +959,8 @@ def test_runs_answer_cli_replace_single_question(tmp_path: Path) -> None:
         },
     )
 
-    # 1. Record initial answer via --choice
-    proc_init = _run_cli(repo, ["runs", "answer", run_id, qid1, "--choice", "0"])
+    # 1. Record initial answer via 1-based --choice
+    proc_init = _run_cli(repo, ["runs", "answer", run_id, qid1, "--choice", "1"])
     assert proc_init.returncode == 0
     assert "recorded" in proc_init.stdout
     ans1 = json.loads(
@@ -872,10 +995,10 @@ def test_runs_answer_cli_replace_single_question(tmp_path: Path) -> None:
     assert ans1_text["answer"] == "Gradual 10%"
     assert ans1_text["choice"] is None
 
-    # 4. Replace again with --choice --replace
+    # 4. Replace again with 1-based --choice --replace
     proc_rep_choice = _run_cli(
         repo,
-        ["runs", "answer", run_id, qid1, "--choice", "1", "--replace"],
+        ["runs", "answer", run_id, qid1, "--choice", "2", "--replace"],
     )
     assert proc_rep_choice.returncode == 0
     assert "recorded" in proc_rep_choice.stdout
@@ -973,17 +1096,52 @@ def test_runs_answer_cli_group_and_replace(tmp_path: Path) -> None:
     assert len(groups) == 1
     group_id = groups[0].group_id
 
-    # 1. Human-mode group answer
-    proc_grp = _run_cli(
+    member_qids = ("01-grp001-a1-q-shared", "02-grp002-a1-q-shared")
+
+    # 0. Out-of-range --choice on group exits 1, reports 1-based range 1..2 without duplication, writes no answers
+    proc_grp_oor_human = _run_cli(
         repo, ["runs", "answer", run_id, "--group", group_id, "--choice", "0"]
+    )
+    assert proc_grp_oor_human.returncode == 1
+    assert "--choice 0 is outside options" in proc_grp_oor_human.stdout
+    assert "valid range: 1..2" in proc_grp_oor_human.stdout
+    assert proc_grp_oor_human.stdout.count("--choice 0 is outside options") == 1
+    assert "; --choice" not in proc_grp_oor_human.stdout
+    for qid in member_qids:
+        assert not (run_dir / "answers" / f"{qid}.json").exists()
+
+    proc_grp_oor_agent = _run_cli(
+        repo,
+        ["runs", "answer", run_id, "--group", group_id, "--choice", "3", "--agent"],
+    )
+    assert proc_grp_oor_agent.returncode == 1
+    rec_grp_oor = json.loads(proc_grp_oor_agent.stdout.strip())
+    assert agent_schema.validate_agent_record(rec_grp_oor) == []
+    assert rec_grp_oor["answer"]["status"] == "rejected"
+    assert "--choice 3 is outside options" in rec_grp_oor["answer"]["reason"]
+    assert "valid range: 1..2" in rec_grp_oor["answer"]["reason"]
+    assert rec_grp_oor["answer"]["recorded_count"] == 0
+    assert rec_grp_oor["answer"]["refused_count"] == 2
+    for qid in member_qids:
+        assert not (run_dir / "answers" / f"{qid}.json").exists()
+
+    # 1. Human-mode group answer with 1-based --choice 1 records Option 1 ("Weekend") with choice 0
+    proc_grp = _run_cli(
+        repo, ["runs", "answer", run_id, "--group", group_id, "--choice", "1"]
     )
     assert proc_grp.returncode == 0
     assert "recorded (2 answer(s) written)" in proc_grp.stdout
+    for qid in member_qids:
+        ans_data = json.loads(
+            (run_dir / "answers" / f"{qid}.json").read_text(encoding="utf-8")
+        )
+        assert ans_data["answer"] == "Weekend"
+        assert ans_data["choice"] == 0
 
     # 2. Repeat without --replace under --agent reports already_count=2
     proc_already = _run_cli(
         repo,
-        ["runs", "answer", run_id, "--group", group_id, "--choice", "1", "--agent"],
+        ["runs", "answer", run_id, "--group", group_id, "--choice", "2", "--agent"],
     )
     assert proc_already.returncode == 1
     rec_already = json.loads(proc_already.stdout.strip())
@@ -1016,11 +1174,41 @@ def test_runs_answer_cli_group_and_replace(tmp_path: Path) -> None:
     assert rec_rep["answer"]["already_count"] == 0
     assert rec_rep["answer"]["refused_count"] == 0
 
-    for qid in ("01-grp001-a1-q-shared", "02-grp002-a1-q-shared"):
+    for qid in member_qids:
         ans_data = json.loads(
             (run_dir / "answers" / f"{qid}.json").read_text(encoding="utf-8")
         )
         assert ans_data["answer"] == "Next Tuesday"
+
+    # 3b. Replace group answer with 1-based --choice 2 under --agent records Option 2 ("Weekday") with choice 1
+    proc_rep_ch2 = _run_cli(
+        repo,
+        [
+            "runs",
+            "answer",
+            run_id,
+            "--group",
+            group_id,
+            "--choice",
+            "2",
+            "--replace",
+            "--agent",
+        ],
+    )
+    assert proc_rep_ch2.returncode == 0
+    rec_rep_ch2 = json.loads(proc_rep_ch2.stdout.strip())
+    assert agent_schema.validate_agent_record(rec_rep_ch2) == []
+    assert rec_rep_ch2["answer"]["status"] == "recorded"
+    assert rec_rep_ch2["answer"]["recorded_count"] == 2
+    assert rec_rep_ch2["answer"]["already_count"] == 0
+    assert rec_rep_ch2["answer"]["refused_count"] == 0
+
+    for qid in member_qids:
+        ans_data = json.loads(
+            (run_dir / "answers" / f"{qid}.json").read_text(encoding="utf-8")
+        )
+        assert ans_data["answer"] == "Weekday"
+        assert ans_data["choice"] == 1
 
     # 4. Unknown group exits 2 in both human and --agent modes
     proc_unk_human = _run_cli(

@@ -1,6 +1,6 @@
 ---
 id: 96yeb-box15
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/96yeb-box15.jsonl; use `aw show 96yeb-box15`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix off-by-one --choice indexing in aw runs answer
@@ -17,31 +17,31 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Convert 1-based --choice to 0-based index and format CLI rejection reasons
 
-- [ ] E-01 In `agent_workflows/run_cli.py`, add module-level regex `_OUTSIDE_OPTIONS_RE` and helper `_format_cli_choice_reason(reason: str, choice_flag: Optional[int]) -> str`. In `_run_answer`, compute `choice_idx = (choice_flag - 1) if choice_flag is not None else None` and pass `choice=choice_idx` to both `question_inbox.write_group_answer` and `question_inbox.write_answer`. Format out-of-range choice rejection reasons through `_format_cli_choice_reason` for both human output and `--agent`/`--json` payloads, deduplicating identical group refusal reasons with `list(dict.fromkeys(...))`.
+- [x] E-01 In `agent_workflows/run_cli.py`, add module-level regex `_OUTSIDE_OPTIONS_RE` and helper `_format_cli_choice_reason(reason: str, choice_flag: Optional[int]) -> str`. In `_run_answer`, compute `choice_idx = (choice_flag - 1) if choice_flag is not None else None` and pass `choice=choice_idx` to both `question_inbox.write_group_answer` and `question_inbox.write_answer`. Format out-of-range choice rejection reasons through `_format_cli_choice_reason` for both human output and `--agent`/`--json` payloads, deduplicating identical group refusal reasons with `list(dict.fromkeys(...))`.
   - Depends on: none
   - Expected outcome: Passing `--choice 1` to `aw runs answer` (for `<question_id>` or `--group <group_id>`) passes `choice=0` to the question inbox writer and records Option 1 (`opt_labels[0]`). Passing `--choice 2` passes `choice=1` and records Option 2 (`opt_labels[1]`). Passing `--choice 0`, negative values, or values above the option count passes an out-of-range 0-based index to the writer, exits `1`, and displays the user-supplied 1-based `--choice` value with valid range `1..N` (or `question has no options; count: 0` when `N == 0`). Both `python3 -m ruff check --select F agent_workflows/run_cli.py` and `python3 -m mypy agent_workflows/run_cli.py` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Clarify CLI help text and question inbox writer docstrings
 
-- [ ] E-02 In `agent_workflows/cli.py::_build_parser_impl`, update the `--choice` argument `help` text on `_runs_answer_mode` (`aw runs answer`) from `"Option number to select."` to `"1-based option number to select (1 selects Option 1)."`. In `agent_workflows/question_inbox.py`, update the docstrings of `write_answer` and `write_group_answer` to state explicitly that `choice` is a 0-based index into `opt_labels` and that callers accepting 1-based user input must subtract `1`.
+- [x] E-02 In `agent_workflows/cli.py::_build_parser_impl`, update the `--choice` argument `help` text on `_runs_answer_mode` (`aw runs answer`) from `"Option number to select."` to `"1-based option number to select (1 selects Option 1)."`. In `agent_workflows/question_inbox.py`, update the docstrings of `write_answer` and `write_group_answer` to state explicitly that `choice` is a 0-based index into `opt_labels` and that callers accepting 1-based user input must subtract `1`.
   - Depends on: none
   - Expected outcome: `aw runs answer --help` states that `--choice` is a 1-based option number where `1` selects Option 1 alongside the existing `--choice 1` example. The `write_answer` and `write_group_answer` docstrings document the 0-based `choice` contract without changing runtime behavior. Both `python3 -m ruff check --select F agent_workflows/cli.py agent_workflows/question_inbox.py` and `python3 -m mypy agent_workflows/cli.py agent_workflows/question_inbox.py` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Update existing CLI tests and add 1-based regression coverage
 
-- [ ] E-03 In `tests/test_runs_answer.py`, update all existing `aw runs answer ... --choice` invocations from 0-based values (`"0"`, `"1"`) to 1-based values (`"1"`, `"2"`), assert recorded `answer` labels alongside stored 0-based `choice` indices, and verify `aw runs answer --help` states 1-based `--choice`. Add behavioral regression tests covering four areas: (a) single-question `--choice 1` and `--choice 2` recording Option 1 (`choice == 0`) and Option 2 (`choice == 1`), including `--replace`, human, `--agent`, and `--json` modes; (b) `--group` `--choice 1` and `--choice 2` (including `--replace`, human, and `--agent` modes) recording the matching Option 1 and Option 2 labels across all group members; (c) out-of-range `--choice 0`, `--choice -1`, `--choice 3`, and `--choice 99` on a 2-option question rejecting with exit `1`, creating no answer file, and reporting the user-supplied `--choice` number and valid `1..2` range in both human and `--agent`/`--json` outputs (single-question and `--group`); and (d) `--choice 1` on a zero-option question rejecting with exit `1` and reporting `question has no options; count: 0`.
+- [x] E-03 In `tests/test_runs_answer.py`, update all existing `aw runs answer ... --choice` invocations from 0-based values (`"0"`, `"1"`) to 1-based values (`"1"`, `"2"`), assert recorded `answer` labels alongside stored 0-based `choice` indices, and verify `aw runs answer --help` states 1-based `--choice`. Add behavioral regression tests covering four areas: (a) single-question `--choice 1` and `--choice 2` recording Option 1 (`choice == 0`) and Option 2 (`choice == 1`), including `--replace`, human, `--agent`, and `--json` modes; (b) `--group` `--choice 1` and `--choice 2` (including `--replace`, human, and `--agent` modes) recording the matching Option 1 and Option 2 labels across all group members; (c) out-of-range `--choice 0`, `--choice -1`, `--choice 3`, and `--choice 99` on a 2-option question rejecting with exit `1`, creating no answer file, and reporting the user-supplied `--choice` number and valid `1..2` range in both human and `--agent`/`--json` outputs (single-question and `--group`); and (d) `--choice 1` on a zero-option question rejecting with exit `1` and reporting `question has no options; count: 0`.
   - Depends on: E-01, E-02
   - Expected outcome: Every existing and new test in `tests/test_runs_answer.py` passes via `python3 -m pytest tests/test_runs_answer.py`, asserting only on observable CLI outputs, exit codes, answer files, and ledger events (zero source-inspection or code-pinning assertions); `python3 -m ruff check --select F tests/test_runs_answer.py` exits `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Verify across static checks, test suites, and repository integrity gates
 
-- [ ] E-04 Run static checks (`python3 -m ruff check --select F agent_workflows/run_cli.py agent_workflows/cli.py agent_workflows/question_inbox.py tests/test_runs_answer.py` and `python3 -m mypy agent_workflows/run_cli.py agent_workflows/cli.py agent_workflows/question_inbox.py`), run targeted pytest suites (`python3 -m pytest tests/test_runs_answer.py tests/test_question_inbox.py tests/test_question_drain.py tests/test_question_resume.py`), run bare `python3 -m pytest` (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and run `aw check meta`, `aw check release-gates`, and `aw sanitize --agent`.
+- [x] E-04 Run static checks (`python3 -m ruff check --select F agent_workflows/run_cli.py agent_workflows/cli.py agent_workflows/question_inbox.py tests/test_runs_answer.py` and `python3 -m mypy agent_workflows/run_cli.py agent_workflows/cli.py agent_workflows/question_inbox.py`), run targeted pytest suites (`python3 -m pytest tests/test_runs_answer.py tests/test_question_inbox.py tests/test_question_drain.py tests/test_question_resume.py`), run bare `python3 -m pytest` (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and run `aw check meta`, `aw check release-gates`, and `aw sanitize --agent`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (or `aw suite` corroboration with zero test failures), `aw check meta`, `aw check release-gates`, and `aw sanitize --agent` all exit `0` with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -216,25 +216,270 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/run_cli.py` showing `_OUTSIDE_OPTIONS_RE`, `_format_cli_choice_reason`, `choice_idx = (choice_flag - 1) if choice_flag is not None else None`, `choice=choice_idx` passed to both `write_group_answer` and `write_answer`, and formatted rejection reasons in both human and `--agent`/`--json` outputs, together with the passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/run_cli.py` and `python3 -m mypy agent_workflows/run_cli.py`.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/run_cli.py b/agent_workflows/run_cli.py
+    index 5b634191f..dc7033203 100644
+    --- a/agent_workflows/run_cli.py
+    +++ b/agent_workflows/run_cli.py
+    @@ -393,6 +393,30 @@ def _emit_answer_record(
+         return exit_code
 
-- [ ] V-02 validates E-02
+
+    +_OUTSIDE_OPTIONS_RE = re.compile(
+    +    r"^choice index -?\d+ outside options \(count: (\d+)\)$"
+    +)
+    +
+    +
+    +def _format_cli_choice_reason(reason: str, choice_flag: Optional[int]) -> str:
+    +    """Translate write_answer's 0-based out-of-range choice reason to 1-based CLI terms."""
+    +    if choice_flag is None or not reason:
+    +        return reason
+    +    match = _OUTSIDE_OPTIONS_RE.match(reason)
+    +    if match is None:
+    +        return reason
+    +    count = int(match.group(1))
+    +    if count == 0:
+    +        return (
+    +            f"--choice {choice_flag} is outside options "
+    +            "(question has no options; count: 0)"
+    +        )
+    +    return (
+    +        f"--choice {choice_flag} is outside options "
+    +        f"(valid range: 1..{count}; options are 1-based)"
+    +    )
+    +
+    +
+     def _run_answer(args: argparse.Namespace) -> int:
+         """Answer open questions for a live or finished run. Spec 21bis-mex58 R9.5, R4a.2, R4."""
+         from agent_workflows import question_inbox, run_viewer, runner_shared, term
+    @@ -403,6 +427,7 @@ def _run_answer(args: argparse.Namespace) -> int:
+         group_arg = getattr(args, "group", None)
+         ans_flag = getattr(args, "answer", None)
+         choice_flag = getattr(args, "choice", None)
+    +    choice_idx: Optional[int] = (choice_flag - 1) if choice_flag is not None else None
+         replace_flag = bool(getattr(args, "replace", False))
+         is_machine = _machine(args)
+
+    @@ -450,15 +475,20 @@ def _run_answer(args: argparse.Namespace) -> int:
+                 state,
+                 group_arg,
+                 answer=ans_flag,
+    -            choice=choice_flag,
+    +            choice=choice_idx,
+                 channel="cli",
+                 sender=getpass.getuser(),
+                 actor="human",
+                 replace=replace_flag,
+             )
+    -        refusal_reasons = list(res.refused_reasons)
+    -        if not refusal_reasons and res.rejected and res.reason:
+    -            refusal_reasons.append(res.reason)
+    +        display_reason = _format_cli_choice_reason(res.reason, choice_flag)
+    +        refusal_reasons = list(
+    +            dict.fromkeys(
+    +                _format_cli_choice_reason(r, choice_flag) for r in res.refused_reasons
+    +            )
+    +        )
+    +        if not refusal_reasons and res.rejected and display_reason:
+    +            refusal_reasons.append(display_reason)
+
+             if res.recorded:
+                 exit_code = 0
+    @@ -466,7 +496,7 @@ def _run_answer(args: argparse.Namespace) -> int:
+                 exit_code = 1
+             else:
+                 if any("unknown group" in r for r in refusal_reasons) or (
+    -                "unknown group" in (res.reason or "")
+    +                "unknown group" in (display_reason or "")
+                 ):
+                     exit_code = 2
+                 else:
+    @@ -480,7 +510,7 @@ def _run_answer(args: argparse.Namespace) -> int:
+                         "run_id": run_dir.name,
+                         "group_id": group_arg,
+                         "status": res.status,
+    -                    "reason": res.reason,
+    +                    "reason": display_reason,
+                         "recorded_count": res.recorded_count,
+                         "already_count": res.already_count,
+                         "refused_count": res.refused_count,
+    @@ -491,7 +521,7 @@ def _run_answer(args: argparse.Namespace) -> int:
+             elif res.already:
+                 _print_human("already answered")
+             else:
+    -            _print_human("; ".join(refusal_reasons) or res.reason or "rejected")
+    +            _print_human("; ".join(refusal_reasons) or display_reason or "rejected")
+             return exit_code
+
+         # If --answer or --choice is given with qid_arg: write single answer
+    @@ -502,12 +532,13 @@ def _run_answer(args: argparse.Namespace) -> int:
+                 run_dir,
+                 qid_arg,
+                 answer=ans_flag,
+    -            choice=choice_flag,
+    +            choice=choice_idx,
+                 channel="cli",
+                 sender=getpass.getuser(),
+                 actor="human",
+                 replace=replace_flag,
+             )
+    +        display_reason = _format_cli_choice_reason(res_single.reason, choice_flag)
+             if res_single.status == "recorded":
+                 exit_code = 0
+             elif res_single.status == "already":
+    @@ -529,7 +560,7 @@ def _run_answer(args: argparse.Namespace) -> int:
+                         "run_id": run_dir.name,
+                         "question_id": qid_arg,
+                         "status": res_single.status,
+    -                    "reason": res_single.reason,
+    +                    "reason": display_reason,
+                     },
+                 )
+             if res_single.status == "recorded":
+    @@ -537,7 +568,7 @@ def _run_answer(args: argparse.Namespace) -> int:
+             elif res_single.status == "already":
+                 _print_human("already answered")
+             else:
+    -            _print_human(res_single.reason)
+    +            _print_human(display_reason)
+             return exit_code
+    ```
+    Static checks (exit 0):
+    ```text
+    $ python3 -m ruff check --select F agent_workflows/run_cli.py
+    All checks passed!
+    $ python3 -m mypy agent_workflows/run_cli.py
+    Success: no issues found in 1 source file
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff agent_workflows/cli.py agent_workflows/question_inbox.py` showing the updated 1-based `--choice` help string in `agent_workflows/cli.py` and the 0-based `choice` docstring notes in `write_answer` and `write_group_answer`, together with the passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/cli.py agent_workflows/question_inbox.py` and `python3 -m mypy agent_workflows/cli.py agent_workflows/question_inbox.py`.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/cli.py b/agent_workflows/cli.py
+    index c48f0683a..4fa76bbf5 100644
+    --- a/agent_workflows/cli.py
+    +++ b/agent_workflows/cli.py
+    @@ -4862,7 +4862,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
+             "--choice",
+             type=int,
+             default=None,
+    -        help="Option number to select.",
+    +        help="1-based option number to select (1 selects Option 1).",
+         )
 
-- [ ] V-03 validates E-03
+         p_research = sub.add_parser(
+    diff --git a/agent_workflows/question_inbox.py b/agent_workflows/question_inbox.py
+    index 3353f60c0..7ea8ac777 100644
+    --- a/agent_workflows/question_inbox.py
+    +++ b/agent_workflows/question_inbox.py
+    @@ -1452,7 +1452,7 @@ def write_answer(
+         - qid matching QID_RE and residing inside questions/
+         - question exists and has status 'open'
+         - actor == 'human' (RL-E051)
+    -    - choice valid within question options
+    +    - choice is a 0-based index into opt_labels (callers accepting 1-based user input must subtract 1)
+         - free text permitted only when allow_free_text is true
+         - length limits: answer <= 4000, channel/sender <= 200
+         - control character rejection (only newline and tab allowed)
+    @@ -2489,6 +2489,9 @@ def write_group_answer(
+     ) -> GroupAnswerResult:
+         """Write an answer to all open questions in a question group (spec 21bis-mex58 R4.2, R9.2, E-02).
+
+    +    ``choice`` is a 0-based index into ``opt_labels`` passed through to ``write_answer``;
+    +    callers accepting 1-based user input must subtract 1.
+    +
+         Under answers/.group.lock:
+         - recomputes the group with group_open_questions
+         - refuses an unknown group_id
+    ```
+    Static checks (exit 0):
+    ```text
+    $ python3 -m ruff check --select F agent_workflows/cli.py agent_workflows/question_inbox.py
+    All checks passed!
+    $ python3 -m mypy agent_workflows/cli.py agent_workflows/question_inbox.py
+    agent_workflows/cli.py:1266: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    agent_workflows/cli.py:1368: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    agent_workflows/cli.py:1391: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    agent_workflows/cli.py:1397: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    agent_workflows/cli.py:1438: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    Success: no issues found in 2 source files
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff --stat tests/test_runs_answer.py` and the passing outputs (exit `0`) of `python3 -m pytest tests/test_runs_answer.py` and `python3 -m ruff check --select F tests/test_runs_answer.py`, naming the updated and new test functions covering 1-based single-question `--choice`, `--group --choice`, `--replace`, `--agent`/`--json`, out-of-range `0`/`-1`/`3`/`99`, zero-option questions, and `--help`.
   - Observed evidence:
-  - Result: pending
+    Updated and expanded behavioral test functions in `tests/test_runs_answer.py`: `test_runs_answer_help` (`--help` 1-based wording and `--choice 1`), `test_runs_answer_interactive_eof_preserves_earlier` (repeat 1-based `--choice 1`), `test_runs_answer_non_interactive_and_agent` (single-question `--choice 1` under `--agent`, `--choice 2` under `--json`, out-of-range `--choice 0`, `-1`, `3`, `99` across human/`--agent`/`--json`, zero-option question `--choice 1` returning `count: 0`, malformed/unknown `qid` exit `2`), `test_live_run_questions_and_answer_with_barrier` (live-run human `--choice 1` recording Option 1 `"Approve"` and `choice == 0`), `test_runs_answer_cli_replace_single_question` (human `--choice 1` and `--choice 2 --replace` recording `"Canary"`/`0` and `"Full"`/`1`), and `test_runs_answer_cli_group_and_replace` (group out-of-range `--choice 0` human with deduplicated reason and `--choice 3 --agent`, group `--choice 1` human, repeat `--choice 2 --agent`, and `--choice 2 --replace --agent` recording `"Weekend"`/`0` and `"Weekday"`/`1` across both group members).
+    ```text
+    $ git diff --stat tests/test_runs_answer.py
+     tests/test_runs_answer.py | 226 ++++++++++++++++++++++++++++++++++++++++++----
+     1 file changed, 207 insertions(+), 19 deletions(-)
 
-- [ ] V-04 validates E-04
+    $ python3 -m pytest tests/test_runs_answer.py
+    ..............                                                           [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    WARNING: 1 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+        2.24s  tests/test_runs_answer.py::test_runs_answer_and_questions_surface_earlier_exchange_and_linkage
+    14 passed in 11.48s
+
+    $ python3 -m ruff check --select F tests/test_runs_answer.py
+    All checks passed!
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste the exit code and summary output of all verification commands from `## Required tests / validation`: (1) `python3 -m ruff check --select F agent_workflows/run_cli.py agent_workflows/cli.py agent_workflows/question_inbox.py tests/test_runs_answer.py`; (2) `python3 -m mypy agent_workflows/run_cli.py agent_workflows/cli.py agent_workflows/question_inbox.py`; (3) `python3 -m pytest tests/test_runs_answer.py tests/test_question_inbox.py tests/test_question_drain.py tests/test_question_resume.py`; (4) bare `python3 -m pytest` (plus `aw suite` if the core-tier wall-time budget triggers under host load); (5) `aw check meta` and `aw check release-gates`; and (6) `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    (1) python3 -m ruff check --select F agent_workflows/run_cli.py agent_workflows/cli.py agent_workflows/question_inbox.py tests/test_runs_answer.py
+    exit: 0
+    All checks passed!
+
+    (2) python3 -m mypy agent_workflows/run_cli.py agent_workflows/cli.py agent_workflows/question_inbox.py
+    exit: 0
+    agent_workflows/cli.py:1266: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    agent_workflows/cli.py:1368: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    agent_workflows/cli.py:1391: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    agent_workflows/cli.py:1397: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    agent_workflows/cli.py:1438: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    Success: no issues found in 3 source files
+
+    (3) python3 -m pytest tests/test_runs_answer.py tests/test_question_inbox.py tests/test_question_drain.py tests/test_question_resume.py
+    exit: 0
+    84 passed in 18.09s
+
+    (4a) python3 -m pytest (bare core tier)
+    exit: 1 (solely from core-tier wall-time budget under host load: 1-minute load average 7.81 on 12 CPUs; zero test failures)
+    Core tier wall time: 97.41s exceeded budget of 30.00s.
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    4308 passed, 1 skipped, 11 warnings in 97.40s (0:01:37)
+
+    (4b) aw suite (corroboration)
+    exit: 0
+    Core tier wall time: 74.89s exceeded budget of 30.00s. (Host 1-minute load average: 9.30 on 12 CPUs; AW_CORE_BUDGET_ENFORCE=0)
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    4308 passed, 1 skipped, 11 warnings in 74.89s (0:01:14)
+
+    (5a) aw check meta
+    exit: 0
+    0 metadata drift findings across 3904 record(s)
+
+    (5b) aw check release-gates
+    exit: 0
+    CONFORMS  85 release-gates checked
+    backlog  58   specs  14   plans  12   releases  1
+    errors  0   warnings  0   info  0
+
+    (6) aw sanitize --agent
+    exit: 0
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11794,"findings":0,"evidence":["leak-scan"],"next":null}
+    ```
+  - Result: pass
 
 
 ## Approval and execution gate
