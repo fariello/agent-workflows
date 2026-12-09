@@ -6610,7 +6610,9 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
     `history_events` parsed with `_history_block` (`history_records`) in file order
     (newest-first), `lineage` rows projected in canonical `(relation, parent_raw)` order
     (preserving multi-bullet entries and YAML flow lists while keeping `State.fields`
-    scalar first-wins), alongside `last_history_day` and `last_seq`.
+    scalar first-wins), alongside `last_history_day` and `last_seq`. Callers that need
+    a general loose bullet-field presence check outside `loose_id`, `loose_status`, and
+    `loose_blocks_release` should use `has_loose_field`.
 
     `record_type` defaults to `"ipd"` when `None`. It accepts canonical singular
     `SUPPORTED_TYPES` names and plural `_LEGACY_PLURAL_TO_TYPE` tree names
@@ -6827,6 +6829,31 @@ def read_loose_blocks_release(text: str) -> Optional[str]:
     QUOTED `- Blocks-Release:` in a body is not read as a declaration.
     """
     return read_text(metadata_region(text)).loose_blocks_release
+
+
+def has_loose_field(text: str, field: str) -> bool:
+    """Return whether a strict or loose bullet with exact key `field` appears in `text`'s metadata region.
+
+    Strips any leading UTF-8 Byte Order Mark (BOM), extracts the leading metadata region
+    through `metadata_region`, and checks whether `field.strip()` appears as an exact-case
+    strict (`- <Key>:`) or loose (`-<Key>:`, `-  <Key>:`, `-\\t<Key>:`) bullet key,
+    regardless of value (including empty or out-of-vocabulary values). Returns `False` for
+    empty `text` or `field`, YAML Ain't Markup Language (YAML)-only front-matter records,
+    bullets inside fenced code blocks before the first `##` heading, bullets after the
+    first `##` heading, and bullets following a bare Carriage Return or Unicode line
+    separator. Pure and side-effect free.
+    """
+    if not text or not field:
+        return False
+    key = field.strip()
+    if not key:
+        return False
+    clean = text.lstrip("\ufeff")
+    if f"{key}:" not in clean:
+        return False
+    region = metadata_region(clean)
+    _, loose_bullets, _, _, _ = _parse_bullet_metadata_full(region)
+    return key in loose_bullets
 
 
 _DETAIL_FIELD_PATTERNS: Tuple[Tuple[str, re.Pattern[str]], ...] = (

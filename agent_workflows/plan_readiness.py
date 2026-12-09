@@ -271,10 +271,7 @@ def readiness_field_present(text: str) -> bool:
         return False
     from agent_workflows import artifact_meta as _meta
 
-    _, loose, _, _ = _meta._parse_bullet_metadata_with_loose(
-        _meta.metadata_region(text)
-    )
-    return "Readiness" in loose
+    return _meta.has_loose_field(text, "Readiness")
 
 
 def _declared_id6(text: str) -> Optional[str]:
