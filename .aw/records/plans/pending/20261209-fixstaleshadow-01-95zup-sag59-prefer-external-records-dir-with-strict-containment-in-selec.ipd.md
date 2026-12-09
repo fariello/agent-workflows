@@ -1,6 +1,6 @@
 ---
 id: 95zup-sag59
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/95zup-sag59.jsonl; use `aw show 95zup-sag59`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Prefer external records_dir with strict containment in selectors._resolve_physical_path
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Fix `agent_workflows/selectors.py::_resolve_physical_path` so logical `.aw/records/...` paths resolve inside a provided `records_dir` with strict containment before falling back to `repo_root / rel`, and route `agent_workflows/selectors.py::selector_records` through `_resolve_physical_path` without an earlier `repo_root` existence check. This Implementation Plan Document (IPD) implements open backlog item `40yot-rac28` so direct callers of `selectors.batched_artifact_timestamps`, `selectors.filter_records`, and `selectors.selector_records` read active external records from companion repositories or `AW_HOME` (the user-home external records root) instead of stale local files under `<repo_root>/.aw/records/`, while rejecting parent-traversal and symlink escapes.
+Fix `agent_workflows/selectors.py::_resolve_physical_path` so logical `.aw/records/...` paths resolve inside a provided `records_dir` with strict containment before falling back to `repo_root / rel`, and route `agent_workflows/selectors.py::selector_records` through `_resolve_physical_path` without an earlier `repo_root` existence check. This Implementation Plan Document (IPD) implements graduated backlog item `40yot-rac28` so direct callers of `selectors.batched_artifact_timestamps`, `selectors.filter_records`, and `selectors.selector_records` read active external records from companion repositories or `AW_HOME` (the user-home external records root) instead of stale local files under `<repo_root>/.aw/records/`, while rejecting parent-traversal and symlink escapes.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -156,7 +156,7 @@ Add `test_selectors_resolve_physical_path_prefers_external_records_and_enforces_
 
 1. **Active external record beats stale local `.aw/records/...` shadow (`companion` and `home`)**:
    - Provision each backend via `_provision_backend(Path(td), backend)` for `backend in ("companion", "home")`.
-   - Create an active plan `p_active` in `records_root` (`id6="s7eiv1"`, `status="approved"`) with logical path `logical_rel = f".aw/records/plans/pending/{p_active.name}"`.
+   - Inside `with _patched_env(env):`, create an active plan `p_active` in `records_root` via `_write_plan(target, "pending", id6="s7eiv1", ..., status="approved")` with logical path `logical_rel = f".aw/records/plans/pending/{p_active.name}"`.
    - Create a stale local file at `target / logical_rel` containing different metadata (`id: z9zzz-zzz99`, `status: draft`).
    - Force-commit the stale local file into `target` with `git add -f` and an older commit timestamp (`2025-01-01T00:00:00Z`) plus an older filesystem `os.utime` (`1650000000` Unix epoch seconds).
    - For `"companion"`, commit `p_active` into `companion` at `2026-08-15T12:00:00Z` (distinct from both the target commit and disk modification time). For `"home"`, set `os.utime(p_active, (1760000000, 1760000000))` (Unix epoch seconds).
@@ -170,7 +170,7 @@ Add `test_selectors_resolve_physical_path_prefers_external_records_and_enforces_
 3. **Strict containment rejects parent traversal (`..`) and symlink escapes (`companion` and `home`)**:
    - Create `outside_file = Path(td) / "outside_secret.txt"` outside both `target` and `records_root` containing fake metadata (`- Id: leak01\n- Status: approved\n`).
    - Create a symlink `escape_link = records_root / "plans" / "pending" / "escape-link.ipd.md"` pointing to `outside_file`.
-   - Compute relative traversal paths escaping `records_root` to `outside_file` (for example `".aw/records/../outside_secret.txt"` or `os.path.relpath(outside_file, records_root)` prefixed with `".aw/records/"`) and `symlink_rel = ".aw/records/plans/pending/escape-link.ipd.md"`.
+   - Compute `trav_rel = f".aw/records/{Path(os.path.relpath(outside_file, records_root)).as_posix()}"` so the parent-traversal path targets the real `outside_file` across both `"companion"` and nested `"home"` (`AW_HOME`) `records_root` depths, alongside `symlink_rel = ".aw/records/plans/pending/escape-link.ipd.md"`.
    - Assert `selectors._resolve_physical_path(target, records_root, trav_rel)` and `selectors._resolve_physical_path(target, records_root, symlink_rel)` both raise `ValueError`.
    - Assert `selectors.batched_artifact_timestamps(target, [trav_rel, symlink_rel, logical_rel])` omits `trav_rel` and `symlink_rel` without raising and still returns timestamps for `logical_rel`.
 4. **`selector_records` prefers active external record and skips disk reads on escaping paths (`companion` and `home`)**:
