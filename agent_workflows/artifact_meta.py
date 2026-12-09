@@ -6525,6 +6525,31 @@ class QueryResult(list):
         self.incomplete: List[str] = list(incomplete or [])
 
 
+def _normalize_read_text_record_type(record_type: Optional[str]) -> str:
+    """Normalize and validate ``record_type`` for ``read_text``.
+
+    Maps ``None`` to ``"ipd"``. Accepts any canonical singular name in
+    ``SUPPORTED_TYPES`` or plural tree name in ``_LEGACY_PLURAL_TO_TYPE``
+    (case-insensitively after stripping surrounding whitespace) and returns the
+    canonical singular name. Raises ``ValueError`` for unrecognized, empty,
+    whitespace-only, or non-string values.
+    """
+    if record_type is None:
+        return "ipd"
+    if isinstance(record_type, str):
+        token = record_type.strip().lower()
+        if token in SUPPORTED_TYPES:
+            return token
+        if token in _LEGACY_PLURAL_TO_TYPE:
+            return _LEGACY_PLURAL_TO_TYPE[token]
+    accepted_singular = ", ".join(SUPPORTED_TYPES)
+    accepted_plural = ", ".join(sorted(_LEGACY_PLURAL_TO_TYPE))
+    raise ValueError(
+        f"invalid record_type {record_type!r}: expected None, a canonical "
+        f"type ({accepted_singular}), or a plural tree name ({accepted_plural})"
+    )
+
+
 def read_text(text: str, *, record_type: Optional[str] = None) -> State:
     """Parse an in-memory record's metadata region using the phase-B two-dialect loader.
 
@@ -6535,8 +6560,14 @@ def read_text(text: str, *, record_type: Optional[str] = None) -> State:
     (newest-first), `lineage` rows projected in canonical `(relation, parent_raw)` order
     (preserving multi-bullet entries and YAML flow lists while keeping `State.fields`
     scalar first-wins), alongside `last_history_day` and `last_seq`.
+
+    `record_type` defaults to `"ipd"` when `None`. It accepts canonical singular
+    `SUPPORTED_TYPES` names and plural `_LEGACY_PLURAL_TO_TYPE` tree names
+    (case-insensitively after stripping surrounding whitespace) and normalizes
+    `State.type` to the canonical singular name. Any unrecognized, empty,
+    whitespace-only, or non-string `record_type` raises `ValueError`.
     """
-    art_type = record_type or "ipd"
+    art_type = _normalize_read_text_record_type(record_type)
     if not text:
         return State(id6="", type=art_type)
 
