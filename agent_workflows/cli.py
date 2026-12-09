@@ -24773,7 +24773,7 @@ def _run_check(
     # and the determinism tag under a policy schema_version. This rides in `data["findings"]` so the
     # existing Diagnostic/compact-agent shape stays byte-compatible for current consumers.
     findings: list = []  # type: ignore[no-redef]  # benign re-annotation in disjoint branch
-    seen_fixes = set()
+    fixes_by_severity: dict[int, list[str]] = {0: [], 1: [], 2: []}
     err_cnt = 0
     warn_cnt = 0
     info_cnt = 0
@@ -24785,9 +24785,9 @@ def _run_check(
         # Direction of travel: `recovery` is the rule's authored fix and travels to the
         # machine record (policy_findings), while `Remediation.detailed_fix` (the local `fix`)
         # is human prose travelling to `Diagnostic.fix` and `next_actions`; the two must not be
-        # crossed. `fix` is computed here because Diagnostic and seen_fixes need it.
+        # crossed. `fix` is computed here because Diagnostic and fixes_by_severity need it.
         # Note this does NOT make `next_actions` fully runnable: next_actions is still built
-        # from seen_fixes (human prose), carried separately by 93dey-gan24.
+        # from fixes_by_severity (human prose), carried separately by 93dey-gan24.
         # Prefer any determinism/assurance/severity already stamped on the Drift, else registry.
         enriched = ce.enrich_drift(d)
         sev = enriched.severity or "error"
@@ -24796,10 +24796,13 @@ def _run_check(
         # _DEFAULT_RULESPEC and drift_exit_code.
         if sev == "warning":
             warn_cnt += 1
+            sev_rank = 1
         elif sev == "info":
             info_cnt += 1
+            sev_rank = 2
         else:
             err_cnt += 1
+            sev_rank = 0
         diagnostics.append(
             Diagnostic(
                 location=d.location,
@@ -24810,8 +24813,8 @@ def _run_check(
             )
         )
         findings.append(ce.finding_dict(enriched, repo_root))
-        if fix and fix not in seen_fixes:
-            seen_fixes.add(fix)
+        if fix:
+            fixes_by_severity[sev_rank].append(fix)
 
     exit_code = core.drift_exit_code(drift)
     status = "conforms" if exit_code == 0 else "findings"
@@ -24891,7 +24894,10 @@ def _run_check(
         elif norm == "release-gates":
             next_actions.append(NextAction(command="aw releases list"))
     else:
-        for f in seen_fixes:
+        ordered_fixes = dict.fromkeys(
+            f for rank in (0, 1, 2) for f in fixes_by_severity[rank]
+        )
+        for f in ordered_fixes:
             next_actions.append(NextAction(command=f))
         if not next_actions:
             next_actions.append(NextAction(command=f"aw check {norm}"))
