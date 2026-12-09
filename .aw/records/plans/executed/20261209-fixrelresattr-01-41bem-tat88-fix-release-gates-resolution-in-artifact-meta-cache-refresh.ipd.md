@@ -1,6 +1,6 @@
 ---
 id: 41bem-tat88
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/41bem-tat88.jsonl; use `aw show 41bem-tat88`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix release_gates resolution in artifact_meta cache refresh
