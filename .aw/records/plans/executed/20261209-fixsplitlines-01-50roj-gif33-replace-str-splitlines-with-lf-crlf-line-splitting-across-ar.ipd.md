@@ -1,6 +1,6 @@
 ---
 id: 50roj-gif33
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/50roj-gif33.jsonl; use `aw show 50roj-gif33`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Replace str.splitlines with LF/CRLF line splitting across artifact_meta parsers
