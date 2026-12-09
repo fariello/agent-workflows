@@ -1,6 +1,6 @@
 ---
 id: 24pec-jum74
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/24pec-jum74.jsonl; use `aw show 24pec-jum74`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Use argv_tokens[-1] for single-token CLI host resolution
