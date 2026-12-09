@@ -636,12 +636,13 @@ def apply_renames(
 
     meta_ctx = _meta.legacy_context(repo_root)
     meta_records = Path(meta_ctx.logical_roots["records"])
-    set_val = _set_value(_core.kebab(set_id), descriptive)
+    set_k = _core.kebab(set_id)
+    set_val = _set_value(set_k, descriptive)
 
     # IPD 29rez-mac77 E-03 / 30xob-jaj38 E-01: Pre-validate every plan in a first pass (both the - Order:
     # fail-safe and artifact_meta.append(..., dry_run=True)) before any write, git_mv, or
     # rename-ledger record is touched.
-    prepared: List[Tuple[RenamePlan, str, List[dict]]] = []
+    prepared: List[Tuple[RenamePlan, str, List[dict], int]] = []
     for i, p in enumerate(plans):
         raw_text = p.old_path.read_text(encoding="utf-8")
         target_label = p.old_path.name or _read_id(raw_text) or "plan"
@@ -670,9 +671,9 @@ def apply_renames(
             raise ValueError(
                 f"plan '{target_label}': expected an integer order after metadata update"
             )
-        prepared.append((p, meta_id6, events))
+        prepared.append((p, meta_id6, events, order_val))
 
-    for p, meta_id6, events in prepared:
+    for p, meta_id6, events, order_val in prepared:
         res = _meta.append(
             meta_id6,
             events,
@@ -705,6 +706,8 @@ def apply_renames(
             )
         else:
             old_rel = _rel(p.old_path)
+            if emit_human:
+                print(f"set Set={set_k} Order={order_val:02d} on {old_rel}")
             touched.append(old_rel)
             targets_applied.append(
                 MutationTarget(
@@ -712,7 +715,7 @@ def apply_renames(
                     new_path=old_rel,
                     id6=p.id6,
                     kind="update",
-                    detail=f"Set: {_core.kebab(set_id)}",
+                    detail=f"Set: {set_k}",
                 )
             )
     if emit_human:

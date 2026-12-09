@@ -753,7 +753,7 @@ def test_human_stdout_byte_identical(temp_repo: Path):
         str(temp_repo),
     ]
     p3 = subprocess.run(cmd3, capture_output=True, text=True, check=True)
-    expected3 = ""
+    expected3 = "set Set=newgrp Order=01 on .aw/records/plans/20261001-45rag-fuf93-01-abc123-renamed-demo.ipd.md\n"
     assert p3.stdout == expected3
 
     # 4. rename specs apply
