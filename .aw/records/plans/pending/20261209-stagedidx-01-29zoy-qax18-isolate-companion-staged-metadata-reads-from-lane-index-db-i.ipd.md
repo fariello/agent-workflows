@@ -1,6 +1,6 @@
 ---
 id: 29zoy-qax18
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/29zoy-qax18.jsonl; use `aw show 29zoy-qax18`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Isolate companion-staged metadata reads from lane index.db in check_engine and coverage_record
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Prevent companion-staged metadata reads in `agent_workflows/coverage_record.py` and `agent_workflows/check_engine.py` from overwriting `<lane>/.aw/state/index.db` on disk by entering `artifact_meta.force_in_memory_cache()` whenever a reader redirects `logical_roots["records"]` to `<lane>/.aw/records`. This Implementation Plan Document (IPD) graduates backlog item `52kaj-beg23` (observed on 2026-12-09 during execution of IPD `35gor-cik42`).
+Prevent companion-staged metadata reads in `agent_workflows/coverage_record.py` and `agent_workflows/check_engine.py` from overwriting `<lane>/.aw/state/index.db` on disk by entering `agent_workflows/artifact_meta.py::force_in_memory_cache` whenever a reader redirects `logical_roots["records"]` to `<lane>/.aw/records`. This Implementation Plan Document (IPD) implements graduated backlog item `52kaj-beg23` (observed on 2026-12-09 during execution of IPD `35gor-cik42`).
 
 Terms used in this plan:
 
@@ -42,9 +42,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: Every test in `tests/test_companion_staged_index_isolation.py` passes on the fixed tree, the `coverage_record` and `check_engine._meta_records_with_fields` tests fail when run against the pre-fix base commit, and the full repository test suite, `mypy`, and local-leak scan pass.
   - Execution state: pending
 
-- [ ] E-04 Add one `- Fixed:` bullet under `## 2.0.0 (pending)` in `CHANGELOG.md` summarizing the `artifact_meta.force_in_memory_cache()` isolation for companion-staged metadata reads in `check_engine` and `coverage_record`.
+- [ ] E-04 Add one `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` summarizing the `agent_workflows/artifact_meta.py::force_in_memory_cache` isolation for companion-staged metadata reads in `check_engine` and `coverage_record`.
   - Depends on: E-01, E-02
-  - Expected outcome: `CHANGELOG.md` contains one new `- Fixed:` bullet under `## 2.0.0 (pending)` using plain hyphens (no em or en dashes) and no unrelated edits.
+  - Expected outcome: `CHANGELOG.md` contains one new `- Fixed:` bullet under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` using plain hyphens (no em or en dashes) and no unrelated edits.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -89,13 +89,13 @@ flowchart TD
    - Add top-level `import contextlib`.
    - Extract `_resolve_plan_context(resolved_repo: Path, path: Path | None) -> tuple[Any, bool]` from `_context_for_plan_path`. Return `(_StagedCoverageRecordCtx(), True)` when `path` is inside an active `companion_staged_records_root(resolved_repo)` whose resolved path differs from `ctx.logical_roots["records"]`; return `(ctx, False)` otherwise.
    - Keep `_context_for_plan_path(resolved_repo: Path, path: Path | None) -> Any` returning `_resolve_plan_context(resolved_repo, path)[0]` so `coverage_record.write` keeps its existing call signature and return value.
-   - Update `_resolve_log_state_and_history` to unpack `ctx, is_staged = _resolve_plan_context(resolved_repo, path)`. When `log_path.is_file()` is true, enter `with _meta.scan_once(), _meta.ephemeral_if_uninitialized(), (_meta.force_in_memory_cache() if is_staged else contextlib.nullcontext()):` around both `_meta.read(cand_id6, project_context=ctx)` and `_meta.history(cand_id6, project_context=ctx)`.
+   - Update `_resolve_log_state_and_history` to unpack `ctx, is_staged = _resolve_plan_context(resolved_repo, path)`. When `log_path.is_file()` is true, enter `with _meta.scan_once(), _meta.ephemeral_if_uninitialized(), (_meta.force_in_memory_cache() if is_staged else contextlib.nullcontext()):` (using `agent_workflows/artifact_meta.py::scan_once`, `ephemeral_if_uninitialized`, and `force_in_memory_cache`, imported locally as `_meta`) around both `agent_workflows/artifact_meta.py::read` (`_meta.read(cand_id6, project_context=ctx)`) and `agent_workflows/artifact_meta.py::history` (`_meta.history(cand_id6, project_context=ctx)`).
 
 2. **`agent_workflows/check_engine.py` (E-02)**:
    - Add top-level `import contextlib`.
-   - In `_meta_records_with_fields`, when `staged_sub.is_dir()` is true, construct `_staged_ctx` (`_StagedFieldCtx`) once outside the `for sp in sorted(staged_sub.rglob("*.md")):` loop. Wrap the loop in `with _meta.scan_once(), _meta.ephemeral_if_uninitialized(), _meta.force_in_memory_cache():` so all staged `_meta.read(_cand_id6, project_context=_staged_ctx)` calls share one in-memory SQLite connection and never touch `<lane>/.aw/state/index.db`.
+   - In `_meta_records_with_fields`, when `staged_sub.is_dir()` is true, construct `_staged_ctx` (`_StagedFieldCtx`) once outside the `for sp in sorted(staged_sub.rglob("*.md")):` loop. Wrap the loop in `with _meta.scan_once(), _meta.ephemeral_if_uninitialized(), _meta.force_in_memory_cache():` (using `agent_workflows/artifact_meta.py`, imported locally as `_meta`) so all staged `_meta.read(_cand_id6, project_context=_staged_ctx)` calls share one in-memory SQLite connection and never touch `<lane>/.aw/state/index.db`.
    - In `_meta_state_for_path`, initialize `is_staged = False` and set `is_staged = True` when replacing `ctx` with `_StagedCheckPathCtx`. Enter `_meta.force_in_memory_cache() if is_staged else contextlib.nullcontext()` alongside `_meta.scan_once()` and `_meta.ephemeral_if_uninitialized()`.
-   - In `_meta_state_map`, wrap the `_meta.query(type=meta_type, project_context=staged_ctx, include_fields=load_fields)` call for `_StagedCheckMapCtx` inside `with _meta.force_in_memory_cache():`.
+   - In `_meta_state_map`, wrap the `agent_workflows/artifact_meta.py::query` (`_meta.query(type=meta_type, project_context=staged_ctx, include_fields=load_fields)`) call for `_StagedCheckMapCtx` inside `with _meta.force_in_memory_cache():`.
 
 3. **`tests/test_companion_staged_index_isolation.py` (E-03)**:
    - Mark the module `pytestmark = pytest.mark.core`.
@@ -109,7 +109,7 @@ flowchart TD
      5. `test_unmarked_lane_ignores_staged_records_and_keeps_index_canonical`: in a lane worktree without `.aw/state/companion-staged-baseline.json`, place a lane-only child under `<lane>/.aw/records/` and rebuild `<lane>/.aw/state/index.db`. Call `check_engine._meta_records_with_fields(lane, "ipd")`, assert `chl002` is absent, and call `_assert_lane_index_canonical(index_db, companion, {"orc001", "chc001"})`.
 
 4. **`CHANGELOG.md` (E-04)**:
-   - Add one `- Fixed:` bullet under `## 2.0.0 (pending)`. State that companion-staged metadata reads in `agent_workflows/check_engine.py` (`_meta_records_with_fields`, `_meta_state_for_path`, `_meta_state_map`) and `agent_workflows/coverage_record.py` (`_resolve_log_state_and_history`) now enter `artifact_meta.force_in_memory_cache()` so `<lane>/.aw/state/index.db` retains canonical companion rows and `meta.records_root`.
+   - Add one `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state`. State that companion-staged metadata reads in `agent_workflows/check_engine.py` (`_meta_records_with_fields`, `_meta_state_for_path`, `_meta_state_map`) and `agent_workflows/coverage_record.py` (`_resolve_log_state_and_history`) now enter `agent_workflows/artifact_meta.py::force_in_memory_cache` so `<lane>/.aw/state/index.db` retains canonical companion rows and `meta.records_root`.
 
 ## Deferred / out of scope (with reason)
 
@@ -130,14 +130,14 @@ flowchart TD
 1. Targeted regression suites:
    - `python3 -m pytest -o addopts="" -v tests/test_companion_staged_index_isolation.py`
    - `python3 -m pytest -o addopts="" -v tests/test_coverage_record.py tests/test_orch_readiness_companion_membership.py tests/test_check_engine_warnings_perf.py`
-2. Base-commit falsification check: run `tests/test_companion_staged_index_isolation.py` against the pre-fix base commit in a temporary detached worktree (removed immediately afterward) and confirm non-zero exit with failures on the `coverage_record` and `check_engine._meta_records_with_fields` index-isolation assertions.
+2. Base-commit falsification check: run `tests/test_companion_staged_index_isolation.py` against the pre-fix `agent_workflows/coverage_record.py` and `agent_workflows/check_engine.py` (either in a temporary detached scratch worktree removed immediately afterward when `.git` is writable, or inside the lane before applying `E-01`/`E-02` when a hardened sandbox makes the shared git common dir read-only) and confirm non-zero exit with failures on the `coverage_record` and `check_engine._meta_records_with_fields` index-isolation assertions.
 3. Bare full test suite: `python3 -m pytest` (no `-n0`, no extra `-q`, no `-p no:randomly`).
 4. Static type checking: `python3 -m mypy agent_workflows`.
 5. Local-leak scan: `aw sanitize --agent`.
 
 ## Spec / documentation sync
 
-- `CHANGELOG.md`: add one `- Fixed:` bullet under `## 2.0.0 (pending)` (E-04).
+- `CHANGELOG.md`: add one `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` (E-04).
 - Specifications: N/A. This fix restores on-disk cache isolation under the existing companion-records storage contract without changing any public command-line interface (CLI) surface, schema, or specification requirement.
 
 ## Open questions
@@ -149,22 +149,22 @@ None.
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: `blocked`, `failed`, `pass`, `pending`; the pre-transition gate requires `pass`. Runtime-demonstration reachability rule: each `V-*` item below cites either a diff check, a direct CLI or Python invocation, or a test result produced by the matching `E-*` item.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `git diff agent_workflows/coverage_record.py` showing `_resolve_plan_context`, preserved `_context_for_plan_path`, and `artifact_meta.force_in_memory_cache()` (with `scan_once()` and `ephemeral_if_uninitialized()`) in `_resolve_log_state_and_history`, plus passing `pytest` output for `tests/test_companion_staged_index_isolation.py::test_coverage_record_read_and_is_current_preserve_lane_index_db` and `tests/test_coverage_record.py`.
+  - Required evidence: paste `git diff agent_workflows/coverage_record.py` showing `_resolve_plan_context`, preserved `_context_for_plan_path`, and `artifact_meta.force_in_memory_cache()` (with `scan_once()` and `ephemeral_if_uninitialized()`) in `_resolve_log_state_and_history`, plus passing `pytest` output pinning the behavior that `coverage_record.read` and `coverage_record.is_current` read staged coverage from `<lane>/.aw/records/meta/<id6>.jsonl` while leaving `<lane>/.aw/state/index.db` `meta.records_root` at `<companion>/records` and `artifacts` restricted to canonical companion rows via direct read-only `sqlite3` (for example `tests/test_companion_staged_index_isolation.py::test_coverage_record_read_and_is_current_preserve_lane_index_db`) and `tests/test_coverage_record.py`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste `git diff agent_workflows/check_engine.py` showing `artifact_meta.force_in_memory_cache()` guarding staged metadata reads in `_meta_records_with_fields`, `_meta_state_for_path`, and `_meta_state_map`, plus passing `pytest` output for `tests/test_companion_staged_index_isolation.py::test_check_engine_meta_records_with_fields_preserves_lane_index_db`, `tests/test_companion_staged_index_isolation.py::test_check_engine_staged_path_and_map_helpers_preserve_lane_index_db`, and `tests/test_check_engine_warnings_perf.py`.
+  - Required evidence: paste `git diff agent_workflows/check_engine.py` showing `artifact_meta.force_in_memory_cache()` guarding staged metadata reads in `_meta_records_with_fields`, `_meta_state_for_path`, and `_meta_state_map`, plus passing `pytest` output pinning the behavior that all three helpers return staged lane overlay records while leaving `<lane>/.aw/state/index.db` `meta.records_root` at `<companion>/records` and `artifacts` restricted to canonical companion rows via direct read-only `sqlite3` (for example `tests/test_companion_staged_index_isolation.py::test_check_engine_meta_records_with_fields_preserves_lane_index_db` and `tests/test_companion_staged_index_isolation.py::test_check_engine_staged_path_and_map_helpers_preserve_lane_index_db`) and `tests/test_check_engine_warnings_perf.py`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste exact commands, outputs, and exit codes for (a) `python3 -m pytest -o addopts="" -v tests/test_companion_staged_index_isolation.py` (exit 0), (b) `python3 -m pytest -o addopts="" -v tests/test_coverage_record.py tests/test_orch_readiness_companion_membership.py tests/test_check_engine_warnings_perf.py` (exit 0), (c) the detached scratch-worktree base-commit falsification run showing `test_coverage_record_read_and_is_current_preserve_lane_index_db` and `test_check_engine_meta_records_with_fields_preserves_lane_index_db` fail before the fix (and scratch worktree removal exit 0), (d) bare `python3 -m pytest` (exit 0), (e) `python3 -m mypy agent_workflows` (exit 0), and (f) `aw sanitize --agent` (exit 0, `findings: 0`).
+  - Required evidence: paste exact commands, outputs, and exit codes for (a) `python3 -m pytest -o addopts="" -v tests/test_companion_staged_index_isolation.py` (exit 0), (b) `python3 -m pytest -o addopts="" -v tests/test_coverage_record.py tests/test_orch_readiness_companion_membership.py tests/test_check_engine_warnings_perf.py` (exit 0), (c) the pre-fix falsification run showing the `coverage_record` and `check_engine._meta_records_with_fields` index-isolation assertions in `tests/test_companion_staged_index_isolation.py` fail against the pre-fix code (including scratch worktree removal exit 0 if a detached scratch worktree was used), (d) bare `python3 -m pytest` (exit 0), (e) `python3 -m mypy agent_workflows` (exit 0), and (f) `aw sanitize --agent` (exit 0, `findings: 0`).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: paste `git diff CHANGELOG.md` showing one added `- Fixed:` bullet under `## 2.0.0 (pending)` with no em or en dashes and no unrelated edits.
+  - Required evidence: paste `git diff CHANGELOG.md` showing one added `- Fixed:` bullet under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` with no em or en dashes and no unrelated edits.
   - Observed evidence:
   - Result: pending
 
