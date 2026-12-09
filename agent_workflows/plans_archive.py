@@ -530,6 +530,6 @@ def _offer_archive_commit(
         args,
         repo_root,
         paths=touched,
-        message="chore(plans): archive aged artifacts and regenerate index",
+        message="chore(plans): archive aged artifacts",
         on_unrelated_staged="scope",
     )

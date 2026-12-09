@@ -130,6 +130,54 @@ class TargetedArchiveTests(unittest.TestCase):
         ).fields
         self.assertEqual(fm["status"], "archive")
 
+    def test_archive_self_commit_message_omits_index_regeneration(self):
+        subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
+        subprocess.run(
+            ["git", "commit", "-q", "-m", "fixture: add research document"],
+            cwd=self.root,
+            check=True,
+        )
+
+        rc = A.run_archive(
+            argparse.Namespace(
+                target="bbbbbb",
+                dir=str(self.root),
+                keep=None,
+                apply=True,
+                commit=True,
+                no_commit=False,
+            )
+        )
+        self.assertEqual(rc, 0)
+
+        subject = subprocess.run(
+            ["git", "log", "-1", "--format=%s"],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        self.assertEqual(subject, "chore(research): archive aged artifacts")
+        self.assertNotIn("index", subject.lower())
+
+        moved = list((self.rroot / R.ARCHIVE_DIR).rglob("*bbbbbb*.md"))
+        self.assertEqual(len(moved), 1)
+        moved_rel = moved[0].relative_to(self.root).as_posix()
+        committed_files = subprocess.run(
+            ["git", "show", "--name-only", "--format=", "HEAD"],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.splitlines()
+        self.assertIn(moved_rel, committed_files)
+        self.assertIn(".aw/records/meta/bbbbbb.jsonl", committed_files)
+        self.assertFalse(
+            any(path.endswith(("INDEX.json", "INDEX.md")) for path in committed_files)
+        )
+        for index_name in ("INDEX.json", "INDEX.md"):
+            self.assertFalse((self.rroot / index_name).exists())
+
 
 class SweepTests(unittest.TestCase):
     def setUp(self):
