@@ -292,14 +292,14 @@ launch identity at start, so editing or deleting a profile never changes a run a
 
 **OpenAI Codex CLI runner (`aw codex`):** `aw codex` (alias `aw openai-codex`) provides `runipd`,
 `run`, `prompt`, `review`, `integrate`, and `profile` alongside `aw oc` and `aw agy`. Codex also
-integrates with `aw prompt --host codex`, `aw research run --with codex:<model>[@<effort>]`,
+integrates with `aw prompt run --host codex`, `aw research run --with codex:<model>[@<effort>]`,
 `aw review`/`exec`/`plan --host codex`, `aw run as <codex-profile>`, live `aw runs watch`,
 `aw runners`, and `aw host capabilities`. Codex profiles accept flat model names and reasoning
 `effort`, default to `validate_default=True`, and participate in Tier-5 `HOST_BINARIES` single-host
 `PATH` detection. Codex execution turns default to `--sandbox workspace-write` with
-`--ask-for-approval never`, verifier turns default to `--sandbox read-only` with
-`--ask-for-approval never`, and `execution_profile: "hardened"` enforces the Linux Landlock OS
-sandbox on isolated lanes.
+`--approval-policy never` (`-s workspace-write -c approval_policy="never"`), verifier turns default
+to `--sandbox read-only` with `--approval-policy never`, and `execution_profile: "hardened"`
+enforces the Linux Landlock OS sandbox on isolated lanes.
 
 **Capability-gated Kiro CLI V3 runner (`aw kiro`):** `aw kiro` (`run`, `review`, `runipd`,
 `prompt`, `integrate`, `profile`) and `--host kiro` expose the Kiro CLI V3 queue and ad-hoc prompt

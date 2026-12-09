@@ -210,9 +210,20 @@ _CODEX_ITEM_TYPES = frozenset(
 )
 
 
+def _is_agy_step_update_line(raw_line: str) -> bool:
+    """Return True when ``raw_line`` is an AGY JSONL record carrying a top-level ``step_update``."""
+    if not raw_line or '"step_update"' not in raw_line:
+        return False
+    try:
+        ev = json.loads(raw_line)
+    except Exception:
+        return False
+    return isinstance(ev, dict) and "step_update" in ev
+
+
 def _is_codex_jsonl_line(raw_line: str) -> bool:
     """Return True when ``raw_line`` is a Codex ``exec --json`` ThreadEvent JSONL record."""
-    if not raw_line or '"step_update"' in raw_line:
+    if not raw_line:
         return False
     if not any(
         tok in raw_line
@@ -267,7 +278,7 @@ def _detect_host(state: Mapping[str, Any], raw_line: str = "") -> str:
         if opts.get("opencode"):
             return "oc"
     if raw_line:
-        if '"step_update"' in raw_line:
+        if _is_agy_step_update_line(raw_line):
             return "agy"
         if _is_codex_jsonl_line(raw_line):
             return "codex"
@@ -296,7 +307,7 @@ def _render_session_line(
     if not stripped:
         return None
     eff_host = host
-    if '"step_update"' in stripped:
+    if _is_agy_step_update_line(stripped):
         eff_host = "agy"
     elif eff_host != "agy" and _is_codex_jsonl_line(stripped):
         eff_host = "codex"

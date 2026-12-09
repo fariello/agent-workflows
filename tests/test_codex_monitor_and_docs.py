@@ -226,6 +226,22 @@ def test_runs_watch_render_session_line_routes_codex_and_preserves_agy() -> None
     assert "command_execution" in inline_rendered
     assert "git status" in inline_rendered
 
+    # Codex events mentioning "step_update" inside command/output must stay Codex
+    # and must not be hijacked into AGY rendering.
+    codex_mentions_step_update = json.dumps(
+        _codex_cmd_event("git grep '\"step_update\"' agent_workflows/runs_watch.py")
+    )
+    assert runs_watch._detect_host({}, codex_mentions_step_update) == "codex"
+    rendered_step_mention = runs_watch._render_session_line(
+        codex_mentions_step_update,
+        "codex",
+        pal,
+        rs.StreamTracker(),
+    )
+    assert rendered_step_mention is not None
+    assert "command_execution" in rendered_step_mention
+    assert "step_update" in rendered_step_mention
+
     # Inline detection must never override an explicit "agy" host.
     agy_event = json.dumps(
         {

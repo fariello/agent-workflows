@@ -242,7 +242,7 @@ Kiro profiles follow four host-specific rules:
 
 ### OpenAI Codex CLI profiles
 
-Manage OpenAI Codex CLI launch profiles with `aw codex profile` (`add`, `list`, `show`, `remove`, `default`, `validate-default`; namespace alias `aw openai-codex`) or host-neutral `aw profile add <name> --host codex ...`. Run Codex workflows with `aw codex` (`runipd`, `run`, `prompt`, `review`, `integrate`, `profile`), `aw prompt --host codex`, and `aw research run --with codex:...`.
+Manage OpenAI Codex CLI launch profiles with `aw codex profile` (`add`, `list`, `show`, `remove`, `default`, `validate-default`; namespace alias `aw openai-codex`) or host-neutral `aw profile add <name> --host codex ...`. Run Codex workflows with `aw codex` (`runipd`, `run`, `prompt`, `review`, `integrate`, `profile`), `aw prompt run --host codex`, and `aw research run --with codex:...`.
 
 ```bash
 aw codex profile add codex-fast --model gpt-5.3-codex --effort medium
@@ -250,7 +250,7 @@ aw codex profile default codex-fast
 aw run as codex-fast <selector>
 aw codex run as codex-fast <selector>
 aw review --host codex <selector>
-aw prompt --host codex --prompt "Summarize open findings"
+aw prompt run --host codex --text "Summarize open findings"
 aw research run <prompt> --with codex:gpt-5.3-codex@high
 ```
 
@@ -259,7 +259,7 @@ Codex profiles and runs follow five host-specific rules:
 - **Model grammar**: Codex accepts flat native model identifiers such as `gpt-5.3-codex` (as well as `/`-separated identifiers) without relaxing OpenCode's `provider/model` requirement.
 - **Distinct `effort` field**: Codex profiles support reasoning `effort` (validated as a single shell-safe token and preserved verbatim through frozen profile replay). Codex profiles refuse `variant` and `agent`.
 - **Verification default and `verify_with`**: Codex ships with `validate_default=True`, so an independent fresh-session verifier turn runs unless disabled by `--no-validate`, `--no-verify`, a profile's `validate: false`, or `defaults.validate: false`. Codex honors `verify_with` and `roles["verify"]` when selecting the verifier profile.
-- **Sandbox defaults**: Execution turns default to `--sandbox workspace-write` with `--ask-for-approval never`, and verifier turns default to `--sandbox read-only` with `--ask-for-approval never`. Setting `execution_profile: "hardened"` adds the Linux Landlock OS sandbox on isolated lanes (refusing on unsupported platforms or when combined with `--add-dir` or `--dangerously-bypass-approvals-and-sandbox`).
+- **Sandbox defaults**: Execution turns default to `--sandbox workspace-write` with `--approval-policy never` (`-s workspace-write` and `-c approval_policy="never"` on `codex exec`), and verifier turns default to `--sandbox read-only` with `--approval-policy never` (`-s read-only` and `-c approval_policy="never"`). Setting `execution_profile: "hardened"` adds the Linux Landlock OS sandbox on isolated lanes (refusing on unsupported platforms or when combined with `--add-dir` or `--dangerously-bypass-approvals-and-sandbox`).
 - **Tier-5 `HOST_BINARIES` participation and capabilities**: Codex (`codex`) participates in Tier-5 single-host `PATH` auto-detection alongside `opencode` (`oc`) and `agy` (`agy`). Inspect Codex's probed capability snapshot at any time with `aw host capabilities` or `aw host capabilities codex`.
 
 ## Verifying with a different model

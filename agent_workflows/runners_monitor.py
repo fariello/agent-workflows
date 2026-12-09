@@ -270,7 +270,7 @@ def _is_codex_process(proc: pwatch.Process) -> bool:
     """Return True when ``proc`` is a direct or wrapper-launched Codex CLI worker."""
     comm = proc.name.lower()
     exe = os.path.basename(proc.cmdline[0]).lower() if proc.cmdline else comm
-    if comm == "codex" or exe == "codex":
+    if comm in _CODEX_BIN_NAMES or exe in _CODEX_BIN_NAMES:
         return True
     if not (_is_wrapper_executable(comm) or _is_wrapper_executable(exe)):
         return False
