@@ -330,6 +330,102 @@ class TestKiroQualificationAdmissionAndLabels:
         assert rc == 2
         assert not runs_root.exists() or not list(runs_root.iterdir())
 
+    def test_driver_begin_driver_finalize_and_set_plan_approved_use_pinned_module_argv(
+        self, tmp_path: Path
+    ) -> None:
+        repo = tmp_path / "repo"
+        _init_git_repo(repo)
+        plan_path = _add_approved_plan(
+            repo, id6="kir103", order=1, slug="lifecycle-argv"
+        )
+
+        seen_calls: list[tuple[list[str], dict[str, Any]]] = []
+
+        def _fake_subproc_run(
+            argv: list[str], *a: Any, **kw: Any
+        ) -> subprocess.CompletedProcess[str]:
+            del a
+            seen_calls.append((list(argv), dict(kw)))
+            return subprocess.CompletedProcess(list(argv), 0, stdout="ok\n", stderr="")
+
+        with mock.patch.object(
+            runner_shared.subprocess, "run", side_effect=_fake_subproc_run
+        ):
+            rc_b, out_b = kiro_runner.driver_begin(
+                repo,
+                "kir103",
+                "aw kiro run",
+                isolated=True,
+                run_id="run-kiro-argv",
+            )
+            rc_f, out_f = kiro_runner.driver_finalize(
+                repo,
+                plan_path,
+                "kir103",
+                "aw kiro run",
+                "done",
+                run_id="run-kiro-argv",
+            )
+            kiro_runner.set_plan_approved(repo, "kir103", "approved")
+
+        assert rc_b == 0
+        assert out_b == "ok"
+        assert rc_f == 0
+        assert out_f == "ok"
+
+        expected_prefix = runner_shared.pinned_module_argv([])
+        expected_root = runner_shared.runner_package_root()
+        aw_calls = [
+            (argv, kw)
+            for argv, kw in seen_calls
+            if argv[: len(expected_prefix)] == expected_prefix
+        ]
+        assert len(aw_calls) == 3
+
+        begin_argv, begin_kw = aw_calls[0]
+        assert begin_argv[len(expected_prefix) :] == [
+            "ipd",
+            "begin",
+            "kir103",
+            "--actor",
+            "aw kiro run",
+            "--dir",
+            str(repo),
+            "--run-id",
+            "run-kiro-argv",
+        ]
+        assert begin_kw["stdin"] is subprocess.DEVNULL
+        assert begin_kw["cwd"] == str(repo)
+        assert begin_kw["env"]["AW_PIN_KEEP_ROOT"] == expected_root
+        assert begin_kw["env"]["AW_ISOLATED_BASELINE"] == "1"
+
+        finalize_argv, finalize_kw = aw_calls[1]
+        assert finalize_argv[len(expected_prefix) : len(expected_prefix) + 3] == [
+            "ipd",
+            "finalize",
+            "kir103",
+        ]
+        run_id_idx = finalize_argv.index("--run-id")
+        assert finalize_argv[run_id_idx : run_id_idx + 2] == [
+            "--run-id",
+            "run-kiro-argv",
+        ]
+        assert finalize_kw["stdin"] is subprocess.DEVNULL
+        assert finalize_kw["cwd"] == str(repo)
+        assert finalize_kw["env"]["AW_PIN_KEEP_ROOT"] == expected_root
+
+        approve_argv, approve_kw = aw_calls[2]
+        assert approve_argv[len(expected_prefix) : len(expected_prefix) + 5] == [
+            "set",
+            "auto-approved",
+            "kir103",
+            "--actor",
+            kiro_runner.KIRO_HOST_LABELS.full_auto_actor,
+        ]
+        assert approve_kw["stdin"] is subprocess.DEVNULL
+        assert approve_kw["cwd"] == str(repo)
+        assert approve_kw["env"]["AW_PIN_KEEP_ROOT"] == expected_root
+
 
 class TestKiroTwoLaneEndToEndQueueAndPromptParity:
     """(2) Two-lane isolated queue execution, fresh-session verification, integration, and prompt audit."""

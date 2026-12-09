@@ -1,8 +1,10 @@
 """Behavioral tests for driver_begin child environment pin and baseline overlay.
 
-Restored by backlog 35dax-vak38 / plan 71buv-ker13 (site S-26 in 13gin-wec89).
+Restored by backlog 35dax-vak38 / plan 71buv-ker13 (site S-26 in 13gin-wec89) and
+extended to all four host drivers by backlog 24vek-ved63 / plan 95waj-jic67.
 Guards the tool-identity pin and baseline overlay handed to the `aw ipd begin` child
-process by `runner_shared.driver_begin` across both host drivers (oc_runipd, agy_runipd).
+process by `runner_shared.driver_begin` across all four host drivers
+(`oc`, `agy`, `kiro`, `codex`).
 """
 
 from __future__ import annotations
@@ -17,7 +19,14 @@ import unittest.mock
 import pytest
 
 from agent_workflows import runner_shared
-from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
+from agent_workflows.runners import (
+    agy as agy_runipd,
+    codex as codex_runipd,
+    kiro as kiro_runipd,
+    oc as oc_runipd,
+)
+
+pytestmark = pytest.mark.core
 
 
 class _LaunchSpy:
@@ -51,7 +60,11 @@ def _clean_environ() -> dict[str, str]:
 
 
 @pytest.mark.parametrize("isolated", [False, True])
-@pytest.mark.parametrize("host_module", [oc_runipd, agy_runipd], ids=["oc", "agy"])
+@pytest.mark.parametrize(
+    "host_module",
+    [oc_runipd, agy_runipd, kiro_runipd, codex_runipd],
+    ids=["oc", "agy", "kiro", "codex"],
+)
 def test_driver_begin_child_env_pin(host_module: Any, isolated: bool) -> None:
     """Assert child process receives runner tool-identity pin and DEVNULL stdin."""
     spy = _LaunchSpy()
@@ -86,7 +99,11 @@ def test_driver_begin_child_env_pin(host_module: Any, isolated: bool) -> None:
 
 
 @pytest.mark.parametrize("isolated", [False, True])
-@pytest.mark.parametrize("host_module", [oc_runipd, agy_runipd], ids=["oc", "agy"])
+@pytest.mark.parametrize(
+    "host_module",
+    [oc_runipd, agy_runipd, kiro_runipd, codex_runipd],
+    ids=["oc", "agy", "kiro", "codex"],
+)
 def test_driver_begin_baseline_overlay(host_module: Any, isolated: bool) -> None:
     """Assert AW_ISOLATED_BASELINE is overlayed exactly when isolated=True."""
     spy = _LaunchSpy()
@@ -106,9 +123,13 @@ def test_driver_begin_baseline_overlay(host_module: Any, isolated: bool) -> None
         assert "AW_ISOLATED_BASELINE" not in spy.env
 
 
-@pytest.mark.parametrize("host_module", [oc_runipd, agy_runipd], ids=["oc", "agy"])
+@pytest.mark.parametrize(
+    "host_module",
+    [oc_runipd, agy_runipd, kiro_runipd, codex_runipd],
+    ids=["oc", "agy", "kiro", "codex"],
+)
 def test_driver_begin_run_id_propagation(host_module: Any) -> None:
-    """Assert run_id is propagated via --run-id flag on both hosts."""
+    """Assert run_id is propagated via --run-id flag across all host drivers."""
     spy_with = _LaunchSpy()
     with (
         unittest.mock.patch.dict(os.environ, _clean_environ(), clear=True),

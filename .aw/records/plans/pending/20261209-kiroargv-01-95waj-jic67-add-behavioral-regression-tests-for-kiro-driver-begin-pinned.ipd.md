@@ -17,24 +17,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Extend shared driver_begin behavioral tests to all four host drivers
 
-- [ ] E-01 Update `tests/test_driver_begin_child_env.py` to add `pytestmark = pytest.mark.core` and import `kiro as kiro_runipd` and `codex as codex_runipd` from `agent_workflows.runners`. Expand `@pytest.mark.parametrize("host_module", ...)` in `test_driver_begin_child_env_pin`, `test_driver_begin_baseline_overlay`, and `test_driver_begin_run_id_propagation` from `[oc_runipd, agy_runipd]` to `[oc_runipd, agy_runipd, kiro_runipd, codex_runipd]` (`ids=["oc", "agy", "kiro", "codex"]`), and update the module docstring and `test_driver_begin_run_id_propagation` docstring to refer to all four host drivers (`oc`, `agy`, `kiro`, `codex`) instead of both host drivers.
+- [x] E-01 Update `tests/test_driver_begin_child_env.py` to add `pytestmark = pytest.mark.core` and import `kiro as kiro_runipd` and `codex as codex_runipd` from `agent_workflows.runners`. Expand `@pytest.mark.parametrize("host_module", ...)` in `test_driver_begin_child_env_pin`, `test_driver_begin_baseline_overlay`, and `test_driver_begin_run_id_propagation` from `[oc_runipd, agy_runipd]` to `[oc_runipd, agy_runipd, kiro_runipd, codex_runipd]` (`ids=["oc", "agy", "kiro", "codex"]`), and update the module docstring and `test_driver_begin_run_id_propagation` docstring to refer to all four host drivers (`oc`, `agy`, `kiro`, `codex`) instead of both host drivers.
   - Depends on: none
   - Expected outcome: `python3 -m pytest tests/test_driver_begin_child_env.py -v` passes all collected tests (re-derived at execution time) with zero failures, exercising `oc`, `agy`, `kiro`, and `codex` across child-environment pinning, `AW_ISOLATED_BASELINE` overlay, and `--run-id` propagation through `agent_workflows/runner_shared.py::driver_begin` without mocking the host wrappers, plus the unpinned-builder negative guard. `python3 -m ruff check --select F tests/test_driver_begin_child_env.py` exits `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add Kiro lifecycle wrapper pinned-argv behavioral test in test_kiro_runipd.py
 
-- [ ] E-02 Add `test_driver_begin_driver_finalize_and_set_plan_approved_use_pinned_module_argv` to `tests/test_kiro_runipd.py::TestKiroQualificationAdmissionAndLabels` so `tests/test_kiro_runipd.py` directly invokes `kiro_runner.driver_begin`, `kiro_runner.driver_finalize`, and `kiro_runner.set_plan_approved` against a temporary git repository created with `_init_git_repo` and `_add_approved_plan` while patching only `runner_shared.subprocess.run`. Assert on the captured argv lists and keyword arguments as specified in `## Proposed changes` Section 2, using observable behavior only and zero source-inspection assertions.
+- [x] E-02 Add `test_driver_begin_driver_finalize_and_set_plan_approved_use_pinned_module_argv` to `tests/test_kiro_runipd.py::TestKiroQualificationAdmissionAndLabels` so `tests/test_kiro_runipd.py` directly invokes `kiro_runner.driver_begin`, `kiro_runner.driver_finalize`, and `kiro_runner.set_plan_approved` against a temporary git repository created with `_init_git_repo` and `_add_approved_plan` while patching only `runner_shared.subprocess.run`. Assert on the captured argv lists and keyword arguments as specified in `## Proposed changes` Section 2, using observable behavior only and zero source-inspection assertions.
   - Depends on: none
   - Expected outcome: `python3 -m pytest tests/test_kiro_runipd.py -k TestKiroQualificationAdmissionAndLabels -v` passes all collected tests (re-derived at execution time) with zero failures, proving that unmocked `agent_workflows/runners/kiro.py::driver_begin`, `driver_finalize`, and `set_plan_approved` resolve `agent_workflows/runner_shared.py::pinned_module_argv` and pass the pinned prefix, expected subcommands (`ipd begin`, `ipd finalize`, `set auto-approved`), `stdin=subprocess.DEVNULL`, `cwd=str(repo)`, `AW_PIN_KEEP_ROOT`, `AW_ISOLATED_BASELINE`, and `--run-id`. `python3 -m ruff check --select F tests/test_kiro_runipd.py` exits `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Run static checks, test suites, and repository integrity gates
 
-- [ ] E-03 Run the static checks (`ruff`, `mypy`), targeted pytest suites, bare `python3 -m pytest` (with `aw suite` corroboration if the core-tier wall-time budget triggers under host load), and repository integrity gates (`aw check meta`, `aw check release-gates`, and `aw sanitize --agent`) listed in `## Required tests / validation`.
+- [x] E-03 Run the static checks (`ruff`, `mypy`), targeted pytest suites, bare `python3 -m pytest` (with `aw suite` corroboration if the core-tier wall-time budget triggers under host load), and repository integrity gates (`aw check meta`, `aw check release-gates`, and `aw sanitize --agent`) listed in `## Required tests / validation`.
   - Depends on: E-01, E-02
   - Expected outcome: Every command listed in `## Required tests / validation` exits `0` with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -158,20 +158,251 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff tests/test_driver_begin_child_env.py` showing `pytestmark = pytest.mark.core` and the four-host parametrization (`oc`, `agy`, `kiro`, `codex`) pinning child environment, `AW_ISOLATED_BASELINE` overlay, and `--run-id` propagation across all four host drivers, together with the passing outputs (exit `0`, zero failures on the re-derived collected test set) of `python3 -m pytest tests/test_driver_begin_child_env.py -v` (confirming `oc`, `agy`, `kiro`, and `codex` cases ran and passed) and `python3 -m ruff check --select F tests/test_driver_begin_child_env.py`.
   - Observed evidence:
-  - Result: pending
+    - `git diff tests/test_driver_begin_child_env.py`:
+      ```diff
+      diff --git a/tests/test_driver_begin_child_env.py b/tests/test_driver_begin_child_env.py
+      index 93d50205e..8e018ce96 100644
+      --- a/tests/test_driver_begin_child_env.py
+      +++ b/tests/test_driver_begin_child_env.py
+      @@ -1,8 +1,10 @@
+       """Behavioral tests for driver_begin child environment pin and baseline overlay.
 
-- [ ] V-02 validates E-02
+      -Restored by backlog 35dax-vak38 / plan 71buv-ker13 (site S-26 in 13gin-wec89).
+      +Restored by backlog 35dax-vak38 / plan 71buv-ker13 (site S-26 in 13gin-wec89) and
+      +extended to all four host drivers by backlog 24vek-ved63 / plan 95waj-jic67.
+       Guards the tool-identity pin and baseline overlay handed to the `aw ipd begin` child
+      -process by `runner_shared.driver_begin` across both host drivers (oc_runipd, agy_runipd).
+      +process by `runner_shared.driver_begin` across all four host drivers
+      +(`oc`, `agy`, `kiro`, `codex`).
+       """
+
+       from __future__ import annotations
+      @@ -17,7 +19,14 @@ import unittest.mock
+       import pytest
+
+       from agent_workflows import runner_shared
+      -from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
+      +from agent_workflows.runners import (
+      +    agy as agy_runipd,
+      +    codex as codex_runipd,
+      +    kiro as kiro_runipd,
+      +    oc as oc_runipd,
+      +)
+      +
+      +pytestmark = pytest.mark.core
+
+
+       class _LaunchSpy:
+      @@ -51,7 +60,11 @@ def _clean_environ() -> dict[str, str]:
+
+
+       @pytest.mark.parametrize("isolated", [False, True])
+      -@pytest.mark.parametrize("host_module", [oc_runipd, agy_runipd], ids=["oc", "agy"])
+      +@pytest.mark.parametrize(
+      +    "host_module",
+      +    [oc_runipd, agy_runipd, kiro_runipd, codex_runipd],
+      +    ids=["oc", "agy", "kiro", "codex"],
+      +)
+       def test_driver_begin_child_env_pin(host_module: Any, isolated: bool) -> None:
+           """Assert child process receives runner tool-identity pin and DEVNULL stdin."""
+           spy = _LaunchSpy()
+      @@ -86,7 +99,11 @@ def test_driver_begin_child_env_pin(host_module: Any, isolated: bool) -> None:
+
+
+       @pytest.mark.parametrize("isolated", [False, True])
+      -@pytest.mark.parametrize("host_module", [oc_runipd, agy_runipd], ids=["oc", "agy"])
+      +@pytest.mark.parametrize(
+      +    "host_module",
+      +    [oc_runipd, agy_runipd, kiro_runipd, codex_runipd],
+      +    ids=["oc", "agy", "kiro", "codex"],
+      +)
+       def test_driver_begin_baseline_overlay(host_module: Any, isolated: bool) -> None:
+           """Assert AW_ISOLATED_BASELINE is overlayed exactly when isolated=True."""
+           spy = _LaunchSpy()
+      @@ -106,9 +123,13 @@ def test_driver_begin_baseline_overlay(host_module: Any, isolated: bool) -> None
+               assert "AW_ISOLATED_BASELINE" not in spy.env
+
+
+      -@pytest.mark.parametrize("host_module", [oc_runipd, agy_runipd], ids=["oc", "agy"])
+      +@pytest.mark.parametrize(
+      +    "host_module",
+      +    [oc_runipd, agy_runipd, kiro_runipd, codex_runipd],
+      +    ids=["oc", "agy", "kiro", "codex"],
+      +)
+       def test_driver_begin_run_id_propagation(host_module: Any) -> None:
+      -    """Assert run_id is propagated via --run-id flag on both hosts."""
+      +    """Assert run_id is propagated via --run-id flag across all host drivers."""
+           spy_with = _LaunchSpy()
+           with (
+               unittest.mock.patch.dict(os.environ, _clean_environ(), clear=True),
+      ```
+    - `python3 -m pytest tests/test_driver_begin_child_env.py -v` (exit `0`): `21 passed in 2.41s`, `0 unlisted slow tests`.
+    - `python3 -m pytest tests/test_driver_begin_child_env.py -vv` (exit `0`, confirming all 21 `oc`, `agy`, `kiro`, and `codex` cases plus negative guard):
+      ```text
+      [gw4] [  4%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_child_env_pin[kiro-False]
+      [gw1] [  9%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_baseline_overlay[codex-True]
+      [gw0] [ 14%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_baseline_overlay[kiro-False]
+      [gw5] [ 19%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_child_env_pin[agy-True]
+      [gw3] [ 23%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_run_id_propagation[oc]
+      [gw4] [ 28%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_baseline_overlay[oc-True]
+      [gw2] [ 33%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_child_env_pin[codex-False]
+      [gw5] [ 38%] PASSED tests/test_driver_begin_child_env.py::test_unpinned_builder_fails_pin_assertions
+      [gw3] [ 42%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_baseline_overlay[oc-False]
+      [gw1] [ 47%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_run_id_propagation[agy]
+      [gw4] [ 52%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_baseline_overlay[agy-True]
+      [gw5] [ 57%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_child_env_pin[oc-False]
+      [gw0] [ 61%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_baseline_overlay[codex-False]
+      [gw2] [ 66%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_child_env_pin[kiro-True]
+      [gw3] [ 71%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_run_id_propagation[kiro]
+      [gw4] [ 76%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_child_env_pin[agy-False]
+      [gw5] [ 80%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_baseline_overlay[kiro-True]
+      [gw1] [ 85%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_run_id_propagation[codex]
+      [gw2] [ 90%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_child_env_pin[oc-True]
+      [gw0] [ 95%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_baseline_overlay[agy-False]
+      [gw3] [100%] PASSED tests/test_driver_begin_child_env.py::test_driver_begin_child_env_pin[codex-True]
+      ============================== 21 passed in 2.45s ==============================
+      ```
+    - `python3 -m ruff check --select F tests/test_driver_begin_child_env.py` (exit `0`): `All checks passed!`
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff tests/test_kiro_runipd.py` showing the new behavioral test in `tests/test_kiro_runipd.py::TestKiroQualificationAdmissionAndLabels` (for example `test_driver_begin_driver_finalize_and_set_plan_approved_use_pinned_module_argv`) directly invoking `agent_workflows/runners/kiro.py::driver_begin`, `driver_finalize`, and `set_plan_approved` and asserting the pinned argv prefix, subcommands, `stdin is subprocess.DEVNULL`, `cwd`, `AW_PIN_KEEP_ROOT`, `AW_ISOLATED_BASELINE`, and `--run-id`, together with the passing outputs (exit `0`, zero failures on the re-derived collected test set) of `python3 -m pytest tests/test_kiro_runipd.py -k TestKiroQualificationAdmissionAndLabels -v` and `python3 -m ruff check --select F tests/test_kiro_runipd.py`.
   - Observed evidence:
-  - Result: pending
+    - `git diff tests/test_kiro_runipd.py`:
+      ```diff
+      diff --git a/tests/test_kiro_runipd.py b/tests/test_kiro_runipd.py
+      index fd0c5fbc6..51d385bb8 100644
+      --- a/tests/test_kiro_runipd.py
+      +++ b/tests/test_kiro_runipd.py
+      @@ -330,6 +330,102 @@ class TestKiroQualificationAdmissionAndLabels:
+               assert rc == 2
+               assert not runs_root.exists() or not list(runs_root.iterdir())
 
-- [ ] V-03 validates E-03
+      +    def test_driver_begin_driver_finalize_and_set_plan_approved_use_pinned_module_argv(
+      +        self, tmp_path: Path
+      +    ) -> None:
+      +        repo = tmp_path / "repo"
+      +        _init_git_repo(repo)
+      +        plan_path = _add_approved_plan(
+      +            repo, id6="kir103", order=1, slug="lifecycle-argv"
+      +        )
+      +
+      +        seen_calls: list[tuple[list[str], dict[str, Any]]] = []
+      +
+      +        def _fake_subproc_run(
+      +            argv: list[str], *a: Any, **kw: Any
+      +        ) -> subprocess.CompletedProcess[str]:
+      +            del a
+      +            seen_calls.append((list(argv), dict(kw)))
+      +            return subprocess.CompletedProcess(list(argv), 0, stdout="ok\n", stderr="")
+      +
+      +        with mock.patch.object(
+      +            runner_shared.subprocess, "run", side_effect=_fake_subproc_run
+      +        ):
+      +            rc_b, out_b = kiro_runner.driver_begin(
+      +                repo,
+      +                "kir103",
+      +                "aw kiro run",
+      +                isolated=True,
+      +                run_id="run-kiro-argv",
+      +            )
+      +            rc_f, out_f = kiro_runner.driver_finalize(
+      +                repo,
+      +                plan_path,
+      +                "kir103",
+      +                "aw kiro run",
+      +                "done",
+      +                run_id="run-kiro-argv",
+      +            )
+      +            kiro_runner.set_plan_approved(repo, "kir103", "approved")
+      +
+      +        assert rc_b == 0
+      +        assert out_b == "ok"
+      +        assert rc_f == 0
+      +        assert out_f == "ok"
+      +
+      +        expected_prefix = runner_shared.pinned_module_argv([])
+      +        expected_root = runner_shared.runner_package_root()
+      +        aw_calls = [
+      +            (argv, kw)
+      +            for argv, kw in seen_calls
+      +            if argv[: len(expected_prefix)] == expected_prefix
+      +        ]
+      +        assert len(aw_calls) == 3
+      +
+      +        begin_argv, begin_kw = aw_calls[0]
+      +        assert begin_argv[len(expected_prefix) :] == [
+      +            "ipd",
+      +            "begin",
+      +            "kir103",
+      +            "--actor",
+      +            "aw kiro run",
+      +            "--dir",
+      +            str(repo),
+      +            "--run-id",
+      +            "run-kiro-argv",
+      +        ]
+      +        assert begin_kw["stdin"] is subprocess.DEVNULL
+      +        assert begin_kw["cwd"] == str(repo)
+      +        assert begin_kw["env"]["AW_PIN_KEEP_ROOT"] == expected_root
+      +        assert begin_kw["env"]["AW_ISOLATED_BASELINE"] == "1"
+      +
+      +        finalize_argv, finalize_kw = aw_calls[1]
+      +        assert finalize_argv[len(expected_prefix) : len(expected_prefix) + 3] == [
+      +            "ipd",
+      +            "finalize",
+      +            "kir103",
+      +        ]
+      +        run_id_idx = finalize_argv.index("--run-id")
+      +        assert finalize_argv[run_id_idx : run_id_idx + 2] == [
+      +            "--run-id",
+      +            "run-kiro-argv",
+      +        ]
+      +        assert finalize_kw["stdin"] is subprocess.DEVNULL
+      +        assert finalize_kw["cwd"] == str(repo)
+      +        assert finalize_kw["env"]["AW_PIN_KEEP_ROOT"] == expected_root
+      +
+      +        approve_argv, approve_kw = aw_calls[2]
+      +        assert approve_argv[len(expected_prefix) : len(expected_prefix) + 5] == [
+      +            "set",
+      +            "auto-approved",
+      +            "kir103",
+      +            "--actor",
+      +            kiro_runner.KIRO_HOST_LABELS.full_auto_actor,
+      +        ]
+      +        assert approve_kw["stdin"] is subprocess.DEVNULL
+      +        assert approve_kw["cwd"] == str(repo)
+      +        assert approve_kw["env"]["AW_PIN_KEEP_ROOT"] == expected_root
+      +
+
+       class TestKiroTwoLaneEndToEndQueueAndPromptParity:
+           """(2) Two-lane isolated queue execution, fresh-session verification, integration, and prompt audit."""
+      ```
+    - `python3 -m pytest tests/test_kiro_runipd.py -k TestKiroQualificationAdmissionAndLabels -v` (exit `0`): `3 passed in 4.79s`, `0 unlisted slow tests`.
+    - `python3 -m pytest tests/test_kiro_runipd.py -k TestKiroQualificationAdmissionAndLabels -vv` (exit `0`):
+      ```text
+      [gw5] [ 33%] PASSED tests/test_kiro_runipd.py::TestKiroQualificationAdmissionAndLabels::test_kiro_host_labels_local_and_runner_shared_stays_two_host
+      [gw4] [ 66%] PASSED tests/test_kiro_runipd.py::TestKiroQualificationAdmissionAndLabels::test_driver_begin_driver_finalize_and_set_plan_approved_use_pinned_module_argv
+      [gw3] [100%] PASSED tests/test_kiro_runipd.py::TestKiroQualificationAdmissionAndLabels::test_v2_and_unqualified_and_expired_kiro_refused_before_run_creation
+      ============================== 3 passed in 3.48s ===============================
+      ```
+    - `python3 -m ruff check --select F tests/test_kiro_runipd.py` (exit `0`): `All checks passed!`
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste the exit code and summary output of all verification commands from `## Required tests / validation`: (1) `python3 -m ruff check --select F tests/test_driver_begin_child_env.py tests/test_kiro_runipd.py`; (2) `python3 -m mypy agent_workflows/runners/kiro.py`; (3) `python3 -m pytest tests/test_driver_begin_child_env.py tests/test_kiro_runipd.py tests/test_codex_runipd.py`; (4) bare `python3 -m pytest` (plus `aw suite` if the core-tier wall-time budget triggers under host load); (5) `aw check meta` and `aw check release-gates`; and (6) `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m ruff check --select F tests/test_driver_begin_child_env.py tests/test_kiro_runipd.py` -> exit `0`: `All checks passed!`
+    2. `python3 -m mypy agent_workflows/runners/kiro.py` -> exit `0`: `Success: no issues found in 1 source file`
+    3. `python3 -m pytest tests/test_driver_begin_child_env.py tests/test_kiro_runipd.py tests/test_codex_runipd.py` -> exit `0`: `68 passed in 11.87s`
+    4. `python3 -m pytest` -> exit `0`: `4381 passed, 1 skipped, 11 warnings in 145.05s (0:02:25)` (core-tier wall-time budget did not trigger).
+    5. `aw check meta` -> exit `0`: `0 metadata drift findings across 3913 record(s)`.
+       `aw check release-gates` -> exit `0`: `CONFORMS  74 release-gates checked` (`backlog 49`, `specs 14`, `plans 10`, `releases 1`, `errors 0`, `warnings 0`, `info 0`).
+    6. `aw sanitize --agent` -> exit `0`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11824,"findings":0,"evidence":["leak-scan"],"next":null}`.
+  - Result: pass
 
 
 ## Approval and execution gate
