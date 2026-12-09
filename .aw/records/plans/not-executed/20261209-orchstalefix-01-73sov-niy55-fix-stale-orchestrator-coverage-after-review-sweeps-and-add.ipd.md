@@ -1,6 +1,6 @@
 ---
 id: 73sov-niy55
-status: reviewed
+status: not-executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/73sov-niy55.jsonl; use `aw show 73sov-niy55`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix stale orchestrator coverage after review sweeps and add aw attention plan-kind filtering
