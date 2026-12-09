@@ -6901,6 +6901,134 @@ def _meta_records_with_fields(
     return out
 
 
+def _extract_record_id6_from_path(target_res: Path) -> Optional[str]:
+    """Extract an artifact identifier from a v2 mirror file or its clustered filename."""
+    from agent_workflows import artifact_meta as _meta
+
+    if target_res.is_file():
+        try:
+            mirror_id6 = _meta.read_mirror_id6(target_res.read_text(encoding="utf-8"))
+            if mirror_id6:
+                return mirror_id6
+        except OSError:
+            pass
+    parts = _naming.identity_parts(target_res.name)
+    if parts and parts[3]:
+        return parts[3]
+    return None
+
+
+def _resolve_path_meta_context(
+    repo_root: Path, target_res: Path
+) -> Tuple[Any, Path, bool, Optional[Any]]:
+    """Resolve the effective ``artifact_meta`` context for ``target_res``.
+
+    Returns ``(effective_ctx, effective_records_root, use_in_memory_cache,
+    canonical_fallback_ctx)``. Cross-tree rerouting requires verified repository
+    membership via ``project_context.checkout_main_root`` (or matching canonical
+    external records roots for active external-records staged lanes) so unmarked
+    lanes, unrelated repositories, and symlink escapes stay excluded.
+    """
+    from agent_workflows import lane_containment as _lc
+    from agent_workflows import project_context as _pc
+
+    base_ctx = _meta_context_for_repo(repo_root)
+    try:
+        base_records_res = Path(base_ctx.logical_roots["records"]).resolve()
+    except OSError:
+        return (base_ctx, Path(base_ctx.logical_roots["records"]), False, None)
+
+    if target_res.is_relative_to(base_records_res):
+        return (base_ctx, base_records_res, False, None)
+
+    staged_root = _lc.companion_staged_records_root(repo_root)
+    if staged_root is not None:
+        try:
+            staged_res = staged_root.resolve()
+        except OSError:
+            staged_res = None
+        if (
+            staged_res is not None
+            and staged_res != base_records_res
+            and target_res.is_relative_to(staged_res)
+        ):
+            staged_ctx = type(
+                "_StagedCheckPathCtx",
+                (),
+                {
+                    "logical_roots": {
+                        **base_ctx.logical_roots,
+                        "records": str(staged_res),
+                    },
+                    "physical_classes": getattr(base_ctx, "physical_classes", {}),
+                    "repo_root": getattr(base_ctx, "repo_root", repo_root.resolve()),
+                    "target_repo": getattr(base_ctx, "target_repo", None),
+                },
+            )()
+            return (staged_ctx, staged_res, True, base_ctx)
+
+    try:
+        path_repo = _core.repo_root_of(target_res)
+        path_repo_res = path_repo.resolve()
+        repo_root_res = repo_root.resolve()
+    except OSError:
+        return (base_ctx, base_records_res, False, None)
+
+    if path_repo.is_dir() and path_repo_res != repo_root_res:
+        repo_main = _pc.checkout_main_root(repo_root)
+        path_main = _pc.checkout_main_root(path_repo)
+        same_git_repo = (
+            repo_main is not None and path_main is not None and repo_main == path_main
+        )
+        lane_base_ctx = _meta_context_for_repo(path_repo)
+        try:
+            lane_base_records_res = Path(
+                lane_base_ctx.logical_roots["records"]
+            ).resolve()
+        except OSError:
+            return (base_ctx, base_records_res, False, None)
+        same_canonical_records = lane_base_records_res == base_records_res
+
+        lane_staged = _lc.companion_staged_records_root(path_repo)
+        if lane_staged is not None:
+            try:
+                lane_staged_res = lane_staged.resolve()
+            except OSError:
+                lane_staged_res = None
+            if (
+                lane_staged_res is not None
+                and target_res.is_relative_to(lane_staged_res)
+                and (same_git_repo or same_canonical_records)
+            ):
+                lane_staged_ctx = type(
+                    "_StagedCheckPathCtx",
+                    (),
+                    {
+                        "logical_roots": {
+                            **lane_base_ctx.logical_roots,
+                            "records": str(lane_staged_res),
+                        },
+                        "physical_classes": getattr(
+                            lane_base_ctx, "physical_classes", {}
+                        ),
+                        "repo_root": getattr(lane_base_ctx, "repo_root", path_repo_res),
+                        "target_repo": getattr(lane_base_ctx, "target_repo", None),
+                    },
+                )()
+                fallback_ctx = (
+                    lane_base_ctx if lane_base_records_res != lane_staged_res else None
+                )
+                return (lane_staged_ctx, lane_staged_res, True, fallback_ctx)
+        elif (
+            same_git_repo
+            and lane_base_records_res != base_records_res
+            and target_res.is_relative_to(lane_base_records_res)
+        ):
+            return (lane_base_ctx, lane_base_records_res, True, None)
+
+    return (base_ctx, base_records_res, False, None)
+
+
 def _meta_state_for_path(
     repo_root: Path, path: Path, *, meta_type: Optional[str] = None
 ) -> Optional[Any]:
@@ -6912,32 +7040,44 @@ def _meta_state_for_path(
         target_res = Path(path).resolve()
     except OSError:
         return None
-    ctx = _meta_context_for_repo(repo_root)
-    records_root = Path(ctx.logical_roots["records"])
-    from agent_workflows import lane_containment as _lc
-
-    is_staged = False
-    staged_root = _lc.companion_staged_records_root(repo_root)
-    if staged_root is not None:
-        staged_res = staged_root.resolve()
-        if staged_res != records_root.resolve() and target_res.is_relative_to(
-            staged_res
-        ):
-            ctx = type(
-                "_StagedCheckPathCtx",
-                (),
-                {
-                    "logical_roots": {
-                        **ctx.logical_roots,
-                        "records": str(staged_res),
-                    },
-                    "physical_classes": getattr(ctx, "physical_classes", {}),
-                    "repo_root": getattr(ctx, "repo_root", repo_root.resolve()),
-                    "target_repo": getattr(ctx, "target_repo", None),
-                },
-            )()
-            records_root = staged_res
-            is_staged = True
+    ctx, records_root, is_staged, canonical_fallback_ctx = _resolve_path_meta_context(
+        repo_root, target_res
+    )
+    if is_staged and canonical_fallback_ctx is not None:
+        cand_id6 = _extract_record_id6_from_path(target_res)
+        if cand_id6 and not (records_root / "meta" / f"{cand_id6}.jsonl").is_file():
+            try:
+                canon_records_res = Path(
+                    canonical_fallback_ctx.logical_roots["records"]
+                ).resolve()
+                if (canon_records_res / "meta" / f"{cand_id6}.jsonl").is_file():
+                    with (
+                        _meta.scan_once(),
+                        _meta.ephemeral_if_uninitialized(),
+                        _meta.force_in_memory_cache(),
+                    ):
+                        canon_st = _meta.read(
+                            cand_id6, project_context=canonical_fallback_ctx
+                        )
+                    if (
+                        canon_st.id6 == cand_id6
+                        and (meta_type is None or canon_st.type == meta_type)
+                        and bool(canon_st.path)
+                    ):
+                        path_matches = False
+                        try:
+                            path_matches = (
+                                target_res.relative_to(records_root).as_posix()
+                                == canon_st.path
+                            )
+                        except (ValueError, OSError):
+                            path_matches = False
+                        if not path_matches:
+                            path_matches = target_res.name == Path(canon_st.path).name
+                        if path_matches:
+                            return canon_st
+            except Exception:
+                pass
     scan_repo = _meta._scan_repo_root(ctx, records_root)
     has_tree = records_root.is_dir() or (
         scan_repo is not None

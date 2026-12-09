@@ -26,27 +26,27 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Resolve cross-tree staged lane and canonical v2 metadata
 
-- [ ] E-01 Update `agent_workflows/check_engine.py::_meta_state_for_path` to resolve metadata when `path` lies outside `repo_root`'s canonical records root (for example when `agent_workflows/check_engine.py::evaluate_blocking_close` receives `repo_root` set to a `--gate-dir` primary checkout and `item_path` set to a staged lane copy under `<lane>/.aw/records/`). Derive `path`'s owning checkout via `agent_workflows/artifact_core.py::repo_root_of` and verify repository membership via `agent_workflows/project_context.py::checkout_main_root` (or matching canonical external records root for staged external-records lanes) before rerouting. For an active external-records staged lane, load staged v2 metadata from `<lane>/.aw/records/meta/<id6>.jsonl` inside `agent_workflows/artifact_meta.py::force_in_memory_cache`, or fall back (null-safe and exception-guarded) to the lane's canonical external `meta/<id6>.jsonl` when no staged log exists for that `id6`. For a distinct in-repo linked worktree of the same repository, read via that worktree's canonical context inside `agent_workflows/artifact_meta.py::force_in_memory_cache` while keeping unmarked external-records lanes and unrelated repositories excluded.
+- [x] E-01 Update `agent_workflows/check_engine.py::_meta_state_for_path` to resolve metadata when `path` lies outside `repo_root`'s canonical records root (for example when `agent_workflows/check_engine.py::evaluate_blocking_close` receives `repo_root` set to a `--gate-dir` primary checkout and `item_path` set to a staged lane copy under `<lane>/.aw/records/`). Derive `path`'s owning checkout via `agent_workflows/artifact_core.py::repo_root_of` and verify repository membership via `agent_workflows/project_context.py::checkout_main_root` (or matching canonical external records root for staged external-records lanes) before rerouting. For an active external-records staged lane, load staged v2 metadata from `<lane>/.aw/records/meta/<id6>.jsonl` inside `agent_workflows/artifact_meta.py::force_in_memory_cache`, or fall back (null-safe and exception-guarded) to the lane's canonical external `meta/<id6>.jsonl` when no staged log exists for that `id6`. For a distinct in-repo linked worktree of the same repository, read via that worktree's canonical context inside `agent_workflows/artifact_meta.py::force_in_memory_cache` while keeping unmarked external-records lanes and unrelated repositories excluded.
   - Depends on: none
   - Expected outcome: Calling `agent_workflows/check_engine.py::evaluate_blocking_close` with `(main_repo, staged_item_path, "done")` (as well as `"parked"`, `"graduated"`, and priority-demote transitions) on a release-gated v2 backlog item in an active `companion` or `home` staged lane reads `blocks_release` from `<lane>/.aw/records/meta/<id6>.jsonl` so lane-side de-gating or gate addition wins. When `<lane>/.aw/records/meta/<id6>.jsonl` is absent, `_meta_state_for_path` falls back safely to the lane's canonical external `meta/<id6>.jsonl`. Release-gate checks still evaluate carriers and evidence against `main_repo`. Same-repository in-repo linked-worktree paths resolve identically, unmarked external-records lanes, unrelated repositories, and symlink escapes are excluded, and `<main>/.aw/state/index.db` and `<lane>/.aw/state/index.db` remain unmodified on disk.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update `agent_workflows/status_set.py::_meta_context_for_record_path` and `agent_workflows/status_set.py::_state_for_record` so `aw backlog set` and `aw set` resolve cross-tree staged lane paths and same-repository linked worktree paths (such as an explicit `<lane>/.aw/records/backlog/...` path passed with `--dir <main> --gate-dir <main>`) after verifying repository membership via `agent_workflows/project_context.py::checkout_main_root` (or matching canonical external records root for active external-records staged lanes). When a staged v2 mirror in an active external-records staged lane has no staged `meta/<id6>.jsonl`, fall back (null-safe on `canon_st.path` and `target_res`) to the lane's canonical external `meta/<id6>.jsonl` inside `agent_workflows/artifact_meta.py::force_in_memory_cache`.
+- [x] E-02 Update `agent_workflows/status_set.py::_meta_context_for_record_path` and `agent_workflows/status_set.py::_state_for_record` so `aw backlog set` and `aw set` resolve cross-tree staged lane paths and same-repository linked worktree paths (such as an explicit `<lane>/.aw/records/backlog/...` path passed with `--dir <main> --gate-dir <main>`) after verifying repository membership via `agent_workflows/project_context.py::checkout_main_root` (or matching canonical external records root for active external-records staged lanes). When a staged v2 mirror in an active external-records staged lane has no staged `meta/<id6>.jsonl`, fall back (null-safe on `canon_st.path` and `target_res`) to the lane's canonical external `meta/<id6>.jsonl` inside `agent_workflows/artifact_meta.py::force_in_memory_cache`.
   - Depends on: none
   - Expected outcome: Both `aw backlog set <staged_bkl> --status done --dir <main> --gate-dir <main> --dry-run --no-commit` and `aw backlog set <staged_bkl> --status done --dir <lane> --gate-dir <main> --dry-run --no-commit` (when `<lane>/.aw/records/meta/<id6>.jsonl` is absent) load `blocks_release` and refuse with exit `1` instead of passing a stripped v2 mirror state to `agent_workflows/check_engine.py::evaluate_blocking_close`. A present `<lane>/.aw/records/meta/<id6>.jsonl` remains authoritative for lane-side edits, unrelated repositories and unmarked external-records lanes are excluded, and on-disk `index.db` files remain unmodified.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Behavioral regression tests and changelog
 
-- [ ] E-03 Create `tests/test_blocking_close_staged_external.py` (`pytestmark = pytest.mark.core`) with behavioral regression tests covering direct `agent_workflows/check_engine.py::evaluate_blocking_close`, command-line interface (CLI) `aw backlog set` with `--gate-dir`, `companion` and `home` external-records backends, lane-side de-gate and gate-addition precedence, missing staged `meta/<id6>.jsonl` canonical fallback, in-repo linked worktrees, direct read-only `sqlite3` `index.db` preservation checks, unmarked-lane, unrelated-repo, and symlink-escape negative controls, and a pre-fix falsification check (drafting and running the test file against the unmodified pre-fix modules before applying `E-01`/`E-02` when `.git` is read-only, or in a temporary detached scratch worktree when `.git` is writable, then completing `E-03` after `E-01`/`E-02`).
+- [x] E-03 Create `tests/test_blocking_close_staged_external.py` (`pytestmark = pytest.mark.core`) with behavioral regression tests covering direct `agent_workflows/check_engine.py::evaluate_blocking_close`, command-line interface (CLI) `aw backlog set` with `--gate-dir`, `companion` and `home` external-records backends, lane-side de-gate and gate-addition precedence, missing staged `meta/<id6>.jsonl` canonical fallback, in-repo linked worktrees, direct read-only `sqlite3` `index.db` preservation checks, unmarked-lane, unrelated-repo, and symlink-escape negative controls, and a pre-fix falsification check (drafting and running the test file against the unmodified pre-fix modules before applying `E-01`/`E-02` when `.git` is read-only, or in a temporary detached scratch worktree when `.git` is writable, then completing `E-03` after `E-01`/`E-02`).
   - Depends on: E-01, E-02
   - Expected outcome: Every test in `tests/test_blocking_close_staged_external.py` passes on the fixed tree, the regression tests for F-01, F-02, and F-03 fail against the pre-fix `agent_workflows/check_engine.py` and `agent_workflows/status_set.py`, and the targeted suites, bare full test suite, `mypy`, and local-leak scan pass.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add one `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` summarizing the cross-tree staged external-records metadata resolution fix in `agent_workflows/check_engine.py` and `agent_workflows/status_set.py`.
+- [x] E-04 Add one `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` summarizing the cross-tree staged external-records metadata resolution fix in `agent_workflows/check_engine.py` and `agent_workflows/status_set.py`.
   - Depends on: E-01, E-02
   - Expected outcome: `CHANGELOG.md` contains one new `- Fixed:` bullet under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` using plain hyphens only (no em or en dashes) and no unrelated edits.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -185,25 +185,463 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: `blocked`, `failed`, `pass`, `pending`; the pre-transition gate requires `pass`. Runtime-demonstration reachability rule: each `V-*` item below cites either a diff check, a direct CLI or Python invocation, or a test result produced by the matching `E-*` item.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/check_engine.py` showing `agent_workflows/check_engine.py::_meta_state_for_path` and its cross-tree/id6 resolution helpers (for example `_resolve_path_meta_context` and `_extract_record_id6_from_path`) enforcing same-repository membership via `agent_workflows/project_context.py::checkout_main_root` (or matching canonical external records root for staged external-records lanes), resolving active external-records staged lanes (with staged-log precedence and null-safe, exception-guarded missing-staged-log canonical fallback) and in-repo linked worktrees under `agent_workflows/artifact_meta.py::force_in_memory_cache`, plus passing `pytest` output for `tests/test_blocking_close_staged_external.py` pinning each behavior (companion and home staged-lane `--gate-dir` enforcement, lane-side de-gate and gate-addition precedence, missing staged log canonical fallback, in-repo linked worktree resolution, direct read-only `sqlite3` `index.db` preservation, and unmarked-lane / unrelated-repo / symlink-escape rejection; example pointers: `test_evaluate_blocking_close_companion_staged_lane_enforces_v2_gate_against_gate_dir`, `test_evaluate_blocking_close_home_staged_lane_enforces_v2_gate_against_gate_dir`, `test_evaluate_blocking_close_staged_lane_meta_overrides_canonical`, `test_missing_staged_meta_log_falls_back_to_canonical_external_meta`, `test_evaluate_blocking_close_inrepo_linked_worktree_against_main_gate_dir`, `test_evaluate_blocking_close_preserves_main_and_lane_index_db`, `test_unmarked_lane_and_symlink_escape_are_not_treated_as_staged_lane`), `tests/test_check_engine_release_gate.py`, and `tests/test_companion_staged_index_isolation.py`.
   - Observed evidence:
-  - Result: pending
+    - `git diff agent_workflows/check_engine.py` (exit 0):
+      ```diff
+      diff --git a/agent_workflows/check_engine.py b/agent_workflows/check_engine.py
+      index b402185e6..31b1090c2 100644
+      --- a/agent_workflows/check_engine.py
+      +++ b/agent_workflows/check_engine.py
+      @@ -6901,43 +6901,187 @@ def _meta_records_with_fields(
+           return out
 
-- [ ] V-02 validates E-02
+
+      -def _meta_state_for_path(
+      -    repo_root: Path, path: Path, *, meta_type: Optional[str] = None
+      -) -> Optional[Any]:
+      -    """Return `artifact_meta.read` State for an on-disk record path, or None if uncached."""
+      +def _extract_record_id6_from_path(target_res: Path) -> Optional[str]:
+      +    """Extract an artifact identifier from a v2 mirror file or its clustered filename."""
+           from agent_workflows import artifact_meta as _meta
+
+      -    repo_root = Path(repo_root)
+      +    if target_res.is_file():
+      +        try:
+      +            mirror_id6 = _meta.read_mirror_id6(target_res.read_text(encoding="utf-8"))
+      +            if mirror_id6:
+      +                return mirror_id6
+      +        except OSError:
+      +            pass
+      +    parts = _naming.identity_parts(target_res.name)
+      +    if parts and parts[3]:
+      +        return parts[3]
+      +    return None
+      +
+      +
+      +def _resolve_path_meta_context(
+      +    repo_root: Path, target_res: Path
+      +) -> Tuple[Any, Path, bool, Optional[Any]]:
+      +    """Resolve the effective ``artifact_meta`` context for ``target_res``.
+      +
+      +    Returns ``(effective_ctx, effective_records_root, use_in_memory_cache,
+      +    canonical_fallback_ctx)``. Cross-tree rerouting requires verified repository
+      +    membership via ``project_context.checkout_main_root`` (or matching canonical
+      +    external records roots for active external-records staged lanes) so unmarked
+      +    lanes, unrelated repositories, and symlink escapes stay excluded.
+      +    """
+      +    from agent_workflows import lane_containment as _lc
+      +    from agent_workflows import project_context as _pc
+      +
+      +    base_ctx = _meta_context_for_repo(repo_root)
+           try:
+      -        target_res = Path(path).resolve()
+      +        base_records_res = Path(base_ctx.logical_roots["records"]).resolve()
+           except OSError:
+      -        return None
+      -    ctx = _meta_context_for_repo(repo_root)
+      -    records_root = Path(ctx.logical_roots["records"])
+      -    from agent_workflows import lane_containment as _lc
+      +        return (base_ctx, Path(base_ctx.logical_roots["records"]), False, None)
+      +
+      +    if target_res.is_relative_to(base_records_res):
+      +        return (base_ctx, base_records_res, False, None)
+
+      -    is_staged = False
+           staged_root = _lc.companion_staged_records_root(repo_root)
+           if staged_root is not None:
+      -        staged_res = staged_root.resolve()
+      -        if staged_res != records_root.resolve() and target_res.is_relative_to(
+      -            staged_res
+      +        try:
+      +            staged_res = staged_root.resolve()
+      +        except OSError:
+      +            staged_res = None
+      +        if (
+      +            staged_res is not None
+      +            and staged_res != base_records_res
+      +            and target_res.is_relative_to(staged_res)
+               ):
+      -            ctx = type(
+      +            staged_ctx = type(
+                       "_StagedCheckPathCtx",
+                       (),
+                       {
+                           "logical_roots": {
+      -                        **ctx.logical_roots,
+      +                        **base_ctx.logical_roots,
+                               "records": str(staged_res),
+                           },
+      -                    "physical_classes": getattr(ctx, "physical_classes", {}),
+      -                    "repo_root": getattr(ctx, "repo_root", repo_root.resolve()),
+      -                    "target_repo": getattr(ctx, "target_repo", None),
+      +                    "physical_classes": getattr(base_ctx, "physical_classes", {}),
+      +                    "repo_root": getattr(base_ctx, "repo_root", repo_root.resolve()),
+      +                    "target_repo": getattr(base_ctx, "target_repo", None),
+                       },
+                   )()
+      -            records_root = staged_res
+      -            is_staged = True
+      +            return (staged_ctx, staged_res, True, base_ctx)
+      +
+      +    try:
+      +        path_repo = _core.repo_root_of(target_res)
+      +        path_repo_res = path_repo.resolve()
+      +        repo_root_res = repo_root.resolve()
+      +    except OSError:
+      +        return (base_ctx, base_records_res, False, None)
+      +
+      +    if path_repo.is_dir() and path_repo_res != repo_root_res:
+      +        repo_main = _pc.checkout_main_root(repo_root)
+      +        path_main = _pc.checkout_main_root(path_repo)
+      +        same_git_repo = (
+      +            repo_main is not None and path_main is not None and repo_main == path_main
+      +        )
+      +        lane_base_ctx = _meta_context_for_repo(path_repo)
+      +        try:
+      +            lane_base_records_res = Path(
+      +                lane_base_ctx.logical_roots["records"]
+      +            ).resolve()
+      +        except OSError:
+      +            return (base_ctx, base_records_res, False, None)
+      +        same_canonical_records = lane_base_records_res == base_records_res
+      +
+      +        lane_staged = _lc.companion_staged_records_root(path_repo)
+      +        if lane_staged is not None:
+      +            try:
+      +                lane_staged_res = lane_staged.resolve()
+      +            except OSError:
+      +                lane_staged_res = None
+      +            if (
+      +                lane_staged_res is not None
+      +                and target_res.is_relative_to(lane_staged_res)
+      +                and (same_git_repo or same_canonical_records)
+      +            ):
+      +                lane_staged_ctx = type(
+      +                    "_StagedCheckPathCtx",
+      +                    (),
+      +                    {
+      +                        "logical_roots": {
+      +                            **lane_base_ctx.logical_roots,
+      +                            "records": str(lane_staged_res),
+      +                        },
+      +                        "physical_classes": getattr(
+      +                            lane_base_ctx, "physical_classes", {}
+      +                        ),
+      +                        "repo_root": getattr(
+      +                            lane_base_ctx, "repo_root", path_repo_res
+      +                        ),
+      +                        "target_repo": getattr(lane_base_ctx, "target_repo", None),
+      +                    },
+      +                )()
+      +                fallback_ctx = (
+      +                    lane_base_ctx if lane_base_records_res != lane_staged_res else None
+      +                )
+      +                return (lane_staged_ctx, lane_staged_res, True, fallback_ctx)
+      +        elif (
+      +            same_git_repo
+      +            and lane_base_records_res != base_records_res
+      +            and target_res.is_relative_to(lane_base_records_res)
+      +        ):
+      +            return (lane_base_ctx, lane_base_records_res, True, None)
+      +
+      +    return (base_ctx, base_records_res, False, None)
+      +
+      +
+      +def _meta_state_for_path(
+      +    repo_root: Path, path: Path, *, meta_type: Optional[str] = None
+      +) -> Optional[Any]:
+      +    """Return `artifact_meta.read` State for an on-disk record path, or None if uncached."""
+      +    from agent_workflows import artifact_meta as _meta
+      +
+      +    repo_root = Path(repo_root)
+      +    try:
+      +        target_res = Path(path).resolve()
+      +    except OSError:
+      +        return None
+      +    ctx, records_root, is_staged, canonical_fallback_ctx = _resolve_path_meta_context(
+      +        repo_root, target_res
+      +    )
+      +    if is_staged and canonical_fallback_ctx is not None:
+      +        cand_id6 = _extract_record_id6_from_path(target_res)
+      +        if cand_id6 and not (records_root / "meta" / f"{cand_id6}.jsonl").is_file():
+      +            try:
+      +                canon_records_res = Path(
+      +                    canonical_fallback_ctx.logical_roots["records"]
+      +                ).resolve()
+      +                if (canon_records_res / "meta" / f"{cand_id6}.jsonl").is_file():
+      +                    with (
+      +                        _meta.scan_once(),
+      +                        _meta.ephemeral_if_uninitialized(),
+      +                        _meta.force_in_memory_cache(),
+      +                    ):
+      +                        canon_st = _meta.read(
+      +                            cand_id6, project_context=canonical_fallback_ctx
+      +                        )
+      +                    if (
+      +                        canon_st.id6 == cand_id6
+      +                        and (meta_type is None or canon_st.type == meta_type)
+      +                        and bool(canon_st.path)
+      +                    ):
+      +                        path_matches = False
+      +                        try:
+      +                            path_matches = (
+      +                                target_res.relative_to(records_root).as_posix()
+      +                                == canon_st.path
+      +                            )
+      +                        except (ValueError, OSError):
+      +                            path_matches = False
+      +                        if not path_matches:
+      +                            path_matches = (
+      +                                target_res.name == Path(canon_st.path).name
+      +                            )
+      +                        if path_matches:
+      +                            return canon_st
+      +            except Exception:
+      +                pass
+           scan_repo = _meta._scan_repo_root(ctx, records_root)
+      ```
+    - `python3 -m pytest -o addopts="" -v tests/test_blocking_close_staged_external.py` (exit 0):
+      ```text
+      collected 8 items
+      tests/test_blocking_close_staged_external.py::test_evaluate_blocking_close_home_staged_lane_enforces_v2_gate_against_gate_dir PASSED [ 12%]
+      tests/test_blocking_close_staged_external.py::test_unmarked_lane_and_symlink_escape_are_not_treated_as_staged_lane PASSED [ 25%]
+      tests/test_blocking_close_staged_external.py::test_cli_backlog_set_explicit_staged_path_with_main_dir_refuses PASSED [ 37%]
+      tests/test_blocking_close_staged_external.py::test_evaluate_blocking_close_inrepo_linked_worktree_against_main_gate_dir PASSED [ 50%]
+      tests/test_blocking_close_staged_external.py::test_evaluate_blocking_close_companion_staged_lane_enforces_v2_gate_against_gate_dir PASSED [ 62%]
+      tests/test_blocking_close_staged_external.py::test_evaluate_blocking_close_staged_lane_meta_overrides_canonical PASSED [ 75%]
+      tests/test_blocking_close_staged_external.py::test_missing_staged_meta_log_falls_back_to_canonical_external_meta PASSED [ 87%]
+      tests/test_blocking_close_staged_external.py::test_evaluate_blocking_close_preserves_main_and_lane_index_db PASSED [100%]
+      8 passed in 3.43s
+      ```
+    - `python3 -m pytest -o addopts="" -v tests/test_backlog_handoff_close.py tests/test_check_engine_release_gate.py tests/test_companion_staged_index_isolation.py` (exit 0): `98 passed in 12.34s`.
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff agent_workflows/status_set.py` showing same-repository cross-tree staged-lane and linked-worktree resolution in `agent_workflows/status_set.py::_meta_context_for_record_path` and null-safe missing-staged-log canonical fallback under `agent_workflows/artifact_meta.py::force_in_memory_cache` in `agent_workflows/status_set.py::_state_for_record`, plus passing `pytest` output for `tests/test_blocking_close_staged_external.py` pinning CLI `aw backlog set --gate-dir` refusal on both an explicit staged path with `--dir <main>` and a missing staged log with `--dir <lane>` (example pointers: `test_missing_staged_meta_log_falls_back_to_canonical_external_meta`, `test_cli_backlog_set_explicit_staged_path_with_main_dir_refuses`) plus unrelated-repo rejection, `tests/test_backlog_handoff_close.py`, and the `release_gated or backlog` subset of `tests/test_companion_runner_integration.py`.
   - Observed evidence:
-  - Result: pending
+    - `git diff agent_workflows/status_set.py` (exit 0):
+      ```diff
+      diff --git a/agent_workflows/status_set.py b/agent_workflows/status_set.py
+      index 89183f522..28f49c10c 100644
+      --- a/agent_workflows/status_set.py
+      +++ b/agent_workflows/status_set.py
+      @@ -286,6 +286,65 @@ def _meta_context_for_record_path(repo_root: Path, record_path: Path) -> Any:
+                           "target_repo": getattr(base_ctx, "target_repo", None),
+                       },
+                   )()
+      +
+      +    try:
+      +        path_repo = _core.repo_root_of(rec_res)
+      +        path_repo_res = path_repo.resolve()
+      +        repo_root_res = Path(repo_root).resolve()
+      +    except OSError:
+      +        return base_ctx
+      +
+      +    if path_repo.is_dir() and path_repo_res != repo_root_res:
+      +        from agent_workflows import project_context as _pc
+      +
+      +        repo_main = _pc.checkout_main_root(repo_root)
+      +        path_main = _pc.checkout_main_root(path_repo)
+      +        same_git_repo = (
+      +            repo_main is not None and path_main is not None and repo_main == path_main
+      +        )
+      +        path_base_ctx = _meta.legacy_context(path_repo)
+      +        try:
+      +            path_records_res = Path(path_base_ctx.logical_roots["records"]).resolve()
+      +        except OSError:
+      +            return base_ctx
+      +        same_canonical_records = path_records_res == base_records_res
+      +
+      +        path_staged = _lc.companion_staged_records_root(path_repo)
+      +        if path_staged is not None:
+      +            try:
+      +                path_staged_res = path_staged.resolve()
+      +            except OSError:
+      +                path_staged_res = None
+      +            if (
+      +                path_staged_res is not None
+      +                and path_staged_res.is_dir()
+      +                and rec_res.is_relative_to(path_staged_res)
+      +                and (same_git_repo or same_canonical_records)
+      +            ):
+      +                return type(
+      +                    "_RecordPathMetaCtx",
+      +                    (),
+      +                    {
+      +                        "logical_roots": {
+      +                            **path_base_ctx.logical_roots,
+      +                            "records": str(path_staged_res),
+      +                        },
+      +                        "physical_classes": getattr(
+      +                            path_base_ctx, "physical_classes", {}
+      +                        ),
+      +                        "repo_root": getattr(
+      +                            path_base_ctx, "repo_root", path_repo_res
+      +                        ),
+      +                        "target_repo": getattr(path_base_ctx, "target_repo", None),
+      +                    },
+      +                )()
+      +        elif (
+      +            same_git_repo
+      +            and path_records_res.is_dir()
+      +            and rec_res.is_relative_to(path_records_res)
+      +        ):
+      +            return path_base_ctx
+      +
+           return base_ctx
 
-- [ ] V-03 validates E-03
+
+      @@ -907,6 +966,69 @@ def _state_for_record(
+                       )
+                   )
+                   if has_tree:
+      +                if (
+      +                    project_context is None
+      +                    and is_rerouted
+      +                    and target_res is not None
+      +                    and not (records_root / "meta" / f"{rec.id6}.jsonl").is_file()
+      +                ):
+      +                    try:
+      +                        from agent_workflows import lane_containment as _lc
+      +
+      +                        records_root_res = records_root.resolve()
+      +                        owner_repo = Path(getattr(ctx, "repo_root", eff_root))
+      +                        owner_staged = _lc.companion_staged_records_root(owner_repo)
+      +                        if (
+      +                            owner_staged is not None
+      +                            and owner_staged.resolve() == records_root_res
+      +                        ):
+      +                            canon_ctx = _meta_context_for_repo(owner_repo)
+      +                            canon_records_res = Path(
+      +                                canon_ctx.logical_roots["records"]
+      +                            ).resolve()
+      +                            if (
+      +                                canon_records_res != records_root_res
+      +                                and (
+      +                                    canon_records_res / "meta" / f"{rec.id6}.jsonl"
+      +                                ).is_file()
+      +                            ):
+      +                                with (
+      +                                    _meta.ephemeral_if_uninitialized(),
+      +                                    _meta.force_in_memory_cache(),
+      +                                ):
+      +                                    canon_st = _meta.read(
+      +                                        rec.id6, project_context=canon_ctx
+      +                                    )
+      +                                expected_meta_type = _RECORD_TYPE_TO_META_TYPE.get(
+      +                                    rec.record_type
+      +                                )
+      +                                if (
+      +                                    canon_st.id6 == rec.id6
+      +                                    and (
+      +                                        expected_meta_type is None
+      +                                        or canon_st.type == expected_meta_type
+      +                                    )
+      +                                    and bool(canon_st.path)
+      +                                ):
+      +                                    path_matches = False
+      +                                    try:
+      +                                        path_matches = (
+      +                                            target_res.relative_to(
+      +                                                records_root_res
+      +                                            ).as_posix()
+      +                                            == canon_st.path
+      +                                        )
+      +                                    except (ValueError, OSError):
+      +                                        path_matches = False
+      +                                    if not path_matches:
+      +                                        path_matches = (
+      +                                            target_res.name
+      +                                            == Path(canon_st.path).name
+      +                                        )
+      +                                    if path_matches:
+      +                                        return canon_st
+      +                    except Exception:
+      +                        pass
+                       cache_cm: Any = (
+                           _meta.force_in_memory_cache()
+                           if is_rerouted
+      ```
+    - `python3 -m pytest -o addopts="" -v tests/test_blocking_close_staged_external.py` (exit 0): `8 passed in 3.43s` (including `test_missing_staged_meta_log_falls_back_to_canonical_external_meta`, `test_cli_backlog_set_explicit_staged_path_with_main_dir_refuses`, `test_evaluate_blocking_close_preserves_main_and_lane_index_db`, and `test_unmarked_lane_and_symlink_escape_are_not_treated_as_staged_lane`).
+    - `python3 -m pytest -o addopts="" -v tests/test_backlog_handoff_close.py tests/test_check_engine_release_gate.py tests/test_companion_staged_index_isolation.py` (exit 0): `98 passed in 12.34s`.
+    - `python3 -m pytest -o addopts="" -v tests/test_companion_runner_integration.py -k "release_gated or backlog"` (exit 0):
+      ```text
+      collected 18 items / 16 deselected / 2 selected
+      tests/test_companion_runner_integration.py::TestCompanionRunnerBugFixes::test_backlog_close_isolated_non_gated_and_non_isolated_companion PASSED [ 50%]
+      tests/test_companion_runner_integration.py::TestCompanionRunnerBugFixes::test_backlog_close_release_gated_companion_closes_post_integration_via_coordinator PASSED [100%]
+      2 passed, 16 deselected in 2.09s
+      ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste (a) pre-fix falsification `pytest` output showing non-zero exit with failures on the F-01, F-02, and F-03 assertions against unmodified `agent_workflows/check_engine.py` and `agent_workflows/status_set.py`, (b) passing `python3 -m pytest -o addopts="" -v tests/test_blocking_close_staged_external.py` output on the fixed tree pinning direct `evaluate_blocking_close` and CLI `aw backlog set --gate-dir` across `companion`, `home`, and in-repo linked-worktree layouts, lane-side de-gate/gate-addition precedence, missing staged log canonical fallback, direct read-only `sqlite3` `index.db` preservation assertions, and unmarked-lane/unrelated-repo/symlink-escape negative controls, (c) bare `python3 -m pytest` summary output, (d) `python3 -m mypy agent_workflows` exit `0` output, and (e) `aw sanitize --agent` clean exit `0` output.
   - Observed evidence:
-  - Result: pending
+    - (a) Pre-fix falsification run (`python3 -m pytest -o addopts="" -v --tb=line tests/test_blocking_close_staged_external.py` against unmodified `agent_workflows/check_engine.py` and `agent_workflows/status_set.py`, exit 1):
+      ```text
+      collected 8 items
+      tests/test_blocking_close_staged_external.py::test_missing_staged_meta_log_falls_back_to_canonical_external_meta FAILED [ 12%]
+      tests/test_blocking_close_staged_external.py::test_evaluate_blocking_close_inrepo_linked_worktree_against_main_gate_dir FAILED [ 25%]
+      tests/test_blocking_close_staged_external.py::test_evaluate_blocking_close_staged_lane_meta_overrides_canonical FAILED [ 37%]
+      tests/test_blocking_close_staged_external.py::test_evaluate_blocking_close_preserves_main_and_lane_index_db FAILED [ 50%]
+      tests/test_blocking_close_staged_external.py::test_cli_backlog_set_explicit_staged_path_with_main_dir_refuses FAILED [ 62%]
+      tests/test_blocking_close_staged_external.py::test_evaluate_blocking_close_home_staged_lane_enforces_v2_gate_against_gate_dir FAILED [ 75%]
+      tests/test_blocking_close_staged_external.py::test_evaluate_blocking_close_companion_staged_lane_enforces_v2_gate_against_gate_dir FAILED [ 87%]
+      tests/test_blocking_close_staged_external.py::test_unmarked_lane_and_symlink_escape_are_not_treated_as_staged_lane PASSED [100%]
+      tests/test_blocking_close_staged_external.py:370: AssertionError: assert True is False
+      tests/test_blocking_close_staged_external.py:462: AssertionError: assert True is False
+      tests/test_blocking_close_staged_external.py:347: AssertionError: assert True is False
+      tests/test_blocking_close_staged_external.py:492: AssertionError: assert True is False
+      tests/test_blocking_close_staged_external.py:432: AssertionError: expected exit 1, got 0; output='- >  backlog     20261209-chkset-01-bkl201  [medium]  [blocking]  graduated -> done (dry-run)\n'
+      tests/test_blocking_close_staged_external.py:281: AssertionError: assert True is False
+      tests/test_blocking_close_staged_external.py:242: AssertionError: assert True is False
+      7 failed, 1 passed in 1.15s
+      ```
+    - (b) Post-fix targeted run (`python3 -m pytest -o addopts="" -v tests/test_blocking_close_staged_external.py`, exit 0):
+      ```text
+      collected 8 items
+      tests/test_blocking_close_staged_external.py::test_evaluate_blocking_close_home_staged_lane_enforces_v2_gate_against_gate_dir PASSED [ 12%]
+      tests/test_blocking_close_staged_external.py::test_unmarked_lane_and_symlink_escape_are_not_treated_as_staged_lane PASSED [ 25%]
+      tests/test_blocking_close_staged_external.py::test_cli_backlog_set_explicit_staged_path_with_main_dir_refuses PASSED [ 37%]
+      tests/test_blocking_close_staged_external.py::test_evaluate_blocking_close_inrepo_linked_worktree_against_main_gate_dir PASSED [ 50%]
+      tests/test_blocking_close_staged_external.py::test_evaluate_blocking_close_companion_staged_lane_enforces_v2_gate_against_gate_dir PASSED [ 62%]
+      tests/test_blocking_close_staged_external.py::test_evaluate_blocking_close_staged_lane_meta_overrides_canonical PASSED [ 75%]
+      tests/test_blocking_close_staged_external.py::test_missing_staged_meta_log_falls_back_to_canonical_external_meta PASSED [ 87%]
+      tests/test_blocking_close_staged_external.py::test_evaluate_blocking_close_preserves_main_and_lane_index_db PASSED [100%]
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      8 passed in 3.43s
+      ```
+    - (c) Bare full core test suite and `aw suite`:
+      - `python3 -m pytest`: `4404 passed, 1 skipped, 11 warnings in 68.08s (0:01:08)` (0 test failures; exit 1 solely because `Core tier wall time: 68.09s exceeded budget of 30.00s. Host 1-minute load average: 6.63 on 12 CPUs`).
+      - `aw suite` (exit 0): `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `4404 passed, 1 skipped, 11 warnings in 69.59s (0:01:09)`.
+    - (d) Static type checking (`python3 -m mypy agent_workflows`, exit 0):
+      ```text
+      Success: no issues found in 240 source files
+      ```
+    - (e) Local-leak scan (`aw sanitize --agent`, exit 0):
+      ```json
+      {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11849,"findings":0,"evidence":["leak-scan"],"next":null}
+      ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste `git diff CHANGELOG.md` showing one added `- Fixed:` bullet under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` with plain hyphens only (no em or en dashes) and no unrelated edits.
   - Observed evidence:
-  - Result: pending
+    - `git diff CHANGELOG.md` (exit 0):
+      ```diff
+      diff --git a/CHANGELOG.md b/CHANGELOG.md
+      index 04b4bbbc7..c9b208e97 100644
+      --- a/CHANGELOG.md
+      +++ b/CHANGELOG.md
+      @@ -24,6 +24,7 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+
+       Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+      +- Fixed: `agent_workflows/check_engine.py::_meta_state_for_path` (used by `evaluate_blocking_close`) and `agent_workflows/status_set.py` (`_meta_context_for_record_path` and `_state_for_record`) now resolve cross-tree staged external-records lane metadata logs under `artifact_meta.force_in_memory_cache()`, fall back to canonical external `meta/<id6>.jsonl` when a staged v2 mirror lacks a staged metadata log, and resolve same-repository in-repo linked worktree paths so `--gate-dir` closes enforce v2 `blocks_release` without mutating on-disk `index.db` files.
+       - Fixed: `aw adopt --apply` (`agent_workflows/artifact_adopt.py::run_adopt`) now holds `artifact_core.artifact_allocation_lock` across both `plan_adoption` and `apply_adoption`, closing the cross-worktree artifact identifier (ID) time-of-check to time-of-use (TOCTOU) window for `research`, `prompts`, and `--retype` adoptions and returning exit `2` (`status="cannot-run"`) without writes on lock-wait timeout, while default dry-run previews and pre-plan usage refusals remain lock-free.
+      ```
+  - Result: pass
 
 ## Approval and execution gate
 
