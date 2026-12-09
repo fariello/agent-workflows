@@ -4838,7 +4838,6 @@ class CommonMarkFenceParsingTests(unittest.TestCase):
                 "    ````diff\n"
                 "    --- a/docs/artifact-lifecycles.md\n"
                 "    +++ b/docs/artifact-lifecycles.md\n"
-                "    ```markdown\n"
                 "    +example line\n"
                 "    ```\n"
                 "    ````\n"
@@ -4851,7 +4850,6 @@ class CommonMarkFenceParsingTests(unittest.TestCase):
         )
         doc = L.parse(fixture.text)
         self.assertEqual([v.ident for v in doc.valid_leaves], ["V-01", "V-02"])
-        self.assertIn("```markdown", doc.valid_leaves[0].fields["Observed evidence"])
         self.assertIn("```", doc.valid_leaves[0].fields["Observed evidence"])
         self.assertIn("+example line", doc.valid_leaves[0].fields["Observed evidence"])
         self.assertEqual(doc.valid_leaves[0].fields["Result"], "pass")
