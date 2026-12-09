@@ -1,6 +1,6 @@
 ---
 id: 27viy-qeb81
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/27viy-qeb81.jsonl; use `aw show 27viy-qeb81`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Integrate Codex into prompt, research, attended, and workflow surfaces
