@@ -135,7 +135,9 @@ Create `tests/test_orchestrator_stale_coverage_sweep.py` with behavioral tests u
 ## Deferred / out of scope (with reason)
 
 - Stale-coverage diagnostic helpers in `agent_workflows/orchestrator_readiness.py` and unfinished-set deferral in `runner_shared.py::enforce_freeze_time_refusal`: owned by prerequisite Order 01 (`78xey-pud52`).
+  - Carrier: 78xey-pud52
 - `aw attention` plan-kind filtering (`--kind`/`--plan-role`, `--not-kind`/`--not-plan-role`, `Item.plan_role`, `attention.SCHEMA_VERSION = 7`): owned by independent sibling Order 03 (`42zug-gey60`).
+  - Carrier: 42zug-gey60
 
 ## Scope check
 

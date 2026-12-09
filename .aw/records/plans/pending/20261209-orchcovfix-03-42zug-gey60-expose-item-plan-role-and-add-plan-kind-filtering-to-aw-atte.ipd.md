@@ -138,7 +138,9 @@ flowchart TD
 ## Deferred / out of scope (with reason)
 
 - Stale-coverage diagnostic helpers in `agent_workflows/orchestrator_readiness.py` and unfinished-set deferral in `runner_shared.py::enforce_freeze_time_refusal`: owned by independent sibling Order 01 (`78xey-pud52`).
+  - Carrier: 78xey-pud52
 - Post-review-sweep orchestrator coverage reconciliation in `runner_shared.py` and summary block in `render_stream.py`: owned by independent sibling Order 02 (`56cuq-wur40`).
+  - Carrier: 56cuq-wur40
 
 ## Scope check
 

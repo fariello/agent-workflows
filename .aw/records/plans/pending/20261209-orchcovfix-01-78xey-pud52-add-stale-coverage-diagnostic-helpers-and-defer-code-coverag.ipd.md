@@ -142,7 +142,9 @@ flowchart TD
 ## Deferred / out of scope (with reason)
 
 - Post-review-sweep automatic orchestrator coverage refresh (`reconcile_post_sweep_orchestrator_coverage`) and run-summary next-step rendering (`format_stale_orchestrator_coverage_block`): owned by sibling Order 02 (`56cuq-wur40`), which depends on `executed:78xey-pud52`.
+  - Carrier: 56cuq-wur40
 - `aw attention` plan-kind filtering (`--kind`/`--plan-role`, `--not-kind`/`--not-plan-role`, `Item.plan_role`, `attention.SCHEMA_VERSION = 7`): owned by sibling Order 03 (`42zug-gey60`), which is independent of this plan.
+  - Carrier: 42zug-gey60
 - Weakening `runner_shared.probe_cache_digest` to exclude `child_table_rows`: declined because spec `76hik-sih74` Section 2.5e requires child-table edits to invalidate the coverage fingerprint.
   - Carrier-Declined: spec `76hik-sih74` Section 2.5e mandates hashing `child_table_rows` in `probe_cache_digest`.
 
