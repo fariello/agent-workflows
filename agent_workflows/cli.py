@@ -9885,7 +9885,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "EXAMPLES\n"
             "  aw specs check [path|id6]    # validate one spec or all specs against contract\n"
             "  aw specs set reviewed <id6>  # advance spec status to reviewed\n"
-            '  aw specs note <id6> "Reviewed with team"  # append history note\n'
+            '  aw specs note <id6> --message "Reviewed with team"  # append history note\n'
             "\n"
             "SAFETY & DEFAULTS\n"
             "  Enforces legal transition table and anti-self-approval floor.\n"
@@ -10099,9 +10099,14 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         parents=[common],
         help="Append a history record to a spec (no status change).",
     )
-    p_specs_note.add_argument("path", help="Spec file to annotate.")
+    p_specs_note.add_argument(
+        "path", help="Spec selector: an id6, a filename, a stem, or a path."
+    )
     p_specs_note.add_argument(
         "--message", required=True, help="History record message."
+    )
+    p_specs_note.add_argument(
+        "--dir", default=None, help="Repo root (default: current directory)."
     )
     p_specs_note.add_argument(
         "--date", default=None, help="Override the history date (YYYY-MM-DD)."

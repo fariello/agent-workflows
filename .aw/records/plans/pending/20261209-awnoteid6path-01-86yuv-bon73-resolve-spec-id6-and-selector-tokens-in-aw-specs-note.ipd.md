@@ -17,31 +17,31 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Route specs.run_note through selectors.resolve
 
-- [ ] E-01 In `agent_workflows/specs.py::run_note`, extract the selector from `args.path` (falling back to `args.selector` when `args.path` is `None` or whitespace-only), trim only ASCII spaces and horizontal tabs (`strip(" \t")`) to preserve the `artifact_core.normalize_artifact_id_lookup` and `selectors.resolve` contract, refuse empty/whitespace-only or newline/carriage-return-bearing selectors at exit `2`, validate `--message` (checking `_refuse_unsafe_descriptive` on the raw unstripped message before refusing empty or whitespace-only values), derive `repo_root` with `project_context.resolve_verb_repo_root(getattr(args, "dir", None))`, and resolve the target through `selectors.resolve(repo_root, "specs", target)`. Refuse rejected selector kinds, unmatched selectors (`no such spec`), and multi-match ambiguous selectors (listing candidate paths) on stderr with exit `2` without mutating any file or metadata log. Keep the existing `OSError` read guard, `_meta.legacy_context(_repo_root_of(path))` metadata context, `same_status_message_is_duplicate` deduplication, `_meta.append` error handling, and stdout confirmation; wrap `_meta.file_id6(path, id6)` in `try/except ValueError` so ID-less or unmigrated direct paths exit `2` cleanly instead of raising a traceback; and document the selector contract in the `run_note` docstring.
+- [x] E-01 In `agent_workflows/specs.py::run_note`, extract the selector from `args.path` (falling back to `args.selector` when `args.path` is `None` or whitespace-only), trim only ASCII spaces and horizontal tabs (`strip(" \t")`) to preserve the `artifact_core.normalize_artifact_id_lookup` and `selectors.resolve` contract, refuse empty/whitespace-only or newline/carriage-return-bearing selectors at exit `2`, validate `--message` (checking `_refuse_unsafe_descriptive` on the raw unstripped message before refusing empty or whitespace-only values), derive `repo_root` with `project_context.resolve_verb_repo_root(getattr(args, "dir", None))`, and resolve the target through `selectors.resolve(repo_root, "specs", target)`. Refuse rejected selector kinds, unmatched selectors (`no such spec`), and multi-match ambiguous selectors (listing candidate paths) on stderr with exit `2` without mutating any file or metadata log. Keep the existing `OSError` read guard, `_meta.legacy_context(_repo_root_of(path))` metadata context, `same_status_message_is_duplicate` deduplication, `_meta.append` error handling, and stdout confirmation; wrap `_meta.file_id6(path, id6)` in `try/except ValueError` so ID-less or unmigrated direct paths exit `2` cleanly instead of raising a traceback; and document the selector contract in the `run_note` docstring.
   - Depends on: none
   - Expected outcome: `specs.run_note` resolves canonical `id10` tokens (`12com-duv52`), case-insensitive and compact hyphen-less `id10` tokens (`12COM-DUV52`, `12COMDUV52`), legacy 6-character `id6` tokens (`sp3001`), setids, filenames, bare stems, filename substrings, and direct absolute, repo-relative, or records-relative paths through `selectors.resolve(repo_root, "specs", target)`. Empty or newline-bearing selectors, empty or unsafe `--message` values, rejected selector kinds, unknown selectors, ambiguous selectors, and ID-less direct paths all exit `2` with clear stderr diagnostics and leave all files and metadata logs unchanged. Direct absolute paths in temporary directories without `--dir` continue to resolve and write to their owning repository metadata log. Both `python3 -m ruff check --select F agent_workflows/specs.py` and `python3 -m mypy agent_workflows/specs.py` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Align CLI parser flags, help text, and documentation examples
 
-- [ ] E-02 In `agent_workflows/cli.py::_build_parser_impl`, update `p_specs_note` to accept `--dir` (`default=None`, `help="Repo root (default: current directory)."`), change the positional `path` argument help from `"Spec file to annotate."` to `"Spec selector: an id6, a filename, a stem, or a path."`, and update the `p_specs` epilog example from `aw specs note <id6> "Reviewed with team"` to `aw specs note <id6> --message "Reviewed with team"`. Update `.aw/records/specs/README.md` (`aw specs note <selector> --message <text>`) and `docs/artifact-lifecycles.md` (`aw specs note <id6|path> --message "..."`) to reflect selector resolution and the required `--message` flag.
+- [x] E-02 In `agent_workflows/cli.py::_build_parser_impl`, update `p_specs_note` to accept `--dir` (`default=None`, `help="Repo root (default: current directory)."`), change the positional `path` argument help from `"Spec file to annotate."` to `"Spec selector: an id6, a filename, a stem, or a path."`, and update the `p_specs` epilog example from `aw specs note <id6> "Reviewed with team"` to `aw specs note <id6> --message "Reviewed with team"`. Update `.aw/records/specs/README.md` (`aw specs note <selector> --message <text>`) and `docs/artifact-lifecycles.md` (`aw specs note <id6|path> --message "..."`) to reflect selector resolution and the required `--message` flag.
   - Depends on: E-01
   - Expected outcome: `aw specs note --help` and `aw spec note --help` list `--dir` and describe `path` as accepting an id6, filename, stem, or path; `aw specs --help` shows a runnable `--message` example; `.aw/records/specs/README.md` and `docs/artifact-lifecycles.md` match the actual CLI syntax with no em or en dashes. Both `python3 -m ruff check --select F agent_workflows/cli.py` and `python3 -m mypy agent_workflows/cli.py` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Add behavioral regression tests in tests/test_specs_verbs.py
 
-- [ ] E-03 In `tests/test_specs_verbs.py`, extend `NoteTests` (or add a dedicated `NoteSelectorTests` `unittest.TestCase`) with behavioral tests driving `specs.run_note`, `cli.main(["specs", "note", ...])`, and `cli.main(["spec", "note", ...])` and asserting only observable exit codes, stdout/stderr, file bytes, and `artifact_meta.history` events (zero source-inspection or code-pinning assertions). Cover seven scenarios: (a) canonical `id10` (`12com-duv52`), uppercase `id10` (`12COM-DUV52`), compact hyphen-less `id10` (`12COMDUV52`), and legacy 6-character `id6` (`sp3001`) via both `aw specs note` and `aw spec note` with `--dir` and via working directory without `--dir` (from repo root and a subdirectory); (b) non-id selectors (`setid`, filename, bare stem, unique substring) and direct paths (absolute, repo-relative, and records-relative `specs/draft/...`); (c) legacy `.agents/docs/specs/` spec with a companion metadata log resolved by id6; (d) unmatched selector (unknown id6 and non-existent path) exiting `2` with `"no such spec"` on stderr and writing no events; (e) ambiguous selector (two specs sharing a `setid`, `status`, or filename substring) exiting `2` with `"is ambiguous"` and both candidate paths on stderr and writing no events to either spec; (f) empty/whitespace selector, newline-bearing selector (`"12com-duv52\n"`), ID-less direct path, and empty/whitespace `--message` exiting `2` without mutating files or metadata logs, while newline and control-character `--message` values still fail at exit `2` with descriptive-safety refusals; and (g) `aw specs note --help` documenting `--dir` and selector forms and `aw specs --help` showing `--message`.
+- [x] E-03 In `tests/test_specs_verbs.py`, extend `NoteTests` (or add a dedicated `NoteSelectorTests` `unittest.TestCase`) with behavioral tests driving `specs.run_note`, `cli.main(["specs", "note", ...])`, and `cli.main(["spec", "note", ...])` and asserting only observable exit codes, stdout/stderr, file bytes, and `artifact_meta.history` events (zero source-inspection or code-pinning assertions). Cover seven scenarios: (a) canonical `id10` (`12com-duv52`), uppercase `id10` (`12COM-DUV52`), compact hyphen-less `id10` (`12COMDUV52`), and legacy 6-character `id6` (`sp3001`) via both `aw specs note` and `aw spec note` with `--dir` and via working directory without `--dir` (from repo root and a subdirectory); (b) non-id selectors (`setid`, filename, bare stem, unique substring) and direct paths (absolute, repo-relative, and records-relative `specs/draft/...`); (c) legacy `.agents/docs/specs/` spec with a companion metadata log resolved by id6; (d) unmatched selector (unknown id6 and non-existent path) exiting `2` with `"no such spec"` on stderr and writing no events; (e) ambiguous selector (two specs sharing a `setid`, `status`, or filename substring) exiting `2` with `"is ambiguous"` and both candidate paths on stderr and writing no events to either spec; (f) empty/whitespace selector, newline-bearing selector (`"12com-duv52\n"`), ID-less direct path, and empty/whitespace `--message` exiting `2` without mutating files or metadata logs, while newline and control-character `--message` values still fail at exit `2` with descriptive-safety refusals; and (g) `aw specs note --help` documenting `--dir` and selector forms and `aw specs --help` showing `--message`.
   - Depends on: E-01, E-02
   - Expected outcome: Every existing and new test in `tests/test_specs_verbs.py` passes via `python3 -m pytest tests/test_specs_verbs.py` without source inspection, and `python3 -m ruff check --select F tests/test_specs_verbs.py` exits `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Run static checks, test suites, and repository integrity gates
 
-- [ ] E-04 Run the static checks (`ruff` and `mypy`), the targeted specs-note pytest suites, the full bare `python3 -m pytest` suite (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and the repository integrity gates (`aw check meta`, `aw check release-gates`, `aw specs check`, and `aw sanitize --agent`) specified in `## Required tests / validation`.
+- [x] E-04 Run the static checks (`ruff` and `mypy`), the targeted specs-note pytest suites, the full bare `python3 -m pytest` suite (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and the repository integrity gates (`aw check meta`, `aw check release-gates`, `aw specs check`, and `aw sanitize --agent`) specified in `## Required tests / validation`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (or `aw suite` corroboration with zero test failures), `aw check meta`, `aw check release-gates`, `aw specs check`, and `aw sanitize --agent` all exit `0` with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -199,25 +199,237 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/specs.py` showing `run_note` extracting and validating the selector with space/tab-only trimming and newline/carriage-return refusal, validating `--message`, deriving `repo_root` via `resolve_verb_repo_root`, calling `selectors.resolve(repo_root, "specs", target)`, handling rejected/empty/ambiguous results and `_meta.file_id6` `ValueError` at exit `2`, and preserving existing read/dedup/append logic, together with passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/specs.py` and `python3 -m mypy agent_workflows/specs.py`.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/specs.py b/agent_workflows/specs.py
+    index 890d6801e..a126c73ba 100644
+    --- a/agent_workflows/specs.py
+    +++ b/agent_workflows/specs.py
+    @@ -1478,22 +1478,74 @@ def run_migrate(args) -> int:
 
-- [ ] V-02 validates E-02
+
+     def run_note(args) -> int:
+    -    path = Path(args.path)
+    -    try:
+    -        text = path.read_text(encoding="utf-8")
+    -    except OSError as exc:
+    -        sys.stderr.write(f"aw specs note: cannot read {path}: {exc}\n")
+    +    """Append a note event to a spec metadata log without changing its status.
+    +
+    +    Resolves the target spec from ``args.path`` (falling back to ``args.selector`` when
+    +    ``args.path`` is ``None`` or whitespace-only) through ``selectors.resolve(repo_root, "specs", target)``
+    +    using ``project_context.resolve_verb_repo_root(getattr(args, "dir", None))``. Accepts canonical
+    +    10-character identifiers (including uppercase and compact hyphen-less forms), legacy 6-character
+    +    identifiers, setids, filenames, bare stems, unique filename substrings, and direct absolute,
+    +    repo-relative, or records-relative paths. Refuses empty or newline-bearing selectors, empty or
+    +    unsafe ``--message`` values, rejected selector kinds, unmatched or ambiguous selectors,
+    +    unreadable files, and ID-less direct paths at exit ``2`` without modifying any file or metadata
+    +    log. Preserves note deduplication for identical date and message values and exits ``0`` without
+    +    changing status or moving files.
+    +    """
+    +    raw_target = getattr(args, "path", None)
+    +    if raw_target is None or not str(raw_target).strip():
+    +        raw_target = getattr(args, "selector", None)
+    +    target = str(raw_target).strip(" \t") if raw_target is not None else ""
+    +    if not target or not target.strip():
+    +        sys.stderr.write(
+    +            "aw specs note: a selector (id6, filename, or path) is required\n"
+    +        )
+    +        return 2
+    +    if "\n" in target or "\r" in target:
+    +        sys.stderr.write(f"aw specs note: no such spec: {target!r}\n")
+             return 2
+
+         # E-03 (IPD 61map-sum98): Line-integrity guard for --message
+    -    msg = getattr(args, "message", None)
+    -    if msg is not None:
+    +    raw_msg = getattr(args, "message", None)
+    +    if raw_msg is not None:
+             _msg_err = _refuse_unsafe_descriptive(
+    -            "aw specs note", "--message", msg, bound_length=False
+    +            "aw specs note", "--message", raw_msg, bound_length=False
+             )
+             if _msg_err:
+                 sys.stderr.write(f"{_msg_err}\n")
+                 return 2
+    +    msg = (raw_msg or "").strip()
+    +    if not msg:
+    +        sys.stderr.write(
+    +            "aw specs note: --message is required (the note to record)\n"
+    +        )
+    +        return 2
+    +
+    +    from agent_workflows import selectors as _sel
+    +    from agent_workflows.project_context import resolve_verb_repo_root
+    +
+    +    repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
+    +    res = _sel.resolve(repo_root, "specs", target)
+    +    if res.rejected_kind is not None:
+    +        sys.stderr.write(
+    +            f"aw specs note: this verb does not accept a {res.rejected_kind} selector: {target}\n"
+    +        )
+    +        return 2
+    +    if not res.paths:
+    +        sys.stderr.write(f"aw specs note: no such spec: {target}\n")
+    +        return 2
+    +    if len(res.paths) > 1:
+    +        cand = "\n  ".join(str(p) for p in res.paths)
+    +        sys.stderr.write(
+    +            f"aw specs note: selector '{target}' is ambiguous ({res.kind}); candidates:\n  {cand}\n"
+    +        )
+    +        return 2
+    +
+    +    path = res.paths[0]
+    +    try:
+    +        text = path.read_text(encoding="utf-8")
+    +    except OSError as exc:
+    +        sys.stderr.write(f"aw specs note: cannot read {path}: {exc}\n")
+    +        return 2
+
+         date = getattr(args, "date", None) or core.utc_history_date()
+         from agent_workflows import artifact_meta as _meta
+    @@ -1502,7 +1554,11 @@ def run_note(args) -> int:
+         raw_id = _meta.read_text(text, record_type="spec").id6
+         id6 = raw_id if (raw_id and core.is_valid_artifact_id(raw_id)) else None
+         meta_ctx = _meta.legacy_context(_repo_root_of(path))
+    -    target_id6 = _meta.file_id6(path, id6)
+    +    try:
+    +        target_id6 = _meta.file_id6(path, id6)
+    +    except ValueError as exc:
+    +        sys.stderr.write(f"aw specs note: {exc}\n")
+    +        return 2
+         _log_history: Optional[List[Dict[str, object]]] = None
+         try:
+             _log_history = _meta.history(target_id6, project_context=meta_ctx)
+    @@ -1513,13 +1569,13 @@ def run_note(args) -> int:
+             text,
+             status="note",
+             date=date,
+    -        message=args.message,
+    +        message=msg,
+             history_events=_log_history,
+         ):
+             try:
+                 note_res = _meta.append(
+                     target_id6,
+    -                [{"op": "note", "message": args.message}],
+    +                [{"op": "note", "message": msg}],
+                     project_context=meta_ctx,
+                     actor={"tool": "aw specs"},
+                 )
+    ```
+    Static checks:
+    - `python3 -m ruff check --select F agent_workflows/specs.py` -> exit `0`: `All checks passed!`
+    - `python3 -m mypy agent_workflows/specs.py` -> exit `0`: `Success: no issues found in 1 source file`
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff agent_workflows/cli.py .aw/records/specs/README.md docs/artifact-lifecycles.md` showing `--dir` and updated `path` help on `p_specs_note`, updated `p_specs` epilog example with `--message`, and updated documentation lines, together with passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/cli.py` and `python3 -m mypy agent_workflows/cli.py`.
   - Observed evidence:
-  - Result: pending
+    ~~~diff
+    diff --git a/.aw/records/specs/README.md b/.aw/records/specs/README.md
+    index 96595f172..49a5f8bb7 100644
+    --- a/.aw/records/specs/README.md
+    +++ b/.aw/records/specs/README.md
+    @@ -97,8 +97,8 @@ log, update the mirror, and relocate the file):
+     - `aw spec set <status> <id6|setid|fname>...` (or `aw specs set <path> --status <enum> [--message <text>]`):
+       transition status; an agent records human approval with `--by-human` as an explicit attested speed
+       bump, and may not set `implemented` without a resolvable `--evidence <path>` citation.
+    -- `aw specs note <path> --message <text>`: append a `note` event to the spec's metadata log without
+    -  changing status.
+    +- `aw specs note <selector> --message <text>`: append a `note` event to the spec's metadata log
+    +  without changing status (accepts an id6, filename, stem, or path).
+     - `aw specs check [path|id6]`: validate one spec by file path or id6 selector, or validate all specs fail-closed.
+     - `aw check meta` / `aw meta repair <id6>`: detect and repair log-to-mirror drift.
 
-- [ ] V-03 validates E-03
+    diff --git a/agent_workflows/cli.py b/agent_workflows/cli.py
+    index 4fa76bbf5..3dd7f4e0c 100644
+    --- a/agent_workflows/cli.py
+    +++ b/agent_workflows/cli.py
+    @@ -9885,7 +9885,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
+                 "EXAMPLES\n"
+                 "  aw specs check [path|id6]    # validate one spec or all specs against contract\n"
+                 "  aw specs set reviewed <id6>  # advance spec status to reviewed\n"
+    -            '  aw specs note <id6> "Reviewed with team"  # append history note\n'
+    +            '  aw specs note <id6> --message "Reviewed with team"  # append history note\n'
+                 "\n"
+                 "SAFETY & DEFAULTS\n"
+                 "  Enforces legal transition table and anti-self-approval floor.\n"
+    @@ -10099,10 +10099,15 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
+             parents=[common],
+             help="Append a history record to a spec (no status change).",
+         )
+    -    p_specs_note.add_argument("path", help="Spec file to annotate.")
+    +    p_specs_note.add_argument(
+    +        "path", help="Spec selector: an id6, a filename, a stem, or a path."
+    +    )
+         p_specs_note.add_argument(
+             "--message", required=True, help="History record message."
+         )
+    +    p_specs_note.add_argument(
+    +        "--dir", default=None, help="Repo root (default: current directory)."
+    +    )
+         p_specs_note.add_argument(
+             "--date", default=None, help="Override the history date (YYYY-MM-DD)."
+         )
+    diff --git a/docs/artifact-lifecycles.md b/docs/artifact-lifecycles.md
+    index 53871df85..6f6acd541 100644
+    --- a/docs/artifact-lifecycles.md
+    +++ b/docs/artifact-lifecycles.md
+    @@ -279,7 +279,7 @@ stateDiagram-v2
+     aw spec set approved <id6> --by-human -m "maintainer approved in chat"
+     aw spec set implementing <id6> --graduated-to <setid>
+     aw specs set <path> --status implemented --evidence .aw/records/plans/executed/<plan>.ipd.md
+    -aw specs note <path> -m "..."       # append a note event to the metadata log without changing status
+    +aw specs note <id6|path> --message "..."       # append a note event to the metadata log without changing status
+     ```
+
+     The logged boolean field `canonical` marks a spec as authoritative. It is separate from status, so a
+    ~~~
+    Static checks:
+    - `python3 -m ruff check --select F agent_workflows/cli.py` -> exit `0`: `All checks passed!`
+    - `python3 -m mypy agent_workflows/cli.py` -> exit `0`: `Success: no issues found in 1 source file`
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff --stat tests/test_specs_verbs.py`, list the new test methods covering scenarios (a) through (g), and paste passing outputs (exit `0`) of `python3 -m pytest tests/test_specs_verbs.py` and `python3 -m ruff check --select F tests/test_specs_verbs.py`.
   - Observed evidence:
-  - Result: pending
+    `git diff --stat tests/test_specs_verbs.py`:
+    ```text
+     tests/test_specs_verbs.py | 412 ++++++++++++++++++++++++++++++++++++++++++++++
+     1 file changed, 412 insertions(+)
+    ```
+    New `NoteSelectorTests` methods covering scenarios (a) through (g):
+    - (a) `NoteSelectorTests.test_note_resolves_id10_variants_and_legacy_id6_with_dir_and_cwd`
+    - (b) `NoteSelectorTests.test_note_resolves_non_id_selectors_and_direct_path_forms`
+    - (c) `NoteSelectorTests.test_note_resolves_legacy_agents_docs_spec_by_id6`
+    - (d) `NoteSelectorTests.test_note_refuses_unmatched_selector_at_exit_2`
+    - (e) `NoteSelectorTests.test_note_refuses_ambiguous_selector_at_exit_2`
+    - (f) `NoteSelectorTests.test_note_refuses_empty_newline_selector_idless_path_and_invalid_message`
+    - (g) `NoteSelectorTests.test_cli_help_documents_dir_selector_and_message_flag`
 
-- [ ] V-04 validates E-04
+    Verification outputs:
+    - `python3 -m pytest tests/test_specs_verbs.py` -> exit `0`: `34 passed in 1.89s` (`0 unlisted slow tests`)
+    - `python3 -m ruff check --select F tests/test_specs_verbs.py` -> exit `0`: `All checks passed!`
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste the exit code and summary output of every verification command from `## Required tests / validation`: (1) `python3 -m ruff check --select F agent_workflows/specs.py agent_workflows/cli.py tests/test_specs_verbs.py`; (2) `python3 -m mypy agent_workflows/specs.py agent_workflows/cli.py`; (3) the targeted pytest run across all ten test files; (4) bare `python3 -m pytest` (plus `aw suite` if core-tier wall-time budget triggers under host load); and (5) `aw check meta`, `aw check release-gates`, `aw specs check`, and `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m ruff check --select F agent_workflows/specs.py agent_workflows/cli.py tests/test_specs_verbs.py`: exit `0`, `All checks passed!`
+    2. `python3 -m mypy agent_workflows/specs.py agent_workflows/cli.py`: exit `0`, `Success: no issues found in 2 source files`
+    3. `python3 -m pytest tests/test_specs_verbs.py tests/test_record_owner_root.py tests/test_companion_record_owner_root.py tests/test_specs_releases_descriptive_safety.py tests/test_history_write_order.py tests/test_artifact_id_lifecycle_readers.py tests/test_history_block_bounding.py tests/test_specs_date_containment.py tests/test_history_provenance.py tests/test_conformance_matrix_structure.py`: exit `0`, `177 passed in 17.08s` (`0 unlisted slow tests`)
+    4. Full test suite:
+       - `python3 -m pytest`: exit `1` solely due to host-load core-tier wall-time budget (`Core tier wall time: 85.65s exceeded budget of 30.00s. Host 1-minute load average: 5.95 on 12 CPUs`), zero test failures: `4321 passed, 1 skipped, 11 warnings in 85.65s (0:01:25)`
+       - Corroboration via `aw suite`: exit `0`, `4321 passed, 1 skipped, 11 warnings in 69.91s (0:01:09)`
+    5. Repository integrity gates:
+       - `aw check meta`: exit `0`, `0 metadata drift findings across 3908 record(s)`
+       - `aw check release-gates`: exit `0`, `CONFORMS 81 release-gates checked (backlog 54, specs 14, plans 12, releases 1; errors 0, warnings 0, info 0)`
+       - `aw specs check`: exit `0`, `aw specs check: 54 specs checked.`
+       - `aw sanitize --agent`: exit `0`, `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11806,"findings":0,"evidence":["leak-scan"],"next":null}`
+  - Result: pass
 
 
 ## Approval and execution gate

@@ -279,7 +279,7 @@ stateDiagram-v2
 aw spec set approved <id6> --by-human -m "maintainer approved in chat"
 aw spec set implementing <id6> --graduated-to <setid>
 aw specs set <path> --status implemented --evidence .aw/records/plans/executed/<plan>.ipd.md
-aw specs note <path> -m "..."       # append a note event to the metadata log without changing status
+aw specs note <id6|path> --message "..."       # append a note event to the metadata log without changing status
 ```
 
 The logged boolean field `canonical` marks a spec as authoritative. It is separate from status, so a

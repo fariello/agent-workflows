@@ -1478,22 +1478,72 @@ def run_migrate(args) -> int:
 
 
 def run_note(args) -> int:
-    path = Path(args.path)
+    """Append a note event to a spec metadata log without changing its status.
+
+    Resolves the target spec from ``args.path`` (falling back to ``args.selector`` when
+    ``args.path`` is ``None`` or whitespace-only) through ``selectors.resolve(repo_root, "specs", target)``
+    using ``project_context.resolve_verb_repo_root(getattr(args, "dir", None))``. Accepts canonical
+    10-character identifiers (including uppercase and compact hyphen-less forms), legacy 6-character
+    identifiers, setids, filenames, bare stems, unique filename substrings, and direct absolute,
+    repo-relative, or records-relative paths. Refuses empty or newline-bearing selectors, empty or
+    unsafe ``--message`` values, rejected selector kinds, unmatched or ambiguous selectors,
+    unreadable files, and ID-less direct paths at exit ``2`` without modifying any file or metadata
+    log. Preserves note deduplication for identical date and message values and exits ``0`` without
+    changing status or moving files.
+    """
+    raw_target = getattr(args, "path", None)
+    if raw_target is None or not str(raw_target).strip():
+        raw_target = getattr(args, "selector", None)
+    target = str(raw_target).strip(" \t") if raw_target is not None else ""
+    if not target or not target.strip():
+        sys.stderr.write(
+            "aw specs note: a selector (id6, filename, or path) is required\n"
+        )
+        return 2
+    if "\n" in target or "\r" in target:
+        sys.stderr.write(f"aw specs note: no such spec: {target!r}\n")
+        return 2
+
+    # E-03 (IPD 61map-sum98): Line-integrity guard for --message
+    raw_msg = getattr(args, "message", None)
+    if raw_msg is not None:
+        _msg_err = _refuse_unsafe_descriptive(
+            "aw specs note", "--message", raw_msg, bound_length=False
+        )
+        if _msg_err:
+            sys.stderr.write(f"{_msg_err}\n")
+            return 2
+    msg = (raw_msg or "").strip()
+    if not msg:
+        sys.stderr.write("aw specs note: --message is required (the note to record)\n")
+        return 2
+
+    from agent_workflows import selectors as _sel
+    from agent_workflows.project_context import resolve_verb_repo_root
+
+    repo_root = resolve_verb_repo_root(getattr(args, "dir", None))
+    res = _sel.resolve(repo_root, "specs", target)
+    if res.rejected_kind is not None:
+        sys.stderr.write(
+            f"aw specs note: this verb does not accept a {res.rejected_kind} selector: {target}\n"
+        )
+        return 2
+    if not res.paths:
+        sys.stderr.write(f"aw specs note: no such spec: {target}\n")
+        return 2
+    if len(res.paths) > 1:
+        cand = "\n  ".join(str(p) for p in res.paths)
+        sys.stderr.write(
+            f"aw specs note: selector '{target}' is ambiguous ({res.kind}); candidates:\n  {cand}\n"
+        )
+        return 2
+
+    path = res.paths[0]
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as exc:
         sys.stderr.write(f"aw specs note: cannot read {path}: {exc}\n")
         return 2
-
-    # E-03 (IPD 61map-sum98): Line-integrity guard for --message
-    msg = getattr(args, "message", None)
-    if msg is not None:
-        _msg_err = _refuse_unsafe_descriptive(
-            "aw specs note", "--message", msg, bound_length=False
-        )
-        if _msg_err:
-            sys.stderr.write(f"{_msg_err}\n")
-            return 2
 
     date = getattr(args, "date", None) or core.utc_history_date()
     from agent_workflows import artifact_meta as _meta
@@ -1502,7 +1552,11 @@ def run_note(args) -> int:
     raw_id = _meta.read_text(text, record_type="spec").id6
     id6 = raw_id if (raw_id and core.is_valid_artifact_id(raw_id)) else None
     meta_ctx = _meta.legacy_context(_repo_root_of(path))
-    target_id6 = _meta.file_id6(path, id6)
+    try:
+        target_id6 = _meta.file_id6(path, id6)
+    except ValueError as exc:
+        sys.stderr.write(f"aw specs note: {exc}\n")
+        return 2
     _log_history: Optional[List[Dict[str, object]]] = None
     try:
         _log_history = _meta.history(target_id6, project_context=meta_ctx)
@@ -1513,13 +1567,13 @@ def run_note(args) -> int:
         text,
         status="note",
         date=date,
-        message=args.message,
+        message=msg,
         history_events=_log_history,
     ):
         try:
             note_res = _meta.append(
                 target_id6,
-                [{"op": "note", "message": args.message}],
+                [{"op": "note", "message": msg}],
                 project_context=meta_ctx,
                 actor={"tool": "aw specs"},
             )
