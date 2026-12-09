@@ -1,6 +1,6 @@
 ---
 id: 52kuc-jib89
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/52kuc-jib89.jsonl; use `aw show 52kuc-jib89`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Unify aw specs set history actor to aw specs across both spellings
