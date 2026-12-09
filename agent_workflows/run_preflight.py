@@ -497,7 +497,7 @@ def evaluate_repo_preflight(
                             location=rel_loc,
                             detail=_detail_with_gate_reason(
                                 detail,
-                                "Dispatching spec production for a spec carrying '- Blocks-Release: next' while the 'next' sentinel is broken guarantees a SPEC-PLAN-GATE-CARRY fail-gate.",
+                                "Dispatching spec production for a spec carrying '- Blocks-Release: next' while the 'next' sentinel is broken propagates an unresolvable release gate to generated IPDs and violates aw check release-gates.",
                             ),
                             remedy=_remedy_for_release_drift(
                                 drift, rel_loc=rel_loc, artifact_type="spec"
@@ -699,7 +699,7 @@ def evaluate_item_preflight(
                         location=drift_rel,
                         detail=_detail_with_gate_reason(
                             detail,
-                            "Dispatching spec production with a dangling concrete Blocks-Release guarantees a SPEC-PLAN-GATE-CARRY fail-gate after spending a turn.",
+                            "Dispatching spec production for a spec carrying a dangling concrete Blocks-Release propagates an unresolvable release gate to generated IPDs and violates aw check release-gates.",
                         ),
                         remedy=_remedy_for_release_drift(
                             drift,

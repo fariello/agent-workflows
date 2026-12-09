@@ -201,6 +201,7 @@ def _add_plan(
     when: str = "2026-10-15",
     slug: str = "plan",
     from_backlog: str | None = None,
+    from_spec: str | None = None,
     blocks_release: str | None = None,
     deferred_section: str = "None.",
     open_questions_section: str = "- None.",
@@ -209,6 +210,8 @@ def _add_plan(
     extra: dict[str, str] = {}
     if from_backlog is not None:
         extra["from_backlog"] = from_backlog
+    if from_spec is not None:
+        extra["from_spec"] = from_spec
     if blocks_release is not None:
         extra["blocks_release"] = blocks_release
     body = _plan_body(
@@ -573,6 +576,8 @@ class TestRunPreflightCategoryA(unittest.TestCase):
                 [f.rule for f in rep_spc.repo_findings],
                 ["check.release-sentinel-absent"],
             )
+            self.assertIn("aw check release-gates", rep_spc.repo_findings[0].detail)
+            self.assertNotIn("SPEC-PLAN-GATE-CARRY", rep_spc.repo_findings[0].detail)
 
             rep_spc_clean = run_preflight.evaluate_queue_preflight(repo, [spc_clean])
             self.assertTrue(rep_spc_clean.ok, rep_spc_clean)
@@ -631,6 +636,113 @@ class TestRunPreflightCategoryA(unittest.TestCase):
             self.assertEqual(
                 [f.rule for f in rep_spc.repo_findings],
                 ["check.release-sentinel-ambiguous"],
+            )
+            self.assertIn("aw check release-gates", rep_spc.repo_findings[0].detail)
+            self.assertNotIn("SPEC-PLAN-GATE-CARRY", rep_spc.repo_findings[0].detail)
+
+    def test_repo_preflight_spec_release_gate_wording_and_gate_carry_boundary(
+        self,
+    ) -> None:
+        # Case 1: Zero planned releases, spec and produced IPD both carry 'next'.
+        # spec_plan_gate_carry passes (exact copy), while preflight refuses with
+        # check.release-sentinel-absent citing aw check release-gates.
+        with tempfile.TemporaryDirectory() as td:
+            repo_next = _make_repo(Path(td) / "repo_next", with_planned_release=False)
+            spc_p = _add_spec(
+                repo_next, id6="spc001", status="approved", blocks_release="next"
+            )
+            ipd_p = _add_plan(
+                repo_next,
+                id6="pln001",
+                status="to-review",
+                setid="planset",
+                from_spec="spc001",
+                blocks_release="next",
+            )
+            _commit_all(
+                repo_next,
+                "add next-gated spec and copied IPD with zero planned releases",
+            )
+
+            self.assertEqual(
+                production_checks.spec_plan_gate_carry(repo_next, "spc001", [ipd_p]),
+                [],
+            )
+
+            rep_next = run_preflight.evaluate_queue_preflight(
+                repo_next,
+                [
+                    _queue_entry(
+                        repo_next,
+                        id6="spc001",
+                        artifact_type="spec",
+                        action="plan",
+                        path=spc_p,
+                    )
+                ],
+            )
+            self.assertEqual(
+                [f.rule for f in rep_next.repo_findings],
+                ["check.release-sentinel-absent"],
+            )
+            self.assertIn("aw check release-gates", rep_next.repo_findings[0].detail)
+            self.assertNotIn("SPEC-PLAN-GATE-CARRY", rep_next.repo_findings[0].detail)
+
+        # Case 2: Dangling concrete Blocks-Release ('bogus9') copied from spec to IPD.
+        # spec_plan_gate_carry passes (exact copy), while preflight refuses with
+        # check.blocks-release-dangling citing aw check release-gates.
+        with tempfile.TemporaryDirectory() as td:
+            repo_dangling = _make_repo(
+                Path(td) / "repo_dangling", with_planned_release=True
+            )
+            spc_p = _add_spec(
+                repo_dangling,
+                id6="spc001",
+                status="approved",
+                blocks_release="bogus9",
+            )
+            ipd_p = _add_plan(
+                repo_dangling,
+                id6="pln001",
+                status="to-review",
+                setid="planset",
+                from_spec="spc001",
+                blocks_release="bogus9",
+            )
+            _commit_all(
+                repo_dangling,
+                "add dangling concrete Blocks-Release spec and copied IPD",
+            )
+
+            self.assertEqual(
+                production_checks.spec_plan_gate_carry(
+                    repo_dangling, "spc001", [ipd_p]
+                ),
+                [],
+            )
+
+            rep_dangling = run_preflight.evaluate_queue_preflight(
+                repo_dangling,
+                [
+                    _queue_entry(
+                        repo_dangling,
+                        id6="spc001",
+                        artifact_type="spec",
+                        action="plan",
+                        path=spc_p,
+                    )
+                ],
+            )
+            self.assertEqual(rep_dangling.repo_findings, ())
+            self.assertEqual(
+                [(f.scope, f.rule, f.item_id) for f in rep_dangling.item_findings],
+                [(run_preflight.SCOPE_ITEM, "check.blocks-release-dangling", "spc001")],
+            )
+            self.assertIn(
+                "aw check release-gates", rep_dangling.item_findings[0].detail
+            )
+            self.assertNotIn(
+                "SPEC-PLAN-GATE-CARRY", rep_dangling.item_findings[0].detail
             )
 
     def test_repo_preflight_foreign_merge_in_progress(self) -> None:
@@ -869,6 +981,8 @@ class TestRunPreflightCategoryB(unittest.TestCase):
                 [(f.scope, f.rule, f.item_id) for f in rep_spc.item_findings],
                 [(run_preflight.SCOPE_ITEM, "check.blocks-release-dangling", "spc001")],
             )
+            self.assertIn("aw check release-gates", rep_spc.item_findings[0].detail)
+            self.assertNotIn("SPEC-PLAN-GATE-CARRY", rep_spc.item_findings[0].detail)
 
     def test_item_preflight_execute_durable_carrier_and_exclusions(self) -> None:
         with tempfile.TemporaryDirectory() as td:
