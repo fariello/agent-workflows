@@ -128,8 +128,11 @@ flowchart TD
 ## Deferred / out of scope (with reason)
 
 - Changing `agent_workflows/status_set.py::_cached_states_by_path`, `_log_path_for_record`, or `_is_log_format_record`: none of those are implicated in the `aw ipd set reviewed` readiness bypass reported in backlog item `58sab-hoj86`, and widening the change risks unintended behavior changes in unrelated `aw set` paths.
+  - Carrier-Declined: explicit scope exclusion for backlog item `58sab-hoj86`; no defect is reported in those helpers.
 - Changing `agent_workflows/orchestrator_readiness.py` or `agent_workflows/runner_shared.py`: companion-lane readiness evaluation in those modules was already fixed in IPD `95qoz-boy74` and its follow-up overlay work.
+  - Carrier-Declined: already shipped in executed IPD `95qoz-boy74` and its follow-up companion overlay fixes; no remaining obligation.
 - Refactoring `agent_workflows/artifact_meta.py` cache-keying: using `artifact_meta.force_in_memory_cache()` on rerouted read-only contexts follows the established pattern in `orchestrator_readiness._read_plan_state` and `runner_shared._read_state_for_path`.
+  - Carrier-Declined: deliberate non-goal; `artifact_meta.force_in_memory_cache()` already satisfies the isolation requirement without modifying cache-keying architecture.
 
 ## Scope check
 
