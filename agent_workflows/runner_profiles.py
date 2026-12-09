@@ -297,11 +297,12 @@ STATE_ALIASES: Mapping[str, str] = MappingProxyType({"plan": "graduate"})
 #: Kiro (`kiro-cli`) is DELIBERATELY excluded here (spec `72zaw-gop28` D-6): this module is pure
 #: stdlib and does not probe binary versions, so auto-detecting `kiro-cli` on `PATH` would trigger
 #: multi-host refusal or V2 dispatch on machines carrying an unqualified V2 `kiro-cli` alongside
-#: `oc` or `agy`. Kiro is selected explicitly via `--host kiro`, `--as <kiro-profile>`,
+#: `oc`, `agy`, or `codex`. Kiro is selected explicitly via `--host kiro`, `--as <kiro-profile>`,
 #: `AW_HOST=kiro`, `states`, or `default_runner`.
 HOST_BINARIES: Dict[str, str] = {
     "oc": "opencode",
     "agy": "agy",
+    "codex": "codex",
 }
 
 #: The CLOSED role vocabulary: the kinds of work a model can be chosen FOR (`actmodel` Order 01,
@@ -489,6 +490,9 @@ class RunnerSpec(NamedTuple):
 #: * ``kiro`` (Kiro CLI V3): accepts `--model`, `--agent`, and `--effort` (distinct from OpenCode
 #:   `variant`, per spec `72zaw-gop28` D-5 / `36gad-muc32` OQ-01), does not support `variant`,
 #:   and verification defaults ON (fail-closed verification posture).
+#: * ``codex`` (OpenAI Codex CLI): accepts `--model` (flat native slugs via `FLAT_MODEL_RE`) and
+#:   `--effort` (mapped to `-c model_reasoning_effort=...`), does not support OpenCode `variant` or
+#:   `agent`, and verification defaults ON (fail-closed verification posture).
 #:
 #: Opposite `validate_default` values are the reason this is a per-host field and not a module
 #: global: one constant cannot describe all hosts.
@@ -514,6 +518,14 @@ RUNNER_REGISTRY: Dict[str, RunnerSpec] = {
         aliases=("kiro-cli",),
         supports_variant=False,
         supports_agent=True,
+        supports_effort=True,
+        validate_default=True,
+    ),
+    "codex": RunnerSpec(
+        name="codex",
+        aliases=("openai-codex",),
+        supports_variant=False,
+        supports_agent=False,
         supports_effort=True,
         validate_default=True,
     ),
@@ -909,9 +921,10 @@ def validate_model(value: Any, *, runner: Optional[str] = None) -> str:
     """Validate an EXACT model identifier, or raise :class:`ProfileSchemaError`.
 
     OpenCode (`oc`, and the default when `runner` is omitted) requires a `provider/model`
-    identifier with at least two `/`-separated segments. Antigravity (`agy`) uses flat model
-    identifiers without a provider prefix (e.g. `claude-opus-5-5-medium`), validated with the
-    same narrow shell-safe character class (`FLAT_MODEL_RE`).
+    identifier with at least two `/`-separated segments. Antigravity (`agy`), Kiro (`kiro`),
+    and Codex (`codex`) use flat model identifiers without a provider prefix (e.g.
+    `claude-opus-5-5-medium`, `gpt-5.3-codex`, `o3`), validated with the same narrow
+    shell-safe character class (`FLAT_MODEL_RE`).
     """
 
     if not isinstance(value, str) or not value:
@@ -920,7 +933,7 @@ def validate_model(value: Any, *, runner: Optional[str] = None) -> str:
         raise ProfileSchemaError(f"model is longer than {MAX_MODEL_LEN} characters")
     allow_flat = False
     if runner is not None:
-        allow_flat = canonical_runner(runner) in ("agy", "kiro")
+        allow_flat = canonical_runner(runner) in ("agy", "kiro", "codex")
     if allow_flat:
         if not FLAT_MODEL_RE.match(value):
             raise ProfileSchemaError(
@@ -2062,7 +2075,7 @@ def resolve_for_state(
        :data:`HOST_BINARIES`: selects the runner only when exactly one binary is found.
 
     Refuses with :class:`ProfileResolutionError` naming the concrete remediation commands when
-    both or neither host binaries are present on ``PATH`` and no higher tier applied.
+    multiple or no host binaries are present on ``PATH`` and no higher tier applied.
     """
 
     canonical_state = validate_state_name(state)
@@ -2155,7 +2168,7 @@ def resolve_for_state(
                     for runner, binary in sorted(HOST_BINARIES.items())
                 )
                 raise ProfileResolutionError(
-                    f"no host available for state {canonical_state!r}: neither host binary was "
+                    f"no host available for state {canonical_state!r}: no host binary was "
                     f"found on PATH (checked: {checked_desc}) and no host, profile, state "
                     f"binding, or default_runner is configured. {remediation}"
                 )

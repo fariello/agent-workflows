@@ -125,10 +125,25 @@ def _dispatch_kiro(argv: Sequence[str]) -> int:
     return kiro.main(list(argv))
 
 
+def _dispatch_codex(argv: Sequence[str]) -> int:
+    """Hand `argv` to the Codex CLI driver's own parser and return its exit code unchanged.
+
+    `runners.codex.main` accepts the canonical `as <profile>` clause natively via
+    ``runner_shared.extract_profile_clause`` and resolves ``model``, ``effort``, ``validate``,
+    ``verify_with``, and ``execution_profile`` through ``runner_profiles.resolve``, without
+    re-injecting launch flags in this router.
+    """
+
+    from agent_workflows.runners import codex
+
+    return codex.main(list(argv))
+
+
 #: Canonical runner name -> adapter. THE HOST SEAM, and deliberately DATA rather than a
 #: `register()` mutator so nothing at runtime can widen the set of hosts a run may reach.
 RUNNER_ADAPTERS: Dict[str, Callable[[Sequence[str]], int]] = {
     "agy": _dispatch_agy,
+    "codex": _dispatch_codex,
     "kiro": _dispatch_kiro,
     "oc": _dispatch_opencode,
 }
@@ -467,44 +482,44 @@ def verb_route_help(verb: str) -> str:
     if canonical == "review":
         return (
             "Review plans or specs awaiting review through the configured runner.\n\n"
-            "usage: aw review [SELECTOR ...] [--host <oc|agy|kiro>] [--as <profile>] [DRIVER_FLAGS ...]\n"
-            "       aw rev    [SELECTOR ...] [--host <oc|agy|kiro>] [--as <profile>] [DRIVER_FLAGS ...]\n\n"
+            "usage: aw review [SELECTOR ...] [--host <oc|agy|kiro|codex>] [--as <profile>] [DRIVER_FLAGS ...]\n"
+            "       aw rev    [SELECTOR ...] [--host <oc|agy|kiro|codex>] [--as <profile>] [DRIVER_FLAGS ...]\n\n"
             f"State route: '{state}' (configure with `aw profile set-state {state} <profile>`).\n"
             f"Driver action: --action {action}. With no positional selector, sweeps every plan\n"
             "whose next legal action is review ('reviews').\n\n"
             "Router options:\n"
-            "  --host <oc|agy|kiro>  Override the runner host for this invocation.\n"
-            "  --as <profile>        Launch with a named runner profile.\n\n"
+            "  --host <oc|agy|kiro|codex>  Override the runner host for this invocation.\n"
+            "  --as <profile>              Launch with a named runner profile.\n\n"
             "All other flags (normalized selectors, --model, --variant, --effort, --yes, --prepare-only)\n"
             "are forwarded verbatim to the resolved host driver. Run `aw oc run --help`,\n"
-            "`aw agy run --help`, or `aw kiro run --help` for full driver and selector flags."
+            "`aw agy run --help`, `aw kiro run --help`, or `aw codex run --help` for full driver and selector flags."
         )
     if canonical == "exec":
         return (
             "Execute approved plans (and their Set orchestrators) through the configured runner.\n\n"
-            "usage: aw exec <SELECTOR ...> [--host <oc|agy|kiro>] [--as <profile>] [DRIVER_FLAGS ...]\n\n"
+            "usage: aw exec <SELECTOR ...> [--host <oc|agy|kiro|codex>] [--as <profile>] [DRIVER_FLAGS ...]\n\n"
             f"State route: '{state}' (configure with `aw profile set-state {state} <profile>`).\n"
             f"Driver action: --action {action}. An explicit selector (id6, setid, or path) is required.\n\n"
             "Router options:\n"
-            "  --host <oc|agy|kiro>  Override the runner host for this invocation.\n"
-            "  --as <profile>        Launch with a named runner profile.\n\n"
+            "  --host <oc|agy|kiro|codex>  Override the runner host for this invocation.\n"
+            "  --as <profile>              Launch with a named runner profile.\n\n"
             "All other flags (normalized selectors, --model, --variant, --effort, --full-auto, --prepare-only)\n"
             "are forwarded verbatim to the resolved host driver. Run `aw oc run --help`,\n"
-            "`aw agy run --help`, or `aw kiro run --help` for full driver and selector flags."
+            "`aw agy run --help`, `aw kiro run --help`, or `aw codex run --help` for full driver and selector flags."
         )
     return (
         "Plan or graduate open backlog items or approved specs through the configured runner.\n\n"
-        "usage: aw plan     <SELECTOR ...> [--host <oc|agy|kiro>] [--as <profile>] [DRIVER_FLAGS ...]\n"
-        "       aw grad     <SELECTOR ...> [--host <oc|agy|kiro>] [--as <profile>] [DRIVER_FLAGS ...]\n"
-        "       aw graduate <SELECTOR ...> [--host <oc|agy|kiro>] [--as <profile>] [DRIVER_FLAGS ...]\n\n"
+        "usage: aw plan     <SELECTOR ...> [--host <oc|agy|kiro|codex>] [--as <profile>] [DRIVER_FLAGS ...]\n"
+        "       aw grad     <SELECTOR ...> [--host <oc|agy|kiro|codex>] [--as <profile>] [DRIVER_FLAGS ...]\n"
+        "       aw graduate <SELECTOR ...> [--host <oc|agy|kiro|codex>] [--as <profile>] [DRIVER_FLAGS ...]\n\n"
         f"State route: '{state}' (configure with `aw profile set-state {state} <profile>`).\n"
         f"Driver action: --action {action}. An explicit backlog or spec selector is required.\n\n"
         "Router options:\n"
-        "  --host <oc|agy|kiro>  Override the runner host for this invocation.\n"
-        "  --as <profile>        Launch with a named runner profile.\n\n"
+        "  --host <oc|agy|kiro|codex>  Override the runner host for this invocation.\n"
+        "  --as <profile>              Launch with a named runner profile.\n\n"
         "All other flags (normalized selectors, --model, --variant, --effort, --prepare-only)\n"
         "are forwarded verbatim to the resolved host driver. Run `aw oc run --help`,\n"
-        "`aw agy run --help`, or `aw kiro run --help` for full driver and selector flags."
+        "`aw agy run --help`, `aw kiro run --help`, or `aw codex run --help` for full driver and selector flags."
     )
 
 
