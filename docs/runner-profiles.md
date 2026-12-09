@@ -132,7 +132,7 @@ Per FIELD (`model`, `variant`, `effort`, `agent`), highest first:
 
 1. An explicit `--model` / `--variant` / `--effort` / `--agent` (or `--kiro-agent`) on the command line.
 2. The profile you named with `as <profile>`.
-3. The per-runner default profile (`aw oc profile default gem` or `aw kiro profile default kiro-fast`).
+3. The per-runner default profile (`aw oc profile default gem`, `aw codex profile default codex-fast`, or `aw kiro profile default kiro-fast`).
 4. The host's own default (no argument is passed at all).
 
 Resolution is PER FIELD, which is the part people get wrong: `aw run as gem --variant max` uses
@@ -147,10 +147,10 @@ absent level falls through rather than reading as false:
 2. The profile's own `validate`.
 3. The store's `defaults.validate`.
 4. The shipped default for the host that is running, which is off on OpenCode (`oc`) and on on
-   Antigravity (`agy`) and Kiro (`kiro`).
+   Antigravity (`agy`), OpenAI Codex CLI (`codex`), and Kiro (`kiro`).
 
 Tier 4 is PER HOST because shipped hosts have different verification postures: `aw oc run` does not
-verify unless you ask, while `aw agy run` and `aw kiro run` verify unless you decline. Nothing you
+verify unless you ask, while `aw agy run`, `aw codex run`, and `aw kiro run` verify unless you decline. Nothing you
 configure changes that floor; it only applies when no flag, no profile, and no `defaults.validate`
 said anything.
 
@@ -238,7 +238,29 @@ Kiro profiles follow four host-specific rules:
 - **Model grammar**: Kiro accepts flat native model identifiers such as `claude-sonnet-4` or `auto` (as well as `/`-separated identifiers) without relaxing OpenCode's `provider/model` requirement.
 - **Distinct `effort` field**: Kiro profiles support `effort` (validated as a single shell-safe token and passed verbatim to `kiro-cli --effort`, surviving frozen profile replay) and `agent` (custom Kiro agent name). Kiro profiles refuse `variant`, and OpenCode (`oc`) and Antigravity (`agy`) profiles refuse `effort`.
 - **Verification default**: Kiro ships with `validate_default=True`, so an independent fresh-session verifier turn runs unless disabled by `--no-validate`, `--no-verify`, a profile's `validate: false`, or `defaults.validate: false`.
-- **Capability gate and `PATH` exclusion**: Live Kiro dispatch requires a separately authorized Kiro CLI V3 installation that has passed an operator-run live V3 qualification probe (pointing `AW_KIRO_QUALIFICATION_REGISTRY` at the saved registry). Kiro CLI 2.x and unqualified installations are refused fail-closed before a run is created; inspect current status with `aw host capabilities` or `aw host capabilities kiro`. Kiro (`kiro-cli`) is also excluded from Tier-5 single-host `PATH` auto-detection so machines with Kiro CLI 2.x installed alongside `opencode` or `agy` do not trigger false multi-host refusals. Select Kiro explicitly via `--host kiro`, `--as <kiro-profile>`, `AW_HOST=kiro`, `states`, or `default_runner`.
+- **Capability gate and `PATH` exclusion**: Live Kiro dispatch requires a separately authorized Kiro CLI V3 installation that has passed an operator-run live V3 qualification probe (pointing `AW_KIRO_QUALIFICATION_REGISTRY` at the saved registry). Kiro CLI 2.x and unqualified installations are refused fail-closed before a run is created; inspect current status with `aw host capabilities` or `aw host capabilities kiro`. Kiro (`kiro-cli`) is also excluded from Tier-5 single-host `PATH` auto-detection so machines with Kiro CLI 2.x installed alongside `opencode`, `agy`, or `codex` do not trigger false multi-host refusals. Select Kiro explicitly via `--host kiro`, `--as <kiro-profile>`, `AW_HOST=kiro`, `states`, or `default_runner`.
+
+### OpenAI Codex CLI profiles
+
+Manage OpenAI Codex CLI launch profiles with `aw codex profile` (`add`, `list`, `show`, `remove`, `default`, `validate-default`; namespace alias `aw openai-codex`) or host-neutral `aw profile add <name> --host codex ...`. Run Codex workflows with `aw codex` (`runipd`, `run`, `prompt`, `review`, `integrate`, `profile`), `aw prompt run --host codex`, and `aw research run --with codex:...`.
+
+```bash
+aw codex profile add codex-fast --model gpt-5.3-codex --effort medium
+aw codex profile default codex-fast
+aw run as codex-fast <selector>
+aw codex run as codex-fast <selector>
+aw review --host codex <selector>
+aw prompt run --host codex --text "Summarize open findings"
+aw research run <prompt> --with codex:gpt-5.3-codex@high
+```
+
+Codex profiles and runs follow five host-specific rules:
+
+- **Model grammar**: Codex accepts flat native model identifiers such as `gpt-5.3-codex` (as well as `/`-separated identifiers) without relaxing OpenCode's `provider/model` requirement.
+- **Distinct `effort` field**: Codex profiles support reasoning `effort` (validated as a single shell-safe token and preserved verbatim through frozen profile replay). Codex profiles refuse `variant` and `agent`.
+- **Verification default and `verify_with`**: Codex ships with `validate_default=True`, so an independent fresh-session verifier turn runs unless disabled by `--no-validate`, `--no-verify`, a profile's `validate: false`, or `defaults.validate: false`. Codex honors `verify_with` and `roles["verify"]` when selecting the verifier profile.
+- **Sandbox defaults**: Execution turns default to `--sandbox workspace-write` with `--approval-policy never` (`-s workspace-write` and `-c approval_policy="never"` on `codex exec`), and verifier turns default to `--sandbox read-only` with `--approval-policy never` (`-s read-only` and `-c approval_policy="never"`). Setting `execution_profile: "hardened"` adds the Linux Landlock OS sandbox on isolated lanes (refusing on unsupported platforms or when combined with `--add-dir` or `--dangerously-bypass-approvals-and-sandbox`).
+- **Tier-5 `HOST_BINARIES` participation and capabilities**: Codex (`codex`) participates in Tier-5 single-host `PATH` auto-detection alongside `opencode` (`oc`) and `agy` (`agy`). Inspect Codex's probed capability snapshot at any time with `aw host capabilities` or `aw host capabilities codex`.
 
 ## Verifying with a different model
 
@@ -462,17 +484,18 @@ Verb-first commands resolve the host runner and profile name with this precedenc
 1. Explicit `--as <profile>`: selects that profile and its host runner. An explicit `--host` that
    disagrees with the profile's runner is refused. `AW_HOST` is ignored because the named profile
    fixes its host.
-2. Explicit `--host <oc|opencode|agy|antigravity|kiro|kiro-cli>`, then the `AW_HOST` environment variable (an
+2. Explicit `--host <oc|opencode|agy|antigravity|kiro|kiro-cli|codex|openai-codex>`, then the `AW_HOST` environment variable (an
    empty value counts as unset; an unknown value is refused rather than ignored). If the state's
    configured profile runs on that host, that state profile applies; otherwise that host's
    per-runner default profile applies.
 3. The per-state binding in `states[<state>]`: selects that profile and its host runner.
 4. `default_runner`: selects that host and its per-runner default profile, if any.
-5. Single-host `PATH` detection: checks for `opencode` (`oc`) and `agy` (`agy`) on `PATH` (`kiro-cli`
-   is intentionally excluded so unqualified Kiro CLI 2.x binaries never break single-host auto-detection).
-   If exactly one binary is present, that host is selected (provenance `path-detected`). If both or
-   neither binaries are present, the command exits 2 and names the concrete fixes (`--host`,
-   `AW_HOST`, `aw profile default-runner <host>`, or `aw profile set-state <state> <profile>`).
+5. Single-host `PATH` detection: checks `HOST_BINARIES` for `opencode` (`oc`), `agy` (`agy`), and
+   `codex` (`codex`) on `PATH` (`kiro-cli` is intentionally excluded so unqualified Kiro CLI 2.x
+   binaries never break single-host auto-detection). If exactly one binary is present, that host
+   is selected (provenance `path-detected`). If more than one or none of those binaries are
+   present, the command exits 2 and names the concrete fixes (`--host`, `AW_HOST`,
+   `aw profile default-runner <host>`, or `aw profile set-state <state> <profile>`).
 
 Per-field values (`model`, `variant`, `effort`, `agent`, `validate`, `verify_with`, `execution_profile`)
 still resolve through the single `runner_profiles.resolve` chain after the runner and profile name
@@ -504,7 +527,7 @@ aw profile set-role verify strong                  # bind work role to a profile
 aw profile clear-role verify                       # clear work role binding (idempotent)
 ```
 
-`aw oc profile`, `aw agy profile`, and `aw kiro profile` provide host-scoped profile leaves. Removing a
+`aw oc profile`, `aw agy profile`, `aw kiro profile`, and `aw codex profile` provide host-scoped profile leaves. Removing a
 profile referenced by any `states` entry requires `--clear-default` or `--replacement <profile>`,
 following the same explicit-decision rule as a per-runner default. Removing a profile referenced by
 any `roles` entry is refused until you clear the role binding with `aw profile clear-role <role>`.
@@ -547,13 +570,15 @@ written before this field does.
 - IT IS A REQUEST, NOT A SETTING THAT WIDENS ANYTHING. The field chooses between two names; it cannot
   name a path, a root, or a permission. What is writable is derived from the lane `aw` allocated for
   that turn.
-- IT IS OPENCODE ONLY, AND ANTIGRAVITY IGNORES IT RATHER THAN REFUSING. `aw agy run` ignores
-  `execution_profile` (it reads `runner-profiles.json` for `model`, `validate`, and audit-turn
-  `verify_with` / `roles["verify"]`, never `execution_profile`), so a `jail` profile shared with
-  that host runs UNSANDBOXED AND SILENT there. That is
+- ENFORCED ON OPENCODE AND CODEX; ANTIGRAVITY IGNORES IT RATHER THAN REFUSING. `aw oc run` and
+  `aw codex run` enforce `execution_profile: "hardened"` on isolated lanes (refusing when the
+  sandbox cannot be built or when incompatible flags such as `--add-dir` are passed). `aw agy run`
+  ignores `execution_profile` (it reads `runner-profiles.json` for `model`, `validate`, and
+  audit-turn `verify_with` / `roles["verify"]`, never `execution_profile`), so a `jail` profile
+  shared with Antigravity runs UNSANDBOXED AND SILENT there. That is
   the one place in this feature where a request is dropped instead of refused, and it is stated here
   because believing in a boundary you do not have is exactly the harm the refusal above prevents. If
-  you need the sandbox, run the profile on `oc`.
+  you need the sandbox, run the profile on `oc` or `codex`.
 - THERE IS NO COMMAND-LINE FLAG, on purpose. A `--hardened` flag on a cross-platform tool reads as a
   cross-platform promise, and this one is Linux only. A field you write into your own local
   configuration says something weaker and true: you asked for it, on this machine.
@@ -565,7 +590,7 @@ written before this field does.
 `aw run as <profile>` asks the PROFILE, which names exactly one runner. `aw run ipd` uses
 `default_runner` when configured, and defaults to `agy` when `default_runner` is unset. Verb-first
 commands use the per-state precedence chain above (falling back to single-host `PATH` detection
-only when exactly one of `opencode` or `agy` is installed, and refusing with exit 2 otherwise).
+only when exactly one of `opencode`, `agy`, or `codex` is installed, and refusing with exit 2 otherwise).
 `runner_profiles.resolve(cfg, generic=True)` continues to require `default_runner` and refuses
 when it is unset.
 
@@ -622,8 +647,9 @@ convenience file into a secret store. There is no field through which a secret c
 so there is none to leak.
 
 Repository-shared profiles do not exist in this version, for the disclosure reason above.
-OpenCode (`oc`), Antigravity (`agy`), and capability-gated Kiro CLI V3 (`kiro`) are registered
-dispatch adapters; adding another host requires its own adapter rather than a widened schema.
+OpenCode (`oc`), Antigravity (`agy`), OpenAI Codex CLI (`codex`), and capability-gated Kiro CLI V3
+(`kiro`) are registered dispatch adapters; adding another host requires its own adapter rather than
+a widened schema.
 
 ## Durability: a running run does not change under you
 
@@ -660,7 +686,7 @@ directory, no partial state.
 | Unknown profile name | Exit 2, names the profile and how to list the real ones. Nothing is created. |
 | Malformed or unsupported `runner-profiles.json` | Exit 2 with the parse error. It is NEVER treated as empty, because that would silently launch the host default model instead of the one you configured. |
 | A profile belonging to another runner | Refused rather than launched by the wrong host. |
-| Verb-first routing with no configured host and both or neither binaries on `PATH` | Exit 2, naming `--host`, `AW_HOST`, `aw profile default-runner <host>`, and `aw profile set-state <state> <profile>`. |
+| Verb-first routing with no configured host and more than one or none of `opencode`, `agy`, `codex` on `PATH` | Exit 2, naming `--host`, `AW_HOST`, `aw profile default-runner <host>`, and `aw profile set-state <state> <profile>`. |
 | `runner_profiles.resolve(..., generic=True)` with no `default_runner` | Refused with `ProfileResolutionError` naming the command that sets one (`aw run ipd` itself defaults to `agy` when `default_runner` is unset). |
 | A dangling state binding (points at a name that no longer exists) | Refused at load, so a broken store surfaces at once. |
 | A runner that is valid in the schema but has no adapter in this build | Refused, and reported as unimplemented rather than as a typo. |

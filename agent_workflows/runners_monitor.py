@@ -230,6 +230,108 @@ def extract_journey_info(run_dir: Path) -> tuple[str, str, str, str, int, str]:
     return step_str, last_setid, last_id6, last_action, last_attempt, host
 
 
+_CODEX_BIN_NAMES = frozenset(
+    (
+        "codex",
+        "codex.js",
+        "codex.mjs",
+        "codex.cjs",
+        "codex.py",
+        "codex.exe",
+        "codex.cmd",
+    )
+)
+_WRAPPER_EXECUTABLES = frozenset(
+    ("node", "nodejs", "python", "python3", "sh", "bash", "zsh", "dash", "env")
+)
+_NODE_VALUE_FLAGS = frozenset(
+    (
+        "-r",
+        "--require",
+        "--import",
+        "--loader",
+        "--experimental-loader",
+        "-C",
+        "--conditions",
+    )
+)
+_PYTHON_VALUE_FLAGS = frozenset(("-W", "-X"))
+
+
+def _is_wrapper_executable(name: str) -> bool:
+    return (
+        name in _WRAPPER_EXECUTABLES
+        or name.startswith("python3.")
+        or name.startswith("python2.")
+    )
+
+
+def _is_codex_process(proc: pwatch.Process) -> bool:
+    """Return True when ``proc`` is a direct or wrapper-launched Codex CLI worker."""
+    comm = proc.name.lower()
+    exe = os.path.basename(proc.cmdline[0]).lower() if proc.cmdline else comm
+    if comm in _CODEX_BIN_NAMES or exe in _CODEX_BIN_NAMES:
+        return True
+    if not (_is_wrapper_executable(comm) or _is_wrapper_executable(exe)):
+        return False
+
+    args = list(proc.arguments)
+    wrapper = exe if _is_wrapper_executable(exe) else comm
+    idx = 0
+    while idx < len(args):
+        tok = args[idx]
+        if wrapper == "env":
+            if tok == "--":
+                idx += 1
+                continue
+            if tok.startswith("-"):
+                idx += 1
+                continue
+            if "=" in tok and not tok.startswith(("/", ".")):
+                idx += 1
+                continue
+            target = os.path.basename(tok).lower()
+            if target in _CODEX_BIN_NAMES:
+                return True
+            if _is_wrapper_executable(target):
+                wrapper = target
+                idx += 1
+                continue
+            return False
+
+        if wrapper.startswith("python"):
+            if tok in ("-m", "-c"):
+                return False
+            if tok in _PYTHON_VALUE_FLAGS:
+                idx += 2
+                continue
+            if tok.startswith("-"):
+                idx += 1
+                continue
+            return os.path.basename(tok).lower() in _CODEX_BIN_NAMES
+
+        if wrapper in ("node", "nodejs"):
+            if tok in ("-e", "--eval", "-p", "--print"):
+                return False
+            if tok in _NODE_VALUE_FLAGS:
+                idx += 2
+                continue
+            if tok.startswith("-"):
+                idx += 1
+                continue
+            return os.path.basename(tok).lower() in _CODEX_BIN_NAMES
+
+        # Shell wrappers (sh/bash/zsh/dash)
+        if tok == "-c":
+            return False
+        if tok.startswith("-"):
+            idx += 1
+            continue
+        return os.path.basename(tok).lower() in _CODEX_BIN_NAMES
+
+    return False
+
+
 def classify_activity(
     runner_pid: int,
     descendant_pids: set[int],
@@ -259,14 +361,20 @@ def classify_activity(
             or (proc.arguments and proc.arguments[0] == "git")
         ):
             git_procs.append(proc)
-        elif comm in (
-            "agy",
-            "antigravity",
-            "opencode",
-            "claude",
-            "kiro-cli",
-            "kiro",
-        ) or exe in ("kiro-cli", "kiro"):
+        elif (
+            comm
+            in (
+                "agy",
+                "antigravity",
+                "opencode",
+                "claude",
+                "kiro-cli",
+                "kiro",
+                "codex",
+            )
+            or exe in ("kiro-cli", "kiro", "codex")
+            or _is_codex_process(proc)
+        ):
             agent_procs.append(proc)
         else:
             is_aw = False
@@ -355,6 +463,8 @@ def classify_activity(
             return "agent turn (opencode LLM)"
         if "kiro" in agent_name or "kiro" in agent_exe:
             return "agent turn (kiro LLM)"
+        if _is_codex_process(agent_procs[0]):
+            return "agent turn (codex LLM)"
         return f"agent turn ({agent_name})"
 
     return "idle / coordinating"

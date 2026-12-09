@@ -84,11 +84,13 @@ NONINTERACTIVE_ENV = "AW_NONINTERACTIVE"
 RUNNER_OC_RUN = "aw oc run"
 RUNNER_AGY_RUN = "aw agy run"
 RUNNER_KIRO_RUN = "aw kiro run"
+RUNNER_CODEX_RUN = "aw codex run"
 RUNNER_AW_COMMIT = "aw commit"
 KNOWN_RUNNERS: Tuple[str, ...] = (
     RUNNER_OC_RUN,
     RUNNER_AGY_RUN,
     RUNNER_KIRO_RUN,
+    RUNNER_CODEX_RUN,
     RUNNER_AW_COMMIT,
 )
 
@@ -312,7 +314,8 @@ def model_from_actor(actor: Optional[str]) -> Optional[str]:
 
     Actor strings in the runners and lifecycle have shapes such as
     ``"aw oc run model=opus"``, ``"opencode model=claude-opus-4-6"``,
-    ``"opencode/claude-opus-4-6"``, ``"agy/gemini-2.5-pro"``, or ``"human/operator"``.
+    ``"opencode/claude-opus-4-6"``, ``"agy/gemini-2.5-pro"``,
+    ``"codex/gpt-5.3-codex"``, or ``"human/operator"``.
     Returns ``None`` for ``human/*`` or when no model token is present so
     :func:`resolve_agent_model` can fall back to ``AW_AGENT_MODEL`` or ``"unknown"``.
     """
@@ -325,7 +328,7 @@ def model_from_actor(actor: Optional[str]) -> Optional[str]:
         return m.group(1).strip() or None
     if "/" in s:
         host, rest = s.split("/", 1)
-        if host in ("opencode", "agy", "antigravity", "oc"):
+        if host in ("opencode", "agy", "antigravity", "oc", "codex", "openai-codex"):
             return rest.strip() or None
     return None
 

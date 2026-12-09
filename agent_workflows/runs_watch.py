@@ -2,7 +2,7 @@
 
 Attaches to a run directory under `.aw/records/runs/<run-id>/`, tails the active
 session JSONL file(s) through the host's native event renderer (`render_agy_event`,
-`render_event`, or `render_kiro_event`), switches automatically across execute,
+`render_event`, `render_kiro_event`, or `render_codex_event`), switches automatically across execute,
 verify, and subsequent queue-item sessions, and renders the live `Statusline`
 footer on interactive terminals.
 """
@@ -192,6 +192,67 @@ def resolve_run_dir(
     )
 
 
+_CODEX_THREAD_EVENT_TYPES = frozenset(
+    ("thread.started", "turn.started", "turn.completed", "turn.failed")
+)
+_CODEX_ITEM_EVENT_TYPES = frozenset(("item.started", "item.updated", "item.completed"))
+_CODEX_ITEM_TYPES = frozenset(
+    (
+        "command_execution",
+        "file_change",
+        "mcp_tool_call",
+        "web_search",
+        "collab_tool_call",
+        "agent_message",
+        "reasoning",
+        "error",
+    )
+)
+
+
+def _is_agy_step_update_line(raw_line: str) -> bool:
+    """Return True when ``raw_line`` is an AGY JSONL record carrying a top-level ``step_update``."""
+    if not raw_line or '"step_update"' not in raw_line:
+        return False
+    try:
+        ev = json.loads(raw_line)
+    except Exception:
+        return False
+    return isinstance(ev, dict) and "step_update" in ev
+
+
+def _is_codex_jsonl_line(raw_line: str) -> bool:
+    """Return True when ``raw_line`` is a Codex ``exec --json`` ThreadEvent JSONL record."""
+    if not raw_line:
+        return False
+    if not any(
+        tok in raw_line
+        for tok in (
+            '"thread.started"',
+            '"turn.started"',
+            '"turn.completed"',
+            '"turn.failed"',
+            '"item.started"',
+            '"item.updated"',
+            '"item.completed"',
+        )
+    ):
+        return False
+    try:
+        ev = json.loads(raw_line)
+    except Exception:
+        return False
+    if not isinstance(ev, dict) or "step_update" in ev:
+        return False
+    ev_type = ev.get("type")
+    if ev_type in _CODEX_THREAD_EVENT_TYPES:
+        return True
+    if ev_type in _CODEX_ITEM_EVENT_TYPES:
+        item = ev.get("item")
+        return isinstance(item, dict) and item.get("type") in _CODEX_ITEM_TYPES
+    return False
+
+
 def _detect_host(state: Mapping[str, Any], raw_line: str = "") -> str:
     raw_host = (
         str(state.get("host") or state.get("runner") or state.get("driver") or "")
@@ -202,6 +263,8 @@ def _detect_host(state: Mapping[str, Any], raw_line: str = "") -> str:
         return "agy"
     if "kiro" in raw_host:
         return "kiro"
+    if "codex" in raw_host or "openai-codex" in raw_host:
+        return "codex"
     if "oc" == raw_host or "opencode" in raw_host:
         return "oc"
     opts = state.get("options")
@@ -210,11 +273,15 @@ def _detect_host(state: Mapping[str, Any], raw_line: str = "") -> str:
             return "agy"
         if opts.get("kiro"):
             return "kiro"
+        if opts.get("codex") or opts.get("codex_executable"):
+            return "codex"
         if opts.get("opencode"):
             return "oc"
     if raw_line:
-        if '"step_update"' in raw_line:
+        if _is_agy_step_update_line(raw_line):
             return "agy"
+        if _is_codex_jsonl_line(raw_line):
+            return "codex"
         if '"kiro"' in raw_line or '"tool_use"' in raw_line:
             try:
                 ev = json.loads(raw_line)
@@ -240,8 +307,10 @@ def _render_session_line(
     if not stripped:
         return None
     eff_host = host
-    if '"step_update"' in stripped:
+    if _is_agy_step_update_line(stripped):
         eff_host = "agy"
+    elif eff_host != "agy" and _is_codex_jsonl_line(stripped):
+        eff_host = "codex"
     if eff_host == "agy":
         from agent_workflows.runners import agy
 
@@ -258,6 +327,17 @@ def _render_session_line(
         from agent_workflows.runners import kiro
 
         return kiro.render_kiro_event(
+            stripped,
+            pal,
+            verbosity=verbosity,
+            repo_root=repo_root,
+            work_dir=work_dir,
+            tracker=tracker,
+        )
+    if eff_host == "codex":
+        from agent_workflows.runners import codex
+
+        return codex.render_codex_event(
             stripped,
             pal,
             verbosity=verbosity,

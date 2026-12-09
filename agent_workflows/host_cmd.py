@@ -35,7 +35,7 @@ from agent_workflows import host_sandbox_profile as hsp
 #: this repository drives (plus the scripted control), not `host_adapters.ALL_ADAPTER_HOSTS`:
 #: a capability report for an unimplemented adapter would be noise. Kiro reports its real
 #: registry-backed qualification state honestly (refusing unqualified or V2 installations).
-DEFAULT_HOSTS = ("opencode", "antigravity", "kiro", "scripted")
+DEFAULT_HOSTS = ("opencode", "antigravity", "kiro", "codex", "scripted")
 
 
 def _capability_rows(caps: hsp.HostSandboxCapabilities) -> List[Dict[str, Any]]:
