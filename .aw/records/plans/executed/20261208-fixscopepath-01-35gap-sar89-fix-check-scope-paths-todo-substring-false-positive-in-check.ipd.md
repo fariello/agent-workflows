@@ -1,6 +1,6 @@
 ---
 id: 35gap-sar89
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/35gap-sar89.jsonl; use `aw show 35gap-sar89`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix check.scope-paths TODO substring false positive in _check_ipd_conformance
