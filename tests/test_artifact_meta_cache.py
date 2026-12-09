@@ -9,6 +9,7 @@ import copy
 import os
 from pathlib import Path
 import sqlite3
+from unittest.mock import patch
 import pytest
 
 from agent_workflows import artifact_meta as meta
@@ -348,10 +349,12 @@ def test_freshness_same_size_same_mtime_replacement(tmp_path: Path):
     assert cur_stat.st_size == orig_stat.st_size
     assert cur_stat.st_mtime_ns == orig_stat.st_mtime_ns
 
-    # Next query detects content change via SHA-256 digest
-    q2 = meta.query(project_context=ctx, order=2)
-    assert len(q2) == 1
-    assert q2[0].id6 == "sz1234"
+    # Keep the file deterministically inside the racy window even on slow CI runners.
+    with patch.object(meta, "_RACY_MTIME_WINDOW_NS", 60_000_000_000):
+        # Next query detects content change via SHA-256 digest
+        q2 = meta.query(project_context=ctx, order=2)
+        assert len(q2) == 1
+        assert q2[0].id6 == "sz1234"
 
 
 def test_freshness_dangling_target_appearing(tmp_path: Path):

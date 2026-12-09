@@ -26,6 +26,7 @@ import unittest
 from pathlib import Path
 
 from agent_workflows import host_capability_registry as hcr
+from agent_workflows import worktree_lease
 from agent_workflows.run_ledger_store import RedactionPolicy
 from tests.fake_codex_cli import (
     FakeCodexScenario,
@@ -966,12 +967,15 @@ class FakeCodexCliFixtureTests(unittest.TestCase):
                     if mode == "model_unavailable":
                         self.assertIn("nonexistent-model", cls.error_message)
 
-        # 7. stall mode: bounded timeout terminates child and preserves thread_id
-        with tempfile.TemporaryDirectory() as td:
+        # 7. stall mode: bounded timeout terminates child and preserves thread_id.
+        # Allow enough startup budget on Windows for the distlib launcher to emit thread.started
+        # before stalling, and retry temp cleanup while Windows releases the killed .exe image.
+        td = tempfile.mkdtemp()
+        try:
             root = Path(td)
             fake = install_fake_codex_cli(
                 root / "fake",
-                FakeCodexScenario(stream_mode="stall", hang_seconds=10.0),
+                FakeCodexScenario(stream_mode="stall", hang_seconds=15.0),
             )
             argv = hcr.build_codex_exec_argv(
                 "Stall test", executable=str(fake.executable)
@@ -980,7 +984,7 @@ class FakeCodexCliFixtureTests(unittest.TestCase):
                 argv,
                 cwd=root,
                 env=dict(os.environ),
-                timeout_seconds=0.3,
+                timeout_seconds=2.5 if os.name == "nt" else 0.5,
             )
             self.assertTrue(timed_out)
             self.assertEqual(rc, 124)
@@ -990,6 +994,10 @@ class FakeCodexCliFixtureTests(unittest.TestCase):
             self.assertFalse(cls.ok)
             self.assertEqual(cls.classification, hcr.CODEX_OUTCOME_TIMEOUT)
             self.assertIsNotNone(cls.thread_id)
+        finally:
+            worktree_lease.rmtree_with_nfs_retry(
+                Path(td), max_attempts=10, base_delay=0.2
+            )
 
         # 8. secret_echo mode: runtime-constructed OPENAI_API_KEY & CODEX_ACCESS_TOKEN
         with tempfile.TemporaryDirectory() as td:

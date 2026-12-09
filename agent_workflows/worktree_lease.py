@@ -33,14 +33,15 @@ import socket
 import sqlite3
 import stat
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
-from typing import Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
-# Serializes concurrent in-process `git worktree add` invocations so parallel callers (e.g.
-# `aw research run --concurrency N`) do not race Git for Windows when creating `.git/worktrees/`
-# and worktree leading directories simultaneously.
+# Serializes concurrent in-process `git worktree` mutations (add/remove/prune) so parallel callers
+# (e.g. `aw research run --concurrency N`) do not race Git for Windows when creating or removing
+# `.git/worktrees/` simultaneously.
 _WORKTREE_ADD_LOCK = threading.Lock()
 
 # The gitignored in-repo layout for per-lane worktrees (matches the `.aw/worktrees/<node>` path the
@@ -1289,18 +1290,37 @@ def rmtree_with_nfs_retry(
     target = Path(path)
     if not target.exists() and not target.is_symlink():
         return
+
+    def _clear_readonly_and_retry(func: Any, entry: Any, _exc: Any) -> None:
+        try:
+            os.chmod(entry, stat.S_IWRITE | stat.S_IREAD)
+        except OSError:
+            pass
+        func(entry)
+
     attempts = max(1, int(max_attempts))
     for attempt in range(1, attempts + 1):
         try:
             if target.is_symlink() or target.is_file():
-                target.unlink()
+                try:
+                    target.unlink()
+                except PermissionError:
+                    try:
+                        os.chmod(target, stat.S_IWRITE | stat.S_IREAD)
+                    except OSError:
+                        pass
+                    target.unlink()
+            elif sys.version_info >= (3, 12):
+                shutil.rmtree(target, onexc=_clear_readonly_and_retry)
             else:
-                shutil.rmtree(target)
+                shutil.rmtree(target, onerror=_clear_readonly_and_retry)
             return
         except FileNotFoundError:
             return
         except OSError as exc:
-            if exc.errno in _NFS_RETRY_ERRNOS and attempt < attempts:
+            winerr = getattr(exc, "winerror", None)
+            retryable = exc.errno in _NFS_RETRY_ERRNOS or winerr in (5, 32)
+            if retryable and attempt < attempts:
                 sleep_fn(base_delay * attempt)
                 continue
             raise
@@ -1569,7 +1589,8 @@ def teardown_worktree(
     args = ["worktree", "remove", str(handle.path)]
     if force:
         args.append("--force")
-    rc, _out, err = _git(repo_root, args)
+    with _WORKTREE_ADD_LOCK:
+        rc, _out, err = _git(repo_root, args)
     if rc != 0:
         # On NFS checkouts, `git worktree remove` frequently deletes `.git/worktrees/<lane>`
         # first and then fails deleting the working directory with `Directory not empty`
@@ -1592,7 +1613,8 @@ def teardown_worktree(
                         handle.lane_id, err.strip(), rm_exc
                     )
                 ) from rm_exc
-            _git(repo_root, ["worktree", "prune"])
+            with _WORKTREE_ADD_LOCK:
+                _git(repo_root, ["worktree", "prune"])
             if wt_path.exists():
                 raise WorktreeError(
                     "git worktree remove failed for lane {0!r}: {1} "
@@ -1606,7 +1628,8 @@ def teardown_worktree(
                     handle.lane_id, err.strip()
                 )
             )
-    _git(repo_root, ["branch", "-D", handle.branch])
+    with _WORKTREE_ADD_LOCK:
+        _git(repo_root, ["branch", "-D", handle.branch])
     clear_lane_owner(repo_root, handle.lane_id)
 
 

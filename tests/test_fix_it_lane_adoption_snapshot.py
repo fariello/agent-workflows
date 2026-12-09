@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import io
 import json
-import shutil
 import socket
 import subprocess
 import sys
@@ -489,11 +488,12 @@ class TestWorktreeLeaseSnapshotAndHealth(unittest.TestCase):
         self.assertFalse(ok_del)
         self.assertIsNone(head_del)
 
-        # 4. Corrupted .git file
+        # 4. Corrupted .git file (unlink first: Git on Windows marks .git hidden, which
+        # rejects in-place open("w") with PermissionError).
         h_badgit = worktree_lease.allocate_worktree(self.repo, "bgit01")
-        (h_badgit.path / ".git").write_text(
-            "gitdir: /nonexistent/gitdir\n", encoding="utf-8"
-        )
+        badgit_file = h_badgit.path / ".git"
+        badgit_file.unlink()
+        badgit_file.write_text("gitdir: /nonexistent/gitdir\n", encoding="utf-8")
         ok_bg, _, head_bg = worktree_lease.verify_lane_worktree_healthy(
             self.repo, h_badgit.lane_id, h_badgit.path
         )
@@ -1121,7 +1121,8 @@ class TestRunnerSharedLaneAdoptionAndSnapshots(unittest.TestCase):
 
     def test_fallback_when_prior_lane_missing(self) -> None:
         def _remove_dir(repo: Path, wt: Path, run_id: str, id6: str, head: str) -> None:
-            shutil.rmtree(wt)
+            # Clears read-only bits on sealed 0444 lane-inputs files so Windows rmtree succeeds.
+            worktree_lease.rmtree_with_nfs_retry(wt)
 
         self._run_fallback_scenario(
             id6="fbmis1",
@@ -1185,7 +1186,10 @@ class TestRunnerSharedLaneAdoptionAndSnapshots(unittest.TestCase):
         def _corrupt_git_file(
             repo: Path, wt: Path, run_id: str, id6: str, head: str
         ) -> None:
-            (wt / ".git").write_text("gitdir: /nonexistent/corrupt\n", encoding="utf-8")
+            # Unlink first: Git on Windows marks .git hidden, rejecting open("w").
+            git_file = wt / ".git"
+            git_file.unlink()
+            git_file.write_text("gitdir: /nonexistent/corrupt\n", encoding="utf-8")
 
         self._run_fallback_scenario(
             id6="fbcgf1",

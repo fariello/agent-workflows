@@ -31,6 +31,7 @@ from agent_workflows import host_adapters as ha
 from agent_workflows import host_capability_registry as hcr
 from agent_workflows import host_cmd
 from agent_workflows import host_sandbox_profile as hsp
+from agent_workflows import worktree_lease
 from tests.fake_kiro_cli import (
     FakeKiroScenario,
     install_fake_kiro_cli,
@@ -271,12 +272,14 @@ class KiroArgvAndStreamClassificationTests(unittest.TestCase):
                     self.assertFalse(cls.ok)
                     self.assertEqual(cls.classification, expected_cls)
 
-        # Timeout test: hanging fake CLI is terminated within bounded timeout
-        with tempfile.TemporaryDirectory() as td:
+        # Timeout test: hanging fake CLI is terminated within bounded timeout.
+        # Retry temp cleanup so Windows has time to release the killed launcher .exe handle.
+        td = tempfile.mkdtemp()
+        try:
             root = Path(td)
             fake = install_fake_kiro_cli(
                 root / "fake",
-                v3_qualified_scenario(stream_mode="timeout_hang", hang_seconds=10.0),
+                v3_qualified_scenario(stream_mode="timeout_hang", hang_seconds=15.0),
             )
             work = root / "work"
             work.mkdir()
@@ -288,7 +291,10 @@ class KiroArgvAndStreamClassificationTests(unittest.TestCase):
                 **_synthetic_auth_env("hang02"),
             }
             rc, out, err, timed_out, _ = hcr.run_kiro_v3_subprocess(
-                argv, cwd=work, env=env, timeout_seconds=0.3
+                argv,
+                cwd=work,
+                env=env,
+                timeout_seconds=1.5 if os.name == "nt" else 0.4,
             )
             self.assertTrue(timed_out)
             self.assertEqual(rc, 124)
@@ -297,6 +303,10 @@ class KiroArgvAndStreamClassificationTests(unittest.TestCase):
             )
             self.assertFalse(cls.ok)
             self.assertEqual(cls.classification, hcr.KIRO_OUTCOME_TIMEOUT)
+        finally:
+            worktree_lease.rmtree_with_nfs_retry(
+                Path(td), max_attempts=10, base_delay=0.2
+            )
 
 
 class KiroQualificationHarnessTests(unittest.TestCase):

@@ -7,6 +7,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from agent_workflows import (
     artifact_core,
@@ -130,7 +131,9 @@ class FreshnessPruningAndBulkQueryTests(unittest.TestCase):
         plan.write_text(new_text, encoding="utf-8")
         os.utime(plan, ns=(st_before.st_atime_ns, st_before.st_mtime_ns))
 
-        res_after = artifact_meta.query(type="ipd", project_context=ctx)
+        # Keep files deterministically inside the racy window even on slow CI runners.
+        with patch.object(artifact_meta, "_RACY_MTIME_WINDOW_NS", 60_000_000_000):
+            res_after = artifact_meta.query(type="ipd", project_context=ctx)
         self.assertEqual(res_after.rows[0].status, "reviewed")
 
     def test_query_include_fields_matches_individual_read(self) -> None:

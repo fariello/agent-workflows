@@ -181,3 +181,32 @@ def test_acquire_review_sweep_lane_reclaims_dangling_non_git_directory(
     assert "review-sweep-lane-dangling-reclaimed" in event_names
     assert event_names.count("review-sweep-lane-allocated") == 2
     assert "review-sweep-lane-refreshed" not in event_names
+
+
+def test_rmtree_with_nfs_retry_removes_readonly_files(tmp_path: Path) -> None:
+    target = tmp_path / "sealed-lane"
+    nested = target / ".aw" / "state" / "lane-inputs" / "rev-1"
+    nested.mkdir(parents=True)
+    manifest = nested / "manifest.json"
+    manifest.write_text('{"rev": 1}\n', encoding="utf-8")
+    manifest.chmod(0o444)
+
+    worktree_lease.rmtree_with_nfs_retry(target)
+    assert not target.exists()
+
+
+def test_concurrent_allocate_and_teardown_worktree_serialized(tmp_path: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    repo = _init_git_repo(tmp_path)
+
+    def _cycle(idx: int) -> None:
+        handle = worktree_lease.allocate_worktree(
+            repo, lane_id=f"conc-{idx}", base_commit="HEAD"
+        )
+        assert handle.path.is_dir()
+        worktree_lease.teardown_worktree(repo, handle, force=True)
+        assert not handle.path.exists()
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(_cycle, range(6)))

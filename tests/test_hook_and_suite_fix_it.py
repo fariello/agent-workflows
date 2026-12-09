@@ -261,6 +261,21 @@ class DriverHookAndSuiteFixItTests(unittest.TestCase):
 
     def setUp(self) -> None:
         support.declare_execution_role(self)
+        # These tests mock run_suite_check and make_integration_validation_runner; avoid spawning
+        # real background baseline pytest processes in throwaway temp repos (which also avoids
+        # Windows WinError 32 directory-handle races during TemporaryDirectory cleanup).
+        baseline_patcher = mock.patch.object(
+            runner_shared,
+            "start_suite_baseline",
+            return_value=(
+                None,
+                runner_shared.suite_baseline_absent(
+                    "disabled in unit fixture", base_commit=""
+                ),
+            ),
+        )
+        baseline_patcher.start()
+        self.addCleanup(baseline_patcher.stop)
 
     def _setup_driver_fixture(
         self, td: str, id6: str = "wir001", retry_budget: int = 2
