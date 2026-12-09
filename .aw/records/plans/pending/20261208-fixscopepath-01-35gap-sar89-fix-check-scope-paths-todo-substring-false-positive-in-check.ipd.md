@@ -1,6 +1,6 @@
 ---
 id: 35gap-sar89
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/35gap-sar89.jsonl; use `aw show 35gap-sar89`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix check.scope-paths TODO substring false positive in _check_ipd_conformance
@@ -113,7 +113,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - Blocking: no
 - Status: resolved
 - Owner: plan author
-- Resolution or deferral rationale: Split `scope_val` on `,` locally in `agent_workflows/production_checks.py::_has_todo_scope_placeholder` and delegate each token to `_lint.S.is_todo_scope_placeholder`. Verified against `agent_workflows/status_set.py::run_scope_add_command`, which clears existing `Scope-Paths` entries whenever `is_todo_scope_placeholder` returns `True`; keeping comma-splitting local avoids silently dropping real paths on `aw ipd scope add` while keeping the single-token predicate defined in one place (`ipd_schema.py`).
+- Resolution or deferral rationale: Split `scope_val` on `,` locally in `agent_workflows/production_checks.py::_has_todo_scope_placeholder` and delegate each token to `_lint.S.is_todo_scope_placeholder`. Verified against `agent_workflows/status_set.py::run_scope_add_command`, which clears existing `Scope-Paths` entries whenever `is_todo_scope_placeholder` returns `True`; keeping comma-splitting local avoids silently dropping real paths on `aw ipd scope add` while keeping the single-token predicate defined in one place (`ipd_schema.py`). Recommendation strength: very strong.
 
 ## Validation and cross-check (verify before reporting done)
 
@@ -139,4 +139,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after explicit human approval (`Status: approved`). Every `E-*` and `V-*` item must be performed and validated with real pasted command output before finalization. Commit all changes inside an isolated worktree using `aw commit 35gap-sar89 -- <paths>` (never raw `git commit`, never push). At completion, run `aw ipd lint --phase pre-transition` and `aw ipd finalize 35gap-sar89 --actor <agent/model> --message "<summary>" --apply` (unless the runner owns finalization for the turn).
+Execute only after explicit human approval (`status: approved`). EXECUTION CONTRACT:
+1. Open questions: all open questions are resolved (`OQ-01` resolved, non-blocking).
+2. Scope fence: restrict edits to the declared `scope_paths` (`agent_workflows/production_checks.py`, `tests/test_backlog_production.py`, `tests/test_spec_production.py`). Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize.
+3. Honesty rule: every `E-*` and `V-*` item must be performed and validated with real pasted command output before finalization; never claim a test or check passed without running it and pasting its output.
+4. Commit discipline: commit all changes inside an isolated worktree using `aw commit 35gap-sar89 -- <paths>`; never use `git add -A`, bare `git add`, `git commit -a`, or raw `git commit`, and never push without an explicit human request.
+5. Lifecycle transition: never perform a hand-rolled `git mv` to `.aw/records/plans/executed/`. Under runner-driven execution (`aw oc run` / `aw agy run`), the runner owns the begin receipt and finalization, so leave the plan in `.aw/records/plans/pending/` after recording all `E-*` and `V-*` evidence. Under standalone execution, run `aw ipd begin 35gap-sar89` before editing and run `aw ipd lint --phase pre-transition` followed by `aw ipd finalize 35gap-sar89 --actor <agent/model> --message "<summary>" --apply` on completion.
