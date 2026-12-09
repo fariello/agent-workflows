@@ -3276,21 +3276,49 @@ def _resolve_physical_path(
     if p.is_absolute():
         return p
     cand = repo_root / rel
-    if cand.exists() or records_dir is None:
+    if records_dir is None:
         return cand
     norm_rel = rel.replace("\\", "/")
-    if norm_rel.startswith(".aw/records/"):
-        alt = records_dir / norm_rel[len(".aw/records/") :]
-        if alt.exists():
-            return alt
-        # Companion records root where the file may exist in git history even if removed on disk.
+    while norm_rel.startswith("./"):
+        norm_rel = norm_rel[2:]
+    if norm_rel == ".aw/records" or norm_rel.startswith(".aw/records/"):
+        tail = (
+            norm_rel[len(".aw/records/") :]
+            if norm_rel.startswith(".aw/records/")
+            else ""
+        )
         try:
-            records_dir.resolve().relative_to(repo_root.resolve())
-        except (OSError, ValueError):
-            return alt
-    alt2 = records_dir / norm_rel
-    if alt2.exists():
-        return alt2
+            rec_res = records_dir.resolve()
+            alt_res = (rec_res / tail).resolve() if tail else rec_res
+        except OSError as exc:
+            raise ValueError(
+                f"logical record path {rel!r} cannot be resolved within {records_dir}"
+            ) from exc
+        if not alt_res.is_relative_to(rec_res):
+            raise ValueError(
+                f"logical record path {rel!r} escapes records root {rec_res}"
+            )
+        if alt_res.exists():
+            return alt_res
+        # External records root (companion repo or AW_HOME): keep resolution inside
+        # records_dir so git-history-only or missing external records are never shadowed
+        # by a stale local `<repo_root>/.aw/records/` file.
+        try:
+            records_in_repo = rec_res.is_relative_to(repo_root.resolve())
+        except OSError:
+            records_in_repo = False
+        if not records_in_repo:
+            return alt_res
+        return cand
+    if cand.exists():
+        return cand
+    try:
+        rec_res = records_dir.resolve()
+        alt2_res = (rec_res / norm_rel).resolve()
+        if alt2_res.is_relative_to(rec_res) and alt2_res.exists():
+            return alt2_res
+    except OSError:
+        pass
     return cand
 
 
@@ -3346,7 +3374,10 @@ def batched_artifact_timestamps(
     ungrouped: List[Tuple[str, Path]] = []
 
     for orig_rel in unique_rels:
-        phys = _resolve_physical_path(root_path, records_dir, orig_rel)
+        try:
+            phys = _resolve_physical_path(root_path, records_dir, orig_rel)
+        except ValueError:
+            continue
         try:
             phys_res = phys.resolve()
         except OSError:
@@ -3679,23 +3710,24 @@ def selector_records(
         and (state_has_db or meta_dir_exists or bool(_meta._SCAN_ONCE_CONNS.get()))
     )
 
-    prepared: List[Tuple[Path, Path, str, Optional[str]]] = []
+    prepared: List[Tuple[Path, Optional[Path], str, Optional[str]]] = []
     trees_seen: set[str] = set()
     for raw_p in paths:
         orig_p = raw_p if isinstance(raw_p, Path) else Path(raw_p)
+        phys_p: Optional[Path]
         if orig_p.is_absolute():
             phys_p = orig_p
         else:
-            cand = root_path / orig_p
-            phys_p = (
-                cand
-                if cand.exists()
-                else _resolve_physical_path(root_path, records_root, str(raw_p))
-            )
+            try:
+                phys_p = _resolve_physical_path(root_path, records_root, str(raw_p))
+            except ValueError:
+                phys_p = None
         rel_posix = _path_to_rel_posix(
             orig_p, root_path, repo_root_res, records_root, records_root_res
         )
-        inferred_tree = _infer_tree_from_path(phys_p, rel_posix)
+        inferred_tree = _infer_tree_from_path(
+            phys_p if phys_p is not None else orig_p, rel_posix
+        )
         prepared.append((orig_p, phys_p, rel_posix, inferred_tree))
         if inferred_tree and inferred_tree in _META_TYPE_FOR_RECORD:
             trees_seen.add(inferred_tree)
@@ -3713,7 +3745,7 @@ def selector_records(
     out: List[SelectorRecord] = []
     for orig_p, phys_p, rel_posix, inferred_tree in prepared:
         st: Any = None
-        if inferred_tree and inferred_tree in cached_by_tree:
+        if phys_p is not None and inferred_tree and inferred_tree in cached_by_tree:
             by_path = cached_by_tree[inferred_tree]
             st = by_path.get(phys_p)
             if st is None:
@@ -3721,7 +3753,7 @@ def selector_records(
                     st = by_path.get(phys_p.resolve())
 
         hdr: Optional[str] = None
-        if st is None:
+        if st is None and phys_p is not None:
             hdr = _read_header(phys_p)
             if hdr is not None:
                 clean_hdr = hdr.lstrip("\ufeff")

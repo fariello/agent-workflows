@@ -7,6 +7,7 @@ Covers IPD 55gam-fin80 (Set companion-bugs, Order 02; backlog 80zeh-bub49 items 
 from __future__ import annotations
 
 import contextlib
+from datetime import datetime, timezone
 import io
 import json
 import os
@@ -25,6 +26,7 @@ from agent_workflows import (
     config,
     doctor,
     project_context,
+    selectors,
     storage,
 )
 from agent_workflows.project_schema import DurabilityState, LogicalRoot, RecordsBackend
@@ -2021,6 +2023,269 @@ class TestExternalRecordsCliAttentionAndCheckEngine(unittest.TestCase):
                         bf_out = out_buf.getvalue()
                         self.assertIn("20261124-ext-01-missing-id.ipd.md", bf_out)
                         self.assertNotIn("20261124-stale-01-stale-local.ipd.md", bf_out)
+
+    def test_selectors_resolve_physical_path_prefers_external_records_and_enforces_containment(
+        self,
+    ) -> None:
+        """Behavioral regression suite for IPD 95zup-sag59 (backlog 40yot-rac28):
+        _resolve_physical_path, batched_artifact_timestamps, and selector_records prefer active
+        external records over stale local shadows and reject traversal/symlink escapes."""
+        for backend in ("companion", "home"):
+            with self.subTest(backend=backend):
+                with tempfile.TemporaryDirectory() as td:
+                    target, records_root, companion, env = _provision_backend(
+                        Path(td), backend
+                    )
+
+                    def _commit_with_date(
+                        repo: Path, rel_path: str, msg: str, iso_date: str
+                    ) -> None:
+                        c_env = dict(env)
+                        c_env["GIT_AUTHOR_DATE"] = iso_date
+                        c_env["GIT_COMMITTER_DATE"] = iso_date
+                        add_res = support.git(repo, "add", "-f", rel_path, env=c_env)
+                        self.assertEqual(add_res.returncode, 0, add_res.stderr)
+                        ci_res = support.git(repo, "commit", "-m", msg, env=c_env)
+                        self.assertEqual(ci_res.returncode, 0, ci_res.stderr)
+
+                    with _patched_env(env):
+                        # (a) Active external record beats stale local .aw/records/... shadow
+                        p_active = _write_plan(
+                            target,
+                            "pending",
+                            id6="s7eiv1",
+                            setid="selshadow",
+                            order=1,
+                            slug="active-ext",
+                            status="approved",
+                        )
+                        logical_rel = f".aw/records/plans/pending/{p_active.name}"
+
+                        stale_local = target / logical_rel
+                        stale_local.parent.mkdir(parents=True, exist_ok=True)
+                        stale_local.write_text(
+                            "---\nid: z9zzz-zzz99\nstatus: draft\n---\n# Stale local shadow\n",
+                            encoding="utf-8",
+                        )
+                        _commit_with_date(
+                            target,
+                            logical_rel,
+                            "commit stale local shadow",
+                            "2025-01-01T00:00:00Z",
+                        )
+                        os.utime(stale_local, (1650000000, 1650000000))
+
+                        if backend == "companion":
+                            assert companion is not None
+                            os.utime(p_active, (1750000000, 1750000000))
+                            _commit_with_date(
+                                companion,
+                                p_active.resolve()
+                                .relative_to(companion.resolve())
+                                .as_posix(),
+                                "commit active companion plan",
+                                "2026-08-15T12:00:00Z",
+                            )
+                        else:
+                            os.utime(p_active, (1760000000, 1760000000))
+
+                        self.assertEqual(
+                            selectors._resolve_physical_path(
+                                target, records_root, logical_rel
+                            ),
+                            p_active.resolve(),
+                        )
+                        self.assertEqual(
+                            selectors._resolve_physical_path(
+                                target, records_root, f"./{logical_rel}"
+                            ),
+                            p_active.resolve(),
+                        )
+                        self.assertEqual(
+                            selectors._resolve_physical_path(
+                                target, records_root, logical_rel.replace("/", "\\")
+                            ),
+                            p_active.resolve(),
+                        )
+
+                        times = selectors.batched_artifact_timestamps(
+                            target, [logical_rel]
+                        )
+                        self.assertIn(logical_rel, times)
+                        if backend == "companion":
+                            expected_dt = datetime(
+                                2026, 8, 15, 12, 0, 0, tzinfo=timezone.utc
+                            )
+                            self.assertEqual(times[logical_rel].source, "git")
+                            self.assertEqual(times[logical_rel].created, expected_dt)
+                            self.assertEqual(times[logical_rel].modified, expected_dt)
+                        else:
+                            self.assertEqual(times[logical_rel].source, "stat")
+                            self.assertEqual(
+                                int(times[logical_rel].modified.timestamp()),
+                                1760000000,
+                            )
+
+                        # (b) Removed or missing external record is never shadowed by a stale local file
+                        if backend == "companion":
+                            assert companion is not None
+                            p_removed = _write_plan(
+                                target,
+                                "pending",
+                                id6="s7eiv2",
+                                setid="selshadow",
+                                order=2,
+                                slug="removed-ext",
+                                status="draft",
+                            )
+                            removed_logical = (
+                                f".aw/records/plans/pending/{p_removed.name}"
+                            )
+                            _commit_with_date(
+                                companion,
+                                p_removed.resolve()
+                                .relative_to(companion.resolve())
+                                .as_posix(),
+                                "commit removable companion plan",
+                                "2026-08-16T12:00:00Z",
+                            )
+                            p_removed.unlink()
+                            stale_removed = target / removed_logical
+                            stale_removed.parent.mkdir(parents=True, exist_ok=True)
+                            stale_removed.write_text(
+                                "---\nid: z9rem-rem99\nstatus: draft\n---\n# Stale removed shadow\n",
+                                encoding="utf-8",
+                            )
+                            _commit_with_date(
+                                target,
+                                removed_logical,
+                                "commit stale removed shadow",
+                                "2025-01-02T00:00:00Z",
+                            )
+                            self.assertEqual(
+                                selectors._resolve_physical_path(
+                                    target, records_root, removed_logical
+                                ),
+                                p_removed.resolve(),
+                            )
+                            removed_times = selectors.batched_artifact_timestamps(
+                                target, [removed_logical]
+                            )
+                            self.assertIn(removed_logical, removed_times)
+                            expected_rem_dt = datetime(
+                                2026, 8, 16, 12, 0, 0, tzinfo=timezone.utc
+                            )
+                            self.assertEqual(
+                                removed_times[removed_logical].source, "git"
+                            )
+                            self.assertEqual(
+                                removed_times[removed_logical].created, expected_rem_dt
+                            )
+                            self.assertEqual(
+                                removed_times[removed_logical].modified,
+                                expected_rem_dt,
+                            )
+                        else:
+                            stale_only_logical = ".aw/records/plans/pending/20261124-stale-01-z9stale-ghost.ipd.md"
+                            stale_only_file = target / stale_only_logical
+                            stale_only_file.parent.mkdir(parents=True, exist_ok=True)
+                            stale_only_file.write_text(
+                                "---\nid: z9stl-gst99\nstatus: draft\n---\n# Stale ghost\n",
+                                encoding="utf-8",
+                            )
+                            _commit_with_date(
+                                target,
+                                stale_only_logical,
+                                "commit stale-only home shadow",
+                                "2025-01-02T00:00:00Z",
+                            )
+                            stale_only_times = selectors.batched_artifact_timestamps(
+                                target, [stale_only_logical]
+                            )
+                            self.assertNotIn(stale_only_logical, stale_only_times)
+
+                        # (c) Strict containment rejects parent traversal (..) and symlink escapes
+                        outside_file = Path(td) / "outside_secret.txt"
+                        outside_file.write_text(
+                            "# Outside secret\n\n- Id: leak01\n- Status: approved\n",
+                            encoding="utf-8",
+                        )
+                        escape_link = (
+                            records_root / "plans" / "pending" / "escape-link.ipd.md"
+                        )
+                        os.symlink(outside_file, escape_link)
+                        trav_rel = f".aw/records/{Path(os.path.relpath(outside_file, records_root)).as_posix()}"
+                        symlink_rel = ".aw/records/plans/pending/escape-link.ipd.md"
+
+                        with self.assertRaises(ValueError):
+                            selectors._resolve_physical_path(
+                                target, records_root, trav_rel
+                            )
+                        with self.assertRaises(ValueError):
+                            selectors._resolve_physical_path(
+                                target, records_root, symlink_rel
+                            )
+
+                        mixed_times = selectors.batched_artifact_timestamps(
+                            target, [trav_rel, symlink_rel, logical_rel]
+                        )
+                        self.assertNotIn(trav_rel, mixed_times)
+                        self.assertNotIn(symlink_rel, mixed_times)
+                        self.assertIn(logical_rel, mixed_times)
+
+                        # (d) selector_records prefers active external record and skips escaping reads
+                        recs = selectors.selector_records(target, [logical_rel])
+                        self.assertEqual(len(recs), 1)
+                        self.assertEqual(recs[0].id, "s7eiv1")
+                        self.assertEqual(recs[0].native_status, "approved")
+
+                        esc_recs = selectors.selector_records(
+                            target, [trav_rel, symlink_rel]
+                        )
+                        self.assertEqual(len(esc_recs), 2)
+                        for esc_rec in esc_recs:
+                            self.assertNotEqual(esc_rec.id, "leak01")
+                            self.assertNotEqual(esc_rec.native_status, "approved")
+                            self.assertIsNone(esc_rec.id)
+                            self.assertIsNone(esc_rec.native_status)
+
+                        # (e) Non-logical relative paths and records_dir=None keep existing fallback
+                        self.assertEqual(
+                            selectors._resolve_physical_path(
+                                target, records_root, "app.py"
+                            ),
+                            target / "app.py",
+                        )
+                        self.assertEqual(
+                            selectors._resolve_physical_path(target, None, logical_rel),
+                            target / logical_rel,
+                        )
+
+        # (e, cont.) In-repo records_dir fallback with strict containment on escapes
+        with tempfile.TemporaryDirectory() as td_in:
+            td_in_path = Path(td_in)
+            in_repo = td_in_path / "in_repo"
+            in_records = in_repo / ".aw" / "records"
+            (in_records / "plans" / "pending").mkdir(parents=True, exist_ok=True)
+            in_existing = in_records / "plans" / "pending" / "existing.ipd.md"
+            in_existing.write_text("# Existing\n", encoding="utf-8")
+            (td_in_path / "outside_secret.txt").write_text("secret\n", encoding="utf-8")
+
+            self.assertEqual(
+                selectors._resolve_physical_path(
+                    in_repo, in_records, ".aw/records/plans/pending/existing.ipd.md"
+                ),
+                in_existing.resolve(),
+            )
+            missing_rel = ".aw/records/plans/pending/missing.ipd.md"
+            self.assertEqual(
+                selectors._resolve_physical_path(in_repo, in_records, missing_rel),
+                in_repo / missing_rel,
+            )
+            with self.assertRaises(ValueError):
+                selectors._resolve_physical_path(
+                    in_repo, in_records, ".aw/records/../../outside_secret.txt"
+                )
 
 
 def _provision_registered_companion_repo(

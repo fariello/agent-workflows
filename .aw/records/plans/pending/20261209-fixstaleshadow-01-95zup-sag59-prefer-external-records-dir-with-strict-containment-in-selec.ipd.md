@@ -17,24 +17,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Enforce `records_dir`-first resolution and strict containment in `agent_workflows/selectors.py`
 
-- [ ] E-01 Update `agent_workflows/selectors.py::_resolve_physical_path`, `agent_workflows/selectors.py::batched_artifact_timestamps`, and `agent_workflows/selectors.py::selector_records` as specified in `## Proposed changes`, section 1. In `_resolve_physical_path(repo_root, records_dir, rel)`: (1) return `Path(rel)` unchanged when `Path(rel).is_absolute()`; (2) return `repo_root / rel` when `records_dir is None`; (3) normalize `rel` by replacing `\` with `/` and stripping leading `./` prefixes into `norm_rel`; (4) when `norm_rel == ".aw/records"` or `norm_rel.startswith(".aw/records/")`, resolve `rec_res = records_dir.resolve()` and `alt_res = (rec_res / tail).resolve()` (or `rec_res` when `tail` is empty), raising `ValueError` on `OSError` or when `not alt_res.is_relative_to(rec_res)`, returning `alt_res` when `alt_res.exists()` or when `rec_res` is outside `repo_root.resolve()`, and returning `repo_root / rel` only when `rec_res` is inside `repo_root.resolve()` and `alt_res` does not exist; and (5) for non-logical relative paths, return `repo_root / rel` if it exists, else return `(rec_res / norm_rel).resolve()` when strictly contained in `rec_res` and existing on disk, else return `repo_root / rel`. In `batched_artifact_timestamps`, catch `ValueError` from `_resolve_physical_path` and skip the escaping path cleanly. In `selector_records`, delegate non-absolute path resolution directly to `_resolve_physical_path(root_path, records_root, str(raw_p))` instead of checking `(root_path / orig_p).exists()` first, catching `ValueError` as `phys_p = None` and skipping cached-state lookups and `_read_header` disk reads when `phys_p is None`.
+- [x] E-01 Update `agent_workflows/selectors.py::_resolve_physical_path`, `agent_workflows/selectors.py::batched_artifact_timestamps`, and `agent_workflows/selectors.py::selector_records` as specified in `## Proposed changes`, section 1. In `_resolve_physical_path(repo_root, records_dir, rel)`: (1) return `Path(rel)` unchanged when `Path(rel).is_absolute()`; (2) return `repo_root / rel` when `records_dir is None`; (3) normalize `rel` by replacing `\` with `/` and stripping leading `./` prefixes into `norm_rel`; (4) when `norm_rel == ".aw/records"` or `norm_rel.startswith(".aw/records/")`, resolve `rec_res = records_dir.resolve()` and `alt_res = (rec_res / tail).resolve()` (or `rec_res` when `tail` is empty), raising `ValueError` on `OSError` or when `not alt_res.is_relative_to(rec_res)`, returning `alt_res` when `alt_res.exists()` or when `rec_res` is outside `repo_root.resolve()`, and returning `repo_root / rel` only when `rec_res` is inside `repo_root.resolve()` and `alt_res` does not exist; and (5) for non-logical relative paths, return `repo_root / rel` if it exists, else return `(rec_res / norm_rel).resolve()` when strictly contained in `rec_res` and existing on disk, else return `repo_root / rel`. In `batched_artifact_timestamps`, catch `ValueError` from `_resolve_physical_path` and skip the escaping path cleanly. In `selector_records`, delegate non-absolute path resolution directly to `_resolve_physical_path(root_path, records_root, str(raw_p))` instead of checking `(root_path / orig_p).exists()` first, catching `ValueError` as `phys_p = None` and skipping cached-state lookups and `_read_header` disk reads when `phys_p is None`.
   - Depends on: none
   - Expected outcome: For logical `.aw/records/...` inputs when `records_dir` is provided, `_resolve_physical_path` prefers `records_dir` with strict containment over stale local `<repo_root>/.aw/records/...` files, raises `ValueError` on parent-traversal or symlink escapes without falling back to `repo_root / rel`, omits escaping paths cleanly in `batched_artifact_timestamps`, and prevents stale local shadowing or escape reads in `selector_records`. Both `python3 -m ruff check --select F agent_workflows/selectors.py` and `python3 -m mypy agent_workflows/selectors.py` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add behavioral regression tests in `tests/test_companion_doctor_and_carriers.py`
 
-- [ ] E-02 Add behavioral test method `test_selectors_resolve_physical_path_prefers_external_records_and_enforces_containment` to `TestExternalRecordsCliAttentionAndCheckEngine` in `tests/test_companion_doctor_and_carriers.py` (with zero source-inspection or code-pinning assertions). Use `_provision_backend(Path(td), backend)` across both `"companion"` and `"home"` (`AW_HOME`) external backends plus an in-repo check to verify five behaviors: (a) active external record timestamps beat a stale local file at `<target>/.aw/records/...` in both `_resolve_physical_path` (including `./` and backslash forms) and `batched_artifact_timestamps` (companion git commit timestamp with `source="git"`, and `AW_HOME` filesystem modification time with `source="stat"` even when the stale local file is force-committed to the target repository); (b) an external record removed from disk in companion git history or absent from `AW_HOME` is never shadowed by a stale local `<target>/.aw/records/...` file; (c) parent-traversal paths (`..`) and symlinks inside `records_root` pointing to an outside sentinel file raise `ValueError` in `_resolve_physical_path` and are omitted cleanly without raising in `batched_artifact_timestamps`; (d) `selector_records` reads the active external record's ID and status instead of a stale local file with different metadata, and skips disk reads for escaping traversal and symlink paths without raising; and (e) non-logical relative paths (`app.py`), `records_dir=None`, and in-repo `records_dir` resolution keep existing fallback behavior while enforcing strict containment on in-repo `.aw/records/...` escapes.
+- [x] E-02 Add behavioral test method `test_selectors_resolve_physical_path_prefers_external_records_and_enforces_containment` to `TestExternalRecordsCliAttentionAndCheckEngine` in `tests/test_companion_doctor_and_carriers.py` (with zero source-inspection or code-pinning assertions). Use `_provision_backend(Path(td), backend)` across both `"companion"` and `"home"` (`AW_HOME`) external backends plus an in-repo check to verify five behaviors: (a) active external record timestamps beat a stale local file at `<target>/.aw/records/...` in both `_resolve_physical_path` (including `./` and backslash forms) and `batched_artifact_timestamps` (companion git commit timestamp with `source="git"`, and `AW_HOME` filesystem modification time with `source="stat"` even when the stale local file is force-committed to the target repository); (b) an external record removed from disk in companion git history or absent from `AW_HOME` is never shadowed by a stale local `<target>/.aw/records/...` file; (c) parent-traversal paths (`..`) and symlinks inside `records_root` pointing to an outside sentinel file raise `ValueError` in `_resolve_physical_path` and are omitted cleanly without raising in `batched_artifact_timestamps`; (d) `selector_records` reads the active external record's ID and status instead of a stale local file with different metadata, and skips disk reads for escaping traversal and symlink paths without raising; and (e) non-logical relative paths (`app.py`), `records_dir=None`, and in-repo `records_dir` resolution keep existing fallback behavior while enforcing strict containment on in-repo `.aw/records/...` escapes.
   - Depends on: E-01
   - Expected outcome: Every test in `tests/test_companion_doctor_and_carriers.py` passes via `python3 -m pytest tests/test_companion_doctor_and_carriers.py` with zero source-inspection assertions, and `python3 -m ruff check --select F tests/test_companion_doctor_and_carriers.py` exits `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Run static checks, test suites, and repository integrity gates
 
-- [ ] E-03 Run the static checks (`ruff` and `mypy`), the targeted selector, attention, and companion pytest suites, the full bare `python3 -m pytest` suite (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and the repository integrity gates (`aw check meta`, `aw check plans`, `aw check release-gates`, and `aw sanitize --agent`) specified in `## Required tests / validation`.
+- [x] E-03 Run the static checks (`ruff` and `mypy`), the targeted selector, attention, and companion pytest suites, the full bare `python3 -m pytest` suite (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and the repository integrity gates (`aw check meta`, `aw check plans`, `aw check release-gates`, and `aw sanitize --agent`) specified in `## Required tests / validation`.
   - Depends on: E-01, E-02
   - Expected outcome: `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (or `aw suite` corroboration with zero test failures), `aw check meta`, `aw check plans`, `aw check release-gates`, and `aw sanitize --agent` all exit `0` with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -233,20 +233,176 @@ Run `ruff`, `mypy`, the targeted pytest suites, bare `python3 -m pytest` (with `
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/selectors.py` showing `_resolve_physical_path` resolving logical `.aw/records` and `.aw/records/...` paths inside `records_dir` with `is_relative_to` strict containment before falling back to `repo_root / rel` (and never falling back on escape or external records root), `batched_artifact_timestamps` catching `ValueError` to omit escaping paths cleanly, and `selector_records` delegating non-absolute paths directly to `_resolve_physical_path` with `ValueError` handling and `phys_p is not None` guards, together with passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/selectors.py` and `python3 -m mypy agent_workflows/selectors.py`.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/selectors.py b/agent_workflows/selectors.py
+    index a3490d7be..cccd38d03 100644
+    --- a/agent_workflows/selectors.py
+    +++ b/agent_workflows/selectors.py
+    @@ -3276,21 +3276,49 @@ def _resolve_physical_path(
+         if p.is_absolute():
+             return p
+         cand = repo_root / rel
+    -    if cand.exists() or records_dir is None:
+    +    if records_dir is None:
+             return cand
+         norm_rel = rel.replace("\\", "/")
+    -    if norm_rel.startswith(".aw/records/"):
+    -        alt = records_dir / norm_rel[len(".aw/records/") :]
+    -        if alt.exists():
+    -            return alt
+    -        # Companion records root where the file may exist in git history even if removed on disk.
+    +    while norm_rel.startswith("./"):
+    +        norm_rel = norm_rel[2:]
+    +    if norm_rel == ".aw/records" or norm_rel.startswith(".aw/records/"):
+    +        tail = (
+    +            norm_rel[len(".aw/records/") :]
+    +            if norm_rel.startswith(".aw/records/")
+    +            else ""
+    +        )
+    +        try:
+    +            rec_res = records_dir.resolve()
+    +            alt_res = (rec_res / tail).resolve() if tail else rec_res
+    +        except OSError as exc:
+    +            raise ValueError(
+    +                f"logical record path {rel!r} cannot be resolved within {records_dir}"
+    +            ) from exc
+    +        if not alt_res.is_relative_to(rec_res):
+    +            raise ValueError(
+    +                f"logical record path {rel!r} escapes records root {rec_res}"
+    +            )
+    +        if alt_res.exists():
+    +            return alt_res
+    +        # External records root (companion repo or AW_HOME): keep resolution inside
+    +        # records_dir so git-history-only or missing external records are never shadowed
+    +        # by a stale local `<repo_root>/.aw/records/` file.
+             try:
+    -            records_dir.resolve().relative_to(repo_root.resolve())
+    -        except (OSError, ValueError):
+    -            return alt
+    -    alt2 = records_dir / norm_rel
+    -    if alt2.exists():
+    -        return alt2
+    +            records_in_repo = rec_res.is_relative_to(repo_root.resolve())
+    +        except OSError:
+    +            records_in_repo = False
+    +        if not records_in_repo:
+    +            return alt_res
+    +        return cand
+    +    if cand.exists():
+    +        return cand
+    +    try:
+    +        rec_res = records_dir.resolve()
+    +        alt2_res = (rec_res / norm_rel).resolve()
+    +        if alt2_res.is_relative_to(rec_res) and alt2_res.exists():
+    +            return alt2_res
+    +    except OSError:
+    +        pass
+         return cand
 
-- [ ] V-02 validates E-02
+
+    @@ -3346,7 +3374,10 @@ def batched_artifact_timestamps(
+         ungrouped: List[Tuple[str, Path]] = []
+
+         for orig_rel in unique_rels:
+    -        phys = _resolve_physical_path(root_path, records_dir, orig_rel)
+    +        try:
+    +            phys = _resolve_physical_path(root_path, records_dir, orig_rel)
+    +        except ValueError:
+    +            continue
+             try:
+                 phys_res = phys.resolve()
+             except OSError:
+    @@ -3679,23 +3710,24 @@ def selector_records(
+             and (state_has_db or meta_dir_exists or bool(_meta._SCAN_ONCE_CONNS.get()))
+         )
+
+    -    prepared: List[Tuple[Path, Path, str, Optional[str]]] = []
+    +    prepared: List[Tuple[Path, Optional[Path], str, Optional[str]]] = []
+         trees_seen: set[str] = set()
+         for raw_p in paths:
+             orig_p = raw_p if isinstance(raw_p, Path) else Path(raw_p)
+    +        phys_p: Optional[Path]
+             if orig_p.is_absolute():
+                 phys_p = orig_p
+             else:
+    -            cand = root_path / orig_p
+    -            phys_p = (
+    -                cand
+    -                if cand.exists()
+    -                else _resolve_physical_path(root_path, records_root, str(raw_p))
+    -            )
+    +            try:
+    +                phys_p = _resolve_physical_path(root_path, records_root, str(raw_p))
+    +            except ValueError:
+    +                phys_p = None
+             rel_posix = _path_to_rel_posix(
+                 orig_p, root_path, repo_root_res, records_root, records_root_res
+             )
+    -        inferred_tree = _infer_tree_from_path(phys_p, rel_posix)
+    +        inferred_tree = _infer_tree_from_path(
+    +            phys_p if phys_p is not None else orig_p, rel_posix
+    +        )
+             prepared.append((orig_p, phys_p, rel_posix, inferred_tree))
+             if inferred_tree and inferred_tree in _META_TYPE_FOR_RECORD:
+                 trees_seen.add(inferred_tree)
+    @@ -3713,7 +3745,7 @@ def selector_records(
+         out: List[SelectorRecord] = []
+         for orig_p, phys_p, rel_posix, inferred_tree in prepared:
+             st: Any = None
+    -        if inferred_tree and inferred_tree in cached_by_tree:
+    +        if phys_p is not None and inferred_tree and inferred_tree in cached_by_tree:
+                 by_path = cached_by_tree[inferred_tree]
+                 st = by_path.get(phys_p)
+                 if st is None:
+    @@ -3721,7 +3753,7 @@ def selector_records(
+                         st = by_path.get(phys_p.resolve())
+
+             hdr: Optional[str] = None
+    -        if st is None:
+    +        if st is None and phys_p is not None:
+                 hdr = _read_header(phys_p)
+                 if hdr is not None:
+                     clean_hdr = hdr.lstrip("\ufeff")
+    ```
+    Static checks on `agent_workflows/selectors.py`:
+    - `python3 -m ruff check --select F agent_workflows/selectors.py` (exit `0`): `All checks passed!`
+    - `python3 -m mypy agent_workflows/selectors.py` (exit `0`): `Success: no issues found in 1 source file`
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff --stat tests/test_companion_doctor_and_carriers.py`, list the assertions in `test_selectors_resolve_physical_path_prefers_external_records_and_enforces_containment` covering scenarios (a) through (e) across both `"companion"` and `"home"` backends plus in-repo containment, and paste passing outputs (exit `0`) of `python3 -m pytest tests/test_companion_doctor_and_carriers.py` and `python3 -m ruff check --select F tests/test_companion_doctor_and_carriers.py`.
   - Observed evidence:
-  - Result: pending
+    ```text
+     tests/test_companion_doctor_and_carriers.py | 265 ++++++++++++++++++++++++++++
+     1 file changed, 265 insertions(+)
+    ```
+    Assertions in `TestExternalRecordsCliAttentionAndCheckEngine.test_selectors_resolve_physical_path_prefers_external_records_and_enforces_containment` (zero source-inspection assertions):
+    - Scenario (a) across `"companion"` and `"home"`: `_resolve_physical_path` resolves `logical_rel`, `./{logical_rel}`, and backslash form to `p_active.resolve()` over a force-committed stale local file; `batched_artifact_timestamps` returns `source == "git"` with `2026-08-15T12:00:00Z` for `"companion"` and `source == "stat"` with `1760000000` for `"home"`.
+    - Scenario (b) across `"companion"` and `"home"`: companion record removed from disk still resolves inside `records_root` and reports its companion git commit timestamp (`2026-08-16T12:00:00Z`) instead of the force-committed stale local shadow; stale-only file under `"home"` is omitted cleanly by `batched_artifact_timestamps`.
+    - Scenario (c) across `"companion"` and `"home"`: parent traversal (`trav_rel`) and symlink escape (`symlink_rel`) pointing to `outside_secret.txt` both raise `ValueError` in `_resolve_physical_path`, and `batched_artifact_timestamps` omits both escaping paths without raising while keeping `logical_rel`.
+    - Scenario (d) across `"companion"` and `"home"`: `selector_records(target, [logical_rel])` returns `id == "s7eiv1"` and `native_status == "approved"` from the active external record; `selector_records(target, [trav_rel, symlink_rel])` completes without raising with `id is None` and `native_status is None` (never reading `leak01` / `approved` from `outside_secret.txt`).
+    - Scenario (e): `_resolve_physical_path` returns `target / "app.py"` for non-logical relative path and `target / logical_rel` when `records_dir=None`; in a standalone in-repo directory, existing and missing contained `.aw/records/...` paths resolve to the in-repo file while `".aw/records/../../outside_secret.txt"` raises `ValueError`.
+    Command outputs:
+    - `python3 -m ruff check --select F tests/test_companion_doctor_and_carriers.py` (exit `0`): `All checks passed!`
+    - `python3 -m pytest tests/test_companion_doctor_and_carriers.py` (exit `0`): `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `20 passed in 4.73s`
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste the exit code and summary output of every verification command from `## Required tests / validation`: (1) `python3 -m ruff check --select F agent_workflows/selectors.py tests/test_companion_doctor_and_carriers.py`; (2) `python3 -m mypy agent_workflows/selectors.py`; (3) the targeted pytest run across all five test files; (4) bare `python3 -m pytest` (plus `aw suite` if core-tier wall-time budget triggers under host load); and (5) `aw check meta`, `aw check plans`, `aw check release-gates`, and `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m ruff check --select F agent_workflows/selectors.py tests/test_companion_doctor_and_carriers.py` -> exit `0`: `All checks passed!`
+    2. `python3 -m mypy agent_workflows/selectors.py` -> exit `0`: `Success: no issues found in 1 source file`
+    3. `python3 -m pytest tests/test_companion_doctor_and_carriers.py tests/test_normalized_selectors.py tests/test_attention.py tests/test_companion_containment_and_storage.py tests/test_selector_type_containment.py` -> exit `0`: `162 passed in 9.43s`
+    4. Bare `python3 -m pytest` -> exit `1` solely due to core-tier wall-time budget under host load (`Host 1-minute load average: 6.80 on 12 CPUs`, `Core tier wall time: 87.67s exceeded budget of 30.00s`), zero test failures: `0 unlisted slow tests` / `4321 passed, 1 skipped, 11 warnings in 87.67s (0:01:27)`. Corroborated with `aw suite` -> exit `0`: `0 unlisted slow tests` / `4321 passed, 1 skipped, 11 warnings in 66.82s (0:01:06)`.
+    5. Repository integrity gates:
+       - `aw check meta` -> exit `0`: `0 metadata drift findings across 3909 record(s)`
+       - `aw check plans` -> exit `0`: `CONFORMS  10 plans checked` (`errors 0  warnings 0  info 9`)
+       - `aw check release-gates` -> exit `0`: `CONFORMS  78 release-gates checked` (`errors 0  warnings 0  info 0`)
+       - `aw sanitize --agent` -> exit `0`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11809,"findings":0,"evidence":["leak-scan"],"next":null}`
+  - Result: pass
 
 ## Approval and execution gate
 
