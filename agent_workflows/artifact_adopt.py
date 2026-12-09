@@ -28,7 +28,10 @@ WHAT THIS MODULE OWNS, and equally what it deliberately does NOT:
   recover the verbatim body, minting a fresh id6, and removing the old file and old metadata log
   last);
 * it PREVIEWS by default and writes only on ``--apply``: that pair IS the suggest-then-confirm
-  interaction, not a second prompt layer.
+  interaction, not a second prompt layer. On ``--apply``, ``run_adopt`` holds
+  ``artifact_core.artifact_allocation_lock(repo_root)`` across both ``plan_adoption`` and
+  ``apply_adoption`` so concurrent linked-worktree writers cannot mint duplicate IDs; default
+  previews and direct ``plan_adoption`` calls remain lock-free.
 
 DESTINATION TREES SUPPORTED: ``research`` and ``prompts``. Bullet-dialect trees (``plans``,
 ``specs``, ``backlog``) have different frontmatter dialects and vocabularies and are not supported
@@ -1624,7 +1627,10 @@ def plan_adoption(
 ) -> Tuple[Optional[AdoptionPlan], Optional[str]]:
     """Plan ONE adoption (or ``--retype`` recovery). Returns ``(plan, None)`` or ``(None, error)``. Writes NOTHING.
 
-    Every gate that can refuse does so HERE, before any filesystem mutation exists to undo.
+    Pure and lock-free: writes no records, metadata logs, or lock files. Every gate that can refuse
+    does so HERE, before any filesystem mutation exists to undo. When applying writes through the
+    CLI, :func:`run_adopt` holds ``artifact_core.artifact_allocation_lock(repo_root)`` across both
+    :func:`plan_adoption` and :func:`apply_adoption`.
     """
 
     repo_root = Path(repo_root)
@@ -2397,7 +2403,13 @@ def _preview_lines(plan: AdoptionPlan, repo_root: Path) -> List[str]:
 
 
 def run_adopt(args: argparse.Namespace) -> int:
-    """``aw adopt <path> [--type/--kind/--slug/--set/...] [--apply]`` (preview by default)."""
+    """``aw adopt <path> [--type/--kind/--slug/--set/...] [--apply]`` (preview by default).
+
+    Pre-plan usage checks and default dry-run previews (``not apply``) are lock-free and create no
+    lock files. When ``--apply`` is set, holds ``artifact_core.artifact_allocation_lock(repo_root)``
+    across both :func:`plan_adoption` and :func:`apply_adoption`, returning exit ``2``
+    (``status="cannot-run"``) with no filesystem mutations if lock acquisition times out.
+    """
 
     from agent_workflows.project_context import resolve_verb_repo_root
     from agent_workflows.renderers import get_renderer
@@ -2471,26 +2483,51 @@ def run_adopt(args: argparse.Namespace) -> int:
     topic = [
         t.strip() for t in (getattr(args, "topic", None) or "").split(",") if t.strip()
     ]
-    plan, err = plan_adoption(
-        repo_root=repo_root,
-        source=Path(paths[0]),
-        type_=getattr(args, "type", None),
-        kind=getattr(args, "kind", None),
-        slug=getattr(args, "slug", None),
-        set_id=getattr(args, "set", None),
-        model=getattr(args, "model", None),
-        summary=getattr(args, "summary", "") or "",
-        topic=topic,
-        date_str=getattr(args, "date", None),
-        allow_leaks=allow_leaks,
-        override_actor=getattr(args, "actor", "") or "",
-        order=getattr(args, "order", None),
-        concerns=getattr(args, "concerns", None),
-        targets=getattr(args, "targets", None),
-        author=getattr(args, "author", None),
-        status=getattr(args, "status", None),
-        retype=retype,
-    )
+    apply = bool(getattr(args, "apply", False))
+    overwrite = bool(getattr(args, "overwrite", False))
+
+    def _plan() -> Tuple[Optional[AdoptionPlan], Optional[str]]:
+        return plan_adoption(
+            repo_root=repo_root,
+            source=Path(paths[0]),
+            type_=getattr(args, "type", None),
+            kind=getattr(args, "kind", None),
+            slug=getattr(args, "slug", None),
+            set_id=getattr(args, "set", None),
+            model=getattr(args, "model", None),
+            summary=getattr(args, "summary", "") or "",
+            topic=topic,
+            date_str=getattr(args, "date", None),
+            allow_leaks=allow_leaks,
+            override_actor=getattr(args, "actor", "") or "",
+            order=getattr(args, "order", None),
+            concerns=getattr(args, "concerns", None),
+            targets=getattr(args, "targets", None),
+            author=getattr(args, "author", None),
+            status=getattr(args, "status", None),
+            retype=retype,
+        )
+
+    plan: Optional[AdoptionPlan] = None
+    err: Optional[str] = None
+    result: Optional[AdoptionResult] = None
+    apply_err: Optional[str] = None
+
+    if not apply:
+        plan, err = _plan()
+    else:
+        try:
+            with _core.artifact_allocation_lock(repo_root):
+                plan, err = _plan()
+                if not err and plan is not None:
+                    result, apply_err = apply_adoption(
+                        plan,
+                        repo_root=repo_root,
+                        overwrite=overwrite,
+                    )
+        except _core.ArtifactIdAllocationError as exc:
+            return _emit("cannot-run", 2, str(exc))
+
     if err or plan is None:
         return _emit("cannot-run", 2, err or "could not plan the adoption")
 
@@ -2546,7 +2583,7 @@ def run_adopt(args: argparse.Namespace) -> int:
 
     new_log_path = _meta_log_path(repo_root, plan.suggestion.type, plan.id6)
 
-    if not getattr(args, "apply", False):
+    if not apply:
         if machine:
             preview_data: Dict[str, Any] = {
                 "repo_root": str(repo_root),
@@ -2615,11 +2652,6 @@ def run_adopt(args: argparse.Namespace) -> int:
             print(line)
         return 0
 
-    result, apply_err = apply_adoption(
-        plan,
-        repo_root=repo_root,
-        overwrite=bool(getattr(args, "overwrite", False)),
-    )
     if result is None:
         return _emit(
             "cannot-run", 2, apply_err or "adoption failed", diagnostics=diagnostics

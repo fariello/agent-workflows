@@ -31,17 +31,30 @@ plus `handle` pair on a single line, which is exactly what a live drop carried w
 
 from __future__ import annotations
 
+import argparse
+from concurrent.futures import ThreadPoolExecutor
 import io
 import json
 import shutil
 import subprocess
 import tempfile
+import threading
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
+
+import pytest
 
 from agent_workflows import artifact_adopt as adopt
+from agent_workflows import artifact_core
+from agent_workflows import artifact_meta
+from agent_workflows import artifact_naming
 from agent_workflows import cli
+from agent_workflows import ipd_lifecycle
+from agent_workflows import platform_lock
+from agent_workflows import research_contract
 from tests.record_builder import RecordBuilder
 
 
@@ -1709,6 +1722,556 @@ class RetypeRecoveryTests(_AdoptRepo):
         self.assertTrue(old_path.is_file())
         self.assertTrue(old_log.is_file())
         self.assertEqual(self._adopted_prompts(), [])
+
+
+@pytest.mark.core
+class AllocationLockTests(_AdoptRepo):
+    """Cross-worktree allocation lock semantics for ``aw adopt`` (spec 76yeh-wib20 R3.3-R3.5, AC-5)."""
+
+    @staticmethod
+    def _alloc_lock_path(repo_root: Path) -> Path:
+        home_root = ipd_lifecycle.home_state_project_root(repo_root)
+        control_root = (
+            home_root
+            if home_root is not None
+            else ipd_lifecycle.checkout_control_root(repo_root)
+        )
+        return control_root / "state" / "runtime" / "locks" / "artifact_id_alloc.lock"
+
+    @staticmethod
+    def _probe_lock_busy_from_thread(lock_path: Path) -> bool:
+        """Probe ``lock_path`` from a helper thread without mutating absent lock files."""
+        if not lock_path.exists():
+            return False
+        busy: list[bool] = []
+        errors: list[BaseException] = []
+
+        def _worker() -> None:
+            try:
+                try:
+                    handle = platform_lock.acquire(lock_path)
+                except platform_lock.LockBusy:
+                    busy.append(True)
+                    return
+                handle.release()
+                busy.append(False)
+            except BaseException as exc:  # pragma: no cover - defensive
+                errors.append(exc)
+
+        thread = threading.Thread(target=_worker)
+        thread.start()
+        thread.join(timeout=5.0)
+        if errors:
+            raise errors[0]
+        if not busy:
+            raise AssertionError("lock probe thread did not finish")
+        return busy[0]
+
+    def _seed_research_record_without_alloc_lock(
+        self, repo_root: Path, art_id: str = "abc123", slug: str = "seed-note"
+    ) -> tuple[Path, Path]:
+        rel_dest = f"research/20261209-seed-01-{art_id}-{slug}.research-report.md"
+        ctx = artifact_meta.legacy_context(repo_root)
+        res = artifact_meta.create(
+            art_id,
+            "research",
+            {
+                "created": "2026-12-09",
+                "set": "seed",
+                "order": 1,
+                "topic": [],
+                "model": None,
+                "research_kind": "research-report",
+                "status": "todo",
+                "outcome": "none-yet",
+                "summary": "Seed note",
+                "consumed_by": [],
+            },
+            "# Seed Note\n\nBody.\n",
+            destination=rel_dest,
+            dry_run=False,
+            overwrite=True,
+            project_context=ctx,
+            actor={"tool": "test"},
+        )
+        self.assertTrue(res.get("committed"), res)
+        rec_path = repo_root / ".aw" / "records" / rel_dest
+        log_path = repo_root / ".aw" / "records" / "meta" / f"{art_id}.jsonl"
+        return rec_path, log_path
+
+    def test_adopt_apply_holds_lock_across_plan_and_apply(self) -> None:
+        lock_path = self._alloc_lock_path(self.tmp)
+        orig_plan = adopt.plan_adoption
+        orig_apply = adopt.apply_adoption
+
+        def _run_with_probes(argv: list[str]) -> list[tuple[str, bool]]:
+            phases: list[tuple[str, bool]] = []
+
+            def _spy_plan(*args, **kwargs):
+                phases.append(("plan", self._probe_lock_busy_from_thread(lock_path)))
+                return orig_plan(*args, **kwargs)
+
+            def _spy_apply(*args, **kwargs):
+                phases.append(("apply", self._probe_lock_busy_from_thread(lock_path)))
+                return orig_apply(*args, **kwargs)
+
+            with (
+                mock.patch.object(adopt, "plan_adoption", side_effect=_spy_plan),
+                mock.patch.object(adopt, "apply_adoption", side_effect=_spy_apply),
+            ):
+                rc, out = self._run(argv)
+            self.assertEqual(rc, 0, out)
+            handle = platform_lock.acquire(lock_path)
+            handle.release()
+            return phases
+
+        # 1. Research adoption
+        res_drop = self._drop("lock-research-report.md", "# Research Lock\n\nBody.\n")
+        res_phases = _run_with_probes(
+            ["adopt", str(res_drop), "--type", "research", "--apply"]
+        )
+        self.assertEqual(res_phases, [("plan", True), ("apply", True)])
+
+        # 2. Prompts adoption
+        prm_drop = self._drop(
+            "lock-prompt.md",
+            "# Prompt Lock\n\n## Instructions\n\nYou are an auditor.\n",
+        )
+        prm_phases = _run_with_probes(
+            ["adopt", str(prm_drop), "--type", "prompts", "--apply"]
+        )
+        self.assertEqual(prm_phases, [("plan", True), ("apply", True)])
+
+        # 3. Retype adoption (research -> prompts)
+        adopted_research = self._adopted_files()[0]
+        retype_phases = _run_with_probes(
+            ["adopt", str(adopted_research), "--retype", "--type", "prompts", "--apply"]
+        )
+        self.assertEqual(retype_phases, [("plan", True), ("apply", True)])
+
+    def test_adopt_lock_timeout_refuses_exit_2_without_writing(self) -> None:
+        lock_path = self._alloc_lock_path(self.tmp)
+        old_path, old_log = self._seed_research_record_without_alloc_lock(
+            self.tmp, art_id="abc123", slug="retype-seed"
+        )
+        old_bytes = old_path.read_bytes()
+        old_log_bytes = old_log.read_bytes()
+        meta_dir = self.tmp / ".aw" / "records" / "meta"
+        initial_logs = sorted(p.name for p in meta_dir.glob("*.jsonl"))
+
+        res_drop = self._drop("timeout-research.md", "# Timeout Research\n\nBody.\n")
+        res_drop_bytes = res_drop.read_bytes()
+        prm_drop = self._drop(
+            "timeout-prompt.md",
+            "# Timeout Prompt\n\n## Instructions\n\nYou are an auditor.\n",
+        )
+        prm_drop_bytes = prm_drop.read_bytes()
+
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        orig_lock = artifact_core.artifact_allocation_lock
+        handle = platform_lock.acquire(lock_path)
+        try:
+            with mock.patch.object(
+                artifact_core,
+                "artifact_allocation_lock",
+                side_effect=lambda root, **kw: orig_lock(root, timeout=0.05),
+            ):
+                # 1. Research human mode
+                rc_h, out_h = self._run(
+                    ["adopt", str(res_drop), "--type", "research", "--apply"]
+                )
+                self.assertEqual(rc_h, 2, out_h)
+                self.assertIn("timed out", out_h.lower())
+                self.assertIn("artifact allocation lock", out_h.lower())
+
+                # 2. Research --json mode
+                rc_r, out_r = self._run(
+                    ["adopt", str(res_drop), "--type", "research", "--apply", "--json"]
+                )
+                self.assertEqual(rc_r, 2, out_r)
+                payload_r = json.loads(out_r)
+                self.assertEqual(payload_r["status"], "cannot-run")
+                self.assertIn("timed out", payload_r["summary"].lower())
+
+                # 3. Prompts --json mode
+                rc_p, out_p = self._run(
+                    ["adopt", str(prm_drop), "--type", "prompts", "--apply", "--json"]
+                )
+                self.assertEqual(rc_p, 2, out_p)
+                payload_p = json.loads(out_p)
+                self.assertEqual(payload_p["status"], "cannot-run")
+                self.assertIn("timed out", payload_p["summary"].lower())
+
+                # 4. --retype --json mode
+                rc_rt, out_rt = self._run(
+                    [
+                        "adopt",
+                        str(old_path),
+                        "--retype",
+                        "--type",
+                        "prompts",
+                        "--apply",
+                        "--json",
+                    ]
+                )
+                self.assertEqual(rc_rt, 2, out_rt)
+                payload_rt = json.loads(out_rt)
+                self.assertEqual(payload_rt["status"], "cannot-run")
+                self.assertIn("timed out", payload_rt["summary"].lower())
+        finally:
+            handle.release()
+
+        # Zero destination files or new metadata logs written; all originals untouched.
+        self.assertEqual(self._adopted_files(), [old_path])
+        self.assertEqual(self._adopted_prompts(), [])
+        self.assertEqual(sorted(p.name for p in meta_dir.glob("*.jsonl")), initial_logs)
+        self.assertEqual(res_drop.read_bytes(), res_drop_bytes)
+        self.assertEqual(prm_drop.read_bytes(), prm_drop_bytes)
+        self.assertEqual(old_path.read_bytes(), old_bytes)
+        self.assertEqual(old_log.read_bytes(), old_log_bytes)
+
+    def test_adopt_preview_is_lock_free_and_writes_no_lock_file(self) -> None:
+        lock_path = self._alloc_lock_path(self.tmp)
+        old_path, _old_log = self._seed_research_record_without_alloc_lock(
+            self.tmp, art_id="abc123", slug="preview-seed"
+        )
+        res_drop = self._drop("preview-research.md", "# Preview Research\n\nBody.\n")
+        prm_drop = self._drop(
+            "preview-prompt.md",
+            "# Preview Prompt\n\n## Instructions\n\nYou are an auditor.\n",
+        )
+        self.assertFalse(lock_path.exists())
+
+        # Bare previews write no lock file for research, prompts, or --retype.
+        for argv in (
+            ["adopt", str(res_drop), "--type", "research"],
+            ["adopt", str(prm_drop), "--type", "prompts"],
+            ["adopt", str(old_path), "--retype", "--type", "prompts"],
+        ):
+            rc, out = self._run(argv)
+            self.assertEqual(rc, 0, out)
+            self.assertFalse(
+                lock_path.exists(), f"preview created lock file for {argv}"
+            )
+
+        # Holding the allocation lock externally must not block any preview.
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        handle = platform_lock.acquire(lock_path)
+        try:
+            for argv in (
+                ["adopt", str(res_drop), "--type", "research"],
+                ["adopt", str(prm_drop), "--type", "prompts"],
+                ["adopt", str(old_path), "--retype", "--type", "prompts"],
+            ):
+                rc, out = self._run(argv)
+                self.assertEqual(rc, 0, out)
+        finally:
+            handle.release()
+
+    def test_adopt_pre_lock_refusals_do_not_acquire_lock(self) -> None:
+        lock_path = self._alloc_lock_path(self.tmp)
+        drop1 = self._drop("prelock-one.md", f"# One\n\n{_LEAK_LINE}\n")
+        drop2 = self._drop("prelock-two.md", "# Two\n\nBody.\n")
+
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        orig_lock = artifact_core.artifact_allocation_lock
+        handle = platform_lock.acquire(lock_path)
+        try:
+            with (
+                mock.patch.object(
+                    artifact_core,
+                    "artifact_allocation_lock",
+                    side_effect=lambda root, **kw: orig_lock(root, timeout=0.05),
+                ),
+                mock.patch.object(
+                    adopt, "leak_gate_is_interactive", return_value=False
+                ),
+            ):
+                rc0, out0 = self._run(["adopt", "--apply"])
+                self.assertEqual(rc0, 2, out0)
+                self.assertIn("single inbox path is required", out0.lower())
+                self.assertNotIn("timed out", out0.lower())
+
+                rc2, out2 = self._run(["adopt", str(drop1), str(drop2), "--apply"])
+                self.assertEqual(rc2, 2, out2)
+                self.assertIn("refusing 2 paths", out2.lower())
+                self.assertNotIn("timed out", out2.lower())
+
+                rc_leak, out_leak = self._run(
+                    ["adopt", str(drop1), "--allow-leaks", "--apply"]
+                )
+                self.assertEqual(rc_leak, 2, out_leak)
+                self.assertIn("--allow-leaks needs a human", out_leak.lower())
+                self.assertNotIn("timed out", out_leak.lower())
+        finally:
+            handle.release()
+
+    def test_adopt_apply_releases_lock_on_plan_refusal_and_apply_error(self) -> None:
+        lock_path = self._alloc_lock_path(self.tmp)
+
+        # 1. plan_adoption refusal (fail-severity leak without --allow-leaks)
+        leak_drop = self._drop("leaky-drop.md", f"# Leaky\n\n{_LEAK_LINE}\n")
+        rc_plan, out_plan = self._run(
+            ["adopt", str(leak_drop), "--type", "research", "--apply"]
+        )
+        self.assertEqual(rc_plan, 2, out_plan)
+        self.assertIn("leak sanitizer", out_plan.lower())
+        handle = platform_lock.acquire(lock_path)
+        handle.release()
+
+        # 2. apply_adoption refusal (existing destination without --overwrite)
+        clean_drop = self._drop("collision-drop.md", "# Clean\n\nBody.\n")
+        orig_apply = adopt.apply_adoption
+
+        def _precreate_destination(plan, *args, **kwargs):
+            plan.destination.parent.mkdir(parents=True, exist_ok=True)
+            plan.destination.write_text("# Pre-existing\n", encoding="utf-8")
+            return orig_apply(plan, *args, **kwargs)
+
+        with mock.patch.object(
+            adopt, "apply_adoption", side_effect=_precreate_destination
+        ):
+            rc_apply, out_apply = self._run(
+                ["adopt", str(clean_drop), "--type", "research", "--apply"]
+            )
+        self.assertEqual(rc_apply, 2, out_apply)
+        self.assertIn("refusing to overwrite existing path", out_apply.lower())
+        self.assertTrue(clean_drop.is_file())
+        handle = platform_lock.acquire(lock_path)
+        handle.release()
+
+    def test_linked_git_worktrees_concurrent_adopt_apply_avoid_duplicate_id(
+        self,
+    ) -> None:
+        for dest_type in ("research", "prompts"):
+            with self.subTest(dest_type=dest_type):
+                base = Path(tempfile.mkdtemp(prefix=f"aw_test_adopt_wt_{dest_type}_"))
+                self.addCleanup(lambda p=base: shutil.rmtree(p, ignore_errors=True))
+
+                main_wt = base / "main"
+                for sub in (
+                    ".aw/config",
+                    ".aw/state",
+                    ".aw/inbox",
+                    ".aw/records/meta",
+                    ".aw/records/research",
+                    ".aw/records/prompts/pending",
+                    ".aw/records/specs/draft",
+                ):
+                    (main_wt / sub).mkdir(parents=True, exist_ok=True)
+
+                (main_wt / ".aw" / "config" / "project.json").write_text(
+                    json.dumps(
+                        {
+                            "metadata_schema": 2,
+                            "records_backend": "repository",
+                            "placements": {"records": "target-tracked"},
+                            "artifact_ids": {"issuance_mode": "id10"},
+                        },
+                        indent=2,
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+
+                subprocess.run(
+                    ["git", "init", "-q", "."],
+                    cwd=str(main_wt),
+                    check=True,
+                    capture_output=True,
+                )
+                subprocess.run(
+                    ["git", "config", "user.email", "test@example.com"],
+                    cwd=str(main_wt),
+                    check=True,
+                    capture_output=True,
+                )
+                subprocess.run(
+                    ["git", "config", "user.name", "Test User"],
+                    cwd=str(main_wt),
+                    check=True,
+                    capture_output=True,
+                )
+
+                artifact_meta.create(
+                    "99mu2h",
+                    "spec",
+                    {"title": "Baseline", "set": "base-set", "status": "draft"},
+                    "# Baseline\n",
+                    destination="specs/draft/20261209-base-set-01-99mu2h-baseline.spec.md",
+                    project_context=artifact_meta.legacy_context(main_wt),
+                )
+                subprocess.run(
+                    ["git", "-C", str(main_wt), "add", ".aw"],
+                    check=True,
+                    capture_output=True,
+                )
+                subprocess.run(
+                    ["git", "-C", str(main_wt), "commit", "-q", "-m", "baseline"],
+                    check=True,
+                    capture_output=True,
+                )
+
+                linked_wt = base / "linked"
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(main_wt),
+                        "worktree",
+                        "add",
+                        "-b",
+                        "lane-a",
+                        str(linked_wt),
+                        "HEAD",
+                    ],
+                    check=True,
+                    capture_output=True,
+                )
+
+                # Materialize stale index.db in both worktrees before concurrent adoption.
+                artifact_meta.query(
+                    project_context=artifact_meta.legacy_context(main_wt)
+                )
+                artifact_meta.query(
+                    project_context=artifact_meta.legacy_context(linked_wt)
+                )
+                self.assertTrue((main_wt / ".aw" / "state" / "index.db").is_file())
+                self.assertTrue((linked_wt / ".aw" / "state" / "index.db").is_file())
+
+                (linked_wt / ".aw" / "inbox").mkdir(parents=True, exist_ok=True)
+                main_drop = main_wt / ".aw" / "inbox" / "main-drop.md"
+                linked_drop = linked_wt / ".aw" / "inbox" / "linked-drop.md"
+                if dest_type == "prompts":
+                    main_drop.write_text(
+                        "# Main Prompt\n\n## Instructions\n\nYou are reviewer A.\n",
+                        encoding="utf-8",
+                    )
+                    linked_drop.write_text(
+                        "# Linked Prompt\n\n## Instructions\n\nYou are reviewer B.\n",
+                        encoding="utf-8",
+                    )
+                else:
+                    main_drop.write_text(
+                        "# Main Research\n\nMain body.\n", encoding="utf-8"
+                    )
+                    linked_drop.write_text(
+                        "# Linked Research\n\nLinked body.\n", encoding="utf-8"
+                    )
+
+                tls = threading.local()
+                orig_draw = artifact_core._draw_id10_candidate
+                orig_create = artifact_meta.create
+                barrier = threading.Barrier(2)
+
+                def _draw_for_thread(rng):
+                    seq = getattr(tls, "candidates", None)
+                    if seq is not None:
+                        cand = next(seq, None)
+                        if cand is not None:
+                            return cand
+                    return orig_draw(rng)
+
+                def _delayed_create(*args, **kwargs):
+                    if not kwargs.get("dry_run", False):
+                        time.sleep(0.05)
+                    return orig_create(*args, **kwargs)
+
+                def _worker(
+                    wt_root: Path, drop_path: Path, slug: str, fallback_id: str
+                ) -> int:
+                    tls.candidates = iter(["43bim-tox82", fallback_id])
+                    ns = argparse.Namespace(
+                        dir=str(wt_root),
+                        paths=[str(drop_path)],
+                        type=dest_type,
+                        slug=slug,
+                        set="concur",
+                        summary=f"Concurrent {slug}",
+                        date="20261209",
+                        apply=True,
+                        overwrite=False,
+                        allow_leaks=False,
+                        yes=False,
+                        retype=False,
+                        json=False,
+                        agent=False,
+                        format=None,
+                    )
+                    barrier.wait(timeout=5.0)
+                    return adopt.run_adopt(ns)
+
+                with (
+                    mock.patch.object(
+                        artifact_core,
+                        "_draw_id10_candidate",
+                        side_effect=_draw_for_thread,
+                    ),
+                    mock.patch.object(
+                        artifact_meta, "create", side_effect=_delayed_create
+                    ),
+                ):
+                    with ThreadPoolExecutor(max_workers=2) as pool:
+                        f_main = pool.submit(
+                            _worker, main_wt, main_drop, "main-drop", "10pev-diw99"
+                        )
+                        f_linked = pool.submit(
+                            _worker,
+                            linked_wt,
+                            linked_drop,
+                            "linked-drop",
+                            "22kam-fop77",
+                        )
+                        rcs = [
+                            f_main.result(timeout=20.0),
+                            f_linked.result(timeout=20.0),
+                        ]
+
+                self.assertEqual(rcs, [0, 0])
+                self.assertFalse(main_drop.exists())
+                self.assertFalse(linked_drop.exists())
+
+                minted_ids: list[str] = []
+                for wt_root in (main_wt, linked_wt):
+                    if dest_type == "prompts":
+                        created_files = sorted(
+                            (wt_root / ".aw" / "records" / "prompts" / "pending").glob(
+                                "*.prompt.md"
+                            )
+                        )
+                        self.assertEqual(len(created_files), 1, created_files)
+                        parsed_p = artifact_naming.parse_clustered(
+                            created_files[0].name
+                        )
+                        self.assertIsNotNone(parsed_p, created_files[0].name)
+                        assert parsed_p is not None
+                        cid = parsed_p.group("id6")
+                    else:
+                        created_files = sorted(
+                            (wt_root / ".aw" / "records" / "research").glob("*.md")
+                        )
+                        self.assertEqual(len(created_files), 1, created_files)
+                        parsed_r, r_err = research_contract.parse_name(
+                            created_files[0].name
+                        )
+                        self.assertIsNone(r_err, created_files[0].name)
+                        self.assertIsNotNone(parsed_r, created_files[0].name)
+                        assert parsed_r is not None
+                        cid = parsed_r.id6
+                    self.assertTrue(artifact_core.is_valid_id10(cid), cid)
+                    self.assertTrue(
+                        (
+                            wt_root / ".aw" / "records" / "meta" / f"{cid}.jsonl"
+                        ).is_file()
+                    )
+                    minted_ids.append(cid)
+
+                self.assertEqual(len(set(minted_ids)), 2, minted_ids)
+                self.assertIn("43bim-tox82", minted_ids)
+                self.assertTrue(
+                    any(fid in minted_ids for fid in ("10pev-diw99", "22kam-fop77")),
+                    minted_ids,
+                )
 
 
 if __name__ == "__main__":  # pragma: no cover
