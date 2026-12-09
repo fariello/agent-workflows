@@ -177,11 +177,11 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 
 ## Deferred / out of scope (with reason)
 
-- Changing `question_inbox.write_answer`, `question_inbox.write_group_answer`, or the `answers/<qid>.json` on-disk `"choice"` field from 0-based to 1-based is out of scope. Every other adapter (`run_cli.py` interactive mode, `question_inbox.py::ingest_answers_file`, `runner_shared.py` interactive drain, and `notify/telegram.py`) and the existing test suites depend on the 0-based storage contract.
+- None.
 
 ## Scope check
 
-- Over-scope: none. Every declared path in `Scope-Paths` (`agent_workflows/run_cli.py`, `agent_workflows/cli.py`, `agent_workflows/question_inbox.py`, `tests/test_runs_answer.py`) is directly required to convert `--choice` at the CLI boundary, clarify CLI help and writer docstrings, and update and expand CLI regression tests.
+- Over-scope: none. Every declared path in `Scope-Paths` (`agent_workflows/run_cli.py`, `agent_workflows/cli.py`, `agent_workflows/question_inbox.py`, `tests/test_runs_answer.py`) is directly required to convert `--choice` at the CLI boundary, clarify CLI help and writer docstrings, and update and expand CLI regression tests. The internal 0-based storage contract of `question_inbox.write_answer`, `question_inbox.write_group_answer`, and `answers/<qid>.json` remains deliberately unchanged (see `OQ-01`).
 - Under-scope: none. A repository-wide search for `"--choice"`, `write_answer`, `write_group_answer`, and `choice=` confirmed that `agent_workflows/cli.py` defines `--choice` only on `aw runs answer`, `agent_workflows/run_cli.py::_run_answer` is the only caller passing 1-based input verbatim to `write_answer`/`write_group_answer`, and all other surfaces (interactive `aw runs answer`, `answers.md` ingestion, interactive drain, and Telegram buttons) already pass 0-based indices.
 
 ## Required tests / validation
