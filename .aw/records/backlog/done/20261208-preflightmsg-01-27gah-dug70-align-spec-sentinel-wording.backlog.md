@@ -1,6 +1,6 @@
 ---
 id: 27gah-dug70
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/27gah-dug70.jsonl; use `aw show 27gah-dug70`; agents read .aw/AGENT_QUICKSTART.md -->
 
