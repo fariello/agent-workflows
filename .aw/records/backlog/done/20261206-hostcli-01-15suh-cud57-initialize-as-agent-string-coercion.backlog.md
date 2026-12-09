@@ -1,6 +1,6 @@
 ---
 id: 15suh-cud57
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/15suh-cud57.jsonl; use `aw show 15suh-cud57`; agents read .aw/AGENT_QUICKSTART.md -->
 
