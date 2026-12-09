@@ -150,8 +150,7 @@ Run static checks, targeted tests, the full test suite, and repository integrity
 
 ## Deferred / out of scope (with reason)
 
-- **In-flight / running count (`▶ N run`) in the tally badge**: Explicitly excluded by backlog item `12nef-qut86` Desired Outcome 2.
-- **`agent_workflows/runs_watch.py` tally and `--agent` JSON `progress` schema**: `runs_watch.py::_extract_status_fields` computes its own simple `passed`/`failed` counts from `_SUCCESS_STATUSES` and `_FAIL_STATUSES` (it does not call `compute_queue_tally_detailed` and does not thread `dep_blocked`). Leaving `runs_watch.py` untouched preserves its existing `--agent` JSON progress schema and avoids unrelated scope expansion; `Statusline.__init__` and `Statusline.update_tally` retain default-0 compatibility with `runs_watch.py`.
+- None. Both deliberate exclusions are permanent non-goals rather than deferred obligations: in-flight or running counts (`▶ N run`) are explicitly prohibited by backlog item `12nef-qut86` Desired Outcome 2, and `agent_workflows/runs_watch.py` keeps its independent passed/failed tally and `--agent` JSON `progress` schema (documented in `OQ-02`, with default-0 compatibility preserved on `Statusline.__init__` and `Statusline.update_tally`).
 
 ## Scope check
 
