@@ -1,6 +1,6 @@
 ---
 id: 58sab-hoj86
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/58sab-hoj86.jsonl; use `aw show 58sab-hoj86`; agents read .aw/AGENT_QUICKSTART.md -->
 
