@@ -1,6 +1,6 @@
 ---
 id: 52mav-der63
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/52mav-der63.jsonl; use `aw show 52mav-der63`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add public loose field-presence query to artifact_meta and retarget plan_readiness
