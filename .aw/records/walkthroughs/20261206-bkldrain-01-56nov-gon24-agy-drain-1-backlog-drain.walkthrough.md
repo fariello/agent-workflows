@@ -16,7 +16,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 - **Scope filter**: all actionable unclaimed backlog items and pending IPDs
 - **Last processed unit**: `31bed-fub55` (`fixrelresattr` / `41bem-tat88`), `80vih-xeh17` (`normpaths` / `40jox-wok93`), `12nef-qut86` (`statuslineskip` / `40fun-cos19`), and `46dow-nur16` (`checknamess` / `14jen-nip63`) planned, reviewed, executed, verified, and auto-closed (`011983b08`), plus already-implemented `11gad-sej11` closed
 - **Active peers observed**: no live peer runs in `aw runs --active`; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
-- **Unpushed commits on `main`**: `199` (`834b11e96..HEAD`)
+- **Unpushed commits on `main`**: `0` (Push Checkpoint #3 pushed `834b11e96..1475a3474`)
 
 ## 2. Queue Progress Snapshots
 
@@ -127,3 +127,4 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | --- | ---: | --- | --- | --- |
 | 2026-12-08T03:37Z | 214 | `6ad3f6804..a57491ad3` | `aw check` (0 errors/warnings), `aw check meta` (0 drift across 3828 records), `aw attention --check` (valid), `aw check-local-leaks --agent` (0 findings), `prepush-fast-forward-gate` (Passed), `attention-gate` (Passed), `static-type-gate` (mypy clean), `thorough-suite` (Passed in 466.17s after fixing `test_action_and_type_help_reflect_implemented_capabilities` in `a57491ad3`). | Pushed `main -> origin/main` |
 | 2026-12-08T23:48Z | 222 | `a2d4a8b06..834b11e96` | `aw check meta` (0 drift across 3876 records), `aw attention --check` (valid, 3842 items), `aw check-local-leaks --agent` (0 findings across 11692 files), `prepush-fast-forward-gate` (Passed), `attention-gate` (Passed), `static-type-gate` (mypy clean), `thorough-suite` (Passed in 475.65s after aligning 5 test fixtures in `834b11e96` for attention schema v6, retry lane reuse, and `runpreflight` gates). | Pushed `main -> origin/main` |
+| 2026-12-09T10:25Z | 199 | `834b11e96..1475a3474` | `aw check meta` (0 drift across 3900 records), `aw attention --check` (valid, 3866 items), `aw check-local-leaks --agent` (0 findings across 11782 files), `prepush-fast-forward-gate` (Passed in 0.49s), `attention-gate` (Passed in 2.45s), `static-type-gate` (mypy clean in 0.59s), `thorough-suite` (Passed on first try in 566.88s; includes remote CI fix `4324c6d2b`). | Pushed `main -> origin/main` |
