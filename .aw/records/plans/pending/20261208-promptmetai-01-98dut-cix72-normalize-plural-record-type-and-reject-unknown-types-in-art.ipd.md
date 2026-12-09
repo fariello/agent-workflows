@@ -96,12 +96,11 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- Removing local plural-to-singular conversion wrappers in `agent_workflows/check_engine.py`, `agent_workflows/status_set.py`, or `agent_workflows/selectors.py`: those wrappers remain valid and also serve cache queries and directory routing that require explicit plural or singular names. Leaving those high-contention modules untouched avoids unrelated churn while `artifact_meta.read_text` now protects all direct callers.
-- Accepting CLI user-input aliases from `agent_workflows/status_set.py::TYPE_ALIASES` (such as `"plan"`, `"ipds"`, `"other"`, or `"misc"`): out of scope for `artifact_meta.read_text`; see `OQ-02`.
+- None.
 
 ## Scope check
 
-- Over-scope: none. Only `agent_workflows/artifact_meta.py` (the function owning the defect) and `tests/test_artifact_meta_legacy.py` (the existing `read_text` unit test module) are modified.
+- Over-scope: none. Only `agent_workflows/artifact_meta.py` (the function owning the defect) and `tests/test_artifact_meta_legacy.py` (the existing `read_text` unit test module) are modified. Local plural-to-singular conversion wrappers in `agent_workflows/check_engine.py`, `agent_workflows/status_set.py`, and `agent_workflows/selectors.py` are intentionally left untouched because they remain valid and also serve cache queries and directory routing that require explicit plural or singular names. CLI user-input aliases from `agent_workflows/status_set.py::TYPE_ALIASES` (such as `"plan"`, `"ipds"`, `"other"`, or `"misc"`) are intentionally excluded; see `OQ-02`.
 - Under-scope: none. Both halves of backlog item `60sit-pax21` are addressed: plural `record_type` values (including `"prompts"`) parse prompt metadata comments identically to their canonical singular counterparts, and unrecognized `record_type` values fail closed with `ValueError` instead of silently returning empty `id6`/`status`.
 
 ## Required tests / validation
