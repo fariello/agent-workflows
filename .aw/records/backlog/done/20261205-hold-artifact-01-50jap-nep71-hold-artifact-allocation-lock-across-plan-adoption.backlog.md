@@ -1,6 +1,6 @@
 ---
 id: 50jap-nep71
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/50jap-nep71.jsonl; use `aw show 50jap-nep71`; agents read .aw/AGENT_QUICKSTART.md -->
 
