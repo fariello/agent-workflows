@@ -1,6 +1,6 @@
 ---
 id: 71pij-gek38
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/71pij-gek38.jsonl; use `aw show 71pij-gek38`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Order aw check next_actions deterministically by severity
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Fix `agent_workflows/cli.py::_run_check` so `aw check` builds `next_actions` in deterministic severity-first and encounter order (`error`, then `warning`, then `info`) instead of iterating an unordered Python `set` (`seen_fixes`). This Implementation Plan Document (IPD) implements open backlog item `68tax-veh22`, ensuring that `aw check --json`, `aw check --agent` (whose top-level `next` field is `next_actions[0].command`), and human `Next` output are invariant across `PYTHONHASHSEED` values and prioritize `error` fixes before `warning` and `info` fixes.
+Fix `agent_workflows/cli.py::_run_check` so `aw check` builds `next_actions` in deterministic severity-first and encounter order (`error`, then `warning`, then `info`) instead of iterating an unordered Python `set` (`seen_fixes`). This Implementation Plan Document (IPD) implements graduated backlog item `68tax-veh22`, ensuring that `aw check --json`, `aw check --agent` (whose top-level `next` field is `next_actions[0].command`), and human `Next` output are invariant across `PYTHONHASHSEED` values and prioritize `error` fixes before `warning` and `info` fixes.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -24,7 +24,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 2: Add behavioral regression tests in `tests/test_check_next_actions_order.py`
 
-- [ ] E-02 Create `tests/test_check_next_actions_order.py` with behavioral `unittest.TestCase` tests (zero source-inspection or code-pinning assertions). Cover six scenarios: (a) end-to-end subprocess determinism across multiple `PYTHONHASHSEED` values (`1`, `2`, `3`, `7`, `42`) running `aw check all --strict-setid-length` in `--agent`, `--json`, and human (`--no-color`) modes on a temporary metadata-schema-2 repository containing an `info` finding (`check.ipd-lint-diagnostic`), an `error` finding (`check.scope-path-target-stale`), and a `warning` finding (`check.setid-length-warn`), asserting byte-identical `next_actions` in `--json`, byte-identical `next` in `--agent` equal to the `error` fix (never an `info` or `warning` fix), and identical `Next` line order in human output; (b) severity-first ordering when `info`, `warning`, and `error` findings arrive in reverse-severity order via `cli._run_check`; (c) encounter-order preservation across multiple distinct fixes inside each severity tier (`error`, `warning`, `info`); (d) cross-severity deduplication where a fix string seen on an `info` finding and later on an `error` finding appears once in the `error` tier at its error-tier encounter position and is not repeated in the `info` tier; (e) conservative `error`-tier ranking for a finding with empty or unknown severity (`""` or `"critical"`) ahead of `warning` and `info`; and (f) preserved fallbacks when `exit_code != 0` with no non-empty fixes (`aw check <norm>`) and when `exit_code == 0` on an info-only repository (`aw ipd board` for `plans`/`all`).
+- [ ] E-02 Create `tests/test_check_next_actions_order.py` with behavioral `unittest.TestCase` tests (zero source-inspection or code-pinning assertions). Cover six scenarios: (a) end-to-end subprocess determinism across multiple `PYTHONHASHSEED` values (`1`, `2`, `3`, `7`, `42`) running `aw check all --strict-setid-length` in `--agent`, `--json`, and human (`--no-color`) modes on a temporary metadata-schema-2 repository containing three separate artifacts so `doctor._categorize_drift` emits three distinct fix strings - an `info` finding (`check.ipd-lint-diagnostic`) on one pending plan, an `error` finding (`check.scope-path-target-stale`) on a second lint-clean pending plan, and a `warning` finding (`check.setid-length-warn`) on a spec - asserting byte-identical `next_actions` in `--json`, byte-identical `next` in `--agent` equal to the `error` fix (never an `info` or `warning` fix), and identical `Next` line order in human output; (b) severity-first ordering when `info`, `warning`, and `error` findings arrive in reverse-severity order via `cli._run_check`; (c) encounter-order preservation across multiple distinct fixes inside each severity tier (`error`, `warning`, `info`); (d) cross-severity deduplication where a fix string seen on an `info` finding and later on an `error` finding appears once in the `error` tier at its error-tier encounter position and is not repeated in the `info` tier; (e) conservative `error`-tier ranking for a finding with empty or unknown severity (`""` or `"critical"`) ahead of `warning` and `info`; and (f) preserved fallbacks when `exit_code != 0` with no non-empty fixes (`aw check <norm>`) and when `exit_code == 0` on an info-only repository (`aw ipd board` for `plans`/`all`).
   - Depends on: E-01
   - Expected outcome: Every test in `tests/test_check_next_actions_order.py` passes via `python3 -m pytest tests/test_check_next_actions_order.py` without source inspection, and `python3 -m ruff check --select F tests/test_check_next_actions_order.py` exits `0`.
   - Execution state: pending
@@ -127,9 +127,9 @@ flowchart TD
 Create `tests/test_check_next_actions_order.py` using `unittest.TestCase`, `tests.support.init_repo`, `agent_workflows.migrations.chain.write_metadata_schema`, `tests.record_builder.RecordBuilder`, `subprocess.run`, and direct `agent_workflows.cli._run_check` calls (zero source-inspection assertions) covering:
 
 1. **Real end-to-end `PYTHONHASHSEED` determinism across `--agent`, `--json`, and human output**:
-   - Provision a schema-2 temporary repository containing three distinct-severity findings:
-     - an `info` `check.ipd-lint-diagnostic` finding on a pending plan;
-     - an `error` `check.scope-path-target-stale` finding on a pending plan whose declared `scope_paths` targets a moved-terminal plan path; and
+   - Provision a schema-2 temporary repository containing three distinct-severity findings on three separate record files (ensuring `doctor._categorize_drift`'s location-keyed fallback produces three distinct fix strings):
+     - an `info` `check.ipd-lint-diagnostic` finding on a first pending plan;
+     - an `error` `check.scope-path-target-stale` finding on a second, lint-clean pending plan whose declared `scope_paths` targets a moved-terminal plan path; and
      - a `warning` `check.setid-length-warn` finding on a spec with a 15-character setid checked with `--strict-setid-length`.
    - Execute `sys.executable -m agent_workflows check all --strict-setid-length` under `PYTHONHASHSEED` values `1`, `2`, `3`, `7`, and `42` in `--agent`, `--json`, and `--no-color` modes.
    - Assert every `--json` run produces the exact same ordered `next_actions` list with the `error` fix before the `warning` fix and the `warning` fix before the `info` fixes, every `--agent` run emits the exact same `next` string equal to `next_actions[0]["command"]` (the `error` fix), and every human `--no-color` run prints the `Next` lines in the exact same order.
