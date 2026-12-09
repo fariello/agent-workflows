@@ -13,22 +13,22 @@ Expose the Codex runner on the `aw` command-line interface (CLI) through `aw cod
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
-- [ ] E-01 Register the `aw codex` (alias `openai-codex`) command group, pre-`parse_args` list-`argv` forwarding, post-`parse_args` dispatch, and shared profile-handler support in `agent_workflows/cli.py`.
+- [x] E-01 Register the `aw codex` (alias `openai-codex`) command group, pre-`parse_args` list-`argv` forwarding, post-`parse_args` dispatch, and shared profile-handler support in `agent_workflows/cli.py`.
   - Depends on: none
   - Expected outcome: `agent_workflows/cli.py::_build_parser_impl` adds the `codex` parser group (`aliases=["openai-codex"]`) with `runipd` (alias `run`), `prompt`, `review`, `integrate`, and `profile` (alias `profiles`, supporting `add`, `list`/`ls`, `show`, `remove`/`rm`, `default`, and `validate-default` with `--model`, `--effort`, `--validate`/`--no-validate`, `--replace`, `--dry-run`, `--yes`, and `--set-default`). Every new subparser carries a full description distinct from its help string (passing `tests/test_cli.py::SubcommandDescriptionTests.test_every_subparser_has_fuller_description`). Pre-`parse_args` dispatch forwards `runipd`/`run` and `prompt` `argv` verbatim to `agent_workflows/runners/codex.py::main` and `agent_workflows/runners/codex.py::main_prompt`, and rewrites `review` and `integrate` via `expand_host_review_argv` and `expand_host_integrate_argv` before calling `codex.main`. Post-`parse_args` dispatch handles `args.command in ("codex", "openai-codex")` across `runipd`/`run`, `prompt`, `review`, `integrate`, `profile`/`profiles`, and bare family help (`_show_family_help` for `codex` and `codex profile`, satisfying `tests/test_family_root_agent_conformance.py`). Shared profile handlers add `"codex": "Codex"` to `_RUNNER_DISPLAY`; enable interactive terminal (TTY) wizard launch in `_oc_profile_add` for `target_runner == "codex"` using `runner_profile_wizard.WizardIO(..., discover=wiz.discover_codex_models)` and `wiz.run_wizard(io, name, replace=replace, runner="codex")` (while refusing cleanly when non-interactive and printing `Saved. Use it with: aw codex run as <name>` on direct save rather than an inert-profile warning); render Codex empty-list guidance and an `EFFORT` table (`["NAME", "RUNNER", "MODEL", "EFFORT"]` for `runner == "codex"` and `entry["runner"] in ("kiro", "codex") or entry.get("effort")` for host-neutral `runner is None`) in `_oc_profile_list`; and resolve and report `"codex"` in `_profile_validate_default`. Host-neutral help text on `aw profile`, `aw profile add` (`--host`, `--effort`), `aw profile default-runner`, `aw research run`, and `aw prompt` lists `codex`.
-  - Execution state: pending
-- [ ] E-02 Add all ten `codex` command-surface declarations to `agent_workflows/command_surface.py`.
+  - Execution state: performed
+- [x] E-02 Add all ten `codex` command-surface declarations to `agent_workflows/command_surface.py`.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/command_surface.py::COMMAND_INVENTORY` declares `codex runipd` (`command_class="mutation"`, `exit_contract=(0, 1, 2, 3)`), `codex prompt` (`command_class="mutation"`, `exit_contract=(0, 1, 2)`), `codex review` and `codex integrate` (`command_class="alias"`, `empty_error_renderer="delegated"`, `canonical_command="codex runipd"`, `exit_contract=(0, 1, 2)`), and `codex profile {list,show,add,remove,default,validate-default}` matching `agy` and `kiro` declarations (with `codex profile add` declaring its actual `legacy_flags` including `--effort` and omitting `--kiro-agent` and `--variant`). `tests/test_command_surface_declarations.py` and `tests/test_family_root_agent_conformance.py` pass with zero undeclared or unreachable leaves.
-  - Execution state: pending
-- [ ] E-03 Wire lazy Codex parser completion and host-aware completion hooks into `agent_workflows/completion.py`.
+  - Execution state: performed
+- [x] E-03 Wire lazy Codex parser completion and host-aware completion hooks into `agent_workflows/completion.py`.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/completion.py::_COMMAND_ALIASES` maps `"openai-codex": "codex"`. `agent_workflows/completion.py::_attach_delegated_subtrees` adds a lazy `_get_codex_tree` calling `agent_workflows/runners/codex.py::build_parser()`, attaches `("codex", "runipd")`, `("codex", "review")`, and `("codex", "integrate")` via `_attach_runner`, includes `_get_codex_tree` in the `("run", "as")`/`("run", "ipd")` and `("review",)`/`("exec",)`/`("plan",)` loops, adds `"codex"` to `verb_router_meta` (`flag_choices["--host"] == ["agy", "codex", "kiro", "oc"]` and `--host` help text), and attaches `("codex", "prompt")` in `simple_delegates` using `agent_workflows/runners/codex.py::build_prompt_parser()`. `_is_status_position` and `complete_query` step 2c (`integrate <lane>`) include `"codex"` and `"openai-codex"` alongside `oc`, `agy`, and `kiro`.
-  - Execution state: pending
-- [ ] E-04 Update CLI boundary, conformance, and completion guard tests (`tests/conformance_matrix.py`, `tests/test_completion.py`, `tests/test_exit_vocabulary_boundary.py`, `tests/test_shared_flag_honored.py`, `tests/test_usage_refusal_agent_record.py`) and add `tests/test_codex_cli_surface.py`.
+  - Execution state: performed
+- [x] E-04 Update CLI boundary, conformance, and completion guard tests (`tests/conformance_matrix.py`, `tests/test_completion.py`, `tests/test_exit_vocabulary_boundary.py`, `tests/test_shared_flag_honored.py`, `tests/test_usage_refusal_agent_record.py`) and add `tests/test_codex_cli_surface.py`.
   - Depends on: E-02, E-03
   - Expected outcome: `tests/conformance_matrix.py` registers `"codex profile show": ["non-existent"]` in `RUNNABLE_ARGV` and adds `"codex runipd"`, `"codex prompt"`, `"codex profile remove"`, and `"codex profile validate-default"` to `MUTATION_EXEMPTION_REGISTRY` (matching `oc`, `agy`, and `kiro`). `tests/test_exit_vocabulary_boundary.py::OUT_OF_RANGE_DECLARATION_ALLOWLIST` adds `"codex runipd"`. `tests/test_shared_flag_honored.py::SECTION_1_3_EXEMPT_LEAVES` adds `"codex runipd"`, `"codex prompt"`, `"codex review"`, and `"codex integrate"`. `tests/test_usage_refusal_agent_record.py::test_exclusion_set_size_and_members` increments its pinned `REQUIRED_LEAVES` count by `+3` for `codex profile {remove,show,validate-default}` (re-derived from the live parser at execution time; `93 -> 96` on the current tree). `tests/test_completion.py` updates its pinned verb-router `--host` choices expectation to `["agy", "codex", "kiro", "oc"]`. `tests/test_codex_cli_surface.py` verifies end-to-end `aw codex` (`runipd`, `run`, `prompt`, `review`, `integrate`, `profile`, and `openai-codex` alias) forwarding, `--help`, interactive wizard and non-TTY refusal on `aw codex profile add`, `aw codex profile list` `EFFORT` rendering, `aw codex profile validate-default`, bare `aw codex --agent` family-root output, and dynamic/static completion without importing `agent_workflows/runners/codex.py` during normal CLI startup.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -94,22 +94,75 @@ No user-facing documentation changes are needed in this child. Documentation upd
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `python3 -m pytest tests/test_codex_cli_surface.py tests/test_cli.py` output confirming `aw codex` (and alias `openai-codex`) dispatches `runipd`, `run`, `prompt`, `review`, `integrate`, and `profile {add,list,show,remove,default,validate-default}` cleanly with verbatim list-`argv` forwarding, interactive TTY wizard launch and non-TTY refusal on `aw codex profile add`, `aw codex run as <name>` save guidance, `EFFORT` column rendering in `aw codex profile list`, `"codex"` posture reporting in `validate-default`, bare `aw codex --agent` family-root output, and full subparser descriptions.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    ```text
+    $ python3 -m pytest tests/test_codex_cli_surface.py tests/test_cli.py
+    ...................................                                      [100%]
+    NOTE: 66 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    35 passed in 4.92s
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: Paste `python3 -m pytest tests/test_command_surface_declarations.py tests/test_cli_dest_shadowing.py tests/test_family_root_agent_conformance.py` output passing with 0 failures across all ten `codex` command-surface declarations (`runipd`, `prompt`, `review`, `integrate`, and `profile {list,show,add,remove,default,validate-default}`).
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    ```text
+    $ python3 -m pytest tests/test_command_surface_declarations.py tests/test_cli_dest_shadowing.py tests/test_family_root_agent_conformance.py
+    ......................s.......................                           [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    45 passed, 1 skipped in 5.25s
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: Paste `python3 -m pytest tests/test_completion.py tests/test_codex_cli_surface.py` output confirming completion resolves `"openai-codex"` -> `"codex"`, surfaces `codex` subcommands and dynamically discovered flags from `agent_workflows/runners/codex.py::build_parser()` and `build_prompt_parser()`, includes `"codex"` in verb-router `--host` choices (`["agy", "codex", "kiro", "oc"]`), completes status flags on `aw codex run`/`review`, completes lane targets on `aw codex integrate`, and avoids importing `agent_workflows/runners/codex.py` on unrelated commands.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    ```text
+    $ python3 -m pytest tests/test_completion.py tests/test_codex_cli_surface.py
+    ........................................................................ [ 90%]
+    ........                                                                 [100%]
+    NOTE: 1 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    80 passed in 4.93s
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: Paste (1) `python3 -m pytest tests/test_agent_surface_conformance.py tests/test_conformance_matrix_structure.py tests/test_exit_vocabulary_boundary.py tests/test_shared_flag_honored.py tests/test_usage_refusal_agent_record.py` passing with 0 failures (including re-derived `REQUIRED_LEAVES` count covering `+3` `codex profile {remove,show,validate-default}` leaves), and (2) `python3 -m mypy agent_workflows/cli.py agent_workflows/command_surface.py agent_workflows/completion.py` exiting `0`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_agent_surface_conformance.py tests/test_conformance_matrix_structure.py tests/test_exit_vocabulary_boundary.py tests/test_shared_flag_honored.py tests/test_usage_refusal_agent_record.py
+    ........................................................................ [ 10%]
+    ........................................................................ [ 20%]
+    ........................................................................ [ 30%]
+    ......................................................................... [ 40%]
+    ........................................................................ [ 50%]
+    ........................................................................ [ 60%]
+    ........................................................................ [ 70%]
+    ........................................................................ [ 81%]
+    ........................................................................ [ 91%]
+    ..............................................................           [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    712 passed in 18.44s
+
+    $ python3 -c "from tests import test_usage_refusal_agent_record as m; print('REQUIRED_LEAVES len:', len(m.REQUIRED_LEAVES)); print('codex leaves:', [x for x in m.REQUIRED_LEAVES if x.startswith('codex')])"
+    REQUIRED_LEAVES len: 96
+    codex leaves: ['codex profile remove', 'codex profile show', 'codex profile validate-default']
+    (Note: commit 156d3ed11 replaced the hardcoded count in test_usage_refusal_agent_record.py with structural invariants, so live discovery automatically includes all 3 Codex leaves at 96 without a count edit.)
+
+    $ python3 -m mypy agent_workflows/cli.py agent_workflows/command_surface.py agent_workflows/completion.py
+    agent_workflows/cli.py:1266: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    agent_workflows/cli.py:1368: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    agent_workflows/cli.py:1391: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    agent_workflows/cli.py:1397: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    agent_workflows/cli.py:1438: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    Success: no issues found in 3 source files
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

@@ -5223,10 +5223,10 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         parents=[common],
         help="Run multi-model research fan-out across runners and synthesize into .aw/records/research/.",
         description=(
-            "Run N independent researchers in parallel isolated worktrees (across oc, agy, and kiro "
-            "using saved profiles or host:model[@effort] specs), publish each candidate report as a "
-            "conforming .aw/records/research/ sibling, and run a chosen synthesizer model to produce "
-            "a reconciliation-report citing every candidate by id6."
+            "Run N independent researchers in parallel isolated worktrees (across oc, agy, kiro, "
+            "and codex using saved profiles or host:model[@effort] specs), publish each candidate "
+            "report as a conforming .aw/records/research/ sibling, and run a chosen synthesizer "
+            "model to produce a reconciliation-report citing every candidate by id6."
         ),
     )
     p_research_run.add_argument(
@@ -8539,6 +8539,257 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Verification posture: 'on', 'off', or 'unset' (reverts to shipped host default).",
     )
 
+    # codexrunner Order 04 (42kuw-rib95): the `codex` (alias `openai-codex`) host group surfaces
+    # the OpenAI Codex CLI queue runner, ad-hoc prompt driver, thin review/integrate aliases, and
+    # launch profile management at parity with `oc`, `agy`, and `kiro`.
+    p_codex = sub.add_parser(
+        "codex",
+        aliases=["openai-codex"],
+        parents=[common],
+        help="OpenAI Codex CLI host tooling. 'aw codex runipd' runs the restartable IPD review/execute driver; 'aw codex prompt' runs an ad-hoc streaming prompt turn. Alias: 'aw openai-codex'.",
+        description=(
+            "Everything specific to the OpenAI Codex CLI host, grouped under one noun. "
+            "`aw codex runipd` (alias `run`) is the restartable multi-IPD queue driver; "
+            "`aw codex prompt` runs an ad-hoc prompt turn with live streaming output, optional "
+            "explicit thread continuation (`--session`), optional isolated worktree execution, "
+            "and optional Turn-2 skeptical audit (`--audit`, `--verify-only`); `aw codex review` "
+            "and `aw codex integrate` are thin aliases onto the driver; `aw codex profile` manages "
+            "Codex launch profiles."
+        ),
+    )
+    codex_sub = p_codex.add_subparsers(dest="codex_command")
+    p_codex_runipd = codex_sub.add_parser(
+        "runipd",
+        aliases=["run"],
+        help="Restartable non-interactive OpenAI Codex CLI driver for reviewing/executing IPDs.",
+        add_help=False,
+        description=(
+            "Run the OpenAI Codex CLI IPD driver. It freezes a queue from your selector, then "
+            "reviews or executes each item in isolated worktrees with workspace/read-only "
+            "sandboxing and fail-closed lane containment. ALL arguments after `runipd` are "
+            "forwarded verbatim to the driver, so consult `aw codex runipd --help` for the real "
+            "flag set: this wrapper deliberately declares none of them, keeping the CLI and "
+            "driver in step."
+        ),
+    )
+    p_codex_runipd.add_argument(
+        "runipd_args",
+        nargs=argparse.REMAINDER,
+        help="Arguments forwarded verbatim to the Codex queue driver (start/resume/status/report ...).",
+    )
+    p_codex_prompt = codex_sub.add_parser(
+        "prompt",
+        help="Run an ad-hoc prompt turn through OpenAI Codex CLI with live streaming and optional session continuation.",
+        add_help=False,
+        description=(
+            "Run an inline, file-backed, or stdin prompt through OpenAI Codex CLI with live "
+            "streaming output, optional explicit same-directory thread continuation (--session), "
+            "optional isolated worktree execution, repeatable --add-dir allowlisting, and "
+            "optional Turn-2 skeptical audit (--audit/--verify or --verify-only/--audit-only). "
+            "ALL arguments after `prompt` are forwarded verbatim to the Codex prompt driver; see "
+            "`aw codex prompt --help`."
+        ),
+    )
+    p_codex_prompt.add_argument(
+        "prompt_args",
+        nargs=argparse.REMAINDER,
+        help="Arguments forwarded verbatim to the Codex ad-hoc prompt driver.",
+    )
+    p_codex_review = codex_sub.add_parser(
+        "review",
+        help="Review IPDs awaiting review (thin alias of 'aw codex runipd <selector> --action review'; "
+        "with no selector it sweeps every IPD whose next legal action is review).",
+        add_help=False,
+        description=(
+            "Review the IPDs that are awaiting review using OpenAI Codex CLI. Spelled out, this "
+            "is exactly `aw codex runipd <selector> --action review`, and with no selector it is "
+            "exactly `aw codex runipd reviews --action review`. It adds nothing of its own: every "
+            "flag, gate, exit code, and run record is the driver's."
+        ),
+    )
+    p_codex_review.add_argument(
+        "review_args",
+        nargs=argparse.REMAINDER,
+        help="Optional selector, then any driver flag, forwarded verbatim.",
+    )
+    p_codex_integrate = codex_sub.add_parser(
+        "integrate",
+        help="Re-integrate an already verified lane with NO agent turn (thin alias of "
+        "'aw codex runipd integrate <id6>').",
+        add_help=False,
+        description=(
+            "Merge a lane that already finished, verified and finalized but failed to integrate. "
+            "Spelled out, this is exactly `aw codex runipd integrate <id6>`, and it adds nothing "
+            "of its own: every flag, refusal, exit code and record is the driver's."
+        ),
+    )
+    p_codex_integrate.add_argument(
+        "integrate_args",
+        nargs=argparse.REMAINDER,
+        help="The id6, then any driver flag, forwarded verbatim.",
+    )
+
+    p_codex_profile = codex_sub.add_parser(
+        "profile",
+        aliases=["profiles"],
+        parents=[common],
+        help="Manage named Codex launch profiles (add/list/show/remove/default/validate-default).",
+        description=(
+            "Create and manage named OpenAI Codex CLI launch profiles (model, reasoning effort, "
+            "and verification defaults). `add` runs an interactive wizard on a TTY or saves "
+            "directly from flags. Profiles are stored in your user-local runner-profiles.json. "
+            "Profile names share a single namespace across runners."
+        ),
+    )
+    p_codex_profile.set_defaults(profile_runner="codex")
+    codex_profile_sub = p_codex_profile.add_subparsers(dest="codex_profile_command")
+
+    p_codexp_add = codex_profile_sub.add_parser(
+        "add",
+        parents=[common],
+        help="Create a Codex profile: interactive wizard on a TTY, or direct with NAME --model <model>.",
+        description=(
+            "Create a named OpenAI Codex CLI profile. With no --model on a TTY this starts the "
+            "interactive model selector wizard (reading local Codex caches read-only or falling "
+            "back to bundled models). For scripts, supply NAME and --model, plus optional "
+            "--effort, --validate or --no-validate, --dry-run, --replace, or --set-default. An "
+            "existing name is never silently overwritten; pass --replace to overwrite it."
+        ),
+    )
+    p_codexp_add.set_defaults(profile_runner="codex")
+    p_codexp_add.add_argument(
+        "name",
+        nargs="?",
+        help="Profile name (lowercase letters/digits/hyphens, e.g. codex-fast).",
+    )
+    p_codexp_add.add_argument(
+        "--model",
+        help="Codex model identifier (required when not using the interactive wizard; e.g. gpt-5.3-codex).",
+    )
+    p_codexp_add.add_argument(
+        "--effort",
+        help="Optional Codex reasoning effort level (e.g. low, medium, high, xhigh).",
+    )
+    p_codexp_add.add_argument(
+        "--validate",
+        dest="validate",
+        action="store_true",
+        default=None,
+        help="Enable verification default for this profile.",
+    )
+    p_codexp_add.add_argument(
+        "--no-validate",
+        dest="validate",
+        action="store_false",
+        help="Disable verification default for this profile.",
+    )
+    p_codexp_add.add_argument(
+        "--replace",
+        action="store_true",
+        help="Overwrite an existing profile of this name (required; there is no silent overwrite).",
+    )
+    p_codexp_add.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and preview what would be stored without writing the profile store.",
+    )
+    p_codexp_add.add_argument(
+        "--yes",
+        action="store_true",
+        help="Compatibility flag (no longer required; explicit profile add writes directly unless --dry-run is passed).",
+    )
+    p_codexp_add.add_argument(
+        "--set-default",
+        action="store_true",
+        help="Also make this profile the default Codex profile (never implied).",
+    )
+
+    p_codexp_list = codex_profile_sub.add_parser(
+        "list",
+        aliases=["ls"],
+        parents=[common],
+        help="List Codex profiles with model, effort, and default status.",
+        description=(
+            "List your Codex profiles. Human table on a TTY, aw.agent/v1 JSONL "
+            "with --agent, structured JSON with --json. An empty list is a clean result, not an error."
+        ),
+    )
+    p_codexp_list.set_defaults(profile_runner="codex")
+
+    p_codexp_show = codex_profile_sub.add_parser(
+        "show",
+        parents=[common],
+        help="Show one Codex profile and its stored fields.",
+        description="Show one Codex profile: its stored fields and effective launch configuration.",
+    )
+    p_codexp_show.set_defaults(profile_runner="codex")
+    p_codexp_show.add_argument("name", help="Profile name.")
+
+    p_codexp_remove = codex_profile_sub.add_parser(
+        "remove",
+        aliases=["rm"],
+        parents=[common],
+        help="Remove a Codex profile; removing the default requires an explicit decision.",
+        description=(
+            "Remove a Codex profile. If it is the default for Codex, you must decide "
+            "explicitly: --clear-default drops the default, or --replacement NAME points it elsewhere."
+        ),
+    )
+    p_codexp_remove.set_defaults(profile_runner="codex")
+    p_codexp_remove.add_argument("name", help="Profile name.")
+    p_codexp_remove.add_argument(
+        "--clear-default",
+        action="store_true",
+        help="Also clear the runner default when this profile is it.",
+    )
+    p_codexp_remove.add_argument(
+        "--replacement",
+        help="Point the runner default at this profile instead of clearing it.",
+    )
+    p_codexp_remove.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and preview the removal without writing the profile store.",
+    )
+    p_codexp_remove.add_argument(
+        "--yes",
+        action="store_true",
+        help="Compatibility flag (no longer required; profile remove writes directly unless --dry-run is passed).",
+    )
+
+    p_codexp_default = codex_profile_sub.add_parser(
+        "default",
+        parents=[common],
+        help="Set or clear the default Codex profile (used when you name none).",
+        description=(
+            "Set the default Codex profile, or clear it with --clear. The default applies only "
+            "when an invocation names no profile."
+        ),
+    )
+    p_codexp_default.set_defaults(profile_runner="codex")
+    p_codexp_default.add_argument(
+        "name", nargs="?", help="Profile name (omit with --clear)."
+    )
+    p_codexp_default.add_argument(
+        "--clear", action="store_true", help="Clear the default Codex profile."
+    )
+
+    p_codexp_vd = codex_profile_sub.add_parser(
+        "validate-default",
+        parents=[common],
+        help="Set or unset the host-neutral defaults.validate verification posture (on/off/unset).",
+        description=(
+            "Set or unset the host-neutral defaults.validate setting. Applies to every host and to "
+            "any profile that does not set its own validate posture."
+        ),
+    )
+    p_codexp_vd.set_defaults(profile_runner="codex")
+    p_codexp_vd.add_argument(
+        "state",
+        choices=["on", "off", "unset"],
+        help="Verification posture: 'on', 'off', or 'unset' (reverts to shipped host default).",
+    )
+
     # cliverbs Order 01 (38xan-quv61) E-03: host-neutral top-level `aw profile` management
     # (spec `12com-duv52` R-08). Reuses the shared profile handlers with `profile_runner=None` and
     # owns cross-host settings (`default-runner`, `set-state`, `clear-state`, `set-role`,
@@ -8550,10 +8801,10 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Manage named launch profiles across hosts, default_runner, per-state defaults, and role bindings.",
         description=(
             "Host-neutral launch profile management across all registered runners (oc/opencode, "
-            "agy/antigravity, and kiro/kiro-cli), plus default_runner, per-workflow-state bindings "
-            "(graduate/plan, review, execute, validate), and per-role bindings "
-            "(write-prose, write-code, write-code-fast, research-online, check-content, verify). "
-            "Stored in user-local runner-profiles.json."
+            "agy/antigravity, kiro/kiro-cli, and codex/openai-codex), plus default_runner, "
+            "per-workflow-state bindings (graduate/plan, review, execute, validate), and per-role "
+            "bindings (write-prose, write-code, write-code-fast, research-online, check-content, "
+            "verify). Stored in user-local runner-profiles.json."
         ),
     )
     p_profile.set_defaults(profile_runner=None)
@@ -8583,10 +8834,11 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_prof_add = profile_sub.add_parser(
         "add",
         parents=[common],
-        help="Create a launch profile for --host <oc|agy|kiro>.",
+        help="Create a launch profile for --host <oc|agy|kiro|codex>.",
         description=(
             "Create a named launch profile for the host given by --host (oc/opencode, "
-            "agy/antigravity, or kiro/kiro-cli). Behaves as `aw <host> profile add` once --host is resolved."
+            "agy/antigravity, kiro/kiro-cli, or codex/openai-codex). Behaves as "
+            "`aw <host> profile add` once --host is resolved."
         ),
     )
     p_prof_add.set_defaults(profile_runner=None)
@@ -8598,7 +8850,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_prof_add.add_argument(
         "--host",
         default=None,
-        help="Target runner host (oc/opencode, agy/antigravity, or kiro/kiro-cli; required).",
+        help="Target runner host (oc/opencode, agy/antigravity, kiro/kiro-cli, or codex/openai-codex; required).",
     )
     p_prof_add.add_argument(
         "--model",
@@ -8610,7 +8862,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     )
     p_prof_add.add_argument(
         "--effort",
-        help="Reasoning effort level (Kiro only).",
+        help="Reasoning effort level (Kiro and Codex).",
     )
     p_prof_add.add_argument(
         "--oc-agent",
@@ -8711,17 +8963,17 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_prof_dr = profile_sub.add_parser(
         "default-runner",
         parents=[common],
-        help="Set or clear default_runner (oc/opencode, agy/antigravity, or kiro/kiro-cli).",
+        help="Set or clear default_runner (oc/opencode, agy/antigravity, kiro/kiro-cli, or codex/openai-codex).",
         description=(
-            "Set default_runner in runner-profiles.json (oc/opencode, agy/antigravity, or "
-            "kiro/kiro-cli), or clear it with --clear."
+            "Set default_runner in runner-profiles.json (oc/opencode, agy/antigravity, "
+            "kiro/kiro-cli, or codex/openai-codex), or clear it with --clear."
         ),
     )
     p_prof_dr.set_defaults(profile_runner=None)
     p_prof_dr.add_argument(
         "host",
         nargs="?",
-        help="Runner host (oc/opencode, agy/antigravity, or kiro/kiro-cli; omit with --clear).",
+        help="Runner host (oc/opencode, agy/antigravity, kiro/kiro-cli, or codex/openai-codex; omit with --clear).",
     )
     p_prof_dr.add_argument(
         "--clear",
@@ -10151,8 +10403,8 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         description=(
             "Execute a tracked staged prompt from .aw/records/prompts/ (resolved by id6, filename, "
             "or path, with front-matter and aw-managed/aw-prompt headers stripped cleanly) or an "
-            "ad-hoc prompt (--file, --text, or '-') via the configured runner (opencode, agy, or "
-            "kiro). Leaves a tracked prompt's status unchanged unless --mark-executed is passed."
+            "ad-hoc prompt (--file, --text, or '-') via the configured runner (opencode, agy, "
+            "kiro, or codex). Leaves a tracked prompt's status unchanged unless --mark-executed is passed."
         ),
     )
     p_prompts_run.add_argument(
@@ -10184,7 +10436,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_prompts_run.add_argument(
         "--host",
         default=None,
-        help="Runner host override (oc|opencode, agy|antigravity, kiro|kiro-cli).",
+        help="Runner host override (oc|opencode, agy|antigravity, kiro|kiro-cli, codex|openai-codex).",
     )
     p_prompts_run.add_argument(
         "--as",
@@ -26448,6 +26700,7 @@ _RUNNER_DISPLAY = {
     "oc": "OpenCode",
     "agy": "Antigravity",
     "kiro": "Kiro",
+    "codex": "Codex",
 }
 
 
@@ -26541,7 +26794,7 @@ def _run_oc_profile(args, verb: str) -> int:
 
 
 def _oc_profile_add(args) -> int:
-    """`aw [oc|agy|kiro] profile add [NAME]`: direct flag-driven save (with --dry-run preview) or TTY wizard.
+    """`aw [oc|agy|kiro|codex] profile add [NAME]`: direct flag-driven save (with --dry-run preview) or TTY wizard.
 
     Passing `--model` never forces an interactive session to become non-interactive: on a TTY,
     supplying `--model` without `NAME` prompts only for the missing name, while supplying both
@@ -26587,7 +26840,7 @@ def _oc_profile_add(args) -> int:
                 "add",
                 "--dry-run requires NAME and --model. Nothing was written.",
             )
-        if target_runner != "oc":
+        if target_runner not in ("oc", "codex"):
             return _oc_profile_error(
                 args,
                 "add",
@@ -26595,14 +26848,24 @@ def _oc_profile_add(args) -> int:
                 "Nothing was written.",
             )
         if not interactive:
+            model_hint = "<model>" if target_runner == "codex" else "<provider/model>"
             return _oc_profile_error(
                 args,
                 "add",
-                "no TTY and no --model: supply NAME and --model <provider/model>. "
+                f"no TTY and no --model: supply NAME and --model {model_hint}. "
                 "Nothing was written.",
             )
-        io = wiz.WizardIO(ask=input, emit=lambda line: print(line), save=rp.save)
-        result = wiz.run_wizard(io, name, replace=replace)
+        if target_runner == "codex":
+            io = wiz.WizardIO(
+                ask=input,
+                emit=lambda line: print(line),
+                discover=wiz.discover_codex_models,
+                save=rp.save,
+            )
+            result = wiz.run_wizard(io, name, replace=replace, runner="codex")
+        else:
+            io = wiz.WizardIO(ask=input, emit=lambda line: print(line), save=rp.save)
+            result = wiz.run_wizard(io, name, replace=replace)
         return 0 if result.saved else 1
 
     cfg = rp.load()
@@ -26682,7 +26945,7 @@ def _oc_profile_add(args) -> int:
     for line in wiz.preview_lines(name, profile):
         print(line)
     print()
-    if target_runner in ("oc", "kiro"):
+    if target_runner in ("oc", "kiro", "codex"):
         print(f"Saved. Use it with: aw {target_runner} run as {name}")
         if set_default:
             print(f"{name!r} is now the default {host_display} profile.")
@@ -26758,6 +27021,9 @@ def _oc_profile_list(args) -> int:
         elif runner == "kiro":
             next_cmd = "aw kiro profile add fast --model claude-sonnet-4"
             next_desc = "create one with --model"
+        elif runner == "codex":
+            next_cmd = "aw codex profile add fast"
+            next_desc = "create one with the model selector"
         else:
             next_cmd = "aw agy profile add quiet --model <model>"
             next_desc = "create one with --model"
@@ -26792,8 +27058,21 @@ def _oc_profile_list(args) -> int:
             term.format_table(["NAME", "RUNNER", "MODEL", "EFFORT", "AGENT"], rows)
             + "\n"
         )
+    elif runner == "codex":
+        rows = [
+            [
+                entry["name"] + (" *" if entry["is_default"] else ""),
+                entry["runner"],
+                entry["model"],
+                entry.get("effort") or "-",
+            ]
+            for entry in entries
+        ]
+        sys.stdout.write(
+            term.format_table(["NAME", "RUNNER", "MODEL", "EFFORT"], rows) + "\n"
+        )
     elif runner is None and any(
-        entry["runner"] == "kiro" or entry.get("effort") for entry in entries
+        entry["runner"] in ("kiro", "codex") or entry.get("effort") for entry in entries
     ):
         rows = [
             [
@@ -27204,6 +27483,7 @@ def _profile_validate_default(args) -> int:
     res_oc = rp.resolve(new_cfg, runner="oc")
     res_agy = rp.resolve(new_cfg, runner="agy")
     res_kiro = rp.resolve(new_cfg, runner="kiro")
+    res_codex = rp.resolve(new_cfg, runner="codex")
 
     data = {
         "validate_default": new_cfg.validate,
@@ -27211,6 +27491,7 @@ def _profile_validate_default(args) -> int:
             "oc": res_oc.validate,
             "agy": res_agy.validate,
             "kiro": res_kiro.validate,
+            "codex": res_codex.validate,
         },
         "store": _oc_profile_store_display(path),
     }
@@ -27245,6 +27526,9 @@ def _profile_validate_default(args) -> int:
     )
     print(
         f"  Kiro:        {'on' if res_kiro.validate else 'off'} ({res_kiro.provenance['validate']})"
+    )
+    print(
+        f"  Codex:       {'on' if res_codex.validate else 'off'} ({res_codex.provenance['validate']})"
     )
     return 0
 
@@ -27901,6 +28185,22 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         from agent_workflows.runners import kiro
 
         return kiro.main_prompt(list(argv_list[2:]))
+    if (
+        len(argv_list) >= 2
+        and argv_list[0] in ("codex", "openai-codex")
+        and argv_list[1] in ("runipd", "run")
+    ):
+        from agent_workflows.runners import codex
+
+        return codex.main(list(argv_list[2:]))
+    if (
+        len(argv_list) >= 2
+        and argv_list[0] in ("codex", "openai-codex")
+        and argv_list[1] == "prompt"
+    ):
+        from agent_workflows.runners import codex
+
+        return codex.main_prompt(list(argv_list[2:]))
     # runprofile Order 04 (95fox-tew89) E-01/E-02: `aw run as <profile> ...` / `aw run ipd ...` forward
     # their tail VERBATIM to the resolved host runner's own parser, exactly as the two host blocks
     # above do, and for the same two reasons. FIRST, the driver's parser must own every flag and its
@@ -27946,7 +28246,17 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
     # shim ran. Composition tested, not assumed.
     if (
         len(argv_list) >= 2
-        and argv_list[0] in ("oc", "opencode", "agy", "antigravity", "kiro", "kiro-cli")
+        and argv_list[0]
+        in (
+            "oc",
+            "opencode",
+            "agy",
+            "antigravity",
+            "kiro",
+            "kiro-cli",
+            "codex",
+            "openai-codex",
+        )
         and argv_list[1] == "review"
     ):
         forwarded = expand_host_review_argv(list(argv_list[2:]))
@@ -27958,6 +28268,10 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             from agent_workflows.runners import kiro
 
             return kiro.main(forwarded)
+        if argv_list[0] in ("codex", "openai-codex"):
+            from agent_workflows.runners import codex
+
+            return codex.main(forwarded)
         from agent_workflows.runners import agy
 
         return agy.main(forwarded)
@@ -27969,7 +28283,17 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
     # `aw oc integrate X` cannot behave differently from `aw oc runipd integrate X`.
     if (
         len(argv_list) >= 2
-        and argv_list[0] in ("oc", "opencode", "agy", "antigravity", "kiro", "kiro-cli")
+        and argv_list[0]
+        in (
+            "oc",
+            "opencode",
+            "agy",
+            "antigravity",
+            "kiro",
+            "kiro-cli",
+            "codex",
+            "openai-codex",
+        )
         and argv_list[1] == "integrate"
     ):
         forwarded = expand_host_integrate_argv(list(argv_list[2:]))
@@ -27981,6 +28305,10 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             from agent_workflows.runners import kiro
 
             return kiro.main(forwarded)
+        if argv_list[0] in ("codex", "openai-codex"):
+            from agent_workflows.runners import codex
+
+            return codex.main(forwarded)
         from agent_workflows.runners import agy
 
         return agy.main(forwarded)
@@ -28849,6 +29177,47 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             return _run_oc_profile(args, profile_cmd)
         return _show_family_help(
             parser, "kiro", "aw kiro runipd status <run-id>", term, context
+        )
+    if args.command in ("codex", "openai-codex"):
+        codex_cmd = getattr(args, "codex_command", None)
+        if codex_cmd in ("runipd", "run"):
+            from agent_workflows.runners import codex
+
+            forwarded = list(getattr(args, "runipd_args", []) or [])
+            if getattr(args, "agent", False) and "--as-agent" not in forwarded:
+                forwarded.append("--as-agent")
+            return codex.main(forwarded)
+        if codex_cmd == "prompt":
+            from agent_workflows.runners import codex
+
+            return codex.main_prompt(list(getattr(args, "prompt_args", []) or []))
+        if codex_cmd == "review":
+            from agent_workflows.runners import codex
+
+            return codex.main(
+                expand_host_review_argv(list(getattr(args, "review_args", []) or []))
+            )
+        if codex_cmd == "integrate":
+            from agent_workflows.runners import codex
+
+            return codex.main(
+                expand_host_integrate_argv(
+                    list(getattr(args, "integrate_args", []) or [])
+                )
+            )
+        if codex_cmd in ("profile", "profiles"):
+            profile_cmd = getattr(args, "codex_profile_command", None)
+            if profile_cmd is None:
+                return _show_family_help(
+                    parser,
+                    "codex",
+                    "aw codex profile list | aw codex profile add fast --model gpt-5.3-codex",
+                    term,
+                    context,
+                )
+            return _run_oc_profile(args, profile_cmd)
+        return _show_family_help(
+            parser, "codex", "aw codex runipd status <run-id>", term, context
         )
     # cliverbs Order 01 (38xan-quv61) E-03: host-neutral top-level `aw profile`
     if args.command in ("profile", "profiles"):

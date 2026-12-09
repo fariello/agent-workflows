@@ -189,6 +189,7 @@ RUNNABLE_ARGV: Dict[str, List[str]] = {
         str(REPO_ROOT / "tests/fixtures/workflow-src/plan-review")
     ],
     "agy profile show": ["non-existent"],
+    "codex profile show": ["non-existent"],
     "kiro profile show": ["non-existent"],
     "oc profile show": ["non-existent"],
     "profile show": ["non-existent"],
@@ -403,6 +404,26 @@ MUTATION_EXEMPTION_REGISTRY: Dict[str, Exemption] = {
         reason="Requires state positional argument.",
     ),
     "kiro runipd": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires plan or queue positional arguments; does not accept bare --agent.",
+    ),
+    "codex prompt": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires prompt text or --file argument; does not accept bare --agent.",
+    ),
+    "codex profile remove": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires name positional argument.",
+    ),
+    "codex profile validate-default": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires state positional argument.",
+    ),
+    "codex runipd": Exemption(
         reason_kind="arg_fixture_needed",
         citation="positional argument required",
         reason="Requires plan or queue positional arguments; does not accept bare --agent.",
