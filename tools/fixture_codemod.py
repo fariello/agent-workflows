@@ -65,7 +65,11 @@ F01_PATTERN = re.compile(
 
 _PROMPT_COMMENT_SITE_RE = re.compile(r"<!--\s*aw-prompt:")
 _YAML_RESEARCH_SITE_RE = re.compile(
-    r"\A---[ \t]*\n(?=[\s\S]*?\n(?:id|status|kind|outcome|topic):)[\s\S]*?\n---(?:\n|\Z)"
+    r"\A---[ \t]*\n"
+    r"(?:(?!---[ \t]*(?:\n|\Z)|(?:kind|outcome|topic|consumed-by):)[^\n]*\n)*"
+    r"(?:kind|outcome|topic|consumed-by):[^\n]*\n"
+    r"(?:(?!---[ \t]*(?:\n|\Z))[^\n]*\n)*"
+    r"---(?:\n|\Z)"
 )
 
 REASON_CODES: tuple[str, ...] = (
@@ -163,6 +167,7 @@ _LEGACY_SUBJECT_FUNC_MARKERS: tuple[str, ...] = (
     "front_matter_loose",
     "selector_two_dialect",
     "history_block_bounding",
+    "legacy_record",
 )
 
 _PLACEHOLDER_PREFIX = "\x00AWEXPR_"

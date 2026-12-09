@@ -907,5 +907,154 @@ class FixtureCodemodBodyKwargAndAnnAssignTests(unittest.TestCase):
             self.assertEqual(totals["by_disposition"]["legacy-kept"], 1)
 
 
+class FixtureCodemodMirrorAndLegacyRecordTests(unittest.TestCase):
+    """48dah-yox82 E-02: two-key/one-key YAML mirrors stay ignored and legacy_record refuses."""
+
+    def _run_dry_run_json(
+        self, source: str, filename: str
+    ) -> tuple[int, dict[str, Any], bytes, bytes]:
+        with tempfile.TemporaryDirectory() as td:
+            target = Path(td) / filename
+            target.write_text(source, encoding="utf-8")
+            before_bytes = target.read_bytes()
+
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = fixture_codemod.main(
+                    ["--dry-run", "--format", "json", str(target)]
+                )
+
+            after_bytes = target.read_bytes()
+            report = json.loads(buf.getvalue())
+            return rc, report, before_bytes, after_bytes
+
+    def test_two_key_and_one_key_yaml_mirrors_ignored_under_dry_run(self) -> None:
+        """Two-key and one-key log-format YAML mirrors produce zero sites under --dry-run."""
+        source = (
+            "def test_mirror_literals() -> tuple[str, ...]:\n"
+            '    id6 = "mv0001"\n'
+            '    static_two_key = "---\\nid: mr0001\\nstatus: draft\\n---\\n# IPD: Static\\n"\n'
+            '    fstring_two_key = f"---\\nid: {id6}\\nstatus: approved\\n---\\n# Move Plan\\n"\n'
+            '    reversed_two_key = "---\\nstatus: approved\\nid: rv0001\\n---\\n# Reversed\\n"\n'
+            '    one_key = "---\\nid: wk0001\\n---\\n# Walkthrough\\n"\n'
+            "    body_keys_after_close = (\n"
+            '        "---\\n"\n'
+            '        "id: bd0001\\n"\n'
+            '        "status: draft\\n"\n'
+            '        "---\\n"\n'
+            '        "# Body Mirror\\n\\n"\n'
+            '        "kind: findings\\n"\n'
+            '        "topic: [cli]\\n"\n'
+            '        "---\\n"\n'
+            '        "Trailing section.\\n"\n'
+            "    )\n"
+            "    return (\n"
+            "        static_two_key,\n"
+            "        fstring_two_key,\n"
+            "        reversed_two_key,\n"
+            "        one_key,\n"
+            "        body_keys_after_close,\n"
+            "    )\n"
+        )
+        rc, report, before_bytes, after_bytes = self._run_dry_run_json(
+            source, "test_mirror_probe.py"
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(after_bytes, before_bytes)
+        self.assertEqual(report["mode"], "dry-run")
+        totals = report["totals"]
+        self.assertEqual(totals["sites"], 0)
+        self.assertEqual(totals["rewrites"], 0)
+        self.assertEqual(totals["refusals"], 0)
+
+    def test_genuine_legacy_research_yaml_fixtures_still_plan_research_rewrites(
+        self,
+    ) -> None:
+        """Legacy research YAML blocks with kind, outcome, topic, or consumed-by still plan research rewrites."""
+        source = (
+            "def test_research_yaml_literals() -> tuple[str, ...]:\n"
+            '    rid = "rs1002"\n'
+            '    kind_first = "---\\nkind: findings\\nid: rs1001\\n---\\n# Kind First\\n"\n'
+            '    static_kind = "---\\nid: rs1002\\nstatus: active\\nkind: findings\\n---\\n# Static Kind\\n"\n'
+            '    fstring_kind = f"---\\nid: {rid}\\nstatus: active\\nkind: findings\\n---\\n# Fstring Kind\\n"\n'
+            '    with_outcome = "---\\nid: rs1003\\noutcome: decided\\n---\\n# With Outcome\\n"\n'
+            '    with_topic = "---\\nid: rs1004\\ntopic: cli\\n---\\n# With Topic\\n"\n'
+            '    with_consumed = "---\\nid: rs1005\\nconsumed-by: pl0001\\n---\\n# With Consumed\\n"\n'
+            "    return (\n"
+            "        kind_first,\n"
+            "        static_kind,\n"
+            "        fstring_kind,\n"
+            "        with_outcome,\n"
+            "        with_topic,\n"
+            "        with_consumed,\n"
+            "    )\n"
+        )
+        rc, report, before_bytes, after_bytes = self._run_dry_run_json(
+            source, "test_research_yaml_probe.py"
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(after_bytes, before_bytes)
+        self.assertEqual(report["mode"], "dry-run")
+        totals = report["totals"]
+        self.assertEqual(totals["sites"], 6)
+        self.assertEqual(totals["rewrites"], 6)
+        self.assertEqual(totals["refusals"], 0)
+        sites = report["modules"][0]["sites"]
+        self.assertEqual(len(sites), 6)
+        for site in sites:
+            self.assertEqual(site["action"], "rewrite", site)
+            self.assertEqual(site["record_type"], "research", site)
+            self.assertEqual(site["method"], "research", site)
+
+    def test_legacy_record_functions_refuse_as_legacy_format_subject(self) -> None:
+        """Functions naming legacy_record or legacy_records refuse as legacy-format subject (legacy-kept)."""
+        source = (
+            "def test_legacy_record_refuses_with_migrate_metadata_exit_two() -> str:\n"
+            '    return "# IPD: Legacy Plan\\n\\n- Id: lg0001\\n- Status: approved\\n- Set: lgset\\n- Order: 01\\n"\n\n'
+            "def test_project_json_skipped_when_legacy_records_present() -> str:\n"
+            '    return "# IPD: Legacy Plan\\n\\n- Id: lg0001\\n- Status: approved\\n- Set: lgset\\n- Order: 01\\n"\n'
+        )
+        rc, report, before_bytes, after_bytes = self._run_dry_run_json(
+            source, "test_repair_cli_probe.py"
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(after_bytes, before_bytes)
+        self.assertEqual(report["mode"], "dry-run")
+        totals = report["totals"]
+        self.assertEqual(totals["sites"], 2)
+        self.assertEqual(totals["rewrites"], 0)
+        self.assertEqual(totals["refusals"], 2)
+        self.assertEqual(totals["by_reason"]["legacy-format subject"], 2)
+        self.assertEqual(totals["by_disposition"]["legacy-kept"], 2)
+
+    def test_combined_meta_repair_cli_fixture_shape_under_dry_run(self) -> None:
+        """Combined test_meta_repair_cli.py shape yields 1 legacy-format subject refusal and 0 rewrites."""
+        source = (
+            "def _build_stale_mirror_fixture() -> str:\n"
+            '    id6 = "mr0001"\n'
+            '    return f"---\\nid: {id6}\\nstatus: draft\\n---\\n# IPD: Mirror repair fixture\\n\\nBody text.\\n"\n\n'
+            "def test_move_repair_completes_pending_move_without_new_event() -> str:\n"
+            '    id6 = "mv0001"\n'
+            '    return f"---\\nid: {id6}\\nstatus: approved\\n---\\n# Move Plan\\n\\nBody.\\n"\n\n'
+            "def test_diverged_tail_requires_confirm_and_prints_field_changes() -> str:\n"
+            '    id6 = "dv0001"\n'
+            '    return f"---\\nid: {id6}\\nstatus: draft\\n---\\n# Diverged Plan\\n\\nBody.\\n"\n\n'
+            "def test_legacy_record_reports_nothing_to_repair() -> str:\n"
+            '    return "# IPD: Legacy Plan\\n\\n- Id: lg0001\\n- Status: approved\\n- Set: lgset\\n- Order: 01\\n"\n'
+        )
+        rc, report, before_bytes, after_bytes = self._run_dry_run_json(
+            source, "test_combined_repair_probe.py"
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(after_bytes, before_bytes)
+        self.assertEqual(report["mode"], "dry-run")
+        totals = report["totals"]
+        self.assertEqual(totals["sites"], 1)
+        self.assertEqual(totals["rewrites"], 0)
+        self.assertEqual(totals["refusals"], 1)
+        self.assertEqual(totals["by_reason"]["legacy-format subject"], 1)
+        self.assertEqual(totals["by_disposition"]["legacy-kept"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
