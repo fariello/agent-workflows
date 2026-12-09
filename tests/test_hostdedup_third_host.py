@@ -36,6 +36,7 @@ from agent_workflows import (
 )
 from agent_workflows.runners import (
     agy as agy_runipd,
+    codex as codex_runipd,
     kiro as kiro_runipd,
     oc as oc_runipd,
 )
@@ -190,12 +191,16 @@ class ThirdHostAttributionTests(unittest.TestCase):
         analytics_cases = [
             ("/repo/agent_workflows/oc_runipd.py", "oc_runipd", "opencode"),
             ("/repo/agent_workflows/agy_runipd.py", "agy_runipd", "agy"),
+            ("/repo/agent_workflows/codex_runipd.py", "codex_runipd", "codex"),
             ("/repo/agent_workflows/runners/oc.py", "oc_runipd", "opencode"),
             ("/repo/agent_workflows/runners/agy.py", "agy_runipd", "agy"),
+            ("/repo/agent_workflows/runners/codex.py", "codex_runipd", "codex"),
             (r"C:\repo\agent_workflows\oc_runipd.py", "oc_runipd", "opencode"),
             (r"C:\repo\agent_workflows\agy_runipd.py", "agy_runipd", "agy"),
+            (r"C:\repo\agent_workflows\codex_runipd.py", "codex_runipd", "codex"),
             (r"C:\repo\agent_workflows\runners\oc.py", "oc_runipd", "opencode"),
             (r"C:\repo\agent_workflows\runners\agy.py", "agy_runipd", "agy"),
+            (r"C:\repo\agent_workflows\runners\codex.py", "codex_runipd", "codex"),
             (
                 "/tmp/doc.py",
                 run_analytics_sources.GENERATION_UNKNOWN,
@@ -214,19 +219,25 @@ class ThirdHostAttributionTests(unittest.TestCase):
         viewer_and_profile_cases = [
             ("/repo/agent_workflows/oc_runipd.py", "OpenCode", "oc"),
             ("/repo/agent_workflows/agy_runipd.py", "Antigravity", "agy"),
+            ("/repo/agent_workflows/codex_runipd.py", "Codex", "codex"),
             ("/repo/tools/ipdrunner/runagy.py", "Antigravity", "agy"),
             ("/repo/agent_workflows/runners/oc.py", "OpenCode", "oc"),
             ("/repo/agent_workflows/runners/agy.py", "Antigravity", "agy"),
+            ("/repo/agent_workflows/runners/codex.py", "Codex", "codex"),
             ("runners/oc.py", "OpenCode", "oc"),
             ("runners/agy.py", "Antigravity", "agy"),
+            ("runners/codex.py", "Codex", "codex"),
             (r"C:\repo\agent_workflows\runners\oc.py", "OpenCode", "oc"),
             (r"C:\repo\agent_workflows\runners\agy.py", "Antigravity", "agy"),
+            (r"C:\repo\agent_workflows\runners\codex.py", "Codex", "codex"),
             (r"C:\repo\agent_workflows\oc_runipd.py", "OpenCode", "oc"),
             (r"C:\repo\agent_workflows\agy_runipd.py", "Antigravity", "agy"),
-            # Negative controls: unrelated paths must NOT misattribute to OpenCode/Antigravity.
+            (r"C:\repo\agent_workflows\codex_runipd.py", "Codex", "codex"),
+            # Negative controls: unrelated paths must NOT misattribute to OpenCode/Antigravity/Codex.
             ("/tmp/doc.py", "doc", "unknown"),
             ("/tmp/other/oc.py", "oc", "unknown"),
             ("/tmp/other/agy.py", "agy", "unknown"),
+            ("/tmp/other/codex.py", "codex", "unknown"),
             (r"C:\tmp\other\oc.py", "oc", "unknown"),
             (r"C:\tmp\doc.py", "doc", "unknown"),
         ]
@@ -496,6 +507,7 @@ class ThirdHostInitializationAndLimitTests(unittest.TestCase):
             runner_shared.OC_HOST_LABELS.id: (oc_runipd, "opencode"),
             runner_shared.AGY_HOST_LABELS.id: (agy_runipd, "agy"),
             runner_shared.KIRO_HOST_LABELS.id: (kiro_runipd, "kiro"),
+            runner_shared.CODEX_HOST_LABELS.id: (codex_runipd, "codex"),
         }
 
         discovered_labels = [
@@ -644,6 +656,8 @@ class HostLabelsDriverIdResolverAndConsumerTests(unittest.TestCase):
             ("runagy", runner_shared.AGY_HOST_LABELS),
             ("kiro_runipd", runner_shared.KIRO_HOST_LABELS),
             ("kiro", runner_shared.KIRO_HOST_LABELS),
+            ("codex_runipd", runner_shared.CODEX_HOST_LABELS),
+            ("codex", runner_shared.CODEX_HOST_LABELS),
         ]
         for driver_id, expected_labels in expected:
             with self.subTest(driver_id=driver_id):
@@ -711,8 +725,16 @@ class HostLabelsDriverIdResolverAndConsumerTests(unittest.TestCase):
             run_dashboard._run_host({"driver": {"id": "kiro"}}, []),
             "kiro",
         )
+        self.assertEqual(
+            run_dashboard._run_host({"driver": {"id": "codex_runipd"}}, []),
+            "codex",
+        )
+        self.assertEqual(
+            run_dashboard._run_host({"driver": {"id": "codex"}}, []),
+            "codex",
+        )
 
-        # Misrouting fix: prefix matches ("octopus", "agyx", "kirox") must NOT route to oc/agy/kiro
+        # Misrouting fix: prefix matches ("octopus", "agyx", "kirox", "codexx") must NOT route
         self.assertEqual(
             run_dashboard._run_host({"driver": {"id": "octopus"}}, []),
             "unknown",
@@ -725,14 +747,14 @@ class HostLabelsDriverIdResolverAndConsumerTests(unittest.TestCase):
             run_dashboard._run_host({"driver": {"id": "kirox"}}, []),
             "unknown",
         )
+        self.assertEqual(
+            run_dashboard._run_host({"driver": {"id": "codexx"}}, []),
+            "unknown",
+        )
 
         # Unchanged controls stay "unknown"
         self.assertEqual(
             run_dashboard._run_host({"driver": {"id": "scripted"}}, []),
-            "unknown",
-        )
-        self.assertEqual(
-            run_dashboard._run_host({"driver": {"id": "codex"}}, []),
             "unknown",
         )
         self.assertEqual(
@@ -801,4 +823,4 @@ class HostLabelsDriverIdResolverAndConsumerTests(unittest.TestCase):
                 for v in vars(runner_shared).values()
                 if isinstance(v, runner_shared.HostLabels)
             ]
-            self.assertEqual(len(discovered_after), 3)
+            self.assertEqual(len(discovered_after), 4)

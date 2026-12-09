@@ -786,19 +786,29 @@ def extract_log_metrics(log_path: Path | str) -> tuple[float | None, dict[str, i
                             or usage.get("output")
                             or 0
                         )
-                        cache_raw = (
-                            usage.get("cache_read_tokens")
-                            if "cache_read_tokens" in usage
-                            else usage.get("cache") or 0
-                        )
+                        cache_included_in_input = False
+                        if "cache_read_tokens" in usage:
+                            cache_raw = usage.get("cache_read_tokens")
+                        elif "cached_input_tokens" in usage:
+                            cache_raw = usage.get("cached_input_tokens")
+                            cache_included_in_input = True
+                        else:
+                            cache_raw = usage.get("cache") or 0
                         if isinstance(cache_raw, dict):
                             cache_val = (cache_raw.get("read") or 0) + (
                                 cache_raw.get("write") or 0
                             )
-                        elif isinstance(cache_raw, (int, float)):
+                        elif isinstance(cache_raw, (int, float)) and not isinstance(
+                            cache_raw, bool
+                        ):
                             cache_val = int(cache_raw)
                         else:
                             cache_val = 0
+                        if cache_included_in_input:
+                            # Codex `input_tokens` already includes `cached_input_tokens`;
+                            # store uncached input separately so `input` and `total` do not
+                            # double-count cached prompt tokens.
+                            inp = max(0, int(inp) - int(cache_val))
                         reasoning = (
                             usage.get("thinking_tokens")
                             or usage.get("reasoning_tokens")
@@ -1178,6 +1188,11 @@ def load_run_summary(run_dir: Path, repo_root: Path = Path(".")) -> RunSummary |
                     "kiro.py",
                 ):
                     driver_name = "Kiro"
+                elif "codex_runipd" in lower_driver_path or lower_driver_parts[-2:] == (
+                    "runners",
+                    "codex.py",
+                ):
+                    driver_name = "Codex"
                 else:
                     driver_name = Path(norm_driver_path).stem
 

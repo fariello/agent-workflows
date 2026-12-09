@@ -272,8 +272,9 @@ class TestCodexHostLabelsParserAndProfileResolution:
             "aw codex runipd resume --repo <repo> --retry-incomplete <run-id>"
             in labels.dependency_block_recovery
         )
-        # Stays local until child 44zay-yeh26 promotes it into runner_shared.py.
-        assert runner_shared.host_labels_for_driver_id("codex_runipd") is None
+        # Promoted to runner_shared.py by child 44zay-yeh26.
+        assert runner_shared.CODEX_HOST_LABELS is labels
+        assert runner_shared.host_labels_for_driver_id("codex_runipd") is labels
 
     def test_parser_subcommands_flags_and_host_queue_binding_parity(
         self, tmp_path: Path

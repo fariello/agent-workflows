@@ -42,6 +42,7 @@ from agent_workflows.run_analytics_schema import resolve_attempt_model
 from agent_workflows.runner_shared import canonical_terminal_status
 from agent_workflows.verifier_corroboration import (
     AGY_TERMINAL_STATES,
+    session_event_host,
     tool_call_from_event,
 )
 
@@ -100,6 +101,13 @@ TOOL_CATEGORIES: dict[str, str] = {
     "schedule": "wait",
     "browser_subagent": "subagent",
     "invoke_subagent": "subagent",
+    # Codex
+    "command_execution": "shell",
+    "file_change": "edit",
+    "collab_tool_call": "subagent",
+    "web_search": "web",
+    "todo_list": "todo",
+    "mcp_tool_call": "other",
 }
 
 CATEGORY_ORDER: tuple[str, ...] = (
@@ -496,12 +504,27 @@ def session_stats(path: Path | str) -> dict[str, Any]:
                 continue
             if not isinstance(obj, dict):
                 continue
-            if "event" in obj:
+            host_fmt = session_event_host(obj)
+            if host_fmt == "agy":
                 stats["format"] = "agy"
                 _agy_line(obj, stats, read_paths, edit_paths)
-            elif "type" in obj and "part" in obj:
+            elif host_fmt == "oc":
                 stats["format"] = "oc"
                 _oc_line(obj, stats, read_paths, edit_paths)
+            elif host_fmt == "codex":
+                stats["format"] = "codex"
+                _codex_line(obj, stats, read_paths, edit_paths)
+            elif obj.get("type") == "error":
+                if (
+                    stats["format"] == "unknown"
+                    and isinstance(obj.get("message"), str)
+                    and "error" not in obj
+                ):
+                    stats["format"] = "codex"
+                if stats["format"] == "codex":
+                    _codex_line(obj, stats, read_paths, edit_paths)
+                else:
+                    stats["error_messages"] += 1
     stats["files_read"] = len(read_paths)
     stats["files_edited"] = len(edit_paths)
     return stats
@@ -648,6 +671,80 @@ def _agy_line(
                 edit_paths=edit_paths,
             )
     elif stype == "error_message":
+        stats["error_messages"] += 1
+
+
+def _codex_line(
+    obj: Mapping[str, Any], stats: dict[str, Any], read_paths: set, edit_paths: set
+) -> None:
+    kind = obj.get("type")
+    if kind == "thread.started":
+        tid = obj.get("thread_id")
+        if stats["host_session"] is None and isinstance(tid, str) and tid.strip():
+            stats["host_session"] = tid.strip()
+    elif kind == "turn.completed":
+        stats["steps"] += 1
+        usage: Mapping[str, Any] | None = (
+            obj["usage"] if isinstance(obj.get("usage"), Mapping) else None
+        )
+        if usage:
+            stats["has_tokens"] = True
+            raw_in = _num(usage.get("input_tokens"))
+            c_read = _num(usage.get("cached_input_tokens"))
+            # Codex `input_tokens` includes `cached_input_tokens`; store uncached
+            # input separately so totals and context windows never double-count cache hits.
+            uncached_in = max(0.0, raw_in - c_read)
+            out = _num(usage.get("output_tokens"))
+            reasoning = _num(usage.get("reasoning_tokens"))
+            stats["input"] += uncached_in
+            stats["cache_read"] += c_read
+            stats["output"] += out
+            stats["reasoning"] += reasoning
+            _note_context(stats, uncached_in + c_read)
+    elif kind == "item.completed":
+        tc = tool_call_from_event(obj)
+        if tc is not None:
+            item: Mapping[str, Any] = (
+                obj["item"] if isinstance(obj.get("item"), Mapping) else {}
+            )
+            if tc.tool == "command_execution":
+                out_bytes = _output_bytes(item.get("aggregated_output"))
+            elif tc.tool == "file_change":
+                out_bytes = _output_bytes(item.get("error"))
+            elif tc.tool == "mcp_tool_call":
+                out_bytes = _output_bytes(item.get("result")) + _output_bytes(
+                    item.get("error")
+                )
+            elif tc.tool == "web_search":
+                out_bytes = _output_bytes(item.get("result"))
+            elif tc.tool == "collab_tool_call":
+                out_bytes = _output_bytes(item.get("result")) + _output_bytes(
+                    item.get("error")
+                )
+            else:
+                out_bytes = _output_bytes(item.get("output")) + _output_bytes(
+                    item.get("error")
+                )
+            _record_tool(
+                stats,
+                tc.tool,
+                error=tc.error,
+                seconds=tc.seconds,
+                command=tc.command,
+                path=tc.path,
+                read_paths=read_paths,
+                edit_paths=edit_paths,
+                output_bytes=out_bytes,
+            )
+            if tc.tool == "file_change":
+                changes = item.get("changes")
+                if isinstance(changes, list):
+                    for ch in changes:
+                        if isinstance(ch, Mapping):
+                            raw_p = ch.get("path")
+                            if isinstance(raw_p, str) and raw_p.strip():
+                                edit_paths.add(raw_p.strip())
+    elif kind in ("turn.failed", "error"):
         stats["error_messages"] += 1
 
 
@@ -889,15 +986,17 @@ def _run_host(state: Mapping[str, Any], formats: Iterable[str]) -> str:
         return "oc"
     if opts.get("kiro_executable") or opts.get("kiro"):
         return "kiro"
+    if opts.get("codex_executable") or opts.get("codex"):
+        return "codex"
     ca: Mapping[str, Any] = (
         opts["cost_attribution"]
         if isinstance(opts.get("cost_attribution"), Mapping)
         else {}
     )
-    if ca.get("host") in ("oc", "agy", "kiro"):
+    if ca.get("host") in ("oc", "agy", "kiro", "codex"):
         return str(ca["host"])
     for f in formats:
-        if f in ("oc", "agy", "kiro"):
+        if f in ("oc", "agy", "kiro", "codex"):
             return f
     return "unknown"
 
