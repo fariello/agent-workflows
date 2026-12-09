@@ -1317,3 +1317,65 @@ def test_log_v4_cache_rebuilds_cleanly_to_log_v5(tmp_path: Path):
         assert conn2.execute("SELECT COUNT(*) FROM reviews").fetchone()[0] == 0
     finally:
         conn2.close()
+
+
+# --------------------------------------------------------------------------------------
+# IPD 85rab-tem35 / E-02: artifact_meta.file_id6 behavioral regression tests
+# --------------------------------------------------------------------------------------
+
+
+def test_file_id6_invalid_utf8_raises_value_error_with_path(tmp_path: Path):
+    """Non-UTF-8 bytes raise exact ValueError naming the path and decode failure detail."""
+    bad_file = tmp_path / "non_utf8.md"
+    bad_file.write_bytes(b"\xff\xfe\xfd invalid utf-8")
+
+    with pytest.raises(ValueError) as exc_info:
+        meta.file_id6(bad_file)
+
+    exc = exc_info.value
+    assert type(exc) is ValueError
+    assert not isinstance(exc, UnicodeDecodeError)
+    assert isinstance(exc.__cause__, UnicodeDecodeError)
+    msg = str(exc)
+    assert msg.startswith(f"cannot read record {bad_file}:")
+    assert str(bad_file) in msg
+    assert "utf-8" in msg.lower() or "codec" in msg.lower()
+    assert str(exc.__cause__) in msg
+
+
+def test_file_id6_missing_file_raises_value_error_with_path(tmp_path: Path):
+    """A missing file raises exact ValueError naming the path and chained from OSError."""
+    missing = tmp_path / "missing.md"
+
+    with pytest.raises(ValueError) as exc_info:
+        meta.file_id6(missing)
+
+    exc = exc_info.value
+    assert type(exc) is ValueError
+    assert isinstance(exc.__cause__, OSError)
+    msg = str(exc)
+    assert msg.startswith(f"cannot read record {missing}:")
+    assert str(missing) in msg
+
+
+def test_file_id6_valid_declared_id_bypasses_non_utf8_file_read(tmp_path: Path):
+    """A valid declared artifact ID returns immediately without reading a non-UTF-8 file."""
+    bad_file = tmp_path / "non_utf8_declared.md"
+    bad_file.write_bytes(b"\xff\xfe\xfd invalid utf-8")
+
+    assert meta.file_id6(bad_file, declared="43bim-tox82") == "43bim-tox82"
+
+
+def test_file_id6_utf8_without_mirror_id_raises_value_error(tmp_path: Path):
+    """A valid UTF-8 file lacking an in-file mirror ID raises exact ValueError naming the path."""
+    no_mirror = tmp_path / "no_mirror.md"
+    no_mirror.write_text("# Plain markdown without front matter\n", encoding="utf-8")
+
+    with pytest.raises(ValueError) as exc_info:
+        meta.file_id6(no_mirror)
+
+    exc = exc_info.value
+    assert type(exc) is ValueError
+    msg = str(exc)
+    assert str(no_mirror) in msg
+    assert "declares no id" in msg

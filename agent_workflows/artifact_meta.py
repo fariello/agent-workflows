@@ -9782,14 +9782,19 @@ def _git_target_root(path: Path, repo_root: Path) -> Path:
 
 
 def file_id6(path: Union[str, Path], declared: Optional[str] = None) -> str:
-    """The id6 that keys the log of the record at ``path``: ``declared`` when given, else the id its
-    in-file mirror declares. Raises ``ValueError`` for a file with neither, which after the cutover
-    is an unmigrated or orphan record (spec 4.6)."""
+    """Return the artifact ID (id6) that keys the metadata log for the record at ``path``.
+
+    Returns ``str(declared)`` when ``declared`` is a valid artifact ID without reading ``path``.
+    Otherwise reads ``path`` as UTF-8 and returns the ID declared in its in-file mirror. Raises
+    ``ValueError`` naming ``path`` and the failure detail if ``path`` cannot be read or decoded as
+    UTF-8, and raises ``ValueError`` if neither ``declared`` nor the in-file mirror supplies a
+    valid artifact ID (an unmigrated or orphan record after the cutover; spec 4.6).
+    """
     if declared and _core.is_valid_artifact_id(str(declared)):
         return str(declared)
     try:
         text = Path(path).read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         raise ValueError(f"cannot read record {path}: {exc}") from exc
     found = read_mirror_id6(text)
     if found:

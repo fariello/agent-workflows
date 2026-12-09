@@ -17,24 +17,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Catch UnicodeDecodeError in agent_workflows/artifact_meta.py::file_id6
 
-- [ ] E-01 In `agent_workflows/artifact_meta.py::file_id6`, replace `except OSError as exc:` with `except (OSError, UnicodeDecodeError) as exc:` so both filesystem read failures and UTF-8 decode failures raise `ValueError(f"cannot read record {path}: {exc}") from exc`. Update the `file_id6` docstring to state that it raises `ValueError` naming `path` and the failure detail when `path` cannot be read or decoded as UTF-8, as well as when neither `declared` nor the in-file mirror supplies a valid artifact ID.
+- [x] E-01 In `agent_workflows/artifact_meta.py::file_id6`, replace `except OSError as exc:` with `except (OSError, UnicodeDecodeError) as exc:` so both filesystem read failures and UTF-8 decode failures raise `ValueError(f"cannot read record {path}: {exc}") from exc`. Update the `file_id6` docstring to state that it raises `ValueError` naming `path` and the failure detail when `path` cannot be read or decoded as UTF-8, as well as when neither `declared` nor the in-file mirror supplies a valid artifact ID.
   - Depends on: none
   - Expected outcome: Calling `artifact_meta.file_id6(path)` on a file containing invalid UTF-8 bytes raises an exact `ValueError` (`type(exc) is ValueError`, not `UnicodeDecodeError`) whose message starts with `cannot read record <path>:` and includes the UTF-8 decode failure detail, chained from the original `UnicodeDecodeError` via `__cause__`. Existing behavior for valid `declared` IDs, missing or unreadable files (`OSError`), valid UTF-8 records, and UTF-8 files without an in-file mirror ID remains unchanged. `python3 -m ruff check --select F agent_workflows/artifact_meta.py` and `python3 -m mypy agent_workflows/artifact_meta.py` both exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add behavioral regression tests in tests/test_artifact_meta_read.py
 
-- [ ] E-02 In `tests/test_artifact_meta_read.py`, add behavioral unit tests for `artifact_meta.file_id6` covering four cases: (a) a file containing invalid UTF-8 bytes (such as `b"\xff\xfe\xfd invalid utf-8"`), asserting `type(exc_info.value) is ValueError` and `not isinstance(exc_info.value, UnicodeDecodeError)`, that `str(exc_info.value)` contains `str(path)` and the UTF-8 decode failure detail, and that `isinstance(exc_info.value.__cause__, UnicodeDecodeError)`; (b) a missing file path (`OSError`), asserting `type(exc_info.value) is ValueError`, that `str(exc_info.value)` contains `str(missing_path)`, and that `isinstance(exc_info.value.__cause__, OSError)`; (c) a non-UTF-8 file paired with a valid `declared` artifact ID, asserting `file_id6` returns the declared ID without reading the file; and (d) a valid UTF-8 file with no in-file mirror ID, asserting `type(exc_info.value) is ValueError` naming the file path and missing mirror ID. Assert only on observable return values and raised exceptions without inspecting source code.
+- [x] E-02 In `tests/test_artifact_meta_read.py`, add behavioral unit tests for `artifact_meta.file_id6` covering four cases: (a) a file containing invalid UTF-8 bytes (such as `b"\xff\xfe\xfd invalid utf-8"`), asserting `type(exc_info.value) is ValueError` and `not isinstance(exc_info.value, UnicodeDecodeError)`, that `str(exc_info.value)` contains `str(path)` and the UTF-8 decode failure detail, and that `isinstance(exc_info.value.__cause__, UnicodeDecodeError)`; (b) a missing file path (`OSError`), asserting `type(exc_info.value) is ValueError`, that `str(exc_info.value)` contains `str(missing_path)`, and that `isinstance(exc_info.value.__cause__, OSError)`; (c) a non-UTF-8 file paired with a valid `declared` artifact ID, asserting `file_id6` returns the declared ID without reading the file; and (d) a valid UTF-8 file with no in-file mirror ID, asserting `type(exc_info.value) is ValueError` naming the file path and missing mirror ID. Assert only on observable return values and raised exceptions without inspecting source code.
   - Depends on: E-01
   - Expected outcome: Every new and existing test in `tests/test_artifact_meta_read.py` passes via `python3 -m pytest tests/test_artifact_meta_read.py` with zero source-inspection or code-pinning assertions, and `python3 -m ruff check --select F tests/test_artifact_meta_read.py` exits `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Run static checks, test suites, and repository integrity gates
 
-- [ ] E-03 Run static checks (`python3 -m ruff check --select F agent_workflows/artifact_meta.py tests/test_artifact_meta_read.py` and `python3 -m mypy agent_workflows/artifact_meta.py`), targeted pytest suites (`python3 -m pytest tests/test_artifact_meta_read.py tests/test_artifact_id_readers.py`), bare `python3 -m pytest` (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and `aw check meta`, `aw check release-gates`, and `aw sanitize --agent`.
+- [x] E-03 Run static checks (`python3 -m ruff check --select F agent_workflows/artifact_meta.py tests/test_artifact_meta_read.py` and `python3 -m mypy agent_workflows/artifact_meta.py`), targeted pytest suites (`python3 -m pytest tests/test_artifact_meta_read.py tests/test_artifact_id_readers.py`), bare `python3 -m pytest` (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and `aw check meta`, `aw check release-gates`, and `aw sanitize --agent`.
   - Depends on: E-01, E-02
   - Expected outcome: `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (or `aw suite` corroboration with zero test failures), `aw check meta`, `aw check release-gates`, and `aw sanitize --agent` all exit `0` with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -128,20 +128,69 @@ No open questions.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/artifact_meta.py` showing `except (OSError, UnicodeDecodeError) as exc:` and the updated `file_id6` docstring, together with the passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/artifact_meta.py` and `python3 -m mypy agent_workflows/artifact_meta.py`.
   - Observed evidence:
-  - Result: pending
+    `git diff agent_workflows/artifact_meta.py`:
+    ```diff
+    diff --git a/agent_workflows/artifact_meta.py b/agent_workflows/artifact_meta.py
+    index b3bd7d4af..1fd979884 100644
+    --- a/agent_workflows/artifact_meta.py
+    +++ b/agent_workflows/artifact_meta.py
+    @@ -9782,14 +9782,19 @@ def _git_target_root(path: Path, repo_root: Path) -> Path:
 
-- [ ] V-02 validates E-02
+
+     def file_id6(path: Union[str, Path], declared: Optional[str] = None) -> str:
+    -    """The id6 that keys the log of the record at ``path``: ``declared`` when given, else the id its
+    -    in-file mirror declares. Raises ``ValueError`` for a file with neither, which after the cutover
+    -    is an unmigrated or orphan record (spec 4.6)."""
+    +    """Return the artifact ID (id6) that keys the metadata log for the record at ``path``.
+    +
+    +    Returns ``str(declared)`` when ``declared`` is a valid artifact ID without reading ``path``.
+    +    Otherwise reads ``path`` as UTF-8 and returns the ID declared in its in-file mirror. Raises
+    +    ``ValueError`` naming ``path`` and the failure detail if ``path`` cannot be read or decoded as
+    +    UTF-8, and raises ``ValueError`` if neither ``declared`` nor the in-file mirror supplies a
+    +    valid artifact ID (an unmigrated or orphan record after the cutover; spec 4.6).
+    +    """
+         if declared and _core.is_valid_artifact_id(str(declared)):
+             return str(declared)
+         try:
+             text = Path(path).read_text(encoding="utf-8")
+    -    except OSError as exc:
+    +    except (OSError, UnicodeDecodeError) as exc:
+             raise ValueError(f"cannot read record {path}: {exc}") from exc
+         found = read_mirror_id6(text)
+         if found:
+    ```
+    `python3 -m ruff check --select F agent_workflows/artifact_meta.py` (exit `0`): `All checks passed!`
+    `python3 -m mypy agent_workflows/artifact_meta.py` (exit `0`): `Success: no issues found in 1 source file`
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff --stat tests/test_artifact_meta_read.py` and the passing outputs (exit `0`) of `python3 -m pytest tests/test_artifact_meta_read.py` and `python3 -m ruff check --select F tests/test_artifact_meta_read.py`, naming the new test functions covering non-UTF-8 `UnicodeDecodeError` wrapped in exact `ValueError` (with unreadable path, decode failure detail, and `__cause__`), missing file `OSError` wrapped in `ValueError`, valid `declared` ID bypass on a non-UTF-8 file, and UTF-8 file with no in-file mirror ID.
   - Observed evidence:
-  - Result: pending
+    Added four behavioral regression test functions to `tests/test_artifact_meta_read.py`:
+    (a) `test_file_id6_invalid_utf8_raises_value_error_with_path` (non-UTF-8 bytes raise exact `ValueError`, not `UnicodeDecodeError`, naming the file path and decode failure detail, chained from `UnicodeDecodeError`);
+    (b) `test_file_id6_missing_file_raises_value_error_with_path` (missing file raises exact `ValueError` naming the path, chained from `OSError`);
+    (c) `test_file_id6_valid_declared_id_bypasses_non_utf8_file_read` (valid `declared` ID returns without reading a non-UTF-8 file);
+    (d) `test_file_id6_utf8_without_mirror_id_raises_value_error` (valid UTF-8 file without an in-file mirror ID raises exact `ValueError` naming the path and missing mirror ID).
+    `git diff --stat tests/test_artifact_meta_read.py`:
+    `tests/test_artifact_meta_read.py | 62 ++++++++++++++++++++++++++++++++++++++++`
+    `1 file changed, 62 insertions(+)`
+    `python3 -m ruff check --select F tests/test_artifact_meta_read.py` (exit `0`): `All checks passed!`
+    `python3 -m pytest tests/test_artifact_meta_read.py` (exit `0`): `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 28 passed in 3.45s`
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste the exit code and summary output of all verification commands from `## Required tests / validation`: (1) `python3 -m ruff check --select F agent_workflows/artifact_meta.py tests/test_artifact_meta_read.py`; (2) `python3 -m mypy agent_workflows/artifact_meta.py`; (3) `python3 -m pytest tests/test_artifact_meta_read.py tests/test_artifact_id_readers.py`; (4) bare `python3 -m pytest` (plus `aw suite` if the core-tier wall-time budget triggers under host load); (5) `aw check meta` and `aw check release-gates`; and (6) `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    (1) `python3 -m ruff check --select F agent_workflows/artifact_meta.py tests/test_artifact_meta_read.py`: exit `0`, `All checks passed!`.
+    (2) `python3 -m mypy agent_workflows/artifact_meta.py`: exit `0`, `Success: no issues found in 1 source file`.
+    (3) `python3 -m pytest tests/test_artifact_meta_read.py tests/test_artifact_id_readers.py`: exit `0`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 88 passed in 2.93s`.
+    (4) Bare `python3 -m pytest`: exit `1` solely due to the core-tier wall-time budget under host load (`Core tier wall time: 99.09s exceeded budget of 30.00s. Host 1-minute load average: 8.06 on 12 CPUs`), `4321 passed, 1 skipped, 11 warnings in 99.09s (0:01:39)` (zero test failures). Corroborated with `aw suite`: exit `0`, `4321 passed, 1 skipped, 11 warnings in 76.24s (0:01:16)`.
+    (5) `aw check meta`: exit `0`, `0 metadata drift findings across 3904 record(s)`. `aw check release-gates`: exit `0`, `CONFORMS 79 release-gates checked (backlog 55, specs 14, plans 9, releases 1; errors 0, warnings 0, info 0)`.
+    (6) `aw sanitize --agent`: exit `0`, `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11794,"findings":0,"evidence":["leak-scan"],"next":null}`.
+  - Result: pass
 
 
 ## Approval and execution gate
