@@ -68,6 +68,7 @@ flowchart LR
 
 - Stream normalization, verifier corroboration, and `aw_profile` trace extraction belong to child `83rev-fig13`.
   - Carrier: 83rev-fig13
+  - Carrier-Evidence: .aw/records/plans/executed/20261208-codexrunner-06-83rev-fig13-integrate-codex-stream-normalization-verifier-corroboration.ipd.md
 - `CODEX_HOST_LABELS` promotion, analytics, viewer, dashboard, monitor, and documentation belong to children `44zay-yeh26` and `24sit-mit41`.
   - Carrier: 44zay-yeh26
 - Adding one-shot Codex model probing to `agent_workflows/runner_shared.py::probe_argv` / `probe_reply_text` and exposing `aw ipd coverage --host codex` is excluded from this child because `agent_workflows/runner_shared.py` is owned in parallel by child `44zay-yeh26` and `probe_argv` currently supports only `oc` and `agy`.
