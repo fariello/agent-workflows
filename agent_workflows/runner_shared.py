@@ -51584,18 +51584,7 @@ def _review_attestation_missing_in_tree(
                 and (doc.subject_type or "").strip().lower() == want_type
                 and not doc.diagnostics
             ):
-                try:
-                    r_state = _meta.read_text(
-                        rev_p.read_text(encoding="utf-8"),
-                        record_type="review",
-                    )
-                    r_kind = (
-                        (getattr(r_state, "review_kind", None) or "gate")
-                        .strip()
-                        .lower()
-                    )
-                except Exception:
-                    r_kind = "gate"
+                r_kind = _meta.review_kind_of_file(rev_p.name)
                 if r_kind == "gate":
                     return None
     return missing
