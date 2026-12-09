@@ -14,9 +14,9 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 - **Baseline commit**: `09e027e23`
 - **Status**: `in-progress`
 - **Scope filter**: all actionable unclaimed backlog items and pending IPDs
-- **Last processed unit**: `98kuc-mah15` (`awnoteid6path` / `86yuv-bon73`), `68tax-veh22` (`fixnondeterm` / `71pij-gek38`), `40yot-rac28` (`fixstaleshadow` / `95zup-sag59`), and `29bir-vir73` (`revattest` / `91qom-pef14`) planned, reviewed, executed, verified, and auto-closed (`18b3d0bf7`)
-- **Active peers observed**: no live peer runs in `aw runs --active`; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
-- **Unpushed commits on `main`**: `67` (`1475a3474..HEAD`)
+- **Last processed unit**: `15suh-cud57` (`asagentfix` / `81ris-rap98`), `82kik-nej39` (`hostcli` / `24pec-jum74`), `24vek-ved63` (`kiroargv` / `95waj-jic67`), and `67cek-doj88` (`speclinkglob` / `22dor-bav40`) planned, reviewed, executed, verified, and auto-closed (`3c0974e78`)
+- **Active peers observed**: no live peer runs in `aw runs --active`; maintainer pushed `origin/main` to `3856a1418`; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
+- **Unpushed commits on `main`**: `7` (`3856a1418..HEAD`)
 
 ## 2. Queue Progress Snapshots
 
@@ -48,6 +48,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-09T10:15Z | `011983b08` | 50 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2112 | 0 | 0 |
 | 2026-12-09T12:31Z | `530a81ba1` | 46 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2116 | 0 | 0 |
 | 2026-12-09T14:40Z | `18b3d0bf7` | 43 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2120 | 0 | 0 |
+| 2026-12-09T16:39Z | `3c0974e78` | 39 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2124 | 0 | 0 |
 
 ## 3. Unit Ledger Table
 
@@ -103,6 +104,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-09T10:15Z | `11gad-sej11` | backlog | `open` | Already implemented or fixed | Verified `agent_workflows/migration_inventory.py:228` already maps `'drain'` to `'verification/lifecycle'` (landed in `30045a471`) and `tests/test_migration_inventory_shared.py` passes (24 passed in 1.74s); closed with `--blocks-release -`. | `done` | N/A (already fixed) | `30045a471` | Filed against a pre-`30045a471` worktree; release gate satisfied and cleared. |
 | 2026-12-09T12:31Z | `69toq-vaf16`/`96yeb-box15`, `22sef-xux91`/`58xud-sub14`, `79dow-qek56`/`60yoc-niw80`, `49kax-jah92`/`85rab-tem35` | backlog + plan (4) | `open` | Relevant and actionable | Landed remote CI fix (`8ba58a6b0`: caught `ENAMETOOLONG` on Python <3.14 in `tests/test_question_drain.py` fake agent and normalized Windows paths in `tests/test_check_engine.py`, verified on py3.14 and py3.11); planned (`run-20261209T102539Z-517835`), reviewed (`run-20261209T110409Z-548677`), approved (`f8a94f394`), executed & verified (`run-20261209T112334Z-572933`); all four auto-closed cleanly (`530a81ba1`). | `done` / `executed` | Yes (all 4) | `8ba58a6b0`, `f8a94f394`, `530a81ba1` | Fixed 1-based `--choice` indexing, distinguished `awaiting-human` in run summary, fixed duplicated `--status` in `_retry_command`, handled `UnicodeDecodeError` in `file_id6`; 0 metadata drift. |
 | 2026-12-09T14:40Z | `98kuc-mah15`/`86yuv-bon73`, `68tax-veh22`/`71pij-gek38`, `40yot-rac28`/`95zup-sag59`, `29bir-vir73`/`91qom-pef14` | backlog + plan (4) | `open` | Relevant and actionable | Planned (`run-20261209T123135Z-1178474`), reviewed (`run-20261209T131631Z-1211071`), approved (`82dc818a2`), executed & verified (`run-20261209T133548Z-1226304`); all four auto-closed cleanly (`18b3d0bf7`). | `done` / `executed` | Yes (all 4) | `82dc818a2`, `18b3d0bf7` | Resolved id6 selectors in `aw specs note`, ordered `aw check` next_actions deterministically, preferred external `records_dir` in `_resolve_physical_path`, classified staged companion review kinds via `review_kind_of_file`; 0 metadata drift (follow-up `84con-guv78` filed). |
+| 2026-12-09T16:39Z | `15suh-cud57`/`81ris-rap98`, `82kik-nej39`/`24pec-jum74`, `24vek-ved63`/`95waj-jic67`, `67cek-doj88`/`22dor-bav40` | backlog + plan (4) | `open` | Relevant and actionable | Planned (`run-20261209T144057Z-1803911`), reviewed (`run-20261209T151945Z-1835733`), approved (`8de4a3361`), executed & verified (`run-20261209T153750Z-1850633`); all four auto-closed cleanly (`3c0974e78`). | `done` / `executed` | Yes (all 4) | `8de4a3361`, `3c0974e78` | Used `is_agent_mode` for `options.as_agent`, used `argv_tokens[-1]` for single-token CLI hosts, verified `kiro.driver_begin` pinned argv, matched status-agnostic spec globs in `check_plan_spec_link_missing`; 0 metadata drift. |
 
 ## 4. Missed Auto-Closeout Audit
 
