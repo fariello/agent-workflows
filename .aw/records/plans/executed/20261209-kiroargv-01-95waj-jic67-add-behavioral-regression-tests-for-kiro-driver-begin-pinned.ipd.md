@@ -1,6 +1,6 @@
 ---
 id: 95waj-jic67
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/95waj-jic67.jsonl; use `aw show 95waj-jic67`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add behavioral regression tests for kiro.driver_begin pinned argv and child env
