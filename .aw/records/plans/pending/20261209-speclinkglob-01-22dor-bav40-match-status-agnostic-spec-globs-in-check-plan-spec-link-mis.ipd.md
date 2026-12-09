@@ -1,6 +1,6 @@
 ---
 id: 22dor-bav40
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/22dor-bav40.jsonl; use `aw show 22dor-bav40`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Match status-agnostic spec globs in check_plan_spec_link_missing
