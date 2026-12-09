@@ -1,6 +1,6 @@
 ---
 id: 60yoc-niw80
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/60yoc-niw80.jsonl; use `aw show 60yoc-niw80`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stop status_set._retry_command from duplicating target --status on flag-spelling refusals
