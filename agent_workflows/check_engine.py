@@ -11548,6 +11548,33 @@ def parse_cited_spec_ids(
     return cited
 
 
+def _scope_entry_targets_spec_file(pattern: str, spec_file: str, spec_id: str) -> bool:
+    """Return True when a Scope-Paths entry specifically targets ``spec_file``.
+
+    Uses ``ipd_lifecycle._scope_match`` for glob evaluation while rejecting broad
+    directory-bounded entries (``dir/``, ``dir/**``, bare directory prefixes) and
+    catch-all filename wildcards (such as ``.aw/records/specs/**/*.spec.md``) that do
+    not target the cited specification.
+    """
+    from agent_workflows import ipd_lifecycle as _life
+
+    pat_norm = pattern.strip().replace("\\", "/")
+    spec_norm = spec_file.strip().replace("\\", "/")
+    if not pat_norm or not spec_norm:
+        return False
+    if pat_norm.endswith("/") or pat_norm.endswith("/**"):
+        return False
+    if not any(ch in pat_norm for ch in "*?["):
+        return pat_norm == spec_norm
+    if not _life._scope_match(spec_norm, pat_norm):
+        return False
+    pat_base = pat_norm.rsplit("/", 1)[-1]
+    spec_base = spec_norm.rsplit("/", 1)[-1]
+    if not any(ch in pat_base for ch in "*?["):
+        return pat_base == spec_base
+    return spec_id in set(_core.iter_artifact_ids_in_text(pat_base))
+
+
 @_with_scan_once
 def check_plan_spec_link_missing(
     repo_root: Path, include_untracked: bool = False
@@ -11613,7 +11640,8 @@ def check_plan_spec_link_missing(
         if not cited:
             continue
 
-        # E-02: drop each cited id6 whose spec file path appears literally in Scope-Paths
+        # Drop each cited specification ID whose concrete file is targeted by a Scope-Paths
+        # entry (exact path or spec-targeted glob).
         sp_raw = (st_obj.fields or {}).get("scope_paths")
         if sp_raw is None:
             sp_raw = _declared_bullet_fields(text).get("scope_paths")
@@ -11630,13 +11658,13 @@ def check_plan_spec_link_missing(
             else:
                 parsed_paths = []
             if parsed_paths:
-                scope_set = set(parsed_paths)
                 cited = [
                     tok
                     for tok in cited
                     if not any(
-                        spec_file in scope_set
+                        _scope_entry_targets_spec_file(pat, spec_file, tok)
                         for spec_file in spec_files_by_id6.get(tok, ())
+                        for pat in parsed_paths
                     )
                 ]
                 if not cited:

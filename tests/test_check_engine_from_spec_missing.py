@@ -419,6 +419,184 @@ class TestCheckPlanSpecLinkMissing(unittest.TestCase):
             self.assertEqual(len(drifts), 1)
             self.assertIn("62zek-fof27", drifts[0].detail)
 
+    def test_plan_editing_cited_spec_with_status_agnostic_glob_exempt(self) -> None:
+        """IPD 22dor-bav40 (a): status-agnostic double-star glob targeting cited spec in Concern is exempt."""
+        with TemporaryDirectory() as tmp:
+            repo = _create_minimal_repo(Path(tmp))
+            spec_path = _create_spec(repo, "62zek-fof27")
+            _create_plan(
+                repo,
+                "40qad-ked18",
+                concern="Amends spec 62zek-fof27",
+                scope_paths=f".aw/records/specs/**/{spec_path.name}",
+            )
+            drifts = check_engine.check_plan_spec_link_missing(repo)
+            self.assertEqual(drifts, [])
+
+    def test_plan_citing_spec_only_via_status_agnostic_glob_in_scope_paths_exempt(
+        self,
+    ) -> None:
+        """IPD 22dor-bav40 (b): status-agnostic double-star glob cited only via Scope-Paths is exempt."""
+        with TemporaryDirectory() as tmp:
+            repo = _create_minimal_repo(Path(tmp))
+            spec_path = _create_spec(repo, "62zek-fof27")
+            _create_plan(
+                repo,
+                "40qad-ked18",
+                concern="Updates matcher behavior without naming a spec",
+                scope="Updates check engine and documentation",
+                scope_paths=(
+                    f"agent_workflows/check_engine.py, "
+                    f".aw/records/specs/**/{spec_path.name}"
+                ),
+            )
+            drifts = check_engine.check_plan_spec_link_missing(repo)
+            self.assertEqual(drifts, [])
+
+    def test_plan_editing_flat_spec_with_status_agnostic_glob_exempt(self) -> None:
+        """IPD 22dor-bav40 (c): status-agnostic double-star glob matches a flat spec (zero-segment **)."""
+        with TemporaryDirectory() as tmp:
+            repo = _create_minimal_repo(Path(tmp))
+            spec_name = "20260901-62zek-fof27-01-62zek-fof27-test.spec.md"
+            spec_dest = repo / ".aw" / "records" / "specs" / spec_name
+            artifact_meta.create(
+                "62zek-fof27",
+                "spec",
+                {
+                    "status": "approved",
+                    "author": "test",
+                    "title": "Flat Spec",
+                    "set": "62zek-fof27",
+                    "order": 1,
+                },
+                "# Spec: Flat Spec\n\n## Acceptance criteria\n\n- **A1** First criterion\n",
+                destination=spec_dest,
+                project_context=artifact_meta.legacy_context(repo),
+            )
+            _create_plan(
+                repo,
+                "40qad-ked18",
+                concern="Amends flat spec 62zek-fof27",
+                scope_paths=f".aw/records/specs/**/{spec_name}",
+            )
+            drifts = check_engine.check_plan_spec_link_missing(repo)
+            self.assertEqual(drifts, [])
+
+    def test_plan_editing_cited_spec_with_single_segment_wildcard_exempt(self) -> None:
+        """IPD 22dor-bav40 (d): single-segment status wildcard targeting cited spec is exempt."""
+        with TemporaryDirectory() as tmp:
+            repo = _create_minimal_repo(Path(tmp))
+            spec_path = _create_spec(repo, "62zek-fof27")
+            _create_plan(
+                repo,
+                "40qad-ked18",
+                concern="Amends spec 62zek-fof27",
+                scope_paths=f".aw/records/specs/*/{spec_path.name}",
+            )
+            drifts = check_engine.check_plan_spec_link_missing(repo)
+            self.assertEqual(drifts, [])
+
+    def test_plan_editing_cited_spec_with_id_targeted_filename_glob_exempt(
+        self,
+    ) -> None:
+        """IPD 22dor-bav40 (e): ID-targeted filename glob matching cited spec is exempt."""
+        with TemporaryDirectory() as tmp:
+            repo = _create_minimal_repo(Path(tmp))
+            _create_spec(repo, "62zek-fof27")
+            _create_plan(
+                repo,
+                "40qad-ked18",
+                concern="Amends spec 62zek-fof27",
+                scope_paths=".aw/records/specs/**/*62zek-fof27*.spec.md",
+            )
+            drifts = check_engine.check_plan_spec_link_missing(repo)
+            self.assertEqual(drifts, [])
+
+    def test_plan_partial_spec_edit_with_status_agnostic_glob(self) -> None:
+        """IPD 22dor-bav40 (f): status-agnostic glob for one of two cited specs reports only the unedited spec."""
+        with TemporaryDirectory() as tmp:
+            repo = _create_minimal_repo(Path(tmp))
+            spec1_path = _create_spec(repo, "62zek-fof27")
+            _create_spec(repo, "90noc-joc23")
+            _create_plan(
+                repo,
+                "40qad-ked18",
+                concern="Amends spec 62zek-fof27 and references 90noc-joc23",
+                scope_paths=f".aw/records/specs/**/{spec1_path.name}",
+            )
+            drifts = check_engine.check_plan_spec_link_missing(repo)
+            self.assertEqual(len(drifts), 1)
+            d = drifts[0]
+            self.assertEqual(d.rule, "check.plan-spec-link-missing")
+            self.assertIn("90noc-joc23", d.detail)
+            self.assertNotIn("62zek-fof27", d.detail)
+            self.assertIn("90noc-joc23", d.observed)
+            self.assertNotIn("62zek-fof27", d.observed)
+            self.assertIn("90noc-joc23", d.recovery)
+            self.assertNotIn("62zek-fof27", d.recovery)
+
+    def test_plan_with_status_agnostic_glob_for_different_spec_fires(self) -> None:
+        """IPD 22dor-bav40 (g): status-agnostic glob targeting another spec still reports the cited spec."""
+        with TemporaryDirectory() as tmp:
+            repo = _create_minimal_repo(Path(tmp))
+            _create_spec(repo, "62zek-fof27")
+            other_spec_path = _create_spec(repo, "90noc-joc23")
+            _create_plan(
+                repo,
+                "40qad-ked18",
+                concern="Mentions spec 62zek-fof27",
+                scope_paths=f".aw/records/specs/**/{other_spec_path.name}",
+            )
+            drifts = check_engine.check_plan_spec_link_missing(repo)
+            self.assertEqual(len(drifts), 1)
+            d = drifts[0]
+            self.assertEqual(d.rule, "check.plan-spec-link-missing")
+            self.assertIn("62zek-fof27", d.detail)
+            self.assertNotIn("90noc-joc23", d.detail)
+
+    def test_plan_with_broad_directory_globs_or_bare_prefix_fires(self) -> None:
+        """IPD 22dor-bav40 (h): broad directory globs and bare directory prefixes do not exempt."""
+        for broad_pattern in (
+            ".aw/records/specs/**",
+            ".aw/records/specs/approved/**",
+            ".aw/records/specs/approved",
+        ):
+            with self.subTest(scope_paths=broad_pattern):
+                with TemporaryDirectory() as tmp:
+                    repo = _create_minimal_repo(Path(tmp))
+                    _create_spec(repo, "62zek-fof27")
+                    _create_plan(
+                        repo,
+                        "40qad-ked18",
+                        concern="Mentions spec 62zek-fof27",
+                        scope_paths=broad_pattern,
+                    )
+                    drifts = check_engine.check_plan_spec_link_missing(repo)
+                    self.assertEqual(len(drifts), 1)
+                    self.assertEqual(drifts[0].rule, "check.plan-spec-link-missing")
+                    self.assertIn("62zek-fof27", drifts[0].detail)
+
+    def test_plan_with_catch_all_filename_globs_fires(self) -> None:
+        """IPD 22dor-bav40 (i): catch-all filename globs do not exempt cited specs."""
+        for catch_all in (
+            ".aw/records/specs/**/*.spec.md",
+            ".aw/records/specs/*/*.spec.md",
+        ):
+            with self.subTest(scope_paths=catch_all):
+                with TemporaryDirectory() as tmp:
+                    repo = _create_minimal_repo(Path(tmp))
+                    _create_spec(repo, "62zek-fof27")
+                    _create_plan(
+                        repo,
+                        "40qad-ked18",
+                        concern="Mentions spec 62zek-fof27",
+                        scope_paths=catch_all,
+                    )
+                    drifts = check_engine.check_plan_spec_link_missing(repo)
+                    self.assertEqual(len(drifts), 1)
+                    self.assertEqual(drifts[0].rule, "check.plan-spec-link-missing")
+                    self.assertIn("62zek-fof27", drifts[0].detail)
+
     def test_plan_carrying_quoted_none_or_uppercase_none(self) -> None:
         """IPD 42tuz-wuf50: quoted 'none' and uppercase 'None' are normalized and silent."""
         with TemporaryDirectory() as tmp:

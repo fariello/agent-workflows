@@ -17,24 +17,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Match spec-targeted Scope-Paths globs in agent_workflows/check_engine.py
 
-- [ ] E-01 In `agent_workflows/check_engine.py`, add a pure helper `_scope_entry_targets_spec_file(pattern: str, spec_file: str, spec_id: str) -> bool` directly above `check_plan_spec_link_missing`, and replace the literal membership check (`spec_file in scope_set`) inside `check_plan_spec_link_missing` with `_scope_entry_targets_spec_file(pat, spec_file, tok)` across each `spec_file` in `spec_files_by_id6.get(tok, ())` and each `pat` in `parsed_paths`. Implement `_scope_entry_targets_spec_file` to: (1) strip whitespace and convert backslashes to forward slashes on both `pattern` and `spec_file`, returning `False` if either is empty; (2) return `False` for directory-bounded entries ending in `/` or `/**`; (3) return `pat_norm == spec_norm` when `pat_norm` contains none of `*`, `?`, or `[` (rejecting bare directory prefixes such as `.aw/records/specs/approved`); (4) import `agent_workflows.ipd_lifecycle as _life` inside the function body and return `False` unless `_life._scope_match(spec_norm, pat_norm)` is `True`; and (5) compare the basename segments (`pat_base`, `spec_base`), returning `True` when `pat_base` has no glob characters and equals `spec_base`, or when `spec_id` is in `set(_core.iter_artifact_ids_in_text(pat_base))`, and `False` otherwise. Update the inline exemption comment in `check_plan_spec_link_missing` to reflect literal and spec-targeted glob matching. Leave `parse_cited_spec_ids`, `PLAN_SPEC_LINK_NO_SOURCE_SENTINELS`, `ipd_lifecycle._scope_match`, and the finding's `required` and `recovery` text unchanged.
+- [x] E-01 In `agent_workflows/check_engine.py`, add a pure helper `_scope_entry_targets_spec_file(pattern: str, spec_file: str, spec_id: str) -> bool` directly above `check_plan_spec_link_missing`, and replace the literal membership check (`spec_file in scope_set`) inside `check_plan_spec_link_missing` with `_scope_entry_targets_spec_file(pat, spec_file, tok)` across each `spec_file` in `spec_files_by_id6.get(tok, ())` and each `pat` in `parsed_paths`. Implement `_scope_entry_targets_spec_file` to: (1) strip whitespace and convert backslashes to forward slashes on both `pattern` and `spec_file`, returning `False` if either is empty; (2) return `False` for directory-bounded entries ending in `/` or `/**`; (3) return `pat_norm == spec_norm` when `pat_norm` contains none of `*`, `?`, or `[` (rejecting bare directory prefixes such as `.aw/records/specs/approved`); (4) import `agent_workflows.ipd_lifecycle as _life` inside the function body and return `False` unless `_life._scope_match(spec_norm, pat_norm)` is `True`; and (5) compare the basename segments (`pat_base`, `spec_base`), returning `True` when `pat_base` has no glob characters and equals `spec_base`, or when `spec_id` is in `set(_core.iter_artifact_ids_in_text(pat_base))`, and `False` otherwise. Update the inline exemption comment in `check_plan_spec_link_missing` to reflect literal and spec-targeted glob matching. Leave `parse_cited_spec_ids`, `PLAN_SPEC_LINK_NO_SOURCE_SENTINELS`, `ipd_lifecycle._scope_match`, and the finding's `required` and `recovery` text unchanged.
   - Depends on: none
   - Expected outcome: `check_plan_spec_link_missing` exempts cited specifications whose concrete file path is targeted by an exact literal entry or a spec-targeted status-agnostic glob in `Scope-Paths`, while continuing to flag plans whose `Scope-Paths` contains only directory-bounded entries, bare directory prefixes, catch-all filename globs, or unrelated paths. Both `python3 -m ruff check --select F agent_workflows/check_engine.py` and `python3 -m mypy agent_workflows/check_engine.py` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add behavioral regression tests in tests/test_check_engine_from_spec_missing.py
 
-- [ ] E-02 In `tests/test_check_engine_from_spec_missing.py::TestCheckPlanSpecLinkMissing`, add behavioral regression tests calling `check_engine.check_plan_spec_link_missing` on isolated temporary repositories (asserting only on returned `Drift` lists and fields, with zero source-inspection or code-pinning assertions) covering nine scenarios: (a) status-agnostic double-star glob with exact basename matching a specification in a status directory (`.aw/records/specs/**/<spec-filename>`) when cited in `## Concern` yields zero findings; (b) the same status-agnostic double-star glob when the specification ID is cited only in `Scope-Paths` (not in `## Concern` or `## Scope`) yields zero findings; (c) status-agnostic double-star glob matching a specification located directly under `.aw/records/specs/<spec-filename>` (flat zero-segment `**` match) yields zero findings; (d) single-segment status wildcard (`.aw/records/specs/*/<spec-filename>`) yields zero findings; (e) ID-targeted filename glob (`.aw/records/specs/**/*<spec-id6>*.spec.md`) yields zero findings; (f) partial exemption where a plan cites two specifications and declares a status-agnostic glob for only one reports only the unedited specification; (g) a status-agnostic glob targeting a different specification file than the cited specification still reports the cited specification; (h) broad directory globs and bare directory prefixes (`.aw/records/specs/**`, `.aw/records/specs/approved/**`, and `.aw/records/specs/approved`) still report the cited specification alongside existing `test_plan_with_directory_scope_paths_fires`; and (i) broad catch-all filename globs (`.aw/records/specs/**/*.spec.md` and `.aw/records/specs/*/*.spec.md`) still report the cited specification. Keep all existing tests in `tests/test_check_engine_from_spec_missing.py` passing without weakening any assertion.
+- [x] E-02 In `tests/test_check_engine_from_spec_missing.py::TestCheckPlanSpecLinkMissing`, add behavioral regression tests calling `check_engine.check_plan_spec_link_missing` on isolated temporary repositories (asserting only on returned `Drift` lists and fields, with zero source-inspection or code-pinning assertions) covering nine scenarios: (a) status-agnostic double-star glob with exact basename matching a specification in a status directory (`.aw/records/specs/**/<spec-filename>`) when cited in `## Concern` yields zero findings; (b) the same status-agnostic double-star glob when the specification ID is cited only in `Scope-Paths` (not in `## Concern` or `## Scope`) yields zero findings; (c) status-agnostic double-star glob matching a specification located directly under `.aw/records/specs/<spec-filename>` (flat zero-segment `**` match) yields zero findings; (d) single-segment status wildcard (`.aw/records/specs/*/<spec-filename>`) yields zero findings; (e) ID-targeted filename glob (`.aw/records/specs/**/*<spec-id6>*.spec.md`) yields zero findings; (f) partial exemption where a plan cites two specifications and declares a status-agnostic glob for only one reports only the unedited specification; (g) a status-agnostic glob targeting a different specification file than the cited specification still reports the cited specification; (h) broad directory globs and bare directory prefixes (`.aw/records/specs/**`, `.aw/records/specs/approved/**`, and `.aw/records/specs/approved`) still report the cited specification alongside existing `test_plan_with_directory_scope_paths_fires`; and (i) broad catch-all filename globs (`.aw/records/specs/**/*.spec.md` and `.aw/records/specs/*/*.spec.md`) still report the cited specification. Keep all existing tests in `tests/test_check_engine_from_spec_missing.py` passing without weakening any assertion.
   - Depends on: E-01
   - Expected outcome: Every existing and added test in `tests/test_check_engine_from_spec_missing.py` passes via `python3 -m pytest tests/test_check_engine_from_spec_missing.py -v`, verifies observable `check_plan_spec_link_missing` outputs only, and `python3 -m ruff check --select F tests/test_check_engine_from_spec_missing.py` exits `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Run static checks, test suites, and repository integrity gates
 
-- [ ] E-03 Run static checks (`python3 -m ruff check --select F agent_workflows/check_engine.py tests/test_check_engine_from_spec_missing.py` and `python3 -m mypy agent_workflows/check_engine.py`), targeted pytest suites (`python3 -m pytest tests/test_check_engine_from_spec_missing.py tests/test_scope_paths_status_agnostic.py tests/test_cutover_log_checkers.py tests/test_readers_check_engine.py`), bare `python3 -m pytest` (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and repository integrity checks (`aw check plans`, `aw check meta`, `aw check release-gates`, and `aw sanitize --agent`).
+- [x] E-03 Run static checks (`python3 -m ruff check --select F agent_workflows/check_engine.py tests/test_check_engine_from_spec_missing.py` and `python3 -m mypy agent_workflows/check_engine.py`), targeted pytest suites (`python3 -m pytest tests/test_check_engine_from_spec_missing.py tests/test_scope_paths_status_agnostic.py tests/test_cutover_log_checkers.py tests/test_readers_check_engine.py`), bare `python3 -m pytest` (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load), and repository integrity checks (`aw check plans`, `aw check meta`, `aw check release-gates`, and `aw sanitize --agent`).
   - Depends on: E-01, E-02
   - Expected outcome: `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (or `aw suite` corroboration with zero test failures), `aw check plans`, `aw check meta`, `aw check release-gates`, and `aw sanitize --agent` all exit `0` with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -188,20 +188,111 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/check_engine.py` showing `_scope_entry_targets_spec_file` and its use in `check_plan_spec_link_missing`, together with the passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/check_engine.py` and `python3 -m mypy agent_workflows/check_engine.py`.
   - Observed evidence:
-  - Result: pending
+    `git diff agent_workflows/check_engine.py`:
+    ```diff
+    diff --git a/agent_workflows/check_engine.py b/agent_workflows/check_engine.py
+    index 52c0a2f7d..c7a429c2f 100644
+    --- a/agent_workflows/check_engine.py
+    +++ b/agent_workflows/check_engine.py
+    @@ -11548,6 +11548,35 @@ def parse_cited_spec_ids(
+         return cited
 
-- [ ] V-02 validates E-02
+
+    +def _scope_entry_targets_spec_file(
+    +    pattern: str, spec_file: str, spec_id: str
+    +) -> bool:
+    +    """Return True when a Scope-Paths entry specifically targets ``spec_file``.
+    +
+    +    Uses ``ipd_lifecycle._scope_match`` for glob evaluation while rejecting broad
+    +    directory-bounded entries (``dir/``, ``dir/**``, bare directory prefixes) and
+    +    catch-all filename wildcards (such as ``.aw/records/specs/**/*.spec.md``) that do
+    +    not target the cited specification.
+    +    """
+    +    from agent_workflows import ipd_lifecycle as _life
+    +
+    +    pat_norm = pattern.strip().replace("\\", "/")
+    +    spec_norm = spec_file.strip().replace("\\", "/")
+    +    if not pat_norm or not spec_norm:
+    +        return False
+    +    if pat_norm.endswith("/") or pat_norm.endswith("/**"):
+    +        return False
+    +    if not any(ch in pat_norm for ch in "*?["):
+    +        return pat_norm == spec_norm
+    +    if not _life._scope_match(spec_norm, pat_norm):
+    +        return False
+    +    pat_base = pat_norm.rsplit("/", 1)[-1]
+    +    spec_base = spec_norm.rsplit("/", 1)[-1]
+    +    if not any(ch in pat_base for ch in "*?["):
+    +        return pat_base == spec_base
+    +    return spec_id in set(_core.iter_artifact_ids_in_text(pat_base))
+    +
+    +
+     @_with_scan_once
+     def check_plan_spec_link_missing(
+         repo_root: Path, include_untracked: bool = False
+    @@ -11613,7 +11642,8 @@ def check_plan_spec_link_missing(
+             if not cited:
+                 continue
+
+    -        # E-02: drop each cited id6 whose spec file path appears literally in Scope-Paths
+    +        # Drop each cited specification ID whose concrete file is targeted by a Scope-Paths
+    +        # entry (exact path or spec-targeted glob).
+             sp_raw = (st_obj.fields or {}).get("scope_paths")
+             if sp_raw is None:
+                 sp_raw = _declared_bullet_fields(text).get("scope_paths")
+    @@ -11630,13 +11660,13 @@ def check_plan_spec_link_missing(
+                 else:
+                     parsed_paths = []
+                 if parsed_paths:
+    -                scope_set = set(parsed_paths)
+                     cited = [
+                         tok
+                         for tok in cited
+                         if not any(
+    -                        spec_file in scope_set
+    +                        _scope_entry_targets_spec_file(pat, spec_file, tok)
+                             for spec_file in spec_files_by_id6.get(tok, ())
+    +                        for pat in parsed_paths
+                         )
+                     ]
+                     if not cited:
+    ```
+    `python3 -m ruff check --select F agent_workflows/check_engine.py` (exit `0`): `All checks passed!`
+    `python3 -m mypy agent_workflows/check_engine.py` (exit `0`): `Success: no issues found in 1 source file`
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff --stat tests/test_check_engine_from_spec_missing.py` and the passing outputs (exit `0`) of `python3 -m pytest tests/test_check_engine_from_spec_missing.py -v` and `python3 -m ruff check --select F tests/test_check_engine_from_spec_missing.py`, naming the test methods covering all nine glob-exemption and broad-pattern non-exemption scenarios alongside the existing `test_plan_with_directory_scope_paths_fires`.
   - Observed evidence:
-  - Result: pending
+    `git diff --stat tests/test_check_engine_from_spec_missing.py`:
+    `tests/test_check_engine_from_spec_missing.py | 178 +++++++++++++++++++++++++++` (`1 file changed, 178 insertions(+)`)
+    `python3 -m pytest tests/test_check_engine_from_spec_missing.py -v` (exit `0`): `6 workers [44 items]`, `44 passed in 5.84s`.
+    `python3 -m ruff check --select F tests/test_check_engine_from_spec_missing.py` (exit `0`): `All checks passed!`.
+    Added behavioral test methods in `TestCheckPlanSpecLinkMissing` (alongside unchanged `test_plan_with_directory_scope_paths_fires`):
+    (a) `test_plan_editing_cited_spec_with_status_agnostic_glob_exempt`;
+    (b) `test_plan_citing_spec_only_via_status_agnostic_glob_in_scope_paths_exempt`;
+    (c) `test_plan_editing_flat_spec_with_status_agnostic_glob_exempt`;
+    (d) `test_plan_editing_cited_spec_with_single_segment_wildcard_exempt`;
+    (e) `test_plan_editing_cited_spec_with_id_targeted_filename_glob_exempt`;
+    (f) `test_plan_partial_spec_edit_with_status_agnostic_glob`;
+    (g) `test_plan_with_status_agnostic_glob_for_different_spec_fires`;
+    (h) `test_plan_with_broad_directory_globs_or_bare_prefix_fires`;
+    (i) `test_plan_with_catch_all_filename_globs_fires`.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste the exit code and summary output of all verification commands from `## Required tests / validation`: (1) `python3 -m ruff check --select F agent_workflows/check_engine.py tests/test_check_engine_from_spec_missing.py`; (2) `python3 -m mypy agent_workflows/check_engine.py`; (3) `python3 -m pytest tests/test_check_engine_from_spec_missing.py tests/test_scope_paths_status_agnostic.py tests/test_cutover_log_checkers.py tests/test_readers_check_engine.py`; (4) bare `python3 -m pytest` (plus `aw suite` if the core-tier wall-time budget triggers under host load); (5) `aw check plans`, `aw check meta`, and `aw check release-gates`; and (6) `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    (1) `python3 -m ruff check --select F agent_workflows/check_engine.py tests/test_check_engine_from_spec_missing.py` -> exit `0`: `All checks passed!`.
+    (2) `python3 -m mypy agent_workflows/check_engine.py` -> exit `0`: `Success: no issues found in 1 source file`.
+    (3) `python3 -m pytest tests/test_check_engine_from_spec_missing.py tests/test_scope_paths_status_agnostic.py tests/test_cutover_log_checkers.py tests/test_readers_check_engine.py` -> exit `0`: `0 unlisted slow tests`, `106 passed in 7.66s`.
+    (4) Bare `python3 -m pytest` -> exit `1` solely due to core-tier wall-time budget under host load (`Core tier wall time: 94.40s exceeded budget of 30.00s. Host 1-minute load average: 7.44 on 12 CPUs`; `4381 passed, 1 skipped, 11 warnings in 94.40s (0:01:34)`). Corroborated with `aw suite` -> exit `0`: `0 unlisted slow tests`, `4381 passed, 1 skipped, 11 warnings in 67.89s (0:01:07)`.
+    (5) `aw check plans` -> exit `0` (`CONFORMS 9 plans checked; errors 0, warnings 0, info 9`); `aw check meta` -> exit `0` (`0 metadata drift findings across 3913 record(s)`); `aw check release-gates` -> exit `0` (`CONFORMS 72 release-gates checked; errors 0, warnings 0, info 0`).
+    (6) `aw sanitize --agent` -> exit `0`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11824,"findings":0,"evidence":["leak-scan"],"next":null}`.
+  - Result: pass
 
 
 ## Approval and execution gate
