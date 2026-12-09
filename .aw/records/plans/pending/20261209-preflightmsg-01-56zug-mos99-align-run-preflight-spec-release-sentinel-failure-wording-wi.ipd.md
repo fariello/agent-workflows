@@ -1,6 +1,6 @@
 ---
 id: 56zug-mos99
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/56zug-mos99.jsonl; use `aw show 56zug-mos99`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Align run_preflight spec release-sentinel failure wording with aw check release-gates

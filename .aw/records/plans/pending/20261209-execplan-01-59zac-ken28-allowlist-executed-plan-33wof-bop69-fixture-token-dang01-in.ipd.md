@@ -1,6 +1,6 @@
 ---
 id: 59zac-ken28
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/59zac-ken28.jsonl; use `aw show 59zac-ken28`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Allowlist executed plan 33wof-bop69 fixture token dang01 in research_contract.EXAMPLE_ID6S
