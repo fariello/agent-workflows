@@ -114,7 +114,7 @@ def _write_conforming_plan(
     order: int = 1,
     status: str = "to-review",
     gate: str | None = None,
-    scope_paths: str = "README.md",
+    scope_paths: str | list[str] = "README.md",
     dependencies: str = "none",
     bucket: str = "pending",
     filename_date: str = "20260927",
@@ -321,6 +321,61 @@ class TestSpecProductionUnitE10(unittest.TestCase):
                 ),
                 f_unres,
             )
+
+    def test_spec_plan_conformance_scope_paths_todo_handling(self):
+        legitimate_cases: list[str | list[str]] = [
+            "TODO.md",
+            "docs/TODO.md",
+            ".github/workflows/ci.yml, TODO.md",
+            [".github/workflows/ci.yml", "TODO.md"],
+        ]
+        rejected_cases: list[str] = [
+            "TODO",
+            "TODO (fill in)",
+            "TODO: pending",
+            "README.md, TODO",
+            "README.md, TODO: pending",
+        ]
+
+        for idx, scope_paths in enumerate(legitimate_cases, start=1):
+            with self.subTest(kind="accepted", scope_paths=scope_paths):
+                with tempfile.TemporaryDirectory() as td:
+                    repo = Path(td)
+                    _write_spec(repo, id6="spc001", status="approved")
+                    plan = _write_conforming_plan(
+                        repo,
+                        id6=f"sa{idx:04d}",
+                        spec_id6="spc001",
+                        scope_paths=scope_paths,
+                    )
+                    self.assertEqual(
+                        production_checks.spec_plan_conformance(repo, "spc001", [plan]),
+                        [],
+                    )
+
+        for idx, scope_paths in enumerate(rejected_cases, start=1):
+            with self.subTest(kind="rejected", scope_paths=scope_paths):
+                with tempfile.TemporaryDirectory() as td:
+                    repo = Path(td)
+                    _write_spec(repo, id6="spc001", status="approved")
+                    plan = _write_conforming_plan(
+                        repo,
+                        id6=f"sr{idx:04d}",
+                        spec_id6="spc001",
+                        scope_paths=scope_paths,
+                    )
+                    findings = production_checks.spec_plan_conformance(
+                        repo, "spc001", [plan]
+                    )
+                    self.assertTrue(
+                        any(
+                            code == "SPEC-PLAN-CONFORMANCE"
+                            and "check.scope-paths" in msg
+                            and "Scope-Paths must be concrete" in msg
+                            for code, _, msg in findings
+                        ),
+                        f"Expected SPEC-PLAN-CONFORMANCE check.scope-paths finding for {scope_paths!r}, got {findings!r}",
+                    )
 
     def test_spec_plan_gate_carry(self):
         with tempfile.TemporaryDirectory() as td:

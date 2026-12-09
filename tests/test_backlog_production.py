@@ -106,7 +106,7 @@ def _write_conforming_plan(
     order: int = 1,
     status: str = "to-review",
     gate: str | None = None,
-    scope_paths: str = "README.md",
+    scope_paths: str | list[str] = "README.md",
     dependencies: str = "none",
     bucket: str = "pending",
 ) -> Path:
@@ -307,6 +307,94 @@ class TestBacklogProductionUnitE10(unittest.TestCase):
                 ),
                 f_deps,
             )
+
+    def test_backlog_graduate_ipd_scope_paths_todo_handling(self):
+        legitimate_cases: list[str | list[str]] = [
+            "TODO.md",
+            "docs/TODO.md",
+            ".github/workflows/ci.yml, pyproject.toml, CONTRIBUTING.md, CHANGELOG.md, TODO.md",
+            "agent_workflows/TODO_helper.py",
+            ["docs/TODO.md", "TODO.md"],
+            [
+                ".github/workflows/ci.yml",
+                "pyproject.toml",
+                "CONTRIBUTING.md",
+                "CHANGELOG.md",
+                "TODO.md",
+            ],
+        ]
+        rejected_cases: list[str | list[str]] = [
+            "TODO",
+            "TODO (comma-separated repo-relative paths or pathspecs)",
+            "TODO(later)",
+            "TODO: pending",
+            "README.md, TODO",
+            "README.md, TODO (fill in)",
+            "README.md, TODO: pending",
+            "README.md, TODO(later)",
+            ["README.md", "TODO"],
+            ["README.md", "TODO: fill in"],
+            "",
+            "grandfathered",
+        ]
+
+        for idx, scope_paths in enumerate(legitimate_cases, start=1):
+            with self.subTest(kind="accepted", scope_paths=scope_paths):
+                with tempfile.TemporaryDirectory() as td:
+                    repo = Path(td)
+                    RecordBuilder(repo).backlog(
+                        id6="bkl001",
+                        status="open",
+                        work_kind="feature",
+                        priority="high",
+                        summary="Test backlog item",
+                        slug="test-item",
+                        when="2026-09-27",
+                        history=["- 2026-09-27 open (tester): created item"],
+                    )
+                    plan = _write_conforming_plan(
+                        repo,
+                        id6=f"pa{idx:04d}",
+                        backlog_id6="bkl001",
+                        scope_paths=scope_paths,
+                    )
+                    self.assertEqual(
+                        production_checks.backlog_graduate_ipd(repo, "bkl001", [plan]),
+                        [],
+                    )
+
+        for idx, scope_paths in enumerate(rejected_cases, start=1):
+            with self.subTest(kind="rejected", scope_paths=scope_paths):
+                with tempfile.TemporaryDirectory() as td:
+                    repo = Path(td)
+                    RecordBuilder(repo).backlog(
+                        id6="bkl001",
+                        status="open",
+                        work_kind="feature",
+                        priority="high",
+                        summary="Test backlog item",
+                        slug="test-item",
+                        when="2026-09-27",
+                        history=["- 2026-09-27 open (tester): created item"],
+                    )
+                    plan = _write_conforming_plan(
+                        repo,
+                        id6=f"pr{idx:04d}",
+                        backlog_id6="bkl001",
+                        scope_paths=scope_paths,
+                    )
+                    findings = production_checks.backlog_graduate_ipd(
+                        repo, "bkl001", [plan]
+                    )
+                    self.assertTrue(
+                        any(
+                            code == "BACKLOG-GRADUATE-IPD"
+                            and "check.scope-paths" in msg
+                            and "Scope-Paths must be concrete" in msg
+                            for code, _, msg in findings
+                        ),
+                        f"Expected BACKLOG-GRADUATE-IPD check.scope-paths finding for {scope_paths!r}, got {findings!r}",
+                    )
 
     def test_backlog_gate_handoff(self):
         with tempfile.TemporaryDirectory() as td:

@@ -568,6 +568,11 @@ def spec_plan_count(
     return []
 
 
+def _has_todo_scope_placeholder(scope_val: str) -> bool:
+    """Return True when any comma-separated Scope-Paths entry is an unfilled TODO placeholder."""
+    return any(_lint.S.is_todo_scope_placeholder(tok) for tok in scope_val.split(","))
+
+
 def _check_ipd_conformance(
     repo: Path,
     p_raw: Path | str,
@@ -636,7 +641,11 @@ def _check_ipd_conformance(
         scope_val = ", ".join(str(x).strip() for x in raw_scope if str(x).strip())
     else:
         scope_val = str(raw_scope or "").strip()
-    if not scope_val or "TODO" in scope_val or scope_val == "grandfathered":
+    if (
+        not scope_val
+        or _has_todo_scope_placeholder(scope_val)
+        or scope_val == _lint.S.SCOPE_PATHS_GRANDFATHERED
+    ):
         diags.append(
             (
                 "check.scope-paths",
