@@ -702,10 +702,13 @@ def spec_impacts_for_queue(
     not be built would be a worse failure than a missing line of output.
     """
     from agent_workflows import artifact_meta as _meta
+    from agent_workflows import run_selection_policy as _rsp
 
     impacts: list[dict] = []
     with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
         for item in queue:
+            if _rsp.is_pre_executed_skip_item(item):
+                continue
             raw = item.get("path") or item.get("plan_path") or ""
             if not raw:
                 continue
@@ -1424,7 +1427,9 @@ def add_output_mode_flags(
     )
 
 
-def print_status(run_dir: Path, *, driver_label: str) -> None:
+def print_status(
+    run_dir: Path, *, driver_label: str, include_skipped: bool = False
+) -> None:
     from agent_workflows.term import should_unicode
 
     state = load_state(run_dir)
@@ -1436,6 +1441,7 @@ def print_status(run_dir: Path, *, driver_label: str) -> None:
             pal=pal,
             driver_label=driver_label,
             use_unicode=should_unicode(sys.stdout),
+            include_skipped=include_skipped,
         )
     )
 
@@ -24029,6 +24035,7 @@ def format_slated_artifacts_table(
     queue: list[dict[str, Any]],
     *,
     term: Optional[Any] = None,
+    include_skipped: bool = False,
 ) -> str:
     """Format all artifacts slated to be processed in the queue as if run by `aw att --runs`."""
     if not queue:
@@ -24036,13 +24043,22 @@ def format_slated_artifacts_table(
 
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import attention
+    from agent_workflows import run_selection_policy as _rsp
     from agent_workflows import selectors as _sel
 
     items: list[attention.Item] = []
     run_map: dict[str, str] = {}
+    omitted_executed = 0
 
     with _meta.scan_once(), _meta.ephemeral_if_uninitialized(), _sel.scan_once():
         for q_item in queue:
+            if (
+                not include_skipped
+                and _rsp.is_pre_executed_skip_item(q_item)
+                and refusal_of_item(q_item) is None
+            ):
+                omitted_executed += 1
+                continue
             id6 = q_item.get("id6") or ""
             cfg = q_item.get("configured_file") or ""
             q_st = q_item.get("status")
@@ -24084,7 +24100,15 @@ def format_slated_artifacts_table(
                 )
             items.append(it)
 
-    return attention.render_table(
+    if not items:
+        if omitted_executed > 0:
+            return (
+                f"Omitted {omitted_executed} already-executed item(s); "
+                "no runnable items in queue.\n"
+            )
+        return ""
+
+    table = attention.render_table(
         items,
         [],
         show_all=True,
@@ -24093,6 +24117,11 @@ def format_slated_artifacts_table(
         repo_root=repo,
         run_map=run_map,
     )
+    if omitted_executed > 0:
+        if table and not table.endswith("\n"):
+            table += "\n"
+        table += f"Omitted {omitted_executed} already-executed item(s).\n"
+    return table
 
 
 #: The shipped lane prompt's timeout, reused so the two prompts in this package cannot disagree about
@@ -28422,7 +28451,12 @@ def enforce_spec_edit_ack_gate(
     Runs deterministically under --prepare-only as well (spends zero model calls),
     closing the prepare-then-resume bypass.
     """
+    from agent_workflows import run_selection_policy as _rsp
+
     queue: list[dict[str, Any]] = list(state.get("queue") or [])
+    active_queue: list[dict[str, Any]] = [
+        item for item in queue if not _rsp.is_pre_executed_skip_item(item)
+    ]
 
     def _emit(payload: dict[str, Any]) -> None:
         append_jsonl(
@@ -28432,7 +28466,7 @@ def enforce_spec_edit_ack_gate(
 
     # Fail-closed accounting for unlocatable/unreadable plan files
     unreadable_items: list[dict[str, Any]] = []
-    for item in queue:
+    for item in active_queue:
         if queue_entry_type(item) != "ipd":
             continue
         p = queue_plan_path(repo, item)
@@ -28479,7 +28513,7 @@ def enforce_spec_edit_ack_gate(
         )
 
     try:
-        resolved_queue = queue_with_plan_paths(repo, queue)
+        resolved_queue = queue_with_plan_paths(repo, active_queue)
         impacts = spec_impacts_for_queue(repo, resolved_queue)
     except Exception as exc:
         reason = f"exception computing spec impacts for queue: {exc}"
@@ -28487,7 +28521,7 @@ def enforce_spec_edit_ack_gate(
             "Fix the error or pass --ack-spec-edits '<why>' to acknowledge spec edits."
         )
         refusal = None
-        for item in queue:
+        for item in active_queue:
             refusal = record_refusal(
                 item,
                 code=SPEC_EDIT_ACK_REFUSAL_CODE,
@@ -28600,7 +28634,7 @@ def enforce_spec_edit_ack_gate(
         "To proceed, re-run interactively on a TTY and answer 'y' at the prompt, "
         "or pass `--ack-spec-edits '<justification>'`."
     )
-    by_id = {str(item.get("id6")): item for item in queue}
+    by_id = {str(item.get("id6")): item for item in active_queue}
     refusal = None
     for imp in impacts:
         item = by_id.get(str(imp.get("id6")))
@@ -67922,12 +67956,21 @@ def announce_run_order(
     The announcement is UNCONDITIONAL (the order must be auditable in the log even when nothing was
     reordered) and the durable record is what makes it readable after the terminal scrollback is gone.
     """
+    from agent_workflows import run_selection_policy as _rsp
+
     rationale = state.get("run_order") or run_order_rationale(
         state.get("queue", []), state.get("selectors", [])
     )
+    omitted_ids = {
+        str(it.get("id6"))
+        for it in state.get("queue", [])
+        if _rsp.is_pre_executed_skip_item(it) and it.get("id6")
+    }
     out = stream if stream is not None else sys.stdout
     pal = Palette(should_color(out))
-    for line in format_run_order_announcement(rationale, pal=pal):
+    for line in format_run_order_announcement(
+        rationale, pal=pal, omitted_ids=omitted_ids or None
+    ):
         print(line, file=out)
     # specvis: surface DECLARED spec edits before the run starts. A spec is the contract other plans
     # are reviewed against, so a run that rewrites one is the highest-leverage thing it can do and was
@@ -68166,13 +68209,15 @@ def queue_with_plan_paths(
         resolved = queue_plan_path(repo, item)
         if resolved is None:
             continue
-        out.append(
-            {
-                "id6": item.get("id6"),
-                "setid": item.get("setid"),
-                "path": str(resolved),
-            }
-        )
+        entry: dict[str, Any] = {
+            "id6": item.get("id6"),
+            "setid": item.get("setid"),
+            "path": str(resolved),
+        }
+        for key in ("status", "initial_status", "action", "attempts"):
+            if key in item:
+                entry[key] = item[key]
+        out.append(entry)
     return out
 
 

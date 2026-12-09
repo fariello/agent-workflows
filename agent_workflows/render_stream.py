@@ -38,7 +38,7 @@ import sys
 import threading
 import time
 import types
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, TextIO
@@ -3779,6 +3779,8 @@ def format_spec_edit_report(
 def format_run_order_announcement(
     rationale: dict[str, Any],
     pal: Palette | None = None,
+    *,
+    omitted_ids: Collection[str] | None = None,
 ) -> list[str]:
     """Render the run's execution order, warning distinctly when it diverges from what was requested.
 
@@ -3810,10 +3812,39 @@ def format_run_order_announcement(
     typed = str(rationale.get("request_kind") or "expanded") == "typed"
     selectors = list(rationale.get("selectors") or [])
 
+    omitted_set = {str(x) for x in omitted_ids if x} if omitted_ids else set()
     req_label = "typed order" if typed else "requested order"
     lines: list[str] = []
-    seq = "  ".join(f"{idx:02d} {id6}" for idx, id6 in enumerate(executed, start=1))
-    lines.append(pal(f"Run order ({len(executed)} item(s)): {seq}", "bold"))
+
+    if omitted_set:
+        visible_executed = [id6 for id6 in executed if str(id6) not in omitted_set]
+        visible_requested = [id6 for id6 in requested if str(id6) not in omitted_set]
+        source_for_count = executed if executed else requested
+        omitted_count = sum(1 for id6 in source_for_count if str(id6) in omitted_set)
+        seq = "  ".join(
+            f"{idx:02d} {id6}" for idx, id6 in enumerate(visible_executed, start=1)
+        )
+        display_seq = seq if visible_executed else "(none)"
+        lines.append(
+            pal(f"Run order ({len(visible_executed)} item(s)): {display_seq}", "bold")
+        )
+        if omitted_count > 0:
+            lines.append(
+                pal(
+                    f"  Omitted {omitted_count} already-executed item(s) from display.",
+                    "dim",
+                )
+            )
+        visible_reordered = visible_requested != visible_executed
+    else:
+        visible_executed = executed
+        visible_requested = requested
+        seq = "  ".join(
+            f"{idx:02d} {id6}" for idx, id6 in enumerate(visible_executed, start=1)
+        )
+        lines.append(pal(f"Run order ({len(visible_executed)} item(s)): {seq}", "bold"))
+        visible_reordered = reordered
+
     if not typed and selectors:
         lines.append(
             pal(
@@ -3823,12 +3854,12 @@ def format_run_order_announcement(
             )
         )
 
-    if not reordered:
+    if not visible_reordered:
         lines.append(pal(f"  Matches the {req_label}; nothing was reordered.", "dim"))
         return lines
 
     req_seq = "  ".join(
-        f"{idx:02d} {id6}" for idx, id6 in enumerate(requested, start=1)
+        f"{idx:02d} {id6}" for idx, id6 in enumerate(visible_requested, start=1)
     )
     lines.append(
         pal(
@@ -3839,10 +3870,18 @@ def format_run_order_announcement(
     )
     lines.append(pal(f"  {req_label}:  {req_seq}", "yellow"))
     lines.append(pal(f"  execution order: {seq}", "yellow"))
-    for id6 in executed:
-        reason = causes.get(id6)
-        if reason:
-            lines.append(pal(f"  - {id6}: {reason}", "yellow"))
+    if omitted_set:
+        visible_req_idx = {id6: i for i, id6 in enumerate(visible_requested)}
+        for visible_exec_idx, id6 in enumerate(visible_executed):
+            if visible_req_idx.get(id6) != visible_exec_idx:
+                reason = causes.get(id6)
+                if reason:
+                    lines.append(pal(f"  - {id6}: {reason}", "yellow"))
+    else:
+        for id6 in visible_executed:
+            reason = causes.get(id6)
+            if reason:
+                lines.append(pal(f"  - {id6}: {reason}", "yellow"))
     return lines
 
 
