@@ -2,3 +2,4 @@
 {"actor":{"tool":"aw ipd sync"},"append":2,"at":"2026-12-09T10:33:13.326188+00:00","fields":{"highest_e_allocated":"04"},"op":"set","seq":2,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-09T10:33:15.957682+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-09T10:33:15.957682+00:00","message":"set Item-Dependencies to none","op":"note","seq":4,"v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-09T10:34:10.242095+00:00","from":"draft","message":"Author review-ready IPD from backlog 69toq-vaf16","op":"transition","seq":5,"to":"to-review","v":1}
