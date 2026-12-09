@@ -1,6 +1,6 @@
 ---
 id: 95goj-suy50
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/95goj-suy50.jsonl; use `aw show 95goj-suy50`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Remove stale index-regeneration wording from archive self-commit messages
