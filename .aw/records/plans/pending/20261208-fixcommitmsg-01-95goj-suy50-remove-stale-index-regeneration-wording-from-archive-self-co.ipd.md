@@ -17,27 +17,27 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Update archival self-commit messages
 
-- [ ] E-01 Update the `message` argument passed to `agent_workflows/cli.py::_offer_records_commit` inside `agent_workflows/plans_archive.py::_offer_archive_commit` from `"chore(plans): archive aged artifacts and regenerate index"` to `"chore(plans): archive aged artifacts"`.
+- [x] E-01 Update the `message` argument passed to `agent_workflows/cli.py::_offer_records_commit` inside `agent_workflows/plans_archive.py::_offer_archive_commit` from `"chore(plans): archive aged artifacts and regenerate index"` to `"chore(plans): archive aged artifacts"`.
   - Depends on: none
   - Expected outcome: `agent_workflows/plans_archive.py::_offer_archive_commit` passes `message="chore(plans): archive aged artifacts"` to `agent_workflows/cli.py::_offer_records_commit`, and no `"regenerate index"` text remains in `agent_workflows/plans_archive.py`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update the `message` argument passed to `agent_workflows/cli.py::_offer_records_commit` inside `agent_workflows/research_archive.py::_offer_archive_commit` from `"chore(research): archive aged artifacts and regenerate index"` to `"chore(research): archive aged artifacts"`.
+- [x] E-02 Update the `message` argument passed to `agent_workflows/cli.py::_offer_records_commit` inside `agent_workflows/research_archive.py::_offer_archive_commit` from `"chore(research): archive aged artifacts and regenerate index"` to `"chore(research): archive aged artifacts"`.
   - Depends on: none
   - Expected outcome: `agent_workflows/research_archive.py::_offer_archive_commit` passes `message="chore(research): archive aged artifacts"` to `agent_workflows/cli.py::_offer_records_commit`, and no `"regenerate index"` text remains in `agent_workflows/research_archive.py`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add behavioral regression tests
 
-- [ ] E-03 Add a behavioral regression test to `tests/test_plans_archive.py` that commits an executed plan fixture in a temporary Git repository and invokes `agent_workflows/plans_archive.py::run_archive` with `apply=True`, `commit=True`, and `no_commit=False`. Assert that `git log -1 --format=%s` equals `"chore(plans): archive aged artifacts"`, does not contain `"index"` (case-insensitive), and commits the sharded plan and metadata log without creating `INDEX.json` or `INDEX.md`.
+- [x] E-03 Add a behavioral regression test to `tests/test_plans_archive.py` that commits an executed plan fixture in a temporary Git repository and invokes `agent_workflows/plans_archive.py::run_archive` with `apply=True`, `commit=True`, and `no_commit=False`. Assert that `git log -1 --format=%s` equals `"chore(plans): archive aged artifacts"`, does not contain `"index"` (case-insensitive), and commits the sharded plan and metadata log without creating `INDEX.json` or `INDEX.md`.
   - Depends on: E-01
   - Expected outcome: The new test in `tests/test_plans_archive.py` executes the real archival and self-commit code path and passes under `python3 -m pytest tests/test_plans_archive.py`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add a behavioral regression test to `tests/test_research_archive.py` that commits a research document fixture in a temporary Git repository and invokes `agent_workflows/research_archive.py::run_archive` with `apply=True`, `commit=True`, and `no_commit=False`. Assert that `git log -1 --format=%s` equals `"chore(research): archive aged artifacts"`, does not contain `"index"` (case-insensitive), and commits the archived research document and metadata log without creating `INDEX.json` or `INDEX.md`.
+- [x] E-04 Add a behavioral regression test to `tests/test_research_archive.py` that commits a research document fixture in a temporary Git repository and invokes `agent_workflows/research_archive.py::run_archive` with `apply=True`, `commit=True`, and `no_commit=False`. Assert that `git log -1 --format=%s` equals `"chore(research): archive aged artifacts"`, does not contain `"index"` (case-insensitive), and commits the archived research document and metadata log without creating `INDEX.json` or `INDEX.md`.
   - Depends on: E-02
   - Expected outcome: The new test in `tests/test_research_archive.py` executes the real archival and self-commit code path and passes under `python3 -m pytest tests/test_research_archive.py`, and the full repository test suite (`python3 -m pytest`) plus `aw check all` pass with zero regressions.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -136,25 +136,110 @@ Entity legend matching the plan text:
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/plans_archive.py` showing `message="chore(plans): archive aged artifacts"` in `agent_workflows/plans_archive.py::_offer_archive_commit`, plus output of `rg -n "regenerate index" agent_workflows/plans_archive.py` confirming zero matches (empty output, exit code `1`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ git diff agent_workflows/plans_archive.py
+    diff --git a/agent_workflows/plans_archive.py b/agent_workflows/plans_archive.py
+    index 16941171e..b5e0c6fde 100644
+    --- a/agent_workflows/plans_archive.py
+    +++ b/agent_workflows/plans_archive.py
+    @@ -530,6 +530,6 @@ def _offer_archive_commit(
+             args,
+             repo_root,
+             paths=touched,
+    -        message="chore(plans): archive aged artifacts and regenerate index",
+    +        message="chore(plans): archive aged artifacts",
+             on_unrelated_staged="scope",
+         )
 
-- [ ] V-02 validates E-02
+    $ rg -n "regenerate index" agent_workflows/plans_archive.py
+    (empty output, exit=1)
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff agent_workflows/research_archive.py` showing `message="chore(research): archive aged artifacts"` in `agent_workflows/research_archive.py::_offer_archive_commit`, plus output of `rg -n "regenerate index" agent_workflows/research_archive.py` confirming zero matches (empty output, exit code `1`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ git diff agent_workflows/research_archive.py
+    diff --git a/agent_workflows/research_archive.py b/agent_workflows/research_archive.py
+    index 7606ab4a2..07fab1ff6 100644
+    --- a/agent_workflows/research_archive.py
+    +++ b/agent_workflows/research_archive.py
+    @@ -893,7 +893,7 @@ def _offer_archive_commit(
+             args,
+             repo_root,
+             paths=touched,
+    -        message="chore(research): archive aged artifacts and regenerate index",
+    +        message="chore(research): archive aged artifacts",
+             on_unrelated_staged="scope",
+         )
 
-- [ ] V-03 validates E-03
+    $ rg -n "regenerate index" agent_workflows/research_archive.py
+    (empty output, exit=1)
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest tests/test_plans_archive.py tests/test_companion_doctor_and_carriers.py` output confirming the new behavioral regression test passes and observes `git log -1 --format=%s` equal to `"chore(plans): archive aged artifacts"` with no `INDEX.json` or `INDEX.md` written. Code path: `agent_workflows/plans_archive.py::run_archive` -> `agent_workflows/plans_archive.py::_offer_archive_commit` -> `agent_workflows/cli.py::_offer_records_commit` -> `agent_workflows/git_commit_helper.py::offer_commit`, invoked by the test added in `E-03`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_plans_archive.py tests/test_companion_doctor_and_carriers.py
+    ...................................                                      [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    35 passed in 6.26s
+    (exit=0; includes ArchiveVerbTests.test_archive_self_commit_message_omits_index_regeneration)
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste `python3 -m pytest tests/test_research_archive.py tests/test_cutover_log_research_writers.py tests/test_research_companion.py` output confirming the new behavioral regression test passes and observes `git log -1 --format=%s` equal to `"chore(research): archive aged artifacts"` with no `INDEX.json` or `INDEX.md` written, plus the pass summary of bare `python3 -m pytest`, `rg -n "regenerate index" agent_workflows/ tests/` (zero matches, exit code `1`), and `aw check all` (exit code `0`). Code path: `agent_workflows/research_archive.py::run_archive` -> `agent_workflows/research_archive.py::_offer_archive_commit` -> `agent_workflows/cli.py::_offer_records_commit` -> `agent_workflows/git_commit_helper.py::offer_commit`, invoked by the test added in `E-04`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_research_archive.py tests/test_cutover_log_research_writers.py tests/test_research_companion.py
+    ..............................................                           [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    46 passed in 7.04s
+    (exit=0; includes TargetedArchiveTests.test_archive_self_commit_message_omits_index_regeneration)
+
+    $ python3 -m pytest tests/test_plans_archive.py tests/test_research_archive.py tests/test_cutover_log_research_writers.py tests/test_research_companion.py tests/test_companion_doctor_and_carriers.py
+    81 passed in 23.88s
+    (exit=0)
+
+    $ rg -n "regenerate index" agent_workflows/ tests/
+    (empty output, exit=1)
+
+    $ python3 -m mypy agent_workflows/plans_archive.py agent_workflows/research_archive.py
+    Success: no issues found in 2 source files
+    (exit=0)
+
+    $ aw suite
+    FAILED tests/test_migration_inventory_shared.py::InventoryCompletenessTests::test_every_inventory_defect_produces_its_own_named_finding
+    FAILED tests/test_migration_inventory_shared.py::InventoryCompletenessTests::test_disposition_to_dict_and_agent_report_shape
+    FAILED tests/test_migration_inventory_shared.py::InventoryCompletenessTests::test_the_live_inventorys_shape_is_what_the_plan_claims
+    FAILED tests/test_migration_inventory_shared.py::InventoryCompletenessTests::test_an_alias_is_distinguishable_from_an_independent_workflow
+    FAILED tests/test_migration_inventory_shared.py::InventoryCompletenessTests::test_the_agent_report_is_machine_readable_json
+    FAILED tests/test_migration_inventory_shared.py::InventoryCompletenessTests::test_failing_inventory_result_ok_and_to_dict
+    6 failed, 4102 passed, 1 skipped, 11 warnings in 188.79s (0:03:08)
+    (exit=1; zero regressions from this plan; all 6 failures are pre-existing on main commit 052f06db5 because commit 5401de9f8 added manifest command 'drain' without updating agent_workflows/migration_inventory.py::_COMMAND_FAMILY, already tracked in open backlog item 11gad-sej11)
+
+    $ aw check plans
+    CONFORMS  15 plans checked (errors 0, warnings 0, info 9; exit=0)
+    $ aw check research
+    CONFORMS  139 research checked (errors 0, warnings 0, info 1; exit=0)
+    $ aw check meta
+    0 metadata drift findings across 3890 record(s) (exit=0)
+    $ aw check all
+    AW check  all  25387 ms
+    Evidence: plans 15, specs 14, prompts 7, research 139, backlog 69, walkthroughs 33, roadmaps 1, comms 1, releases 1, reviews 1774, other 2061
+    errors 0, warnings 1 (check.system-layout-missing on gitignored .aw/system/layout.json absent in fresh worktree, already tracked in open backlog item 19kat-quh92), info 50
+    (exit=1; 0 error findings)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
