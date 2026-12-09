@@ -10298,6 +10298,201 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Resolve prompt and runner and print the launch plan without executing.",
     )
 
+    p_drain = sub.add_parser(
+        "drain",
+        parents=[common],
+        help="Run the autonomous repository queue drainer workflow via the configured runner (or print/preview it).",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description=(
+            "Launch the canonical `drain` workflow (.aw/system/workflows/drain/drain.md) on the "
+            "configured `aw` runner (oc, agy, kiro, or any registered profile) to drain unclaimed "
+            "stranded lanes, stale worktrees, spec reviews, open backlog items, pending plans and "
+            "Sets, pending operational prompts, and (when enabled with --research-roster or "
+            "--research-with) pending research prompts. Pass --print-prompt to emit the full "
+            "self-contained prompt for any external agent, or --dry-run to preview resolved "
+            "runner and queue counts without executing."
+        ),
+        epilog="""
+EXAMPLES
+  aw drain --dry-run                                 # preview resolved runner and queue counts
+  aw drain --print-prompt                            # print the full drain prompt for any agent
+  aw drain --host agy --effort high                  # run the drain workflow on Antigravity
+  aw drain --as opus --agent-tag oc-1                # run with a named profile and agent tag
+  aw drain --slice codexrunner                       # restrict draining to one Set or slice
+  aw drain --research-roster default                 # also run pending research prompts via aw research run
+
+SAFETY & DEFAULTS
+  Never approves specs/plans unless --allow-approve is passed; never pushes unless --allow-push is passed.
+  Pending research prompts are triaged only unless --research-roster, --research-with, or --include-research is passed.
+""",
+    )
+    p_drain.add_argument(
+        "scope",
+        nargs="?",
+        default=None,
+        help="Optional slice or scope filter (Set id, artifact type, or prefix) to restrict the drain.",
+    )
+    p_drain.add_argument(
+        "--slice",
+        dest="slice_filter",
+        default=None,
+        help="Explicit slice or shard filter (equivalent to positional scope).",
+    )
+    p_drain.add_argument(
+        "--agent-tag",
+        dest="agent_tag",
+        default=None,
+        help="Unique short lowercase tag for this drain session's worktrees and walkthrough log.",
+    )
+    p_drain.add_argument(
+        "--resume-log",
+        dest="resume_log",
+        default=None,
+        help="Explicit existing running walkthrough log path to resume.",
+    )
+    p_drain.add_argument(
+        "--include-prompts",
+        dest="include_prompts",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Include pending operational prompts in .aw/records/prompts/pending/ (default: on).",
+    )
+    p_drain.add_argument(
+        "--include-research",
+        dest="include_research",
+        action="store_true",
+        help="Authorize executing actionable pending research prompts via aw research run.",
+    )
+    p_drain.add_argument(
+        "--research-roster",
+        dest="research_roster",
+        default=None,
+        help="Named research roster for executing pending research prompts via aw research run.",
+    )
+    p_drain.add_argument(
+        "--research-with",
+        dest="research_with",
+        action="append",
+        default=None,
+        metavar="SPEC",
+        help="Researcher participant spec(s) for pending research prompts (repeatable or comma-separated).",
+    )
+    p_drain.add_argument(
+        "--research-synthesizer",
+        dest="research_synthesizer",
+        default=None,
+        help="Synthesizer spec for pending research prompts executed via aw research run.",
+    )
+    p_drain.add_argument(
+        "--allow-approve",
+        dest="allow_approve",
+        action="store_true",
+        help="Explicitly authorize approving reviewed specs or plans in this drain session (default: off).",
+    )
+    p_drain.add_argument(
+        "--allow-push",
+        dest="allow_push",
+        action="store_true",
+        help="Explicitly authorize pushing verified commits to the remote in this drain session (default: off).",
+    )
+    p_drain.add_argument(
+        "--dir",
+        "--repo",
+        dest="dir",
+        default=None,
+        help="Target repository root (default: current directory).",
+    )
+    p_drain.add_argument(
+        "--host",
+        default=None,
+        help="Runner host override (oc|opencode, agy|antigravity, kiro|kiro-cli).",
+    )
+    p_drain.add_argument(
+        "--as",
+        dest="profile",
+        default=None,
+        help="Named runner profile from runner-profiles.json.",
+    )
+    p_drain.add_argument(
+        "--model",
+        default=None,
+        help="Model identifier override.",
+    )
+    p_drain.add_argument(
+        "--variant",
+        default=None,
+        help="Model variant / reasoning level override.",
+    )
+    p_drain.add_argument(
+        "--effort",
+        default=None,
+        help="Reasoning effort override (low|medium|high).",
+    )
+    p_drain.add_argument(
+        "--isolate-worktree",
+        dest="isolate_worktree",
+        action="store_true",
+        help="Launch the drain runner itself inside a temporary isolated worktree (default: off, as drain manages its own per-unit worktrees).",
+    )
+    p_drain.add_argument(
+        "--add-dir",
+        dest="add_dir",
+        action="append",
+        default=None,
+        metavar="DIR",
+        help="Authorize an additional external directory outside the repository root (repeatable).",
+    )
+    p_drain.add_argument(
+        "--sandbox",
+        action="store_true",
+        help="Enable host sandbox mode when dispatching (e.g. Kiro CLI V3 --sandbox).",
+    )
+    p_drain.add_argument(
+        "--session",
+        default=None,
+        help="Continue an existing runner session ID.",
+    )
+    p_drain.add_argument(
+        "-c",
+        "--continue",
+        dest="continue_session",
+        action="store_true",
+        help="Continue the most recent runner session.",
+    )
+    p_drain.add_argument(
+        "--timeout",
+        default=None,
+        help="Per-turn timeout duration (e.g. 480m, 120s, 300).",
+    )
+    p_drain.add_argument(
+        "--stall-timeout",
+        dest="stall_timeout",
+        type=float,
+        default=None,
+        help="Seconds without stream output before stalling.",
+    )
+    p_drain.add_argument(
+        "--quiet",
+        action="store_true",
+        help="Suppress per-event live stream lines.",
+    )
+    p_drain.add_argument(
+        "--raw",
+        action="store_true",
+        help="Stream raw JSON events verbatim.",
+    )
+    p_drain.add_argument(
+        "--print-prompt",
+        dest="print_prompt",
+        action="store_true",
+        help="Print the assembled drain prompt to stdout (for piping into any agent) and exit 0.",
+    )
+    p_drain.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview resolved runner, queue snapshot, and drain options without launching a turn.",
+    )
+
     # awinbox Order 01 (61soy-seh38): the ONE tooled crossing from the gitignored `.aw/inbox/` raw-drop
     # lane into a typed records tree. Registered as a TOP-LEVEL verb rather than under a family
     # because the inbox is not a records type and the act spans two trees (inbox -> records/<type>).
@@ -28861,6 +29056,10 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             term,
             context,
         )
+    if args.command == "drain":
+        from agent_workflows import drain_cmd
+
+        return drain_cmd.run_drain_command(args, term=term)
     if args.command == "research":
         research_cmd = getattr(args, "research_command", None)
         if research_cmd == "new":
