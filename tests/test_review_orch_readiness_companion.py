@@ -4,13 +4,22 @@ from __future__ import annotations
 
 import json
 import shutil
+import sqlite3
 from pathlib import Path
 from typing import Any
 from unittest import mock
 
 import pytest
 
-from agent_workflows import cli, coverage_record, lane_containment, runner_shared
+from agent_workflows import (
+    artifact_meta,
+    cli,
+    coverage_record,
+    lane_containment,
+    orchestrator_readiness,
+    runner_shared,
+    status_set,
+)
 from tests.test_companion_runner_integration import (
     _add_lane_worktree,
     _patched_env,
@@ -206,7 +215,7 @@ def test_companion_demotion_targets_lane_copy(tmp_path: Path) -> None:
     """Case (c): missing child row refuses and demotes the staged lane copy, leaving companion untouched."""
     target, companion, env = _provision_companion_repos(tmp_path)
     with _patched_env(env):
-        _seed_companion_plans(tmp_path, companion, include_child=False)
+        _seed_companion_plans(tmp_path, companion, include_child=True)
         lane, handle = _add_lane_worktree(target, "orc001", env)
         companion_plan = runner_shared.resolve_plan_path(target, "", "orc001")
         companion_meta = companion / "records" / "meta" / "orc001.jsonl"
@@ -221,6 +230,13 @@ def test_companion_demotion_targets_lane_copy(tmp_path: Path) -> None:
         )
         assert cov_res.written is True
         _mark_reviewed_via_cli(lane)
+
+        for root in (companion / "records", lane / ".aw" / "records"):
+            for child_plan in (root / "plans" / "pending").glob("*chd001*.ipd.md"):
+                child_plan.unlink()
+            child_meta = root / "meta" / "chd001.jsonl"
+            if child_meta.exists():
+                child_meta.unlink()
 
         result, item = _invoke_gate(
             tmp=tmp_path,
@@ -270,3 +286,232 @@ def test_companion_shared_checkout_unchanged(tmp_path: Path) -> None:
         assert result.disposition == "reviewed"
         assert result.refused is False
         assert not (target / ".aw" / "records").exists()
+
+
+def _configure_companion_state_root(target: Path, companion: Path) -> Path:
+    """Point local.json state_root at <companion>/state so index.db lives there."""
+    state_root = (companion / "state").resolve()
+    local_json = target / ".aw" / "config" / "local.json"
+    data = json.loads(local_json.read_text(encoding="utf-8"))
+    data["state_root"] = state_root.as_posix()
+    local_json.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return state_root
+
+
+def _read_index_records_root(db_path: Path) -> str:
+    """Read meta.records_root directly from an artifact_meta SQLite index.db."""
+    conn = sqlite3.connect(str(db_path))
+    try:
+        row = conn.execute(
+            "SELECT value FROM meta WHERE key = 'records_root'"
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row is not None
+    return str(row[0])
+
+
+def _record_gate_review(repo_dir: Path) -> None:
+    """Record a passing orchestrator gate review for orc001 via the CLI."""
+    rc_review = cli.main(
+        [
+            "reviews",
+            "record",
+            "orc001",
+            "--round",
+            "1",
+            "--kind",
+            "gate",
+            "--verdict",
+            "APPROVE",
+            "--readiness",
+            "go-pending-approval",
+            "--review-depth",
+            "orchestrator",
+            "--dir",
+            str(repo_dir),
+        ]
+    )
+    assert rc_review == 0
+
+
+def test_companion_lane_set_reviewed_refuses_unready_orchestrator(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """aw ipd set reviewed refuses an unready staged companion-lane orchestrator without touching companion state."""
+    target, companion, env = _provision_companion_repos(tmp_path)
+    state_root = _configure_companion_state_root(target, companion)
+    with _patched_env(env):
+        _seed_companion_plans(tmp_path, companion, include_child=False)
+        lane, _handle = _add_lane_worktree(target, "orc001", env)
+        companion_plan = runner_shared.resolve_plan_path(target, "", "orc001")
+        companion_meta = companion / "records" / "meta" / "orc001.jsonl"
+        saved_plan_bytes = companion_plan.read_bytes()
+        saved_meta_bytes = companion_meta.read_bytes()
+
+        lane_copy = lane_containment.resolve_companion_lane_path(
+            lane, companion_plan, repo=target
+        )
+        cov_res = coverage_record.write(
+            lane_copy, coverage_record.COVERAGE_PASS, repo=lane, commit=False
+        )
+        assert cov_res.written is True
+        _record_gate_review(lane)
+
+        expected_records_root = str((companion / "records").resolve())
+        artifact_meta.query(project_context=artifact_meta.legacy_context(lane))
+        db_path = state_root / "index.db"
+        assert db_path.is_file()
+        assert _read_index_records_root(db_path) == expected_records_root
+
+        capsys.readouterr()
+        rc = cli.main(
+            [
+                "ipd",
+                "set",
+                "reviewed",
+                "orc001",
+                "--message",
+                "APPROVE",
+                "--dir",
+                str(lane),
+                "--agent",
+                "--yes",
+            ]
+        )
+        out = capsys.readouterr().out
+
+        assert rc == 1
+        records = [json.loads(line) for line in out.splitlines() if line.strip()]
+        result_recs = [r for r in records if r.get("kind") == "result"]
+        assert len(result_recs) == 1
+        result_rec = result_recs[0]
+        assert result_rec["schema"] == "aw.agent/v1"
+        assert result_rec["outcome"] == "findings"
+        data = result_rec["data"]
+        assert data["ready"] is False
+        assert data["id6"] == "orc001"
+        assert data["target_status"] == "reviewed"
+        assert orchestrator_readiness.CODE_CHILD_UNAUTHORED in data["finding_codes"]
+
+        assert (
+            runner_shared._read_plan_status(lane, lane_copy, id6="orc001")
+            == "to-review"
+        )
+        assert companion_plan.read_bytes() == saved_plan_bytes
+        assert companion_meta.read_bytes() == saved_meta_bytes
+        assert _read_index_records_root(db_path) == expected_records_root
+
+
+def test_companion_lane_set_reviewed_passes_ready_orchestrator(
+    tmp_path: Path,
+) -> None:
+    """aw ipd set reviewed succeeds on a ready staged companion-lane orchestrator."""
+    target, companion, env = _provision_companion_repos(tmp_path)
+    with _patched_env(env):
+        _seed_companion_plans(tmp_path, companion, include_child=True)
+        lane, _handle = _add_lane_worktree(target, "orc001", env)
+        companion_plan = runner_shared.resolve_plan_path(target, "", "orc001")
+        companion_meta = companion / "records" / "meta" / "orc001.jsonl"
+        saved_plan_bytes = companion_plan.read_bytes()
+        saved_meta_bytes = companion_meta.read_bytes()
+
+        lane_copy = lane_containment.resolve_companion_lane_path(
+            lane, companion_plan, repo=target
+        )
+        cov_res = coverage_record.write(
+            lane_copy, coverage_record.COVERAGE_PASS, repo=lane, commit=False
+        )
+        assert cov_res.written is True
+        _record_gate_review(lane)
+
+        rc = cli.main(
+            [
+                "ipd",
+                "set",
+                "reviewed",
+                "orc001",
+                "--message",
+                "APPROVE",
+                "--dir",
+                str(lane),
+            ]
+        )
+
+        assert rc == 0
+        assert (
+            runner_shared._read_plan_status(lane, lane_copy, id6="orc001") == "reviewed"
+        )
+        assert companion_plan.read_bytes() == saved_plan_bytes
+        assert companion_meta.read_bytes() == saved_meta_bytes
+
+
+def test_state_for_record_reads_companion_staged_lane_log_without_touching_companion_index(
+    tmp_path: Path,
+) -> None:
+    """status_set._state_for_record reads staged lane plan_role without rewriting companion index.db."""
+    target, companion, env = _provision_companion_repos(tmp_path)
+    state_root = _configure_companion_state_root(target, companion)
+    with _patched_env(env):
+        _seed_companion_plans(tmp_path, companion, include_child=True)
+        lane, _handle = _add_lane_worktree(target, "orc001", env)
+        companion_plan = runner_shared.resolve_plan_path(target, "", "orc001")
+        lane_copy = lane_containment.resolve_companion_lane_path(
+            lane, companion_plan, repo=target
+        )
+
+        expected_records_root = str((companion / "records").resolve())
+        artifact_meta.query(project_context=artifact_meta.legacy_context(lane))
+        db_path = state_root / "index.db"
+        assert db_path.is_file()
+        assert _read_index_records_root(db_path) == expected_records_root
+
+        rec = status_set.read_artifact_record(lane_copy, lane)
+        assert rec is not None
+        assert rec.id6 == "orc001"
+        state = status_set._state_for_record(rec, lane)
+
+        assert state.fields["plan_role"] == "orchestrator"
+        assert _read_index_records_root(db_path) == expected_records_root
+
+
+def test_staleness_precomputation_triggers_for_v2_orchestrator_plan_role(
+    tmp_path: Path,
+) -> None:
+    """Transitioning a metadata_schema: 2 orchestrator to reviewed triggers _precompute_plan_staleness."""
+    target, companion, env = _provision_companion_repos(tmp_path)
+    with _patched_env(env):
+        _seed_companion_plans(tmp_path, companion, include_child=True)
+        lane, _handle = _add_lane_worktree(target, "orc001", env)
+        companion_plan = runner_shared.resolve_plan_path(target, "", "orc001")
+        lane_copy = lane_containment.resolve_companion_lane_path(
+            lane, companion_plan, repo=target
+        )
+        cov_res = coverage_record.write(
+            lane_copy, coverage_record.COVERAGE_PASS, repo=lane, commit=False
+        )
+        assert cov_res.written is True
+        _record_gate_review(lane)
+
+        with mock.patch.object(
+            status_set,
+            "_precompute_plan_staleness",
+            wraps=status_set._precompute_plan_staleness,
+        ) as mock_precompute:
+            rc = cli.main(
+                [
+                    "ipd",
+                    "set",
+                    "reviewed",
+                    "orc001",
+                    "--message",
+                    "APPROVE",
+                    "--dir",
+                    str(lane),
+                ]
+            )
+
+        assert rc == 0
+        assert mock_precompute.call_count == 1
+        passed_records = mock_precompute.call_args.args[0]
+        assert any(rec.id6 == "orc001" for rec in passed_records)

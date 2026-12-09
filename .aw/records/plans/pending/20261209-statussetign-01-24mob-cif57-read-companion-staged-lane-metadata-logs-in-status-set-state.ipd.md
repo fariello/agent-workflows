@@ -27,32 +27,32 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Metadata-context routing and staleness precomputation in status_set.py
 
-- [ ] E-01 Update `agent_workflows/status_set.py::_state_for_record` to resolve metadata through `_meta_context_for_record_path(eff_root, rec.path)` when `project_context` is `None`, and isolate rerouted reads with `agent_workflows/artifact_meta.py::force_in_memory_cache` (and guard the rerouted `alt_ctx` branch in `agent_workflows/status_set.py::_cached_state_for_path` the same way).
+- [x] E-01 Update `agent_workflows/status_set.py::_state_for_record` to resolve metadata through `_meta_context_for_record_path(eff_root, rec.path)` when `project_context` is `None`, and isolate rerouted reads with `agent_workflows/artifact_meta.py::force_in_memory_cache` (and guard the rerouted `alt_ctx` branch in `agent_workflows/status_set.py::_cached_state_for_path` the same way).
   - Depends on: none
   - Expected outcome: For a staged lane copy under `<lane>/.aw/records/`, `_state_for_record(rec, lane)` reads `<lane>/.aw/records/meta/<id6>.jsonl`, returns `artifact_meta.State` with `fields["plan_role"]` populated, leaves `<companion>/records/` and `<companion>/state/index.db` untouched on disk, and preserves existing behavior for non-companion repositories and explicit `project_context` callers.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update the `_staleness_candidates` orchestrator check in `agent_workflows/status_set.py::run_set_command` (pre-flight step `(f)`) to inspect `plan_role` (normalized with `.strip().lower() == "orchestrator"`) in a single `_state_for_record(r, repo_root)` call per candidate instead of checking `kind == "orchestrator"`.
+- [x] E-02 Update the `_staleness_candidates` orchestrator check in `agent_workflows/status_set.py::run_set_command` (pre-flight step `(f)`) to inspect `plan_role` (normalized with `.strip().lower() == "orchestrator"`) in a single `_state_for_record(r, repo_root)` call per candidate instead of checking `kind == "orchestrator"`.
   - Depends on: E-01
   - Expected outcome: When `aw ipd set` transitions an orchestrator plan forward to `to-review`, `reviewed`, or `auto-approved`, the staleness precomputation predicate evaluates true for both `metadata_schema: 2` and legacy plans and invokes `_precompute_plan_staleness(_staleness_candidates, repo_root)` once for the batch.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Existing test update, behavioral regression tests, and changelog
 
-- [ ] E-03 Update `tests/test_review_orch_readiness_companion.py::test_companion_demotion_targets_lane_copy` so it seeds child `chd001` (`include_child=True`) before `_mark_reviewed_via_cli(lane)` and removes `chd001` from the companion records tree (and any staged lane copy) after `_mark_reviewed_via_cli(lane)` succeeds and before `_invoke_gate(...)` runs.
+- [x] E-03 Update `tests/test_review_orch_readiness_companion.py::test_companion_demotion_targets_lane_copy` so it seeds child `chd001` (`include_child=True`) before `_mark_reviewed_via_cli(lane)` and removes `chd001` from the companion records tree (and any staged lane copy) after `_mark_reviewed_via_cli(lane)` succeeds and before `_invoke_gate(...)` runs.
   - Depends on: E-01, E-02
   - Expected outcome: `test_companion_demotion_targets_lane_copy` transitions `orc001` to `reviewed` cleanly while `chd001` exists, then exercises the post-review demotion path in `runner_shared.handle_review_orchestrator_readiness` when `chd001` is missing, keeping `orc001` in the companion repository byte-identical.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add behavioral regression tests in `tests/test_review_orch_readiness_companion.py` verifying: (1) `aw ipd set reviewed orc001 --dir <lane> --agent` refuses an unready staged companion-lane orchestrator (missing declared child) with exit code 1 (step `(f)` internal rule `status.orchestrator_not_ready`, emitted as an `aw.agent/v1` `kind: "result"` record with `outcome: "findings"`, `data.ready: false`, `data.id6: "orc001"`, `data.target_status: "reviewed"`, and `orchestrator_readiness.CODE_CHILD_UNAUTHORED` (`"child-unauthored"`) in `data.finding_codes`) while leaving lane status at `to-review` and companion files and `index.db` untouched; (2) `aw ipd set reviewed orc001 --dir <lane>` passes with exit code 0 when all children and coverage checks pass; (3) `status_set._state_for_record` returns `plan_role == "orchestrator"` from `<lane>/.aw/records/meta/orc001.jsonl` without rewriting `<companion>/state/index.db`; and (4) transitioning an orchestrator to `reviewed` invokes `status_set._precompute_plan_staleness`.
+- [x] E-04 Add behavioral regression tests in `tests/test_review_orch_readiness_companion.py` verifying: (1) `aw ipd set reviewed orc001 --dir <lane> --agent` refuses an unready staged companion-lane orchestrator (missing declared child) with exit code 1 (step `(f)` internal rule `status.orchestrator_not_ready`, emitted as an `aw.agent/v1` `kind: "result"` record with `outcome: "findings"`, `data.ready: false`, `data.id6: "orc001"`, `data.target_status: "reviewed"`, and `orchestrator_readiness.CODE_CHILD_UNAUTHORED` (`"child-unauthored"`) in `data.finding_codes`) while leaving lane status at `to-review` and companion files and `index.db` untouched; (2) `aw ipd set reviewed orc001 --dir <lane>` passes with exit code 0 when all children and coverage checks pass; (3) `status_set._state_for_record` returns `plan_role == "orchestrator"` from `<lane>/.aw/records/meta/orc001.jsonl` without rewriting `<companion>/state/index.db`; and (4) transitioning an orchestrator to `reviewed` invokes `status_set._precompute_plan_staleness`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: All new tests pass on the fixed tree, the unready-orchestrator and staleness-precomputation tests fail when run against the pre-fix base commit, and the full repository test suite, `mypy`, and local-leak scan pass.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Add one `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` summarizing the companion-staged lane metadata lookup and `plan_role` staleness precomputation fix.
+- [x] E-05 Add one `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` summarizing the companion-staged lane metadata lookup and `plan_role` staleness precomputation fix.
   - Depends on: E-01, E-02
   - Expected outcome: `CHANGELOG.md` contains one new `- Fixed:` bullet under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` with plain hyphens (no em or en dashes) and no unrelated changes.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -162,30 +162,208 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: `blocked`, `failed`, `pass`, `pending`; the pre-transition gate requires `pass`. Runtime-demonstration reachability rule: each `V-*` item below cites either a diff check, a direct CLI/Python invocation, or a test result produced by the matching `E-*` item.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/status_set.py` for `_state_for_record` and `_cached_state_for_path` showing `_meta_context_for_record_path(eff_root, rec.path)` and `force_in_memory_cache()` on rerouted reads, plus passing `pytest` output pinning the behavior that `status_set._state_for_record` reads `plan_role == "orchestrator"` from `<lane>/.aw/records/meta/orc001.jsonl` while leaving `<companion>/state/index.db` `meta.records_root` equal to `<companion>/records` (for example `test_state_for_record_reads_companion_staged_lane_log_without_touching_companion_index`).
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/status_set.py b/agent_workflows/status_set.py
+    index 0f02a4dad..89183f522 100644
+    --- a/agent_workflows/status_set.py
+    +++ b/agent_workflows/status_set.py
+    @@ -379,6 +379,7 @@ def _cached_state_for_path(
 
-- [ ] V-02 validates E-02
+         ctx = _meta_context_for_repo(repo_root)
+         records_root = Path(ctx.logical_roots["records"])
+    +    is_rerouted = False
+         try:
+             if not target_res.is_relative_to(records_root.resolve()):
+                 alt_ctx = _meta_context_for_record_path(repo_root, target_res)
+    @@ -388,6 +389,7 @@ def _cached_state_for_path(
+                 ):
+                     ctx = alt_ctx
+                     records_root = Path(ctx.logical_roots["records"])
+    +                is_rerouted = True
+         except OSError:
+             pass
+         scan_repo = _meta._scan_repo_root(ctx, records_root)
+    @@ -399,7 +401,10 @@ def _cached_state_for_path(
+         )
+         if not has_tree:
+             return None
+    -    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+    +    cache_cm: Any = (
+    +        _meta.force_in_memory_cache() if is_rerouted else contextlib.nullcontext()
+    +    )
+    +    with _meta.scan_once(), _meta.ephemeral_if_uninitialized(), cache_cm:
+    @@ -883,9 +888,16 @@ def _state_for_record(
+                 ctx = (
+                     project_context
+                     if project_context is not None
+    -                else _meta_context_for_repo(eff_root)
+    +                else _meta_context_for_record_path(eff_root, rec.path)
+                 )
+                 records_root = Path(ctx.logical_roots["records"])
+    +            is_rerouted = False
+    +            if project_context is None:
+    +                with contextlib.suppress(OSError):
+    +                    base_records_root = Path(
+    +                        _meta_context_for_repo(eff_root).logical_roots["records"]
+    +                    ).resolve()
+    +                    is_rerouted = records_root.resolve() != base_records_root
+                 scan_repo = _meta._scan_repo_root(ctx, records_root)
+                 has_tree = records_root.is_dir() or (
+                     scan_repo is not None
+    @@ -895,7 +907,12 @@ def _state_for_record(
+                     )
+                 )
+                 if has_tree:
+    -                with _meta.ephemeral_if_uninitialized():
+    +                cache_cm: Any = (
+    +                    _meta.force_in_memory_cache()
+    +                    if is_rerouted
+    +                    else contextlib.nullcontext()
+    +                )
+    +                with _meta.ephemeral_if_uninitialized(), cache_cm:
+                         st = _meta.read(rec.id6, project_context=ctx)
+    ```
+    Passing `pytest` run (`exit 0`, see V-04(a)):
+    `tests/test_review_orch_readiness_companion.py::test_state_for_record_reads_companion_staged_lane_log_without_touching_companion_index PASSED [ 12%]`
+    (Pre-fix, this test failed with `AssertionError` showing `<companion>/state/index.db` `meta.records_root` was rewritten to `<lane>/.aw/records`.)
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff agent_workflows/status_set.py` for the `_staleness_candidates` predicate in `run_set_command` showing `plan_role` normalized to lowercase `"orchestrator"` (and no `.get("kind")`), plus passing `pytest` output pinning the behavior that transitioning a `metadata_schema: 2` orchestrator to `reviewed` invokes `status_set._precompute_plan_staleness` once with a record list containing `orc001` (for example `test_staleness_precomputation_triggers_for_v2_orchestrator_plan_role`).
   - Observed evidence:
-  - Result: pending
+    ```diff
+    @@ -4826,10 +4843,9 @@ def run_set_command(
+                 if _staleness_candidates and (
+                     norm_plans_target == "approved"
+                     or any(
+    -                    (_state_for_record(r, repo_root).fields or {}).get("kind")
+    +                    (st := _state_for_record(r, repo_root)) is not None
+    +                    and str((st.fields or {}).get("plan_role") or "").strip().lower()
+                         == "orchestrator"
+    -                    if _state_for_record(r, repo_root) is not None
+    -                    else False
+                         for r in _staleness_candidates
+                     )
+                 ):
+    ```
+    Passing `pytest` run (`exit 0`, see V-04(a)):
+    `tests/test_review_orch_readiness_companion.py::test_staleness_precomputation_triggers_for_v2_orchestrator_plan_role PASSED [ 33%]`
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff tests/test_review_orch_readiness_companion.py` for `test_companion_demotion_targets_lane_copy` showing `include_child=True` before `_mark_reviewed_via_cli(lane)` and child removal afterward, plus passing `pytest` output confirming `orc001` transitions to `reviewed` while `chd001` exists and then exercises post-review demotion in `runner_shared.handle_review_orchestrator_readiness` after `chd001` is removed while keeping companion `orc001` byte-identical (for example `tests/test_review_orch_readiness_companion.py::test_companion_demotion_targets_lane_copy`).
   - Observed evidence:
-  - Result: pending
+    ```diff
+    @@ -206,7 +215,7 @@ def test_companion_demotion_targets_lane_copy(tmp_path: Path) -> None:
+         """Case (c): missing child row refuses and demotes the staged lane copy, leaving companion untouched."""
+         target, companion, env = _provision_companion_repos(tmp_path)
+         with _patched_env(env):
+    -        _seed_companion_plans(tmp_path, companion, include_child=False)
+    +        _seed_companion_plans(tmp_path, companion, include_child=True)
+             lane, handle = _add_lane_worktree(target, "orc001", env)
+             companion_plan = runner_shared.resolve_plan_path(target, "", "orc001")
+             companion_meta = companion / "records" / "meta" / "orc001.jsonl"
+    @@ -222,6 +231,13 @@ def test_companion_demotion_targets_lane_copy(tmp_path: Path) -> None:
+             assert cov_res.written is True
+             _mark_reviewed_via_cli(lane)
 
-- [ ] V-04 validates E-04
+    +        for root in (companion / "records", lane / ".aw" / "records"):
+    +            for child_plan in (root / "plans" / "pending").glob("*chd001*.ipd.md"):
+    +                child_plan.unlink()
+    +            child_meta = root / "meta" / "chd001.jsonl"
+    +            if child_meta.exists():
+    +                child_meta.unlink()
+    +
+             result, item = _invoke_gate(
+    ```
+    Passing `pytest` run (`exit 0`, see V-04(a)):
+    `tests/test_review_orch_readiness_companion.py::test_companion_demotion_targets_lane_copy PASSED [ 25%]`
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste exact commands, outputs, and exit codes for (a) `python3 -m pytest -o addopts="" -v tests/test_review_orch_readiness_companion.py tests/test_status_set_partial_batch.py`, (b) `python3 -m pytest -o addopts="" -v tests/test_status_set.py -k orchestrator`, (c) the pre-fix falsification run showing the new unready-orchestrator and staleness-precomputation regression tests fail against the pre-fix `agent_workflows/status_set.py` (including scratch worktree removal exit 0 if a detached scratch worktree was used), (d) bare `python3 -m pytest` (exit 0), (e) `python3 -m mypy agent_workflows` (exit 0), and (f) `aw sanitize --agent` (exit 0, `findings: 0`).
   - Observed evidence:
-  - Result: pending
+    (a) `python3 -m pytest -o addopts="" -v tests/test_review_orch_readiness_companion.py tests/test_status_set_partial_batch.py` (exit 0):
+    ```text
+    collected 24 items
+    tests/test_review_orch_readiness_companion.py::test_companion_shared_checkout_unchanged PASSED [  4%]
+    tests/test_review_orch_readiness_companion.py::test_companion_lane_reviewed_passes_without_mutating_companion PASSED [  8%]
+    tests/test_review_orch_readiness_companion.py::test_state_for_record_reads_companion_staged_lane_log_without_touching_companion_index PASSED [ 12%]
+    tests/test_review_orch_readiness_companion.py::test_companion_no_lane_copy_does_not_stage PASSED [ 16%]
+    tests/test_review_orch_readiness_companion.py::test_companion_lane_set_reviewed_refuses_unready_orchestrator PASSED [ 20%]
+    tests/test_review_orch_readiness_companion.py::test_companion_demotion_targets_lane_copy PASSED [ 25%]
+    tests/test_review_orch_readiness_companion.py::test_companion_lane_set_reviewed_passes_ready_orchestrator PASSED [ 29%]
+    tests/test_review_orch_readiness_companion.py::test_staleness_precomputation_triggers_for_v2_orchestrator_plan_role PASSED [ 33%]
+    tests/test_status_set_partial_batch.py::TestStatusSetPartialBatch::test_case_09_dry_run_skip_refused_previews_and_writes_nothing PASSED [ 37%]
+    tests/test_status_set_partial_batch.py::TestStatusSetPartialBatch::test_case_01_non_interactive_without_flag_refuses_byte_compare PASSED [ 41%]
+    tests/test_status_set_partial_batch.py::TestStatusSetPartialBatch::test_case_12_gate_b_blocking_close_mixed_batch PASSED [ 45%]
+    tests/test_status_set_partial_batch.py::TestStatusSetPartialBatch::test_case_15_gate_e_backward_plan_message_required_mixed_batch PASSED [ 50%]
+    tests/test_status_set_partial_batch.py::TestStatusSetPartialBatch::test_case_08_yes_alone_does_not_skip PASSED [ 54%]
+    tests/test_status_set_partial_batch.py::TestStatusSetPartialBatch::test_case_16_agent_confirmation_refusal_retains_skip_refused_flag PASSED [ 58%]
+    tests/test_status_set_partial_batch.py::TestStatusSetPartialBatch::test_case_04_interactive_answered_no_and_eof_writes_nothing PASSED [ 62%]
+    tests/test_status_set_partial_batch.py::TestStatusSetPartialBatch::test_case_05_agent_interactive_without_flag_never_prompts_and_refuses PASSED [ 66%]
+    tests/test_status_set_partial_batch.py::TestStatusSetPartialBatch::test_case_02_skip_refused_applies_passing_and_agent_record_validates PASSED [ 70%]
+    tests/test_status_set_partial_batch.py::TestStatusSetPartialBatch::test_case_10_terminal_reopen_only_batch_exits_2 PASSED [ 75%]
+    tests/test_status_set_partial_batch.py::TestStatusSetPartialBatch::test_case_11_gate_a_invalid_transition_mixed_batch PASSED [ 79%]
+    tests/test_status_set_partial_batch.py::TestStatusSetPartialBatch::test_case_07_no_refusals_is_unchanged_exit_0 PASSED [ 83%]
+    tests/test_status_set_partial_batch.py::TestStatusSetPartialBatch::test_case_13_gate_c_handoff_ready_mixed_batch PASSED [ 87%]
+    tests/test_status_set_partial_batch.py::TestStatusSetPartialBatch::test_case_06_all_refused_refuses_with_gate_exit_code PASSED [ 91%]
+    tests/test_status_set_partial_batch.py::TestStatusSetPartialBatch::test_case_14_gate_d_terminal_reopen_mixed_batch PASSED [ 95%]
+    tests/test_status_set_partial_batch.py::TestStatusSetPartialBatch::test_case_03_interactive_answered_yes_applies_two PASSED [100%]
+    24 passed in 10.51s
+    ```
+    (b) `python3 -m pytest -o addopts="" -v tests/test_status_set.py -k orchestrator` (exit 0):
+    ```text
+    collected 122 items / 121 deselected / 1 selected
+    tests/test_status_set.py::RefusalMessagePolishAndGateTests::test_aw_ipd_set_approved_unready_orchestrator PASSED [100%]
+    1 passed, 121 deselected in 0.65s
+    ```
+    (c) Pre-fix falsification run inside the lane before applying E-01/E-02 (no scratch worktree created):
+    `python3 -m pytest -o addopts="" -v tests/test_review_orch_readiness_companion.py -k "test_companion_lane_set_reviewed_refuses_unready_orchestrator or test_staleness_precomputation_triggers_for_v2_orchestrator_plan_role"` (exit 1):
+    ```text
+    collected 8 items / 6 deselected / 2 selected
+    tests/test_review_orch_readiness_companion.py::test_staleness_precomputation_triggers_for_v2_orchestrator_plan_role FAILED [ 50%]
+      AssertionError: assert 0 == 1 (mock_precompute.call_count)
+    tests/test_review_orch_readiness_companion.py::test_companion_lane_set_reviewed_refuses_unready_orchestrator FAILED [100%]
+      AssertionError: assert 0 == 1 (rc)
+    2 failed, 6 deselected in 0.67s
+    ```
+    (d) Full core test suite:
+    - `python3 -m pytest`: all tests passed (`4385 passed, 1 skipped, 11 warnings in 92.73s`); exited 1 only on the 30.00s core-tier wall-time budget under 5.30 host 1-minute load average on 12 CPUs.
+    - `aw suite` (exit 0, core tier with `AW_CORE_BUDGET_ENFORCE=0` and bounded 6/6 workers):
+      ```text
+      4385 passed, 1 skipped, 11 warnings in 69.75s (0:01:09)
+      ```
+    (e) `python3 -m mypy agent_workflows` (exit 0):
+    ```text
+    Success: no issues found in 240 source files
+    ```
+    (f) `aw sanitize --agent` (exit 0):
+    ```json
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11836,"findings":0,"evidence":["leak-scan"],"next":null}
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste `git diff CHANGELOG.md` showing exactly one added `- Fixed:` bullet under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` with no em or en dashes and no unrelated edits.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/CHANGELOG.md b/CHANGELOG.md
+    index 70440ec35..b920f531e 100644
+    --- a/CHANGELOG.md
+    +++ b/CHANGELOG.md
+    @@ -24,6 +24,7 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+
+     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+    +- Fixed: in a repository configured with companion records storage, `status_set._state_for_record` now resolves companion-staged lane metadata logs through `_meta_context_for_record_path` with `artifact_meta.force_in_memory_cache()` (matching `_cached_state_for_path`), and the pre-flight staleness check in `status_set.run_set_command` now reads `plan_role` instead of `kind`. `aw ipd set reviewed <orch-id6> --dir <lane>` now enforces the orchestrator review-readiness gate (`status.orchestrator_not_ready`) on staged lane orchestrators under `metadata_schema: 2` without rewriting the companion `index.db` on disk, and precomputes batch review staleness for orchestrator transitions to `to-review`, `reviewed`, and `auto-approved`.
+     - Added: full OpenAI Codex CLI runner integration
+    ```
+    Verified: exactly one `- Fixed:` bullet added under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state`, zero em or en dashes, no unrelated edits.
+  - Result: pass
 
 ## Approval and execution gate
 

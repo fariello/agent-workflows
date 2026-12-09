@@ -379,6 +379,7 @@ def _cached_state_for_path(
 
     ctx = _meta_context_for_repo(repo_root)
     records_root = Path(ctx.logical_roots["records"])
+    is_rerouted = False
     try:
         if not target_res.is_relative_to(records_root.resolve()):
             alt_ctx = _meta_context_for_record_path(repo_root, target_res)
@@ -388,6 +389,7 @@ def _cached_state_for_path(
             ):
                 ctx = alt_ctx
                 records_root = Path(ctx.logical_roots["records"])
+                is_rerouted = True
     except OSError:
         pass
     scan_repo = _meta._scan_repo_root(ctx, records_root)
@@ -399,7 +401,10 @@ def _cached_state_for_path(
     )
     if not has_tree:
         return None
-    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+    cache_cm: Any = (
+        _meta.force_in_memory_cache() if is_rerouted else contextlib.nullcontext()
+    )
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized(), cache_cm:
         try:
             rel_target = _meta.stored_path(target_res, records_root, scan_repo)
         except ValueError:
@@ -883,9 +888,16 @@ def _state_for_record(
             ctx = (
                 project_context
                 if project_context is not None
-                else _meta_context_for_repo(eff_root)
+                else _meta_context_for_record_path(eff_root, rec.path)
             )
             records_root = Path(ctx.logical_roots["records"])
+            is_rerouted = False
+            if project_context is None:
+                with contextlib.suppress(OSError):
+                    base_records_root = Path(
+                        _meta_context_for_repo(eff_root).logical_roots["records"]
+                    ).resolve()
+                    is_rerouted = records_root.resolve() != base_records_root
             scan_repo = _meta._scan_repo_root(ctx, records_root)
             has_tree = records_root.is_dir() or (
                 scan_repo is not None
@@ -895,7 +907,12 @@ def _state_for_record(
                 )
             )
             if has_tree:
-                with _meta.ephemeral_if_uninitialized():
+                cache_cm: Any = (
+                    _meta.force_in_memory_cache()
+                    if is_rerouted
+                    else contextlib.nullcontext()
+                )
+                with _meta.ephemeral_if_uninitialized(), cache_cm:
                     st = _meta.read(rec.id6, project_context=ctx)
                 if st.path and target_res is not None:
                     st_res = _meta.source_path(
@@ -4826,10 +4843,9 @@ def run_set_command(
             if _staleness_candidates and (
                 norm_plans_target == "approved"
                 or any(
-                    (_state_for_record(r, repo_root).fields or {}).get("kind")
+                    (st := _state_for_record(r, repo_root)) is not None
+                    and str((st.fields or {}).get("plan_role") or "").strip().lower()
                     == "orchestrator"
-                    if _state_for_record(r, repo_root) is not None
-                    else False
                     for r in _staleness_candidates
                 )
             ):
