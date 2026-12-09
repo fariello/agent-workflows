@@ -1,6 +1,6 @@
 ---
 id: 57mam-pay35
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/57mam-pay35.jsonl; use `aw show 57mam-pay35`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Update stale test comments referencing deleted selectors.read_front_matter_* readers
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Update the two remaining stale test comments that still name the deleted `selectors.read_front_matter_*` readers so they name their current `artifact_meta.read_loose_*` replacements (`artifact_meta.read_loose_id` and `artifact_meta.read_loose_status`). Confirm and document that the third comment site named in open backlog item `24qiq-tem33` (`agent_workflows/check_engine.py::_metadata_region`) and the cross-referenced `16bug-gac47` items are already resolved on `main`, so no production files require edits. This Implementation Plan Document (IPD) graduates open backlog item `24qiq-tem33`.
+Update the two remaining stale test comments that still name the deleted `selectors.read_front_matter_*` readers so they name their current `artifact_meta.read_loose_*` replacements (`artifact_meta.read_loose_id` and `artifact_meta.read_loose_status`). Confirm and document that the third comment site named in graduated backlog item `24qiq-tem33` (`agent_workflows/check_engine.py::_metadata_region`) and the cross-referenced `16bug-gac47` items are already resolved on `main`, so no production files require edits. This Implementation Plan Document (IPD) implements graduated backlog item `24qiq-tem33`.
 
 ## Detailed Implementation Checklist (TODO)
 
