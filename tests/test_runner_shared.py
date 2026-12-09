@@ -207,7 +207,7 @@ class DriverErrorUnificationTests(unittest.TestCase):
 
 
 class CrossHostReadIdReExportTests(unittest.TestCase):
-    """51fif-tog19 / 38suy-hoj73 E-03: both hosts expose `_read_id` bound to permissive `read_front_matter_id`."""
+    """51fif-tog19 / 38suy-hoj73 E-03: both hosts expose `_read_id` bound to permissive `artifact_meta.read_loose_id`."""
 
     def test_cross_host_read_id_permissive_reader_reexport(self):
         # Call the bound reader and assert observable return on permissive spellings
