@@ -14,9 +14,9 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 - **Baseline commit**: `09e027e23`
 - **Status**: `in-progress`
 - **Scope filter**: all actionable unclaimed backlog items and pending IPDs
-- **Last processed unit**: `58sab-hoj86` (`statussetign` / `24mob-cif57`), `52kaj-beg23` (`stagedidx` / `29zoy-qax18`), `19kat-quh92` (`worktreelay` / `75keb-caz16`), and `50jap-nep71` (`hold-artifact` / `24dus-faz84`) planned, reviewed, executed, verified, and auto-closed (`31772bdba`)
+- **Last processed unit**: `13doj-put61` (`checkengblckcl` / `26muh-puz29`), `27gah-dug70` (`preflightmsg` / `56zug-mos99`), `84con-guv78` (`ipdlintfence` / `82deg-xup91`), and `74piv-cuv25` (`execplan` / `59zac-ken28`) planned, reviewed, executed, verified, and auto-closed (`adbf7f348`)
 - **Active peers observed**: no live peer runs in `aw runs --active`; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
-- **Unpushed commits on `main`**: `8` (`origin/main..HEAD`)
+- **Unpushed commits on `main`**: `15` (`origin/main..HEAD`)
 
 ## 2. Queue Progress Snapshots
 
@@ -50,6 +50,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-09T14:40Z | `18b3d0bf7` | 43 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2120 | 0 | 0 |
 | 2026-12-09T16:39Z | `3c0974e78` | 39 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2124 | 0 | 0 |
 | 2026-12-09T18:48Z | `31772bdba` | 35 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2128 | 0 | 0 |
+| 2026-12-09T20:59Z | `adbf7f348` | 31 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2132 | 0 | 0 |
 
 ## 3. Unit Ledger Table
 
@@ -107,6 +108,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-09T14:40Z | `98kuc-mah15`/`86yuv-bon73`, `68tax-veh22`/`71pij-gek38`, `40yot-rac28`/`95zup-sag59`, `29bir-vir73`/`91qom-pef14` | backlog + plan (4) | `open` | Relevant and actionable | Planned (`run-20261209T123135Z-1178474`), reviewed (`run-20261209T131631Z-1211071`), approved (`82dc818a2`), executed & verified (`run-20261209T133548Z-1226304`); all four auto-closed cleanly (`18b3d0bf7`). | `done` / `executed` | Yes (all 4) | `82dc818a2`, `18b3d0bf7` | Resolved id6 selectors in `aw specs note`, ordered `aw check` next_actions deterministically, preferred external `records_dir` in `_resolve_physical_path`, classified staged companion review kinds via `review_kind_of_file`; 0 metadata drift (follow-up `84con-guv78` filed). |
 | 2026-12-09T16:39Z | `15suh-cud57`/`81ris-rap98`, `82kik-nej39`/`24pec-jum74`, `24vek-ved63`/`95waj-jic67`, `67cek-doj88`/`22dor-bav40` | backlog + plan (4) | `open` | Relevant and actionable | Planned (`run-20261209T144057Z-1803911`), reviewed (`run-20261209T151945Z-1835733`), approved (`8de4a3361`), executed & verified (`run-20261209T153750Z-1850633`); all four auto-closed cleanly (`3c0974e78`). | `done` / `executed` | Yes (all 4) | `8de4a3361`, `3c0974e78` | Used `is_agent_mode` for `options.as_agent`, used `argv_tokens[-1]` for single-token CLI hosts, verified `kiro.driver_begin` pinned argv, matched status-agnostic spec globs in `check_plan_spec_link_missing`; 0 metadata drift. |
 | 2026-12-09T18:48Z | `58sab-hoj86`/`24mob-cif57`, `52kaj-beg23`/`29zoy-qax18`, `19kat-quh92`/`75keb-caz16`, `50jap-nep71`/`24dus-faz84` | backlog + plan (4) | `open` | Relevant and actionable | Planned (`run-20261209T163923Z-2988771`), reviewed (`run-20261209T172046Z-3022568`), approved (`18469265c`), executed & verified (`run-20261209T174202Z-3039676`, with `--ack-spec-edits` for `75keb-caz16` updating spec `69pev-qin86`); all four auto-closed cleanly (`31772bdba`). | `done` / `executed` | Yes (all 4) | `18469265c`, `31772bdba` | Fixed companion-staged `_state_for_record`, isolated staged reads from lane `index.db`, made `check.system-layout-missing` advisory in fresh clones/worktrees, held `artifact_allocation_lock` across `aw adopt --apply`; 0 metadata drift. |
+| 2026-12-09T20:59Z | `13doj-put61`/`26muh-puz29`, `27gah-dug70`/`56zug-mos99`, `84con-guv78`/`82deg-xup91`, `74piv-cuv25`/`59zac-ken28` | backlog + plan (4) | `open` | Relevant and actionable | Planned (`run-20261209T184824Z-3802980`), reviewed (`run-20261209T192959Z-3835628`), approved (`79e441995`), executed & verified (`run-20261209T194958Z-3851687`); all four auto-closed cleanly (`adbf7f348`). | `done` / `executed` | Yes (all 4) | `79e441995`, `adbf7f348` | Resolved staged external-records lane metadata in `evaluate_blocking_close`, aligned `run_preflight` sentinel wording, tracked fence character and length in `ipd_lint`, allowlisted `33wof-bop69` fixture token `dang01`; 0 metadata drift. |
 
 ## 4. Missed Auto-Closeout Audit
 
