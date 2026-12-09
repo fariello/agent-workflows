@@ -1,6 +1,6 @@
 ---
 id: 67cek-doj88
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/67cek-doj88.jsonl; use `aw show 67cek-doj88`; agents read .aw/AGENT_QUICKSTART.md -->
 
