@@ -1,6 +1,6 @@
 ---
 id: 84guw-maw50
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/84guw-maw50.jsonl; use `aw show 84guw-maw50`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Drop hardcoded REQUIRED_LEAVES count assertion in usage refusal tests
