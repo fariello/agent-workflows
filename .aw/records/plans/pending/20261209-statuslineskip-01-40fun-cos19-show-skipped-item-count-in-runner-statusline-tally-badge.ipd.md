@@ -1,6 +1,6 @@
 ---
 id: 40fun-cos19
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/40fun-cos19.jsonl; use `aw show 40fun-cos19`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Show skipped item count in runner statusline tally badge
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Show the count of non-executed skipped queue items in the runner statusline tally badge (`· ↷ N skip` in Unicode mode and `, N skip` in American Standard Code for Information Interchange (ASCII) mode) whenever that count is greater than zero. This Implementation Plan Document (IPD) implements open backlog item `12nef-qut86` by extending `agent_workflows/render_stream.py::format_tally_badge`, `agent_workflows/render_stream.py::compute_queue_tally_detailed`, the statusline rendering functions in `agent_workflows/render_stream.py` and `agent_workflows/statusline_layout.py`, and the statusline behavioral test suite.
+Show the count of non-executed skipped queue items in the runner statusline tally badge (`· ↷ N skip` in Unicode mode and `, N skip` in American Standard Code for Information Interchange (ASCII) mode) whenever that count is greater than zero. This Implementation Plan Document (IPD) implements graduated backlog item `12nef-qut86` by extending `agent_workflows/render_stream.py::format_tally_badge`, `agent_workflows/render_stream.py::compute_queue_tally_detailed`, the statusline rendering functions in `agent_workflows/render_stream.py` and `agent_workflows/statusline_layout.py`, and the statusline behavioral test suite.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -47,7 +47,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - `agent_workflows/render_stream.py::format_tally_badge` returns `(colored_badge, plain_badge)` and resolves color depth through `agent_workflows/render_stream.py::_effective_color_depth` and `agent_workflows/render_stream.py::_sgr256`. All color segments must route through `_sgr256(..., depth=tier)` so `DEPTH_NONE`, `DEPTH_16`, `DEPTH_VT100`, and `DEPTH_256` behave consistently with `tests/test_generic_color_depth.py`.
 - `agent_workflows/render_stream.py::compute_queue_tally_detailed` is called in only four repository locations: `agent_workflows/render_stream.py::compute_queue_tally`, `agent_workflows/render_stream.py::Statusline._render_lines_unlocked`, `agent_workflows/render_stream.py::print_final_statusline`, and `tests/test_statusline_v2.py::test_tg3v86_seed_from_state_dep_blocked_tally_full_labels_and_unified_oc_col5`.
-- `agent_workflows/runner_shared.py::initial_queue_status` initializes queue entries with `action == "skip"` to status `"not-run"` (for non-terminal artifact statuses such as `"draft"` or `"open"`), `"executed"` (for already-executed items), or `"reviewed"` (for other non-dispatchable statuses such as `"graduated"`, `"superseded"`, or `"not-executed"`). Therefore, `compute_queue_tally_detailed` must check `initial_status == "executed"` first and `action == "skip"` second, before filtering out `status in ("queued", "not-run", "not-started")`.
+- `agent_workflows/runner_shared.py::initial_queue_status` initializes queue entries with `action == "skip"` to status `"not-run"` (for `NON_TERMINAL_QUEUE_STATUSES` such as `"draft"` or `"to-review"`), `"executed"` (for already-executed items), or `"reviewed"` (for other non-dispatchable statuses such as `"open"`, `"graduated"`, `"superseded"`, or `"not-executed"`). Therefore, `compute_queue_tally_detailed` must check `initial_status == "executed"` first and `action == "skip"` second, before filtering out `status in ("queued", "not-run", "not-started")`.
 - `agent_workflows/term.py::visible_width` measures `"↷"` (U+21B7, Unicode category `So`, East Asian Width `N`) as width `1`, and `agent_workflows/statusline_layout.py::_render_border_pair` trims left and right border segments against `inner_w`, preserving uniform box width across terminal widths.
 - Backlog item `12nef-qut86` specified a timing constraint waiting for `metastore` cutover plan `45mih-hop53` to land on `main`. `45mih-hop53` reached status `executed` on `2026-12-04` (commit `5079765c0`), and `.aw/system/cutover/` has been removed; this plan records `Item-Dependencies: executed:45mih-hop53`, which is already satisfied on `main`.
 - Tests must follow the repository's behavioral-testing rule: assert only on observable return values, rendered text, exit codes, and side effects, with zero source-code inspection (`inspect`, `ast`, regex over source files, or line counting).
@@ -111,8 +111,8 @@ flowchart TD
 ```
 
 3. **Statusline wiring in `agent_workflows/render_stream.py`**:
-   - Add `items_skipped: int = 0` immediately after `items_dep_blocked: int = 0` on `format_statusline_lines` and `format_statusline`, forwarding `items_skipped=items_skipped` to `_statusline_layout.render_option2_statusline_lines` and `format_statusline_lines` respectively.
-   - On `Statusline.__init__`, add optional `items_dep_blocked: int = 0` and `items_skipped: int = 0`, storing `self.items_dep_blocked` and `self.items_skipped`.
+   - Add keyword-only `items_skipped: int = 0` (placed after `*` so positional slots for `cwd`, `run_id`, `parked_questions`, and `stall_timeout` remain unchanged) on `format_statusline_lines` and `format_statusline`, forwarding `items_skipped=items_skipped` to `_statusline_layout.render_option2_statusline_lines` and `format_statusline_lines` respectively.
+   - On `Statusline.__init__`, add keyword-only `items_dep_blocked: int = 0` and `items_skipped: int = 0` (placed after `*` at the end of the signature to preserve positional compatibility), storing `self.items_dep_blocked` and `self.items_skipped`.
    - On `Statusline.update_tally`, accept optional keyword-only `dep_blocked: int = 0` and `skipped: int = 0`, storing them on `self.items_dep_blocked` and `self.items_skipped` while preserving 2-argument callers (`update_tally(passed, failed)`).
    - In `Statusline._render_lines_unlocked`, use `self.items_dep_blocked` and `self.items_skipped` when any explicit tally override is set (`self.items_passed is not None or self.items_failed is not None or self.items_dep_blocked > 0 or self.items_skipped > 0`), unpack `passed, failed, dep_blocked, skipped = compute_queue_tally_detailed(self.state.get("queue"), in_flight_id6=self.id6 or None)` when deriving from `self.state`, default to `(None, None, 0, 0)` otherwise, and pass `items_skipped=skipped` to `format_statusline_lines`.
    - In `print_final_statusline`, unpack `passed, failed, dep_blocked, skipped = compute_queue_tally_detailed(queue)` and pass `items_skipped=skipped if queue else 0` to `format_statusline_lines`.
@@ -129,7 +129,7 @@ flowchart TD
    - Update `test_tg3v86_seed_from_state_dep_blocked_tally_full_labels_and_unified_oc_col5` to unpack `passed, failed, dep_blocked, skipped = rs.compute_queue_tally_detailed(state["queue"], in_flight_id6="cur001")` and assert `(passed, failed, dep_blocked, skipped) == (2, 1, 10, 0)`.
    - Add a behavioral test exercising a live `Statusline` whose `state["queue"]` contains `ok`, `fail`, `dep_blocked`, and skipped non-executed items (plus a pre-executed historical item that must not increment `skipped`), verifying the rendered bottom border contains `[✓ 1 ok · ✗ 1 fail · ⊘ 1 dep · ↷ 2 skip]` (and never counts the pre-executed item or the in-flight running item).
 2. **`tests/test_statusline_stop_tally.py`**:
-   - Extend `TestStopAndTallyBadges` with tests for:
+   - Extend `TestBadgeFormatters` with tests for:
      - `format_tally_badge(0, 0, skipped=1, use_unicode=True, color=False)` returning `[✓ 0 ok · ✗ 0 fail · ↷ 1 skip]`;
      - `format_tally_badge(0, 0, skipped=1, use_unicode=False, color=False)` returning `[0 ok, 0 fail, 1 skip]` (pure ASCII);
      - `format_tally_badge(2, 0, skipped=0, use_unicode=True, color=False)` omitting the skip segment and returning `[✓ 2 ok · ✗ 0 fail]`;
@@ -140,7 +140,7 @@ flowchart TD
      - pre-executed items (`initial_status="executed"`, both `action="skip"` and `action="execute"`) returning `(0, 0, 0, 0)`;
      - mixed queue containing pre-executed items, non-executed `action="skip"` items (both `not-run` and `reviewed`), frozen unattempted `reviewed` items (`action="execute"`, `attempts=[]`), an active `review` item (`action="review"`, `status="reviewed"`), `executed`, `failed`, `fail-depend`, and `queued` items, asserting exact `(passed, failed, dep_blocked, skipped)` and unchanged 2-tuple `compute_queue_tally` output.
    - Extend `TestStatuslineStopTallyRendering` to verify rectangularity and ASCII purity when `items_skipped > 0` (including combined `items_dep_blocked > 0` and `items_skipped > 0`).
-   - Extend `TestPrintFinalStatusline` with a test modeling `run-20261201T024545Z-3079830` (a single skipped graduated backlog item) asserting `[✓ 0 ok · ✗ 0 fail · ↷ 1 skip]` in Unicode mode and `[0 ok, 0 fail, 1 skip]` in ASCII mode, and asserting `"skip" not in rendered` in the existing pre-executed skip test (`test_print_final_statusline_excludes_pre_executed_skips_from_progress`).
+   - Extend `TestPrintFinalStatusline` with a test modeling `run-20261201T024545Z-3079830` (a single skipped graduated backlog item) asserting `[✓ 0 ok · ✗ 0 fail · ↷ 1 skip]` in Unicode mode and `[0 ok, 0 fail, 1 skip]` in ASCII mode, and in the existing pre-executed skip test (`test_print_final_statusline_excludes_pre_executed_skips_from_progress`, whose `run_id` is `"run-skip-test"`), assert `"[✓ 1 ok · ✗ 1 fail · ⊘ 1 dep]" in rendered` and `"↷" not in rendered` and `" skip]" not in rendered`.
 3. **`tests/test_generic_color_depth.py`**:
    - Extend the `format_tally_badge` color-depth loop to also cover `skipped=1` across `none`, `16`, `vt100`, and `256` depths in both Unicode and ASCII modes, verifying `DEPTH_NONE` has no `\033`, `DEPTH_16`/`DEPTH_VT100` have no `38;5;` or `48;5;`, `DEPTH_256` includes `38;5;`, and stripped output matches `tp`.
 
