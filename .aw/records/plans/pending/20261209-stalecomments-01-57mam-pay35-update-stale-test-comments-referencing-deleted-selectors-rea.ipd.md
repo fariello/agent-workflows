@@ -76,13 +76,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Deferred / out of scope (with reason)
 
-- `agent_workflows/check_engine.py::_metadata_region`: already fixed by commit `bcb3c62b7` (IPD `hrbbhy`), with zero `read_front_matter` matches remaining.
-- `agent_workflows/selectors.py` (module docstring and tombstone comment below `_read_status`) and `agent_workflows/runner_shared.py::edge_satisfied` (dependency-status precedence comment): these explicitly label `selectors.read_front_matter_*` as "deleted", "used to live here", or "the former ... (now `artifact_meta.read_loose_status`)". They are accurate historical migration notes, not stale claims, and are outside the files named by `24qiq-tem33`.
-- `agent_workflows/review_basis.py`, `tests/test_artifact_meta_legacy_writer.py`, and `tests/test_readers_selectors_find.py`: already retargeted by `64mar-tej41`, and backlog item `16bug-gac47` is already `done`.
+- None.
 
 ## Scope check
 
-- Over-scope: none. Only the two test files that still contain stale `read_front_matter_*` comments (`tests/test_runner_shared.py` and `tests/test_ipdrunner_runagy_shim.py`) are in `Scope-Paths`. Production code and already-fixed files are excluded.
+- Over-scope: none. Only the two test files that still contain stale `read_front_matter_*` comments (`tests/test_runner_shared.py` and `tests/test_ipdrunner_runagy_shim.py`) are in `Scope-Paths`. Already-resolved and non-stale files are intentionally excluded: `agent_workflows/check_engine.py::_metadata_region` (already fixed by commit `bcb3c62b7` / IPD `hrbbhy`), `agent_workflows/review_basis.py`, `tests/test_artifact_meta_legacy_writer.py`, and `tests/test_readers_selectors_find.py` (retargeted by `64mar-tej41`; backlog item `16bug-gac47` is `done`), plus the intentional historical tombstone comments in `agent_workflows/selectors.py` and `agent_workflows/runner_shared.py::edge_satisfied`.
 - Under-scope: none. A repository-wide `git grep -n "read_front_matter"` across `agent_workflows/`, `tests/`, `tools/`, `docs/`, and `.aw/system/` confirmed that these two test comments are the only remaining stale references claiming `selectors.read_front_matter_*` still exists.
 
 ## Required tests / validation
