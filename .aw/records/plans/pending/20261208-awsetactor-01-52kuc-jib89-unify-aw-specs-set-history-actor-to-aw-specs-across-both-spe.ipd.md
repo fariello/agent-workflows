@@ -1,0 +1,193 @@
+---
+id: 52kuc-jib89
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/52kuc-jib89.jsonl; use `aw show 52kuc-jib89`; agents read .aw/AGENT_QUICKSTART.md -->
+# IPD: Unify aw specs set history actor to aw specs across both spellings
+
+> Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Goal
+
+Both Command-Line Interface (CLI) spellings of `aw specs set` (and its singular alias `aw spec set`) must record the same history actor, `{"tool": "aw specs"}`, in each specification's metadata log (`.aw/records/meta/<id6>.jsonl`) and in `aw show <id6> --history`:
+
+- Positional spelling: `aw specs set <status> <selector>`
+- Flag spelling: `aw specs set <selector> --status <status>`
+
+This Implementation Plan Document (IPD) graduates backlog item `86hiq-cuj23`. Today, `agent_workflows/specs.py::run_set` sets the default `args.actor = "aw specs"` only inside `if status is not None:`, so the positional spelling leaves `args.actor` unset and falls through to `agent_workflows/status_set.py::_prepare_status_change`'s fallback actor `"aw set"`. Moving the `args.actor` default outside `if status is not None:` unifies both spellings onto `"aw specs"` while keeping caller-supplied `args.actor` values, top-level `aw set` (`"aw set"`), and the positional `_verb_label` stdout notice prefix unchanged.
+
+Terms used in this plan:
+
+- **Positional spelling**: `aw specs set <status> <selector>` (or `aw spec set <status> <selector>`), where argparse leaves `args.status` as `None` and places `<status>` in `args.args[0]`.
+- **Flag spelling**: `aw specs set <selector> --status <status>` (or `aw spec set <selector> --status <status>`), where argparse populates `args.status` with `<status>`.
+- **History actor**: the `actor` mapping recorded on each event in `.aw/records/meta/<id6>.jsonl` (specifically `actor["tool"]`) and rendered by `aw show <id6> --history`.
+- **Verb label** (`args._verb_label`): the internal display prefix that `agent_workflows/status_set.py` prints on human-mode notices such as `From-Backlog` release-gate inheritance (`aw specs set:` vs `aw set:`).
+
+## Detailed Implementation Checklist (TODO)
+
+Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
+
+### Task group 1: Unify default actor in specs.run_set
+
+- [ ] E-01 First record the base commit with `git rev-parse HEAD` so E-05 can run the fail-without-fix check against it. Then edit `agent_workflows/specs.py::run_set` so the default history actor is `"aw specs"` for both spellings:
+  1. Move `if getattr(args, "actor", None) is None: setattr(args, "actor", "aw specs")` out of the `if status is not None:` block so it runs for both the positional spelling (`status is None`) and the flag spelling (`status is not None`).
+  2. Keep `if getattr(args, "_verb_label", None) is None: setattr(args, "_verb_label", "aw specs set")` inside `if status is not None:` so the positional stdout notice prefix (`aw set: inherited - Blocks-Release: ...`, pinned by `tests/test_set_dispatch_dedup.py::TestFromBacklogInheritanceDedup::test_inheritance_specs_set_positional_notice_prefix`) does not change.
+  3. Preserve the `getattr(args, "actor", None) is None` guard so any caller-supplied non-`None` `args.actor` (including an empty or invalid string that `status_set.run_set_command` must validate and refuse) is passed through untouched.
+  4. Update the adjacent inline comment in `agent_workflows/specs.py::run_set` to state accurately that `actor` defaults to `"aw specs"` for both spellings while `_verb_label` remains gated on `status is not None`.
+  - Depends on: none
+  - Expected outcome: `specs.run_set` defaults `args.actor` to `"aw specs"` for both `aw specs set <status> <selector>` and `aw specs set <selector> --status <status>` (and `aw spec set ...`), leaves `args._verb_label` gated on `status is not None`, and leaves non-`None` caller-supplied `args.actor` values unchanged.
+  - Execution state: pending
+
+### Task group 2: Regression tests, changelog, and validation
+
+- [ ] E-02 Update the three specification entry-convergence tests in `tests/test_set_dispatch_parity.py::TestSetEntryConvergence` (`test_case_a_plain_transition_with_dir`, `test_case_b_subdirectory_id6_selector`, and `test_case_c_unrelated_cwd_absolute_path_selector`) to assert unified `"aw specs"` actor parity on both `aw specs set` spellings:
+  1. In the `# Specs` block of each of those three tests, change `self.assertIn("(aw set)", inline_p)` to `self.assertIn("(aw specs)", inline_p)`.
+  2. In those same three `# Specs` blocks, replace `self.assertEqual(normalize_history_line(inline_f), normalize_history_line(inline_p))` with `self.assertEqual(normalize_history_date(inline_f), normalize_history_date(inline_p))` so the assertion compares the recorded actor verbatim instead of masking it with `normalize_history_actor`.
+  3. Leave `normalize_history_actor`, its unit test, and all `# Backlog` assertions in `tests/test_set_dispatch_parity.py` unchanged.
+  - Depends on: E-01
+  - Expected outcome: all three `# Specs` cases in `TestSetEntryConvergence` assert `(aw specs)` on both flag and positional spellings and compare the actor verbatim, while all `# Backlog` cases remain unchanged.
+  - Execution state: pending
+
+- [ ] E-03 Add behavioral regression tests to `tests/test_specs_set_adapter.py::SpecsSetAdapterTests` driving `agent_workflows.cli.main` and `agent_workflows.specs.run_set` directly (asserting only on exit codes, files on disk, `artifact_meta.history(...)` event payloads, and `aw show <id6> --history` output; never reading production source with `inspect`, `ast`, or regex):
+  1. **Backlog `86hiq-cuj23` approved `--by-human` parity**: Seed two `reviewed` specs in `self.tmp` using `self._create_spec(id6="ap0001", status="reviewed")` and `self._create_spec(id6="ap0002", status="reviewed")` (no blocking open questions). Run `cli.main(["specs", "set", "approved", "ap0001", "--by-human", "--message", "m", "--yes", "--no-commit", "--dir", str(self.tmp)])` and `cli.main(["specs", "set", "ap0002", "--status", "approved", "--by-human", "--message", "m", "--yes", "--no-commit", "--dir", str(self.tmp)])`. Assert both exit `0`, both relocate to `.aw/records/specs/approved/`, both append a `transition` event in `.aw/records/meta/<id6>.jsonl` with `ev["to"] == "approved"`, `ev["actor"] == {"tool": "aw specs"}`, `ev.get("by_human") is True`, and `ev.get("message") == "m"`, and `cli.main(["show", id6, "--history", "--dir", str(self.tmp)])` displays `aw specs` (and not `aw set`) on the approval transition line for both `ap0001` and `ap0002`.
+  2. **Same-status note event and `aw spec set` alias parity**: Drive positional `aw specs set draft <id6> --message "note msg" --yes --no-commit --dir <self.tmp>`, flag `aw specs set <id6> --status draft --message "note msg" --yes --no-commit --dir <self.tmp>`, and singular alias positional `aw spec set to-review <id6> --message "alias msg" --yes --no-commit --dir <self.tmp>` via `cli.main` on fresh specs in `self.tmp`. Assert each exits `0` and appends an event with `ev["actor"] == {"tool": "aw specs"}`.
+  3. **Non-regression controls**: (a) Run top-level untyped `cli.main(["set", "to-review", id6, "--message", "untyped", "--yes", "--no-commit", "--dir", str(self.tmp)])` on a `draft` spec and assert it exits `0` and records `ev["actor"] == {"tool": "aw set"}`. (b) Call `specs.run_set(argparse.Namespace(args=["to-review", id6], actor="custom-tool", message="override", dir=str(self.tmp), yes=True, no_commit=True))` on a `draft` spec and assert it exits `0` and records `ev["actor"] == {"tool": "custom-tool"}`.
+  - Depends on: E-01
+  - Expected outcome: all new behavioral tests in `tests/test_specs_set_adapter.py` pass with E-01 applied, and the positional-actor parity tests fail on assertions at the base commit.
+  - Execution state: pending
+
+- [ ] E-04 Add one `- Fixed:` bullet to `CHANGELOG.md` under `## 2.0.0 (pending)` with no em or en dashes: ``- Fixed: `aw specs set` (and `aw spec set`) now records the same history actor (`aw specs`) in `.aw/records/meta/<id6>.jsonl` and `aw show <id6> --history` for both the positional (`aw specs set <status> <selector>`) and `--status` (`aw specs set <selector> --status <status>`) spellings, while top-level `aw set` keeps `aw set`.``
+  - Depends on: E-01
+  - Expected outcome: `CHANGELOG.md` gains that single `- Fixed:` bullet under `## 2.0.0 (pending)` with no em or en dashes and no unrelated edits.
+  - Execution state: pending
+
+- [ ] E-05 Run all required validation commands and verify fail-without-fix at the base commit from E-01:
+  1. Run the targeted and neighboring test suites: `AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v tests/test_specs_set_adapter.py tests/test_set_dispatch_parity.py tests/test_set_dispatch_dedup.py tests/test_spec_review_attestation.py tests/test_event_overrides.py`.
+  2. Run the bare core suite: `python3 -m pytest`.
+  3. Run static type checking and local-leak checking: `python3 -m mypy agent_workflows` and `AW_NO_REEXEC=1 python3 -m agent_workflows sanitize --agent`.
+  4. Verify fail-without-fix without modifying the lane working tree: create a detached scratch worktree with `BASE_WT="$(mktemp -d)/52kuc-jib89-base"` and `git worktree add --detach "$BASE_WT" <base commit from E-01>`, copy only `tests/test_specs_set_adapter.py` and `tests/test_set_dispatch_parity.py` into `$BASE_WT`, run `AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v tests/test_specs_set_adapter.py tests/test_set_dispatch_parity.py -k "TestSetEntryConvergence or actor"` inside `$BASE_WT`, record the failing test node IDs and assertion messages, and remove the scratch worktree with `git worktree remove --force "$BASE_WT"`. Do not use `git stash` or revert files in the lane.
+  - Depends on: E-02, E-03, E-04
+  - Expected outcome: all validation commands exit `0` in the lane; in the base-commit scratch worktree, the new positional-actor parity tests in `tests/test_specs_set_adapter.py` and the three updated `# Specs` cases in `tests/test_set_dispatch_parity.py::TestSetEntryConvergence` fail on actor assertions, and the scratch worktree is removed cleanly.
+  - Execution state: pending
+
+## Project conventions discovered (Step 0)
+
+- **Post-cutover metadata storage**: Since the metadata-v2 hard cutover (spec `45xew-rij49`, commit `5079765c0`), `agent_workflows/artifact_meta.py::append` writes status transitions and notes exclusively to `.aw/records/meta/<id6>.jsonl` (refusing records without a metadata log) and updates the two-key YAML front-matter mirror (`id`, `status`). Backlog item `86hiq-cuj23` was filed at HEAD `c8e713965` before that cutover when history lines were rendered inline, and the identical actor-label divergence (`"aw set"` vs `"aw specs"`) still reproduces today on `ev["actor"]["tool"]` in `.aw/records/meta/<id6>.jsonl` and in `aw show <id6> --history` (`agent_workflows/meta_cli.py::_fmt_event_row`).
+- **Single adapter entry point for both `aw specs set` spellings**: `agent_workflows/cli.py::main` dispatches both `aw specs set` and `aw spec set` (for both positional and `--status` spellings) to `agent_workflows/specs.py::run_set`, which delegates to `agent_workflows/status_set.py::run_set_command`. Top-level `aw set` dispatches directly to `agent_workflows/status_set.py::run_set_command` without passing through `specs.run_set`.
+- **Canonical tree owner for specs**: `agent_workflows/attention_contract.py::TREE_POLICY` declares `"aw specs"` as the owner of the `specs` tree. `agent_workflows/specs.py::run_new`, `run_note`, `run_migrate`, and the `--status` spelling of `run_set` all record `actor={"tool": "aw specs"}`.
+- **Actor vs `_verb_label` separation**: `agent_workflows/status_set.py::_prepare_status_change` reads `args.actor` (falling back to `"aw set"`) to build `event_actor` via `_build_event_actor`, whereas `status_set.py` reads `args._verb_label` (falling back to `"aw set"`) for stdout/stderr notices such as `From-Backlog` gate inheritance. `tests/test_set_dispatch_dedup.py::TestFromBacklogInheritanceDedup::test_inheritance_specs_set_positional_notice_prefix` explicitly pins `"aw set: inherited - Blocks-Release: relaaa"` on the positional spelling.
+- **Actor validation on non-`None` values**: `agent_workflows/status_set.py::run_set_command` validates any non-`None` `args.actor` through `_refuse_unsafe_descriptive` and `artifact_meta.validate_actor_string`. Checking `getattr(args, "actor", None) is None` in `specs.run_set` preserves that validation for explicit empty or malformed caller values while supplying `"aw specs"` when omitted.
+- **Outcome tests, bare pytest, and `aw commit`**: Tests must drive real CLI or function entry points and assert on observable outputs and files, never on source text, abstract syntax trees (ASTs), or `inspect` (`GUIDING_PRINCIPLES.md` P16). Run the full suite bare (`python3 -m pytest`) without `-n0`, extra `-q`, or `-p no:randomly`. Commit via `aw commit 52kuc-jib89 -- <paths>`.
+- **Symbol citations**: Cite code by path and symbol (`module.function`) rather than bare line numbers (`IPD-C801`).
+
+## Findings
+
+| Id | Location | Finding | Impact on this plan |
+| --- | --- | --- | --- |
+| F-01 | `agent_workflows/specs.py::run_set` | `if getattr(args, "actor", None) is None: setattr(args, "actor", "aw specs")` is nested inside `if status is not None:`, added in executed plan `89ruv-mak22` when collapsing the `cli.main` fork. Positional `aw specs set <status> <selector>` has `status is None`, so `args.actor` stays `None` and `status_set._prepare_status_change` falls back to `"aw set"`. | E-01 moves the `args.actor` default outside `if status is not None:` while keeping `args._verb_label` inside it. |
+| F-02 | `agent_workflows/artifact_meta.py::append`, `agent_workflows/meta_cli.py::_fmt_event_row` | Post-cutover, transitions write `actor: {"tool": ...}` and `by_human: true` to `.aw/records/meta/<id6>.jsonl` instead of inline Markdown history bullets; `aw show <id6> --history` prints `actor["tool"]`. Both spellings still diverge on `actor["tool"]` (`"aw set"` vs `"aw specs"`). | E-03 verifies both the raw event log (`artifact_meta.history`) and `aw show <id6> --history` output for both spellings, including the exact `--by-human` approval flow from `86hiq-cuj23`. |
+| F-03 | `tests/test_set_dispatch_parity.py::TestSetEntryConvergence` | Three `# Specs` tests (`test_case_a_plain_transition_with_dir`, `test_case_b_subdirectory_id6_selector`, and `test_case_c_unrelated_cwd_absolute_path_selector`) currently assert `self.assertIn("(aw specs)", inline_f)` and `self.assertIn("(aw set)", inline_p)`, masking the difference with `normalize_history_line`. | E-02 updates those three `# Specs` blocks to assert `"(aw specs)"` on `inline_p` and compare `normalize_history_date(inline_f) == normalize_history_date(inline_p)`. |
+| F-04 | `tests/test_set_dispatch_dedup.py::TestFromBacklogInheritanceDedup::test_inheritance_specs_set_positional_notice_prefix` | Explicitly pins stdout `"aw set: inherited - Blocks-Release: relaaa"` for positional `aw specs set --from-backlog`, which is controlled by `args._verb_label`, not `args.actor`. | E-01 leaves `args._verb_label` inside `if status is not None:`, so this test continues to pass unchanged (checked in E-05). |
+| F-05 | `agent_workflows/backlog.py::run_set` | Has the analogous `if status is not None:` guard around `setattr(args, "actor", "aw backlog")`, and three test files (`tests/test_set_dispatch_parity.py`, `tests/test_backlog_history_dedup_parity.py`, `tests/test_history_label_parity.py`) explicitly pin `(aw backlog)` vs `(aw set)`. | Out of scope for `86hiq-cuj23` (which targets `aw specs set` only); recorded under Deferred / out of scope. |
+
+## Proposed changes (ordered, validatable)
+
+Actor and verb-label defaulting in `agent_workflows/specs.py::run_set` (E-01) and delegation into `agent_workflows/status_set.py` and `agent_workflows/artifact_meta.py`:
+
+```mermaid
+flowchart TD
+    A["CLI enters specs.run_set for positional or --status spelling"] --> B{"args.actor is None?"}
+    B -->|Yes| C["Set args.actor to 'aw specs'"]
+    B -->|No| D["Keep caller-supplied args.actor"]
+    C --> E{"args.status is not None?"}
+    D --> E
+    E -->|Yes| F["Default args._verb_label to 'aw specs set' if None"]
+    E -->|No| G["Leave args._verb_label unset (engine defaults to 'aw set')"]
+    F --> H["Call status_set.run_set_command -> _prepare_status_change -> artifact_meta.append"]
+    G --> H
+    H --> I["Write event with actor.tool = 'aw specs' (or caller override) to .aw/records/meta/<id6>.jsonl"]
+```
+
+1. **Default history actor for both spellings (`agent_workflows/specs.py::run_set`, E-01)**: move `if getattr(args, "actor", None) is None: setattr(args, "actor", "aw specs")` above `if status is not None:`, leaving `args._verb_label` gated on `status is not None`.
+2. **Update existing specs parity assertions (`tests/test_set_dispatch_parity.py`, E-02)**: update the three `# Specs` assertions in `TestSetEntryConvergence` to assert `"(aw specs)"` for both spellings and compare `normalize_history_date(inline_f)` against `normalize_history_date(inline_p)`.
+3. **Add behavioral regression tests (`tests/test_specs_set_adapter.py`, E-03)**: cover `--by-human` `reviewed -> approved` parity across both spellings (matching `86hiq-cuj23`), same-status note parity, the singular `aw spec set` alias, `aw show <id6> --history` output, top-level `aw set` non-regression (`"aw set"`), and explicit caller `args.actor` preservation.
+4. **Changelog and validation (`CHANGELOG.md`, E-04 and E-05)**: add one `- Fixed:` entry under `## 2.0.0 (pending)`, run the targeted, neighboring, bare core, `mypy`, and `aw sanitize --agent` checks, and verify fail-without-fix in a detached scratch worktree at the base commit.
+
+## Deferred / out of scope (with reason)
+
+- Unifying the history actor across both spellings of `aw backlog set` (`agent_workflows/backlog.py::run_set`, F-05). `86hiq-cuj23` scopes only `aw specs set`, and three test modules (`tests/test_set_dispatch_parity.py`, `tests/test_backlog_history_dedup_parity.py`, `tests/test_history_label_parity.py`) currently pin `(aw backlog)` vs `(aw set)` for `aw backlog set`.
+  - Carrier-Declined: outside the stated scope of backlog item 86hiq-cuj23 (which targets aw specs set only); changing aw backlog set requires its own backlog item if desired.
+- Unifying `args._verb_label` stdout/stderr notice prefixes (`aw set:` vs `aw specs set:`) on positional `aw specs set` (F-04). `86hiq-cuj23` targets only the recorded history actor, and `tests/test_set_dispatch_dedup.py::TestFromBacklogInheritanceDedup::test_inheritance_specs_set_positional_notice_prefix` pins the existing positional notice prefix.
+  - Carrier-Declined: outside the stated scope of backlog item 86hiq-cuj23 (history actor only); changing CLI notice prefixes would alter pinned stdout strings for no history-parity gain.
+- Changing how `agent_workflows/meta_cli.py::_fmt_event_row` formats top-level `by_human` flags in `aw show --history` (`_fmt_event_row` checks `actor.get("by_human")` while `artifact_meta.append` writes top-level `ev["by_human"] = True`).
+  - Carrier-Declined: unrelated display formatting detail in meta_cli; not part of the aw specs set actor-label divergence in 86hiq-cuj23.
+
+## Scope check
+
+- Over-scope: none. Every declared `Scope-Paths` entry is edited by one named E-item (`agent_workflows/specs.py` in E-01, `tests/test_set_dispatch_parity.py` in E-02, `tests/test_specs_set_adapter.py` in E-03, and `CHANGELOG.md` in E-04). `agent_workflows/backlog.py` and `agent_workflows/status_set.py` are not modified.
+- Under-scope: none. Backlog `86hiq-cuj23` requires that both CLI spellings of `aw specs set` record one consistent history actor label on spec transitions (specifically verified on a `reviewed -> approved --by-human` transition in a temporary git repository). E-01 unifies the actor to `"aw specs"` across both spellings (and `aw spec set`), E-02 and E-03 pin the behavior in automated tests, E-04 documents the fix, and E-05 proves both pass-with-fix and fail-without-fix.
+
+## Required tests / validation
+
+- Targeted and neighboring test suites: `AW_NO_REEXEC=1 python3 -m pytest -o addopts="" -v tests/test_specs_set_adapter.py tests/test_set_dispatch_parity.py tests/test_set_dispatch_dedup.py tests/test_spec_review_attestation.py tests/test_event_overrides.py` (E-05).
+- Fail-without-fix verification in a detached scratch worktree at the E-01 base commit for the new positional-actor parity tests and the three updated `TestSetEntryConvergence` `# Specs` cases (E-05).
+- Bare core test suite: `python3 -m pytest` (E-05).
+- Static type check: `python3 -m mypy agent_workflows` (E-05).
+- Local-leak check: `AW_NO_REEXEC=1 python3 -m agent_workflows sanitize --agent` (E-05).
+- Post-gate lifecycle check, after every `V-*` reads `pass`: `AW_NO_REEXEC=1 python3 -m agent_workflows ipd lint --phase pre-transition 52kuc-jib89` reports conforming.
+
+## Spec / documentation sync
+
+No specification amendment is required. Specification `24mob-sas93` (`Canonical status-setter dispatch: one engine per set verb`, `implemented`) explicitly leaves the history actor out of its scope in Section 4.6 ("This spec does NOT decide the actor string or the defaulted message") and Section 7, so unifying the `aw specs set` history actor to `"aw specs"` introduces no conflict with `24mob-sas93`. User-facing documentation update: one `- Fixed:` bullet in `CHANGELOG.md` under `## 2.0.0 (pending)` (E-04).
+
+## Open questions
+
+### OQ-01: Which actor label should both spellings of `aw specs set` write: `"aw specs"` or `"aw set"`?
+
+- Blocking: no
+- Status: resolved
+- Owner: plan author
+- Resolution or deferral rationale: `"aw specs"`. Repository evidence settles this unambiguously: `agent_workflows/attention_contract.py::TREE_POLICY` declares `"aw specs"` as the owner of the `specs` tree; every sibling spec-mutating verb (`specs.run_new`, `specs.run_note`, `specs.run_migrate`, and `specs.run_set` with `--status`) already writes `actor={"tool": "aw specs"}`; `tests/test_spec_review_attestation.py` asserts `actor.tool` starts with `"aw specs"` for `specs.run_set`; and keeping `"aw specs"` preserves truthful attribution distinct from top-level `aw set`, which continues to write `actor={"tool": "aw set"}`.
+
+### OQ-02: Should `args._verb_label` also move outside `if status is not None:` alongside `args.actor`?
+
+- Blocking: no
+- Status: resolved
+- Owner: plan author
+- Resolution or deferral rationale: No. Backlog item `86hiq-cuj23` targets only the recorded history actor (`args.actor`), not stdout notice prefixes (`args._verb_label`). `tests/test_set_dispatch_dedup.py::TestFromBacklogInheritanceDedup::test_inheritance_specs_set_positional_notice_prefix` explicitly pins `"aw set: inherited - Blocks-Release: relaaa"` on positional `aw specs set --from-backlog`, so leaving `args._verb_label` gated on `status is not None` keeps the fix focused and avoids unrelated CLI notice changes.
+
+## Validation and cross-check (verify before reporting done)
+
+Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result (which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
+
+- [ ] V-01 validates E-01
+  - Required evidence: paste the recorded E-01 base commit hash and the full `git diff agent_workflows/specs.py` hunk for `specs.run_set` showing that `if getattr(args, "actor", None) is None: setattr(args, "actor", "aw specs")` executes unconditionally before `if status is not None:`, while `args._verb_label` remains gated inside `if status is not None:`.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-02 validates E-02
+  - Required evidence: paste the `git diff tests/test_set_dispatch_parity.py` hunks for `test_case_a_plain_transition_with_dir`, `test_case_b_subdirectory_id6_selector`, and `test_case_c_unrelated_cwd_absolute_path_selector` showing `self.assertIn("(aw specs)", inline_p)` and `normalize_history_date(inline_f)` vs `normalize_history_date(inline_p)` on the three `# Specs` blocks with all `# Backlog` blocks untouched, plus the verbatim pytest `PASSED` lines for those three tests.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-03 validates E-03
+  - Required evidence: paste the `git diff tests/test_specs_set_adapter.py` hunk and the verbatim pytest `PASSED` lines for the new behavioral tests proving: (1) positional and `--status` `aw specs set` `reviewed -> approved --by-human --message m` both record `actor == {"tool": "aw specs"}`, `by_human is True`, and `aw show <id6> --history` output naming `aw specs` (produced via `cli.main` -> `specs.run_set` -> `status_set.run_set_command` -> `artifact_meta.append` and `meta_cli.show_history`), (2) same-status notes and `aw spec set` alias record `actor == {"tool": "aw specs"}`, (3) top-level `aw set` still records `actor == {"tool": "aw set"}`, and (4) explicit caller `args.actor` is preserved.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-04 validates E-04
+  - Required evidence: paste the `git diff CHANGELOG.md` hunk showing the single `- Fixed:` bullet added under `## 2.0.0 (pending)` and confirm zero em dashes (U+2014) or en dashes (U+2013) in the added line.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-05 validates E-05
+  - Required evidence: paste the exact command lines, exit codes, and summary lines for: (1) the targeted/neighboring pytest run (`tests/test_specs_set_adapter.py`, `tests/test_set_dispatch_parity.py`, `tests/test_set_dispatch_dedup.py`, `tests/test_spec_review_attestation.py`, `tests/test_event_overrides.py`), (2) the bare core `python3 -m pytest` run, (3) `python3 -m mypy agent_workflows`, (4) `AW_NO_REEXEC=1 python3 -m agent_workflows sanitize --agent`, and (5) the base-commit detached scratch worktree pytest output showing the failing node IDs and assertion failures for the new positional-actor parity tests and the three updated `TestSetEntryConvergence` `# Specs` cases, plus confirmation that `git worktree remove --force "$BASE_WT"` succeeded.
+  - Observed evidence:
+  - Result: pending
+
+## Approval and execution gate
+
+- Size assessment: standard
+- Cohesion rationale: not required
+
+This plan moves from `draft` to `to-review` once authored, reviewed, and lint-conforming, and must not execute until a reviewer advances it to `reviewed` and a human approves it (`approved`). During execution, the executor commits implementation changes through `aw commit 52kuc-jib89 -- <paths>`, populates every `V-*` `Observed evidence` block with verbatim pasted output, verifies `aw ipd lint --phase pre-transition 52kuc-jib89` reports conforming, and finalizes the plan to `executed` through the post-gate lifecycle tool (`aw ipd finalize 52kuc-jib89`).
