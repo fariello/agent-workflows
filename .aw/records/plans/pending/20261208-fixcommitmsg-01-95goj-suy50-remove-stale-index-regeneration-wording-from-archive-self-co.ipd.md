@@ -1,6 +1,6 @@
 ---
 id: 95goj-suy50
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/95goj-suy50.jsonl; use `aw show 95goj-suy50`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Remove stale index-regeneration wording from archive self-commit messages
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Remove the stale `and regenerate index` clause from the archival self-commit messages in `agent_workflows/plans_archive.py::_offer_archive_commit` and `agent_workflows/research_archive.py::_offer_archive_commit`. Add behavioral regression tests in `tests/test_plans_archive.py` and `tests/test_research_archive.py` so recorded Git commit messages match actual archival behavior, which writes neither `INDEX.json` nor `INDEX.md` (specification `45xew-rij49`, Section 4.5). This plan graduates open backlog item `40tat-vor96`.
+Remove the stale `and regenerate index` clause from the archival self-commit messages in `agent_workflows/plans_archive.py::_offer_archive_commit` and `agent_workflows/research_archive.py::_offer_archive_commit`. Add behavioral regression tests in `tests/test_plans_archive.py` and `tests/test_research_archive.py` so recorded Git commit messages match actual archival behavior, which writes neither `INDEX.json` nor `INDEX.md` (specification `45xew-rij49`, Section 4.5). This plan implements graduated backlog item `40tat-vor96`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -85,7 +85,7 @@ Entity legend matching the plan text:
    - Replace `message="chore(research): archive aged artifacts and regenerate index"` with `message="chore(research): archive aged artifacts"`.
    - Keep `paths=touched` and `on_unrelated_staged="scope"` unchanged.
 3. **`tests/test_plans_archive.py` (`E-03`)**:
-   - Add a test case that creates a temporary Git repository and commits an executed plan fixture (`git add -A` and `git commit` inside the temporary repository so `HEAD` exists for `agent_workflows/git_commit_helper.py::offer_commit`).
+   - Add a test case that creates a temporary Git repository and commits an executed plan fixture (`git add -A` and `git commit` inside the temporary repository so `HEAD` exists for `agent_workflows/cli.py::_offer_records_commit` and `agent_workflows/git_commit_helper.py::offer_commit`).
    - Invoke `agent_workflows/plans_archive.py::run_archive(argparse.Namespace(target=<id6>, dir=str(root), apply=True, commit=True, no_commit=False))` and assert:
      - return code is `0`;
      - `git log -1 --format=%s` equals `"chore(plans): archive aged artifacts"`;
@@ -93,7 +93,7 @@ Entity legend matching the plan text:
      - `git show --name-only --format= HEAD` contains the sharded plan path and `.aw/records/meta/<id6>.jsonl`, and contains neither `INDEX.json` nor `INDEX.md`;
      - neither `INDEX.json` nor `INDEX.md` exists under `.aw/records/plans/`.
 4. **`tests/test_research_archive.py` (`E-04`)**:
-   - Add a test case that creates a temporary Git repository and commits a research document fixture (`git add -A` and `git commit` inside the temporary repository so `HEAD` exists for `agent_workflows/git_commit_helper.py::offer_commit`).
+   - Add a test case that creates a temporary Git repository and commits a research document fixture (`git add -A` and `git commit` inside the temporary repository so `HEAD` exists for `agent_workflows/cli.py::_offer_records_commit` and `agent_workflows/git_commit_helper.py::offer_commit`).
    - Invoke `agent_workflows/research_archive.py::run_archive(argparse.Namespace(target=<id6>, dir=str(root), keep=None, apply=True, commit=True, no_commit=False))` and assert:
      - return code is `0`;
      - `git log -1 --format=%s` equals `"chore(research): archive aged artifacts"`;
@@ -161,9 +161,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after explicit human approval (`Status: approved`). EXECUTION CONTRACT:
+Execute only after explicit human approval (`status: approved`). EXECUTION CONTRACT:
 1. All open questions are resolved (OQ-01 resolved, non-blocking).
 2. Scope fence: restrict edits to the declared `scope_paths` (`agent_workflows/plans_archive.py`, `agent_workflows/research_archive.py`, `tests/test_plans_archive.py`, `tests/test_research_archive.py`). Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and justify it in the two-way scope reconciliation at finalize.
 3. Honesty rule: every `E-*` and `V-*` item must be performed and validated with real pasted command output before finalization; never claim a test or check passed without running it and pasting its output.
 4. Commit discipline: commit only this plan's changed files inside an isolated worktree through `aw commit 95goj-suy50 -- <paths>`; never use `git add -A`, bare `git add`, `git commit -a`, or raw `git commit`, and never push without an explicit human request.
-5. Lifecycle transition: on completion, run `aw ipd lint --phase pre-transition` and `aw ipd finalize 95goj-suy50 --actor <agent/model> --message "<summary>" --apply` (unless the runner owns finalization for the turn).
+5. Lifecycle transition: never perform a hand-rolled `git mv` to `.aw/records/plans/executed/`. Under runner-driven execution (`aw oc run` / `aw agy run`), the runner owns the begin receipt and finalization, so leave the plan in `.aw/records/plans/pending/` after recording all `E-*` and `V-*` evidence. Under standalone execution, run `aw ipd begin 95goj-suy50` before editing and run `aw ipd lint --phase pre-transition` followed by `aw ipd finalize 95goj-suy50 --actor <agent/model> --message "<summary>" --apply` on completion.
