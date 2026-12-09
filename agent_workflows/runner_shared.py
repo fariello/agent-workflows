@@ -45217,6 +45217,141 @@ def no_turn_was_attempted(state: Mapping[str, Any]) -> bool:
     return True
 
 
+RETRY_INCOMPLETE_STATUSES: frozenset[str] = frozenset(
+    {
+        "interrupted",
+        "substantially-complete",
+        "partial",
+        "failed-safely",
+        "blocked",
+        "dependency-blocked",
+        "fail-gate",
+        "fail-begin",
+        "fail-lane",
+        "fail-verify",
+        "fail-depend",
+        "fail-merge",
+        "not-run",
+        "failed",
+        "integration-blocked",
+        "merge-conflict",
+        "integration-deferred",
+        "merge-needs-human",
+        "merge-refused",
+        "merge-retry",
+        "merge-unchecked",
+    }
+)
+
+_BARE_RESUME_STATUSES: frozenset[str] = frozenset(
+    {
+        "queued",
+        "not-run",
+        "running",
+        "interrupted",
+        "integration-deferred",
+        INTEGRATION_DEFERRED_STATUS,
+        "awaiting-human",
+    }
+)
+
+
+@dataclass(frozen=True)
+class ResumeQueueSummary:
+    """Queue classification for choosing between bare `resume` and `resume --retry-incomplete`."""
+
+    bare_runnable_count: int
+    retryable_incomplete_count: int
+    retryable_by_status: tuple[tuple[str, int], ...]
+
+    @property
+    def needs_retry_incomplete(self) -> bool:
+        return self.bare_runnable_count == 0 and self.retryable_incomplete_count > 0
+
+
+def classify_resume_queue(state: Mapping[str, Any]) -> ResumeQueueSummary:
+    """Classify unfinished queue items for bare `resume` versus `resume --retry-incomplete`.
+
+    Keys on raw normalized item status strings (never `canonical_terminal_status`) and skips
+    succeeded items, `action == "skip"` entries, indeterminate entries (which require
+    `--reconcile`), and non-mapping entries.
+    """
+    if not isinstance(state, Mapping):
+        return ResumeQueueSummary(0, 0, ())
+    queue = state.get("queue", [])
+    if not isinstance(queue, list):
+        return ResumeQueueSummary(0, 0, ())
+
+    from agent_workflows import runner_stop
+
+    bare_runnable_count = 0
+    retryable_incomplete_count = 0
+    counts: dict[str, int] = {}
+
+    for item in queue:
+        if not isinstance(item, Mapping):
+            continue
+        if item_reached_success(item):
+            continue
+        if item.get("action") == "skip":
+            continue
+        status = str(item.get("status") or "").strip().lower()
+        if runner_stop.is_indeterminate(item):
+            continue
+        if status in _BARE_RESUME_STATUSES:
+            bare_runnable_count += 1
+        elif status in RETRY_INCOMPLETE_STATUSES:
+            retryable_incomplete_count += 1
+            counts[status] = counts.get(status, 0) + 1
+
+    return ResumeQueueSummary(
+        bare_runnable_count=bare_runnable_count,
+        retryable_incomplete_count=retryable_incomplete_count,
+        retryable_by_status=tuple(sorted(counts.items())),
+    )
+
+
+def format_noop_resume_notice(
+    state: Mapping[str, Any],
+    run_dir: Path,
+    *,
+    labels: HostLabels,
+    driver_cmd: str | None = None,
+    model_override: str | None = None,
+) -> str | None:
+    """Format an operator notice when bare `resume` has zero queued items and only retry-only items."""
+    summary = classify_resume_queue(state)
+    if not summary.needs_retry_incomplete:
+        return None
+    pal = Palette(should_color(sys.stdout))
+    cmd = driver_cmd or detect_driver_command(labels=labels)
+    repo = state.get("repo", ".")
+    run_id = state.get("run_id", "run-...")
+    count = summary.retryable_incomplete_count
+    item_word = "item" if count == 1 else "items"
+    breakdown = ", ".join(
+        f"{status_count} {status}"
+        for status, status_count in summary.retryable_by_status
+    )
+    retry_cmd = f"{cmd} resume --repo {repo} {run_id} --retry-incomplete"
+    clean_model = model_override.strip() if isinstance(model_override, str) else ""
+    if clean_model:
+        retry_cmd = f"{retry_cmd} --model {shlex.quote(clean_model)}"
+    notice_label = pal("Notice:", "bold", "yellow")
+    return "\n".join(
+        [
+            "",
+            (
+                f"{notice_label} 0 queued items remain; skipped {count} failed, blocked, "
+                f"or incomplete {item_word} ({breakdown})."
+            ),
+            "Bare `resume` does not re-queue failed, blocked, or incomplete items.",
+            "Re-run with --retry-incomplete to retry them:",
+            f"  {retry_cmd}",
+        ]
+    )
+
+
 def render_continuation_hint(
     state: dict[str, Any],
     run_dir: Path,
@@ -45296,8 +45431,13 @@ def render_continuation_hint(
         lines.append("To inspect run summary:")
         lines.append(f"  aw runs {run_id}")
     else:
-        lines.append("To resume this run:")
-        lines.append(f"  {cmd} resume --repo {repo} {run_id}")
+        resume_summary = classify_resume_queue(state)
+        if resume_summary.needs_retry_incomplete:
+            lines.append("To retry failed or blocked items in this run:")
+            lines.append(f"  {cmd} resume --repo {repo} {run_id} --retry-incomplete")
+        else:
+            lines.append("To resume this run:")
+            lines.append(f"  {cmd} resume --repo {repo} {run_id}")
 
     # stopdisc (`89zex-cox55`) E-02: the footer teaches how to REUSE a session, how to INSPECT a summary
     # and how to RESUME, and said nothing about STOPPING - so an operator who wanted a run to wind
@@ -62332,6 +62472,8 @@ def run_queue_core(
     replace: Any = None,
     package_root: Path | str | None = None,
     invocation_start_mono: float | None = None,
+    resuming: bool = False,
+    resume_model_override: str | None = None,
 ) -> int:
     """Shared host-neutral queue-dispatch loop driven through a typed ``HostQueueBinding``.
 
@@ -62593,29 +62735,7 @@ def run_queue_core(
                 continue
             if item.get("action") == "skip":
                 continue
-            if item["status"] in {
-                "interrupted",
-                "substantially-complete",
-                "partial",
-                "failed-safely",
-                "blocked",
-                "dependency-blocked",
-                "fail-gate",
-                "fail-begin",
-                "fail-lane",
-                "fail-verify",
-                "fail-depend",
-                "fail-merge",
-                "not-run",
-                "failed",
-                "integration-blocked",
-                "merge-conflict",
-                "integration-deferred",
-                "merge-needs-human",
-                "merge-refused",
-                "merge-retry",
-                "merge-unchecked",
-            }:
+            if item["status"] in RETRY_INCOMPLETE_STATUSES:
                 remark_attended_on_requeue(item)
                 _archive_prior_stopped(item)
                 item["requeue_from_status"] = item["status"]
@@ -62646,6 +62766,7 @@ def run_queue_core(
     current_setid: str | None = None
     previous_id6: str | None = None
     integration_progressed = False
+    any_integration_progressed = False
     stop_recorded = False
     rounds_used = int(state.get("question_rounds_used", 0))
     stopped_at_checkpoint = False
@@ -62707,6 +62828,7 @@ def run_queue_core(
                 for it in state.get("queue", [])
             ):
                 integration_progressed = True
+                any_integration_progressed = True
         update_awaiting_upstream(state)
         queued = [item for item in state["queue"] if item["status"] == "queued"]
         if not queued and not deferred_integration_items(state):
@@ -62751,10 +62873,19 @@ def run_queue_core(
                     stop_recorded = True
                 break
             if deferred_integration_items(state):
+                deferred_wait_before = {
+                    it.get("id6") for it in deferred_integration_items(state)
+                }
                 _retry_deferred(run_dir, state, poll=True, ask=True)
                 _save_state(run_dir, state)
                 state = _load_state(run_dir)
                 _register_signal_report(run_dir, state)
+                if any(
+                    it.get("id6") in deferred_wait_before
+                    and it.get("status") == "executed"
+                    for it in state.get("queue", [])
+                ):
+                    any_integration_progressed = True
                 if deferred_integration_items(state):
                     resolve_exhausted_deferrals(
                         run_dir,
@@ -63115,6 +63246,23 @@ def run_queue_core(
         print(_summary_line)
     if state.get("lanes_summary"):
         print(state["lanes_summary"])
+    if (
+        resuming
+        and not retry_incomplete
+        and previous_id6 is None
+        and not any_integration_progressed
+        and wind_down is None
+        and not stopped_at_checkpoint
+        and not state.get("runaway_escalation")
+    ):
+        noop_notice = format_noop_resume_notice(
+            state,
+            run_dir,
+            labels=host_labels,
+            model_override=resume_model_override,
+        )
+        if noop_notice:
+            print(noop_notice)
     print(_render_continuation_hint(state, run_dir))
     _mod("report_red_ci_warning", report_red_ci_warning)(state)
     from agent_workflows import review_basis as _review_basis

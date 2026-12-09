@@ -4477,6 +4477,8 @@ def run_queue(
     replace: Any = None,
     package_root: Path | str | None = None,
     invocation_start_mono: float | None = None,
+    resuming: bool = False,
+    resume_model_override: str | None = None,
 ) -> int:
     """Execute the queue through runner_shared.run_queue_core using OpenCode's HostQueueBinding."""
     return runner_shared.run_queue_core(
@@ -4488,6 +4490,8 @@ def run_queue(
         replace=replace,
         package_root=package_root,
         invocation_start_mono=invocation_start_mono,
+        resuming=resuming,
+        resume_model_override=resume_model_override,
     )
 
 
@@ -5623,6 +5627,8 @@ def main(argv: list[str] | None = None) -> int:
                             output_mode=output_mode,
                             verbosity=verbosity,
                             invocation_start_mono=script_start_mono,
+                            resuming=True,
+                            resume_model_override=getattr(args, "model", None),
                         )
                 finally:
                     with contextlib.suppress(Exception):
