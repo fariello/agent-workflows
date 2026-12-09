@@ -275,6 +275,7 @@ once as a named profile and use it:
 
 ```bash
 aw oc profile add                                                        # interactive OpenCode profile
+aw codex profile add codex-fast --model gpt-5.3-codex --effort medium    # OpenAI Codex CLI profile
 aw kiro profile add kiro-fast --model claude-sonnet-4 --effort medium --yes  # Kiro CLI V3 profile
 aw run as gem <selector>                                                 # launch an IPD with that profile
 aw run ipd <selector>                                                    # launch with your configured default runner and profile
@@ -288,6 +289,17 @@ place for a credential. A profile is never created for you and never becomes the
 noninteractive runs write nothing. Explicit `--model` / `--variant` / `--effort` / `--agent` still
 win, per field, so overriding one field keeps the rest of the profile. A run freezes its resolved
 launch identity at start, so editing or deleting a profile never changes a run already in flight.
+
+**OpenAI Codex CLI runner (`aw codex`):** `aw codex` (alias `aw openai-codex`) provides `runipd`,
+`run`, `prompt`, `review`, `integrate`, and `profile` alongside `aw oc` and `aw agy`. Codex also
+integrates with `aw prompt --host codex`, `aw research run --with codex:<model>[@<effort>]`,
+`aw review`/`exec`/`plan --host codex`, `aw run as <codex-profile>`, live `aw runs watch`,
+`aw runners`, and `aw host capabilities`. Codex profiles accept flat model names and reasoning
+`effort`, default to `validate_default=True`, and participate in Tier-5 `HOST_BINARIES` single-host
+`PATH` detection. Codex execution turns default to `--sandbox workspace-write` with
+`--ask-for-approval never`, verifier turns default to `--sandbox read-only` with
+`--ask-for-approval never`, and `execution_profile: "hardened"` enforces the Linux Landlock OS
+sandbox on isolated lanes.
 
 **Capability-gated Kiro CLI V3 runner (`aw kiro`):** `aw kiro` (`run`, `review`, `runipd`,
 `prompt`, `integrate`, `profile`) and `--host kiro` expose the Kiro CLI V3 queue and ad-hoc prompt

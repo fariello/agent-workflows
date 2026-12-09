@@ -679,7 +679,8 @@ class KiroHostCapabilityGateTests(unittest.TestCase):
         self,
     ) -> None:
         self.assertEqual(
-            host_cmd.DEFAULT_HOSTS, ("opencode", "antigravity", "kiro", "scripted")
+            host_cmd.DEFAULT_HOSTS,
+            ("opencode", "antigravity", "kiro", "codex", "scripted"),
         )
         self.assertIn("kiro", host_cmd.DEFAULT_HOSTS)
 
@@ -724,7 +725,7 @@ class KiroHostCapabilityGateTests(unittest.TestCase):
                 )
             )
 
-            # Default hosts report opencode, antigravity, kiro, and scripted honestly:
+            # Default hosts report opencode, antigravity, kiro, codex, and scripted honestly:
             # existing hosts remain clean while unqualified kiro reports its execute refusal.
             buf_def = io.StringIO()
             ns_def = argparse.Namespace(
@@ -735,7 +736,7 @@ class KiroHostCapabilityGateTests(unittest.TestCase):
             self.assertEqual(rc_def, 0)
             def_rec = json.loads(buf_def.getvalue().strip())
             self.assertEqual(def_rec["exit"], 0)
-            for host_name in ("opencode", "antigravity", "kiro", "scripted"):
+            for host_name in ("opencode", "antigravity", "kiro", "codex", "scripted"):
                 self.assertIn(host_name, def_rec["evidence"])
             non_kiro_diags = [
                 d
