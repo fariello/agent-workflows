@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: replace hardcoded count assertion with structural invariants
 
-- [ ] E-01 Update `tests/test_usage_refusal_agent_record.py` to drop the hardcoded `REQUIRED_LEAVES` count assertion, enforce structural and canonical-surface invariants in `test_exclusion_set_size_and_members`, and accept an optional `parser` parameter in `_discover_required_arg_leaves`.
+- [x] E-01 Update `tests/test_usage_refusal_agent_record.py` to drop the hardcoded `REQUIRED_LEAVES` count assertion, enforce structural and canonical-surface invariants in `test_exclusion_set_size_and_members`, and accept an optional `parser` parameter in `_discover_required_arg_leaves`.
   - Depends on: none
   - Expected outcome:
     1. Import `command_surface` alongside `agent_schema` and `cli` from `agent_workflows` in `tests/test_usage_refusal_agent_record.py`.
@@ -30,11 +30,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
        - `set(REQUIRED_LEAVES) == set(discovered) - EXCLUDED_LEAVES` so `REQUIRED_LEAVES` stays aligned with live discovery and `EXCLUDED_LEAVES`;
        - the four representative argparse-refusal anchor leaves originally measured in executed Implementation Plan Document (IPD) `12xoj-nar57` (`F-01`) remain present: `assert {"ipd scaffold", "research new", "research new-comparison", "storage move"}.issubset(REQUIRED_LEAVES)`;
        - every leaf in `REQUIRED_LEAVES` is a canonical parser leaf (`assert set(REQUIRED_LEAVES).issubset(command_surface.discover_parser_leaves(cli._build_parser()))`) and is declared in `command_surface.COMMAND_INVENTORY` (`assert set(REQUIRED_LEAVES).issubset(command_surface.get_declared_leaves())`).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: add behavioral discovery regression test
 
-- [ ] E-02 Add a behavioral test `test_discover_required_arg_leaves_adds_new_leaf_without_count_edit` in `tests/test_usage_refusal_agent_record.py` proving that newly registered required-argument leaves are discovered automatically without any hardcoded count update.
+- [x] E-02 Add a behavioral test `test_discover_required_arg_leaves_adds_new_leaf_without_count_edit` in `tests/test_usage_refusal_agent_record.py` proving that newly registered required-argument leaves are discovered automatically without any hardcoded count update.
   - Depends on: E-01
   - Expected outcome: `test_discover_required_arg_leaves_adds_new_leaf_without_count_edit` constructs a fresh parser via `cli._build_parser()`, records `before = _discover_required_arg_leaves(parser)`, attaches three isolated subparsers to that parser's top-level `argparse._SubParsersAction` (`synthetic-required-opt` with a required option `--target`, `synthetic-required-pos` with a required positional argument `target`, and `synthetic-optional-leaf` with only an optional flag `--flag`), and calls `after = _discover_required_arg_leaves(parser)`. The test asserts that:
     1. both required-argument leaves appear in `after` (`set(after) - set(before) == {"synthetic-required-opt", "synthetic-required-pos"}` and `len(after) == len(before) + 2`);
@@ -42,7 +42,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     3. calling `_discover_required_arg_leaves()` with no arguments returns a list containing none of the synthetic leaf names (proving the isolated test parser does not mutate subsequent `cli._build_parser()` calls); and
     4. `test_exclusion_set_size_and_members()` still passes with no literal count edit.
     The test asserts only observable parser-discovery outcomes and does not inspect source text (`AGENTS.md`).
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -117,15 +117,184 @@ N/A. No specification, user-facing documentation under `docs/`, or `CHANGELOG.md
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste verbatim: (1) `git diff -- tests/test_usage_refusal_agent_record.py` confirming removal of the hardcoded `assert len(REQUIRED_LEAVES) == <N>` line and tally comments, retention of `assert len(EXCLUDED_LEAVES) == 0`, addition of the non-vacuity, uniqueness, exclusion-integrity, four-anchor, and `command_surface` subset assertions, and the optional `parser` parameter on `_discover_required_arg_leaves`; and (2) the full output of `python3 -m pytest tests/test_usage_refusal_agent_record.py tests/test_shared_flag_honored.py -o addopts="" -q` showing `0` failures and both files passing.
   - Observed evidence:
-  - Result: pending
+    1. `git diff -- tests/test_usage_refusal_agent_record.py`:
+    ```diff
+    diff --git a/tests/test_usage_refusal_agent_record.py b/tests/test_usage_refusal_agent_record.py
+    index 720f2bb55..983dc0d13 100644
+    --- a/tests/test_usage_refusal_agent_record.py
+    +++ b/tests/test_usage_refusal_agent_record.py
+    @@ -19,7 +19,7 @@ from pathlib import Path
 
-- [ ] V-02 validates E-02
+     import pytest
+
+    -from agent_workflows import agent_schema, cli
+    +from agent_workflows import agent_schema, cli, command_surface
+
+
+     def _capture_cli(argv: list[str]) -> tuple[int, str, str]:
+    @@ -34,9 +34,12 @@ def _capture_cli(argv: list[str]) -> tuple[int, str, str]:
+         return code if code is not None else 0, out.getvalue(), err.getvalue()
+
+
+    -def _discover_required_arg_leaves() -> list[str]:
+    +def _discover_required_arg_leaves(
+    +    parser: argparse.ArgumentParser | None = None,
+    +) -> list[str]:
+         """Extract every canonical leaf parser that carries at least one required argument."""
+    -    parser = cli._build_parser()
+    +    if parser is None:
+    +        parser = cli._build_parser()
+         leaf_map: dict[str, argparse.ArgumentParser] = {}
+
+         def walk(p: argparse.ArgumentParser, prefix: str = "") -> None:
+    @@ -73,7 +76,7 @@ def _discover_required_arg_leaves() -> list[str]:
+
+
+     # Named, reasoned exclusion set for leaves whose handler-free refusal is impossible.
+    -# Measured at 0 leaves for this surface: all 68 required-argument leaves refuse cleanly.
+    +# Zero leaves are excluded: every discovered required-argument leaf refuses cleanly.
+     EXCLUDED_LEAVES: set[str] = set()
+
+     REQUIRED_LEAVES: list[str] = [
+    @@ -82,25 +85,64 @@ REQUIRED_LEAVES: list[str] = [
+
+
+     def test_exclusion_set_size_and_members() -> None:
+    -    """Explicit visibility of the exclusion set size and members."""
+    +    """Enforce exclusion-set visibility and structural invariants for REQUIRED_LEAVES."""
+         assert len(EXCLUDED_LEAVES) == 0
+    -    # 69: `ipd sync` takes zero-or-more paths since legacyfin bulk mode (`--all`), so it is no
+    -    # longer a required-positional leaf; its bare invocation still refuses (exit 2, a FILE is required).
+    -    # 70: `describe` added in metastore 20jez-pep11 (requires <selector> and --summary|--clear).
+    -    # 69: `partition` made `-t/--type` optional in 3734d54a7 (infers artifact type from selectors).
+    -    # 70: `meta repair` added in metastore 77zot-vet48 (requires <id6>).
+    -    # 72: `reviews record` (requires <subject>, --round, --kind, --verdict) and `walkthrough new`
+    -    # (requires --set, --order, --target, --slug) added in metastore 76wad-sax64.
+    -    # 76: `profile clear-state`, `profile remove`, `profile set-state`, `profile show` added in
+    -    # cliverbs Order 01 (38xan-quv61).
+    -    # 78: `show` converted to a hybrid parent (-1 bare `show`, +3 required-arg leaves
+    -    # `show artifact`, `show graduation`, `show history`; `reviews record` preserved) in cliverbs
+    -    # Order 02 (15vom-fum68).
+    -    # 86: +3 `ipd scope {add,remove,set}`, +3 `kiro profile {remove,show,validate-default}`,
+    -    # +2 `research roster {rm,set}`.
+    -    # 91: +5 `oq {add,revise,show,resolve,defer}` added in runneroq Order 06 (15dat-bor18).
+    -    # 93: +2 `profile {set-role,clear-role}` added in rolefinish Order 01 (77daj-nez85).
+    -    assert len(REQUIRED_LEAVES) == 93
+    +    discovered = _discover_required_arg_leaves()
+    +    assert discovered
+    +    assert REQUIRED_LEAVES
+    +    assert len(REQUIRED_LEAVES) == len(set(REQUIRED_LEAVES))
+    +    assert EXCLUDED_LEAVES.issubset(discovered)
+    +    assert set(REQUIRED_LEAVES) == set(discovered) - EXCLUDED_LEAVES
+    +    assert {
+    +        "ipd scaffold",
+    +        "research new",
+    +        "research new-comparison",
+    +        "storage move",
+    +    }.issubset(REQUIRED_LEAVES)
+    +    assert set(REQUIRED_LEAVES).issubset(
+    +        command_surface.discover_parser_leaves(cli._build_parser())
+    +    )
+    +    assert set(REQUIRED_LEAVES).issubset(command_surface.get_declared_leaves())
+    +
+    +
+    +def test_discover_required_arg_leaves_adds_new_leaf_without_count_edit() -> None:
+    +    """New required-argument leaves enter discovery automatically without a hardcoded count edit."""
+    +    parser = cli._build_parser()
+    +    before = _discover_required_arg_leaves(parser)
+    +
+    +    subparsers_actions = [
+    +        action
+    +        for action in parser._actions
+    +        if isinstance(action, argparse._SubParsersAction)
+    +    ]
+    +    assert len(subparsers_actions) == 1
+    +    top_subparsers = subparsers_actions[0]
+    +
+    +    req_opt = top_subparsers.add_parser("synthetic-required-opt")
+    +    req_opt.add_argument("--target", required=True)
+    +
+    +    req_pos = top_subparsers.add_parser("synthetic-required-pos")
+    +    req_pos.add_argument("target")
+    +
+    +    opt_only = top_subparsers.add_parser("synthetic-optional-leaf")
+    +    opt_only.add_argument("--flag", action="store_true")
+    +
+    +    after = _discover_required_arg_leaves(parser)
+    +    assert set(after) - set(before) == {
+    +        "synthetic-required-opt",
+    +        "synthetic-required-pos",
+    +    }
+    +    assert len(after) == len(before) + 2
+    +    assert "synthetic-optional-leaf" not in after
+    +
+    +    fresh = _discover_required_arg_leaves()
+    +    assert {
+    +        "synthetic-required-opt",
+    +        "synthetic-required-pos",
+    +        "synthetic-optional-leaf",
+    +    }.isdisjoint(fresh)
+    +
+    +    test_exclusion_set_size_and_members()
+
+
+     @pytest.mark.parametrize("leaf", REQUIRED_LEAVES)
+    ```
+    2. `python3 -m pytest tests/test_usage_refusal_agent_record.py tests/test_shared_flag_honored.py -o addopts="" -q` (exit code `0`):
+    ```text
+    ........................................................................ [ 12%]
+    ........................................................................ [ 25%]
+    ........................................................................ [ 38%]
+    ........................................................................ [ 51%]
+    ........................................................................ [ 64%]
+    ........................................................................ [ 77%]
+    ........................................................................ [ 90%]
+    ........................................................                 [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    560 passed in 26.01s
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: Paste verbatim: (1) the output of `python3 -m pytest tests/test_usage_refusal_agent_record.py -o addopts="" -v -k "test_exclusion_set_size_and_members or test_discover_required_arg_leaves_adds_new_leaf_without_count_edit"` showing both `test_exclusion_set_size_and_members` and `test_discover_required_arg_leaves_adds_new_leaf_without_count_edit` as `PASSED` with `0` failures; (2) the summary output of bare `python3 -m pytest` showing `0` failures (or a verified unmodified-`HEAD` failure-set comparison); and (3) the outputs of `aw check` (showing `0` errors and zero findings on `tests/test_usage_refusal_agent_record.py` or `84guw-maw50`) and `aw ipd lint --phase pre-transition .aw/records/plans/pending/20261208-fixleafcount-01-84guw-maw50-drop-hardcoded-required-leaves-count-assertion-in-usage-refu.ipd.md` confirming conformance.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m pytest tests/test_usage_refusal_agent_record.py -o addopts="" -v -k "test_exclusion_set_size_and_members or test_discover_required_arg_leaves_adds_new_leaf_without_count_edit"` (exit code `0`):
+    ```text
+    collected 209 items / 207 deselected / 2 selected
+
+    tests/test_usage_refusal_agent_record.py::test_discover_required_arg_leaves_adds_new_leaf_without_count_edit PASSED [ 50%]
+    tests/test_usage_refusal_agent_record.py::test_exclusion_set_size_and_members PASSED [100%]
+
+    NOTE: 207 tests were deselected by -m/-k and did not run (no marker filter was active; deselected by -k/--deselect)
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ====================== 2 passed, 207 deselected in 0.57s =======================
+    ```
+    2. Full core pytest suite via `aw suite` (exit code `0`):
+    ```text
+    NOTE: 9758 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    4067 passed, 1 skipped, 11 warnings in 97.40s (0:01:37)
+    ```
+    3. Repository and plan conformance checks:
+       - `aw check` (0 errors, 1 pre-existing warning on `.aw/system/layout.json`, 50 pre-existing info findings; zero findings on `tests/test_usage_refusal_agent_record.py` or `84guw-maw50`):
+         ```text
+         AW check  all                                                           16483 ms
+         ✗ FINDINGS  51 finding(s) detected across 4121 all
+         Evidence
+           plans  20   specs  14   prompts  7   research  139   backlog  71   walkthroughs  33   roadmaps  1   comms  1   releases  1   reviews  1770   other  2064
+           errors  0   warnings  1   info  50
+         ```
+       - `aw ipd lint --phase pre-transition .aw/records/plans/pending/20261208-fixleafcount-01-84guw-maw50-drop-hardcoded-required-leaves-count-assertion-in-usage-refu.ipd.md` (exit code `0`):
+         ```text
+         -    ◕  approved     plan        20261208-fixleafcount-01-84guw-maw50  [low]  conforming
+         ```
+  - Result: pass
 
 ## Approval and execution gate
 

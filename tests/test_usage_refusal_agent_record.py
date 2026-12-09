@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_workflows import agent_schema, cli
+from agent_workflows import agent_schema, cli, command_surface
 
 
 def _capture_cli(argv: list[str]) -> tuple[int, str, str]:
@@ -34,9 +34,12 @@ def _capture_cli(argv: list[str]) -> tuple[int, str, str]:
     return code if code is not None else 0, out.getvalue(), err.getvalue()
 
 
-def _discover_required_arg_leaves() -> list[str]:
+def _discover_required_arg_leaves(
+    parser: argparse.ArgumentParser | None = None,
+) -> list[str]:
     """Extract every canonical leaf parser that carries at least one required argument."""
-    parser = cli._build_parser()
+    if parser is None:
+        parser = cli._build_parser()
     leaf_map: dict[str, argparse.ArgumentParser] = {}
 
     def walk(p: argparse.ArgumentParser, prefix: str = "") -> None:
@@ -73,7 +76,7 @@ def _discover_required_arg_leaves() -> list[str]:
 
 
 # Named, reasoned exclusion set for leaves whose handler-free refusal is impossible.
-# Measured at 0 leaves for this surface: all 68 required-argument leaves refuse cleanly.
+# Zero leaves are excluded: every discovered required-argument leaf refuses cleanly.
 EXCLUDED_LEAVES: set[str] = set()
 
 REQUIRED_LEAVES: list[str] = [
@@ -82,25 +85,64 @@ REQUIRED_LEAVES: list[str] = [
 
 
 def test_exclusion_set_size_and_members() -> None:
-    """Explicit visibility of the exclusion set size and members."""
+    """Enforce exclusion-set visibility and structural invariants for REQUIRED_LEAVES."""
     assert len(EXCLUDED_LEAVES) == 0
-    # 69: `ipd sync` takes zero-or-more paths since legacyfin bulk mode (`--all`), so it is no
-    # longer a required-positional leaf; its bare invocation still refuses (exit 2, a FILE is required).
-    # 70: `describe` added in metastore 20jez-pep11 (requires <selector> and --summary|--clear).
-    # 69: `partition` made `-t/--type` optional in 3734d54a7 (infers artifact type from selectors).
-    # 70: `meta repair` added in metastore 77zot-vet48 (requires <id6>).
-    # 72: `reviews record` (requires <subject>, --round, --kind, --verdict) and `walkthrough new`
-    # (requires --set, --order, --target, --slug) added in metastore 76wad-sax64.
-    # 76: `profile clear-state`, `profile remove`, `profile set-state`, `profile show` added in
-    # cliverbs Order 01 (38xan-quv61).
-    # 78: `show` converted to a hybrid parent (-1 bare `show`, +3 required-arg leaves
-    # `show artifact`, `show graduation`, `show history`; `reviews record` preserved) in cliverbs
-    # Order 02 (15vom-fum68).
-    # 86: +3 `ipd scope {add,remove,set}`, +3 `kiro profile {remove,show,validate-default}`,
-    # +2 `research roster {rm,set}`.
-    # 91: +5 `oq {add,revise,show,resolve,defer}` added in runneroq Order 06 (15dat-bor18).
-    # 93: +2 `profile {set-role,clear-role}` added in rolefinish Order 01 (77daj-nez85).
-    assert len(REQUIRED_LEAVES) == 93
+    discovered = _discover_required_arg_leaves()
+    assert discovered
+    assert REQUIRED_LEAVES
+    assert len(REQUIRED_LEAVES) == len(set(REQUIRED_LEAVES))
+    assert EXCLUDED_LEAVES.issubset(discovered)
+    assert set(REQUIRED_LEAVES) == set(discovered) - EXCLUDED_LEAVES
+    assert {
+        "ipd scaffold",
+        "research new",
+        "research new-comparison",
+        "storage move",
+    }.issubset(REQUIRED_LEAVES)
+    assert set(REQUIRED_LEAVES).issubset(
+        command_surface.discover_parser_leaves(cli._build_parser())
+    )
+    assert set(REQUIRED_LEAVES).issubset(command_surface.get_declared_leaves())
+
+
+def test_discover_required_arg_leaves_adds_new_leaf_without_count_edit() -> None:
+    """New required-argument leaves enter discovery automatically without a hardcoded count edit."""
+    parser = cli._build_parser()
+    before = _discover_required_arg_leaves(parser)
+
+    subparsers_actions = [
+        action
+        for action in parser._actions
+        if isinstance(action, argparse._SubParsersAction)
+    ]
+    assert len(subparsers_actions) == 1
+    top_subparsers = subparsers_actions[0]
+
+    req_opt = top_subparsers.add_parser("synthetic-required-opt")
+    req_opt.add_argument("--target", required=True)
+
+    req_pos = top_subparsers.add_parser("synthetic-required-pos")
+    req_pos.add_argument("target")
+
+    opt_only = top_subparsers.add_parser("synthetic-optional-leaf")
+    opt_only.add_argument("--flag", action="store_true")
+
+    after = _discover_required_arg_leaves(parser)
+    assert set(after) - set(before) == {
+        "synthetic-required-opt",
+        "synthetic-required-pos",
+    }
+    assert len(after) == len(before) + 2
+    assert "synthetic-optional-leaf" not in after
+
+    fresh = _discover_required_arg_leaves()
+    assert {
+        "synthetic-required-opt",
+        "synthetic-required-pos",
+        "synthetic-optional-leaf",
+    }.isdisjoint(fresh)
+
+    test_exclusion_set_size_and_members()
 
 
 @pytest.mark.parametrize("leaf", REQUIRED_LEAVES)
