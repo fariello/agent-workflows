@@ -1,6 +1,6 @@
 ---
 id: 85rab-tem35
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/85rab-tem35.jsonl; use `aw show 85rab-tem35`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Catch UnicodeDecodeError in artifact_meta.file_id6 and raise ValueError with path detail

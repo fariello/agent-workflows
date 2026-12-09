@@ -1,6 +1,6 @@
 ---
 id: 58xud-sub14
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/58xud-sub14.jsonl; use `aw show 58xud-sub14`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Distinguish awaiting-human worker questions from needs_human_approval in run summary
