@@ -1,6 +1,6 @@
 ---
 id: 57mam-pay35
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/57mam-pay35.jsonl; use `aw show 57mam-pay35`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Update stale test comments referencing deleted selectors.read_front_matter_* readers
