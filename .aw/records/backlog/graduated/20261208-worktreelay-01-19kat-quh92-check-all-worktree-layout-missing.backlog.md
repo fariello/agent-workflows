@@ -1,6 +1,6 @@
 ---
 id: 19kat-quh92
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/19kat-quh92.jsonl; use `aw show 19kat-quh92`; agents read .aw/AGENT_QUICKSTART.md -->
 
