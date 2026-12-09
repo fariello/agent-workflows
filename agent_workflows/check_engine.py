@@ -19,6 +19,7 @@ phase where it belongs, to ONE plan that is actually transitioning."""
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import importlib.util
 import os
@@ -6777,80 +6778,89 @@ def _meta_records_with_fields(
             staged_ids: Set[str] = set()
             staged_sub = staged_root / subdir
             if staged_sub.is_dir():
-                for sp in sorted(staged_sub.rglob("*.md")):
-                    if sp.name in _SKIP_NAMES or _is_record_excluded_dir(
-                        sp, staged_root
-                    ):
-                        continue
-                    if suffix and not sp.name.endswith(suffix):
-                        continue
-                    try:
-                        raw_text = sp.read_text(encoding="utf-8")
-                    except OSError:
-                        continue
-                    try:
-                        rel_rec = sp.relative_to(staged_root).as_posix()
-                    except ValueError:
-                        try:
-                            rel_rec = (
-                                sp.resolve().relative_to(staged_root_res).as_posix()
-                            )
-                        except (OSError, ValueError):
+                _staged_ctx = type(
+                    "_StagedFieldCtx",
+                    (),
+                    {
+                        "logical_roots": {
+                            **ctx.logical_roots,
+                            "records": str(staged_root_res),
+                        },
+                        "physical_classes": getattr(ctx, "physical_classes", {}),
+                        "repo_root": getattr(ctx, "repo_root", repo_root_res),
+                        "target_repo": getattr(ctx, "target_repo", None),
+                    },
+                )()
+                with (
+                    _meta.scan_once(),
+                    _meta.ephemeral_if_uninitialized(),
+                    _meta.force_in_memory_cache(),
+                ):
+                    for sp in sorted(staged_sub.rglob("*.md")):
+                        if sp.name in _SKIP_NAMES or _is_record_excluded_dir(
+                            sp, staged_root
+                        ):
                             continue
-                    st = None
-                    _cand_id6 = _meta.read_mirror_id6(raw_text)
-                    if not _cand_id6:
-                        from agent_workflows import artifact_naming as _an_st
+                        if suffix and not sp.name.endswith(suffix):
+                            continue
+                        try:
+                            raw_text = sp.read_text(encoding="utf-8")
+                        except OSError:
+                            continue
+                        try:
+                            rel_rec = sp.relative_to(staged_root).as_posix()
+                        except ValueError:
+                            try:
+                                rel_rec = (
+                                    sp.resolve().relative_to(staged_root_res).as_posix()
+                                )
+                            except (OSError, ValueError):
+                                continue
+                        st = None
+                        _cand_id6 = _meta.read_mirror_id6(raw_text)
+                        if not _cand_id6:
+                            from agent_workflows import artifact_naming as _an_st
 
-                        _sp_parts = _an_st.identity_parts(sp.name)
-                        _cand_id6 = (
-                            _sp_parts[3] if (_sp_parts and _sp_parts[3]) else None
-                        )
-                    if (
-                        _cand_id6
-                        and (staged_root_res / "meta" / f"{_cand_id6}.jsonl").is_file()
-                    ):
-                        _staged_ctx = type(
-                            "_StagedFieldCtx",
-                            (),
-                            {
-                                "logical_roots": {
-                                    **ctx.logical_roots,
-                                    "records": str(staged_root_res),
-                                },
-                                "physical_classes": getattr(
-                                    ctx, "physical_classes", {}
-                                ),
-                                "repo_root": getattr(ctx, "repo_root", repo_root_res),
-                                "target_repo": getattr(ctx, "target_repo", None),
-                            },
-                        )()
-                        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+                            _sp_parts = _an_st.identity_parts(sp.name)
+                            _cand_id6 = (
+                                _sp_parts[3] if (_sp_parts and _sp_parts[3]) else None
+                            )
+                        if (
+                            _cand_id6
+                            and (
+                                staged_root_res / "meta" / f"{_cand_id6}.jsonl"
+                            ).is_file()
+                        ):
                             try:
                                 st = _meta.read(_cand_id6, project_context=_staged_ctx)
                             except Exception:
                                 st = None
-                    if st is None:
-                        st = _meta.read_text(raw_text, record_type=meta_type)
-                    staged_rels.add(rel_rec)
-                    if st.id6 and not getattr(st, "id_derived", False):
-                        staged_ids.add(str(st.id6).lower())
-                    if parent_dirs is not None and sp.parent.name not in parent_dirs:
-                        continue
-                    if status is not None and st.status != status:
-                        continue
-                    if norm_id6s is not None and (
-                        not st.id6 or st.id6 not in norm_id6s
-                    ):
-                        continue
-                    if has_release_gate and not (st.fields or {}).get("blocks_release"):
-                        continue
-                    if (
-                        norm_from_backlog_ids is not None
-                        and _meta_from_backlog(st) not in norm_from_backlog_ids
-                    ):
-                        continue
-                    staged_entries.append((sp, st))
+                        if st is None:
+                            st = _meta.read_text(raw_text, record_type=meta_type)
+                        staged_rels.add(rel_rec)
+                        if st.id6 and not getattr(st, "id_derived", False):
+                            staged_ids.add(str(st.id6).lower())
+                        if (
+                            parent_dirs is not None
+                            and sp.parent.name not in parent_dirs
+                        ):
+                            continue
+                        if status is not None and st.status != status:
+                            continue
+                        if norm_id6s is not None and (
+                            not st.id6 or st.id6 not in norm_id6s
+                        ):
+                            continue
+                        if has_release_gate and not (st.fields or {}).get(
+                            "blocks_release"
+                        ):
+                            continue
+                        if (
+                            norm_from_backlog_ids is not None
+                            and _meta_from_backlog(st) not in norm_from_backlog_ids
+                        ):
+                            continue
+                        staged_entries.append((sp, st))
             if staged_entries or staged_rels or staged_ids or baseline:
                 filtered_out: List[Tuple[Path, Any]] = []
                 for abs_p, full in out:
@@ -6904,6 +6914,7 @@ def _meta_state_for_path(
     records_root = Path(ctx.logical_roots["records"])
     from agent_workflows import lane_containment as _lc
 
+    is_staged = False
     staged_root = _lc.companion_staged_records_root(repo_root)
     if staged_root is not None:
         staged_res = staged_root.resolve()
@@ -6924,6 +6935,7 @@ def _meta_state_for_path(
                 },
             )()
             records_root = staged_res
+            is_staged = True
     scan_repo = _meta._scan_repo_root(ctx, records_root)
     has_tree = records_root.is_dir() or (
         scan_repo is not None
@@ -6941,7 +6953,10 @@ def _meta_state_for_path(
         rel_target = _meta.stored_path(target_res, records_root, scan_repo)
     except ValueError:
         pass
-    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+    cache_cm: Any = (
+        _meta.force_in_memory_cache() if is_staged else contextlib.nullcontext()
+    )
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized(), cache_cm:
         res = _meta.query(**filters)
         if rel_target is not None:
             for st in res.rows:
@@ -7055,11 +7070,12 @@ def _meta_state_map(
                         "target_repo": getattr(ctx, "target_repo", None),
                     },
                 )()
-                staged_res_q = _meta.query(
-                    type=meta_type,
-                    project_context=staged_ctx,
-                    include_fields=load_fields,
-                )
+                with _meta.force_in_memory_cache():
+                    staged_res_q = _meta.query(
+                        type=meta_type,
+                        project_context=staged_ctx,
+                        include_fields=load_fields,
+                    )
                 for st in staged_res_q.rows:
                     if not st.path or not st.id6:
                         continue

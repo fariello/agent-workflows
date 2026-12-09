@@ -16,6 +16,7 @@ All first-party imports are function-local.
 from __future__ import annotations
 
 from pathlib import Path
+import contextlib
 import os
 import re
 import subprocess
@@ -48,8 +49,8 @@ class CoverageWriteResult(NamedTuple):
     detail: str = ""
 
 
-def _context_for_plan_path(resolved_repo: Path, path: Path | None) -> Any:
-    """Return an artifact_meta context for `resolved_repo`, honoring companion-staged lane records."""
+def _resolve_plan_context(resolved_repo: Path, path: Path | None) -> tuple[Any, bool]:
+    """Return `(project_context, is_staged)` for `resolved_repo`, honoring companion-staged lane records."""
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import lane_containment as _lc
 
@@ -61,22 +62,30 @@ def _context_for_plan_path(resolved_repo: Path, path: Path | None) -> Any:
             if staged_res != Path(
                 ctx.logical_roots["records"]
             ).resolve() and path.resolve().is_relative_to(staged_res):
-                return type(
-                    "_StagedCoverageRecordCtx",
-                    (),
-                    {
-                        "logical_roots": {
-                            **ctx.logical_roots,
-                            "records": str(staged_res),
+                return (
+                    type(
+                        "_StagedCoverageRecordCtx",
+                        (),
+                        {
+                            "logical_roots": {
+                                **ctx.logical_roots,
+                                "records": str(staged_res),
+                            },
+                            "physical_classes": getattr(ctx, "physical_classes", {}),
+                            "repo_root": getattr(
+                                ctx, "repo_root", Path(resolved_repo).resolve()
+                            ),
+                            "target_repo": getattr(ctx, "target_repo", None),
                         },
-                        "physical_classes": getattr(ctx, "physical_classes", {}),
-                        "repo_root": getattr(
-                            ctx, "repo_root", Path(resolved_repo).resolve()
-                        ),
-                        "target_repo": getattr(ctx, "target_repo", None),
-                    },
-                )()
-    return ctx
+                    )(),
+                    True,
+                )
+    return ctx, False
+
+
+def _context_for_plan_path(resolved_repo: Path, path: Path | None) -> Any:
+    """Return an artifact_meta context for `resolved_repo`, honoring companion-staged lane records."""
+    return _resolve_plan_context(resolved_repo, path)[0]
 
 
 def _resolve_log_state_and_history(
@@ -121,10 +130,13 @@ def _resolve_log_state_and_history(
             cand_id6 = parts[3]
 
     if resolved_repo is not None and cand_id6:
-        ctx = _context_for_plan_path(resolved_repo, path)
+        ctx, is_staged = _resolve_plan_context(resolved_repo, path)
         log_path = Path(ctx.logical_roots["records"]) / "meta" / f"{cand_id6}.jsonl"
         if log_path.is_file():
-            with _meta.ephemeral_if_uninitialized():
+            cache_cm: Any = (
+                _meta.force_in_memory_cache() if is_staged else contextlib.nullcontext()
+            )
+            with _meta.scan_once(), _meta.ephemeral_if_uninitialized(), cache_cm:
                 if resolved_state is None:
                     try:
                         resolved_state = _meta.read(cand_id6, project_context=ctx)
