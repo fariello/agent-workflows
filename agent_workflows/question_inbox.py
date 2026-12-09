@@ -1452,7 +1452,7 @@ def write_answer(
     - qid matching QID_RE and residing inside questions/
     - question exists and has status 'open'
     - actor == 'human' (RL-E051)
-    - choice valid within question options
+    - choice is a 0-based index into opt_labels (callers accepting 1-based user input must subtract 1)
     - free text permitted only when allow_free_text is true
     - length limits: answer <= 4000, channel/sender <= 200
     - control character rejection (only newline and tab allowed)
@@ -2488,6 +2488,9 @@ def write_group_answer(
     replace: bool = False,
 ) -> GroupAnswerResult:
     """Write an answer to all open questions in a question group (spec 21bis-mex58 R4.2, R9.2, E-02).
+
+    ``choice`` is a 0-based index into ``opt_labels`` passed through to ``write_answer``;
+    callers accepting 1-based user input must subtract 1.
 
     Under answers/.group.lock:
     - recomputes the group with group_open_questions

@@ -393,6 +393,30 @@ def _emit_answer_record(
     return exit_code
 
 
+_OUTSIDE_OPTIONS_RE = re.compile(
+    r"^choice index -?\d+ outside options \(count: (\d+)\)$"
+)
+
+
+def _format_cli_choice_reason(reason: str, choice_flag: Optional[int]) -> str:
+    """Translate write_answer's 0-based out-of-range choice reason to 1-based CLI terms."""
+    if choice_flag is None or not reason:
+        return reason
+    match = _OUTSIDE_OPTIONS_RE.match(reason)
+    if match is None:
+        return reason
+    count = int(match.group(1))
+    if count == 0:
+        return (
+            f"--choice {choice_flag} is outside options "
+            "(question has no options; count: 0)"
+        )
+    return (
+        f"--choice {choice_flag} is outside options "
+        f"(valid range: 1..{count}; options are 1-based)"
+    )
+
+
 def _run_answer(args: argparse.Namespace) -> int:
     """Answer open questions for a live or finished run. Spec 21bis-mex58 R9.5, R4a.2, R4."""
     from agent_workflows import question_inbox, run_viewer, runner_shared, term
@@ -403,6 +427,7 @@ def _run_answer(args: argparse.Namespace) -> int:
     group_arg = getattr(args, "group", None)
     ans_flag = getattr(args, "answer", None)
     choice_flag = getattr(args, "choice", None)
+    choice_idx: Optional[int] = (choice_flag - 1) if choice_flag is not None else None
     replace_flag = bool(getattr(args, "replace", False))
     is_machine = _machine(args)
 
@@ -450,15 +475,20 @@ def _run_answer(args: argparse.Namespace) -> int:
             state,
             group_arg,
             answer=ans_flag,
-            choice=choice_flag,
+            choice=choice_idx,
             channel="cli",
             sender=getpass.getuser(),
             actor="human",
             replace=replace_flag,
         )
-        refusal_reasons = list(res.refused_reasons)
-        if not refusal_reasons and res.rejected and res.reason:
-            refusal_reasons.append(res.reason)
+        display_reason = _format_cli_choice_reason(res.reason, choice_flag)
+        refusal_reasons = list(
+            dict.fromkeys(
+                _format_cli_choice_reason(r, choice_flag) for r in res.refused_reasons
+            )
+        )
+        if not refusal_reasons and res.rejected and display_reason:
+            refusal_reasons.append(display_reason)
 
         if res.recorded:
             exit_code = 0
@@ -466,7 +496,7 @@ def _run_answer(args: argparse.Namespace) -> int:
             exit_code = 1
         else:
             if any("unknown group" in r for r in refusal_reasons) or (
-                "unknown group" in (res.reason or "")
+                "unknown group" in (display_reason or "")
             ):
                 exit_code = 2
             else:
@@ -480,7 +510,7 @@ def _run_answer(args: argparse.Namespace) -> int:
                     "run_id": run_dir.name,
                     "group_id": group_arg,
                     "status": res.status,
-                    "reason": res.reason,
+                    "reason": display_reason,
                     "recorded_count": res.recorded_count,
                     "already_count": res.already_count,
                     "refused_count": res.refused_count,
@@ -491,7 +521,7 @@ def _run_answer(args: argparse.Namespace) -> int:
         elif res.already:
             _print_human("already answered")
         else:
-            _print_human("; ".join(refusal_reasons) or res.reason or "rejected")
+            _print_human("; ".join(refusal_reasons) or display_reason or "rejected")
         return exit_code
 
     # If --answer or --choice is given with qid_arg: write single answer
@@ -502,12 +532,13 @@ def _run_answer(args: argparse.Namespace) -> int:
             run_dir,
             qid_arg,
             answer=ans_flag,
-            choice=choice_flag,
+            choice=choice_idx,
             channel="cli",
             sender=getpass.getuser(),
             actor="human",
             replace=replace_flag,
         )
+        display_reason = _format_cli_choice_reason(res_single.reason, choice_flag)
         if res_single.status == "recorded":
             exit_code = 0
         elif res_single.status == "already":
@@ -529,7 +560,7 @@ def _run_answer(args: argparse.Namespace) -> int:
                     "run_id": run_dir.name,
                     "question_id": qid_arg,
                     "status": res_single.status,
-                    "reason": res_single.reason,
+                    "reason": display_reason,
                 },
             )
         if res_single.status == "recorded":
@@ -537,7 +568,7 @@ def _run_answer(args: argparse.Namespace) -> int:
         elif res_single.status == "already":
             _print_human("already answered")
         else:
-            _print_human(res_single.reason)
+            _print_human(display_reason)
         return exit_code
 
     # Non-interactive listing: when stdin is not interactive (or --no-interactive) or in machine mode

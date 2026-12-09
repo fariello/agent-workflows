@@ -4862,7 +4862,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--choice",
         type=int,
         default=None,
-        help="Option number to select.",
+        help="1-based option number to select (1 selects Option 1).",
     )
 
     p_research = sub.add_parser(
