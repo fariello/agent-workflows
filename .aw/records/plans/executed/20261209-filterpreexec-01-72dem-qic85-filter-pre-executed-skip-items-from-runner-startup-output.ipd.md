@@ -1,6 +1,6 @@
 ---
 id: 72dem-qic85
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/72dem-qic85.jsonl; use `aw show 72dem-qic85`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Filter pre-executed skip items from runner startup output
