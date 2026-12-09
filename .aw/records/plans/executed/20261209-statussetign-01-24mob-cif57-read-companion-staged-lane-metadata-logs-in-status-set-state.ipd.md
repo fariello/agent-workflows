@@ -1,6 +1,6 @@
 ---
 id: 24mob-cif57
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/24mob-cif57.jsonl; use `aw show 24mob-cif57`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Read companion-staged lane metadata logs in status_set._state_for_record
