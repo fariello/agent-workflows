@@ -1068,27 +1068,14 @@ class TestCodexTerminalFailuresStreamingModelObservationAndPromptBounding:
         _init_git_repo(repo)
         _add_approved_plan(repo, id6="cdx303", order=1, slug="stall-recover")
 
-        install = install_fake_codex_cli(
-            tmp_path / "fake-codex",
+        install_direct = install_fake_codex_cli(
+            tmp_path / "fake-codex-direct",
             codex_qualified_scenario(
                 scripted_turns=[
                     {
                         "thread_id": "019c0de0-stalled-000000000099",
                         "stream_mode": "stall",
                         "hang_seconds": 3.0,
-                    },
-                    {
-                        "thread_id": "019c0de0-stalled-000000000099",
-                        "stream_mode": "completed",
-                        "write_files": {
-                            "src/demo.txt": "recovered after stall\n",
-                            _lane_outcome_relpath(
-                                "run-stall-rec", 1, "cdx303", attempt=2
-                            ): _executor_outcome_json(
-                                "run-stall-rec", 1, "cdx303", "codextest"
-                            ),
-                        },
-                        "assistant_text": "Recovered cleanly.",
                     },
                 ]
             ),
@@ -1103,8 +1090,8 @@ class TestCodexTerminalFailuresStreamingModelObservationAndPromptBounding:
             "run_id": "run-stall-direct",
             "repo": str(repo),
             "options": {
-                "codex_executable": str(install.executable),
-                "stall_timeout": 0.25,
+                "codex_executable": str(install_direct.executable),
+                "stall_timeout": 0.2,
                 "output_mode": "quiet",
             },
             "queue": [],
@@ -1129,6 +1116,96 @@ class TestCodexTerminalFailuresStreamingModelObservationAndPromptBounding:
         assert direct_state["codex_session_worktrees"][
             "019c0de0-stalled-000000000099"
         ] == str(repo.resolve())
+
+        # End-to-end queue retry and recovery after stall in the same isolated lane worktree.
+        install_queue = install_fake_codex_cli(
+            tmp_path / "fake-codex-queue",
+            codex_qualified_scenario(
+                scripted_turns=[
+                    {
+                        "thread_id": "019c0de0-stalled-000000000099",
+                        "stream_mode": "stall",
+                        "hang_seconds": 3.0,
+                    },
+                    {
+                        "thread_id": "019c0de0-stalled-000000000099",
+                        "stream_mode": "completed",
+                        "write_files": {
+                            "src/demo.txt": "recovered after stall\n",
+                            _lane_outcome_relpath(
+                                "run-stall-rec", 1, "cdx303", attempt=2
+                            ): _executor_outcome_json(
+                                "run-stall-rec", 1, "cdx303", "codextest"
+                            ),
+                        },
+                        "assistant_text": "Recovered cleanly.",
+                    },
+                ]
+            ),
+        )
+        args = _start_args(
+            repo,
+            ["cdx303"],
+            codex_executable=install_queue.executable,
+            run_id="run-stall-rec",
+            extra_flags=[
+                "--no-verify",
+                "--stall-timeout",
+                "0.2",
+                "--retry-budget",
+                "1",
+                "--quiet",
+            ],
+        )
+        run_dir = codex_runner.initialize_run(args)
+
+        def _fake_finalize(
+            lane_repo: Path,
+            plan_path: Path,
+            id6: str,
+            actor: str,
+            message: str,
+            *,
+            run_id: str | None = None,
+        ) -> tuple[int, str]:
+            del plan_path, actor, message, run_id
+            src_dir = lane_repo / "src"
+            if src_dir.is_dir():
+                subprocess.run(["git", "add", "src"], cwd=lane_repo, check=True)
+                subprocess.run(
+                    ["git", "commit", "-qm", f"deliver {id6}"],
+                    cwd=lane_repo,
+                    check=True,
+                )
+            return 0, "finalized"
+
+        with (
+            mock.patch.object(codex_runner, "driver_begin", return_value=(0, "ok")),
+            mock.patch.object(
+                codex_runner, "driver_finalize", side_effect=_fake_finalize
+            ),
+            mock.patch.object(
+                codex_runner,
+                "run_suite_check",
+                return_value=runner_shared.SuiteCheckResult(
+                    True, 0, "1 passed", "1 passed", "", 1.0, 0.1
+                ),
+            ),
+        ):
+            rc = codex_runner.run_queue(run_dir)
+
+        assert rc == 0
+        final_state = codex_runner.load_state(run_dir)
+        q_item = final_state["queue"][0]
+        assert q_item["status"] == "executed"
+        assert len(q_item["attempts"]) == 2
+        assert q_item["attempts"][0]["disposition"] == "interrupted"
+        assert q_item["attempts"][0]["session_id"] == "019c0de0-stalled-000000000099"
+        assert q_item["attempts"][1]["recovery"] is True
+        assert q_item["attempts"][1]["disposition"] == "executed"
+        assert (repo / "src" / "demo.txt").read_text(
+            encoding="utf-8"
+        ) == "recovered after stall\n"
 
     def test_observe_host_model_and_classify_model_unavailable(
         self, tmp_path: Path
