@@ -17,24 +17,24 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Update CLI host resolution in runner_shared.py
 
-- [ ] E-01 Update `agent_workflows/runner_shared.py::resolve_cli_host` to select `str(effective_labels.argv_tokens[-1]).strip()` whenever `effective_labels` is not `None`, `effective_labels.argv_tokens` is non-empty, and that stripped token is non-empty, falling back to `str(effective_labels.id)` only when `argv_tokens` is empty or yields a blank last token, and falling back to `str(host or "opencode")` when `effective_labels` is `None`. In `agent_workflows/runner_shared.py::execute_item_core`, replace the inline `len(host_labels.argv_tokens) > 1` ternary in the host-capability preflight block with `cli_host = resolve_cli_host(labels=host_labels)` and update the adjacent comment and `resolve_cli_host` docstring. Leave `agent_workflows/host_sandbox_profile.py` and all other `argv_tokens` call sites unchanged.
+- [x] E-01 Update `agent_workflows/runner_shared.py::resolve_cli_host` to select `str(effective_labels.argv_tokens[-1]).strip()` whenever `effective_labels` is not `None`, `effective_labels.argv_tokens` is non-empty, and that stripped token is non-empty, falling back to `str(effective_labels.id)` only when `argv_tokens` is empty or yields a blank last token, and falling back to `str(host or "opencode")` when `effective_labels` is `None`. In `agent_workflows/runner_shared.py::execute_item_core`, replace the inline `len(host_labels.argv_tokens) > 1` ternary in the host-capability preflight block with `cli_host = resolve_cli_host(labels=host_labels)` and update the adjacent comment and `resolve_cli_host` docstring. Leave `agent_workflows/host_sandbox_profile.py` and all other `argv_tokens` call sites unchanged.
   - Depends on: none
   - Expected outcome: `resolve_cli_host` returns `'opencode'` for `OC_HOST_LABELS`, `'antigravity'` for `AGY_HOST_LABELS`, `'kiro'` for `KIRO_HOST_LABELS`, `'codex'` for `CODEX_HOST_LABELS`, and `'custom'` for a single-token custom `HostLabels` descriptor (`id='custom_runipd'`, `argv_tokens=('custom',)`), falling back to `host_labels.id` only when `argv_tokens` is empty or blank. `execute_item_core` delegates `cli_host` computation to `resolve_cli_host(labels=host_labels)`. Both `python3 -m ruff check --select F agent_workflows/runner_shared.py` and `python3 -m mypy agent_workflows/runner_shared.py` exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Add behavioral regression tests in tests/test_single_token_cli_host.py
 
-- [ ] E-02 Create `tests/test_single_token_cli_host.py` marked with `pytestmark = pytest.mark.core` with behavioral regression tests covering the five scenarios specified in `## Proposed changes` Section 2: direct `resolve_cli_host` matrix, `initialize_run_core` capability-detection host argument, `initialize_run_core` unmocked per-state profile resolution for Kiro and Codex, and `execute_item_core` capability-preflight refusal for single-token and multi-token hosts. Assert only on observable return values, captured arguments, persisted `state.json` fields, item refusals, and `events.jsonl` entries, with zero source-inspection assertions.
+- [x] E-02 Create `tests/test_single_token_cli_host.py` marked with `pytestmark = pytest.mark.core` with behavioral regression tests covering the five scenarios specified in `## Proposed changes` Section 2: direct `resolve_cli_host` matrix, `initialize_run_core` capability-detection host argument, `initialize_run_core` unmocked per-state profile resolution for Kiro and Codex, and `execute_item_core` capability-preflight refusal for single-token and multi-token hosts. Assert only on observable return values, captured arguments, persisted `state.json` fields, item refusals, and `events.jsonl` entries, with zero source-inspection assertions.
   - Depends on: E-01
   - Expected outcome: Every test in `tests/test_single_token_cli_host.py` passes via `python3 -m pytest tests/test_single_token_cli_host.py -v`, verifies observable behavior only, and `python3 -m ruff check --select F tests/test_single_token_cli_host.py` exits `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Run static checks, test suites, and repository integrity gates
 
-- [ ] E-03 Run the static checks (`ruff`, `mypy`), targeted pytest suites, bare `python3 -m pytest` (with `aw suite` corroboration if the core-tier wall-time budget triggers under host load), and repository integrity gates (`aw check meta`, `aw check release-gates`, and `aw sanitize --agent`) listed in `## Required tests / validation`.
+- [x] E-03 Run the static checks (`ruff`, `mypy`), targeted pytest suites, bare `python3 -m pytest` (with `aw suite` corroboration if the core-tier wall-time budget triggers under host load), and repository integrity gates (`aw check meta`, `aw check release-gates`, and `aw sanitize --agent`) listed in `## Required tests / validation`.
   - Depends on: E-01, E-02
   - Expected outcome: Every command listed in `## Required tests / validation` exits `0` with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -196,20 +196,82 @@ Run `ruff`, `mypy`, targeted pytest suites, bare `python3 -m pytest` (with `aw s
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/runner_shared.py` showing `resolve_cli_host` selecting `argv_tokens[-1]` (with fallback to `effective_labels.id` only when `argv_tokens` is empty or blank) and `execute_item_core` delegating `cli_host` to `resolve_cli_host(labels=host_labels)`, together with the passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/runner_shared.py` and `python3 -m mypy agent_workflows/runner_shared.py`.
   - Observed evidence:
-  - Result: pending
+    `git diff agent_workflows/runner_shared.py`:
+    ```diff
+    diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
+    index 8099a45a9..a67dc08b8 100644
+    --- a/agent_workflows/runner_shared.py
+    +++ b/agent_workflows/runner_shared.py
+    @@ -46406,14 +46406,12 @@ def resolve_cli_host(
+         labels: HostLabels | None = None,
+         host: str | None = None,
+     ) -> str:
+    -    """Derive the CLI host noun (e.g. 'opencode' or 'antigravity')."""
+    +    """Derive the CLI host noun (e.g. 'opencode', 'antigravity', 'kiro', or 'codex')."""
+         effective_labels = labels if labels is not None else host_labels_for_driver_id(host)
+    -    if (
+    -        effective_labels is not None
+    -        and effective_labels.argv_tokens
+    -        and len(effective_labels.argv_tokens) > 1
+    -    ):
+    -        return str(effective_labels.argv_tokens[1])
+    +    if effective_labels is not None and effective_labels.argv_tokens:
+    +        token = str(effective_labels.argv_tokens[-1]).strip()
+    +        if token:
+    +            return token
+         if effective_labels is not None:
+             return str(effective_labels.id)
+         return str(host or "opencode")
+    @@ -53955,13 +53953,10 @@ def execute_item_core(
 
-- [ ] V-02 validates E-02
+             contract_action = runner_action_contract_class(action)
+             if contract_action is not None:
+    -            # Pass real CLI noun (host_labels.argv_tokens[1], e.g. 'opencode'/'antigravity')
+    -            # rather than host_labels.id ('oc_runipd'/'agy_runipd') so recovery command runs (F-12).
+    -            cli_host = (
+    -                host_labels.argv_tokens[1]
+    -                if host_labels.argv_tokens and len(host_labels.argv_tokens) > 1
+    -                else host_labels.id
+    -            )
+    +            # Pass real CLI noun (via resolve_cli_host / argv_tokens[-1], e.g.
+    +            # 'opencode'/'antigravity'/'kiro'/'codex') rather than host_labels.id so capability
+    +            # detection and RUN-HOST-CAPABILITY recovery commands use the CLI noun (F-12).
+    +            cli_host = resolve_cli_host(labels=host_labels)
+                 caps = ensure_frozen_host_capabilities(state, cli_host, run_dir=run_dir)
+                 item_id = str(item.get("id6") or "<unknown>")
+                 preflight = _hsp.preflight_host_capabilities(
+    ```
+    `python3 -m ruff check --select F agent_workflows/runner_shared.py` (exit `0`): `All checks passed!`
+    `python3 -m mypy agent_workflows/runner_shared.py` (exit `0`): `Success: no issues found in 1 source file`
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff --stat tests/test_single_token_cli_host.py` (or `git status --short tests/test_single_token_cli_host.py` if untracked before commit) and the passing outputs (exit `0`) of `python3 -m pytest tests/test_single_token_cli_host.py -v` and `python3 -m ruff check --select F tests/test_single_token_cli_host.py`, naming the test methods covering all five scenarios (direct `resolve_cli_host` matrix, `initialize_run_core` capability-detection host argument, `initialize_run_core` unmocked state-profile resolution for Kiro and Codex, `execute_item_core` single-token host preflight refusal, and `execute_item_core` multi-token host preflight refusal).
   - Observed evidence:
-  - Result: pending
+    `git status --short tests/test_single_token_cli_host.py`: `?? tests/test_single_token_cli_host.py`
+    Test functions covering all five scenarios (all behavioral, zero source inspection, `pytestmark = pytest.mark.core`):
+    (1) Direct `resolve_cli_host` matrix: `tests/test_single_token_cli_host.py::test_resolve_cli_host_shipped_hosts` (12 parametrized cases) and `tests/test_single_token_cli_host.py::test_resolve_cli_host_custom_single_token_and_fallbacks`;
+    (2) `initialize_run_core` capability-detection host argument: `tests/test_single_token_cli_host.py::test_initialize_run_core_passes_cli_host_noun_to_capability_detection` (3 parametrized cases: Kiro, Codex, custom single-token);
+    (3) `initialize_run_core` unmocked state-profile resolution for Kiro and Codex: `tests/test_single_token_cli_host.py::test_initialize_run_core_resolves_unmocked_state_profile_for_single_token_hosts` (2 parametrized cases);
+    (4) `execute_item_core` single-token host preflight refusal: `tests/test_single_token_cli_host.py::test_execute_item_core_preflight_refusal_uses_cli_noun_for_single_token_hosts` (3 parametrized cases: Kiro, Codex, custom single-token);
+    (5) `execute_item_core` multi-token host preflight refusal: `tests/test_single_token_cli_host.py::test_execute_item_core_preflight_refusal_uses_cli_noun_for_multi_token_hosts` (2 parametrized cases: OpenCode, Antigravity).
+    `python3 -m pytest tests/test_single_token_cli_host.py -v` (exit `0`): `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `23 passed in 3.49s`
+    `python3 -m ruff check --select F tests/test_single_token_cli_host.py` (exit `0`): `All checks passed!`
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste the exit code and summary output of all verification commands from `## Required tests / validation`: (1) `python3 -m ruff check --select F agent_workflows/runner_shared.py tests/test_single_token_cli_host.py`; (2) `python3 -m mypy agent_workflows/runner_shared.py`; (3) `python3 -m pytest tests/test_single_token_cli_host.py tests/test_host_capability_wiring.py tests/test_host_sandbox_profile.py tests/test_hostdedup_third_host.py tests/test_codex_observability.py tests/test_kiro_runipd.py tests/test_codex_runipd.py`; (4) bare `python3 -m pytest` (plus `aw suite` if the core-tier wall-time budget triggers under host load); (5) `aw check meta` and `aw check release-gates`; and (6) `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    (1) `python3 -m ruff check --select F agent_workflows/runner_shared.py tests/test_single_token_cli_host.py` -> exit `0`: `All checks passed!`
+    (2) `python3 -m mypy agent_workflows/runner_shared.py` -> exit `0`: `Success: no issues found in 1 source file`
+    (3) `python3 -m pytest tests/test_single_token_cli_host.py tests/test_host_capability_wiring.py tests/test_host_sandbox_profile.py tests/test_hostdedup_third_host.py tests/test_codex_observability.py tests/test_kiro_runipd.py tests/test_codex_runipd.py` -> exit `0`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).` / `157 passed in 8.79s`
+    (4) Bare `python3 -m pytest` -> exit `1` solely from `CORE TIER BUDGET EXCEEDED` under host load (`Core tier wall time: 88.52s exceeded budget of 30.00s. Host 1-minute load average: 6.72 on 12 CPUs`), `0 unlisted slow tests`, `4359 passed, 1 skipped, 11 warnings in 88.52s (0:01:28)` with zero test failures; corroborated by `aw suite` -> exit `0`: `Core tier budget not enforced: AW_CORE_BUDGET_ENFORCE=0`, `0 unlisted slow tests`, `4359 passed, 1 skipped, 11 warnings in 67.86s (0:01:07)`.
+    (5) `aw check meta` -> exit `0`: `0 metadata drift findings across 3913 record(s)`; `aw check release-gates` -> exit `0`: `CONFORMS 76 release-gates checked` (`backlog 50 specs 14 plans 11 releases 1; errors 0 warnings 0 info 0`).
+    (6) `aw sanitize --agent` -> exit `0`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11823,"findings":0,"evidence":["leak-scan"],"next":null}`.
+  - Result: pass
 
 ## Approval and execution gate
 

@@ -46406,14 +46406,12 @@ def resolve_cli_host(
     labels: HostLabels | None = None,
     host: str | None = None,
 ) -> str:
-    """Derive the CLI host noun (e.g. 'opencode' or 'antigravity')."""
+    """Derive the CLI host noun (e.g. 'opencode', 'antigravity', 'kiro', or 'codex')."""
     effective_labels = labels if labels is not None else host_labels_for_driver_id(host)
-    if (
-        effective_labels is not None
-        and effective_labels.argv_tokens
-        and len(effective_labels.argv_tokens) > 1
-    ):
-        return str(effective_labels.argv_tokens[1])
+    if effective_labels is not None and effective_labels.argv_tokens:
+        token = str(effective_labels.argv_tokens[-1]).strip()
+        if token:
+            return token
     if effective_labels is not None:
         return str(effective_labels.id)
     return str(host or "opencode")
@@ -53955,13 +53953,10 @@ def execute_item_core(
 
         contract_action = runner_action_contract_class(action)
         if contract_action is not None:
-            # Pass real CLI noun (host_labels.argv_tokens[1], e.g. 'opencode'/'antigravity')
-            # rather than host_labels.id ('oc_runipd'/'agy_runipd') so recovery command runs (F-12).
-            cli_host = (
-                host_labels.argv_tokens[1]
-                if host_labels.argv_tokens and len(host_labels.argv_tokens) > 1
-                else host_labels.id
-            )
+            # Pass real CLI noun (via resolve_cli_host / argv_tokens[-1], e.g.
+            # 'opencode'/'antigravity'/'kiro'/'codex') rather than host_labels.id so capability
+            # detection and RUN-HOST-CAPABILITY recovery commands use the CLI noun (F-12).
+            cli_host = resolve_cli_host(labels=host_labels)
             caps = ensure_frozen_host_capabilities(state, cli_host, run_dir=run_dir)
             item_id = str(item.get("id6") or "<unknown>")
             preflight = _hsp.preflight_host_capabilities(
