@@ -696,3 +696,477 @@ def test_check_freshness_evicts_preexisting_readme_rows_while_file_stays_on_disk
         )
     finally:
         verify_conn.close()
+
+
+# --------------------------------------------------------------------------------------
+# IPD 41bem-tat88: release_gates.release_id6 resolution across loader paths
+# --------------------------------------------------------------------------------------
+
+
+def _write_release_log(
+    records_root: Path,
+    id6: str,
+    *,
+    status: str = "planned",
+    version: str = "1.0.0",
+) -> Path:
+    meta_dir = records_root / "meta"
+    meta_dir.mkdir(parents=True, exist_ok=True)
+    log_p = meta_dir / f"{id6}.jsonl"
+    events = [
+        {
+            "v": 1,
+            "seq": 1,
+            "append": 1,
+            "at": "2026-12-09T09:00:00Z",
+            "actor": {"tool": "test"},
+            "op": "create",
+            "path": f"releases/20261209-{id6}-01-{id6}-rel.release.md",
+            "fields": {
+                "id": id6,
+                "type": "release",
+                "status": "planned",
+                "version": version,
+                "title": f"Release {version}",
+            },
+        }
+    ]
+    if status != "planned":
+        events.append(
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 2,
+                "at": "2026-12-09T09:01:00Z",
+                "actor": {"tool": "test"},
+                "op": "transition",
+                "from": "planned",
+                "to": status,
+            }
+        )
+    log_p.write_text("".join(meta.encode_event(e) for e in events), encoding="utf-8")
+    return log_p
+
+
+def _append_release_transition(
+    records_root: Path,
+    id6: str,
+    *,
+    seq: int,
+    from_status: str,
+    to_status: str,
+) -> None:
+    log_p = records_root / "meta" / f"{id6}.jsonl"
+    ev = {
+        "v": 1,
+        "seq": seq,
+        "append": seq,
+        "at": f"2026-12-09T09:0{seq}:00Z",
+        "actor": {"tool": "test"},
+        "op": "transition",
+        "from": from_status,
+        "to": to_status,
+    }
+    with open(log_p, "a", encoding="utf-8") as fh:
+        fh.write(meta.encode_event(ev))
+
+
+def _write_gated_ipd_log(
+    records_root: Path,
+    id6: str,
+    *,
+    blocks_release: str,
+) -> Path:
+    meta_dir = records_root / "meta"
+    meta_dir.mkdir(parents=True, exist_ok=True)
+    log_p = meta_dir / f"{id6}.jsonl"
+    ev = {
+        "v": 1,
+        "seq": 1,
+        "append": 1,
+        "at": "2026-12-09T09:00:00Z",
+        "actor": {"tool": "test"},
+        "op": "create",
+        "path": f"plans/pending/20261209-test-01-{id6}-plan.ipd.md",
+        "fields": {
+            "id": id6,
+            "type": "ipd",
+            "status": "draft",
+            "set": "test",
+            "order": 1,
+            "blocks_release": blocks_release,
+            "title": f"Gated plan {id6}",
+        },
+    }
+    log_p.write_text(meta.encode_event(ev), encoding="utf-8")
+    return log_p
+
+
+def _fetch_release_gates(conn: sqlite3.Connection) -> dict[str, tuple[str, str | None]]:
+    return {
+        row[0]: (row[1], row[2])
+        for row in conn.execute(
+            "SELECT id6, release_raw, release_id6 FROM release_gates"
+        ).fetchall()
+    }
+
+
+def test_release_gates_next_resolves_in_standard_and_custom_roots(tmp_path: Path):
+    layouts = [
+        (tmp_path / "repo" / ".aw" / "records", tmp_path / "repo" / ".aw" / "state"),
+        (tmp_path / "custom_companion" / "records", tmp_path / "custom_state"),
+    ]
+    for records_root, state_root in layouts:
+        records_root.mkdir(parents=True)
+        state_root.mkdir(parents=True)
+        ctx = type(
+            "Ctx",
+            (),
+            {"logical_roots": {"records": records_root, "state": state_root}},
+        )()
+
+        _write_release_log(
+            records_root, "11bab-bob11", status="planned", version="1.0.0"
+        )
+        _write_gated_ipd_log(records_root, "33fub-fab33", blocks_release="next")
+
+        conn = meta.open_cache(records_root, state_root)
+        try:
+            meta.check_freshness(conn, records_root, project_context=ctx)
+            gates = _fetch_release_gates(conn)
+        finally:
+            conn.close()
+
+        assert gates == {"33fub-fab33": ("next", "11bab-bob11")}
+
+
+def test_release_gates_next_absent_and_cleared_on_ship_or_delete(tmp_path: Path):
+    records_root = tmp_path / "repo" / ".aw" / "records"
+    state_root = tmp_path / "repo" / ".aw" / "state"
+    records_root.mkdir(parents=True)
+    state_root.mkdir(parents=True)
+    ctx = type(
+        "Ctx", (), {"logical_roots": {"records": records_root, "state": state_root}}
+    )()
+
+    _write_release_log(records_root, "11bab-bob11", status="shipped", version="0.9.0")
+    gated_log = _write_gated_ipd_log(records_root, "33fub-fab33", blocks_release="next")
+    orig_gated_mtime = gated_log.stat().st_mtime_ns
+
+    conn = meta.open_cache(records_root, state_root)
+    try:
+        # Zero planned releases -> NULL
+        meta.check_freshness(conn, records_root, project_context=ctx)
+        assert _fetch_release_gates(conn) == {"33fub-fab33": ("next", None)}
+
+        # Add sole planned release -> resolves without changing gated log
+        _write_release_log(
+            records_root, "22dad-dod22", status="planned", version="1.0.0"
+        )
+        meta.check_freshness(conn, records_root, project_context=ctx)
+        assert _fetch_release_gates(conn) == {"33fub-fab33": ("next", "22dad-dod22")}
+
+        # Transition sole planned release to shipped -> clears back to NULL
+        _append_release_transition(
+            records_root,
+            "22dad-dod22",
+            seq=2,
+            from_status="planned",
+            to_status="shipped",
+        )
+        meta.check_freshness(conn, records_root, project_context=ctx)
+        assert _fetch_release_gates(conn) == {"33fub-fab33": ("next", None)}
+
+        # Add another sole planned release, then delete its log -> clears back to NULL
+        rel_c_log = _write_release_log(
+            records_root, "44gig-gag44", status="planned", version="1.1.0"
+        )
+        meta.check_freshness(conn, records_root, project_context=ctx)
+        assert _fetch_release_gates(conn) == {"33fub-fab33": ("next", "44gig-gag44")}
+
+        rel_c_log.unlink()
+        meta.check_freshness(conn, records_root, project_context=ctx)
+        assert _fetch_release_gates(conn) == {"33fub-fab33": ("next", None)}
+    finally:
+        conn.close()
+
+    assert gated_log.stat().st_mtime_ns == orig_gated_mtime
+
+
+def test_release_gates_next_ambiguous_clears_and_reresolves(tmp_path: Path):
+    records_root = tmp_path / "repo" / ".aw" / "records"
+    state_root = tmp_path / "repo" / ".aw" / "state"
+    records_root.mkdir(parents=True)
+    state_root.mkdir(parents=True)
+    ctx = type(
+        "Ctx", (), {"logical_roots": {"records": records_root, "state": state_root}}
+    )()
+
+    _write_release_log(records_root, "11bab-bob11", status="planned", version="1.0.0")
+    _write_release_log(records_root, "22dad-dod22", status="planned", version="2.0.0")
+    _write_gated_ipd_log(records_root, "33fub-fab33", blocks_release="next")
+
+    conn = meta.open_cache(records_root, state_root)
+    try:
+        # Two planned releases -> ambiguous -> NULL
+        meta.check_freshness(conn, records_root, project_context=ctx)
+        assert _fetch_release_gates(conn) == {"33fub-fab33": ("next", None)}
+
+        # Ship one -> resolves to the remaining planned release
+        _append_release_transition(
+            records_root,
+            "11bab-bob11",
+            seq=2,
+            from_status="planned",
+            to_status="shipped",
+        )
+        meta.check_freshness(conn, records_root, project_context=ctx)
+        assert _fetch_release_gates(conn) == {"33fub-fab33": ("next", "22dad-dod22")}
+
+        # Introduce a second planned release again -> clears resolved value back to NULL
+        _write_release_log(
+            records_root, "44gig-gag44", status="planned", version="3.0.0"
+        )
+        meta.check_freshness(conn, records_root, project_context=ctx)
+        assert _fetch_release_gates(conn) == {"33fub-fab33": ("next", None)}
+    finally:
+        conn.close()
+
+
+def test_release_gates_next_succession_without_modifying_gated_log(tmp_path: Path):
+    records_root = tmp_path / "repo" / ".aw" / "records"
+    state_root = tmp_path / "repo" / ".aw" / "state"
+    records_root.mkdir(parents=True)
+    state_root.mkdir(parents=True)
+    ctx = type(
+        "Ctx", (), {"logical_roots": {"records": records_root, "state": state_root}}
+    )()
+
+    _write_release_log(records_root, "11bab-bob11", status="planned", version="1.0.0")
+    gated_log = _write_gated_ipd_log(records_root, "33fub-fab33", blocks_release="next")
+    orig_stat = gated_log.stat()
+    orig_bytes = gated_log.read_bytes()
+
+    conn = meta.open_cache(records_root, state_root)
+    try:
+        meta.check_freshness(conn, records_root, project_context=ctx)
+        assert _fetch_release_gates(conn) == {"33fub-fab33": ("next", "11bab-bob11")}
+
+        # Ship release A and introduce planned release B without modifying the gated IPD log
+        _append_release_transition(
+            records_root,
+            "11bab-bob11",
+            seq=2,
+            from_status="planned",
+            to_status="shipped",
+        )
+        _write_release_log(
+            records_root, "22dad-dod22", status="planned", version="2.0.0"
+        )
+
+        meta.check_freshness(conn, records_root, project_context=ctx)
+        assert _fetch_release_gates(conn) == {"33fub-fab33": ("next", "22dad-dod22")}
+    finally:
+        conn.close()
+
+    assert gated_log.stat().st_mtime_ns == orig_stat.st_mtime_ns
+    assert gated_log.read_bytes() == orig_bytes
+
+
+def test_release_gates_explicit_id6_version_unknown_ambiguous_and_orphan(
+    tmp_path: Path,
+):
+    records_root = tmp_path / "repo" / ".aw" / "records"
+    state_root = tmp_path / "repo" / ".aw" / "state"
+    records_root.mkdir(parents=True)
+    state_root.mkdir(parents=True)
+    ctx = type(
+        "Ctx", (), {"logical_roots": {"records": records_root, "state": state_root}}
+    )()
+
+    _write_release_log(records_root, "11bab-bob11", status="planned", version="2.0.0")
+    _write_release_log(records_root, "22dad-dod22", status="shipped", version="v3.1.0")
+    _write_release_log(records_root, "44gig-gag44", status="shipped", version="4.0.0")
+    _write_release_log(records_root, "55huk-hak55", status="shipped", version="v4.0.0")
+
+    # Orphan .release.md with no metadata log -> recorded with valid = 0
+    orphan_rel = (
+        records_root
+        / "releases"
+        / "20261209-66jod-jad66-01-66jod-jad66-orphan.release.md"
+    )
+    orphan_rel.parent.mkdir(parents=True, exist_ok=True)
+    orphan_rel.write_text(
+        meta.render_in_file_mirror("66jod-jad66", "release", "planned")
+        + "\n# Orphan Release\n",
+        encoding="utf-8",
+    )
+
+    _write_gated_ipd_log(records_root, "ipd001", blocks_release="11bab-bob11")
+    _write_gated_ipd_log(records_root, "ipd002", blocks_release="2.0.0")
+    _write_gated_ipd_log(records_root, "ipd003", blocks_release="v2.0.0")
+    _write_gated_ipd_log(records_root, "ipd004", blocks_release="3.1.0")
+    _write_gated_ipd_log(records_root, "ipd005", blocks_release="99zop-zap99")
+    _write_gated_ipd_log(records_root, "ipd006", blocks_release="4.0.0")
+    _write_gated_ipd_log(records_root, "ipd007", blocks_release="v4.0.0")
+    _write_gated_ipd_log(records_root, "ipd008", blocks_release="66jod-jad66")
+
+    conn = meta.open_cache(records_root, state_root)
+    try:
+        meta.check_freshness(conn, records_root, project_context=ctx)
+        orphan_row = conn.execute(
+            "SELECT valid FROM artifacts WHERE id6 = ?", ("66jod-jad66",)
+        ).fetchone()
+        gates = _fetch_release_gates(conn)
+    finally:
+        conn.close()
+
+    assert orphan_row == (0,)
+    assert gates == {
+        "ipd001": ("11bab-bob11", "11bab-bob11"),
+        "ipd002": ("2.0.0", "11bab-bob11"),
+        "ipd003": ("v2.0.0", "11bab-bob11"),
+        "ipd004": ("3.1.0", "22dad-dod22"),
+        "ipd005": ("99zop-zap99", None),
+        "ipd006": ("4.0.0", None),
+        "ipd007": ("v4.0.0", None),
+        "ipd008": ("66jod-jad66", None),
+    }
+
+
+def test_release_gates_direct_create_and_append_write_paths(tmp_path: Path):
+    records_root = tmp_path / "repo" / ".aw" / "records"
+    state_root = tmp_path / "repo" / ".aw" / "state"
+    records_root.mkdir(parents=True)
+    state_root.mkdir(parents=True)
+    ctx = type(
+        "Ctx", (), {"logical_roots": {"records": records_root, "state": state_root}}
+    )()
+
+    def _read_gates_direct() -> dict[str, tuple[str, str | None]]:
+        direct_conn = sqlite3.connect(str(state_root / "index.db"))
+        try:
+            return _fetch_release_gates(direct_conn)
+        finally:
+            direct_conn.close()
+
+    res_rel1 = meta.create(
+        "11bab-bob11",
+        "release",
+        {"status": "planned", "version": "1.0.0", "title": "Release 1.0"},
+        "# Release 1.0\n",
+        destination="releases/20261209-11bab-bob11-01-11bab-bob11-r1.release.md",
+        project_context=ctx,
+        actor={"tool": "test"},
+    )
+    assert res_rel1.get("committed") is True
+
+    res_ipd = meta.create(
+        "33fub-fab33",
+        "ipd",
+        {
+            "status": "draft",
+            "set": "test",
+            "order": 1,
+            "blocks_release": "next",
+            "title": "Gated Plan",
+        },
+        "# Gated Plan\n",
+        destination="plans/pending/20261209-test-01-33fub-fab33-plan.ipd.md",
+        project_context=ctx,
+        actor={"tool": "test"},
+    )
+    assert res_ipd.get("committed") is True
+    assert _read_gates_direct() == {"33fub-fab33": ("next", "11bab-bob11")}
+
+    res_ship = meta.append(
+        "11bab-bob11",
+        [{"op": "transition", "from": "planned", "to": "shipped"}],
+        project_context=ctx,
+        actor={"tool": "test"},
+    )
+    assert res_ship.get("committed") is True
+    assert _read_gates_direct() == {"33fub-fab33": ("next", None)}
+
+    res_rel2 = meta.create(
+        "22dad-dod22",
+        "release",
+        {"status": "planned", "version": "2.0.0", "title": "Release 2.0"},
+        "# Release 2.0\n",
+        destination="releases/20261209-22dad-dod22-01-22dad-dod22-r2.release.md",
+        project_context=ctx,
+        actor={"tool": "test"},
+    )
+    assert res_rel2.get("committed") is True
+    assert _read_gates_direct() == {"33fub-fab33": ("next", "22dad-dod22")}
+
+
+def test_log_v5_cache_rebuilds_automatically_to_log_v6_with_release_gates(
+    tmp_path: Path,
+):
+    import hashlib
+    import json
+
+    assert meta.LOADER_VERSION.startswith("log_v")
+    assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 6
+
+    records_root = tmp_path / "repo" / ".aw" / "records"
+    state_root = tmp_path / "repo" / ".aw" / "state"
+    records_root.mkdir(parents=True)
+    state_root.mkdir(parents=True)
+    ctx = type(
+        "Ctx", (), {"logical_roots": {"records": records_root, "state": state_root}}
+    )()
+
+    _write_release_log(records_root, "11bab-bob11", status="planned", version="1.0.0")
+    _write_gated_ipd_log(records_root, "33fub-fab33", blocks_release="next")
+    _write_gated_ipd_log(records_root, "44gig-gag44", blocks_release="11bab-bob11")
+
+    items = []
+    for t in sorted(meta.REGISTRY.keys()):
+        field_items = []
+        for f in sorted(meta.REGISTRY[t].keys()):
+            fdef = meta.REGISTRY[t][f]
+            vals = sorted(list(fdef.allowed_values)) if fdef.allowed_values else []
+            field_items.append((f, fdef.value_type, fdef.ownership, vals))
+        items.append((t, field_items))
+    log_v5_hash = hashlib.sha256(
+        json.dumps(
+            {"version": meta.LAYOUT_VERSION, "loader": "log_v5", "registry": items},
+            sort_keys=True,
+        ).encode("utf-8")
+    ).hexdigest()
+
+    # Build cache, then simulate a pre-fix log_v5 index.db with NULL release_id6 values.
+    conn1 = meta.open_cache(records_root, state_root)
+    try:
+        meta.check_freshness(conn1, records_root, project_context=ctx)
+        with conn1:
+            conn1.execute("UPDATE release_gates SET release_id6 = NULL")
+            conn1.execute(
+                "INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_hash', ?)",
+                (log_v5_hash,),
+            )
+        assert _fetch_release_gates(conn1) == {
+            "33fub-fab33": ("next", None),
+            "44gig-gag44": ("11bab-bob11", None),
+        }
+    finally:
+        conn1.close()
+
+    # Re-opening must rebuild automatically to log_v6 and populate release_gates.release_id6.
+    conn2 = meta.open_cache(records_root, state_root)
+    try:
+        stored_hash = conn2.execute(
+            "SELECT value FROM meta WHERE key = 'schema_hash'"
+        ).fetchone()[0]
+        assert stored_hash == meta.compute_schema_hash()
+        meta.check_freshness(conn2, records_root, project_context=ctx)
+        gates = _fetch_release_gates(conn2)
+    finally:
+        conn2.close()
+
+    assert gates == {
+        "33fub-fab33": ("next", "11bab-bob11"),
+        "44gig-gag44": ("11bab-bob11", "11bab-bob11"),
+    }

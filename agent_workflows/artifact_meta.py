@@ -3077,7 +3077,11 @@ LAYOUT_VERSION = "layout_v1"
 #: "log_v5" (53vid-hag75): adds `reviews.source_path` and keys `reviews` by
 #: `(subject_id6, source_path, seq)` with `idx_reviews_source_path`, causing
 #: `compute_schema_hash` to rebuild pre-existing `.aw/state/index.db` caches automatically.
-LOADER_VERSION = "log_v5"
+#: "log_v6" (41bem-tat88): resolves `release_gates.release_id6` directly from valid
+#: `artifacts`/`release` cache rows inside `_load_sources` (`_recompute_release_gate_targets`)
+#: and clears stale resolutions to `NULL`, rebuilding pre-existing caches so previously-`NULL`
+#: `release_gates.release_id6` rows populate automatically.
+LOADER_VERSION = "log_v6"
 
 # The cache table set (4.5a core + 68guy-yox20 body/citation/staleness + 93gim-xeb44 open_questions): 31 tables
 CACHE_TABLES_4_5A: Tuple[str, ...] = (
@@ -5146,6 +5150,48 @@ def _project_artifact_body(
             )
 
 
+def _recompute_release_gate_targets(conn: sqlite3.Connection) -> None:
+    """Resolve every distinct release_gates.release_raw against valid release rows in conn."""
+    raw_rows = conn.execute("SELECT DISTINCT release_raw FROM release_gates").fetchall()
+    if not raw_rows:
+        return
+
+    rel_rows: List[Tuple[str, Optional[str], Optional[str]]] = conn.execute(
+        """SELECT a.id6, a.status, r.version
+           FROM artifacts a
+           LEFT JOIN release r ON r.id6 = a.id6
+           WHERE a.type = 'release' AND a.valid = 1"""
+    ).fetchall()
+
+    planned_ids = [rel_id for rel_id, status, _ver in rel_rows if status == "planned"]
+    next_release_id: Optional[str] = planned_ids[0] if len(planned_ids) == 1 else None
+    valid_release_ids = {rel_id for rel_id, _status, _ver in rel_rows}
+
+    for (raw_val,) in raw_rows:
+        resolved_id: Optional[str]
+        if not raw_val:
+            resolved_id = None
+        elif raw_val == "next":
+            resolved_id = next_release_id
+        elif _core.is_valid_artifact_id(raw_val) and raw_val in valid_release_ids:
+            resolved_id = raw_val
+        else:
+            val_clean = raw_val.lstrip("v")
+            matches = [
+                rel_id
+                for rel_id, _status, ver in rel_rows
+                if ver and (ver == raw_val or ver.lstrip("v") == val_clean)
+            ]
+            resolved_id = matches[0] if len(matches) == 1 else None
+
+        conn.execute(
+            """UPDATE release_gates
+               SET release_id6 = ?
+               WHERE release_raw = ? AND release_id6 IS NOT ?""",
+            (resolved_id, raw_val, resolved_id),
+        )
+
+
 def _load_sources(
     conn: sqlite3.Connection,
     changed_sources: List[Dict[str, Any]],
@@ -5778,6 +5824,8 @@ def _load_sources(
                     )
                     _track_put(file_id6, path_str)
 
+        _recompute_release_gate_targets(conn)
+
 
 def _require_schema(project_context: Any, records_root: Path) -> None:
     """Enforce the repository metadata_schema gate before reading metadata."""
@@ -6229,27 +6277,8 @@ def check_freshness(
                        )
                        WHERE parent_id6 IS NULL"""
                 )
-                # 3. release_gates.release_id6
-                try:
-                    rel_outcome = _releases.resolve_release_outcome(
-                        records_root.parent, "next"
-                    )
-                    next_release_id: Optional[str] = None
-                    if (
-                        rel_outcome.status == _releases.SENTINEL_RESOLVED
-                        and rel_outcome.candidates
-                    ):
-                        cand_p = rel_outcome.candidates[0]
-                        cand_attr = _naming.parse_attributed(cand_p.name)
-                        if cand_attr:
-                            next_release_id = cand_attr.id6
-                    if next_release_id:
-                        conn.execute(
-                            "UPDATE release_gates SET release_id6 = ? WHERE release_raw = 'next'",
-                            (next_release_id,),
-                        )
-                except Exception:
-                    pass
+                # 3. release_gates.release_id6 is recomputed atomically inside _load_sources
+                #    via _recompute_release_gate_targets(conn).
 
     db_file = _db_file_path(conn)
     if db_file is None:

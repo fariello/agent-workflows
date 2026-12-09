@@ -1229,7 +1229,8 @@ def test_log_v4_cache_rebuilds_cleanly_to_log_v5(tmp_path: Path):
     import hashlib
     import json
 
-    assert meta.LOADER_VERSION == "log_v5"
+    assert meta.LOADER_VERSION.startswith("log_v")
+    assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 5
     assert len(meta.CACHE_TABLES_4_5A) == 31
 
     records_root = tmp_path / "records"

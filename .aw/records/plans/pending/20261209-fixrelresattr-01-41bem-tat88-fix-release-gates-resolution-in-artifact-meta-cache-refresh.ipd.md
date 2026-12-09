@@ -17,29 +17,29 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Replace broken release_gates resolution in artifact_meta and bump LOADER_VERSION
 
-- [ ] E-01 In `agent_workflows/artifact_meta.py`, add helper `_recompute_release_gate_targets(conn: sqlite3.Connection) -> None` that resolves every distinct `release_raw` in `release_gates` against valid release rows (`type = 'release' AND valid = 1`) in `artifacts` left-joined with `release`, call it at the end of `_load_sources` inside the active `with conn:` transaction, remove the broken `_releases.resolve_release_outcome(records_root.parent, "next")` `try`/`except Exception: pass` block from `check_freshness` (`_apply_refresh_writes`), and bump `LOADER_VERSION` from `"log_v5"` to `"log_v6"` with an explanatory version comment.
+- [x] E-01 In `agent_workflows/artifact_meta.py`, add helper `_recompute_release_gate_targets(conn: sqlite3.Connection) -> None` that resolves every distinct `release_raw` in `release_gates` against valid release rows (`type = 'release' AND valid = 1`) in `artifacts` left-joined with `release`, call it at the end of `_load_sources` inside the active `with conn:` transaction, remove the broken `_releases.resolve_release_outcome(records_root.parent, "next")` `try`/`except Exception: pass` block from `check_freshness` (`_apply_refresh_writes`), and bump `LOADER_VERSION` from `"log_v5"` to `"log_v6"` with an explanatory version comment.
   - Depends on: none
   - Expected outcome: `_load_sources` atomically resolves `release_gates.release_id6` for `'next'`, explicit release `id6` values, and unique release `version` values, and clears `release_id6` to `NULL` when a target is absent, invalid, or ambiguous; `check_freshness` no longer accesses `.status` or `.candidates` on `ReleaseResolution` and no longer swallows exceptions with `except Exception: pass`; `LOADER_VERSION` equals `"log_v6"`; `python3 -m ruff check --select F agent_workflows/artifact_meta.py` and `python3 -m mypy agent_workflows/artifact_meta.py` both exit `0`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Update the LOADER_VERSION assertion and add behavioral regression tests
 
-- [ ] E-02 In `tests/test_artifact_meta_read.py::test_log_v4_cache_rebuilds_cleanly_to_log_v5`, replace the exact equality check `assert meta.LOADER_VERSION == "log_v5"` with the monotonicity check `assert meta.LOADER_VERSION.startswith("log_v")` and `assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 5`, matching the existing `log_v2`, `log_v3`, and `log_v4` rebuild tests.
+- [x] E-02 In `tests/test_artifact_meta_read.py::test_log_v4_cache_rebuilds_cleanly_to_log_v5`, replace the exact equality check `assert meta.LOADER_VERSION == "log_v5"` with the monotonicity check `assert meta.LOADER_VERSION.startswith("log_v")` and `assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 5`, matching the existing `log_v2`, `log_v3`, and `log_v4` rebuild tests.
   - Depends on: E-01
   - Expected outcome: `tests/test_artifact_meta_read.py::test_log_v4_cache_rebuilds_cleanly_to_log_v5` passes under `LOADER_VERSION = "log_v6"` while continuing to verify that a `log_v4`-stamped cache rebuilds cleanly with the three-column `reviews` primary key.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 In `tests/test_artifact_meta_cache.py`, add behavioral regression tests covering `release_gates.release_id6` resolution during `check_freshness`, `create`, and `append`: (a) `next` with one `planned` release in both a standard `.aw/records` repository layout and an isolated custom `records_root` layout; (b) `next` with zero `planned` releases (`NULL`) and clearing `release_id6` to `NULL` when the sole `planned` release transitions to `shipped` or is deleted while gated artifact logs remain unchanged; (c) `next` with two `planned` releases (`NULL` for ambiguity) and re-resolving to the remaining release once one transitions to `shipped`; (d) `next` succession from planned release A to planned release B without modifying gated artifact logs; (e) explicit release `id6` and unique `version` (`2.0.0` / `v2.0.0`) targets alongside unknown `id6`, ambiguous version, and orphan `.release.md` (`valid = 0`) cases returning `NULL`; (f) direct write-path consistency through `artifact_meta.create` and `artifact_meta.append`; and (g) automatic cache rebuild from a `log_v5`-stamped `index.db` with stale `NULL` rows to `log_v6` with populated `release_id6`.
+- [x] E-03 In `tests/test_artifact_meta_cache.py`, add behavioral regression tests covering `release_gates.release_id6` resolution during `check_freshness`, `create`, and `append`: (a) `next` with one `planned` release in both a standard `.aw/records` repository layout and an isolated custom `records_root` layout; (b) `next` with zero `planned` releases (`NULL`) and clearing `release_id6` to `NULL` when the sole `planned` release transitions to `shipped` or is deleted while gated artifact logs remain unchanged; (c) `next` with two `planned` releases (`NULL` for ambiguity) and re-resolving to the remaining release once one transitions to `shipped`; (d) `next` succession from planned release A to planned release B without modifying gated artifact logs; (e) explicit release `id6` and unique `version` (`2.0.0` / `v2.0.0`) targets alongside unknown `id6`, ambiguous version, and orphan `.release.md` (`valid = 0`) cases returning `NULL`; (f) direct write-path consistency through `artifact_meta.create` and `artifact_meta.append`; and (g) automatic cache rebuild from a `log_v5`-stamped `index.db` with stale `NULL` rows to `log_v6` with populated `release_id6`.
   - Depends on: E-01
   - Expected outcome: Every new behavioral test in `tests/test_artifact_meta_cache.py` passes via `python3 -m pytest tests/test_artifact_meta_cache.py`, asserting only on real SQLite table contents, query outputs, and cache rebuild side effects (zero source-inspection or code-pinning assertions).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Verify across static checks, live cache rebuild, test suite, and integrity gates
 
-- [ ] E-04 Run static checks (`python3 -m ruff check --select F agent_workflows/artifact_meta.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_read.py` and `python3 -m mypy agent_workflows/artifact_meta.py`), run targeted pytest suites (`python3 -m pytest tests/test_artifact_meta_cache.py tests/test_artifact_meta_read.py tests/test_release_sentinel_succession.py tests/test_check_engine_release_gate.py`), verify on a fresh temporary cache built against this repository's `.aw/records` via `open_cache` and `check_freshness` that `release_gates` rows with `release_raw = 'next'` resolve to the execution-time single `planned` release `id6` (re-derived from `artifacts`) and that every `release_raw` matching a valid release `id6` resolves to itself with zero `NULL` rows for those targets, run bare `python3 -m pytest` (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load per open backlog `90kuc-tit99`), and run `aw check meta`, `aw check release-gates`, and `aw sanitize --agent`.
+- [x] E-04 Run static checks (`python3 -m ruff check --select F agent_workflows/artifact_meta.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_read.py` and `python3 -m mypy agent_workflows/artifact_meta.py`), run targeted pytest suites (`python3 -m pytest tests/test_artifact_meta_cache.py tests/test_artifact_meta_read.py tests/test_release_sentinel_succession.py tests/test_check_engine_release_gate.py`), verify on a fresh temporary cache built against this repository's `.aw/records` via `open_cache` and `check_freshness` that `release_gates` rows with `release_raw = 'next'` resolve to the execution-time single `planned` release `id6` (re-derived from `artifacts`) and that every `release_raw` matching a valid release `id6` resolves to itself with zero `NULL` rows for those targets, run bare `python3 -m pytest` (corroborating with `aw suite` if the core-tier wall-time budget triggers under host load per open backlog `90kuc-tit99`), and run `aw check meta`, `aw check release-gates`, and `aw sanitize --agent`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: `ruff`, `mypy`, targeted pytest suites, live `.aw/records` cache probe, bare `python3 -m pytest` (or `aw suite` corroboration with zero test failures), `aw check meta`, `aw check release-gates`, and `aw sanitize --agent` all pass with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -189,25 +189,171 @@ Run static checks (`ruff`, `mypy`), targeted pytest suites, a live cache probe a
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/artifact_meta.py` showing `_recompute_release_gate_targets(conn)` added and invoked at the end of `_load_sources`, the broken `_releases.resolve_release_outcome(records_root.parent, "next")` `try`/`except Exception: pass` block removed from `check_freshness`, and `LOADER_VERSION` bumped from `"log_v5"` to `"log_v6"`, together with the passing outputs (exit `0`) of `python3 -m ruff check --select F agent_workflows/artifact_meta.py` and `python3 -m mypy agent_workflows/artifact_meta.py`.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/artifact_meta.py b/agent_workflows/artifact_meta.py
+    index 3bcaefa03..b3bd7d4af 100644
+    --- a/agent_workflows/artifact_meta.py
+    +++ b/agent_workflows/artifact_meta.py
+    @@ -3077,7 +3077,11 @@ LAYOUT_VERSION = "layout_v1"
+     #: "log_v5" (53vid-hag75): adds `reviews.source_path` and keys `reviews` by
+     #: `(subject_id6, source_path, seq)` with `idx_reviews_source_path`, causing
+     #: `compute_schema_hash` to rebuild pre-existing `.aw/state/index.db` caches automatically.
+    -LOADER_VERSION = "log_v5"
+    +#: "log_v6" (41bem-tat88): resolves `release_gates.release_id6` directly from valid
+    +#: `artifacts`/`release` cache rows inside `_load_sources` (`_recompute_release_gate_targets`)
+    +#: and clears stale resolutions to `NULL`, rebuilding pre-existing caches so previously-`NULL`
+    +#: `release_gates.release_id6` rows populate automatically.
+    +LOADER_VERSION = "log_v6"
 
-- [ ] V-02 validates E-02
+     # The cache table set (4.5a core + 68guy-yox20 body/citation/staleness + 93gim-xeb44 open_questions): 31 tables
+     CACHE_TABLES_4_5A: Tuple[str, ...] = (
+    @@ -5146,6 +5150,48 @@ def _project_artifact_body(
+                 )
+
+
+    +def _recompute_release_gate_targets(conn: sqlite3.Connection) -> None:
+    +    """Resolve every distinct release_gates.release_raw against valid release rows in conn."""
+    +    raw_rows = conn.execute("SELECT DISTINCT release_raw FROM release_gates").fetchall()
+    +    if not raw_rows:
+    +        return
+    +
+    +    rel_rows: List[Tuple[str, Optional[str], Optional[str]]] = conn.execute(
+    +        """SELECT a.id6, a.status, r.version
+    +           FROM artifacts a
+    +           LEFT JOIN release r ON r.id6 = a.id6
+    +           WHERE a.type = 'release' AND a.valid = 1"""
+    +    ).fetchall()
+    +
+    +    planned_ids = [rel_id for rel_id, status, _ver in rel_rows if status == "planned"]
+    +    next_release_id: Optional[str] = planned_ids[0] if len(planned_ids) == 1 else None
+    +    valid_release_ids = {rel_id for rel_id, _status, _ver in rel_rows}
+    +
+    +    for (raw_val,) in raw_rows:
+    +        resolved_id: Optional[str]
+    +        if not raw_val:
+    +            resolved_id = None
+    +        elif raw_val == "next":
+    +            resolved_id = next_release_id
+    +        elif _core.is_valid_artifact_id(raw_val) and raw_val in valid_release_ids:
+    +            resolved_id = raw_val
+    +        else:
+    +            val_clean = raw_val.lstrip("v")
+    +            matches = [
+    +                rel_id
+    +                for rel_id, _status, ver in rel_rows
+    +                if ver and (ver == raw_val or ver.lstrip("v") == val_clean)
+    +            ]
+    +            resolved_id = matches[0] if len(matches) == 1 else None
+    +
+    +        conn.execute(
+    +            """UPDATE release_gates
+    +               SET release_id6 = ?
+    +               WHERE release_raw = ? AND release_id6 IS NOT ?""",
+    +            (resolved_id, raw_val, resolved_id),
+    +        )
+    +
+    +
+     def _load_sources(
+         conn: sqlite3.Connection,
+         changed_sources: List[Dict[str, Any]],
+    @@ -5778,6 +5824,8 @@ def _load_sources(
+                         )
+                         _track_put(file_id6, path_str)
+
+    +        _recompute_release_gate_targets(conn)
+    +
+
+     def _require_schema(project_context: Any, records_root: Path) -> None:
+         """Enforce the repository metadata_schema gate before reading metadata."""
+    @@ -6229,27 +6277,8 @@ def check_freshness(
+                            )
+                            WHERE parent_id6 IS NULL"""
+                     )
+    -                # 3. release_gates.release_id6
+    -                try:
+    -                    rel_outcome = _releases.resolve_release_outcome(
+    -                        records_root.parent, "next"
+    -                    )
+    -                    next_release_id: Optional[str] = None
+    -                    if (
+    -                        rel_outcome.status == _releases.SENTINEL_RESOLVED
+    -                        and rel_outcome.candidates
+    -                    ):
+    -                        cand_p = rel_outcome.candidates[0]
+    -                        cand_attr = _naming.parse_attributed(cand_p.name)
+    -                        if cand_attr:
+    -                            next_release_id = cand_attr.id6
+    -                    if next_release_id:
+    -                        conn.execute(
+    -                            "UPDATE release_gates SET release_id6 = ? WHERE release_raw = 'next'",
+    -                            (next_release_id,),
+    -                        )
+    -                except Exception:
+    -                    pass
+    +                # 3. release_gates.release_id6 is recomputed atomically inside _load_sources
+    +                #    via _recompute_release_gate_targets(conn).
+    ```
+    Static checks:
+    - `python3 -m ruff check --select F agent_workflows/artifact_meta.py` -> exit `0`, `All checks passed!`
+    - `python3 -m mypy agent_workflows/artifact_meta.py` -> exit `0`, `Success: no issues found in 1 source file`
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff tests/test_artifact_meta_read.py` showing the `>= 5` monotonicity assertion in `test_log_v4_cache_rebuilds_cleanly_to_log_v5` and the passing output (exit `0`) of `python3 -m pytest tests/test_artifact_meta_read.py -k test_log_v4_cache_rebuilds_cleanly_to_log_v5`.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/tests/test_artifact_meta_read.py b/tests/test_artifact_meta_read.py
+    index fe2646232..fdc91c313 100644
+    --- a/tests/test_artifact_meta_read.py
+    +++ b/tests/test_artifact_meta_read.py
+    @@ -1229,7 +1229,8 @@ def test_log_v4_cache_rebuilds_cleanly_to_log_v5(tmp_path: Path):
+         import hashlib
+         import json
 
-- [ ] V-03 validates E-03
+    -    assert meta.LOADER_VERSION == "log_v5"
+    +    assert meta.LOADER_VERSION.startswith("log_v")
+    +    assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 5
+         assert len(meta.CACHE_TABLES_4_5A) == 31
+
+         records_root = tmp_path / "records"
+    ```
+    `python3 -m pytest tests/test_artifact_meta_read.py -k test_log_v4_cache_rebuilds_cleanly_to_log_v5` -> exit `0`, `1 passed in 1.78s` (`0 unlisted slow tests`).
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste the test function names added to `tests/test_artifact_meta_cache.py` covering all seven required behavioral cases (`next` resolved in standard and custom roots, `next` absent and cleared on ship/delete, `next` ambiguous and re-resolved, `next` succession with unchanged gated log, explicit `id6`/version/unknown/ambiguous/orphan cases, direct `create`/`append` write paths, and `log_v5 -> log_v6` auto-rebuild) together with the passing output (exit `0`, including pass count) of `python3 -m pytest tests/test_artifact_meta_cache.py`.
   - Observed evidence:
-  - Result: pending
+    Added seven behavioral regression test functions to `tests/test_artifact_meta_cache.py`:
+    1. `test_release_gates_next_resolves_in_standard_and_custom_roots`
+    2. `test_release_gates_next_absent_and_cleared_on_ship_or_delete`
+    3. `test_release_gates_next_ambiguous_clears_and_reresolves`
+    4. `test_release_gates_next_succession_without_modifying_gated_log`
+    5. `test_release_gates_explicit_id6_version_unknown_ambiguous_and_orphan`
+    6. `test_release_gates_direct_create_and_append_write_paths`
+    7. `test_log_v5_cache_rebuilds_automatically_to_log_v6_with_release_gates`
+    `python3 -m pytest tests/test_artifact_meta_cache.py` -> exit `0`, `23 passed in 2.96s` (`0 unlisted slow tests`).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste the exit code and summary output of all seven verification commands from `## Required tests / validation`: (1) `python3 -m ruff check --select F agent_workflows/artifact_meta.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_read.py`; (2) `python3 -m mypy agent_workflows/artifact_meta.py`; (3) `python3 -m pytest tests/test_artifact_meta_cache.py tests/test_artifact_meta_read.py tests/test_release_sentinel_succession.py tests/test_check_engine_release_gate.py`; (4) the temporary-cache probe against `.aw/records` (executed via `artifact_meta.open_cache` -> `artifact_meta.check_freshness` -> `_load_sources` -> `_recompute_release_gate_targets`, added by `E-01`) showing `SELECT release_raw, release_id6, COUNT(*) FROM release_gates GROUP BY release_raw, release_id6` alongside the re-derived execution-time single `planned` release `id6` from `artifacts` (authoring-time context: `60zop-sep21`), confirming `'next'` resolves to that `planned` release `id6` and every `release_raw` matching a valid release `id6` resolves to itself with zero `NULL` rows for those targets; (5) bare `python3 -m pytest` (plus `aw suite` if the core-tier wall-time budget triggers under host load); (6) `aw check meta` and `aw check release-gates`; and (7) `aw sanitize --agent`.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m ruff check --select F agent_workflows/artifact_meta.py tests/test_artifact_meta_cache.py tests/test_artifact_meta_read.py`: exit `0`, `All checks passed!`
+    2. `python3 -m mypy agent_workflows/artifact_meta.py`: exit `0`, `Success: no issues found in 1 source file`
+    3. `python3 -m pytest tests/test_artifact_meta_cache.py tests/test_artifact_meta_read.py tests/test_release_sentinel_succession.py tests/test_check_engine_release_gate.py`: exit `0`, `109 passed in 4.22s` (`0 unlisted slow tests`)
+    4. Live temporary-cache probe against `.aw/records` (`open_cache` -> `check_freshness` -> `_load_sources` -> `_recompute_release_gate_targets`): exit `0`:
+       ```text
+       LOADER_VERSION: log_v6
+       planned_releases: [('60zop-sep21', 'planned')]
+       release_gates_grouped: [('60zop-sep21', '60zop-sep21', 60), ('next', '60zop-sep21', 1711)]
+       PROBE_ASSERTIONS: PASS
+       ```
+    5. Bare `python3 -m pytest`: exit `1` solely due to core-tier wall-time budget under host load (`Core tier wall time: 94.59s exceeded budget of 30.00s. Host 1-minute load average: 6.88 on 12 CPUs`), `4300 passed, 1 skipped, 11 warnings in 94.59s (0:01:34)` with zero test failures. Corroborated with `aw suite`: exit `0`, `4300 passed, 1 skipped, 11 warnings in 73.91s (0:01:13)`.
+    6. `aw check meta`: exit `0`, `0 metadata drift findings across 3900 record(s)`. `aw check release-gates`: exit `0`, `CONFORMS 90 release-gates checked` (`backlog 63, specs 14, plans 12, releases 1, errors 0, warnings 0, info 0`).
+    7. `aw sanitize --agent`: exit `0`, `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11782,"findings":0,"evidence":["leak-scan"],"next":null}`.
+  - Result: pass
 
 
 ## Approval and execution gate
