@@ -1,6 +1,6 @@
 ---
 id: 32gob-zos43
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/32gob-zos43.jsonl; use `aw show 32gob-zos43`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Honor main_checkout non-isolated execution and stage local_inputs in runners and aw work begin
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Graduate part 2 of open backlog item `61yor-giy46` (`.aw/records/backlog/open/20261130-fixisolrunner-01-61yor-giy46-runner-attended-plans-isolated-worktree-missing-st.backlog.md`) so `aw agy run`, `aw oc run` (through the shared `agent_workflows/runner_shared.py` queue and execution core), and `aw work begin` honor `main_checkout: required` by running directly in the main checkout without worktree isolation, and honor `local_inputs` by staging declared gitignored main-checkout files safely into isolated lane worktrees before worker launch.
+Implement part 2 of graduated backlog item `61yor-giy46` (`.aw/records/backlog/graduated/20261130-fixisolrunner-01-61yor-giy46-runner-attended-plans-isolated-worktree-missing-st.backlog.md`) so `aw agy run`, `aw oc run` (through the shared `agent_workflows/runner_shared.py` queue and execution core), and `aw work begin` honor `main_checkout: required` by running directly in the main checkout without worktree isolation, and honor `local_inputs` by staging declared gitignored main-checkout files safely into isolated lane worktrees before worker launch.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,28 +17,28 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Local-input lane staging and manifest accounting
 
-- [ ] E-01 Add `LOCAL_INPUTS_MANIFEST_REL`, `LocalInputsStagingResult`, and `stage_local_inputs` (proposed) in `agent_workflows/lane_containment.py`, and update `agent_workflows/lane_containment.py::driver_written_lane_paths` to account for the manifest and digest-verified untouched staged local inputs.
+- [ ] E-01 Add `LOCAL_INPUTS_MANIFEST_REL`, `LocalInputsStagingResult`, `validate_local_inputs_sources` (proposed), `stage_local_inputs` (proposed), and `read_local_inputs_manifest` (proposed) in `agent_workflows/lane_containment.py`, and update `agent_workflows/lane_containment.py::driver_written_lane_paths` to account for the manifest and digest-verified untouched staged local inputs.
   - Depends on: none
-  - Expected outcome: `stage_local_inputs(lane_root, repo, local_inputs)` validates each path with `ipd_schema.validate_local_input_path`, enforces containment and no-symlink checks on both `repo` and `lane_root`, reports any missing or non-regular source files in `missing` without fabricating them, copies existing regular files atomically (`_atomic_write_bytes`, never hardlink or symlink, mode `0444`), writes `.aw/state/local-inputs-staged.json` with per-path SHA-256 digests, and `driver_written_lane_paths` includes the manifest and only digest-verified untouched copies so `inventory_lane` teardown stays clean while preserving any worker-modified file.
+  - Expected outcome: `stage_local_inputs(lane_root, repo, local_inputs)` runs in two phases so zero files are written to `lane_root` when any entry is missing or invalid: Phase 1 validates every entry with `agent_workflows/ipd_schema.py::validate_local_input_path`, enforces containment and no-symlink checks on both `repo` and `lane_root`, checks that each source exists as a non-symlink regular file, and refuses to overwrite any git-tracked or unexplained pre-existing file in `lane_root` (while preserving any worker-modified file whose SHA-256 differs from a prior staging manifest); Phase 2 copies all files atomically (`_atomic_write_bytes`, never hardlink or symlink, mode `0444`) and writes `.aw/state/local-inputs-staged.json` with per-path SHA-256 digests. `driver_written_lane_paths` includes the manifest and only digest-verified untouched copies so `inventory_lane` teardown stays clean while preserving any worker-modified file.
   - Execution state: pending
 
 ### Task group 2: Shared runner isolation decision, preflight guards, and local-input wiring
 
 - [ ] E-02 Extend `agent_workflows/runner_shared.py::hold_attended_plan`, `remark_attended_on_requeue`, and queue-freeze recording with `MAIN_CHECKOUT_KEY` and `LOCAL_INPUTS_KEY`, add `effective_item_isolation` (proposed), and wire `main_checkout: required` non-isolated execution plus fail-closed preflight guards into `agent_workflows/runner_shared.py::execute_item_core` and `run_attended_turn`.
   - Depends on: E-01
-  - Expected outcome: Queue entries record `main_checkout: True` when the plan declares `main_checkout: required` and `local_inputs: [...]` when declared. In `execute_item_core`, `effective_item_isolation` returns `False` for an attended execute item carrying `main_checkout: required` (checked at both `action_is_isolated` and `isolate`, with defense-in-depth metadata lookup), so no worktree is allocated, `build_prompt` runs with `lane_root=None` (omitting `## Work here` isolation prohibitions), `evaluate_clean_base_for_launch(..., shared_tree=True)` enforces tracked cleanliness while allowing gitignored files, `driver_begin(..., isolated=False)` records a non-isolated receipt, and `run_attended_turn` launches in the main checkout with an explicit main-checkout banner and `events.jsonl` metadata (`isolated: False`, `main_checkout: True`). Before launch, `execute_item_core` fails closed (`fail-gate`) if `options.get("execution_profile") == "hardened"` (`main-checkout-hardened-conflict`) or if `peer_drivers(repo, exclude_run_dir=run_dir)` finds any live or unprobeable peer driver (`main-checkout-peer-driver-active`). Ordinary `attended: required` plans without `main_checkout: required` remain isolated.
+  - Expected outcome: `hold_attended_plan` records `local_inputs: [...]` on both attended and unattended execute entries before its `not requires_attended` early return, and records `main_checkout: True` on both interactive and held attended entries (never stripped by `hold_attended_if_unattended`, so `remark_attended_on_requeue` preserves it on resume). In `execute_item_core`, `effective_item_isolation` returns `False` for an attended execute item carrying `main_checkout: required` (checked at both `action_is_isolated` and `isolate`, with defense-in-depth metadata lookup), so no worktree is allocated, `build_prompt` runs with `lane_root=None` (omitting `## Work here` isolation prohibitions), `evaluate_clean_base_for_launch(..., shared_tree=True)` enforces tracked cleanliness (even when `self_finalize=False`) while allowing gitignored files, `driver_begin(..., isolated=False)` records a non-isolated receipt, and `run_attended_turn` launches in the main checkout with an explicit main-checkout banner and `events.jsonl` metadata (`isolated: False`, `main_checkout: True`). Before launch, `execute_item_core` fails closed (`fail-gate`, recording a typed refusal via `record_refusal`) if `options.get("execution_profile") == "hardened"` (`main-checkout-hardened-conflict`) or if `peer_drivers(repo, exclude_run_dir=run_dir)` finds any live or unprobeable peer driver (`main-checkout-peer-driver-active`). Ordinary `attended: required` plans without `main_checkout: required` remain isolated.
   - Execution state: pending
 
-- [ ] E-03 Wire `agent_workflows/lane_containment.py::stage_local_inputs` into the isolated execute-lane preparation block of `agent_workflows/runner_shared.py::execute_item_core`, emit a local-inputs prompt notice in `build_prompt`, and fail closed before launch when any declared local input is missing or invalid.
+- [ ] E-03 Wire `agent_workflows/lane_containment.py::stage_local_inputs` into the isolated execute-lane preparation block of `agent_workflows/runner_shared.py::execute_item_core` before `build_prompt` and `materialize_lane_inputs`, add optional keyword-only `staged_local_inputs` to `agent_workflows/runner_shared.py::build_prompt` to emit a `## Staged local inputs` notice, and fail closed before launch when any declared local input is missing or invalid.
   - Depends on: E-01, E-02
-  - Expected outcome: For any isolated execute turn whose plan declares `local_inputs`, `execute_item_core` stages each file from `repo` into `lane_root` before launching the worker, records `attempt["lane_local_inputs"]` and event `lane-local-inputs-staged`, appends a concise notice in the worker prompt listing the staged lane-relative paths, and on missing/invalid inputs tears down the clean empty worktree (if freshly allocated and empty), records refusal code `local-input-missing` and event `lane-local-inputs-missing` naming the missing paths, sets `fail-gate`, and returns without launching a session.
+  - Expected outcome: For any isolated execute turn (non-review, non-production, non-prompt-execution) whose plan declares `local_inputs`, `execute_item_core` calls `stage_local_inputs` before `build_prompt`, `write_prompt`, and `materialize_lane_inputs`, records `attempt["lane_local_inputs"]` and event `lane-local-inputs-staged`, passes `staged_local_inputs=res.staged` into `runner_shared.build_prompt` (backward-compatible default `None`) to include a concise `## Staged local inputs` block listing each lane-relative path, and on missing/invalid inputs tears down the clean empty worktree via `lane_containment.teardown_lane_if_classified` (succeeding because Phase 1 wrote zero files), records refusal code `local-input-missing` via `record_refusal` and event `lane-local-inputs-missing` naming the missing/invalid paths, sets `fail-gate`, and returns without launching a session.
   - Execution state: pending
 
 ### Task group 3: `aw work begin` parity
 
-- [ ] E-04 Update `agent_workflows/work_cmd.py::run_work_begin` and `_open_work_session` so plans with `main_checkout: required` run directly in `repo_root` without allocating a worktree (after checking clean tracked base and no active peer drivers) and plans with `local_inputs` stage their declared files into the allocated worktree (failing closed exit 2 if any input is missing).
+- [ ] E-04 Update `agent_workflows/work_cmd.py::run_work_begin` and `_open_work_session` so plans with `main_checkout: required` run directly in `repo_root` without allocating a worktree or lease (after checking clean tracked base and no active peer drivers) and plans with `local_inputs` validate source availability before allocating a worktree and stage their declared files into the allocated worktree (failing closed exit 2 if any input is missing or invalid).
   - Depends on: E-01, E-02
-  - Expected outcome: `aw work begin <id6>` opens the interactive session (or prints the `cd <repo_root> && ...` command under `--no-session` / non-interactive) directly in `repo_root` when `main_checkout: required` is set and the tracked tree is clean with no active peer drivers; refuses exit 1 or 2 when tracked files are dirty or peer drivers are active; and for isolated plans declaring `local_inputs`, stages every declared file into the allocated worktree before opening the session or exits 2 naming missing files.
+  - Expected outcome: `aw work begin <id6>` opens the interactive session (or prints the `cd <repo_root> && ...` command under `--no-session` / non-interactive) directly in `repo_root` when `main_checkout: required` and `attended: required` are set and the tracked tree is clean with no active peer drivers (resolving the current branch via `git rev-parse --abbrev-ref HEAD`, writing no worktree lease, and printing a main-checkout footer); refuses exit 1 when tracked files are dirty or peer drivers are active; and for isolated plans declaring `local_inputs`, validates all sources before allocating a worktree (exiting 2 with zero leaked worktrees or leases if any file is missing or invalid) and stages every declared file into the allocated worktree before opening the session.
   - Execution state: pending
 
 ### Task group 4: Behavioral regression tests across `oc`, `agy`, `lane_containment`, and `aw work begin`
@@ -84,14 +84,14 @@ flowchart TD
     F --> G["run_attended_turn in main checkout; verify and self-finalize on repo"]
     B -->|No| H["Resolve isolate via isolation_for_action"]
     H --> I{"isolate=True?"}
-    I -->|No| F
-    I -->|Yes| J["Allocate lane worktree; materialize_lane_inputs"]
+    I -->|No| F2["Run non-isolated turn on repo (attended or headless)"]
+    I -->|Yes| J["Allocate lane worktree"]
     J --> K{"Plan declares local_inputs?"}
-    K -->|No| M["Build lane prompt and launch worker"]
-    K -->|Yes| L["stage_local_inputs from repo into lane_root"]
+    K -->|No| M["build_prompt, materialize_lane_inputs, and launch worker"]
+    K -->|Yes| L["Two-phase stage_local_inputs from repo into lane_root"]
     L --> N{"All declared local_inputs present and valid?"}
     N -->|No| R3["Teardown clean empty lane; refuse fail-gate (local-input-missing)"]
-    N -->|Yes| O["Record lane-local-inputs-staged and add prompt notice"]
+    N -->|Yes| O["Record lane-local-inputs-staged and pass staged_local_inputs to build_prompt"]
     O --> M
 ```
 
@@ -100,54 +100,52 @@ flowchart TD
 1. **`agent_workflows/lane_containment.py` (`E-01`)**:
    - Define `LOCAL_INPUTS_MANIFEST_REL = ".aw/state/local-inputs-staged.json"`.
    - Define `LocalInputsStagingResult` (`NamedTuple` or dataclass) carrying `staged: tuple[str, ...]`, `missing: tuple[str, ...]`, `invalid: tuple[str, ...]`, `manifest_path: Path | None`, and `digests: dict[str, str]`.
-   - Implement `stage_local_inputs(lane_root: Path, repo: Path, local_inputs: Sequence[str]) -> LocalInputsStagingResult` (proposed):
-     - Validate each entry with `ipd_schema.validate_local_input_path`; record invalid entries in `invalid`.
-     - For each valid normalized relative path `rel`:
-       - Verify `_assert_no_symlink_components(repo_res, Path(rel))` and `_assert_no_symlink_components(lane_res, Path(rel))`, plus `src.resolve().relative_to(repo_res)` and `dst.resolve().relative_to(lane_res)`.
-       - If `src` does not exist, is a symlink, or is not a regular file, append `rel` to `missing`.
-       - Otherwise copy bytes atomically into `dst` (unsealing `dst` if it already exists from a prior attempt), seal `dst` mode `0444`, compute `_sha256_file(dst)`, and record `digests[rel] = digest`.
-     - If `missing` or `invalid` is non-empty, do not write a misleading complete manifest; return the result so the caller fails closed.
-     - Otherwise write `lane_root / LOCAL_INPUTS_MANIFEST_REL` atomically with `{"schema_version": 1, "inputs": {rel: digest, ...}}`.
-   - Implement `read_local_inputs_manifest(lane_root: Path | str) -> dict[str, str]` (proposed) and update `driver_written_lane_paths(lane_root)` to add `LOCAL_INPUTS_MANIFEST_REL` (after containment and no-symlink verification) plus each `rel` listed in the manifest whose file under `lane_root` is a non-symlink regular file staying within `lane_root.resolve()` with a matching SHA-256 digest.
+   - Implement `validate_local_inputs_sources(repo: Path, local_inputs: Sequence[str]) -> tuple[list[str], list[str], list[str]]` (proposed) returning `(valid_rels, missing_rels, invalid_rels)` using `agent_workflows/ipd_schema.py::validate_local_input_path` (from prerequisite `40yav-sod75`), `_assert_no_symlink_components(repo_res, Path(rel))`, `src.resolve().relative_to(repo_res)`, and verifying each `src` exists, is not a symlink, and is a regular file. Used by both `stage_local_inputs` Phase 1 and `work_cmd.py::run_work_begin` pre-allocation validation.
+   - Implement `stage_local_inputs(lane_root: Path, repo: Path, local_inputs: Sequence[str]) -> LocalInputsStagingResult` (proposed) as a strict two-phase operation so partial failures leave zero files written in `lane_root`:
+     - **Phase 1 (validate all before writing anything):** run `validate_local_inputs_sources(repo, local_inputs)`, load any existing manifest via `read_local_inputs_manifest(lane_root)`, and for each valid `rel` verify `_assert_no_symlink_components(lane_res, Path(rel))` and `dst.resolve().relative_to(lane_res)`. Refuse (append to `invalid`) any `rel` that is git-tracked in `lane_root` (or where `dst` already exists in `lane_root` and is not recorded in the existing manifest, preventing clobbering checked-out tracked files or unexplained worker files). If `dst` exists and IS in the existing manifest with a SHA-256 digest different from the recorded digest (meaning the worker modified it on a prior attempt), mark it to preserve untouched rather than overwriting worker edits. If `missing` or `invalid` is non-empty, return `LocalInputsStagingResult(staged=(), missing=tuple(missing), invalid=tuple(invalid), manifest_path=None, digests={})` without writing any files or manifest.
+     - **Phase 2 (stage atomically):** for each entry not skipped as worker-modified, unseal `dst` if it already exists (`0o600`), copy bytes atomically via `_atomic_write_bytes`, seal `dst` mode `0444`, compute `_sha256_file(dst)`, and record `digests[rel] = digest` (keeping prior manifest digest for any preserved worker-modified entry so teardown still preserves it). Write `lane_root / LOCAL_INPUTS_MANIFEST_REL` atomically with `{"schema_version": 1, "inputs": {rel: digest, ...}}`.
+   - Implement `read_local_inputs_manifest(lane_root: Path | str) -> dict[str, str]` (proposed) and update `agent_workflows/lane_containment.py::driver_written_lane_paths(lane_root)` to add `LOCAL_INPUTS_MANIFEST_REL` (after containment and no-symlink verification) plus each `rel` listed in the manifest whose file under `lane_root` is a non-symlink regular file staying within `lane_root.resolve()` with a matching SHA-256 digest.
 2. **`agent_workflows/runner_shared.py` (`E-02`, `E-03`)**:
    - Define `MAIN_CHECKOUT_KEY = "main_checkout"`, `LOCAL_INPUTS_KEY = "local_inputs"`, `MAIN_CHECKOUT_HARDENED_CODE = "main-checkout-hardened-conflict"`, `MAIN_CHECKOUT_PEER_ACTIVE_CODE = "main-checkout-peer-driver-active"`, and `LOCAL_INPUT_MISSING_CODE = "local-input-missing"`.
-   - In `hold_attended_plan`: read `main_checkout` and `local_inputs` from the plan's metadata state `st.fields` (falling back to `ipd_schema.plan_requires_main_checkout` / `parse_local_inputs` on `raw_text` when needed). Always record `q_entry[LOCAL_INPUTS_KEY] = list(local_inputs)` when non-empty (applies to unattended and attended execute items alike), and record `q_entry[MAIN_CHECKOUT_KEY] = True` when `main_checkout == "required"` (when `interactive=True` and `attended` is set, or preserve on hold so `remark_attended_on_requeue` restores it).
-   - Add `effective_item_isolation(options: Mapping[str, Any] | None, action: str, item: Mapping[str, Any] | None, *, repo: Path | None = None, plan_path: Path | None = None) -> bool` (proposed):
+   - In `agent_workflows/runner_shared.py::hold_attended_plan`: read `main_checkout` and `local_inputs` from `st.fields` (falling back to `agent_workflows/ipd_schema.py::plan_requires_main_checkout` / `parse_local_inputs` on `raw_text` when needed). Record `q_entry[LOCAL_INPUTS_KEY] = list(local_inputs)` BEFORE the `if not requires_attended: return False` early return (so both unattended and attended execute items freeze their `local_inputs`), and record `q_entry[MAIN_CHECKOUT_KEY] = True` when `main_checkout == "required"` on both the interactive and held paths (and do not pop `MAIN_CHECKOUT_KEY` in `hold_attended_if_unattended`, so `remark_attended_on_requeue` preserves it automatically on `--retry-incomplete`).
+   - Add `_item_requires_main_checkout(item: Mapping[str, Any] | None, *, repo: Path | None = None, plan_path: Path | None = None) -> bool` (proposed) and `effective_item_isolation(options: Mapping[str, Any] | None, action: str, item: Mapping[str, Any] | None, *, repo: Path | None = None, plan_path: Path | None = None) -> bool` (proposed):
      - Call `base = isolation_for_action(options, action)`.
      - If `not base` or `action != "execute"` or not isinstance(item, Mapping): return `base`.
-     - Check whether the item is attended (`bool(item.get(ATTENDED_KEY))`) and requires main checkout (`bool(item.get(MAIN_CHECKOUT_KEY))` or metadata lookup on `(repo, plan_path)` returns `main_checkout == "required"`). If both are true, return `False`.
+     - If `bool(item.get(ATTENDED_KEY))` and `_item_requires_main_checkout(item, repo=repo, plan_path=plan_path)` (checking `item.get(MAIN_CHECKOUT_KEY)` and falling back to metadata lookup on `(repo, plan_path)`): return `False`.
      - Otherwise return `base`.
-   - In `execute_item_core`:
+   - In `agent_workflows/runner_shared.py::execute_item_core`:
      - Replace both `isolation_for_action(options, action)` (for `action_is_isolated`) and `isolation_for_action(options, ...)` (for `isolate`) with `effective_item_isolation(..., repo=repo, plan_path=plan_path)`.
-     - Track `is_main_checkout_item = (action == "execute" and bool(item.get(ATTENDED_KEY)) and not isolate and isolation_for_action(options, "execute"))`.
+     - Track `is_main_checkout_item = (action == "execute" and bool(item.get(ATTENDED_KEY)) and _item_requires_main_checkout(item, repo=repo, plan_path=plan_path))`.
      - When `is_main_checkout_item`:
-       - If `str(options.get("execution_profile") or "").strip().lower() == "hardened"`, refuse `fail-gate` with code `MAIN_CHECKOUT_HARDENED_CODE`, emit event `main-checkout-refused`, print a clear error, save state, and return before launch.
-       - Check `peers = peer_drivers(repo, exclude_run_dir=run_dir)`; if `peers` is non-empty, refuse `fail-gate` with code `MAIN_CHECKOUT_PEER_ACTIVE_CODE` naming the peer run ID(s)/PID(s), emit event `main-checkout-refused`, save state, and return before launch.
+       - If `str(options.get("execution_profile") or "").strip().lower() == "hardened"`, call `record_refusal(item, code=MAIN_CHECKOUT_HARDENED_CODE, ...)`, set `attempt["ended_at"] = utc_now()`, `attempt["disposition"] = "fail-gate"`, `item["status"] = "fail-gate"`, emit event `main-checkout-refused`, print a clear error, save state, and return before launch.
+       - Check `peers = peer_drivers(repo, exclude_run_dir=run_dir)`; if `peers` is non-empty, call `record_refusal(item, code=MAIN_CHECKOUT_PEER_ACTIVE_CODE, ...)` naming the peer run ID(s)/PID(s), set `attempt["ended_at"] = utc_now()`, `attempt["disposition"] = "fail-gate"`, `item["status"] = "fail-gate"`, emit event `main-checkout-refused`, save state, and return before launch.
        - Record `attempt["main_checkout_execution"] = True`.
-     - In `run_attended_turn`: record `"isolated": work_dir is not None` and `"main_checkout": bool(item.get(MAIN_CHECKOUT_KEY))` in `attended-session-start`, and print `(main checkout, non-isolated)` in the stderr pause banner when `work_dir is None` and `item.get(MAIN_CHECKOUT_KEY)` is true.
-     - In the isolated execute-lane preparation block (`if work_dir and not is_review and not is_production:`):
+     - Ensure `evaluate_clean_base_for_launch(repo, shared_tree=not isolate)` runs whenever `(self_finalize or is_main_checkout_item) and not is_review and not is_production and not is_prompt_execution` so `main_checkout: required` never skips clean-tracked-base enforcement under `--no-self-finalize`.
+     - In `agent_workflows/runner_shared.py::run_attended_turn`: record `"isolated": work_dir is not None` and `"main_checkout": bool(item.get(MAIN_CHECKOUT_KEY))` in `attended-session-start`, and print `(main checkout, non-isolated)` in the stderr pause banner when `work_dir is None` and `item.get(MAIN_CHECKOUT_KEY)` is true.
+     - Add optional keyword-only `staged_local_inputs: Sequence[str] | None = None` to `agent_workflows/runner_shared.py::build_prompt` (default `None`, backward-compatible with all host wrappers and tests); when non-empty and `lane_root is not None`, append a concise `## Staged local inputs` block listing each lane-relative path copied from the main checkout.
+     - At the top of the isolated execute-lane preparation block (`if work_dir and not is_review and not is_production and not is_prompt_execution:`, BEFORE `build_prompt`, `write_prompt`, and `materialize_lane_inputs`):
        - Resolve `local_inputs` from `item.get(LOCAL_INPUTS_KEY)` or plan metadata on `repo` / `plan_path`.
        - When non-empty, call `lane_containment.stage_local_inputs(lane_root, repo, local_inputs)`.
-       - If `res.missing` or `res.invalid`: tear down `wt_handle` via `lane_containment.teardown_lane_if_classified` if freshly created and empty, record `fail-gate` with refusal code `LOCAL_INPUT_MISSING_CODE` naming every missing/invalid path and remedy, emit event `lane-local-inputs-missing`, save state, and return before launching the worker.
-       - Otherwise record `attempt["lane_local_inputs"] = list(res.staged)`, emit event `lane-local-inputs-staged`, and pass `staged_local_inputs=res.staged` into `build_prompt` so the prompt includes a concise `## Staged local inputs` block listing each lane-relative path copied from the main checkout.
+       - If `res.missing` or `res.invalid`: tear down `wt_handle` via `lane_containment.teardown_lane_if_classified` if freshly created (`getattr(wt_handle, "disposition", "created") == "created"`), call `record_refusal(item, code=LOCAL_INPUT_MISSING_CODE, ...)` naming every missing/invalid path and remedy, set `attempt["ended_at"] = utc_now()`, `attempt["disposition"] = "fail-gate"`, `item["status"] = "fail-gate"`, emit event `lane-local-inputs-missing`, save state, and return before writing the lane prompt or launching the worker.
+       - Otherwise record `attempt["lane_local_inputs"] = list(res.staged)`, emit event `lane-local-inputs-staged`, and pass `staged_local_inputs=res.staged` into the `build_prompt` calls at `L55717` and `L55733`.
 3. **`agent_workflows/work_cmd.py` (`E-04`)**:
-   - In `run_work_begin`: inspect `plan_state.fields` for `main_checkout` and `local_inputs`.
+   - In `agent_workflows/work_cmd.py::run_work_begin`: inspect `plan_state.fields` for `main_checkout`, `attended`, and `local_inputs`.
    - When `main_checkout == "required"` and `attended == "required"`:
      - Check `runner_shared.evaluate_clean_base_for_launch(repo_root, shared_tree=True)`; if not clean, print the refusal reason naming dirty tracked paths and return exit 1.
      - Check `runner_shared.peer_drivers(repo_root)`; if any live/unprobeable peer driver is active, print the peer details and return exit 1.
-     - Skip `worktree_lease.allocate_worktree`, print an explicit message that the plan runs directly in the main checkout (non-isolated), and call `_open_work_session(args, repo_root, plan_id, repo_root, branch_name, main_checkout=True)` (updating the post-session footer so it does not claim a worktree branch was created).
-   - Otherwise (isolated worktree allocated): when `local_inputs` is non-empty, call `lane_containment.stage_local_inputs(Path(handle.path), repo_root, local_inputs)`; if any paths are missing or invalid, print the exact missing/invalid paths and return exit 2 before opening the session.
+     - Resolve the current branch via `_git(repo_root, ["rev-parse", "--abbrev-ref", "HEAD"])` (defaulting to `"main"` if empty/detached), skip `worktree_lease.allocate_worktree` and lease-file writing, print an explicit message that the plan runs directly in the main checkout (non-isolated), and call `_open_work_session(args, repo_root, plan_id, repo_root, branch_name, main_checkout=True)` (updating the post-session footer so `main_checkout=True` reports the main checkout and branch instead of claiming a worktree was created and kept).
+   - Otherwise (isolated worktree path): when `local_inputs` is non-empty, validate source existence and path safety via `lane_containment.validate_local_inputs_sources(repo_root, local_inputs)` BEFORE calling `worktree_lease.allocate_worktree` (exiting 2 with zero leaked worktrees or leases if any entry is missing or invalid); after allocating the worktree, call `lane_containment.stage_local_inputs(Path(handle.path), repo_root, local_inputs)` and fail closed exit 2 if any missing/invalid error occurs before opening the session.
 4. **`tests/test_attended_session.py` and `tests/test_lane_local_inputs.py` (`E-05`)**:
    - In `tests/test_attended_session.py`:
      - Parametrized over `["oc", "agy"]`:
        - Test that an `attended: required` + `main_checkout: required` plan executes with `self_finalize=True` and default `isolate_execute=True` directly in `repo` (cwd == `repo.resolve()`, no `.aw/worktrees/<id6>` directory created, prompt omits `## Work here` / `ISOLATED GIT WORKTREE`, gitignored main-checkout file is readable by the fake agent, `attempt["main_checkout_execution"] is True`, and `attended-session-start` records `isolated: False, main_checkout: True`).
        - Test that an ordinary `attended: required` plan WITHOUT `main_checkout: required` still runs inside `.aw/worktrees/<id6>` under `self_finalize=True` and default isolation (preserving D176).
-       - Test fail-closed refusals before launch when `main_checkout: required` runs under `execution_profile="hardened"` (`main-checkout-hardened-conflict`) or when an active peer `driver.lock` exists (`main-checkout-peer-driver-active`), proving zero interactive session launches occur.
-       - Test `aw work begin` for `main_checkout: required` (runs in `repo` without creating `.aw/worktrees/<id6>`, refuses dirty tracked tree) and for isolated `local_inputs` (stages gitignored file into `.aw/worktrees/<id6>`, exits 2 when missing).
+       - Test fail-closed refusals before launch when `main_checkout: required` runs under `execution_profile="hardened"` (`main-checkout-hardened-conflict`) or when an active peer `driver.lock` exists (`main-checkout-peer-driver-active`), proving zero interactive session launches occur and typed refusals are recorded.
+       - Test `aw work begin` for `main_checkout: required` (runs in `repo` without creating `.aw/worktrees/<id6>` or a worktree lease, refuses dirty tracked tree and active peer drivers with exit 1) and for isolated `local_inputs` (stages gitignored file into `.aw/worktrees/<id6>`, exits 2 with zero leaked worktrees when missing).
    - In `tests/test_lane_local_inputs.py`:
-     - Test `stage_local_inputs` happy path (stages gitignored `.aw/records/history.jsonl` and `.aw/state/durable/migrations/m0001/descriptions.jsonl` into lane worktree as `0444` copies with `.aw/state/local-inputs-staged.json` SHA-256 digests), missing-file refusal, symlink escape refusal, and `..` / absolute / `.git` refusal.
-     - Test `driver_written_lane_paths` and `inventory_lane` teardown: untouched staged local inputs allow clean teardown (`torn_down=True`), whereas a worker-modified staged file is preserved (`torn_down=False`).
-     - Test `execute_item` end-to-end across `oc` and `agy` for an isolated plan declaring `local_inputs`: fake agent reads staged gitignored files inside `.aw/worktrees/<id6>`, prompt includes `## Staged local inputs`, and missing input fails closed with `local-input-missing` without launching the agent.
+     - Test `stage_local_inputs` happy path (stages gitignored `.aw/records/history.jsonl` and `.aw/state/durable/migrations/m0001/descriptions.jsonl` into lane worktree as `0444` copies with `.aw/state/local-inputs-staged.json` SHA-256 digests), two-phase all-or-nothing refusal when one entry is missing (proving zero files written to `lane_root`), git-tracked/pre-existing-file refusal, symlink escape refusal, and directory / `.` / `..` / absolute / `C:foo` / `.git` / `.GIT` refusal.
+     - Test `driver_written_lane_paths` and `inventory_lane` teardown: untouched staged local inputs allow clean teardown (`torn_down=True`), whereas a worker-modified staged file is preserved (`torn_down=False`) and is not clobbered on re-staging.
+     - Test `execute_item` end-to-end across `oc` and `agy` for an isolated plan declaring `local_inputs`: fake agent reads staged gitignored files inside `.aw/worktrees/<id6>`, prompt includes `## Staged local inputs`, and missing input tears down the empty freshly allocated lane and fails closed with `local-input-missing` and zero agent turns.
 
 ## Deferred / out of scope (with reason)
 
@@ -168,7 +166,7 @@ flowchart TD
 Run and paste outputs from:
 1. `python3 -m pytest tests/test_attended_session.py tests/test_lane_local_inputs.py tests/test_isolation_per_action.py tests/test_attended_first_class_and_drain_fixes.py tests/test_runner_shared.py`
 2. `python3 -m pytest` (bare core suite)
-3. `aw check meta` and `aw ipd lint --phase pre-transition 32gob-zos43`
+3. `aw check meta` and `aw ipd lint --phase pre-transition .aw/records/plans/pending/20261209-fixisolrunner-02-32gob-zos43-honor-main-checkout-non-isolated-execution-and-stage-local-i.ipd.md`
 
 ## Spec / documentation sync
 
@@ -183,22 +181,22 @@ None. Repository evidence in `DECISIONS.md` D176, `GEMINI.md` Rule 1, `agent_wor
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition; as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste the `git diff -- agent_workflows/lane_containment.py` hunks showing `LOCAL_INPUTS_MANIFEST_REL`, `stage_local_inputs`, `read_local_inputs_manifest`, and the `driver_written_lane_paths` update, plus passing pytest output for `tests/test_lane_local_inputs.py` proving atomic `0444` staging, symlink/traversal refusal, clean teardown when untouched, and preservation when modified.
+  - Required evidence: paste the `git diff -- agent_workflows/lane_containment.py` hunks showing `LOCAL_INPUTS_MANIFEST_REL`, `validate_local_inputs_sources`, two-phase `stage_local_inputs`, `read_local_inputs_manifest`, and the `driver_written_lane_paths` update, plus passing pytest output for `tests/test_lane_local_inputs.py` proving atomic `0444` staging, all-or-nothing zero-write refusal on partial missing input, git-tracked/unexplained-file refusal, symlink/traversal refusal, clean teardown when untouched, and preservation (including no clobber on re-stage) when modified.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste the `git diff -- agent_workflows/runner_shared.py` hunks for `hold_attended_plan`, `remark_attended_on_requeue`, `effective_item_isolation`, `execute_item_core` main-checkout guards, and `run_attended_turn`, plus passing pytest output for `tests/test_attended_session.py` naming both `oc` and `agy` tests for `main_checkout: required` non-isolated execution, default isolated attended execution, hardened-profile refusal, and active-peer-driver refusal.
+  - Required evidence: paste the `git diff -- agent_workflows/runner_shared.py` hunks for `hold_attended_plan`, `remark_attended_on_requeue`, `effective_item_isolation`, `execute_item_core` main-checkout guards (including `self_finalize=False` clean-base enforcement and `record_refusal`), and `run_attended_turn`, plus passing pytest output for `tests/test_attended_session.py` naming both `oc` and `agy` tests for `main_checkout: required` non-isolated execution, default isolated attended execution, hardened-profile refusal, and active-peer-driver refusal.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste the `git diff -- agent_workflows/runner_shared.py` hunks wiring `stage_local_inputs` and the `## Staged local inputs` prompt notice in `execute_item_core` / `build_prompt`, plus passing pytest output from `tests/test_lane_local_inputs.py` demonstrating both `oc` and `agy` end-to-end staging of gitignored files into `.aw/worktrees/<id6>` and fail-closed `local-input-missing` refusal with zero agent turns when a declared file is absent.
+  - Required evidence: paste the `git diff -- agent_workflows/runner_shared.py` hunks wiring `stage_local_inputs` before `build_prompt` and `materialize_lane_inputs` in `execute_item_core` and adding optional keyword-only `staged_local_inputs` to `build_prompt`, plus passing pytest output from `tests/test_lane_local_inputs.py` demonstrating both `oc` and `agy` end-to-end staging of gitignored files into `.aw/worktrees/<id6>`, `## Staged local inputs` prompt notice, and fail-closed `local-input-missing` refusal with clean empty-lane teardown and zero agent turns when a declared file is absent.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: paste the `git diff -- agent_workflows/work_cmd.py` hunks and passing pytest output from `tests/test_attended_session.py` proving `aw work begin` runs `main_checkout: required` plans directly in `repo` (refusing dirty tracked trees and active peer drivers) and stages `local_inputs` into allocated worktrees (exiting 2 on missing inputs).
+  - Required evidence: paste the `git diff -- agent_workflows/work_cmd.py` hunks and passing pytest output from `tests/test_attended_session.py` proving `aw work begin` runs `main_checkout: required` plans directly in `repo` (writing no worktree or lease, refusing dirty tracked trees and active peer drivers with exit 1) and validates `local_inputs` before allocation and stages them into allocated worktrees (exiting 2 with zero leaked worktrees on missing inputs).
   - Observed evidence:
   - Result: pending
 
