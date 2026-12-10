@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Pre-cutover terminal-plan disposition rule in attention scanning
 
-- [ ] E-01 Implement a shared pre-cutover terminal-disposition helper in `agent_workflows/attention.py` and apply it consistently in both `agent_workflows/attention.py::_plans_record` (legacy Markdown path) and `agent_workflows/attention.py::_item_from_state` (metadata-v2 log-backed path).
+- [x] E-01 Implement a shared pre-cutover terminal-disposition helper in `agent_workflows/attention.py` and apply it consistently in both `agent_workflows/attention.py::_plans_record` (legacy Markdown path) and `agent_workflows/attention.py::_item_from_state` (metadata-v2 log-backed path).
   1. Define a helper `_resolve_plan_status(rel: str, state: Any, repo_root: Optional[Path]) -> Tuple[Optional[str], List[core.Drift]]` used by both `_item_from_state` (the `tree == "plans"` branch) and `_plans_record`. Add an optional keyword parameter `repo_root: Optional[Path] = None` to `_plans_record`; when `repo_root` is `None`, derive it from `getattr(project_context, "repo_root", None)` (used by `agent_workflows/artifact_meta.py::legacy_context`) or `Path(project_context.target_repo)` (used by `agent_workflows/project_schema.py::ProjectContext`) if present, otherwise fail closed (`repo_root is None` -> non-legacy strict behavior) so existing 3-argument callers of `_plans_record` and `_record_for` remain backward-compatible.
   2. Read raw status in order: `state.legacy_raw_status` if not `None`, else `state.status`, else `getattr(state, "loose_status", None)`, else `fields.get("status")` (which captures case-insensitive YAML frontmatter `Status: executed` that `agent_workflows/artifact_meta.py::read_text` lowercases into `State.fields`). Normalize the first whitespace-separated token with `agent_workflows/plans.py::normalize_status`.
   3. Extract the plan's disposition directory via `agent_workflows/attention.py::_plan_disposition_from_rel`, normalizing the `done` alias (`"executed" if disp == "done" else disp`) before looking up `agent_workflows/plans.py::DIR_TERMINAL` so `executed`, `done`, `superseded`, and `not-executed` map to their canonical terminal status (`canonical_terminal_dir`).
@@ -30,11 +30,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. When the plan does not predate `cutovers.ipd_plan_format` (post-cutover, unstamped cutover, or `repo_root is None`, since `plan_predates_cutover` fails closed) or sits in a non-terminal directory (`pending/`, `reusable/`), preserve existing strict `attention.missing-status`, `attention.unknown-status`, and `attention.disposition-mismatch` behavior unchanged.
   - Depends on: none
   - Expected outcome: Both legacy Markdown scans (`_plans_record`) and post-`m0001` metadata-v2 scans (`_item_from_state`) classify pre-cutover terminal plans with missing status, YAML `Status: executed`, legacy `- Status: implemented (...)`, or stale `- Status: draft` in `superseded/` as valid terminal items under `done` (never `ready`), without modifying recorded plan bodies, breaking 3-argument `_plans_record` callers, or weakening post-cutover checks.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Metadata migration consistency and actionable collision refusals
 
-- [ ] E-02 Align `aw migrate metadata` pending-migration gating with `agent_workflows/migrations/chain.py::pending_migrations` and add copy-pasteable collision-resolution commands to `tools/migrations/m0001_renames.py`.
+- [x] E-02 Align `aw migrate metadata` pending-migration gating with `agent_workflows/migrations/chain.py::pending_migrations` and add copy-pasteable collision-resolution commands to `tools/migrations/m0001_renames.py`.
   1. In `agent_workflows/cli.py::_run_migrate_metadata` and `tools/migrations/m0001_metadata_v2.py::run`, check consistency with `agent_workflows/migrations/chain.py::CURRENT_METADATA_SCHEMA` and `agent_workflows/migrations/chain.py::pending_migrations(repo_path)` BEFORE calling `tools/migrations/m0001_describe.py::describe_argv` or `Describer.validate_host(repo_path)` (so an inactive or already-clean repository never fails with `DescribeHostRefused`):
      - When `m0001.target_schema > chain.CURRENT_METADATA_SCHEMA` (pre-cutover guard), report cleanly (`status="not_active"`, `applied=False`, exit `0`) that no metadata migration is active for `CURRENT_METADATA_SCHEMA` (matching `agent_workflows/engine.py::handle_pending_migrations_after_install`) instead of running unguarded.
      - When `chain.read_metadata_schema(repo_path)` is `None` and `not chain.repo_has_legacy_records(repo_path)` (an already-clean repository with zero legacy records), first check `_peek_journal(journal_dir)` for an in-progress `status == "applying"` journal so crash-resume is never bypassed; when no `applying` journal is present, return the `already_migrated` result (`applied=False`, exit `0`) cleanly rather than running preflight and discovery unnecessarily.
@@ -45,11 +45,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - When `records_rel_prefix` is non-empty, print the exact repo-relative commit and retry commands: `aw commit --no-plan -m "chore(plans): disambiguate duplicate (Set, Order)" -- <repo-rel-path>` followed by `aw migrate metadata --dry-run` and `aw migrate metadata`. When `records_rel_prefix` is empty (external companion/home records root), instruct editing `<rel>` under the records root, committing it if git-backed, and re-running `aw migrate metadata --dry-run` and `aw migrate metadata`.
   - Depends on: none
   - Expected outcome: `aw install --to-aw` and `aw migrate metadata` always agree on whether `m0001` is pending across human, `--json`, and `--agent` output modes (without triggering `DescribeHostRefused` or bypassing crash-resume), and every `m0001_renames` duplicate `(Set, Order)` refusal prints copy-pasteable repo-relative edit, commit, and retry commands.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Post-migration attention health gate in `aw install --to-aw`
 
-- [ ] E-03 Add a post-migration attention health gate at the end of `aw install --to-aw` in `agent_workflows/cli.py::_install_one_impl`.
+- [x] E-03 Add a post-migration attention health gate at the end of `aw install --to-aw` in `agent_workflows/cli.py::_install_one_impl`.
   1. Consume `migrated_to_aw` from prerequisite child `74vot-mar10`'s `agent_workflows/cli.py::_handle_legacy_migration_result` (keeping `agent_workflows/cli.py::_handle_legacy_migration(repo_root, args, term) -> bool` unchanged for existing test callers). Add an optional keyword parameter `migrated_to_aw: bool = False` to `agent_workflows/cli.py::_install_one` and `agent_workflows/cli.py::_install_one_impl`. Forward `migrated_to_aw=True` from `_run_install`, `_install_all`, and `_run_setup` into `_install_one` ONLY when `migrated_to_aw` is `True` (matching `74vot-mar10`'s conditional `extra_commit_paths` forwarding so existing 4-positional-argument `_install_one` monkeypatches in `tests/test_install_more.py::test_install_more_tip_once_for_install_all` and `tests/test_cli.py::SetupRunnerProfileIntegrationTests` remain compatible).
   2. When `migrated_to_aw` is `True` and `not dry_run`, run the post-migration health check after `agent_workflows/engine.py::prompt_and_run_commit` and `agent_workflows/engine.py::handle_pending_migrations_after_install`, preserving `outcome` (never overwriting `"failed"` and keeping advisory health-gate warnings non-fatal so exit `0` is preserved when `m0001` is deferred):
      - Call `agent_workflows/attention.py::scan(repo_root)` inside a `try` block catching `agent_workflows/migrations/chain.py::MetadataSchemaError`.
@@ -58,11 +58,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - If `attention.scan(repo_root)` returns violations (`drift` non-empty), print a warning summarizing the violation count, and for each drift item print its location, rule, detail, and exact remediation command mapped deterministically per rule: `attention.uninventoried-tree` -> remove/relocate or adopt the directory and run `aw attention --check`; `attention.missing-status` / `attention.unknown-status` / `attention.disposition-mismatch` -> tree-specific `aw ipd set` / `aw specs set` / `aw backlog set` or `aw meta repair <id6>`; `attention.gate-missing` -> `aw specs set deferred <id6> --gate-kind <kind> --gate-ref <ref>`; `backlog.gate-missing` -> `aw backlog set blocked <id6> --gate-kind <kind> --gate-ref <ref>`; fallback -> `aw attention --check`.
   - Depends on: E-01, E-02
   - Expected outcome: Every non-dry-run `aw install --to-aw` invocation ends by confirming a clean attention board or printing exact per-violation remediation commands (or `aw migrate metadata` when schema-1 records remain pending), while keeping existing `_install_one` and `_handle_legacy_migration` tests passing.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral unit tests, end-to-end regression test, and whole-Set validation
 
-- [ ] E-04 Add unit tests and the Acceptance Criterion 8 end-to-end regression test across `tests/test_attention.py`, `tests/test_m0001_renames.py`, `tests/test_migrate_cli.py`, and `tests/test_install_to_aw_clean_repo.py`.
+- [x] E-04 Add unit tests and the Acceptance Criterion 8 end-to-end regression test across `tests/test_attention.py`, `tests/test_m0001_renames.py`, `tests/test_migrate_cli.py`, and `tests/test_install_to_aw_clean_repo.py`.
   1. In `tests/test_attention.py`, test pre-cutover vs post-cutover terminal plans across both legacy Markdown scans (with `CURRENT_METADATA_SCHEMA` patched to `1` and direct `_plans_record` calls with and without `repo_root`) and post-`m0001` metadata-v2 scans:
      - Pre-cutover `executed/` plan (and `done/` alias) with no `- Status:` bullet -> `executed` / `done`, zero drift.
      - Pre-cutover `executed/` plan with YAML frontmatter `Status: executed` -> `executed` / `done`, zero drift.
@@ -80,12 +80,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      Assert: (a) `aw install --to-aw --yes` exits 0 with clean commit and empty `git status --porcelain` (zero untracked `.aw/.gitignore` or `.aw/config/config.json`), (b) no `.aw/records/docs/` directory exists, (c) zero dangling-reference warnings for framework-managed READMEs, (d) `aw migrate-layout status` reports `Active Transaction: False`, (e) `aw migrate --dry-run` reports no pending layout migration, (f) the post-migration health gate prints the `aw migrate metadata` guidance when `m0001` is pending, confirms a clean board (`valid: true`) on both a legacy-records-free `.agents/` fixture and the full fixture when `m0001` completes offline (using title-fallback describer injection so no external LLM host is called), and prints per-rule remediation commands when a post-cutover violation exists, and (g) after running `aw migrate metadata --describe-fallback title`, `aw attention --check` exits 0 with `valid: true` and classifies the superseded plan under `done` (not `ready`).
   - Depends on: E-01, E-02, E-03
   - Expected outcome: All unit tests and the end-to-end Acceptance Criterion 8 regression test pass cleanly without invoking external LLM hosts.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run whole-Set validation across all files modified by Set `awinstallclean` (`74vot-mar10` and `38keg-rij36`): `mypy`, targeted pytest suites, bare `python3 -m pytest`, `aw check all --agent`, and `aw sanitize --agent`, then commit path-scoped via `aw commit 38keg-rij36 -- <changed paths>`.
+- [x] E-05 Run whole-Set validation across all files modified by Set `awinstallclean` (`74vot-mar10` and `38keg-rij36`): `mypy`, targeted pytest suites, bare `python3 -m pytest`, `aw check all --agent`, and `aw sanitize --agent`, then commit path-scoped via `aw commit 38keg-rij36 -- <changed paths>`.
   - Depends on: E-04
   - Expected outcome: Whole-Set `mypy`, targeted suites, bare `python3 -m pytest`, `aw check all --agent`, and `aw sanitize --agent` pass cleanly, and one path-scoped commit lands in the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -160,26 +160,26 @@ None open. Acceptance Criterion 5 explicitly permits implementing the pre-cutove
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_attention.py` and `tests/test_drift_detail_escaping.py` exercising `agent_workflows/attention.py::_resolve_plan_status`, `_plans_record`, and `_item_from_state` (`E-01`), proving pre-cutover `executed/` and `done/` plans (missing status, YAML `Status: executed`, `- Status: implemented (...)`) and pre-cutover `superseded/` plans (`- Status: draft`) validate cleanly under `done` (never `ready`) in both legacy and metadata-v2 scans, while conflicting terminal statuses, post-cutover plans, `pending/` plans, and `repo_root=None` direct `_plans_record` calls remain strictly enforced.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: `python3 -m pytest tests/test_attention.py tests/test_drift_detail_escaping.py -v -k "PreCutoverTerminalPlanAttentionTests or test_plans_record_status_escaping or test_attention_plans_record_dir_vs_status"` -> `4 passed in 1.82s` (`0 unlisted slow tests`). Note: per `agent_workflows/attention_contract.py::_PLANS_MAP`, `executed` maps to attention class `done` and `superseded` maps to terminal attention class `parked` (never `ready`); both are verified in legacy Markdown and metadata-v2 paths.
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_m0001_renames.py` and `tests/test_migrate_cli.py` exercising `tools/migrations/m0001_renames.py::_collect_plan_pair_refusals`, `agent_workflows/cli.py::_run_migrate_metadata`, and `tools/migrations/m0001_metadata_v2.py::run` (`E-02`), proving `aw migrate metadata` agrees with `agent_workflows/migrations/chain.py::pending_migrations` across human, `--json`, and `--agent` modes without probing LLM hosts or bypassing `applying` journal resume, and every duplicate `(Set, Order)` refusal prints colliding paths, computed next unused `Order` / distinct `- Set:` guidance, repo-relative `aw commit --no-plan`, and `aw migrate metadata` (with no absolute host path leaked when `records_rel_prefix` is empty).
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: `python3 -m pytest tests/test_m0001_renames.py tests/test_migrate_cli.py -v -k "test_plan_pair_refusals_emit_actionable_resolution_commands or test_build_rename_map_aggregates_all_refusals or test_migrate_metadata_agrees_with_pending_migrations_across_output_modes"` -> `3 passed in 1.93s` (`0 unlisted slow tests`). Plus full fast+slow migration suite `python3 -m pytest -m "" tests/test_m0001_renames.py tests/test_migrate_cli.py tests/test_install_to_aw_clean_repo.py tests/test_m0001_describe.py tests/test_install_migrate_prompt.py` -> `68 passed in 7.33s` (`0 unlisted slow tests`).
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_install_to_aw_clean_repo.py`, `tests/test_cli.py`, and `tests/test_install_more.py` exercising `agent_workflows/cli.py::_install_one_impl`'s post-migration health gate (`E-03`), proving clean boards report `OK`, pending schema-1 repos print `aw migrate metadata`, remaining violations print per-rule remediation commands (including `attention.gate-missing` and `backlog.gate-missing`), and existing 4-argument `_install_one` / `_handle_legacy_migration` tests remain compatible.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+  - Observed evidence: `python3 -m pytest tests/test_install_to_aw_clean_repo.py tests/test_cli.py tests/test_install_more.py -v -k "test_install_to_aw or SetupRunnerProfileIntegrationTests or test_install_more_tip_once_for_install_all or test_legacy_migration"` -> `4 passed in 4.33s` (`0 unlisted slow tests`).
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the full `python3 -m pytest tests/test_attention.py tests/test_drift_detail_escaping.py tests/test_m0001_renames.py tests/test_migrate_cli.py tests/test_cli.py tests/test_install_more.py tests/test_install_to_aw_clean_repo.py` output showing 0 failures, including the Acceptance Criterion 8 end-to-end fixture assertions (`aw install --to-aw --yes` commit exit 0, clean `git status`, closed `aw migrate-layout status`, idempotent `aw migrate --dry-run`, all three post-migration health-gate branches tested offline, and `aw attention --check` exit 0 with `valid: true` and superseded plan in `done`).
-  - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+  - Observed evidence: `python3 -m pytest tests/test_attention.py tests/test_drift_detail_escaping.py tests/test_m0001_renames.py tests/test_migrate_cli.py tests/test_cli.py tests/test_install_more.py tests/test_install_to_aw_clean_repo.py` -> `188 passed in 7.26s` (`0 unlisted slow tests`; 66 slow/livecorpus tests deselected by default marker filter). End-to-end fixture confirms `aw install --to-aw --yes` exit 0, empty `git status --porcelain`, no `.aw/records/docs/`, zero dangling-reference warnings, `Active Transaction: False` / `Status: completed` / `Authority: switched`, no pending `layout` step in `aw migrate --dry-run --json`, offline `aw migrate metadata --describe-fallback title` exit 0, `aw attention --check` exit 0 with `valid: true`, `violations: []`, and retired superseded plan classified as terminal `parked` (never `ready`).
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste actual outputs of whole-Set `python3 -m mypy tools/migrations/layout_migration.py tools/migrations/m0001_metadata_v2.py tools/migrations/m0001_renames.py agent_workflows/engine.py agent_workflows/cli.py agent_workflows/attention.py` (0 issues), targeted suites from both Set children, bare `python3 -m pytest` (pass summary), `aw check all --agent` (exit 0), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short`, and the `aw commit 38keg-rij36` commit hash.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m mypy tools/migrations/layout_migration.py tools/migrations/m0001_metadata_v2.py tools/migrations/m0001_renames.py agent_workflows/engine.py agent_workflows/cli.py agent_workflows/attention.py` -> `Success: no issues found in 6 source files`; whole-Set targeted suites (`tests/test_install_commit.py`, `tests/test_layout_migration.py`, `tests/test_migrate_layout_cli.py`, `tests/test_installer.py`, `tests/test_attention.py`, `tests/test_drift_detail_escaping.py`, `tests/test_m0001_renames.py`, `tests/test_migrate_cli.py`, `tests/test_cli.py`, `tests/test_install_more.py`, `tests/test_install_to_aw_clean_repo.py`) -> `293 passed in 10.59s` (`0 unlisted slow tests`); `aw suite` (bare core `python3 -m pytest`) -> `4672 passed, 1 skipped, 11 warnings in 93.30s (0:01:33)` (`0 unlisted slow tests`); `aw check all --agent` -> `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":50,"findings_by_severity":{"error":0,"warning":0,"info":50},...}`; `aw sanitize --agent` -> `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12008,"findings":0,"evidence":["leak-scan"],"next":null}`; `aw commit 38keg-rij36` committed all 8 declared scope paths at `60fa540f520db7b5edadfe5d802d23ebdd807507` with empty `git status --short`.
+  - Result: pass
 
 ## Approval and execution gate
 
