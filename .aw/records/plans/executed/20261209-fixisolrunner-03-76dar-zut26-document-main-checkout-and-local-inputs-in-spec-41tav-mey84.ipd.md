@@ -1,6 +1,6 @@
 ---
 id: 76dar-zut26
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/76dar-zut26.jsonl; use `aw show 76dar-zut26`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Document main_checkout and local_inputs in spec 41tav-mey84, DECISIONS.md, and plans README
