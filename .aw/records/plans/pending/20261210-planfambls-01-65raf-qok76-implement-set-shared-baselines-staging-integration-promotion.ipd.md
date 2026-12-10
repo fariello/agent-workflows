@@ -1,6 +1,6 @@
 ---
 id: 65raf-qok76
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/65raf-qok76.jsonl; use `aw show 65raf-qok76`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Implement Set-shared baselines staging, integration promotion, and lane retention

@@ -1,6 +1,6 @@
 ---
 id: 24rer-jij55
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/24rer-jij55.jsonl; use `aw show 24rer-jij55`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set planfambls for Set-shared baselines across isolated lane worktrees

@@ -1,6 +1,6 @@
 ---
 id: 31xew-duy87
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/31xew-duy87.jsonl; use `aw show 31xew-duy87`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Group unsatisfiable dependency blockers and add runnable-frontier UX to aw oc/agy run
