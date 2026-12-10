@@ -1,6 +1,6 @@
 ---
 id: 78faw-foq13
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/78faw-foq13.jsonl; use `aw show 78faw-foq13`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Exclude LANE_ABSENT lanes from reclaim_run_lanes lanes_summary kept count
