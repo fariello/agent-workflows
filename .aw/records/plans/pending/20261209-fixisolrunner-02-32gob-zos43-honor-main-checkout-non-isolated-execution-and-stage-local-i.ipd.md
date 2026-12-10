@@ -151,6 +151,7 @@ flowchart TD
 
 - IPD metadata registry, schema, linter, and scaffold/set CLI flags for `main_checkout` and `local_inputs`: owned by prerequisite child `40yav-sod75` (Order 01).
   - Carrier: 40yav-sod75
+  - Carrier-Evidence: .aw/records/plans/executed/20261209-fixisolrunner-01-40yav-sod75-register-main-checkout-and-local-inputs-ipd-metadata-fields.ipd.md
 - Updating specification `41tav-mey84` Section 4.4, `DECISIONS.md` D176, and `.aw/records/plans/README.md`: owned by child `76dar-zut26` (Order 03).
   - Carrier: 76dar-zut26
 - Interactive attended session dispatch in `agent_workflows/runners/codex.py` and `agent_workflows/runners/kiro.py`: neither host currently wires `ATTENDED_KEY` to `run_attended_turn` (out of scope of backlog `61yor-giy46`, which targets `runner_shared`, `agy`, and `oc`; both hosts automatically inherit `effective_item_isolation` and `stage_local_inputs` through `runner_shared.execute_item_core`).

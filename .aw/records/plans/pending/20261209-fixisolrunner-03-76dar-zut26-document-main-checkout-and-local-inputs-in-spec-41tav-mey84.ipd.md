@@ -85,6 +85,7 @@ erDiagram
 
 - Code implementation of metadata fields, linting, and CLI flags: owned by prerequisite child `40yav-sod75` (Order 01).
   - Carrier: 40yav-sod75
+  - Carrier-Evidence: .aw/records/plans/executed/20261209-fixisolrunner-01-40yav-sod75-register-main-checkout-and-local-inputs-ipd-metadata-fields.ipd.md
 - Code implementation of runner isolation, local-input staging, and `aw work begin`: owned by prerequisite child `32gob-zos43` (Order 02).
   - Carrier: 32gob-zos43
 
