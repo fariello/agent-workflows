@@ -17,32 +17,32 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Multi-ID `--from-backlog` CLI authoring, setters, and production checks
 
-- [ ] E-01 Update `agent_workflows/ipd_authoring.py` and `agent_workflows/cli.py` so `aw ipd scaffold --from-backlog` accepts comma-separated backlog IDs with deterministic inheritance and fail-closed conflict refusal.
+- [x] E-01 Update `agent_workflows/ipd_authoring.py` and `agent_workflows/cli.py` so `aw ipd scaffold --from-backlog` accepts comma-separated backlog IDs with deterministic inheritance and fail-closed conflict refusal.
   - Depends on: none
   - Expected outcome: `agent_workflows/ipd_authoring.py::run_scaffold` inspects `--from-backlog` whenever `from_backlog is not None`, normalizes each comma-separated token via `artifact_core.normalize_artifact_id_lookup` and classifies via `ipd_schema.classify_from_backlog` before `_setid_length_guard` and before allocating a plan ID, refuses empty strings, absent sentinels, malformed tokens, empty segments, duplicates (including case/compact duplicates), or unresolvable backlog IDs before writing any file, passes all canonical IDs into `forbidden_ids` of `_setid_length_guard`, inherits the highest priority (`high > medium > low`) when `--priority` is omitted, inherits `work_kind` when all items carrying one agree (refusing with an explicit prompt to pass `--work-kind` on disagreement), inherits `blocks_release` when all gated items resolve to the same release via `check_engine._same_release` (refusing on conflicting release gates across items), and stores canonical `", ".join(fb_ids)` in `fields["from_backlog"]` and `build_skeleton`. `agent_workflows/cli.py` updates `--from-backlog` help text on `aw ipd scaffold`, `aw ipd set`, and `aw specs set` with plain hyphens and no em or en dashes.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update `agent_workflows/status_set.py` so `aw ipd set`, `aw specs set`, and programmatic `status_set.run_set_command` accept comma-separated `--from-backlog` lists, validate every ID and release-gate inheritance conflict atomically before writing, and preserve descriptive-safety and compact-ID compatibility.
+- [x] E-02 Update `agent_workflows/status_set.py` so `aw ipd set`, `aw specs set`, and programmatic `status_set.run_set_command` accept comma-separated `--from-backlog` lists, validate every ID and release-gate inheritance conflict atomically before writing, and preserve descriptive-safety and compact-ID compatibility.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/status_set.py` adds `_normalize_from_backlog_flag` for `--from-backlog` (keeping `_normalize_id_flag` unchanged for single-ID flags such as `--from-spec`), runs `refuse_unsafe_descriptive("aw set", "--from-backlog", raw_fb, bound_length=False)` before token parsing (and sets `bound_length=False` for `--from-backlog` in the descriptive-safety check loop so newlines/control characters fail with the exact `--from-backlog`/`newline` message while long multi-ID lists are not capped at 300 characters), accepts `-` to clear `from_backlog`, normalizes each comma-separated token via `artifact_core.normalize_artifact_id_lookup` before `ipd_schema.classify_from_backlog`, refuses exit 2 before any mutation on empty segments, malformed tokens, duplicates, or any ID absent from `backlog.existing_backlog_ids` (preserving the non-empty corpus guard), stores canonical `", ".join(ids)`, updates `inherited_backlog_release_gate` to inspect every listed backlog ID (inheriting a shared release gate when no explicit `--blocks-release` or existing carrier gate is set, and raising `ValueError` naming conflicting items and gates on disagreement), and runs a pre-flight release-gate conflict check across resolved `matched_records` in `run_set_command` before the write loop so conflicting gates exit 2 atomically without mutating any record or raising an unhandled traceback.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Update `agent_workflows/production_checks.py` and `tests/test_readers_review_modules.py` so production checks test backlog ID membership on multi-ID `From-Backlog` plans.
+- [x] E-03 Update `agent_workflows/production_checks.py` and `tests/test_readers_review_modules.py` so production checks test backlog ID membership on multi-ID `From-Backlog` plans.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/production_checks.py` adds `_from_backlog_ids_from_state(st) -> tuple[str, ...]` (delegating to `_lint.S.parse_from_backlog_ids`), updates `_from_backlog_from_state` and `_read_from_backlog` to return canonical `", ".join(ids)` or `None`, and updates `existing_handoff_plans`, `plan_conformance`, and `backlog_graduate_count` (`BACKLOG-GRADUATE-COUNT`) to check `item_id6 in ids` (case-insensitive where existing code lowercases) rather than string equality. `tests/test_readers_review_modules.py` updates its `_read_from_backlog` comma-list assertion to expect `"bk1001, bk1002"` and verifies malformed tokens still return `None`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Multi-item runner backlog close and behavioral tests
 
-- [ ] E-04 Update `agent_workflows/runner_shared.py` to evaluate, close, land, and report every backlog ID carried on a multi-ID `From-Backlog` plan.
+- [x] E-04 Update `agent_workflows/runner_shared.py` to evaluate, close, land, and report every backlog ID carried on a multi-ID `From-Backlog` plan.
   - Depends on: E-02, E-03
   - Expected outcome: `agent_workflows/runner_shared.py` adds `_from_backlog_ids(raw) -> tuple[str, ...]` (delegating to `ipd_schema.parse_from_backlog_ids`), updates `_read_from_backlog` and `_from_backlog_from_state` to preserve canonical `", ".join(ids)` (or `None` when absent/malformed), updates `process_backlog_close` to resolve `wrote_in` once before the per-ID loop (avoiding popping `item["_wrote_in"]` only on the first ID), evaluate and close every eligible `item_id6` independently (skipping items already closed on a prior pass, preserving exact single-ID `item["backlog_close"]` dict shape when `len(ids) == 1`, and recording per-item results in `item["backlog_closes"]` plus an aggregate summary in `item["backlog_close"]` when `len(ids) > 1`), updates `perform_coordinator_backlog_close` to snapshot/restore `item["backlog_close"]` and `item["backlog_closes"]` across `RECONCILED_RACED` retries, land ONLY commits newly created during the current coordinator attempt (never re-landing an ancestor commit from an earlier lane pass, which `land_worktree_commit` would classify as `RECONCILED_RACED`), propagate landing status only to newly closed items plus the aggregate summary, and roll back only newly attempted items on `RECONCILED_REFUSED` or `RECONCILED_RACED` exhaustion while recomputing summary fields; and updates `classify_unclosed` (which backs `unclosed_backlog_items`, `render_unclosed_report`, and `record_unclosed_backlog_items`) to evaluate each individual `item_id6` so closed items are excluded while unclosed siblings report their exact cause (`waiting-on-carriers` or refusal).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Update `tests/test_from_backlog_cardinality.py`, add behavioral tests in `tests/test_multi_from_backlog_cli_and_runner.py`, run full validation, and commit scoped paths via `aw commit 54may-zog54`.
+- [x] E-05 Update `tests/test_from_backlog_cardinality.py`, add behavioral tests in `tests/test_multi_from_backlog_cli_and_runner.py`, run full validation, and commit scoped paths via `aw commit 54may-zog54`.
   - Depends on: E-04
   - Expected outcome: `tests/test_from_backlog_cardinality.py::test_cross_reader_parity_matrix` restores full three-way multi-ID parity across `check_engine._from_backlog_value`, `runner_shared._read_from_backlog`, and `production_checks._read_from_backlog`. `tests/test_multi_from_backlog_cli_and_runner.py` (`pytestmark = pytest.mark.core`, using `tests/record_builder.py::RecordBuilder` and zero source-code inspection) verifies: (1) `aw ipd scaffold --from-backlog id1,id2` inheritance (priority, work kind, release gate, compact `id10` normalization) and refusal on conflicting work kinds, conflicting release gates, empty strings, duplicates, malformed tokens, or dangling IDs; (2) `aw ipd set --from-backlog id1,id2`, `aw specs set --from-backlog id1,id2`, clearing with `-`, atomic exit-2 refusal on conflicting release gates across multi-target batches without partial writes, newline injection refusal preserving `--from-backlog`/`newline` output, and `aw backlog set graduated` for every linked backlog item; (3) `production_checks` (`existing_handoff_plans`, `plan_conformance`, `backlog_graduate_count`) and `review_split` provenance transfer on multi-ID plans; (4) `runner_shared.process_backlog_close`, `perform_coordinator_backlog_close` (including `RECONCILED_RACED` retry recovery, post-integration partial-close non-re-landing of prior lane commits, and consistent `wrote_in` across all items), and `classify_unclosed` / `unclosed_backlog_items` across both single-ID backward compatibility and multi-ID partial/complete close (item A closes `done` while item B with an unexecuted sibling stays `graduated` with `waiting-on-carriers`, then B closes `done` once the sibling executes without re-closing A) through both `oc` and `agy` runner entrypoints. Targeted tests, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, `aw sanitize --agent`, and `aw ipd lint --phase pre-transition` pass, and `aw commit 54may-zog54` commits only declared `Scope-Paths`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -207,30 +207,38 @@ None. Multi-ID CLI inheritance rules (highest priority, unanimous work kind or e
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `python3 -m pytest -v tests/test_multi_from_backlog_cli_and_runner.py` output confirming `aw ipd scaffold --from-backlog id1,id2` inherits highest priority, agreeing work kind, and agreeing release gate, normalizes compact `id10` inputs, refuses empty strings, conflicting work kinds, conflicting release gates, duplicates, malformed tokens, or unknown IDs before allocation, and updates `--from-backlog` help text cleanly.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -v tests/test_multi_from_backlog_cli_and_runner.py` -> `6 workers [14 items]; 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 14 passed in 4.22s` (verified `TestMultiFromBacklogScaffold`: `test_scaffold_inherits_priority_kind_release_and_normalizes_compact_id10`, `test_scaffold_refuses_conflicts_and_invalid_tokens_before_allocation`, and `test_cli_help_documents_comma_separated_from_backlog_without_em_or_en_dashes`).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste `python3 -m pytest -v tests/test_multi_from_backlog_cli_and_runner.py tests/test_specs_releases_descriptive_safety.py tests/test_artifact_id_tree_readers.py` output confirming `aw ipd set --from-backlog id1,id2` and `aw specs set --from-backlog id1,id2` validate all IDs before mutation, clear on `-`, normalize compact `id10` inputs, preserve `--from-backlog`/`newline` descriptive-safety refusals, inherit matching release gates, refuse conflicting release gates atomically with exit 2 and zero mutations across multi-target batches, and allow `aw backlog set graduated` for every linked backlog item.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -v tests/test_multi_from_backlog_cli_and_runner.py tests/test_specs_releases_descriptive_safety.py tests/test_artifact_id_tree_readers.py` -> `6 workers [44 items]; 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 44 passed in 4.46s` (verified `TestMultiFromBacklogStatusSet`, `test_specs_set_from_backlog_injection_refused`, and compact `id10` normalization in `test_artifact_id_tree_readers.py`).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest -v tests/test_readers_review_modules.py tests/test_multi_from_backlog_cli_and_runner.py` output confirming `production_checks` (`_read_from_backlog`, `existing_handoff_plans`, `plan_conformance`, `backlog_graduate_count`) accepts multi-ID `From-Backlog` plans and rejects malformed values.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -v tests/test_readers_review_modules.py tests/test_multi_from_backlog_cli_and_runner.py` -> `6 workers [43 items]; 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 43 passed in 5.43s` (verified `TestProductionChecksReaders.test_production_checks_handoff_and_helper_readers` and `TestMultiFromBacklogProductionChecksAndSplit` covering `_read_from_backlog`, `existing_handoff_plans`, `_check_ipd_conformance` / `backlog_graduate_ipd`, `backlog_graduate_count`, and `review_split.apply_split_graph_and_retire`).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste `python3 -m pytest -v tests/test_multi_from_backlog_cli_and_runner.py tests/test_runner_backlog_close_behavior.py tests/test_orchestrator_retire_closes_backlog.py tests/test_unclosed_report_grouping.py` output confirming multi-ID `process_backlog_close`, `perform_coordinator_backlog_close` (including `RECONCILED_RACED` retry recovery, non-re-landing of prior lane commits, and uniform `wrote_in`), and `classify_unclosed` / `unclosed_backlog_items` close every eligible backlog carrier, keep siblings with unexecuted carriers open with `waiting-on-carriers`, close deferred siblings on subsequent execution without double-closing, and preserve single-ID backward compatibility across `oc` and `agy`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -v tests/test_multi_from_backlog_cli_and_runner.py tests/test_runner_backlog_close_behavior.py tests/test_orchestrator_retire_closes_backlog.py tests/test_unclosed_report_grouping.py` -> `6 workers [68 items]; 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 68 passed in 7.22s` (verified `TestMultiFromBacklogRunnerClose` across both `oc` and `agy`, plus existing runner backlog-close, orchestrator-retirement, and unclosed-report suites).
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste `python3 -m pytest tests/test_multi_from_backlog_cli_and_runner.py tests/test_readers_review_modules.py tests/test_from_backlog_cardinality.py` output (100% pass, `0 unlisted slow tests`, confirming three-way multi-ID parity), bare `python3 -m pytest` summary line, `make typecheck` summary, `aw check all --agent` and `aw sanitize --agent` outcomes (zero `fail`), `aw ipd lint --phase pre-transition .aw/records/plans/pending/20261210-multifrombk-02-54may-zog54-support-multi-id-from-backlog-in-cli-authoring-setters-produ.ipd.md` output, and `git show --stat` of the `aw commit 54may-zog54` commit confirming only declared `Scope-Paths`.
   - Observed evidence:
-  - Result: pending
+    - Targeted parity and new suite (`python3 -m pytest tests/test_multi_from_backlog_cli_and_runner.py tests/test_readers_review_modules.py tests/test_from_backlog_cardinality.py`): `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 50 passed in 4.69s`.
+    - Existing and Order 01 regression suites (`python3 -m pytest tests/test_runner_backlog_close_behavior.py tests/test_orchestrator_retire_closes_backlog.py tests/test_backlog_close_host_label.py tests/test_unclosed_report_grouping.py tests/test_specs_releases_descriptive_safety.py tests/test_artifact_id_tree_readers.py tests/test_multi_from_backlog_core.py`): `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 138 passed in 9.11s`.
+    - Full core suite (`aw suite` running bare `python3 -m pytest`): `4656 passed, 1 skipped, 11 warnings in 101.05s (0:01:41)` (exit 0).
+    - `make typecheck`: `Success: no issues found in 241 source files` (exit 0).
+    - `aw check all --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":50,"findings_by_severity":{"error":0,"warning":0,"info":50}}`.
+    - `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11988,"findings":0,"evidence":["leak-scan"],"next":null}`.
+    - `git show --stat --format="%H %s" c1dcd9eb1f44c1d16f21332d71e65f62dc5d1c4b`: `8 files changed, 2240 insertions(+), 493 deletions(-)` (`agent_workflows/cli.py`, `agent_workflows/ipd_authoring.py`, `agent_workflows/production_checks.py`, `agent_workflows/runner_shared.py`, `agent_workflows/status_set.py`, `tests/test_from_backlog_cardinality.py`, `tests/test_multi_from_backlog_cli_and_runner.py`, `tests/test_readers_review_modules.py` - exact declared `Scope-Paths`).
+    - Pre-transition lint (`aw ipd lint --phase pre-transition`): `-    ◕  approved     plan        20261210-multifrombk-02-54may-zog54  [medium]  conforming` (exit 0).
+  - Result: pass
 
 
 ## Approval and execution gate
