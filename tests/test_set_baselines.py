@@ -632,6 +632,33 @@ def test_inventory_and_teardown_preserve_unpromoted_modified_and_conflicting_bas
     )
     assert lane3.exists()
 
+    # 4. Symlink replacing `.aw/state/set-baselines` itself -> promotion returns invalid and
+    #    teardown preserves the lane as unknown_untracked instead of dropping it as ignored.
+    h4 = worktree_lease.allocate_worktree(repo, "sb3014")
+    lane4 = Path(h4.path)
+    item4 = {
+        "position": 4,
+        "id6": "sb3014",
+        "setid": "preserveset",
+        "attempts": [{"number": 1}],
+    }
+    _write_complete_receipt(run_dir, item4, 1)
+    outside_dir = tmp_path / "outside_sb_dir"
+    outside_dir.mkdir()
+    (outside_dir / "x.txt").write_bytes(b"external\n")
+    sb_root = lane4 / lane_containment.SET_BASELINES_REL_PREFIX
+    sb_root.parent.mkdir(parents=True, exist_ok=True)
+    sb_root.symlink_to(outside_dir)
+    promo4 = lane_containment.promote_set_baselines(lane4, repo, "preserveset")
+    assert ".aw/state/set-baselines/preserveset" in promo4.invalid
+
+    td4 = lane_containment.teardown_lane_if_classified(
+        repo=repo, handle=h4, run_dir=run_dir, item=item4, attempt=1
+    )
+    assert not td4.torn_down
+    assert lane_containment.SET_BASELINES_REL_PREFIX in td4.inventory.unknown_untracked
+    assert lane4.exists()
+
 
 def test_tampered_manifests_outside_prefix_are_rejected_by_inventory(
     tmp_path: Path,

@@ -5957,6 +5957,7 @@ def inventory_lane(
         elif (
             status == PORCELAIN_UNTRACKED
             or norm_path in local_inputs_manifest_keys
+            or norm_path == SET_BASELINES_REL_PREFIX
             or norm_path.startswith(SET_BASELINES_REL_PREFIX + "/")
             or norm_path in set_baselines_manifest_keys
             or norm_path in set_baselines_conflict_keys
