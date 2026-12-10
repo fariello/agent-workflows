@@ -1,6 +1,6 @@
 ---
 id: 12sej-qek92
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/12sej-qek92.jsonl; use `aw show 12sej-qek92`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate clean 2.0.0 aw install --to-aw migration
@@ -12,6 +12,9 @@ status: approved
 Coordinate backlog item `28tug-tir65` (`Make aw install --to-aw leave a clean, valid 2.0.0 repository`) across two sequential child Implementation Plan Documents (IPDs) scoped to the remaining gaps on current `main`. First, child `74vot-mar10` fixes `.aw/.gitignore` commit staging, layout-migration commit path merging, `.aw/config/config.json` reconciliation, completed transaction closure in `aw migrate-layout status`, and migrated framework README refresh. Second, child `38keg-rij36` implements the pre-cutover terminal-plan attention rule, aligns `aw migrate metadata` with `agent_workflows/migrations/chain.py::pending_migrations`, adds actionable collision guidance to `tools/migrations/m0001_renames.py`, adds the post-migration attention health gate, and lands the end-to-end regression test.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
