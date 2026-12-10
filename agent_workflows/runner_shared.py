@@ -28697,6 +28697,57 @@ def analyze_freeze_dependencies(
                             found.append(gk)
         return found
 
+    # Promote direct dependencies on an orchestrator blocked solely by non-dispatchable,
+    # non-terminal Set members (with no unmet dependency edges of their own) so they are
+    # attributed to the orchestrator's unretirable Set rather than the cycle fallback, and
+    # downstream dependents group transitively under that single root blocker regardless of
+    # queue order.
+    for eid in queue_order:
+        trans_edges = transitive_edges_by_item.get(eid)
+        if not trans_edges:
+            continue
+        entry = queue_by_id[eid]
+        remaining_trans: list[_UnmetEdgeEval] = []
+        for ev in trans_edges:
+            if ev.target_id6 in orchestrator_blocked_set:
+                sid = str(queue_by_id[ev.target_id6].get("setid") or "").strip()
+                blocking_members = [
+                    mid
+                    for mid in set_members.get(sid, ())
+                    if mid != ev.target_id6
+                    and mid not in runnable_ids
+                    and not _is_terminal_plan_entry(queue_by_id[mid])
+                ]
+                has_upstream_dep_edges = any(
+                    direct_keys_by_item.get(mid) or transitive_edges_by_item.get(mid)
+                    for mid in blocking_members
+                )
+                if not has_upstream_dep_edges:
+                    members_str = (
+                        ", ".join(blocking_members) if blocking_members else "unknown"
+                    )
+                    orch_why = (
+                        f"is an orchestrator whose Set '{sid}' has non-runnable "
+                        f"member(s) ({members_str}) and cannot retire in this run"
+                    )
+                    gkey = _ensure_group(ev, why_override=orch_why)
+                    if eid not in group_direct[gkey]:
+                        group_direct[gkey].append(eid)
+                        _abs, rel_path = _resolve_entry_artifact_paths(repo, entry)
+                        atype = str(entry.get("artifact_type") or "")
+                        status = str(
+                            entry.get("initial_status") or entry.get("status") or ""
+                        )
+                        group_direct_meta[gkey][eid] = (atype, rel_path, status)
+                    if gkey not in direct_keys_by_item.setdefault(eid, []):
+                        direct_keys_by_item[eid].append(gkey)
+                    continue
+            remaining_trans.append(ev)
+        if remaining_trans:
+            transitive_edges_by_item[eid] = remaining_trans
+        else:
+            transitive_edges_by_item.pop(eid, None)
+
     item_root_blockers_list: dict[str, list[str]] = {}
     for eid in queue_order:
         for gk in direct_keys_by_item.get(eid, ()):
@@ -29111,7 +29162,15 @@ def narrow_queue_to_runnable_frontier(
                 for r in analysis.item_root_blockers.get(oid, ()):
                     if r not in set_roots:
                         set_roots.append(r)
-                if oid in root_blocker_ids and oid not in set_roots:
+                if (
+                    oid in root_blocker_ids
+                    or (
+                        oid not in frontier_set
+                        and oid not in blocked_set
+                        and oid not in orch_blocked_set
+                        and not _is_terminal_plan_entry(other)
+                    )
+                ) and oid not in set_roots:
                     set_roots.append(oid)
             item_roots = set_roots
         elif eid in root_blocker_ids:

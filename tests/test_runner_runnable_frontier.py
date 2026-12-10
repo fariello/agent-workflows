@@ -854,6 +854,90 @@ def test_orchestrator_with_blocked_children_is_excluded_from_runnable_frontier(
     assert skipped_by_id["orc001"]["root_blockers"] == ["chd001"]
 
 
+def test_dependents_of_unretirable_orchestrator_group_without_cycle_false_positive(
+    tmp_path: Path,
+) -> None:
+    repo = _init_repo(tmp_path)
+    chd1 = _write_plan(repo, "chd001", order=1, status="reviewed", setid="orchset")
+    _write_orchestrator(
+        repo,
+        "orc001",
+        "orchset",
+        [(1, "chd001", "reviewed", chd1.name, "none")],
+    )
+    _write_plan(
+        repo,
+        "pst001",
+        order=1,
+        status="approved",
+        setid="afterset",
+        dependencies=["executed:orc001"],
+    )
+    _write_plan(
+        repo,
+        "pst002",
+        order=2,
+        status="approved",
+        setid="afterset",
+        dependencies=["executed:pst001"],
+    )
+    _write_plan(repo, "ind001", order=1, status="approved", setid="otherset")
+    _commit_all(repo)
+
+    parser = oc_runipd.build_parser()
+    args_default = parser.parse_args(
+        [
+            "start",
+            "orchset",
+            "afterset",
+            "otherset",
+            "--prepare-only",
+            "--repo",
+            str(repo),
+        ]
+    )
+    args_default.color = False
+    args_default.no_color = True
+    with pytest.raises(runner_shared.DriverError) as exc_default:
+        oc_runipd.initialize_run(args_default)
+    msg = str(exc_default.value)
+    assert msg.count("[RUN-DEPENDENCY-UNSATISFIABLE]") == 1
+    assert "dependency cycle" not in msg
+    assert "Root blocker orc001" in msg
+    assert "non-runnable member(s) (chd001)" in msg
+    assert "Direct:     pst001" in msg
+    assert "Transitive: pst002" in msg
+    assert "Runnable frontier (1 of 5 item(s) ready now): ind001" in msg
+    _assert_no_durable_state(repo)
+
+    args_skip = parser.parse_args(
+        [
+            "start",
+            "orchset",
+            "afterset",
+            "otherset",
+            "--skip-unsatisfiable",
+            "--prepare-only",
+            "--repo",
+            str(repo),
+        ]
+    )
+    args_skip.color = False
+    args_skip.no_color = True
+    err_buf = io.StringIO()
+    with contextlib.redirect_stderr(err_buf):
+        run_dir = oc_runipd.initialize_run(args_skip)
+    state = runner_shared.load_state(run_dir)
+    assert [it["id6"] for it in state["queue"]] == ["ind001"]
+    skipped_by_id = {
+        row["id6"]: row for row in state["skipped_unsatisfiable"]["skipped"]
+    }
+    assert skipped_by_id["orc001"]["reason"] == "orchestrator-with-blocked-children"
+    assert skipped_by_id["orc001"]["root_blockers"] == ["chd001"]
+    assert skipped_by_id["pst001"]["root_blockers"] == ["orc001"]
+    assert skipped_by_id["pst002"]["root_blockers"] == ["orc001"]
+
+
 # ---------------------------------------------------------------------------
 # 6. Structural lint refusal under --skip-unsatisfiable & --poll-for-deps chain
 # ---------------------------------------------------------------------------
