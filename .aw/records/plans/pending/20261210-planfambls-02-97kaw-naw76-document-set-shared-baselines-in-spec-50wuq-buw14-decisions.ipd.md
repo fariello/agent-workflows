@@ -96,6 +96,7 @@ erDiagram
 
 - Runtime implementation of Set-shared baseline staging, promotion, retention accounting, runner wiring, `aw work begin` parity, and behavioral tests: owned by prerequisite child `65raf-qok76` (Order 01).
   - Carrier: 65raf-qok76
+  - Carrier-Evidence: .aw/records/plans/executed/20261210-planfambls-01-65raf-qok76-implement-set-shared-baselines-staging-integration-promotion.ipd.md
 - Retroactively editing historical executed `metastore` plans (`87gaf-tes26`, `51pen-dov24`, `60cix-dum52`, `65fan-nod14`): declined because executed plans are immutable historical records.
   - Carrier-Declined: executed plans are immutable historical records under `.aw/system/workflows/technical-writing/technical-writing.md` ("Preserve the record") and repository lifecycle policy.
 
