@@ -1,6 +1,6 @@
 ---
 id: 67gep-jox31
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/67gep-jox31.jsonl; use `aw show 67gep-jox31`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add public single-pass metadata-block scanner in artifact_meta and migrate runner_shared._region_bullet_keys
@@ -19,7 +19,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 In `agent_workflows/artifact_meta.py`, define `MetadataBlockScan(NamedTuple)` (with `bullets: Tuple[Tuple[str, str], ...]` and `other_lines: Tuple[str, ...]`) and public `scan_metadata_block(source: Union[str, Sequence[str]]) -> MetadataBlockScan` immediately beside `parse_metadata_block`, then refactor `_parse_metadata_block` to consume `scan_metadata_block(lines).bullets`.
   - Depends on: none
-  - Expected outcome: `artifact_meta.scan_metadata_block` accepts either a `str` (split with `_split_lf_lines`, handling Line Feed (LF) and Carriage Return plus Line Feed (CRLF) only and never splitting on bare Carriage Return (CR) `\r`, C1 Next Line `\x85`, Unicode Line Separator U+2028, Unicode Paragraph Separator U+2029, or C0 vertical separators) or a `Sequence[str]` (each line stripped of one trailing CRLF or LF via `_strip_lf_eol`). For each line, lines matching `_IPD_META_LINE_RE` append `(m.group("field").strip(" \t"), m.group("value").strip(" \t"))` to `bullets` in file order without collapsing duplicates, and non-matching lines (including blank lines, headings, YAML Ain't Markup Language (YAML) fences `---`, and prose) append verbatim to `other_lines`. `_parse_metadata_block` iterates `scan_metadata_block(lines).bullets` and produces identical `(fields, errors)` output (first-occurrence-wins `fields` plus `duplicate field` and `unknown field` `MetaError` records). `list_metadata_bullets` and `_TOP_BULLET_KEY_RE` remain unchanged for existing `specs.py` and `backlog.py` callers, and docstrings on `scan_metadata_block` and `list_metadata_bullets` state the contract boundary between them.
+  - Expected outcome: `artifact_meta.scan_metadata_block` accepts either a `str` or a `Sequence[str]`. For `str`, it splits with `_split_lf_lines` (Line Feed (LF) and Carriage Return plus Line Feed (CRLF) only, never splitting on bare Carriage Return (CR) `\r`, C1 Next Line `\x85`, Unicode Line Separator U+2028, Unicode Paragraph Separator U+2029, or C0 vertical separators). For `Sequence[str]`, it strips at most one trailing CRLF or LF per element via `_strip_lf_eol`. Lines matching `_IPD_META_LINE_RE` append `(m.group("field").strip(" \t"), m.group("value").strip(" \t"))` to `bullets` in file order without collapsing duplicates, and non-matching lines (including blank lines, headings, YAML Ain't Markup Language (YAML) fences `---`, and prose) append verbatim to `other_lines`. `_parse_metadata_block` iterates `scan_metadata_block(lines).bullets` and preserves identical `(fields, errors)` output on valid LF/CRLF inputs (first-occurrence-wins `fields` plus `duplicate field` and `unknown field` `MetaError` records) while preserving non-LF characters inside values via `.strip(" \t")`. `list_metadata_bullets` and `_TOP_BULLET_KEY_RE` remain unchanged for existing `specs.py` and `backlog.py` callers, and docstrings on `scan_metadata_block` and `list_metadata_bullets` state the contract boundary between them.
   - Execution state: pending
 
 ### Task group 2: Migrate `runner_shared._region_bullet_keys` off line-by-line `parse_metadata_block`
@@ -31,9 +31,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 3: Behavioral unit tests for `scan_metadata_block` and `_region_bullet_keys`
 
-- [ ] E-03 Add behavioral unit tests in `tests/test_ipd_schema.py` (for `artifact_meta.scan_metadata_block` and its parity with `parse_metadata_block`) and in `tests/test_records_only_lane_rederive.py` (marked `@pytest.mark.core`, for `runner_shared._region_bullet_keys` and `classify_records_only_front_matter_conflict`), asserting only observable outputs and never inspecting source code.
+- [ ] E-03 Add behavioral unit tests in `tests/test_ipd_schema.py` (for `artifact_meta.scan_metadata_block` and its parity with `parse_metadata_block`) and in `tests/test_records_only_lane_rederive.py` (new standalone functions marked `@pytest.mark.core`, leaving existing real-git tests unmarked, for `runner_shared._region_bullet_keys` and `classify_records_only_front_matter_conflict`), asserting only observable outputs and never inspecting source code. Then run every validation gate under `## Required tests / validation` (`pytest`, `mypy`, `aw check meta`, `aw check plans`, and `aw sanitize --agent`) and commit all modified files via `aw commit 67gep-jox31`.
   - Depends on: E-01, E-02
-  - Expected outcome: `tests/test_ipd_schema.py` verifies `scan_metadata_block` on `str` and `Sequence[str]` inputs, original key spelling including hyphenated/space-bearing/slash-bearing keys (`Highest E allocated`, `Quarantine owner`, `Quarantine follow-up`, `From-Backlog`, and a slash-bearing key), duplicate key order and values, `other_lines` preservation (level-1 Markdown headings, blank lines, YAML fences `---`, prose), empty input (`""` and `[]`), CRLF normalization, non-LF separator resistance (bare `\r`, `\x85`, U+2028, U+2029), and parity with `parse_metadata_block`. `tests/test_records_only_lane_rederive.py` verifies `_region_bullet_keys` and `classify_records_only_front_matter_conflict` on duplicate keys, space-bearing keys (`Highest E allocated`), non-bullet metadata line changes, and crafted U+2028 / bare `\r` values that must not forge synthetic bullets.
+  - Expected outcome: `tests/test_ipd_schema.py` verifies `scan_metadata_block` on `str` and `Sequence[str]` inputs, original key spelling including hyphenated/space-bearing/slash-bearing keys (`Highest E allocated`, `Quarantine owner`, `Quarantine follow-up`, `From-Backlog`, and a slash-bearing key), duplicate key order and values, `other_lines` preservation (level-1 Markdown headings, blank lines, YAML fences `---`, prose), empty input (`""` and `[]`), CRLF normalization, non-LF separator resistance (bare `\r`, `\x85`, U+2028, U+2029), and parity with `parse_metadata_block`. `tests/test_records_only_lane_rederive.py` verifies `_region_bullet_keys` and `classify_records_only_front_matter_conflict` on duplicate keys, space-bearing keys (`Highest E allocated`), non-bullet metadata line changes, and crafted U+2028 / bare `\r` values that must not forge synthetic bullets. All targeted tests, `mypy`, core suite (`aw suite` or bare `python3 -m pytest`), and repository hygiene gates pass with 0 failures, and changes land in a path-scoped `aw commit 67gep-jox31`.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -99,7 +99,7 @@ flowchart TD
 
 ## Scope check
 
-- Over-scope: none. Every file in `Scope-Paths` (`agent_workflows/artifact_meta.py`, `agent_workflows/runner_shared.py`, `tests/test_ipd_schema.py`, `tests/test_records_only_lane_rederive.py`) directly implements or tests `scan_metadata_block` and the `_region_bullet_keys` migration.
+- Over-scope: none. Every file in `scope_paths` (`aw show 67gep-jox31`: `agent_workflows/artifact_meta.py`, `agent_workflows/runner_shared.py`, `tests/test_ipd_schema.py`, `tests/test_records_only_lane_rederive.py`) directly implements or tests `scan_metadata_block` and the `_region_bullet_keys` migration.
 - Under-scope: none. All surviving callers named in backlog item `63yod-six85` (`runner_shared._region_bullet_keys`) are migrated, `plans_refs._check_order_lines` is verified absent in commit `8bc6939cd`, and `parse_metadata_block` shares the single-pass scanner so `_IPD_META_LINE_RE` is not duplicated.
 
 ## Required tests / validation
@@ -109,7 +109,7 @@ flowchart TD
 - Static type checking:
   - `python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/runner_shared.py`
 - Full core test suite:
-  - bare `python3 -m pytest` (without `-n0`, extra `-q`, or `-p no:randomly`)
+  - `aw suite` (runs bare `python3 -m pytest` with `AW_CORE_BUDGET_ENFORCE=0` per maintainer ruling `80jiy-yox90` `OQ-02`, avoiding unrelated failure on the pre-existing 30s core wall-time gap tracked in `90kuc-tit99`) or bare `python3 -m pytest` (without `-n0`, extra `-q`, or `-p no:randomly`; verify 0 test failures)
 - Repository hygiene checks:
   - `aw check meta`, `aw check plans`, and `aw sanitize --agent`
 
@@ -134,7 +134,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
-  - Required evidence: paste `python3 -m pytest tests/test_ipd_schema.py tests/test_records_only_lane_rederive.py tests/test_backlog_metadata_duplicate_and_gate_summary.py tests/test_specs_metadata_duplicate_bullet.py` output showing 0 failures across the new behavioral tests (including `str` vs `Sequence[str]`, space/slash keys, duplicate values, `other_lines`, CRLF, and non-LF separator cases); paste `python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/runner_shared.py` output (`Success: no issues found`); paste bare `python3 -m pytest` pass summary showing 0 failures; and paste `aw check meta`, `aw check plans`, and `aw sanitize --agent` (`findings: 0`) outputs plus `git status --short` and the `aw commit 67gep-jox31` commit hash.
+  - Required evidence: paste `python3 -m pytest tests/test_ipd_schema.py tests/test_records_only_lane_rederive.py tests/test_backlog_metadata_duplicate_and_gate_summary.py tests/test_specs_metadata_duplicate_bullet.py` output showing 0 failures across the new behavioral tests (including `str` vs `Sequence[str]`, space/slash keys, duplicate values, `other_lines`, CRLF, and non-LF separator cases); paste `python3 -m mypy agent_workflows/artifact_meta.py agent_workflows/runner_shared.py` output (`Success: no issues found`); paste `aw suite` (or bare `python3 -m pytest`) pass summary showing 0 test failures; and paste `aw check meta --agent` (`outcome: clean`, `exit: 0`), `aw check plans --agent` (`outcome: conforms`, `exit: 0`, 0 error/warning findings), and `aw sanitize --agent` (`outcome: clean`, `findings: 0`) outputs plus `git status --short` and the `aw commit 67gep-jox31` commit hash.
   - Observed evidence:
   - Result: pending
 
