@@ -1,6 +1,6 @@
 ---
 id: 76xah-gin70
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/76xah-gin70.jsonl; use `aw show 76xah-gin70`; agents read .aw/AGENT_QUICKSTART.md -->
 
