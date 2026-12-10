@@ -102,9 +102,31 @@ aw describe <id6> --summary "<one-line description>" --apply
 ```
 
 Type-specific flags on `aw ipd set` include `--from-backlog <id6>`, `--from-spec <id6>`,
-`--blocks-release <release-id6|next|->`, `--priority <low|medium|high|->`, and
-`--work-kind <bug|feature|chore|security|followup|->`. To add a note without changing status, run a
-same-status `aw ipd set <current-status> <id6> -m "<note>"`.
+`--blocks-release <release-id6|next|->`, `--priority <low|medium|high|->`,
+`--work-kind <bug|feature|chore|security|followup|->`, `--attended <required|->`,
+`--main-checkout <required|->`, and `--local-inputs <paths|->` (comma-separated repo-relative file
+paths). `aw set` accepts `--attended`, `--main-checkout`, and `--local-inputs` when targeting plans,
+and `aw ipd scaffold` accepts `--attended required`, `--main-checkout required`, and
+`--local-inputs <paths>` when creating a plan. For a single plan selector, `aw ipd set` allows
+omitting the status when updating execution metadata (for example,
+`aw ipd set --attended required <id6>`, `aw ipd set --main-checkout required <id6>`, or
+`aw ipd set --local-inputs <paths> <id6>`). Setting `--main-checkout required` requires
+`attended: required`, and clearing `--attended -` while `main_checkout: required` is active is
+refused unless `--main-checkout -` is passed in the same command. To add a note without changing
+status, run a same-status `aw ipd set <current-status> <id6> -m "<note>"`.
+
+Choose `local_inputs` over `main_checkout: required` whenever a plan only needs specific gitignored
+files from the main checkout (such as local history or durable state files). Plans declaring
+`local_inputs` (whether attended or unattended) remain in isolated lane worktrees: the runner or
+`aw work begin` validates every declared path, stages read-only (`0444`) copies with a SHA-256
+manifest (`.aw/state/local-inputs-staged.json`) before prompt build and launch, and fails closed if
+any declared file is missing, tracked, or invalid. Use `main_checkout: required` (paired with
+`attended: required`) only when the plan itself must execute directly in the main checkout (for
+example, a cutover or branch operation that cannot run in a lane worktree). It disables worktree
+isolation in `aw agy run`, `aw oc run`, and `aw work begin`, and fails closed before launch unless
+the tracked base is clean (even under `--no-self-finalize`), no active or unprobeable peer driver is
+running, and (in runners) the execution profile is not `hardened`. Ordinary `attended: required`
+plans without `main_checkout: required` remain isolated in their own lane worktrees.
 
 Status transitions share confirmation and commit semantics across all setter spellings: (1) a
 flagless call writes the log event, updates the front-matter mirror, and relocates the file, then
