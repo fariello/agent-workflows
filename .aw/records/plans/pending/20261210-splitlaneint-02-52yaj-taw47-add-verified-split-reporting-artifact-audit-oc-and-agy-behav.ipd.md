@@ -1,6 +1,6 @@
 ---
 id: 52yaj-taw47
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/52yaj-taw47.jsonl; use `aw show 52yaj-taw47`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add verified-split reporting, artifact audit, oc and agy behavioral tests, and changelog
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Complete open backlog item `83fav-yog26` (`.aw/records/backlog/open/20261128-splitlaneint-01-83fav-yog26-runner-verified-split-lane-integration.backlog.md`) after child `19nov-quk93` lands by surfacing `verified-split` as a non-failure split outcome in `aw runs` (`agent_workflows/run_viewer.py`), `aw runs watch` (`agent_workflows/runs_watch.py`), dashboard summaries (`agent_workflows/run_dashboard.py`), analytics (`agent_workflows/run_analytics.py`), and artifact audit (`agent_workflows/artifact_audit.py`), adding end-to-end behavioral tests across both `agent_workflows/runners/oc.py` and `agent_workflows/runners/agy.py` in `tests/test_runner_verified_split.py`, and documenting the change in `CHANGELOG.md`.
+Complete graduated backlog item `83fav-yog26` (`.aw/records/backlog/graduated/20261128-splitlaneint-01-83fav-yog26-runner-verified-split-lane-integration.backlog.md`) after child `19nov-quk93` lands by surfacing `verified-split` as a non-failure split outcome in `aw runs` (`agent_workflows/run_viewer.py`), `aw runs watch` (`agent_workflows/runs_watch.py`), dashboard summaries (`agent_workflows/run_dashboard.py`), analytics (`agent_workflows/run_analytics.py`), and artifact audit (`agent_workflows/artifact_audit.py`), adding end-to-end behavioral tests across both `agent_workflows/runners/oc.py` and `agent_workflows/runners/agy.py` in `tests/test_runner_verified_split.py`, and documenting the change in `CHANGELOG.md`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -22,9 +22,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: `agent_workflows/run_viewer.py` renders `[verified-split]` in step badges when `step.verification_status == "verified-split"`, displays non-failure `"split"` (styled green when color is enabled, plain `"split"` when disabled) in the verification column instead of `"-"` or `"no"`, and never classifies `"verified-split"` inside failure status lists. `agent_workflows/runs_watch.py::_SUCCESS_STATUSES` includes `"verified-split"` so live run watch counts and styles split items as non-failure completions.
   - Execution state: pending
 
-- [ ] E-02 Update `agent_workflows/run_dashboard.py`, `agent_workflows/run_analytics.py`, and `agent_workflows/artifact_audit.py` so dashboard end-state and outcome summaries, analytics terminal status sets, and artifact audits handle `verified-split` accurately.
+- [ ] E-02 Update `agent_workflows/run_dashboard.py`, `agent_workflows/run_analytics.py`, and `agent_workflows/artifact_audit.py` so dashboard end-state and outcome summaries, analytics terminal-OK labeling, and artifact audits handle `verified-split` accurately.
   - Depends on: none
-  - Expected outcome: `agent_workflows/run_dashboard.py::_ITEM_OK` includes `"verified-split"` so `item_end_state("verified-split") == "ok"`, and `run_dashboard._outcome` maps `verification == "verified-split"` (for `role == "verify"`) and `disposition == "verified-split"` (for execute turns) to `"success"`. `agent_workflows/run_analytics.py` includes `"verified-split"` in its terminal status set alongside `"retired"`. `agent_workflows/artifact_audit.py` treats `run_status == "verified-split"` on a plan as legitimately remaining in `pending/` (with non-terminal statuses `approved`, `auto-approved`, `reviewed`, `to-review`, or `draft`) and also accepts later forward progress to `executed/`, `superseded/`, or `not-executed/`, never flagging a verified split as `CLASS_REGRESSED`.
+  - Expected outcome: `agent_workflows/run_dashboard.py::_ITEM_OK` includes `"verified-split"` so `item_end_state("verified-split") == "ok"`, and `run_dashboard._outcome` maps `verification == "verified-split"` (for `role == "verify"`) and `disposition == "verified-split"` (for execute turns) to `"success"`. `agent_workflows/run_analytics.py::_TERMINAL_OK` includes `"verified-split"` (for `quality_flags=("ok",)`), while `_NO_DISPATCH_STATUSES` deliberately excludes `"verified-split"` because a split item dispatches executor and verifier turns and spends tokens. `agent_workflows/artifact_audit.py::allowed_lifecycle_pairs` explicitly maps `norm_status == "verified-split"` on plans to non-terminal `pending/` statuses (`approved`, `auto-approved`, `reviewed`, `to-review`, `draft`, `queued`, `running`) yielding `CLASS_UNCHANGED` while pending, and leaves `expected_dir_for_status("verified-split") == "pending"` and `_RUN_SUCCESS_STATUSES == {"executed"}` intact so `classify_difference` classifies later git-evidenced advancement to `executed/` as `CLASS_RESOLVED` and banner-evidenced retirement to `superseded/`/`not-executed/` as `CLASS_RETIRED`, never `CLASS_REGRESSED`, without weakening `tests/test_artifact_audit.py` or the 2026-09-05 finalize-evidence rule.
   - Execution state: pending
 
 ### Task group 2: Behavioral tests, changelog, and whole-Set validation
@@ -46,8 +46,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - `agent_workflows/run_viewer.py` renders verification badges from `step.verification_status` and renders the verification table column from `step.verification_status or step.disposition` (`"verified"` -> `"yes"`, `("unverified", "verify-failed", "failed")` -> `"no"`, unknown -> `"-"`).
   - `agent_workflows/run_dashboard.py` classifies item end states via `_ITEM_OK` in `item_end_state` and per-turn outcomes via `_outcome(disposition, role, verification)`.
   - `agent_workflows/runs_watch.py` classifies completed success statuses via `_SUCCESS_STATUSES`.
-  - `agent_workflows/artifact_audit.py` resolves allowed `(status, dir)` pairs per recorded run status and classifies forward progress vs `CLASS_REGRESSED`.
-  - `agent_workflows/run_analytics.py` tracks terminal item statuses in its terminal-status frozenset alongside `"retired"`.
+  - `agent_workflows/artifact_audit.py` resolves allowed `(status, dir)` pairs via `allowed_lifecycle_pairs` (matching `pending/` for non-executed statuses) and classifies later evidenced advancement to `executed/` as `CLASS_RESOLVED` or `superseded/`/`not-executed/` as `CLASS_RETIRED` via `classify_difference` (never `CLASS_REGRESSED` for statuses outside `_RUN_SUCCESS_STATUSES`).
+  - `agent_workflows/run_analytics.py` tracks successful terminal item statuses in `_TERMINAL_OK` (separate from `_NO_DISPATCH_STATUSES`, which lists statuses that dispatched no agent turn and therefore have no tokens to record).
 - **Behavioral tests only (`GEMINI.md` Rule 6)**: Build synthetic repositories with `tests/record_builder.py::RecordBuilder`, run the real runner, viewer, dashboard, attention, and audit functions, and assert on observable git state, files, exit codes, and outputs without `inspect`, `ast`, or source-text inspection.
 - **Technical writing and dash rule (`GEMINI.md` Rule 3)**: User-facing text (`CHANGELOG.md`, rendered labels, CLI help) must contain zero em or en dashes.
 - **Symbol citations (`IPD-C801`)**: Cite code by path and symbol (`path::symbol` or `module.symbol`), never bare line numbers.
@@ -57,8 +57,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 | Id | Area | Verified current state | Required change |
 |---|---|---|---|
 | F-01 | `aw runs` viewer and live watch (`agent_workflows/run_viewer.py`, `agent_workflows/runs_watch.py`) | `run_viewer.py` badges only `"verified"` and `"failed"`, renders every other verification status as `"-"`, and `runs_watch.py::_SUCCESS_STATUSES` omits `"verified-split"`. | Add `[verified-split]` badge and `"split"` verification column rendering in `run_viewer.py` and add `"verified-split"` to `runs_watch.py::_SUCCESS_STATUSES`. |
-| F-02 | Dashboard summaries and analytics (`agent_workflows/run_dashboard.py`, `agent_workflows/run_analytics.py`) | `run_dashboard.item_end_state` falls through to `"failed"` for any status outside `_ITEM_OK` and `_ITEM_NOT_COMPLETED`, `run_dashboard._outcome` returns `"unknown"` for `"verified-split"`, and `run_analytics.py` omits `"verified-split"`. | Add `"verified-split"` to `run_dashboard._ITEM_OK`, map `"verified-split"` to `"success"` in `run_dashboard._outcome` (for both verify and execute roles), and add `"verified-split"` to `run_analytics.py`'s terminal status set. |
-| F-03 | Artifact audit (`agent_workflows/artifact_audit.py`) | An unrecognized non-failure status without an explicit `allowed_pairs` branch risks mismatching when the original IPD remains in `pending/` after a verified split or advances later to `executed/`. | Add an explicit `norm_status == "verified-split"` expectation in `artifact_audit.py` allowing `pending/` (non-terminal statuses) as well as forward terminal directories (`executed/`, `superseded/`, `not-executed/`). |
+| F-02 | Dashboard summaries and analytics (`agent_workflows/run_dashboard.py`, `agent_workflows/run_analytics.py`) | `run_dashboard.item_end_state` falls through to `"failed"` for any status outside `_ITEM_OK` and `_ITEM_NOT_COMPLETED`, `run_dashboard._outcome` returns `"unknown"` for `"verified-split"`, and `run_analytics._TERMINAL_OK` omits `"verified-split"`. | Add `"verified-split"` to `run_dashboard._ITEM_OK`, map `"verified-split"` to `"success"` in `run_dashboard._outcome` (for both verify and execute roles), and add `"verified-split"` to `run_analytics._TERMINAL_OK` (keeping it out of `_NO_DISPATCH_STATUSES`). |
+| F-03 | Artifact audit (`agent_workflows/artifact_audit.py`) | `allowed_lifecycle_pairs` handles `"verified-split"` only via the generic pre-terminal fallback without an explicit `verified-split` branch documenting its `pending/` expectation and `CLASS_RESOLVED`/`CLASS_RETIRED` forward-progress behavior. | Add an explicit `norm_status == "verified-split"` branch for plans in `allowed_lifecycle_pairs` matching non-terminal `pending/` statuses only (preserving `tests/test_artifact_audit.py` and the 2026-09-05 finalize-evidence rule so later evidenced finalize classifies as `CLASS_RESOLVED` and never `CLASS_REGRESSED`). |
 | F-04 | End-to-end `oc` and `agy` behavioral coverage | No existing test exercises a human-authorized mid-run split, unauthorized split refusal, invalid split artifact refusal, or `BLOCKED` refusal across `agent_workflows/runners/oc.py` and `agent_workflows/runners/agy.py`. | Add `tests/test_runner_verified_split.py` (`pytestmark = pytest.mark.core`) covering both hosts and all positive and negative acceptance scenarios from backlog item `83fav-yog26`. |
 
 ## Proposed changes (ordered, validatable)
@@ -72,8 +72,8 @@ erDiagram
     RUN_STATE_ITEM ||--o{ RUN_VIEWER : "renders [verified-split] badge and split column"
     RUN_STATE_ITEM ||--o{ RUN_DASHBOARD : "classifies ok end-state and success outcome"
     RUN_STATE_ITEM ||--o{ RUNS_WATCH : "counts verified-split in _SUCCESS_STATUSES"
-    RUN_STATE_ITEM ||--o{ ARTIFACT_AUDIT : "allows pending IPD or later terminal move"
-    RUN_STATE_ITEM ||--o{ RUN_ANALYTICS : "includes verified-split as terminal status"
+    RUN_STATE_ITEM ||--o{ ARTIFACT_AUDIT : "matches pending IPD; classifies evidenced finalize as resolved"
+    RUN_STATE_ITEM ||--o{ RUN_ANALYTICS : "includes verified-split in _TERMINAL_OK"
 ```
 
 ### Detailed changes
@@ -93,9 +93,9 @@ erDiagram
        - For `role == "verify"`, return `"success"` when `verification in ("verified", "verified-split")`.
        - For non-verify turns, return `"success"` when `d in ("executed", "reviewed", "approved", "verified-split")`.
    - In `agent_workflows/run_analytics.py`:
-     - Add `"verified-split"` beside `"retired"` in the terminal-status frozenset.
+     - Add `"verified-split"` to `_TERMINAL_OK` (so verified-split IPD facts receive `quality_flags=("ok",)`), and keep `"verified-split"` out of `_NO_DISPATCH_STATUSES` because a split turn dispatches executor and verifier sessions that record token usage.
    - In `agent_workflows/artifact_audit.py`:
-     - Add an explicit branch for `norm_status == "verified-split"` in the expected `(status, dir)` resolver so a plan that ended `verified-split` matches when it remains in `pending/` (`approved`, `auto-approved`, `reviewed`, `to-review`, `draft`) and also treats later advancement to `executed/`, `superseded/`, or `not-executed/` as valid non-regressed state.
+     - Add an explicit `if norm_status == "verified-split" and canonical_type == "plans":` branch in `allowed_lifecycle_pairs` returning the non-terminal `pending/` pairs (`approved`, `auto-approved`, `reviewed`, `to-review`, `draft`, `queued`, `running` in `"pending"`). Do NOT add `("executed", "executed")` to `allowed_lifecycle_pairs` (which would violate the 2026-09-05 finalize-evidence rule and fail `tests/test_artifact_audit.py::test_terminal_states_tolerance_and_counterexample_trichotomy`); keep `expected_dir_for_status("verified-split") == "pending"` and `_RUN_SUCCESS_STATUSES == {"executed"}` so `classify_difference` classifies later git-evidenced finalization to `executed/` as `CLASS_RESOLVED` and banner-evidenced retirement as `CLASS_RETIRED`, never `CLASS_REGRESSED`.
 
 3. **End-to-end `oc` and `agy` behavioral tests in `tests/test_runner_verified_split.py` (`E-03`)**:
    - Mark the module `pytestmark = pytest.mark.core`.
@@ -109,7 +109,7 @@ erDiagram
           - `main` now contains the prerequisite plan `prereq_id` and `orig_id`'s updated `Item-Dependencies`.
           - `orig_id` remains in `.aw/records/plans/pending/` (not in `executed/`, status still non-terminal).
           - The lane worktree directory and branch `aw/lane/<orig_id>` are removed.
-          - `attention.scan(repo)` + `artifact_core.drift_exit_code(drift)` returns `0` with zero `attention.lane-stranded` findings.
+          - `attention.scan(repo)[1] + attention.stranded_lane_drift(repo)` (mirroring `aw attention --check`) + `artifact_core.drift_exit_code(drift)` returns `0` with zero `attention.lane-stranded` findings.
           - Dependent item `dep_id` in the same queue cascades to `fail-depend` and is never dispatched.
           - `orig_id`'s queue status is `"verified-split"`, `run_exit_code` for the split-only queue is `0`, `run_dashboard.item_end_state("verified-split") == "ok"`, `run_dashboard._outcome("verified-split", "execute", "verified-split") == "success"`, `run_viewer` renders `[verified-split]` / `split`, and `artifact_audit` reports no `CLASS_REGRESSED` finding.
      2. **Unauthorized `VERIFIED_SPLIT` (missing human answer) (`oc` and `agy`)**:
@@ -170,7 +170,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste `python3 -m pytest -v tests/test_runner_verified_split.py -k "dashboard or audit or analytics"` plus `python3 -m pytest tests/test_artifact_audit.py` output confirming `run_dashboard.item_end_state("verified-split") == "ok"`, `run_dashboard._outcome` `"success"` mapping for verify and execute roles, `run_analytics` terminal status handling, and `artifact_audit` non-regressed classification for both pending and later-executed split plans.
+  - Required evidence: paste `python3 -m pytest -v tests/test_runner_verified_split.py -k "dashboard or audit or analytics"` plus `python3 -m pytest tests/test_artifact_audit.py` output confirming `run_dashboard.item_end_state("verified-split") == "ok"`, `run_dashboard._outcome` `"success"` mapping for verify and execute roles, `run_analytics._TERMINAL_OK` membership (and exclusion from `_NO_DISPATCH_STATUSES`), and `artifact_audit` classifying a pending split plan as `CLASS_UNCHANGED` and a later git-evidenced finalized split plan as `CLASS_RESOLVED` (never `CLASS_REGRESSED`) while keeping `tests/test_artifact_audit.py` green.
   - Observed evidence:
   - Result: pending
 
@@ -189,7 +189,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after explicit human approval (`status: approved` in `.aw/records/meta/52yaj-taw47.jsonl`) and after prerequisite `19nov-quk93` reaches `executed`.
+Execute only after explicit human approval (`status: approved` in `.aw/records/meta/52yaj-taw47.jsonl`) and after prerequisite `19nov-quk93` reaches `executed`. Open questions: none.
 
 Scope fence (declared in `.aw/records/meta/52yaj-taw47.jsonl`): `agent_workflows/run_viewer.py`, `agent_workflows/run_dashboard.py`, `agent_workflows/runs_watch.py`, `agent_workflows/artifact_audit.py`, `agent_workflows/run_analytics.py`, `tests/test_runner_verified_split.py`, `CHANGELOG.md`. Justify any needed path outside declared `scope_paths` with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`.
 
