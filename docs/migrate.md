@@ -29,7 +29,7 @@ When no layout migration and no metadata migration are pending, `aw migrate` pri
 Execution order and stopping rules:
 
 1. **Layout step first**: If the repository has a legacy `.agents/` record tree or a split-brain layout (both `.agents/` and `.aw/`), `aw migrate` runs the layout step first.
-2. **Uncommitted-layout stop**: When applying, if the layout step leaves uncommitted moves under the records root, `aw migrate` stops after the layout step, prints exit code `1`, and does not start the metadata step. Commit the moved files (or run `aw migrate --commit`) before continuing.
+2. **Uncommitted-layout stop**: When applying, if the layout step leaves uncommitted moves under the records root, `aw migrate` stops after the layout step, exits `1`, and does not start the metadata step. Commit the moved files (or run `aw migrate --commit`) before continuing.
 3. **Metadata step next**: After layout is clean (or skipped), `aw migrate` runs each pending metadata migration in chain order.
 
 Supported flags on bare `aw migrate`:
@@ -124,7 +124,7 @@ During migration, records that do not already carry an inline `short_description
 | `--describe-model PROVIDER/MODEL` | OpenCode host default | Override the model used by the OpenCode `aw-describe` agent (for example `openai/gpt-5.4-mini`). |
 | `--describe-limit N` | Unlimited | Describe at most `N` uncached records in one run. Passing `--describe-limit 0` makes zero model calls, reuses cached entries from the crash-safe gitignored journal `<state_durable>/migrations/m0001/descriptions.jsonl`, and lists remaining uncached records as lacking a description. |
 | `--describe-fallback {none,title}` | `none` | Offline mode. Passing `title` derives each `short_description` deterministically from the record's first-level Markdown heading (H1) or filename stem with zero model calls, so no record text leaves the machine. |
-| `--no-describe` | Off | Skip short-description generation without sending any record text to any model. `--no-describe` does not reuse cached journal entries (`merged_descs` is cleared to empty), so step-6 verification refuses apply whenever any non-exempt record lacks an inline `short_description`. |
+| `--no-describe` | Off | Skip short-description generation without sending any record text to any model. `--no-describe` does not reuse cached journal entries from `descriptions.jsonl`, so step-6 verification refuses apply whenever any non-exempt record lacks an inline `short_description`. |
 
 Generated and cached descriptions are persisted in the locked, crash-safe gitignored journal `<state_durable>/migrations/m0001/descriptions.jsonl` (typically `.aw/state/durable/migrations/m0001/descriptions.jsonl`), so an interrupted run can resume without repeating prior model calls.
 
@@ -163,7 +163,7 @@ Layout migration during install or setup is controlled separately by `--to-aw` (
 
 ## Opt-in subcommands (`aw migrate artifact-ids` and `aw migrate questions`)
 
-Two migration subcommands are strictly opt-in and never run under bare `aw migrate`. Both preview by default (`--preview` and `--dry-run` are aliases), print a state-bound `--preview-token`, require `--apply --preview-token <token>` to mutate files (refusing if repository state changed since preview), and accept `--commit` and `--no-commit`.
+Two migration subcommands are strictly opt-in and never run under bare `aw migrate`. Both preview by default (`--preview` and `--dry-run` are aliases), print a state-bound `--preview-token`, require `--apply --preview-token <token>` to apply the migration (refusing if repository state changed since preview), and accept `--commit` and `--no-commit`.
 
 ### `aw migrate artifact-ids`
 
