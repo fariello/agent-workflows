@@ -1,6 +1,6 @@
 ---
 id: 32gob-zos43
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/32gob-zos43.jsonl; use `aw show 32gob-zos43`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Honor main_checkout non-isolated execution and stage local_inputs in runners and aw work begin
