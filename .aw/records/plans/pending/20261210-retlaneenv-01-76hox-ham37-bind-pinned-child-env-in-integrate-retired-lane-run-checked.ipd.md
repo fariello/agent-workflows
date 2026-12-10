@@ -1,6 +1,6 @@
 ---
 id: 76hox-ham37
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/76hox-ham37.jsonl; use `aw show 76hox-ham37`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Bind pinned_child_env in integrate_retired_lane run_checked calls
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Fix the unbound `run_checked` calls in `agent_workflows/runner_shared.py::integrate_retired_lane` recorded in open backlog item `97gag-fem33`. After this Implementation Plan Document (IPD) executes, `integrate_retired_lane` binds `_default_run_checked = functools.partial(run_checked, env_builder=pinned_child_env)` and passes `_default_run_checked` to both `integrate_under_repository_lock` and the `TypeError` fallback inside `_publish`, matching `agent_workflows/runner_shared.py::integrate_verified_split_lane`. Both paths then execute git commands with `pinned_child_env` instead of raising `TypeError` for a missing keyword-only `env_builder` argument.
+Fix the unbound `run_checked` calls in `agent_workflows/runner_shared.py::integrate_retired_lane` recorded in graduated backlog item `97gag-fem33` (`.aw/records/backlog/graduated/20261210-integrate-01-97gag-fem33-integrate-retired-lane-run-checked-env-builder.backlog.md`). After this Implementation Plan Document (IPD) executes, `integrate_retired_lane` binds `_default_run_checked = functools.partial(run_checked, env_builder=pinned_child_env)` and passes `_default_run_checked` to both `integrate_under_repository_lock` and the `TypeError` fallback inside `_publish`, matching `agent_workflows/runner_shared.py::integrate_verified_split_lane`. Both paths then execute git commands with `pinned_child_env` instead of raising `TypeError` for a missing keyword-only `env_builder` argument.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -32,8 +32,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Depends on: E-01
   - Expected outcome:
     - Add observable, black-box behavioral tests to `tests/test_inlane_retirement_lands.py` asserting real return values, recorded metadata, git repository state, and filesystem outcomes (never inspect source code with `inspect`, `ast`, regex, or line counting).
-    - Cover both scenarios in temporary git repositories created with `_init_repo_with_conforming_plan` and `worktree_lease.allocate_worktree`:
-      1. **Direct `runner_shared.integrate_lane_branch` fallback succeeds and records `main_tip_in_lock` via bound `run_checked`**: in an isolated lane worktree, move the conforming plan from `.aw/records/plans/pending/` to `.aw/records/plans/superseded/` and commit the retirement on the lane branch. Record `pre_merge_head` (`git rev-parse HEAD` in `repo`). Wrap `runner_shared.run_checked` with a pass-through spy (`mock.patch.object(runner_shared, "run_checked", side_effect=...)` that records every `(argv, kwargs)` call and delegates to the real `runner_shared.run_checked` without mocking git output). Call `runner_shared.integrate_retired_lane` with `integrate_lane_branch=runner_shared.integrate_lane_branch` directly, `make_validation_runner=runner_shared.make_integration_validation_runner`, and `run_suite_check=_passing_suite`. Assert all of the following:
+    - Cover both scenarios in temporary git repositories created with `_init_repo_with_conforming_plan(repo, id6="ret001")` (matching `_state_and_item`'s `"ret001"` id) and `worktree_lease.allocate_worktree(repo, "ret001")`:
+      1. **Direct `runner_shared.integrate_lane_branch` fallback succeeds and records `main_tip_in_lock` via bound `run_checked`**: in an isolated lane worktree, move the conforming plan from `.aw/records/plans/pending/` to `.aw/records/plans/superseded/` and commit the retirement on the lane branch. Record `pre_merge_head` (`git rev-parse HEAD` in `repo`). Capture `real_run_checked = runner_shared.run_checked` and wrap `runner_shared.run_checked` with a pass-through spy (`mock.patch.object(runner_shared, "run_checked", side_effect=...)` that records every `(argv, kwargs)` call and delegates to `real_run_checked` without mocking git output). Call `runner_shared.integrate_retired_lane` with `integrate_lane_branch=runner_shared.integrate_lane_branch` directly, `make_validation_runner=runner_shared.make_integration_validation_runner`, and `run_suite_check=_passing_suite`. Assert all of the following:
          - `integrate_retired_lane` returns `runner_shared.RETIRED_STATUS` without raising `TypeError`.
          - `item["status"] == runner_shared.RETIRED_STATUS` and `attempt["disposition"] == runner_shared.RETIRED_STATUS`.
          - `item["integration_serialization"]["acquired"] is True` and `item["integration_serialization"]["main_tip_in_lock"] == pre_merge_head` (a non-empty 40-character hexadecimal commit hash).
@@ -142,4 +142,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Do not begin execution until this plan reaches `approved` status. Execute in an isolated git worktree under the plan lifecycle (`aw ipd begin` -> `E-01`..`E-03` -> independent `V-01`..`V-03` verification -> `aw ipd finalize`). All commits must go through `aw commit <plan_id> -- <paths>`.
+Execute only after human approval (status `approved` in `aw show 76hox-ham37`). Open questions: none open. Scope fence (declared in `.aw/records/meta/76hox-ham37.jsonl`): `agent_workflows/runner_shared.py`, `tests/test_inlane_retirement_lands.py`, `CHANGELOG.md`. Do not expand scope casually; if the work genuinely requires a file outside the fence, make the edit and justify it with `--scope-reason` in the two-way scope reconciliation at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: paste actual runner and command output for every verification claimed in `V-01` through `V-03`; never claim tests or checks passed without running them. Commit only this plan's changed files path-scoped via `aw commit 76hox-ham37 -- <paths>`; never run `git add -A`, bare `git add`, or `git commit -a`; never push without explicit human authorization. Lifecycle transition: under a managed runner lane (`aw oc run` / `aw agy run`), the runner owns `aw ipd begin` and `aw ipd finalize` across the lane lifecycle; outside a managed runner lane, execute in an isolated git worktree under `aw ipd begin` -> `E-01`..`E-03` -> independent `V-01`..`V-03` verification -> `aw ipd finalize 76hox-ham37 --actor <agent/model> --message <summary> --apply` (never move the plan to `executed/` with raw `git mv`).
