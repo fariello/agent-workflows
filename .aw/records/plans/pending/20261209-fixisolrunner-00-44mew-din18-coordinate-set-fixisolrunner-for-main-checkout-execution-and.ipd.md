@@ -1,6 +1,6 @@
 ---
 id: 44mew-din18
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/44mew-din18.jsonl; use `aw show 44mew-din18`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set fixisolrunner for main-checkout execution and local-input staging on attended plans
