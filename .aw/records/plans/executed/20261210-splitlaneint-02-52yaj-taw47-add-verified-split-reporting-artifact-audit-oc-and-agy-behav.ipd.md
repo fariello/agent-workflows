@@ -1,6 +1,6 @@
 ---
 id: 52yaj-taw47
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/52yaj-taw47.jsonl; use `aw show 52yaj-taw47`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add verified-split reporting, artifact audit, oc and agy behavioral tests, and changelog
