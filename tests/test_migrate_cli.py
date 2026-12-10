@@ -690,3 +690,127 @@ def test_migrate_layout_plan_keeps_json_while_preview_renders_human(
     assert "AW Layout Migration Plan" in prev_out
     assert "Dry run only" in prev_out
     assert not prev_out.lstrip().startswith("{")
+
+
+def test_migrate_metadata_agrees_with_pending_migrations_across_output_modes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`aw migrate metadata` reports not_active / already_migrated without probing hosts across human, --json, and --agent modes."""
+    from tools.migrations import m0001_describe, m0001_metadata_v2
+
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+
+    def _forbid_describe_argv(*_args, **_kwargs):
+        raise AssertionError(
+            "describe_argv must not be called when m0001 is inactive or already clean"
+        )
+
+    monkeypatch.setattr(m0001_describe, "describe_argv", _forbid_describe_argv)
+
+    # Case 1: CURRENT_METADATA_SCHEMA == 1 (pre-cutover) with legacy records -> not_active (exit 0)
+    legacy_repo = tmp_path / "legacy_pre_cutover"
+    _seed_legacy_aw_repo(legacy_repo, with_sidecar=False)
+    monkeypatch.setattr(chain, "CURRENT_METADATA_SCHEMA", 1)
+    assert chain.pending_migrations(legacy_repo) == []
+
+    rc_h, out_h, err_h = _run_cli_inproc(
+        legacy_repo, ["migrate", "metadata"], aw_home=aw_home
+    )
+    assert rc_h == 0, err_h or out_h
+    assert (
+        "not active" in out_h.lower()
+        or "no metadata migration is active" in out_h.lower()
+    )
+
+    rc_j, out_j, err_j = _run_cli_inproc(
+        legacy_repo, ["migrate", "metadata", "--json"], aw_home=aw_home
+    )
+    assert rc_j == 0, err_j or out_j
+    parsed_j = json.loads(out_j)
+    assert parsed_j["status"] == "not_active"
+    assert parsed_j["applied"] is False
+
+    rc_a, out_a, err_a = _run_cli_inproc(
+        legacy_repo, ["migrate", "metadata", "--agent", "--verbose"], aw_home=aw_home
+    )
+    assert rc_a == 0, err_a or out_a
+    agent_rec = json.loads(out_a.strip().splitlines()[-1])
+    assert agent_rec["outcome"] == "ok"
+    assert agent_rec["applied"] is False
+    assert agent_rec["next"] is None
+    assert agent_rec["evidence"][0]["value"]["status"] == "not_active"
+
+    # Case 2: CURRENT_METADATA_SCHEMA == 2, unstamped .aw/ repo with zero legacy records -> already_migrated (exit 0)
+    monkeypatch.setattr(chain, "CURRENT_METADATA_SCHEMA", 2)
+    clean_repo = tmp_path / "clean_unstamped"
+    _init_git_repo(clean_repo)
+    (clean_repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
+    (clean_repo / ".aw" / "records" / "plans" / "README.md").write_text(
+        "# Plans\n", encoding="utf-8"
+    )
+    _git(clean_repo, "add", ".")
+    _git(clean_repo, "commit", "-q", "-m", "seed clean unstamped aw repo")
+    assert chain.read_metadata_schema(clean_repo) is None
+    assert chain.pending_migrations(clean_repo) == []
+
+    rc_ch, out_ch, err_ch = _run_cli_inproc(
+        clean_repo, ["migrate", "metadata", "--describe-host", "agy"], aw_home=aw_home
+    )
+    assert rc_ch == 0, err_ch or out_ch
+    assert (
+        "nothing to migrate" in out_ch.lower() or "no legacy records" in out_ch.lower()
+    )
+
+    rc_cj, out_cj, err_cj = _run_cli_inproc(
+        clean_repo,
+        ["migrate", "metadata", "--json", "--describe-host", "agy"],
+        aw_home=aw_home,
+    )
+    assert rc_cj == 0, err_cj or out_cj
+    parsed_cj = json.loads(out_cj)
+    assert parsed_cj["status"] == "already_migrated"
+    assert parsed_cj["applied"] is False
+
+    rc_ca, out_ca, err_ca = _run_cli_inproc(
+        clean_repo,
+        ["migrate", "metadata", "--agent", "--verbose", "--describe-host", "agy"],
+        aw_home=aw_home,
+    )
+    assert rc_ca == 0, err_ca or out_ca
+    agent_clean = json.loads(out_ca.strip().splitlines()[-1])
+    assert agent_clean["outcome"] == "ok"
+    assert agent_clean["applied"] is False
+    assert agent_clean["next"] is None
+    assert agent_clean["evidence"][0]["value"]["status"] == "already_migrated"
+
+    # Case 3: In-progress `applying` journal on an unstamped clean repo must resume rather than short-circuit
+    journal_dir = clean_repo / ".aw" / "state" / "durable" / "migrations" / "m0001"
+    journal_dir.mkdir(parents=True, exist_ok=True)
+    (journal_dir / "journal.json").write_text(
+        json.dumps({"status": "applying", "transaction_id": "m0001-crash-test"}) + "\n",
+        encoding="utf-8",
+    )
+    resumed_calls: list[Path] = []
+
+    def _fake_resume(repo_p: Path, *_args, **_kwargs):
+        resumed_calls.append(repo_p)
+        return {
+            "migration_id": "m0001",
+            "status": "applied",
+            "applied": True,
+            "resumed": True,
+            "applied_files": [],
+            "staged_paths": [],
+        }
+
+    monkeypatch.setattr(m0001_metadata_v2, "_resume_applying_journal", _fake_resume)
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+    res = m0001_metadata_v2.run(
+        clean_repo,
+        apply=True,
+        describer=m0001_describe.Describer(fallback="title"),
+    )
+    assert res["status"] == "applied"
+    assert res["resumed"] is True
+    assert resumed_calls == [clean_repo]

@@ -2567,20 +2567,31 @@ def run(
     ``apply=True``, before the step-4a marker captures ``git write-tree``.
     """
     repo_path = Path(repo)
-    eff_describer = m0001_describe.Describer() if describer is None else describer
-    if (
-        isinstance(eff_describer, m0001_describe.Describer)
-        and eff_describer.fallback != "title"
-        and (eff_describer.enabled or eff_describer.host != "oc")
-    ):
-        eff_describer.validate_host(repo_path)
+    m0001_meta = next((m for m in chain.MIGRATIONS if m.number == 1), None)
+    target_schema = m0001_meta.target_schema if m0001_meta is not None else 2
+    if target_schema > chain.CURRENT_METADATA_SCHEMA:
+        return {
+            "migration_id": "m0001",
+            "status": "not_active",
+            "message": (
+                f"No metadata migration is active for CURRENT_METADATA_SCHEMA="
+                f"{chain.CURRENT_METADATA_SCHEMA} (m0001 targets schema {target_schema})."
+            ),
+            "metadata_schema": chain.read_metadata_schema(repo_path),
+            "current_metadata_schema": chain.CURRENT_METADATA_SCHEMA,
+            "applied": False,
+            "dry_run": not apply,
+            "resumed": False,
+            "applied_files": [],
+            "staged_paths": [],
+        }
 
     schema_ver = chain.read_metadata_schema(repo_path)
-    if schema_ver is not None and schema_ver >= 2:
+    if schema_ver is not None and schema_ver >= target_schema:
         return {
             "migration_id": "m0001",
             "status": "already_migrated",
-            "message": "metadata_schema is 2; nothing to do",
+            "message": f"metadata_schema is {schema_ver}; nothing to do",
             "metadata_schema": schema_ver,
             "applied": False,
             "dry_run": not apply,
@@ -2590,16 +2601,40 @@ def run(
         }
 
     journal_dir, records_root = _journal_dir_for(repo_path)
+    existing_peek = _peek_journal(journal_dir)
+    has_applying_journal = (
+        existing_peek is not None and existing_peek.get("status") == "applying"
+    )
+    if (
+        schema_ver is None
+        and not has_applying_journal
+        and not chain.repo_has_legacy_records(repo_path)
+    ):
+        return {
+            "migration_id": "m0001",
+            "status": "already_migrated",
+            "message": "No legacy records found; nothing to migrate.",
+            "metadata_schema": None,
+            "applied": False,
+            "dry_run": not apply,
+            "resumed": False,
+            "applied_files": [],
+            "staged_paths": [],
+        }
+
+    eff_describer = m0001_describe.Describer() if describer is None else describer
+    if (
+        isinstance(eff_describer, m0001_describe.Describer)
+        and eff_describer.fallback != "title"
+        and (eff_describer.enabled or eff_describer.host != "oc")
+    ):
+        eff_describer.validate_host(repo_path)
+
     included = normalize_include_paths(
         repo_path, include_paths, records_root=records_root
     )
 
-    existing_peek = _peek_journal(journal_dir)
-    if (
-        apply
-        and existing_peek is not None
-        and existing_peek.get("status") == "applying"
-    ):
+    if apply and has_applying_journal:
         return _resume_applying_journal(
             repo_path,
             journal_dir,

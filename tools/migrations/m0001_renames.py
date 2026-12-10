@@ -989,30 +989,69 @@ def replaced_id_sets_from_rename_map(
 def _collect_plan_pair_refusals(
     mapped_plan_pairs: Mapping[Tuple[str, int], Sequence[str]],
     unmapped_plan_pairs: Mapping[Tuple[str, int], Sequence[str]],
+    *,
+    records_rel_prefix: str = "",
 ) -> List[str]:
-    """Collect Refusal (a) ``(Set, Order)`` collision messages, once per colliding pair."""
+    """Collect Refusal (a) ``(Set, Order)`` collision messages with actionable resolution steps."""
+    prefix = records_rel_prefix.strip("/")
+
+    def _fmt_path(rel: str) -> str:
+        return f"{prefix}/{rel}" if prefix else rel
+
     out: List[str] = []
     for (norm_set, order_nn), mapped_paths in sorted(mapped_plan_pairs.items()):
         sorted_mapped = sorted(mapped_paths)
         unmapped_hits = sorted(unmapped_plan_pairs.get((norm_set, order_nn), ()))
         if unmapped_hits:
             if len(sorted_mapped) == 1:
-                out.append(
+                base = (
                     f"Refused (a): mapped plan {sorted_mapped[0]} "
                     f"with (Set={norm_set!r}, Order={order_nn}) collides with "
                     f"unmapped plan(s): {', '.join(unmapped_hits)}"
                 )
             else:
-                out.append(
+                base = (
                     f"Refused (a): mapped plans ({', '.join(sorted_mapped)}) "
                     f"with (Set={norm_set!r}, Order={order_nn}) collide with "
                     f"unmapped plan(s): {', '.join(unmapped_hits)}"
                 )
+            colliding_rels = [*sorted_mapped, *unmapped_hits]
+            target_rel = sorted_mapped[-1]
         elif len(sorted_mapped) > 1:
-            out.append(
+            base = (
                 f"Refused (a): mapped plans share (Set={norm_set!r}, "
                 f"Order={order_nn}): {', '.join(sorted_mapped)}"
             )
+            colliding_rels = list(sorted_mapped)
+            target_rel = sorted_mapped[-1]
+        else:
+            continue
+
+        used_orders = {o for (s, o) in mapped_plan_pairs if s == norm_set} | {
+            o for (s, o) in unmapped_plan_pairs if s == norm_set
+        }
+        next_order = max(used_orders, default=0) + 1
+        inspect_paths = ", ".join(_fmt_path(p) for p in colliding_rels)
+        target_path = _fmt_path(target_rel)
+        if prefix:
+            guidance = (
+                f"\n  Resolve duplicate (Set={norm_set!r}, Order={order_nn}): "
+                f"inspect {inspect_paths}, update one colliding file (for example {target_path}) "
+                f"to set `- Order: {next_order}` (or assign a distinct `- Set:` value), then run:\n"
+                f'    aw commit --no-plan -m "chore(plans): disambiguate duplicate (Set, Order)" -- {target_path}\n'
+                "    aw migrate metadata --dry-run\n"
+                "    aw migrate metadata"
+            )
+        else:
+            guidance = (
+                f"\n  Resolve duplicate (Set={norm_set!r}, Order={order_nn}): "
+                f"inspect {inspect_paths} under the records root, update one colliding file "
+                f"(for example {target_path}) to set `- Order: {next_order}` "
+                f"(or assign a distinct `- Set:` value), commit it if the records root is git-backed, then run:\n"
+                "    aw migrate metadata --dry-run\n"
+                "    aw migrate metadata"
+            )
+        out.append(base + guidance)
     return out
 
 
@@ -1036,6 +1075,11 @@ def build_rename_map(
     """
     repo_path = Path(repo)
     records_root = project_context.project_records_dir(repo_path)
+    try:
+        _rel_prefix = records_root.resolve().relative_to(repo_path.resolve()).as_posix()
+        records_rel_prefix = "" if _rel_prefix == "." else _rel_prefix
+    except ValueError:
+        records_rel_prefix = ""
     jpath, jdata, journal_minted = _load_journal_minted(journal)
 
     candidate_files = _walk_candidate_records(records_root, repo_root=repo_path)
@@ -1405,7 +1449,11 @@ def build_rename_map(
                     (artifact_core.kebab(known_set), item["order_nn"]), []
                 ).append(item["rel_path"])
     refusals.extend(
-        _collect_plan_pair_refusals(pre_mapped_plan_pairs, unmapped_plan_pairs)
+        _collect_plan_pair_refusals(
+            pre_mapped_plan_pairs,
+            unmapped_plan_pairs,
+            records_rel_prefix=records_rel_prefix,
+        )
     )
 
     if refusals:
@@ -1610,7 +1658,11 @@ def build_rename_map(
                 entry.old_rel
             )
     post_refusals.extend(
-        _collect_plan_pair_refusals(mapped_plan_pairs, unmapped_plan_pairs)
+        _collect_plan_pair_refusals(
+            mapped_plan_pairs,
+            unmapped_plan_pairs,
+            records_rel_prefix=records_rel_prefix,
+        )
     )
     if post_refusals:
         _raise_refusals(post_refusals)

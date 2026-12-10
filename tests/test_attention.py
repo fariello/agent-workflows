@@ -6181,3 +6181,320 @@ class AttentionPlanRoleAndKindFilterTests(unittest.TestCase):
                 {ln.strip() for ln in out_l.splitlines() if ln.strip()},
                 {"leg001"},
             )
+
+
+class PreCutoverTerminalPlanAttentionTests(unittest.TestCase):
+    """Pre-cutover terminal-disposition rule across legacy Markdown and metadata-v2 scans."""
+
+    @staticmethod
+    def _stamp_plan_cutover(root: Path, *, schema: int | None = None) -> None:
+        cfg = root / ".aw" / "config" / "project.json"
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        payload: dict[str, Any] = {
+            "schema_version": 1,
+            "cutovers": {"ipd_plan_format": "2026-10-08"},
+        }
+        if schema is not None:
+            payload["metadata_schema"] = schema
+        cfg.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+    def test_legacy_markdown_and_direct_plans_record_pre_vs_post_cutover(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            self._stamp_plan_cutover(root)
+            plans = root / ".aw" / "records" / "plans"
+            (plans / "executed").mkdir(parents=True, exist_ok=True)
+            (plans / "done").mkdir(parents=True, exist_ok=True)
+            (plans / "superseded").mkdir(parents=True, exist_ok=True)
+            (plans / "pending").mkdir(parents=True, exist_ok=True)
+
+            # Pre-cutover terminal plans that must resolve cleanly to terminal status / done
+            p_missing_exec = plans / "executed" / "20260701-0900-01-missing-status.md"
+            p_missing_exec.write_text("# Legacy Executed\n\nBody.\n", encoding="utf-8")
+
+            p_missing_done = plans / "done" / "20260702-0900-01-done-missing.md"
+            p_missing_done.write_text("# Legacy Done\n\nBody.\n", encoding="utf-8")
+
+            p_yaml_exec = plans / "executed" / "20260703-0900-01-yaml-status.md"
+            p_yaml_exec.write_text(
+                "---\nStatus: executed\nTitle: YAML Plan\n---\n\n# YAML Plan\n",
+                encoding="utf-8",
+            )
+
+            p_impl_exec = plans / "executed" / "20260704-0900-01-implemented.md"
+            p_impl_exec.write_text(
+                "# Implemented Plan\n\n- Status: implemented (2026-07-01)\n",
+                encoding="utf-8",
+            )
+
+            p_stale_sup = plans / "superseded" / "20260705-0900-01-stale-draft.md"
+            p_stale_sup.write_text(
+                "# Retired Draft\n\n- Status: draft\n",
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(_chain, "CURRENT_METADATA_SCHEMA", 1):
+                items, drift = att.scan(root)
+
+            self.assertEqual(drift, [], f"expected zero drift, got {drift}")
+            by_name = {Path(it.path).name: it for it in items}
+            self.assertEqual(by_name[p_missing_exec.name].native_status, "executed")
+            self.assertEqual(by_name[p_missing_exec.name].attention_class, A.DONE)
+            self.assertEqual(by_name[p_missing_done.name].native_status, "executed")
+            self.assertEqual(by_name[p_missing_done.name].attention_class, A.DONE)
+            self.assertEqual(by_name[p_yaml_exec.name].native_status, "executed")
+            self.assertEqual(by_name[p_yaml_exec.name].attention_class, A.DONE)
+            self.assertEqual(by_name[p_impl_exec.name].native_status, "executed")
+            self.assertEqual(by_name[p_impl_exec.name].attention_class, A.DONE)
+            self.assertEqual(by_name[p_stale_sup.name].native_status, "superseded")
+            self.assertEqual(by_name[p_stale_sup.name].attention_class, A.PARKED)
+            self.assertNotEqual(by_name[p_stale_sup.name].attention_class, A.READY)
+
+            # Direct _plans_record with repo_root=None fails closed (3-arg backward compat)
+            rel_missing = p_missing_exec.relative_to(root).as_posix()
+            rec_no_root, drift_no_root = att._plans_record(
+                rel_missing, p_missing_exec, p_missing_exec.read_text(encoding="utf-8")
+            )
+            self.assertIsNone(rec_no_root)
+            self.assertEqual(
+                [dr.rule for dr in drift_no_root], ["attention.missing-status"]
+            )
+
+            # Direct _plans_record with explicit repo_root applies pre-cutover rule
+            rec_with_root, drift_with_root = att._plans_record(
+                rel_missing,
+                p_missing_exec,
+                p_missing_exec.read_text(encoding="utf-8"),
+                repo_root=root,
+            )
+            self.assertIsNotNone(rec_with_root)
+            assert rec_with_root is not None
+            self.assertEqual(rec_with_root.native_status, "executed")
+            self.assertEqual(rec_with_root.attention_class, A.DONE)
+            self.assertEqual(drift_with_root, [])
+
+            # Strict cases that must still emit drift:
+            # 1) Pre-cutover executed/ and done/ with conflicting terminal status
+            p_conflict_exec = plans / "executed" / "20260706-0900-01-conflict.md"
+            p_conflict_exec.write_text(
+                "# Conflict\n\n- Status: superseded\n", encoding="utf-8"
+            )
+            p_conflict_done = plans / "done" / "20260707-0900-01-done-conflict.md"
+            p_conflict_done.write_text(
+                "# Done Conflict\n\n- Status: superseded\n", encoding="utf-8"
+            )
+            # 2) Post-cutover executed/ with missing status and unknown status
+            p_post_missing = plans / "executed" / "20261101-0900-01-post-missing.md"
+            p_post_missing.write_text("# Post Missing\n\nBody.\n", encoding="utf-8")
+            p_post_unknown = plans / "executed" / "20261102-0900-01-post-unknown.md"
+            p_post_unknown.write_text(
+                "# Post Unknown\n\n- Status: implemented (2026-11-02)\n",
+                encoding="utf-8",
+            )
+            # 3) Pre-cutover pending/ with missing status
+            p_pending_missing = (
+                plans / "pending" / "20260708-0900-01-pending-missing.md"
+            )
+            p_pending_missing.write_text(
+                "# Pending Missing\n\nBody.\n", encoding="utf-8"
+            )
+
+            with mock.patch.object(_chain, "CURRENT_METADATA_SCHEMA", 1):
+                _, strict_drift = att.scan(root)
+
+            rules_by_name = {Path(dr.location).name: dr.rule for dr in strict_drift}
+            self.assertEqual(
+                rules_by_name.get(p_conflict_exec.name),
+                "attention.disposition-mismatch",
+            )
+            self.assertEqual(
+                rules_by_name.get(p_conflict_done.name),
+                "attention.disposition-mismatch",
+            )
+            self.assertEqual(
+                rules_by_name.get(p_post_missing.name),
+                "attention.missing-status",
+            )
+            self.assertEqual(
+                rules_by_name.get(p_post_unknown.name),
+                "attention.unknown-status",
+            )
+            self.assertEqual(
+                rules_by_name.get(p_pending_missing.name),
+                "attention.missing-status",
+            )
+
+    def test_metadata_v2_item_from_state_and_scan_pre_vs_post_cutover(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            self._stamp_plan_cutover(root, schema=2)
+            rb = RecordBuilder(root)
+
+            # Pre-cutover terminal plans stored in metadata-v2 logs
+            # 1) executed/ with legacy 'implemented' status (simulated m0001 checkpoint)
+            rb.plan(
+                id6="pre001",
+                title="Pre Implemented",
+                when="2026-07-01",
+                set="preterm",
+                order=1,
+                slug="pre-impl",
+                status="executed",
+                disposition="executed",
+                history=["- 2026-07-01 executed (t): done."],
+            )
+            pre001_log = root / ".aw" / "records" / "meta" / "pre001.jsonl"
+            pre001_events = [
+                json.loads(ln)
+                for ln in pre001_log.read_text(encoding="utf-8").splitlines()
+                if ln.strip()
+            ]
+            chk_ev = dict(pre001_events[0])
+            chk_ev["op"] = "checkpoint"
+            chk_ev["seq"] = 0
+            chk_ev["append"] = 0
+            chk_fields = dict(chk_ev.get("fields") or {})
+            chk_fields["status"] = "implemented"
+            chk_ev["fields"] = chk_fields
+            pre001_log.write_text(
+                json.dumps(chk_ev, sort_keys=True) + "\n",
+                encoding="utf-8",
+            )
+            # 2) superseded/ with stale 'draft' status
+            rb.plan(
+                id6="pre002",
+                title="Pre Stale Draft",
+                when="2026-07-02",
+                set="preterm",
+                order=2,
+                slug="pre-stale",
+                status="draft",
+                disposition="superseded",
+                history=["- 2026-07-02 draft (t): drafted."],
+            )
+            # 3) done/ alias with empty/missing status via direct _item_from_state
+            done_rel = (
+                ".aw/records/plans/done/20260703-preterm-03-pre003-done-missing.ipd.md"
+            )
+            done_state = _meta.State(
+                id6="pre003",
+                type="ipd",
+                status=None,
+                legacy_raw_status=None,
+                filename_date="20260703",
+                fields={},
+            )
+            done_item, done_drift = att._item_from_state(
+                "plans", done_rel, done_state, repo_root=root, is_log_backed=True
+            )
+            self.assertIsNotNone(done_item)
+            assert done_item is not None
+            self.assertEqual(done_item.native_status, "executed")
+            self.assertEqual(done_item.attention_class, A.DONE)
+            self.assertEqual(done_drift, [])
+
+            # 4) executed/ with YAML case-folded fields["status"] = "executed"
+            yaml_rel = (
+                ".aw/records/plans/executed/20260704-preterm-04-pre004-yaml.ipd.md"
+            )
+            yaml_state = _meta.State(
+                id6="pre004",
+                type="ipd",
+                status=None,
+                legacy_raw_status=None,
+                filename_date="20260704",
+                fields={"status": "executed"},
+            )
+            yaml_item, yaml_drift = att._item_from_state(
+                "plans", yaml_rel, yaml_state, repo_root=root, is_log_backed=True
+            )
+            self.assertIsNotNone(yaml_item)
+            assert yaml_item is not None
+            self.assertEqual(yaml_item.native_status, "executed")
+            self.assertEqual(yaml_item.attention_class, A.DONE)
+            self.assertEqual(yaml_drift, [])
+
+            items, drift = att.scan(root)
+            self.assertEqual(drift, [], f"expected zero v2 drift, got {drift}")
+            by_id = {it.id: it for it in items}
+            self.assertEqual(by_id["pre001"].native_status, "executed")
+            self.assertEqual(by_id["pre001"].attention_class, A.DONE)
+            self.assertEqual(by_id["pre002"].native_status, "superseded")
+            self.assertEqual(by_id["pre002"].attention_class, A.PARKED)
+            self.assertNotEqual(by_id["pre002"].attention_class, A.READY)
+
+            # Strict checks in metadata-v2 path:
+            # Conflicting terminal status on pre-cutover executed/
+            conf_rel = (
+                ".aw/records/plans/executed/20260705-preterm-05-pre005-conf.ipd.md"
+            )
+            conf_state = _meta.State(
+                id6="pre005",
+                type="ipd",
+                status="superseded",
+                filename_date="20260705",
+                fields={},
+            )
+            _, conf_drift = att._item_from_state(
+                "plans", conf_rel, conf_state, repo_root=root, is_log_backed=True
+            )
+            self.assertEqual(
+                [dr.rule for dr in conf_drift], ["attention.disposition-mismatch"]
+            )
+
+            # Post-cutover executed/ missing and unknown statuses still rejected
+            post_rel = (
+                ".aw/records/plans/executed/20261101-postterm-01-pos001-post.ipd.md"
+            )
+            post_missing_state = _meta.State(
+                id6="pos001",
+                type="ipd",
+                status=None,
+                filename_date="20261101",
+                fields={},
+            )
+            post_item, post_drift = att._item_from_state(
+                "plans",
+                post_rel,
+                post_missing_state,
+                repo_root=root,
+                is_log_backed=True,
+            )
+            self.assertIsNone(post_item)
+            self.assertEqual(
+                [dr.rule for dr in post_drift], ["attention.missing-status"]
+            )
+
+            post_unk_state = _meta.State(
+                id6="pos002",
+                type="ipd",
+                status="implemented",
+                filename_date="20261101",
+                fields={},
+            )
+            post_u_item, post_u_drift = att._item_from_state(
+                "plans", post_rel, post_unk_state, repo_root=root, is_log_backed=True
+            )
+            self.assertIsNone(post_u_item)
+            self.assertEqual(
+                [dr.rule for dr in post_u_drift], ["attention.unknown-status"]
+            )
+
+            # Pre-cutover pending/ missing status still rejected
+            pend_rel = (
+                ".aw/records/plans/pending/20260705-preterm-06-pre006-pend.ipd.md"
+            )
+            pend_state = _meta.State(
+                id6="pre006",
+                type="ipd",
+                status=None,
+                filename_date="20260705",
+                fields={},
+            )
+            pend_item, pend_drift = att._item_from_state(
+                "plans", pend_rel, pend_state, repo_root=root, is_log_backed=True
+            )
+            self.assertIsNone(pend_item)
+            self.assertEqual(
+                [dr.rule for dr in pend_drift], ["attention.missing-status"]
+            )

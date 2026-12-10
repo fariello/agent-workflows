@@ -1151,43 +1151,9 @@ def _item_from_state(
     rd = _normalize_readiness_value(fields.get("readiness"))
 
     if tree == "plans":
-        drift: List[core.Drift] = []
-        raw_status = (
-            state.legacy_raw_status
-            if state.legacy_raw_status is not None
-            else state.status
-        )
-        if raw_status is None:
-            raw_status = getattr(state, "loose_status", None)
-        if raw_status and str(raw_status).strip():
-            status = plans_mod.normalize_status(str(raw_status).strip().split()[0])
-        else:
-            status = None
+        status, drift = _resolve_plan_status(rel, state, repo_root)
         if status is None:
-            drift.append(core.Drift(rel, "attention.missing-status", "no plan Status"))
             return None, drift
-        if status not in plans_mod.RECOGNIZED:
-            drift.append(
-                core.Drift(
-                    rel,
-                    "attention.unknown-status",
-                    f"plan status {status!r}",
-                )
-            )
-            return None, drift
-        disp = _plan_disposition_from_rel(rel)
-        if (
-            disp in plans_mod.DIR_TERMINAL
-            and plans_mod.DIR_TERMINAL[disp] != status
-            and status in plans_mod.TERMINAL
-        ):
-            drift.append(
-                core.Drift(
-                    rel,
-                    "attention.disposition-mismatch",
-                    f"dir {disp} vs status {status}",
-                )
-            )
         pid = (
             ""
             if getattr(state, "id_derived", False)
@@ -3551,28 +3517,79 @@ def _plan_disposition_from_rel(rel: str) -> str:
     return ""
 
 
-def _plans_record(
-    rel: str,
-    path: Path,
-    text: str,
-    *,
-    state: Any = None,
-    project_context: Any = None,
-) -> Tuple[Optional[Item], List[core.Drift]]:
-    if state is None:
-        from agent_workflows import artifact_meta as _meta
+_PLAN_DATE_PREFIX_RE = re.compile(r"^(\d{4}-?\d{2}-?\d{2})(?!\d)")
 
-        state = _meta.read_text(text, record_type="ipd")
+
+def _resolve_plan_status(
+    rel: str,
+    state: Any,
+    repo_root: Optional[Path],
+) -> Tuple[Optional[str], List[core.Drift]]:
+    """Resolve a plan's canonical status and status-related drift.
+
+    Shared by both the metadata-v2 path (``_item_from_state``) and the legacy Markdown path
+    (``_plans_record``). Applies the documented pre-cutover terminal-disposition rule:
+    when a plan resides in a terminal disposition directory (``executed/``, ``done/``,
+    ``superseded/``, or ``not-executed/``) and its date strictly predates the repository's
+    stamped ``cutovers.ipd_plan_format`` boundary (evaluated via
+    ``agent_workflows.config.plan_predates_cutover``), a missing status, legacy/unknown
+    status wording (such as ``implemented``), or stale non-terminal status (such as
+    ``draft`` inside ``superseded/``) resolves to the directory's canonical terminal status
+    so the item classifies as terminal (``done`` for ``executed``/``done``, ``parked`` for
+    ``superseded``/``not-executed``; never ``ready``) without mutating historical plan files. Explicit
+    conflicting terminal statuses (such as ``superseded`` inside ``executed/`` or ``done/``)
+    still emit ``attention.disposition-mismatch``. Post-cutover plans, unstamped cutovers,
+    non-terminal directories, and calls with ``repo_root is None`` fail closed to the
+    strict validation rules.
+    """
     drift: List[core.Drift] = []
+    fields = getattr(state, "fields", None) or {}
     raw_status = (
-        state.legacy_raw_status if state.legacy_raw_status is not None else state.status
+        state.legacy_raw_status
+        if getattr(state, "legacy_raw_status", None) is not None
+        else getattr(state, "status", None)
     )
     if raw_status is None:
         raw_status = getattr(state, "loose_status", None)
+    if raw_status is None:
+        raw_status = fields.get("status")
     if raw_status and str(raw_status).strip():
-        status = plans_mod.normalize_status(str(raw_status).strip().split()[0])
+        status: Optional[str] = plans_mod.normalize_status(
+            str(raw_status).strip().split()[0]
+        )
     else:
         status = None
+
+    disp = _plan_disposition_from_rel(rel)
+    norm_disp = "executed" if disp == "done" else disp
+    canonical_terminal_dir = plans_mod.DIR_TERMINAL.get(norm_disp)
+
+    is_pre_cutover_terminal = False
+    if (
+        canonical_terminal_dir is not None
+        and repo_root is not None
+        and (status is None or status not in plans_mod.TERMINAL)
+    ):
+        plan_date = getattr(state, "filename_date", None)
+        if not plan_date:
+            m_date = _PLAN_DATE_PREFIX_RE.match(Path(rel).name)
+            if m_date:
+                plan_date = m_date.group(1)
+        if plan_date:
+            from agent_workflows import config as _config
+
+            is_pre_cutover_terminal = _config.plan_predates_cutover(
+                repo_root, "ipd_plan_format", plan_date
+            )
+
+    if is_pre_cutover_terminal and canonical_terminal_dir is not None:
+        if (
+            status is None
+            or status not in plans_mod.RECOGNIZED
+            or status not in plans_mod.TERMINAL
+        ):
+            return canonical_terminal_dir, drift
+
     if status is None:
         drift.append(core.Drift(rel, "attention.missing-status", "no plan Status"))
         return None, drift
@@ -3585,10 +3602,9 @@ def _plans_record(
             )
         )
         return None, drift
-    disp = _plan_disposition_from_rel(rel)
     if (
-        disp in plans_mod.DIR_TERMINAL
-        and plans_mod.DIR_TERMINAL[disp] != status
+        canonical_terminal_dir is not None
+        and canonical_terminal_dir != status
         and status in plans_mod.TERMINAL
     ):
         drift.append(
@@ -3598,6 +3614,33 @@ def _plans_record(
                 f"dir {disp} vs status {status}",
             )
         )
+    return status, drift
+
+
+def _plans_record(
+    rel: str,
+    path: Path,
+    text: str,
+    *,
+    state: Any = None,
+    project_context: Any = None,
+    repo_root: Optional[Path] = None,
+) -> Tuple[Optional[Item], List[core.Drift]]:
+    if state is None:
+        from agent_workflows import artifact_meta as _meta
+
+        state = _meta.read_text(text, record_type="ipd")
+    if repo_root is None and project_context is not None:
+        ctx_root = getattr(project_context, "repo_root", None)
+        if ctx_root is not None:
+            repo_root = Path(ctx_root)
+        else:
+            target_repo = getattr(project_context, "target_repo", None)
+            if target_repo is not None:
+                repo_root = Path(target_repo)
+    status, drift = _resolve_plan_status(rel, state, repo_root)
+    if status is None:
+        return None, drift
     pid = (
         ""
         if getattr(state, "id_derived", False)

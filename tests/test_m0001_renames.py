@@ -1584,3 +1584,91 @@ def test_cross_type_legacy_prefix_collision_warns_and_preserves_short_handles(
     )
     with pytest.raises(m0001_renames.RenameRefusalError, match="sidecar"):
         m0001_renames.plan_citation_rewrites(repo, rmap)
+
+
+def test_plan_pair_refusals_emit_actionable_resolution_commands(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Duplicate (Set, Order) refusals emit next unused Order, distinct Set guidance, commit, and retry commands without leaking external host paths."""
+    repo = _init_repo(tmp_path, monkeypatch, name="pair_collision_guidance")
+    plans_dir = repo / ".aw" / "records" / "plans" / "executed"
+    plans_dir.mkdir(parents=True)
+
+    # 1. Mapped-vs-mapped collision on (Set='alpha', Order=2) with Order=4 already taken -> next unused Order is 5
+    (plans_dir / "20260711-alpha-04-un0004-existing-four.ipd.md").write_text(
+        "# Existing 4\n\n- Id: un0004\n- Set: alpha\n- Order: 4\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    (plans_dir / "20260711-1001-02-alpha-a.ipd.md").write_text(
+        "# Alpha A\n\n- Set: alpha\n- Order: 2\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    (plans_dir / "20260711-1002-02-alpha-b.ipd.md").write_text(
+        "# Alpha B\n\n- Set: alpha\n- Order: 2\n- Status: executed\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(m0001_renames.RenameRefusalError) as exc_mm:
+        m0001_renames.build_rename_map(repo)
+    msg_mm = str(exc_mm.value)
+    assert "Refused (a): mapped plans share (Set='alpha', Order=2):" in msg_mm
+    assert "plans/executed/20260711-1001-02-alpha-a.ipd.md" in msg_mm
+    assert "plans/executed/20260711-1002-02-alpha-b.ipd.md" in msg_mm
+    assert "- Order: 5" in msg_mm
+    assert "- Set:" in msg_mm
+    assert (
+        'aw commit --no-plan -m "chore(plans): disambiguate duplicate (Set, Order)" -- '
+        ".aw/records/plans/executed/20260711-1002-02-alpha-b.ipd.md"
+    ) in msg_mm
+    assert "aw migrate metadata --dry-run" in msg_mm
+    assert "\n    aw migrate metadata" in msg_mm
+
+    # 2. Mapped-vs-unmapped collision on (Set='beta', Order=0) -> next unused Order is 1 (avoids Order 0)
+    repo2 = _init_repo(tmp_path, monkeypatch, name="pair_collision_unmapped")
+    plans2 = repo2 / ".aw" / "records" / "plans" / "executed"
+    plans2.mkdir(parents=True)
+    (plans2 / "20260711-beta-00-un0010-orch.ipd.md").write_text(
+        "# Beta Orch\n\n- Id: un0010\n- Set: beta\n- Order: 0\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    (plans2 / "20260711-1005-00-beta-collides.ipd.md").write_text(
+        "# Beta Collides\n\n- Set: beta\n- Order: 0\n- Status: executed\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(m0001_renames.RenameRefusalError) as exc_mu:
+        m0001_renames.build_rename_map(repo2)
+    msg_mu = str(exc_mu.value)
+    assert (
+        "Refused (a): mapped plan plans/executed/20260711-1005-00-beta-collides.ipd.md "
+        "with (Set='beta', Order=0) collides with unmapped plan(s): "
+        "plans/executed/20260711-beta-00-un0010-orch.ipd.md"
+    ) in msg_mu
+    assert "- Order: 1" in msg_mu
+    assert "- Set:" in msg_mu
+    assert (
+        'aw commit --no-plan -m "chore(plans): disambiguate duplicate (Set, Order)" -- '
+        ".aw/records/plans/executed/20260711-1005-00-beta-collides.ipd.md"
+    ) in msg_mu
+    assert "aw migrate metadata --dry-run" in msg_mu
+
+    # 3. External records root (records_rel_prefix=""): emits no repo commit path or absolute host path
+    ext_refusals = m0001_renames._collect_plan_pair_refusals(
+        {
+            ("gamma", 1): [
+                "plans/executed/20260711-1001-01-a.ipd.md",
+                "plans/executed/20260711-1002-01-b.ipd.md",
+            ]
+        },
+        {},
+        records_rel_prefix="",
+    )
+    assert len(ext_refusals) == 1
+    ext_msg = ext_refusals[0]
+    assert "Refused (a): mapped plans share (Set='gamma', Order=1):" in ext_msg
+    assert "under the records root" in ext_msg
+    assert "- Order: 2" in ext_msg
+    assert "aw commit --no-plan" not in ext_msg
+    assert str(tmp_path) not in ext_msg
+    assert "aw migrate metadata --dry-run" in ext_msg
+    assert "\n    aw migrate metadata" in ext_msg

@@ -12406,6 +12406,74 @@ def _diagnostics_ok(repo_root: Path, args: argparse.Namespace) -> bool:
 # --------------------------------------------------------------------------------------
 
 
+def _remediation_for_attention_drift(drift_item: Any) -> str:
+    """Return a deterministic remediation command or instruction for one attention drift item."""
+    from agent_workflows import artifact_naming as _naming
+
+    loc = str(getattr(drift_item, "location", "") or "").replace("\\", "/")
+    rule = str(getattr(drift_item, "rule", "") or "")
+    id6_tok = "<id6>"
+    base = loc.rsplit("/", 1)[-1]
+    parts = _naming.identity_parts(base)
+    if parts and len(parts) >= 4 and parts[3]:
+        id6_tok = parts[3]
+
+    if rule == "attention.uninventoried-tree":
+        return (
+            f"remove, relocate, or adopt {loc} (for example with `aw adopt`), "
+            "then run `aw attention --check`"
+        )
+    if rule in (
+        "attention.missing-status",
+        "attention.unknown-status",
+        "attention.disposition-mismatch",
+    ):
+        norm_loc = f"/{loc.lstrip('/')}"
+        if "/plans/" in norm_loc:
+            return f"aw ipd set <status> {id6_tok} (or `aw meta repair {id6_tok}`)"
+        if "/specs/" in norm_loc:
+            return f"aw specs set <status> {id6_tok} (or `aw meta repair {id6_tok}`)"
+        if "/backlog/" in norm_loc:
+            return f"aw backlog set <status> {id6_tok} (or `aw meta repair {id6_tok}`)"
+        return f"aw meta repair {id6_tok}"
+    if rule == "attention.gate-missing":
+        return f"aw specs set deferred {id6_tok} --gate-kind <kind> --gate-ref <ref>"
+    if rule == "backlog.gate-missing":
+        return f"aw backlog set blocked {id6_tok} --gate-kind <kind> --gate-ref <ref>"
+    return "aw attention --check"
+
+
+def _run_post_migration_attention_health_gate(repo_root: Path, term: Term) -> None:
+    """Run the advisory post-migration attention health check after ``aw install --to-aw``."""
+    from agent_workflows import attention as _attention
+    from agent_workflows.migrations import chain as _mig_chain
+
+    try:
+        items, drift = _attention.scan(repo_root)
+    except _mig_chain.MetadataSchemaError:
+        term.status(
+            "warn",
+            f"{repo_root}: post-migration attention check requires metadata migration first; "
+            "run `aw migrate metadata` followed by `aw attention --check`.",
+        )
+        return
+
+    if not drift:
+        term.status(
+            "ok",
+            f"{repo_root}: post-migration attention check passed (valid: true, {len(items)} item(s)).",
+        )
+        return
+
+    term.status(
+        "warn",
+        f"{repo_root}: post-migration attention check found {len(drift)} violation(s):",
+    )
+    for d in drift:
+        remediation = _remediation_for_attention_drift(d)
+        term.line(f"  - {d.location} [{d.rule}]: {d.detail} -> {remediation}")
+
+
 def _install_one(
     repo_root: Path,
     source_root: Path,
@@ -12414,6 +12482,7 @@ def _install_one(
     *,
     skip_commit: bool = False,
     extra_commit_paths: Sequence[str] | None = None,
+    migrated_to_aw: bool = False,
 ) -> str:
     """Install into ONE repo through the single shared shell, then summarize and offer to commit.
 
@@ -12436,6 +12505,7 @@ def _install_one(
             term,
             skip_commit=skip_commit,
             extra_commit_paths=extra_commit_paths,
+            migrated_to_aw=migrated_to_aw,
         )
 
 
@@ -12447,6 +12517,7 @@ def _install_one_impl(
     *,
     skip_commit: bool = False,
     extra_commit_paths: Sequence[str] | None = None,
+    migrated_to_aw: bool = False,
 ) -> str:
     if _split_brain_guard(term, repo_root, args) == "skip":
         return "nochange"
@@ -12584,6 +12655,8 @@ def _install_one_impl(
             term=term,
         ):
             outcome = "failed"
+        if migrated_to_aw:
+            _run_post_migration_attention_health_gate(repo_root, term)
     return outcome
 
 
@@ -13583,14 +13656,19 @@ def _run_install(
             and switch_plan is not None
             and switch_plan.direction not in ("records-to-home", "records-to-target")
         )
+        install_kwargs: Dict[str, Any] = {
+            "skip_commit": skip_relocate_commit,
+            "extra_commit_paths": migration_commit_paths or None,
+        }
+        if migration.migrated_to_aw:
+            install_kwargs["migrated_to_aw"] = True
         if (
             _install_one(
                 repo_root,
                 source_root,
                 args,
                 term,
-                skip_commit=skip_relocate_commit,
-                extra_commit_paths=migration_commit_paths or None,
+                **install_kwargs,
             )
             == "failed"
         ):
@@ -13664,13 +13742,18 @@ def _install_all(
         # Before D85 this batch path staged files and never committed -> a fleet left silently dirty.
         migration = _handle_legacy_migration_result(repo, args, term)
         migration_commit_paths = _reconcile_synthesized_config_json(repo, migration)
+        install_kwargs: Dict[str, Any] = {}
         if migration_commit_paths:
+            install_kwargs["extra_commit_paths"] = migration_commit_paths
+        if migration.migrated_to_aw:
+            install_kwargs["migrated_to_aw"] = True
+        if install_kwargs:
             outcome = _install_one(
                 repo,
                 source_root,
                 args,
                 term,
-                extra_commit_paths=migration_commit_paths,
+                **install_kwargs,
             )
         else:
             outcome = _install_one(repo, source_root, args, term)
@@ -15847,13 +15930,18 @@ def _run_setup(args: argparse.Namespace, term: Term) -> int:
             migration_commit_paths = _reconcile_synthesized_config_json(
                 Path(repo), migration
             )
+            setup_install_kwargs: Dict[str, Any] = {}
             if migration_commit_paths:
+                setup_install_kwargs["extra_commit_paths"] = migration_commit_paths
+            if migration.migrated_to_aw:
+                setup_install_kwargs["migrated_to_aw"] = True
+            if setup_install_kwargs:
                 outcome = _install_one(
                     repo,
                     source_root,
                     args,
                     term,
-                    extra_commit_paths=migration_commit_paths,
+                    **setup_install_kwargs,
                 )
             else:
                 outcome = _install_one(repo, source_root, args, term)
@@ -25922,10 +26010,13 @@ def _print_metadata_migration_report(
 ) -> None:
     """Render a human-readable summary for a single metadata migration report."""
     mig_id = report.get("migration_id", "m0001")
-    if report.get("status") == "already_migrated":
-        term.status(
-            "ok", str(report.get("message") or "metadata_schema is 2; nothing to do")
+    if report.get("status") in ("already_migrated", "not_active"):
+        default_msg = (
+            "No metadata migration is active for the current schema; nothing to do."
+            if report.get("status") == "not_active"
+            else "metadata_schema is 2; nothing to do"
         )
+        term.status("ok", str(report.get("message") or default_msg))
         return
 
     mode_label = "Apply" if apply_mode else "Dry Run"
@@ -26135,8 +26226,28 @@ def _run_migrate_metadata(
             term.status("fail", msg)
         return 1
 
+    _m0001_v2 = _chain.load_tools_migration("m0001_metadata_v2")
+    should_validate_host = True
+    if m0001.target_schema > _chain.CURRENT_METADATA_SCHEMA:
+        should_validate_host = False
+    elif m0001 not in _chain.pending_migrations(repo_path):
+        schema_ver = _chain.read_metadata_schema(repo_path)
+        if schema_ver is not None and schema_ver >= m0001.target_schema:
+            should_validate_host = False
+        else:
+            journal_dir, _ = _m0001_v2._journal_dir_for(repo_path)
+            existing_peek = _m0001_v2._peek_journal(journal_dir)
+            if not (
+                existing_peek is not None and existing_peek.get("status") == "applying"
+            ):
+                should_validate_host = False
+
     try:
-        if describe_fallback != "title" and (describe_host != "oc" or not no_describe):
+        if (
+            should_validate_host
+            and describe_fallback != "title"
+            and (describe_host != "oc" or not no_describe)
+        ):
             _m0001_describe.describe_argv(
                 describe_host, describe_model, scratch_dir=repo_path
             )
@@ -26217,6 +26328,41 @@ def _run_migrate_metadata(
         return 0
 
     if ctx.is_agent:
+        report_status = str(report.get("status") or "")
+        if report_status in ("already_migrated", "not_active"):
+            default_msg = (
+                "no metadata migration is active for the current schema"
+                if report_status == "not_active"
+                else "already migrated; nothing to do"
+            )
+            msg = _sanitize_migrate_text(
+                str(report.get("message") or default_msg), repo_path
+            )
+            ev = [
+                Evidence(
+                    key="migration",
+                    value={
+                        "migration_id": str(report.get("migration_id") or "m0001"),
+                        "status": report_status,
+                        "metadata_schema": report.get("metadata_schema"),
+                        "current_metadata_schema": _chain.CURRENT_METADATA_SCHEMA,
+                    },
+                    status="verified",
+                )
+            ]
+            res = CommandResult(
+                command="migrate metadata",
+                status="ok",
+                exit_code=0,
+                summary=f"migration {m0001.number:04d} {m0001.name} {report_status}: {msg}",
+                evidence=ev,
+                next_actions=[],
+                verified=True,
+                complete=True,
+                applied=False,
+                repo_root=repo_path,
+            )
+            return get_renderer(ctx).emit(res, ctx)
         sidecar_info = report.get("sidecar") or {}
         layout_info = report.get("layout_stage") or {}
         census_info = report.get("census") or {}
