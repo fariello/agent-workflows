@@ -1,6 +1,6 @@
 ---
 id: 44mew-din18
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/44mew-din18.jsonl; use `aw show 44mew-din18`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set fixisolrunner for main-checkout execution and local-input staging on attended plans
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-This orchestrator Implementation Plan Document (IPD) coordinates backlog item `61yor-giy46` (`.aw/records/backlog/open/20261130-fixisolrunner-01-61yor-giy46-runner-attended-plans-isolated-worktree-missing-st.backlog.md`, `Prevent aw agy run and aw oc run from isolating Attended: required plans that require main-checkout gitignored files`) across three child IPDs in Set `fixisolrunner`. Child `40yav-sod75` (Order 01) registers the optional `main_checkout` (`required`, paired with `attended: required`) and `local_inputs` (list of concrete repo-relative file paths) IPD metadata fields in the metadata registry, schema validator, linter, and authoring/setter Command-Line Interface (CLI). Child `32gob-zos43` (Order 02) implements non-isolated main-checkout execution for `main_checkout: required` attended plans (with hardened-profile, active-peer-driver, and clean-tracked-base fail-closed guards) and read-only `local_inputs` lane staging across `agent_workflows/lane_containment.py`, `agent_workflows/runner_shared.py` (driving both `aw agy run` and `aw oc run`), and `agent_workflows/work_cmd.py` (`aw work begin`). Child `76dar-zut26` (Order 03) amends specification `41tav-mey84` Section 4.4, `DECISIONS.md` D176, and `.aw/records/plans/README.md`, and performs whole-Set automated validation.
+This orchestrator Implementation Plan Document (IPD) coordinates graduated backlog item `61yor-giy46` (`.aw/records/backlog/graduated/20261130-fixisolrunner-01-61yor-giy46-runner-attended-plans-isolated-worktree-missing-st.backlog.md`, `Prevent aw agy run and aw oc run from isolating Attended: required plans that require main-checkout gitignored files`) across three child IPDs in Set `fixisolrunner`. Child `40yav-sod75` (Order 01) registers the optional `main_checkout` (`required`, paired with `attended: required`) and `local_inputs` (list of concrete repo-relative file paths) IPD metadata fields in the metadata registry, schema validator, linter, and authoring/setter Command-Line Interface (CLI). Child `32gob-zos43` (Order 02) implements non-isolated main-checkout execution for `main_checkout: required` attended plans (with hardened-profile, active-peer-driver, and clean-tracked-base fail-closed guards) and read-only `local_inputs` lane staging across `agent_workflows/lane_containment.py`, `agent_workflows/runner_shared.py` (driving both `aw agy run` and `aw oc run`), and `agent_workflows/work_cmd.py` (`aw work begin`). Child `76dar-zut26` (Order 03) amends specification `41tav-mey84` Section 4.4, `DECISIONS.md` D176, and `.aw/records/plans/README.md`, and performs whole-Set automated validation.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -51,7 +51,7 @@ flowchart LR
 
 ## Completion criteria (the whole Set is done only when)
 
-- `main_checkout` (`required`, paired with `attended: required`) and `local_inputs` (list of concrete repo-relative file paths) are registered in `agent_workflows/artifact_meta.py::FIELD_REGISTRY["ipd"]`, validated by `agent_workflows/ipd_schema.py` and `agent_workflows/ipd_lint.py`, and exposed on `aw ipd scaffold`, `aw ipd set`, and `aw set` with command-surface parity and behavioral regression tests. Owner: `40yav-sod75`.
+- `main_checkout` (`required`, paired with `attended: required`) and `local_inputs` (list of concrete repo-relative file paths) are registered in `agent_workflows/artifact_meta.py::REGISTRY["ipd"]`, validated by `agent_workflows/ipd_schema.py` and `agent_workflows/ipd_lint.py`, and exposed on `aw ipd scaffold`, `aw ipd set`, and `aw set` with command-surface parity and behavioral regression tests. Owner: `40yav-sod75`.
 - `aw agy run`, `aw oc run` (via `agent_workflows/runner_shared.py`), and `aw work begin` (`agent_workflows/work_cmd.py`) run `main_checkout: required` attended plans directly in the main checkout without worktree isolation (subject to clean-tracked-base, hardened-profile, and active-peer-driver fail-closed guards), keep ordinary `attended: required` plans isolated by default, and stage declared `local_inputs` atomically (`0444` copies with SHA-256 manifest `.aw/state/local-inputs-staged.json` and fail-closed `local-input-missing` refusal) into isolated lane worktrees. Owner: `32gob-zos43`.
 - Specification `41tav-mey84` Section 4.4 (with `aw specs note 41tav-mey84`), `DECISIONS.md` D176, and `.aw/records/plans/README.md` document `main_checkout` and `local_inputs`, and whole-Set validation (`pytest`, `aw check all --agent`, `aw sanitize --agent`) passes cleanly. Owner: `76dar-zut26`.
 
