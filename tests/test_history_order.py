@@ -13,8 +13,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import tempfile
-from typing import NamedTuple
+from typing import Any, NamedTuple
 import unittest
+from unittest import mock
 
 import pytest
 
@@ -797,6 +798,700 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
                 encoding="utf-8",
             )
             self.assertTrue(migrations_chain.repo_has_legacy_records(repo))
+
+    def test_plan_status_event_groups_from_history_same_day_and_clock_skew(
+        self,
+    ) -> None:
+        events = [
+            {
+                "seq": 1,
+                "op": "create",
+                "at": "2026-12-10T09:00:00+00:00",
+                "actor": {"tool": "aw ipd scaffold"},
+                "fields": {"status": "draft"},
+            },
+            {
+                "seq": 2,
+                "op": "transition",
+                "at": "2026-12-10T09:05:00+00:00",
+                "actor": {"tool": "aw set"},
+                "from": "draft",
+                "to": "to-review",
+            },
+            {
+                "seq": 3,
+                "op": "transition",
+                "at": "2026-12-09T23:55:00+00:00",  # clock skew: earlier date on later seq
+                "actor": {"model": "reviewer-model"},
+                "from": "to-review",
+                "to": "reviewed",
+            },
+            {
+                "seq": 4,
+                "op": "transition",
+                "at": "2026-12-10T09:10:00+00:00",
+                "actor": {"host": "agy"},
+                "from": "reviewed",
+                "to": "approved",
+            },
+        ]
+        groups = il._plan_status_event_groups_from_history(events)
+        self.assertEqual(
+            groups,
+            [
+                ("2026-12-10", [("draft", "aw ipd scaffold")], True),
+                ("2026-12-10", [("to-review", "aw set")], True),
+                ("2026-12-09", [("reviewed", "reviewer-model")], True),
+                ("2026-12-10", [("approved", "agy")], True),
+            ],
+        )
+
+    def test_plan_status_event_groups_from_history_migrated_cutover_and_sidecar(
+        self,
+    ) -> None:
+        events = [
+            {
+                "seq": 0,
+                "op": "checkpoint",
+                "at": "2026-12-03T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "fields": {"status": "reviewed"},
+            },
+            {
+                "seq": 1,
+                "op": "legacy",
+                "source": "history",
+                "at": "2026-12-03T00:00:00Z",
+                "observed_day": "2026-11-16",
+                "line": "- 2026-11-16 reviewed (aw set): reviewed",
+            },
+            {
+                "seq": 2,
+                "op": "legacy",
+                "source": "history",
+                "at": "2026-12-03T00:00:00Z",
+                "observed_day": "2026-11-14",
+                "line": "- 2026-11-14 draft (author): created",
+            },
+            {
+                "seq": 3,
+                "op": "legacy",
+                "source": "sidecar",
+                "at": "2026-12-03T00:00:00Z",
+                "line": "- 2026-11-17 executed (sidecar): must be ignored",
+            },
+            {
+                "seq": 4,
+                "op": "transition",
+                "at": "2026-12-04T10:00:00+00:00",
+                "actor": {"tool": "aw set"},
+                "from": "reviewed",
+                "to": "approved",
+            },
+        ]
+        groups = il._plan_status_event_groups_from_history(events)
+        self.assertEqual(
+            groups,
+            [
+                ("2026-11-14", [("draft", "author")], True),
+                ("2026-11-16", [("reviewed", "aw set")], True),
+                ("2026-12-04", [("approved", "aw set")], True),
+            ],
+        )
+
+    def test_plan_status_event_groups_from_history_checkpoint_without_legacy(
+        self,
+    ) -> None:
+        events = [
+            {
+                "seq": 0,
+                "op": "checkpoint",
+                "at": "2026-12-03T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "fields": {"status": "reviewed"},
+            },
+            {
+                "seq": 1,
+                "op": "transition",
+                "at": "2026-12-04T10:00:00+00:00",
+                "actor": {"tool": "aw set"},
+                "from": "reviewed",
+                "to": "approved",
+            },
+        ]
+        groups = il._plan_status_event_groups_from_history(events)
+        self.assertEqual(
+            groups,
+            [
+                ("2026-12-03", [("reviewed", "aw migrate metadata")], True),
+                ("2026-12-04", [("approved", "aw set")], True),
+            ],
+        )
+
+    def test_plan_status_event_groups_from_history_payload_line_and_non_status_ops(
+        self,
+    ) -> None:
+        events = [
+            {
+                "seq": 1,
+                "op": "legacy",
+                "at": "2026-11-01T00:00:00Z",
+                "payload": {"line": "- 2026-11-01 draft (tester): created"},
+            },
+            {
+                "seq": 2,
+                "op": "note",
+                "at": "2026-11-02T00:00:00Z",
+                "actor": {"tool": "aw set"},
+                "message": "note only",
+            },
+            {
+                "seq": 3,
+                "op": "set",
+                "at": "2026-11-02T00:01:00Z",
+                "actor": {"tool": "aw set"},
+                "fields": {"priority": "high"},
+            },
+            {
+                "seq": 4,
+                "op": "review",
+                "at": "2026-11-02T00:02:00Z",
+                "actor": {"tool": "aw reviews record"},
+                "verdict": "APPROVE",
+            },
+            {
+                "seq": 5,
+                "op": "coverage",
+                "at": "2026-11-02T00:03:00Z",
+                "actor": {"tool": "aw oc run"},
+            },
+            {
+                "seq": 6,
+                "op": "transition",
+                "observed_day": "2026-11-03",
+                "actor": "manual-actor",
+                "from": "draft",
+                "to": "to-review",
+            },
+        ]
+        groups = il._plan_status_event_groups_from_history(events)
+        self.assertEqual(
+            groups,
+            [
+                ("2026-11-01", [("draft", "tester")], True),
+                ("2026-11-03", [("to-review", "manual-actor")], True),
+            ],
+        )
+
+    def test_plan_status_event_groups_from_history_collapsed_legacy_seeds_from_status(
+        self,
+    ) -> None:
+        collapsed_only = [
+            {
+                "seq": 0,
+                "op": "checkpoint",
+                "at": "2026-12-03T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "fields": {"status": "approved"},
+            },
+            {
+                "seq": 1,
+                "op": "legacy",
+                "source": "history",
+                "at": "2026-12-03T00:00:00Z",
+                "line": "- 2026-09-02 approved (agent): ok",
+            },
+            {
+                "seq": 2,
+                "op": "legacy",
+                "source": "history",
+                "at": "2026-12-03T00:00:00Z",
+                "line": "- 2026-09-02 draft (agent): ok",
+            },
+        ]
+        groups_only = il._plan_status_event_groups_from_history(collapsed_only)
+        self.assertEqual(len(groups_only), 1)
+        self.assertEqual(groups_only[0][0], "2026-09-02")
+        self.assertFalse(groups_only[0][2])
+
+        # Followed by a single post-cutover unauthorized terminal transition:
+        # from_status ("approved") must be seeded before to_status ("executed") so
+        # _walk_plan_lifecycle_history validates rather than skipping under unvalidated=True.
+        with_post_cutover = list(collapsed_only) + [
+            {
+                "seq": 3,
+                "op": "transition",
+                "at": "2026-12-04T12:00:00+00:00",
+                "actor": {"tool": "aw set"},
+                "from": "approved",
+                "to": "executed",
+            }
+        ]
+        groups_post = il._plan_status_event_groups_from_history(with_post_cutover)
+        self.assertEqual(
+            groups_post,
+            [
+                ("2026-09-02", [("approved", "agent"), ("draft", "agent")], False),
+                ("2026-12-04", [("approved", "")], True),
+                ("2026-12-04", [("executed", "aw set")], True),
+            ],
+        )
+
+        # End-to-end verification that check_lifecycle_transitions catches the
+        # post-cutover unauthorized terminal transition after collapsed legacy history.
+        id6 = "s2c001"
+        rel = f"plans/pending/20261210-demo-01-{id6}-schema2.ipd.md"
+        full_events = [
+            {
+                "v": 1,
+                "seq": 0,
+                "append": 0,
+                "op": "checkpoint",
+                "at": "2026-12-03T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "path": rel,
+                "fields": {
+                    "id": id6,
+                    "type": "ipd",
+                    "status": "approved",
+                    "title": "Collapsed legacy plus post-cutover terminal",
+                    "set": "demo",
+                    "order": 1,
+                    "plan_role": "child",
+                },
+            },
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 0,
+                "op": "legacy",
+                "source": "history",
+                "observed_day": "2026-09-02",
+                "at": "2026-12-03T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "position": 0,
+                "ordering_confidence": "unknown",
+                "line": "- 2026-09-02 approved (agent): ok",
+            },
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 0,
+                "op": "legacy",
+                "source": "history",
+                "observed_day": "2026-09-02",
+                "at": "2026-12-03T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "position": 1,
+                "ordering_confidence": "unknown",
+                "line": "- 2026-09-02 draft (agent): ok",
+            },
+            {
+                "v": 1,
+                "seq": 3,
+                "append": 3,
+                "op": "transition",
+                "at": "2026-12-04T12:00:00+00:00",
+                "actor": {"tool": "aw set"},
+                "from": "approved",
+                "to": "executed",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = Path(tmpdir)
+            self._write_schema2_pending_plan(repo, id6, "executed", full_events)
+            drifts = ce.check_lifecycle_transitions(repo, include_untracked=True)
+            self.assertEqual(len(drifts), 1)
+            self.assertEqual(drifts[0].rule, "check.lifecycle-transition-invalid")
+            self.assertIn("unauthorized terminal transition", drifts[0].detail)
+
+    def _write_schema2_pending_plan(
+        self,
+        repo: Path,
+        id6: str,
+        status: str,
+        events: list[dict[str, Any]],
+        *,
+        extra_body: str = "",
+    ) -> Path:
+        (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+        (repo / ".aw" / "config" / "project.json").write_text(
+            '{"metadata_schema": 2}\n', encoding="utf-8"
+        )
+        pending_dir = repo / ".aw" / "records" / "plans" / "pending"
+        pending_dir.mkdir(parents=True, exist_ok=True)
+        meta_dir = repo / ".aw" / "records" / "meta"
+        meta_dir.mkdir(parents=True, exist_ok=True)
+        filename = f"20261210-demo-01-{id6}-schema2.ipd.md"
+        plan_path = pending_dir / filename
+        plan_text = (
+            f"---\nid: {id6}\nstatus: {status}\n---\n\n"
+            f"# IPD: Schema-2 fixture {id6}\n\n"
+            "## Goal\nVerify schema-2 lifecycle history reading.\n"
+            f"{extra_body}"
+        )
+        plan_path.write_text(plan_text, encoding="utf-8")
+        meta_path = meta_dir / f"{id6}.jsonl"
+        meta_path.write_text(
+            "\n".join(json.dumps(ev, sort_keys=True) for ev in events) + "\n",
+            encoding="utf-8",
+        )
+        return plan_path
+
+    def test_schema2_check_lifecycle_transitions_same_utc_day_valid(self) -> None:
+        id6 = "s2v001"
+        rel = f"plans/pending/20261210-demo-01-{id6}-schema2.ipd.md"
+        events = [
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 1,
+                "op": "create",
+                "at": "2026-12-10T09:00:00+00:00",
+                "actor": {"tool": "aw ipd scaffold"},
+                "path": rel,
+                "fields": {
+                    "id": id6,
+                    "type": "ipd",
+                    "status": "draft",
+                    "title": "Valid same-day schema-2",
+                    "set": "demo",
+                    "order": 1,
+                    "plan_role": "child",
+                },
+            },
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 2,
+                "op": "transition",
+                "at": "2026-12-10T09:05:00+00:00",
+                "actor": {"tool": "aw set"},
+                "from": "draft",
+                "to": "to-review",
+            },
+            {
+                "v": 1,
+                "seq": 3,
+                "append": 3,
+                "op": "transition",
+                "at": "2026-12-10T09:10:00+00:00",
+                "actor": {"tool": "aw set"},
+                "from": "to-review",
+                "to": "reviewed",
+            },
+            {
+                "v": 1,
+                "seq": 4,
+                "append": 4,
+                "op": "transition",
+                "at": "2026-12-10T09:15:00+00:00",
+                "actor": {"tool": "aw set"},
+                "by_human": True,
+                "from": "reviewed",
+                "to": "approved",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = Path(tmpdir)
+            self._write_schema2_pending_plan(repo, id6, "approved", events)
+            self.assertEqual(
+                ce.check_lifecycle_transitions(repo, include_untracked=True), []
+            )
+
+    def test_schema2_check_lifecycle_transitions_unauthorized_terminal(self) -> None:
+        id6 = "s2u001"
+        rel = f"plans/pending/20261210-demo-01-{id6}-schema2.ipd.md"
+        events = [
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 1,
+                "op": "create",
+                "at": "2026-12-10T09:00:00+00:00",
+                "actor": {"tool": "aw ipd scaffold"},
+                "path": rel,
+                "fields": {
+                    "id": id6,
+                    "type": "ipd",
+                    "status": "draft",
+                    "title": "Unauthorized terminal",
+                    "set": "demo",
+                    "order": 1,
+                    "plan_role": "child",
+                },
+            },
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 2,
+                "op": "transition",
+                "at": "2026-12-10T09:05:00+00:00",
+                "actor": {"tool": "aw set"},
+                "from": "draft",
+                "to": "reviewed",
+            },
+            {
+                "v": 1,
+                "seq": 3,
+                "append": 3,
+                "op": "transition",
+                "at": "2026-12-10T09:10:00+00:00",
+                "actor": {"tool": "aw set"},
+                "by_human": True,
+                "from": "reviewed",
+                "to": "approved",
+            },
+            {
+                "v": 1,
+                "seq": 4,
+                "append": 4,
+                "op": "transition",
+                "at": "2026-12-10T09:15:00+00:00",
+                "actor": {"tool": "aw set"},
+                "from": "approved",
+                "to": "executed",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = Path(tmpdir)
+            self._write_schema2_pending_plan(repo, id6, "executed", events)
+            drifts = ce.check_lifecycle_transitions(repo, include_untracked=True)
+            self.assertEqual(len(drifts), 1)
+            self.assertEqual(drifts[0].rule, "check.lifecycle-transition-invalid")
+            self.assertIn("unauthorized terminal transition", drifts[0].detail)
+
+    def test_schema2_check_lifecycle_transitions_replay_rejected_illegal_transition(
+        self,
+    ) -> None:
+        id6 = "s2r001"
+        rel = f"plans/pending/20261210-demo-01-{id6}-schema2.ipd.md"
+        events = [
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 1,
+                "op": "create",
+                "at": "2026-12-10T09:00:00+00:00",
+                "actor": {"tool": "aw ipd scaffold"},
+                "path": rel,
+                "fields": {
+                    "id": id6,
+                    "type": "ipd",
+                    "status": "draft",
+                    "title": "Tampered illegal transition",
+                    "set": "demo",
+                    "order": 1,
+                    "plan_role": "child",
+                },
+            },
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 2,
+                "op": "transition",
+                "at": "2026-12-10T09:05:00+00:00",
+                "actor": {"tool": "aw ipd finalize"},
+                "from": "draft",
+                "to": "executed",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = Path(tmpdir)
+            self._write_schema2_pending_plan(repo, id6, "executed", events)
+            drifts = ce.check_lifecycle_transitions(repo, include_untracked=True)
+            self.assertEqual(len(drifts), 1)
+            self.assertEqual(drifts[0].rule, "check.lifecycle-transition-invalid")
+            self.assertIn("illegal-transition:", drifts[0].observed)
+
+        # Also verify transition-from-mismatch replay rejection surfaces check.lifecycle-transition-invalid
+        id6_m = "s2r002"
+        rel_m = f"plans/pending/20261210-demo-01-{id6_m}-schema2.ipd.md"
+        mismatch_events = [
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 1,
+                "op": "create",
+                "at": "2026-12-10T09:00:00+00:00",
+                "actor": {"tool": "aw ipd scaffold"},
+                "path": rel_m,
+                "fields": {
+                    "id": id6_m,
+                    "type": "ipd",
+                    "status": "draft",
+                    "title": "Tampered from mismatch",
+                    "set": "demo",
+                    "order": 1,
+                    "plan_role": "child",
+                },
+            },
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 2,
+                "op": "transition",
+                "at": "2026-12-10T09:05:00+00:00",
+                "actor": {"tool": "aw set"},
+                "from": "reviewed",
+                "to": "approved",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = Path(tmpdir)
+            self._write_schema2_pending_plan(repo, id6_m, "approved", mismatch_events)
+            drifts = ce.check_lifecycle_transitions(repo, include_untracked=True)
+            self.assertEqual(len(drifts), 1)
+            self.assertEqual(drifts[0].rule, "check.lifecycle-transition-invalid")
+            self.assertIn("transition-from-mismatch:", drifts[0].observed)
+
+    def test_schema2_check_lifecycle_transitions_migrated_illegal_legacy_history(
+        self,
+    ) -> None:
+        id6 = "s2m001"
+        rel = f"plans/pending/20261210-demo-01-{id6}-schema2.ipd.md"
+        events = [
+            {
+                "v": 1,
+                "seq": 0,
+                "append": 0,
+                "op": "checkpoint",
+                "at": "2026-12-03T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "path": rel,
+                "fields": {
+                    "id": id6,
+                    "type": "ipd",
+                    "status": "draft",
+                    "title": "Migrated illegal legacy",
+                    "set": "demo",
+                    "order": 1,
+                    "plan_role": "child",
+                },
+            },
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 0,
+                "op": "legacy",
+                "source": "history",
+                "observed_day": "2026-09-01",
+                "at": "2026-12-03T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "position": 0,
+                "ordering_confidence": "unknown",
+                "line": "- 2026-09-01 reviewed (agent): ok",
+            },
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 0,
+                "op": "legacy",
+                "source": "history",
+                "observed_day": "2026-09-02",
+                "at": "2026-12-03T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "position": 1,
+                "ordering_confidence": "unknown",
+                "line": "- 2026-09-02 executed (aw ipd finalize): ok",
+            },
+            {
+                "v": 1,
+                "seq": 3,
+                "append": 0,
+                "op": "legacy",
+                "source": "history",
+                "observed_day": "2026-09-03",
+                "at": "2026-12-03T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "position": 2,
+                "ordering_confidence": "unknown",
+                "line": "- 2026-09-03 draft (agent): ok",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = Path(tmpdir)
+            self._write_schema2_pending_plan(repo, id6, "draft", events)
+            drifts = ce.check_lifecycle_transitions(repo, include_untracked=True)
+            self.assertEqual(len(drifts), 1)
+            self.assertEqual(drifts[0].rule, "check.lifecycle-transition-invalid")
+            self.assertIn("'executed' -> 'draft'", drifts[0].detail)
+
+    def test_schema2_single_owner_authority_and_inline_history_ignored(self) -> None:
+        id6 = "s2a001"
+        rel = f"plans/pending/20261210-demo-01-{id6}-schema2.ipd.md"
+        valid_events = [
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 1,
+                "op": "create",
+                "at": "2026-12-10T09:00:00+00:00",
+                "actor": {"tool": "aw ipd scaffold"},
+                "path": rel,
+                "fields": {
+                    "id": id6,
+                    "type": "ipd",
+                    "status": "draft",
+                    "title": "Single owner authority",
+                    "set": "demo",
+                    "order": 1,
+                    "plan_role": "child",
+                },
+            },
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 2,
+                "op": "transition",
+                "at": "2026-12-10T09:05:00+00:00",
+                "actor": {"tool": "aw set"},
+                "from": "draft",
+                "to": "to-review",
+            },
+        ]
+        bogus_inline = (
+            "\n## Workflow history\n\n"
+            "- 2026-09-01 reviewed (agent): ok\n"
+            "- 2026-09-02 executed (aw ipd finalize): ok\n"
+            "- 2026-09-03 draft (agent): bogus inline backward jump\n"
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = Path(tmpdir)
+            self._write_schema2_pending_plan(
+                repo, id6, "to-review", valid_events, extra_body=bogus_inline
+            )
+            # Log-backed schema-2 plan ignores bogus inline ## Workflow history
+            self.assertEqual(
+                ce.check_lifecycle_transitions(repo, include_untracked=True), []
+            )
+
+            # Monkeypatching artifact_meta.history governs check_lifecycle_transitions (AC-1)
+            injected_events = [
+                {
+                    "seq": 1,
+                    "op": "create",
+                    "at": "2026-12-10T09:00:00+00:00",
+                    "actor": {"tool": "aw ipd scaffold"},
+                    "fields": {"status": "approved"},
+                },
+                {
+                    "seq": 2,
+                    "op": "transition",
+                    "at": "2026-12-10T09:05:00+00:00",
+                    "actor": {"tool": "aw set"},
+                    "from": "approved",
+                    "to": "executed",
+                },
+            ]
+            with mock.patch.object(
+                artifact_meta, "history", return_value=injected_events
+            ) as patched_history:
+                drifts = ce.check_lifecycle_transitions(repo, include_untracked=True)
+            patched_history.assert_called()
+            self.assertEqual(len(drifts), 1)
+            self.assertEqual(drifts[0].rule, "check.lifecycle-transition-invalid")
+            self.assertIn("unauthorized terminal transition", drifts[0].detail)
 
 
 if __name__ == "__main__":

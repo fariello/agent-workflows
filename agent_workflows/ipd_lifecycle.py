@@ -1646,32 +1646,24 @@ def _plan_status_events(text: str) -> List[Tuple[str, str, str]]:
     return events
 
 
-def _plan_status_event_groups(
-    text: str,
+def _group_inline_history_blocks(
+    blocks: Sequence[Sequence[str]],
 ) -> List[Tuple[str, List[Tuple[str, str]], bool]]:
-    """The plan's status-transition events grouped by date, OLDEST-first, from inline history.
+    """Group inline history record blocks by date, oldest-first.
 
-    Returns a list of date groups: (date, [(status, actor), ...], ordered: bool).
-
-    Splits ## Workflow history into contiguous blocks separated by BLANK lines (indented continuation
-    lines do NOT break a block). Per block, direction is classified from adjacent record dates across
-    ALL records in the block:
+    Each block is a contiguous sequence of inline ``## Workflow history`` record
+    lines. Per block, direction is classified from adjacent record dates across
+    all records in the block:
       * only ascending steps -> oldest-first
       * only descending steps -> newest-first
       * both -> mixed
       * none (single date / 1 record) -> unknown
 
-    All status events are grouped by date (ISO date strings sort chronologically). Within a single date,
-    events are ordered=True only when every event in that date group sits in ONE block of known direction
-    (oldest-first or newest-first) or the group has one distinct status. In a known oldest-first block,
-    members are ordered ascending by in-block ordinal; in a known newest-first block, descending (reversed
-    to oldest-first). If direction is unknown/mixed or events span multiple blocks, ordered=False and
-    members keep file order for display only.
+    Returns a list of ``(date, [(status, actor), ...], ordered)`` tuples. Within
+    a single date, ``ordered`` is ``True`` only when the date has one distinct
+    status or all events on that date belong to one block of known direction.
     """
-    from agent_workflows import artifact_meta as _meta
     from agent_workflows import record_history as _rh
-
-    blocks = _meta.history_record_blocks(text)
 
     status_events_by_date: Dict[str, List[Tuple[str, str, int, int, str]]] = {}
 
@@ -1732,6 +1724,130 @@ def _plan_status_event_groups(
         result.append((date, ordered_evs, ordered))
 
     return result
+
+
+def _history_event_actor_label(actor: Any) -> str:
+    """Extract a normalized actor label from a structured or string history actor."""
+    if isinstance(actor, Mapping):
+        return str(
+            actor.get("tool") or actor.get("model") or actor.get("host") or ""
+        ).strip()
+    if isinstance(actor, str):
+        return actor.strip()
+    return ""
+
+
+def _history_event_day(ev: Mapping[str, Any]) -> str:
+    """Return the leading ``YYYY-MM-DD`` date string from a history event, or ``""``."""
+    observed_day = ev.get("observed_day")
+    if isinstance(observed_day, str) and observed_day.strip():
+        return observed_day.strip()[:10]
+    at = ev.get("at")
+    if isinstance(at, str):
+        at_s = at.strip()
+        if len(at_s) >= 10:
+            return at_s[:10]
+    return ""
+
+
+def _plan_status_event_groups(
+    text: str,
+) -> List[Tuple[str, List[Tuple[str, str]], bool]]:
+    """The plan's status-transition events grouped by date, OLDEST-first, from inline history.
+
+    Returns a list of date groups: ``(date, [(status, actor), ...], ordered)``.
+    Delegates block-direction classification and date grouping to
+    ``_group_inline_history_blocks``.
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    return _group_inline_history_blocks(_meta.history_record_blocks(text))
+
+
+def _plan_status_event_groups_from_history(
+    events: Sequence[Mapping[str, Any]],
+) -> List[Tuple[str, List[Tuple[str, str]], bool]]:
+    """Build chronological plan status-event groups from ``artifact_meta.history`` events.
+
+    Returns a list of ``(date, [(status, actor), ...], ordered)`` groups in
+    execution order: migrated legacy inline history lines (grouped via
+    ``_group_inline_history_blocks``, ignoring ``source == "sidecar"``) followed
+    by post-cutover structured events (``create``, ``checkpoint`` when no legacy
+    groups exist, and ``transition``) in caller-supplied ``seq`` ascending order.
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    legacy_lines: List[str] = []
+    for ev in events:
+        if not isinstance(ev, Mapping):
+            continue
+        if ev.get("op") != "legacy":
+            continue
+        if ev.get("source") not in (None, "", "history"):
+            continue
+        raw_line = ev.get("line")
+        if not isinstance(raw_line, str) or not raw_line:
+            payload = ev.get("payload")
+            if isinstance(payload, Mapping):
+                raw_line = payload.get("line")
+        if isinstance(raw_line, str) and _meta.is_history_record(raw_line):
+            legacy_lines.append(raw_line)
+
+    legacy_groups: List[Tuple[str, List[Tuple[str, str]], bool]] = (
+        _group_inline_history_blocks([legacy_lines]) if legacy_lines else []
+    )
+
+    structured_groups: List[Tuple[str, List[Tuple[str, str]], bool]] = []
+    for ev in events:
+        if not isinstance(ev, Mapping):
+            continue
+        op = ev.get("op")
+        if op == "create":
+            fields = ev.get("fields")
+            status = str(
+                (fields if isinstance(fields, Mapping) else {}).get("status") or ""
+            ).strip()
+            if status in _PLAN_STATUS_VOCAB:
+                structured_groups.append(
+                    (
+                        _history_event_day(ev),
+                        [(status, _history_event_actor_label(ev.get("actor")))],
+                        True,
+                    )
+                )
+        elif op == "checkpoint" and not legacy_groups:
+            fields = ev.get("fields")
+            status = str(
+                (fields if isinstance(fields, Mapping) else {}).get("status") or ""
+            ).strip()
+            if status in _PLAN_STATUS_VOCAB:
+                structured_groups.append(
+                    (
+                        _history_event_day(ev),
+                        [(status, _history_event_actor_label(ev.get("actor")))],
+                        True,
+                    )
+                )
+        elif op == "transition":
+            to_status = str(ev.get("to") or "").strip()
+            from_status = str(ev.get("from") or "").strip()
+            if to_status in _PLAN_STATUS_VOCAB:
+                day = _history_event_day(ev)
+                if (
+                    not structured_groups
+                    and from_status in _PLAN_STATUS_VOCAB
+                    and (not legacy_groups or not legacy_groups[-1][2])
+                ):
+                    structured_groups.append((day, [(from_status, "")], True))
+                structured_groups.append(
+                    (
+                        day,
+                        [(to_status, _history_event_actor_label(ev.get("actor")))],
+                        True,
+                    )
+                )
+
+    return legacy_groups + structured_groups
 
 
 def derive_status_from_events(events: List[Tuple[str, str, str]]) -> Optional[str]:

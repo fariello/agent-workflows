@@ -5282,16 +5282,77 @@ class _PlanLifecycleWalk(NamedTuple):
     unorderable_group_dates: List[str]
 
 
-def _walk_plan_lifecycle_history(plan_path: Path, text: str) -> _PlanLifecycleWalk:
-    """Walk a single plan's inline history event groups (IPD 15joj-tuk98, IPD 62joq-pay64).
+def _walk_plan_lifecycle_history(
+    plan_path: Path,
+    text: str,
+    *,
+    repo_root: Optional[Path] = None,
+    project_context: Any = None,
+) -> _PlanLifecycleWalk:
+    """Walk a single plan's lifecycle history event groups (IPD 15joj-tuk98, IPD 62joq-pay64, IPD 35meb-cuc37).
 
-    Computes both transition-validity drifts (for `check.lifecycle-transition-invalid`)
-    and transition-coverage metadata (for `check.lifecycle-transition-unvalidated`).
+    Reads ``artifact_meta.history`` for log-backed plans (primary reader per spec 45xew-rij49
+    AC-1 and Section 4.2) and falls back to inline ``## Workflow history`` parsing only for
+    unmigrated plans without metadata log events.
+
+    Computes both transition-validity drifts (for ``check.lifecycle-transition-invalid``)
+    and transition-coverage metadata (for ``check.lifecycle-transition-unvalidated``).
     """
+    from agent_workflows import artifact_meta as _meta
     from agent_workflows import ipd_lifecycle as _life
+    from agent_workflows.migrations.chain import MetadataSchemaError
 
     drift: List[_core.Drift] = []
-    groups = _life._plan_status_event_groups(text)
+    groups: Optional[List[Tuple[str, List[Tuple[str, str]], bool]]] = None
+
+    id6 = _meta.read_mirror_id6(text)
+    if not id6:
+        st = _meta.read_text(text, record_type="ipd")
+        id6 = st.id6 or st.loose_id
+
+    if id6 and (project_context is not None or repo_root is not None):
+        ctx = (
+            project_context
+            if project_context is not None
+            else _meta_context_for_repo(repo_root)  # type: ignore[arg-type]
+        )
+        events: List[Dict[str, Any]] = []
+        try:
+            events = _meta.history(id6, project_context=ctx)
+        except MetadataSchemaError:
+            events = []
+        except ValueError as exc:
+            msg = str(exc)
+            if "illegal-transition:" in msg or "transition-from-mismatch:" in msg:
+                return _PlanLifecycleWalk(
+                    drifts=[
+                        enrich_drift(
+                            _core.Drift(
+                                str(plan_path),
+                                _LIFECYCLE_INVALID_RULE,
+                                f"recorded lifecycle transition history is invalid: {msg}",
+                            ),
+                            observed=msg,
+                            required="a valid forward transition authored by the correct actor",
+                            recovery="correct the plan history via `aw set <status> <id6>` "
+                            "(or `aw ipd finalize` for the terminal transition)",
+                        )
+                    ],
+                    validated_transitions=0,
+                    distinct_forward_statuses=[],
+                    unorderable_group_dates=[],
+                )
+            events = []
+        has_log_events = any(
+            isinstance(ev, dict) and ev.get("source") != "review-file" for ev in events
+        )
+        if has_log_events:
+            groups = _life._plan_status_event_groups_from_history(events)
+        else:
+            groups = _life._plan_status_event_groups(text)
+    else:
+        groups = _life._plan_status_event_groups(text)
+
     prev: Optional[str] = None
     unvalidated: bool = False
     validated_count: int = 0
@@ -5300,17 +5361,19 @@ def _walk_plan_lifecycle_history(plan_path: Path, text: str) -> _PlanLifecycleWa
     unorderable_dates: List[str] = []
 
     # Collect distinct forward statuses across all groups in order of appearance
-    for _d, events, _ord in groups:
-        for status, _a in events:
+    for _d, group_events, _ord in groups:
+        for status, _a in group_events:
             if _life._status_rank(status) >= 0 and status not in seen_forward:
                 seen_forward.add(status)
                 distinct_forward.append(status)
 
-    for _date, events, ordered in groups:
+    for _date, group_events, ordered in groups:
         if not ordered:
             if _date not in unorderable_dates:
                 unorderable_dates.append(_date)
-            forward_statuses = [s for s, _a in events if _life._status_rank(s) >= 0]
+            forward_statuses = [
+                s for s, _a in group_events if _life._status_rank(s) >= 0
+            ]
             distinct = set(forward_statuses)
             if len(distinct) == 1:
                 prev = forward_statuses[0]
@@ -5320,7 +5383,7 @@ def _walk_plan_lifecycle_history(plan_path: Path, text: str) -> _PlanLifecycleWa
                 unvalidated = True
             continue
 
-        for status, actor in events:
+        for status, actor in group_events:
             if unvalidated:
                 prev = status
                 unvalidated = False
@@ -5362,47 +5425,61 @@ def _walk_plan_lifecycle_history(plan_path: Path, text: str) -> _PlanLifecycleWa
     )
 
 
+@_with_scan_once
 def check_lifecycle_transitions(
     repo_root: Path, include_untracked: bool = False
 ) -> List[_core.Drift]:
-    """Event-derived transition-validity (agentadhere Phase 3 E-01; catalog I-03).
+    """Event-derived transition-validity (agentadhere Phase 3 E-01; catalog I-03; IPD 35meb-cuc37).
 
-    For each plan, derive its (date, status, actor) event stream from the INLINE history (via
-    ``ipd_lifecycle`` reusing ``record_history``'s inline parser - no parallel log) and validate each
-    consecutive transition with ``ipd_lifecycle.validate_transition``. A missing-predecessor /
-    backwards / unauthorized-terminal transition in the recorded history is flagged. This runs
-    ALONGSIDE the authoritative ``- Status:`` read (it validates the recorded events, it does not
-    replace the field). HONEST: the events are locally forgeable; this is a validity/consistency
-    check, not a tamper-proof authority boundary.
+    For each pending plan, read its ordered status-transition event stream from
+    ``artifact_meta.history`` (with inline ``## Workflow history`` fallback for unmigrated plans
+    that have no metadata log events) and validate each consecutive transition with
+    ``ipd_lifecycle.validate_transition``. A missing-predecessor, backwards, replay-rejected, or
+    unauthorized-terminal transition in the recorded history is flagged. This runs ALONGSIDE the
+    authoritative status read (it validates the recorded events, it does not replace the field).
+    HONEST: the events are locally forgeable; this is a validity/consistency check, not a
+    tamper-proof authority boundary.
     """
     drift: List[_core.Drift] = []
-    for p in _iter_type_files(repo_root, "plans", include_untracked=include_untracked):
+    ctx = _meta_context_for_repo(repo_root)
+    for p in _iter_type_files(
+        repo_root, "plans", include_untracked=include_untracked, include_retired=True
+    ):
         # Scope to PENDING-lane plans only. Terminal-dir plans (executed/superseded/not-executed/
         # reusable) carry slimmed, annotated, pre-rule histories that legitimately predate this
         # check; retroactively re-litigating them would be a whole-tree false-positive explosion
         # (the same grandfathering principle as the commit-scoped status-untooled/terminal gates).
+        # Pass include_retired=True so a pending plan whose mirror status was illegally flipped
+        # to a terminal status (e.g. `executed`) is not silently skipped by is_retired().
         if "pending" not in p.parts:
             continue
         try:
             text = p.read_text(encoding="utf-8")
         except OSError:
             continue
-        walk = _walk_plan_lifecycle_history(p, text)
+        walk = _walk_plan_lifecycle_history(
+            p, text, repo_root=repo_root, project_context=ctx
+        )
         drift.extend(walk.drifts)
     return drift
 
 
+@_with_scan_once
 def check_lifecycle_transition_coverage(
     repo_root: Path, include_untracked: bool = False
 ) -> List[_core.Drift]:
-    """Lifecycle transition coverage companion (IPD 62joq-pay64 E-02; catalog I-03).
+    """Lifecycle transition coverage companion (IPD 62joq-pay64 E-02; catalog I-03; IPD 35meb-cuc37).
 
-    Report when the lifecycle-transition gate examined a pending plan carrying two or more distinct
-    forward lifecycle statuses, yet validated zero transitions. This makes the gate's blindness
-    observable when date variation is collapsed by UTC history-date unification (spec 45xew-rij49 4.2b).
+    Reads ``artifact_meta.history`` as the primary history source for log-backed pending plans
+    (falling back to inline ``## Workflow history`` for unmigrated plans without log events) and
+    reports when the lifecycle-transition gate examined a pending plan carrying two or more
+    distinct forward lifecycle statuses, yet validated zero transitions. Structured schema-2
+    events carry monotonic per-artifact ``seq`` (spec 45xew-rij49 4.2), so coverage loss now
+    applies only when legacy inline or migrated ``legacy`` history entries collapse onto one date.
     Advisory only (`info`), so `artifact_core.drift_exit_code` exempts it and cannot fail a gate.
     """
     drift: List[_core.Drift] = []
+    ctx = _meta_context_for_repo(repo_root)
     for p in _iter_type_files(repo_root, "plans", include_untracked=include_untracked):
         # Scope to PENDING-lane plans only. Terminal-dir plans carry slimmed pre-rule histories;
         # the companion inherits this scoping for the same reason.
@@ -5412,7 +5489,9 @@ def check_lifecycle_transition_coverage(
             text = p.read_text(encoding="utf-8")
         except OSError:
             continue
-        walk = _walk_plan_lifecycle_history(p, text)
+        walk = _walk_plan_lifecycle_history(
+            p, text, repo_root=repo_root, project_context=ctx
+        )
         if len(walk.distinct_forward_statuses) >= 2 and walk.validated_transitions == 0:
             distinct_str = ", ".join(walk.distinct_forward_statuses)
             dates_str = (
@@ -5435,8 +5514,8 @@ def check_lifecycle_transition_coverage(
                     ),
                     required="a verifiable lifecycle transition order across distinct statuses",
                     recovery=(
-                        "order history entries across distinct dates or wait for "
-                        "spec 45xew-rij49 4.2 per-artifact seq"
+                        "order legacy history entries across distinct dates or record "
+                        "transitions via aw set (which assigns monotonic per-artifact seq)"
                     ),
                 )
             )

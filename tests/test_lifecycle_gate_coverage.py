@@ -10,6 +10,7 @@ Assertions drive the checker and evaluate findings; no source inspection or rege
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -188,6 +189,189 @@ class LifecycleGateCoverageTests(unittest.TestCase):
             coverage_matches = [d for d in all_drifts if d.rule == self.RULE_ID]
             self.assertEqual(len(coverage_matches), 1)
             self.assertEqual(coverage_matches[0].severity, "info")
+
+    def _setup_schema2_repo(
+        self, tmpdir: str, id6: str, status: str, events: list[dict]
+    ) -> Path:
+        tmproot = Path(tmpdir)
+        (tmproot / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+        (tmproot / ".aw" / "config" / "project.json").write_text(
+            '{"metadata_schema": 2}\n', encoding="utf-8"
+        )
+        pending_dir = tmproot / ".aw" / "records" / "plans" / "pending"
+        pending_dir.mkdir(parents=True, exist_ok=True)
+        meta_dir = tmproot / ".aw" / "records" / "meta"
+        meta_dir.mkdir(parents=True, exist_ok=True)
+        plan_file = pending_dir / f"20260902-demo-01-{id6}-schema2.ipd.md"
+        plan_file.write_text(
+            f"---\nid: {id6}\nstatus: {status}\n---\n\n"
+            f"# IPD: Schema-2 coverage fixture {id6}\n\n"
+            "## Goal\nVerify lifecycle transition coverage on schema-2 logs.\n",
+            encoding="utf-8",
+        )
+        meta_file = meta_dir / f"{id6}.jsonl"
+        meta_file.write_text(
+            "\n".join(json.dumps(ev, sort_keys=True) for ev in events) + "\n",
+            encoding="utf-8",
+        )
+        return tmproot
+
+    def test_schema2_same_utc_day_structured_transitions_have_no_coverage_finding(self):
+        """Schema-2 same-UTC-date structured events carry per-artifact seq and validate cleanly."""
+        id6 = "s2cv01"
+        rel = f"plans/pending/20260902-demo-01-{id6}-schema2.ipd.md"
+        events = [
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 1,
+                "op": "create",
+                "at": "2026-09-02T09:00:00+00:00",
+                "actor": {"tool": "aw ipd scaffold"},
+                "path": rel,
+                "fields": {
+                    "id": id6,
+                    "type": "ipd",
+                    "status": "draft",
+                    "title": "Same-day schema-2",
+                    "set": "demo",
+                    "order": 1,
+                    "plan_role": "child",
+                },
+            },
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 2,
+                "op": "transition",
+                "at": "2026-09-02T09:05:00+00:00",
+                "actor": {"tool": "aw set"},
+                "from": "draft",
+                "to": "to-review",
+            },
+            {
+                "v": 1,
+                "seq": 3,
+                "append": 3,
+                "op": "transition",
+                "at": "2026-09-02T09:10:00+00:00",
+                "actor": {"tool": "aw set"},
+                "from": "to-review",
+                "to": "reviewed",
+            },
+            {
+                "v": 1,
+                "seq": 4,
+                "append": 4,
+                "op": "transition",
+                "at": "2026-09-02T09:15:00+00:00",
+                "actor": {"tool": "aw set"},
+                "by_human": True,
+                "from": "reviewed",
+                "to": "approved",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmproot = self._setup_schema2_repo(tmpdir, id6, "approved", events)
+            self.assertEqual(
+                ce.check_lifecycle_transition_coverage(tmproot, include_untracked=True),
+                [],
+            )
+            self.assertEqual(
+                ce.check_lifecycle_transitions(tmproot, include_untracked=True), []
+            )
+
+    def test_schema2_migrated_collapsed_legacy_reports_coverage_finding(self):
+        """Migrated schema-2 plan with same-date collapsed legacy history emits one info finding."""
+        id6 = "s2cv02"
+        rel = f"plans/pending/20260902-demo-01-{id6}-schema2.ipd.md"
+        events = [
+            {
+                "v": 1,
+                "seq": 0,
+                "append": 0,
+                "op": "checkpoint",
+                "at": "2026-12-03T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "path": rel,
+                "fields": {
+                    "id": id6,
+                    "type": "ipd",
+                    "status": "approved",
+                    "title": "Migrated collapsed legacy",
+                    "set": "demo",
+                    "order": 1,
+                    "plan_role": "child",
+                },
+            },
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 0,
+                "op": "legacy",
+                "source": "history",
+                "observed_day": "2026-09-02",
+                "at": "2026-12-03T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "position": 0,
+                "ordering_confidence": "unknown",
+                "line": "- 2026-09-02 approved (agent): ok",
+            },
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 0,
+                "op": "legacy",
+                "source": "history",
+                "observed_day": "2026-09-02",
+                "at": "2026-12-03T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "position": 1,
+                "ordering_confidence": "unknown",
+                "line": "- 2026-09-02 reviewed (agent): ok",
+            },
+            {
+                "v": 1,
+                "seq": 3,
+                "append": 0,
+                "op": "legacy",
+                "source": "history",
+                "observed_day": "2026-09-02",
+                "at": "2026-12-03T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "position": 2,
+                "ordering_confidence": "unknown",
+                "line": "- 2026-09-02 to-review (agent): ok",
+            },
+            {
+                "v": 1,
+                "seq": 4,
+                "append": 0,
+                "op": "legacy",
+                "source": "history",
+                "observed_day": "2026-09-02",
+                "at": "2026-12-03T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "position": 3,
+                "ordering_confidence": "unknown",
+                "line": "- 2026-09-02 draft (agent): ok",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmproot = self._setup_schema2_repo(tmpdir, id6, "approved", events)
+            coverage_drifts = ce.check_lifecycle_transition_coverage(
+                tmproot, include_untracked=True
+            )
+            self.assertEqual(len(coverage_drifts), 1)
+            d = coverage_drifts[0]
+            self.assertEqual(d.rule, self.RULE_ID)
+            self.assertEqual(d.severity, "info")
+            for st in ("draft", "to-review", "reviewed", "approved"):
+                self.assertIn(st, d.detail)
+            self.assertIn("2026-09-02", d.detail)
+            self.assertEqual(
+                ce.check_lifecycle_transitions(tmproot, include_untracked=True), []
+            )
 
 
 if __name__ == "__main__":

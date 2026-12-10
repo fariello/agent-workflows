@@ -13,6 +13,7 @@ IPD 71hen-wuk40 (backedge-01):
 from __future__ import annotations
 
 import io
+import json
 import os
 import subprocess
 import tempfile
@@ -203,19 +204,81 @@ class IpdLifecycleBackwardEdgesTest(unittest.TestCase):
         self.assertFalse(c4.ok)
         self.assertIn("terminal transition", c4.reason)
 
-        # Scratch plan whose inline history records executed then approved (illegal move out of terminal).
-        # check_lifecycle_transitions validates inline ## Workflow history blocks directly (Rule 3).
-        illegal_history = (
-            "\n\n## Workflow history\n\n"
-            "- 2026-08-30 approved (aw set): demoted executed -> approved\n"
-            "- 2026-08-29 executed (aw ipd finalize): finalized\n"
-            "- 2026-08-28 reviewed (aw set): reviewed\n"
+        # Scratch plan whose schema-2 meta log records executed then approved
+        # (illegal move out of terminal). check_lifecycle_transitions reads
+        # artifact_meta.history for log-backed plans.
+        meta_path = self.root / ".aw" / "records" / "meta" / "wk0001.jsonl"
+        existing_first = json.loads(
+            meta_path.read_text(encoding="utf-8").splitlines()[0]
         )
-        self.plan_path.write_text(
-            self.plan_path.read_text(encoding="utf-8") + illegal_history,
+        checkpoint_fields = dict(existing_first["fields"])
+        checkpoint_fields["status"] = "approved"
+        migrated_events = [
+            {
+                "v": 1,
+                "seq": 0,
+                "append": 0,
+                "op": "checkpoint",
+                "at": "2026-08-30T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "path": existing_first["path"],
+                "fields": checkpoint_fields,
+            },
+            {
+                "v": 1,
+                "seq": 1,
+                "append": 0,
+                "op": "legacy",
+                "source": "history",
+                "observed_day": "2026-08-30",
+                "at": "2026-08-30T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "position": 0,
+                "ordering_confidence": "unknown",
+                "line": "- 2026-08-30 approved (aw set): demoted executed -> approved",
+            },
+            {
+                "v": 1,
+                "seq": 2,
+                "append": 0,
+                "op": "legacy",
+                "source": "history",
+                "observed_day": "2026-08-29",
+                "at": "2026-08-30T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "position": 1,
+                "ordering_confidence": "unknown",
+                "line": "- 2026-08-29 executed (aw ipd finalize): finalized",
+            },
+            {
+                "v": 1,
+                "seq": 3,
+                "append": 0,
+                "op": "legacy",
+                "source": "history",
+                "observed_day": "2026-08-28",
+                "at": "2026-08-30T00:00:00Z",
+                "actor": {"tool": "aw migrate metadata"},
+                "position": 2,
+                "ordering_confidence": "unknown",
+                "line": "- 2026-08-28 reviewed (aw set): reviewed",
+            },
+        ]
+        meta_path.write_text(
+            "\n".join(json.dumps(ev, sort_keys=True) for ev in migrated_events) + "\n",
             encoding="utf-8",
         )
-        subprocess.run(["git", "add", str(self.plan_path)], cwd=self.root, check=True)
+        self.plan_path.write_text(
+            self.plan_path.read_text(encoding="utf-8").replace(
+                "status: reviewed\n", "status: approved\n", 1
+            ),
+            encoding="utf-8",
+        )
+        subprocess.run(
+            ["git", "add", str(self.plan_path), str(meta_path)],
+            cwd=self.root,
+            check=True,
+        )
         subprocess.run(
             ["git", "commit", "-q", "-m", "update plan to illegal terminal transition"],
             cwd=self.root,
