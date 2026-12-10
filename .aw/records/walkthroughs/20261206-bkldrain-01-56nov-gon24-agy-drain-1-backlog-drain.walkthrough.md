@@ -14,9 +14,9 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 - **Baseline commit**: `09e027e23`
 - **Status**: `in-progress`
 - **Scope filter**: all actionable unclaimed backlog items and pending IPDs
-- **Last processed unit**: `51roq-tew40` (`dirtyplanov` / `39teh-xoj62`), `64nov-jep56` (`fixipdremedy` / `35bis-yuz15`), `55juh-fex54` (`proplanegc` / `22beh-pev51`), and `40yeh-zaw12` (`revdecnone` / `58soy-neq22`) planned, reviewed, executed, verified, integrated on resume after `/tmp` inode cleanup, and auto-closed (`2f9950364`)
+- **Last processed unit**: `76xah-gin70` (`dirtytestfix` / `91joh-hip62`), `90key-jon69` (`instcommit` / `76zep-wah71`), `67nes-xiw49` (`retirelegacy` / `57gus-has81`), and `74joy-med21` (`migrateipdhist` / `35meb-cuc37`) planned, reviewed, executed, verified, and auto-closed (`28d2eb16c`)
 - **Active peers observed**: no live peer runs in `aw runs --active`; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
-- **Unpushed commits on `main`**: `122` (`origin/main..HEAD`; remote CI green)
+- **Unpushed commits on `main`**: `156` (`origin/main..HEAD`; remote CI green)
 
 ## 2. Queue Progress Snapshots
 
@@ -56,6 +56,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-10T03:04Z | `767d69761` | 23 | 4 | 5 | 18 | 12 (`8 awaiting human/dep` + `4 fixisolrunner` `to-review`) | 2142 | 0 | 0 |
 | 2026-12-10T04:55Z | `70c83fa16` | 24 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2146 | 0 | 0 |
 | 2026-12-10T08:59Z | `2f9950364` | 21 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2150 | 0 | 0 |
+| 2026-12-10T11:24Z | `28d2eb16c` | 17 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2154 | 0 | 0 |
 
 ## 3. Unit Ledger Table
 
@@ -119,6 +120,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-10T03:04Z | `18siv-vak17`/`34joh-kip23`, `10qak-xax46`/`57bad-cow21`, `69huk-zos36`/`13kev-zuf70` | backlog + plan (3) | `open` | Relevant and actionable | Planned (`run-20261210T005149Z-2031345`), reviewed (`run-20261210T014351Z-2072851`), approved (`062867247`), executed & verified (`run-20261210T020349Z-2088374`); all three auto-closed cleanly (`767d69761`). | `done` / `executed` | Yes (all 3) | `062867247`, `767d69761` | Staged companion `Scope-Paths` records into isolated execute lanes, fixed `aw migrate --dry-run` / `m0001_discover` / preflight, hardened `m0001` rename and citation planner; 0 metadata drift. |
 | 2026-12-10T04:55Z | `61yor-giy46` / Set `fixisolrunner` (`44mew-din18`, `40yav-sod75`, `32gob-zos43`, `76dar-zut26`) | backlog + Set (4) | `open` | Relevant and actionable | Planned (`run-20261210T005149Z-2031345`), reviewed (`run-20261210T030510Z-2451658`), approved (`8d184609f`), executed & verified all 3 children (`run-20261210T032707Z-2468994`, with `--ack-spec-edits` for `76dar-zut26` updating spec `41tav-mey84`), orchestrator `44mew-din18` auto-retired, and `61yor-giy46` auto-closed cleanly (`70c83fa16`). | `done` / `executed` | Yes (backlog + orchestrator) | `8d184609f`, `70c83fa16` | Registered `main_checkout` and `local_inputs` IPD metadata/lint/CLI, honored non-isolated execution and local input staging in runners, updated spec `41tav-mey84`; 0 metadata drift (follow-up `40yeh-zaw12` filed). |
 | 2026-12-10T08:59Z | `51roq-tew40`/`39teh-xoj62`, `64nov-jep56`/`35bis-yuz15`, `55juh-fex54`/`22beh-pev51`, `40yeh-zaw12`/`58soy-neq22` | backlog + plan (4) | `open` | Relevant and actionable | Planned (`run-20261210T045446Z-3109946`), reviewed (`run-20261210T053751Z-3142774`), approved (`a5a2b4db9`), executed & verified (`run-20261210T060508Z-3162828` with `--ack-spec-edits`); initial integration hit `/tmp` inode exhaustion (100% from leaked test temp dirs), cleaned stale `/tmp` dirs and resumed with `--retry-incomplete` to integrate all 4 verified lanes with zero new agent turns; all four auto-closed cleanly (`2f9950364`). | `done` / `executed` | Yes (all 4) | `a5a2b4db9`, `2f9950364` | Gated overlapping dirty paths in preflight, enabled bounded retry for `BACKLOG-GRADUATE-IPD`, tore down promoted-only proposal lanes, ignored `None` placeholder rows in review decisions; 0 metadata drift (follow-up `76xah-gin70` filed; logged Bug #8). |
+| 2026-12-10T11:24Z | `76xah-gin70`/`91joh-hip62`, `90key-jon69`/`76zep-wah71`, `67nes-xiw49`/`57gus-has81`, `74joy-med21`/`35meb-cuc37` | backlog + plan (4) | `open` | Relevant and actionable | Planned (`run-20261210T085948Z-4145360`), reviewed (`run-20261210T094421Z-4180421`), approved (`20a616f2c`), executed & verified (`run-20261210T101013Z-7672`); all four auto-closed cleanly (`28d2eb16c`). | `done` / `executed` | Yes (all 4) | `20a616f2c`, `28d2eb16c` | Updated non-core `test_review_sweep` fixtures, hardened `aw install` commit preflight/identity/dirty-index handling, retired `_HISTORY_LINE_RE` shim, migrated lifecycle transition checks onto `artifact_meta`; 0 metadata drift. |
 
 ## 4. Missed Auto-Closeout Audit
 
