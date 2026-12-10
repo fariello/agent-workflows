@@ -25,3 +25,4 @@
 {"actor":{"tool":"aw set"},"append":24,"at":"2026-12-08T00:26:52.373771+00:00","from":"implementing","message":"Behavioral containment tests restored by 79cod-qip47 (closing backlog 59dus-cot33); all criteria now verified.","op":"transition","path":"specs/implemented/20260901-sigpurity-01-50wuq-buw14-worker-lane-containment.spec.md","seq":24,"to":"implemented","v":1}
 {"actor":{"tool":"aw set"},"append":25,"at":"2026-12-08T15:49:12.921799+00:00","fields":{"graduated_to":"lanectn"},"op":"set","seq":25,"v":1}
 {"actor":{"tool":"aw set"},"append":25,"at":"2026-12-08T15:49:12.921799+00:00","message":"Backfill graduated_to from m0001 body section (52kup-rir39)","op":"note","seq":26,"v":1}
+{"actor":{"tool":"aw specs"},"append":27,"at":"2026-12-10T16:32:53.432162+00:00","message":"Amended Section R5 with R5.8 for Set-shared baselines (backlog 19doz-tev11, Set planfambls, plans 65raf-qok76 and 97kaw-naw76).","op":"note","seq":27,"v":1}

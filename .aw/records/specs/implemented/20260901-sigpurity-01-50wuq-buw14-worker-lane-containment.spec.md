@@ -530,6 +530,88 @@ was previously the only condition preventing a lane holding unmerged committed w
 and its branch deleted (leaving `git rev-parse` at rc=128 with the commit unreferenced). The landing condition
 restores safety by refusing teardown whenever `lane_work_has_landed` is False or None.
 
+R5.8 Set-shared baselines across isolated lanes. Added 2026-12-10 for backlog `19doz-tev11` (Set
+`planfambls`, implemented by `65raf-qok76` and documented by `97kaw-naw76`). Plans in the same Set that
+produce and consume cross-plan comparison baselines MUST exchange them through a gitignored Set-shared
+store rather than unshared `.aw/state/<id6>/` paths or git-tracked files. Every rule below is normative:
+
+- **Shared store and lane-relative path.** Inside an isolated lane worktree, the worker reads and writes
+  Set baselines under `.aw/state/set-baselines/<set_id>/` (`lane_containment.SET_BASELINES_REL_PREFIX`,
+  `set_baselines_lane_rel`). On the coordinator side, `set_baselines_shared_dir` MUST resolve the Set's
+  shared store through `ipd_lifecycle.control_state_dir(repo, "set-baselines", set_id)`, routing
+  standard repositories to `.aw/state/set-baselines/<set_id>/` and clean-delta repositories to the
+  per-project home state directory without tracking baseline files in git. `validate_set_baseline_id`
+  MUST strip whitespace and accept only a single path segment, rejecting empty strings, control
+  characters, `/` or `\`, `.` and `..`, Windows drive prefixes, and `.git` (case-insensitive).
+- **Two-phase pre-launch copy staging.** Before prompt construction and worker launch in
+  `runner_shared.execute_item_core` and before opening an isolated worktree in `work_cmd.run_work_begin`,
+  the driver MUST call `lane_containment.stage_set_baselines(lane_root, repo, set_id)`. Phase 1 MUST
+  validate `set_id`, `lane_root`, `.aw/state/set-baselines-staged.json` (`SET_BASELINES_MANIFEST_REL`)
+  and its ancestor components, the shared store and its ancestor components, every source entry (regular
+  files only; rejecting symlinks, non-regular files, `.git` segments, and resolved escapes), and every
+  lane destination (rejecting symlinks, non-regular files, resolved escapes, and git-tracked paths) with
+  zero writes on any failure. Phase 2 MUST atomically copy validated regular files as link-independent
+  (`R5.2`) read-only (`0444`, `SEALED_FILE_MODE`) copies and atomically write
+  `.aw/state/set-baselines-staged.json` with `schema_version`, `set_id`, and SHA-256 digests keyed
+  strictly under `.aw/state/set-baselines/<valid_set_id>/`. Read-only mode (`0444`) is an accident guard
+  under `0.2` and `R5.1a`, not immutability. On lane retry, `stage_set_baselines` MUST preserve both
+  worker-modified pre-staged files (skipping overwrite and retaining the prior manifest digest so
+  promotion and retention detect the change) and worker-created files absent from the prior manifest
+  (leaving them untouched and omitting them from both `.aw/state/set-baselines-staged.json` and
+  `result.staged`).
+- **Fail-closed staging refusal and `aw work begin` parity.** If `stage_set_baselines` reports any
+  invalid entry in `execute_item_core`, the runner MUST refuse before worker spawn with refusal code
+  `set-baselines-stage-failed` (`SET_BASELINES_STAGE_FAILED_CODE`), disposition `fail-gate`, and event
+  `lane-set-baselines-stage-failed`, and MUST tear down a freshly created empty lane (preserving it if
+  classified preservation applies). In `aw work begin`, an invalid staging result MUST exit `2` after
+  tearing down a freshly created empty worktree (`allow_no_run_if_no_submissions=True`), and plans using
+  `main_checkout: required` MUST skip Set baseline staging because lane isolation is disabled.
+- **Prompt purity and pure-ASCII compliance (`R1.1`, `R1.3`).** For an isolated turn
+  (`lane_root is not None`) with a valid `set_id`, `runner_shared.build_prompt` MUST emit a pure-ASCII
+  `## Shared Set baselines` section naming only lane-relative paths (`.aw/state/set-baselines/<set_id>/`
+  and any staged baseline files) and zero absolute paths outside the lane (`R1.1`). Non-isolated turns
+  (`lane_root is None`) MUST omit this section and stay byte-identical (`R1.3`).
+- **Write-once post-integration promotion.** Across all three isolated-lane execute integration paths
+  (`runner_shared.execute_item_core`, `runner_shared.retry_deferred_integrations`, and
+  `runner_shared.reintegrate_lane`), the driver MUST run `lane_containment.promote_set_baselines` only
+  after the lane integrates cleanly to `main`. Failed, interrupted, or unintegrated lanes MUST NOT
+  promote files to the shared store. `reintegrate_lane` MUST resolve plan metadata in repo-scoped
+  context, fall back to `read_set_baselines_manifest_set_id` when metadata lacks a Set identifier, and
+  append a surfaced warning to its outcome reason when conflicts or invalid entries remain in the lane.
+  Promotion MUST serialize under a per-Set advisory lock at
+  `control_state_dir(repo, "locks", f"set-baselines-{valid_set_id}.lock")`, skip unchanged pre-staged
+  files (`skipped_unchanged`), atomically copy newly created regular files (`0644`) into
+  `set_baselines_shared_dir` with post-write SHA-256 verification, treat an existing shared file with an
+  identical SHA-256 as idempotently `promoted`, record modified pre-staged files or existing shared files
+  with a differing SHA-256 in `conflicts` without overwriting the shared store, reject symlinks,
+  non-regular files, `.git` segments, escapes, and git-tracked paths as `invalid`, and atomically write
+  `.aw/state/set-baselines-promoted.json` (`SET_BASELINES_PROMOTED_MANIFEST_REL`) whenever any file is
+  promoted, conflicted, or invalid. The runner MUST log `lane-set-baselines-promoted` and
+  `lane-set-baselines-promotion-conflict` events in `events.jsonl`.
+- **Retention and teardown accounting (`R5.5`).** `driver_written_lane_paths` MUST validate both
+  `.aw/state/set-baselines-staged.json` and `.aw/state/set-baselines-promoted.json` for symlink
+  independence and strict `.aw/state/set-baselines/<valid_set_id>/` keys (ignoring tampered keys outside
+  that prefix), accounting only for those manifests and regular non-symlink files whose live SHA-256
+  matches a staged or promoted manifest digest. `inventory_lane` MUST classify any unaccounted path at
+  `.aw/state/set-baselines` itself (such as a symlink or file replacing the directory) or under
+  `.aw/state/set-baselines/`, as well as any unaccounted staged-manifest or promotion-conflict key, as
+  `unknown_untracked` so teardown refuses and preserves unpromoted, worker-modified, invalid, or
+  conflicting baselines even though `.aw/state/` is gitignored, while clean staged and promoted lanes
+  tear down normally. Behavioral verification lives in `tests/test_set_baselines.py`.
+
+```mermaid
+flowchart TD
+    Stage["Pre-launch stage_set_baselines (0444 copies + staged manifest)"] --> Valid{"Phase 1 valid?"}
+    Valid -- "No" --> Refuse["Fail closed: set-baselines-stage-failed (or work begin exit 2) and tear down empty lane"]
+    Valid -- "Yes" --> Run["Isolated lane executes (pure-ASCII Shared Set baselines notice)"]
+    Run --> Integrated{"Lane integrates cleanly to main?"}
+    Integrated -- "No" --> NoPromote["Do not promote; preserve unaccounted baselines as unknown_untracked"]
+    Integrated -- "Yes" --> Promote["promote_set_baselines under per-Set lock (write-once 0644 + promoted manifest)"]
+    Promote --> Conflict{"Conflicts or invalid entries?"}
+    Conflict -- "Yes" --> Preserve["Keep shared store unchanged; preserve lane as unknown_untracked"]
+    Conflict -- "No" --> CleanTeardown["Manifest digests match; lane eligible for clean R5.5 teardown"]
+```
+
 ### R6. Shared predicates, single definition
 
 R6.1 A containment rule consumed by more than one surface MUST live in one predicate that every surface

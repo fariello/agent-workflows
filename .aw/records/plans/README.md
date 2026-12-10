@@ -138,6 +138,56 @@ nothing; (3) `--no-commit` writes and commits nothing; (4) `--dry-run` previews 
 or `--dry-run`. An earlier validation gate preempts confirmation, exiting 1 naming the gate so
 `--yes` cannot bypass it.
 
+### Set-shared baselines across isolated lanes
+
+When an earlier child plan in a Set captures comparison baselines that later child plans in the same
+Set must read, store those files under `.aw/state/set-baselines/<set_id>/` inside the lane worktree
+(for example, `.aw/state/set-baselines/<set_id>/<producer-id6>/baseline.json`). Do NOT store
+cross-plan comparison baselines under unshared `.aw/state/<id6>/` paths: `.aw/state/` is gitignored
+and local to each isolated lane worktree, so files written under `.aw/state/<id6>/` are absent from
+later lanes and force later plans to rebuild them.
+
+The Set-shared baseline lifecycle is automatic for isolated lanes (spec `50wuq-buw14` R5.8,
+`DECISIONS.md` D179):
+
+1. **Pre-launch staging:** Before an isolated execute turn launches in `aw oc run`, `aw agy run`, or
+   `aw work begin`, the driver copies every existing regular baseline file from the Set's shared
+   control-state store (`ipd_lifecycle.control_state_dir(repo, "set-baselines", set_id)`) into the
+   lane at `.aw/state/set-baselines/<set_id>/` as link-independent read-only (`0444`) files and
+   writes `.aw/state/set-baselines-staged.json` with SHA-256 digests. Invalid shared-store entries
+   (such as symlinks, non-regular files, or git-tracked destination collisions) fail closed before
+   launch and tear down a freshly created empty lane.
+2. **Write-once promotion on clean integration:** When an isolated execute lane integrates cleanly
+   to `main` (direct integration in `execute_item_core`, deferred retry in
+   `retry_deferred_integrations`, or manual reintegration in `reintegrate_lane`), the driver
+   promotes newly created regular files under `.aw/state/set-baselines/<set_id>/` write-once
+   (`0644`) into the Set's shared store under a per-Set lock and writes
+   `.aw/state/set-baselines-promoted.json`. An existing shared file with the same SHA-256 succeeds
+   idempotently. A modified pre-staged file or an existing shared file with a different SHA-256 is
+   never overwritten; the driver records a conflict and preserves the lane on disk for inspection
+   under R5.5. Failed, interrupted, or unintegrated lanes never promote baselines.
+3. **Main-checkout opt-in:** Plans using `main_checkout: required` (paired with `attended: required`)
+   disable worktree isolation and therefore skip Set baseline lane staging.
+
+```mermaid
+flowchart LR
+    Store["Shared Set store (control_state_dir)"] --> Stage["Stage read-only (0444) into lane"]
+    Stage --> Work["Worker reads baselines and writes new regular files"]
+    Work --> Gate{"Lane integrates cleanly to main?"}
+    Gate -- "No" --> Preserve["No promotion; preserve unpromoted files"]
+    Gate -- "Yes" --> Promote["Write-once promotion (0644) under per-Set lock"]
+    Promote --> Conflict{"Conflict or invalid file?"}
+    Conflict -- "Yes" --> KeepLane["Keep shared store intact; preserve lane"]
+    Conflict -- "No" --> Teardown["Clean R5.5 lane teardown"]
+```
+
+Choose the right input mechanism for your plan:
+
+- Use **`.aw/state/set-baselines/<set_id>/`** for producer-to-consumer comparison baselines created
+  and consumed by plans within the same Set. No plan metadata flag is required.
+- Use **`local_inputs`** when an isolated plan needs specific pre-existing gitignored files from the
+  main checkout outside the Set baseline store (for example, local history or durable state files).
+
 ## Durable carrier vocabulary for obligations
 
 Every outstanding obligation in an IPD (an item in `## Deferred / out of scope (with reason)` or an
