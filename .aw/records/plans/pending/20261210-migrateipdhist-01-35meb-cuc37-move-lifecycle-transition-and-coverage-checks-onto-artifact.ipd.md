@@ -1,6 +1,6 @@
 ---
 id: 35meb-cuc37
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/35meb-cuc37.jsonl; use `aw show 35meb-cuc37`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move lifecycle transition and coverage checks onto artifact_meta.history
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-This Implementation Plan Document (IPD) graduates backlog item `74joy-med21` (`.aw/records/backlog/open/20261121-migrateipdhist-01-74joy-med21-migrate-ipd-lifecycle-plan-status-event-groups-and.backlog.md`). It moves the working-tree plan lifecycle checks (`agent_workflows/check_engine.py::check_lifecycle_transitions` and `check_lifecycle_transition_coverage`) and `agent_workflows/ipd_lifecycle.py` status-event grouping onto `artifact_meta.history`, while preserving the legacy inline fallback for unmigrated plans that have no metadata log. The second gap recorded in `74joy-med21` (deleting `attention_contract.HISTORY_RECORD_RE` and retargeting its five callers before Order 11 `52xoq-bah65` and `99vep-riv91`) is already complete at `HEAD` (F-04).
+This Implementation Plan Document (IPD) graduates backlog item `74joy-med21` (`.aw/records/backlog/graduated/20261121-migrateipdhist-01-74joy-med21-migrate-ipd-lifecycle-plan-status-event-groups-and.backlog.md`). It moves the working-tree plan lifecycle checks (`agent_workflows/check_engine.py::check_lifecycle_transitions` and `check_lifecycle_transition_coverage`) and `agent_workflows/ipd_lifecycle.py` status-event grouping onto `artifact_meta.history`, while preserving the legacy inline fallback for unmigrated plans that have no metadata log. The second gap recorded in `74joy-med21` (deleting `attention_contract.HISTORY_RECORD_RE` and retargeting its five callers before Order 11 `52xoq-bah65` and `99vep-riv91`) is already complete at `HEAD` (F-04).
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -28,7 +28,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Iterate `events` in caller-supplied `seq` ascending order to build `structured_groups`:
        - When `ev.get("op") == "create"`: read `status = str((ev.get("fields") or {}).get("status") or "").strip()`. If `status in _PLAN_STATUS_VOCAB`, append `(_history_event_day(ev), [(status, _history_event_actor_label(ev.get("actor")))], True)`.
        - When `ev.get("op") == "checkpoint"` and `not legacy_groups`: read `status = str((ev.get("fields") or {}).get("status") or "").strip()`. If `status in _PLAN_STATUS_VOCAB`, append `(_history_event_day(ev), [(status, _history_event_actor_label(ev.get("actor")))], True)`.
-       - When `ev.get("op") == "transition"`: read `to_status = str(ev.get("to") or "").strip()` and `from_status = str(ev.get("from") or "").strip()`. If `to_status in _PLAN_STATUS_VOCAB`: when both `legacy_groups` and `structured_groups` are empty and `from_status in _PLAN_STATUS_VOCAB`, append `(_history_event_day(ev), [(from_status, "")], True)` first; then append `(_history_event_day(ev), [(to_status, _history_event_actor_label(ev.get("actor")))], True)`.
+       - When `ev.get("op") == "transition"`: read `to_status = str(ev.get("to") or "").strip()` and `from_status = str(ev.get("from") or "").strip()`. If `to_status in _PLAN_STATUS_VOCAB`: when `not structured_groups and from_status in _PLAN_STATUS_VOCAB and (not legacy_groups or not legacy_groups[-1][2])`, append `(_history_event_day(ev), [(from_status, "")], True)` first (seeding the explicit pre-transition status both when no legacy groups exist and when `legacy_groups` ends in an `ordered=False` collapsed date group, so `_walk_plan_lifecycle_history` validates the first post-cutover transition instead of skipping it under `unvalidated=True`); then append `(_history_event_day(ev), [(to_status, _history_event_actor_label(ev.get("actor")))], True)`.
        - Ignore all other event operations (`note`, `set`, `review`, `coverage`, `rename`, `oq_open`, `oq_revise`, `oq_resolve`).
      - Return `legacy_groups + structured_groups`.
   4. In `tests/test_history_order.py` (inside `ArtifactMetaHistoryMigrationTests`), add unit tests covering `_plan_status_event_groups_from_history` for:
@@ -37,7 +37,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - `legacy` events with `source="sidecar"` ignored.
      - `checkpoint` with no `legacy` history lines followed by a post-cutover `transition`, seeding the pre-cutover status.
      - `legacy` event carrying `payload.line` (the `tests/test_metadata_single_owner.py` sentinel shape).
-     - Same-date collapsed `legacy` events returning `ordered=False`.
+     - Same-date collapsed `legacy` events returning `ordered=False`, plus a migrated plan whose same-date collapsed `legacy` group is followed by a single post-cutover `transition` (confirming `from_status` is seeded before `to_status` so an unauthorized post-cutover terminal transition is caught rather than skipped).
      - Non-status operations (`note`, `set`, `review`, `coverage`) ignored.
   - Depends on: none
   - Expected outcome: `agent_workflows/ipd_lifecycle.py::_plan_status_event_groups_from_history` produces chronological status-event groups from `artifact_meta.history` events without duplicating inline block-grouping logic, existing `_plan_status_event_groups(text)` behavior is unchanged, and all tests in `tests/test_history_order.py` pass.
@@ -76,7 +76,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   2. In `tests/test_lifecycle_gate_coverage.py`, keep all six existing legacy inline tests unchanged and add two schema-2 log-backed tests:
      - Same-UTC-date structured schema-2 transitions (`draft -> to-review -> reviewed -> approved` via `create` plus `transition` events in `.aw/records/meta/<id6>.jsonl`) produce `[]` from both `check_lifecycle_transition_coverage` and `check_lifecycle_transitions`.
      - Migrated schema-2 plan whose `.aw/records/meta/<id6>.jsonl` contains `checkpoint` plus same-date collapsed `legacy` (`source="history"`) entries (`draft`, `to-review`, `reviewed`, `approved` on `2026-09-02`) and no post-cutover transitions produces one advisory `check.lifecycle-transition-unvalidated` (`info`) finding naming all four statuses and `2026-09-02`, while `check_lifecycle_transitions` returns `[]`.
-  3. In `tests/test_ipd_lifecycle_backward_edges.py` (`test_case_4_controls_unenumerated_backward_edges_still_refused`), replace the legacy inline `## Workflow history` append on `self.plan_path` with a schema-2 `.aw/records/meta/wk0001.jsonl` log (`checkpoint` with `status: "approved"` plus `legacy` `source: "history"` lines recording `2026-08-30 approved`, `2026-08-29 executed`, and `2026-08-28 reviewed`) and matching mirror `status: approved` in `self.plan_path`, commit both files in the temporary repository, and assert that `aw commit wk0001` exits `1` naming `check.lifecycle-transition-invalid`.
+  3. In `tests/test_ipd_lifecycle_backward_edges.py` (`test_case_4_controls_unenumerated_backward_edges_still_refused`), replace the legacy inline `## Workflow history` append on `self.plan_path` with a schema-2 `.aw/records/meta/wk0001.jsonl` log preserving all existing `RecordBuilder` `checkpoint` fields (including `scope_paths`, with `status: "approved"`) plus `legacy` `source: "history"` lines recording `2026-08-30 approved`, `2026-08-29 executed`, and `2026-08-28 reviewed` (for example by rebuilding `wk0001` via `RecordBuilder` or updating the existing `checkpoint` record) and matching mirror `status: approved` in `self.plan_path`, commit both files in the temporary repository, and assert that `aw commit wk0001` exits `1` naming `check.lifecycle-transition-invalid`.
   - Depends on: E-01, E-02
   - Expected outcome: All targeted lifecycle, coverage, backward-edge, scaffold clock, and single-owner test modules pass with `0` failures.
   - Execution state: pending
@@ -88,7 +88,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   2. Run `aw check plans` and `aw ipd lint --all`, and verify both exit `0`.
   3. Run the bare repository test suite: `python3 -m pytest` (must not pass `-n0`, must not pass an extra `-q`, and must not pass `-p no:randomly`).
   4. Run `aw sanitize --agent` and verify `"outcome": "clean"` and `"findings": 0`.
-  5. Commit only the five declared `Scope-Paths` via `aw commit 35meb-cuc37 -- agent_workflows/ipd_lifecycle.py agent_workflows/check_engine.py tests/test_history_order.py tests/test_lifecycle_gate_coverage.py tests/test_ipd_lifecycle_backward_edges.py` and verify `git status --short` is clean.
+  5. Commit only the five declared `scope_paths` via `aw commit 35meb-cuc37 -- agent_workflows/ipd_lifecycle.py agent_workflows/check_engine.py tests/test_history_order.py tests/test_lifecycle_gate_coverage.py tests/test_ipd_lifecycle_backward_edges.py`, verify `git show --stat --oneline -1` lists only those five files, and verify `git status --short -- agent_workflows/ipd_lifecycle.py agent_workflows/check_engine.py tests/test_history_order.py tests/test_lifecycle_gate_coverage.py tests/test_ipd_lifecycle_backward_edges.py` is empty (without touching the in-progress plan file or any un-owned edits in a shared checkout).
   - Depends on: E-01, E-02, E-03
   - Expected outcome: Targeted and full bare pytest runs pass with `0` failures, `aw check plans` and `aw ipd lint --all` exit `0`, `aw sanitize --agent` reports clean, and only the five declared files are committed via `aw commit 35meb-cuc37`.
   - Execution state: pending
@@ -185,7 +185,7 @@ None. Backlog item `74joy-med21` and specification `45xew-rij49` AC-1 / Section 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Pasted `git diff agent_workflows/ipd_lifecycle.py tests/test_history_order.py` confirming `_group_inline_history_blocks`, `_history_event_actor_label`, `_history_event_day`, and `_plan_status_event_groups_from_history` are implemented as specified (ignoring `source == "sidecar"`, respecting `seq` order for structured `create`/`transition` events, handling `checkpoint` without duplicating legacy status, and supporting `payload.line`), plus pasted `python3 -m pytest tests/test_history_order.py -vv` summary showing `0` failures.
+  - Required evidence: Pasted `git diff agent_workflows/ipd_lifecycle.py tests/test_history_order.py` confirming `_group_inline_history_blocks`, `_history_event_actor_label`, `_history_event_day`, and `_plan_status_event_groups_from_history` are implemented as specified (ignoring `source == "sidecar"`, respecting `seq` order for structured `create`/`transition` events, handling `checkpoint` without duplicating legacy status, seeding `from_status` after an `ordered=False` legacy group, and supporting `payload.line`), plus pasted `python3 -m pytest tests/test_history_order.py -vv` summary showing every collected test passes (re-derived at execution time, `0` failures, `0` errors).
   - Observed evidence:
   - Result: pending
 
@@ -195,12 +195,12 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Pasted `git diff tests/test_history_order.py tests/test_lifecycle_gate_coverage.py tests/test_ipd_lifecycle_backward_edges.py` confirming all required schema-2 transition, coverage, AC-1 monkeypatch, unauthorized-terminal, replay-rejection, and backward-edge meta-log tests are present, plus pasted `python3 -m pytest tests/test_history_order.py tests/test_lifecycle_gate_coverage.py tests/test_ipd_lifecycle_backward_edges.py -vv` summary showing `0` failures.
+  - Required evidence: Pasted `git diff tests/test_history_order.py tests/test_lifecycle_gate_coverage.py tests/test_ipd_lifecycle_backward_edges.py` confirming all required schema-2 transition, coverage, AC-1 monkeypatch, unauthorized-terminal, replay-rejection, and backward-edge meta-log tests are present, plus pasted `python3 -m pytest tests/test_history_order.py tests/test_lifecycle_gate_coverage.py tests/test_ipd_lifecycle_backward_edges.py -vv` summary showing every collected test passes (re-derived at execution time, `0` failures, `0` errors).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: Pasted outputs of: (1) `python3 -m pytest tests/test_history_order.py tests/test_lifecycle_gate_coverage.py tests/test_ipd_lifecycle_backward_edges.py tests/test_scaffold_history_clock.py tests/test_metadata_single_owner.py -vv` passing with `0` failures; (2) `aw check plans` and `aw ipd lint --all` exiting `0`; (3) the final summary line of bare `python3 -m pytest` showing `0` failures; (4) `aw sanitize --agent` showing `"outcome": "clean"` and `"findings": 0`; and (5) `aw commit 35meb-cuc37 -- agent_workflows/ipd_lifecycle.py agent_workflows/check_engine.py tests/test_history_order.py tests/test_lifecycle_gate_coverage.py tests/test_ipd_lifecycle_backward_edges.py` commit hash plus clean `git status --short`.
+  - Required evidence: Pasted outputs of: (1) `python3 -m pytest tests/test_history_order.py tests/test_lifecycle_gate_coverage.py tests/test_ipd_lifecycle_backward_edges.py tests/test_scaffold_history_clock.py tests/test_metadata_single_owner.py -vv` showing every collected test passes (re-derived at execution time, `0` failures, `0` errors); (2) `aw check plans` and `aw ipd lint --all` exiting `0`; (3) the final summary line of bare `python3 -m pytest` showing `0` failures and `0` errors; (4) `aw sanitize --agent` showing `"outcome": "clean"` and `"findings": 0`; and (5) `aw commit 35meb-cuc37 -- agent_workflows/ipd_lifecycle.py agent_workflows/check_engine.py tests/test_history_order.py tests/test_lifecycle_gate_coverage.py tests/test_ipd_lifecycle_backward_edges.py` commit hash, `git show --stat --oneline -1` confirming only the five declared `scope_paths` were committed, and empty `git status --short -- agent_workflows/ipd_lifecycle.py agent_workflows/check_engine.py tests/test_history_order.py tests/test_lifecycle_gate_coverage.py tests/test_ipd_lifecycle_backward_edges.py`.
   - Observed evidence:
   - Result: pending
 
