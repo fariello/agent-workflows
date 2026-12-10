@@ -7023,28 +7023,23 @@ def _split_metadata_region(text: str) -> tuple[str, str]:
 
 
 def _region_bullet_keys(region: str) -> tuple[dict[str, list[str]], tuple[str, ...]]:
-    """Every `- Key: value` bullet in a metadata region, plus every line that is NOT one.
+    """Return every `- Key: value` bullet in a metadata region and every non-bullet line.
 
-    Each line is read through `artifact_meta.parse_metadata_block`, one line at a time, so every
-    occurrence of a duplicated key is kept (the block parser alone keeps only the first). This
-    classifier must enumerate EVERY key present to prove that only allow-listed ones were added.
+    Reads ``region`` in one pass through ``artifact_meta.scan_metadata_block`` so original key
+    spelling and every duplicate value are kept in file order without splitting on bare ``\\r``
+    or Unicode line separators. This classifier must enumerate every key present to prove that
+    only allow-listed keys were added.
 
-    The NON-bullet lines are returned because they must be UNCHANGED for this shape to hold: a
-    difference there is prose or structure, not a field addition, and the classifier must not
-    generalize past what it measured.
+    The non-bullet lines are returned in order because they must be unchanged for this conflict
+    shape to hold: a difference there is prose or structure, not a pure field addition.
     """
     from agent_workflows import artifact_meta as _meta
 
+    scanned = _meta.scan_metadata_block(region)
     keys: dict[str, list[str]] = {}
-    other: list[str] = []
-    for line in region.splitlines():
-        fields, _errors = _meta.parse_metadata_block([line])
-        if fields:
-            for key, value in fields.items():
-                keys.setdefault(key, []).append(value)
-        else:
-            other.append(line)
-    return keys, tuple(other)
+    for key, value in scanned.bullets:
+        keys.setdefault(key, []).append(value)
+    return keys, scanned.other_lines
 
 
 def _body_change_is_history_insert_only(

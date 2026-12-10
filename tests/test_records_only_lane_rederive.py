@@ -771,3 +771,118 @@ def test_the_writer_refuses_a_path_it_did_not_positively_classify(
 
 
 # --------------------------------------------------------------------------------------------------
+# Pure single-pass metadata-region scanning and classifier edge cases (67gep-jox31)
+# --------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.core
+def test_region_bullet_keys_preserves_duplicates_space_keys_and_other_lines() -> None:
+    """`_region_bullet_keys` preserves duplicate order, space-bearing keys, and non-bullet lines."""
+    region_lf = (
+        "---\n"
+        "id: aaa111\n"
+        "---\n"
+        "# IPD: a plan\n"
+        "\n"
+        "- Status: approved\n"
+        "- Highest E allocated: 03\n"
+        "- Priority: low\n"
+        "- Priority: high\n"
+        "- Owner/Team: core/tooling\n"
+        "Free-form note line\n"
+    )
+    region_crlf = region_lf.replace("\n", "\r\n")
+    expected_keys = {
+        "Status": ["approved"],
+        "Highest E allocated": ["03"],
+        "Priority": ["low", "high"],
+        "Owner/Team": ["core/tooling"],
+    }
+    expected_other = (
+        "---",
+        "id: aaa111",
+        "---",
+        "# IPD: a plan",
+        "",
+        "Free-form note line",
+    )
+
+    for region in (region_lf, region_crlf):
+        keys, other = runner_shared._region_bullet_keys(region)
+        assert keys == expected_keys
+        assert other == expected_other
+
+
+@pytest.mark.core
+def test_region_bullet_keys_does_not_forge_bullets_on_non_lf_separators() -> None:
+    """Crafted U+2028 or bare `\\r` inside values or prose must not split into synthetic bullets."""
+    for sep in ("\u2028", "\r", "\x85", "\u2029"):
+        region = (
+            f"# IPD: a plan{sep}- Work-Kind: bug\n"
+            f"- Scope-Paths: agent_workflows/x.py{sep}- Priority: high\n"
+            "- Status: approved\n"
+        )
+        keys, other = runner_shared._region_bullet_keys(region)
+        assert "Work-Kind" not in keys
+        assert "Priority" not in keys
+        assert keys == {
+            "Scope-Paths": [f"agent_workflows/x.py{sep}- Priority: high"],
+            "Status": ["approved"],
+        }
+        assert other == (f"# IPD: a plan{sep}- Work-Kind: bug",)
+
+
+@pytest.mark.core
+def test_classifier_handles_duplicate_keys_space_keys_non_bullet_edits_and_crafted_separators() -> (
+    None
+):
+    """Classifier refuses duplicate-key edits, space-key additions, non-bullet edits, and separator tricks."""
+    target = _mutate_plan(BASE_PLAN, {"status": "executed"})
+
+    # 1. Appending a duplicate existing key (`- Status:`) is caught as a change, not ignored.
+    dup_status_incoming = BASE_PLAN.replace(
+        "- Status: approved\n",
+        "- Status: approved\n- Status: executed\n",
+        1,
+    )
+    verdict_dup = _classify_text(target=target, incoming=dup_status_incoming)
+    assert verdict_dup.verdict == runner_shared.REDERIVE_SHAPE_NOT
+    assert "Status" in verdict_dup.reason
+
+    # 2. Adding a space-bearing non-allow-listed key (`Highest E allocated`) is refused.
+    space_key_incoming = _raw_plan_variant(**{"Highest E allocated": "04"})
+    verdict_space = _classify_text(target=target, incoming=space_key_incoming)
+    assert verdict_space.verdict == runner_shared.REDERIVE_SHAPE_NOT
+    assert "Highest E allocated" in verdict_space.reason
+    assert "allow-list" in verdict_space.reason
+
+    # 3. Changing a non-bullet line in the metadata region is refused even with an allow-listed key added.
+    non_bullet_incoming = _mutate_plan(BASE_PLAN, {"work_kind": "bug"}).replace(
+        "# IPD: a plan", "# IPD: a renamed plan", 1
+    )
+    verdict_other = _classify_text(target=target, incoming=non_bullet_incoming)
+    assert verdict_other.verdict == runner_shared.REDERIVE_SHAPE_NOT
+    assert "non-bullet lines" in verdict_other.reason
+
+    # 4. Crafted U+2028 or bare `\r` smuggling `- Work-Kind: bug` inside an existing bullet or title
+    # must never forge a synthetic allow-listed key addition.
+    for sep in ("\u2028", "\r"):
+        smuggled_in_bullet = BASE_PLAN.replace(
+            "- Scope-Paths: agent_workflows/x.py\n",
+            f"- Scope-Paths: agent_workflows/x.py{sep}- Work-Kind: bug\n",
+            1,
+        )
+        verdict_bullet = _classify_text(target=target, incoming=smuggled_in_bullet)
+        assert verdict_bullet.verdict == runner_shared.REDERIVE_SHAPE_NOT
+        assert "Scope-Paths" in verdict_bullet.reason
+        assert verdict_bullet.added_keys == ()
+
+        smuggled_in_title = BASE_PLAN.replace(
+            "# IPD: a plan\n",
+            f"# IPD: a plan{sep}- Work-Kind: bug\n",
+            1,
+        )
+        verdict_title = _classify_text(target=target, incoming=smuggled_in_title)
+        assert verdict_title.verdict == runner_shared.REDERIVE_SHAPE_NOT
+        assert "non-bullet lines" in verdict_title.reason
+        assert verdict_title.added_keys == ()

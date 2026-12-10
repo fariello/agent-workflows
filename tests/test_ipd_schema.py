@@ -1059,6 +1059,181 @@ class MetadataBlockParseTests(unittest.TestCase):
         )
 
 
+class MetadataBlockScanTests(unittest.TestCase):
+    """Behavioral tests for `artifact_meta.scan_metadata_block` and parity with `parse_metadata_block`."""
+
+    def test_str_and_sequence_inputs_preserve_keys_duplicates_and_other_lines(self):
+        lines = [
+            "---",
+            "id: 67gep-jox31",
+            "status: approved",
+            "---",
+            "# IPD: Sample Title",
+            "",
+            "- Date: 2026-08-03",
+            "- Date: 2026-08-04",
+            "- Highest E allocated: 03",
+            "- Quarantine owner: alice",
+            "- Quarantine follow-up: 2026-09-01",
+            "- From-Backlog: 63yod-six85",
+            "- Owner/Team: core/tooling",
+            "- Priority: high",
+            "- Priority: low",
+            "   ",
+            "Non-bullet prose inside the metadata region.",
+        ]
+        expected = AM.MetadataBlockScan(
+            bullets=(
+                ("Date", "2026-08-03"),
+                ("Date", "2026-08-04"),
+                ("Highest E allocated", "03"),
+                ("Quarantine owner", "alice"),
+                ("Quarantine follow-up", "2026-09-01"),
+                ("From-Backlog", "63yod-six85"),
+                ("Owner/Team", "core/tooling"),
+                ("Priority", "high"),
+                ("Priority", "low"),
+            ),
+            other_lines=(
+                "---",
+                "id: 67gep-jox31",
+                "status: approved",
+                "---",
+                "# IPD: Sample Title",
+                "",
+                "   ",
+                "Non-bullet prose inside the metadata region.",
+            ),
+        )
+
+        self.assertEqual(AM.scan_metadata_block(lines), expected)
+        self.assertEqual(AM.scan_metadata_block(tuple(lines)), expected)
+        self.assertEqual(AM.scan_metadata_block("\n".join(lines) + "\n"), expected)
+        self.assertEqual(AM.scan_metadata_block("\n".join(lines)), expected)
+
+    def test_empty_inputs_return_empty_scan(self):
+        empty = AM.MetadataBlockScan(bullets=(), other_lines=())
+        self.assertEqual(AM.scan_metadata_block(""), empty)
+        self.assertEqual(AM.scan_metadata_block([]), empty)
+        self.assertEqual(AM.scan_metadata_block(()), empty)
+
+    def test_crlf_normalization_matches_lf_for_str_and_sequence(self):
+        lf_text = (
+            "# IPD: Title\n"
+            "\n"
+            "- Date: 2026-08-03\n"
+            "- Highest E allocated: 04 \t\n"
+            "- Status: approved\n"
+        )
+        crlf_text = lf_text.replace("\n", "\r\n")
+        crlf_seq = [
+            "# IPD: Title\r\n",
+            "\r\n",
+            "- Date: 2026-08-03\r\n",
+            "- Highest E allocated: 04 \t\r\n",
+            "- Status: approved\r\n",
+        ]
+        expected = AM.MetadataBlockScan(
+            bullets=(
+                ("Date", "2026-08-03"),
+                ("Highest E allocated", "04"),
+                ("Status", "approved"),
+            ),
+            other_lines=("# IPD: Title", ""),
+        )
+        self.assertEqual(AM.scan_metadata_block(lf_text), expected)
+        self.assertEqual(AM.scan_metadata_block(crlf_text), expected)
+        self.assertEqual(AM.scan_metadata_block(crlf_seq), expected)
+
+    def test_non_lf_separators_never_split_lines_or_forge_bullets(self):
+        separators = (
+            ("bare-cr", "\r"),
+            ("c1-nel", "\x85"),
+            ("unicode-ls", "\u2028"),
+            ("unicode-ps", "\u2029"),
+            ("c0-vt", "\x0b"),
+            ("c0-ff", "\x0c"),
+        )
+        for label, sep in separators:
+            with self.subTest(separator=label):
+                bullet_text = f"- Date: 2026-08-03{sep}- Status: approved\n"
+                scanned = AM.scan_metadata_block(bullet_text)
+                self.assertEqual(
+                    scanned,
+                    AM.MetadataBlockScan(
+                        bullets=(("Date", f"2026-08-03{sep}- Status: approved"),),
+                        other_lines=(),
+                    ),
+                )
+                prose_text = f"# IPD: Title{sep}- Status: approved\n"
+                scanned_prose = AM.scan_metadata_block(prose_text)
+                self.assertEqual(
+                    scanned_prose,
+                    AM.MetadataBlockScan(
+                        bullets=(),
+                        other_lines=(f"# IPD: Title{sep}- Status: approved",),
+                    ),
+                )
+                trailing_seq = [f"- Date: 2026-08-03{sep}"]
+                scanned_trailing = AM.scan_metadata_block(trailing_seq)
+                self.assertEqual(
+                    scanned_trailing.bullets,
+                    (("Date", f"2026-08-03{sep}"),),
+                )
+
+    def test_parse_metadata_block_parity_with_scan_metadata_block(self):
+        for (
+            case,
+            lines,
+            expected_fields,
+            expected_errors,
+            _why,
+        ) in MetadataBlockParseTests.BLOCKS:
+            with self.subTest(case=case):
+                scanned_seq = AM.scan_metadata_block(lines)
+                scanned_str = AM.scan_metadata_block("\n".join(lines))
+                self.assertEqual(scanned_seq, scanned_str)
+
+                derived_fields = {}
+                for field, value in scanned_seq.bullets:
+                    derived_fields.setdefault(field, value)
+                fields, errors = AM.parse_metadata_block(lines)
+                self.assertEqual(fields, expected_fields)
+                self.assertEqual(fields, derived_fields)
+                self.assertEqual(_pairs(errors), sorted(expected_errors))
+
+        crlf_lines = [
+            "- Date: 2026-08-03\r\n",
+            "- Date: 2026-08-04\r\n",
+            "- Date: 2026-08-05\r\n",
+            "- Highest E allocated: 02\r\n",
+            "- Bogus/Field: val\r\n",
+        ]
+        fields, errors = AM.parse_metadata_block(crlf_lines)
+        self.assertEqual(
+            fields,
+            {
+                "Date": "2026-08-03",
+                "Highest E allocated": "02",
+                "Bogus/Field": "val",
+            },
+        )
+        self.assertEqual(
+            _pairs(errors),
+            [("Bogus/Field", "unknown field"), ("Date", "duplicate field")],
+        )
+
+        # Non-LF characters inside values are preserved (not stripped by str.strip()).
+        non_lf_fields, non_lf_errors = AM.parse_metadata_block(
+            ["- Date: 2026-08-03\u2028", "- Author: alice\r"]
+        )
+        self.assertEqual(
+            non_lf_fields,
+            {"Date": "2026-08-03\u2028", "Author": "alice\r"},
+        )
+        self.assertEqual(non_lf_errors, [])
+
+
 class IdGrammarTests(unittest.TestCase):
     """The E-*/V-* identifier grammar: what MATCHES in prose, and what parses to a suffix.
 

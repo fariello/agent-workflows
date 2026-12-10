@@ -3675,6 +3675,58 @@ def _first_set_token(value: Optional[str]) -> Optional[str]:
 _IPD_META_LINE_RE = re.compile(r"^- (?P<field>[A-Za-z][A-Za-z /-]*?):\s?(?P<value>.*)$")
 
 
+class MetadataBlockScan(NamedTuple):
+    """Structured result from scanning a bounded Implementation Plan Document (IPD) metadata block.
+
+    ``bullets`` holds every ``(field, value)`` pair matching ``_IPD_META_LINE_RE`` in file order,
+    preserving original key spelling and duplicate keys. ``other_lines`` holds every non-matching
+    line verbatim after stripping a single trailing Line Feed (LF) or Carriage Return plus Line
+    Feed (CRLF) line ending.
+    """
+
+    bullets: Tuple[Tuple[str, str], ...]
+    other_lines: Tuple[str, ...]
+
+
+def scan_metadata_block(source: Union[str, Sequence[str]]) -> MetadataBlockScan:
+    """Scan a bounded IPD metadata block in one pass into bullets and non-bullet lines.
+
+    Accepts either a single ``str`` or a ``Sequence[str]`` of lines. For a ``str``, splits lines
+    with ``_split_lf_lines`` (LF and CRLF only, never bare ``\\r``, ``\\x85``, U+2028, U+2029,
+    or C0 vertical separators). For a ``Sequence[str]``, strips at most one trailing CRLF or LF
+    per element with ``_strip_lf_eol``.
+
+    Each line matching ``_IPD_META_LINE_RE`` appends ``(field, value)`` to ``bullets`` in file
+    order with horizontal spaces and tabs stripped (``.strip(" \\t")``), preserving original key
+    spelling (including space-, hyphen-, and slash-bearing IPD field names), duplicate keys, and
+    non-LF characters inside values. Every non-matching line (including blank lines, headings,
+    YAML Ain't Markup Language (YAML) fences ``---``, and prose) appends verbatim to
+    ``other_lines``.
+
+    Contract boundary with ``list_metadata_bullets``: use ``scan_metadata_block`` for a bounded
+    IPD metadata region that requires ``_IPD_META_LINE_RE`` (space- and slash-bearing keys) and
+    needs ``other_lines`` preserved. Use ``list_metadata_bullets`` for document-level spec and
+    backlog scans that match single-token ``_TOP_BULLET_KEY_RE`` keys, stop at ``## `` or
+    leading-block boundaries, and return raw unstripped values.
+    """
+    lines: Iterable[str]
+    if isinstance(source, str):
+        lines = _split_lf_lines(source)
+    else:
+        lines = (_strip_lf_eol(raw) for raw in source)
+    bullets: List[Tuple[str, str]] = []
+    other_lines: List[str] = []
+    for line in lines:
+        m = _IPD_META_LINE_RE.match(line)
+        if m:
+            bullets.append(
+                (m.group("field").strip(" \t"), m.group("value").strip(" \t"))
+            )
+        else:
+            other_lines.append(line)
+    return MetadataBlockScan(bullets=tuple(bullets), other_lines=tuple(other_lines))
+
+
 def _parse_metadata_block(
     lines: Sequence[str],
 ) -> Tuple[Dict[str, str], List[_ipd_schema.MetaError]]:
@@ -3686,16 +3738,7 @@ def _parse_metadata_block(
     fields: Dict[str, str] = {}
     errors: List[_ipd_schema.MetaError] = []
     seen: Dict[str, int] = {}
-    for raw in lines:
-        line = raw.rstrip("\n")
-        if not line.strip():
-            continue
-        m = _IPD_META_LINE_RE.match(line)
-        if not m:
-            # A non-bullet, non-blank line inside the metadata run ends the block for our purposes.
-            continue
-        field = m.group("field").strip()
-        value = m.group("value").strip()
+    for field, value in scan_metadata_block(lines).bullets:
         seen[field] = seen.get(field, 0) + 1
         if seen[field] == 2:
             errors.append(_ipd_schema.MetaError(field, "duplicate field"))
@@ -3736,6 +3779,12 @@ def list_metadata_bullets(
     When ``leading_block_only`` is ``True`` (for backlog items), stops at the first ``## ``
     heading or the first non-blank line that does not start with ``"- "`` (including indented
     sub-bullets).
+
+    Contract boundary with ``scan_metadata_block``: ``list_metadata_bullets`` serves document-level
+    spec and backlog reads using ``_TOP_BULLET_KEY_RE`` (single-token keys, raw unstripped values,
+    heading and leading-block stopping). For bounded IPD metadata blocks that allow space- or
+    slash-bearing keys (``_IPD_META_LINE_RE``) and need non-bullet ``other_lines`` preserved, use
+    ``scan_metadata_block``.
     """
     out: List[Tuple[str, str]] = []
     if not text:
