@@ -1,6 +1,6 @@
 ---
 id: 58soy-neq22
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/58soy-neq22.jsonl; use `aw show 58soy-neq22`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Ignore empty (none) placeholder rows in review Decisions tables

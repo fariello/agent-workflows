@@ -1,6 +1,6 @@
 ---
 id: 22beh-pev51
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/22beh-pev51.jsonl; use `aw show 22beh-pev51`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Tear down proposal-stopped lane when its only commits were already promoted to main
