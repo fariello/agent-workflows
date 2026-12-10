@@ -1,6 +1,6 @@
 ---
 id: 87jaz-git48
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/87jaz-git48.jsonl; use `aw show 87jaz-git48`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Promote index agent-record test modules into the core test tier
@@ -17,21 +17,26 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Promote both index agent-record test modules to `core`
 
-- [ ] E-01 Edit `tests/test_index_check_agent_records.py` to add `import pytest` and module-level `pytestmark = pytest.mark.core`. Keep all 16 test method names, both test classes (`IndexCheckSubprocessTests` and `CommandResultOutOfBandRelativizationTests`), fixtures (`_create_fixture_repo`), and behavioral assertions unchanged.
+- [ ] E-01 Edit `tests/test_index_check_agent_records.py` to add `import pytest` and module-level `pytestmark = pytest.mark.core`. Keep all existing test methods (16 at authoring HEAD `a907a1db0`), both test classes (`IndexCheckSubprocessTests` and `CommandResultOutOfBandRelativizationTests`), fixtures (`_create_fixture_repo`), and behavioral assertions unchanged.
   - Depends on: none
-  - Expected outcome: Bare `python3 -m pytest --collect-only -q` collects all 16 tests from `tests/test_index_check_agent_records.py`, and running the module directly passes all 16 tests with zero unlisted slow tests.
+  - Expected outcome: Bare `python3 -m pytest --collect-only -q` collects every test defined in `tests/test_index_check_agent_records.py` (matching its own `--collect-only -q` count re-derived at execution time; 16 at authoring), and running the module directly passes all collected tests with 0 failures and `0 unlisted slow tests`.
   - Execution state: pending
 
-- [ ] E-02 Edit `tests/test_index_write_agent_records.py` to add `import pytest` and module-level `pytestmark = pytest.mark.core`. Import `REPO_ROOT`, `clone_template_git_repo`, and `run_cli_inproc as run_cli` directly from `tests.support` instead of `tests.conformance_matrix`. Replace all 12 `subprocess.run(["git", "init"], ...)` calls across `_setup_fixture_for_verb`, `IndexWriteSubprocessTests`, and `IndexWriteMissingDirTests` with `clone_template_git_repo(..., with_commit=False)`, and remove the unused `import subprocess`. Keep all 13 test method names, both test classes (`IndexWriteSubprocessTests` and `IndexWriteMissingDirTests`), and every behavioral assertion unchanged.
+- [ ] E-02 Edit `tests/test_index_write_agent_records.py` to add `import pytest` and module-level `pytestmark = pytest.mark.core`. Import `REPO_ROOT`, `clone_template_git_repo`, and `run_cli_inproc as run_cli` directly from `tests.support` instead of `tests.conformance_matrix`. Replace all 12 `subprocess.run(["git", "init"], ...)` calls across `_setup_fixture_for_verb`, `IndexWriteSubprocessTests`, and `IndexWriteMissingDirTests` with `clone_template_git_repo(..., with_commit=False)`, and remove the unused `import subprocess`. Keep all existing test methods (13 at authoring HEAD `a907a1db0`), both test classes (`IndexWriteSubprocessTests` and `IndexWriteMissingDirTests`), and every behavioral assertion unchanged.
   - Depends on: none
-  - Expected outcome: Bare `python3 -m pytest --collect-only -q` collects all 13 tests from `tests/test_index_write_agent_records.py`, `rg -n "subprocess" tests/test_index_write_agent_records.py` exits 1 with zero matches, and running the module directly passes all 13 tests with zero unlisted slow tests.
+  - Expected outcome: Bare `python3 -m pytest --collect-only -q` collects every test defined in `tests/test_index_write_agent_records.py` (matching its own `--collect-only -q` count re-derived at execution time; 13 at authoring), `rg -n "subprocess" tests/test_index_write_agent_records.py` exits 1 with zero matches, and running the module directly passes all collected tests with 0 failures and `0 unlisted slow tests`.
   - Execution state: pending
 
 ### Task group 2: Verify core collection, runtime budget hygiene, and commit
 
-- [ ] E-03 Run verification commands for both modules and the core tier, then commit only the two declared scope paths through `aw commit 87jaz-git48 -- tests/test_index_write_agent_records.py tests/test_index_check_agent_records.py`. Specifically: (1) confirm bare `python3 -m pytest --collect-only -q` lists `tests/test_index_check_agent_records.py: 16` and `tests/test_index_write_agent_records.py: 13`; (2) run both modules serially (`python3 -m pytest -o addopts="" -n 0 --durations=0 tests/test_index_write_agent_records.py tests/test_index_check_agent_records.py`) and in parallel (`python3 -m pytest tests/test_index_write_agent_records.py tests/test_index_check_agent_records.py`) to confirm 29 passed, 0 failed, `0 unlisted slow tests`, and every individual test under 2.0s; (3) run `python3 -m unittest tests/test_index_write_agent_records.py tests/test_index_check_agent_records.py` to confirm stdlib `unittest` compatibility; (4) run `python3 -m pytest tests/test_core_tier_selection.py tests/test_index_aliases.py tests/test_index_rebuild.py` and `aw suite` to confirm 0 test failures; and (5) commit only the two scope paths via `aw commit 87jaz-git48` (never run `git add -A`, bare `git add`, or `git commit -a`; never push).
+- [ ] E-03 Run every verification check for both modules and the core tier, then commit the modified files through `aw commit 87jaz-git48`. Perform five checks in order:
+  1. Confirm bare `python3 -m pytest --collect-only -q` collects every test defined in `tests/test_index_check_agent_records.py` and `tests/test_index_write_agent_records.py` (matching each module's own `--collect-only -q` count re-derived at execution time; 16 and 13 at authoring).
+  2. Run both modules serially (`python3 -m pytest -o addopts="" -n 0 --durations=0 tests/test_index_write_agent_records.py tests/test_index_check_agent_records.py`) and in parallel (`python3 -m pytest tests/test_index_write_agent_records.py tests/test_index_check_agent_records.py`) to confirm 0 failed, 0 errors, `0 unlisted slow tests` in both runs, and every individual duration in the serial `--durations=0` report under 2.0s.
+  3. Run `python3 -m unittest tests/test_index_write_agent_records.py tests/test_index_check_agent_records.py` to confirm stdlib `unittest` compatibility (`OK`, 0 failures).
+  4. Run `python3 -m pytest tests/test_core_tier_selection.py tests/test_index_aliases.py tests/test_index_rebuild.py` and `aw suite` to confirm 0 test failures.
+  5. Commit the two modified scope paths (and this plan file when recording checklist and evidence updates) via `aw commit 87jaz-git48` (never run `git add -A`, bare `git add`, or `git commit -a`; never push).
   - Depends on: E-01, E-02
-  - Expected outcome: All 29 tests run in the bare core tier, pass under pytest (serial and parallel) and unittest with zero unlisted slow tests, `aw suite` reports 0 test failures, and `git show --stat` for the commit lists only `tests/test_index_write_agent_records.py` and `tests/test_index_check_agent_records.py`.
+  - Expected outcome: Every test in both modules runs in the bare core tier (re-derived at execution time; 29 total at authoring) and passes under pytest (serial and parallel) and unittest with `0 unlisted slow tests`; `aw suite` reports 0 test failures; and `git show --stat` lists only the two declared `scope_paths` (plus this plan file if updated in the same commit).
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -62,7 +67,7 @@ flowchart TD
     E01["E-01: Mark tests/test_index_check_agent_records.py core"]
     E02["E-02: Mark tests/test_index_write_agent_records.py core and use clone_template_git_repo"]
     E03["E-03: Verify core collection, durations, unittest, and aw suite"]
-    Check{"All 29 collected in bare core, 0 failures, 0 unlisted slow tests?"}
+    Check{"All module tests collected in bare core, 0 failures, 0 unlisted slow tests?"}
     Commit["Commit scope paths via aw commit 87jaz-git48"]
     Fix["Diagnose and fix defect before committing"]
 
@@ -74,9 +79,9 @@ flowchart TD
     Fix --> E03
 ```
 
-1. **Mark `tests/test_index_check_agent_records.py` core (`E-01`):** Add `import pytest` and module-level `pytestmark = pytest.mark.core` so all 16 tests run in the bare core merge gate.
+1. **Mark `tests/test_index_check_agent_records.py` core (`E-01`):** Add `import pytest` and module-level `pytestmark = pytest.mark.core` so all tests in the module (16 at authoring) run in the bare core merge gate.
 2. **Mark `tests/test_index_write_agent_records.py` core and remove raw `git init` spawns (`E-02`):** Add `import pytest` and module-level `pytestmark = pytest.mark.core`, switch the helper import to `tests.support`, replace all 12 `subprocess.run(["git", "init"], ...)` calls with `clone_template_git_repo(..., with_commit=False)`, and drop `import subprocess`.
-3. **Validate and commit (`E-03`):** Verify bare `--collect-only` collection of all 29 cases, serial and parallel pytest durations (`< 2.0s` per test, `0 unlisted slow tests`), stdlib `unittest` execution, related index and core-tier regression tests, and `aw suite`, then commit only the two modified test files with `aw commit 87jaz-git48`.
+3. **Validate and commit (`E-03`):** Verify bare `--collect-only` collection of every test in both modules (re-derived at execution time; 29 total at authoring), serial (`--durations=0`, every individual test under `2.0s`) and parallel pytest runs (`0 unlisted slow tests`), stdlib `unittest` execution, related index and core-tier regression tests, and `aw suite`, then commit the modified scope paths (and plan updates if recorded in the same commit) with `aw commit 87jaz-git48`.
 
 ## Deferred / out of scope (with reason)
 
@@ -115,15 +120,15 @@ N/A: `pyproject.toml` and `CONTRIBUTING.md` describe the `pytest.mark.core` mech
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste (1) `git diff -- tests/test_index_check_agent_records.py` showing `import pytest` and `pytestmark = pytest.mark.core` with no test method renamed or removed; (2) `python3 -m pytest --collect-only -q | grep -F "test_index_check_agent_records.py"` showing `tests/test_index_check_agent_records.py: 16`; and (3) `python3 -m pytest -o addopts="" -n 0 --durations=0 tests/test_index_check_agent_records.py` showing `16 passed` and `0 unlisted slow tests`.
+  - Required evidence: paste (1) `git diff -- tests/test_index_check_agent_records.py` showing `import pytest` and `pytestmark = pytest.mark.core` with no test method renamed or removed; (2) `python3 -m pytest --collect-only -q tests/test_index_check_agent_records.py` alongside `python3 -m pytest --collect-only -q | grep -F "test_index_check_agent_records.py"` showing the bare core tier collects the exact same re-derived test count as the module itself (16 at authoring HEAD `a907a1db0`); and (3) `python3 -m pytest -o addopts="" -n 0 --durations=0 tests/test_index_check_agent_records.py` showing all collected tests passed (`0 failed`, `0 errors`, `0 skipped`) and `0 unlisted slow tests`.
   - Observed evidence:
   - Result: pending
 - [ ] V-02 validates E-02
-  - Required evidence: paste (1) `git diff --stat -- tests/test_index_write_agent_records.py` and the import/marker hunk showing `import pytest`, `pytestmark = pytest.mark.core`, and `from tests.support import REPO_ROOT, clone_template_git_repo, run_cli_inproc as run_cli`; (2) `rg -n "subprocess" tests/test_index_write_agent_records.py` exiting 1 with zero matches; (3) `python3 -m pytest --collect-only -q | grep -F "test_index_write_agent_records.py"` showing `tests/test_index_write_agent_records.py: 13`; and (4) `python3 -m pytest -o addopts="" -n 0 --durations=0 tests/test_index_write_agent_records.py` showing `13 passed` and `0 unlisted slow tests`.
+  - Required evidence: paste (1) `git diff --stat -- tests/test_index_write_agent_records.py` and the import/marker hunk showing `import pytest`, `pytestmark = pytest.mark.core`, and `from tests.support import REPO_ROOT, clone_template_git_repo, run_cli_inproc as run_cli`; (2) `rg -n "subprocess" tests/test_index_write_agent_records.py` exiting 1 with zero matches; (3) `python3 -m pytest --collect-only -q tests/test_index_write_agent_records.py` alongside `python3 -m pytest --collect-only -q | grep -F "test_index_write_agent_records.py"` showing the bare core tier collects the exact same re-derived test count as the module itself (13 at authoring HEAD `a907a1db0`); and (4) `python3 -m pytest -o addopts="" -n 0 --durations=0 tests/test_index_write_agent_records.py` showing all collected tests passed (`0 failed`, `0 errors`, `0 skipped`) and `0 unlisted slow tests`.
   - Observed evidence:
   - Result: pending
 - [ ] V-03 validates E-03
-  - Required evidence: paste (1) `python3 -m pytest --collect-only -q | grep -E "test_index_(write|check)_agent_records"` showing both `tests/test_index_check_agent_records.py: 16` and `tests/test_index_write_agent_records.py: 13`; (2) `python3 -m pytest -o addopts="" -n 0 --durations=0 tests/test_index_write_agent_records.py tests/test_index_check_agent_records.py` and `python3 -m pytest tests/test_index_write_agent_records.py tests/test_index_check_agent_records.py` both showing `29 passed`, `0 unlisted slow tests`, and every individual test under `2.0s`; (3) `python3 -m unittest tests/test_index_write_agent_records.py tests/test_index_check_agent_records.py` showing `Ran 29 tests` and `OK`; (4) `python3 -m pytest tests/test_core_tier_selection.py tests/test_index_aliases.py tests/test_index_rebuild.py` and `aw suite` summary lines showing 0 test failures and neither promoted module in any top-10 slowest list; and (5) `aw commit 87jaz-git48` output plus `git show --stat` listing only `tests/test_index_write_agent_records.py` and `tests/test_index_check_agent_records.py`.
+  - Required evidence: paste (1) `python3 -m pytest --collect-only -q | grep -E "test_index_(write|check)_agent_records"` matching the re-derived per-module counts from `V-01` and `V-02` (16 and 13 at authoring); (2) `python3 -m pytest -o addopts="" -n 0 --durations=0 tests/test_index_write_agent_records.py tests/test_index_check_agent_records.py` (showing every individual test duration under `2.0s`, 0 failed, `0 unlisted slow tests`) and `python3 -m pytest tests/test_index_write_agent_records.py tests/test_index_check_agent_records.py` (showing all re-derived tests passed, 0 failed, and `0 unlisted slow tests` via `conftest.py::pytest_terminal_summary` with neither module in `tests/slow_allowlist.txt`); (3) `python3 -m unittest tests/test_index_write_agent_records.py tests/test_index_check_agent_records.py` showing `OK` across the combined re-derived test count; (4) `python3 -m pytest tests/test_core_tier_selection.py tests/test_index_aliases.py tests/test_index_rebuild.py` and `aw suite` summary lines showing 0 test failures and neither promoted module in any `Top 10 slowest core tests:` list (when emitted on a `> 30s` advisory warning); and (5) `aw commit 87jaz-git48` output plus `git show --stat` listing only the two declared `scope_paths` (`tests/test_index_write_agent_records.py` and `tests/test_index_check_agent_records.py`, plus this plan file if checklist/evidence updates are included in the same commit).
   - Observed evidence:
   - Result: pending
 
