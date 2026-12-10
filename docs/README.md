@@ -31,7 +31,8 @@ bars) so the documented prose can never claim more than the recorded evidence. S
 - [Technical writing standard](technical-artifact-writing.md): the installed standard for all technical text, how it is delivered, and how it relates to the reporting contract.
 - [Human TTY guide](cli-human-guide.md): reading the styled interactive `aw` output at a terminal.
 - [Agent protocol reference](cli-agent-protocol.md): parsing the `aw.agent/v1` machine format.
-- [CLI output migration guide](cli-migration.md): moving scrapers to --agent, with the retracted automatic cutover noted.
+- [CLI output migration guide](cli-migration.md): moving scrapers to `--agent`, with the retracted automatic cutover noted (output format only; for repository upgrades see `migrate.md`).
+- [Repository migrations (aw migrate)](migrate.md): user command reference for bare `aw migrate`, `aw migrate layout` (`aw migrate-layout`), `aw migrate metadata`, `aw install --migrate` / `aw setup --migrate`, and opt-in `artifact-ids` and `questions` subcommands (distinct from the 2.0.0 `--agent` scraper guide in `cli-migration.md` and the fleet scratch-clone runbook in `repo-migration-lifecycle.md`).
 - [Repository migration lifecycle](repo-migration-lifecycle.md): repeatable isolate, test, bugfix, and promote runbook for migrating managed repositories to `.aw/`, metadata-v2, and `id10`.
 - [Notifications](notifications.md): phone notifications, remote answers, channel setup, and verification.
 

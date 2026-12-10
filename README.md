@@ -411,45 +411,71 @@ The intended pipeline:
 
 ---
 
-## Layout Migration (`aw migrate-layout`)
+## Repository Migrations (`aw migrate`)
 
-If you have an existing repository using the legacy `.agents/` layout, use `aw migrate-layout` to transition safely to the physical `.aw/` hierarchy.
+Use the `aw migrate` command family to upgrade a repository from the legacy `.agents/` layout to `.aw/`, convert legacy Markdown metadata to v2 event logs (`metadata_schema: 2`), or run opt-in ID and open-question migrations. See [Repository migrations (`aw migrate`)](docs/migrate.md) for the complete command reference and [Repository migration lifecycle](docs/repo-migration-lifecycle.md) for the fleet scratch-clone runbook.
 
-### How Migration Works
+### Bare `aw migrate`
 
-1. **Interactive Wizard by Default**: Running `aw migrate-layout` (or `aw migrate-layout wizard`) launches a step-by-step interactive workflow:
-   - **Inventory & Plan Preview**: Scans all legacy files, checks for symlinks and uncommitted modifications, and displays a dry-run preview of planned moves.
-   - **Backend & Placement Selection**: Choose records storage destination (`repository`, `companion`, or `home`).
-   - **Leftover Disposition**: Choose how to handle unclassified legacy files (`keep` in place, `remove` safely, or `defer` to a later cleanup pass).
-   - **Confirmation with Preview**: Displays the final move matrix and requires explicit confirmation before modifying any files.
-   - **Transactional Execution**: Moves tracked files with `git mv` (preserving git history and staging renames) and untracked files with filesystem moves.
-2. **Move, Not Copy**: The engine moves items directly to avoid duplicate installations or split-brain states where both `.agents/` and `.aw/` exist concurrently.
-3. **Crash-Safe Journaling and Rollback**: Every move is recorded in a transactional journal under `.aw/state/durable/`. If interrupted, run `aw migrate-layout resume` to complete the transaction or `aw migrate-layout rollback` to restore all files to their original locations.
-4. **Non-Interactive Automation**: For CI or scripting, pass `--config <path.json>` or explicit flags (`--target-backend`, `--leftovers`, `--yes`). Non-interactive runs without explicit confirmation fail closed.
+Run bare `aw migrate` to execute all pending layout and metadata migrations in order (layout first if a legacy `.agents/` tree or split-brain layout exists, then metadata). It executes by default; pass `--dry-run` to preview without modifying files (`--apply` is a compatibility alias). If the layout step leaves uncommitted moves under the records root, `aw migrate` stops after layout until you commit them (or pass `--commit`). Bare `aw migrate` prints `nothing to migrate` when nothing is pending, forwards `--force` and `--force-worktree` to the metadata step only, and never runs opt-in `aw migrate artifact-ids` or `aw migrate questions`.
 
-### Migration Scenarios
+```bash
+aw migrate --dry-run          # preview pending layout and metadata steps
+aw migrate --commit           # run pending steps and commit layout moves
+```
 
-- **Private All-In-Repository**:
-  ```bash
-  aw migrate-layout --target-backend repository --leftovers defer
-  ```
-  Moves all plans, specs, research, comms, and prompts to `.aw/records/`. Staged in git; review and commit.
-- **Public Repository with Private Companion**:
-  ```bash
-  aw migrate-layout --target-backend companion --companion-dir /path/to/companion-repo
-  ```
-  Moves public workflow definitions to `.aw/system/` in the public repository, and moves internal plans, specs, and prompts to `.aw/records/` inside the private companion repository.
-- **Clean-Target (Local Records in Home)**:
-  ```bash
-  aw migrate-layout --target-backend home
-  ```
-  Moves records to `~/.aw/projects/<project-id>/records/`, keeping the target repository clean of internal planning documents.
-- **Interrupted Migration Recovery**:
-  ```bash
-  aw migrate-layout status     # inspect active transaction journal
-  aw migrate-layout resume     # resume interrupted moves to completion
-  aw migrate-layout rollback   # or reverse all staged moves back to legacy locations
-  ```
+### Layout Migration (`aw migrate layout`, alias `aw migrate-layout`)
+
+If you have an existing repository using the legacy `.agents/` layout, use `aw migrate layout` (canonical spelling; `aw migrate-layout` is retained as an alias with identical output) to transition safely to `.aw/`:
+
+1. **Interactive Wizard by Default**: Running `aw migrate layout` (or `aw migrate layout wizard`) inventories legacy files, lets you choose the target backend (`repository`, `companion`, or `home`) and leftover handling (`keep`, `remove`, or `defer`), previews the move matrix, and moves files directly (`git mv` for tracked files) without leaving a split-brain tree.
+2. **Crash-Safe Journaling and Rollback**: Every move is recorded in a transactional journal under `.aw/state/durable/`. Recover an interrupted run with `status`, `resume`, or `rollback`.
+3. **Non-Interactive Automation**: Pass `--config <path.json>` or explicit flags (`--target-backend`, `--leftovers`, `--rename-to-grammar`, `--yes`, `--commit`/`--no-commit`). Non-interactive runs without explicit confirmation fail closed.
+
+Common layout scenarios:
+
+```bash
+# Private all-in-repository records
+aw migrate layout --target-backend repository --leftovers defer
+
+# Public repository with private companion (attach companion directory first)
+aw storage attach --companion-dir /path/to/companion-repo
+aw migrate layout --target-backend companion --leftovers defer
+
+# Clean-target (records stored in user home)
+aw migrate layout --target-backend home
+
+# Recover an interrupted transaction
+aw migrate layout status      # inspect active transaction journal
+aw migrate layout resume      # resume interrupted moves to completion
+aw migrate layout rollback    # reverse staged moves back to legacy locations
+```
+
+### Metadata Migration (`aw migrate metadata`)
+
+`aw migrate metadata` converts legacy Markdown metadata into append-only event logs under `.aw/records/meta/<id>.jsonl` and stamps `"metadata_schema": 2` in `.aw/config/project.json`. It executes by default; pass `--dry-run` to preview (`--apply` is a compatibility alias). When a legacy `.agents/` tree still exists, `aw migrate metadata` also executes the layout stage inside the same rollback journal.
+
+Key options:
+
+- **Preflight overrides**: `--force-worktree` overrides the linked-worktree refusal (never overridden by `--force`); `--force` overrides uncommitted records, a held integration lock, unmerged lane plan changes, and a missing expected sidecar.
+- **Short-description generation**: `--describe-host {oc,agy}` defaults to `oc` (a tool-less OpenCode `aw-describe` agent with all tools denied; `agy` is refused unless `--describe-fallback title` is selected). Use `--describe-model PROVIDER/MODEL` to choose a model, `--describe-limit N` to cap uncached model calls (`0` reuses cached descriptions only), `--describe-fallback title` to derive descriptions deterministically offline from H1 titles or filenames with zero model calls, or `--no-describe` to skip description generation without reusing cached entries (step-6 verification refuses apply if any non-exempt record still lacks an inline `short_description`).
+- **Private repositories and extra files**: Pass `--no-leak-gate` to allow apply on private repositories with pre-existing `leak_sanitizer` findings while keeping diagnostics visible, or `--include-paths PATH ...` to stage explicitly named files outside `meta/` into the migration commit.
+
+```bash
+aw migrate metadata --dry-run --describe-fallback title   # preview offline (zero model calls)
+aw migrate metadata --describe-model <provider/model>     # apply with explicit OpenCode model
+```
+
+### Install Integration (`aw install --migrate` and `aw setup --migrate`)
+
+After a non-dry-run `aw install` or `aw setup`, pending metadata migrations trigger a `[y/N]` prompt on an interactive terminal. Non-interactive runs, `--yes`, and `aw install all --yes` report pending migrations and never auto-run them. Pass `--migrate` to run pending metadata migrations automatically without prompting (preflight gates still apply; `--migrate` never adds `--force` or `--force-worktree`):
+
+```bash
+aw install . --migrate
+aw setup --root ~/projects --migrate
+```
+
+> **Installed wheel note:** One-time migration engines (`layout`, `metadata`, `artifact-ids`, bare `aw migrate`, and pending migrations under `--migrate`) live under `tools/migrations/` outside the shipped wheel. From an installed wheel, run `python3 tools/migrations/migrate_repo.py <repo>` from a source checkout (scratch-clone rehearsal by default; `--live` to promote). `aw migrate questions` ships in the wheel and runs directly. See [docs/migrate.md](docs/migrate.md) for full details.
 
 ---
 
@@ -460,7 +486,7 @@ To support gradual adoption, `agent-workflows` maintains a bounded compatibility
 1. **Automatic Detection**: When `aw install` or `aw setup` runs against a repository with only `.agents/workflows/` present, it detects the legacy structure and defaults to migrating it to `.aw/` (including under `--yes`).
 2. **Compatibility Window**: If migration is declined interactively, if `--keep-legacy` is passed, or if `defaults.migrate_layout false` is saved in config, the tool updates the legacy `.agents/workflows/` directory in place and prints a one-time deprecation notice.
 3. **No Dual-Writer Operation**: The framework will never operate in a mixed state where both `.agents/workflows/` and `.aw/system/workflows/` are written simultaneously. If `.aw/system/` is present, it is strictly authoritative.
-4. **Removal Gate**: Legacy `.agents/` support is deprecated and will be removed in major version `3.0.0`. All users are encouraged to run `aw migrate-layout` during the 2.x lifecycle.
+4. **Removal Gate**: Legacy `.agents/` support is deprecated and will be removed in major version `3.0.0`. All users are encouraged to run `aw migrate layout` (alias `aw migrate-layout`) during the 2.x lifecycle.
 
 ---
 

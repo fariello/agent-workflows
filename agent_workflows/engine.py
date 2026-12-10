@@ -7142,7 +7142,7 @@ aw specs set <spec-path> --status approved --by-human --message "approved"
 - **Repair mirror drift** with `aw meta repair <id6>` (dry-run preview; pass `--apply` to repair deterministic drift).
 - **Rebuild the local cache** with `aw index rebuild` if needed (normally automatic; deleting `.aw/state/index.db` is always safe).
 - **Commit changes** with `aw commit <plan-id6> -- <paths>` (or `aw commit --no-plan -m "<message>" -- <paths>`) to keep commits path-scoped in shared checkouts.
-- **Upgrade an older repository** with `aw migrate metadata` (dry-run by default; pass `--apply` to convert pre-cutover bullet-block records to the log format).
+- **Upgrade an older repository** with bare `aw migrate` (runs pending layout and metadata steps in order) or `aw migrate metadata` directly. Both execute by default; pass `--dry-run` to preview without modifying files (`--apply` is a compatibility alias). Use `aw install --migrate` or `aw setup --migrate` to run pending metadata migrations after install without prompting. See `docs/migrate.md` for all options.
 - **Enable human-scannable artifact IDs (`id10`, `MNCuVCu-CuVCuMN`, opt-in)** with `aw migrate artifact-ids`. The command previews by default, checks repository prerequisites (current metadata schema, clean `.aw/` layout, dual-format reader readiness, writable `.aw/config/project.json`, main checkout, and free integration lock), and prints a state-bound `--preview-token`. Run `aw migrate artifact-ids --apply --preview-token <token>` to set `artifact_ids.issuance_mode` to `"id10"` without rewriting any legacy records or logs; if repository state changes after the preview, `--apply` refuses without modifying `.aw/config/project.json`. Bare `aw migrate` never enables `id10`. To revert future mints to six-character `id6` identifiers while keeping existing `id10` records readable and mnemonic set ID rules active, run `aw migrate artifact-ids --pause`.
 
 ## Where to read more
@@ -7151,6 +7151,7 @@ aw specs set <spec-path> --status approved --by-human --message "approved"
 - `.aw/system/workflows/index.md`: full list of installed workflows and slash commands.
 - `AGENTS.md`: repository agent instructions and execution contract.
 - `docs/artifact-lifecycles.md`: complete lifecycle guide for every record type.
+- `docs/migrate.md`: complete reference for `aw migrate`, `aw migrate layout`, `aw migrate metadata`, and `aw install --migrate` / `aw setup --migrate`.
 """
 
 # awgitignore Order 01: the CANONICAL `.aw/` layout ignores every records `untracked/` quarantine

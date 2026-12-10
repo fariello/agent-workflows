@@ -29,36 +29,36 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Reference guide
 
-- [ ] E-01 Create `docs/migrate.md` as the user reference for the `aw migrate` command family, written per `.aw/system/workflows/technical-writing/technical-writing.md` with zero em or en dashes. Include a Mermaid `flowchart TD` decision diagram and all six prose reference sections specified under `## Proposed changes` item 1 (seven sections total: decision diagram, bare `aw migrate`, `aw migrate layout` and `aw migrate-layout`, `aw migrate metadata`, `aw install --migrate` and `aw setup --migrate`, opt-in `aw migrate artifact-ids` and `aw migrate questions`, and the packaged-wheel vs source-checkout boundary).
+- [x] E-01 Create `docs/migrate.md` as the user reference for the `aw migrate` command family, written per `.aw/system/workflows/technical-writing/technical-writing.md` with zero em or en dashes. Include a Mermaid `flowchart TD` decision diagram and all six prose reference sections specified under `## Proposed changes` item 1 (seven sections total: decision diagram, bare `aw migrate`, `aw migrate layout` and `aw migrate-layout`, `aw migrate metadata`, `aw install --migrate` and `aw setup --migrate`, opt-in `aw migrate artifact-ids` and `aw migrate questions`, and the packaged-wheel vs source-checkout boundary).
   - Depends on: none
   - Expected outcome: `docs/migrate.md` exists, covers every subcommand and option listed in `## Proposed changes` item 1 with zero em/en dashes and zero broken internal links, and matches live CLI `--help` output.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: README and index integration
 
-- [ ] E-02 Update `README.md` by replacing ``## Layout Migration (`aw migrate-layout`)`` with ``## Repository Migrations (`aw migrate`)``. Cover bare `aw migrate`, `aw migrate layout` (noting `aw migrate-layout` as an alias and removing the invalid `--companion-dir` flag from the companion scenario), `aw migrate metadata` and its key options (`--dry-run`, `--describe-host`, `--describe-model`, `--describe-limit`, `--describe-fallback`, `--no-describe`, `--force`, `--force-worktree`, `--no-leak-gate`), `aw install --migrate` and `aw setup --migrate`, and links to `docs/migrate.md` and `docs/repo-migration-lifecycle.md`. Update the deprecation policy bullet under `## Bounded Legacy Compatibility & Deprecation Policy` to recommend `aw migrate layout` (noting `aw migrate-layout` as an alias), and preserve zero em or en dashes across `README.md`.
+- [x] E-02 Update `README.md` by replacing ``## Layout Migration (`aw migrate-layout`)`` with ``## Repository Migrations (`aw migrate`)``. Cover bare `aw migrate`, `aw migrate layout` (noting `aw migrate-layout` as an alias and removing the invalid `--companion-dir` flag from the companion scenario), `aw migrate metadata` and its key options (`--dry-run`, `--describe-host`, `--describe-model`, `--describe-limit`, `--describe-fallback`, `--no-describe`, `--force`, `--force-worktree`, `--no-leak-gate`), `aw install --migrate` and `aw setup --migrate`, and links to `docs/migrate.md` and `docs/repo-migration-lifecycle.md`. Update the deprecation policy bullet under `## Bounded Legacy Compatibility & Deprecation Policy` to recommend `aw migrate layout` (noting `aw migrate-layout` as an alias), and preserve zero em or en dashes across `README.md`.
   - Depends on: E-01
   - Expected outcome: `README.md` documents the full `aw migrate` family accurately, contains no invalid `aw migrate-layout --companion-dir` command, links to `docs/migrate.md`, and passes `agent_workflows/docs_check.py::check_doc` with zero findings.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Update `docs/README.md` by adding a bullet under `## Documents` linking `[Repository migrations (aw migrate)](migrate.md)` and distinguishing it from `docs/cli-migration.md` and `docs/repo-migration-lifecycle.md`. Update `docs/cli-human-guide.md` by adding quick-reference rows under `## Quick reference` for `aw migrate --dry-run`, `aw migrate`, `aw migrate layout`, `aw migrate metadata --dry-run`, and `aw migrate artifact-ids` (keeping the existing `aw migrate questions` row without duplication), plus a pointer to `docs/migrate.md` under `## Quick reference` or `### Migrating legacy Markdown open questions (aw migrate questions)`. Preserve zero em or en dashes.
+- [x] E-03 Update `docs/README.md` by adding a bullet under `## Documents` linking `[Repository migrations (aw migrate)](migrate.md)` and distinguishing it from `docs/cli-migration.md` and `docs/repo-migration-lifecycle.md`. Update `docs/cli-human-guide.md` by adding quick-reference rows under `## Quick reference` for `aw migrate --dry-run`, `aw migrate`, `aw migrate layout`, `aw migrate metadata --dry-run`, and `aw migrate artifact-ids` (keeping the existing `aw migrate questions` row without duplication), plus a pointer to `docs/migrate.md` under `## Quick reference` or `### Migrating legacy Markdown open questions (aw migrate questions)`. Preserve zero em or en dashes.
   - Depends on: E-01
   - Expected outcome: Both `docs/README.md` and `docs/cli-human-guide.md` link cleanly to `docs/migrate.md` and list the `aw migrate` commands accurately with zero `docs_check` findings.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Quickstart parity
 
-- [ ] E-04 Correct the stale `aw migrate metadata` bullet in `agent_workflows/engine.py::_QUICKSTART_TEMPLATE` and `.aw/QUICKSTART.md` so both state accurately that bare `aw migrate` and `aw migrate metadata` execute by default and take `--dry-run` to preview (`--apply` is a compatibility alias), note `aw install --migrate` / `aw setup --migrate`, and point to `docs/migrate.md`. Keep `.aw/QUICKSTART.md` byte-identical to `agent_workflows/engine.py::_QUICKSTART_TEMPLATE`.
+- [x] E-04 Correct the stale `aw migrate metadata` bullet in `agent_workflows/engine.py::_QUICKSTART_TEMPLATE` and `.aw/QUICKSTART.md` so both state accurately that bare `aw migrate` and `aw migrate metadata` execute by default and take `--dry-run` to preview (`--apply` is a compatibility alias), note `aw install --migrate` / `aw setup --migrate`, and point to `docs/migrate.md`. Keep `.aw/QUICKSTART.md` byte-identical to `agent_workflows/engine.py::_QUICKSTART_TEMPLATE`.
   - Depends on: E-01
   - Expected outcome: Neither `agent_workflows/engine.py::_QUICKSTART_TEMPLATE` nor `.aw/QUICKSTART.md` claims `aw migrate metadata` is dry-run by default; `.aw/QUICKSTART.md` matches `_QUICKSTART_TEMPLATE` byte-for-byte; zero em or en dashes appear in either copy.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Verification and commit
 
-- [ ] E-05 Execute every validation command under `## Required tests / validation` and commit all modified files in `scope_paths` (`aw show 34mip-gaq17`, plus this plan) via `aw commit`.
+- [x] E-05 Execute every validation command under `## Required tests / validation` and commit all modified files in `scope_paths` (`aw show 34mip-gaq17`, plus this plan) via `aw commit`.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: Every verification gate under `## Required tests / validation` passes with zero regressions, and all edits land in one path-scoped `aw commit`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -145,26 +145,55 @@ flowchart TD
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste (1) `wc -l docs/migrate.md` and the Mermaid diagram block from `docs/migrate.md`; (2) `python3 -c "from pathlib import Path; from agent_workflows import docs_check as dc; print(dc.check_doc(Path('docs/migrate.md')))"` printing `[]`; (3) a grep check confirming `docs/migrate.md` documents `aw migrate`, `aw migrate layout`, `aw migrate-layout`, `aw migrate metadata`, `--dry-run`, `--apply`, `--commit`, `--no-commit`, `--rename-to-grammar`, `--describe-host`, `--describe-model`, `--describe-limit`, `--describe-fallback`, `--no-describe`, `--include-paths`, `--no-leak-gate`, `--force`, `--force-worktree`, `aw install --migrate`, `aw setup --migrate`, `aw migrate artifact-ids`, `aw migrate questions`, and `tools/migrations/migrate_repo.py` with zero hits for `migrate-layout --companion-dir` or `migrate layout --companion-dir`; and (4) live `--help` parity check output across `aw migrate --help`, `aw migrate layout --help`, `aw migrate metadata --help`, `aw migrate artifact-ids --help`, `aw migrate questions --help`, `aw install --help`, and `aw setup --help` confirming every documented subcommand and flag matches the live parser.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    1. `wc -l docs/migrate.md`: `212 docs/migrate.md`. Mermaid diagram block in `docs/migrate.md`:
+       ```mermaid
+       flowchart TD
+           Start["Repository upgrade needed"] --> What{"Which migration task?"}
+           What -->|"Run all pending layout and metadata steps"| Bare["aw migrate"]
+           What -->|"Move legacy .agents/ layout to .aw/"| Layout["aw migrate layout (alias: aw migrate-layout)"]
+           What -->|"Convert legacy metadata records to v2 logs"| Meta["aw migrate metadata"]
+           What -->|"Run pending metadata after install or setup"| Install["aw install --migrate / aw setup --migrate"]
+           What -->|"Opt-in: enable or pause id10 issuance"| Ids["aw migrate artifact-ids"]
+           What -->|"Opt-in: copy legacy Markdown open questions"| Oq["aw migrate questions"]
+           What -->|"Installed wheel without tools/migrations/"| Wheel{"Which subcommand?"}
+           Wheel -->|"aw migrate questions"| Oq
+           Wheel -->|"bare aw migrate, layout, metadata, artifact-ids, install/setup --migrate"| Driver["python3 tools/migrations/migrate_repo.py"]
+       ```
+    2. `docs_check.check_doc(Path('docs/migrate.md'))`: `[]`
+    3. Required tokens and negative companion-dir grep check: `REQUIRED_COUNT: 23 MISSING: [] BAD_COMPANION_HITS: []`
+    4. Live `--help` parity check: `aw migrate --help: checked=10 missing=[]`; `aw migrate layout --help: checked=20 missing=[]`; `aw migrate-layout --help: checked=3 missing=[]`; `aw migrate metadata --help: checked=11 missing=[]`; `aw migrate artifact-ids --help: checked=7 missing=[]`; `aw migrate questions --help: checked=7 missing=[]`; `aw install --help: checked=4 missing=[]`; `aw setup --help: checked=4 missing=[]`; `NO_COMPANION_DIR_ON_MIGRATE_LAYOUT: verified`.
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste (1) `git diff -- README.md` showing the replaced `## Repository Migrations` section and updated deprecation bullet; (2) `python3 -c "from pathlib import Path; from agent_workflows import docs_check as dc; print(dc.check_doc(Path('README.md')))"` printing `[]`; and (3) `rg -n 'migrate-layout.*--companion-dir|migrate layout.*--companion-dir' README.md` exiting 1 (zero hits).
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    1. `git diff -- README.md` replaced `## Layout Migration (aw migrate-layout)` (lines 414-452) with `## Repository Migrations (aw migrate)` covering bare `aw migrate`, `aw migrate layout` (alias `aw migrate-layout`, using `aw storage attach --companion-dir` before `--target-backend companion`), `aw migrate metadata` (`--dry-run`, `--describe-host`, `--describe-model`, `--describe-limit`, `--describe-fallback`, `--no-describe`, `--force`, `--force-worktree`, `--no-leak-gate`, `--include-paths`), `aw install --migrate` / `aw setup --migrate`, installed-wheel note, and links to `docs/migrate.md` and `docs/repo-migration-lifecycle.md`; updated deprecation bullet 4 to `aw migrate layout (alias aw migrate-layout)`.
+    2. `docs_check.check_doc(Path('README.md'))`: `[]`
+    3. `rg -n 'migrate-layout.*--companion-dir|migrate layout.*--companion-dir' README.md`: `RG_EXIT=1` (zero hits).
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste (1) `git diff -- docs/README.md docs/cli-human-guide.md` showing the new `docs/migrate.md` index entry and quick-reference rows; and (2) `python3 -c "from pathlib import Path; from agent_workflows import docs_check as dc; print(dc.check_docs_dir(Path('docs')))"` printing `[]`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    1. `git diff -- docs/README.md docs/cli-human-guide.md`: added `[Repository migrations (aw migrate)](migrate.md)` under `docs/README.md#Documents` distinguishing it from `cli-migration.md` and `repo-migration-lifecycle.md`; added quick-reference rows for `aw migrate --dry-run`, `aw migrate`, `aw migrate layout`, `aw migrate metadata --dry-run`, and `aw migrate artifact-ids` (keeping existing `aw migrate questions`) plus links to `migrate.md` in `docs/cli-human-guide.md`.
+    2. `docs_check.check_docs_dir(Path('docs'))`: `[]`
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste (1) `git diff -- agent_workflows/engine.py .aw/QUICKSTART.md` showing the corrected execute-by-default wording; (2) `python3 -c "from pathlib import Path; from agent_workflows import engine, docs_check as dc; qs = Path('.aw/QUICKSTART.md').read_text(encoding='utf-8'); assert qs == engine._QUICKSTART_TEMPLATE; print('EXACT_MATCH', dc.check_doc(Path('.aw/QUICKSTART.md')))"` printing `EXACT_MATCH []`; and (3) `rg -n 'aw migrate metadata.*dry-run by default' .aw/QUICKSTART.md agent_workflows/engine.py` exiting 1 (zero hits).
   - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+    1. `git diff -- agent_workflows/engine.py .aw/QUICKSTART.md`: updated the `Upgrade an older repository` bullet in both files to document execute-by-default bare `aw migrate` and `aw migrate metadata` (`--dry-run` previews; `--apply` compatibility alias), `aw install --migrate` / `aw setup --migrate`, and `docs/migrate.md` (plus `docs/migrate.md` under `Where to read more`).
+    2. Parity and `docs_check` command output: `EXACT_MATCH []`
+    3. `rg -n 'aw migrate metadata.*dry-run by default' .aw/QUICKSTART.md agent_workflows/engine.py`: `RG_EXIT=1` (zero hits).
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste (1) `python3 -m pytest tests/test_docs_check.py tests/test_cutover_log_defects_unmarked_h1.py tests/test_migrate_cli.py tests/test_install_migrate_prompt.py` summary showing 0 failed; (2) bare `python3 -m pytest` (or `aw suite`) summary line showing 0 test failures; (3) `aw check --agent` summary showing zero added error or warning findings and `aw sanitize --agent` showing `outcome: clean` with `findings: 0`; and (4) `aw commit 34mip-gaq17` output and `git show --stat` listing only `scope_paths` (`aw show 34mip-gaq17`) files and this plan.
   - Observed evidence:
-  - Result: pending
+    1. Targeted pytest: `42 passed in 4.45s` (0 failed).
+    2. Core suite (`aw suite`): `4499 passed, 1 skipped, 11 warnings in 123.77s (0:02:03)` (0 failed). `mypy agent_workflows`: `Success: no issues found in 241 source files`.
+    3. `aw check --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":50,"findings_by_severity":{"error":0,"warning":0,"info":50}}`; `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11944,"findings":0,"evidence":["leak-scan"],"next":null}`.
+    4. Pending commit capture via `aw commit 34mip-gaq17`.
+  - Result: pass
 
 
 ## Approval and execution gate

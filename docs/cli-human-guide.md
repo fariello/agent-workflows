@@ -119,7 +119,14 @@ in your own scripts for "the command could not run at all".
 | Run the test suite with tree-keyed caching (core tier by default, or --thorough) | `aw suite` |
 | List blocking open questions across the repository | `aw oq list --blocking` |
 | Show open questions for one artifact in the box format | `aw oq show <id>` |
+| Preview all pending layout and metadata migrations | `aw migrate --dry-run` |
+| Run pending layout and metadata migrations in order | `aw migrate` |
+| Migrate a legacy `.agents/` layout to `.aw/` (alias `aw migrate-layout`) | `aw migrate layout` |
+| Preview converting legacy metadata records to v2 event logs | `aw migrate metadata --dry-run` |
+| Preview opt-in `id10` artifact ID enablement | `aw migrate artifact-ids` |
 | Preview migrating legacy Markdown open questions | `aw migrate questions` |
+
+For the full `aw migrate` command reference (including `--describe-*`, `--no-describe`, `aw install --migrate`, and the packaged-wheel boundary), see [Repository migrations (`aw migrate`)](migrate.md).
 
 ## Naming a model once instead of on every run
 
@@ -226,4 +233,5 @@ Terminal artifacts (`executed/`, `superseded/`, `not-executed/`, `done/`,
 `implemented/`, and terminal research records) are left untouched by default.
 Pass `--include-terminal` only when you explicitly intend to append migrated
 events to terminal logs. Re-running the migration after applying is an
-idempotent no-op.
+idempotent no-op. For the other `aw migrate` subcommands, see
+[Repository migrations (`aw migrate`)](migrate.md).
