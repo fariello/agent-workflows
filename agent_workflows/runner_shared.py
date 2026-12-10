@@ -4502,6 +4502,8 @@ def reclaim_lanes_on_interrupt(
         for rec in lane_records_including_sweep(state)
     ]
     if not lanes:
+        if mode == "run-end":
+            state.pop("lanes_summary", None)
         return []
     if not interactive and disable_prompt is not None:
         disable_prompt()
@@ -4999,12 +5001,20 @@ def reclaim_lanes_on_interrupt(
                     "detail": str(exc),
                 },
             )
-    if mode == "run-end" and lanes:
-        removed = sum(1 for lane in lanes if lane.get("action") == "reclaimed")
-        kept = sum(1 for lane in lanes if lane.get("action") != "reclaimed")
-        state["lanes_summary"] = (
-            f"lanes: {removed} removed, {kept} kept (aw lanes list)"
-        )
+    if mode == "run-end":
+        present_lanes = [
+            lane for lane in lanes if lane.get("state") != worktree_lease.LANE_ABSENT
+        ]
+        if present_lanes:
+            removed = sum(
+                1 for lane in present_lanes if lane.get("action") == "reclaimed"
+            )
+            kept = sum(1 for lane in present_lanes if lane.get("action") != "reclaimed")
+            state["lanes_summary"] = (
+                f"lanes: {removed} removed, {kept} kept (aw lanes list)"
+            )
+        else:
+            state.pop("lanes_summary", None)
     return lanes
 
 

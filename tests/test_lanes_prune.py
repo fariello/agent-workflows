@@ -828,3 +828,381 @@ def test_lane_alias_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
             captured = capsys.readouterr()
             assert "Verdict" in captured.out
             assert "Lane" in captured.out
+
+
+# ======================================================================================
+# IPD 78faw-foq13 (backlog 31zen-nof97): Run-end lanes_summary excludes LANE_ABSENT
+# ======================================================================================
+
+
+def test_reclaim_run_lanes_omits_summary_when_all_lanes_absent(tmp_path: Path) -> None:
+    """Run-end reclamation omits state['lanes_summary'] when every lane is already LANE_ABSENT."""
+    repo = tmp_path / "repo"
+    _init_repo(repo)
+    run_dir = repo / ".aw" / "records" / "runs" / "run-absent-only-01"
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    handle = worktree_lease.allocate_worktree(repo, "abs001")
+    worktree_lease.clear_lane_owner(repo, "abs001")
+    (handle.path / "work.txt").write_text(
+        "split or integrated work\n", encoding="utf-8"
+    )
+    _git(handle.path, "add", "work.txt")
+    _git(handle.path, "commit", "-qm", "commit on abs001")
+    _git(repo, "merge", "--no-ff", "-qm", "merge abs001", handle.branch)
+    worktree_lease.teardown_worktree(repo, handle, force=True)
+
+    state: dict[str, Any] = {
+        "run_id": "run-absent-only-01",
+        "repo": str(repo),
+        "queue": [
+            {
+                "id6": "abs001",
+                "position": 1,
+                "action": "execute",
+                "attempts": [
+                    {
+                        "attempt": 1,
+                        "worktree": str(handle.path),
+                        "worktree_branch": handle.branch,
+                        "worktree_lane_id": handle.lane_id,
+                    }
+                ],
+            }
+        ],
+        "lanes": [
+            {
+                "lane_id": handle.lane_id,
+                "branch": handle.branch,
+                "worktree": str(handle.path),
+                "id6": "abs001",
+            }
+        ],
+    }
+
+    lanes = runner_shared.reclaim_run_lanes(repo, run_dir, state)
+
+    assert len(lanes) == 1
+    assert lanes[0]["id6"] == "abs001"
+    assert lanes[0]["state"] == worktree_lease.LANE_ABSENT
+    assert lanes[0].get("action") is None
+    assert not handle.path.exists()
+    _rc_br, out_br, _ = _git(repo, "branch", "--list", handle.branch)
+    assert out_br == ""
+    _rc_wt, out_wt, _ = _git(repo, "worktree", "list")
+    assert str(handle.path) not in out_wt
+    assert "lanes_summary" not in state
+
+
+def test_reclaim_run_lanes_clears_stale_lanes_summary_when_no_present_lanes(
+    tmp_path: Path,
+) -> None:
+    """Run-end reclamation clears stale state['lanes_summary'] for all-absent and zero-lanes states."""
+    repo = tmp_path / "repo"
+    _init_repo(repo)
+
+    # Case (a): Recorded lane is already LANE_ABSENT, with stale lanes_summary from earlier run
+    run_dir_absent = repo / ".aw" / "records" / "runs" / "run-stale-absent-01"
+    run_dir_absent.mkdir(parents=True, exist_ok=True)
+    handle = worktree_lease.allocate_worktree(repo, "abs002")
+    worktree_lease.clear_lane_owner(repo, "abs002")
+    worktree_lease.teardown_worktree(repo, handle, force=True)
+
+    state_absent: dict[str, Any] = {
+        "run_id": "run-stale-absent-01",
+        "repo": str(repo),
+        "lanes_summary": "lanes: 0 removed, 1 kept (aw lanes list)",
+        "queue": [
+            {
+                "id6": "abs002",
+                "position": 1,
+                "action": "execute",
+                "attempts": [
+                    {
+                        "attempt": 1,
+                        "worktree": str(handle.path),
+                        "worktree_branch": handle.branch,
+                        "worktree_lane_id": handle.lane_id,
+                    }
+                ],
+            }
+        ],
+        "lanes": [
+            {
+                "lane_id": handle.lane_id,
+                "branch": handle.branch,
+                "worktree": str(handle.path),
+                "id6": "abs002",
+            }
+        ],
+    }
+
+    lanes_absent = runner_shared.reclaim_run_lanes(repo, run_dir_absent, state_absent)
+    assert len(lanes_absent) == 1
+    assert lanes_absent[0]["state"] == worktree_lease.LANE_ABSENT
+    assert lanes_absent[0].get("action") is None
+    assert "lanes_summary" not in state_absent
+
+    # Case (b): Zero recorded lanes (queue=[], lanes=[]), with stale lanes_summary
+    run_dir_empty = repo / ".aw" / "records" / "runs" / "run-stale-empty-01"
+    run_dir_empty.mkdir(parents=True, exist_ok=True)
+    state_empty: dict[str, Any] = {
+        "run_id": "run-stale-empty-01",
+        "repo": str(repo),
+        "lanes_summary": "lanes: 0 removed, 1 kept (aw lanes list)",
+        "queue": [],
+        "lanes": [],
+    }
+
+    lanes_empty = runner_shared.reclaim_run_lanes(repo, run_dir_empty, state_empty)
+    assert lanes_empty == []
+    assert "lanes_summary" not in state_empty
+
+
+def test_reclaim_run_lanes_mixed_absent_reclaimed_preserved_and_fix_it(
+    tmp_path: Path,
+) -> None:
+    """Run-end summary counts only present lanes across absent, reclaimed, preserved, and kept-for-fix-it."""
+    repo = tmp_path / "repo"
+    _init_repo(repo)
+    run_dir = repo / ".aw" / "records" / "runs" / "run-mixed-four-01"
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Already torn-down LANE_ABSENT lane
+    h_abs = worktree_lease.allocate_worktree(repo, "mixabs")
+    worktree_lease.clear_lane_owner(repo, "mixabs")
+    worktree_lease.teardown_worktree(repo, h_abs, force=True)
+
+    # 2. Merged clean lane reclaimed at run end
+    h_rec = worktree_lease.allocate_worktree(repo, "mixrec")
+    worktree_lease.clear_lane_owner(repo, "mixrec")
+    (h_rec.path / "rec.txt").write_text("reclaimed work\n", encoding="utf-8")
+    _git(h_rec.path, "add", "rec.txt")
+    _git(h_rec.path, "commit", "-qm", "commit mixrec")
+    _git(repo, "merge", "--no-ff", "-qm", "merge mixrec", h_rec.branch)
+
+    # 3. Unmerged dirty lane preserved at run end
+    h_prs = worktree_lease.allocate_worktree(repo, "mixprs")
+    worktree_lease.clear_lane_owner(repo, "mixprs")
+    (h_prs.path / "prs.txt").write_text("unmerged work\n", encoding="utf-8")
+    _git(h_prs.path, "add", "prs.txt")
+    _git(h_prs.path, "commit", "-qm", "commit mixprs")
+    (h_prs.path / "prs.txt").write_text("dirty edit\n", encoding="utf-8")
+
+    # 4. Lane retained for a fix-it turn (queued + recovery_next + matching turn_correction attempt)
+    h_fix = worktree_lease.allocate_worktree(repo, "mixfix")
+    worktree_lease.clear_lane_owner(repo, "mixfix")
+    (h_fix.path / "fix.txt").write_text("pending fix-it work\n", encoding="utf-8")
+    _git(h_fix.path, "add", "fix.txt")
+    _git(h_fix.path, "commit", "-qm", "commit mixfix")
+
+    state: dict[str, Any] = {
+        "run_id": "run-mixed-four-01",
+        "repo": str(repo),
+        "queue": [
+            {
+                "id6": "mixabs",
+                "position": 1,
+                "action": "execute",
+                "attempts": [
+                    {
+                        "attempt": 1,
+                        "worktree": str(h_abs.path),
+                        "worktree_branch": h_abs.branch,
+                        "worktree_lane_id": h_abs.lane_id,
+                    }
+                ],
+            },
+            {
+                "id6": "mixrec",
+                "position": 2,
+                "action": "execute",
+                "attempts": [
+                    {
+                        "attempt": 1,
+                        "worktree": str(h_rec.path),
+                        "worktree_branch": h_rec.branch,
+                        "worktree_lane_id": h_rec.lane_id,
+                    }
+                ],
+            },
+            {
+                "id6": "mixprs",
+                "position": 3,
+                "action": "execute",
+                "attempts": [
+                    {
+                        "attempt": 1,
+                        "worktree": str(h_prs.path),
+                        "worktree_branch": h_prs.branch,
+                        "worktree_lane_id": h_prs.lane_id,
+                    }
+                ],
+            },
+            {
+                "id6": "mixfix",
+                "position": 4,
+                "action": "execute",
+                "status": "queued",
+                "recovery_next": True,
+                "attempts": [
+                    {
+                        "attempt": 1,
+                        "turn_correction": True,
+                        "worktree": str(h_fix.path),
+                        "worktree_branch": h_fix.branch,
+                        "worktree_lane_id": h_fix.lane_id,
+                    }
+                ],
+            },
+        ],
+        "lanes": [
+            {
+                "lane_id": h_abs.lane_id,
+                "branch": h_abs.branch,
+                "worktree": str(h_abs.path),
+                "id6": "mixabs",
+            },
+            {
+                "lane_id": h_rec.lane_id,
+                "branch": h_rec.branch,
+                "worktree": str(h_rec.path),
+                "id6": "mixrec",
+            },
+            {
+                "lane_id": h_prs.lane_id,
+                "branch": h_prs.branch,
+                "worktree": str(h_prs.path),
+                "id6": "mixprs",
+            },
+            {
+                "lane_id": h_fix.lane_id,
+                "branch": h_fix.branch,
+                "worktree": str(h_fix.path),
+                "id6": "mixfix",
+            },
+        ],
+    }
+
+    lanes = runner_shared.reclaim_run_lanes(repo, run_dir, state)
+    by_id = {entry["id6"]: entry for entry in lanes}
+
+    assert set(by_id) == {"mixabs", "mixrec", "mixprs", "mixfix"}
+    assert by_id["mixabs"]["state"] == worktree_lease.LANE_ABSENT
+    assert by_id["mixabs"].get("action") is None
+    assert by_id["mixrec"].get("action") == "reclaimed"
+    assert by_id["mixprs"].get("action") == "preserved"
+    assert by_id["mixfix"].get("action") == "kept-for-fix-it"
+
+    assert not h_abs.path.exists()
+    assert not h_rec.path.exists()
+    assert h_prs.path.exists()
+    assert h_fix.path.exists()
+    _rc_rec, out_rec, _ = _git(repo, "branch", "--list", h_rec.branch)
+    assert out_rec == ""
+    _rc_prs, out_prs, _ = _git(repo, "branch", "--list", h_prs.branch)
+    assert h_prs.branch in out_prs
+    _rc_fix, out_fix, _ = _git(repo, "branch", "--list", h_fix.branch)
+    assert h_fix.branch in out_fix
+
+    events = [
+        json.loads(line)
+        for line in (run_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    event_pairs = {(e.get("id6"), e.get("event")) for e in events}
+    assert ("mixrec", "lane-reclaimed-at-run-end") in event_pairs
+    assert ("mixprs", "lane-preserved-at-run-end") in event_pairs
+    assert ("mixfix", "lane-kept-for-fix-it") in event_pairs
+
+    assert state.get("lanes_summary") == "lanes: 1 removed, 2 kept (aw lanes list)"
+
+
+def test_reclaim_run_lanes_mixed_absent_and_reclaimed_reports_zero_kept(
+    tmp_path: Path,
+) -> None:
+    """Run-end summary reports '1 removed, 0 kept' when only absent and reclaimed lanes exist."""
+    repo = tmp_path / "repo"
+    _init_repo(repo)
+    run_dir = repo / ".aw" / "records" / "runs" / "run-mixed-zero-kept-01"
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    h_abs = worktree_lease.allocate_worktree(repo, "zkabs1")
+    worktree_lease.clear_lane_owner(repo, "zkabs1")
+    worktree_lease.teardown_worktree(repo, h_abs, force=True)
+
+    h_rec = worktree_lease.allocate_worktree(repo, "zkrec1")
+    worktree_lease.clear_lane_owner(repo, "zkrec1")
+    (h_rec.path / "zk.txt").write_text("merged work\n", encoding="utf-8")
+    _git(h_rec.path, "add", "zk.txt")
+    _git(h_rec.path, "commit", "-qm", "commit zkrec1")
+    _git(repo, "merge", "--no-ff", "-qm", "merge zkrec1", h_rec.branch)
+
+    state: dict[str, Any] = {
+        "run_id": "run-mixed-zero-kept-01",
+        "repo": str(repo),
+        "queue": [
+            {
+                "id6": "zkabs1",
+                "position": 1,
+                "action": "execute",
+                "attempts": [
+                    {
+                        "attempt": 1,
+                        "worktree": str(h_abs.path),
+                        "worktree_branch": h_abs.branch,
+                        "worktree_lane_id": h_abs.lane_id,
+                    }
+                ],
+            },
+            {
+                "id6": "zkrec1",
+                "position": 2,
+                "action": "execute",
+                "attempts": [
+                    {
+                        "attempt": 1,
+                        "worktree": str(h_rec.path),
+                        "worktree_branch": h_rec.branch,
+                        "worktree_lane_id": h_rec.lane_id,
+                    }
+                ],
+            },
+        ],
+        "lanes": [
+            {
+                "lane_id": h_abs.lane_id,
+                "branch": h_abs.branch,
+                "worktree": str(h_abs.path),
+                "id6": "zkabs1",
+            },
+            {
+                "lane_id": h_rec.lane_id,
+                "branch": h_rec.branch,
+                "worktree": str(h_rec.path),
+                "id6": "zkrec1",
+            },
+        ],
+    }
+
+    lanes = runner_shared.reclaim_run_lanes(repo, run_dir, state)
+    by_id = {entry["id6"]: entry for entry in lanes}
+
+    assert set(by_id) == {"zkabs1", "zkrec1"}
+    assert by_id["zkabs1"]["state"] == worktree_lease.LANE_ABSENT
+    assert by_id["zkabs1"].get("action") is None
+    assert by_id["zkrec1"].get("action") == "reclaimed"
+
+    assert not h_abs.path.exists()
+    assert not h_rec.path.exists()
+    _rc_br, out_br, _ = _git(repo, "branch", "--list", h_rec.branch)
+    assert out_br == ""
+
+    events = [
+        json.loads(line)
+        for line in (run_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert any(
+        e.get("id6") == "zkrec1" and e.get("event") == "lane-reclaimed-at-run-end"
+        for e in events
+    )
+    assert state.get("lanes_summary") == "lanes: 1 removed, 0 kept (aw lanes list)"
