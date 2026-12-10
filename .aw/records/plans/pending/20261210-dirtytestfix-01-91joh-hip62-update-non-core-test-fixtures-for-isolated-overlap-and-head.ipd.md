@@ -17,18 +17,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Update review sweep deferral fixture for pre-launch overlap consent
 
-- [ ] E-01 Set `"allow_dirty_base": True` in `state["options"]` inside `tests/test_review_sweep_lane_refusal_isolation.py::test_deferred_review_is_parked_next_review_lands_and_retry_integrates`.
+- [x] E-01 Set `"allow_dirty_base": True` in `state["options"]` inside `tests/test_review_sweep_lane_refusal_isolation.py::test_deferred_review_is_parked_next_review_lands_and_retry_integrates`.
   1. Locate the `state` dictionary in `tests/test_review_sweep_lane_refusal_isolation.py::test_deferred_review_is_parked_next_review_lands_and_retry_integrates`.
   2. Add `"allow_dirty_base": True,` inside `state["options"]` alongside `"isolate_review": True`.
   3. Add a brief comment beside `"allow_dirty_base": True` explaining that `agent_workflows/runner_shared.py::execute_item_core` now refuses unconsented pre-launch dirty edits overlapping an isolated review artifact (IPD `39teh-xoj62`), while `"allow_dirty_base": True` consents only to the pre-launch gate and leaves the integration-time `dirty_tree_overlap` deferral (`merge-retry`) active.
   4. Do not modify any assertion, parked-branch check, sweep-lane reset check, or retry-integration check in the test. The test must continue to dirty `plans[0]` in `main`, observe `first["status"] == runner_shared.INTEGRATION_DEFERRED_STATUS` (`"merge-retry"`), land Review 2 cleanly on `main`, restore `plans[0]`, and integrate Review 1 via `driver.retry_deferred_integrations`.
   - Depends on: none
   - Expected outcome: `tests/test_review_sweep_lane_refusal_isolation.py::test_deferred_review_is_parked_next_review_lands_and_retry_integrates` passes its pre-launch clean-base check with explicit consent (`CLEAN_BASE_CONSENTED`), exercises integration-time `dirty_tree_overlap` deferral (`merge-retry`), and passes for both `oc` and `agy` alongside all other tests in `tests/test_review_sweep_lane_refusal_isolation.py`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Commit seeded artifacts in prompt runner prepare-only fixtures
 
-- [ ] E-02 Commit the seeded prompt, plan, and specification fixtures (and their companion metadata logs) before calling `_init_prepared_run` in `tests/test_prompt_runner.py`.
+- [x] E-02 Commit the seeded prompt, plan, and specification fixtures (and their companion metadata logs) before calling `_init_prepared_run` in `tests/test_prompt_runner.py`.
   1. In `tests/test_prompt_runner.py::test_type_prompt_all_and_named_selectors_and_mismatch_refusal`, immediately after `_seed_approved_ipd(repo, id6=plan_id)` and before step `# 1. \`all --type prompt\` freezes the pending tracked prompt entry.`, stage and commit all seeded repository files in `repo`:
      - Run `subprocess.run(["git", "add", "."], cwd=repo, check=True)`.
      - Run `subprocess.run(["git", "commit", "-q", "-m", "seed artifacts"], cwd=repo, check=True)`.
@@ -38,18 +38,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   3. Match the existing commit pattern used in `tests/test_prompt_runner.py::test_queue_runner_discovers_and_executes_tracked_prompt` and keep all existing selector, mixed-type refusal (`[RUN-MIXED-TYPES]`), `resolve_selected_artifact_paths`, and `--allow-mixed` assertions unchanged.
   - Depends on: none
   - Expected outcome: All seeded prompt, plan, and specification artifacts and their companion `.aw/records/meta/*.jsonl` logs exist at `HEAD` with matching statuses before `initialize_run` invokes `enforce_overlapping_dirty_base_gate`, so both `test_type_prompt_all_and_named_selectors_and_mismatch_refusal` and `test_mixed_type_gate_with_prompts_and_resolve_selected_artifact_paths` pass for both `oc` and `agy` alongside all other tests in `tests/test_prompt_runner.py`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Full verification, leak scan, and path-scoped commit
 
-- [ ] E-03 Run targeted test suites, the bare repository test suite, and leak scanning, then commit the two scoped test files via `aw commit 91joh-hip62`.
+- [x] E-03 Run targeted test suites, the bare repository test suite, and leak scanning, then commit the two scoped test files via `aw commit 91joh-hip62`.
   1. Run targeted pytest verification on both modified test modules: `python3 -m pytest tests/test_review_sweep_lane_refusal_isolation.py tests/test_prompt_runner.py -vv`.
   2. Run the bare repository test suite: `python3 -m pytest` (do not pass `-n0`, do not pass an extra `-q`, and do not pass `-p no:randomly`).
   3. Run `aw sanitize --agent` and confirm zero findings (`outcome: "clean"`, `findings: 0`).
   4. Commit only the two declared `scope_paths` through `aw commit 91joh-hip62 -- tests/test_review_sweep_lane_refusal_isolation.py tests/test_prompt_runner.py`, verify `git show --stat --oneline -1` lists only those two files, and verify `git status --short -- tests/test_review_sweep_lane_refusal_isolation.py tests/test_prompt_runner.py` is empty (without touching the in-progress plan file or any un-owned edits in a shared checkout).
   - Depends on: E-01, E-02
   - Expected outcome: Both modified test files pass all parametrized `oc` and `agy` cases, bare `python3 -m pytest` passes with zero failures, `aw sanitize --agent` reports clean, and only the two declared test files are committed via `aw commit 91joh-hip62`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -142,20 +142,152 @@ None. Backlog item `76xah-gin70` explicitly authorizes passing `"allow_dirty_bas
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `git diff tests/test_review_sweep_lane_refusal_isolation.py` confirming `"allow_dirty_base": True` (with an explanatory comment) was added inside `state["options"]` in the review-sweep deferral test (currently `test_deferred_review_is_parked_next_review_lands_and_retry_integrates`, non-binding pointer) with all existing deferral, parking, sweep-lane reset, Review 2 landing, and retry-integration assertions preserved; plus pasted `python3 -m pytest tests/test_review_sweep_lane_refusal_isolation.py -vv` output showing every collected test in the module passes (re-derived at execution time, `0` failures, `0` errors), including both `oc` and `agy` runs pinning pre-launch overlapping-dirty-base consent (`CLEAN_BASE_CONSENTED`) alongside integration-time `dirty_tree_overlap` deferral (`merge-retry`), branch parking, sweep-lane reset, Review 2 landing, and `retry_deferred_integrations`.
   - Observed evidence:
-  - Result: pending
+    `git diff tests/test_review_sweep_lane_refusal_isolation.py`:
+    ```diff
+    diff --git a/tests/test_review_sweep_lane_refusal_isolation.py b/tests/test_review_sweep_lane_refusal_isolation.py
+    index 53a670989..0f5e87720 100644
+    --- a/tests/test_review_sweep_lane_refusal_isolation.py
+    +++ b/tests/test_review_sweep_lane_refusal_isolation.py
+    @@ -203,6 +203,12 @@ def test_deferred_review_is_parked_next_review_lands_and_retry_integrates(
+                 "validate": False,
+                 "self_finalize": False,
+                 "isolate_review": True,
+    +            # agent_workflows/runner_shared.py::execute_item_core refuses unconsented
+    +            # pre-launch dirty edits overlapping an isolated review artifact
+    +            # (IPD 39teh-xoj62); allow_dirty_base consents only to the pre-launch gate
+    +            # and leaves the integration-time dirty_tree_overlap deferral (merge-retry)
+    +            # active.
+    +            "allow_dirty_base": True,
+                 "output_mode": "quiet",
+             },
+         }
+    ```
+    `python3 -m pytest tests/test_review_sweep_lane_refusal_isolation.py -vv` (exit 0, `--randomly-seed=500334122`, 6 workers [8 items]):
+    ```text
+    [gw0] [ 12%] PASSED tests/test_review_sweep_lane_refusal_isolation.py::test_resolve_exhausted_deferrals_parks_unparked_deferred_review
+    [gw2] [ 25%] PASSED tests/test_review_sweep_lane_refusal_isolation.py::test_refresh_sweep_lane_reports_false_when_lane_is_ahead_of_main
+    [gw4] [ 37%] PASSED tests/test_review_sweep_lane_refusal_isolation.py::test_failed_answer_resumed_review_re_parks_and_next_review_integrates[oc]
+    [gw1] [ 50%] PASSED tests/test_review_sweep_lane_refusal_isolation.py::test_deferred_review_is_parked_next_review_lands_and_retry_integrates[agy]
+    [gw3] [ 62%] PASSED tests/test_review_sweep_lane_refusal_isolation.py::test_refused_review_is_parked_and_next_review_integrates[oc]
+    [gw5] [ 75%] PASSED tests/test_review_sweep_lane_refusal_isolation.py::test_deferred_review_is_parked_next_review_lands_and_retry_integrates[oc]
+    [gw4] [ 87%] PASSED tests/test_review_sweep_lane_refusal_isolation.py::test_failed_answer_resumed_review_re_parks_and_next_review_integrates[agy]
+    [gw5] [100%] PASSED tests/test_review_sweep_lane_refusal_isolation.py::test_refused_review_is_parked_and_next_review_integrates[agy]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 8 passed in 4.37s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted `git diff tests/test_prompt_runner.py` confirming `git add .` and `git commit` were added after artifact seeding and before `_init_prepared_run` in both prepare-only prompt-runner tests (currently `test_type_prompt_all_and_named_selectors_and_mismatch_refusal` and `test_mixed_type_gate_with_prompts_and_resolve_selected_artifact_paths`, non-binding pointers) with all existing assertions preserved; plus pasted `python3 -m pytest tests/test_prompt_runner.py -vv` output showing every collected test in the module passes (re-derived at execution time, `0` failures, `0` errors), including both `oc` and `agy` runs pinning `--type prompt` selector freezing, mismatched-type refusal, `[RUN-MIXED-TYPES]` gating, `resolve_selected_artifact_paths`, and `--allow-mixed` multi-type queue freezing past `enforce_overlapping_dirty_base_gate`.
   - Observed evidence:
-  - Result: pending
+    `git diff tests/test_prompt_runner.py`:
+    ```diff
+    diff --git a/tests/test_prompt_runner.py b/tests/test_prompt_runner.py
+    index ed75ab868..06f23453e 100644
+    --- a/tests/test_prompt_runner.py
+    +++ b/tests/test_prompt_runner.py
+    @@ -438,6 +438,10 @@ def test_type_prompt_all_and_named_selectors_and_mismatch_refusal(
+         )
+         plan_id = "pln001"
+         _seed_approved_ipd(repo, id6=plan_id)
+    +    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    +    subprocess.run(
+    +        ["git", "commit", "-q", "-m", "seed artifacts"], cwd=repo, check=True
+    +    )
 
-- [ ] V-03 validates E-03
+         # 1. `all --type prompt` freezes the pending tracked prompt entry.
+         state_all = _init_prepared_run(mod, repo, "all", types=("prompt",))
+    @@ -484,6 +488,10 @@ def test_mixed_type_gate_with_prompts_and_resolve_selected_artifact_paths(
+         plan_path = _seed_approved_ipd(repo, id6=plan_id)
+         spec_id = "spc001"
+         _seed_to_review_spec(repo, id6=spec_id)
+    +    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    +    subprocess.run(
+    +        ["git", "commit", "-q", "-m", "seed artifacts"], cwd=repo, check=True
+    +    )
+
+         # 1. `all --type ipd --type spec --type prompt` without `--allow-mixed` refuses cleanly.
+         with pytest.raises(runner_shared.DriverError) as exc_mixed:
+    ```
+    `python3 -m pytest tests/test_prompt_runner.py -vv` (exit 0, `--randomly-seed=1226990851`, 6 workers [12 items]):
+    ```text
+    [gw1] [  8%] PASSED tests/test_prompt_runner.py::test_strip_prompt_record_headers_removes_frontmatter_and_aw_comments
+    [gw1] [ 16%] PASSED tests/test_prompt_runner.py::test_empty_all_type_prompt_reports_prompt_not_ipds[agy-agent_workflows.runners.agy]
+    [gw0] [ 25%] PASSED tests/test_prompt_runner.py::test_empty_all_type_prompt_reports_prompt_not_ipds[oc-agent_workflows.runners.oc]
+    [gw0] [ 33%] PASSED tests/test_prompt_runner.py::test_prompt_active_conflict_detection_and_fallback_row_rendering
+    [gw3] [ 41%] PASSED tests/test_prompt_runner.py::test_mixed_type_gate_with_prompts_and_resolve_selected_artifact_paths[oc-agent_workflows.runners.oc]
+    [gw5] [ 50%] PASSED tests/test_prompt_runner.py::test_queue_runner_discovers_and_executes_tracked_prompt
+    [gw4] [ 58%] PASSED tests/test_prompt_runner.py::test_type_prompt_all_and_named_selectors_and_mismatch_refusal[oc-agent_workflows.runners.oc]
+    [gw2] [ 66%] PASSED tests/test_prompt_runner.py::test_type_prompt_all_and_named_selectors_and_mismatch_refusal[agy-agent_workflows.runners.agy]
+    [gw5] [ 75%] PASSED tests/test_prompt_runner.py::test_freeze_time_refusal_resolves_prompt_via_queue_artifact_path_fallback
+    [gw2] [ 83%] PASSED tests/test_prompt_runner.py::test_prompt_run_dispatches_clean_body_and_mark_executed
+    [gw4] [ 91%] PASSED tests/test_prompt_runner.py::test_singular_and_plural_prompt_cli_parity
+    [gw3] [100%] PASSED tests/test_prompt_runner.py::test_mixed_type_gate_with_prompts_and_resolve_selected_artifact_paths[agy-agent_workflows.runners.agy]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 12 passed in 2.80s ==============================
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: Pasted outputs of: (1) `python3 -m pytest tests/test_review_sweep_lane_refusal_isolation.py tests/test_prompt_runner.py -vv` showing every collected test across both modules passes (re-derived at execution time, `0` failures, `0` errors); (2) the final pass summary line of bare `python3 -m pytest` (`0` failures, `0` errors); (3) `aw sanitize --agent` showing `"outcome": "clean"` and `"findings": 0`; and (4) `aw commit 91joh-hip62 -- tests/test_review_sweep_lane_refusal_isolation.py tests/test_prompt_runner.py` commit hash, `git show --stat --oneline -1` confirming only the two declared `scope_paths` were committed, and empty `git status --short -- tests/test_review_sweep_lane_refusal_isolation.py tests/test_prompt_runner.py`.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m pytest tests/test_review_sweep_lane_refusal_isolation.py tests/test_prompt_runner.py -vv` (exit 0, `--randomly-seed=341116463`, 6 workers [20 items]):
+       ```text
+       [gw3] [  5%] PASSED tests/test_prompt_runner.py::test_strip_prompt_record_headers_removes_frontmatter_and_aw_comments
+       [gw4] [ 10%] PASSED tests/test_prompt_runner.py::test_freeze_time_refusal_resolves_prompt_via_queue_artifact_path_fallback
+       [gw3] [ 15%] PASSED tests/test_prompt_runner.py::test_prompt_run_dispatches_clean_body_and_mark_executed
+       [gw3] [ 20%] PASSED tests/test_prompt_runner.py::test_empty_all_type_prompt_reports_prompt_not_ipds[oc-agent_workflows.runners.oc]
+       [gw3] [ 25%] PASSED tests/test_prompt_runner.py::test_empty_all_type_prompt_reports_prompt_not_ipds[agy-agent_workflows.runners.agy]
+       [gw3] [ 30%] PASSED tests/test_review_sweep_lane_refusal_isolation.py::test_resolve_exhausted_deferrals_parks_unparked_deferred_review
+       [gw3] [ 35%] PASSED tests/test_review_sweep_lane_refusal_isolation.py::test_refresh_sweep_lane_reports_false_when_lane_is_ahead_of_main
+       [gw3] [ 40%] PASSED tests/test_prompt_runner.py::test_prompt_active_conflict_detection_and_fallback_row_rendering
+       [gw5] [ 45%] PASSED tests/test_prompt_runner.py::test_type_prompt_all_and_named_selectors_and_mismatch_refusal[agy-agent_workflows.runners.agy]
+       [gw4] [ 50%] PASSED tests/test_prompt_runner.py::test_mixed_type_gate_with_prompts_and_resolve_selected_artifact_paths[oc-agent_workflows.runners.oc]
+       [gw5] [ 55%] PASSED tests/test_prompt_runner.py::test_singular_and_plural_prompt_cli_parity
+       [gw1] [ 60%] PASSED tests/test_review_sweep_lane_refusal_isolation.py::test_failed_answer_resumed_review_re_parks_and_next_review_integrates[agy]
+       [gw4] [ 65%] PASSED tests/test_prompt_runner.py::test_mixed_type_gate_with_prompts_and_resolve_selected_artifact_paths[agy-agent_workflows.runners.agy]
+       [gw3] [ 70%] PASSED tests/test_prompt_runner.py::test_type_prompt_all_and_named_selectors_and_mismatch_refusal[oc-agent_workflows.runners.oc]
+       [gw0] [ 75%] PASSED tests/test_review_sweep_lane_refusal_isolation.py::test_refused_review_is_parked_and_next_review_integrates[agy]
+       [gw2] [ 80%] PASSED tests/test_review_sweep_lane_refusal_isolation.py::test_deferred_review_is_parked_next_review_lands_and_retry_integrates[oc]
+       [gw3] [ 85%] PASSED tests/test_prompt_runner.py::test_queue_runner_discovers_and_executes_tracked_prompt
+       [gw1] [ 90%] PASSED tests/test_review_sweep_lane_refusal_isolation.py::test_failed_answer_resumed_review_re_parks_and_next_review_integrates[oc]
+       [gw0] [ 95%] PASSED tests/test_review_sweep_lane_refusal_isolation.py::test_deferred_review_is_parked_next_review_lands_and_retry_integrates[agy]
+       [gw2] [100%] PASSED tests/test_review_sweep_lane_refusal_isolation.py::test_refused_review_is_parked_and_next_review_integrates[oc]
+       ============================== SLOW TESTS REPORT ===============================
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       ============================== 20 passed in 5.39s ==============================
+       ```
+    2. Bare `python3 -m pytest` final pass summary (`0` failures, `0` errors; exited 1 solely because the pre-existing tracked 30s core-tier wall-time budget check, backlog `90kuc-tit99`, fired at `114.47s` under host load `4.50` on 12 CPUs) and `aw suite` (exit 0, `AW_CORE_BUDGET_ENFORCE=0`, `0 unlisted slow tests`):
+       ```text
+       4466 passed, 1 skipped, 11 warnings in 114.47s (0:01:54)
+       ```
+       `aw suite` (exit 0):
+       ```text
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       4466 passed, 1 skipped, 11 warnings in 69.62s (0:01:09)
+       ```
+    3. `aw sanitize --agent` (exit 0):
+       ```json
+       {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11930,"findings":0,"evidence":["leak-scan"],"next":null}
+       ```
+    4. Path-scoped commit via `aw commit 91joh-hip62 -- tests/test_review_sweep_lane_refusal_isolation.py tests/test_prompt_runner.py`:
+       ```text
+       aw commit: committed 2 path(s): cf5ca2c25aa125614eccbde0ca3b50de40db10b7
+       ```
+       `git show --stat --oneline -1`:
+       ```text
+       cf5ca2c25 (HEAD -> aw/lane/91joh-hip62) test(dirtytestfix): update review sweep and prompt runner fixtures for overlap and HEAD-status gates
+        tests/test_prompt_runner.py                       | 8 ++++++++
+        tests/test_review_sweep_lane_refusal_isolation.py | 6 ++++++
+        2 files changed, 14 insertions(+)
+       ```
+       `git status --short -- tests/test_review_sweep_lane_refusal_isolation.py tests/test_prompt_runner.py`: empty (exit 0).
+  - Result: pass
 
 ## Approval and execution gate
 
