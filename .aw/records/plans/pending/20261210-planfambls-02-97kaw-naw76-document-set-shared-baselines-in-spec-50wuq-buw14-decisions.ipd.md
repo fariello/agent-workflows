@@ -1,6 +1,6 @@
 ---
 id: 97kaw-naw76
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/97kaw-naw76.jsonl; use `aw show 97kaw-naw76`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Document Set-shared baselines in spec 50wuq-buw14, DECISIONS.md, and plans README
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Implement part 2 of open backlog item `19doz-tev11` (`.aw/records/backlog/open/20261124-planfambls-01-19doz-tev11-plan-family-baselines-kept-under-gitignored-aw-sta.backlog.md`) after prerequisite child `65raf-qok76` lands by amending specification `50wuq-buw14` Section R5 (`R5.8`), recording the architectural decision in `DECISIONS.md`, adding author guidance to `.aw/records/plans/README.md`, and running whole-Set validation so plan authors and reviewers adopt `.aw/state/set-baselines/<set_id>/` instead of unshared `.aw/state/<id6>/`.
+Implement part 2 of graduated backlog item `19doz-tev11` (`.aw/records/backlog/graduated/20261124-planfambls-01-19doz-tev11-plan-family-baselines-kept-under-gitignored-aw-sta.backlog.md`) after prerequisite child `65raf-qok76` lands. Amend specification `50wuq-buw14` Section R5 (`R5.8`), record the architectural decision in `DECISIONS.md`, add author guidance to `.aw/records/plans/README.md`, and run whole-Set validation so plan authors and reviewers adopt `.aw/state/set-baselines/<set_id>/` instead of unshared `.aw/state/<id6>/`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -19,7 +19,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 Amend `.aw/records/specs/implemented/20260901-sigpurity-01-50wuq-buw14-worker-lane-containment.spec.md` Section R5 by adding `R5.8` for Set-shared baselines, and record the amendment note via `aw specs note 50wuq-buw14`.
   - Depends on: none
-  - Expected outcome: Specification `50wuq-buw14` Section R5 includes `R5.8` accurately describing the implemented Set-shared baselines contract from `65raf-qok76` (lane-relative path `.aw/state/set-baselines/<set_id>/`, repository control-state home via `ipd_lifecycle.control_state_dir`, two-phase read-only `0444` staging with `.aw/state/set-baselines-staged.json`, write-once promotion on successful integration with `.aw/state/set-baselines-promoted.json`, preservation of unpromoted/modified/conflicting baselines in `inventory_lane`, and pure-ASCII R1.1/R1.3 prompt compliance), and `aw show 50wuq-buw14 --history` records the `aw specs note` entry.
+  - Expected outcome: Specification `50wuq-buw14` Section R5 includes `R5.8` accurately describing the implemented Set-shared baselines contract from `65raf-qok76`: lane-relative path `.aw/state/set-baselines/<set_id>/`, repository control-state home via `ipd_lifecycle.control_state_dir`, two-phase read-only `0444` staging with `.aw/state/set-baselines-staged.json` (including retry preservation of worker-modified and worker-created files and manifest/symlink guards), write-once promotion across all three execute integration paths (`execute_item_core`, `retry_deferred_integrations`, and `reintegrate_lane`) with `.aw/state/set-baselines-promoted.json`, preservation of unpromoted/modified/conflicting baselines in `inventory_lane`, `aw work begin` staging parity, and pure-ASCII R1.1/R1.3 prompt compliance. `aw show 50wuq-buw14 --history` records the `aw specs note` entry and `aw specs check` passes.
   - Execution state: pending
 
 - [ ] E-02 Append the architectural decision entry to `DECISIONS.md` using the next sequential `### D<NNN>.` heading after the current final entry (`D178` at authoring time).
@@ -34,9 +34,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 2: Whole-Set validation and scoped commit
 
-- [ ] E-04 Run whole-Set validation across the Set's targeted test modules, bare `python3 -m pytest`, `aw check all --agent`, `aw sanitize --agent`, and `aw ipd lint --phase pre-transition` on this plan, then commit path-scoped through `aw commit 97kaw-naw76 -- <paths>`.
+- [ ] E-04 Run whole-Set validation across the Set's targeted test modules, bare `python3 -m pytest`, `aw check all --agent`, `aw sanitize --agent`, and `aw ipd lint --phase pre-transition` on this plan, then commit path-scoped through `aw commit 97kaw-naw76 --scope-reason .aw/records/meta/50wuq-buw14.jsonl="updated by aw specs note 50wuq-buw14" -- <paths>`.
   - Depends on: E-01, E-02, E-03
-  - Expected outcome: All targeted tests, bare `python3 -m pytest`, `aw check all --agent`, `aw sanitize --agent` (zero `fail`), and `aw ipd lint --phase pre-transition` pass, and the commit contains only declared `Scope-Paths` (plus `.aw/records/meta/50wuq-buw14.jsonl` from `aw specs note`, justified with `--scope-reason` if outside `Scope-Paths`, or reconciled cleanly).
+  - Expected outcome: All targeted tests, bare `python3 -m pytest`, `aw check all --agent`, `aw sanitize --agent` (zero `fail`), and `aw ipd lint --phase pre-transition` pass, and the commit contains only the three declared `Scope-Paths` plus `.aw/records/meta/50wuq-buw14.jsonl` (justified with `--scope-reason .aw/records/meta/50wuq-buw14.jsonl="updated by aw specs note 50wuq-buw14"`).
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -72,11 +72,11 @@ erDiagram
    - Verify the exact symbol names, manifest paths, refusal codes, and behavior landed by `65raf-qok76` in `agent_workflows/lane_containment.py`, `agent_workflows/runner_shared.py`, and `agent_workflows/work_cmd.py`.
    - Add requirement `R5.8` under `### R5. Lane inputs and retention` (dated, citing backlog `19doz-tev11`, Set `planfambls`, and plans `65raf-qok76` and `97kaw-naw76`) specifying:
      - Lane-relative shared directory `.aw/state/set-baselines/<set_id>/` backed by `ipd_lifecycle.control_state_dir(repo, "set-baselines", set_id)`.
-     - Two-phase pre-launch copy staging (`stage_set_baselines`, mode `0444`, link-independent per `R5.2`, manifest `.aw/state/set-baselines-staged.json`, retry-safe preservation of worker edits, fail-closed `set-baselines-stage-failed` on invalid shared-store entries).
+     - Two-phase pre-launch copy staging (`stage_set_baselines`, mode `0444`, link-independent per `R5.2`, manifest `.aw/state/set-baselines-staged.json`, strict `.aw/state/set-baselines/<valid_set_id>/` manifest key validation and manifest/ancestor symlink checks, retry-safe preservation of both worker-modified pre-staged files and worker-created files omitted from the staged manifest, fail-closed `set-baselines-stage-failed` with empty-lane teardown on invalid shared-store entries, and `aw work begin` staging parity with empty-worktree cleanup on exit `2`).
      - Pure-ASCII lane-relative prompt guidance (`## Shared Set baselines`) emitted only for isolated turns (`R1.1`, `R1.3`).
-     - Post-integration write-once promotion (`promote_set_baselines`, serialized under a per-Set lock, manifest `.aw/state/set-baselines-promoted.json`, idempotent on identical SHA-256, non-overwriting conflict refusal, never promoted from failed or unintegrated lanes).
-     - Teardown accounting (`driver_written_lane_paths` and `inventory_lane`) allowing clean teardown once promoted while preserving unpromoted, modified, or conflicting Set baselines as `unknown_untracked`.
-   - Run `aw specs note 50wuq-buw14 --message "Amended Section R5 with R5.8 for Set-shared baselines (backlog 19doz-tev11, Set planfambls, plans 65raf-qok76 and 97kaw-naw76)."`.
+     - Post-integration write-once promotion across all three isolated-lane execute integration paths (`execute_item_core`, `retry_deferred_integrations`, and `reintegrate_lane`, with repo-scoped context and surfaced conflict warnings in `reintegrate_lane`), serialized under a per-Set lock, manifest `.aw/state/set-baselines-promoted.json`, idempotent on identical SHA-256, non-overwriting conflict refusal, and never promoted from failed or unintegrated lanes.
+     - Teardown accounting (`driver_written_lane_paths` and `inventory_lane`) allowing clean teardown once promoted while rejecting tampered manifest keys outside `.aw/state/set-baselines/<valid_set_id>/` and preserving unpromoted, modified, or conflicting Set baselines as `unknown_untracked`.
+   - Run `aw specs note 50wuq-buw14 --message "Amended Section R5 with R5.8 for Set-shared baselines (backlog 19doz-tev11, Set planfambls, plans 65raf-qok76 and 97kaw-naw76)."` and verify with `aw specs check`.
 
 2. **`DECISIONS.md` (`E-02`)**:
    - Inspect the final `### D<NNN>.` heading in `DECISIONS.md` and append the next sequential entry (`### D<NNN>. Set-shared baselines use a gitignored lane-shared home under control_state_dir`).
@@ -85,12 +85,12 @@ erDiagram
 3. **`.aw/records/plans/README.md` (`E-03`)**:
    - Add a `### Set-shared baselines across isolated lanes` subsection after `### Transitioning status and updating fields` explaining:
      - Store baselines that later plans in the same Set must compare against under `.aw/state/set-baselines/<set_id>/` (for example `.aw/state/set-baselines/<set_id>/<producer-id6>/...`), never under unshared `.aw/state/<id6>/`.
-     - Explain the automatic lifecycle (pre-staged read-only `0444` on launch in runners and `aw work begin`; new files promoted write-once on successful integration; failed lanes never promote; conflicting files preserve the lane instead of overwriting prior baselines).
+     - Explain the automatic lifecycle (pre-staged read-only `0444` on launch in runners and `aw work begin`; new files promoted write-once on successful direct, deferred, or reintegrated merge to `main`; failed lanes never promote; conflicting files preserve the lane instead of overwriting prior baselines; plans in main-checkout mode with `main_checkout: required` and `attended: required` skip lane staging).
      - Contrast with `local_inputs` (use `local_inputs` for pre-existing main-checkout files outside the Set baseline store; use `.aw/state/set-baselines/<set_id>/` for producer-to-consumer baselines created within a Set).
 
 4. **Whole-Set validation (`E-04`)**:
-   - Run targeted tests (`tests/test_set_baselines.py`, `tests/test_lane_local_inputs.py`, `tests/test_lane_prompt_purity.py`, `tests/test_driver_prompt_ascii.py`, `tests/test_runner_shared.py`), bare `python3 -m pytest`, `aw check all --agent`, `aw sanitize --agent`, and `aw ipd lint --phase pre-transition` on this plan.
-   - Commit via `aw commit 97kaw-naw76 -- <paths>` (passing `--scope-reason` for `.aw/records/meta/50wuq-buw14.jsonl` updated by `aw specs note 50wuq-buw14`).
+   - Run targeted tests (`tests/test_set_baselines.py`, `tests/test_lane_local_inputs.py`, `tests/test_lane_prompt_purity.py`, `tests/test_driver_prompt_ascii.py`, `tests/test_runner_shared.py`), bare `python3 -m pytest`, `aw specs check`, `aw check all --agent`, `aw sanitize --agent`, and `aw ipd lint --phase pre-transition` on this plan.
+   - Commit via `aw commit 97kaw-naw76 --scope-reason .aw/records/meta/50wuq-buw14.jsonl="updated by aw specs note 50wuq-buw14" -- .aw/records/specs/implemented/20260901-sigpurity-01-50wuq-buw14-worker-lane-containment.spec.md .aw/records/meta/50wuq-buw14.jsonl DECISIONS.md .aw/records/plans/README.md`.
 
 ## Deferred / out of scope (with reason)
 
@@ -109,7 +109,7 @@ erDiagram
 Run and paste outputs from:
 1. `python3 -m pytest tests/test_set_baselines.py tests/test_lane_local_inputs.py tests/test_lane_prompt_purity.py tests/test_driver_prompt_ascii.py tests/test_runner_shared.py`
 2. `python3 -m pytest` (bare core suite)
-3. `aw check all --agent` and `aw sanitize --agent`
+3. `aw specs check`, `aw check all --agent`, and `aw sanitize --agent`
 4. `aw ipd lint --phase pre-transition .aw/records/plans/pending/20261210-planfambls-02-97kaw-naw76-document-set-shared-baselines-in-spec-50wuq-buw14-decisions.ipd.md`
 
 ## Spec / documentation sync
@@ -125,7 +125,7 @@ None. All specification, decision, and author-guide content follows directly fro
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition; as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `git diff -- .aw/records/specs/implemented/20260901-sigpurity-01-50wuq-buw14-worker-lane-containment.spec.md` showing `R5.8` and the tail of `aw show 50wuq-buw14 --history` confirming the `aw specs note` entry.
+  - Required evidence: paste `git diff -- .aw/records/specs/implemented/20260901-sigpurity-01-50wuq-buw14-worker-lane-containment.spec.md` showing `R5.8`, the tail of `aw show 50wuq-buw14 --history` confirming the `aw specs note` entry, and passing `aw specs check` output.
   - Observed evidence:
   - Result: pending
 
