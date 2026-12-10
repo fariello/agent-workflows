@@ -1,6 +1,6 @@
 ---
 id: 63baw-sof73
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/63baw-sof73.jsonl; use `aw show 63baw-sof73`; agents read .aw/AGENT_QUICKSTART.md -->
 
