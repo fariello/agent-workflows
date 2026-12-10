@@ -14,9 +14,9 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 - **Baseline commit**: `09e027e23`
 - **Status**: `in-progress`
 - **Scope filter**: all actionable unclaimed backlog items and pending IPDs
-- **Last processed unit**: `86boy-wec38` (`migratedocs` / `34mip-gaq17`), `42wer-vim37` (`metastoremiss` / `87jaz-git48`), `63yod-six85` (`artmetapubread` / `67gep-jox31`), and `96pot-sek49` (`fixauditcache2` / `30nom-zax64`) planned, reviewed, executed, verified, and auto-closed (`5a353f89f`)
+- **Last processed unit**: `19doz-tev11` / Set `planfambls` (`24rer-jij55`, `65raf-qok76`, `97kaw-naw76`) and `97cux-jud43` (`awrunfrontier` / `31xew-duy87`) planned, reviewed, executed, verified, and auto-closed (`7a05da61e`), plus Windows CI portability fixes for `test_attended_session.py` and `test_dirty_plan_overlap_gate.py`
 - **Active peers observed**: no live peer runs in `aw runs --active`; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
-- **Unpushed commits on `main`**: `0` (Push Checkpoint #4 landed at `421201f75`)
+- **Unpushed commits on `main`**: `50` (`421201f75..HEAD`)
 
 ## 2. Queue Progress Snapshots
 
@@ -58,6 +58,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-10T08:59Z | `2f9950364` | 21 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2150 | 0 | 0 |
 | 2026-12-10T11:24Z | `28d2eb16c` | 17 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2154 | 0 | 0 |
 | 2026-12-10T13:40Z | `5a353f89f` | 13 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2158 | 0 | 0 |
+| 2026-12-10T16:52Z | `7a05da61e` | 10 | 5 | 5 | 18 | 15 (`8 awaiting human/dep` + `3 splitlaneint` + `4 multifrombk` `to-review`) | 2162 | 0 | 0 |
 
 ## 3. Unit Ledger Table
 
@@ -123,6 +124,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-10T08:59Z | `51roq-tew40`/`39teh-xoj62`, `64nov-jep56`/`35bis-yuz15`, `55juh-fex54`/`22beh-pev51`, `40yeh-zaw12`/`58soy-neq22` | backlog + plan (4) | `open` | Relevant and actionable | Planned (`run-20261210T045446Z-3109946`), reviewed (`run-20261210T053751Z-3142774`), approved (`a5a2b4db9`), executed & verified (`run-20261210T060508Z-3162828` with `--ack-spec-edits`); initial integration hit `/tmp` inode exhaustion (100% from leaked test temp dirs), cleaned stale `/tmp` dirs and resumed with `--retry-incomplete` to integrate all 4 verified lanes with zero new agent turns; all four auto-closed cleanly (`2f9950364`). | `done` / `executed` | Yes (all 4) | `a5a2b4db9`, `2f9950364` | Gated overlapping dirty paths in preflight, enabled bounded retry for `BACKLOG-GRADUATE-IPD`, tore down promoted-only proposal lanes, ignored `None` placeholder rows in review decisions; 0 metadata drift (follow-up `76xah-gin70` filed; logged Bug #8). |
 | 2026-12-10T11:24Z | `76xah-gin70`/`91joh-hip62`, `90key-jon69`/`76zep-wah71`, `67nes-xiw49`/`57gus-has81`, `74joy-med21`/`35meb-cuc37` | backlog + plan (4) | `open` | Relevant and actionable | Planned (`run-20261210T085948Z-4145360`), reviewed (`run-20261210T094421Z-4180421`), approved (`20a616f2c`), executed & verified (`run-20261210T101013Z-7672`); all four auto-closed cleanly (`28d2eb16c`). | `done` / `executed` | Yes (all 4) | `20a616f2c`, `28d2eb16c` | Updated non-core `test_review_sweep` fixtures, hardened `aw install` commit preflight/identity/dirty-index handling, retired `_HISTORY_LINE_RE` shim, migrated lifecycle transition checks onto `artifact_meta`; 0 metadata drift. |
 | 2026-12-10T13:40Z | `86boy-wec38`/`34mip-gaq17`, `42wer-vim37`/`87jaz-git48`, `63yod-six85`/`67gep-jox31`, `96pot-sek49`/`30nom-zax64` | backlog + plan (4) | `open` | Relevant and actionable | Planned (`run-20261210T112434Z-686315`), reviewed (`run-20261210T120631Z-719907`), approved (`d63c84598`), executed & verified (`run-20261210T123115Z-739145`, 2 automatic restarts recovered `87jaz-git48`); all four auto-closed cleanly (`5a353f89f`). | `done` / `executed` | Yes (all 4) | `d63c84598`, `5a353f89f` | Documented `aw migrate` family, promoted index agent-record tests into core tier, added public single-pass metadata block scanner in `artifact_meta`, backed `artifact_audit.build_index` with `files.declared_id6` SQLite cache; 0 metadata drift. |
+| 2026-12-10T16:52Z | `19doz-tev11` / Set `planfambls` (`24rer-jij55`, `65raf-qok76`, `97kaw-naw76`), `97cux-jud43` / `31xew-duy87` | backlog + plans (4) | `open` | Relevant and actionable | Planned Wave A (`run-20261210T140114Z-1745864`, 11 plans across 4 items), reviewed Wave A1 (`run-20261210T150254Z-1795391` with `--ack-spec-edits`), approved (`d5c01c891`), executed & verified (`run-20261210T152702Z-1818712`); orchestrator `24rer-jij55` auto-retired and both backlog items auto-closed cleanly (`7a05da61e`). Also fixed Windows CI portability in `tests/test_attended_session.py` (`platform_lock.acquire`) and `tests/test_dirty_plan_overlap_gate.py` (`make_fake_executable`) for run `48562649863`. | `done` / `executed` | Yes (both + orchestrator) | `d5c01c891`, `7a05da61e` | Added Set-shared baselines across isolated lanes + spec `50wuq-buw14` R5.8 + `DECISIONS.md` D179, and runnable-frontier UX for `RUN-DEPENDENCY-UNSATISFIABLE`; follow-up `63baw-sof73` filed; 0 metadata drift. |
 
 ## 4. Missed Auto-Closeout Audit
 
