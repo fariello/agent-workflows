@@ -17492,6 +17492,16 @@ def finish_reintegrated_item(
         with contextlib.suppress(Exception):
             process_backlog_close(run_dir, state, item)
         save_state(run_dir, state)
+    if landed_status == "executed":
+        discharged = report_discharged_gate_backlog_items(
+            run_dir,
+            state,
+            item,
+            repo,
+            executed_plan_path=str(item.get("last_plan_path") or "") or None,
+        )
+        if discharged:
+            save_state(run_dir, state)
 
 
 def stranded_integration_candidates(
@@ -33765,18 +33775,28 @@ def dispatch_orchestrator_item(
                         "detail": decision.detail,
                     },
                 )
-                if item.get("from_backlog"):
-                    with contextlib.suppress(DriverError, OSError):
-                        item["last_plan_path"] = str(
-                            resolve_plan_path(
-                                repo, str(item.get("configured_file") or ""), id6
-                            )
+                with contextlib.suppress(DriverError, OSError):
+                    item["last_plan_path"] = str(
+                        resolve_plan_path(
+                            repo, str(item.get("configured_file") or ""), id6
                         )
+                    )
+                if item.get("from_backlog"):
                     if process_backlog_close is not None and not (
                         item.get("backlog_close") or {}
                     ).get("closed"):
                         with contextlib.suppress(Exception):
                             process_backlog_close(run_dir, state, item, lane_repo=None)
+                discharged = report_discharged_gate_backlog_items(
+                    run_dir,
+                    state,
+                    item,
+                    repo,
+                    executed_plan_path=str(item.get("last_plan_path") or "") or None,
+                )
+                if discharged and isinstance(state, dict):
+                    with contextlib.suppress(Exception):
+                        save_state(run_dir, state)
                 return decision
             # The transition REFUSED (or the orchestrator's own file could not be located). TERMINATE:
             # a refusal here is structural, so retrying it on the next iteration would spin forever.
@@ -49497,6 +49517,7 @@ def write_report(
                 )
                 lines.append(f"  - `{sk_id}`: {sk_reason}{roots_suffix}")
 
+    lines.extend(render_discharged_gate_notes(state))
     lines.extend(
         [
             "",
@@ -66473,6 +66494,26 @@ def execute_item_core(
             if disposition == "executed":
                 if not (item.get("backlog_close") or {}).get("closed"):
                     process_backlog_close(run_dir, state, item)
+                executed_plan_evidence: str | None = None
+                try:
+                    resolved_exec = resolve_plan_path(
+                        repo, str(item.get("configured_file") or ""), str(item["id6"])
+                    )
+                    executed_plan_evidence = str(resolved_exec)
+                    item["last_plan_path"] = executed_plan_evidence
+                except DriverError:
+                    executed_plan_evidence = str(
+                        item.get("last_plan_path") or ""
+                    ).strip() or (str(plan_path) if plan_path else None)
+                discharged = report_discharged_gate_backlog_items(
+                    run_dir,
+                    state,
+                    item,
+                    repo,
+                    executed_plan_path=executed_plan_evidence,
+                )
+                if discharged:
+                    save_state(run_dir, state)
 
         if (
             wt_handle is not None
@@ -68051,6 +68092,232 @@ def _to_logical_record_evidence(repo: Path, evidence: str | None) -> str:
     except Exception:
         pass
     return ev_str
+
+
+def _sanitize_discharged_gate_evidence_path(repo: Path, raw_path: str | None) -> str:
+    """Return a repo-relative or logical ``.aw/records/...`` evidence path, never an absolute host path."""
+    if not raw_path or not str(raw_path).strip():
+        return "<executed-plan-path>"
+    raw = str(raw_path).strip()
+    logical = _to_logical_record_evidence(repo, raw)
+    if logical:
+        norm_logical = logical.replace("\\", "/")
+        if not Path(norm_logical).is_absolute() and not norm_logical.startswith("/"):
+            return norm_logical
+    try:
+        rel = Path(raw).resolve().relative_to(Path(repo).resolve()).as_posix()
+        if rel and not rel.startswith(".."):
+            return rel
+    except (ValueError, OSError, RuntimeError):
+        pass
+    return "<executed-plan-path>"
+
+
+def find_discharged_gate_backlog_items(
+    repo: Path, plan_id6: str
+) -> list[dict[str, str]]:
+    """Find ``blocked`` backlog items carrying ``Gate-Kind: artifact`` targeting ``plan_id6``.
+
+    Read-only: never mutates any backlog record or metadata log, and fails safe to ``[]`` on
+    unreadable trees.
+    """
+    from agent_workflows import artifact_core as _core
+
+    norm_plan_id = _core.normalize_artifact_id_lookup(plan_id6)
+    if not norm_plan_id:
+        return []
+    try:
+        from agent_workflows import artifact_meta as _meta
+        from agent_workflows import artifact_naming as _naming
+        from agent_workflows import backlog as _backlog
+        from agent_workflows import check_engine as _ce
+
+        id_in_name_re = re.compile(rf"-({_core.ARTIFACT_ID_PATTERN})-", re.ASCII)
+        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+            rows = _ce._meta_records_with_fields(
+                repo,
+                "backlog",
+                suffix=".md",
+                parent_dirs=frozenset(_backlog.STATUS_DIRS),
+            )
+        seen: set[tuple[str, str]] = set()
+        matches: list[dict[str, str]] = []
+        for path, st in rows:
+            if getattr(st, "status", None) != "blocked":
+                continue
+            fields = getattr(st, "fields", None) or {}
+            gate_kind = _ce._meta_single_token(fields.get("gate_kind"))
+            if gate_kind != "artifact":
+                continue
+            raw_ref = str(fields.get("gate_ref") or "").strip()
+            if not raw_ref:
+                continue
+            clean_ref = raw_ref.split("#", 1)[0].strip(" \t")
+            ref_id = _core.normalize_artifact_id_lookup(clean_ref)
+            if (
+                ref_id is None
+                and clean_ref
+                and "\n" not in clean_ref
+                and "\r" not in clean_ref
+            ):
+                base = clean_ref.replace("\\", "/").rsplit("/", 1)[-1]
+                parts = _naming.identity_parts(base)
+                if parts is not None:
+                    ref_id = _core.normalize_artifact_id_lookup(parts[3])
+                else:
+                    m = id_in_name_re.search(clean_ref)
+                    if m:
+                        ref_id = _core.normalize_artifact_id_lookup(m.group(1))
+            if ref_id != norm_plan_id:
+                continue
+            item_id6 = str(getattr(st, "id6", None) or "").strip()
+            if not item_id6:
+                p_parts = _naming.identity_parts(Path(path).name)
+                if p_parts is not None:
+                    item_id6 = p_parts[3]
+            rel_path = _to_logical_record_evidence(repo, str(path))
+            if not rel_path or Path(rel_path).is_absolute():
+                rel_path = _core.repo_relative_posix(Path(path), repo)
+            key = (item_id6, rel_path)
+            if key in seen:
+                continue
+            seen.add(key)
+            matches.append({"id6": item_id6, "path": rel_path, "gate_ref": raw_ref})
+        matches.sort(key=lambda entry: (entry["id6"], entry["path"]))
+        return matches
+    except Exception:
+        return []
+
+
+def report_discharged_gate_backlog_items(
+    run_dir: Path,
+    state: MutableMapping[str, Any],
+    item: MutableMapping[str, Any],
+    repo: Path,
+    *,
+    executed_plan_path: str | None = None,
+) -> list[dict[str, str]]:
+    """Record and report ``blocked`` backlog items whose artifact gate was discharged by ``item``.
+
+    Report-only and idempotent per queue item: never mutates any blocked backlog record, persists
+    matches under ``item["discharged_gate_backlog_items"]``, emits a
+    ``discharged-gate-backlog-items`` event to ``events.jsonl``, and prints concise operator
+    notices naming explicit unblock and evidence-backed close commands using repo-relative or
+    logical ``.aw/records/...`` evidence paths.
+    """
+    existing = item.get("discharged_gate_backlog_items")
+    if isinstance(existing, list):
+        return existing
+    plan_id6 = str(item.get("id6") or "").strip()
+    matches = find_discharged_gate_backlog_items(repo, plan_id6)
+    if not matches:
+        return []
+    raw_plan_path = executed_plan_path or (
+        str(item.get("last_plan_path") or "").strip() or None
+    )
+    if not raw_plan_path and plan_id6:
+        with contextlib.suppress(DriverError, OSError):
+            raw_plan_path = str(
+                resolve_plan_path(
+                    repo, str(item.get("configured_file") or ""), plan_id6
+                )
+            )
+    evidence_path = _sanitize_discharged_gate_evidence_path(repo, raw_plan_path)
+    recorded: list[dict[str, str]] = [
+        {
+            "id6": m["id6"],
+            "path": m["path"],
+            "gate_ref": m["gate_ref"],
+            "evidence_path": evidence_path,
+        }
+        for m in matches
+    ]
+    item["discharged_gate_backlog_items"] = recorded
+    append_jsonl(
+        run_dir / "events.jsonl",
+        {
+            "at": utc_now(),
+            "event": "discharged-gate-backlog-items",
+            "id6": plan_id6,
+            "evidence_path": evidence_path,
+            "backlog_items": [
+                {
+                    "id6": r["id6"],
+                    "path": r["path"],
+                    "gate_ref": r["gate_ref"],
+                }
+                for r in recorded
+            ],
+        },
+    )
+    pal = Palette(should_color(sys.stderr))
+    for r in recorded:
+        bid = r["id6"]
+        print(
+            pal(
+                f"  ! Discharged artifact gate on blocked backlog item {bid} "
+                f"(target plan {plan_id6} executed): unblock with "
+                f"`aw backlog set {bid} --status open` or close with "
+                f"`aw backlog set {bid} --status done --evidence {evidence_path}` "
+                "(not mutated automatically).",
+                "yellow",
+            ),
+            file=sys.stderr,
+        )
+    return recorded
+
+
+def render_discharged_gate_notes(state: Mapping[str, Any]) -> list[str]:
+    """Render the optional ``## Discharged Artifact Gates`` section for ``execution-report.md``.
+
+    Returns ``[]`` when no queue item recorded discharged artifact gates so unaffected reports
+    remain byte-identical.
+    """
+    repo_raw = state.get("repo")
+    repo_path = Path(str(repo_raw)) if repo_raw else None
+    entries: list[tuple[str, list[Mapping[str, Any]], str]] = []
+    for q_item in state.get("queue", []) or []:
+        if not isinstance(q_item, Mapping):
+            continue
+        discharged = q_item.get("discharged_gate_backlog_items")
+        if not isinstance(discharged, list) or not discharged:
+            continue
+        valid_rows = [r for r in discharged if isinstance(r, Mapping)]
+        if not valid_rows:
+            continue
+        plan_id6 = str(q_item.get("id6") or "?")
+        raw_fallback = str(q_item.get("last_plan_path") or "").strip() or None
+        if repo_path is not None:
+            fallback_ev = _sanitize_discharged_gate_evidence_path(
+                repo_path, raw_fallback
+            )
+        elif raw_fallback and not Path(raw_fallback).is_absolute():
+            fallback_ev = raw_fallback.replace("\\", "/")
+        else:
+            fallback_ev = "<executed-plan-path>"
+        entries.append((plan_id6, valid_rows, fallback_ev))
+    if not entries:
+        return []
+    lines = ["", "## Discharged Artifact Gates", ""]
+    for plan_id6, rows, fallback_ev in entries:
+        bid_list = ", ".join(f"`{r.get('id6', '?')}`" for r in rows)
+        lines.append(
+            f"- Executed plan `{plan_id6}` discharged artifact gate(s) on blocked backlog item(s): {bid_list}"
+        )
+        for r in rows:
+            bid = str(r.get("id6") or "?")
+            raw_ev = str(r.get("evidence_path") or "").strip() or fallback_ev
+            if repo_path is not None:
+                ev = _sanitize_discharged_gate_evidence_path(repo_path, raw_ev)
+            elif Path(raw_ev).is_absolute():
+                ev = "<executed-plan-path>"
+            else:
+                ev = raw_ev.replace("\\", "/")
+            lines.append(
+                f"  - `{bid}`: unblock with `aw backlog set {bid} --status open` "
+                f"or close with `aw backlog set {bid} --status done --evidence {ev}`"
+            )
+    return lines
 
 
 def _summarize_backlog_closes(

@@ -66,7 +66,8 @@ from agent_workflows import term as T
 # 6: items gained `attended` ("required" or null) and `attended_waiting_on` (list of attended child id6s
 # for Set orchestrators waiting exclusively on attended children). BUMPED on the same additive precedent.
 # 7 (orchcovfix): items gained plan_role ("child" or "orchestrator" for plans, null for non-plans). BUMPED on the same additive precedent.
-SCHEMA_VERSION = 7
+# 8 (multifrombk `87qas-dah17` E-01): items gained `gate_discharged` ({"target_id", "target_type", "target_status"} or null) for blocked backlog items and deferred specs whose artifact gate target has reached a terminal DONE status. BUMPED on the same additive precedent.
+SCHEMA_VERSION = 8
 # MAPPING_VERSION is deliberately UNCHANGED at 1. It versions the native-status -> attention-class
 # mapping, and no existing `(tree, native_status)` pair maps anywhere new: `attention_contract`'s new
 # `lanes` fragment adds a SYNTHETIC tree whose states never previously had a class at all, and no
@@ -153,6 +154,7 @@ class Item(NamedTuple):
     attended: Optional[str] = None
     attended_waiting_on: Tuple[str, ...] = ()
     plan_role: Optional[str] = None
+    gate_discharged: Optional[Dict[str, str]] = None
 
 
 _OQ_SECTION_RE = re.compile(
@@ -536,6 +538,196 @@ def _annotate_attended_orchestrators(
                 continue
         out.append(it)
     return out
+
+
+_DISCHARGED_GATE_LEGEND = (
+    "legend: [gate-discharged: ...] artifact gate target is done "
+    "(aw backlog set <id> --status open | --status done --evidence <path>)"
+)
+
+
+def _extract_gate_target_id(ref: str) -> Optional[str]:
+    """Extract a canonical artifact ID from an artifact ``Gate-Ref`` value, or None."""
+    if not isinstance(ref, str):
+        return None
+    raw = ref.strip(" \t")
+    if not raw or "\n" in raw or "\r" in raw:
+        return None
+    clean = raw.split("#", 1)[0].strip(" \t")
+    if not clean:
+        return None
+    norm = core.normalize_artifact_id_lookup(clean)
+    if norm is not None:
+        return norm
+    base = clean.replace("\\", "/").rsplit("/", 1)[-1]
+    parts = _naming.identity_parts(base)
+    if parts is not None:
+        part_norm = core.normalize_artifact_id_lookup(parts[3])
+        if part_norm is not None:
+            return part_norm
+    m = _ID6_IN_NAME_RE.search(clean)
+    if m:
+        match_norm = core.normalize_artifact_id_lookup(m.group(1))
+        if match_norm is not None:
+            return match_norm
+    return None
+
+
+def _normalize_target_tree_status(
+    tree: Optional[str],
+    raw_status: Any,
+    *,
+    path: Optional[str] = None,
+) -> Optional[Tuple[str, str]]:
+    """Normalize a resolved target artifact's ``(tree, native_status)`` pair, or None."""
+    if not tree:
+        return None
+    if tree == "plans":
+        if not raw_status or not str(raw_status).strip():
+            return None
+        status = plans_mod.normalize_status(str(raw_status).strip().split()[0])
+        return (tree, status) if status in plans_mod.RECOGNIZED else None
+    if tree == "research":
+        if raw_status in (None, ""):
+            return None
+        norm = research_contract.normalize_status(str(raw_status))
+        if not norm.ok:
+            return None
+        return (tree, norm.value or str(raw_status))
+    if tree == "prompts":
+        if raw_status and str(raw_status).strip():
+            tok = str(raw_status).strip()
+            return (tree, "executed" if tok == "done" else tok)
+        if path:
+            disp = _prompt_disposition_from_rel(path)
+            if disp:
+                return (tree, "executed" if disp == "done" else disp)
+        return None
+    if raw_status is None:
+        return None
+    raw_str = str(raw_status).strip()
+    if not raw_str or len(raw_str.split()) != 1:
+        return None
+    return (tree, raw_str)
+
+
+def _annotate_discharged_gates(
+    items: List[Item],
+    *,
+    repo_root: Path,
+    meta_ctx: Any = None,
+) -> List[Item]:
+    """Read-only pass annotating ``Item.gate_discharged`` when a live artifact gate target is DONE.
+
+    Applies to ``blocked`` backlog items and ``deferred`` specs carrying ``Gate-Kind: artifact``.
+    Checks the already-scanned item map first, then O(1) ``artifact_meta.read``, then lazily-built
+    ``check_engine.resolve_gate_ref`` when metadata logs are absent. Mutates nothing on disk.
+    """
+    candidates = [
+        idx
+        for idx, it in enumerate(items)
+        if isinstance(it.gate, dict)
+        and it.gate.get("kind") == "artifact"
+        and (
+            (it.tree == "backlog" and it.native_status == "blocked")
+            or (it.tree == "specs" and it.native_status == "deferred")
+        )
+    ]
+    if not candidates:
+        return items
+
+    by_id: Dict[str, Tuple[str, str]] = {}
+    for it in items:
+        if it.id:
+            norm_id = core.normalize_artifact_id_lookup(it.id) or it.id
+            by_id[norm_id] = (it.tree, it.native_status)
+            by_id[it.id] = (it.tree, it.native_status)
+
+    meta_type_to_tree: Dict[str, str] = {v: k for k, v in _TREE_TO_META_TYPE.items()}
+    lookup_cache: Dict[str, Optional[Tuple[str, str]]] = {}
+    dep_index: Any = None
+    dep_index_built = False
+
+    from agent_workflows import artifact_meta as _meta
+
+    ctx = meta_ctx if meta_ctx is not None else _meta.legacy_context(repo_root)
+
+    def _resolve_target(target_id: str) -> Optional[Tuple[str, str]]:
+        nonlocal dep_index, dep_index_built
+        if target_id in by_id:
+            return by_id[target_id]
+        if target_id in lookup_cache:
+            return lookup_cache[target_id]
+
+        resolved: Optional[Tuple[str, str]] = None
+        try:
+            st = _meta.read(target_id, project_context=ctx)
+            if getattr(st, "valid", 1) != 0:
+                t_tree = meta_type_to_tree.get(getattr(st, "type", "") or "")
+                raw_st = (
+                    st.legacy_raw_status
+                    if getattr(st, "legacy_raw_status", None) is not None
+                    else getattr(st, "status", None)
+                )
+                if raw_st is None and t_tree == "plans":
+                    raw_st = getattr(st, "loose_status", None)
+                resolved = _normalize_target_tree_status(
+                    t_tree, raw_st, path=getattr(st, "path", None)
+                )
+        except Exception:
+            resolved = None
+
+        if resolved is None:
+            try:
+                if not dep_index_built:
+                    dep_index = _ce.build_dependency_index(repo_root)
+                    dep_index_built = True
+                gate_res = _ce.resolve_gate_ref(
+                    repo_root, "artifact", target_id, index=dep_index
+                )
+                if (
+                    gate_res.verdict == "resolved"
+                    and gate_res.record_type
+                    and gate_res.status
+                ):
+                    resolved = _normalize_target_tree_status(
+                        gate_res.record_type,
+                        gate_res.status,
+                        path=gate_res.path,
+                    )
+            except Exception:
+                resolved = None
+
+        lookup_cache[target_id] = resolved
+        return resolved
+
+    out = list(items)
+    changed = False
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        for idx in candidates:
+            it = out[idx]
+            assert isinstance(it.gate, dict)
+            target_id = _extract_gate_target_id(str(it.gate.get("ref", "")))
+            if not target_id:
+                continue
+            target = _resolve_target(target_id)
+            if target is None:
+                continue
+            target_tree, target_status = target
+            try:
+                target_cls = A.class_of(target_tree, target_status)
+            except Exception:
+                target_cls = None
+            if target_cls == A.DONE:
+                out[idx] = it._replace(
+                    gate_discharged={
+                        "target_id": target_id,
+                        "target_type": target_tree,
+                        "target_status": target_status,
+                    }
+                )
+                changed = True
+    return out if changed else items
 
 
 def _item_dict(it: Item) -> Dict[str, Any]:
@@ -1827,6 +2019,7 @@ def _scan_db_first(
                         )
                     )
 
+    items = _annotate_discharged_gates(items, repo_root=repo_root, meta_ctx=ctx)
     items = sort_items(items)
     drift.sort(key=lambda d: (d.location, d.rule))
     return items, drift, state_by_rel
@@ -2401,6 +2594,7 @@ def scan(
     # Only plans in reviewed/approved/auto-approved can ever be review-stale; skipping terminal and
     # draft/to-review plans avoids reading and parsing ~1,900 executed plans on every attention scan.
     items = _annotate_attended_orchestrators(items)
+    items = _annotate_discharged_gates(items, repo_root=repo_root, meta_ctx=ctx)
     plan_items = [
         it
         for it in items
@@ -3973,6 +4167,7 @@ def render_json(
                 "attended": it.attended,
                 "attended_waiting_on": list(it.attended_waiting_on),
                 "plan_role": it.plan_role,
+                "gate_discharged": it.gate_discharged,
                 **(
                     {"last_history_precision": it.last_history_precision}
                     if it.last_history_precision is not None
@@ -4629,6 +4824,17 @@ def _age_marker(
         return "?"
 
 
+def _format_discharged_gate_badge(it: Item, term: T.Term, colored: bool) -> str:
+    """Format the ``[gate-discharged: <id> (<status>)]`` badge, or ``""`` when absent."""
+    gd = it.gate_discharged
+    if not gd:
+        return ""
+    tid = A.escape_detail(str(gd.get("target_id", "")))
+    tst = A.escape_detail(str(gd.get("target_status", "")))
+    badge = f"[gate-discharged: {tid} ({tst})]"
+    return term.color256(badge, 214, bold=True) if colored else badge
+
+
 def _render_item_row(
     it: Item,
     cls: str,
@@ -4684,6 +4890,9 @@ def _render_item_row(
                 A.escape_detail(g.get("ref", "")), long=bool(long)
             )
             inline_gate = f"  [gate {g.get('kind')}: {ref_txt}]"
+        discharged_gate = ""
+        if it.gate_discharged:
+            discharged_gate = "  " + _format_discharged_gate_badge(it, term, True)
         run_txt = ""
         if runs_mode and run_state and run_state != "-":
             run_resolved = _resolve_run_lifecycle(run_state)
@@ -4712,7 +4921,7 @@ def _render_item_row(
         # precede either id6 or status so its referent is obvious"), and it is padded by RENDERED
         # width by `format_lifecycle_marker`, so the two glyphs carrying U+FE0E (`⚠︎`, `↩︎`) occupy
         # the same column count as the single-codepoint ones.
-        line = f"- {lead}{marker} {status_padded}  {type_prefix}{path_txt}{run_txt}{prio}{blocking}{stale_review}{attended_badge}{inline_gate}"
+        line = f"- {lead}{marker} {status_padded}  {type_prefix}{path_txt}{run_txt}{prio}{blocking}{stale_review}{attended_badge}{inline_gate}{discharged_gate}"
         if details and it.detail_text:
             tag = it.detail_kind or "summary"
             tag_txt = term.color256(f"{tag}:", 244)
@@ -4724,6 +4933,9 @@ def _render_item_row(
     if it.gate:
         g = it.gate
         suffix = f"  [gate {g.get('kind')}: {A.escape_detail(g.get('ref', ''))}]"
+    discharged_sfx = ""
+    if it.gate_discharged:
+        discharged_sfx = "  " + _format_discharged_gate_badge(it, term, False)
     run_sfx = ""
     if runs_mode and run_state and run_state != "-":
         run_sfx = f"  [run: {run_state}]"
@@ -4735,7 +4947,7 @@ def _render_item_row(
         attended_sfx = "  [attended]"
     elif it.attended_waiting_on:
         attended_sfx = f"  [waits-attended: {', '.join(it.attended_waiting_on)}]"
-    line = f"- [{it.tree}] {it.path} ({status_word}){run_sfx}{stale_sfx}{attended_sfx}{suffix}"
+    line = f"- [{it.tree}] {it.path} ({status_word}){run_sfx}{stale_sfx}{attended_sfx}{suffix}{discharged_sfx}"
     if details and it.detail_text:
         tag = it.detail_kind or "summary"
         line += f"\n      {tag}: {_safe_detail(it.detail_text)}"
@@ -5466,6 +5678,10 @@ def _render_table_row(
         )
         inline_gate = f"  [gate {it.gate.get('kind')}: {ref_txt}]"
 
+    discharged_marker = ""
+    if it.gate_discharged:
+        discharged_marker = "  " + _format_discharged_gate_badge(it, term, colored)
+
     stale_marker = ""
     if it.review_stale:
         stale_marker = (
@@ -5515,7 +5731,7 @@ def _render_table_row(
     }
     row_line = (
         " ".join(col_cells[c] for c in active_cols if c in col_cells)
-        + f"{inline_gate}{stale_marker}{attended_marker}"
+        + f"{inline_gate}{discharged_marker}{stale_marker}{attended_marker}"
     )
     if details and it.detail_text:
         tag = it.detail_kind or "summary"
@@ -6188,6 +6404,8 @@ def render_table(
             lines.append(
                 "legend: [waits-attended: ...] orchestrator waiting on attended child plan(s)"
             )
+        if any(it.gate_discharged for it in visible):
+            lines.append(_DISCHARGED_GATE_LEGEND)
 
     return "\n".join(lines).rstrip("\n") + "\n"
 
@@ -6279,11 +6497,14 @@ def render_board(
                     run_state=run_st,
                 )
             )
+        if legend and any(it.gate_discharged for it in visible):
+            lines.append(_DISCHARGED_GATE_LEGEND)
         return "\n".join(lines).rstrip("\n") + "\n" if lines else ""
 
     by_class: Dict[str, List[Item]] = {}
     for it in items:
         by_class.setdefault(it.attention_class, []).append(it)
+    visible_board_items: List[Item] = []
     for cls in A.ATTENTION_CLASS_ORDER:
         group = by_class.get(cls, [])
         if not group:
@@ -6304,6 +6525,7 @@ def render_board(
             if direct_group:
                 lines.append(f"## {cls} ({len(direct_group)})")
                 for it in direct_group:
+                    visible_board_items.append(it)
                     run_st = _item_run_status(it, run_map) if runs_mode else None
                     lines.append(
                         _render_item_row(
@@ -6333,6 +6555,7 @@ def render_board(
             lines.append(f"## {header_title}")
 
         for it in group:
+            visible_board_items.append(it)
             run_st = _item_run_status(it, run_map) if runs_mode else None
             lines.append(
                 _render_item_row(
@@ -6351,6 +6574,8 @@ def render_board(
         lines.append(
             "legend: ! stale(>30d)  ? unknown-age  # blocked-by-gate  > release-blocker  [priority]  [stale-review] review may be stale (aw show stale-reviews)"
         )
+    if legend and any(it.gate_discharged for it in visible_board_items):
+        lines.append(_DISCHARGED_GATE_LEGEND)
     return "\n".join(lines).rstrip("\n") + "\n" if lines else ""
 
 
@@ -8151,6 +8376,14 @@ def _run_with_scan_once(
                 Evidence(
                     key="attended-waiting-on",
                     value=attended_waiting_count,
+                )
+            )
+        discharged_count = sum(1 for it in items if it.gate_discharged)
+        if discharged_count:
+            evidence.append(
+                Evidence(
+                    key="discharged-gates",
+                    value=discharged_count,
                 )
             )
         try:

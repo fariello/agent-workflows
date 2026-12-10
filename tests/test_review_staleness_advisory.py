@@ -850,7 +850,7 @@ class TestCliSurfaces(unittest.TestCase):
             res_json.returncode, 0, f"attention json failed: {res_json.stderr}"
         )
         data = json.loads(res_json.stdout)
-        self.assertEqual(data.get("schema_version"), 7)
+        self.assertEqual(data.get("schema_version"), 8)
 
         items = data.get("items", [])
         stale_item = next((it for it in items if it.get("id") == "stale1"), None)
