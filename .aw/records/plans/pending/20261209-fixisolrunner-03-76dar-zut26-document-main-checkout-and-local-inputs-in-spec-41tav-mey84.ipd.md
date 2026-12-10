@@ -88,6 +88,7 @@ erDiagram
   - Carrier-Evidence: .aw/records/plans/executed/20261209-fixisolrunner-01-40yav-sod75-register-main-checkout-and-local-inputs-ipd-metadata-fields.ipd.md
 - Code implementation of runner isolation, local-input staging, and `aw work begin`: owned by prerequisite child `32gob-zos43` (Order 02).
   - Carrier: 32gob-zos43
+  - Carrier-Evidence: .aw/records/plans/executed/20261209-fixisolrunner-02-32gob-zos43-honor-main-checkout-non-isolated-execution-and-stage-local-i.ipd.md
 
 ## Scope check
 
