@@ -76,7 +76,11 @@ Each `## Round <n>` contains:
 
 `review_findings.parse_review_text` reads finding rows only under a heading starting with
 `Findings`, so the new subsections do not change gating. A review with no autonomous decisions is
-valid and simply omits the `Decisions` section.
+valid and simply omits the `Decisions` section. For backward compatibility with existing review
+records, `agent_workflows/review_findings.py::parse_review_text` also ignores a
+`| (none) | | | | | |` placeholder row under `### Decisions` (first cell `(none)`,
+case-insensitive, with all five remaining columns empty), while omitting `### Decisions` remains
+canonical.
 
 ## Decisions: the audit trail for resolving instead of asking
 

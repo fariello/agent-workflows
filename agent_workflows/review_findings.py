@@ -625,6 +625,21 @@ def _is_header(cells: Sequence[str], columns: Sequence[str]) -> bool:
     return cells[0].strip().lower() == columns[0].strip().lower()
 
 
+def _is_empty_decisions_placeholder(cells: Sequence[str]) -> bool:
+    """Return True only for an empty `(none)` placeholder row in a `### Decisions` table.
+
+    Matches when `cells` has exactly `len(DECISION_COLUMNS)` cells, the first cell is `(none)`
+    case-insensitively after stripping whitespace, and every remaining cell in `cells[1:]` is empty
+    after stripping whitespace. A `(none)` row carrying non-whitespace text in any remaining cell
+    returns False so real decisions recorded under an irregular ID are not dropped silently.
+    """
+    return (
+        len(cells) == len(DECISION_COLUMNS)
+        and cells[0].strip().lower() == "(none)"
+        and all(not cell.strip() for cell in cells[1:])
+    )
+
+
 def parse_review_text(text: str, path: Optional[Path] = None) -> ReviewDocument:
     """Parse a `.review.md` body into a :class:`ReviewDocument`.
 
@@ -814,6 +829,8 @@ def parse_review_text(text: str, path: Optional[Path] = None) -> ReviewDocument:
                         f"{len(DECISION_COLUMNS)} ({', '.join(DECISION_COLUMNS)})",
                     )
                 )
+                continue
+            if _is_empty_decisions_placeholder(cells):
                 continue
             cur_decisions.append(
                 Decision(

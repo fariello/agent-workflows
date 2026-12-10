@@ -27,7 +27,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from agent_workflows import check_engine, review_findings as rf, reviews
+from agent_workflows import artifact_core, check_engine, review_findings as rf, reviews
 from tests.record_builder import RecordBuilder
 
 pytestmark = pytest.mark.core
@@ -900,6 +900,215 @@ class ReviewDecisionCheckRuleTests(unittest.TestCase):
                     1,
                     f"`aw check {target[0]}` must reach the rule exactly once, got {hits}",
                 )
+
+
+class DecisionsPlaceholderTests(unittest.TestCase):
+    """58soy-neq22 (E-03): empty `(none)` placeholder rows under `### Decisions` are ignored."""
+
+    def _write_plan_and_review(
+        self, repo: _Repo, decision_rows: list[str], *, id6: str = "abc123"
+    ) -> Path:
+        repo.builder.plan(
+            id6=id6,
+            title="fixture plan",
+            when="2026-12-10",
+            status="to-review",
+            set="fixture",
+            order=1,
+            slug="a-fixture-plan",
+        )
+        review_path = repo.builder.review(
+            id6,
+            when="2026-12-10",
+            set="fixture",
+            order=1,
+            slug="a-fixture-plan",
+            reviewer="opencode test",
+            verdict="APPROVE",
+            rounds=[rf.Round(1, (_finding(),), ())],
+        )
+        assert isinstance(review_path, Path)
+        decisions_block = "\n".join(
+            [
+                "",
+                "### Decisions",
+                "",
+                "| ID | Question | Chosen | Alternatives considered | Basis | Reversible |",
+                "| --- | --- | --- | --- | --- | --- |",
+                *decision_rows,
+                "",
+            ]
+        )
+        review_path.write_text(
+            review_path.read_text(encoding="utf-8").rstrip("\n")
+            + "\n"
+            + decisions_block,
+            encoding="utf-8",
+        )
+        return review_path
+
+    def test_empty_decisions_placeholder_helper_predicate(self):
+        self.assertTrue(
+            rf._is_empty_decisions_placeholder(["(none)", "", "", "", "", ""])
+        )
+        self.assertTrue(
+            rf._is_empty_decisions_placeholder([" (None) ", "   ", "\t", "", " ", ""])
+        )
+        self.assertFalse(rf._is_empty_decisions_placeholder(["(none)", ""]))
+        self.assertFalse(rf._is_empty_decisions_placeholder([]))
+        self.assertFalse(
+            rf._is_empty_decisions_placeholder(
+                ["(none)", "real question", "", "", "", ""]
+            )
+        )
+        self.assertFalse(
+            rf._is_empty_decisions_placeholder(["(none)", "", "", "", "", "yes"])
+        )
+        self.assertFalse(
+            rf._is_empty_decisions_placeholder(["D-4", "", "", "", "", ""])
+        )
+        self.assertFalse(
+            rf._is_empty_decisions_placeholder(["none", "", "", "", "", ""])
+        )
+
+    def test_empty_none_placeholder_ignored_on_parse(self):
+        for row in (
+            "| (none) | | | | | |",
+            "| (None) |   |   |   |   |   |",
+        ):
+            with self.subTest(row=row), TemporaryDirectory() as td:
+                repo = _Repo(Path(td))
+                review_path = self._write_plan_and_review(repo, [row])
+                text = review_path.read_text(encoding="utf-8")
+
+                doc_from_text = rf.parse_review_text(text, path=review_path)
+                self.assertEqual(doc_from_text.current_decisions(), ())
+                self.assertEqual(doc_from_text.diagnostics, ())
+
+                doc_from_file = rf.parse_review_file(review_path)
+                self.assertEqual(doc_from_file.current_decisions(), ())
+                self.assertEqual(doc_from_file.diagnostics, ())
+
+    def test_mixed_decisions_table_preserves_real_decisions(self):
+        with TemporaryDirectory() as td:
+            repo = _Repo(Path(td))
+            review_path = self._write_plan_and_review(
+                repo,
+                [
+                    "| (none) | | | | | |",
+                    "| D-1 | which resolver? | selectors.resolve | hand-rolled | selectors.py:347 | yes |",
+                ],
+            )
+            text = review_path.read_text(encoding="utf-8")
+
+            for doc in (
+                rf.parse_review_text(text, path=review_path),
+                rf.parse_review_file(review_path),
+            ):
+                self.assertEqual(doc.diagnostics, ())
+                self.assertEqual(len(doc.current_decisions()), 1)
+                self.assertEqual(doc.current_decisions()[0].id, "D-1")
+                self.assertEqual(doc.current_decisions()[0].reversible, "yes")
+
+    def test_populated_none_row_preserved_and_checked_for_escalation(self):
+        with TemporaryDirectory() as td:
+            repo = _Repo(Path(td))
+            review_path = self._write_plan_and_review(
+                repo,
+                [
+                    "| (none) | Escalated PR-006 instead of deciding unilaterally. | Escalated to maintainer. | Re-chain sibling plans unilaterally. | steps/s5-questions.md | yes |"
+                ],
+            )
+            doc = rf.parse_review_file(review_path)
+            self.assertEqual(doc.diagnostics, ())
+            self.assertEqual(len(doc.current_decisions()), 1)
+            self.assertEqual(doc.current_decisions()[0].id, "(none)")
+            self.assertEqual(doc.current_decisions()[0].reversible, "yes")
+            self.assertEqual(
+                check_engine.check_review_decision_unescalated(repo.root), []
+            )
+
+        with TemporaryDirectory() as td:
+            repo = _Repo(Path(td))
+            review_path = self._write_plan_and_review(
+                repo,
+                [
+                    "| (none) | Escalated PR-006 instead of deciding unilaterally. | Escalated to maintainer. | Re-chain sibling plans unilaterally. | steps/s5-questions.md | |"
+                ],
+            )
+            doc = rf.parse_review_file(review_path)
+            self.assertEqual(doc.diagnostics, ())
+            self.assertEqual(len(doc.current_decisions()), 1)
+            self.assertEqual(doc.current_decisions()[0].id, "(none)")
+            self.assertEqual(doc.current_decisions()[0].reversible, "")
+
+            drift = check_engine.check_review_decision_unescalated(repo.root)
+            self.assertEqual(len(drift), 1)
+            self.assertEqual(drift[0].rule, "check.review-decision-unescalated")
+            self.assertIn("no `Reversible` judgement", drift[0].detail)
+
+    def test_non_none_blank_row_is_preserved_and_flagged(self):
+        with TemporaryDirectory() as td:
+            repo = _Repo(Path(td))
+            review_path = self._write_plan_and_review(repo, ["| D-4 | | | | | |"])
+
+            doc = rf.parse_review_file(review_path)
+            self.assertEqual(doc.diagnostics, ())
+            self.assertEqual(len(doc.current_decisions()), 1)
+            self.assertEqual(doc.current_decisions()[0].id, "D-4")
+
+            drift = check_engine.check_review_decision_unescalated(repo.root)
+            self.assertEqual(len(drift), 1)
+            self.assertEqual(drift[0].rule, "check.review-decision-unescalated")
+            self.assertIn("no `Reversible` judgement", drift[0].detail)
+
+    def test_malformed_none_row_still_emits_rev_p001_and_triggers_check(self):
+        with TemporaryDirectory() as td:
+            repo = _Repo(Path(td))
+            review_path = self._write_plan_and_review(repo, ["| (none) | |"])
+            text = review_path.read_text(encoding="utf-8")
+
+            for doc in (
+                rf.parse_review_text(text, path=review_path),
+                rf.parse_review_file(review_path),
+            ):
+                self.assertEqual(doc.current_decisions(), ())
+                self.assertEqual(len(doc.diagnostics), 1)
+                self.assertEqual(doc.diagnostics[0].code, rf.D_MALFORMED_ROW)
+
+            drift = check_engine.check_review_decision_unescalated(repo.root)
+            self.assertEqual(len(drift), 1)
+            self.assertEqual(drift[0].rule, "check.review-decision-unescalated")
+            self.assertIn("malformed", drift[0].detail)
+            self.assertIn(rf.D_MALFORMED_ROW, drift[0].detail)
+
+    def test_pending_plan_with_empty_none_placeholder_passes_check_and_audit_verb(self):
+        with TemporaryDirectory() as td:
+            repo = _Repo(Path(td))
+            self._write_plan_and_review(repo, ["| (none) | | | | | |"])
+
+            drift = check_engine.check_review_decision_unescalated(repo.root)
+            self.assertEqual(drift, [])
+            self.assertEqual(artifact_core.drift_exit_code(drift), 0)
+
+            rows, diags = reviews.collect_decisions(repo.root)
+            self.assertEqual((rows, diags), ([], []))
+
+            buf = io.StringIO()
+            args = SimpleNamespace(
+                dir=str(repo.root),
+                selector=None,
+                irreversible=False,
+                agent=False,
+                json=False,
+                no_color=True,
+            )
+            with redirect_stdout(buf):
+                rc = reviews.run_decisions(args)
+            out = buf.getvalue()
+            self.assertEqual(rc, 0)
+            self.assertIn("no decisions recorded", out)
+            self.assertNotIn("UNJUDGED", out)
 
 
 class ResidualKeyTests(unittest.TestCase):
