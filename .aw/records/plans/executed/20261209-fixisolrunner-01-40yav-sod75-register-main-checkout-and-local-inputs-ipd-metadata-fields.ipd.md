@@ -1,6 +1,6 @@
 ---
 id: 40yav-sod75
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/40yav-sod75.jsonl; use `aw show 40yav-sod75`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Register main_checkout and local_inputs IPD metadata fields, lint rules, and authoring CLI flags
