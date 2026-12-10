@@ -72,7 +72,7 @@ def _drive_execute_turn_agy(
         "queue": [item],
         "options": dict(options),
     }
-    state["options"].setdefault("isolate_worktrees", False)
+    state["options"].setdefault("isolate_worktree", False)
     state["options"].setdefault("self_finalize", False)
     state["options"]["validate"] = False
     state["options"]["no_verify"] = True

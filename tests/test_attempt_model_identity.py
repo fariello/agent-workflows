@@ -114,7 +114,7 @@ def _drive_execute_turn(
         "queue": [item],
         "options": dict(options),
     }
-    state["options"].setdefault("isolate_worktrees", False)
+    state["options"].setdefault("isolate_worktree", False)
     state["options"].setdefault("self_finalize", False)
     if validate:
         state["options"]["validate"] = True
@@ -503,7 +503,7 @@ class TestAttemptModelIdentity(unittest.TestCase):
                 "run_id": "run-interrupt",
                 "queue": [item],
                 "options": {
-                    "isolate_worktrees": False,
+                    "isolate_worktree": False,
                     "self_finalize": False,
                     "model": "test-model/interrupted",
                 },

@@ -93,7 +93,7 @@ def _drive_execute_turn(
         "run_id": "run-test",
         "queue": [item],
         "options": {
-            "isolate_worktrees": False,
+            "isolate_worktree": False,
             "self_finalize": False,
             "validate": validate,
             "no_verify": False,

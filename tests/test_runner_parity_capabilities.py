@@ -222,6 +222,14 @@ class TestAddDirCapabilities:
             title="Sample plan",
         )
         assert isinstance(plan_path, Path) and plan_path.is_file()
+        env = clean_git_env()
+        subprocess.run(["git", "add", "."], cwd=repo, env=env, check=True)
+        subprocess.run(
+            ["git", "commit", "-q", "-m", "commit approved plan"],
+            cwd=repo,
+            env=env,
+            check=True,
+        )
 
         # Invalid --add-dir must fail before minting any run dir.
         bad_args = agy_runner.build_parser().parse_args(
