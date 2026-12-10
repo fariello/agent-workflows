@@ -114,14 +114,15 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- `_run_migrate_bare` broader layout-pending detection and completed layout transaction closure: tracked in open backlog item `28tug-tir65` (Make `aw install --to-aw` leave a clean, valid 2.0.0 repository).
-- Bumping `CURRENT_METADATA_SCHEMA` from `1` to `2`: already completed by executed `metastore` cutover plan `45mih-hop53`.
-- Automatic teardown and pruning of superseded sibling lanes (`LANE_SUPERSEDED`): tracked in open backlog item `54qih-gus74`.
-- Modifying `agent_workflows/runner_shared.py`: not needed because `lane_work_has_landed`, `lane_work_landed_by_content`, and `lane_plan_is_executed_on_target` already exist with the required checkout-anchored three-valued contract.
+- `_run_migrate_bare` broader layout-pending detection and completed layout transaction closure (Make `aw install --to-aw` leave a clean, valid 2.0.0 repository).
+  - Carrier: 28tug-tir65
+- Automatic teardown and pruning of superseded sibling lanes (`LANE_SUPERSEDED`).
+  - Carrier: 54qih-gus74
+  - Carrier-Evidence: .aw/records/backlog/done/20261122-laneretry-01-54qih-gus74-teardown-and-prune-superseded-lanes.backlog.md
 
 ## Scope check
 
-- Over-scope: none. Every listed file directly implements or tests one of the three defects in backlog item `10qak-xax46`.
+- Over-scope: none. Every listed file directly implements or tests one of the three defects in backlog item `10qak-xax46`. Bumping `CURRENT_METADATA_SCHEMA` from `1` to `2` is already complete on `main` (executed `metastore` cutover plan `45mih-hop53`), and `agent_workflows/runner_shared.py` requires no edits because `lane_work_has_landed`, `lane_work_landed_by_content`, and `lane_plan_is_executed_on_target` already provide the required checkout-anchored three-valued contract.
 - Under-scope: none. All five acceptance criteria of backlog item `10qak-xax46` are mapped to E-01 through E-05 and V-01 through V-05. Note that `tools/migrations/m0001_discover.py`, `tools/migrations/m0001_preflight.py`, `tools/migrations/layout_migration.py`, and `agent_workflows/layout_inventory.py` reflect the live module locations after commit `9676e8140`.
 
 ## Required tests / validation
