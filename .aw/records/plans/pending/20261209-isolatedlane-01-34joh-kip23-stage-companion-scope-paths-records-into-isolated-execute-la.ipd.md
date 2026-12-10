@@ -17,27 +17,27 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: External-records Scope-Paths staging helper and execute-lane wiring
 
-- [ ] E-01 Add `stage_companion_scope_paths` (proposed) and its supporting helpers in `agent_workflows/lane_containment.py` to resolve logical `.aw/records/...` entries from a plan's `Scope-Paths` against the external records root (`companion` or configured `home` / `clean-delta` via `agent_workflows/lane_containment.py::is_external_records_backend`) and stage each matching existing non-symlink file via `agent_workflows/lane_containment.py::resolve_companion_lane_path(..., overwrite=False)`.
+- [x] E-01 Add `stage_companion_scope_paths` (proposed) and its supporting helpers in `agent_workflows/lane_containment.py` to resolve logical `.aw/records/...` entries from a plan's `Scope-Paths` against the external records root (`companion` or configured `home` / `clean-delta` via `agent_workflows/lane_containment.py::is_external_records_backend`) and stage each matching existing non-symlink file via `agent_workflows/lane_containment.py::resolve_companion_lane_path(..., overwrite=False)`.
   - Depends on: none
   - Expected outcome: `stage_companion_scope_paths` reads `scope_paths` from v2 metadata logs (`agent_workflows/artifact_meta.py::read`) with fallback to legacy inline `- Scope-Paths:` (`agent_workflows/artifact_meta.py::read_text`), checks `agent_workflows/ipd_schema.py::is_todo_scope_placeholder` and converts sequences to comma-separated strings for `agent_workflows/ipd_schema.py::parse_scope_paths` without aborting valid sibling entries on invalid entries, and matches literal paths, directories, and globs via `agent_workflows/ipd_lifecycle.py::_scope_match`. It skips `.git` directories at any depth, top-level `runs` (unless explicitly targeted), unmatched globs, nonexistent literal paths, `..` traversal paths, and source-side symlinks without crashing or escaping containment, while allowing lane-side containment `ValueError` checks from `resolve_companion_lane_path` to fail closed. It stages each matched file with `overwrite=False` (recording baseline SHA-256 digests in `.aw/state/companion-staged-baseline.json`) and returns a deterministic sorted `tuple[Path, ...]` of staged lane files currently present (`staged.is_file()`), or `()` for non-external backends.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Wire `agent_workflows/lane_containment.py::stage_companion_scope_paths` into the isolated plan execute-lane preparation block of `agent_workflows/runner_shared.py::execute_item_core` (guarded with `if not is_prompt_execution:`) immediately after `agent_workflows/lane_containment.py::resolve_companion_lane_path` stages `lane_plan_path`, before prompt construction (`agent_workflows/runner_shared.py::build_prompt` / `agent_workflows/runner_shared.py::build_answer_notice`) and worker launch (the `spawn_executor` callback).
+- [x] E-02 Wire `agent_workflows/lane_containment.py::stage_companion_scope_paths` into the isolated plan execute-lane preparation block of `agent_workflows/runner_shared.py::execute_item_core` (guarded with `if not is_prompt_execution:`) immediately after `agent_workflows/lane_containment.py::resolve_companion_lane_path` stages `lane_plan_path`, before prompt construction (`agent_workflows/runner_shared.py::build_prompt` / `agent_workflows/runner_shared.py::build_answer_notice`) and worker launch (the `spawn_executor` callback).
   - Depends on: E-01
   - Expected outcome: Every isolated plan execute turn across all host drivers (`oc`, `agy`, `codex`, `kiro`) stages declared `.aw/records/...` `Scope-Paths` files into `<lane>/.aw/records/...` and records their baseline hashes before the worker starts, while leaving tracked prompt executions (`is_prompt_execution`), review/production lanes, non-isolated turns, and `repository`-backend repositories unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Behavioral regression tests for companion and home backends
 
-- [ ] E-03 Add behavioral regression tests in `tests/test_companion_runner_integration.py` covering `companion`-backend `Scope-Paths` staging (exact paths, recursive globs, v2 log-backed and legacy inline plans), pre-turn baseline recording, retry preservation (`overwrite=False`, preserving edits and neither resurrecting nor returning deleted files), full round-trip routing through `agent_workflows/runner_shared.py::execute_item_core` and `agent_workflows/runner_shared.py::integrate_lane_branch` / `agent_workflows/runner_shared.py::route_companion_lane_records` (proving companion commits the edited record while target `.aw/records/` stays untouched and untouched staged records stay clean under `agent_workflows/lane_containment.py::inventory_lane`), and containment guards (unmatched globs, nonexistent literal paths, `..` traversal paths alongside valid sibling entries, and escaping file/directory symlinks).
+- [x] E-03 Add behavioral regression tests in `tests/test_companion_runner_integration.py` covering `companion`-backend `Scope-Paths` staging (exact paths, recursive globs, v2 log-backed and legacy inline plans), pre-turn baseline recording, retry preservation (`overwrite=False`, preserving edits and neither resurrecting nor returning deleted files), full round-trip routing through `agent_workflows/runner_shared.py::execute_item_core` and `agent_workflows/runner_shared.py::integrate_lane_branch` / `agent_workflows/runner_shared.py::route_companion_lane_records` (proving companion commits the edited record while target `.aw/records/` stays untouched and untouched staged records stay clean under `agent_workflows/lane_containment.py::inventory_lane`), and containment guards (unmatched globs, nonexistent literal paths, `..` traversal paths alongside valid sibling entries, and escaping file/directory symlinks).
   - Depends on: E-01, E-02
   - Expected outcome: All new and existing tests in `tests/test_companion_runner_integration.py` pass with real target and companion Git repositories.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add behavioral regression tests in `tests/test_home_isolation.py` (`TestHomeBackendIsolatedLanesAndBacklogClose`) verifying `~/.aw/` (`home` and `clean-delta`, unversioned and local-git) isolated execute lanes stage declared `.aw/records/...` `Scope-Paths` files, route worker edits back to `~/.aw/projects/<project_id>/records/` without touching target `.aw/records/`, and never stage `records/.git/**` or unrequested `records/runs/**`.
+- [x] E-04 Add behavioral regression tests in `tests/test_home_isolation.py` (`TestHomeBackendIsolatedLanesAndBacklogClose`) verifying `~/.aw/` (`home` and `clean-delta`, unversioned and local-git) isolated execute lanes stage declared `.aw/records/...` `Scope-Paths` files, route worker edits back to `~/.aw/projects/<project_id>/records/` without touching target `.aw/records/`, and never stage `records/.git/**` or unrequested `records/runs/**`.
   - Depends on: E-01, E-02
   - Expected outcome: All new and existing tests in `tests/test_home_isolation.py` and the full repository test suite pass with zero regressions.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -164,25 +164,76 @@ No open questions.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff agent_workflows/lane_containment.py` showing `stage_companion_scope_paths` (v2 metadata-log and legacy inline `Scope-Paths` reading, `is_todo_scope_placeholder` and sequence-to-string normalization for `parse_scope_paths` without dropping valid sibling entries on invalid entries, `_scope_match` glob expansion, containment and no-symlink checks, `.git` and top-level `runs` pruning, `resolve_companion_lane_path(..., overwrite=False)` calls with lane-side `ValueError` fail-closed propagation, and `staged.is_file()` filtering on retry) plus passing `python3 -m pytest tests/test_companion_runner_integration.py` output covering unit and containment cases.
   - Observed evidence:
-  - Result: pending
+    `git diff --stat agent_workflows/lane_containment.py`:
+    `agent_workflows/lane_containment.py | 392 ++++++++++++++++++++`
+    Added `_has_symlink_component`, `_walk_external_records_files`, `_make_records_meta_ctx`, `_load_plan_scope_paths_raw`, `_normalize_scope_paths_entries`, and `stage_companion_scope_paths` in `agent_workflows/lane_containment.py` (lines 920-1311):
+    - Reads v2 metadata-log `scope_paths` via `artifact_meta.read` inside `ephemeral_if_uninitialized()` and `force_in_memory_cache()`, preferring `companion_staged_records_root(lane_root)` when `plan_path` lies under it and `meta/<id6>.jsonl` exists, with fallback to `records_root` and legacy inline `artifact_meta.read_text(..., record_type="ipd")`.
+    - Checks `ipd_schema.is_todo_scope_placeholder`, joins sequence elements with `", "` for `ipd_schema.parse_scope_paths`, ignores non-empty per-entry `errors` so valid sibling entries still stage, and skips grandfathered/empty values.
+    - Matches literal files, directories, and globs via `ipd_lifecycle._scope_match`, skips `.git` at every depth, prunes top-level `runs` unless explicitly targeted, rejects `..` traversal, absolute/drive paths, NUL bytes, and source-side symlinks, calls `resolve_companion_lane_path(..., overwrite=False)` without swallowing lane-side `ValueError`, and returns sorted `tuple[Path, ...]` filtered by `staged.is_file()`.
+    `python3 -m pytest tests/test_companion_runner_integration.py`:
+    `....................                                                     [100%]`
+    `============================== SLOW TESTS REPORT ===============================`
+    `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+    `20 passed in 3.78s`
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff agent_workflows/runner_shared.py` showing `execute_item_core` invoking `lane_containment.stage_companion_scope_paths` under an explicit `if not is_prompt_execution:` guard inside the isolated execute-lane preparation block before prompt build and worker launch, plus passing `python3 -m pytest tests/test_companion_runner_integration.py` output where `execute_item_core` stages declared companion `Scope-Paths` records before the `spawn_executor` callback runs.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
+    index 947254721..80c293882 100644
+    --- a/agent_workflows/runner_shared.py
+    +++ b/agent_workflows/runner_shared.py
+    @@ -55691,6 +55691,13 @@ def execute_item_core(
+             )
+             if staged_exec_plan is not None:
+                 lane_plan_path = staged_exec_plan
+    +        if not is_prompt_execution:
+    +            lane_containment.stage_companion_scope_paths(
+    +                lane_root,
+    +                lane_plan_path,
+    +                repo=repo,
+    +                plan_id=item.get("id6"),
+    +            )
+             if attempt.get("answer_resume") == "session":
+                 resume_paths = lane_containment.project_worker_paths(
+                     item=item,
+    ```
+    `python3 -m pytest tests/test_companion_runner_integration.py`:
+    `20 passed in 3.78s` (including `CompanionScopePathsStagingTests::test_execute_item_core_stages_companion_scope_paths_and_routes_edits_round_trip` verifying pre-turn staging and baseline digests inside `_fake_spawn_executor`).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest tests/test_companion_runner_integration.py` pass output demonstrating exact-path and glob staging, pre-turn baseline SHA-256 recording, round-trip edit routing and commit in the companion repo with zero target `.aw/records/` mutations, retry preservation, and safe handling of unmatched globs, nonexistent literal paths, `..` traversal paths, and escaping file/directory symlinks.
   - Observed evidence:
-  - Result: pending
+    `python3 -m pytest tests/test_companion_runner_integration.py`:
+    `....................                                                     [100%]`
+    `============================== SLOW TESTS REPORT ===============================`
+    `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+    `20 passed in 3.78s`
+    Covers `CompanionScopePathsStagingTests::test_execute_item_core_stages_companion_scope_paths_and_routes_edits_round_trip` (exact path, recursive glob, paired `meta/<id6>.jsonl`, pre-turn baseline SHA-256 digests, round-trip commit in companion repo without touching untouched sibling or target `.aw/records/`, and clean `inventory_lane`) and `CompanionScopePathsStagingTests::test_stage_companion_scope_paths_legacy_inline_retry_and_containment_guards` (legacy inline `- Scope-Paths:`, unmatched globs, nonexistent literal paths, `..` traversal alongside valid siblings, escaping file/dir symlinks, retry `overwrite=False` edit preservation and deletion non-resurrection/omission, lane-side `ValueError` fail-closed, placeholder/grandfathered, and `repository` backend no-op).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste `python3 -m pytest tests/test_home_isolation.py` pass output demonstrating `home` and `clean-delta` `Scope-Paths` staging, round-trip routing, and `.git`/`runs` exclusion, plus bare `python3 -m pytest` full-suite summary and `aw check all` exit `0` output.
   - Observed evidence:
-  - Result: pending
+    `python3 -m pytest tests/test_home_isolation.py`:
+    `............................                                             [100%]`
+    `============================== SLOW TESTS REPORT ===============================`
+    `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`
+    `28 passed in 3.91s`
+    Covers `TestHomeBackendIsolatedLanesAndBacklogClose::test_home_and_clean_delta_execute_lanes_stage_scope_paths_route_edits_and_exclude_git_and_runs` across both `home` local-git (`clean_delta=False`, `init_records_git=True`) and `clean-delta` unversioned (`clean_delta=True`, `init_records_git=False`).
+    Full repository test suite (`aw suite`, running bare `python3 -m pytest` with bounded xdist workers):
+    `4446 passed, 1 skipped, 11 warnings in 90.63s (0:01:30)` (exit code `0`).
+    `aw check all`:
+    `AW check  all                                                           15078 ms`
+    `✓ CONFORMS  4125 all checked`
+    `errors  0   warnings  0   info  50` (exit code `0`).
+  - Result: pass
 
 ## Approval and execution gate
 

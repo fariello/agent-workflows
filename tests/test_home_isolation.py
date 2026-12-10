@@ -19,6 +19,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import pytest
@@ -2383,6 +2384,356 @@ class TestHomeBackendIsolatedLanesAndBacklogClose(unittest.TestCase):
                     lane_root=wt, run_dir=run_dir, item=item, branch=handle.branch
                 )
                 self.assertTrue(inv3.classified, inv3.as_dict())
+
+    def test_home_and_clean_delta_execute_lanes_stage_scope_paths_route_edits_and_exclude_git_and_runs(
+        self,
+    ) -> None:
+        from agent_workflows import lane_containment, runner_shared, worktree_lease
+        from agent_workflows.runners import oc as oc_runipd
+        from tests.record_builder import RecordBuilder
+        from tests.test_companion_runner_integration import (
+            _git_head,
+            _passing_validation_runner,
+            _patched_env,
+        )
+
+        cases = [
+            ("awhm_local_git", False, True),
+            ("clean_delta_unversioned", True, False),
+        ]
+        for label, clean_delta, init_git in cases:
+            with self.subTest(mode=label):
+                with tempfile.TemporaryDirectory() as td:
+                    td_path = Path(td).resolve()
+                    repo, records_root, env = self._provision_home_repo(
+                        td_path,
+                        clean_delta=clean_delta,
+                        init_records_git=init_git,
+                    )
+                    with _patched_env(env):
+                        # Seed an existing executed plan plus an unrequested runs/ noise file
+                        exec_src = Path(
+                            RecordBuilder(repo).plan(
+                                title="Prior executed AW_HOME plan",
+                                id6="hmex01",
+                                set="hmset",
+                                order=1,
+                                slug="prior-executed",
+                                when="2026-11-21",
+                                status="executed",
+                                disposition="executed",
+                                scope_paths="app.py",
+                                history=["- 2026-11-21 executed (test): done."],
+                            )
+                        )
+                        noise_run_file = (
+                            records_root / "runs" / "run-existing-noise" / "state.json"
+                        )
+                        noise_run_file.parent.mkdir(parents=True, exist_ok=True)
+                        noise_run_file.write_text('{"noise": true}\n', encoding="utf-8")
+
+                        active_src = Path(
+                            RecordBuilder(repo).plan(
+                                title="AW_HOME execute scope staging",
+                                id6="hmex02",
+                                set="hmset",
+                                order=2,
+                                slug="scope-staging",
+                                when="2026-11-24",
+                                status="approved",
+                                disposition="pending",
+                                readiness="go-pending-approval",
+                                approval="2026-11-24, human: approved",
+                                scope_paths=(
+                                    "app.py, "
+                                    ".aw/records/plans/**/20261121-hmset-01-hmex01-*.ipd.md, "
+                                    ".aw/records/**"
+                                ),
+                                highest_e_allocated="01",
+                                history=[
+                                    "- 2026-11-24 /plan-review (test): APPROVED",
+                                    "- 2026-11-24 approved (test): approved.",
+                                ],
+                            )
+                        )
+                        if init_git:
+                            subprocess.run(
+                                [
+                                    "git",
+                                    "-C",
+                                    str(records_root),
+                                    "add",
+                                    exec_src.relative_to(records_root).as_posix(),
+                                    "meta/hmex01.jsonl",
+                                    active_src.relative_to(records_root).as_posix(),
+                                    "meta/hmex02.jsonl",
+                                ],
+                                env=env,
+                                check=True,
+                            )
+                            subprocess.run(
+                                [
+                                    "git",
+                                    "-C",
+                                    str(records_root),
+                                    "commit",
+                                    "-q",
+                                    "-m",
+                                    "seed awhm scope plans",
+                                ],
+                                env=env,
+                                check=True,
+                            )
+                            home_head_before = _git_head(records_root, env)
+                        else:
+                            home_head_before = None
+
+                        main_head_before = _git_head(repo, env)
+                        run_dir = td_path / f"run-{label}"
+                        run_dir.mkdir(parents=True, exist_ok=True)
+                        item: dict[str, Any] = {
+                            "position": 1,
+                            "id6": "hmex02",
+                            "setid": "hmset",
+                            "action": "execute",
+                            "artifact_type": "ipd",
+                            "configured_file": f".aw/records/plans/pending/{active_src.name}",
+                            "status": "queued",
+                            "attempts": [],
+                        }
+                        state: dict[str, Any] = {
+                            "run_id": run_dir.name,
+                            "repo": str(repo),
+                            "queue": [item],
+                            "options": {
+                                "isolate_worktree": True,
+                                "self_finalize": True,
+                                "validate": False,
+                                "keep_worktrees": True,
+                            },
+                        }
+                        observed: dict[str, Any] = {}
+                        note_line = f"- 2026-12-09 note (hmex02-{label}): routed from awhm lane."
+
+                        def _fake_spawn_home(
+                            prompt_path: Path,
+                            work_dir: Path | None,
+                            _tracker: Any,
+                            _plan_path: Path,
+                            attempt_no: int,
+                            _session_id: str | None,
+                            _use_continue: bool,
+                        ) -> tuple[int, str | None, Path, list[str]]:
+                            assert work_dir is not None
+                            wt = Path(work_dir)
+                            prompt_text = Path(prompt_path).read_text(encoding="utf-8")
+                            observed["outside"] = (
+                                lane_containment.absolute_paths_outside_lane(
+                                    prompt_text, wt
+                                )
+                            )
+                            staged_exec = (
+                                wt
+                                / ".aw"
+                                / "records"
+                                / "plans"
+                                / "executed"
+                                / exec_src.name
+                            )
+                            baseline = lane_containment.read_companion_staged_baseline(
+                                wt
+                            )
+                            observed["staged_exec_exists"] = (
+                                staged_exec.is_file() and not staged_exec.is_symlink()
+                            )
+                            observed["baseline_has_exec"] = (
+                                baseline.get(f"plans/executed/{exec_src.name}")
+                                == lane_containment._sha256_file(staged_exec)
+                                if staged_exec.is_file()
+                                else False
+                            )
+                            observed["git_staged"] = (
+                                wt / ".aw" / "records" / ".git"
+                            ).exists()
+                            observed["runs_staged"] = (
+                                wt / ".aw" / "records" / "runs"
+                            ).exists()
+
+                            # Worker edits staged executed plan and commits target code change
+                            staged_exec.write_text(
+                                staged_exec.read_text(encoding="utf-8")
+                                + f"\n## Workflow history\n\n{note_line}\n",
+                                encoding="utf-8",
+                            )
+                            (wt / "app.py").write_text("VALUE = 99\n", encoding="utf-8")
+                            subprocess.run(
+                                ["git", "-C", str(wt), "add", "--", "app.py"],
+                                env=env,
+                                check=True,
+                                capture_output=True,
+                            )
+                            subprocess.run(
+                                [
+                                    "git",
+                                    "-C",
+                                    str(wt),
+                                    "commit",
+                                    "-m",
+                                    "work(hmex02): update app.py",
+                                ],
+                                env=env,
+                                check=True,
+                                capture_output=True,
+                            )
+
+                            sub_root = lane_containment.lane_submission_root(
+                                wt, run_dir.name, item, attempt=attempt_no
+                            )
+                            out_p = (
+                                sub_root
+                                / "outcomes"
+                                / f"{lane_containment.item_slug(item)}.json"
+                            )
+                            out_p.parent.mkdir(parents=True, exist_ok=True)
+                            lane_head = _git_head(wt, env)
+                            out_p.write_text(
+                                json.dumps(
+                                    {
+                                        "schema_version": 1,
+                                        "run_id": run_dir.name,
+                                        "position": 1,
+                                        "id6": "hmex02",
+                                        "setid": "hmset",
+                                        "disposition": "partial",
+                                        "summary": "Updated app.py and staged AW_HOME record.",
+                                        "starting_head": main_head_before,
+                                        "ending_head": lane_head,
+                                        "commits": [lane_head],
+                                        "files_changed": ["app.py"],
+                                        "tests": [],
+                                        "decision_ids": [],
+                                        "deferred_question_ids": [],
+                                        "incomplete_requirements": [],
+                                        "defect_report": {
+                                            "state": "none-found",
+                                            "findings": [],
+                                        },
+                                        "partial_work_location": None,
+                                        "recommended_next_action": "integrate",
+                                        "pushed": False,
+                                    },
+                                    indent=2,
+                                )
+                                + "\n",
+                                encoding="utf-8",
+                            )
+                            log_p = run_dir / "hmex02.log"
+                            log_p.write_text("done\n", encoding="utf-8")
+                            return 0, f"sess-{label}", log_p, ["fake-host"]
+
+                        runner_shared.execute_item_core(
+                            run_dir,
+                            state,
+                            item,
+                            recovery=False,
+                            host_labels=runner_shared.OC_HOST_LABELS,
+                            spawn_executor=_fake_spawn_home,
+                            spawn_verifier=_fake_spawn_home,
+                            raw_launcher=lambda *_a, **_kw: (
+                                0,
+                                None,
+                                run_dir / "raw.log",
+                                [],
+                            ),
+                            run_suite_check=lambda _p, _l: None,
+                            process_backlog_close=lambda *_a, **_kw: None,
+                            driver_module=oc_runipd,
+                        )
+
+                        self.assertEqual(observed.get("outside"), [])
+                        self.assertTrue(observed.get("staged_exec_exists"))
+                        self.assertTrue(observed.get("baseline_has_exec"))
+                        self.assertFalse(observed.get("git_staged"))
+                        self.assertFalse(observed.get("runs_staged"))
+
+                        last_attempt = item["attempts"][-1]
+                        wt = Path(last_attempt["worktree"])
+                        handle = worktree_lease.WorktreeHandle(
+                            lane_id=str(last_attempt["worktree_lane_id"]),
+                            path=wt,
+                            branch=str(last_attempt["worktree_branch"]),
+                            base_commit=str(last_attempt["worktree_base"]),
+                        )
+                        ok, reason, kind = oc_runipd.integrate_lane_branch(
+                            repo, handle, "hmex02", _passing_validation_runner
+                        )
+                        self.assertTrue(ok, reason)
+                        self.assertEqual(kind, "integrated")
+
+                        # Target repo got app.py and never received .aw/records/
+                        self.assertEqual(
+                            (repo / "app.py").read_text(encoding="utf-8"),
+                            "VALUE = 99\n",
+                        )
+                        self.assertFalse((repo / ".aw" / "records").exists())
+                        target_tree = subprocess.run(
+                            [
+                                "git",
+                                "-C",
+                                str(repo),
+                                "ls-tree",
+                                "-r",
+                                "--name-only",
+                                "HEAD",
+                            ],
+                            env=env,
+                            capture_output=True,
+                            text=True,
+                            check=True,
+                        ).stdout.splitlines()
+                        self.assertFalse(
+                            any(
+                                p == ".aw/records" or p.startswith(".aw/records/")
+                                for p in target_tree
+                            ),
+                            target_tree,
+                        )
+
+                        # Home records root received the routed edit (and committed when local-git)
+                        self.assertIn(note_line, exec_src.read_text(encoding="utf-8"))
+                        if init_git:
+                            self.assertNotEqual(
+                                _git_head(records_root, env), home_head_before
+                            )
+                            home_files = [
+                                p
+                                for p in subprocess.run(
+                                    [
+                                        "git",
+                                        "-C",
+                                        str(records_root),
+                                        "show",
+                                        "--name-only",
+                                        "--format=",
+                                        "HEAD",
+                                    ],
+                                    env=env,
+                                    capture_output=True,
+                                    text=True,
+                                    check=True,
+                                ).stdout.splitlines()
+                                if p.strip()
+                            ]
+                            self.assertIn(f"plans/executed/{exec_src.name}", home_files)
+
+                        # Teardown inventory clean after routing
+                        inv = lane_containment.inventory_lane(
+                            lane_root=wt,
+                            run_dir=run_dir,
+                            item=item,
+                            branch=handle.branch,
+                        )
+                        self.assertTrue(inv.classified, inv.as_dict())
 
 
 if __name__ == "__main__":

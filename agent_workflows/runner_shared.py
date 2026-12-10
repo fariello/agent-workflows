@@ -55691,6 +55691,13 @@ def execute_item_core(
         )
         if staged_exec_plan is not None:
             lane_plan_path = staged_exec_plan
+        if not is_prompt_execution:
+            lane_containment.stage_companion_scope_paths(
+                lane_root,
+                lane_plan_path,
+                repo=repo,
+                plan_id=item.get("id6"),
+            )
         if attempt.get("answer_resume") == "session":
             resume_paths = lane_containment.project_worker_paths(
                 item=item,

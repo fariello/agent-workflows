@@ -917,6 +917,396 @@ def resolve_companion_lane_path(
     return None
 
 
+def _has_symlink_component(base_dir: Path, rel: Path) -> bool:
+    """Return True if `base_dir` or any component of `base_dir / rel` is a symlink."""
+    if base_dir.is_symlink():
+        return True
+    cur = base_dir
+    for part in rel.parts:
+        cur = cur / part
+        if cur.is_symlink():
+            return True
+    return False
+
+
+def _walk_external_records_files(
+    walk_root: Path,
+    records_root_res: Path,
+    *,
+    allow_top_level_runs: bool,
+) -> list[tuple[Path, Path]]:
+    """Collect `(resolved_file, rel_under_records_root)` for non-symlink regular files.
+
+    Prunes `.git` at every depth, symlinked directories, directories escaping
+    `records_root_res`, and top-level `runs` (only where `dirpath` resolves to
+    `records_root_res`) unless `allow_top_level_runs` is True.
+    """
+    collected: list[tuple[Path, Path]] = []
+    for dirpath, dirnames, filenames in os.walk(walk_root, followlinks=False):
+        dir_p = Path(dirpath)
+        try:
+            dir_res = dir_p.resolve()
+            dir_res.relative_to(records_root_res)
+        except (OSError, ValueError):
+            dirnames[:] = []
+            continue
+        at_records_root = dir_res == records_root_res
+        kept_dirs: list[str] = []
+        for dirname in sorted(dirnames):
+            if dirname == ".git":
+                continue
+            if at_records_root and dirname == "runs" and not allow_top_level_runs:
+                continue
+            sub = dir_p / dirname
+            if sub.is_symlink():
+                continue
+            try:
+                sub.resolve().relative_to(records_root_res)
+            except (OSError, ValueError):
+                continue
+            kept_dirs.append(dirname)
+        dirnames[:] = kept_dirs
+        for fname in sorted(filenames):
+            fpath = dir_p / fname
+            if fpath.is_symlink():
+                continue
+            try:
+                fres = fpath.resolve()
+                frel = fres.relative_to(records_root_res)
+            except (OSError, ValueError):
+                continue
+            if not fres.is_file():
+                continue
+            collected.append((fres, frel))
+    return collected
+
+
+def _make_records_meta_ctx(records_dir: Path, state_dir: Path) -> Any:
+    """Build a minimal synthetic context pointing `artifact_meta` at `records_dir`."""
+    return type(
+        "_ScopeStageMetaCtx",
+        (),
+        {
+            "logical_roots": {
+                "records": str(records_dir),
+                "state": str(state_dir),
+            }
+        },
+    )()
+
+
+def _load_plan_scope_paths_raw(
+    lane_root: Path,
+    plan_path: Path,
+    records_root: Path,
+    state_root: Path,
+    *,
+    plan_id: str | None,
+) -> Any:
+    """Read a plan's declared `scope_paths` from its v2 metadata log or inline text."""
+    from agent_workflows import artifact_meta as _am
+    from agent_workflows import artifact_naming as _an
+
+    plan_text: str | None = None
+    if plan_path.is_file():
+        try:
+            plan_text = plan_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            plan_text = None
+
+    resolved_id6 = (
+        plan_id.strip() if isinstance(plan_id, str) and plan_id.strip() else None
+    )
+    if not resolved_id6 and plan_text is not None:
+        try:
+            resolved_id6 = _am.read_mirror_id6(plan_text)
+        except Exception:
+            resolved_id6 = None
+    if not resolved_id6:
+        try:
+            parts = _an.identity_parts(plan_path.name)
+            if parts:
+                resolved_id6 = parts[3]
+        except Exception:
+            resolved_id6 = None
+
+    if resolved_id6:
+        meta_contexts: list[Any] = []
+        staged_root = companion_staged_records_root(lane_root)
+        plan_under_staged = False
+        if staged_root is not None:
+            try:
+                plan_path.resolve().relative_to(staged_root.resolve())
+                plan_under_staged = True
+            except (OSError, ValueError):
+                plan_under_staged = False
+        if (
+            plan_under_staged
+            and staged_root is not None
+            and (staged_root / "meta" / f"{resolved_id6}.jsonl").is_file()
+        ):
+            meta_contexts.append(
+                _make_records_meta_ctx(staged_root, lane_root / ".aw" / "state")
+            )
+        meta_contexts.append(_make_records_meta_ctx(records_root, state_root))
+
+        for meta_ctx in meta_contexts:
+            try:
+                with _am.ephemeral_if_uninitialized(), _am.force_in_memory_cache():
+                    st = _am.read(resolved_id6, project_context=meta_ctx)
+            except Exception:
+                continue
+            raw_val = st.fields.get("scope_paths")
+            if raw_val is not None and raw_val != "" and raw_val != []:
+                return raw_val
+            break
+
+    if plan_text is not None:
+        try:
+            text_state = _am.read_text(plan_text, record_type="ipd")
+            return text_state.fields.get("scope_paths")
+        except Exception:
+            return None
+    return None
+
+
+def _normalize_scope_paths_entries(raw_scope: Any) -> list[str]:
+    """Normalize raw `scope_paths` metadata into candidate entry strings.
+
+    Checks `ipd_schema.is_todo_scope_placeholder`, converts non-string sequences to a
+    comma-separated string for `ipd_schema.parse_scope_paths`, and returns the parsed
+    entries without aborting valid sibling entries when `parse_scope_paths` reports
+    per-entry errors.
+    """
+    from agent_workflows import ipd_schema as _ipd_schema
+
+    if raw_scope is None:
+        return []
+    if _ipd_schema.is_todo_scope_placeholder(raw_scope):
+        return []
+    if isinstance(raw_scope, str):
+        raw_str = raw_scope
+    elif isinstance(raw_scope, Sequence):
+        raw_str = ", ".join(
+            elem.strip() for elem in raw_scope if isinstance(elem, str) and elem.strip()
+        )
+    else:
+        return []
+    if not raw_str.strip():
+        return []
+    paths, is_grandfathered, _errors = _ipd_schema.parse_scope_paths(raw_str)
+    if is_grandfathered or not paths:
+        return []
+    return list(paths)
+
+
+def stage_companion_scope_paths(
+    lane_root: Path,
+    plan_path: Path,
+    *,
+    repo: Path | None = None,
+    plan_id: str | None = None,
+    scope_paths: Sequence[str] | None = None,
+) -> tuple[Path, ...]:
+    """Stage external-records `.aw/records/...` entries from a plan's `Scope-Paths`.
+
+    Resolves logical `.aw/records/...` exact paths, directories, and globs against the
+    external records root (`companion` or configured `home` / `clean-delta`) and stages
+    each existing non-symlink regular file into `lane_root / ".aw" / "records" / ...`
+    via `resolve_companion_lane_path(..., overwrite=False)`.
+
+    Skips non-record entries, `.git` directories at any depth, top-level `runs` (unless
+    explicitly targeted), unmatched globs, nonexistent literal paths, `..` traversal
+    paths, and source-side symlinks without crashing or escaping containment. Lane-side
+    containment `ValueError` exceptions from `resolve_companion_lane_path` propagate
+    fail-closed. Returns a deterministic sorted tuple of staged lane files currently
+    present (`staged.is_file()`), or `()` for non-external backends.
+    """
+    from agent_workflows import ipd_lifecycle as _ipd_lifecycle
+    from agent_workflows import project_context
+
+    lane_root_path = Path(lane_root)
+    plan_path_obj = Path(plan_path)
+
+    candidates: list[Path] = []
+    if repo is not None:
+        candidates.append(Path(repo))
+    candidates.append(lane_root_path)
+
+    records_root: Path | None = None
+    state_root: Path | None = None
+    seen: set[str] = set()
+    for cand in candidates:
+        key = str(cand)
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            ctx = project_context.resolve_project_context(target_repo=str(cand))
+        except Exception:
+            continue
+        if not is_external_records_backend(ctx):
+            continue
+        records_raw = (ctx.logical_roots or {}).get("records")
+        if not records_raw:
+            try:
+                records_root = project_context.project_records_dir(cand)
+            except Exception:
+                continue
+        else:
+            records_root = Path(records_raw)
+        state_raw = (ctx.logical_roots or {}).get("state")
+        state_root = Path(state_raw) if state_raw else records_root.parent / "state"
+        break
+
+    if records_root is None:
+        return ()
+    if records_root.is_symlink() or not records_root.is_dir():
+        return ()
+    try:
+        records_root_res = records_root.resolve()
+        lane_root_res = lane_root_path.resolve()
+    except OSError:
+        return ()
+
+    lane_aw_dir = lane_root_res / ".aw"
+    lane_records_dir = lane_aw_dir / "records"
+    if not lane_aw_dir.is_symlink() and not lane_records_dir.is_symlink():
+        try:
+            if records_root_res == lane_records_dir.resolve():
+                return ()
+        except OSError:
+            return ()
+
+    raw_scope: Any = (
+        scope_paths
+        if scope_paths is not None
+        else _load_plan_scope_paths_raw(
+            lane_root_path,
+            plan_path_obj,
+            records_root_res,
+            state_root or (records_root_res.parent / "state"),
+            plan_id=plan_id,
+        )
+    )
+    entries = _normalize_scope_paths_entries(raw_scope)
+    if not entries:
+        return ()
+
+    matched: dict[str, Path] = {}
+    for raw_entry in entries:
+        norm = raw_entry.strip().replace("\\", "/")
+        while norm.startswith("./"):
+            norm = norm[2:]
+        if not norm or "\x00" in norm:
+            continue
+        if (
+            norm.startswith("/")
+            or bool(_WIN_DRIVE_PREFIX_RE.match(norm))
+            or (len(norm) >= 2 and norm[1] == ":")
+        ):
+            continue
+        if any(seg == ".." for seg in norm.split("/")):
+            continue
+
+        if norm in (".aw/records", ".aw/records/"):
+            rel_pattern = ""
+        elif norm.startswith(".aw/records/"):
+            rel_pattern = norm[len(".aw/records/") :]
+        else:
+            continue
+
+        if any(seg == ".git" for seg in rel_pattern.split("/")):
+            continue
+
+        rel_stripped = rel_pattern.lstrip("/")
+        explicitly_targets_runs = rel_stripped == "runs" or rel_stripped.startswith(
+            "runs/"
+        )
+        is_glob = any(ch in rel_pattern for ch in ("*", "?", "["))
+
+        if not is_glob:
+            rel_clean = rel_pattern.strip("/")
+            if not rel_clean:
+                for fres, frel in _walk_external_records_files(
+                    records_root_res,
+                    records_root_res,
+                    allow_top_level_runs=explicitly_targets_runs,
+                ):
+                    matched[frel.as_posix()] = fres
+                continue
+
+            rel_parts = tuple(seg for seg in rel_clean.split("/") if seg and seg != ".")
+            if not rel_parts or any(seg in ("..", ".git") for seg in rel_parts):
+                continue
+            rel_obj = Path(*rel_parts)
+            if _has_symlink_component(records_root_res, rel_obj):
+                continue
+            candidate = records_root_res / rel_obj
+            try:
+                cand_res = candidate.resolve()
+                cand_rel = cand_res.relative_to(records_root_res)
+            except (OSError, ValueError):
+                continue
+            if candidate.is_file() and not candidate.is_symlink():
+                matched[cand_rel.as_posix()] = cand_res
+            elif candidate.is_dir() and not candidate.is_symlink():
+                for fres, frel in _walk_external_records_files(
+                    cand_res,
+                    records_root_res,
+                    allow_top_level_runs=explicitly_targets_runs,
+                ):
+                    matched[frel.as_posix()] = fres
+            continue
+
+        raw_parts = [seg for seg in rel_pattern.split("/") if seg and seg != "."]
+        if not raw_parts or any(seg in ("..", ".git") for seg in raw_parts):
+            continue
+        prefix_parts: list[str] = []
+        for seg in raw_parts:
+            if any(ch in seg for ch in ("*", "?", "[")):
+                break
+            prefix_parts.append(seg)
+        if prefix_parts:
+            prefix_rel = Path(*prefix_parts)
+            if _has_symlink_component(records_root_res, prefix_rel):
+                continue
+            walk_root = records_root_res / prefix_rel
+        else:
+            walk_root = records_root_res
+        if walk_root.is_symlink() or not walk_root.is_dir():
+            continue
+        try:
+            walk_root_res = walk_root.resolve()
+            walk_root_res.relative_to(records_root_res)
+        except (OSError, ValueError):
+            continue
+
+        norm_for_match = f".aw/records/{'/'.join(raw_parts)}"
+        if rel_pattern.endswith("/"):
+            norm_for_match += "/"
+        for fres, frel in _walk_external_records_files(
+            walk_root_res,
+            records_root_res,
+            allow_top_level_runs=explicitly_targets_runs,
+        ):
+            logical_path = f".aw/records/{frel.as_posix()}"
+            if _ipd_lifecycle._scope_match(logical_path, norm_for_match):
+                matched[frel.as_posix()] = fres
+
+    staged_paths: list[Path] = []
+    for rel_key in sorted(matched):
+        staged = resolve_companion_lane_path(
+            lane_root_path,
+            matched[rel_key],
+            repo=repo,
+            overwrite=False,
+        )
+        if staged is not None and staged.is_file():
+            staged_paths.append(staged)
+    return tuple(staged_paths)
+
+
 # ---- R2.3: the run-wide decisions register ---------------------------------------------------------
 
 _BLOCK_OPEN = "<!-- aw:lane-decisions {key} -->"

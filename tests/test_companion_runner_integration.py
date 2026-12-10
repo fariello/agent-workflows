@@ -2891,5 +2891,596 @@ class TestCompanionRunnerBugFixes(unittest.TestCase):
                 )
 
 
+class CompanionScopePathsStagingTests(unittest.TestCase):
+    """IPD 34joh-kip23 E-03 / V-03: companion Scope-Paths staging, routing, retry, and containment."""
+
+    def test_execute_item_core_stages_companion_scope_paths_and_routes_edits_round_trip(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, companion, env = _provision_companion_repos(td_path)
+
+            with _patched_env(env):
+                # Seed an executed plan (matched via recursive glob, mirroring 57d38a -> p1f3dc)
+                # and an untouched sibling executed plan (matched via exact logical path).
+                exec_target_src = Path(
+                    RecordBuilder(target).plan(
+                        title="Remote CLI tests",
+                        id6="p1f3dc",
+                        set="perf-opt",
+                        order=3,
+                        slug="remote-cli-tests",
+                        when="2026-11-21",
+                        status="executed",
+                        disposition="executed",
+                        scope_paths="app.py",
+                        history=["- 2026-11-21 executed (test): completed."],
+                    )
+                )
+                untouched_src = Path(
+                    RecordBuilder(target).plan(
+                        title="Untouched sibling",
+                        id6="unt444",
+                        set="cmpset",
+                        order=2,
+                        slug="untouched-sibling",
+                        when="2026-11-21",
+                        status="executed",
+                        disposition="executed",
+                        scope_paths="app.py",
+                        history=["- 2026-11-21 executed (test): completed."],
+                    )
+                )
+                active_scope = (
+                    "app.py, "
+                    ".aw/records/plans/**/20261121-perf-opt-03-p1f3dc-*.ipd.md, "
+                    f".aw/records/plans/executed/{untouched_src.name}"
+                )
+                active_plan_src = Path(
+                    RecordBuilder(target).plan(
+                        title="Followup note plan",
+                        id6="57d38a",
+                        set="perf-opt",
+                        order=4,
+                        slug="followup-note",
+                        when="2026-11-24",
+                        status="approved",
+                        disposition="pending",
+                        readiness="go-pending-approval",
+                        approval="2026-11-24, human: approved",
+                        scope_paths=active_scope,
+                        highest_e_allocated="01",
+                        history=[
+                            "- 2026-11-24 /plan-review (test): APPROVED",
+                            "- 2026-11-24 approved (test): approved.",
+                        ],
+                    )
+                )
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(companion),
+                        "add",
+                        "--",
+                        f"records/plans/executed/{exec_target_src.name}",
+                        "records/meta/p1f3dc.jsonl",
+                        f"records/plans/executed/{untouched_src.name}",
+                        "records/meta/unt444.jsonl",
+                        f"records/plans/pending/{active_plan_src.name}",
+                        "records/meta/57d38a.jsonl",
+                    ],
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                )
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(companion),
+                        "commit",
+                        "-m",
+                        "seed companion scope-paths plans",
+                    ],
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                )
+                main_head_before = _git_head(target, env)
+                comp_head_before = _git_head(companion, env)
+                untouched_bytes_before = untouched_src.read_bytes()
+
+                run_dir = td_path / "run-20261209T120000Z-5738"
+                run_dir.mkdir(parents=True, exist_ok=True)
+                item: dict[str, Any] = {
+                    "position": 1,
+                    "id6": "57d38a",
+                    "setid": "perf-opt",
+                    "action": "execute",
+                    "artifact_type": "ipd",
+                    "configured_file": f".aw/records/plans/pending/{active_plan_src.name}",
+                    "status": "queued",
+                    "attempts": [],
+                }
+                state: dict[str, Any] = {
+                    "run_id": run_dir.name,
+                    "repo": str(target),
+                    "queue": [item],
+                    "options": {
+                        "isolate_worktree": True,
+                        "self_finalize": True,
+                        "validate": False,
+                        "keep_worktrees": True,
+                    },
+                }
+
+                observed: dict[str, Any] = {}
+                history_note = "- 2026-12-09 note (57d38a): confirmed companion Scope-Paths staging."
+
+                def _fake_spawn_executor(
+                    prompt_path: Path,
+                    work_dir: Path | None,
+                    _tracker: Any,
+                    _plan_path: Path,
+                    attempt_no: int,
+                    _session_id: str | None,
+                    _use_continue: bool,
+                ) -> tuple[int, str | None, Path, list[str]]:
+                    assert work_dir is not None
+                    wt = Path(work_dir)
+                    prompt_text = Path(prompt_path).read_text(encoding="utf-8")
+                    observed["outside"] = lane_containment.absolute_paths_outside_lane(
+                        prompt_text, wt
+                    )
+                    observed["work_dir"] = wt
+
+                    staged_target = (
+                        wt
+                        / ".aw"
+                        / "records"
+                        / "plans"
+                        / "executed"
+                        / exec_target_src.name
+                    )
+                    staged_target_meta = (
+                        wt / ".aw" / "records" / "meta" / "p1f3dc.jsonl"
+                    )
+                    staged_untouched = (
+                        wt
+                        / ".aw"
+                        / "records"
+                        / "plans"
+                        / "executed"
+                        / untouched_src.name
+                    )
+                    staged_untouched_meta = (
+                        wt / ".aw" / "records" / "meta" / "unt444.jsonl"
+                    )
+                    baseline = lane_containment.read_companion_staged_baseline(wt)
+
+                    observed["staged_target_exists"] = (
+                        staged_target.is_file() and not staged_target.is_symlink()
+                    )
+                    observed["staged_target_meta_exists"] = (
+                        staged_target_meta.is_file()
+                        and not staged_target_meta.is_symlink()
+                    )
+                    observed["staged_untouched_exists"] = (
+                        staged_untouched.is_file() and not staged_untouched.is_symlink()
+                    )
+                    observed["staged_untouched_meta_exists"] = (
+                        staged_untouched_meta.is_file()
+                        and not staged_untouched_meta.is_symlink()
+                    )
+                    observed["baseline_keys"] = set(baseline.keys())
+                    observed["baseline_target_matches"] = (
+                        baseline.get(f"plans/executed/{exec_target_src.name}")
+                        == lane_containment._sha256_file(staged_target)
+                        if staged_target.is_file()
+                        else False
+                    )
+                    observed["baseline_target_meta_matches"] = (
+                        baseline.get("meta/p1f3dc.jsonl")
+                        == lane_containment._sha256_file(staged_target_meta)
+                        if staged_target_meta.is_file()
+                        else False
+                    )
+                    observed["baseline_untouched_matches"] = (
+                        baseline.get(f"plans/executed/{untouched_src.name}")
+                        == lane_containment._sha256_file(staged_untouched)
+                        if staged_untouched.is_file()
+                        else False
+                    )
+
+                    # Append dated Workflow history note to staged executed plan; leave sibling untouched
+                    staged_target.write_text(
+                        staged_target.read_text(encoding="utf-8")
+                        + f"\n## Workflow history\n\n{history_note}\n",
+                        encoding="utf-8",
+                    )
+
+                    # Commit a normal target-repo edit on the lane branch
+                    (wt / "app.py").write_text("VALUE = 42\n", encoding="utf-8")
+                    subprocess.run(
+                        ["git", "-C", str(wt), "add", "--", "app.py"],
+                        env=env,
+                        check=True,
+                        capture_output=True,
+                    )
+                    subprocess.run(
+                        [
+                            "git",
+                            "-C",
+                            str(wt),
+                            "commit",
+                            "-m",
+                            "work(57d38a): update app.py",
+                        ],
+                        env=env,
+                        check=True,
+                        capture_output=True,
+                    )
+
+                    # Write lane-side outcome JSON
+                    sub_root = lane_containment.lane_submission_root(
+                        wt, run_dir.name, item, attempt=attempt_no
+                    )
+                    out_p = (
+                        sub_root
+                        / "outcomes"
+                        / f"{lane_containment.item_slug(item)}.json"
+                    )
+                    out_p.parent.mkdir(parents=True, exist_ok=True)
+                    lane_head = _git_head(wt, env)
+                    out_p.write_text(
+                        json.dumps(
+                            {
+                                "schema_version": 1,
+                                "run_id": run_dir.name,
+                                "position": 1,
+                                "id6": "57d38a",
+                                "setid": "perf-opt",
+                                "disposition": "partial",
+                                "summary": "Updated app.py and appended history note to p1f3dc.",
+                                "starting_head": main_head_before,
+                                "ending_head": lane_head,
+                                "commits": [lane_head],
+                                "files_changed": ["app.py"],
+                                "tests": [],
+                                "decision_ids": [],
+                                "deferred_question_ids": [],
+                                "incomplete_requirements": [],
+                                "defect_report": {
+                                    "state": "none-found",
+                                    "findings": [],
+                                },
+                                "partial_work_location": None,
+                                "recommended_next_action": "integrate",
+                                "pushed": False,
+                            },
+                            indent=2,
+                        )
+                        + "\n",
+                        encoding="utf-8",
+                    )
+                    log_p = run_dir / "57d38a.log"
+                    log_p.write_text("done\n", encoding="utf-8")
+                    return 0, "sess-57d38a", log_p, ["fake-host"]
+
+                runner_shared.execute_item_core(
+                    run_dir,
+                    state,
+                    item,
+                    recovery=False,
+                    host_labels=runner_shared.OC_HOST_LABELS,
+                    spawn_executor=_fake_spawn_executor,
+                    spawn_verifier=_fake_spawn_executor,
+                    raw_launcher=lambda *_a, **_kw: (0, None, run_dir / "raw.log", []),
+                    run_suite_check=lambda _p, _l: None,
+                    process_backlog_close=lambda *_a, **_kw: None,
+                    driver_module=oc_runipd,
+                )
+
+                # Pre-turn staging and baseline invariants verified before worker ran
+                self.assertEqual(observed.get("outside"), [])
+                self.assertTrue(observed.get("staged_target_exists"))
+                self.assertTrue(observed.get("staged_target_meta_exists"))
+                self.assertTrue(observed.get("staged_untouched_exists"))
+                self.assertTrue(observed.get("staged_untouched_meta_exists"))
+                self.assertTrue(observed.get("baseline_target_matches"))
+                self.assertTrue(observed.get("baseline_target_meta_matches"))
+                self.assertTrue(observed.get("baseline_untouched_matches"))
+
+                # Integrate lane branch -> routes modified companion record and merges app.py
+                last_attempt = item["attempts"][-1]
+                wt = Path(last_attempt["worktree"])
+                handle = worktree_lease.WorktreeHandle(
+                    lane_id=str(last_attempt["worktree_lane_id"]),
+                    path=wt,
+                    branch=str(last_attempt["worktree_branch"]),
+                    base_commit=str(last_attempt["worktree_base"]),
+                )
+                ok, reason, kind = oc_runipd.integrate_lane_branch(
+                    target, handle, "57d38a", _passing_validation_runner
+                )
+                self.assertTrue(ok, reason)
+                self.assertEqual(kind, "integrated")
+
+                # Target repo got app.py and zero .aw/records/ paths
+                self.assertEqual(
+                    (target / "app.py").read_text(encoding="utf-8"), "VALUE = 42\n"
+                )
+                target_tree = subprocess.run(
+                    ["git", "-C", str(target), "ls-tree", "-r", "--name-only", "HEAD"],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                ).stdout.splitlines()
+                self.assertFalse(
+                    any(
+                        p == ".aw/records" or p.startswith(".aw/records/")
+                        for p in target_tree
+                    ),
+                    target_tree,
+                )
+
+                # Companion repo committed ONLY the edited executed plan, NOT the untouched sibling
+                self.assertNotEqual(_git_head(companion, env), comp_head_before)
+                self.assertIn(history_note, exec_target_src.read_text(encoding="utf-8"))
+                self.assertEqual(untouched_src.read_bytes(), untouched_bytes_before)
+                comp_files = [
+                    p
+                    for p in subprocess.run(
+                        [
+                            "git",
+                            "-C",
+                            str(companion),
+                            "show",
+                            "--name-only",
+                            "--format=",
+                            "HEAD",
+                        ],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        check=True,
+                    ).stdout.splitlines()
+                    if p.strip()
+                ]
+                self.assertIn(
+                    f"records/plans/executed/{exec_target_src.name}", comp_files
+                )
+                self.assertNotIn(
+                    f"records/plans/executed/{untouched_src.name}", comp_files
+                )
+
+                # Lane inventory classifies all untouched and routed staged files as clean
+                inv = lane_containment.inventory_lane(
+                    lane_root=wt,
+                    run_dir=run_dir,
+                    item=item,
+                    branch=handle.branch,
+                )
+                self.assertTrue(inv.classified, inv.as_dict())
+                self.assertEqual(inv.unknown_untracked, ())
+
+    def test_stage_companion_scope_paths_legacy_inline_retry_and_containment_guards(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td).resolve()
+            target, companion, env = _provision_companion_repos(td_path)
+            records_root = companion / "records"
+
+            # Outside files/dirs that must NEVER escape into the lane
+            outside_file = td_path / "outside_secret.md"
+            outside_file.write_text("TOP SECRET\n", encoding="utf-8")
+            outside_dir = td_path / "outside_dir"
+            outside_dir.mkdir(parents=True, exist_ok=True)
+            (outside_dir / "escaped.ipd.md").write_text(
+                "ESCAPED DIR\n", encoding="utf-8"
+            )
+
+            # Valid companion targets (exact + glob)
+            valid_exact = (
+                records_root
+                / "plans"
+                / "executed"
+                / "20261121-cmpset-01-val111-exact.ipd.md"
+            )
+            valid_exact.write_text("# Valid exact target\n", encoding="utf-8")
+            valid_glob = (
+                records_root
+                / "plans"
+                / "executed"
+                / "20261121-cmpset-02-val222-glob.ipd.md"
+            )
+            valid_glob.write_text("# Valid glob target\n", encoding="utf-8")
+
+            # Symlinks inside records_root pointing outside records_root
+            sym_file = (
+                records_root
+                / "plans"
+                / "executed"
+                / "20261121-cmpset-03-sym333-escape.ipd.md"
+            )
+            sym_file.symlink_to(outside_file)
+            sym_dir = records_root / "plans" / "escape_link_dir"
+            sym_dir.symlink_to(outside_dir)
+
+            # Legacy inline `- Scope-Paths:` plan (no meta/<id6>.jsonl) mixing valid, invalid,
+            # unmatched, nonexistent, traversal, and escaping-symlink targets
+            legacy_plan = (
+                records_root
+                / "plans"
+                / "pending"
+                / "20261124-cmpset-04-leg444-legacy.ipd.md"
+            )
+            legacy_scope = ", ".join(
+                [
+                    "app.py",
+                    ".aw/records/../../outside_secret.md",
+                    ".aw/records/plans/../../outside_secret.md",
+                    ".aw/records/plans/**/does-not-match-*.ipd.md",
+                    ".aw/records/plans/pending/nonexistent-literal.ipd.md",
+                    f".aw/records/plans/executed/{sym_file.name}",
+                    ".aw/records/plans/escape_link_dir/escaped.ipd.md",
+                    ".aw/records/plans/escape_link_dir/**",
+                    f".aw/records/plans/executed/{valid_exact.name}",
+                    ".aw/records/plans/**/20261121-cmpset-*-val222-*.ipd.md",
+                    ".aw/records/plans/**/*.ipd.md",
+                ]
+            )
+            legacy_plan.write_text(
+                (
+                    "# IPD: Legacy inline scope paths\n\n"
+                    "- Id: leg444\n"
+                    "- Status: approved\n"
+                    f"- Scope-Paths: {legacy_scope}\n\n"
+                    "## Goal\n\nTest legacy inline staging.\n"
+                ),
+                encoding="utf-8",
+            )
+
+            with _patched_env(env):
+                wt, _handle = _add_lane_worktree(target, "leg444", env)
+                staged_plan = lane_containment.resolve_companion_lane_path(
+                    wt, legacy_plan, repo=target, overwrite=False
+                )
+                assert staged_plan is not None
+
+                staged_tuple = lane_containment.stage_companion_scope_paths(
+                    wt, staged_plan, repo=target, plan_id="leg444"
+                )
+                staged_rels = [p.relative_to(wt).as_posix() for p in staged_tuple]
+
+                # Valid sibling entries staged despite invalid traversal/symlink entries
+                self.assertIn(
+                    f".aw/records/plans/executed/{valid_exact.name}", staged_rels
+                )
+                self.assertIn(
+                    f".aw/records/plans/executed/{valid_glob.name}", staged_rels
+                )
+                # Deterministic sorted order
+                self.assertEqual(staged_rels, sorted(staged_rels))
+                # Escaping symlinks and traversal targets never entered the lane
+                self.assertFalse(
+                    (
+                        wt / ".aw" / "records" / "plans" / "executed" / sym_file.name
+                    ).exists()
+                )
+                self.assertFalse(
+                    (wt / ".aw" / "records" / "plans" / "escape_link_dir").exists()
+                )
+                for p in staged_tuple:
+                    self.assertFalse(p.is_symlink())
+                    content = p.read_text(encoding="utf-8")
+                    self.assertNotIn("TOP SECRET", content)
+                    self.assertNotIn("ESCAPED DIR", content)
+
+                # Retry preservation (overwrite=False): preserves edits, never resurrects or returns deletions
+                staged_exact = (
+                    wt / ".aw" / "records" / "plans" / "executed" / valid_exact.name
+                )
+                staged_glob = (
+                    wt / ".aw" / "records" / "plans" / "executed" / valid_glob.name
+                )
+                staged_exact.write_text(
+                    "# Edited in lane attempt 1\n", encoding="utf-8"
+                )
+                staged_glob.unlink()
+
+                retry_tuple = lane_containment.stage_companion_scope_paths(
+                    wt, staged_plan, repo=target, plan_id="leg444"
+                )
+                retry_rels = [p.relative_to(wt).as_posix() for p in retry_tuple]
+                self.assertEqual(
+                    staged_exact.read_text(encoding="utf-8"),
+                    "# Edited in lane attempt 1\n",
+                )
+                self.assertIn(
+                    f".aw/records/plans/executed/{valid_exact.name}", retry_rels
+                )
+                self.assertFalse(staged_glob.exists())
+                self.assertNotIn(
+                    f".aw/records/plans/executed/{valid_glob.name}", retry_rels
+                )
+
+                # Placeholder / grandfathered Scope-Paths return empty tuple
+                self.assertEqual(
+                    lane_containment.stage_companion_scope_paths(
+                        wt,
+                        staged_plan,
+                        repo=target,
+                        scope_paths=["TODO (declare scope paths)"],
+                    ),
+                    (),
+                )
+                self.assertEqual(
+                    lane_containment.stage_companion_scope_paths(
+                        wt,
+                        staged_plan,
+                        repo=target,
+                        scope_paths=["grandfathered"],
+                    ),
+                    (),
+                )
+
+                # Lane-side containment ValueError from resolve_companion_lane_path fails closed
+                wt_sym, _ = _add_lane_worktree(target, "sym999", env)
+                (wt_sym / ".aw").mkdir(parents=True, exist_ok=True)
+                (wt_sym / ".aw" / "records").symlink_to(records_root)
+                with self.assertRaises(ValueError):
+                    lane_containment.stage_companion_scope_paths(
+                        wt_sym,
+                        legacy_plan,
+                        repo=target,
+                        scope_paths=[f".aw/records/plans/executed/{valid_exact.name}"],
+                    )
+
+                # Non-external (`repository`) backend returns () without mutating lane
+                plain_repo = td_path / "plain_repo"
+                init_repo(plain_repo)
+                (plain_repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+                (plain_repo / ".aw" / "config" / "project.json").write_text(
+                    json.dumps(
+                        {
+                            "schema_version": 2,
+                            "metadata_schema": 2,
+                            "delivery_mode": "tracked",
+                            "records_backend": "repository",
+                        }
+                    )
+                    + "\n",
+                    encoding="utf-8",
+                )
+                (plain_repo / ".aw" / "records" / "plans" / "pending").mkdir(
+                    parents=True, exist_ok=True
+                )
+                plain_plan = (
+                    plain_repo
+                    / ".aw"
+                    / "records"
+                    / "plans"
+                    / "pending"
+                    / "20261124-pln-01-pln001-plain.ipd.md"
+                )
+                plain_plan.write_text("# Plain repo plan\n", encoding="utf-8")
+                self.assertEqual(
+                    lane_containment.stage_companion_scope_paths(
+                        plain_repo,
+                        plain_plan,
+                        repo=plain_repo,
+                        scope_paths=[
+                            ".aw/records/plans/pending/20261124-pln-01-pln001-plain.ipd.md"
+                        ],
+                    ),
+                    (),
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
