@@ -1,6 +1,6 @@
 ---
 id: 31zen-nof97
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/31zen-nof97.jsonl; use `aw show 31zen-nof97`; agents read .aw/AGENT_QUICKSTART.md -->
 
