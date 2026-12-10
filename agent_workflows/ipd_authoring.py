@@ -613,6 +613,50 @@ def run_scaffold(args: argparse.Namespace) -> int:
             )
         attended_value = S.ATTENDED_REQUIRED
 
+    raw_main_checkout = getattr(args, "main_checkout", None)
+    main_checkout_value: Optional[str] = None
+    if raw_main_checkout is not None:
+        from agent_workflows import attention_contract as _att
+
+        mc_safe_err = _att.refuse_unsafe_descriptive(
+            "aw ipd scaffold",
+            "--main-checkout",
+            str(raw_main_checkout),
+            bound_length=True,
+        )
+        if mc_safe_err:
+            return _refuse_scaffold(mc_safe_err, ctx)
+        norm_mc = str(raw_main_checkout).strip().lower()
+        if norm_mc != S.MAIN_CHECKOUT_REQUIRED:
+            return _refuse_scaffold(
+                f"--main-checkout must be '{S.MAIN_CHECKOUT_REQUIRED}' (got {raw_main_checkout!r})",
+                ctx,
+            )
+        if attended_value != S.ATTENDED_REQUIRED:
+            return _refuse_scaffold(
+                f"--main-checkout {S.MAIN_CHECKOUT_REQUIRED} requires --attended {S.ATTENDED_REQUIRED}",
+                ctx,
+            )
+        main_checkout_value = S.MAIN_CHECKOUT_REQUIRED
+
+    raw_local_inputs = getattr(args, "local_inputs", None)
+    local_inputs_value: Optional[list[str]] = None
+    if raw_local_inputs is not None:
+        from agent_workflows import attention_contract as _att
+
+        li_safe_err = _att.refuse_unsafe_descriptive(
+            "aw ipd scaffold",
+            "--local-inputs",
+            str(raw_local_inputs),
+            bound_length=False,
+        )
+        if li_safe_err:
+            return _refuse_scaffold(li_safe_err, ctx)
+        parsed_li, li_err = S.parse_local_inputs(str(raw_local_inputs))
+        if li_err is not None:
+            return _refuse_scaffold(f"--local-inputs: {li_err}", ctx)
+        local_inputs_value = parsed_li
+
     when = date.today().strftime("%Y-%m-%d")
     # History records record UTC per spec 45xew-rij49 Section 4.2b (reusing artifact_core.utc_history_date,
     # added by 34sip-fob64 E-01); human-facing names (- Date: and filename prefixes) remain machine-local
@@ -642,6 +686,10 @@ def run_scaffold(args: argparse.Namespace) -> int:
         fields["short_description"] = short_description
     if attended_value:
         fields["attended"] = attended_value
+    if main_checkout_value:
+        fields["main_checkout"] = main_checkout_value
+    if local_inputs_value:
+        fields["local_inputs"] = local_inputs_value
 
     def _emit_overwrite_refusal(target_str: str) -> int:
         if ctx.is_agent or ctx.is_json:

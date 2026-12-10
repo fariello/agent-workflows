@@ -388,6 +388,18 @@ META_SCOPE_EXCEEDED = "Scope-Exceeded"
 # is refused by lint.
 META_ATTENDED = "Attended"
 ATTENDED_REQUIRED = "required"
+# `main_checkout: required` (Set fixisolrunner, IPD 40yav-sod75) marks a plan that must execute
+# directly in the main checkout without git worktree isolation. Recognized and OPTIONAL; must be
+# paired with `attended: required`. Any value other than `required` or any unpaired use is refused.
+META_MAIN_CHECKOUT = "Main-Checkout"
+MAIN_CHECKOUT_REQUIRED = "required"
+# `local_inputs` (Set fixisolrunner, IPD 40yav-sod75) lists concrete repo-relative file paths
+# (for example gitignored main-checkout artifacts) to stage into an isolated lane worktree.
+# Recognized and OPTIONAL; empty lists, directories, globs, `.git`, traversal, drive prefixes,
+# absolute paths, and control characters are refused.
+META_LOCAL_INPUTS = "Local-Inputs"
+_LOCAL_INPUT_DRIVE_RE = re.compile(r"^[A-Za-z]:")
+_LOCAL_INPUT_GLOB_CHARS = ("*", "?", "[", "]")
 # `review_depth` (`simple | standard | complex | orchestrator`; spec 34var-nim29 Section 7.2; spec 45xew-rij49
 # 4.2c). Recorded in `.aw/records/meta/<id6>.jsonl` by `aw reviews record --review-depth ...` during
 # review finalization (replacing the quoted legacy `- Review-Depth:` bullet). Recognized but OPTIONAL;
@@ -424,6 +436,8 @@ META_RECOGNIZED: FrozenSet[str] = frozenset(
         META_COVERAGE_CHECKED,
         META_SCOPE_EXCEEDED,
         META_ATTENDED,
+        META_MAIN_CHECKOUT,
+        META_LOCAL_INPUTS,
         META_REVIEW_DEPTH,
         META_SHORT_DESCRIPTION,
     )
@@ -455,6 +469,110 @@ def plan_requires_attended(text: str) -> bool:
     state = _meta.read_text(_meta.metadata_region(text), record_type="ipd")
     value = state.fields.get("attended")
     return str(value or "").strip().lower() == ATTENDED_REQUIRED
+
+
+def plan_requires_main_checkout(text: str) -> bool:
+    """True when the plan's metadata marks ``main_checkout`` as ``required`` (case-insensitive).
+
+    Reads through ``artifact_meta.read_text`` (replaying metadata managed in
+    ``.aw/records/meta/<id6>.jsonl``; for in-memory legacy text, bounded to the quoted legacy
+    ``- Main-Checkout: required`` metadata region).
+    """
+    if not text or "Main-Checkout:" not in text:
+        return False
+    from agent_workflows import artifact_meta as _meta
+
+    state = _meta.read_text(_meta.metadata_region(text), record_type="ipd")
+    value = state.fields.get("main_checkout")
+    return str(value or "").strip().lower() == MAIN_CHECKOUT_REQUIRED
+
+
+def _normalize_local_input_path(path: str) -> str:
+    """Normalize a validated local_inputs path to forward slashes without leading ``./``."""
+    norm = path.strip().replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm
+
+
+def validate_local_input_path(path: str) -> Optional[str]:
+    """Validate one ``local_inputs`` file path entry.
+
+    Returns ``None`` when ``path`` is a safe, concrete repo-relative file path, or a concise
+    error string when invalid. Pure; performs no filesystem access.
+    """
+    if not isinstance(path, str):
+        return "local_inputs entry must be a string"
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in path):
+        return "local_inputs path must not contain control characters"
+    stripped = path.strip()
+    if not stripped:
+        return "local_inputs path must not be empty"
+    if (
+        stripped.startswith("/")
+        or stripped.startswith("\\")
+        or _LOCAL_INPUT_DRIVE_RE.match(stripped)
+    ):
+        return f"local_inputs path must be repo-relative (got {stripped!r})"
+    if stripped.endswith("/") or stripped.endswith("\\"):
+        return f"local_inputs path must name a file, not a directory (got {stripped!r})"
+    if any(ch in stripped for ch in _LOCAL_INPUT_GLOB_CHARS):
+        return f"local_inputs path must name a concrete file, not a glob (got {stripped!r})"
+    norm = _normalize_local_input_path(stripped)
+    if not norm or norm == ".":
+        return f"local_inputs path must name a concrete file (got {stripped!r})"
+    for seg in norm.split("/"):
+        if seg == "":
+            return (
+                f"local_inputs path must not contain empty segments (got {stripped!r})"
+            )
+        if seg in (".", ".."):
+            return f"local_inputs path must not contain '{seg}' segments (got {stripped!r})"
+        if seg.lower() == ".git":
+            return f"local_inputs path must not reference '.git' (got {stripped!r})"
+    return None
+
+
+def parse_local_inputs(raw: Any) -> Tuple[List[str], Optional[str]]:
+    """Parse, validate, normalize, and deduplicate a ``local_inputs`` declaration.
+
+    Accepts a non-empty ``list[str]`` or a non-empty comma-separated ``str``. Normalizes
+    backslashes to ``/``, strips repeated leading ``./``, preserves first-seen order, and
+    returns ``(paths, None)`` or ``([], error_message)``. Pure.
+    """
+    entries: List[str] = []
+    if isinstance(raw, list):
+        if not raw:
+            return [], "local_inputs must not be empty"
+        for elem in raw:
+            if not isinstance(elem, str):
+                return [], "local_inputs entries must be strings"
+            entries.append(elem)
+    elif isinstance(raw, str):
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw):
+            return [], "local_inputs path must not contain control characters"
+        if not raw.strip():
+            return [], "local_inputs must not be empty"
+        entries = raw.split(",")
+    else:
+        return (
+            [],
+            "local_inputs must be a non-empty list of paths or comma-separated string",
+        )
+
+    seen: set[str] = set()
+    normalized: List[str] = []
+    for item in entries:
+        err = validate_local_input_path(item)
+        if err is not None:
+            return [], err
+        norm = _normalize_local_input_path(item)
+        if norm not in seen:
+            seen.add(norm)
+            normalized.append(norm)
+    if not normalized:
+        return [], "local_inputs must not be empty"
+    return normalized, None
 
 
 class MetaError(NamedTuple):
@@ -532,6 +650,29 @@ def validate_metadata(
                 META_ATTENDED, f"invalid value (only '{ATTENDED_REQUIRED}' is accepted)"
             )
         )
+
+    main_checkout = fields.get(META_MAIN_CHECKOUT)
+    if main_checkout is not None:
+        mc_norm = main_checkout.strip().lower()
+        if mc_norm != MAIN_CHECKOUT_REQUIRED:
+            errors.append(
+                MetaError(
+                    META_MAIN_CHECKOUT,
+                    f"invalid value (only '{MAIN_CHECKOUT_REQUIRED}' is accepted)",
+                )
+            )
+        elif (attended or "").strip().lower() != ATTENDED_REQUIRED:
+            errors.append(
+                MetaError(
+                    META_MAIN_CHECKOUT,
+                    "Main-Checkout: required requires Attended: required",
+                )
+            )
+
+    if META_LOCAL_INPUTS in fields:
+        _, li_err = parse_local_inputs(fields[META_LOCAL_INPUTS])
+        if li_err is not None:
+            errors.append(MetaError(META_LOCAL_INPUTS, li_err))
 
     # Review-Depth (revsteps 34xuv-kep69 E-01; spec 34var-nim29 Section 7.2): OPTIONAL, so absence is silent;
     # but a PRESENT value outside the closed enum is an error, reported by `ipd_lint.check_metadata`

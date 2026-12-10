@@ -1836,6 +1836,10 @@ def _record_state(
         raw = field_map.get(field)
         state[field] = raw if raw is not None else None
     state["blocks_release"] = _single_field_token(field_map.get("blocks_release"))
+    if rec.record_type == "plans":
+        for field in ("attended", "main_checkout"):
+            raw = field_map.get(field)
+            state[field] = raw if isinstance(raw, str) and raw.strip() else None
     if rec.record_type == "backlog":
         for field in (
             "work_kind",
@@ -2449,6 +2453,29 @@ def _prepare_status_change(
                 f"(expected '{_ipd_schema.ATTENDED_REQUIRED}' or '-')"
             )
 
+    raw_main_checkout = getattr(args, "main_checkout", None)
+    if raw_main_checkout is not None:
+        norm_mc = str(raw_main_checkout).strip().lower()
+        if norm_mc == "-":
+            _set("main_checkout", "-")
+        elif norm_mc == _ipd_schema.MAIN_CHECKOUT_REQUIRED:
+            _set("main_checkout", _ipd_schema.MAIN_CHECKOUT_REQUIRED)
+        else:
+            raise ValueError(
+                f"invalid main_checkout value {raw_main_checkout!r} "
+                f"(expected '{_ipd_schema.MAIN_CHECKOUT_REQUIRED}' or '-')"
+            )
+
+    raw_local_inputs = getattr(args, "local_inputs", None)
+    if raw_local_inputs is not None:
+        if isinstance(raw_local_inputs, str) and raw_local_inputs.strip() == "-":
+            _set("local_inputs", "-")
+        else:
+            parsed_li, li_err = _ipd_schema.parse_local_inputs(raw_local_inputs)
+            if li_err is not None:
+                raise ValueError(f"invalid local_inputs value: {li_err}")
+            _set("local_inputs", parsed_li)
+
     prio = getattr(args, "priority", None)
     if prio is not None:
         _set("priority", prio)
@@ -2470,6 +2497,18 @@ def _prepare_status_change(
             elif ev["op"] == "unset" and field in ev["fields"]:
                 value = None
         return value
+
+    if rec.record_type == "plans":
+        _eff_mc = _effective("main_checkout")
+        _eff_att = _effective("attended")
+        if (
+            str(_eff_mc or "").strip().lower() == _ipd_schema.MAIN_CHECKOUT_REQUIRED
+            and str(_eff_att or "").strip().lower() != _ipd_schema.ATTENDED_REQUIRED
+        ):
+            raise ValueError(
+                "main_checkout: required requires attended: required "
+                "(pass --attended required or clear with --main-checkout -)"
+            )
 
     if rec.record_type == "backlog" and getattr(args, "blocks_release", None) is None:
         from agent_workflows import backlog as _backlog
@@ -3005,6 +3044,8 @@ _RETRY_FLAG_ALLOWLIST: tuple[tuple[str, str, bool], ...] = (
     ("priority", "--priority", True),
     ("work_kind", "--work-kind", True),
     ("attended", "--attended", True),
+    ("main_checkout", "--main-checkout", True),
+    ("local_inputs", "--local-inputs", True),
     ("from_backlog", "--from-backlog", True),
     ("graduated_to", "--graduated-to", True),
     ("blocks_release", "--blocks-release", True),
@@ -3997,31 +4038,164 @@ def run_set_command(
         term.status("fail", "aw set: missing status and target selector(s).")
         return 2
 
-    # Allow status-omitted metadata updates for `--attended {required,-}` when a single
-    # selector is passed (e.g. `aw ipd set --attended required <id6>`): resolve the plan's
-    # current status and delegate to the standard same-status (no-op) transition path.
-    _raw_att_early = getattr(args, "attended", None)
-    if _raw_att_early is not None and len(raw_args) == 1:
+    def _emit_exit2(msg: str, *, stderr_human: bool = False) -> int:
+        from agent_workflows.renderers import get_renderer as _get_renderer
+        from agent_workflows.result_types import (
+            CommandResult as _CommandResult,
+            select_output as _select_output,
+        )
+
+        _ctx = _select_output(args)
+        if _ctx.is_agent or _ctx.is_json:
+            _res = _CommandResult(
+                command="set",
+                status="cannot-run",
+                exit_code=2,
+                summary=msg,
+                applied=False,
+                complete=False,
+            )
+            return _get_renderer(_ctx).emit(_res, _ctx)
+        if stderr_human:
+            sys.stderr.write(f"{msg}\n")
+        else:
+            term.status("fail", msg)
+        return 2
+
+    def _validate_plan_exec_flags() -> int | None:
+        _att = getattr(args, "attended", None)
+        if _att is not None:
+            _err = _refuse_unsafe_descriptive(
+                "aw set", "--attended", _att, bound_length=True
+            )
+            if _err:
+                return _emit_exit2(_err, stderr_human=True)
+            _att_norm = str(_att).strip().lower()
+            if _att_norm not in (_ipd_schema.ATTENDED_REQUIRED, "-"):
+                return _emit_exit2(
+                    f"aw set: --attended must be '{_ipd_schema.ATTENDED_REQUIRED}' or '-' "
+                    f"(got {_att!r})"
+                )
+            args.attended = _att_norm
+
+        _mc = getattr(args, "main_checkout", None)
+        if _mc is not None:
+            _err = _refuse_unsafe_descriptive(
+                "aw set", "--main-checkout", _mc, bound_length=True
+            )
+            if _err:
+                return _emit_exit2(_err, stderr_human=True)
+            _mc_norm = str(_mc).strip().lower()
+            if _mc_norm not in (_ipd_schema.MAIN_CHECKOUT_REQUIRED, "-"):
+                return _emit_exit2(
+                    f"aw set: --main-checkout must be '{_ipd_schema.MAIN_CHECKOUT_REQUIRED}' or '-' "
+                    f"(got {_mc!r})"
+                )
+            args.main_checkout = _mc_norm
+
+        _li = getattr(args, "local_inputs", None)
+        if _li is not None:
+            if isinstance(_li, str):
+                _err = _refuse_unsafe_descriptive(
+                    "aw set", "--local-inputs", _li, bound_length=False
+                )
+                if _err:
+                    return _emit_exit2(_err, stderr_human=True)
+                if _li.strip() == "-":
+                    args.local_inputs = "-"
+                else:
+                    _parsed_li, _li_err = _ipd_schema.parse_local_inputs(_li)
+                    if _li_err is not None:
+                        return _emit_exit2(
+                            f"aw set: invalid --local-inputs value: {_li_err}"
+                        )
+                    args.local_inputs = ",".join(_parsed_li)
+            elif isinstance(_li, list):
+                for _elem in _li:
+                    if isinstance(_elem, str):
+                        _err = _refuse_unsafe_descriptive(
+                            "aw set", "--local-inputs", _elem, bound_length=False
+                        )
+                        if _err:
+                            return _emit_exit2(_err, stderr_human=True)
+                _parsed_li, _li_err = _ipd_schema.parse_local_inputs(_li)
+                if _li_err is not None:
+                    return _emit_exit2(
+                        f"aw set: invalid --local-inputs value: {_li_err}"
+                    )
+                args.local_inputs = ",".join(_parsed_li)
+            else:
+                return _emit_exit2(
+                    "aw set: invalid --local-inputs value: must be a comma-separated string or '-'"
+                )
+        return None
+
+    def _check_main_checkout_pairing(records: Sequence[ArtifactRecord]) -> int | None:
+        _mc_arg = getattr(args, "main_checkout", None)
+        _att_arg = getattr(args, "attended", None)
+        if _mc_arg is None and _att_arg is None:
+            return None
+        _violations: list[str] = []
+        for _rec in records:
+            if _rec.record_type != "plans":
+                continue
+            _cur = _record_state(_rec, repo_root)
+            if _att_arg == "-":
+                _eff_att: str | None = None
+            elif _att_arg is not None:
+                _eff_att = str(_att_arg).strip().lower()
+            else:
+                _raw_cur_att = _cur.get("attended")
+                _eff_att = (
+                    str(_raw_cur_att).strip().lower()
+                    if _raw_cur_att is not None
+                    else None
+                )
+            if _mc_arg == "-":
+                _eff_mc: str | None = None
+            elif _mc_arg is not None:
+                _eff_mc = str(_mc_arg).strip().lower()
+            else:
+                _raw_cur_mc = _cur.get("main_checkout")
+                _eff_mc = (
+                    str(_raw_cur_mc).strip().lower()
+                    if _raw_cur_mc is not None
+                    else None
+                )
+            if (
+                _eff_mc == _ipd_schema.MAIN_CHECKOUT_REQUIRED
+                and _eff_att != _ipd_schema.ATTENDED_REQUIRED
+            ):
+                _violations.append(_rec.id6 or _rec.path.name)
+        if _violations:
+            _detail = ", ".join(_violations)
+            return _emit_exit2(
+                f"aw set: main_checkout: required requires attended: required "
+                f"(refusing {_detail}; pass --attended required or clear with --main-checkout -)."
+            )
+        return None
+
+    # Allow status-omitted metadata updates for `--attended`, `--main-checkout`, or
+    # `--local-inputs` when a single selector is passed (e.g. `aw ipd set --main-checkout required <id6>`):
+    # resolve the plan's current status and delegate to the standard same-status (no-op) transition path.
+    _early_plan_flags = [
+        flag
+        for attr, flag in (
+            ("attended", "--attended"),
+            ("main_checkout", "--main-checkout"),
+            ("local_inputs", "--local-inputs"),
+        )
+        if getattr(args, attr, None) is not None
+    ]
+    if _early_plan_flags and len(raw_args) == 1:
         _first_norm = normalize_target_status(raw_args[0], "plans").strip().lower()
         if (
             _first_norm not in _plans_mod.RECOGNIZED
             and canonical_type(raw_args[0]) is None
         ):
-            _att_err_early = _refuse_unsafe_descriptive(
-                "aw set", "--attended", _raw_att_early, bound_length=True
-            )
-            if _att_err_early:
-                sys.stderr.write(f"{_att_err_early}\n")
-                return 2
-            _att_norm_early = str(_raw_att_early).strip().lower()
-            if _att_norm_early not in (_ipd_schema.ATTENDED_REQUIRED, "-"):
-                term.status(
-                    "fail",
-                    f"aw set: --attended must be '{_ipd_schema.ATTENDED_REQUIRED}' or '-' "
-                    f"(got {_raw_att_early!r})",
-                )
-                return 2
-            args.attended = _att_norm_early
+            _rc_val = _validate_plan_exec_flags()
+            if _rc_val is not None:
+                return _rc_val
             _scope_canon = canonical_type(scoped_type)
             _all_recs = inventory_all_artifacts(repo_root, scoped_type=_scope_canon)
             _matches = match_selector(
@@ -4029,23 +4203,23 @@ def run_set_command(
             )
             if not _matches:
                 if _scope_canon:
-                    term.status(
-                        "fail", f"No {_scope_canon} artifact matched '{raw_args[0]}'."
+                    return _emit_exit2(
+                        f"No {_scope_canon} artifact matched '{raw_args[0]}'."
                     )
-                else:
-                    term.status("fail", f"No artifact matched '{raw_args[0]}'.")
-                return 2
+                return _emit_exit2(f"No artifact matched '{raw_args[0]}'.")
             _non_plans = [m for m in _matches if m.record_type != "plans"]
             if _non_plans:
                 _detail = ", ".join(
                     f"{m.id6 or m.path.name} ({m.record_type})" for m in _non_plans
                 )
-                term.status(
-                    "fail",
-                    f"aw set: --attended is only valid for plan/IPD artifacts; "
-                    f"refusing non-plan target(s): {_detail}.",
+                _flags_str = ", ".join(_early_plan_flags)
+                return _emit_exit2(
+                    f"aw set: {_flags_str} is only valid for plan/IPD artifacts; "
+                    f"refusing non-plan target(s): {_detail}."
                 )
-                return 2
+            _rc_pair = _check_main_checkout_pairing(_matches)
+            if _rc_pair is not None:
+                return _rc_pair
             by_status: dict[str, list[str]] = {}
             for _m in _matches:
                 _cur_st = (
@@ -4224,14 +4398,27 @@ def run_set_command(
         (getattr(args, "gate_kind", None), "--gate-kind", True),
         (getattr(args, "from_backlog", None), "--from-backlog", True),
         (getattr(args, "attended", None), "--attended", True),
+        (getattr(args, "main_checkout", None), "--main-checkout", True),
+        (getattr(args, "local_inputs", None), "--local-inputs", False),
     ]:
         if _val is not None:
-            _err = _refuse_unsafe_descriptive(
-                "aw set", _flag, _val, bound_length=_bound
-            )
-            if _err:
-                sys.stderr.write(f"{_err}\n")
-                return 2
+            if isinstance(_val, list):
+                for _elem in _val:
+                    if isinstance(_elem, str):
+                        _err = _refuse_unsafe_descriptive(
+                            "aw set", _flag, _elem, bound_length=_bound
+                        )
+                        if _err:
+                            return _emit_exit2(_err, stderr_human=True)
+            elif isinstance(_val, str):
+                _err = _refuse_unsafe_descriptive(
+                    "aw set", _flag, _val, bound_length=_bound
+                )
+                if _err:
+                    if _flag in ("--attended", "--main-checkout", "--local-inputs"):
+                        return _emit_exit2(_err, stderr_human=True)
+                    sys.stderr.write(f"{_err}\n")
+                    return 2
 
     _passed_actor_cli = getattr(args, "actor", None)
     if _passed_actor_cli is not None:
@@ -4276,17 +4463,9 @@ def run_set_command(
             )
             return 2
 
-    _att_val = getattr(args, "attended", None)
-    if _att_val is not None:
-        _att_norm = str(_att_val).strip().lower()
-        if _att_norm not in (_ipd_schema.ATTENDED_REQUIRED, "-"):
-            term.status(
-                "fail",
-                f"aw set: --attended must be '{_ipd_schema.ATTENDED_REQUIRED}' or '-' "
-                f"(got {_att_val!r})",
-            )
-            return 2
-        args.attended = _att_norm
+    _rc_plan_flags = _validate_plan_exec_flags()
+    if _rc_plan_flags is not None:
+        return _rc_plan_flags
 
     prefix = getattr(args, "_verb_label", None) or (
         "aw backlog set"
@@ -4575,14 +4754,24 @@ def run_set_command(
             term.status("info", f"aw set: {msg}")
             return 0
 
-        if getattr(args, "attended", None) is not None:
+        _plan_only_flags = [
+            flag
+            for attr, flag in (
+                ("attended", "--attended"),
+                ("main_checkout", "--main-checkout"),
+                ("local_inputs", "--local-inputs"),
+            )
+            if getattr(args, attr, None) is not None
+        ]
+        if _plan_only_flags:
             non_plans = [r for r in matched_records if r.record_type != "plans"]
             if non_plans:
                 detail = ", ".join(
                     f"{r.id6 or r.path.name} ({r.record_type})" for r in non_plans
                 )
+                flags_str = ", ".join(_plan_only_flags)
                 msg = (
-                    "aw set: --attended is only valid for plan/IPD artifacts; "
+                    f"aw set: {flags_str} is only valid for plan/IPD artifacts; "
                     f"refusing non-plan target(s): {detail}."
                 )
                 if ctx.is_agent or ctx.is_json:
@@ -4597,6 +4786,10 @@ def run_set_command(
                     return get_renderer(ctx).emit(res, ctx)
                 term.status("fail", msg)
                 return 2
+
+        _rc_pair_main = _check_main_checkout_pairing(matched_records)
+        if _rc_pair_main is not None:
+            return _rc_pair_main
 
         if getattr(args, "history_date", None) and any(
             r.record_type == "specs" for r in matched_records

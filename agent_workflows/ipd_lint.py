@@ -566,6 +566,8 @@ _STATE_FIELD_TO_META: Tuple[Tuple[str, str], ...] = (
     ("coverage_fingerprint", S.META_COVERAGE_FINGERPRINT),
     ("coverage_checked", S.META_COVERAGE_CHECKED),
     ("attended", S.META_ATTENDED),
+    ("main_checkout", S.META_MAIN_CHECKOUT),
+    ("local_inputs", S.META_LOCAL_INPUTS),
     ("review_depth", S.META_REVIEW_DEPTH),
     ("short_description", S.META_SHORT_DESCRIPTION),
 )

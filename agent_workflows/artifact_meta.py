@@ -302,6 +302,8 @@ REGISTRY: Dict[str, Dict[str, FieldDef]] = {
             frozenset(("within", "widened", "exceeded")),
         ),
         "attended": FieldDef("attended", "string", "generic"),
+        "main_checkout": FieldDef("main_checkout", "string", "generic"),
+        "local_inputs": FieldDef("local_inputs", "string list", "generic"),
         "dependency_declaration": FieldDef(
             "dependency_declaration",
             "closed enum",

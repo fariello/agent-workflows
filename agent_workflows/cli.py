@@ -2831,6 +2831,18 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Mark a plan as requiring a live human at the keyboard, terminal, or desktop while executing ('required').",
     )
     p_ipd_scaffold.add_argument(
+        "--main-checkout",
+        dest="main_checkout",
+        default=None,
+        help="Mark a plan as requiring execution directly in the main checkout ('required'; requires --attended required).",
+    )
+    p_ipd_scaffold.add_argument(
+        "--local-inputs",
+        dest="local_inputs",
+        default=None,
+        help="Comma-separated repo-relative file paths from the main checkout to stage into an isolated lane worktree.",
+    )
+    p_ipd_scaffold.add_argument(
         "--apply", action="store_true", help="Write the file (default is preview only)."
     )
     p_ipd_scaffold.add_argument(
@@ -3063,6 +3075,20 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         dest="attended",
         default=None,
         help="Mark a plan as requiring human presence ('required') or clear it ('-'). "
+        "Persists on a no-op transition; status may be omitted for a single selector.",
+    )
+    p_ipd_set.add_argument(
+        "--main-checkout",
+        dest="main_checkout",
+        default=None,
+        help="Mark a plan as requiring main-checkout execution ('required'; requires attended: required) or clear it ('-'). "
+        "Persists on a no-op transition; status may be omitted for a single selector.",
+    )
+    p_ipd_set.add_argument(
+        "--local-inputs",
+        dest="local_inputs",
+        default=None,
+        help="Set comma-separated repo-relative main-checkout file paths to stage into an isolated lane, or clear with '-'. "
         "Persists on a no-op transition; status may be omitted for a single selector.",
     )
     p_ipd_set.add_argument(
@@ -7091,6 +7117,20 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         dest="attended",
         default=None,
         help="Mark a plan as requiring human presence ('required') or clear it ('-'). "
+        "Plans only; persists on a no-op transition.",
+    )
+    p_set.add_argument(
+        "--main-checkout",
+        dest="main_checkout",
+        default=None,
+        help="Mark a plan as requiring main-checkout execution ('required'; requires attended: required) or clear it ('-'). "
+        "Plans only; persists on a no-op transition.",
+    )
+    p_set.add_argument(
+        "--local-inputs",
+        dest="local_inputs",
+        default=None,
+        help="Set comma-separated repo-relative main-checkout file paths to stage into an isolated lane, or clear with '-'. "
         "Plans only; persists on a no-op transition.",
     )
     p_set.add_argument(

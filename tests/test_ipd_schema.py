@@ -439,6 +439,18 @@ class MetadataFieldVocabularyTests(unittest.TestCase):
             "OPTIONAL: `required` means a human must be present; absent means the plan may run unattended",
         ),
         (
+            "Main-Checkout",
+            "META_MAIN_CHECKOUT",
+            False,
+            "OPTIONAL: `required` (paired with `Attended: required`) means the plan must execute directly in the main checkout without worktree isolation (Set fixisolrunner, IPD 40yav-sod75)",
+        ),
+        (
+            "Local-Inputs",
+            "META_LOCAL_INPUTS",
+            False,
+            "OPTIONAL: concrete repo-relative file paths from the main checkout to stage into an isolated lane worktree (Set fixisolrunner, IPD 40yav-sod75)",
+        ),
+        (
             "Review-Depth",
             "META_REVIEW_DEPTH",
             False,
@@ -3157,6 +3169,777 @@ class DensityHeuristicTests(unittest.TestCase):
             0.10,
             f"Overfire rate too high: {len(fired)}/{len(all_e_items)} ({overfire_rate * 100:.1f}%)",
         )
+
+
+class MainCheckoutAndLocalInputsTests(unittest.TestCase):
+    """Behavioral schema, lint, CLI, and command-surface tests for main_checkout and local_inputs (IPD 40yav-sod75)."""
+
+    def _init_repo(self, base: Path) -> Path:
+        import json
+        import subprocess
+
+        repo = base / "repo"
+        repo.mkdir(parents=True, exist_ok=True)
+        for cmd in (
+            ["git", "init", "-q"],
+            ["git", "config", "user.email", "test@example.invalid"],
+            ["git", "config", "user.name", "Test User"],
+            ["git", "config", "commit.gpgsign", "false"],
+            ["git", "branch", "-M", "main"],
+        ):
+            subprocess.run(cmd, cwd=repo, check=True, capture_output=True)
+        (repo / ".gitignore").write_text(
+            ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n__pycache__/\n",
+            encoding="utf-8",
+        )
+        (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+        (repo / ".aw" / "config" / "project.json").write_text(
+            json.dumps({"schema_version": 2, "metadata_schema": 2}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        for sub in (
+            ".aw/records/meta",
+            ".aw/records/plans/pending",
+            ".aw/records/plans/executed",
+            ".aw/records/specs/draft",
+            ".aw/records/backlog/open",
+        ):
+            (repo / sub).mkdir(parents=True, exist_ok=True)
+        (repo / "README.md").write_text("# Demo\n", encoding="utf-8")
+        subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
+        subprocess.run(
+            ["git", "commit", "-qm", "init"], cwd=repo, check=True, capture_output=True
+        )
+        return repo
+
+    def _run_cli(self, argv: list[str]) -> tuple[int, str, str]:
+        import io
+        from contextlib import redirect_stderr, redirect_stdout
+
+        from agent_workflows import cli
+
+        out = io.StringIO()
+        err = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = cli.main(argv)
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_plan_requires_main_checkout_and_validate_metadata_rules(self):
+        """Pure schema helpers enforce Main-Checkout value, Attended pairing, and Local-Inputs safety."""
+        self.assertTrue(
+            S.plan_requires_main_checkout(
+                "# IPD: Demo\n\n- Id: abc123\n- Main-Checkout: required\n\n## Goal\n"
+            )
+        )
+        self.assertTrue(
+            S.plan_requires_main_checkout(
+                "# IPD: Demo\n\n- Id: abc123\n- Main-Checkout: REQUIRED\n\n## Goal\n"
+            )
+        )
+        self.assertFalse(
+            S.plan_requires_main_checkout(
+                "# IPD: Demo\n\n- Id: abc123\n\n## Goal\n\n- Main-Checkout: required\n"
+            )
+        )
+        self.assertFalse(
+            S.plan_requires_main_checkout(
+                "# IPD: Demo\n\n- Id: abc123\n- Main-Checkout: optional\n\n## Goal\n"
+            )
+        )
+        self.assertFalse(S.plan_requires_main_checkout(""))
+
+        # Valid paired Main-Checkout + Attended and valid Local-Inputs pass validate_metadata.
+        self.assertEqual(
+            S.validate_metadata(
+                _meta(
+                    **{
+                        "Attended": "required",
+                        "Main-Checkout": "required",
+                        "Local-Inputs": ".aw/records/history.jsonl, .aw/state/durable/migrations/m0001/descriptions.jsonl",
+                    }
+                )
+            ),
+            [],
+        )
+
+        # Unpaired Main-Checkout: required fails validate_metadata.
+        unpaired = S.validate_metadata(_meta(**{"Main-Checkout": "required"}))
+        self.assertTrue(
+            any(
+                e.field == "Main-Checkout" and "Attended: required" in e.message
+                for e in unpaired
+            ),
+            f"expected Main-Checkout pairing error, got {unpaired!r}",
+        )
+
+        # Invalid Main-Checkout value fails validate_metadata.
+        bad_mc = S.validate_metadata(
+            _meta(**{"Attended": "required", "Main-Checkout": "yes"})
+        )
+        self.assertTrue(
+            any(e.field == "Main-Checkout" for e in bad_mc),
+            f"expected Main-Checkout value error, got {bad_mc!r}",
+        )
+
+        # Empty or invalid Local-Inputs fails validate_metadata.
+        for bad_li in (
+            "",
+            "   ",
+            "dir/",
+            "../secret",
+            ".git/config",
+            "C:foo",
+            "a/*.txt",
+        ):
+            errs = S.validate_metadata(_meta(**{"Local-Inputs": bad_li}))
+            self.assertTrue(
+                any(e.field == "Local-Inputs" for e in errs),
+                f"expected Local-Inputs error for {bad_li!r}, got {errs!r}",
+            )
+
+    def test_parse_and_validate_local_inputs_path_safety(self):
+        """parse_local_inputs normalizes valid entries and rejects all unsafe path shapes."""
+        parsed, err = S.parse_local_inputs(
+            " ./a\\b.jsonl , .aw/records/history.jsonl, a/b.jsonl "
+        )
+        self.assertIsNone(err)
+        self.assertEqual(parsed, ["a/b.jsonl", ".aw/records/history.jsonl"])
+
+        parsed_list, err_list = S.parse_local_inputs(
+            [
+                ".aw/records/history.jsonl",
+                "././.aw\\records\\history.jsonl",
+                ".gitignore",
+            ]
+        )
+        self.assertIsNone(err_list)
+        self.assertEqual(parsed_list, [".aw/records/history.jsonl", ".gitignore"])
+
+        invalid_paths = [
+            "",
+            "   ",
+            "dir/",
+            "dir\\",
+            ".",
+            "./",
+            "./.",
+            "a/./b.txt",
+            "a//b.txt",
+            ".//a.txt",
+            "..",
+            "../outside.txt",
+            "a/../b.txt",
+            ".git",
+            ".git/config",
+            "sub/.GIT/HEAD",
+            "./.Git/index",
+            "/etc/passwd",
+            "\\server\\share",
+            "C:\\foo.txt",
+            "C:/foo.txt",
+            "C:foo.txt",
+            "d:relative.txt",
+            "a\x00b.txt",
+            "a\nb.txt",
+            "a\rb.txt",
+            "a\tb.txt",
+            "a\x7fb.txt",
+            "a/*.jsonl",
+            "a/?.jsonl",
+            "a/[0-9].jsonl",
+            "a/b].jsonl",
+        ]
+        for bad in invalid_paths:
+            self.assertIsNotNone(
+                S.validate_local_input_path(bad),
+                f"validate_local_input_path unexpectedly accepted {bad!r}",
+            )
+            paths, parse_err = S.parse_local_inputs(bad)
+            self.assertEqual(paths, [])
+            self.assertIsNotNone(
+                parse_err, f"parse_local_inputs unexpectedly accepted {bad!r}"
+            )
+
+        for bad_raw in ([], [123], ["ok.txt", 42], ",", ", ,", "ok.txt,", None, 123):
+            paths, parse_err = S.parse_local_inputs(bad_raw)
+            self.assertEqual(paths, [])
+            self.assertIsNotNone(
+                parse_err, f"parse_local_inputs unexpectedly accepted {bad_raw!r}"
+            )
+
+    def test_scaffold_set_lint_check_meta_and_command_surface_end_to_end(self):
+        """End-to-end CLI, metadata log, linter, meta check, and command_surface contract tests."""
+        import argparse
+        import json
+        import tempfile
+
+        from agent_workflows import command_surface, ipd_lint, status_set
+
+        # Command surface declarations include both flags on ipd scaffold, ipd set, and set.
+        for cmd_name in ("ipd scaffold", "ipd set", "set"):
+            decl = command_surface.get_declaration(cmd_name)
+            self.assertIsNotNone(decl, f"missing CommandDeclaration for {cmd_name}")
+            assert decl is not None
+            self.assertIn("--main-checkout", decl.legacy_flags)
+            self.assertIn("--local-inputs", decl.legacy_flags)
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._init_repo(Path(td))
+            meta_ctx = AM.legacy_context(repo)
+
+            # 1. Scaffold with --main-checkout required WITHOUT --attended required fails exit 2
+            #    on both preview and --apply, writing nothing.
+            for extra in ([], ["--apply"]):
+                rc_bad, out_bad, err_bad = self._run_cli(
+                    [
+                        "ipd",
+                        "scaffold",
+                        "--plan-role",
+                        "child",
+                        "--title",
+                        "Unpaired main checkout",
+                        "--set",
+                        "mctest",
+                        "--order",
+                        "1",
+                        "--author",
+                        "test/model",
+                        "--priority",
+                        "high",
+                        "--work-kind",
+                        "bug",
+                        "--main-checkout",
+                        "required",
+                        "--dir",
+                        str(repo),
+                        *extra,
+                    ]
+                )
+                self.assertEqual(rc_bad, 2)
+                self.assertIn("--attended required", out_bad + err_bad)
+                self.assertEqual(
+                    list((repo / ".aw/records/plans/pending").glob("*.ipd.md")), []
+                )
+
+            # Invalid --main-checkout value on scaffold fails exit 2.
+            rc_mc_inv, out_mc_inv, err_mc_inv = self._run_cli(
+                [
+                    "ipd",
+                    "scaffold",
+                    "--plan-role",
+                    "child",
+                    "--title",
+                    "Bad main checkout",
+                    "--set",
+                    "mctest",
+                    "--order",
+                    "1",
+                    "--author",
+                    "test/model",
+                    "--priority",
+                    "high",
+                    "--work-kind",
+                    "bug",
+                    "--attended",
+                    "required",
+                    "--main-checkout",
+                    "yes",
+                    "--apply",
+                    "--dir",
+                    str(repo),
+                ]
+            )
+            self.assertEqual(rc_mc_inv, 2)
+            self.assertIn("--main-checkout", out_mc_inv + err_mc_inv)
+            self.assertEqual(
+                list((repo / ".aw/records/plans/pending").glob("*.ipd.md")), []
+            )
+
+            # Invalid --local-inputs on scaffold fails exit 2 on preview and --apply.
+            for bad_li in (
+                "",
+                "dir/",
+                "../escape",
+                ".git/config",
+                "C:foo",
+                "a/*.txt",
+                "a\nb",
+            ):
+                rc_li, out_li, err_li = self._run_cli(
+                    [
+                        "ipd",
+                        "scaffold",
+                        "--plan-role",
+                        "child",
+                        "--title",
+                        "Bad local inputs",
+                        "--set",
+                        "mctest",
+                        "--order",
+                        "1",
+                        "--author",
+                        "test/model",
+                        "--priority",
+                        "high",
+                        "--work-kind",
+                        "bug",
+                        "--local-inputs",
+                        bad_li,
+                        "--apply",
+                        "--dir",
+                        str(repo),
+                    ]
+                )
+                self.assertEqual(
+                    rc_li, 2, f"scaffold should refuse --local-inputs {bad_li!r}"
+                )
+                self.assertIn("--local-inputs", out_li + err_li)
+                self.assertEqual(
+                    list((repo / ".aw/records/plans/pending").glob("*.ipd.md")), []
+                )
+
+            # 2. Valid scaffold with --attended required --main-checkout required --local-inputs ... --apply.
+            rc_ok, out_ok, err_ok = self._run_cli(
+                [
+                    "ipd",
+                    "scaffold",
+                    "--plan-role",
+                    "child",
+                    "--title",
+                    "Valid main checkout plan",
+                    "--set",
+                    "mctest",
+                    "--order",
+                    "1",
+                    "--author",
+                    "test/model",
+                    "--priority",
+                    "high",
+                    "--work-kind",
+                    "bug",
+                    "--scope-paths",
+                    "README.md",
+                    "--attended",
+                    "required",
+                    "--main-checkout",
+                    "required",
+                    "--local-inputs",
+                    ".aw/records/history.jsonl, .aw/state/durable/migrations/m0001/descriptions.jsonl",
+                    "--apply",
+                    "--dir",
+                    str(repo),
+                ]
+            )
+            self.assertEqual(rc_ok, 0, f"scaffold failed: {out_ok}\n{err_ok}")
+            plans = sorted((repo / ".aw/records/plans/pending").glob("*.ipd.md"))
+            self.assertEqual(len(plans), 1)
+            plan1 = plans[0]
+            id1 = AM.file_id6(plan1)
+            st1 = AM.read(id1, project_context=meta_ctx)
+            self.assertEqual(st1.fields.get("attended"), "required")
+            self.assertEqual(st1.fields.get("main_checkout"), "required")
+            self.assertEqual(
+                st1.fields.get("local_inputs"),
+                [
+                    ".aw/records/history.jsonl",
+                    ".aw/state/durable/migrations/m0001/descriptions.jsonl",
+                ],
+            )
+
+            # Linter conforms and `aw check meta` is clean.
+            lint_ok = ipd_lint.lint_file(plan1, checkpoint="author")
+            self.assertEqual(
+                lint_ok.disposition,
+                S.DISPOSITION_CONFORMING,
+                f"unexpected lint diagnostics: {lint_ok.diagnostics}",
+            )
+            rc_meta, out_meta, err_meta = self._run_cli(
+                ["check", "meta", "--dir", str(repo)]
+            )
+            self.assertEqual(
+                rc_meta, 0, f"aw check meta failed: {out_meta}\n{err_meta}"
+            )
+
+            # 3. Scaffold a second (unattended) plan and a non-plan spec to test setter rules.
+            rc_ok2, out_ok2, err_ok2 = self._run_cli(
+                [
+                    "ipd",
+                    "scaffold",
+                    "--plan-role",
+                    "child",
+                    "--title",
+                    "Unattended sibling plan",
+                    "--set",
+                    "mctest",
+                    "--order",
+                    "2",
+                    "--author",
+                    "test/model",
+                    "--priority",
+                    "high",
+                    "--work-kind",
+                    "bug",
+                    "--scope-paths",
+                    "README.md",
+                    "--apply",
+                    "--dir",
+                    str(repo),
+                ]
+            )
+            self.assertEqual(rc_ok2, 0, f"second scaffold failed: {out_ok2}\n{err_ok2}")
+            plan2 = [
+                p
+                for p in sorted((repo / ".aw/records/plans/pending").glob("*.ipd.md"))
+                if p != plan1
+            ][0]
+            id2 = AM.file_id6(plan2)
+
+            rc_sp, _osp, err_sp = self._run_cli(
+                [
+                    "specs",
+                    "new",
+                    "--title",
+                    "Non plan spec",
+                    "--slug",
+                    "non-plan-spec",
+                    "--apply",
+                    "--dir",
+                    str(repo),
+                ]
+            )
+            self.assertEqual(rc_sp, 0, f"spec new failed: {err_sp}")
+            spec_path = sorted((repo / ".aw/records/specs/draft").glob("*.spec.md"))[0]
+            spec_id = AM.file_id6(spec_path)
+
+            # 4. Non-plan target refusal (exit 2 across human, --json, and --agent).
+            for mode_flags in ([], ["--json"], ["--agent"]):
+                for flag_args in (
+                    ["--main-checkout", "required"],
+                    ["--local-inputs", ".aw/records/history.jsonl"],
+                ):
+                    rc_np, out_np, _err_np = self._run_cli(
+                        [
+                            "set",
+                            "draft",
+                            spec_id,
+                            *flag_args,
+                            "--yes",
+                            "--no-commit",
+                            "--dir",
+                            str(repo),
+                            *mode_flags,
+                        ]
+                    )
+                    self.assertEqual(rc_np, 2)
+                    if "--json" in mode_flags:
+                        payload = json.loads(out_np)
+                        self.assertEqual(
+                            payload.get("exit", payload.get("exit_code")), 2
+                        )
+                    elif "--agent" in mode_flags:
+                        payload = json.loads(out_np.strip().splitlines()[-1])
+                        self.assertEqual(
+                            payload.get("exit", payload.get("exit_code")), 2
+                        )
+
+            # 5. Unattended plan refuses --main-checkout required (exit 2 without writing)
+            #    across explicit-status, status-omitted, --json, and --agent modes.
+            log2_before = (repo / ".aw/records/meta" / f"{id2}.jsonl").read_text(
+                encoding="utf-8"
+            )
+            for argv in (
+                [
+                    "ipd",
+                    "set",
+                    "--main-checkout",
+                    "required",
+                    id2,
+                    "--yes",
+                    "--no-commit",
+                    "--dir",
+                    str(repo),
+                ],
+                [
+                    "ipd",
+                    "set",
+                    "draft",
+                    id2,
+                    "--main-checkout",
+                    "required",
+                    "--yes",
+                    "--no-commit",
+                    "--json",
+                    "--dir",
+                    str(repo),
+                ],
+                [
+                    "set",
+                    "draft",
+                    id2,
+                    "--main-checkout",
+                    "required",
+                    "--yes",
+                    "--no-commit",
+                    "--agent",
+                    "--dir",
+                    str(repo),
+                ],
+            ):
+                rc_unp, out_unp, _err_unp = self._run_cli(argv)
+                self.assertEqual(rc_unp, 2, f"expected exit 2 for {argv}")
+                if "--json" in argv:
+                    payload = json.loads(out_unp)
+                    self.assertEqual(payload.get("exit", payload.get("exit_code")), 2)
+                elif "--agent" in argv:
+                    payload = json.loads(out_unp.strip().splitlines()[-1])
+                    self.assertEqual(payload.get("exit", payload.get("exit_code")), 2)
+            self.assertEqual(
+                (repo / ".aw/records/meta" / f"{id2}.jsonl").read_text(
+                    encoding="utf-8"
+                ),
+                log2_before,
+            )
+
+            # 6. Atomic multi-plan batch refusal: plan1 (attended) + plan2 (unattended) with
+            #    --main-checkout required mutates NEITHER plan.
+            log1_before = (repo / ".aw/records/meta" / f"{id1}.jsonl").read_text(
+                encoding="utf-8"
+            )
+            rc_batch, _ob, _eb = self._run_cli(
+                [
+                    "ipd",
+                    "set",
+                    "draft",
+                    id1,
+                    id2,
+                    "--main-checkout",
+                    "required",
+                    "--yes",
+                    "--no-commit",
+                    "--dir",
+                    str(repo),
+                ]
+            )
+            self.assertEqual(rc_batch, 2)
+            self.assertEqual(
+                (repo / ".aw/records/meta" / f"{id1}.jsonl").read_text(
+                    encoding="utf-8"
+                ),
+                log1_before,
+            )
+            self.assertEqual(
+                (repo / ".aw/records/meta" / f"{id2}.jsonl").read_text(
+                    encoding="utf-8"
+                ),
+                log2_before,
+            )
+
+            # 7. Clearing --attended - while main_checkout: required is active refuses exit 2
+            #    without writing; clearing both together succeeds.
+            rc_clr_bad, out_clr_bad, _err_clr_bad = self._run_cli(
+                [
+                    "ipd",
+                    "set",
+                    "--attended",
+                    "-",
+                    id1,
+                    "--yes",
+                    "--no-commit",
+                    "--json",
+                    "--dir",
+                    str(repo),
+                ]
+            )
+            self.assertEqual(rc_clr_bad, 2)
+            self.assertEqual(
+                json.loads(out_clr_bad).get(
+                    "exit", json.loads(out_clr_bad).get("exit_code")
+                ),
+                2,
+            )
+            self.assertEqual(
+                (repo / ".aw/records/meta" / f"{id1}.jsonl").read_text(
+                    encoding="utf-8"
+                ),
+                log1_before,
+            )
+
+            rc_clr_both, _ocb, err_clr_both = self._run_cli(
+                [
+                    "ipd",
+                    "set",
+                    "--attended",
+                    "-",
+                    "--main-checkout",
+                    "-",
+                    id1,
+                    "--yes",
+                    "--no-commit",
+                    "--dir",
+                    str(repo),
+                ]
+            )
+            self.assertEqual(rc_clr_both, 0, f"clearing both failed: {err_clr_both}")
+            st1_after = AM.read(id1, project_context=meta_ctx)
+            self.assertIsNone(st1_after.fields.get("attended"))
+            self.assertIsNone(st1_after.fields.get("main_checkout"))
+
+            # 8. Status-omitted single-selector updates on local_inputs and main_checkout + attended,
+            #    plus clearing local_inputs with `-` via `aw set` and `aw ipd set`.
+            rc_li_set, _ols, err_li_set = self._run_cli(
+                [
+                    "ipd",
+                    "set",
+                    "--local-inputs",
+                    "./.aw/records/history.jsonl, .aw/records/history.jsonl",
+                    id2,
+                    "--yes",
+                    "--no-commit",
+                    "--dir",
+                    str(repo),
+                ]
+            )
+            self.assertEqual(rc_li_set, 0, f"local-inputs set failed: {err_li_set}")
+            self.assertEqual(
+                AM.read(id2, project_context=meta_ctx).fields.get("local_inputs"),
+                [".aw/records/history.jsonl"],
+            )
+
+            rc_li_clr, _olc, err_li_clr = self._run_cli(
+                [
+                    "set",
+                    "draft",
+                    id2,
+                    "--local-inputs",
+                    "-",
+                    "--yes",
+                    "--no-commit",
+                    "--dir",
+                    str(repo),
+                ]
+            )
+            self.assertEqual(rc_li_clr, 0, f"local-inputs clear failed: {err_li_clr}")
+            self.assertIsNone(
+                AM.read(id2, project_context=meta_ctx).fields.get("local_inputs")
+            )
+
+            # Set attended then status-omitted main-checkout required succeeds.
+            rc_att_set, _oas, err_att_set = self._run_cli(
+                [
+                    "ipd",
+                    "set",
+                    "--attended",
+                    "required",
+                    id2,
+                    "--yes",
+                    "--no-commit",
+                    "--dir",
+                    str(repo),
+                ]
+            )
+            self.assertEqual(rc_att_set, 0, err_att_set)
+            rc_mc_set, _omcs, err_mc_set = self._run_cli(
+                [
+                    "ipd",
+                    "set",
+                    "--main-checkout",
+                    "required",
+                    id2,
+                    "--yes",
+                    "--no-commit",
+                    "--dir",
+                    str(repo),
+                ]
+            )
+            self.assertEqual(rc_mc_set, 0, err_mc_set)
+            st2 = AM.read(id2, project_context=meta_ctx)
+            self.assertEqual(st2.fields.get("attended"), "required")
+            self.assertEqual(st2.fields.get("main_checkout"), "required")
+
+            # Invalid --main-checkout and --local-inputs values on set exit 2 without mutating.
+            for bad_args in (
+                ["--main-checkout", "always"],
+                ["--local-inputs", ""],
+                ["--local-inputs", "dir/"],
+                ["--local-inputs", "a/./b"],
+                ["--local-inputs", "../escape"],
+                ["--local-inputs", "sub/.GIT/HEAD"],
+                ["--local-inputs", "C:foo"],
+                ["--local-inputs", "a/*.jsonl"],
+                ["--local-inputs", "a\nb.jsonl"],
+            ):
+                rc_inv, _oi, _ei = self._run_cli(
+                    [
+                        "ipd",
+                        "set",
+                        "draft",
+                        id2,
+                        *bad_args,
+                        "--yes",
+                        "--no-commit",
+                        "--dir",
+                        str(repo),
+                    ]
+                )
+                self.assertEqual(rc_inv, 2, f"expected exit 2 for {bad_args}")
+
+            # 9. Defense-in-depth in status_set._prepare_status_change raises ValueError
+            #    for direct Python callers violating pairing.
+            rec1 = [
+                r
+                for r in status_set.inventory_all_artifacts(repo, scoped_type="plans")
+                if r.id6 == id1
+            ][0]
+            with self.assertRaises(ValueError):
+                status_set._prepare_status_change(
+                    rec1,
+                    "draft",
+                    repo,
+                    argparse.Namespace(main_checkout="required", attended=None),
+                    quiet=True,
+                )
+
+            # 10. Linter projects v2 metadata-log fields via _STATE_FIELD_TO_META and emits
+            #     IPD-M104 on unpaired main_checkout, invalid main_checkout, empty local_inputs,
+            #     and invalid local_inputs.
+            AM.append(
+                id1,
+                [{"op": "set", "fields": {"main_checkout": "required"}}],
+                actor={"tool": "test"},
+                project_context=meta_ctx,
+            )
+            res_unpaired = ipd_lint.lint_file(plan1, checkpoint="author")
+            self.assertTrue(
+                any(d.code == ipd_lint.C_META_FIELD for d in res_unpaired.diagnostics),
+                f"expected IPD-M104 for unpaired main_checkout, got {res_unpaired.diagnostics}",
+            )
+
+            AM.append(
+                id1,
+                [
+                    {"op": "unset", "fields": ["main_checkout"]},
+                    {"op": "set", "fields": {"local_inputs": []}},
+                ],
+                actor={"tool": "test"},
+                project_context=meta_ctx,
+            )
+            res_empty_li = ipd_lint.lint_file(plan1, checkpoint="author")
+            self.assertTrue(
+                any(d.code == ipd_lint.C_META_FIELD for d in res_empty_li.diagnostics),
+                f"expected IPD-M104 for empty local_inputs [], got {res_empty_li.diagnostics}",
+            )
+
+            AM.append(
+                id1,
+                [{"op": "set", "fields": {"local_inputs": ["../escape.jsonl"]}}],
+                actor={"tool": "test"},
+                project_context=meta_ctx,
+            )
+            res_bad_li = ipd_lint.lint_file(plan1, checkpoint="author")
+            self.assertTrue(
+                any(d.code == ipd_lint.C_META_FIELD for d in res_bad_li.diagnostics),
+                f"expected IPD-M104 for unsafe local_inputs, got {res_bad_li.diagnostics}",
+            )
 
 
 if __name__ == "__main__":
