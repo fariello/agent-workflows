@@ -184,3 +184,82 @@ def test_board_and_run_viewer_read_three_digit_order_names() -> None:
     )
     two = path.replace("-100-", "-07-")
     assert attention._identity_stem(two) == "20261109-metastore-07-19bix-maw70"
+
+
+def test_legacy_timestamp_and_dated_slug_fold_dots_only_for_known_facets() -> None:
+    """Dot-containing legacy slugs fold earlier dots into slug iff the final facet is in ARTIFACT_TYPE_FACETS."""
+    ts_cases = [
+        (
+            "20260710-1800-00-contracts-review-prompt-generator.execute.prompt.md",
+            "contracts-review-prompt-generator.execute",
+            "prompt",
+        ),
+        (
+            "20260710-1800-00-foo.v2.1.ipd.md",
+            "foo.v2.1",
+            "ipd",
+        ),
+        (
+            "20260710-1800-00-foo.ipd.prompt.md",
+            "foo.ipd",
+            "prompt",
+        ),
+        (
+            "20260710-1800-00-simple-slug.md",
+            "simple-slug",
+            None,
+        ),
+        (
+            "20260802-1200-01-weird.bogus.md",
+            "weird",
+            "bogus",
+        ),
+        (
+            "20260722-1547-01-not-research.reference.md",
+            "not-research",
+            "reference",
+        ),
+        (
+            "20260721-0900-02-study-report.opus47.research-report.md",
+            "study-report",
+            "opus47.research-report",
+        ),
+    ]
+    for name, expected_slug, expected_facet in ts_cases:
+        m = artifact_naming.parse_legacy_timestamp(name)
+        assert m is not None, f"expected legacy timestamp match for {name}"
+        assert m.group("slug") == expected_slug, name
+        assert m.group("facet") == expected_facet, name
+
+    dated_cases = [
+        (
+            "20260710-contracts-review-prompt-generator.execute.prompt.md",
+            "contracts-review-prompt-generator.execute",
+            "prompt",
+        ),
+        (
+            "20260710-foo.v2.1.ipd.md",
+            "foo.v2.1",
+            "ipd",
+        ),
+        (
+            "20260710-simple-slug.md",
+            "simple-slug",
+            None,
+        ),
+        (
+            "20260710-weird.bogus.md",
+            "weird",
+            "bogus",
+        ),
+        (
+            "20260721-study-report.opus47.research-report.md",
+            "study-report",
+            "opus47.research-report",
+        ),
+    ]
+    for name, expected_slug, expected_facet in dated_cases:
+        m = artifact_naming._DATED_SLUG_FACET_RE.match(name)
+        assert m is not None, f"expected dated-slug match for {name}"
+        assert m.group("slug") == expected_slug, name
+        assert m.group("facet") == expected_facet, name

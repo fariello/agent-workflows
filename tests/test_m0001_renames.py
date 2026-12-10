@@ -1180,3 +1180,407 @@ def test_bare_research_slug_ending_in_canonical_kind_gets_kind_suffix(
     parsed2, err2 = research_contract.parse_name(by_old[p2].new_name, repo_root=repo)
     assert err1 is None and parsed1 is not None and parsed1.kind == "research-prompt"
     assert err2 is None and parsed2 is not None and parsed2.kind == "reference-research"
+
+
+# --------------------------------------------------------------------------------------
+# IPD 13kev-zuf70: dot slugs, research overlapping facet, annotated Order,
+# multi-error aggregation, and cross-type legacy prefix warning reporting
+# --------------------------------------------------------------------------------------
+
+
+def test_build_rename_map_dot_slug_and_research_overlapping_roadmap_facet(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Dotted non-research legacy slugs normalize to strict kebab-case; research model.roadmap stays intact."""
+    from agent_workflows import research_contract
+
+    repo = _init_repo(tmp_path, monkeypatch, name="dot_slug_and_research_roadmap")
+    rec = repo / ".aw" / "records"
+    (rec / "prompts" / "pending").mkdir(parents=True)
+    (rec / "plans" / "executed").mkdir(parents=True)
+    (rec / "research").mkdir(parents=True)
+
+    dot_prompt = "20260710-1800-00-contracts-review-prompt-generator.execute.prompt.md"
+    (rec / "prompts" / "pending" / dot_prompt).write_text(
+        "# Prompt\n", encoding="utf-8"
+    )
+    dot_dated_prompt = "20260710-contracts-review-prompt-generator.execute.prompt.md"
+    (rec / "prompts" / "pending" / dot_dated_prompt).write_text(
+        "# Dated Prompt\n", encoding="utf-8"
+    )
+    multi_dot_ipd = "20260710-1800-01-foo.v2.1.ipd.md"
+    (rec / "plans" / "executed" / multi_dot_ipd).write_text(
+        "# Plan\n\n- Status: executed\n", encoding="utf-8"
+    )
+
+    res_legacy_roadmap = "20260721-0900-02-study-report.opus47.roadmap.md"
+    (rec / "research" / res_legacy_roadmap).write_text(
+        "---\nstatus: active\n---\n# Research Roadmap\n", encoding="utf-8"
+    )
+    res_dated_roadmap = "20260721-study-report.opus47.roadmap.md"
+    (rec / "research" / res_dated_roadmap).write_text(
+        "---\nstatus: active\n---\n# Dated Research Roadmap\n", encoding="utf-8"
+    )
+    res_hyphen_roadmap = "2026-07-21-study-report.opus47.roadmap.md"
+    (rec / "research" / res_hyphen_roadmap).write_text(
+        "---\nstatus: active\n---\n# Hyphen Research Roadmap\n", encoding="utf-8"
+    )
+
+    rmap = m0001_renames.build_rename_map(repo)
+    by_old = {e.old_name: e for e in rmap.entries}
+
+    e_prompt = by_old[dot_prompt]
+    assert e_prompt.slug == "contracts-review-prompt-generator-execute"
+    assert e_prompt.facet == "prompt"
+    assert e_prompt.new_name.endswith(
+        "-contracts-review-prompt-generator-execute.prompt.md"
+    )
+    parsed_prompt = artifact_naming.parse_clustered(e_prompt.new_name)
+    assert parsed_prompt is not None
+    assert parsed_prompt.group("slug") == "contracts-review-prompt-generator-execute"
+    assert parsed_prompt.group("type") == "prompt"
+
+    e_dated = by_old[dot_dated_prompt]
+    assert e_dated.slug == "contracts-review-prompt-generator-execute"
+    assert artifact_naming.parse_clustered(e_dated.new_name) is not None
+
+    e_multi = by_old[multi_dot_ipd]
+    assert e_multi.slug == "foo-v2-1"
+    assert e_multi.facet == "ipd"
+    assert artifact_naming.parse_clustered(e_multi.new_name) is not None
+
+    for res_name in (res_legacy_roadmap, res_dated_roadmap, res_hyphen_roadmap):
+        entry = by_old[res_name]
+        parsed_res, err = research_contract.parse_name(entry.new_name, repo_root=repo)
+        assert (
+            err is None and parsed_res is not None
+        ), f"{res_name} -> {entry.new_name}: {err}"
+        assert parsed_res.model == "opus47"
+        assert parsed_res.kind == "roadmap"
+        assert parsed_res.slug == "study-report"
+    assert by_old[res_legacy_roadmap].order == 2
+
+    # Unknown non-research facets (.bogus.md and .reference.md) still refuse.
+    repo_bad = _init_repo(tmp_path, monkeypatch, name="dot_slug_unknown_facet")
+    specs_dir = repo_bad / ".aw" / "records" / "specs" / "implemented"
+    specs_dir.mkdir(parents=True)
+    (specs_dir / "20260802-1200-01-weird.bogus.md").write_text(
+        "# B\n", encoding="utf-8"
+    )
+    (specs_dir / "20260722-1547-01-not-research.reference.md").write_text(
+        "# R\n", encoding="utf-8"
+    )
+    with pytest.raises(m0001_renames.RenameRefusalError) as exc_bad:
+        m0001_renames.build_rename_map(repo_bad)
+    assert "20260802-1200-01-weird.bogus.md" in str(exc_bad.value)
+    assert "20260722-1547-01-not-research.reference.md" in str(exc_bad.value)
+    assert len(exc_bad.value.errors) == 2
+
+
+def test_parse_order_int_and_annotated_order_across_mapped_and_unmapped_plans(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """_parse_order_int handles leading-int parenthetical notes, parenthetical-only fallback, and rejects bad/negative values."""
+    assert m0001_renames._parse_order_int("0 (orchestrator)", "plans/p.md") == 0
+    assert (
+        m0001_renames._parse_order_int(
+            "4 (hot-path domain slice; child of the -04 slice orchestrator)",
+            "plans/p.md",
+        )
+        == 4
+    )
+    assert m0001_renames._parse_order_int("17", "plans/p.md") == 17
+    assert m0001_renames._parse_order_int("", "plans/p.md") is None
+    assert m0001_renames._parse_order_int("   ", "plans/p.md") is None
+    assert m0001_renames._parse_order_int(None, "plans/p.md") is None
+    assert (
+        m0001_renames._parse_order_int(
+            "(assessment companion to Phase 4)", "plans/p.md"
+        )
+        is None
+    )
+
+    for bad_order in ("abc", "abc (note)", "4 extra", "-1", "-1 (note)"):
+        with pytest.raises(m0001_renames.RenameRefusalError) as exc:
+            m0001_renames._parse_order_int(bad_order, "plans/bad.md")
+        assert "plans/bad.md" in str(exc.value)
+
+    # End-to-end build_rename_map with annotated mapped plans and annotated unmapped clustered plan.
+    repo = _init_repo(tmp_path, monkeypatch, name="annotated_order")
+    plans_dir = repo / ".aw" / "records" / "plans" / "executed"
+    plans_dir.mkdir(parents=True)
+
+    # Unmapped clustered plan whose filename nn is 01, but declares annotated Order: 17 (note).
+    (plans_dir / "20260817-demo-01-un0001-unmapped.ipd.md").write_text(
+        "# Unmapped\n\n- Id: un0001\n- Set: demo\n- Order: 17 (note)\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    # Unmapped clustered plan with malformed Order falls back to filename nn without crashing pass 1.
+    (plans_dir / "20260817-other-05-un0002-badord.ipd.md").write_text(
+        "# Unmapped BadOrd\n\n- Id: un0002\n- Set: other\n- Order: invalid\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    # Mapped legacy plans with annotated orders and parenthetical-only fallback.
+    (plans_dir / "20260818-1000-09-orch.ipd.md").write_text(
+        "# Orch\n\n- Id: mp0000\n- Set: demo\n- Order: 0 (orchestrator)\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    (plans_dir / "20260818-1001-08-slice.ipd.md").write_text(
+        "# Slice\n\n- Id: mp0004\n- Set: demo\n- Order: 4 (hot-path domain slice; child of the -04 slice orchestrator)\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    (plans_dir / "20260818-1002-01-noncolliding.ipd.md").write_text(
+        "# Non-colliding Order 1\n\n- Id: mp0001\n- Set: demo\n- Order: 1\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    (plans_dir / "20260818-1003-06-companion.ipd.md").write_text(
+        "# Companion\n\n- Id: mp0006\n- Set: demo\n- Order: (assessment companion to Phase 4)\n- Status: executed\n",
+        encoding="utf-8",
+    )
+
+    rmap = m0001_renames.build_rename_map(repo)
+    assert rmap.get_by_id6("mp0000") is not None
+    assert rmap.get_by_id6("mp0000").order == 0
+    assert rmap.get_by_id6("mp0004") is not None
+    assert rmap.get_by_id6("mp0004").order == 4
+    assert rmap.get_by_id6("mp0001") is not None
+    assert rmap.get_by_id6("mp0001").order == 1
+    assert rmap.get_by_id6("mp0006") is not None
+    assert rmap.get_by_id6("mp0006").order == 6
+
+    # Adding a mapped plan with Order: 17 (child) collides with the unmapped plan indexed under Order=17.
+    (plans_dir / "20260818-1004-02-collides17.ipd.md").write_text(
+        "# Collide17\n\n- Id: mp0017\n- Set: demo\n- Order: 17 (child)\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(m0001_renames.RenameRefusalError) as exc_col:
+        m0001_renames.build_rename_map(repo)
+    assert "20260818-1004-02-collides17.ipd.md" in str(exc_col.value)
+    assert "20260817-demo-01-un0001-unmapped.ipd.md" in str(exc_col.value)
+
+
+def test_build_rename_map_aggregates_all_refusals_without_llm_or_journal_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Simultaneous Order, facet, Id, duplicate filename, and (Set, Order) errors surface in one RenameRefusalError with zero LLM calls or journal writes."""
+    repo = _init_repo(tmp_path, monkeypatch, name="multi_error_aggregation")
+    rec = repo / ".aw" / "records"
+    plans_dir = rec / "plans" / "executed"
+    specs_imp = rec / "specs" / "implemented"
+    specs_sup = rec / "specs" / "superseded"
+    plans_dir.mkdir(parents=True)
+    specs_imp.mkdir(parents=True)
+    specs_sup.mkdir(parents=True)
+
+    # 1. Invalid Order (non-integer) and negative Order
+    (plans_dir / "20260711-1000-01-bad-order.ipd.md").write_text(
+        "# Bad Order\n\n- Set: alpha\n- Order: not-a-number\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    (plans_dir / "20260711-1001-01-neg-order.ipd.md").write_text(
+        "# Neg Order\n\n- Set: alpha\n- Order: -2 (neg)\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    # 2. Unknown facet
+    (specs_imp / "20260711-1002-01-weird.bogus.md").write_text(
+        "# Unknown Facet\n", encoding="utf-8"
+    )
+    # 3. Duplicate legacy filename in two subdirectories
+    (specs_imp / "20260711-1003-01-dup-file.spec.md").write_text(
+        "# Dup 1\n", encoding="utf-8"
+    )
+    (specs_sup / "20260711-1003-01-dup-file.spec.md").write_text(
+        "# Dup 2\n", encoding="utf-8"
+    )
+    # 4. Duplicate (Set, Order): mapped vs unmapped AND mapped vs mapped
+    (plans_dir / "20260711-alpha-03-un0003-existing.ipd.md").write_text(
+        "# Existing\n\n- Id: un0003\n- Set: alpha\n- Order: 3\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    (plans_dir / "20260711-1004-03-collides-unmapped.ipd.md").write_text(
+        "# Collides Unmapped\n\n- Set: alpha\n- Order: 3\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    (plans_dir / "20260711-1005-05-mapped-dup-a.ipd.md").write_text(
+        "# Mapped Dup A\n\n- Set: beta\n- Order: 5\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    (plans_dir / "20260711-1006-05-mapped-dup-b.ipd.md").write_text(
+        "# Mapped Dup B\n\n- Set: beta\n- Order: 5\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    # 5. Invalid declared Id, duplicate Id across mapped records, and invalid journal id6
+    (plans_dir / "20260711-1007-01-bad-id.ipd.md").write_text(
+        "# Bad Id\n\n- Id: NOT_VALID_ID!\n- Set: gamma\n- Order: 1\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    (plans_dir / "20260711-1009-01-shared-id-a.ipd.md").write_text(
+        "# Shared Id A\n\n- Id: sh0001\n- Set: delta\n- Order: 1\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    (plans_dir / "20260711-1010-02-shared-id-b.ipd.md").write_text(
+        "# Shared Id B\n\n- Id: sh0001\n- Set: delta\n- Order: 2\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    (plans_dir / "20260711-1011-01-bad-journal-id.ipd.md").write_text(
+        "# Bad Journal Id\n\n- Set: eps\n- Order: 1\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    # 6. Valid Set-less plan that would trigger LLM SetID generation if not gated
+    (plans_dir / "20260711-1008-01-needs-llm-setid.ipd.md").write_text(
+        "# Needs LLM SetID\n\n- Status: executed\n", encoding="utf-8"
+    )
+
+    llm_calls: list[object] = []
+
+    def counting_chat(messages, temp):
+        llm_calls.append((messages, temp))
+        return "shouldnotrun"
+
+    journal_path = tmp_path / "agg_journal.json"
+    with pytest.raises(m0001_renames.RenameRefusalError) as exc:
+        m0001_renames.build_rename_map(
+            repo,
+            journal=journal_path,
+            setid_chat_fn=counting_chat,
+            setid_max_workers=2,
+        )
+
+    msg = str(exc.value)
+    assert len(exc.value.errors) == 8
+    assert "20260711-1000-01-bad-order.ipd.md" in msg
+    assert "20260711-1001-01-neg-order.ipd.md" in msg
+    assert "20260711-1002-01-weird.bogus.md" in msg
+    assert "specs/implemented/20260711-1003-01-dup-file.spec.md" in msg
+    assert "specs/superseded/20260711-1003-01-dup-file.spec.md" in msg
+    assert "20260711-1004-03-collides-unmapped.ipd.md" in msg
+    assert "20260711-alpha-03-un0003-existing.ipd.md" in msg
+    assert "20260711-1005-05-mapped-dup-a.ipd.md" in msg
+    assert "20260711-1006-05-mapped-dup-b.ipd.md" in msg
+    assert "20260711-1007-01-bad-id.ipd.md" in msg
+    assert "20260711-1009-01-shared-id-a.ipd.md" in msg
+    assert "20260711-1010-02-shared-id-b.ipd.md" in msg
+    assert llm_calls == []
+    assert not journal_path.exists()
+
+    # In-memory journal dict (including an invalid journal id6 entry) must remain unmutated on refusal.
+    mem_journal: dict[str, object] = {
+        "minted_ids": {
+            "plans/executed/20260711-1011-01-bad-journal-id.ipd.md": "INVALID_JID"
+        }
+    }
+    orig_mem_journal = json.loads(json.dumps(mem_journal))
+    with pytest.raises(m0001_renames.RenameRefusalError) as exc_mem:
+        m0001_renames.build_rename_map(
+            repo, journal=mem_journal, setid_chat_fn=counting_chat
+        )
+    assert len(exc_mem.value.errors) == 9
+    assert "INVALID_JID" in str(exc_mem.value)
+    assert mem_journal == orig_mem_journal
+    assert llm_calls == []
+
+
+def test_cross_type_legacy_prefix_collision_warns_and_preserves_short_handles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Shared cross-type YYYYMMDD-HHMM-NN prefix warns in CitationPlan and CLI without refusing; full names rewrite while bare short handles stay unchanged."""
+    import io
+    from agent_workflows import cli
+
+    repo = _init_repo(tmp_path, monkeypatch, name="cross_type_prefix_warn")
+    rec = repo / ".aw" / "records"
+    (rec / "plans" / "executed").mkdir(parents=True)
+    (rec / "research").mkdir(parents=True)
+    (repo / "docs").mkdir(parents=True)
+
+    shared_prefix = "20260715-1000-01"
+    old_plan = f"{shared_prefix}-rollout-plan.ipd.md"
+    old_research = f"{shared_prefix}-rollout-notes.findings.md"
+    (rec / "plans" / "executed" / old_plan).write_text(
+        "# Rollout Plan\n\n- Set: rollout\n- Order: 1\n- Status: executed\n",
+        encoding="utf-8",
+    )
+    (rec / "research" / old_research).write_text(
+        "---\nstatus: active\n---\n# Rollout Notes\n",
+        encoding="utf-8",
+    )
+
+    citing_doc = repo / "docs" / "summary.md"
+    citing_doc.write_text(
+        f"Plan file: {old_plan}\n"
+        f"Research file: {old_research}\n"
+        f"Ambiguous handle: `{shared_prefix}`\n",
+        encoding="utf-8",
+    )
+
+    rmap = m0001_renames.build_rename_map(repo)
+    cplan = m0001_renames.plan_citation_rewrites(repo, rmap)
+
+    assert len(cplan.warnings) >= 1
+    assert any(shared_prefix in w for w in cplan.warnings)
+
+    report_text = cplan.format_report()
+    assert "Warnings:" in report_text
+    for warn in cplan.warnings:
+        assert warn in report_text
+
+    # CLI report renderer surfaces every recorded warning string under Citations.
+    stream = io.StringIO()
+    term = cli.Term(color=False, stream=stream)
+    cli._print_metadata_migration_report(
+        term,
+        {
+            "migration_id": "m0001",
+            "status": "dry_run",
+            "sidecar": {"status": "ok", "queued_event_count": 0, "queued_id6_count": 0},
+            "citations": {
+                "total_substituted": cplan.total_substituted,
+                "warning_count": len(cplan.warnings),
+                "warnings": list(cplan.warnings),
+                "location_counts": dict(cplan.location_counts),
+                "unchanged_occurrences": [],
+                "unchanged_counts_by_reason": {},
+            },
+        },
+        apply_mode=False,
+    )
+    cli_output = stream.getvalue()
+    assert f"{len(cplan.warnings)} ambiguity warnings" in cli_output
+    for warn in cplan.warnings:
+        assert warn in cli_output
+
+    # Applying step 3 rewrites unambiguous full filenames while keeping the ambiguous short handle intact.
+    m0001_renames.apply_step3(repo, rmap, cplan, tmp_path / "cross_type_journal.json")
+    after_doc = citing_doc.read_text(encoding="utf-8")
+    assert rmap.name_map[old_plan] in after_doc
+    assert rmap.name_map[old_research] in after_doc
+    assert old_plan not in after_doc
+    assert old_research not in after_doc
+    assert f"Ambiguous handle: `{shared_prefix}`" in after_doc
+
+    # Format report without warnings omits the Warnings block.
+    empty_plan = m0001_renames.plan_citation_rewrites(repo, {})
+    assert "Warnings:" not in empty_plan.format_report()
+
+    # Sidecar file edits remain refused even though ambiguity warnings do not refuse.
+    from agent_workflows import artifact_refs
+
+    sidecar_path = repo / ".aw" / "records" / "history.jsonl"
+    monkeypatch.setattr(
+        artifact_refs,
+        "plan_reference_rewrites_with_warnings",
+        lambda *_a, **_kw: (
+            [
+                artifact_refs.RefEdit(
+                    file=sidecar_path,
+                    kind=artifact_refs.FULL_NAME,
+                    old=old_plan,
+                    new=rmap.name_map[old_plan],
+                    hits=1,
+                )
+            ],
+            [],
+        ),
+    )
+    with pytest.raises(m0001_renames.RenameRefusalError, match="sidecar"):
+        m0001_renames.plan_citation_rewrites(repo, rmap)

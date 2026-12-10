@@ -25867,12 +25867,15 @@ def _print_metadata_migration_report(
 
     citations = report.get("citations") or {}
     if citations:
-        warn_cnt = int(citations.get("warning_count", 0) or 0)
+        citation_warnings = citations.get("warnings") or []
+        warn_cnt = int(citations.get("warning_count", len(citation_warnings)) or 0)
         term.status(
             "info",
             f"Citations:     {citations.get('total_substituted', 0)} substituted, "
             f"{warn_cnt} ambiguity warnings",
         )
+        for warn in citation_warnings:
+            term.status("warn", str(warn))
         for loc, cnt in sorted((citations.get("location_counts") or {}).items()):
             term.line(f"  {loc}: {cnt}")
         unchanged = citations.get("unchanged_occurrences") or []

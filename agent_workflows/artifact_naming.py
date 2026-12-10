@@ -146,10 +146,19 @@ _UNIFORM_RE = re.compile(
     re.ASCII,
 )
 
+# Shared slug-and-facet tail for legacy timestamp and dated-slug filenames:
+# when the final dot-separated segment before `.md` is in `ARTIFACT_TYPE_FACETS`,
+# earlier dot-separated segments fold into `slug` and the known facet lands in `facet`.
+# Otherwise, the fallback keeps any unknown or research trailing suffix in `facet`.
+_LEGACY_SLUG_FACET_TAIL = (
+    r"(?P<slug>[a-z0-9-]+(?:\.[a-z0-9-]+)*(?=\.(?:"
+    + _FACET_ALT
+    + r")\.md\Z)|[a-z0-9-]+)(?:\.(?P<facet>[a-z0-9.-]+))?\.md\Z"
+)
+
 # The legacy timestamp form: YYYYMMDD-HHMM-NN-<slug>[.<facet>].md (open facet, as artifact_rename).
 _LEGACY_TIMESTAMP_RE = re.compile(
-    r"\A(?P<date>\d{8})-(?P<hhmm>\d{4})-(?P<nn>\d{2})-(?P<slug>[a-z0-9-]+)"
-    r"(?:\.(?P<facet>[a-z0-9.-]+))?\.md\Z"
+    r"\A(?P<date>\d{8})-(?P<hhmm>\d{4})-(?P<nn>\d{2})-" + _LEGACY_SLUG_FACET_TAIL
 )
 
 # Walkthrough SUFFIX forms (kept for rename back-compat; the canonical builder emits the FACET form).
@@ -159,9 +168,7 @@ _WALKTHROUGH_DATED_RE = re.compile(
 _WALKTHROUGH_BARE_RE = re.compile(r"\A(?P<slug>[a-z0-9-]+)-walkthrough\.md\Z")
 
 # The dated-slug form: YYYYMMDD-<slug>[.<facet>].md.
-_DATED_SLUG_FACET_RE = re.compile(
-    r"\A(?P<date>\d{8})-(?P<slug>[a-z0-9-]+)(?:\.(?P<facet>[a-z0-9.-]+))?\.md\Z"
-)
+_DATED_SLUG_FACET_RE = re.compile(r"\A(?P<date>\d{8})-" + _LEGACY_SLUG_FACET_TAIL)
 
 # ORDER WIDTH (maintainer ruling 2026-11-09): `NN` is TWO OR THREE digits. Two digits is the form a
 # Set of at most 100 plans has always used and every existing name keeps; a Set past Order 99 (the

@@ -86,6 +86,28 @@ _VERDICT_LINE_RE = re.compile(r"^\s*-\s*Verdict:\s*")
 class RenameRefusalError(layout_migration.MigrationError, ValueError):
     """Raised when m0001 step-3 rename mapping, citation planning, or apply refuses."""
 
+    def __init__(
+        self,
+        message: str,
+        *,
+        errors: Optional[Sequence[str]] = None,
+    ) -> None:
+        super().__init__(message)
+        self.errors: Tuple[str, ...] = (
+            tuple(errors) if errors is not None else (message,)
+        )
+
+
+def _raise_refusals(refusals: Sequence[str]) -> None:
+    """Raise a single ``RenameRefusalError`` containing every collected refusal message."""
+    if not refusals:
+        return
+    if len(refusals) == 1:
+        raise RenameRefusalError(refusals[0], errors=refusals)
+    header = f"Refused: {len(refusals)} rename-stage error(s):"
+    body = "\n".join(f"  - {err}" for err in refusals)
+    raise RenameRefusalError(f"{header}\n{body}", errors=refusals)
+
 
 @dataclass(frozen=True)
 class RenameEntry:
@@ -190,7 +212,7 @@ class CitationPlan:
     unchanged_counts_by_reason: Dict[str, int]
 
     def format_report(self) -> str:
-        """Render the per-location count table and unchanged-occurrence summary."""
+        """Render the per-location count table, unchanged-occurrence summary, and warnings."""
         lines = [
             f"CitationPlan: {self.total_substituted} substituted across "
             f"{sum(1 for v in self.substituted_by_file.values() if v > 0)} file(s), "
@@ -203,6 +225,10 @@ class CitationPlan:
         lines.append("Unchanged by reason:")
         for reason in sorted(self.unchanged_counts_by_reason):
             lines.append(f"  {reason}: {self.unchanged_counts_by_reason[reason]}")
+        if self.warnings:
+            lines.append("Warnings:")
+            for warn in self.warnings:
+                lines.append(f"  - {warn}")
         return "\n".join(lines)
 
 
@@ -330,7 +356,7 @@ def _parse_terse_set(raw_set: Optional[str]) -> Optional[str]:
 
 
 def _parse_order_int(raw_order: Optional[str], rel_path: str) -> Optional[int]:
-    """Parse an integer ``Order`` field value (stripping optional parenthetical notes)."""
+    """Parse a non-negative integer ``Order`` field value (stripping optional parenthetical notes)."""
     if raw_order is None:
         return None
     cleaned = raw_order.strip()
@@ -340,11 +366,16 @@ def _parse_order_int(raw_order: Optional[str], rel_path: str) -> Optional[int]:
     if not head:
         return None
     try:
-        return int(head)
+        val = int(head)
     except ValueError as exc:
         raise RenameRefusalError(
             f"Refused: {rel_path} declares non-integer Order {raw_order!r}"
         ) from exc
+    if val < 0:
+        raise RenameRefusalError(
+            f"Refused: {rel_path} declares negative Order {raw_order!r}"
+        )
+    return val
 
 
 def _filename_id6_non_legacy(filename: str) -> Optional[str]:
@@ -446,6 +477,30 @@ def _parse_research_facet_tokens(
             return mr.value, kr.value, None
         return None, None, raw_facet
     return None, None, raw_facet
+
+
+def _restore_research_model_facet(
+    slug_str: str,
+    facet: Optional[str],
+    repo_root: Path,
+) -> Tuple[str, Optional[str]]:
+    """Restore a research ``<model>.<kind>`` suffix when ``<kind>`` overlaps ``ARTIFACT_TYPE_FACETS``.
+
+    When ``artifact_naming`` folds ``<model>`` into ``slug_str`` because ``facet`` is in
+    ``ARTIFACT_TYPE_FACETS`` (such as ``roadmap``), check whether ``<last-dot-segment>.<facet>``
+    parses via ``_parse_research_facet_tokens`` as a valid ``(model, kind, None)`` pair with a
+    non-empty slug prefix.
+    """
+    if facet is None or "." not in slug_str:
+        return slug_str, facet
+    prefix, last_seg = slug_str.rsplit(".", 1)
+    if not prefix or not last_seg:
+        return slug_str, facet
+    candidate = f"{last_seg}.{facet}"
+    model, kind, unknown = _parse_research_facet_tokens(candidate, repo_root)
+    if model and kind and unknown is None:
+        return prefix, candidate
+    return slug_str, facet
 
 
 def _build_research_clustered_name(
@@ -553,12 +608,20 @@ def _parse_non_legacy_name_parts(
         date = m_dsf.group("date")
         raw_slug = m_dsf.group("slug")
         raw_facet = m_dsf.group("facet")
+        if is_research:
+            raw_slug, raw_facet = _restore_research_model_facet(
+                raw_slug, raw_facet, repo_path
+            )
     else:
         m_hd = m0001_discover._HYPHEN_DATE_PREFIX_RE.match(fname)
         if m_hd:
             date = f"{m_hd.group('y')}{m_hd.group('m')}{m_hd.group('d')}"
             raw_slug = m_hd.group("rest")
             raw_facet = m_hd.group("facet")
+            if is_research:
+                raw_slug, raw_facet = _restore_research_model_facet(
+                    raw_slug, raw_facet, repo_path
+                )
         else:
             date = m0001_discover.infer_record_date(path, repo_path)
             stem = fname[:-3] if fname.endswith(".md") else fname
@@ -923,6 +986,36 @@ def replaced_id_sets_from_rename_map(
     return out
 
 
+def _collect_plan_pair_refusals(
+    mapped_plan_pairs: Mapping[Tuple[str, int], Sequence[str]],
+    unmapped_plan_pairs: Mapping[Tuple[str, int], Sequence[str]],
+) -> List[str]:
+    """Collect Refusal (a) ``(Set, Order)`` collision messages, once per colliding pair."""
+    out: List[str] = []
+    for (norm_set, order_nn), mapped_paths in sorted(mapped_plan_pairs.items()):
+        sorted_mapped = sorted(mapped_paths)
+        unmapped_hits = sorted(unmapped_plan_pairs.get((norm_set, order_nn), ()))
+        if unmapped_hits:
+            if len(sorted_mapped) == 1:
+                out.append(
+                    f"Refused (a): mapped plan {sorted_mapped[0]} "
+                    f"with (Set={norm_set!r}, Order={order_nn}) collides with "
+                    f"unmapped plan(s): {', '.join(unmapped_hits)}"
+                )
+            else:
+                out.append(
+                    f"Refused (a): mapped plans ({', '.join(sorted_mapped)}) "
+                    f"with (Set={norm_set!r}, Order={order_nn}) collide with "
+                    f"unmapped plan(s): {', '.join(unmapped_hits)}"
+                )
+        elif len(sorted_mapped) > 1:
+            out.append(
+                f"Refused (a): mapped plans share (Set={norm_set!r}, "
+                f"Order={order_nn}): {', '.join(sorted_mapped)}"
+            )
+    return out
+
+
 def build_rename_map(
     repo: Union[str, Path],
     journal: Optional[Union[Dict[str, Any], str, Path]] = None,
@@ -1003,8 +1096,8 @@ def build_rename_map(
                 order_nn: Optional[int] = None
                 if raw_ord is not None and str(raw_ord).strip():
                     try:
-                        order_nn = int(str(raw_ord).strip())
-                    except ValueError:
+                        order_nn = _parse_order_int(str(raw_ord), rel_path)
+                    except RenameRefusalError:
                         order_nn = None
                 if m_clu and order_nn is None:
                     order_nn = int(m_clu.group("nn"))
@@ -1059,12 +1152,16 @@ def build_rename_map(
         else {}
     )
     new_journal_set_ids: Dict[str, str] = {}
+    refusals: List[str] = []
     by_old_name: Dict[str, List[str]] = {}
+    existing_id_collisions: Dict[str, List[str]] = {}
     mapped_id_owners: Dict[str, List[str]] = {}
     global_pool: Optional[Set[str]] = None
 
     staged: List[Dict[str, Any]] = []
     for path, rel_path in rename_targets:
+        by_old_name.setdefault(path.name, []).append(rel_path)
+        record_has_error = False
         is_research = _is_research_rel(rel_path)
         old_id_set = id_set_path_to_old_set.get(rel_path)
         is_clustered_id_set = old_id_set is not None
@@ -1077,20 +1174,30 @@ def build_rename_map(
             if is_clustered_id_set
             else None
         )
+        date_str = ""
+        slug_str = ""
+        facet: Optional[str] = None
+        default_nn = 1
         if m_leg is not None:
             facet = m_leg.group("facet")
-            if (
-                not is_research
-                and facet is not None
-                and facet not in artifact_naming.ARTIFACT_TYPE_FACETS
-            ):
-                raise RenameRefusalError(
-                    f"Refused: legacy record {rel_path} has unknown facet {facet!r} "
-                    f"(must be in ARTIFACT_TYPE_FACETS)"
-                )
             date_str = m_leg.group("date")
             slug_str = m_leg.group("slug")
             default_nn = int(m_leg.group("nn"))
+            if is_research:
+                slug_str, facet = _restore_research_model_facet(
+                    slug_str, facet, repo_path
+                )
+            else:
+                if (
+                    facet is not None
+                    and facet not in artifact_naming.ARTIFACT_TYPE_FACETS
+                ):
+                    refusals.append(
+                        f"Refused: legacy record {rel_path} has unknown facet {facet!r} "
+                        f"(must be in ARTIFACT_TYPE_FACETS)"
+                    )
+                    record_has_error = True
+                slug_str = artifact_core.kebab(slug_str)
         elif m_pfx_self is not None:
             date_str = m_pfx_self.group("date")
             default_nn = int(m_pfx_self.group("nn"))
@@ -1102,66 +1209,77 @@ def build_rename_map(
                 slug_str = tail[:-3] if tail.endswith(".md") else tail
                 facet = None
         else:
-            date_str, slug_str, facet, default_nn = _parse_non_legacy_name_parts(
-                path, rel_path, repo_path
-            )
+            try:
+                date_str, slug_str, facet, default_nn = _parse_non_legacy_name_parts(
+                    path, rel_path, repo_path
+                )
+            except RenameRefusalError as exc:
+                refusals.extend(exc.errors)
+                record_has_error = True
 
         text = path.read_text(encoding="utf-8", errors="replace")
         fields = _extract_infile_fields(text)
         raw_id = fields.get("Id") or fields.get("id")
         existing_id: Optional[str] = None
+        id6: Optional[str] = None
+        minted = False
+        id_valid = True
         if isinstance(raw_id, str) and raw_id.strip():
             cand_id = raw_id.strip()
             if not artifact_core.is_valid_id6(cand_id):
-                raise RenameRefusalError(
+                refusals.append(
                     f"Refused: legacy record {rel_path} declares invalid Id {cand_id!r}"
                 )
-            existing_id = cand_id
+                record_has_error = True
+                id_valid = False
+            else:
+                existing_id = cand_id
         elif m_pfx_self is not None and artifact_core.is_valid_id6(
             m_pfx_self.group("id6")
         ):
             existing_id = m_pfx_self.group("id6")
 
-        if existing_id is not None:
-            id6 = existing_id
-            minted = False
-        else:
-            reused = journal_minted.get(rel_path)
-            if reused is not None:
-                if not artifact_core.is_valid_id6(reused):
-                    raise RenameRefusalError(
-                        f"Refused: journal holds invalid id6 {reused!r} for {rel_path}"
-                    )
-                id6 = reused
-                minted = True
+        if id_valid:
+            if existing_id is not None:
+                id6 = existing_id
+                minted = False
             else:
-                if global_pool is None:
-                    global_pool = (
-                        artifact_core.global_id6s(repo_path)
-                        | all_known_ids
-                        | minted_in_pass
-                    )
-                id6 = artifact_core.generate_id6(global_pool)
-                minted = True
-                global_pool.add(id6)
-                minted_in_pass.add(id6)
-                all_known_ids.add(id6)
-                new_journal_entries[rel_path] = id6
+                reused = journal_minted.get(rel_path)
+                if reused is not None:
+                    if not artifact_core.is_valid_id6(reused):
+                        refusals.append(
+                            f"Refused: journal holds invalid id6 {reused!r} for {rel_path}"
+                        )
+                        record_has_error = True
+                        id_valid = False
+                    else:
+                        id6 = reused
+                        minted = True
+                else:
+                    if global_pool is None:
+                        global_pool = (
+                            artifact_core.global_id6s(repo_path)
+                            | all_known_ids
+                            | minted_in_pass
+                        )
+                    id6 = artifact_core.generate_id6(global_pool)
+                    minted = True
+                    global_pool.add(id6)
+                    minted_in_pass.add(id6)
+                    all_known_ids.add(id6)
+                    new_journal_entries[rel_path] = id6
 
-            # Refusal (c): minted or reused id6 must not equal another record's id6.
-            colliding = [p for p in other_ids_by_id.get(id6, []) if p != rel_path]
-            if colliding:
-                raise RenameRefusalError(
-                    f"Refused (c): minted/reused id6 {id6!r} for {rel_path} collides with "
-                    f"existing record(s): {', '.join(colliding)}"
-                )
+                # Refusal (c): minted or reused id6 must not equal another record's id6.
+                if id_valid and id6 is not None:
+                    colliding = [
+                        p for p in other_ids_by_id.get(id6, []) if p != rel_path
+                    ]
+                    if colliding:
+                        existing_id_collisions.setdefault(id6, []).append(rel_path)
+                        record_has_error = True
 
-        mapped_id_owners.setdefault(id6, []).append(rel_path)
-        if len(mapped_id_owners[id6]) > 1:
-            raise RenameRefusalError(
-                f"Refused (c): id6 {id6!r} is shared by multiple mapped records: "
-                f"{', '.join(mapped_id_owners[id6])}"
-            )
+            if id_valid and id6 is not None:
+                mapped_id_owners.setdefault(id6, []).append(rel_path)
 
         terse_set = (
             None
@@ -1171,6 +1289,7 @@ def build_rename_map(
         if (
             terse_set
             and llm_active
+            and id6 is not None
             and _embedded_artifact_id(terse_set, all_known_ids, own_id=id6) is not None
         ):
             old_id_set = terse_set
@@ -1179,9 +1298,19 @@ def build_rename_map(
             existing_set_ids.add(artifact_core.kebab(terse_set))
         elif rel_path in journal_set_ids:
             existing_set_ids.add(artifact_core.kebab(journal_set_ids[rel_path]))
-        logged_order = _parse_order_int(
-            fields.get("Order") or fields.get("order"), rel_path
-        )
+
+        logged_order: Optional[int] = None
+        try:
+            logged_order = _parse_order_int(
+                fields.get("Order") or fields.get("order"), rel_path
+            )
+        except RenameRefusalError as exc:
+            refusals.extend(exc.errors)
+            record_has_error = True
+
+        if record_has_error or id6 is None:
+            continue
+
         order_nn = logged_order if logged_order is not None else default_nn
         staged.append(
             {
@@ -1202,6 +1331,34 @@ def build_rename_map(
                 "order_nn": order_nn,
             }
         )
+
+    # Post-loop Refusal (c): existing-record and cross-mapped id6 collisions (once per id6).
+    for cid, owners in sorted(existing_id_collisions.items()):
+        sorted_owners = sorted(owners)
+        owner_set = set(sorted_owners)
+        colliding = sorted(
+            p for p in other_ids_by_id.get(cid, []) if p not in owner_set
+        )
+        if not colliding:
+            colliding = sorted(other_ids_by_id.get(cid, []))
+        refusals.append(
+            f"Refused (c): minted/reused id6 {cid!r} for {', '.join(sorted_owners)} "
+            f"collides with existing record(s): {', '.join(colliding)}"
+        )
+    for cid, owners in sorted(mapped_id_owners.items()):
+        if len(owners) > 1:
+            refusals.append(
+                f"Refused (c): id6 {cid!r} is shared by multiple mapped records: "
+                f"{', '.join(sorted(owners))}"
+            )
+
+    # Post-loop Refusal (b): duplicate legacy filenames across all rename_targets.
+    for old_name, paths in sorted(by_old_name.items()):
+        if len(paths) > 1:
+            refusals.append(
+                f"Refused (b): duplicate legacy filename {old_name!r} at "
+                f"{', '.join(sorted(paths))}"
+            )
 
     # Resolve missing SetIDs via LLM (up to 4 in parallel) when configured or injected.
     # Records sharing the same old_id_set share ONE generated mnemonic SetID.
@@ -1233,11 +1390,32 @@ def build_rename_map(
         rep = next((m for m in members if m["id6"] == old_sid), members[0])
         group_reps_to_gen.append((old_sid, rep))
 
+    # Pre-LLM Refusal (a): check declared/known-Set (Set, Order) collisions before calling LLM.
+    pre_mapped_plan_pairs: Dict[Tuple[str, int], List[str]] = {}
+    for item in staged:
+        if item["rel_path"].startswith("plans/") or item["facet"] == "ipd":
+            known_set = (
+                item["terse_set"]
+                or journal_set_ids.get(item["rel_path"])
+                or new_journal_set_ids.get(item["rel_path"])
+                or (None if llm_active else (item["old_id_set"] or item["id6"]))
+            )
+            if known_set is not None:
+                pre_mapped_plan_pairs.setdefault(
+                    (artifact_core.kebab(known_set), item["order_nn"]), []
+                ).append(item["rel_path"])
+    refusals.extend(
+        _collect_plan_pair_refusals(pre_mapped_plan_pairs, unmapped_plan_pairs)
+    )
+
+    if refusals:
+        _raise_refusals(refusals)
+
     gen_items: List[Tuple[Optional[str], Dict[str, Any]]] = [
         (None, item) for item in ungrouped_need_gen
     ] + [(old_sid, rep) for old_sid, rep in group_reps_to_gen]
 
-    if gen_items:
+    if not refusals and gen_items:
         eff_chat_fn = setid_chat_fn
         eff_workers = (
             max(1, min(_SETID_MAX_WORKERS, setid_max_workers))
@@ -1358,7 +1536,6 @@ def build_rename_map(
             replaced_id_sets[old_id_set] = artifact_core.kebab(set_id)
         record_type = _record_type_from_rel(rel_path, facet)
 
-        by_old_name.setdefault(path.name, []).append(rel_path)
         entries.append(
             RenameEntry(
                 old_rel=rel_path,
@@ -1417,31 +1594,26 @@ def build_rename_map(
                 )
             )
 
-    # Refusal (b): duplicate legacy filenames across mapped records.
+    # Post-assembly checks: Refusal (b) (including any paired review filenames) and Refusal (a).
+    post_refusals: List[str] = []
     for old_name, paths in sorted(by_old_name.items()):
         if len(paths) > 1:
-            raise RenameRefusalError(
-                f"Refused (b): duplicate legacy filename {old_name!r} at {', '.join(paths)}"
+            post_refusals.append(
+                f"Refused (b): duplicate legacy filename {old_name!r} at "
+                f"{', '.join(sorted(paths))}"
             )
 
-    # Refusal (a): a mapped plan's new (Set, Order) collides with ANY other plan.
     mapped_plan_pairs: Dict[Tuple[str, int], List[str]] = {}
     for entry in entries:
         if entry.old_rel.startswith("plans/") or entry.facet == "ipd":
-            pair = (entry.set_id, entry.order)
-            unmapped_hits = unmapped_plan_pairs.get(pair, [])
-            if unmapped_hits:
-                raise RenameRefusalError(
-                    f"Refused (a): mapped plan {entry.old_rel} -> {entry.new_rel} "
-                    f"with (Set={entry.set_id!r}, Order={entry.order}) collides with "
-                    f"unmapped plan(s): {', '.join(unmapped_hits)}"
-                )
-            mapped_plan_pairs.setdefault(pair, []).append(entry.old_rel)
-            if len(mapped_plan_pairs[pair]) > 1:
-                raise RenameRefusalError(
-                    f"Refused (a): mapped plans share (Set={entry.set_id!r}, "
-                    f"Order={entry.order}): {', '.join(mapped_plan_pairs[pair])}"
-                )
+            mapped_plan_pairs.setdefault((entry.set_id, entry.order), []).append(
+                entry.old_rel
+            )
+    post_refusals.extend(
+        _collect_plan_pair_refusals(mapped_plan_pairs, unmapped_plan_pairs)
+    )
+    if post_refusals:
+        _raise_refusals(post_refusals)
 
     # All checks passed: persist newly minted ids and generated setids into the journal.
     if jdata is not None and (new_journal_entries or new_journal_set_ids):
@@ -1892,8 +2064,9 @@ def plan_citation_rewrites(
     1. Refuses unless ``project_context.project_records_dir(scratch_root)``
        resolves strictly inside ``scratch_root``.
     2. Calls ``artifact_refs.plan_reference_rewrites_with_warnings`` once over
-       ``M0001_SCAN_ROOTS`` and refuses on any warning, out-of-scratch edit, or
-       sidecar path.
+       ``M0001_SCAN_ROOTS``, records any ambiguity warnings (such as cross-type
+       legacy ``YYYYMMDD-HHMM-NN`` prefix collisions) on ``CitationPlan.warnings``
+       without refusing, and refuses on any out-of-scratch edit or sidecar path.
     3. Records protected spans (``## Workflow history``, review ``- Verdict:``
        lines, and ``M0001_CITATION_EXEMPTIONS``), recomputes substituted counts
        on masked text per location, and lists every unchanged occurrence with
