@@ -521,6 +521,8 @@ def validate_local_input_path(path: str) -> Optional[str]:
     norm = _normalize_local_input_path(stripped)
     if not norm or norm == ".":
         return f"local_inputs path must name a concrete file (got {stripped!r})"
+    if norm.startswith("/") or _LOCAL_INPUT_DRIVE_RE.match(norm):
+        return f"local_inputs path must be repo-relative (got {stripped!r})"
     for seg in norm.split("/"):
         if seg == "":
             return (
