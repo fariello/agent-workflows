@@ -5001,6 +5001,65 @@ def format_generated_next_actions_summary_block(
     return lines
 
 
+def format_stale_orchestrator_coverage_block(
+    state: Mapping[str, Any],
+    *,
+    bold: str = "",
+    yellow: str = "",
+    reset: str = "",
+) -> list[str]:
+    """Render the deduplicated post-sweep stale orchestrator coverage next-step block.
+
+    Reads ``state["post_sweep_stale_orchestrators"]``, deduplicates entries by ``id6``
+    preserving first-seen order, redacts absolute paths in ``reason``, and returns ``[]``
+    when empty so unaffected run summaries remain byte-identical.
+    """
+    raw_entries = state.get("post_sweep_stale_orchestrators") or []
+    if not isinstance(raw_entries, Sequence) or isinstance(raw_entries, (str, bytes)):
+        return []
+    unique_entries: list[tuple[str, str, str, str]] = []
+    seen_ids: set[str] = set()
+    for entry in raw_entries:
+        if not isinstance(entry, Mapping):
+            continue
+        id6 = str(entry.get("id6") or "").strip()
+        if not id6 or id6 in seen_ids:
+            continue
+        seen_ids.add(id6)
+        setid = str(entry.get("setid") or "").strip()
+        raw_reason = str(entry.get("reason") or "coverage record is stale")
+        reason = (
+            _redact_absolute_paths(" ".join(raw_reason.split())).strip()
+            or "coverage record is stale"
+        )
+        raw_cmd = str(entry.get("command") or f"aw ipd coverage {id6}")
+        cmd = (
+            _redact_absolute_paths(" ".join(raw_cmd.split())).strip()
+            or f"aw ipd coverage {id6}"
+        )
+        unique_entries.append((id6, setid, reason, cmd))
+
+    if not unique_entries:
+        return []
+
+    lines: list[str] = [
+        "",
+        f"{bold}Post-sweep orchestrator coverage refresh required:{reset}",
+    ]
+    for id6, setid, reason, cmd in unique_entries:
+        if setid:
+            lines.append(f"  • {id6} (set {setid}): {reason} -> {cmd}")
+        else:
+            lines.append(f"  • {id6}: {reason} -> {cmd}")
+
+    unique_ids = [id6 for id6, _setid, _reason, _cmd in unique_entries]
+    if len(unique_ids) == 1:
+        lines.append(f"  Next: {yellow}aw ipd coverage {unique_ids[0]}{reset}")
+    else:
+        lines.append(f"  Next: {yellow}aw ipd coverage {' '.join(unique_ids)}{reset}")
+    return lines
+
+
 def _review_lane_branch(item: dict[str, Any]) -> str | None:
     """The review sweep lane's BRANCH for this item, from the attempt that ran the merge.
 
@@ -6104,6 +6163,15 @@ def render_run_summary_table(
             queue,
             host_command=host_cmd,
             bold=c_bold,
+            reset=c_reset,
+        )
+    )
+
+    lines.extend(
+        format_stale_orchestrator_coverage_block(
+            state,
+            bold=c_bold,
+            yellow=c_yellow,
             reset=c_reset,
         )
     )

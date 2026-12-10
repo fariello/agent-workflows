@@ -5080,6 +5080,210 @@ def retire_review_sweep_lane(
     return record
 
 
+def reconcile_post_sweep_orchestrator_coverage(
+    repo: Path,
+    run_dir: Path,
+    state: dict[str, Any],
+    *,
+    host: str,
+    save_state: Callable[[Path, dict[str, Any]], None],
+    append_jsonl: Callable[..., Any],
+    asker: Any = None,
+    runner: Any = None,
+    suppress_commit: bool = False,
+) -> dict[str, list[dict[str, Any]]]:
+    """Reconcile stale parent orchestrator coverage records after landed review sweeps.
+
+    Inspects landed review items in ``state["queue"]``, collects distinct touched Set IDs,
+    and queries ``orchestrator_readiness.find_stale_orchestrators_in_sets``. When no parent
+    orchestrator is stale (``CODE_COVERAGE_STALE``), zero model probes run. When a parent
+    orchestrator became stale, attempts automatic refresh via
+    ``orchestrator_readiness.review_readiness(..., ask=True)`` and records either a refresh
+    or a deduplicated ``post_sweep_stale_orchestrators`` entry without aborting the sweep.
+    """
+    from agent_workflows import orchestrator_readiness as _orch_readiness
+
+    repo_path = Path(repo)
+    touched_setids: list[str] = []
+    seen_setids: set[str] = set()
+    missing_setid_ids: list[str] = []
+
+    for item in state.get("queue") or []:
+        if not isinstance(item, Mapping):
+            continue
+        is_landed_review = item.get("review_integrated") is True or (
+            item.get("action") == "review"
+            and str(item.get("status") or "").strip().lower()
+            in ("reviewed", "approved", "auto-approved")
+            and not item.get("review_integration_refusal")
+        )
+        if not is_landed_review:
+            continue
+        setid = str(item.get("setid") or item.get("set") or "").strip()
+        if setid:
+            if setid not in seen_setids:
+                seen_setids.add(setid)
+                touched_setids.append(setid)
+        else:
+            item_id6 = str(item.get("id6") or "").strip()
+            if item_id6:
+                missing_setid_ids.append(item_id6)
+
+    if missing_setid_ids:
+        memberships = _orch_readiness.resolve_all_set_memberships(repo_path)
+        id6_to_setid: dict[str, str] = {}
+        for sid, membership in memberships.items():
+            if membership.orchestrator is not None and membership.orchestrator.id6:
+                id6_to_setid[membership.orchestrator.id6] = sid
+            for child in membership.children:
+                if child.id6:
+                    id6_to_setid[child.id6] = sid
+        for item_id6 in missing_setid_ids:
+            resolved_sid = id6_to_setid.get(item_id6, "")
+            if resolved_sid and resolved_sid not in seen_setids:
+                seen_setids.add(resolved_sid)
+                touched_setids.append(resolved_sid)
+
+    if not touched_setids:
+        return {"refreshed": [], "stale": []}
+
+    stale_orchs = _orch_readiness.find_stale_orchestrators_in_sets(
+        repo_path, touched_setids
+    )
+    if not stale_orchs:
+        if "post_sweep_stale_orchestrators" in state:
+            state.pop("post_sweep_stale_orchestrators", None)
+            save_state(run_dir, state)
+        return {"refreshed": [], "stale": []}
+
+    refreshed: list[dict[str, Any]] = []
+    stale: list[dict[str, Any]] = []
+    seen_stale: set[str] = set()
+    events_path = run_dir / "events.jsonl"
+    budget = frozen_retry_budget(state)
+
+    for orch_id6, setid, orch_path, _initial_res in stale_orchs:
+        try:
+            res = _orch_readiness.review_readiness(
+                repo_path,
+                orch_path,
+                ask=True,
+                state=state,
+                host=host,
+                retry_budget=budget,
+                asker=asker,
+                runner=runner,
+                suppress_commit=suppress_commit,
+            )
+        except Exception as exc:
+            codes = ["coverage-refresh-error"]
+            raw_reason = str(exc) or "coverage record is stale"
+            reason = (
+                _redact_absolute_paths(" ".join(raw_reason.split())).strip()
+                or "coverage record is stale"
+            )
+            if orch_id6 not in seen_stale:
+                seen_stale.add(orch_id6)
+                stale.append(
+                    {
+                        "id6": orch_id6,
+                        "setid": setid,
+                        "codes": codes,
+                        "reason": reason,
+                        "command": f"aw ipd coverage {orch_id6}",
+                    }
+                )
+            append_jsonl(
+                events_path,
+                {
+                    "at": utc_now(),
+                    "event": "post-sweep-orchestrator-coverage",
+                    "outcome": "needs-coverage",
+                    "id6": orch_id6,
+                    "setid": setid,
+                    "codes": codes,
+                    "detail": reason,
+                },
+            )
+            continue
+
+        cond4_findings = [
+            f for f in res.findings if f.code in _orch_readiness.CONDITION_4_CODES
+        ]
+        saved_ok = bool(
+            res.cached or (res.written and (res.committed or suppress_commit))
+        )
+        if not cond4_findings and saved_ok:
+            refreshed.append(
+                {
+                    "id6": orch_id6,
+                    "setid": setid,
+                    "committed": bool(res.committed),
+                    "cached": bool(res.cached),
+                }
+            )
+            append_jsonl(
+                events_path,
+                {
+                    "at": utc_now(),
+                    "event": "post-sweep-orchestrator-coverage",
+                    "outcome": "refreshed",
+                    "id6": orch_id6,
+                    "setid": setid,
+                    "committed": bool(res.committed),
+                },
+            )
+        else:
+            raw_codes = [f.code for f in cond4_findings] or (
+                [_orch_readiness.CODE_COVERAGE_NOT_WRITTEN]
+                if not saved_ok
+                else [_orch_readiness.CODE_COVERAGE_STALE]
+            )
+            codes = list(dict.fromkeys(raw_codes))
+            if not saved_ok and res.write_detail:
+                raw_reason = str(res.write_detail)
+            elif cond4_findings and cond4_findings[0].detail:
+                raw_reason = str(cond4_findings[0].detail)
+            else:
+                raw_reason = "coverage record is stale"
+            reason = (
+                _redact_absolute_paths(" ".join(raw_reason.split())).strip()
+                or "coverage record is stale"
+            )
+            if orch_id6 not in seen_stale:
+                seen_stale.add(orch_id6)
+                stale.append(
+                    {
+                        "id6": orch_id6,
+                        "setid": setid,
+                        "codes": codes,
+                        "reason": reason,
+                        "command": f"aw ipd coverage {orch_id6}",
+                    }
+                )
+            append_jsonl(
+                events_path,
+                {
+                    "at": utc_now(),
+                    "event": "post-sweep-orchestrator-coverage",
+                    "outcome": "needs-coverage",
+                    "id6": orch_id6,
+                    "setid": setid,
+                    "codes": codes,
+                    "detail": reason,
+                },
+            )
+
+    if refreshed:
+        state["post_sweep_refreshed_orchestrators"] = refreshed
+    if stale:
+        state["post_sweep_stale_orchestrators"] = stale
+    else:
+        state.pop("post_sweep_stale_orchestrators", None)
+    save_state(run_dir, state)
+    return {"refreshed": refreshed, "stale": stale}
+
+
 #: Retention code for a review whose integration was terminally refused and whose commit was moved off
 #: the shared sweep lane onto its own parked branch (backlog `87hey-sir17`).
 RETENTION_REVIEW_INTEGRATION_REFUSED = "review-integration-refused"
@@ -63279,6 +63483,16 @@ def run_queue_core(
     with contextlib.suppress(Exception):
         retire_review_sweep_lane(
             Path(state["repo"]), run_dir, state, save_state=_save_state
+        )
+        state = _load_state(run_dir)
+    with contextlib.suppress(Exception):
+        reconcile_post_sweep_orchestrator_coverage(
+            Path(state["repo"]),
+            run_dir,
+            state,
+            host=binding.host_key,
+            save_state=_save_state,
+            append_jsonl=_append_jsonl,
         )
         state = _load_state(run_dir)
     with contextlib.suppress(Exception):
