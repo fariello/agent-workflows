@@ -49,6 +49,8 @@ ID | Question | Chosen | Alternatives considered | Basis | Reversible
   paragraph above already requires; the row is where it becomes checkable.
 - **Reversible:** `yes` or `no`, judged as below.
 
+When a review round resolves zero questions from evidence, omit the `### Decisions` section instead of writing a placeholder row such as `| (none) | | | | | |`. `agent_workflows/review_findings.py::parse_review_text` ignores empty `(none)` placeholder rows only for compatibility with existing review records.
+
 This is why the rule "resolve from evidence rather than asking" is safe: it converts a question
 into a decision, not into silence. A reviewer who resolves ten questions and records none has
 taken ten unreviewable turns, and a wrong one is then discoverable only by reading the code it
