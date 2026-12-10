@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Exclude LANE_ABSENT lanes from run-end lanes_summary
 
-- [ ] E-01 Update `agent_workflows/runner_shared.py::reclaim_lanes_on_interrupt` so `mode == "run-end"` excludes `worktree_lease.LANE_ABSENT` lanes from `state["lanes_summary"]` and omits `state["lanes_summary"]` when no present lanes remain.
+- [x] E-01 Update `agent_workflows/runner_shared.py::reclaim_lanes_on_interrupt` so `mode == "run-end"` excludes `worktree_lease.LANE_ABSENT` lanes from `state["lanes_summary"]` and omits `state["lanes_summary"]` when no present lanes remain.
   - Depends on: none
   - Expected outcome:
     - At the early empty-list guard (`if not lanes:`) in `agent_workflows/runner_shared.py::reclaim_lanes_on_interrupt`, call `state.pop("lanes_summary", None)` when `mode == "run-end"` before returning `[]`, so a resumed run with no recorded lanes cannot retain a stale `lanes_summary` from an earlier run.
@@ -26,11 +26,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - When `present_lanes` is empty, call `state.pop("lanes_summary", None)` so `state["lanes_summary"]` is absent (and any stale value from an earlier run before `--resume` is cleared) and `agent_workflows/runner_shared.py::run_queue_core` prints no `lanes:` line.
     - Keep the returned `lanes` list unchanged (it still contains every classified lane record, including `LANE_ABSENT` records).
     - Keep all existing behavior unchanged for `mode != "run-end"` (interrupt mode) and for present lanes whose disposition is `reclaimed`, `preserved`, `kept-by-operator`, `kept-for-fix-it`, `left-alone`, or `owned_by_other_live_process`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Behavioral regression tests, changelog entry, and full validation
 
-- [ ] E-02 Add black-box behavioral regression tests to `tests/test_lanes_prune.py` verifying run-end `lanes_summary` accounting for already-absent lanes, mixed present and absent lanes, and stale summary clearing.
+- [x] E-02 Add black-box behavioral regression tests to `tests/test_lanes_prune.py` verifying run-end `lanes_summary` accounting for already-absent lanes, mixed present and absent lanes, and stale summary clearing.
   - Depends on: E-01
   - Expected outcome:
     - Add observable, black-box behavioral tests to `tests/test_lanes_prune.py` using temporary git repositories (`_init_repo`, `worktree_lease.allocate_worktree`, `worktree_lease.teardown_worktree`, and `runner_shared.reclaim_run_lanes`), asserting real `state` values, returned lane descriptors, emitted events, and git worktree/branch state (never inspect source code with `inspect`, `ast`, regex, or line counting).
@@ -39,14 +39,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       2. **Stale `lanes_summary` cleared when no present lanes remain**: pre-populate `state["lanes_summary"] = "lanes: 0 removed, 1 kept (aw lanes list)"` on (a) a run whose recorded lane is already `LANE_ABSENT` and (b) a run with zero recorded lanes (`queue=[]`, `lanes=[]`). Call `runner_shared.reclaim_run_lanes(repo, run_dir, state)` on each and assert `"lanes_summary" not in state`.
       3. **Mixed absent, reclaimed, and genuinely kept lanes**: in one run state include an already-torn-down `LANE_ABSENT` lane, a merged clean lane reclaimed at run end (`action == "reclaimed"`), an unmerged dirty lane preserved at run end (`action == "preserved"`), and a lane retained for a fix-it turn (`action == "kept-for-fix-it"` on a `queued` item with `recovery_next=True` and a matching `turn_correction` attempt). Call `runner_shared.reclaim_run_lanes(repo, run_dir, state)` and assert `state.get("lanes_summary") == "lanes: 1 removed, 2 kept (aw lanes list)"`, confirming the absent lane is excluded from `kept` while the reclaimed and kept lanes are counted accurately.
       4. **Mixed absent and reclaimed lanes with zero kept**: in one run state include an already-torn-down `LANE_ABSENT` lane and one merged clean lane reclaimed at run end. Call `runner_shared.reclaim_run_lanes(repo, run_dir, state)` and assert `state.get("lanes_summary") == "lanes: 1 removed, 0 kept (aw lanes list)"`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Record the fix in `CHANGELOG.md` and run static type checks, targeted tests, the bare repository test suite, and metadata checks.
+- [x] E-03 Record the fix in `CHANGELOG.md` and run static type checks, targeted tests, the bare repository test suite, and metadata checks.
   - Depends on: E-01, E-02
   - Expected outcome:
     - Add one concise `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` stating that `agent_workflows/runner_shared.py::reclaim_lanes_on_interrupt` (called by `reclaim_run_lanes` across all runner hosts) now excludes already-absent `worktree_lease.LANE_ABSENT` lanes from the run-end `lanes_summary` kept count and omits (clearing any stale) `state["lanes_summary"]` when no present lanes remain at run end (backlog `31zen-nof97`). Use plain hyphens or colons and no em or en dashes.
     - Run `python3 -m mypy agent_workflows/runner_shared.py`, targeted pytest (`python3 -m pytest -o addopts="" -v tests/test_lanes_prune.py tests/test_empty_lane_answer_resume.py tests/test_lane_reclaim_decision_order.py`), bare `python3 -m pytest`, and `aw check meta`; confirm zero errors and zero test failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -124,18 +124,120 @@ none
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff -- agent_workflows/runner_shared.py` confirming `reclaim_lanes_on_interrupt` clears stale `state["lanes_summary"]` when `mode == "run-end"` and `lanes` is empty, filters run-end summary counting to `lane.get("state") != worktree_lease.LANE_ABSENT`, omits (`state.pop("lanes_summary", None)`) `state["lanes_summary"]` when no present lanes remain, keeps the returned `lanes` list intact, and leaves interrupt mode and all present-lane dispositions unchanged.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    Committed in `a8308dd04c72ac3da8645e0f8dc358d2b7ff6ebd` (`git diff ebc68bac8ddb219e71e0eeb960f9288149489ddd..a8308dd04c72ac3da8645e0f8dc358d2b7ff6ebd -- agent_workflows/runner_shared.py`):
+    ```diff
+    diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
+    index ee4d47e88..b02a685a2 100644
+    --- a/agent_workflows/runner_shared.py
+    +++ b/agent_workflows/runner_shared.py
+    @@ -4502,6 +4502,8 @@ def reclaim_lanes_on_interrupt(
+             for rec in lane_records_including_sweep(state)
+         ]
+         if not lanes:
+    +        if mode == "run-end":
+    +            state.pop("lanes_summary", None)
+             return []
+         if not interactive and disable_prompt is not None:
+             disable_prompt()
+    @@ -4999,12 +5001,20 @@ def reclaim_lanes_on_interrupt(
+                         "detail": str(exc),
+                     },
+                 )
+    -    if mode == "run-end" and lanes:
+    -        removed = sum(1 for lane in lanes if lane.get("action") == "reclaimed")
+    -        kept = sum(1 for lane in lanes if lane.get("action") != "reclaimed")
+    -        state["lanes_summary"] = (
+    -            f"lanes: {removed} removed, {kept} kept (aw lanes list)"
+    -        )
+    +    if mode == "run-end":
+    +        present_lanes = [
+    +            lane for lane in lanes if lane.get("state") != worktree_lease.LANE_ABSENT
+    +        ]
+    +        if present_lanes:
+    +            removed = sum(
+    +                1 for lane in present_lanes if lane.get("action") == "reclaimed"
+    +            )
+    +            kept = sum(1 for lane in present_lanes if lane.get("action") != "reclaimed")
+    +            state["lanes_summary"] = (
+    +                f"lanes: {removed} removed, {kept} kept (aw lanes list)"
+    +            )
+    +        else:
+    +            state.pop("lanes_summary", None)
+         return lanes
+    ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste the complete output of `python3 -m pytest -o addopts="" -v tests/test_lanes_prune.py` showing every existing test (including `test_reclaim_run_lanes_run_end_mode` and `test_interrupt_path_still_snapshots`) and all new behavioral regression tests PASSED (covering all-absent lanes omitting `lanes_summary`, stale `lanes_summary` clearing for both all-absent and zero-lanes cases, mixed absent + reclaimed + preserved + kept-for-fix-it lanes reporting `lanes: 1 removed, 2 kept (aw lanes list)`, and mixed absent + reclaimed lanes reporting `lanes: 1 removed, 0 kept (aw lanes list)`).
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    Command: `python3 -m pytest -o addopts="" -v tests/test_lanes_prune.py` (exit 0 on commit `a8308dd04c72ac3da8645e0f8dc358d2b7ff6ebd`; local interpreter and checkout paths omitted for local-leaks hygiene):
+    ```text
+    Using --randomly-seed=2406506302
+    collected 14 items
+
+    tests/test_lanes_prune.py::test_lanes_prune_unaccounted_untracked_kept_and_ignored_removed PASSED [  7%]
+    tests/test_lanes_prune.py::test_interrupt_path_still_snapshots PASSED    [ 14%]
+    tests/test_lanes_prune.py::test_reclaim_run_lanes_clears_stale_lanes_summary_when_no_present_lanes PASSED [ 21%]
+    tests/test_lanes_prune.py::test_lanes_prune_live_owned_and_no_record_kept PASSED [ 28%]
+    tests/test_lanes_prune.py::test_lanes_list_verdicts PASSED               [ 35%]
+    tests/test_lanes_prune.py::test_lanes_prune_gate_refusal_uncollected_submission_exit_1 PASSED [ 42%]
+    tests/test_lanes_prune.py::test_lane_alias_cli PASSED                    [ 50%]
+    tests/test_lanes_prune.py::test_resolve_lane_to_run PASSED               [ 57%]
+    tests/test_lanes_prune.py::test_reclaim_run_lanes_mixed_absent_and_reclaimed_reports_zero_kept PASSED [ 64%]
+    tests/test_lanes_prune.py::test_reclaim_run_lanes_run_end_mode PASSED    [ 71%]
+    tests/test_lanes_prune.py::test_reclaim_run_lanes_omits_summary_when_all_lanes_absent PASSED [ 78%]
+    tests/test_lanes_prune.py::test_lanes_prune_dry_run_and_apply PASSED     [ 85%]
+    tests/test_lanes_prune.py::test_lanes_table_formatting_and_colors PASSED [ 92%]
+    tests/test_lanes_prune.py::test_reclaim_run_lanes_mixed_absent_reclaimed_preserved_and_fix_it PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 14 passed in 3.22s ==============================
+    ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff -- CHANGELOG.md` confirming the single `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` with no em or en dashes; paste the exact command and exit-0 output of `python3 -m mypy agent_workflows/runner_shared.py`, the targeted pytest output for `tests/test_lanes_prune.py tests/test_empty_lane_answer_resume.py tests/test_lane_reclaim_decision_order.py`, the bare `python3 -m pytest` summary line, and `aw check meta` exit-0 output.
   - Observed evidence:
-  - Result: pending
+    1. `git diff ebc68bac8ddb219e71e0eeb960f9288149489ddd..a8308dd04c72ac3da8645e0f8dc358d2b7ff6ebd -- CHANGELOG.md` (no em or en dashes):
+       ```diff
+       diff --git a/CHANGELOG.md b/CHANGELOG.md
+       index afbe2da5d..3d727e7d0 100644
+       --- a/CHANGELOG.md
+       +++ b/CHANGELOG.md
+       @@ -24,6 +24,8 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+
+        Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+       +- Fixed: `agent_workflows/runner_shared.py::reclaim_lanes_on_interrupt` (called by `reclaim_run_lanes` across all runner hosts) now excludes already-absent `worktree_lease.LANE_ABSENT` lanes from the run-end `lanes_summary` kept count and removes `state["lanes_summary"]` (clearing any stale value from an earlier run) when no present lanes remain at run end (backlog `31zen-nof97`).
+       +
+        - Fixed: `agent_workflows/runner_shared.py::integrate_retired_lane` now binds `functools.partial(run_checked, env_builder=pinned_child_env)` (matching `integrate_verified_split_lane`) for both `integrate_under_repository_lock` and the `_publish` `TypeError` fallback, so resolving `main_tip_in_lock` and calling `runner_shared.integrate_lane_branch` directly execute git commands with the pinned child environment instead of raising `TypeError` (backlog `97gag-fem33`).
+       ```
+    2. `python3 -m mypy agent_workflows/runner_shared.py` (exit 0):
+       ```text
+       Success: no issues found in 1 source file
+       ```
+    3. `python3 -m pytest -o addopts="" -v tests/test_lanes_prune.py tests/test_empty_lane_answer_resume.py tests/test_lane_reclaim_decision_order.py` (exit 0; local paths omitted):
+       ```text
+       Using --randomly-seed=486151936
+       collected 39 items
+       ...
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       ============================= 39 passed in 14.56s ==============================
+       ```
+    4. `aw suite` (full core pytest suite, exit 0 on commit `a8308dd04c72ac3da8645e0f8dc358d2b7ff6ebd`):
+       ```text
+       NOTE: 10129 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+       ============================== SLOW TESTS REPORT ===============================
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       4670 passed, 1 skipped, 11 warnings in 72.59s (0:01:12)
+       ```
+    5. `aw check meta` (exit 0):
+       ```text
+       0 metadata drift findings across 3970 record(s)
+       ```
+  - Result: pass
 
 ## Approval and execution gate
 
