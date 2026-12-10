@@ -24,7 +24,6 @@ import contextlib
 import io
 import json
 import os
-import stat
 import tempfile
 import unittest
 from pathlib import Path
@@ -34,7 +33,13 @@ from unittest import mock
 from agent_workflows import lane_containment, render_stream, runner_shared
 from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder
-from tests.support import clean_git_env, coordinator_role, git, init_repo
+from tests.support import (
+    clean_git_env,
+    coordinator_role,
+    git,
+    init_repo,
+    make_fake_executable,
+)
 
 _HOSTS = (
     ("oc", oc_runipd),
@@ -271,13 +276,13 @@ def _transition_v2_status_in_wt(
 
 
 def _make_fake_agent(tmp_path: Path, name: str, marker_file: Path) -> Path:
-    script = tmp_path / f"{name}.sh"
-    script.write_text(
-        "#!/usr/bin/env bash\n" f'printf "invoked\\n" >> "{marker_file}"\n' "exit 0\n",
-        encoding="utf-8",
+    return make_fake_executable(
+        tmp_path / name,
+        "#!/usr/bin/env python3\n"
+        "from pathlib import Path\n"
+        f"with Path({str(marker_file)!r}).open('a', encoding='utf-8') as f:\n"
+        "    f.write('invoked\\n')\n",
     )
-    script.chmod(script.stat().st_mode | stat.S_IXUSR)
-    return script
 
 
 def _read_events(run_dir: Path) -> list[dict[str, Any]]:

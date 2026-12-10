@@ -444,7 +444,7 @@ def _repo_with_plan(
 
 
 def _hold_peer_driver_lock(repo: Path):
-    """Context manager holding a real flock on a peer run directory's driver.lock."""
+    """Context manager holding a real cross-platform lock on a peer run directory's driver.lock."""
     import contextlib
 
     from agent_workflows import platform_lock
@@ -454,20 +454,18 @@ def _hold_peer_driver_lock(repo: Path):
         peer_dir = runner_shared.state_root(repo) / "run-20261210T010000Z-99999"
         peer_dir.mkdir(parents=True, exist_ok=True)
         lock_file = peer_dir / "driver.lock"
-        lock_file.write_text(
-            "pid=99999 started=2026-12-10T01:00:00Z\n", encoding="utf-8"
-        )
-        fcntl_mod = platform_lock.posix_primitive()
-        assert fcntl_mod is not None
-        fd = os.open(str(lock_file), os.O_RDWR)
+        held = platform_lock.acquire(lock_file)
         try:
-            fcntl_mod.flock(fd, fcntl_mod.LOCK_EX | fcntl_mod.LOCK_NB)
+            stream = held.dup_stream()
+            assert stream is not None
+            stream.seek(0)
+            stream.truncate()
+            stream.write("pid=99999 started=2026-12-10T01:00:00Z\n")
+            stream.flush()
+            stream.close()
             yield peer_dir
         finally:
-            try:
-                fcntl_mod.flock(fd, fcntl_mod.LOCK_UN)
-            finally:
-                os.close(fd)
+            held.release()
 
     return _ctx()
 
