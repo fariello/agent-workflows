@@ -17,27 +17,27 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Fixed-point dependency analysis, root-blocker grouping, and opt-in frontier narrowing
 
-- [ ] E-01 Implement fixed-point freeze-time dependency analysis, root-blocker grouping, and runnable-frontier refusal formatting in `agent_workflows/runner_shared.py`.
+- [x] E-01 Implement fixed-point freeze-time dependency analysis, root-blocker grouping, and runnable-frontier refusal formatting in `agent_workflows/runner_shared.py`.
   - Depends on: none
   - Expected outcome: `agent_workflows/runner_shared.py` defines typed containers `RootBlockerGroup` and `FreezeDependencyAnalysis`, dispatchability helper `_is_dispatchable_entry`, pure analyzer `analyze_freeze_dependencies`, and formatting helpers `format_unsatisfiable_dependency_findings` and `format_runnable_frontier_hint`. `analyze_freeze_dependencies` computes the fixed-point runnable frontier and excludes any `action == "orchestrate"` entry whose Set has non-runnable members in the queue so unretirable orchestrators are never advertised as runnable. `agent_workflows/runner_shared.py::enforce_freeze_time_refusal` (accepting optional keyword argument `selectors: Sequence[str] | None = None` while keeping return type `None`) preserves whole-run fail-closed refusal by default. When a root blocker has exactly one direct dependent and zero transitive dependents, it preserves the exact single-item `[RUN-DEPENDENCY-UNSATISFIABLE]` line format. When a root blocker has two or more total dependents, it collapses them into one grouped `[RUN-DEPENDENCY-UNSATISFIABLE]` block naming direct and transitive dependents plus a root recovery command. It preserves `WaitableExternalDependencies` for chained dependents of waitable external root blockers under `--poll-for-deps`, and appends the runnable frontier (excluding items with undetermined-action, non-deferred structural, or Category A/B `run_preflight` findings and their downstream dependents) plus a copyable next command before `"No work started, and nothing durable was created."`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Register `--skip-unsatisfiable` (with alias `--runnable`) in `agent_workflows/runner_shared.py::RUN_POLICY_FLAGS` and `register_run_policy_flags`, implement `narrow_queue_to_runnable_frontier`, and wire opt-in narrowing and run-output recording into `initialize_run_core`, `_initialize_run_core_once`, and `write_report`.
+- [x] E-02 Register `--skip-unsatisfiable` (with alias `--runnable`) in `agent_workflows/runner_shared.py::RUN_POLICY_FLAGS` and `register_run_policy_flags`, implement `narrow_queue_to_runnable_frontier`, and wire opt-in narrowing and run-output recording into `initialize_run_core`, `_initialize_run_core_once`, and `write_report`.
   - Depends on: E-01
   - Expected outcome: All four runners (`agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/codex.py`, and `agent_workflows/runners/kiro.py`) accept `--skip-unsatisfiable`, `--no-skip-unsatisfiable`, `--runnable`, and `--no-runnable` on `start`, freeze `options["skip_unsatisfiable"]` in `state.json`, and refuse all four spellings on `resume` via `refuse_frozen_flags_on_resume`. Passing both `--skip-unsatisfiable` (or `--runnable`) and `--poll-for-deps` raises `RunFlagRefusal` before any durable state is created. When `--skip-unsatisfiable` is active and unsatisfiable dependencies exist, `_initialize_run_core_once` narrows `queue`, `queue_ids`, and `set_sessions` to the fixed-point runnable frontier (re-indexing `position` `1..N`), refuses cleanly with `DriverError` and zero durable state if the runnable frontier is empty, and enforces every remaining freeze-time and orchestrator-shape gate on the narrowed queue. After those gates pass, it prints a grouped skipped-items summary to `sys.stderr`, persists `state["skipped_unsatisfiable"]`, appends a `"runnable-frontier-narrowed"` event to `events.jsonl`, and renders a `## Skipped Unsatisfiable Items (--skip-unsatisfiable)` section in `execution-report.md` via `runner_shared.write_report`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Behavioral tests, changelog update, and validation
 
-- [ ] E-03 Add behavioral tests in `tests/test_runner_runnable_frontier.py` (`pytestmark = pytest.mark.core`, using `tests/record_builder.py::RecordBuilder` and zero source-code inspection) exercising both `agent_workflows/runners/oc.py` and `agent_workflows/runners/agy.py`.
+- [x] E-03 Add behavioral tests in `tests/test_runner_runnable_frontier.py` (`pytestmark = pytest.mark.core`, using `tests/record_builder.py::RecordBuilder` and zero source-code inspection) exercising both `agent_workflows/runners/oc.py` and `agent_workflows/runners/agy.py`.
   - Depends on: E-02
   - Expected outcome: `tests/test_runner_runnable_frontier.py` verifies: (1) parser registration on `oc.build_parser()` and `agy.build_parser()`, `resume` refusal, and `--skip-unsatisfiable` plus `--poll-for-deps` `RunFlagRefusal`; (2) default fail-closed refusal on a multi-step serial chain with a blocked upstream node (`reviewed` in queue and `to-review` without `--full-auto`) plus a multi-step runnable sibling branch (`ind1` -> `ind2`) on both `oc` and `agy`, checking zero durable state, one grouped `[RUN-DEPENDENCY-UNSATISFIABLE]` block per root blocker, runnable-frontier reporting, copyable next command, plain text without American National Standards Institute (ANSI) escape codes when `color=False`, and styled IDs when `color=True`; (3) diamond multi-root attribution; (4) opt-in narrowed execution via `--skip-unsatisfiable` and `--runnable` on both `oc` and `agy` (with mocked host launchers) verifying only frontier items are dispatched, `stderr` reports skipped items by root blocker, `state.json` records `skipped_unsatisfiable` and `options["skip_unsatisfiable"]`, `events.jsonl` records `"runnable-frontier-narrowed"`, and `execution-report.md` lists the skipped items and root blockers; (5) empty runnable frontier clean refusal with zero durable state (including a Set whose only unblocked item is an Order 00 orchestrator with blocked children); and (6) fail-closed structural lint refusal on a runnable frontier item under `--skip-unsatisfiable` (with zero misleading narrowed-run `stderr` notice) plus preserved `--poll-for-deps` waiting on chained dependents of an external `approved` plan. All tests pass with `0 unlisted slow tests`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add one user-facing bullet under `## 2.0.0 (pending)` in `CHANGELOG.md` (with zero em or en dashes), run targeted tests, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, `aw sanitize --agent`, and `aw ipd lint --phase pre-transition` on this plan, and commit only declared `Scope-Paths` via `aw commit 31xew-duy87 -- <paths>`.
+- [x] E-04 Add one user-facing bullet under `## 2.0.0 (pending)` in `CHANGELOG.md` (with zero em or en dashes), run targeted tests, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, `aw sanitize --agent`, and `aw ipd lint --phase pre-transition` on this plan, and commit only declared `Scope-Paths` via `aw commit 31xew-duy87 -- <paths>`.
   - Depends on: E-03
   - Expected outcome: `CHANGELOG.md` documents grouped `[RUN-DEPENDENCY-UNSATISFIABLE]` root blockers, runnable-frontier reporting, and `--skip-unsatisfiable` (alias `--runnable`) under `## 2.0.0 (pending)` with zero em or en dashes; all targeted tests, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, `aw sanitize --agent` (zero `fail`), and `aw ipd lint --phase pre-transition` pass; and `aw commit 31xew-duy87` commits only the declared `Scope-Paths` without pushing or tagging.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -182,25 +182,25 @@ None. Default fail-closed refusal, root-blocker grouping, runnable-frontier repo
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition; as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `python3 -m pytest -v tests/test_runner_runnable_frontier.py tests/test_freeze_time_refusal.py tests/test_dep_recovery_and_orch_approval_warning.py` output confirming fixed-point root-blocker grouping, single-item backward compatibility, ANSI color/plain formatting, runnable-frontier listing with copyable next command, and zero regressions on existing freeze-time refusal tests.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -v tests/test_runner_runnable_frontier.py tests/test_freeze_time_refusal.py tests/test_dep_recovery_and_orch_approval_warning.py` -> `6 workers [58 items]`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `58 passed in 11.76s` (exit 0).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste `python3 -m pytest -v tests/test_runner_runnable_frontier.py tests/test_poll_for_deps.py` output confirming `--skip-unsatisfiable` and `--runnable` parser registration on both `oc` and `agy`, `resume` refusal, `--skip-unsatisfiable` plus `--poll-for-deps` `RunFlagRefusal`, narrowed queue creation and execution on both hosts, `stderr` skip summary (emitted only after freeze-time and shape gates pass), `state.json` `skipped_unsatisfiable` and `options["skip_unsatisfiable"]`, `events.jsonl` `"runnable-frontier-narrowed"`, `execution-report.md` skipped section, empty-frontier clean refusal (including an orchestrator-only Set with blocked children), and preserved structural-gate and `--poll-for-deps` behavior.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -v tests/test_runner_runnable_frontier.py tests/test_poll_for_deps.py` -> `6 workers [32 items]`, `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `32 passed in 3.83s` (exit 0).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest tests/test_runner_runnable_frontier.py` output showing 100% pass across both `oc` and `agy` drivers and `0 unlisted slow tests`, plus `git diff --stat -- tests/test_runner_runnable_frontier.py`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest tests/test_runner_runnable_frontier.py` -> `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).`, `26 passed in 3.26s` (exit 0); commit `da665bcaf9b5af736f8c4fd57a53e8fbe26e9a9c` stat: `tests/test_runner_runnable_frontier.py | 982 ++++++++++++++++++++++`.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste `git diff -- CHANGELOG.md` (verifying zero em or en dashes), bare `python3 -m pytest` summary line, `make typecheck` summary, `aw check all --agent` and `aw sanitize --agent` outcomes (zero `fail`), `aw ipd lint --phase pre-transition .aw/records/plans/pending/20261210-awrunfrontier-01-31xew-duy87-group-unsatisfiable-dependency-blockers-and-add-runnable-fro.ipd.md` output, and `git show --stat` of the `aw commit 31xew-duy87` commit confirming only declared `Scope-Paths`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `CHANGELOG.md` bullet added under `## 2.0.0 (pending)` with zero em or en dashes (`git show HEAD -- CHANGELOG.md` verified); `aw suite` (bare core suite) -> `0 unlisted slow tests`, `4565 passed, 1 skipped, 11 warnings in 93.50s (0:01:33)` (exit 0); `make typecheck` -> `Success: no issues found in 241 source files` (exit 0); `aw check all --agent` -> `outcome: "conforms"`, `exit: 0`, `findings_by_severity: {"error":0,"warning":0,"info":50}`; `aw sanitize --agent` -> `outcome: "clean"`, `exit: 0`, `checked: 11972`, `findings: 0`; `aw commit 31xew-duy87` commit `da665bcaf9b5af736f8c4fd57a53e8fbe26e9a9c` stat: `CHANGELOG.md | 2 +`, `agent_workflows/runner_shared.py | 1433 +++---`, `tests/test_runner_runnable_frontier.py | 982 +++` (3 files, only declared `Scope-Paths`); `aw ipd lint --phase pre-transition` confirmed conforming (exit 0).
+  - Result: pass
 
 
 ## Approval and execution gate
