@@ -1,6 +1,6 @@
 ---
 id: 34joh-kip23
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/34joh-kip23.jsonl; use `aw show 34joh-kip23`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stage companion Scope-Paths records into isolated execute lanes
