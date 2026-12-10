@@ -362,51 +362,6 @@ _orch_row_canonical = orch_row_canonical
 _ORCH_ROW_RE = re.compile(orch_row_pattern(), re.ASCII)
 
 
-def _history_line_status_token(line_text: str) -> Optional[str]:
-    """Return the status token after ``- YYYY-MM-DD `` in a legacy history line, or None."""
-    s = line_text.strip()
-    if len(s) < 14 or not s.startswith("-") or not s[1].isspace():
-        return None
-    parts = s[1:].lstrip().split(None, 2)
-    if len(parts) < 2:
-        return None
-    day, tok = parts[0], parts[1]
-    if (
-        len(day) != 10
-        or day[4] != "-"
-        or day[7] != "-"
-        or not (day[:4] + day[5:7] + day[8:]).isascii()
-        or not (day[:4] + day[5:7] + day[8:]).isdigit()
-    ):
-        return None
-    return tok
-
-
-class _LegacyHistoryLineMatcher:
-    """Phase-B shim preserving ``ipd_lint._HISTORY_LINE_RE.match(s).group(1)`` for
-    ``check_engine._has_matching_history_line`` (Order 09 ``30foh-yen29``) and ``tests/test_status_set.py``
-    without keeping a ``^-`` metadata regex literal in ``ipd_lint.py`` (Order 246 ``13cuh-mam42`` retires it).
-    """
-
-    class _Match:
-        __slots__ = ("_tok",)
-
-        def __init__(self, tok: str) -> None:
-            self._tok = tok
-
-        def group(self, idx: int = 1) -> str:
-            if idx == 1:
-                return self._tok
-            raise IndexError(idx)
-
-    def match(self, line_text: str) -> Optional["_LegacyHistoryLineMatcher._Match"]:
-        tok = _history_line_status_token(line_text)
-        return self._Match(tok) if tok is not None else None
-
-
-_HISTORY_LINE_RE = _LegacyHistoryLineMatcher()
-
-
 def _get_history_events(
     doc: ParsedDoc,
     history_loader: Optional[Any] = None,
@@ -2602,6 +2557,8 @@ def check_checkpoint(
                     )
     if checkpoint == "post-transition":
         if status == "executed":
+            from agent_workflows import artifact_meta as _meta
+
             events = _get_history_events(doc, history_loader)
             has_executed = False
             for ev in events:
@@ -2612,11 +2569,12 @@ def check_checkpoint(
                     has_executed = True
                     break
                 line_text = ev.get("line")
-                if isinstance(line_text, str):
-                    tok = _history_line_status_token(line_text)
-                    if tok is not None and tok.rstrip(":").lower() == "executed":
-                        has_executed = True
-                        break
+                if (
+                    isinstance(line_text, str)
+                    and _meta.history_record_status_token(line_text) == "executed"
+                ):
+                    has_executed = True
+                    break
             if not has_executed:
                 diags.append(
                     Diagnostic(
@@ -2678,6 +2636,8 @@ def _newest_executed_history(
     are chronological (``seq`` ascending), so structured ``transition`` events are checked from
     newest to oldest when present, and legacy ``line`` entries are scanned top-down.
     """
+    from agent_workflows import artifact_meta as _meta
+
     if history_events is not None:
         # Check structured transition events newest-first (ascending seq in event logs).
         for ev in reversed(history_events):
@@ -2694,8 +2654,7 @@ def _newest_executed_history(
             m = _HISTORY_ATTRIB_RE.match(line_text.strip())
             if m and m.group("status").rstrip(":").lower() == "executed":
                 return m.group("actor").strip(), m.group("msg").strip()
-            bare_tok = _history_line_status_token(line_text)
-            if bare_tok is not None and bare_tok.rstrip(":").lower() == "executed":
+            if _meta.history_record_status_token(line_text) == "executed":
                 return "", ""
         return None
     for _lineno, line_text in doc.history_lines:
@@ -2704,8 +2663,7 @@ def _newest_executed_history(
             return m.group("actor").strip(), m.group("msg").strip()
         # A bare `executed` line without the (actor): msg shape also counts as the newest executed
         # entry but with an empty actor/msg (so the attribution rule flags it).
-        bare_tok = _history_line_status_token(line_text)
-        if bare_tok is not None and bare_tok.rstrip(":").lower() == "executed":
+        if _meta.history_record_status_token(line_text) == "executed":
             return "", ""
     return None
 

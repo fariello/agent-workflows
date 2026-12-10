@@ -4086,24 +4086,27 @@ def _is_plan_ipd_path(path: str, *, plans_prefix: str = _PLANS_PREFIX) -> bool:
 
 
 def _has_matching_history_line(text: str | None, status: str) -> bool:
-    """True iff the plan's ``## Workflow history`` carries a tool-authored transition line for
-    ``status`` (predicate A, per OQ-01): a ``- <date> <status> (<actor>): ...`` line whose status
-    token equals ``status``. Reuses ipd_lint's history parser + ``_HISTORY_LINE_RE`` (no 2nd parser).
+    """Return True if an unfenced ``## Workflow history`` bullet matches ``status``.
 
-    This catches the CARELESS hand-edit (a `- Status:` flip with NO note added). It does NOT catch a
-    hand-edit that also writes a plausible line - that limit is accepted (safety net; see the IPD's
-    efficacy ceiling). `aw set`/`aw ipd set` always append such a line on every transition."""
+    Extracts unfenced ``## Workflow history`` bullet lines through
+    ``artifact_meta.history_section_lines`` and delegates matching to
+    ``_has_matching_history_row``.
+
+    This catches the careless hand-edit (a ``Status`` flip with no note added). It does not
+    catch a hand-edit that also writes a plausible line; that limit is accepted as a safety net.
+    ``aw set`` and ``aw ipd set`` always record a history entry on every transition.
+    """
     if not text:
         return False
-    from agent_workflows import ipd_lint as _lint
+    from agent_workflows import artifact_meta as _meta
 
-    want = status.strip().lower()
-    doc = _lint.parse(text)
-    for _lineno, line_text in doc.history_lines:
-        m = _lint._HISTORY_LINE_RE.match(line_text.strip())
-        if m and m.group(1).rstrip(":").lower() == want:
-            return True
-    return False
+    return _has_matching_history_row(
+        [
+            {"line": line_text}
+            for _lineno, line_text in _meta.history_section_lines(text)
+        ],
+        status,
+    )
 
 
 def _plan_lifecycle_bucket(
@@ -4238,17 +4241,15 @@ def _has_matching_history_row(
     history_rows: Sequence[Dict[str, Any]], status: str
 ) -> bool:
     """True iff ``artifact_meta`` history rows carry a tool-authored transition for ``status``."""
-    if not history_rows:
-        return False
-    from agent_workflows import ipd_lint as _lint
-
     want = status.strip().lower()
+    if not history_rows or not want:
+        return False
+    from agent_workflows import artifact_meta as _meta
+
     for row in history_rows:
         line = row.get("line")
-        if isinstance(line, str):
-            m = _lint._HISTORY_LINE_RE.match(line.strip())
-            if m and m.group(1).rstrip(":").lower() == want:
-                return True
+        if isinstance(line, str) and _meta.history_record_status_token(line) == want:
+            return True
         op = row.get("op")
         if op == "transition" and str(row.get("to") or "").strip().lower() == want:
             return True

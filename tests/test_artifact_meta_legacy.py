@@ -2053,3 +2053,47 @@ def test_read_text_rejects_invalid_record_type_with_value_error(bad_record_type)
         with pytest.raises(ValueError) as exc_info:
             meta.read_text(sample, record_type=bad_record_type)
         assert repr(bad_record_type) in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    "line,expected",
+    [
+        (
+            "- 2026-11-24 approved (aw ipd set): status set to approved",
+            "approved",
+        ),
+        ("- 2026-11-17 draft: real-record", "draft"),
+        ("- 2026-11-24 EXECUTED (agent): done", "executed"),
+        ("- 2026-11-24 executed", "executed"),
+        ("  -   2026-11-24   to-review:   padded  ", "to-review"),
+        ("-\t2026-11-24\treviewed (reviewer): tab after bullet\t", "reviewed"),
+        ("- 2026-11-24 reviewed::: multiple colons", "reviewed"),
+    ],
+)
+def test_history_record_status_token_valid(line: str, expected: str):
+    """Valid legacy history bullets parse into normalized lowercase status tokens."""
+    assert meta.history_record_status_token(line) == expected
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "",
+        "   ",
+        "2026-11-24 approved (aw set): missing bullet",
+        "* 2026-11-24 approved (aw set): wrong bullet marker",
+        "-2026-11-24 approved: missing space after bullet",
+        "- approved (aw set): missing date",
+        "- 2026/11/24 approved: slash date",
+        "- 2026-1-24 approved: short month",
+        "- 2026-1a-24 approved: non-digit date",
+        "- ２０２６-１１-２４ approved: bad",
+        "- 2026-11-24",
+        "-    2026-11-24   ",
+        "- 2026-11-24 :",
+        "- 2026-11-24 :::",
+    ],
+)
+def test_history_record_status_token_rejects_invalid(line: str):
+    """Malformed, non-bullet, non-ASCII-date, missing-token, and colon-only lines return None."""
+    assert meta.history_record_status_token(line) is None

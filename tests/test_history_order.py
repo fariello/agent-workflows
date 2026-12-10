@@ -554,6 +554,76 @@ class ArtifactMetaHistoryMigrationTests(unittest.TestCase):
         self.assertEqual(doc.history_lines, lines)
         self.assertTrue(ce._has_matching_history_line(text, "approved"))
         self.assertFalse(ce._has_matching_history_line(text, "executed"))
+        self.assertFalse(ce._has_matching_history_line(text, "fake"))
+
+        fenced_only = (
+            "# IPD: Fenced Only\n\n"
+            "```markdown\n"
+            "## Workflow history\n"
+            "- 2026-11-24 approved (aw set): fenced example only\n"
+            "```\n"
+        )
+        self.assertFalse(ce._has_matching_history_line(fenced_only, "approved"))
+        self.assertFalse(ce._has_matching_history_line("", "approved"))
+        self.assertFalse(ce._has_matching_history_line(None, "approved"))
+
+    def test_has_matching_history_row_structured_legacy_and_edges(self) -> None:
+        self.assertTrue(
+            ce._has_matching_history_row(
+                [{"op": "transition", "from": "reviewed", "to": "Approved"}],
+                "approved",
+            )
+        )
+        self.assertTrue(
+            ce._has_matching_history_row(
+                [{"op": "create", "fields": {"status": "draft"}}],
+                "DRAFT",
+            )
+        )
+        self.assertTrue(
+            ce._has_matching_history_row(
+                [{"op": "legacy", "line": "- 2026-11-17 draft: real-record"}],
+                "draft",
+            )
+        )
+        self.assertTrue(
+            ce._has_matching_history_row(
+                [{"line": "- 2026-11-24 EXECUTED (agent): completed"}],
+                "executed",
+            )
+        )
+        self.assertFalse(
+            ce._has_matching_history_row(
+                [
+                    {"op": "note", "message": "approved"},
+                    {"op": "same-status", "to": "approved"},
+                    {"op": "transition", "from": "draft", "to": "to-review"},
+                    {"line": "- 2026-11-24 note: approved in message only"},
+                ],
+                "approved",
+            )
+        )
+        self.assertFalse(
+            ce._has_matching_history_row(
+                [
+                    {"op": "transition", "to": ""},
+                    {"op": "create", "fields": {"status": ""}},
+                ],
+                "",
+            )
+        )
+        self.assertFalse(
+            ce._has_matching_history_row(
+                [{"op": "transition", "to": "approved"}],
+                "   ",
+            )
+        )
+        self.assertFalse(ce._has_matching_history_row([], "approved"))
+
+    def test_ipd_lint_legacy_history_shim_retired(self) -> None:
+        self.assertFalse(hasattr(ipd_lint, "_HISTORY_LINE_RE"))
+        self.assertFalse(hasattr(ipd_lint, "_LegacyHistoryLineMatcher"))
+        self.assertFalse(hasattr(ipd_lint, "_history_line_status_token"))
 
     def test_backlog_validate_item_distinct_history_empty_details(self) -> None:
         p = Path(".aw/records/backlog/open/20261124-demo-01-bk9001-sample.backlog.md")

@@ -4415,6 +4415,33 @@ def is_history_record(line: str) -> bool:
     return history_record_date(line) is not None
 
 
+def history_record_status_token(line: str) -> Optional[str]:
+    """Return the normalized lowercase status token from a legacy history bullet, or ``None``.
+
+    Parses ``- YYYY-MM-DD <status>[:] ...`` without a regex literal, validating an ASCII
+    ``YYYY-MM-DD`` date, stripping trailing colons from the status token, and lowercasing it.
+    Returns ``None`` for non-bullet lines, malformed dates, missing tokens, or colon-only tokens.
+    """
+    s = line.strip()
+    if len(s) < 14 or not s.startswith("-") or not s[1].isspace():
+        return None
+    parts = s[1:].lstrip().split(None, 2)
+    if len(parts) < 2:
+        return None
+    day, raw_tok = parts[0], parts[1]
+    digits = day[:4] + day[5:7] + day[8:]
+    if (
+        len(day) != 10
+        or day[4] != "-"
+        or day[7] != "-"
+        or not digits.isascii()
+        or not digits.isdigit()
+    ):
+        return None
+    cleaned = raw_tok.rstrip(":").lower()
+    return cleaned if cleaned else None
+
+
 def _history_records_to_events(records: Sequence[str]) -> List[Dict[str, Any]]:
     """Convert parsed ``## Workflow history`` record lines into event dicts in file order.
 
