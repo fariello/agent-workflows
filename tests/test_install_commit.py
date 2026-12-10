@@ -1136,3 +1136,156 @@ def test_gpg_failure_lockfile_conflict_and_nothing_to_commit_in_engine(
         )
     assert "Nothing to commit" in out_ntc
     assert err_ntc == ""
+
+
+def test_prompt_and_run_commit_stages_untracked_gitignore_and_preserves_rename_endpoints(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """prompt_and_run_commit stages untracked .aw/.gitignore and retains both git mv rename endpoints cleanly."""
+    env = _isolated_git_env(tmp_path)
+    _apply_env(monkeypatch, env)
+    repo = _init_repo(tmp_path / "repo_rename", env=env)
+
+    # Seed a tracked legacy plan and commit it cleanly.
+    old_rel = ".agents/plans/pending/sample.ipd.md"
+    new_rel = ".aw/records/plans/pending/sample.ipd.md"
+    old_path = repo / old_rel
+    old_path.parent.mkdir(parents=True, exist_ok=True)
+    old_path.write_text(
+        "# IPD: Sample Plan\n\nLine 1\nLine 2\nLine 3\nLine 4\nLine 5\n",
+        encoding="utf-8",
+    )
+    _git(repo, ["add", old_rel], env=env)
+    _git(repo, ["commit", "-m", "Seed legacy plan"], env=env)
+
+    # Perform a staged git mv rename (like layout migration) and create an UNTRACKED .aw/.gitignore.
+    (repo / new_rel).parent.mkdir(parents=True, exist_ok=True)
+    _git(repo, ["mv", old_rel, new_rel], env=env)
+    aw_gitignore = repo / ".aw" / ".gitignore"
+    aw_gitignore.parent.mkdir(parents=True, exist_ok=True)
+    aw_gitignore.write_text("state/\nworkflow-artifacts/\n", encoding="utf-8")
+
+    # Also stage a normal installed file.
+    (repo / "inst.txt").write_text("installed\n", encoding="utf-8")
+    _git(repo, ["add", "inst.txt"], env=env)
+
+    # Confirm .aw/.gitignore starts untracked (`??`) before prompt_and_run_commit runs.
+    pre_status = _git(repo, ["status", "--porcelain"], env=env).stdout
+    assert "?? .aw/.gitignore" in pre_status
+
+    out_buf = io.StringIO()
+    err_buf = io.StringIO()
+    with (
+        contextlib.redirect_stdout(out_buf),
+        contextlib.redirect_stderr(err_buf),
+        mock.patch("agent_workflows.term.is_interactive", return_value=False),
+    ):
+        engine.prompt_and_run_commit(
+            plan=_make_plan(repo, yes=True),
+            installed=["inst.txt [install]"],
+            pruned=[],
+            agents_status={},
+            backups_ignore_status="",
+            use_git=True,
+            extra_commit_paths=[old_rel, new_rel],
+        )
+
+    out, err = out_buf.getvalue(), err_buf.getvalue()
+    assert err == "", err
+    assert "unrelated staged" not in out.lower(), out
+    assert "Changes committed:" in out, out
+
+    # Working tree and index must be completely clean.
+    post_status = _git(repo, ["status", "--porcelain"], env=env).stdout
+    assert post_status == "", post_status
+
+    tracked = set(_git(repo, ["ls-files"], env=env).stdout.splitlines())
+    assert ".aw/.gitignore" in tracked
+    assert new_rel in tracked
+    assert "inst.txt" in tracked
+    assert old_rel not in tracked
+
+
+def test_prompt_and_run_commit_skips_gitignored_untracked_path_without_failing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Gitignored untracked paths in files_to_commit are dropped cleanly without failing git commit --only or staging unrelated untracked files."""
+    env = _isolated_git_env(tmp_path)
+    _apply_env(monkeypatch, env)
+    repo = _init_repo(tmp_path / "repo_ignored", env=env)
+
+    (repo / ".gitignore").write_text("ignored_dir/\n", encoding="utf-8")
+    _git(repo, ["add", ".gitignore"], env=env)
+    _git(repo, ["commit", "-m", "Add gitignore"], env=env)
+
+    # 1. Truly gitignored untracked file + normal installed file + unrelated untracked file.
+    (repo / "ignored_dir").mkdir()
+    (repo / "ignored_dir" / "secret.txt").write_text("ignore me\n", encoding="utf-8")
+    (repo / "unrelated_untracked.txt").write_text("keep untracked\n", encoding="utf-8")
+    (repo / "inst.txt").write_text("installed\n", encoding="utf-8")
+    _git(repo, ["add", "inst.txt"], env=env)
+
+    out_buf = io.StringIO()
+    err_buf = io.StringIO()
+    with (
+        contextlib.redirect_stdout(out_buf),
+        contextlib.redirect_stderr(err_buf),
+        mock.patch("agent_workflows.term.is_interactive", return_value=False),
+    ):
+        engine.prompt_and_run_commit(
+            plan=_make_plan(repo, yes=True),
+            installed=["inst.txt [install]", "ignored_dir/secret.txt [install]"],
+            pruned=[],
+            agents_status={},
+            backups_ignore_status="",
+            use_git=True,
+            extra_commit_paths=["ignored_dir/secret.txt"],
+        )
+
+    out, err = out_buf.getvalue(), err_buf.getvalue()
+    assert err == "", err
+    assert "Changes committed:" in out, out
+    assert "did not match any file(s) known to git" not in (out + err)
+    # Unrelated untracked file stays untouched and untracked.
+    status_lines = _git(repo, ["status", "--porcelain"], env=env).stdout.splitlines()
+    assert status_lines == ["?? unrelated_untracked.txt"], status_lines
+
+    # 2. Untracked file reported as `??` whose git_add_optional returns False (gitignored at stage time).
+    (repo / "stage_ignored.txt").write_text("ignored at stage\n", encoding="utf-8")
+    (repo / "inst2.txt").write_text("installed 2\n", encoding="utf-8")
+    _git(repo, ["add", "inst2.txt"], env=env)
+
+    real_git_add_optional = engine.git_add_optional
+
+    def _fake_git_add_optional(repo_root: Path, rel: str) -> bool:
+        if rel == "stage_ignored.txt":
+            return False
+        return real_git_add_optional(repo_root, rel)
+
+    out_buf2 = io.StringIO()
+    err_buf2 = io.StringIO()
+    with (
+        contextlib.redirect_stdout(out_buf2),
+        contextlib.redirect_stderr(err_buf2),
+        mock.patch("agent_workflows.term.is_interactive", return_value=False),
+        mock.patch.object(
+            engine, "git_add_optional", side_effect=_fake_git_add_optional
+        ),
+    ):
+        engine.prompt_and_run_commit(
+            plan=_make_plan(repo, yes=True),
+            installed=["inst2.txt [install]"],
+            pruned=[],
+            agents_status={},
+            backups_ignore_status="",
+            use_git=True,
+            extra_commit_paths=["stage_ignored.txt"],
+        )
+
+    out2, err2 = out_buf2.getvalue(), err_buf2.getvalue()
+    assert err2 == "", err2
+    assert "Changes committed:" in out2, out2
+    assert "did not match any file(s) known to git" not in (out2 + err2)
+    tracked2 = set(_git(repo, ["ls-files"], env=env).stdout.splitlines())
+    assert "inst2.txt" in tracked2
+    assert "stage_ignored.txt" not in tracked2

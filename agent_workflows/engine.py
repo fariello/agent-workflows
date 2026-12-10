@@ -80,7 +80,7 @@ import os
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, NamedTuple, Optional
+from typing import Any, Callable, NamedTuple, Optional, Sequence
 
 from . import artifact_core
 from . import versioning as _VERSIONING
@@ -4683,6 +4683,16 @@ RETIRED_RECORDS_ROOT_README_HASHES: frozenset[str] = frozenset(
     }
 )
 
+# Legacy-layout records-root template retired only when the repository uses the `aw` layout
+# (after `--to-aw` migrates `.agents/README.md` to `.aw/records/README.md`). Kept separate from
+# `RETIRED_RECORDS_ROOT_README_HASHES` so `layout == "legacy"` still treats it as current.
+RETIRED_AW_RECORDS_ROOT_README_HASHES: frozenset[str] = frozenset(
+    {
+        # .aw/system/workflows/templates/agents-legacy-README.md
+        "cec5b6766b17ee049872cb401bb05699e1199810bc8240afa27806acbfa91047",
+    }
+)
+
 # Pinned historical research README template hashes (closed census of 9 commits, 8 distinct hashes; 76bor-sid24 E-06, 33juw-zon88 E-07, 41zox-yub52).
 # Hashed via manifest.normalize_for_hash (manifest.hash_content) under the M13 invariant.
 RETIRED_RESEARCH_README_HASHES: frozenset[str] = frozenset(
@@ -5342,6 +5352,63 @@ def run_rollback(repo_root: Path, no_color: bool) -> int:
     return 0
 
 
+def _normalize_commit_rel_path(raw: str) -> str:
+    """Normalize a repo-relative path for commit-set matching without stripping leading dots."""
+    norm = str(raw).strip().replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm
+
+
+def _parse_porcelain_z_statuses(
+    raw: str,
+) -> tuple[set[str], dict[str, str], set[str]]:
+    """Parse ``git status --porcelain -z`` output into changed paths, labels, and untracked paths.
+
+    Preserves both endpoints of rename/copy entries (destination and source) so staged
+    ``git mv`` pairs stay intact in the commit path set.
+    """
+    changed: set[str] = set()
+    labels: dict[str, str] = {}
+    untracked: set[str] = set()
+    tokens = raw.split("\0")
+    i = 0
+    while i < len(tokens):
+        entry = tokens[i]
+        if not entry or len(entry) < 4:
+            i += 1
+            continue
+        xy = entry[:2]
+        path1 = _normalize_commit_rel_path(entry[3:])
+        x, y = xy[0], xy[1]
+        if x in ("R", "C") or y in ("R", "C"):
+            # In porcelain -z v1, path1 is destination (new) and tokens[i + 1] is source (old).
+            path2 = (
+                _normalize_commit_rel_path(tokens[i + 1]) if i + 1 < len(tokens) else ""
+            )
+            if path1:
+                changed.add(path1)
+                labels[path1] = "modified"
+            if path2:
+                changed.add(path2)
+                labels[path2] = "removed" if (x == "R" or y == "R") else "modified"
+            i += 2
+            continue
+        if path1:
+            changed.add(path1)
+            if xy == "??":
+                untracked.add(path1)
+                labels[path1] = "added"
+            elif x == "D" or y == "D":
+                labels[path1] = "removed"
+            elif x == "A" or y == "A":
+                labels[path1] = "added"
+            else:
+                labels[path1] = "modified"
+        i += 1
+    return changed, labels, untracked
+
+
 def prompt_and_run_commit(
     plan: InstallPlan,
     installed: list[str],
@@ -5351,6 +5418,7 @@ def prompt_and_run_commit(
     use_git: bool,
     artifacts: list[str] | None = None,
     untracked_ignore_status: str = "",
+    extra_commit_paths: Sequence[str] | None = None,
 ) -> None:
     """Offer to commit only the installer-modified files."""
     if not use_git or plan.dry_run:
@@ -5445,6 +5513,13 @@ def prompt_and_run_commit(
             if _dirty.returncode == 0 and _dirty.stdout.strip():
                 files_to_commit[AW_GITIGNORE_PATH] = "modified"
 
+    extra_normalized: list[str] = []
+    if extra_commit_paths:
+        for _raw_extra in extra_commit_paths:
+            _norm_extra = _normalize_commit_rel_path(_raw_extra)
+            if _norm_extra and _norm_extra not in extra_normalized:
+                extra_normalized.append(_norm_extra)
+
     # DROP PATHS GIT SEES NO CHANGE IN, which is what actually makes the commit reliable.
     # `git commit -- <paths>` FAILS ("no changes added to commit") when NONE of the given paths has a
     # staged or stageable change, so one stale entry can sink an otherwise-fine run. And the install
@@ -5454,26 +5529,50 @@ def prompt_and_run_commit(
     # errored out in the user's face with a dirty tree left behind (measured 2026-09-12).
     # Filtering here rather than at each producer keeps the guarantee in ONE place: whatever a
     # producer claims, only paths with a real change are offered.
-    if use_git and files_to_commit:
+    _untracked_to_stage: set[str] = set()
+    if use_git and (files_to_commit or extra_normalized):
+        _all_candidates = sorted(set(files_to_commit) | set(extra_normalized))
         _probe = subprocess.run(
-            ["git", "--no-optional-locks", "status", "--porcelain", "--"]
-            + sorted(files_to_commit),
+            [
+                "git",
+                "--no-optional-locks",
+                "status",
+                "--porcelain",
+                "-z",
+                "-uall",
+                "--",
+            ]
+            + _all_candidates,
             cwd=str(plan.repo_root),
             capture_output=True,
             text=True,
         )
         if _probe.returncode == 0:
-            _changed = set()
-            for _line in _probe.stdout.splitlines():
-                _entry = _line[3:].strip().strip('"')
-                if " -> " in _entry:  # a rename: `old -> new`
-                    _entry = _entry.split(" -> ", 1)[1]
-                _changed.add(_entry)
+            _changed, _labels, _untracked = _parse_porcelain_z_statuses(_probe.stdout)
+            for _rel in extra_normalized:
+                if _rel not in files_to_commit:
+                    files_to_commit[_rel] = _labels.get(_rel, "modified")
             for _rel in list(files_to_commit):
                 # A `removed` entry is a deletion whose path may legitimately be gone; keep it if git
                 # reports it, drop it only when git is silent about it too.
                 if _rel not in _changed:
                     del files_to_commit[_rel]
+            _untracked_to_stage = {
+                _rel for _rel in files_to_commit if _rel in _untracked
+            }
+        else:
+            for _rel in extra_normalized:
+                if _rel not in files_to_commit:
+                    files_to_commit[_rel] = "modified"
+
+    # Stage any target path that git still reports as untracked (`??`) before `git commit --only`
+    # so git never aborts with `pathspec ... did not match any file(s) known to git`. Never touch
+    # unrelated untracked files, and drop any path git refuses because it is gitignored.
+    if use_git and _untracked_to_stage:
+        _stage_root = Path(plan.repo_root)
+        for _rel in sorted(_untracked_to_stage):
+            if not git_add_optional(_stage_root, _rel):
+                files_to_commit.pop(_rel, None)
 
     if not files_to_commit:
         return
@@ -8358,8 +8457,13 @@ def ensure_plans_readmes(
     record_root_readme = (
         ".aw/records/README.md" if layout == "aw" else ".agents/README.md"
     )
+    record_root_retired = (
+        RETIRED_RECORDS_ROOT_README_HASHES | RETIRED_AW_RECORDS_ROOT_README_HASHES
+        if layout == "aw"
+        else RETIRED_RECORDS_ROOT_README_HASHES
+    )
     plans_retired: dict[str, frozenset[str]] = {
-        record_root_readme: RETIRED_RECORDS_ROOT_README_HASHES,
+        record_root_readme: record_root_retired,
         f"{dirs['plans']}/README.md": RETIRED_SCAFFOLD_README_HASHES["plans"],
         f"{dirs['plans']}/pending/README.md": RETIRED_SCAFFOLD_README_HASHES[
             "plans_pending"
@@ -9361,6 +9465,8 @@ def _install_into_repo_impl(
         ensure_prompts_readmes(plan, use_git, installed, skipped)
         if not clean and not dry_run and (repo_root / AW_GITIGNORE_PATH).is_file():
             if _ensure_aw_gitignore(repo_root) and use_git:
+                git_add_optional(repo_root, AW_GITIGNORE_PATH)
+            elif use_git and not git_is_tracked(repo_root, AW_GITIGNORE_PATH):
                 git_add_optional(repo_root, AW_GITIGNORE_PATH)
         if not clean:
             ensure_inbox_readme(plan, use_git, installed, skipped)

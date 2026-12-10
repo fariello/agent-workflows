@@ -816,10 +816,17 @@ class MigrationManager:
 
         gi = self.aw_dir / ".gitignore"
         existed_before = gi.exists() or gi.is_symlink()
+        repo_path = Path(self.target_repo)
         try:
-            wrote = _engine._ensure_aw_gitignore(Path(self.target_repo))
+            wrote = _engine._ensure_aw_gitignore(repo_path)
         except OSError:
             return {"path": str(gi), "written": False, "created": False}
+        if gi.is_file() and self._git_toplevel(repo_path) is not None:
+            if (
+                _run_git(repo_path, ["check-ignore", "-q", "--", str(gi)]).returncode
+                != 0
+            ):
+                _run_git(repo_path, ["add", "--", str(gi)])
         return {
             "path": str(gi),
             "written": wrote,
@@ -966,8 +973,15 @@ class MigrationManager:
         for entry in tx.get("id_backfill", []) or []:
             _add(entry["path"])
         gi = tx.get("gitignore_written") or {}
+        gi_path = Path(gi["path"]) if gi.get("path") else (self.aw_dir / ".gitignore")
         if gi.get("written"):
-            _add(gi["path"])
+            _add(str(gi_path))
+        elif gi_path.is_file():
+            gi_status = _run_git(
+                repo, ["status", "--porcelain", "--", ".aw/.gitignore"]
+            )
+            if gi_status.returncode == 0 and gi_status.stdout.strip():
+                _add(str(gi_path))
         # project.json is PORTABLE policy (spec 69pev-qin86 4.2) and carries the cutovers that decide
         # which plans are legacy, so it is committed whether this run created or stamped it.
         pj = self.config_dir / "project.json"
@@ -1741,7 +1755,7 @@ class MigrationManager:
             else "legacy"
         )
         return {
-            "active": True,
+            "active": tx.get("status") not in ("completed", "rolled_back"),
             "transaction_id": tx.get("transaction_id"),
             "status": tx.get("status"),
             "last_verified_checkpoint": tx.get("last_verified_checkpoint"),
@@ -1865,14 +1879,19 @@ class MigrationManager:
                 Path(stamped["path"]).unlink()
             except OSError:
                 pass
+        target_top = Path(self.target_repo).resolve()
         gi = (tx or {}).get("gitignore_written") or {}
         if gi.get("created"):
+            if self._git_toplevel(target_top) is not None:
+                _run_git(
+                    target_top,
+                    ["rm", "--cached", "--ignore-unmatch", "--", str(gi["path"])],
+                )
             try:
                 Path(gi["path"]).unlink()
             except OSError:
                 pass
 
-        target_top = Path(self.target_repo).resolve()
         move_journal = (tx or {}).get("move_journal", [])
         for entry in reversed(move_journal):
             src_p = Path(entry["source"])
@@ -2548,6 +2567,8 @@ class MigrationManager:
             config_file.parent.mkdir(parents=True, exist_ok=True)
             config_file.write_bytes(raw_pre)
 
+        target_top = Path(self.target_repo).resolve()
+        in_git = self._git_toplevel(target_top) is not None
         # 2. Restore pre-stage-one existence and exact bytes of config.json, project.json, .aw/.gitignore.
         for snap in ls.get("config_snapshots") or []:
             snap_path = Path(snap["path"])
@@ -2560,7 +2581,31 @@ class MigrationManager:
                     tmp_p = snap_path.parent / f".tmp_rb_{snap_path.name}_{os.getpid()}"
                     tmp_p.write_bytes(base64.b64decode(b64.encode("ascii")))
                     os.replace(tmp_p, snap_path)
+                    if in_git and snap_path == self.aw_dir / ".gitignore":
+                        if (
+                            _run_git(
+                                target_top, ["cat-file", "-e", "HEAD:.aw/.gitignore"]
+                            ).returncode
+                            == 0
+                        ):
+                            _run_git(target_top, ["add", "--", str(snap_path)])
+                        else:
+                            _run_git(
+                                target_top,
+                                [
+                                    "rm",
+                                    "--cached",
+                                    "--ignore-unmatch",
+                                    "--",
+                                    str(snap_path),
+                                ],
+                            )
             else:
+                if in_git:
+                    _run_git(
+                        target_top,
+                        ["rm", "--cached", "--ignore-unmatch", "--", str(snap_path)],
+                    )
                 snap_path.unlink(missing_ok=True)
 
         # 3. Unlink switch receipt & retention manifest.

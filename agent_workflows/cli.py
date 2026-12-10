@@ -36,6 +36,7 @@ import re
 import sys
 import time
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
@@ -12412,6 +12413,7 @@ def _install_one(
     term: Term,
     *,
     skip_commit: bool = False,
+    extra_commit_paths: Sequence[str] | None = None,
 ) -> str:
     """Install into ONE repo through the single shared shell, then summarize and offer to commit.
 
@@ -12428,7 +12430,12 @@ def _install_one(
 
     with _versioning.cache_scope():
         return _install_one_impl(
-            repo_root, source_root, args, term, skip_commit=skip_commit
+            repo_root,
+            source_root,
+            args,
+            term,
+            skip_commit=skip_commit,
+            extra_commit_paths=extra_commit_paths,
         )
 
 
@@ -12439,6 +12446,7 @@ def _install_one_impl(
     term: Term,
     *,
     skip_commit: bool = False,
+    extra_commit_paths: Sequence[str] | None = None,
 ) -> str:
     if _split_brain_guard(term, repo_root, args) == "skip":
         return "nochange"
@@ -12564,6 +12572,7 @@ def _install_one_impl(
                 use_git=result["use_git"],
                 artifacts=result.get("artifacts") or [],
                 untracked_ignore_status=result.get("untracked_ignore_status", ""),
+                extra_commit_paths=extra_commit_paths,
             )
     else:
         term.status("ok", f"{repo_root}: nothing staged or committed in the target.")
@@ -12578,33 +12587,78 @@ def _install_one_impl(
     return outcome
 
 
-def _handle_legacy_migration(
-    repo_root: Path, args: argparse.Namespace, term: Term
-) -> bool:
-    """Detect and handle legacy .agents/-only layout before install/update.
+@dataclass
+class _LegacyMigrationResult:
+    """Structured outcome of pre-install legacy layout migration handling."""
 
-    Returns True if legacy layout is kept (compatibility mode),
-    or False if migrated to .aw/ or already .aw/ / fresh.
-    """
+    kept_legacy: bool
+    migrated_to_aw: bool = False
+    synthesized_config_json: bool = False
+    commit_paths: list[str] = field(default_factory=list)
+
+
+def _normalize_migration_rel_path(path: str) -> str:
+    """Normalize a repo-relative path without stripping leading dots from dot-directories."""
+    norm = str(path).strip().replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm
+
+
+def _reconcile_synthesized_config_json(
+    repo_root: Path, migration: _LegacyMigrationResult
+) -> list[str]:
+    """Remove redundant untracked migration-synthesized ``.aw/config/config.json`` once ``project.json`` exists."""
+    commit_paths = list(migration.commit_paths)
+    if not migration.synthesized_config_json:
+        return commit_paths
+    config_rel = ".aw/config/config.json"
+    config_path = repo_root / config_rel
+    project_path = repo_root / ".aw" / "config" / "project.json"
+    if not project_path.is_file():
+        return commit_paths
+    if engine.git_available(repo_root) and engine.git_is_tracked(repo_root, config_rel):
+        return commit_paths
+    if config_path.is_file() and not config_path.is_symlink():
+        try:
+            config_path.unlink()
+        except OSError:
+            return commit_paths
+    return [p for p in commit_paths if _normalize_migration_rel_path(p) != config_rel]
+
+
+def _handle_legacy_migration_result(
+    repo_root: Path, args: argparse.Namespace, term: Term
+) -> _LegacyMigrationResult:
+    """Detect and handle legacy .agents/-only layout before install/update, returning structured commit state."""
     from agent_workflows.project_context import project_system_dir
 
     is_legacy_only = (repo_root / engine.WORKFLOWS_DIR).exists() and not (
         project_system_dir(repo_root)
     ).exists()
     if not is_legacy_only:
-        return False
+        return _LegacyMigrationResult(kept_legacy=False)
 
     dry_run = getattr(args, "dry_run", False) is True
     to_aw = getattr(args, "to_aw", False)
     keep_legacy = getattr(args, "keep_legacy", False)
 
-    if to_aw:
+    def _execute_layout_migration() -> _LegacyMigrationResult:
         from agent_workflows.migrations import chain as _mig_chain
 
         _lm = _mig_chain.load_tools_migration("layout_migration")
         MigrationManager = _lm.MigrationManager
         PreflightGateError = _lm.PreflightGateError
         StaleInputError = _lm.StaleInputError
+
+        config_rel = ".aw/config/config.json"
+        config_path = repo_root / config_rel
+        config_existed_before = config_path.exists() or config_path.is_symlink()
+        config_tracked_before = (
+            engine.git_is_tracked(repo_root, config_rel)
+            if engine.git_available(repo_root)
+            else False
+        )
 
         mgr = MigrationManager(target_repo=str(repo_root))
         try:
@@ -12618,17 +12672,46 @@ def _handle_legacy_migration(
                     "ok",
                     f"[DRY RUN] {repo_root}: would migrate legacy layout to .aw/ (no changes written)",
                 )
-            else:
-                _report_leftover_removal(term, mgr)
-                term.status("ok", f"{repo_root}: migrated legacy layout to .aw/")
-            return False
+                return _LegacyMigrationResult(
+                    kept_legacy=False,
+                    migrated_to_aw=False,
+                    synthesized_config_json=False,
+                    commit_paths=[],
+                )
+            _report_leftover_removal(term, mgr)
+            term.status("ok", f"{repo_root}: migrated legacy layout to .aw/")
+            synthesized = (
+                not config_existed_before
+                and not config_tracked_before
+                and config_path.is_file()
+            )
+            raw_paths = mgr.commit_paths()
+            commit_paths = (
+                [str(p) for p in raw_paths]
+                if isinstance(raw_paths, (list, tuple))
+                else []
+            )
+            return _LegacyMigrationResult(
+                kept_legacy=False,
+                migrated_to_aw=True,
+                synthesized_config_json=synthesized,
+                commit_paths=commit_paths,
+            )
         except (PreflightGateError, StaleInputError) as exc:
             term.status(
                 "skip",
                 f"{repo_root}: layout migration refused ({exc}); "
                 "continuing in compatibility mode. Run 'aw migrate-layout' to upgrade to .aw/.",
             )
-            return True
+            return _LegacyMigrationResult(
+                kept_legacy=True,
+                migrated_to_aw=False,
+                synthesized_config_json=False,
+                commit_paths=[],
+            )
+
+    if to_aw:
+        return _execute_layout_migration()
 
     if keep_legacy:
         term.status(
@@ -12636,7 +12719,7 @@ def _handle_legacy_migration(
             f"{repo_root}: legacy .agents/ layout is deprecated and will be removed in a future release; "
             "continuing in compatibility mode. Run 'aw migrate-layout' to upgrade to .aw/.",
         )
-        return True
+        return _LegacyMigrationResult(kept_legacy=True)
 
     term.heading("Legacy .agents/ layout detected")
     assume_yes = getattr(args, "yes", False)
@@ -12650,43 +12733,25 @@ def _handle_legacy_migration(
     )
 
     if should_migrate:
-        from agent_workflows.migrations import chain as _mig_chain
-
-        _lm = _mig_chain.load_tools_migration("layout_migration")
-        MigrationManager = _lm.MigrationManager
-        PreflightGateError = _lm.PreflightGateError
-        StaleInputError = _lm.StaleInputError
-
-        mgr = MigrationManager(target_repo=str(repo_root))
-        try:
-            mgr.execute_migration(
-                target_backend="repository",
-                leftover_disposition=_install_leftover_disposition(args, term=term),
-                dry_run=dry_run,
-            )
-            if dry_run:
-                term.status(
-                    "ok",
-                    f"[DRY RUN] {repo_root}: would migrate legacy layout to .aw/ (no changes written)",
-                )
-            else:
-                _report_leftover_removal(term, mgr)
-                term.status("ok", f"{repo_root}: migrated legacy layout to .aw/")
-            return False
-        except (PreflightGateError, StaleInputError) as exc:
-            term.status(
-                "skip",
-                f"{repo_root}: layout migration refused ({exc}); "
-                "continuing in compatibility mode. Run 'aw migrate-layout' to upgrade to .aw/.",
-            )
-            return True
+        return _execute_layout_migration()
 
     term.status(
         "warn",
         f"{repo_root}: legacy .agents/ layout is deprecated and will be removed in a future release; "
         "continuing in compatibility mode. Run 'aw migrate-layout' to upgrade to .aw/.",
     )
-    return True
+    return _LegacyMigrationResult(kept_legacy=True)
+
+
+def _handle_legacy_migration(
+    repo_root: Path, args: argparse.Namespace, term: Term
+) -> bool:
+    """Detect and handle legacy .agents/-only layout before install/update.
+
+    Returns True if legacy layout is kept (compatibility mode),
+    or False if migrated to .aw/ or already .aw/ / fresh.
+    """
+    return _handle_legacy_migration_result(repo_root, args, term).kept_legacy
 
 
 _INSTALL_MORE_DISALLOWED_FLAGS: tuple[tuple[str, str], ...] = (
@@ -13104,7 +13169,17 @@ def _run_install(
         if _split_brain_guard(term, repo_root, args) == "skip":
             continue
 
-        kept_legacy = _handle_legacy_migration(repo_root, args, term)
+        # Git diagnostics pre-flight BEFORE layout migration (matching _install_all and _run_setup),
+        # so migration-staged `git mv` changes do not trigger a false dirty-repository warning.
+        if not _diagnostics_ok(repo_root, args):
+            term.status(
+                "skip", f"{repo_root}: aborted at git pre-flight; nothing changed."
+            )
+            returncode = 1
+            continue
+
+        migration = _handle_legacy_migration_result(repo_root, args, term)
+        kept_legacy = migration.kept_legacy
 
         # Relocation recovery and pending-journal guard (E-07)
         from agent_workflows import placement_switch
@@ -13303,14 +13378,6 @@ def _run_install(
 
         for w in _preflight_warnings(repo_root, packaged):
             term.status("warn", w)
-        # Git diagnostics pre-flight FIRST (dirty/behind handling, shared with the engine);
-        # an abort here skips the repo before the install confirm.
-        if not _diagnostics_ok(repo_root, args):
-            term.status(
-                "skip", f"{repo_root}: aborted at git pre-flight; nothing changed."
-            )
-            returncode = 1
-            continue
 
         try:
             if relocating and switch_plan is not None:
@@ -13503,6 +13570,10 @@ def _run_install(
                     "Records are git-ignored in this working tree (repository-untracked); they are not durable across clones and are lost if this checkout is deleted.",
                 )
 
+        migration_commit_paths = _reconcile_synthesized_config_json(
+            repo_root, migration
+        )
+
         # Shared per-repo shell (install + summary + commit-offer, SystemExit-isolated).
         # During a full placement switch (--relocate, excluding records-only switches), keep
         # installer sync updates (e.g. AGENTS.md and .aw/.gitignore) staged alongside the
@@ -13519,6 +13590,7 @@ def _run_install(
                 args,
                 term,
                 skip_commit=skip_relocate_commit,
+                extra_commit_paths=migration_commit_paths or None,
             )
             == "failed"
         ):
@@ -13590,8 +13662,18 @@ def _install_all(
             continue
         # Shared per-repo shell: installs AND offers to commit (auto under --yes), SystemExit-isolated.
         # Before D85 this batch path staged files and never committed -> a fleet left silently dirty.
-        _handle_legacy_migration(repo, args, term)
-        outcome = _install_one(repo, source_root, args, term)
+        migration = _handle_legacy_migration_result(repo, args, term)
+        migration_commit_paths = _reconcile_synthesized_config_json(repo, migration)
+        if migration_commit_paths:
+            outcome = _install_one(
+                repo,
+                source_root,
+                args,
+                term,
+                extra_commit_paths=migration_commit_paths,
+            )
+        else:
+            outcome = _install_one(repo, source_root, args, term)
         if outcome == "failed":
             failed += 1
         else:
@@ -15761,8 +15843,21 @@ def _run_setup(args: argparse.Namespace, term: Term) -> int:
                 continue
             # Shared per-repo shell: installs AND offers to commit (auto under --yes),
             # SystemExit-isolated. Before D85 setup staged files and never committed.
-            _handle_legacy_migration(Path(repo), args, term)
-            if _install_one(repo, source_root, args, term) == "failed":
+            migration = _handle_legacy_migration_result(Path(repo), args, term)
+            migration_commit_paths = _reconcile_synthesized_config_json(
+                Path(repo), migration
+            )
+            if migration_commit_paths:
+                outcome = _install_one(
+                    repo,
+                    source_root,
+                    args,
+                    term,
+                    extra_commit_paths=migration_commit_paths,
+                )
+            else:
+                outcome = _install_one(repo, source_root, args, term)
+            if outcome == "failed":
                 install_failed = True
 
     # tabcomp Order 03 (70cof-bud50) E-03/E-04: the HOST-LEVEL, once-per-user completion step. It runs

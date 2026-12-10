@@ -6256,6 +6256,170 @@ class AwGitignoreSystemUnignoreTests(unittest.TestCase):
                 f"unexpected plan-review-long manifest entries: {prl_manifest}",
             )
 
+    def test_install_to_aw_refreshes_shipped_legacy_readmes_and_preserves_custom_readme(
+        self,
+    ):
+        """aw install --to-aw --yes refreshes shipped legacy framework READMEs (including agents-legacy-README.md) with zero doctor warnings, preserves user-owned READMEs, and does not retire agents-legacy-README.md in legacy layout."""
+        import contextlib
+        import io
+        import subprocess
+        from agent_workflows import cli as CLI
+        from agent_workflows import doctor as DOC
+
+        templates_dir = REPO_ROOT / ".aw" / "system" / "workflows" / "templates"
+        legacy_root_bytes = (templates_dir / "agents-legacy-README.md").read_bytes()
+
+        def _historical_retired_bytes(template_name: str, key: str) -> bytes:
+            retired_set = INS.RETIRED_SCAFFOLD_README_HASHES[key]
+            for rel in (
+                f".agents/workflows/templates/{template_name}",
+                f".aw/system/workflows/templates/{template_name}",
+            ):
+                log = subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(REPO_ROOT),
+                        "log",
+                        "--format=%H",
+                        "-n",
+                        "10",
+                        "--",
+                        rel,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                if log.returncode != 0:
+                    continue
+                for commit in log.stdout.splitlines():
+                    show = subprocess.run(
+                        ["git", "-C", str(REPO_ROOT), "show", f"{commit}:{rel}"],
+                        capture_output=True,
+                        check=False,
+                    )
+                    if show.returncode == 0:
+                        text = show.stdout.decode("utf-8", errors="replace")
+                        if M.hash_content(text) in retired_set:
+                            return show.stdout
+            return (templates_dir / template_name).read_bytes()
+
+        retired_plans_bytes = _historical_retired_bytes("plans-README.md", "plans")
+        retired_prompts_bytes = _historical_retired_bytes(
+            "prompts-README.md", "prompts"
+        )
+        retired_prompt_lib_bytes = _historical_retired_bytes(
+            "agents-docs-prompts-README.md", "prompt_library"
+        )
+        custom_walkthroughs_bytes = b"# Custom Team Walkthroughs\n\nKeep this user-authored guidance verbatim.\n"
+
+        with tempfile.TemporaryDirectory() as d:
+            aw_home = Path(d) / "aw_home"
+            aw_home.mkdir()
+            repo = init_repo(Path(d) / "legacy_readmes_repo")
+
+            seeded = {
+                ".agents/workflows/VERSION": b"1.2.1\n",
+                ".agents/workflows/index.md": b"# Workflows\n",
+                ".agents/README.md": legacy_root_bytes,
+                ".agents/plans/README.md": retired_plans_bytes,
+                ".agents/prompts/README.md": retired_prompts_bytes,
+                ".agents/docs/prompts/README.md": retired_prompt_lib_bytes,
+                ".agents/docs/walkthroughs/README.md": custom_walkthroughs_bytes,
+            }
+            for rel, content in seeded.items():
+                p = repo / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(content)
+
+            subprocess.run(
+                ["git", "-C", str(repo), "add", "."], check=True, capture_output=True
+            )
+            subprocess.run(
+                ["git", "-C", str(repo), "commit", "-q", "-m", "seed legacy readmes"],
+                check=True,
+                capture_output=True,
+            )
+
+            # In legacy layout, agents-legacy-README.md must NOT be treated as retired.
+            legacy_plan = INS.InstallPlan(
+                source_root=SOURCE_WORKFLOWS,
+                repo_root=repo,
+                dry_run=False,
+                backup=False,
+                prune=False,
+                yes=True,
+                no_color=True,
+            )
+            legacy_installed: list[str] = []
+            legacy_skipped: list[str] = []
+            INS.ensure_plans_readmes(
+                legacy_plan, False, legacy_installed, legacy_skipped
+            )
+            self.assertEqual(
+                (repo / ".agents" / "README.md").read_bytes(), legacy_root_bytes
+            )
+            self.assertIn(".agents/README.md [already current]", legacy_skipped)
+            # Remove any extra bucket READMEs created by the legacy-layout check so the repo stays clean.
+            subprocess.run(
+                ["git", "-C", str(repo), "clean", "-fdq"],
+                check=True,
+                capture_output=True,
+            )
+
+            # Now migrate via `aw install --to-aw --yes`.
+            buf = io.StringIO()
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "AW_HOME": str(aw_home),
+                    "NO_COLOR": "1",
+                    "AW_NONINTERACTIVE": "1",
+                },
+            ):
+                with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                    rc = CLI.main(["install", str(repo), "--to-aw", "--yes"])
+            self.assertEqual(rc, 0, buf.getvalue())
+
+            # Every framework-shipped legacy README is refreshed to the current aw template.
+            self.assertEqual(
+                (repo / ".aw" / "records" / "README.md").read_bytes(),
+                (templates_dir / "agents-README.md").read_bytes(),
+            )
+            self.assertEqual(
+                (repo / ".aw" / "records" / "plans" / "README.md").read_bytes(),
+                (templates_dir / "plans-README.md").read_bytes(),
+            )
+            self.assertEqual(
+                (repo / ".aw" / "records" / "prompts" / "README.md").read_bytes(),
+                (templates_dir / "prompts-README.md").read_bytes(),
+            )
+            self.assertEqual(
+                (
+                    repo / ".aw" / "records" / "prompt-library" / "README.md"
+                ).read_bytes(),
+                (templates_dir / "agents-docs-prompts-README.md").read_bytes(),
+            )
+            # User-customized README is preserved verbatim.
+            self.assertEqual(
+                (repo / ".aw" / "records" / "walkthroughs" / "README.md").read_bytes(),
+                custom_walkthroughs_bytes,
+            )
+
+            # Post-install doc reference probe emits zero warnings for framework-managed READMEs.
+            dangling = DOC.probe_installed_doc_references(repo)
+            self.assertEqual(dangling, [], dangling)
+
+            # Working tree and index are completely clean.
+            porcelain = subprocess.run(
+                ["git", "-C", str(repo), "status", "--porcelain"],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout
+            self.assertEqual(porcelain, "", porcelain)
+
 
 if __name__ == "__main__":
     unittest.main()

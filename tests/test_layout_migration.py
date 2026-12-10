@@ -2141,15 +2141,9 @@ class UntrackedLaneRelocationTests(unittest.TestCase):
             any("?? .agents/comms/.gitignore" in ln for ln in status_a1), status_a1
         )
 
-        # Commit migrated repo and re-run `aw install --yes`: no legacy nested .gitignore appears.
-        subprocess.run(
-            ["git", "-C", str(repo_a), "add", "-A"], check=True, capture_output=True
-        )
-        subprocess.run(
-            ["git", "-C", str(repo_a), "commit", "-q", "-m", "commit migrated repo"],
-            check=True,
-            capture_output=True,
-        )
+        self.assertEqual(status_a1, [], status_a1)
+
+        # Re-run `aw install --yes` on the already-committed migrated repo: no legacy nested .gitignore appears.
         rc2, out2 = _run_cli(["install", str(repo_a), "--yes"])
         self.assertEqual(rc2, 0, out2)
         status_a2 = subprocess.run(
@@ -2346,6 +2340,192 @@ def test_install_to_aw_workflow_artifacts_and_docs_readme_attention_valid(
     with contextlib.redirect_stdout(att_buf), contextlib.redirect_stderr(att_buf):
         att_rc = cli.main(["attention", "--check", "--dir", str(repo)])
     assert att_rc == 0, att_buf.getvalue()
+
+
+def test_completed_migration_closes_status_stages_gitignore_and_clean_rollback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """execute_migration stages .aw/.gitignore, status_migration reports active=False on completion, and rollback unstages .aw/.gitignore cleanly."""
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+
+    repo = tmp_path / "legacy_status_rb"
+    repo.mkdir(parents=True, exist_ok=True)
+    for git_args in (
+        ["init", "-q", "-b", "main"],
+        ["config", "user.email", "test@example.com"],
+        ["config", "user.name", "Test User"],
+        ["config", "commit.gpgsign", "false"],
+        ["config", "core.autocrlf", "false"],
+    ):
+        subprocess.run(
+            ["git", "-C", str(repo), *git_args], check=True, capture_output=True
+        )
+
+    plan_rel = ".agents/plans/pending/20260801-01-sample.md"
+    (repo / ".agents/workflows").mkdir(parents=True, exist_ok=True)
+    (repo / ".agents/workflows/index.md").write_text("# Workflows\n", encoding="utf-8")
+    (repo / plan_rel).parent.mkdir(parents=True, exist_ok=True)
+    (repo / plan_rel).write_text(
+        "# IPD: Sample\n\n- Status: approved\n\n## Goal\nTest\n", encoding="utf-8"
+    )
+    subprocess.run(
+        ["git", "-C", str(repo), "add", "."], check=True, capture_output=True
+    )
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-q", "-m", "seed legacy repo"],
+        check=True,
+        capture_output=True,
+    )
+
+    mgr = MigrationManager(target_repo=str(repo), aw_home=str(aw_home))
+    mgr.execute_migration(target_backend="repository", leftover_disposition="remove")
+
+    # .aw/.gitignore must be staged in the index and included in commit_paths().
+    gi_status = subprocess.run(
+        ["git", "-C", str(repo), "status", "--porcelain", "--", ".aw/.gitignore"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    assert gi_status.startswith("A "), repr(gi_status)
+    assert ".aw/.gitignore" in mgr.commit_paths()
+
+    # Completed transaction reports active=False while preserving metadata for rollback.
+    st = mgr.status_migration()
+    assert st["active"] is False, st
+    assert st["status"] == "completed", st
+    assert st["authority"] == "switched", st
+    assert st.get("transaction_id")
+    assert st.get("last_verified_checkpoint") == "completed"
+    assert st.get("target_backend") == "repository"
+    assert st.get("switch_receipt") is True
+    assert st.get("retention_manifest") is True
+
+    # Rollback reverses the migration cleanly and unstages .aw/.gitignore (no AD residue).
+    rb = mgr.rollback_migration()
+    assert rb["status"] == "rolled_back", rb
+    assert not (repo / ".aw" / ".gitignore").exists()
+    assert (repo / plan_rel).is_file()
+    rb_status = mgr.status_migration()
+    assert rb_status["active"] is False, rb_status
+    assert rb_status["status"] == "rolled_back", rb_status
+
+    git_st = subprocess.run(
+        ["git", "-C", str(repo), "status", "--porcelain"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.splitlines()
+    assert not any(".aw/.gitignore" in ln for ln in git_st), git_st
+    assert not any(ln.startswith("AD ") for ln in git_st), git_st
+
+
+@pytest.mark.parametrize("leftovers", ["remove", "defer"])
+def test_install_to_aw_clean_commit_closed_status_and_idempotent_migrate_dry_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, leftovers: str
+) -> None:
+    """aw install --to-aw --yes commits cleanly with zero residue, closes transaction status, reconciles config.json, and leaves aw migrate --dry-run with no pending layout stage."""
+    import contextlib
+    import io
+    from agent_workflows import cli
+
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+    monkeypatch.setenv("NO_COLOR", "1")
+    monkeypatch.setenv("AW_NONINTERACTIVE", "1")
+
+    repo = tmp_path / f"legacy_to_aw_{leftovers}"
+    repo.mkdir(parents=True, exist_ok=True)
+    for git_args in (
+        ["init", "-q", "-b", "main"],
+        ["config", "user.email", "test@example.com"],
+        ["config", "user.name", "Test User"],
+        ["config", "commit.gpgsign", "false"],
+        ["config", "core.autocrlf", "false"],
+    ):
+        subprocess.run(
+            ["git", "-C", str(repo), *git_args], check=True, capture_output=True
+        )
+
+    seeded = {
+        ".agents/workflows/VERSION": "1.2.1\n",
+        ".agents/workflows/index.md": "# Workflows\n",
+        ".agents/docs/README.md": "# Legacy docs README\n",
+        ".agents/plans/README.md": "# Plans\n",
+        ".agents/skills/assess/SKILL.md": "# Assess skill\n",
+    }
+    for rel, content in seeded.items():
+        p = repo / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content, encoding="utf-8")
+    subprocess.run(
+        ["git", "-C", str(repo), "add", "."], check=True, capture_output=True
+    )
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-q", "-m", "seed legacy repo"],
+        check=True,
+        capture_output=True,
+    )
+
+    out_buf = io.StringIO()
+    err_buf = io.StringIO()
+    with (
+        contextlib.redirect_stdout(out_buf),
+        contextlib.redirect_stderr(err_buf),
+    ):
+        rc = cli.main(
+            ["install", str(repo), "--to-aw", "--leftovers", leftovers, "--yes"]
+        )
+    stdout, stderr = out_buf.getvalue(), err_buf.getvalue()
+    assert rc == 0, f"STDOUT:\n{stdout}\nSTDERR:\n{stderr}"
+    assert "Git Warning:" not in stderr, stderr
+    assert "unrelated staged" not in stdout.lower(), stdout
+    assert "Changes committed:" in stdout, stdout
+
+    # Working tree and index must be completely clean with no untracked .aw/.gitignore or config.json.
+    porcelain = subprocess.run(
+        ["git", "-C", str(repo), "status", "--porcelain"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    assert porcelain == "", porcelain
+
+    tracked = set(
+        subprocess.run(
+            ["git", "-C", str(repo), "ls-files"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.splitlines()
+    )
+    assert ".aw/.gitignore" in tracked
+    assert ".aw/config/project.json" in tracked
+    assert not (repo / ".aw" / "config" / "config.json").exists()
+    assert not (repo / ".aw" / "records" / "docs").exists()
+    assert (repo / ".agents" / "skills" / "assess" / "SKILL.md").is_file()
+
+    # aw migrate-layout status reports Active Transaction: False, completed, switched.
+    monkeypatch.chdir(repo)
+    st_buf = io.StringIO()
+    with contextlib.redirect_stdout(st_buf):
+        st_rc = cli.main(["migrate-layout", "status", "--json"])
+    assert st_rc == 0, st_buf.getvalue()
+    st_doc = json.loads(st_buf.getvalue())
+    assert st_doc["active"] is False, st_doc
+    assert st_doc["status"] == "completed", st_doc
+    assert st_doc["authority"] == "switched", st_doc
+
+    # aw migrate --dry-run reports no pending layout migration.
+    mig_buf = io.StringIO()
+    with contextlib.redirect_stdout(mig_buf):
+        mig_rc = cli.main(["migrate", "--dry-run", "--json"])
+    assert mig_rc == 0, mig_buf.getvalue()
+    mig_lines = [json.loads(ln) for ln in mig_buf.getvalue().splitlines() if ln.strip()]
+    assert not any(rec.get("step") == "layout" for rec in mig_lines), mig_lines
 
 
 if __name__ == "__main__":
