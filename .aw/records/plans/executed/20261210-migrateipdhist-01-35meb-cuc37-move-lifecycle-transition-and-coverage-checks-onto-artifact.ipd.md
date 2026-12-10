@@ -1,6 +1,6 @@
 ---
 id: 35meb-cuc37
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/35meb-cuc37.jsonl; use `aw show 35meb-cuc37`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Move lifecycle transition and coverage checks onto artifact_meta.history
