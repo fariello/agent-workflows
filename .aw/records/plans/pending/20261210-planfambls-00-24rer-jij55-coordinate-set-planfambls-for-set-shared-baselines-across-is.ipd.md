@@ -1,6 +1,6 @@
 ---
 id: 24rer-jij55
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/24rer-jij55.jsonl; use `aw show 24rer-jij55`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set planfambls for Set-shared baselines across isolated lane worktrees
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-This orchestrator Implementation Plan Document (IPD) coordinates open backlog item `19doz-tev11` (`.aw/records/backlog/open/20261124-planfambls-01-19doz-tev11-plan-family-baselines-kept-under-gitignored-aw-sta.backlog.md`) across two child IPDs in Set `planfambls`. Child `65raf-qok76` (Order 01) implements Set-shared baseline staging, write-once integration promotion, manifest-backed lane retention, runner prompt and lifecycle wiring, `aw work begin` parity, and behavioral regression tests. Child `97kaw-naw76` (Order 02) amends specification `50wuq-buw14` Section R5 (`R5.8`), appends the architectural decision to `DECISIONS.md`, updates `.aw/records/plans/README.md`, and performs whole-Set validation.
+This orchestrator Implementation Plan Document (IPD) coordinates graduated backlog item `19doz-tev11` (`.aw/records/backlog/graduated/20261124-planfambls-01-19doz-tev11-plan-family-baselines-kept-under-gitignored-aw-sta.backlog.md`) across two child IPDs in Set `planfambls`. Child `65raf-qok76` (Order 01) implements Set-shared baseline staging, write-once integration promotion, manifest-backed lane retention, runner prompt and lifecycle wiring, `aw work begin` parity, and behavioral regression tests. Child `97kaw-naw76` (Order 02) amends specification `50wuq-buw14` Section R5 (`R5.8`), appends the architectural decision to `DECISIONS.md`, updates `.aw/records/plans/README.md`, and performs whole-Set validation.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -44,13 +44,13 @@ flowchart LR
 
 ## Completion criteria (the whole Set is done only when)
 
-- Set-shared baselines under `.aw/state/set-baselines/<set_id>/` (backed by `agent_workflows/ipd_lifecycle.py::control_state_dir`) are staged read-only (`0444`) into isolated execute lanes and `aw work begin` worktrees, promoted write-once on successful integration in `execute_item_core` and `reintegrate_lane`, accounted for cleanly in `driver_written_lane_paths` and `inventory_lane` (preserving unpromoted, modified, and conflicting files), and verified across both `oc` and `agy` in `tests/test_set_baselines.py`. Owner: `65raf-qok76`.
-- Specification `50wuq-buw14` Section R5 (`R5.8`, with `aw specs note 50wuq-buw14`), `DECISIONS.md`, and `.aw/records/plans/README.md` document the Set-shared baselines contract, and whole-Set validation (`pytest`, `aw check all --agent`, `aw sanitize --agent`) passes cleanly. Owner: `97kaw-naw76`.
+- Set-shared baselines under `.aw/state/set-baselines/<set_id>/` (backed by `agent_workflows/ipd_lifecycle.py::control_state_dir`) are staged read-only (`0444`) into isolated execute lanes and `aw work begin` worktrees, promoted write-once on successful integration in `execute_item_core`, `retry_deferred_integrations`, and `reintegrate_lane`, accounted for cleanly in `driver_written_lane_paths` and `inventory_lane` (preserving unpromoted, modified, and conflicting files), and verified across both `oc` and `agy` in `tests/test_set_baselines.py`. Owner: `65raf-qok76`.
+- Specification `50wuq-buw14` Section R5 (`R5.8`, with `aw specs note 50wuq-buw14` and `aw specs check`), `DECISIONS.md`, and `.aw/records/plans/README.md` document the Set-shared baselines contract, and whole-Set validation (`pytest`, `aw specs check`, `aw check all --agent`, `aw sanitize --agent`) passes cleanly. Owner: `97kaw-naw76`.
 
 ## Cross-IPD validation
 
 - Child `65raf-qok76` lands and verifies the runtime Set-shared baselines implementation (`agent_workflows/lane_containment.py`, `agent_workflows/runner_shared.py`, `agent_workflows/work_cmd.py`, and `tests/test_set_baselines.py`) before child `97kaw-naw76` documents it. Owner: `65raf-qok76`.
-- Child `97kaw-naw76` runs after `65raf-qok76`, reconciles specification `50wuq-buw14` Section R5 (`R5.8`), `DECISIONS.md`, and `.aw/records/plans/README.md` against the implemented behavior of `65raf-qok76`, and runs the combined validation suite (`tests/test_set_baselines.py`, `tests/test_lane_local_inputs.py`, `tests/test_lane_prompt_purity.py`, `tests/test_driver_prompt_ascii.py`, `tests/test_runner_shared.py`, bare `python3 -m pytest`, `aw check all --agent`, and `aw sanitize --agent`). Owner: `97kaw-naw76`.
+- Child `97kaw-naw76` runs after `65raf-qok76`, reconciles specification `50wuq-buw14` Section R5 (`R5.8`), `DECISIONS.md`, and `.aw/records/plans/README.md` against the implemented behavior of `65raf-qok76`, and runs the combined validation suite (`tests/test_set_baselines.py`, `tests/test_lane_local_inputs.py`, `tests/test_lane_prompt_purity.py`, `tests/test_driver_prompt_ascii.py`, `tests/test_runner_shared.py`, bare `python3 -m pytest`, `aw specs check`, `aw check all --agent`, and `aw sanitize --agent`). Owner: `97kaw-naw76`.
 
 ## Deferred / out of scope (with reason)
 
@@ -66,7 +66,7 @@ flowchart LR
 
 ## Required tests / validation
 
-This orchestrator runs no tests directly. Child `65raf-qok76` validates Set-shared baseline staging, write-once integration promotion, retention preservation, clean-delta routing, `oc` and `agy` two-plan Set runs, `reintegrate_lane`, `aw work begin`, and prompt purity (`tests/test_set_baselines.py`, `tests/test_lane_local_inputs.py`, `tests/test_lane_prompt_purity.py`, `tests/test_driver_prompt_ascii.py`, `tests/test_runner_shared.py`, bare `python3 -m pytest`, `aw check meta`). Child `97kaw-naw76` performs the final whole-Set validation across all targeted test modules, bare `python3 -m pytest`, `aw check all --agent`, and `aw sanitize --agent`.
+This orchestrator runs no tests directly. Child `65raf-qok76` validates Set-shared baseline staging, write-once integration promotion, retention preservation, clean-delta routing, `oc` and `agy` two-plan Set runs, `retry_deferred_integrations`, `reintegrate_lane`, `aw work begin`, and prompt purity (`tests/test_set_baselines.py`, `tests/test_lane_local_inputs.py`, `tests/test_lane_prompt_purity.py`, `tests/test_driver_prompt_ascii.py`, `tests/test_runner_shared.py`, bare `python3 -m pytest`, `aw check meta`). Child `97kaw-naw76` performs the final whole-Set validation across all targeted test modules, bare `python3 -m pytest`, `aw specs check`, `aw check all --agent`, and `aw sanitize --agent`.
 
 ## Open questions
 
