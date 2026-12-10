@@ -1,6 +1,6 @@
 ---
 id: 97kaw-naw76
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/97kaw-naw76.jsonl; use `aw show 97kaw-naw76`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Document Set-shared baselines in spec 50wuq-buw14, DECISIONS.md, and plans README
