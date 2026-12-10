@@ -40,11 +40,12 @@ import hashlib
 import json
 import os
 import re
+import stat
 import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, Optional, Protocol
 
@@ -1560,6 +1561,760 @@ def stage_local_inputs(
         staged=tuple(staged_rels),
         missing=(),
         invalid=(),
+        manifest_path=manifest_path,
+        digests=dict(digests),
+    )
+
+
+# ---- Set-shared baselines staging & promotion (planfambls Order 01 `65raf-qok76` E-01) -------------
+
+#: Subdirectory name under repository control state for Set-shared baselines.
+SET_BASELINES_DIR_NAME = "set-baselines"
+
+#: Lane-relative prefix where Set-shared baselines are staged and written.
+SET_BASELINES_REL_PREFIX = ".aw/state/set-baselines"
+
+#: Lane-relative manifest recording SHA-256 digests of pre-staged Set baselines.
+SET_BASELINES_MANIFEST_REL = ".aw/state/set-baselines-staged.json"
+
+#: Lane-relative manifest recording promoted Set baselines, conflicts, and invalid paths.
+SET_BASELINES_PROMOTED_MANIFEST_REL = ".aw/state/set-baselines-promoted.json"
+
+_SET_BASELINE_DRIVE_RE = re.compile(r"^[A-Za-z]:")
+
+
+class SetBaselinesStagingResult(NamedTuple):
+    """Outcome of staging Set-shared baselines into an isolated lane worktree."""
+
+    set_id: str
+    staged: tuple[str, ...]
+    invalid: tuple[str, ...]
+    manifest_path: Path | None
+    digests: dict[str, str]
+
+
+class SetBaselinesPromotionResult(NamedTuple):
+    """Outcome of promoting newly written Set baselines from an integrated lane."""
+
+    set_id: str
+    promoted: tuple[str, ...]
+    skipped_unchanged: tuple[str, ...]
+    conflicts: tuple[str, ...]
+    invalid: tuple[str, ...]
+    manifest_path: Path | None
+    digests: dict[str, str]
+
+
+def validate_set_baseline_id(set_id: str | None) -> str | None:
+    """Validate and normalize a single-segment Set identifier for baseline storage.
+
+    Strips surrounding whitespace and rejects empty strings, NUL or control characters,
+    path separators (`/` or `\\`), `.` and `..`, Windows drive prefixes, and `.git`
+    (case-insensitive). Returns the normalized single-segment `set_id` or `None`.
+    """
+    if not isinstance(set_id, str):
+        return None
+    cleaned = set_id.strip()
+    if not cleaned:
+        return None
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+        return None
+    if "/" in cleaned or "\\" in cleaned:
+        return None
+    if cleaned in (".", ".."):
+        return None
+    if _SET_BASELINE_DRIVE_RE.match(cleaned):
+        return None
+    if cleaned.lower() == ".git":
+        return None
+    return cleaned
+
+
+def set_baselines_shared_dir(repo: Path | str, set_id: str) -> Path:
+    """Return the shared Set baselines directory routed via `ipd_lifecycle.control_state_dir`."""
+    valid_set_id = validate_set_baseline_id(set_id)
+    if valid_set_id is None:
+        raise ValueError(f"invalid set baseline id: {set_id!r}")
+    from agent_workflows import ipd_lifecycle as _ipd_lifecycle
+
+    return _ipd_lifecycle.control_state_dir(repo, SET_BASELINES_DIR_NAME, valid_set_id)
+
+
+def set_baselines_lane_rel(set_id: str) -> str:
+    """Return the lane-relative POSIX directory path `.aw/state/set-baselines/<set_id>`."""
+    valid_set_id = validate_set_baseline_id(set_id)
+    if valid_set_id is None:
+        raise ValueError(f"invalid set baseline id: {set_id!r}")
+    return f"{SET_BASELINES_REL_PREFIX}/{valid_set_id}"
+
+
+def _normalize_set_baseline_lane_rel(raw: str, valid_set_id: str) -> str | None:
+    """Validate and normalize a lane-relative POSIX key strictly under `.aw/state/set-baselines/<set_id>/`."""
+    if not isinstance(raw, str):
+        return None
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw):
+        return None
+    s = raw.strip()
+    if not s:
+        return None
+    if s.startswith("/") or s.startswith("\\"):
+        return None
+    if _SET_BASELINE_DRIVE_RE.match(s):
+        return None
+    norm = s.replace("\\", "/")
+    if norm.startswith("/"):
+        return None
+    parts = norm.split("/")
+    for part in parts:
+        if not part or part in (".", "..") or part.lower() == ".git":
+            return None
+    rejoined = "/".join(parts)
+    prefix = f"{SET_BASELINES_REL_PREFIX}/{valid_set_id}/"
+    if not rejoined.startswith(prefix) or len(rejoined) <= len(prefix):
+        return None
+    return rejoined
+
+
+def _assert_shared_dir_no_symlinks(
+    repo: Path | str, valid_set_id: str, shared_root: Path
+) -> None:
+    """Reject any symlink component from the control-state anchor down through `shared_root`."""
+    from agent_workflows import ipd_lifecycle as _ipd_lifecycle
+
+    repo_path = Path(repo)
+    home_root = _ipd_lifecycle.home_state_project_root(repo_path)
+    if home_root is not None:
+        anchor = home_root
+        rel = Path("state") / SET_BASELINES_DIR_NAME / valid_set_id
+    else:
+        anchor = repo_path
+        rel = Path(".aw") / "state" / SET_BASELINES_DIR_NAME / valid_set_id
+
+    if anchor.is_symlink():
+        raise ValueError(f"shared baseline anchor is a symlink: {anchor}")
+    if anchor.exists():
+        anchor_res = anchor.resolve()
+        _assert_no_symlink_components(anchor_res, rel)
+    else:
+        cur = anchor
+        for part in rel.parts:
+            cur = cur / part
+            if cur.is_symlink():
+                raise ValueError(f"symlink component in shared baseline path: {cur}")
+    if shared_root.is_symlink():
+        raise ValueError(f"shared baseline directory is a symlink: {shared_root}")
+
+
+def _read_set_baselines_manifest_raw(
+    lane_root: Path | str, manifest_rel: str
+) -> tuple[str, dict[str, Any]] | None:
+    """Read and validate a Set baselines manifest JSON file inside `lane_root`."""
+    root = Path(lane_root)
+    path = root / manifest_rel
+    if not path.is_file() or path.is_symlink():
+        return None
+    try:
+        root_res = root.resolve()
+        _assert_no_symlink_components(root_res, Path(manifest_rel))
+        path.resolve().relative_to(root_res)
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(raw, dict):
+        return None
+    valid_set_id = validate_set_baseline_id(raw.get("set_id"))
+    if valid_set_id is None:
+        return None
+    return valid_set_id, raw
+
+
+def read_set_baselines_manifest_set_id(lane_root: Path | str) -> str | None:
+    """Return the validated `set_id` from `.aw/state/set-baselines-staged.json`, or `None`."""
+    parsed = _read_set_baselines_manifest_raw(lane_root, SET_BASELINES_MANIFEST_REL)
+    if parsed is None:
+        return None
+    return parsed[0]
+
+
+def read_set_baselines_manifest(lane_root: Path | str) -> dict[str, str]:
+    """Return `{lane_rel: sha256}` from `.aw/state/set-baselines-staged.json`, or `{}` if absent/invalid."""
+    parsed = _read_set_baselines_manifest_raw(lane_root, SET_BASELINES_MANIFEST_REL)
+    if parsed is None:
+        return {}
+    valid_set_id, raw = parsed
+    files = raw.get("files")
+    if not isinstance(files, dict):
+        return {}
+    result: dict[str, str] = {}
+    for k, v in files.items():
+        if not isinstance(k, str) or not isinstance(v, str):
+            continue
+        digest = v.strip()
+        if not digest:
+            continue
+        norm = _normalize_set_baseline_lane_rel(k, valid_set_id)
+        if norm is not None:
+            result[norm] = digest
+    return result
+
+
+def read_set_baselines_promoted_manifest(
+    lane_root: Path | str,
+) -> tuple[dict[str, str], tuple[str, ...]]:
+    """Return `(promoted_digests, conflict_and_invalid_paths)` from `.aw/state/set-baselines-promoted.json`."""
+    parsed = _read_set_baselines_manifest_raw(
+        lane_root, SET_BASELINES_PROMOTED_MANIFEST_REL
+    )
+    if parsed is None:
+        return {}, ()
+    valid_set_id, raw = parsed
+    promoted_raw = raw.get("promoted")
+    promoted: dict[str, str] = {}
+    if isinstance(promoted_raw, dict):
+        for k, v in promoted_raw.items():
+            if not isinstance(k, str) or not isinstance(v, str):
+                continue
+            digest = v.strip()
+            if not digest:
+                continue
+            norm = _normalize_set_baseline_lane_rel(k, valid_set_id)
+            if norm is not None:
+                promoted[norm] = digest
+
+    flagged: set[str] = set()
+    for field_name in ("conflicts", "invalid"):
+        entries = raw.get(field_name)
+        if not isinstance(entries, list):
+            continue
+        for entry in entries:
+            if not isinstance(entry, str):
+                continue
+            norm = _normalize_set_baseline_lane_rel(entry, valid_set_id)
+            if norm is not None:
+                flagged.add(norm)
+    return promoted, tuple(sorted(flagged))
+
+
+def _walk_regular_baseline_files(
+    root_dir: Path, valid_set_id: str
+) -> tuple[list[tuple[Path, str, str]], list[str]]:
+    """Deterministically walk `root_dir`, returning `(regular_entries, invalid_lane_rels)`.
+
+    Refuses symlinks (files and directories), non-regular files, `.git` segments, and resolved
+    paths outside `root_dir.resolve()`.
+    """
+    root_res = root_dir.resolve()
+    entries: list[tuple[Path, str, str]] = []
+    invalid: list[str] = []
+
+    def _walk(cur_dir: Path) -> None:
+        try:
+            children = sorted(cur_dir.iterdir(), key=lambda p: p.name)
+        except OSError:
+            rel_d = cur_dir.relative_to(root_dir).as_posix()
+            bad_rel = (
+                f"{SET_BASELINES_REL_PREFIX}/{valid_set_id}/{rel_d}"
+                if rel_d != "."
+                else set_baselines_lane_rel(valid_set_id)
+            )
+            invalid.append(bad_rel)
+            return
+        for child in children:
+            rel_posix = child.relative_to(root_dir).as_posix()
+            lane_rel = f"{SET_BASELINES_REL_PREFIX}/{valid_set_id}/{rel_posix}"
+            if (
+                child.name.lower() == ".git"
+                or _normalize_set_baseline_lane_rel(lane_rel, valid_set_id) is None
+            ):
+                invalid.append(lane_rel)
+                continue
+            if child.is_symlink():
+                invalid.append(lane_rel)
+                continue
+            try:
+                child.resolve().relative_to(root_res)
+                st = child.lstat()
+            except (OSError, ValueError):
+                invalid.append(lane_rel)
+                continue
+            if stat.S_ISDIR(st.st_mode):
+                _walk(child)
+            elif stat.S_ISREG(st.st_mode):
+                entries.append((child, rel_posix, lane_rel))
+            else:
+                invalid.append(lane_rel)
+
+    _walk(root_dir)
+    return entries, invalid
+
+
+@contextlib.contextmanager
+def _set_baselines_lock(
+    repo: Path | str, valid_set_id: str, *, timeout: float = 30.0
+) -> Iterator[None]:
+    """Acquire a per-Set advisory lock via `platform_lock` polling, degrading gracefully on failure."""
+    from agent_workflows import ipd_lifecycle as _ipd_lifecycle
+    from agent_workflows import platform_lock as _platform_lock
+
+    lock_path = _ipd_lifecycle.control_state_dir(
+        repo, "locks", f"set-baselines-{valid_set_id}.lock"
+    )
+    handle: Any = None
+    try:
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        deadline = time.monotonic() + float(timeout)
+        poll_interval = 0.01
+        while True:
+            try:
+                handle = _platform_lock.acquire(lock_path)
+                break
+            except _platform_lock.LockBusy:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                time.sleep(min(poll_interval, remaining))
+                poll_interval = min(poll_interval * 1.5, 0.05)
+    except OSError:
+        handle = None
+
+    try:
+        yield
+    finally:
+        if handle is not None:
+            with contextlib.suppress(Exception):
+                handle.release()
+
+
+def stage_set_baselines(
+    lane_root: Path, repo: Path, set_id: str
+) -> SetBaselinesStagingResult:
+    """Stage Set-shared baselines from `set_baselines_shared_dir(repo, set_id)` into `lane_root`.
+
+    Operates in two strict phases:
+    - Phase 1 validates `set_id`, `lane_root`, `.aw/state/set-baselines-staged.json`, the shared
+      store, every source entry, and every lane destination before writing anything. Refuses
+      symlinks, non-regular files, path escapes, and git-tracked destinations with zero writes.
+    - Phase 2 copies regular files atomically as link-independent read-only (`0444`) files and
+      atomically writes `.aw/state/set-baselines-staged.json`. On retry, preserves both
+      worker-modified pre-staged files (retaining the prior manifest digest) and worker-created
+      files absent from the prior manifest (omitting them from both the staged manifest and
+      `result.staged`).
+    """
+    valid_set_id = validate_set_baseline_id(set_id)
+    if valid_set_id is None:
+        return SetBaselinesStagingResult(
+            set_id=str(set_id),
+            staged=(),
+            invalid=(str(set_id),),
+            manifest_path=None,
+            digests={},
+        )
+
+    lane_base_rel = set_baselines_lane_rel(valid_set_id)
+    lane_path = Path(lane_root)
+    if lane_path.is_symlink() or not lane_path.is_dir():
+        return SetBaselinesStagingResult(
+            set_id=valid_set_id,
+            staged=(),
+            invalid=(lane_base_rel,),
+            manifest_path=None,
+            digests={},
+        )
+
+    lane_res = lane_path.resolve()
+    try:
+        _assert_no_symlink_components(lane_res, Path(SET_BASELINES_MANIFEST_REL))
+        (lane_res / SET_BASELINES_MANIFEST_REL).resolve().relative_to(lane_res)
+    except (OSError, ValueError):
+        return SetBaselinesStagingResult(
+            set_id=valid_set_id,
+            staged=(),
+            invalid=(SET_BASELINES_MANIFEST_REL,),
+            manifest_path=None,
+            digests={},
+        )
+
+    shared_root = set_baselines_shared_dir(repo, valid_set_id)
+    try:
+        _assert_shared_dir_no_symlinks(repo, valid_set_id, shared_root)
+    except (OSError, ValueError):
+        return SetBaselinesStagingResult(
+            set_id=valid_set_id,
+            staged=(),
+            invalid=(lane_base_rel,),
+            manifest_path=None,
+            digests={},
+        )
+
+    if not shared_root.exists():
+        return SetBaselinesStagingResult(
+            set_id=valid_set_id,
+            staged=(),
+            invalid=(),
+            manifest_path=None,
+            digests={},
+        )
+    if not shared_root.is_dir():
+        return SetBaselinesStagingResult(
+            set_id=valid_set_id,
+            staged=(),
+            invalid=(lane_base_rel,),
+            manifest_path=None,
+            digests={},
+        )
+
+    # Phase 1: validate all source and destination paths before writing anything.
+    source_entries, invalid_rels = _walk_regular_baseline_files(
+        shared_root, valid_set_id
+    )
+
+    try:
+        _assert_no_symlink_components(lane_res, Path(lane_base_rel))
+        (lane_res / lane_base_rel).resolve().relative_to(lane_res)
+    except (OSError, ValueError):
+        invalid_rels.append(lane_base_rel)
+
+    tracked_set: set[str] = set()
+    if source_entries:
+        rc_tr, out_tr, _err_tr = runner_shared._run_git(
+            lane_res,
+            ["ls-files", "-z", "--", *[lr for _src, _rp, lr in source_entries]],
+        )
+        if rc_tr == 0 and out_tr:
+            tracked_set = {
+                tok.replace("\\", "/") for tok in out_tr.split("\x00") if tok
+            }
+
+    existing_manifest = read_set_baselines_manifest(lane_res)
+    preserve_modified: dict[str, str] = {}
+    preserve_untracked: set[str] = set()
+    stageable: list[tuple[Path, str]] = []
+
+    for src, _rel_posix, lane_rel in source_entries:
+        rel_path = Path(lane_rel)
+        try:
+            _assert_no_symlink_components(lane_res, rel_path)
+            dst = lane_res / rel_path
+            dst.resolve().relative_to(lane_res)
+        except (OSError, ValueError):
+            invalid_rels.append(lane_rel)
+            continue
+        if lane_rel in tracked_set:
+            invalid_rels.append(lane_rel)
+            continue
+        if dst.is_symlink():
+            invalid_rels.append(lane_rel)
+            continue
+        if dst.exists():
+            try:
+                dst_st = dst.lstat()
+            except OSError:
+                invalid_rels.append(lane_rel)
+                continue
+            if not stat.S_ISREG(dst_st.st_mode):
+                invalid_rels.append(lane_rel)
+                continue
+            if lane_rel in existing_manifest:
+                try:
+                    cur_sha = _sha256_file(dst)
+                except OSError:
+                    invalid_rels.append(lane_rel)
+                    continue
+                if cur_sha != existing_manifest[lane_rel]:
+                    preserve_modified[lane_rel] = existing_manifest[lane_rel]
+            else:
+                preserve_untracked.add(lane_rel)
+        stageable.append((src, lane_rel))
+
+    if invalid_rels:
+        return SetBaselinesStagingResult(
+            set_id=valid_set_id,
+            staged=(),
+            invalid=tuple(dict.fromkeys(invalid_rels)),
+            manifest_path=None,
+            digests={},
+        )
+
+    if not stageable:
+        return SetBaselinesStagingResult(
+            set_id=valid_set_id,
+            staged=(),
+            invalid=(),
+            manifest_path=None,
+            digests={},
+        )
+
+    # Phase 2: copy regular files atomically as read-only (0444) and write manifest.
+    digests: dict[str, str] = dict(existing_manifest)
+    staged_rels: list[str] = []
+
+    for src, lane_rel in stageable:
+        if lane_rel in preserve_untracked:
+            # Case (b): worker-created file absent from prior manifest; preserve untouched
+            # and omit from both staged manifest and `result.staged`.
+            continue
+        if lane_rel in preserve_modified:
+            # Case (a): worker-modified pre-staged file; skip overwrite and retain prior digest.
+            digests[lane_rel] = preserve_modified[lane_rel]
+            staged_rels.append(lane_rel)
+            continue
+        dst = lane_res / lane_rel
+        payload = src.read_bytes()
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if dst.exists():
+            with contextlib.suppress(OSError):
+                os.chmod(dst, 0o600)
+        _atomic_write_bytes(dst, payload)
+        os.chmod(dst, SEALED_FILE_MODE)
+        digests[lane_rel] = _sha256_file(dst)
+        staged_rels.append(lane_rel)
+
+    manifest_path: Path | None = None
+    if digests:
+        manifest_path = lane_res / SET_BASELINES_MANIFEST_REL
+        manifest_payload = {
+            "schema_version": 1,
+            "set_id": valid_set_id,
+            "files": dict(sorted(digests.items())),
+        }
+        _atomic_write_text(
+            manifest_path,
+            json.dumps(manifest_payload, indent=2, sort_keys=True) + "\n",
+        )
+
+    return SetBaselinesStagingResult(
+        set_id=valid_set_id,
+        staged=tuple(staged_rels),
+        invalid=(),
+        manifest_path=manifest_path,
+        digests=dict(digests),
+    )
+
+
+def promote_set_baselines(
+    lane_root: Path, repo: Path, set_id: str
+) -> SetBaselinesPromotionResult:
+    """Promote newly created regular files under `.aw/state/set-baselines/<set_id>/` to the Set store.
+
+    Write-once semantics under a per-Set advisory lock:
+    - Unchanged pre-staged files are skipped (`skipped_unchanged`).
+    - Modified pre-staged files are recorded in `conflicts` without overwriting the shared store.
+    - Newly created regular files copy atomically (`0644`) into `set_baselines_shared_dir`.
+    - Existing destination with identical SHA-256 succeeds idempotently (`promoted`); different
+      SHA-256 is recorded in `conflicts` without mutating the shared file.
+    - Symlinks, non-regular files, path escapes, and git-tracked paths are recorded in `invalid`.
+    - Writes `.aw/state/set-baselines-promoted.json` atomically whenever any file was promoted,
+      conflicted, or marked invalid.
+    """
+    valid_set_id = validate_set_baseline_id(set_id)
+    if valid_set_id is None:
+        return SetBaselinesPromotionResult(
+            set_id=str(set_id),
+            promoted=(),
+            skipped_unchanged=(),
+            conflicts=(),
+            invalid=(str(set_id),),
+            manifest_path=None,
+            digests={},
+        )
+
+    lane_base_rel = set_baselines_lane_rel(valid_set_id)
+    lane_path = Path(lane_root)
+    if lane_path.is_symlink() or not lane_path.is_dir():
+        return SetBaselinesPromotionResult(
+            set_id=valid_set_id,
+            promoted=(),
+            skipped_unchanged=(),
+            conflicts=(),
+            invalid=(lane_base_rel,),
+            manifest_path=None,
+            digests={},
+        )
+
+    lane_res = lane_path.resolve()
+    try:
+        _assert_no_symlink_components(lane_res, Path(lane_base_rel))
+        lane_dir = lane_res / lane_base_rel
+        lane_dir.resolve().relative_to(lane_res)
+    except (OSError, ValueError):
+        return SetBaselinesPromotionResult(
+            set_id=valid_set_id,
+            promoted=(),
+            skipped_unchanged=(),
+            conflicts=(),
+            invalid=(lane_base_rel,),
+            manifest_path=None,
+            digests={},
+        )
+
+    if not lane_dir.exists():
+        return SetBaselinesPromotionResult(
+            set_id=valid_set_id,
+            promoted=(),
+            skipped_unchanged=(),
+            conflicts=(),
+            invalid=(),
+            manifest_path=None,
+            digests={},
+        )
+    if not lane_dir.is_dir():
+        return SetBaselinesPromotionResult(
+            set_id=valid_set_id,
+            promoted=(),
+            skipped_unchanged=(),
+            conflicts=(),
+            invalid=(lane_base_rel,),
+            manifest_path=None,
+            digests={},
+        )
+
+    promoted: list[str] = []
+    skipped_unchanged: list[str] = []
+    conflicts: list[str] = []
+    invalid: list[str] = []
+    digests: dict[str, str] = {}
+
+    with _set_baselines_lock(repo, valid_set_id):
+        shared_root = set_baselines_shared_dir(repo, valid_set_id)
+        shared_root_valid = True
+        try:
+            _assert_shared_dir_no_symlinks(repo, valid_set_id, shared_root)
+            if shared_root.exists() and not shared_root.is_dir():
+                shared_root_valid = False
+        except (OSError, ValueError):
+            shared_root_valid = False
+
+        staged_manifest = read_set_baselines_manifest(lane_res)
+        lane_entries, walk_invalid = _walk_regular_baseline_files(
+            lane_dir, valid_set_id
+        )
+        invalid.extend(walk_invalid)
+
+        tracked_set: set[str] = set()
+        if lane_entries:
+            rc_tr, out_tr, _err_tr = runner_shared._run_git(
+                lane_res,
+                ["ls-files", "-z", "--", *[lr for _src, _rp, lr in lane_entries]],
+            )
+            if rc_tr == 0 and out_tr:
+                tracked_set = {
+                    tok.replace("\\", "/") for tok in out_tr.split("\x00") if tok
+                }
+
+        for src, rel_posix, lane_rel in lane_entries:
+            if lane_rel in tracked_set:
+                invalid.append(lane_rel)
+                continue
+            try:
+                src_sha = _sha256_file(src)
+            except OSError:
+                invalid.append(lane_rel)
+                continue
+
+            if lane_rel in staged_manifest:
+                if src_sha == staged_manifest[lane_rel]:
+                    skipped_unchanged.append(lane_rel)
+                else:
+                    conflicts.append(lane_rel)
+                continue
+
+            if not shared_root_valid:
+                invalid.append(lane_rel)
+                continue
+
+            dst = shared_root / rel_posix
+            try:
+                if shared_root.exists():
+                    shared_res = shared_root.resolve()
+                    _assert_no_symlink_components(shared_res, Path(rel_posix))
+                    dst.resolve().relative_to(shared_res)
+                else:
+                    cur = shared_root
+                    for part in Path(rel_posix).parts:
+                        cur = cur / part
+                        if cur.is_symlink():
+                            raise ValueError(f"symlink component in destination: {cur}")
+            except (OSError, ValueError):
+                invalid.append(lane_rel)
+                continue
+
+            if dst.is_symlink():
+                invalid.append(lane_rel)
+                continue
+            if dst.exists():
+                try:
+                    dst_st = dst.lstat()
+                except OSError:
+                    invalid.append(lane_rel)
+                    continue
+                if not stat.S_ISREG(dst_st.st_mode):
+                    invalid.append(lane_rel)
+                    continue
+                try:
+                    dst_sha = _sha256_file(dst)
+                except OSError:
+                    invalid.append(lane_rel)
+                    continue
+                if dst_sha == src_sha:
+                    promoted.append(lane_rel)
+                    digests[lane_rel] = src_sha
+                else:
+                    conflicts.append(lane_rel)
+            else:
+                try:
+                    payload = src.read_bytes()
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    _assert_shared_dir_no_symlinks(repo, valid_set_id, shared_root)
+                    shared_res = shared_root.resolve()
+                    _assert_no_symlink_components(shared_res, Path(rel_posix))
+                    dst.resolve().relative_to(shared_res)
+                    _atomic_write_bytes(dst, payload)
+                    os.chmod(dst, 0o644)
+                    if _sha256_file(dst) != src_sha:
+                        invalid.append(lane_rel)
+                        continue
+                except (OSError, ValueError):
+                    invalid.append(lane_rel)
+                    continue
+                promoted.append(lane_rel)
+                digests[lane_rel] = src_sha
+
+    manifest_path: Path | None = None
+    dedup_conflicts = sorted(set(conflicts))
+    dedup_invalid = sorted(set(invalid))
+    if promoted or dedup_conflicts or dedup_invalid:
+        try:
+            _assert_no_symlink_components(
+                lane_res, Path(SET_BASELINES_PROMOTED_MANIFEST_REL)
+            )
+            (lane_res / SET_BASELINES_PROMOTED_MANIFEST_REL).resolve().relative_to(
+                lane_res
+            )
+            manifest_path = lane_res / SET_BASELINES_PROMOTED_MANIFEST_REL
+            manifest_payload = {
+                "schema_version": 1,
+                "set_id": valid_set_id,
+                "promoted": dict(sorted(digests.items())),
+                "conflicts": dedup_conflicts,
+                "invalid": dedup_invalid,
+            }
+            _atomic_write_text(
+                manifest_path,
+                json.dumps(manifest_payload, indent=2, sort_keys=True) + "\n",
+            )
+        except (OSError, ValueError):
+            manifest_path = None
+            if SET_BASELINES_PROMOTED_MANIFEST_REL not in dedup_invalid:
+                dedup_invalid = sorted(
+                    set(dedup_invalid) | {SET_BASELINES_PROMOTED_MANIFEST_REL}
+                )
+
+    return SetBaselinesPromotionResult(
+        set_id=valid_set_id,
+        promoted=tuple(promoted),
+        skipped_unchanged=tuple(skipped_unchanged),
+        conflicts=tuple(dedup_conflicts),
+        invalid=tuple(dedup_invalid),
         manifest_path=manifest_path,
         digests=dict(digests),
     )
@@ -4672,6 +5427,66 @@ def driver_written_lane_paths(lane_root: Path | str) -> set[str]:
                         paths.add(norm_rel)
                 except (OSError, ValueError):
                     continue
+
+    # Account for Set-shared baselines staged and promoted manifests plus digest-verified
+    # regular non-symlink files strictly under `.aw/state/set-baselines/` so clean lanes tear
+    # down after staging/promotion while unpromoted, modified, or conflicting files stay unknown.
+    sb_staged_file = root / SET_BASELINES_MANIFEST_REL
+    if sb_staged_file.is_file() and not sb_staged_file.is_symlink():
+        try:
+            sb_root_res: Path | None = root.resolve()
+            _assert_no_symlink_components(sb_root_res, Path(SET_BASELINES_MANIFEST_REL))
+            sb_staged_file.resolve().relative_to(sb_root_res)
+            paths.add(SET_BASELINES_MANIFEST_REL)
+        except (OSError, ValueError):
+            sb_root_res = None
+
+        if sb_root_res is not None:
+            for rel_posix, expected_sha in read_set_baselines_manifest(root).items():
+                if not rel_posix.startswith(SET_BASELINES_REL_PREFIX + "/"):
+                    continue
+                rel_path = Path(rel_posix)
+                try:
+                    _assert_no_symlink_components(sb_root_res, rel_path)
+                    candidate = sb_root_res / rel_path
+                    if not candidate.is_file() or candidate.is_symlink():
+                        continue
+                    candidate_res = candidate.resolve()
+                    candidate_res.relative_to(sb_root_res)
+                    if _sha256_file(candidate_res) == expected_sha:
+                        paths.add(rel_posix)
+                except (OSError, ValueError):
+                    continue
+
+    sb_promoted_file = root / SET_BASELINES_PROMOTED_MANIFEST_REL
+    if sb_promoted_file.is_file() and not sb_promoted_file.is_symlink():
+        try:
+            sb_prom_root_res: Path | None = root.resolve()
+            _assert_no_symlink_components(
+                sb_prom_root_res, Path(SET_BASELINES_PROMOTED_MANIFEST_REL)
+            )
+            sb_promoted_file.resolve().relative_to(sb_prom_root_res)
+            paths.add(SET_BASELINES_PROMOTED_MANIFEST_REL)
+        except (OSError, ValueError):
+            sb_prom_root_res = None
+
+        if sb_prom_root_res is not None:
+            promoted_map, _conflict_keys = read_set_baselines_promoted_manifest(root)
+            for rel_posix, expected_sha in promoted_map.items():
+                if not rel_posix.startswith(SET_BASELINES_REL_PREFIX + "/"):
+                    continue
+                rel_path = Path(rel_posix)
+                try:
+                    _assert_no_symlink_components(sb_prom_root_res, rel_path)
+                    candidate = sb_prom_root_res / rel_path
+                    if not candidate.is_file() or candidate.is_symlink():
+                        continue
+                    candidate_res = candidate.resolve()
+                    candidate_res.relative_to(sb_prom_root_res)
+                    if _sha256_file(candidate_res) == expected_sha:
+                        paths.add(rel_posix)
+                except (OSError, ValueError):
+                    continue
     return paths
 
 
@@ -4928,6 +5743,7 @@ def inventory_lane(
     promoted_paths: Sequence[str] | None = None,
     promoted_base_commit: str | None = None,
     promoted_commit: str | None = None,
+    allow_no_run_if_no_submissions: bool = False,
 ) -> LaneInventory:
     """Classify everything a lane holds BEFORE any teardown decision (spec R5.5, R5.7, criterion A15, A21).
 
@@ -5000,6 +5816,28 @@ def inventory_lane(
             detail=agg_detail,
             collected_paths=tuple(sorted(collected_union)),
         )
+    elif allow_no_run_if_no_submissions and run_dir is None and item is None:
+        try:
+            sub_empty = _lane_submission_root_is_empty(lane / LANE_SUBMISSION_SUBDIR)
+        except OSError as exc:
+            submissions = SubmissionRetention(
+                uncollected=True,
+                detail=f"submission tree enumeration failed: {exc}",
+                collected_paths=(),
+            )
+        else:
+            if sub_empty:
+                submissions = SubmissionRetention(
+                    uncollected=False,
+                    detail="interactive worktree has no run submission files",
+                    collected_paths=(),
+                )
+            else:
+                submissions = SubmissionRetention(
+                    uncollected=True,
+                    detail="worktree holds uncollected files under lane submission directory",
+                    collected_paths=(),
+                )
     else:
         submissions = submission_retention(
             run_dir=run_dir, item=item, lane_root=lane, attempt=attempt
@@ -5008,6 +5846,9 @@ def inventory_lane(
         driver_written_lane_paths(lane) | set(submissions.collected_paths)
     )
     local_inputs_manifest_keys = set(read_local_inputs_manifest(lane))
+    set_baselines_manifest_keys = set(read_set_baselines_manifest(lane))
+    _sb_promoted_map, _sb_conflict_tuple = read_set_baselines_promoted_manifest(lane)
+    set_baselines_conflict_keys = set(_sb_conflict_tuple)
 
     effective_target = target or runner_shared.LANE_INTEGRATION_TARGET_FALLBACK
     superseded_verified = False
@@ -5113,10 +5954,17 @@ def inventory_lane(
             # writer, so no lane writes this file any more; the rule stays so a lane that still holds
             # a leftover copy is not preserved for it.
             discardable.append(path)
-        elif status == PORCELAIN_UNTRACKED or norm_path in local_inputs_manifest_keys:
-            # A staged `local_inputs` file absent from `accounted` had its SHA-256 modified by the
-            # worker after unsealing `0444`; preserve it like an unknown untracked file even when
-            # its path is gitignored, while leaving unrelated gitignored residue under `unknown_ignored`.
+        elif (
+            status == PORCELAIN_UNTRACKED
+            or norm_path in local_inputs_manifest_keys
+            or norm_path.startswith(SET_BASELINES_REL_PREFIX + "/")
+            or norm_path in set_baselines_manifest_keys
+            or norm_path in set_baselines_conflict_keys
+        ):
+            # A staged `local_inputs` file or any Set baseline file absent from `accounted`
+            # (unpromoted, modified after staging, or conflicting) is preserved like an unknown
+            # untracked file even when its path is gitignored under `.aw/state/`, while leaving
+            # unrelated gitignored residue under `unknown_ignored`.
             unknown_untracked.append(path)
         else:
             unknown_ignored.append(path)
@@ -5174,6 +6022,7 @@ def teardown_lane_if_classified(
     promoted_paths: Sequence[str] | None = None,
     promoted_base_commit: str | None = None,
     promoted_commit: str | None = None,
+    allow_no_run_if_no_submissions: bool = False,
 ) -> LaneTeardownDecision:
     """THE teardown gate (spec R5.5). Tear a lane down ONLY when the inventory accounts for all of it.
 
@@ -5205,6 +6054,7 @@ def teardown_lane_if_classified(
         promoted_paths=promoted_paths,
         promoted_base_commit=promoted_base_commit,
         promoted_commit=promoted_commit,
+        allow_no_run_if_no_submissions=allow_no_run_if_no_submissions,
     )
     if not inventory.classified:
         return LaneTeardownDecision(torn_down=False, inventory=inventory)

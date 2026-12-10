@@ -16576,6 +16576,22 @@ def retry_deferred_integrations(
         if attempts:
             attempts[-1]["disposition"] = "executed"
             attempts[-1]["integrated"] = reason
+        if (
+            handle is not None
+            and getattr(handle, "path", None)
+            and Path(handle.path).is_dir()
+            and Path(handle.path).resolve() != repo.resolve()
+        ):
+            deferred_set_id = _item_set_baseline_id(item, repo=repo)
+            if deferred_set_id:
+                _promote_integrated_lane_set_baselines(
+                    lane_root=Path(handle.path),
+                    repo=repo,
+                    set_id=deferred_set_id,
+                    run_dir=run_dir,
+                    item=item,
+                    attempt=(attempts[-1] if attempts else None),
+                )
         decision = lane_containment.teardown_lane_if_classified(
             repo=repo, handle=handle, run_dir=run_dir, item=item
         )
@@ -17345,6 +17361,45 @@ def reintegrate_lane(
             candidate=candidate,
             suite=suite,
         )
+    if (
+        not retired
+        and bool(candidate.worktree and str(candidate.worktree).strip())
+        and handle.path.is_dir()
+        and handle.path.resolve() != repo.resolve()
+    ):
+        from agent_workflows import artifact_meta as _am
+        from agent_workflows import lane_containment as _lc
+        from agent_workflows import project_context as _pc
+
+        reint_set_id: str | None = None
+        try:
+            _reint_ctx = _meta_context_for_repo(repo, _am, _pc)
+            _reint_st = _am.read(candidate.id6, project_context=_reint_ctx)
+            if _reint_st is not None:
+                _cand_set = getattr(_reint_st, "set_id", None)
+                if not (isinstance(_cand_set, str) and _cand_set.strip()):
+                    _cand_set = (getattr(_reint_st, "fields", None) or {}).get("set")
+                reint_set_id = _lc.validate_set_baseline_id(_cand_set)
+        except Exception:
+            reint_set_id = None
+        if reint_set_id is None:
+            reint_set_id = _lc.read_set_baselines_manifest_set_id(handle.path)
+        if reint_set_id:
+            promo_res = _promote_integrated_lane_set_baselines(
+                lane_root=handle.path,
+                repo=repo,
+                set_id=reint_set_id,
+            )
+            if promo_res is not None and (promo_res.conflicts or promo_res.invalid):
+                warn_parts: list[str] = []
+                if promo_res.conflicts:
+                    warn_parts.append("conflicts: " + ", ".join(promo_res.conflicts))
+                if promo_res.invalid:
+                    warn_parts.append("invalid: " + ", ".join(promo_res.invalid))
+                reason = (
+                    f"{reason}; warning: Set baseline promotion for {reint_set_id} "
+                    f"left unpromoted file(s) in the lane ({'; '.join(warn_parts)})"
+                )
     return ReintegrationOutcome(
         integrated=True,
         code=REINTEGRATE_OK,
@@ -31924,6 +31979,7 @@ LOCAL_INPUTS_KEY: str = "local_inputs"
 MAIN_CHECKOUT_HARDENED_CODE: str = "main-checkout-hardened-conflict"
 MAIN_CHECKOUT_PEER_ACTIVE_CODE: str = "main-checkout-peer-driver-active"
 LOCAL_INPUT_MISSING_CODE: str = "local-input-missing"
+SET_BASELINES_STAGE_FAILED_CODE: str = "set-baselines-stage-failed"
 
 
 def _extract_local_inputs_raw(
@@ -32024,6 +32080,118 @@ def _item_local_inputs(
         owner_root = p.parent if cand == p.resolve() else cand
     st, raw_text = _read_state_for_path(owner_root, p, record_type="ipd")
     return _extract_local_inputs_raw(st, raw_text, p)
+
+
+def _item_set_baseline_id(
+    item: Mapping[str, Any] | None,
+    *,
+    repo: Path | None = None,
+    plan_path: Path | None = None,
+) -> str | None:
+    """Return validated Set baseline id from `item` or on-disk plan metadata."""
+    from agent_workflows import lane_containment
+
+    raw_set: Any = item.get("setid") if isinstance(item, Mapping) else None
+    if isinstance(raw_set, str) and raw_set.strip():
+        return lane_containment.validate_set_baseline_id(raw_set)
+    resolved_plan = plan_path
+    if (
+        resolved_plan is None
+        and repo is not None
+        and isinstance(item, Mapping)
+        and item.get("id6")
+    ):
+        with contextlib.suppress(DriverError, OSError):
+            resolved_plan = resolve_plan_path(
+                Path(repo),
+                str(item.get("configured_file") or ""),
+                str(item["id6"]),
+            )
+    if resolved_plan is None:
+        return None
+    p = Path(resolved_plan)
+    if not p.is_file():
+        return None
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import project_context as _proj_ctx
+
+    owner_root = Path(repo) if repo is not None else _proj_ctx.record_owner_root(p)
+    if owner_root is None:
+        cand = _core.repo_root_of(p)
+        owner_root = p.parent if cand == p.resolve() else cand
+    st, _raw_text = _read_state_for_path(owner_root, p, record_type="ipd")
+    if st is None:
+        return None
+    cand_set = getattr(st, "set_id", None)
+    if not (isinstance(cand_set, str) and cand_set.strip()):
+        cand_set = (getattr(st, "fields", None) or {}).get("set")
+    if isinstance(cand_set, str) and cand_set.strip():
+        return lane_containment.validate_set_baseline_id(cand_set)
+    return None
+
+
+def _promote_integrated_lane_set_baselines(
+    *,
+    lane_root: Path,
+    repo: Path,
+    set_id: str | None,
+    run_dir: Path | None = None,
+    item: Mapping[str, Any] | None = None,
+    attempt: MutableMapping[str, Any] | None = None,
+) -> Any:
+    """Promote newly written Set baselines from an integrated lane into the Set's shared store."""
+    from agent_workflows import lane_containment
+
+    valid_set_id = lane_containment.validate_set_baseline_id(set_id)
+    if not valid_set_id:
+        return None
+    lane_path = Path(lane_root)
+    if not lane_path.is_dir():
+        return None
+    promo_res = lane_containment.promote_set_baselines(lane_path, repo, valid_set_id)
+    id6 = item.get("id6") if isinstance(item, Mapping) else None
+    if promo_res.promoted:
+        if attempt is not None:
+            attempt["lane_set_baselines_promoted"] = list(promo_res.promoted)
+        if run_dir is not None:
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "lane-set-baselines-promoted",
+                    "id6": id6,
+                    "setid": valid_set_id,
+                    "promoted": list(promo_res.promoted),
+                    "manifest": (
+                        str(promo_res.manifest_path)
+                        if promo_res.manifest_path is not None
+                        else None
+                    ),
+                },
+            )
+    if promo_res.conflicts or promo_res.invalid:
+        if attempt is not None:
+            attempt["lane_set_baselines_conflicts"] = list(promo_res.conflicts)
+            if promo_res.invalid:
+                attempt["lane_set_baselines_invalid"] = list(promo_res.invalid)
+        if run_dir is not None:
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "lane-set-baselines-promotion-conflict",
+                    "id6": id6,
+                    "setid": valid_set_id,
+                    "conflicts": list(promo_res.conflicts),
+                    "invalid": list(promo_res.invalid),
+                    "manifest": (
+                        str(promo_res.manifest_path)
+                        if promo_res.manifest_path is not None
+                        else None
+                    ),
+                },
+            )
+    return promo_res
 
 
 def effective_item_isolation(
@@ -48092,6 +48260,8 @@ def build_prompt(
         [Path, Any], str
     ] = build_verify_and_continue_notice,
     staged_local_inputs: Sequence[str] | None = None,
+    set_baselines_dir: str | None = None,
+    staged_set_baselines: Sequence[str] | None = None,
 ) -> str:
     """The execution turn prompt, ONE definition for both hosts.
 
@@ -48190,6 +48360,32 @@ def build_prompt(
             f"{staged_lines}\n\n"
             "Read them directly from those paths inside your workspace."
         )
+    set_baselines_notice = ""
+    if lane_root is not None and set_baselines_dir:
+        norm_sb_dir = str(set_baselines_dir).strip().rstrip("/")
+        if staged_set_baselines:
+            sb_lines = "\n".join(f"- `{p}`" for p in staged_set_baselines)
+            set_baselines_notice = (
+                "\n\n## Shared Set baselines\n\n"
+                f"Lane-relative shared baseline directory for this Set: `{norm_sb_dir}/`.\n\n"
+                "The following baseline files from earlier integrated plans in this Set were "
+                "copied read-only (`0444`) into your workspace:\n\n"
+                f"{sb_lines}\n\n"
+                "Read these files directly inside your workspace without modifying them. "
+                f"Any new regular files you write under `{norm_sb_dir}/` are promoted "
+                "to the Set's shared home when this lane integrates cleanly to `main` "
+                "(existing shared files are never overwritten)."
+            )
+        else:
+            set_baselines_notice = (
+                "\n\n## Shared Set baselines\n\n"
+                f"Lane-relative shared baseline directory for this Set: `{norm_sb_dir}/`.\n\n"
+                "No baseline files from earlier integrated plans in this Set exist yet. "
+                "If this plan captures baselines for later plans in the Set, write regular "
+                f"files under `{norm_sb_dir}/`; new files written there are promoted to the "
+                "Set's shared home when this lane integrates cleanly to `main` "
+                "(existing shared files are never overwritten)."
+            )
     # WHO OWNS THE TRANSITION is a RUN OPTION, read here exactly as the dispatcher reads it before
     # calling `driver_begin` (`state["options"]["self_finalize"]`, defaulting True), so the prompt can
     # never claim an ownership the run does not have.
@@ -48229,7 +48425,7 @@ def build_prompt(
     gate_rule_body = f"\n\n{FIX_IT_RULE_TEXT}\n" if not correction_notice else ""
     return f"""# {labels.product} IPD Driver Turn
 
-Mode: {mode}{lane_notice}{verify_notice}{correction_notice}{isolation_notice}{staged_inputs_notice}
+Mode: {mode}{lane_notice}{verify_notice}{correction_notice}{isolation_notice}{staged_inputs_notice}{set_baselines_notice}
 Run ID: {state["run_id"]}
 Queue position: {item["position"]}
 Assigned IPD: {item["id6"]}
@@ -57228,9 +57424,12 @@ def execute_item_core(
                     )
                     return
 
+    set_id: str | None = None
     if work_dir and not is_review and not is_production:
         lane_root = Path(work_dir)
         staged_local_inputs: tuple[str, ...] = ()
+        set_baselines_dir: str | None = None
+        staged_set_baselines: tuple[str, ...] = ()
         if not is_prompt_execution:
             declared_local_inputs = _item_local_inputs(
                 item, repo=repo, plan_path=plan_path
@@ -57326,6 +57525,92 @@ def execute_item_core(
                         ),
                     },
                 )
+            set_id = _item_set_baseline_id(item, repo=repo, plan_path=plan_path)
+            if set_id:
+                sb_res = lane_containment.stage_set_baselines(lane_root, repo, set_id)
+                if sb_res.invalid:
+                    teardown_ok = None
+                    if (
+                        wt_handle is not None
+                        and getattr(wt_handle, "disposition", "created") == "created"
+                    ):
+                        td = lane_containment.teardown_lane_if_classified(
+                            repo=repo,
+                            handle=wt_handle,
+                            run_dir=run_dir,
+                            item=item,
+                            attempt=attempt_no,
+                        )
+                        teardown_ok = td.torn_down
+                        if not td.torn_down:
+                            lane_containment.record_lane_preserved(
+                                run_dir=run_dir,
+                                item=item,
+                                handle=wt_handle,
+                                reason=td.reason,
+                                reason_codes=td.reason_codes,
+                                detail=td.inventory.as_dict(),
+                            )
+                    detail = "invalid: " + ", ".join(sb_res.invalid)
+                    reason = (
+                        f"cannot stage shared Set baselines for plan {item['id6']} "
+                        f"(set {set_id}): {detail}"
+                    )
+                    remedy = (
+                        "remove symlinks, non-regular files, or git-tracked destination "
+                        "collisions from the Set's shared baseline directory or lane, "
+                        "then re-run"
+                    )
+                    record_refusal(
+                        item,
+                        code=SET_BASELINES_STAGE_FAILED_CODE,
+                        reason=reason,
+                        remedy=remedy,
+                    )
+                    attempt["ended_at"] = utc_now()
+                    attempt["disposition"] = "fail-gate"
+                    attempt["lane_set_baselines_invalid"] = list(sb_res.invalid)
+                    item["status"] = "fail-gate"
+                    save_state(run_dir, state)
+                    append_jsonl(
+                        run_dir / "events.jsonl",
+                        {
+                            "at": utc_now(),
+                            "event": "lane-set-baselines-stage-failed",
+                            "id6": item["id6"],
+                            "setid": set_id,
+                            "invalid": list(sb_res.invalid),
+                            "lane_torn_down": teardown_ok,
+                            "detail": reason,
+                        },
+                    )
+                    print(
+                        pal(
+                            f"\u2717 IPD {seq:02d}/{total} {item['id6']} refused: {reason}",
+                            "red",
+                        ),
+                        file=sys.stderr,
+                    )
+                    return
+                set_baselines_dir = lane_containment.set_baselines_lane_rel(set_id)
+                staged_set_baselines = sb_res.staged
+                if sb_res.staged:
+                    attempt["lane_set_baselines_staged"] = list(sb_res.staged)
+                    append_jsonl(
+                        run_dir / "events.jsonl",
+                        {
+                            "at": utc_now(),
+                            "event": "lane-set-baselines-staged",
+                            "id6": item["id6"],
+                            "setid": set_id,
+                            "staged": list(sb_res.staged),
+                            "manifest": (
+                                str(sb_res.manifest_path)
+                                if sb_res.manifest_path is not None
+                                else None
+                            ),
+                        },
+                    )
         # Prompt-building fallback is advisory (context degradation vs. finalize lifecycle transition; 72jos-bup93 F-7).
         try:
             lane_plan_path = resolve_plan_path(
@@ -57371,6 +57656,8 @@ def execute_item_core(
                 routing=routing,
                 labels=host_labels,
                 staged_local_inputs=staged_local_inputs or None,
+                set_baselines_dir=set_baselines_dir,
+                staged_set_baselines=staged_set_baselines or None,
             )
             prompt_text = apply_operator_prompt_wrappers(
                 f"{notice}\n\n{normal_p}" if notice else normal_p,
@@ -57388,6 +57675,8 @@ def execute_item_core(
                     routing=routing,
                     labels=host_labels,
                     staged_local_inputs=staged_local_inputs or None,
+                    set_baselines_dir=set_baselines_dir,
+                    staged_set_baselines=staged_set_baselines or None,
                 ),
                 state,
             )
@@ -63831,6 +64120,19 @@ def execute_item_core(
                             attempt["ending_head"] = git_head(repo)
                             attempt["ending_status"] = git_status(repo)
                             active_wt_handle = wt_handle
+                            if wt_handle is not None and work_dir:
+                                promo_set_id = set_id or _item_set_baseline_id(
+                                    item, repo=repo, plan_path=plan_path
+                                )
+                                if promo_set_id:
+                                    _promote_integrated_lane_set_baselines(
+                                        lane_root=Path(work_dir),
+                                        repo=repo,
+                                        set_id=promo_set_id,
+                                        run_dir=run_dir,
+                                        item=item,
+                                        attempt=attempt,
+                                    )
                             if (
                                 wt_handle is not None
                                 and lane_containment.lane_preserved_for_missing_input(

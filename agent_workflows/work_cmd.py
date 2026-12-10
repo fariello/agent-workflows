@@ -598,6 +598,29 @@ def run_work_begin(args: argparse.Namespace) -> int:
             return 2
         staged_inputs = stage_res.staged
 
+    staged_set_baselines: Tuple[str, ...] = ()
+    from agent_workflows import lane_containment as _lc
+
+    raw_set_id = getattr(plan_state, "set_id", None) or plan_fields.get("set")
+    set_id = _lc.validate_set_baseline_id(
+        raw_set_id if isinstance(raw_set_id, str) else None
+    )
+    if set_id:
+        sb_res = _lc.stage_set_baselines(Path(handle.path), repo_root, set_id)
+        if sb_res.invalid:
+            if getattr(handle, "disposition", "created") == "created":
+                _lc.teardown_lane_if_classified(
+                    repo=repo_root,
+                    handle=handle,
+                    allow_no_run_if_no_submissions=True,
+                )
+            print(
+                f"aw work begin: cannot stage shared Set baselines for {plan_id} "
+                f"(set {set_id}): invalid: " + ", ".join(sb_res.invalid)
+            )
+            return 2
+        staged_set_baselines = sb_res.staged
+
     try:
         plan_rel = str(plan_path.relative_to(repo_root)).replace("\\", "/")
     except ValueError:
@@ -616,9 +639,14 @@ def run_work_begin(args: argparse.Namespace) -> int:
     staged_note = (
         f"; staged {len(staged_inputs)} local_inputs file(s)" if staged_inputs else ""
     )
+    sb_note = (
+        f"; staged {len(staged_set_baselines)} set-baselines file(s)"
+        if staged_set_baselines
+        else ""
+    )
     print(
         f"aw work begin: validated {plan_path.name}; allocated worktree {handle.path} "
-        f"(branch {handle.branch}, base {handle.base_commit[:12]}){staged_note}"
+        f"(branch {handle.branch}, base {handle.base_commit[:12]}){staged_note}{sb_note}"
     )
     return _open_work_session(
         args, repo_root, plan_id, Path(handle.path), handle.branch
