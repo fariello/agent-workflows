@@ -111,7 +111,7 @@ ORDER_KEYS: Tuple[str, ...] = (
     "rqs",  # resolved questions count (descending)
     "ctime",  # git history time, stat fallback (newest first)
     "mtime",  # git history time, stat fallback (newest first)
-    "runs",  # runner session status: running > merge-retry > interrupted > merge-unchecked > queued > reviewed > approved > executed > already-landed > fail-gate > fail-depend > fail-lane > fail-begin > fail-merge > fail-verify > failed > not-run > retired
+    "runs",  # runner session status: running > merge-retry > interrupted > merge-unchecked > queued > reviewed > approved > executed > already-landed > fail-gate > fail-depend > fail-lane > fail-begin > fail-merge > fail-verify > failed > not-run > retired > verified-split
     "run",  # alias for runs
 )
 
@@ -139,6 +139,7 @@ RUN_SORT_ORDER: Tuple[str, ...] = (
     "failed",
     "not-run",
     "retired",
+    "verified-split",
 )
 
 

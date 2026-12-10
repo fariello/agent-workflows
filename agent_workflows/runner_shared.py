@@ -13224,6 +13224,12 @@ def finalize_retry_remedy(
 #      called "the dangerous half" to drop, because a correction that inherits the failed attempt's
 #      green verification would be blessed by the very evidence that was wrong.
 
+#: Canonical runner item status for a human-authorized, verifier-approved mid-run IPD split
+#: whose prerequisite plans and dependency updates landed on ``main`` without finalizing the
+#: original pending IPD (backlog ``83fav-yog26``, IPD ``19nov-quk93``). Kept outside
+#: ``EXECUTION_SUCCESS_STATES`` so downstream ``executed:<id6>`` dependents remain blocked.
+VERIFIED_SPLIT_STATUS: str = "verified-split"
+
 #: Every disposition a driver can persist, with its retryable verdict and the REASON. One row per
 #: value, so "is this retryable?" is answered from a table a reader can audit rather than from a
 #: conditional. `tests/test_retry_class_mapping.py` asserts this table covers both drivers'
@@ -13329,6 +13335,11 @@ TURN_RETRY_CLASSIFICATION: tuple[tuple[str, bool, str], ...] = (
         "retired",
         False,
         "success: the turn retired its plan in-lane and landed; nothing to correct",
+    ),
+    (
+        VERIFIED_SPLIT_STATUS,
+        False,
+        "success: the turn split its plan into verified prerequisites and landed; nothing to correct",
     ),
     ("reviewed", False, "a review outcome, not a failed execution"),
     ("approved", False, "a review outcome, not a failed execution"),
@@ -37610,6 +37621,7 @@ DEFECT_REASK_SKIPPED_STATUSES: frozenset[str] = frozenset(
         "fail-depend",
         "not-run",
         "interrupted",
+        VERIFIED_SPLIT_STATUS,
         "unknown_outcome",
         "queued",
         "running",
@@ -37985,6 +37997,7 @@ INTEGRATION_REFUSED_NO_SIGNAL = "no-trust-signal"
 VERDICT_VERIFIED: str = "VERIFIED"
 VERDICT_CORRECTION_REQUIRED: str = "CORRECTION_REQUIRED"
 VERDICT_BLOCKED: str = "BLOCKED"
+VERDICT_VERIFIED_SPLIT: str = "VERIFIED_SPLIT"
 
 #: `NOT CONFORMING`, the one LINTER-vocabulary token that is mapped. Two retired single-target
 #: audit prompts (removed in IPD `15ceh-vom86`) previously instructed a model to report this token
@@ -38023,6 +38036,7 @@ VERDICT_CONFORMING: str = "CONFORMING"
 #: value `integration_is_earned` treats as earned and the only one `run_viewer` badges `[verified]`,
 #: so these three strings are a contract with those readers and are not free to be renamed here.
 VERIFY_DISP_VERIFIED: str = "verified"
+VERIFY_DISP_VERIFIED_SPLIT: str = "verified-split"
 VERIFY_DISP_UNVERIFIED: str = "unverified"
 VERIFY_DISP_BLOCKED: str = "blocked"
 
@@ -38080,6 +38094,10 @@ _VERDICT_TABLE: dict[str, VerdictMapping] = {
     VERDICT_BLOCKED: VerdictMapping(VERIFY_DISP_BLOCKED, True, "fail-verify", True),
     VERDICT_NOT_CONFORMING: VerdictMapping(
         VERIFY_DISP_BLOCKED, True, "fail-verify", True
+    ),
+    # Human-authorized mid-run split; gated fail-closed by `evaluate_verified_split_gate`.
+    VERDICT_VERIFIED_SPLIT: VerdictMapping(
+        VERIFY_DISP_VERIFIED_SPLIT, False, "verified", True
     ),
     # `VERDICT_CONFORMING` is ABSENT ON PURPOSE; see its definition above. It falls to the
     # fail-closed arm, which is what HEAD already did, so this table does not widen the pass set.
@@ -38598,6 +38616,800 @@ def verifier_evidence_refusal_text(v_data: Any) -> tuple[str, str, str]:
 
 #: Refusal code recorded when a verifier turn reuses the execute turn's session identity.
 VERIFY_REFUSAL_CODE_SESSION_COLLISION: str = "verifier-session-collision"
+
+#: Stable refusal codes for the deterministic verified-split gate (backlog `83fav-yog26`,
+#: IPD `19nov-quk93`). Every failure mode fails closed to `fail-verify` with the lane preserved.
+VERIFIED_SPLIT_REFUSAL_NO_HUMAN_ANSWER: str = "verified-split-no-human-answer"
+VERIFIED_SPLIT_REFUSAL_LANE_INVALID: str = "verified-split-lane-invalid"
+VERIFIED_SPLIT_REFUSAL_PLAN_STATE: str = "verified-split-plan-state-invalid"
+VERIFIED_SPLIT_REFUSAL_CHECKS_FAILED: str = "verified-split-checks-failed"
+
+
+@dataclass(frozen=True)
+class VerifiedSplitGateResult:
+    """Deterministic fail-closed verdict for a verifier-reported VERIFIED_SPLIT turn."""
+
+    passed: bool
+    code: str
+    reason: str
+    remedy: str
+    answered_question_ids: tuple[str, ...] = ()
+    added_prerequisite_ids: tuple[str, ...] = ()
+    checks: dict[str, Any] = field(default_factory=dict)
+
+    def as_record(self) -> dict[str, Any]:
+        """Return a JSON-serializable dict for persistence on attempt and item state."""
+        return {
+            "passed": bool(self.passed),
+            "code": str(self.code),
+            "reason": str(self.reason),
+            "remedy": str(self.remedy),
+            "answered_question_ids": list(self.answered_question_ids),
+            "added_prerequisite_ids": list(self.added_prerequisite_ids),
+            "checks": dict(self.checks),
+        }
+
+
+def _ascii_sanitize(text: str) -> str:
+    """Replace non-ASCII characters so rendered driver prompts stay pure ASCII."""
+    return text.encode("ascii", "replace").decode("ascii")
+
+
+def _recorded_human_gating_answers_for_item(
+    run_dir: Path, id6: str
+) -> list[dict[str, Any]]:
+    """Return recorded human answers to active gating questions targeting ``id6`` in ``run_dir``."""
+    target_id = str(id6 or "").strip().lower()
+    run_path = Path(run_dir)
+    if not target_id or not run_path.is_dir():
+        return []
+    from agent_workflows import question_inbox
+
+    try:
+        questions = question_inbox.read_questions(run_path)
+        answers = question_inbox.read_answers(run_path)
+    except Exception:
+        return []
+
+    answers_by_qid: dict[str, dict[str, Any]] = {}
+    for ans in answers:
+        if not isinstance(ans, Mapping):
+            continue
+        qid = str(ans.get("question_id") or ans.get("qid") or "").strip()
+        if qid:
+            answers_by_qid[qid] = dict(ans)
+
+    inactive_statuses = frozenset({"dismissed", "expired", "superseded"})
+    matched: list[dict[str, Any]] = []
+    for q in questions:
+        if not isinstance(q, Mapping):
+            continue
+        qid = str(q.get("question_id") or q.get("qid") or "").strip()
+        if not qid:
+            continue
+        q_status = str(q.get("status") or "").strip().lower()
+        if q_status in inactive_statuses:
+            continue
+        gating_raw = q.get("blocking")
+        if gating_raw is None:
+            gating_raw = q.get("gates_verdict", True)
+        if not bool(gating_raw):
+            continue
+        ans = answers_by_qid.get(qid)
+        if not isinstance(ans, Mapping):
+            continue
+        if str(ans.get("actor") or "").strip().lower() != "human":
+            continue
+        ans_text = str(ans.get("answer") or "").strip()
+        if not ans_text:
+            continue
+        q_target = (
+            str(q.get("artifact_id6") or q.get("artifact_id") or "").strip().lower()
+        )
+        targets_item = q_target == target_id
+        if not targets_item:
+            applied_to = ans.get("applied_to")
+            if isinstance(applied_to, Sequence) and not isinstance(
+                applied_to, (str, bytes)
+            ):
+                for entry in applied_to:
+                    if not isinstance(entry, Mapping):
+                        continue
+                    e_id = (
+                        str(entry.get("artifact_id6") or entry.get("artifact_id") or "")
+                        .strip()
+                        .lower()
+                    )
+                    if e_id == target_id:
+                        targets_item = True
+                        break
+        if not targets_item:
+            continue
+        matched.append(
+            {
+                "question_id": qid,
+                "answer": ans_text,
+                "choice": ans.get("choice"),
+                "actor": "human",
+                "channel": str(ans.get("channel") or "").strip(),
+                "sender": str(ans.get("sender") or "").strip(),
+                "subject_and_purpose": str(
+                    q.get("subject_and_purpose")
+                    or q.get("text")
+                    or q.get("question")
+                    or ""
+                ).strip(),
+            }
+        )
+    return matched
+
+
+def evaluate_verified_split_gate(
+    *,
+    repo: Path,
+    lane_repo: Path | None,
+    run_dir: Path,
+    item: Mapping[str, Any],
+    wt_handle: Any,
+    v_data: Any,
+) -> VerifiedSplitGateResult:
+    """Deterministically gate a verifier-reported VERIFIED_SPLIT verdict fail-closed.
+
+    Verifies all five required conditions from backlog ``83fav-yog26`` and IPD ``19nov-quk93``:
+      1. A recorded human-authored answer exists in ``run_dir`` for an active gating question
+         targeting ``item["id6"]``.
+      2. Verifier outcome carries real test execution evidence (``has_verifier_test_evidence``).
+      3. An isolated lane worktree exists with at least one commit ahead of ``base_commit`` and
+         a clean working tree.
+      4. The original IPD remains in ``pending/`` with a non-terminal status, at least one new
+         non-orchestrator pending IPD was added on the lane, and the original IPD's
+         ``Item-Dependencies`` declares an ``executed:<pid>`` IPD edge for every newly added
+         non-orchestrator prerequisite plan ID.
+      5. ``ipd_lint.lint_file`` conforms on every added/modified pending plan on the lane,
+         backlog validation passes on ``lane_repo``, and ``attention.scan(lane_repo)`` reports
+         zero blocking drift.
+    """
+    del repo  # reserved for callers passing repo beside lane_repo
+    id6 = str(item.get("id6") or "").strip()
+    checks: dict[str, Any] = {}
+
+    # 1. Recorded human answer to an active gating question for this item.
+    human_answers = _recorded_human_gating_answers_for_item(run_dir, id6)
+    answered_qids = tuple(str(a["question_id"]) for a in human_answers)
+    checks["human_answer"] = {
+        "passed": bool(answered_qids),
+        "question_ids": list(answered_qids),
+    }
+    if not answered_qids:
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_NO_HUMAN_ANSWER,
+            reason=(
+                f"verifier reported {VERDICT_VERIFIED_SPLIT!r} for {id6}, but no recorded "
+                f"human answer to an active gating question targeting {id6} exists in {run_dir.name}"
+            ),
+            remedy=(
+                "a verified mid-run split requires a recorded human answer authorizing the split "
+                "in this run; inspect the preserved lane without merging and either record the "
+                "human decision or treat the turn as a regular refusal"
+            ),
+            answered_question_ids=(),
+            added_prerequisite_ids=(),
+            checks=checks,
+        )
+
+    # 2. Verifier test execution evidence.
+    v_dict = dict(v_data) if isinstance(v_data, Mapping) else v_data
+    has_ev = isinstance(v_dict, dict) and has_verifier_test_evidence(v_dict)
+    checks["verifier_test_evidence"] = {"passed": has_ev}
+    if not has_ev:
+        _ev_code, ev_reason, ev_remedy = verifier_evidence_refusal_text(v_dict)
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFY_REFUSAL_CODE_UNEVIDENCED,
+            reason=ev_reason,
+            remedy=ev_remedy,
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=(),
+            checks=checks,
+        )
+
+    # 3. Isolated lane exists, has commits ahead of base_commit, and has a clean working tree.
+    base_commit = str(getattr(wt_handle, "base_commit", "") or "").strip()
+    if (
+        wt_handle is None
+        or lane_repo is None
+        or not Path(lane_repo).is_dir()
+        or not base_commit
+    ):
+        checks["lane"] = {
+            "passed": False,
+            "has_handle": wt_handle is not None,
+            "lane_exists": bool(lane_repo is not None and Path(lane_repo).is_dir()),
+            "base_commit": base_commit,
+        }
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_LANE_INVALID,
+            reason=(
+                f"verified-split requires an isolated lane worktree with a valid base_commit "
+                f"for {id6}, but the lane handle or directory is missing"
+            ),
+            remedy=(
+                "re-run with worktree isolation enabled or inspect the checkout directly; "
+                "nothing was merged"
+            ),
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=(),
+            checks=checks,
+        )
+
+    lane_path = Path(lane_repo)
+    rc_cnt, out_cnt, err_cnt = _run_git(
+        lane_path, ["rev-list", "--count", f"{base_commit}..HEAD"]
+    )
+    commits_ahead = 0
+    if rc_cnt == 0:
+        try:
+            commits_ahead = int(out_cnt.strip())
+        except ValueError:
+            commits_ahead = 0
+    rc_st, out_st, err_st = _run_git(lane_path, ["status", "--porcelain"])
+    lane_clean = rc_st == 0 and not out_st.strip()
+    lane_ok = rc_cnt == 0 and commits_ahead >= 1 and lane_clean
+    checks["lane"] = {
+        "passed": lane_ok,
+        "base_commit": base_commit,
+        "commits_ahead": commits_ahead,
+        "clean": lane_clean,
+    }
+    if not lane_ok:
+        detail_parts: list[str] = []
+        if rc_cnt != 0:
+            detail_parts.append(f"rev-list failed ({err_cnt.strip() or rc_cnt})")
+        elif commits_ahead < 1:
+            detail_parts.append("no commits ahead of base_commit")
+        if rc_st != 0:
+            detail_parts.append(f"git status failed ({err_st.strip() or rc_st})")
+        elif not lane_clean:
+            detail_parts.append("working tree has uncommitted changes")
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_LANE_INVALID,
+            reason=(
+                f"verified-split lane for {id6} is not clean and committed "
+                f"({'; '.join(detail_parts)})"
+            ),
+            remedy=(
+                "inspect the preserved lane, commit or clean any remaining split changes, "
+                "and re-verify before integrating; nothing was merged"
+            ),
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=(),
+            checks=checks,
+        )
+
+    # 4. Original IPD stays pending (non-terminal) and declares executed:<pid> for every new
+    #    non-orchestrator pending prerequisite IPD added on the lane.
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import ipd_lint as _ipd_lint
+    from agent_workflows import ipd_schema as _ipd_schema
+
+    try:
+        orig_plan = resolve_plan_path(
+            lane_path, str(item.get("configured_file") or ""), id6
+        )
+    except DriverError as exc:
+        checks["plan_state"] = {"passed": False, "error": str(exc)}
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_PLAN_STATE,
+            reason=f"original IPD {id6} could not be resolved on the lane: {exc}",
+            remedy=(
+                "restore the original IPD in .aw/records/plans/pending/ on the preserved lane "
+                "before integrating; nothing was merged"
+            ),
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=(),
+            checks=checks,
+        )
+
+    orig_bucket = plan_bucket(orig_plan)
+    if orig_bucket != "pending":
+        checks["plan_state"] = {
+            "passed": False,
+            "original_bucket": orig_bucket,
+        }
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_PLAN_STATE,
+            reason=(
+                f"original IPD {id6} must remain in pending/ for a verified split, "
+                f"but sits in bucket {orig_bucket!r}"
+            ),
+            remedy=(
+                "keep the original IPD unfinalized in .aw/records/plans/pending/ on the "
+                "preserved lane rather than moving it out of pending/; nothing was merged"
+            ),
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=(),
+            checks=checks,
+        )
+
+    orig_state, orig_text = _read_state_for_path(
+        lane_path, orig_plan, record_type="ipd", id6=id6
+    )
+    if orig_state is None and orig_text is None:
+        checks["plan_state"] = {"passed": False, "error": "original IPD unreadable"}
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_PLAN_STATE,
+            reason=f"original IPD {id6} metadata and text could not be read on the lane",
+            remedy="inspect the preserved lane and repair the original IPD file or metadata log",
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=(),
+            checks=checks,
+        )
+
+    if orig_state is not None:
+        orig_status = (
+            str((getattr(orig_state, "fields", None) or {}).get("status") or "")
+            .strip()
+            .lower()
+        )
+    else:
+        orig_status = (
+            str(_ipd_lint.parse(orig_text or "").meta_fields.get("Status") or "")
+            .strip()
+            .lower()
+        )
+
+    if not orig_status or orig_status in {"executed", "superseded", "not-executed"}:
+        checks["plan_state"] = {
+            "passed": False,
+            "original_bucket": orig_bucket,
+            "original_status": orig_status,
+        }
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_PLAN_STATE,
+            reason=(
+                f"original IPD {id6} must have a non-terminal status in pending/, "
+                f"got {orig_status!r}"
+            ),
+            remedy=(
+                "keep the original IPD at a non-terminal status (for example approved) "
+                "in .aw/records/plans/pending/ on the preserved lane; nothing was merged"
+            ),
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=(),
+            checks=checks,
+        )
+
+    rc_add, out_add, err_add = _run_git(
+        lane_path, ["diff", "--name-only", "--diff-filter=A", f"{base_commit}..HEAD"]
+    )
+    if rc_add != 0:
+        checks["plan_state"] = {
+            "passed": False,
+            "error": f"git diff --diff-filter=A failed: {err_add.strip() or rc_add}",
+        }
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_PLAN_STATE,
+            reason=(
+                f"could not inspect newly added plans on the lane for {id6}: "
+                f"{err_add.strip() or rc_add}"
+            ),
+            remedy="inspect the preserved lane git history before retrying; nothing was merged",
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=(),
+            checks=checks,
+        )
+
+    added_pending_plans: list[Path] = []
+    for raw_rel in out_add.splitlines():
+        rel = raw_rel.strip()
+        if not rel or not rel.endswith(".ipd.md"):
+            continue
+        cand = lane_path / rel
+        if cand.is_file() and plan_bucket(cand) == "pending":
+            added_pending_plans.append(cand)
+
+    added_prereq_set: set[str] = set()
+    for p_path in added_pending_plans:
+        p_state, p_text = _read_state_for_path(lane_path, p_path, record_type="ipd")
+        if p_state is not None:
+            p_fields = getattr(p_state, "fields", None) or {}
+            p_id6 = (
+                str(getattr(p_state, "id6", None) or p_fields.get("id") or "")
+                .strip()
+                .lower()
+            )
+            p_role = (
+                str(p_fields.get("plan_role") or p_fields.get("kind") or "")
+                .strip()
+                .lower()
+            )
+        else:
+            try:
+                p_raw = (
+                    p_text if p_text is not None else p_path.read_text(encoding="utf-8")
+                )
+                p_meta = _ipd_lint.parse(p_raw).meta_fields
+            except Exception as exc:
+                checks["plan_state"] = {
+                    "passed": False,
+                    "error": f"failed to parse added plan {p_path.name}: {exc}",
+                }
+                return VerifiedSplitGateResult(
+                    passed=False,
+                    code=VERIFIED_SPLIT_REFUSAL_PLAN_STATE,
+                    reason=f"could not parse newly added pending plan {p_path.name}: {exc}",
+                    remedy="repair the added prerequisite plan on the preserved lane; nothing was merged",
+                    answered_question_ids=answered_qids,
+                    added_prerequisite_ids=(),
+                    checks=checks,
+                )
+            p_id6 = str(p_meta.get("Id") or "").strip().lower()
+            p_role = str(p_meta.get("Kind") or "").strip().lower()
+        if not p_id6:
+            checks["plan_state"] = {
+                "passed": False,
+                "error": f"added pending plan {p_path.name} has no id6",
+            }
+            return VerifiedSplitGateResult(
+                passed=False,
+                code=VERIFIED_SPLIT_REFUSAL_PLAN_STATE,
+                reason=f"newly added pending plan {p_path.name} declares no valid id6",
+                remedy="scaffold prerequisite plans with `aw ipd scaffold` on the preserved lane",
+                answered_question_ids=answered_qids,
+                added_prerequisite_ids=(),
+                checks=checks,
+            )
+        if p_role != "orchestrator" and p_id6 != id6.lower():
+            added_prereq_set.add(p_id6)
+
+    added_prereq_ids = tuple(sorted(added_prereq_set))
+    if not added_prereq_ids:
+        checks["plan_state"] = {
+            "passed": False,
+            "original_bucket": orig_bucket,
+            "original_status": orig_status,
+            "added_prerequisite_ids": [],
+        }
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_PLAN_STATE,
+            reason=(
+                f"verified-split for {id6} requires at least one newly added non-orchestrator "
+                "pending prerequisite IPD on the lane, but none was found"
+            ),
+            remedy=(
+                "author and commit at least one conforming prerequisite IPD in "
+                ".aw/records/plans/pending/ and wire it into the original IPD's "
+                "Item-Dependencies on the preserved lane; nothing was merged"
+            ),
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=(),
+            checks=checks,
+        )
+
+    if orig_state is not None:
+        dep_tokens, dep_err = _deps_from_state(orig_state)
+    else:
+        dep_tokens, dep_err = _read_item_dependencies(orig_text or "")
+
+    if dep_err:
+        checks["plan_state"] = {
+            "passed": False,
+            "original_bucket": orig_bucket,
+            "original_status": orig_status,
+            "added_prerequisite_ids": list(added_prereq_ids),
+            "dependency_error": dep_err,
+        }
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_PLAN_STATE,
+            reason=f"original IPD {id6} has malformed Item-Dependencies: {dep_err}",
+            remedy=(
+                "fix Item-Dependencies on the original IPD on the preserved lane so every "
+                "prerequisite plan is declared as `executed:<id6>`; nothing was merged"
+            ),
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=added_prereq_ids,
+            checks=checks,
+        )
+
+    declared_executed_ipds: set[str] = set()
+    for dep_tok in dep_tokens:
+        parsed_edges, _ready, parse_err = _ipd_schema.parse_item_dependencies(dep_tok)
+        if parse_err:
+            checks["plan_state"] = {
+                "passed": False,
+                "original_bucket": orig_bucket,
+                "original_status": orig_status,
+                "added_prerequisite_ids": list(added_prereq_ids),
+                "dependency_error": parse_err,
+            }
+            return VerifiedSplitGateResult(
+                passed=False,
+                code=VERIFIED_SPLIT_REFUSAL_PLAN_STATE,
+                reason=f"original IPD {id6} has unparseable Item-Dependencies edge {dep_tok!r}: {parse_err}",
+                remedy=(
+                    "fix Item-Dependencies on the original IPD on the preserved lane; "
+                    "nothing was merged"
+                ),
+                answered_question_ids=answered_qids,
+                added_prerequisite_ids=added_prereq_ids,
+                checks=checks,
+            )
+        for edge in parsed_edges:
+            if edge.kind == "executed" and edge.target_type == "ipd":
+                declared_executed_ipds.add(edge.id6.lower())
+
+    missing_prereqs = [
+        pid for pid in added_prereq_ids if pid not in declared_executed_ipds
+    ]
+    checks["plan_state"] = {
+        "passed": not missing_prereqs,
+        "original_bucket": orig_bucket,
+        "original_status": orig_status,
+        "added_prerequisite_ids": list(added_prereq_ids),
+        "declared_executed_ipds": sorted(declared_executed_ipds),
+        "missing_prerequisites": missing_prereqs,
+    }
+    if missing_prereqs:
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_PLAN_STATE,
+            reason=(
+                f"original IPD {id6} does not declare executed:<id6> Item-Dependencies for "
+                f"newly added prerequisite plan(s): {', '.join(missing_prereqs)}"
+            ),
+            remedy=(
+                f"add {', '.join(f'executed:{pid}' for pid in missing_prereqs)} to {id6}'s "
+                "Item-Dependencies on the preserved lane and re-verify; nothing was merged"
+            ),
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=added_prereq_ids,
+            checks=checks,
+        )
+
+    # 5. Deterministic repository checks on lane_repo: ipd_lint, backlog check, attention.scan.
+    rc_am, out_am, err_am = _run_git(
+        lane_path, ["diff", "--name-only", "--diff-filter=AM", f"{base_commit}..HEAD"]
+    )
+    if rc_am != 0:
+        checks["ipd_lint"] = {
+            "passed": False,
+            "error": f"git diff --diff-filter=AM failed: {err_am.strip() or rc_am}",
+        }
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_CHECKS_FAILED,
+            reason=(
+                f"could not enumerate added/modified pending plans on lane for {id6}: "
+                f"{err_am.strip() or rc_am}"
+            ),
+            remedy="inspect the preserved lane git state before retrying; nothing was merged",
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=added_prereq_ids,
+            checks=checks,
+        )
+
+    lint_targets: list[Path] = []
+    for raw_rel in out_am.splitlines():
+        rel = raw_rel.strip()
+        if not rel or not rel.endswith(".ipd.md"):
+            continue
+        cand = lane_path / rel
+        if cand.is_file() and plan_bucket(cand) == "pending":
+            lint_targets.append(cand)
+
+    lint_failures: list[str] = []
+    lint_checked: list[str] = []
+    for l_path in lint_targets:
+        rel_label = str(l_path.relative_to(lane_path))
+        lint_checked.append(rel_label)
+        try:
+            l_state, l_text = _read_state_for_path(lane_path, l_path, record_type="ipd")
+            if l_state is not None:
+                l_status = (
+                    str((getattr(l_state, "fields", None) or {}).get("status") or "")
+                    .strip()
+                    .lower()
+                )
+            else:
+                l_raw = (
+                    l_text if l_text is not None else l_path.read_text(encoding="utf-8")
+                )
+                l_status = (
+                    str(_ipd_lint.parse(l_raw).meta_fields.get("Status") or "")
+                    .strip()
+                    .lower()
+                )
+            if l_status in ("approved", "auto-approved"):
+                checkpoint = "pre-execution"
+            elif l_status == "reviewed":
+                checkpoint = "review-finalize"
+            else:
+                checkpoint = "author"
+            lint_res = _ipd_lint.lint_file(l_path, checkpoint=checkpoint)
+            if lint_res.disposition != _ipd_schema.DISPOSITION_CONFORMING:
+                diag_summary = "; ".join(
+                    f"{d.code}: {d.message}" for d in lint_res.diagnostics[:3]
+                )
+                lint_failures.append(
+                    f"{rel_label} ({checkpoint} -> {lint_res.disposition}"
+                    + (f": {diag_summary}" if diag_summary else "")
+                    + ")"
+                )
+        except Exception as exc:
+            lint_failures.append(f"{rel_label} (error: {exc})")
+
+    checks["ipd_lint"] = {
+        "passed": not lint_failures,
+        "checked": lint_checked,
+        "failures": lint_failures,
+    }
+    if lint_failures:
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_CHECKS_FAILED,
+            reason=(
+                f"ipd_lint failed on lane pending plan(s) for {id6}: "
+                + "; ".join(lint_failures)
+            ),
+            remedy=(
+                "fix the lint findings on the preserved lane so `aw ipd lint` reports "
+                "conforming for every split plan, then re-verify; nothing was merged"
+            ),
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=added_prereq_ids,
+            checks=checks,
+        )
+
+    # Backlog validation on lane_repo.
+    from agent_workflows import attention as _attention
+    from agent_workflows import backlog as _backlog
+
+    try:
+        backlog_drift: list[Any] = []
+        seen_backlog_ids: dict[str, str] = {}
+        backlog_count = 0
+        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+            for bf in _backlog._iter_items(lane_path):
+                backlog_count += 1
+                b_text = bf.read_text(encoding="utf-8")
+                b_st, b_log_has_history, b_log_error = _backlog.read_item_state(
+                    bf, b_text, repo_root=lane_path
+                )
+                if b_log_error is not None:
+                    b_item_drift = [
+                        _core.Drift(
+                            _backlog.drift_location(bf),
+                            "backlog.id-invalid",
+                            f"corrupt/invalid metadata log: {b_log_error}",
+                        )
+                    ]
+                    b_pid = (
+                        _meta.read_mirror_id6(b_text)
+                        or _backlog.item_from_text(b_text).id
+                    )
+                elif b_log_has_history is not None:
+                    b_item_drift = _backlog.validate_item(
+                        bf,
+                        b_text,
+                        state=b_st,
+                        has_history=b_log_has_history,
+                        repo_root=lane_path,
+                    )
+                    b_pid = _backlog._single_token(
+                        getattr(b_st, "id6", None)
+                        or (getattr(b_st, "fields", None) or {}).get("id")
+                    )
+                else:
+                    b_item_drift = _backlog.validate_item(
+                        bf, b_text, repo_root=lane_path
+                    )
+                    b_pid = _backlog.item_from_text(b_text).id
+                backlog_drift.extend(b_item_drift)
+                if b_pid and _core.is_valid_artifact_id(b_pid):
+                    b_loc = _backlog.drift_location(bf)
+                    if b_pid in seen_backlog_ids:
+                        backlog_drift.append(
+                            _core.Drift(
+                                b_loc,
+                                "backlog.id-duplicate",
+                                f"id {b_pid} also in {seen_backlog_ids[b_pid]}",
+                            )
+                        )
+                    else:
+                        seen_backlog_ids[b_pid] = b_loc
+        backlog_rc = _core.drift_exit_code(backlog_drift)
+    except Exception as exc:
+        checks["backlog_check"] = {"passed": False, "error": str(exc)}
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_CHECKS_FAILED,
+            reason=f"backlog check errored on lane for {id6}: {exc}",
+            remedy="inspect backlog records on the preserved lane and run `aw backlog check`; nothing was merged",
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=added_prereq_ids,
+            checks=checks,
+        )
+
+    checks["backlog_check"] = {
+        "passed": backlog_rc == 0,
+        "items_checked": backlog_count,
+        "exit_code": backlog_rc,
+        "finding_count": len(backlog_drift),
+    }
+    if backlog_rc != 0:
+        b_detail = "; ".join(
+            f"{d.rule}@{d.location}: {d.detail}" for d in backlog_drift[:3]
+        )
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_CHECKS_FAILED,
+            reason=f"backlog validation failed on lane for {id6} (exit {backlog_rc}): {b_detail}",
+            remedy="fix backlog findings on the preserved lane so `aw backlog check` passes; nothing was merged",
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=added_prereq_ids,
+            checks=checks,
+        )
+
+    # Tracked-tree attention validation on lane_repo.
+    try:
+        with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+            _att_items, att_drift = _attention.scan(lane_path)
+        att_rc = _core.drift_exit_code(att_drift)
+    except Exception as exc:
+        checks["attention_check"] = {"passed": False, "error": str(exc)}
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_CHECKS_FAILED,
+            reason=f"attention scan errored on lane for {id6}: {exc}",
+            remedy="inspect tracked records on the preserved lane and run `aw attention --check`; nothing was merged",
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=added_prereq_ids,
+            checks=checks,
+        )
+
+    checks["attention_check"] = {
+        "passed": att_rc == 0,
+        "exit_code": att_rc,
+        "finding_count": len(att_drift),
+    }
+    if att_rc != 0:
+        a_detail = "; ".join(
+            f"{d.rule}@{d.location}: {d.detail}" for d in att_drift[:3]
+        )
+        return VerifiedSplitGateResult(
+            passed=False,
+            code=VERIFIED_SPLIT_REFUSAL_CHECKS_FAILED,
+            reason=f"tracked-tree attention validation failed on lane for {id6} (exit {att_rc}): {a_detail}",
+            remedy="fix tracked-tree drift on the preserved lane so `aw attention --check` passes; nothing was merged",
+            answered_question_ids=answered_qids,
+            added_prerequisite_ids=added_prereq_ids,
+            checks=checks,
+        )
+
+    return VerifiedSplitGateResult(
+        passed=True,
+        code="ok",
+        reason=(
+            f"verified-split gate passed for {id6}: human answer(s) "
+            f"{', '.join(answered_qids)} authorized prerequisite plan(s) "
+            f"{', '.join(added_prereq_ids)}, original IPD stays pending with dependencies wired, "
+            "and ipd_lint, backlog check, and attention scan passed"
+        ),
+        remedy="",
+        answered_question_ids=answered_qids,
+        added_prerequisite_ids=added_prereq_ids,
+        checks=checks,
+    )
 
 
 def verifier_session_collision_refusal_text(
@@ -44790,6 +45602,7 @@ def make_integration_validation_runner(
     item: dict[str, Any],
     *,
     suite_check: Callable[..., Any] | None = None,
+    force_revalidate: bool = False,
 ) -> Any:
     """Build the `full_validation_runner(combined_diff, merged_files) -> bool` the integration gate
     calls to REVALIDATE the combined HEAD (per-lane green never implies integrated green).
@@ -44884,7 +45697,7 @@ def make_integration_validation_runner(
                 validate = not (opts.get("no_verify") or opts.get("no_audit"))
         else:  # pragma: no cover - defensive
             validate = False
-        if validate:
+        if validate and not force_revalidate:
             _record_revalidation(
                 item,
                 passed=True,
@@ -47071,7 +47884,7 @@ EXECUTE_REPORTING_SUCCESS_STATES: frozenset[str] = frozenset(
 #: `success_states_for_action` can still count a verified retirement as the success it is. It stays
 #: OUT of `EXECUTION_SUCCESS_STATES`: a retired plan never satisfies an `executed:` edge.
 EXECUTE_OR_RETIRED_REPORTING_SUCCESS_STATES: frozenset[str] = frozenset(
-    EXECUTE_REPORTING_SUCCESS_STATES | {"retired"}
+    EXECUTE_REPORTING_SUCCESS_STATES | {"retired", VERIFIED_SPLIT_STATUS}
 )
 
 #: The reporting success bar for a `skip` action (artdispatch 66cad-wek13 E-07). A skip that completed is
@@ -48831,6 +49644,19 @@ def build_verifier_prompt(
         run_id=str(state.get("run_id") or "") or None,
     )
     role_block = f"{role_notice}\n" if role_notice else ""
+    human_answers = _recorded_human_gating_answers_for_item(
+        run_dir, str(item.get("id6") or "")
+    )
+    human_answers_block = ""
+    if human_answers:
+        ha_lines = ["", "Recorded Human Answers for This Item:"]
+        for ans in human_answers:
+            qid_clean = _ascii_sanitize(str(ans.get("question_id") or "").strip())
+            ans_clean = _ascii_sanitize(
+                _redact_absolute_paths(str(ans.get("answer") or "").strip())
+            )
+            ha_lines.append(f"- Question `{qid_clean}`: {ans_clean}")
+        human_answers_block = "\n".join(ha_lines) + "\n"
     return f"""# Independent Rigorous Verification of Executed IPD
 
 Plan: `{plan_path}`
@@ -48839,7 +49665,7 @@ Set: `{item["setid"]}`
 Run ID: `{state["run_id"]}`
 Execution Outcome JSON: `{outcome}`
 Verification Outcome JSON to write: `{verify_outcome}`
-
+{human_answers_block}
 ## Concurrent Work
 
 Other agents may modify this repository concurrently. Work only on files required for your task. Ignore unrelated changes, commits, and untracked files.
@@ -48885,6 +49711,10 @@ and documentation satisfy every requirement before this plan can be considered e
      "tests_run": [],
      "corrections_made": []
    }}
+
+6. **When `VERIFIED_SPLIT` Is Legal**:
+   - Emit `"VERIFIED_SPLIT"` ONLY when a recorded human answer to a gating question in this run authorized splitting this IPD into prerequisite child plans, the original IPD remains unfinalized in `.aw/records/plans/pending/` with all newly authored prerequisite plan IDs wired in `Item-Dependencies`, and `aw ipd lint`, `aw backlog check`, `aw attention --check`, and the test suite pass on the lane.
+   - Otherwise emit `"VERIFIED"`, `"CORRECTION_REQUIRED"`, or `"BLOCKED"`.
 
 {role_block}Begin independent verification now.
 {reporting_contract.prompt_block()}"""
@@ -53323,6 +54153,7 @@ TERMINAL_STATES_CANONICAL: frozenset[str] = frozenset(
         "failed",
         "already-landed",  # mergeskip (80yij-rot41): lane work already landed on HEAD
         "retired",  # the turn retired its plan in-lane (superseded/not-executed); see RETIRED_STATUS
+        VERIFIED_SPLIT_STATUS,  # human-authorized, verifier-approved mid-run split landed on main
     }
 )
 
@@ -53386,6 +54217,7 @@ INTENTIONALLY_UNMAPPED_DRIVER_STATUSES: frozenset[str] = frozenset(
         "approved",
         "reviewed",
         "retired",
+        VERIFIED_SPLIT_STATUS,
         "not-run",
         "not-attempted",
         "merge-retry",
@@ -54355,10 +55187,13 @@ def outcome_precedence_disposition(
         disposition = outcome.get("disposition")
         if disposition is None and isinstance(outcome.get("status"), str):
             disposition = outcome.get("status")
-        if isinstance(disposition, str) and disposition.strip().lower() == "completed":
-            disposition = "executed"
-        if disposition == "executed":
-            return "fail-gate"
+        if isinstance(disposition, str):
+            norm_disp = disposition.strip().lower().replace("_", "-")
+            if norm_disp == "completed":
+                norm_disp = "executed"
+            if norm_disp in ("executed", VERIFIED_SPLIT_STATUS, "split"):
+                return "fail-gate"
+            disposition = norm_disp
         if disposition in TERMINAL_STATES - {
             "dependency-blocked",
             "not-attempted",
@@ -55810,6 +56645,199 @@ def integrate_retired_lane(
             process_backlog_close=process_backlog_close,
         )
     return RETIRED_STATUS
+
+
+def integrate_verified_split_lane(
+    *,
+    repo: Path,
+    run_dir: Path,
+    state: dict[str, Any],
+    item: dict[str, Any],
+    attempt: dict[str, Any],
+    wt_handle: Any,
+    work_dir: Any,
+    host_labels: HostLabels,
+    save_state: Callable[..., Any],
+    append_jsonl: Callable[..., Any],
+    integrate_lane_branch: Callable[..., Any],
+    make_validation_runner: Callable[..., Any],
+    run_suite_check: Callable[..., Any],
+    git_head: Callable[[Path], Any],
+    git_status: Callable[[Path], Any],
+) -> str:
+    """Land a verified-split lane onto ``main`` under the repository lock without finalizing the IPD.
+
+    Deliberate differences from ``integrate_retired_lane`` (backlog ``83fav-yog26``, IPD ``19nov-quk93``):
+      1. Passes ``force_revalidate=True`` to ``make_validation_runner`` so the combined merge tree
+         must pass the integration test gate even though ``validate=True``.
+      2. Never calls ``driver_finalize`` (``aw ipd finalize``) and never closes backlog items,
+         because the original IPD remains pending its newly authored prerequisites.
+      3. On a non-transient integration refusal (combined-red test gate or merge conflict),
+         records a refusal via ``record_refusal`` naming the integration cause and preserved lane,
+         leaves ``main`` untouched and the lane preserved, and returns ``"fail-verify"``.
+      4. On success, records ``VERIFIED_SPLIT_STATUS`` and ``ipd-verified-split-integrated``,
+         tears down the classified lane worktree and branch, clears matching preserved-lane state,
+         and persists state.
+    """
+    from agent_workflows import lane_containment
+
+    pal = Palette(should_color(sys.stdout))
+    try:
+        val_runner = make_validation_runner(
+            state,
+            run_dir,
+            item,
+            suite_check=run_suite_check,
+            force_revalidate=True,
+        )
+    except TypeError:
+        val_runner = make_validation_runner(
+            state, run_dir, item, suite_check=run_suite_check
+        )
+
+    _default_run_checked = functools.partial(run_checked, env_builder=pinned_child_env)
+
+    def _publish(_item: Any, _handle: Any) -> tuple[bool, str, str]:
+        try:
+            return integrate_lane_branch(repo, _handle, _item["id6"], val_runner)
+        except TypeError:
+            return integrate_lane_branch(
+                repo,
+                _handle,
+                _item["id6"],
+                val_runner,
+                host_label=host_labels.command,
+                run_checked=_default_run_checked,
+                action_kind="execute",
+            )
+
+    integrated, integ_reason, integ_kind = integrate_under_repository_lock(
+        repo,
+        item,
+        wt_handle,
+        state=state,
+        holder_label=integration_lock_holder_label(state),
+        integrate=_publish,
+        progress=integration_lock_progress_reporter(),
+        run_checked=_default_run_checked,
+    )
+    _record_lane_ending_facts(
+        attempt, work_dir, git_head_fn=git_head, git_status_fn=git_status
+    )
+    if not integrated:
+        if integ_kind == INTEGRATION_REFUSAL_TRANSIENT:
+            decision = record_integration_refusal(
+                run_dir=run_dir,
+                state=state,
+                item=item,
+                attempt=attempt,
+                integ_kind=integ_kind,
+                integ_reason=integ_reason,
+                branch=wt_handle.branch,
+                save_state=save_state,
+                append_jsonl=append_jsonl,
+            )
+            print(
+                pal(
+                    f"  ! IPD {item['id6']} verified-split on lane {wt_handle.branch} deferred "
+                    f"({decision.status}): "
+                    f"{item.get('integration_deferral') or read_integration_cause(integ_reason)[2]}",
+                    "yellow",
+                ),
+                file=sys.stderr,
+            )
+            return decision.status
+
+        _, _, op_reason = read_integration_cause(integ_reason)
+        reason_detail = op_reason or integ_reason
+        refusal_reason = f"verified-split lane {wt_handle.branch} failed integration to main: {reason_detail}"
+        refusal_remedy = (
+            f"inspect the preserved lane {wt_handle.branch} and resolve the integration failure "
+            "before retrying; main was not modified"
+        )
+        record_refusal(
+            item,
+            code=VERIFIED_SPLIT_REFUSAL_CHECKS_FAILED,
+            reason=refusal_reason,
+            remedy=refusal_remedy,
+        )
+        attempt[VERIFICATION_REFUSED_KEY] = {
+            "code": VERIFIED_SPLIT_REFUSAL_CHECKS_FAILED,
+            "reason": refusal_reason,
+            "remedy": refusal_remedy,
+            "verify_disp": VERIFY_DISP_UNVERIFIED,
+        }
+        attempt["disposition"] = "fail-verify"
+        item["status"] = "fail-verify"
+        save_state(run_dir, state)
+        print(
+            pal(
+                f"  ! IPD {item['id6']} verified-split on lane {wt_handle.branch} NOT integrated "
+                f"to main (fail-verify): {reason_detail}",
+                "yellow",
+            ),
+            file=sys.stderr,
+        )
+        return "fail-verify"
+
+    attempt["ending_head"] = git_head(repo)
+    attempt["ending_status"] = git_status(repo)
+    attempt["disposition"] = VERIFIED_SPLIT_STATUS
+    attempt["integrated"] = integ_reason
+    item["status"] = VERIFIED_SPLIT_STATUS
+    item["integrated"] = integ_reason
+    with contextlib.suppress(DriverError):
+        item["last_plan_path"] = str(
+            resolve_plan_path(repo, item.get("configured_file", ""), item["id6"])
+        )
+    split_gate_rec = (
+        attempt.get("verified_split_gate") or item.get("verified_split_gate") or {}
+    )
+    answered_qids = list(split_gate_rec.get("answered_question_ids") or ())
+    added_prereq_ids = list(split_gate_rec.get("added_prerequisite_ids") or ())
+    save_state(run_dir, state)
+    append_jsonl(
+        run_dir / "events.jsonl",
+        {
+            "at": utc_now(),
+            "event": "ipd-verified-split-integrated",
+            "id6": item["id6"],
+            "setid": item.get("setid"),
+            "integration": integ_reason,
+            "answered_question_ids": answered_qids,
+            "added_prerequisite_ids": added_prereq_ids,
+        },
+    )
+    print(
+        pal(
+            f"  \u2713 IPD {item['id6']} verified-split integrated to main without finalizing ({integ_reason})",
+            "green",
+        )
+    )
+    matched_attempts = lane_containment.item_lane_attempt_numbers(item, wt_handle)
+    if not matched_attempts and attempt.get("number") is not None:
+        matched_attempts = (int(attempt["number"]),)
+    teardown_decision = lane_containment.teardown_lane_if_classified(
+        repo=repo,
+        handle=wt_handle,
+        run_dir=run_dir,
+        item=item,
+        attempts=matched_attempts or None,
+    )
+    if teardown_decision.torn_down:
+        if _preserved_state_matches_handle(item, wt_handle):
+            lane_containment.clear_preserved_lane_state(item)
+    else:
+        lane_containment.record_lane_preserved(
+            run_dir=run_dir,
+            item=item,
+            handle=wt_handle,
+            reason=teardown_decision.reason,
+            reason_codes=teardown_decision.reason_codes,
+            detail=teardown_decision.inventory.as_dict(),
+        )
+    save_state(run_dir, state)
+    return VERIFIED_SPLIT_STATUS
 
 
 # Mapping from runner action names ('execute', 'review', 'plan') onto host-capability
@@ -60553,7 +61581,8 @@ def execute_item_core(
                                     pal(f"    -> {v_remedy}", "yellow"), file=sys.stderr
                                 )
                             elif (
-                                verify_disp == VERIFY_DISP_VERIFIED
+                                verify_disp
+                                in (VERIFY_DISP_VERIFIED, VERIFY_DISP_VERIFIED_SPLIT)
                                 and not v_has_evidence
                             ):
                                 verify_disp = VERIFY_DISP_UNVERIFIED
@@ -60577,6 +61606,46 @@ def execute_item_core(
                                 print(
                                     pal(f"    -> {v_remedy}", "yellow"), file=sys.stderr
                                 )
+                            elif verify_disp == VERIFY_DISP_VERIFIED_SPLIT:
+                                split_gate = evaluate_verified_split_gate(
+                                    repo=repo,
+                                    lane_repo=Path(work_dir) if work_dir else None,
+                                    run_dir=run_dir,
+                                    item=item,
+                                    wt_handle=wt_handle,
+                                    v_data=v_data,
+                                )
+                                split_gate_rec = split_gate.as_record()
+                                attempt["verified_split_gate"] = split_gate_rec
+                                item["verified_split_gate"] = split_gate_rec
+                                if split_gate.passed:
+                                    disposition = VERIFIED_SPLIT_STATUS
+                                else:
+                                    verify_disp = VERIFY_DISP_UNVERIFIED
+                                    disposition = "fail-verify"
+                                    record_refusal(
+                                        item,
+                                        code=split_gate.code,
+                                        reason=split_gate.reason,
+                                        remedy=split_gate.remedy,
+                                    )
+                                    attempt[VERIFICATION_REFUSED_KEY] = {
+                                        "code": split_gate.code,
+                                        "reason": split_gate.reason,
+                                        "remedy": split_gate.remedy,
+                                        "verify_disp": verify_disp,
+                                    }
+                                    print(
+                                        pal(
+                                            f"  ! IPD {item['id6']} {split_gate.reason}",
+                                            "yellow",
+                                        ),
+                                        file=sys.stderr,
+                                    )
+                                    print(
+                                        pal(f"    -> {split_gate.remedy}", "yellow"),
+                                        file=sys.stderr,
+                                    )
                             elif verify_disp != VERIFY_DISP_VERIFIED:
                                 # E-05: SAY WHAT TO DO. A gate that only refuses gets worked around, and
                                 # this refusal's destructive "fix" is expensive (re-running a plan whose
@@ -61168,6 +62237,7 @@ def execute_item_core(
                 "fail-gate",
                 "substantially-complete",
                 RETIRED_STATUS,
+                VERIFIED_SPLIT_STATUS,
             )
         )
         if integration_gate_relevant and not validate:
@@ -61244,9 +62314,20 @@ def execute_item_core(
                     "digest": getattr(suite_baseline, "digest", None),
                 },
             )
-        integration = integration_is_earned(
-            validate=validate, verify_disp=verify_disp, suite_result=suite_result
+        split_gate_passed = bool(
+            (attempt.get("verified_split_gate") or {}).get("passed")
         )
+        try:
+            integration = integration_is_earned(
+                validate=validate,
+                verify_disp=verify_disp,
+                suite_result=suite_result,
+                split_gate_passed=split_gate_passed,
+            )
+        except TypeError:
+            integration = integration_is_earned(
+                validate=validate, verify_disp=verify_disp, suite_result=suite_result
+            )
         if integration_gate_relevant:
             attempt["integration_signal"] = integration.signal
             attempt["integration_detail"] = integration.detail
@@ -64057,6 +65138,40 @@ def execute_item_core(
                 git_status=git_status,
             )
             if disposition == RETIRED_STATUS:
+                wt_handle = None
+
+        # VERIFIED MID-RUN SPLIT (backlog `83fav-yog26`, IPD `19nov-quk93`): a human answered a
+        # gating question authorizing prerequisite plans, the verifier emitted `VERIFIED_SPLIT`
+        # with test evidence, and `evaluate_verified_split_gate` passed fail-closed. Land the lane
+        # under the repository lock with combined-tree revalidation and NO `aw ipd finalize`, leaving
+        # the original IPD pending its newly wired prerequisites.
+        if (
+            not is_review
+            and not is_production
+            and disposition == VERIFIED_SPLIT_STATUS
+            and self_finalize
+            and wt_handle is not None
+            and integration.earned
+            and split_gate_passed
+        ):
+            disposition = integrate_verified_split_lane(
+                repo=repo,
+                run_dir=run_dir,
+                state=state,
+                item=item,
+                attempt=attempt,
+                wt_handle=wt_handle,
+                work_dir=work_dir,
+                host_labels=host_labels,
+                save_state=save_state,
+                append_jsonl=append_jsonl,
+                integrate_lane_branch=integrate_lane_branch,
+                make_validation_runner=make_integration_validation_runner,
+                run_suite_check=run_suite_check,
+                git_head=git_head,
+                git_status=git_status,
+            )
+            if disposition == VERIFIED_SPLIT_STATUS:
                 wt_handle = None
 
         if (
@@ -69316,6 +70431,7 @@ def integration_is_earned(
     validate: bool,
     verify_disp: str | None,
     suite_result: SuiteCheckResult | None,
+    split_gate_passed: bool = False,
 ) -> IntegrationVerdict:
     """Decide whether a completed execute turn has earned automatic integration.
 
@@ -69343,9 +70459,22 @@ def integration_is_earned(
       real suite run supplies the correctness signal it lacks.
     """
     if validate:
-        if verify_disp == "verified":
+        if verify_disp == VERIFY_DISP_VERIFIED:
             return IntegrationVerdict(
                 True, INTEGRATION_EARNED_BY_VERIFIER, "verifier reported verified"
+            )
+        if verify_disp == VERIFY_DISP_VERIFIED_SPLIT:
+            if split_gate_passed:
+                return IntegrationVerdict(
+                    True,
+                    INTEGRATION_EARNED_BY_VERIFIER,
+                    "verifier reported verified-split and deterministic split gate passed",
+                )
+            return IntegrationVerdict(
+                False,
+                INTEGRATION_REFUSED_VERIFIER_DECLINED,
+                "validation is ON and verifier reported verified-split, but the deterministic "
+                "split gate did not pass; refusing to integrate (fail-closed)",
             )
         return IntegrationVerdict(
             False,

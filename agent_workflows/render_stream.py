@@ -4202,11 +4202,12 @@ OUTCOME_CLASS_NONE: str = "none"
 #: at module level).
 RUN_OUTCOME_CLASS_BY_STATUS: Mapping[str, str] = types.MappingProxyType(
     {
-        # Success class: executed, reviewed, approved, substantially-complete
+        # Success class: executed, reviewed, approved, substantially-complete, verified-split
         "executed": OUTCOME_CLASS_SUCCESS,
         "reviewed": OUTCOME_CLASS_SUCCESS,
         "approved": OUTCOME_CLASS_SUCCESS,
         "substantially-complete": OUTCOME_CLASS_SUCCESS,
+        "verified-split": OUTCOME_CLASS_SUCCESS,
         # Failed class: failed, failed-safely, fail-lane, fail-verify, fail-merge,
         # integration-blocked, merge-conflict, merge-needs-human, merge-refused
         "failed": OUTCOME_CLASS_FAILED,

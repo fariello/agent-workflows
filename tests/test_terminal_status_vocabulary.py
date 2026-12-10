@@ -45,6 +45,7 @@ EXPECTED_CANONICAL_STATES = frozenset(
         "failed",
         "already-landed",
         "retired",
+        "verified-split",
     }
 )
 

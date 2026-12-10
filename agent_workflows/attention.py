@@ -2527,6 +2527,7 @@ _RUN_SORT_RANK = {
                 "failed",
                 "not-run",
                 "retired",
+                "verified-split",
             ),
         )
     )
@@ -4276,6 +4277,7 @@ _RUN_STATUS_ALIASES = {
     "fail-merge": "fail-merge",
     "not-run": "not-run",
     "retired": "retired",
+    "verified-split": "verified-split",
     # Legacy terminal status aliases (spec 40guz-bip54 Section 7.2)
     "substantially-complete": "fail-gate",
     "partial": "fail-verify",
@@ -4925,6 +4927,7 @@ _RUN_PRIORITY_ORDER: Dict[str, int] = {
     "failed": 4,
     "not-run": 3,
     "retired": 2,
+    "verified-split": 2,
 }
 
 

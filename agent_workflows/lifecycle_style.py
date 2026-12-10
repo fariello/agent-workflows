@@ -505,6 +505,10 @@ _RUNNER_ITEM_PAIRS: Tuple[Tuple[str, str], ...] = (
         "retired",
         SUPERSEDED,
     ),  # the turn retired its plan in-lane (runner_shared.RETIRED_STATUS)
+    (
+        "verified-split",
+        DONE,
+    ),  # human-authorized, verifier-approved mid-run split landed (runner_shared.VERIFIED_SPLIT_STATUS)
     ("not-run", ABANDONED),
     ("failed", FAILED),
     ("failed-safely", FAILED),

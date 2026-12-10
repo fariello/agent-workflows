@@ -110,6 +110,7 @@ EXPECTED_WORDS: dict[str, tuple[str, str, str, str]] = {
     "retired": ("PARTIAL", "PARTIAL", "PARTIAL", "PARTIAL"),
     "reviewed": ("NO WORK PERFORMED", "QUEUED", "COMPLETED", "PARTIAL"),
     "substantially-complete": ("COMPLETED", "PARTIAL", "COMPLETED", "PARTIAL"),
+    "verified-split": ("COMPLETED", "PARTIAL", "COMPLETED", "PARTIAL"),
 }
 
 

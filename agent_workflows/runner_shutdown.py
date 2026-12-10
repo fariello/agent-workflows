@@ -89,6 +89,7 @@ KNOWN_ITEM_STATUSES = frozenset(
         "failed",
         "already-landed",  # mergeskip (80yij-rot41): lane work already landed on HEAD
         "retired",  # the turn retired its plan in-lane (runner_shared.RETIRED_STATUS)
+        "verified-split",  # human-authorized, verifier-approved mid-run split landed (runner_shared.VERIFIED_SPLIT_STATUS)
         # in-flight / recoverable
         "queued",
         "running",
