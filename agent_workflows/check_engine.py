@@ -744,7 +744,9 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # Declared-file-scope drift (agentadhere Phase 3, IPD 15joj-tuk98 E-02; catalog I-01). A plan with a
     # LIVE begin receipt whose changed paths since the frozen base fall outside its Scope-Paths. LIVE
     # excludes a receipt whose plan is in a terminal lifecycle dir or whose base is unreachable from
-    # HEAD (IPD 85rer-biz97; see `_receipt_is_live`).
+    # HEAD (IPD 85rer-biz97; see `_receipt_is_live`). Paths with a non-empty per-path justification
+    # recorded in `receipt["scope_justifications"]` are omitted from `check.scope-drift` findings
+    # while remaining subject to permanent attestation at `aw ipd finalize`.
     "check.scope-drift": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-01"
     ),
@@ -5756,9 +5758,12 @@ def check_scope_drift(
     For each plan that has a LIVE begin receipt, compare the paths this execution changed since the
     frozen base against the plan's declared Scope-Paths, REUSING the finalize scope helpers
     (``_paths_changed_by_this_execution``/``_scope_match``/``_frozen_scope_paths``/
-    ``_is_implicitly_allowed``) - no forked comparator. A changed path outside the allowlist is
-    flagged. A ``grandfathered``/absent Scope-Paths carries no allowlist (empty frozen list), so it
-    is advisory-satisfied (never hard-flagged), honoring the sentinel.
+    ``_is_implicitly_allowed``/``scope_reasons_from_receipt``) - no forked comparator. A changed path
+    outside the allowlist is flagged unless it has a non-empty exact normalized per-path justification
+    recorded in ``receipt["scope_justifications"]``. Justified paths are omitted from
+    ``check.scope-drift`` findings while remaining subject to permanent attestation at
+    ``aw ipd finalize``. A ``grandfathered``/absent Scope-Paths carries no allowlist (empty frozen
+    list), so it is advisory-satisfied (never hard-flagged), honoring the sentinel.
 
     LIVE is checked by ``_receipt_is_live`` and is narrower than "a receipt exists" (IPD 85rer-biz97): a
     receipt is IGNORED when (1) its plan sits in a TERMINAL lifecycle directory
@@ -5932,6 +5937,7 @@ def check_scope_drift(
                     )
             continue  # not lane-isolated (or the lane's base is unusable) -> no honest subject
         changed = _life._paths_changed_by_this_execution(exec_tree, base_head)
+        recorded_reasons = _life.scope_reasons_from_receipt(receipt)
         out_of_scope = [
             c
             for c in changed
@@ -5941,6 +5947,7 @@ def check_scope_drift(
             if not c.replace("\\", "/").startswith((".aw/state/", ".aw/worktrees/"))
             and not _life._is_implicitly_allowed(c, plan_rel)
             and not any(_life._scope_match(c, pat) for pat in scope_paths)
+            and _life._normalize_reconcile_rel_path(c) not in recorded_reasons
         ]
         offenders = sorted(set(out_of_scope))
         if not offenders:
@@ -5958,8 +5965,11 @@ def check_scope_drift(
                 observed=f"changed ({len(offenders)}): " + _summarize_paths(offenders),
                 required="a change within the declared Scope-Paths: "
                 + ", ".join(scope_paths),
-                recovery="restrict the change to Scope-Paths, or declare the path in the plan's "
-                "Scope-Paths (then re-`aw ipd begin`), or reconcile it at `aw ipd finalize`",
+                recovery=(
+                    "restrict the change to Scope-Paths, record a justification with "
+                    f"`aw commit {plan_id} --scope-reason <path>=<why>`, declare the path in the "
+                    "plan's Scope-Paths (then re-`aw ipd begin`), or reconcile it at `aw ipd finalize`"
+                ),
             )
         )
     return drift

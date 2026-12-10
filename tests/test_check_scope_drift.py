@@ -49,7 +49,15 @@ from pathlib import Path
 from agent_workflows import check_engine
 from agent_workflows import cli
 from agent_workflows import ipd_lifecycle
+from agent_workflows import worktree_lease
+from agent_workflows.hooks import precommit_scope_gate
 from tests import support
+from tests.test_ipd_lifecycle_cli import (
+    _commit_all,
+    _completed_plan_text,
+    _init_git,
+    _write_plan,
+)
 
 
 class TestCheckScopeDrift(unittest.TestCase):
@@ -537,6 +545,311 @@ class TestCheckScopeDrift(unittest.TestCase):
                     "agent_workflows/migrations/chain.py",
                 ],
             )
+
+    @staticmethod
+    def _run_cli(argv: list[str]) -> tuple[int, str, str]:
+        """Run `cli.main(argv)` capturing stdout and stderr."""
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            try:
+                rc = cli.main(argv)
+            except SystemExit as exc:
+                rc = exc.code if isinstance(exc.code, int) else 1
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_recorded_scope_reason_commit_silences_all_callers(self):
+        """End-to-end `aw commit --scope-reason` with paths silences check_scope_drift, aw check, precommit gate, and subsequent commits."""
+        plan_id = "abc123"
+        with tempfile.TemporaryDirectory() as td:
+            root, lane = support.scope_drift_repo(
+                Path(td),
+                scope_paths="src/demo.py",
+                plan_id=plan_id,
+                write_receipt=True,
+            )
+            (lane / "extra.py").write_text("EXTRA = 1\n", encoding="utf-8")
+
+            rc, out, err = self._run_cli(
+                [
+                    "commit",
+                    "--dir",
+                    str(lane),
+                    "--scope-reason",
+                    "extra.py=needed helper",
+                    plan_id,
+                    "--",
+                    "extra.py",
+                ]
+            )
+            self.assertEqual(
+                rc,
+                0,
+                f"Expected exit 0 from justified aw commit, got {rc}:\n{out}\n{err}",
+            )
+
+            self.assertEqual(check_engine.check_scope_drift(root), [])
+            self.assertEqual(check_engine.check_scope_drift(lane), [])
+
+            check_rc, check_out, check_err = self._run_cli(
+                ["check", "plans", "--dir", str(root), "--agent"]
+            )
+            self.assertEqual(
+                check_rc,
+                0,
+                f"Expected exit 0 from `aw check plans --agent`, got {check_rc}:\n{check_out}\n{check_err}",
+            )
+            payload = json.loads(check_out)
+            scope_diags = [
+                diag
+                for diag in payload.get("diagnostics", [])
+                if diag.get("rule") == self.RULE
+            ]
+            self.assertEqual(
+                scope_diags,
+                [],
+                f"Unexpected check.scope-drift diagnostics: {scope_diags!r}",
+            )
+
+            self.assertEqual(precommit_scope_gate.check(root), (0, []))
+
+            in_scope = lane / "src" / "demo.py"
+            in_scope.parent.mkdir(parents=True, exist_ok=True)
+            in_scope.write_text("DEMO = 1\n", encoding="utf-8")
+            rc2, out2, err2 = self._run_cli(
+                [
+                    "commit",
+                    "--dir",
+                    str(lane),
+                    plan_id,
+                    "--",
+                    "src/demo.py",
+                ]
+            )
+            self.assertEqual(
+                rc2,
+                0,
+                f"Expected exit 0 from subsequent in-scope aw commit, got {rc2}:\n{out2}\n{err2}",
+            )
+            self.assertNotIn(self.RULE, out2)
+            self.assertNotIn(self.RULE, err2)
+
+    def test_recording_only_commit_scope_reason_silences_scope_drift(self):
+        """Recording-only `aw commit <plan_id> --scope-reason <path>=<why>` silences a firing check_scope_drift."""
+        support.declare_execution_role(self)
+        plan_id = "rec001"
+        plan_name = f"20260824-demo-01-{plan_id}-demo.ipd.md"
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _init_git(root)
+            plan_text = _completed_plan_text(
+                plan_id=plan_id,
+                scope_paths="src/demo.py",
+            )
+            _write_plan(root, plan_text, plan_name)
+            (root / "src").mkdir(parents=True, exist_ok=True)
+            (root / "src" / "demo.py").write_text("print('demo')\n", encoding="utf-8")
+            _commit_all(root, "initial commit")
+
+            lane = worktree_lease.allocate_worktree(root, plan_id).path
+            lane_plan = lane / ".aw" / "records" / "plans" / "pending" / plan_name
+            begin_res = ipd_lifecycle.begin(
+                lane,
+                lane_plan,
+                "test-actor",
+                timestamp="2026-10-09T00:00:00Z",
+            )
+            self.assertEqual(
+                begin_res.exit_code, ipd_lifecycle.EXIT_OK, begin_res.message
+            )
+
+            (lane / "extra.py").write_text("EXTRA = 1\n", encoding="utf-8")
+            support.git(lane, "add", "extra.py")
+            support.git(lane, "commit", "-m", "commit extra out-of-scope file", "-q")
+
+            before = [
+                d for d in check_engine.check_scope_drift(root) if d.rule == self.RULE
+            ]
+            self.assertEqual(
+                len(before),
+                1,
+                f"Anti-vacuity pre-check must fire before justification; got {before!r}",
+            )
+            self.assertIn("extra.py", before[0].detail)
+
+            rc, out, err = self._run_cli(
+                [
+                    "commit",
+                    "--dir",
+                    str(lane),
+                    "--scope-reason",
+                    "extra.py=already committed helper",
+                    plan_id,
+                ]
+            )
+            self.assertEqual(
+                rc,
+                0,
+                f"Expected exit 0 from recording-only aw commit, got {rc}:\n{out}\n{err}",
+            )
+            self.assertEqual(check_engine.check_scope_drift(root), [])
+
+    def test_partial_scope_justification_reports_only_unjustified_paths(self):
+        """Anti-vacuity control: justifying one of two out-of-scope paths reports only the remaining path."""
+        plan_id = "abc123"
+        with tempfile.TemporaryDirectory() as td:
+            root, lane = support.scope_drift_repo(
+                Path(td),
+                scope_paths="src/",
+                plan_id=plan_id,
+                write_receipt=True,
+            )
+            for rel in ("other/a.txt", "other/b.txt"):
+                target = lane / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("drift\n", encoding="utf-8")
+
+            ok, detail = ipd_lifecycle.record_scope_reasons(
+                root, plan_id, {"other/a.txt": "justified helper"}
+            )
+            self.assertTrue(ok, detail)
+
+            drifts = [
+                d for d in check_engine.check_scope_drift(root) if d.rule == self.RULE
+            ]
+            self.assertEqual(len(drifts), 1, f"Expected 1 finding, got {drifts!r}")
+            self.assertIn("1 changed path", drifts[0].detail)
+            self.assertIn("other/b.txt", drifts[0].detail)
+            self.assertNotIn("other/a.txt", drifts[0].detail)
+
+    def test_exact_path_only_justification_rejects_directory_and_glob_keys(self):
+        """Directory and glob keys in receipt scope_justifications do not silence an out-of-scope file."""
+        plan_id = "abc123"
+        with tempfile.TemporaryDirectory() as td:
+            root, lane = support.scope_drift_repo(
+                Path(td),
+                scope_paths="src/",
+                plan_id=plan_id,
+                write_receipt=True,
+            )
+            target = lane / "other" / "a.txt"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("drift\n", encoding="utf-8")
+
+            rcpt_path = ipd_lifecycle.receipt_path_for(root, plan_id)
+            rcpt_data = json.loads(rcpt_path.read_text(encoding="utf-8"))
+            rcpt_data["scope_justifications"] = {
+                "other/": "whole dir",
+                "other/*": "glob",
+            }
+            rcpt_path.write_text(json.dumps(rcpt_data), encoding="utf-8")
+
+            drifts = [
+                d for d in check_engine.check_scope_drift(root) if d.rule == self.RULE
+            ]
+            self.assertEqual(len(drifts), 1, f"Expected 1 finding, got {drifts!r}")
+            self.assertIn("other/a.txt", drifts[0].detail)
+
+    def test_recorded_scope_justification_normalizes_dot_slash_and_backslashes(self):
+        """Leading `./` prefixes and backslash separators in justification keys match normalized paths."""
+        plan_id = "abc123"
+        variants = (
+            ("./other/a.txt", "dot-slash variant"),
+            ("other\\a.txt", "backslash variant"),
+        )
+        for raw_key, reason in variants:
+            with self.subTest(raw_key=raw_key), tempfile.TemporaryDirectory() as td:
+                root, lane = support.scope_drift_repo(
+                    Path(td),
+                    scope_paths="src/",
+                    plan_id=plan_id,
+                    write_receipt=True,
+                )
+                target = lane / "other" / "a.txt"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("drift\n", encoding="utf-8")
+
+                rcpt_path = ipd_lifecycle.receipt_path_for(root, plan_id)
+                rcpt_data = json.loads(rcpt_path.read_text(encoding="utf-8"))
+                rcpt_data["scope_justifications"] = {raw_key: reason}
+                rcpt_path.write_text(json.dumps(rcpt_data), encoding="utf-8")
+
+                self.assertEqual(
+                    ipd_lifecycle.scope_reasons_from_receipt(rcpt_data),
+                    {"other/a.txt": reason},
+                )
+                self.assertEqual(
+                    ipd_lifecycle.read_scope_reasons(root, plan_id),
+                    {"other/a.txt": reason},
+                )
+                self.assertEqual(check_engine.check_scope_drift(root), [])
+
+    def test_recorded_scope_justification_fails_closed_on_invalid_payloads(self):
+        """Empty, whitespace-only, None, and non-dict scope_justifications fail closed."""
+        self.assertEqual(ipd_lifecycle.scope_reasons_from_receipt(None), {})
+        self.assertEqual(
+            ipd_lifecycle.scope_reasons_from_receipt(["not", "a", "mapping"]),  # type: ignore[arg-type]
+            {},
+        )
+
+        plan_id = "abc123"
+        invalid_payloads: tuple[object, ...] = (
+            {"other/a.txt": ""},
+            {"other/a.txt": "   "},
+            {"other/a.txt": None},
+            ["other/a.txt"],
+        )
+        for payload in invalid_payloads:
+            with self.subTest(payload=payload), tempfile.TemporaryDirectory() as td:
+                root, lane = support.scope_drift_repo(
+                    Path(td),
+                    scope_paths="src/",
+                    plan_id=plan_id,
+                    write_receipt=True,
+                )
+                target = lane / "other" / "a.txt"
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("drift\n", encoding="utf-8")
+
+                rcpt_path = ipd_lifecycle.receipt_path_for(root, plan_id)
+                rcpt_data = json.loads(rcpt_path.read_text(encoding="utf-8"))
+                rcpt_data["scope_justifications"] = payload
+                rcpt_path.write_text(json.dumps(rcpt_data), encoding="utf-8")
+
+                self.assertEqual(
+                    ipd_lifecycle.scope_reasons_from_receipt(rcpt_data), {}
+                )
+                self.assertEqual(ipd_lifecycle.read_scope_reasons(root, plan_id), {})
+
+                drifts = [
+                    d
+                    for d in check_engine.check_scope_drift(root)
+                    if d.rule == self.RULE
+                ]
+                self.assertEqual(len(drifts), 1, f"Expected 1 finding, got {drifts!r}")
+                self.assertIn("other/a.txt", drifts[0].detail)
+
+    def test_scope_drift_recovery_names_commit_scope_reason_and_keeps_error_severity(
+        self,
+    ):
+        """Unjustified drift finding names `aw commit <plan_id> --scope-reason` in recovery and keeps error severity."""
+        plan_id = "abc123"
+        with tempfile.TemporaryDirectory() as td:
+            root, lane = support.scope_drift_repo(
+                Path(td),
+                scope_paths="src/",
+                plan_id=plan_id,
+                write_receipt=True,
+            )
+            target = lane / "other" / "a.txt"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("drift\n", encoding="utf-8")
+
+            drifts = [
+                d for d in check_engine.check_scope_drift(root) if d.rule == self.RULE
+            ]
+            self.assertEqual(len(drifts), 1, f"Expected 1 finding, got {drifts!r}")
+            self.assertIn(f"aw commit {plan_id} --scope-reason", drifts[0].recovery)
+            self.assertEqual(check_engine.rule_spec(self.RULE).severity, "error")
 
 
 if __name__ == "__main__":

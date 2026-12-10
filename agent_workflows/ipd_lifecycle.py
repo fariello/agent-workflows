@@ -398,11 +398,13 @@ def _refuse_worker_role_verb(verb: str) -> int:
 # The change is additive and the ``lane`` block is optional; its absence is a legal and expected shape
 # taking the unchanged fallback path. Note the counter-precedent: ``record_scope_reasons`` (commit
 # ``f3e833039``, 2026-10-01) added the additive ``scope_justifications``/``scope_justifications_audit``
-# keys without a schema version bump, so local practice is not uniform. The distinguishing reason is
-# the one v2 also had: a checked-in reader (:func:`check_engine._plan_execution_tree` via
-# :func:`check_engine.check_scope_drift`) selects a different code path on the field's presence, exactly
-# as :func:`receipt_is_current` does on ``frozen_region_digest``, whereas ``scope_justifications`` only
-# augments finalize's own reconciliation. No reader branches on ``schema_version`` itself today, so the
+# keys without a schema version bump, so local practice is not uniform. ``check_engine.check_scope_drift``
+# now also reads ``scope_justifications`` via :func:`scope_reasons_from_receipt` to omit already-justified
+# paths while leaving ``RECEIPT_SCHEMA_VERSION`` at 3 because the key is already additive and optional.
+# The distinguishing reason for the v3 bump was the one v2 also had: a checked-in reader
+# (:func:`check_engine._plan_execution_tree` via :func:`check_engine.check_scope_drift`) selected a
+# different code path on the ``lane`` field's presence, exactly as :func:`receipt_is_current` does on
+# ``frozen_region_digest``. No reader branches on ``schema_version`` itself today, so the
 # bump is documentation and changes no behavior. Note the most common post-change shape: after this bump
 # ``begin`` stamps every new receipt with ``schema_version: 3``, but only an isolated self-finalize
 # execution ever gains a ``lane`` block, so a v3 receipt without ``lane`` (a non-isolated run, a refused
@@ -2815,15 +2817,36 @@ def record_scope_reasons(
     )
 
 
-def read_scope_reasons(repo_root: Path, plan_id: str) -> Dict[str, str]:
-    """Read commit-time scope justifications recorded in the begin receipt for ``plan_id``."""
-    receipt = read_receipt(repo_root, plan_id)
-    if not receipt or not isinstance(receipt, dict):
+def scope_reasons_from_receipt(
+    receipt: Optional[Mapping[str, Any]],
+) -> Dict[str, str]:
+    """Extract non-empty, exact normalized per-path scope justifications from a begin receipt.
+
+    Returns ``{}`` when ``receipt`` or ``receipt.get("scope_justifications")`` is not a
+    ``Mapping``. Skips any entry whose key or value is not a ``str`` (avoiding stringifying
+    ``None`` to ``"None"``), whose normalized path is empty, or whose value is blank after
+    stripping whitespace. Keys are normalized via :func:`_normalize_reconcile_rel_path` without
+    expanding globs or directories, and non-empty reason strings are preserved verbatim.
+    """
+    if not isinstance(receipt, Mapping):
         return {}
     justifications = receipt.get("scope_justifications")
-    if not isinstance(justifications, dict):
+    if not isinstance(justifications, Mapping):
         return {}
-    return {str(k): str(v) for k, v in justifications.items() if str(v).strip()}
+    out: Dict[str, str] = {}
+    for key, value in justifications.items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            continue
+        normalized_path = _normalize_reconcile_rel_path(key.strip())
+        if not normalized_path or not value.strip():
+            continue
+        out[normalized_path] = value
+    return out
+
+
+def read_scope_reasons(repo_root: Path, plan_id: str) -> Dict[str, str]:
+    """Read commit-time scope justifications recorded in the begin receipt for ``plan_id``."""
+    return scope_reasons_from_receipt(read_receipt(repo_root, plan_id))
 
 
 def record_allocated_lane(
