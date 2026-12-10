@@ -1,6 +1,6 @@
 ---
 id: 44mew-din18
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/44mew-din18.jsonl; use `aw show 44mew-din18`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set fixisolrunner for main-checkout execution and local-input staging on attended plans
@@ -12,6 +12,9 @@ status: approved
 This orchestrator Implementation Plan Document (IPD) coordinates graduated backlog item `61yor-giy46` (`.aw/records/backlog/graduated/20261130-fixisolrunner-01-61yor-giy46-runner-attended-plans-isolated-worktree-missing-st.backlog.md`, `Prevent aw agy run and aw oc run from isolating Attended: required plans that require main-checkout gitignored files`) across three child IPDs in Set `fixisolrunner`. Child `40yav-sod75` (Order 01) registers the optional `main_checkout` (`required`, paired with `attended: required`) and `local_inputs` (list of concrete repo-relative file paths) IPD metadata fields in the metadata registry, schema validator, linter, and authoring/setter Command-Line Interface (CLI). Child `32gob-zos43` (Order 02) implements non-isolated main-checkout execution for `main_checkout: required` attended plans (with hardened-profile, active-peer-driver, and clean-tracked-base fail-closed guards) and read-only `local_inputs` lane staging across `agent_workflows/lane_containment.py`, `agent_workflows/runner_shared.py` (driving both `aw agy run` and `aw oc run`), and `agent_workflows/work_cmd.py` (`aw work begin`). Child `76dar-zut26` (Order 03) amends specification `41tav-mey84` Section 4.4, `DECISIONS.md` D176, and `.aw/records/plans/README.md`, and performs whole-Set automated validation.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
