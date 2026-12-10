@@ -14,9 +14,9 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 - **Baseline commit**: `09e027e23`
 - **Status**: `in-progress`
 - **Scope filter**: all actionable unclaimed backlog items and pending IPDs
-- **Last processed unit**: `72keg-cuc75` / Set `orchcovfix` (`44cot-rib46`, `78xey-pud52`, `56cuq-wur40`, `42zug-gey60`) planned, reviewed, executed, verified, orchestrator auto-retired (`16ce87291`), and `72keg-cuc75` closed with `44cot-rib46` evidence
+- **Last processed unit**: `18siv-vak17` (`isolatedlane` / `34joh-kip23`), `10qak-xax46` (`fixm0001dryrun` / `57bad-cow21`), and `69huk-zos36` (`hardm0001` / `13kev-zuf70`) planned, reviewed, executed, verified, and auto-closed (`767d69761`); `61yor-giy46` graduated to 4-plan Set `fixisolrunner` (`to-review`)
 - **Active peers observed**: no live peer runs in `aw runs --active`; pre-existing worktree `.aw/worktrees/backlog-triage` untouched
-- **Unpushed commits on `main`**: `37` (`origin/main..HEAD`; remote CI green on `4841826`)
+- **Unpushed commits on `main`**: `68` (`origin/main..HEAD`; remote CI green on `4841826`)
 
 ## 2. Queue Progress Snapshots
 
@@ -53,6 +53,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-09T20:59Z | `adbf7f348` | 31 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2132 | 0 | 0 |
 | 2026-12-09T23:09Z | `290e9838d` | 28 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2135 | 0 | 0 |
 | 2026-12-10T00:51Z | `16ce87291` | 27 | 3 | 5 | 18 | 8 (`3 hostprompt` + `2 askmerequired` + `3 revsteps2` awaiting human/dep) | 2139 | 0 | 0 |
+| 2026-12-10T03:04Z | `767d69761` | 23 | 4 | 5 | 18 | 12 (`8 awaiting human/dep` + `4 fixisolrunner` `to-review`) | 2142 | 0 | 0 |
 
 ## 3. Unit Ledger Table
 
@@ -113,6 +114,7 @@ Per-agent running log for an autonomous backlog and Implementation Plan Document
 | 2026-12-09T20:59Z | `13doj-put61`/`26muh-puz29`, `27gah-dug70`/`56zug-mos99`, `84con-guv78`/`82deg-xup91`, `74piv-cuv25`/`59zac-ken28` | backlog + plan (4) | `open` | Relevant and actionable | Planned (`run-20261209T184824Z-3802980`), reviewed (`run-20261209T192959Z-3835628`), approved (`79e441995`), executed & verified (`run-20261209T194958Z-3851687`); all four auto-closed cleanly (`adbf7f348`). | `done` / `executed` | Yes (all 4) | `79e441995`, `adbf7f348` | Resolved staged external-records lane metadata in `evaluate_blocking_close`, aligned `run_preflight` sentinel wording, tracked fence character and length in `ipd_lint`, allowlisted `33wof-bop69` fixture token `dang01`; 0 metadata drift. |
 | 2026-12-09T23:09Z | `77voz-cim13`/`52peq-maz16`, `59rof-sey41`/`72dem-qic85`, `39fak-nib51`/`32hiy-ben40` | backlog + plan (3) | `open` | Relevant and actionable | Planned (`run-20261209T205913Z-563079`), reviewed (`run-20261209T214732Z-601044`), approved (`9c8713c0c`), executed & verified (`run-20261209T221249Z-806180`); all three auto-closed cleanly (`290e9838d`). (`73sov-niy55` for `72keg-cuc75` received R6 `REJECT - NEEDS REPLAN` `PR-004` recommending 3-child Set `orchcovfix`; retired `not-executed` and reopened `72keg-cuc75` for split authoring.) | `done` / `executed` | Yes (all 3) | `9c8713c0c`, `290e9838d` | Fixed `aw attention` approved filter/validation/subcommand help, filtered pre-executed skip items from runner startup, added `--retry-incomplete` hint on no-op resume; 0 metadata drift. |
 | 2026-12-10T00:51Z | `72keg-cuc75` / Set `orchcovfix` (`44cot-rib46`, `78xey-pud52`, `56cuq-wur40`, `42zug-gey60`) | backlog + Set (4) | `open` | Relevant and actionable | Planned 4-plan Set `orchcovfix` (`run-20261209T231021Z-1381349`), reviewed all 4 (`run-20261209T232255Z-1393208`), approved (`141ed0780`), executed & verified all 3 children, orchestrator `44cot-rib46` auto-retired (`16ce87291`); closed `72keg-cuc75` manually citing `44cot-rib46`. | `done` / `executed` | Orchestrator Yes; Backlog No (see Audit) | `141ed0780`, `16ce87291`; runs `run-20261209T231021Z-1381349`, `run-20261209T232255Z-1393208`, `run-20261209T235504Z-1595256` | Caught `evaluate_backlog_close` waiting on retired `not-executed` sibling `73sov-niy55` (Section 4) and reviewer worker leaking a duplicate `.review.md` into `main` (Bug #7); 0 metadata drift. |
+| 2026-12-10T03:04Z | `18siv-vak17`/`34joh-kip23`, `10qak-xax46`/`57bad-cow21`, `69huk-zos36`/`13kev-zuf70` | backlog + plan (3) | `open` | Relevant and actionable | Planned (`run-20261210T005149Z-2031345`), reviewed (`run-20261210T014351Z-2072851`), approved (`062867247`), executed & verified (`run-20261210T020349Z-2088374`); all three auto-closed cleanly (`767d69761`). | `done` / `executed` | Yes (all 3) | `062867247`, `767d69761` | Staged companion `Scope-Paths` records into isolated execute lanes, fixed `aw migrate --dry-run` / `m0001_discover` / preflight, hardened `m0001` rename and citation planner; 0 metadata drift. |
 
 ## 4. Missed Auto-Closeout Audit
 
