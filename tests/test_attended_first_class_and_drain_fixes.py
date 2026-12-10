@@ -6,7 +6,7 @@ Covers:
    idempotency, invalid value refusal, non-plan refusal, --message note, and
    `aw ipd lint` / `aw check meta` cleanliness).
 2. `aw attention` / `aw att` / `aw next` and `aw ipd board`:
-   - human table, markdown, --format json (schema_version 6), --agent
+   - human table, markdown, --format json (schema_version 7), --agent
    - [attended] badges and legend
    - Set orchestrator [waits-attended: ...] indicator when all remaining open children are attended
    - --attended and --no-attended filters
@@ -404,13 +404,13 @@ def test_attention_and_ipd_board_surface_attended_plans_and_orchestrators(
         status="approved",
     )
 
-    # 2a. `aw att -t plan --format json` (schema_version 6)
+    # 2a. `aw att -t plan --format json` (schema_version 7)
     rc_json, out_json, _ = _run_cli(
         ["att", "-t", "plan", "--format", "json", "--dir", str(repo)]
     )
     assert rc_json == 0
     payload = json.loads(out_json)
-    assert payload["schema_version"] == 6
+    assert payload["schema_version"] == 7
     assert payload["valid"] is True
     by_id = {it["id"]: it for it in payload["items"]}
     assert by_id["chl101"]["attended"] == "required"

@@ -688,6 +688,15 @@ Unified read-only `aw show` views:
 
 Per-command exceptions:
 
+- `aw next` / `aw attention` (and aliases `aw att`, `aw todo`): accept repeatable or
+  comma-separated plan-role filters `--kind` (alias `--plan-role`) and `--not-kind` (alias
+  `--not-plan-role`). Valid values are `child` and `orchestrator`. `--kind` keeps only plans
+  matching the requested role and excludes non-plan trees. `--not-kind` excludes plans matching
+  the requested role and keeps all other plans and non-plan items. Unrecognized or empty values
+  fail closed with exit code 2 (`cannot-run` in `--agent` and `--json` modes; diagnostic stderr
+  and empty stdout in human and list modes). The attention JSON payload uses `schema_version` 7,
+  which adds `plan_role` (`"child"` or `"orchestrator"` for plans, `null` for non-plan items) to
+  each item.
 - `aw partition`: keeps its single-tree `-t`/`--type`/`--tree` option and offers no `-T` /
   `--not-type` because one partition run schedules one tree.
 - `aw ipd board`, `aw show board`, and `aw show stale-reviews`: span plans only and offer no

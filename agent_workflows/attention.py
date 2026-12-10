@@ -65,7 +65,8 @@ from agent_workflows import term as T
 # same additive precedent so consumers can distinguish absence from pre-dating the field.
 # 6: items gained `attended` ("required" or null) and `attended_waiting_on` (list of attended child id6s
 # for Set orchestrators waiting exclusively on attended children). BUMPED on the same additive precedent.
-SCHEMA_VERSION = 6
+# 7 (orchcovfix): items gained plan_role ("child" or "orchestrator" for plans, null for non-plans). BUMPED on the same additive precedent.
+SCHEMA_VERSION = 7
 # MAPPING_VERSION is deliberately UNCHANGED at 1. It versions the native-status -> attention-class
 # mapping, and no existing `(tree, native_status)` pair maps anywhere new: `attention_contract`'s new
 # `lanes` fragment adds a SYNTHETIC tree whose states never previously had a class at all, and no
@@ -151,6 +152,7 @@ class Item(NamedTuple):
     last_history_precision: Optional[str] = None
     attended: Optional[str] = None
     attended_waiting_on: Tuple[str, ...] = ()
+    plan_role: Optional[str] = None
 
 
 _OQ_SECTION_RE = re.compile(
@@ -395,6 +397,23 @@ def _attended_from_fields(fields: Optional[Mapping[str, Any]]) -> Optional[str]:
         return None
     val = str(raw).strip().lower()
     return val or None
+
+
+def _plan_role_from_fields(fields: Optional[Mapping[str, Any]], rel: str) -> str:
+    """Return canonical plan role (``'child'`` or ``'orchestrator'``) for a plan item.
+
+    Reads ``fields["plan_role"]`` when present and recognized in ``ipd_schema.KINDS``,
+    falling back to filename order (``order == 0`` -> ``'orchestrator'``, else ``'child'``)
+    for legacy plans that lack explicit ``plan_role`` metadata.
+    """
+    if fields:
+        raw = fields.get("plan_role")
+        if raw is not None:
+            norm = str(raw).strip().lower()
+            if norm in _schema.KINDS:
+                return norm
+    _set_id, order_int = _plan_set_and_order(rel)
+    return _schema.KIND_ORCHESTRATOR if order_int == 0 else _schema.KIND_CHILD
 
 
 def _plan_set_and_order(path: str) -> Tuple[Optional[str], Optional[int]]:
@@ -989,6 +1008,7 @@ def _item_from_state(
         pr_val = fields.get("priority")
         pr = str(pr_val).strip().split()[0] if pr_val and str(pr_val).strip() else None
         att = _attended_from_fields(fields)
+        prole = _plan_role_from_fields(fields, rel)
         return Item(
             pid,
             rel,
@@ -1009,6 +1029,7 @@ def _item_from_state(
             valid_progress=None,
             last_history_precision=lha_precision,
             attended=att,
+            plan_role=prole,
         ), drift
 
     if tree == "specs":
@@ -3399,6 +3420,7 @@ def _plans_record(
     oqs, rqs = count_question_stats(text)
     exec_prog, valid_prog = _extract_checklist_progress(text)
     att = _attended_from_fields(state.fields)
+    prole = _plan_role_from_fields(state.fields, rel)
     return Item(
         pid,
         rel,
@@ -3417,6 +3439,7 @@ def _plans_record(
         exec_progress=exec_prog,
         valid_progress=valid_prog,
         attended=att,
+        plan_role=prole,
     ), drift
 
 
@@ -3948,6 +3971,7 @@ def render_json(
                 "review_stale": list(it.review_stale),
                 "attended": it.attended,
                 "attended_waiting_on": list(it.attended_waiting_on),
+                "plan_role": it.plan_role,
                 **(
                     {"last_history_precision": it.last_history_precision}
                     if it.last_history_precision is not None
@@ -4202,6 +4226,33 @@ def parse_blocking_filters(raw_blocking: Sequence[str] | None) -> set[str]:
 def parse_readiness_filters(raw_readiness: Sequence[str] | None) -> set[str]:
     """Delegate to ``selectors.parse_readiness_filters`` (single authority)."""
     return _sel.parse_readiness_filters(raw_readiness)
+
+
+def parse_plan_kind_filters(
+    raw_values: Optional[Sequence[str]], *, flag: str = "--kind"
+) -> FrozenSet[str]:
+    """Parse and validate repeatable comma-separated plan-kind tokens fail-closed."""
+    if raw_values is None or not raw_values:
+        return frozenset()
+    raw_items: Sequence[str] = (
+        [raw_values] if isinstance(raw_values, str) else raw_values
+    )
+    tokens: List[str] = []
+    for raw in raw_items:
+        for part in str(raw).split(","):
+            tok = part.strip().lower()
+            if not tok:
+                continue
+            if tok not in _schema.KINDS:
+                raise ValueError(
+                    f"{flag}: unrecognized plan kind {tok!r}. Valid kinds: child, orchestrator."
+                )
+            tokens.append(tok)
+    if not tokens:
+        raise ValueError(
+            f"{flag}: empty plan kind value. Valid kinds: child, orchestrator."
+        )
+    return frozenset(tokens)
 
 
 _RUN_STATUS_ALIASES = {
@@ -7256,6 +7307,8 @@ def run(args) -> int:
             trees=selector_spec.types,
             not_trees=selector_spec.not_types,
         )
+        parse_plan_kind_filters(getattr(args, "plan_kind", None), flag="--kind")
+        parse_plan_kind_filters(getattr(args, "not_plan_kind", None), flag="--not-kind")
     except ValueError as exc:
         msg = str(exc)
         if ctx.is_agent or ctx.is_json:
@@ -7412,6 +7465,26 @@ def _run_with_scan_once(
     selectors_arg = getattr(args, "selectors", None) or []
 
     try:
+        kind_filters = parse_plan_kind_filters(
+            getattr(args, "plan_kind", None), flag="--kind"
+        )
+        not_kind_filters = parse_plan_kind_filters(
+            getattr(args, "not_plan_kind", None), flag="--not-kind"
+        )
+    except ValueError as exc:
+        msg = str(exc)
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="attention",
+                status="cannot-run",
+                exit_code=2,
+                summary=msg,
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        T.Term(stream=sys.stderr, color=False).status("fail", f"aw attention: {msg}")
+        return EXIT_CANNOT_RUN
+
+    try:
         selected_columns = parse_table_columns(
             getattr(args, "columns", None),
             long=bool(getattr(args, "long", False)),
@@ -7436,6 +7509,8 @@ def _run_with_scan_once(
     is_unfiltered_full_json_audit = bool(
         not selectors_arg
         and selector_spec.is_empty
+        and not kind_filters
+        and not not_kind_filters
         and getattr(args, "all", False)
         and (fmt_early == "json" or ctx.is_json)
     )
@@ -7507,6 +7582,7 @@ def _run_with_scan_once(
                 or selector_spec.readiness
                 or selector_spec.not_readiness
                 or getattr(args, "open_questions", False)
+                or bool(kind_filters or not_kind_filters)
                 or any(s in early_terminal_tokens for s in early_status_filters)
                 or early_has_terminal_run_status
                 or any(
@@ -7912,6 +7988,21 @@ def _run_with_scan_once(
             drift = prune_drift_to_selection(
                 drift, items, repo_root, selected_trees=type_filters or None
             )
+
+    if kind_filters:
+        items = [
+            it for it in items if it.tree == "plans" and it.plan_role in kind_filters
+        ]
+    if not_kind_filters:
+        items = [
+            it
+            for it in items
+            if not (it.tree == "plans" and it.plan_role in not_kind_filters)
+        ]
+    if (kind_filters or not_kind_filters) and drift:
+        drift = prune_drift_to_selection(
+            drift, items, repo_root, selected_trees=type_filters or None
+        )
 
     # Re-order the (possibly filtered) items.
     if order_by != A.ORDER_CLASS:

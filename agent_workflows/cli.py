@@ -745,7 +745,13 @@ _DESCRIPTIONS = {
         "-s approved matches both human 'approved' plans (explicit human sign-off) and automated "
         "'auto-approved' plans (gate-satisfied automatic approval under ipd_schema.READY_TO_EXECUTE); "
         "use -s auto-approved for automated approvals only, -s approved -S auto-approved for strictly "
-        "human-approved plans, and -S approved to exclude both. A SELECTOR THAT MATCHES NO ARTIFACT "
+        "human-approved plans, and -S approved to exclude both. "
+        "--kind/--plan-role and --not-kind/--not-plan-role filter plans by role ('child' or "
+        "'orchestrator'; repeatable or comma-separated). For example, "
+        "'aw attention -s approved --kind child --id6-only' isolates executable child plans, "
+        "--kind orchestrator selects Set orchestrators, and --not-kind orchestrator excludes "
+        "orchestrators while keeping child plans and non-plan items. Unrecognized or empty "
+        "plan-kind values fail closed with exit 2. A SELECTOR THAT MATCHES NO ARTIFACT "
         "IS AN ERROR naming the token (exit 2) on every surface rather than an empty board, so a typo "
         "cannot read as a quiet repository; a vocabulary token (tree, class, status, priority, run "
         "state) that matches nothing is still exit 0. Aliases: 'aw attention', 'aw att', 'aw todo'."
@@ -7563,6 +7569,24 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         action="store_const",
         const="exclude",
         help="Exclude human-gated plans (attended: required and orchestrators waiting exclusively on attended children) to show unattended-runnable work.",
+    )
+    p_attention.add_argument(
+        "--kind",
+        "--plan-role",
+        dest="plan_kind",
+        action="append",
+        default=[],
+        metavar="KIND",
+        help="Show only plans matching plan kind/role ('child' or 'orchestrator'; repeatable or comma-separated; excludes non-plan trees).",
+    )
+    p_attention.add_argument(
+        "--not-kind",
+        "--not-plan-role",
+        dest="not_plan_kind",
+        action="append",
+        default=[],
+        metavar="KIND",
+        help="Exclude plans matching plan kind/role ('child' or 'orchestrator'; repeatable or comma-separated).",
     )
     # worksequence 80bup-tip78 E-04: the `choices` are GENERATED from the single contract tuple
     # (attention_contract.ORDER_KEYS) rather than re-typed here, so the CLI, the completion list and

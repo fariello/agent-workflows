@@ -144,7 +144,7 @@ class ScanTests(unittest.TestCase):
             root = _mk_repo(Path(d))
             items, drift = att.scan(root)
             obj = json.loads(att.render_json(items, drift))
-            self.assertEqual(obj["schema_version"], 6)
+            self.assertEqual(obj["schema_version"], 7)
             self.assertEqual(obj["stranded_lanes"], [])
             self.assertTrue(obj["valid"])
             self.assertTrue(all("attention_class" in it for it in obj["items"]))
@@ -2259,7 +2259,7 @@ class StrandedLaneViewTests(unittest.TestCase):
             self.assertNotIn(self.ABSOLUTE_WORKTREE, json_text)
             self.assertNotIn("/home/", json_text)
             obj = json.loads(json_text)
-            self.assertEqual(obj["schema_version"], 6)
+            self.assertEqual(obj["schema_version"], 7)
             self.assertEqual(obj["mapping_version"], 1)
             self.assertFalse(obj["valid"])
             self.assertEqual(len(obj["stranded_lanes"]), 1)
@@ -3928,7 +3928,7 @@ class InboxFooterNudgeTests(unittest.TestCase):
                 "parked_questions",
             ],
         )
-        self.assertEqual(obj["schema_version"], 6)
+        self.assertEqual(obj["schema_version"], 7)
         self.assertNotIn("inbox", self._agent(["--check"]))
 
     def test_rendering_the_board_creates_nothing(self):
@@ -5632,3 +5632,552 @@ class AttentionStatusValidationDisplayAndApprovedTests(unittest.TestCase):
             {ln.strip() for ln in out.splitlines() if ln.strip()},
             {"plrv03"},
         )
+
+
+class AttentionPlanRoleAndKindFilterTests(unittest.TestCase):
+    """Behavioral tests for IPD 42zug-gey60: Item.plan_role (SCHEMA_VERSION = 7) and
+    fail-closed --kind/--plan-role and --not-kind/--not-plan-role filtering."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        from tests.repo_template import copy_template_repo
+
+        cls._td = tempfile.TemporaryDirectory(prefix="aw_att_42zug_")
+        repo = copy_template_repo(Path(cls._td.name) / "repo")
+        cfg_dir = repo / ".aw" / "config"
+        cfg_dir.mkdir(parents=True, exist_ok=True)
+        (cfg_dir / "project.json").write_text(
+            json.dumps({"metadata_schema": 2}, indent=2) + "\n", encoding="utf-8"
+        )
+        rb = RecordBuilder(repo)
+        rb.plan(
+            id6="orc000",
+            title="Set Orchestrator Plan",
+            when="2026-12-01",
+            set_name="rolefx",
+            order=0,
+            plan_role="orchestrator",
+            status="approved",
+            priority="high",
+            approval='2026-12-01, human ("approved"): approved for test',
+        )
+        rb.plan(
+            id6="chd001",
+            title="First Child Plan",
+            when="2026-12-01",
+            set_name="rolefx",
+            order=1,
+            plan_role="child",
+            status="approved",
+            priority="high",
+            approval='2026-12-01, human ("approved"): approved for test',
+        )
+        rb.plan(
+            id6="chd002",
+            title="Second Child Plan",
+            when="2026-12-02",
+            set_name="rolefx",
+            order=2,
+            plan_role="child",
+            status="approved",
+            priority="medium",
+            approval='2026-12-02, human ("approved"): approved for test',
+        )
+        rb.spec(
+            id6="spc001",
+            title="Approved Feature Spec",
+            when="2026-12-01",
+            set_name="rolefx",
+            order=1,
+            status="approved",
+        )
+        cls._repo = repo
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._td.cleanup()
+
+    def _run_cli(self, argv: list[str]) -> tuple[int, str, str]:
+        import contextlib
+
+        from agent_workflows import cli
+
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                rc = cli.main(argv)
+            except SystemExit as exc:
+                rc = int(exc.code) if isinstance(exc.code, int) else 1
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_plan_kind_and_not_kind_cli_filtering_and_aliases(self) -> None:
+        repo_str = str(self._repo)
+
+        # (a) --kind child returns only the two child plan IDs (excludes orchestrator and spec)
+        rc, out, err = self._run_cli(
+            [
+                "attention",
+                "--dir",
+                repo_str,
+                "-s",
+                "approved",
+                "--kind",
+                "child",
+                "--id6-only",
+            ]
+        )
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(
+            {ln.strip() for ln in out.splitlines() if ln.strip()},
+            {"chd001", "chd002"},
+        )
+
+        # (b) --kind orchestrator returns only the orchestrator ID
+        rc, out, err = self._run_cli(
+            [
+                "attention",
+                "--dir",
+                repo_str,
+                "-s",
+                "approved",
+                "--kind",
+                "orchestrator",
+                "--id6-only",
+            ]
+        )
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(
+            {ln.strip() for ln in out.splitlines() if ln.strip()},
+            {"orc000"},
+        )
+
+        # (c) --not-kind orchestrator excludes the orchestrator while keeping children and spec
+        rc, out, err = self._run_cli(
+            [
+                "attention",
+                "--dir",
+                repo_str,
+                "-s",
+                "approved",
+                "--not-kind",
+                "orchestrator",
+                "--id6-only",
+            ]
+        )
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(
+            {ln.strip() for ln in out.splitlines() if ln.strip()},
+            {"chd001", "chd002", "spc001"},
+        )
+
+        # (d) --plan-role and --not-plan-role aliases match --kind and --not-kind
+        rc, out, err = self._run_cli(
+            [
+                "next",
+                "--dir",
+                repo_str,
+                "-s",
+                "approved",
+                "--plan-role",
+                "child",
+                "--id6-only",
+            ]
+        )
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(
+            {ln.strip() for ln in out.splitlines() if ln.strip()},
+            {"chd001", "chd002"},
+        )
+
+        rc, out, err = self._run_cli(
+            [
+                "next",
+                "--dir",
+                repo_str,
+                "-s",
+                "approved",
+                "--not-plan-role",
+                "orchestrator",
+                "--id6-only",
+            ]
+        )
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(
+            {ln.strip() for ln in out.splitlines() if ln.strip()},
+            {"chd001", "chd002", "spc001"},
+        )
+
+        # Comma-separated/repeatable kinds select both plan roles while excluding non-plans
+        rc, out, err = self._run_cli(
+            [
+                "attention",
+                "--dir",
+                repo_str,
+                "-s",
+                "approved",
+                "--kind",
+                "child,orchestrator",
+                "--id6-only",
+            ]
+        )
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(
+            {ln.strip() for ln in out.splitlines() if ln.strip()},
+            {"orc000", "chd001", "chd002"},
+        )
+
+    def test_plan_role_in_json_and_agent_outputs_and_schema_version_7(self) -> None:
+        from agent_workflows import agent_schema
+
+        repo_str = str(self._repo)
+        expected_roles = {
+            "orc000": "orchestrator",
+            "chd001": "child",
+            "chd002": "child",
+            "spc001": None,
+        }
+
+        # --format json
+        rc, out, err = self._run_cli(
+            ["attention", "--dir", repo_str, "--format", "json"]
+        )
+        self.assertEqual(rc, 0, err)
+        payload = json.loads(out)
+        self.assertEqual(payload["schema_version"], 7)
+        self.assertEqual(
+            {it["id"]: it["plan_role"] for it in payload["items"]},
+            expected_roles,
+        )
+
+        # --json
+        rc, out, err = self._run_cli(["attention", "--dir", repo_str, "--json"])
+        self.assertEqual(rc, 0, err)
+        payload_json = json.loads(out)
+        self.assertEqual(payload_json["schema_version"], 7)
+        self.assertEqual(
+            {it["id"]: it["plan_role"] for it in payload_json["items"]},
+            expected_roles,
+        )
+
+        # --all --format json --kind child (bypasses unfiltered full-JSON audit shortcut)
+        rc, out, err = self._run_cli(
+            [
+                "attention",
+                "--dir",
+                repo_str,
+                "--all",
+                "--format",
+                "json",
+                "--kind",
+                "child",
+            ]
+        )
+        self.assertEqual(rc, 0, err)
+        payload_filtered = json.loads(out)
+        self.assertEqual(payload_filtered["schema_version"], 7)
+        self.assertEqual(
+            {it["id"]: it["plan_role"] for it in payload_filtered["items"]},
+            {"chd001": "child", "chd002": "child"},
+        )
+
+        # --check --json emits CommandResult.to_dict() with data["items"][*]["plan_role"] via _item_dict
+        rc, out, err = self._run_cli(
+            ["attention", "--dir", repo_str, "--check", "--json"]
+        )
+        self.assertEqual(rc, 0, err)
+        chk_payload = json.loads(out)
+        self.assertEqual(
+            {it["id"]: it["plan_role"] for it in chk_payload["data"]["items"]},
+            expected_roles,
+        )
+
+        # --check --json --kind child filters data["items"] to child plans only
+        rc, out, err = self._run_cli(
+            ["attention", "--dir", repo_str, "--check", "--json", "--kind", "child"]
+        )
+        self.assertEqual(rc, 0, err)
+        chk_child_payload = json.loads(out)
+        self.assertEqual(
+            {it["id"]: it["plan_role"] for it in chk_child_payload["data"]["items"]},
+            {"chd001": "child", "chd002": "child"},
+        )
+
+        # --agent --verbose emits aw.agent/v1 with expanded evidence reflecting filtered item counts
+        rc, out, err = self._run_cli(
+            ["attention", "--dir", repo_str, "--agent", "--verbose"]
+        )
+        self.assertEqual(rc, 0, err)
+        rec = json.loads(out.strip().splitlines()[-1])
+        self.assertEqual(agent_schema.validate_agent_record(rec), [])
+        self.assertEqual(rec["schema"], "aw.agent/v1")
+        att_ev = next(
+            (e for e in rec.get("evidence", []) if e.get("key") == "attention"),
+            None,
+        )
+        self.assertIsNotNone(att_ev)
+        assert att_ev is not None
+        self.assertEqual(att_ev["value"]["items"], 4)
+
+        rc, out, err = self._run_cli(
+            ["attention", "--dir", repo_str, "--agent", "--verbose", "--kind", "child"]
+        )
+        self.assertEqual(rc, 0, err)
+        rec_child = json.loads(out.strip().splitlines()[-1])
+        self.assertEqual(agent_schema.validate_agent_record(rec_child), [])
+        self.assertEqual(rec_child["schema"], "aw.agent/v1")
+        att_ev_child = next(
+            (e for e in rec_child.get("evidence", []) if e.get("key") == "attention"),
+            None,
+        )
+        self.assertIsNotNone(att_ev_child)
+        assert att_ev_child is not None
+        self.assertEqual(att_ev_child["value"]["items"], 2)
+
+        # _item_dict directly exposes plan_role for all scanned items
+        scanned_items, _ = att.scan(self._repo)
+        self.assertEqual(
+            {
+                att._item_dict(it)["id"]: att._item_dict(it)["plan_role"]
+                for it in scanned_items
+            },
+            expected_roles,
+        )
+
+    def test_plan_kind_validation_fail_closed_across_modes_and_direct_scan_once(
+        self,
+    ) -> None:
+        from agent_workflows import agent_schema
+        from agent_workflows import selectors as _sel
+        from agent_workflows.result_types import select_output
+
+        repo_str = str(self._repo)
+
+        # Unit checks on parse_plan_kind_filters
+        self.assertEqual(att.parse_plan_kind_filters(None), frozenset())
+        self.assertEqual(att.parse_plan_kind_filters([]), frozenset())
+        self.assertEqual(
+            att.parse_plan_kind_filters("child"),
+            frozenset({"child"}),
+        )
+        self.assertEqual(
+            att.parse_plan_kind_filters(["child, ORCHESTRATOR"]),
+            frozenset({"child", "orchestrator"}),
+        )
+        with self.assertRaises(ValueError) as cm_bad:
+            att.parse_plan_kind_filters(["bogus"], flag="--kind")
+        self.assertIn("bogus", str(cm_bad.exception))
+        with self.assertRaises(ValueError) as cm_empty:
+            att.parse_plan_kind_filters([""], flag="--kind")
+        self.assertIn("empty", str(cm_empty.exception).lower())
+        with self.assertRaises(ValueError):
+            att.parse_plan_kind_filters([","], flag="--kind")
+
+        bad_arg_sets = [
+            ["--kind", "bogus"],
+            ["--not-kind", "invalid"],
+            ["--kind", ""],
+        ]
+        for bad_args in bad_arg_sets:
+            # Human mode
+            rc, out, err = self._run_cli(["attention", "--dir", repo_str, *bad_args])
+            self.assertEqual(rc, 2, f"{bad_args} human: {err}")
+            self.assertEqual(out, "", f"{bad_args} human stdout must be empty")
+            self.assertIn("Valid kinds: child, orchestrator.", err)
+
+            # --id6-only list mode
+            rc, out, err = self._run_cli(
+                ["attention", "--dir", repo_str, *bad_args, "--id6-only"]
+            )
+            self.assertEqual(rc, 2, f"{bad_args} list: {err}")
+            self.assertEqual(out, "", f"{bad_args} list stdout must be empty")
+            self.assertIn("Valid kinds: child, orchestrator.", err)
+
+            # --agent mode
+            rc, out, err = self._run_cli(
+                ["attention", "--dir", repo_str, *bad_args, "--agent"]
+            )
+            self.assertEqual(rc, 2, f"{bad_args} agent: {err}")
+            rec = json.loads(out.strip().splitlines()[-1])
+            self.assertEqual(agent_schema.validate_agent_record(rec), [])
+            self.assertEqual(rec["outcome"], "cannot-run")
+            self.assertEqual(rec["exit"], 2)
+
+            # --json mode
+            rc, out, err = self._run_cli(
+                ["attention", "--dir", repo_str, *bad_args, "--json"]
+            )
+            self.assertEqual(rc, 2, f"{bad_args} json: {err}")
+            payload = json.loads(out)
+            self.assertEqual(payload["status"], "cannot-run")
+            self.assertEqual(payload["exit_code"], 2)
+
+        # Direct _run_with_scan_once calls with pre-built selector_spec (must still fail closed)
+        pre_spec = _sel.SelectorSpec()
+
+        def _direct(
+            *,
+            plan_kind: list[str] | None = None,
+            not_plan_kind: list[str] | None = None,
+            agent: bool = False,
+            json_mode: bool = False,
+        ) -> tuple[int, str, str]:
+            ns = argparse.Namespace(
+                dir=repo_str,
+                check=False,
+                agent=agent,
+                json=json_mode,
+                format=None,
+                all=False,
+                plan_kind=plan_kind or [],
+                not_plan_kind=not_plan_kind or [],
+            )
+            out_buf, err_buf = io.StringIO(), io.StringIO()
+            with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                ctx = select_output(ns)
+                code = att._run_with_scan_once(
+                    ns, self._repo, False, ctx, set(), selector_spec=pre_spec
+                )
+            return code, out_buf.getvalue(), err_buf.getvalue()
+
+        rc, out, err = _direct(plan_kind=["bogus"])
+        self.assertEqual(rc, 2)
+        self.assertEqual(out, "")
+        self.assertIn("bogus", err)
+
+        rc, out, err = _direct(not_plan_kind=["invalid"], agent=True)
+        self.assertEqual(rc, 2)
+        rec_dir = json.loads(out.strip().splitlines()[-1])
+        self.assertEqual(rec_dir["outcome"], "cannot-run")
+        self.assertEqual(rec_dir["exit"], 2)
+
+        rc, out, err = _direct(plan_kind=[""], json_mode=True)
+        self.assertEqual(rc, 2)
+        pay_dir = json.loads(out)
+        self.assertEqual(pay_dir["status"], "cannot-run")
+        self.assertEqual(pay_dir["exit_code"], 2)
+
+    def test_plan_role_db_first_disk_scan_parity_and_legacy_fallback(self) -> None:
+        # DB-first and disk-scan (scan()) paths yield identical plan_role values
+        db_items, _db_drift, _state_map = att._scan_db_first(self._repo)
+        disk_items, _disk_drift = att.scan(self._repo)
+        db_roles = {it.id: it.plan_role for it in db_items}
+        disk_roles = {it.id: it.plan_role for it in disk_items}
+        expected = {
+            "orc000": "orchestrator",
+            "chd001": "child",
+            "chd002": "child",
+            "spc001": None,
+        }
+        self.assertEqual(db_roles, expected)
+        self.assertEqual(disk_roles, expected)
+
+        # CLI filtering produces identical results on DB-first vs forced disk-scan
+        repo_str = str(self._repo)
+        for flags in (
+            ["-s", "approved", "--kind", "child", "--id6-only"],
+            ["-s", "approved", "--kind", "orchestrator", "--id6-only"],
+            ["-s", "approved", "--not-kind", "orchestrator", "--id6-only"],
+        ):
+            rc_db, out_db, err_db = self._run_cli(
+                ["attention", "--dir", repo_str, *flags]
+            )
+            self.assertEqual(rc_db, 0, err_db)
+            with mock.patch.object(att, "_is_metadata_v2_repo", return_value=False):
+                rc_disk, out_disk, err_disk = self._run_cli(
+                    ["attention", "--dir", repo_str, *flags]
+                )
+            self.assertEqual(rc_disk, 0, err_disk)
+            self.assertEqual(out_db, out_disk, f"DB-first vs disk mismatch for {flags}")
+
+        # Legacy fallback when plan_role field is absent: order 00 -> orchestrator, >=01 -> child
+        from tests.repo_template import copy_template_repo
+
+        with tempfile.TemporaryDirectory(prefix="aw_att_42zug_legacy_") as td:
+            legacy_repo = copy_template_repo(Path(td) / "repo")
+            cfg_dir = legacy_repo / ".aw" / "config"
+            cfg_dir.mkdir(parents=True, exist_ok=True)
+            (cfg_dir / "project.json").write_text(
+                json.dumps({"metadata_schema": 2}, indent=2) + "\n", encoding="utf-8"
+            )
+            rb_leg = RecordBuilder(legacy_repo)
+            orch_path = rb_leg.plan(
+                id6="leg000",
+                title="Legacy Orchestrator",
+                when="2026-08-08",
+                set_name="legset",
+                order=0,
+                plan_role="orchestrator",
+                status="approved",
+                approval='2026-08-08, human ("approved"): legacy test',
+            )
+            child_path = rb_leg.plan(
+                id6="leg001",
+                title="Legacy Child",
+                when="2026-08-08",
+                set_name="legset",
+                order=1,
+                plan_role="child",
+                status="approved",
+                approval='2026-08-08, human ("approved"): legacy test',
+            )
+            assert isinstance(orch_path, Path) and isinstance(child_path, Path)
+            # Strip `plan_role` from the metadata logs to simulate legacy records lacking plan_role
+            meta_dir = legacy_repo / ".aw" / "records" / "meta"
+            for leg_id in ("leg000", "leg001"):
+                log_p = meta_dir / f"{leg_id}.jsonl"
+                updated_lines = []
+                for ln in log_p.read_text(encoding="utf-8").splitlines():
+                    if not ln.strip():
+                        continue
+                    ev = json.loads(ln)
+                    if isinstance(ev.get("fields"), dict):
+                        ev["fields"].pop("plan_role", None)
+                    updated_lines.append(json.dumps(ev, sort_keys=True))
+                log_p.write_text("\n".join(updated_lines) + "\n", encoding="utf-8")
+            rc_rb, _out_rb, err_rb = self._run_cli(
+                ["index", "rebuild", "--dir", str(legacy_repo)]
+            )
+            self.assertEqual(rc_rb, 0, err_rb)
+
+            # Verify fallback in DB-first (_item_from_state), disk-scan (scan), and _plans_record directly
+            leg_db_items, _, leg_state_by_rel = att._scan_db_first(legacy_repo)
+            for st in leg_state_by_rel.values():
+                self.assertIsNone((getattr(st, "fields", {}) or {}).get("plan_role"))
+            leg_disk_items, _ = att.scan(legacy_repo)
+            self.assertEqual(
+                {it.id: it.plan_role for it in leg_db_items},
+                {"leg000": "orchestrator", "leg001": "child"},
+            )
+            self.assertEqual(
+                {it.id: it.plan_role for it in leg_disk_items},
+                {"leg000": "orchestrator", "leg001": "child"},
+            )
+            orch_rel = orch_path.relative_to(legacy_repo).as_posix()
+            child_rel = child_path.relative_to(legacy_repo).as_posix()
+            rec_o, _ = att._plans_record(
+                orch_rel, orch_path, "- Id: leg000\n- Status: approved\n"
+            )
+            rec_c, _ = att._plans_record(
+                child_rel, child_path, "- Id: leg001\n- Status: approved\n"
+            )
+            assert rec_o is not None and rec_c is not None
+            self.assertEqual(rec_o.plan_role, "orchestrator")
+            self.assertEqual(rec_c.plan_role, "child")
+
+            rc_l, out_l, err_l = self._run_cli(
+                [
+                    "attention",
+                    "--dir",
+                    str(legacy_repo),
+                    "-s",
+                    "approved",
+                    "--kind",
+                    "child",
+                    "--id6-only",
+                ]
+            )
+            self.assertEqual(rc_l, 0, err_l)
+            self.assertEqual(
+                {ln.strip() for ln in out_l.splitlines() if ln.strip()},
+                {"leg001"},
+            )
