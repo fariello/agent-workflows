@@ -1,11 +1,10 @@
-"""Tests for From-Backlog multi-ID acceptance and fail-closed validation (IPD 88raj-fiy50 / IPD 34yew-cit60).
+"""Tests for From-Backlog multi-ID acceptance and fail-closed validation (IPD 88raj-fiy50 / IPD 34yew-cit60 / IPD 54may-zog54).
 
 Covers:
-  (1) Cross-reader parity matrix over single-ID, absent sentinels, and malformed values
+  (1) Cross-reader parity matrix over single-ID, multi-ID, absent sentinels, and malformed values
       across check_engine._from_backlog_value, runner_shared._read_from_backlog, and
-      production_checks._read_from_backlog (Order 02 54may-zog54 extends multi-ID parity
-      to runner_shared and production_checks), plus multi-ID acceptance on check_engine
-      and build_graduation_reverse_index.
+      production_checks._read_from_backlog, plus check_engine._from_backlog_values and
+      build_graduation_reverse_index.
   (2) Multi-entry lineage preservation: an artifact with two valid-id6 From-Backlog entries
       remains indexed under both keys in build_graduation_reverse_index.
   (3) Operator surface: check_engine.graduation_cluster indexes valid multi-ID links under
@@ -79,11 +78,9 @@ class TestFromBacklogCardinality(unittest.TestCase):
     def test_cross_reader_parity_matrix(self) -> None:
         """Matrix over single-ID, sentinels, malformed values, and multi-ID declarations.
 
-        Three-way parity holds across check_engine._from_backlog_value,
+        Full three-way parity holds across check_engine._from_backlog_value,
         runner_shared._read_from_backlog, and production_checks._read_from_backlog for
-        single-ID, absent sentinels, and malformed inputs. Valid multi-ID strings resolve
-        on check_engine and build_graduation_reverse_index (Order 02 54may-zog54 extends
-        multi-ID parity to runner_shared and production_checks).
+        single-ID, multi-ID, absent sentinels, and malformed inputs.
         """
         parity_cases = [
             ("-", False, None),
@@ -203,6 +200,14 @@ class TestFromBacklogCardinality(unittest.TestCase):
 
                 self.assertEqual(
                     check_engine._from_backlog_value(legacy_text),
+                    "47ruj-zec73, 10der-fur58",
+                )
+                self.assertEqual(
+                    runner_shared._read_from_backlog(legacy_text),
+                    "47ruj-zec73, 10der-fur58",
+                )
+                self.assertEqual(
+                    production_checks._read_from_backlog(legacy_text),
                     "47ruj-zec73, 10der-fur58",
                 )
                 self.assertEqual(

@@ -109,17 +109,18 @@ def _plan_id_from_state(st: Any, path: Path) -> str:
     return path.stem
 
 
-def _from_backlog_from_state(st: Any) -> str | None:
-    """Return usable ``From-Backlog`` id6 from an ``artifact_meta.State`` (plan 88raj-fiy50)."""
+def _from_backlog_ids_from_state(st: Any) -> tuple[str, ...]:
+    """Return canonical ``From-Backlog`` artifact IDs from an ``artifact_meta.State``."""
     if st is None:
-        return None
+        return ()
     raw = (getattr(st, "fields", None) or {}).get("from_backlog")
-    if raw is None:
-        return None
-    cls = _lint.S.classify_source_link(str(raw))
-    if cls.verdict == _lint.S.SOURCE_LINK_USABLE:
-        return cls.id6
-    return None
+    return _lint.S.parse_from_backlog_ids(raw)
+
+
+def _from_backlog_from_state(st: Any) -> str | None:
+    """Return canonical ``From-Backlog`` value (single or comma-joined IDs) from an ``artifact_meta.State``."""
+    ids = _from_backlog_ids_from_state(st)
+    return ", ".join(ids) if ids else None
 
 
 def _from_spec_from_state(st: Any) -> str | None:
@@ -370,8 +371,8 @@ def existing_handoff_plans(
             continue
 
         if source_type in ("backlog", "From-Backlog"):
-            from_bkl = _from_backlog_from_state(st)
-            if not from_bkl or from_bkl.lower() != source_id6:
+            from_bkl_ids = _from_backlog_ids_from_state(st)
+            if source_id6 not in {x.lower() for x in from_bkl_ids}:
                 continue
         elif source_type in ("spec", "From-Spec"):
             from_spec = _from_spec_from_state(st)
@@ -397,7 +398,7 @@ def existing_handoff_plans(
 
 
 def _read_from_backlog(text: str) -> str | None:
-    """The plan's `- From-Backlog:` id6, or None when absent, sentinel, or malformed (plan 88raj-fiy50)."""
+    """The plan's canonical `- From-Backlog:` ID(s), or None when absent, sentinel, or malformed."""
     return _from_backlog_from_state(_am.read_text(text, record_type="ipd"))
 
 
@@ -629,8 +630,7 @@ def _check_ipd_conformance(
         if from_val != expected_origin_id6:
             diags.append(("check.from-spec", "missing or invalid From-Spec field"))
     elif expected_origin_field == "From-Backlog":
-        from_val = _from_backlog_from_state(st) or ""
-        if from_val != expected_origin_id6:
+        if expected_origin_id6 not in _from_backlog_ids_from_state(st):
             diags.append(
                 ("check.from-backlog", "missing or invalid From-Backlog field")
             )
@@ -1322,7 +1322,7 @@ def backlog_graduate_count(
     for p, st in _iter_cached_plans(repo):
         p_id = _plan_id_from_state(st, p)
         if p_id not in baseline_ids:
-            if _from_backlog_from_state(st) != item_id6:
+            if item_id6 not in _from_backlog_ids_from_state(st):
                 unlinked_new_plans.append(p_id)
 
     # Condition (a): after the turn there is no active plan linking the item at all

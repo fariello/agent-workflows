@@ -1818,7 +1818,7 @@ class TestProductionChecksReaders:
     """Pins production_checks metadata, backlog, spec, and history readers."""
 
     def test_production_checks_handoff_and_helper_readers(self, tmp_path: Path) -> None:
-        # _read_from_backlog handles usable id6, sentinels, malformed lists, and absent field.
+        # _read_from_backlog handles single ID, multi-ID lists, sentinels, malformed tokens, and absent field.
         assert (
             production_checks._read_from_backlog(
                 "# IPD: A\n\n- Id: pl1001\n- From-Backlog: bk1001\n"
@@ -1834,6 +1834,12 @@ class TestProductionChecksReaders:
         assert (
             production_checks._read_from_backlog(
                 "# IPD: A\n\n- Id: pl1001\n- From-Backlog: bk1001, bk1002\n"
+            )
+            == "bk1001, bk1002"
+        )
+        assert (
+            production_checks._read_from_backlog(
+                "# IPD: A\n\n- Id: pl1001\n- From-Backlog: bk1001, not-valid\n"
             )
             is None
         )

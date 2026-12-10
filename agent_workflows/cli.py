@@ -2809,8 +2809,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--from-backlog",
         dest="from_backlog",
         default=None,
-        help="Backlog item id6 this plan graduates from: records From-Backlog and inherits the "
-        "item's Priority, Work-Kind and Blocks-Release.",
+        help="Backlog item ID(s) this plan graduates from (one ID or comma-separated IDs): "
+        "records From-Backlog and inherits Priority (highest), Work-Kind (when agreeing), "
+        "and Blocks-Release (when agreeing).",
     )
     p_ipd_scaffold.add_argument(
         "--summary",
@@ -3027,7 +3028,8 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--from-backlog",
         dest="from_backlog",
         default=None,
-        help="Link this plan to the backlog item it graduated from (a backlog id6); '-' clears it.",
+        help="Link this plan to one or more backlog items it graduated from "
+        "(one ID or comma-separated IDs); '-' clears it.",
     )
     p_ipd_set.add_argument(
         "--from-spec",
@@ -10207,7 +10209,8 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--from-backlog",
         dest="from_backlog",
         default=None,
-        help="Link this spec to the backlog item it graduated from (a backlog id6); '-' clears it.",
+        help="Link this spec to one or more backlog items it graduated from "
+        "(one ID or comma-separated IDs); '-' clears it.",
     )
     p_specs_set.add_argument(
         "--by-human",

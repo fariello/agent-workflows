@@ -497,17 +497,59 @@ def run_scaffold(args: argparse.Namespace) -> int:
         _pre_match = _refs._CLUSTERED_RE.match(Path(target).name)
         if _pre_match and _pre_match.group("type") == "ipd":
             explicit_plan_id = _pre_match.group("id6")
-    from_backlog = getattr(args, "from_backlog", None)
+    raw_from_backlog = getattr(args, "from_backlog", None)
+    fb_ids: tuple[str, ...] = ()
+    from_backlog: Optional[str] = None
+    if raw_from_backlog is not None:
+        raw_fb_str = str(raw_from_backlog)
+        if S.source_link_is_absent(raw_fb_str):
+            return _refuse_scaffold(
+                f"--from-backlog requires one or more valid backlog IDs (got {raw_fb_str!r})",
+                ctx,
+            )
+        norm_tokens: List[str] = []
+        for seg in raw_fb_str.split(","):
+            cleaned_seg = seg.strip(" \t")
+            if not cleaned_seg:
+                return _refuse_scaffold(
+                    f"--from-backlog contains an empty segment: {raw_fb_str!r}",
+                    ctx,
+                )
+            norm = _core.normalize_artifact_id_lookup(cleaned_seg)
+            if norm is None:
+                return _refuse_scaffold(
+                    f"--from-backlog contains a malformed backlog ID {cleaned_seg!r}",
+                    ctx,
+                )
+            norm_tokens.append(norm)
+        fb_cls = S.classify_from_backlog(", ".join(norm_tokens))
+        if fb_cls.verdict != S.SOURCE_LINK_USABLE:
+            detail_parts: List[str] = []
+            if fb_cls.duplicate_tokens:
+                detail_parts.append(
+                    f"duplicate ID(s): {', '.join(fb_cls.duplicate_tokens)}"
+                )
+            if fb_cls.malformed_tokens:
+                detail_parts.append(
+                    f"malformed token(s): {', '.join(repr(t) for t in fb_cls.malformed_tokens)}"
+                )
+            detail = "; ".join(detail_parts) or f"got {raw_fb_str!r}"
+            return _refuse_scaffold(
+                f"--from-backlog must be one or more unique valid backlog IDs ({detail})",
+                ctx,
+            )
+        fb_ids = fb_cls.ids
+        from_backlog = ", ".join(fb_ids)
 
     # Validate raw unstripped --set against mnemonic syntax, length thresholds, existing repo IDs,
-    # explicit clustered plan_id, and --from-backlog id BEFORE any allocation or write (spec 76yeh-wib20 R2).
+    # explicit clustered plan_id, and --from-backlog ids BEFORE any allocation or write (spec 76yeh-wib20 R2).
     rc = _setid_length_guard(
         set_name,
         repo_root=repo_root,
         verb="aw ipd scaffold",
         ctx=ctx,
         own_id=explicit_plan_id,
-        forbidden_ids={from_backlog} if from_backlog else None,
+        forbidden_ids=set(fb_ids) if fb_ids else None,
     )
     if rc != 0:
         return rc
@@ -541,29 +583,70 @@ def run_scaffold(args: argparse.Namespace) -> int:
     # backstop that should never fire.
     priority = getattr(args, "priority", None)
     work_kind = getattr(args, "work_kind", None)
-    blocks_release = None
-    if from_backlog:
+    blocks_release: Optional[str] = None
+    if fb_ids:
         from agent_workflows import backlog as _backlog
+        from agent_workflows import check_engine as _ce
 
-        _item = _backlog.find_item(repo_root, from_backlog)
-        if _item is None:
-            return _refuse_scaffold(
-                f"--from-backlog {from_backlog}: no backlog item has that id", ctx
+        resolved_items: List[tuple[str, Any]] = []
+        for bid in fb_ids:
+            _item = _backlog.find_item(repo_root, bid)
+            if _item is None:
+                return _refuse_scaffold(
+                    f"--from-backlog {bid}: no backlog item has that id", ctx
+                )
+            resolved_items.append((bid, _item))
+
+        if not priority:
+            _prio_rank = {"low": 1, "medium": 2, "high": 3}
+            present_prios = [it.priority for _bid, it in resolved_items if it.priority]
+            if present_prios:
+                priority = max(present_prios, key=lambda p: _prio_rank.get(p, 0))
+
+        if not work_kind:
+            distinct_kinds = list(
+                dict.fromkeys(it.kind for _bid, it in resolved_items if it.kind)
             )
-        priority = priority or _item.priority
-        work_kind = work_kind or _item.kind
-        blocks_release = _item.blocks_release
+            if len(distinct_kinds) == 1:
+                work_kind = distinct_kinds[0]
+            elif len(distinct_kinds) > 1:
+                conflict_desc = ", ".join(
+                    f"{bid}={it.kind}" for bid, it in resolved_items if it.kind
+                )
+                return _refuse_scaffold(
+                    f"--from-backlog items carry conflicting work kinds ({conflict_desc}); "
+                    "pass --work-kind explicitly",
+                    ctx,
+                )
+
+        gated_items = [
+            (bid, it.blocks_release.strip())
+            for bid, it in resolved_items
+            if isinstance(it.blocks_release, str) and it.blocks_release.strip()
+        ]
+        if gated_items:
+            first_bid, first_gate = gated_items[0]
+            for other_bid, other_gate in gated_items[1:]:
+                if not _ce._same_release(repo_root, first_gate, other_gate):
+                    return _refuse_scaffold(
+                        f"--from-backlog items carry conflicting release gates "
+                        f"({first_bid}={first_gate}, {other_bid}={other_gate}); "
+                        "resolve the release gate conflict before scaffolding",
+                        ctx,
+                    )
+            blocks_release = first_gate
     missing = [
         flag
         for flag, value in (("--priority", priority), ("--work-kind", work_kind))
         if not value
     ]
     if missing:
-        where = (
-            f"backlog item {from_backlog} does not carry it; pass it explicitly"
-            if from_backlog
-            else "pass it, or pass --from-backlog <id6> to inherit both from the backlog item"
-        )
+        if len(fb_ids) > 1:
+            where = f"backlog items {from_backlog} do not carry it; pass it explicitly"
+        elif from_backlog:
+            where = f"backlog item {from_backlog} does not carry it; pass it explicitly"
+        else:
+            where = "pass it, or pass --from-backlog <id6> to inherit both from the backlog item"
         return _refuse_scaffold(f"{' and '.join(missing)} required ({where})", ctx)
     from agent_workflows import backlog as _bk_vocab
 

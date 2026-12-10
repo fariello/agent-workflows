@@ -127,6 +127,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import contextvars
+import copy
 from dataclasses import dataclass, field
 import datetime as dt
 import functools
@@ -18694,17 +18695,24 @@ def _read_item_dependencies(
     return [edge.canonical() for edge in edges], None
 
 
+def _from_backlog_ids(raw: Any) -> tuple[str, ...]:
+    """Return canonical ``From-Backlog`` artifact IDs parsed from ``raw``, or ``()``."""
+    from agent_workflows import ipd_schema as _schema
+
+    return _schema.parse_from_backlog_ids(raw)
+
+
 def _read_from_backlog(
     text: str, *, _meta_fields: Mapping[str, str] | None = None
 ) -> str | None:
-    """The plan's `- From-Backlog:` id6, or None when the field is absent/empty/malformed (88raj-fiy50).
+    """The plan's canonical `- From-Backlog:` ID(s), or None when absent/empty/malformed (88raj-fiy50 / 54may-zog54).
 
     THE FIELD NAME IS THE SCHEMA'S, NOT A LOCAL REGEX (12mer-tig48 E-01). `ipd_schema.META_FROM_BACKLOG`
     is the single authority the checkers already use, so the runner and `aw check` cannot come to
     disagree about what the field is called. The metadata block is read by `ipd_lint.parse_meta_fields`,
     the same structural fence-aware reader the lint and lifecycle surfaces use -- identical in form
     to how `_read_item_dependencies` reads its own field, and for the identical reason. The value is
-    classified by `ipd_schema.classify_source_link`, so malformed inputs yield None rather than a
+    classified by `ipd_schema.parse_from_backlog_ids`, so malformed inputs yield None rather than a
     junk token.
     """
     from agent_workflows import ipd_lint as _lint
@@ -18718,10 +18726,8 @@ def _read_from_backlog(
     else:
         fields = _meta_fields
     raw = (fields.get(_schema.META_FROM_BACKLOG) or "").strip()
-    cls = _schema.classify_source_link(raw)
-    if cls.verdict == _schema.SOURCE_LINK_USABLE:
-        return cls.id6
-    return None
+    ids = _schema.parse_from_backlog_ids(raw)
+    return ", ".join(ids) if ids else None
 
 
 class PlanRecord(NamedTuple):
@@ -18915,18 +18921,12 @@ def _deps_from_state(st: Any) -> tuple[list[str], str | None]:
 
 
 def _from_backlog_from_state(st: Any) -> str | None:
-    """Return validated ``From-Backlog`` id6 from an ``artifact_meta.State``."""
+    """Return canonical validated ``From-Backlog`` ID(s) from an ``artifact_meta.State``."""
     if st is None:
         return None
-    from agent_workflows import ipd_schema as _schema
-
-    raw = str((getattr(st, "fields", None) or {}).get("from_backlog") or "").strip()
-    if not raw:
-        return None
-    cls = _schema.classify_source_link(raw)
-    if cls.verdict == _schema.SOURCE_LINK_USABLE:
-        return cls.id6
-    return None
+    raw = (getattr(st, "fields", None) or {}).get("from_backlog")
+    ids = _from_backlog_ids(raw)
+    return ", ".join(ids) if ids else None
 
 
 def _resolve_meta_abs_path(
@@ -68053,6 +68053,58 @@ def _to_logical_record_evidence(repo: Path, evidence: str | None) -> str:
     return ev_str
 
 
+def _summarize_backlog_closes(
+    item_ids: Sequence[str],
+    per_item_records: Mapping[str, dict[str, Any]],
+    wrote_in: str,
+) -> dict[str, Any]:
+    """Compute the aggregate ``item['backlog_close']`` record for one or more backlog IDs.
+
+    Preserves the exact legacy single-ID dict when ``len(item_ids) == 1`` and returns an
+    aggregate summary when ``len(item_ids) > 1``.
+    """
+    if len(item_ids) == 1:
+        return per_item_records[item_ids[0]]
+    closed_items = [
+        bid for bid in item_ids if (per_item_records.get(bid) or {}).get("closed")
+    ]
+    open_items = [
+        bid for bid in item_ids if not (per_item_records.get(bid) or {}).get("closed")
+    ]
+    commits = [
+        str(rec["commit"])
+        for bid in item_ids
+        for rec in (per_item_records.get(bid) or {},)
+        if rec.get("commit")
+    ]
+    all_closed = bool(item_ids) and not open_items
+    any_closed = bool(closed_items)
+    if all_closed:
+        reason = (
+            f"closed all {len(closed_items)} backlog items ({', '.join(closed_items)})"
+        )
+    elif any_closed:
+        reason = (
+            f"closed {len(closed_items)}/{len(item_ids)} backlog items "
+            f"({', '.join(closed_items)}); open: {', '.join(open_items)}"
+        )
+    else:
+        reason = (
+            f"0/{len(item_ids)} backlog items closed; open: {', '.join(open_items)}"
+        )
+    return {
+        "items": list(item_ids),
+        "closed": all_closed,
+        "any_closed": any_closed,
+        "closed_items": closed_items,
+        "open_items": open_items,
+        "commits": commits,
+        "commit": commits[-1] if commits else None,
+        "wrote_in": wrote_in,
+        "reason": reason,
+    }
+
+
 def process_backlog_close(
     run_dir: Path,
     state: dict[str, Any],
@@ -68095,8 +68147,8 @@ def process_backlog_close(
     The single fact the lane legitimately contributes -- "my own plan is executed" -- is passed
     explicitly as `executed_overrides`, which is a worker asserting a fact about its OWN item.
     """
-    item_id6 = item.get("from_backlog")
-    if not item_id6:
+    item_ids = _from_backlog_ids(item.get("from_backlog"))
+    if not item_ids:
         return
     repo = Path(state["repo"])
     # THE TREE THE MOVE HAPPENS IN. `repo` for a non-isolated turn (unchanged behavior); the lane for
@@ -68134,104 +68186,15 @@ def process_backlog_close(
             if ov_path and ov_path not in earned_paths:
                 earned_paths.append(ov_path)
     item["earned_paths"] = earned_paths
-    try:
-        # ELIGIBILITY AGAINST MAIN. `repo`, never `write_repo`.
-        verdict = evaluate_backlog_close(
-            repo,
-            item_id6,
-            run_earned_paths(state),
-            executed_overrides=overrides,
-        )
-    except Exception as exc:  # fail closed: never let a close attempt break the run
-        item["backlog_close"] = {
-            "item": item_id6,
-            "closed": False,
-            "reason": f"close evaluation failed: {exc}",
-        }
-        return
-    evidence_str = (
-        _to_logical_record_evidence(repo, verdict.evidence)
-        if (staged_ext_lane or is_ext_records)
-        else (verdict.evidence or "")
+
+    # Resolve wrote_in ONCE before the per-ID loop so popping `item["_wrote_in"]` does not lose
+    # the value on the second and subsequent IDs of a multi-ID plan (plan 54may-zog54 E-04).
+    resolved_wrote_in = (
+        wrote_in
+        if wrote_in is not None
+        else (item.pop("_wrote_in", None) or ("lane" if isolated else "main"))
     )
-    record: dict[str, Any] = {
-        "item": item_id6,
-        "closed": False,
-        "reason": verdict.reason,
-        "rule": verdict.rule,
-        "evidence": evidence_str
-        if (staged_ext_lane or is_ext_records)
-        else verdict.evidence,
-        # Recorded so an operator (and V-01) can tell from the run's own state WHICH tree performed
-        # the write, rather than inferring it from the absence of a commit.
-        "wrote_in": (
-            wrote_in
-            if wrote_in is not None
-            else (item.pop("_wrote_in", None) or ("lane" if isolated else "main"))
-        ),
-    }
-    if not verdict.close:
-        item["backlog_close"] = record
-        append_jsonl(
-            run_dir / "events.jsonl",
-            {
-                "at": utc_now(),
-                "event": "backlog-item-left-open",
-                "id6": item["id6"],
-                "backlog_item": item_id6,
-                "reason": verdict.reason,
-            },
-        )
-        return
-    # RESOLVE THE ITEM IN THE TREE THE MOVE WILL HAPPEN IN. A lane-side move driven by a main-side
-    # path is exactly the half-state this plan removes.
-    item_path = resolve_backlog_item(write_repo, item_id6)
-    if item_path is None:  # fail closed (raced away between evaluation and close)
-        record["reason"] = f"backlog item {item_id6} disappeared before the close"
-        item["backlog_close"] = record
-        return
-    if staged_ext_lane:
-        # Check whether the backlog item carries a release gate (`blocks_release`) in live external
-        # metadata BEFORE staging: pre-integration `evaluate_blocking_close` cannot verify an
-        # uncommitted staged carrier via `git ls-tree <target-branch>`, and passing a staged v2
-        # mirror path against `--gate-dir repo` misses `meta/<id6>.jsonl`. Defer release-gated
-        # external-records closes to post-integration `perform_coordinator_backlog_close` once
-        # `route_companion_lane_records` has written the executed plan into external records.
-        _bkl_st, _ = _read_state_for_path(
-            repo, item_path, record_type="backlog", id6=item_id6
-        )
-        _bkl_gate = (
-            ((getattr(_bkl_st, "fields", None) or {}).get("blocks_release"))
-            if _bkl_st is not None
-            else None
-        )
-        if isinstance(_bkl_gate, str) and _bkl_gate.strip():
-            record["reason"] = (
-                f"release-gated backlog item {item_id6} (Blocks-Release: {_bkl_gate.strip()}) "
-                "defers close until post-integration external-records routing"
-            )
-            item["backlog_close"] = record
-            append_jsonl(
-                run_dir / "events.jsonl",
-                {
-                    "at": utc_now(),
-                    "event": "backlog-close-deferred-post-integration",
-                    "id6": item["id6"],
-                    "backlog_item": item_id6,
-                    "blocks_release": _bkl_gate.strip(),
-                    "detail": record["reason"],
-                },
-            )
-            return
-        staged_item = _lc.resolve_companion_lane_path(
-            write_repo, item_path, repo=repo, overwrite=False
-        )
-        if staged_item is not None and staged_item.is_file():
-            item_path = staged_item
-    message = (
-        f"closed by {host_label}: IPD {item['id6']} executed "
-        f"({verdict.reason}); evidence {evidence_str or verdict.evidence}"
-    )
+
     lane_carrier_ref: str | None = None
     lane_carrier_path: str | None = None
     if isolated:
@@ -68255,152 +68218,223 @@ def process_backlog_close(
             "lane_carrier_ref": lane_carrier_ref,
             "lane_carrier_path": lane_carrier_path,
         }
-    rc, out = close_backlog_item(
-        write_repo,
-        item_path,
-        item_id6,
-        evidence_str,
-        message,
-        **close_kw,
-    )
-    if rc != 0:
-        # E-04 fail-closed: a refused setter leaves the item ALONE and the refusal is the reason.
-        record["reason"] = f"setter refused the close: {out or f'exit {rc}'}"
-        item["backlog_close"] = record
-        append_jsonl(
-            run_dir / "events.jsonl",
-            {
-                "at": utc_now(),
-                "event": "backlog-close-refused",
-                "id6": item["id6"],
-                "backlog_item": item_id6,
-                "detail": record["reason"],
-            },
-        )
-        return
-    if staged_ext_lane:
-        # In an isolated external-records lane, the backlog item was moved inside
-        # `write_repo / ".aw" / "records"` without mutating live external records; do not commit
-        # `.aw/records/**` onto the target lane branch because `route_companion_lane_records`
-        # atomically routes the move at integration.
-        record["commit"] = None
-        record["closed"] = True
-        if wrote_in is None:
-            record["wrote_in"] = "lane"
-    else:
-        rec_git_root: Path | None = None
-        if is_ext_records:
-            with contextlib.suppress(Exception):
-                rec_git_root = _pc.record_git_root(_pc.project_records_dir(write_repo))
-        if is_ext_records and rec_git_root is None:
-            # Unversioned external records (`home` unversioned or unversioned companion):
-            # the on-disk move from `close_backlog_item` is the durable close.
-            record["commit"] = None
-            record["closed"] = True
-        else:
-            committed_sha = commit_backlog_close(
-                write_repo,
+
+    prior_closes: dict[str, dict[str, Any]] = {}
+    raw_prior_closes = item.get("backlog_closes")
+    if isinstance(raw_prior_closes, Mapping):
+        for k, v in raw_prior_closes.items():
+            if isinstance(v, Mapping):
+                prior_closes[str(k)] = dict(v)
+
+    per_item_records: dict[str, dict[str, Any]] = {}
+    is_multi = len(item_ids) > 1
+
+    for item_id6 in item_ids:
+        if is_multi and (prior_closes.get(item_id6) or {}).get("closed") is True:
+            per_item_records[item_id6] = dict(prior_closes[item_id6])
+            continue
+
+        try:
+            # ELIGIBILITY AGAINST MAIN. `repo`, never `write_repo`.
+            verdict = evaluate_backlog_close(
+                repo,
                 item_id6,
-                message,
-                run_id=state.get("run_id"),
-                plan_id6=item.get("id6"),
+                run_earned_paths(state),
+                executed_overrides=overrides,
             )
-            record["commit"] = committed_sha
-            if committed_sha is not None:
-                record["closed"] = True
-            else:
-                record["closed"] = False
-                record["reason"] = (
-                    "close commit was refused or rejected (hooks ran or commit failed)"
-                )
-                item["backlog_close"] = record
-                append_jsonl(
-                    run_dir / "events.jsonl",
-                    {
-                        "at": utc_now(),
-                        "event": "backlog-close-refused",
-                        "id6": item["id6"],
-                        "backlog_item": item_id6,
-                        "detail": record["reason"],
-                    },
-                )
-                return
-    # SCOPED INTEGRITY SELF-CHECK, IMMEDIATELY AFTER OUR OWN WRITE (2026-09-22, extended 2026-09-24).
-    #
-    # WHY HERE AND NOT ONLY IN CI. A `_staged_paths` bug committed this very relocation as a bare
-    # ADDITION, so the pre-move copy survived in HEAD beside its destination and the item held two
-    # contradictory lifecycle states at once (36 items corrupted over two days). Later, a deletion-only
-    # commit (ca8e22e4) dropped ten items into 0 committed claimants. The CI gate that catches corruption
-    # is correct and fires, but speaks only after a push. The runner KNOWS which id6 it just wrote, so
-    # checking that one id6 costs one tree walk and reports at the moment of creation.
-    #
-    # TWO SEPARATE QUERIES (F-6). The working-tree query (:func:`backlog_item_paths_for_id`) detects a
-    # dirty checkout with multiple claimants on disk. The committed-tree query
-    # (:func:`backlog_item_paths_for_commit`) detects corruption in the commit the runner just made
-    # (both 0 claimants and >1 claimants), which is invisible in the working tree when a half-committed
-    # `git mv` leaves the working tree clean.
-    #
-    # NO-COMMIT CASE IS SKIPPED SILENTLY (F-9). On an isolated turn, the move rides the lane's finalize
-    # commit rather than a commit made here, so `record["commit"]` is None. When there is no commit sha,
-    # the committed-tree check is skipped silently without reporting, preventing false positives on the
-    # default isolated path.
-    #
-    # IT REPORTS AND NEVER RAISES. The close is already committed by this point, so refusing would
-    # leave the tree in exactly the same state while additionally killing the run; the useful act is to
-    # make the corruption impossible to MISS. The fact lands in three places a later reader actually
-    # consults: the item's own `backlog_close` record, the run's `events.jsonl`, and stderr.
-    with contextlib.suppress(Exception):  # never let a self-check break a run
-        wt_claimants = backlog_item_paths_for_id(write_repo, item_id6)
-        if len(wt_claimants) > 1:
-            record["integrity"] = {
-                "rule": "attention.duplicate-id",
-                "id6": item_id6,
-                "paths": wt_claimants,
-                "detail": (
-                    f"backlog item {item_id6} now exists at {len(wt_claimants)} paths, so its lifecycle "
-                    "state is contradictory; a relocation committed only half of its move"
-                ),
+        except Exception as exc:  # fail closed: never let a close attempt break the run
+            per_item_records[item_id6] = {
+                "item": item_id6,
+                "closed": False,
+                "reason": f"close evaluation failed: {exc}",
             }
+            continue
+        evidence_str = (
+            _to_logical_record_evidence(repo, verdict.evidence)
+            if (staged_ext_lane or is_ext_records)
+            else (verdict.evidence or "")
+        )
+        record: dict[str, Any] = {
+            "item": item_id6,
+            "closed": False,
+            "reason": verdict.reason,
+            "rule": verdict.rule,
+            "evidence": evidence_str
+            if (staged_ext_lane or is_ext_records)
+            else verdict.evidence,
+            # Recorded so an operator (and V-01) can tell from the run's own state WHICH tree performed
+            # the write, rather than inferring it from the absence of a commit.
+            "wrote_in": resolved_wrote_in,
+        }
+        if not verdict.close:
+            per_item_records[item_id6] = record
             append_jsonl(
                 run_dir / "events.jsonl",
                 {
                     "at": utc_now(),
-                    "event": "backlog-close-integrity-violation",
+                    "event": "backlog-item-left-open",
                     "id6": item["id6"],
                     "backlog_item": item_id6,
-                    "rule": "attention.duplicate-id",
-                    "paths": wt_claimants,
+                    "reason": verdict.reason,
                 },
             )
-            sys.stderr.write(
-                f"warning: backlog item {item_id6} exists at {len(wt_claimants)} paths after its close "
-                f"({', '.join(wt_claimants)}); `aw attention` will report attention.duplicate-id and its "
-                "board is NOT authoritative until this is repaired\n"
+            continue
+        # RESOLVE THE ITEM IN THE TREE THE MOVE WILL HAPPEN IN. A lane-side move driven by a main-side
+        # path is exactly the half-state this plan removes.
+        item_path = resolve_backlog_item(write_repo, item_id6)
+        if item_path is None:  # fail closed (raced away between evaluation and close)
+            record["reason"] = f"backlog item {item_id6} disappeared before the close"
+            per_item_records[item_id6] = record
+            continue
+        if staged_ext_lane:
+            # Check whether the backlog item carries a release gate (`blocks_release`) in live external
+            # metadata BEFORE staging: pre-integration `evaluate_blocking_close` cannot verify an
+            # uncommitted staged carrier via `git ls-tree <target-branch>`, and passing a staged v2
+            # mirror path against `--gate-dir repo` misses `meta/<id6>.jsonl`. Defer release-gated
+            # external-records closes to post-integration `perform_coordinator_backlog_close` once
+            # `route_companion_lane_records` has written the executed plan into external records.
+            _bkl_st, _ = _read_state_for_path(
+                repo, item_path, record_type="backlog", id6=item_id6
             )
-
-        commit_sha = record.get("commit")
-        if commit_sha:
-            commit_check_repo = write_repo
-            with contextlib.suppress(Exception):
-                _rec_git = _pc.record_git_root(_pc.project_records_dir(write_repo))
-                if _rec_git is not None:
-                    commit_check_repo = _rec_git
-            committed_claimants = backlog_item_paths_for_commit(
-                commit_check_repo, commit_sha, item_id6
+            _bkl_gate = (
+                ((getattr(_bkl_st, "fields", None) or {}).get("blocks_release"))
+                if _bkl_st is not None
+                else None
             )
-            if len(committed_claimants) == 0:
-                rule = "attention.committed-absent"
-                detail = (
-                    f"backlog item {item_id6} exists at 0 paths in commit {commit_sha}; "
-                    "the destination write was probably dropped from the commit"
+            if isinstance(_bkl_gate, str) and _bkl_gate.strip():
+                record["reason"] = (
+                    f"release-gated backlog item {item_id6} (Blocks-Release: {_bkl_gate.strip()}) "
+                    "defers close until post-integration external-records routing"
                 )
+                per_item_records[item_id6] = record
+                append_jsonl(
+                    run_dir / "events.jsonl",
+                    {
+                        "at": utc_now(),
+                        "event": "backlog-close-deferred-post-integration",
+                        "id6": item["id6"],
+                        "backlog_item": item_id6,
+                        "blocks_release": _bkl_gate.strip(),
+                        "detail": record["reason"],
+                    },
+                )
+                continue
+            staged_item = _lc.resolve_companion_lane_path(
+                write_repo, item_path, repo=repo, overwrite=False
+            )
+            if staged_item is not None and staged_item.is_file():
+                item_path = staged_item
+        message = (
+            f"closed by {host_label}: IPD {item['id6']} executed "
+            f"({verdict.reason}); evidence {evidence_str or verdict.evidence}"
+        )
+        rc, out = close_backlog_item(
+            write_repo,
+            item_path,
+            item_id6,
+            evidence_str,
+            message,
+            **close_kw,
+        )
+        if rc != 0:
+            # E-04 fail-closed: a refused setter leaves the item ALONE and the refusal is the reason.
+            record["reason"] = f"setter refused the close: {out or f'exit {rc}'}"
+            per_item_records[item_id6] = record
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "backlog-close-refused",
+                    "id6": item["id6"],
+                    "backlog_item": item_id6,
+                    "detail": record["reason"],
+                },
+            )
+            continue
+        if staged_ext_lane:
+            # In an isolated external-records lane, the backlog item was moved inside
+            # `write_repo / ".aw" / "records"` without mutating live external records; do not commit
+            # `.aw/records/**` onto the target lane branch because `route_companion_lane_records`
+            # atomically routes the move at integration.
+            record["commit"] = None
+            record["closed"] = True
+            if wrote_in is None:
+                record["wrote_in"] = "lane"
+        else:
+            rec_git_root: Path | None = None
+            if is_ext_records:
+                with contextlib.suppress(Exception):
+                    rec_git_root = _pc.record_git_root(
+                        _pc.project_records_dir(write_repo)
+                    )
+            if is_ext_records and rec_git_root is None:
+                # Unversioned external records (`home` unversioned or unversioned companion):
+                # the on-disk move from `close_backlog_item` is the durable close.
+                record["commit"] = None
+                record["closed"] = True
+            else:
+                committed_sha = commit_backlog_close(
+                    write_repo,
+                    item_id6,
+                    message,
+                    run_id=state.get("run_id"),
+                    plan_id6=item.get("id6"),
+                )
+                record["commit"] = committed_sha
+                if committed_sha is not None:
+                    record["closed"] = True
+                else:
+                    record["closed"] = False
+                    record["reason"] = (
+                        "close commit was refused or rejected (hooks ran or commit failed)"
+                    )
+                    per_item_records[item_id6] = record
+                    append_jsonl(
+                        run_dir / "events.jsonl",
+                        {
+                            "at": utc_now(),
+                            "event": "backlog-close-refused",
+                            "id6": item["id6"],
+                            "backlog_item": item_id6,
+                            "detail": record["reason"],
+                        },
+                    )
+                    continue
+        # SCOPED INTEGRITY SELF-CHECK, IMMEDIATELY AFTER OUR OWN WRITE (2026-09-22, extended 2026-09-24).
+        #
+        # WHY HERE AND NOT ONLY IN CI. A `_staged_paths` bug committed this very relocation as a bare
+        # ADDITION, so the pre-move copy survived in HEAD beside its destination and the item held two
+        # contradictory lifecycle states at once (36 items corrupted over two days). Later, a deletion-only
+        # commit (ca8e22e4) dropped ten items into 0 committed claimants. The CI gate that catches corruption
+        # is correct and fires, but speaks only after a push. The runner KNOWS which id6 it just wrote, so
+        # checking that one id6 costs one tree walk and reports at the moment of creation.
+        #
+        # TWO SEPARATE QUERIES (F-6). The working-tree query (:func:`backlog_item_paths_for_id`) detects a
+        # dirty checkout with multiple claimants on disk. The committed-tree query
+        # (:func:`backlog_item_paths_for_commit`) detects corruption in the commit the runner just made
+        # (both 0 claimants and >1 claimants), which is invisible in the working tree when a half-committed
+        # `git mv` leaves the working tree clean.
+        #
+        # NO-COMMIT CASE IS SKIPPED SILENTLY (F-9). On an isolated turn, the move rides the lane's finalize
+        # commit rather than a commit made here, so `record["commit"]` is None. When there is no commit sha,
+        # the committed-tree check is skipped silently without reporting, preventing false positives on the
+        # default isolated path.
+        #
+        # IT REPORTS AND NEVER RAISES. The close is already committed by this point, so refusing would
+        # leave the tree in exactly the same state while additionally killing the run; the useful act is to
+        # make the corruption impossible to MISS. The fact lands in three places a later reader actually
+        # consults: the item's own `backlog_close` record, the run's `events.jsonl`, and stderr.
+        with contextlib.suppress(Exception):  # never let a self-check break a run
+            wt_claimants = backlog_item_paths_for_id(write_repo, item_id6)
+            if len(wt_claimants) > 1:
                 record["integrity"] = {
-                    "rule": rule,
+                    "rule": "attention.duplicate-id",
                     "id6": item_id6,
-                    "paths": committed_claimants,
-                    "commit": commit_sha,
-                    "count": 0,
-                    "detail": detail,
+                    "paths": wt_claimants,
+                    "detail": (
+                        f"backlog item {item_id6} now exists at {len(wt_claimants)} paths, so its lifecycle "
+                        "state is contradictory; a relocation committed only half of its move"
+                    ),
                 }
                 append_jsonl(
                     run_dir / "events.jsonl",
@@ -68409,70 +68443,117 @@ def process_backlog_close(
                         "event": "backlog-close-integrity-violation",
                         "id6": item["id6"],
                         "backlog_item": item_id6,
+                        "rule": "attention.duplicate-id",
+                        "paths": wt_claimants,
+                    },
+                )
+                sys.stderr.write(
+                    f"warning: backlog item {item_id6} exists at {len(wt_claimants)} paths after its close "
+                    f"({', '.join(wt_claimants)}); `aw attention` will report attention.duplicate-id and its "
+                    "board is NOT authoritative until this is repaired\n"
+                )
+
+            commit_sha = record.get("commit")
+            if commit_sha:
+                commit_check_repo = write_repo
+                with contextlib.suppress(Exception):
+                    _rec_git = _pc.record_git_root(_pc.project_records_dir(write_repo))
+                    if _rec_git is not None:
+                        commit_check_repo = _rec_git
+                committed_claimants = backlog_item_paths_for_commit(
+                    commit_check_repo, commit_sha, item_id6
+                )
+                if len(committed_claimants) == 0:
+                    rule = "attention.committed-absent"
+                    detail = (
+                        f"backlog item {item_id6} exists at 0 paths in commit {commit_sha}; "
+                        "the destination write was probably dropped from the commit"
+                    )
+                    record["integrity"] = {
                         "rule": rule,
+                        "id6": item_id6,
                         "paths": committed_claimants,
                         "commit": commit_sha,
                         "count": 0,
                         "detail": detail,
-                    },
-                )
-                sys.stderr.write(
-                    f"warning: backlog item {item_id6} exists at 0 paths in commit {commit_sha}; "
-                    f"`aw attention` will report {rule} and its board is NOT authoritative until this is repaired "
-                    "(the destination write was probably dropped from the commit)\n"
-                )
-            elif len(committed_claimants) > 1:
-                rule = "attention.committed-duplicate"
-                detail = (
-                    f"backlog item {item_id6} exists at {len(committed_claimants)} paths in commit {commit_sha} "
-                    f"({', '.join(committed_claimants)}); a pre-move copy probably survived beside its destination"
-                )
-                record["integrity"] = {
-                    "rule": rule,
-                    "id6": item_id6,
-                    "paths": committed_claimants,
-                    "commit": commit_sha,
-                    "count": len(committed_claimants),
-                    "detail": detail,
-                }
-                append_jsonl(
-                    run_dir / "events.jsonl",
-                    {
-                        "at": utc_now(),
-                        "event": "backlog-close-integrity-violation",
-                        "id6": item["id6"],
-                        "backlog_item": item_id6,
+                    }
+                    append_jsonl(
+                        run_dir / "events.jsonl",
+                        {
+                            "at": utc_now(),
+                            "event": "backlog-close-integrity-violation",
+                            "id6": item["id6"],
+                            "backlog_item": item_id6,
+                            "rule": rule,
+                            "paths": committed_claimants,
+                            "commit": commit_sha,
+                            "count": 0,
+                            "detail": detail,
+                        },
+                    )
+                    sys.stderr.write(
+                        f"warning: backlog item {item_id6} exists at 0 paths in commit {commit_sha}; "
+                        f"`aw attention` will report {rule} and its board is NOT authoritative until this is repaired "
+                        "(the destination write was probably dropped from the commit)\n"
+                    )
+                elif len(committed_claimants) > 1:
+                    rule = "attention.committed-duplicate"
+                    detail = (
+                        f"backlog item {item_id6} exists at {len(committed_claimants)} paths in commit {commit_sha} "
+                        f"({', '.join(committed_claimants)}); a pre-move copy probably survived beside its destination"
+                    )
+                    record["integrity"] = {
                         "rule": rule,
+                        "id6": item_id6,
                         "paths": committed_claimants,
                         "commit": commit_sha,
                         "count": len(committed_claimants),
                         "detail": detail,
-                    },
-                )
-                sys.stderr.write(
-                    f"warning: backlog item {item_id6} exists at {len(committed_claimants)} paths in commit {commit_sha} "
-                    f"({', '.join(committed_claimants)}); `aw attention` will report {rule} and its board is NOT authoritative until this is repaired "
-                    "(a pre-move copy probably survived beside its destination)\n"
-                )
-    item["backlog_close"] = record
-    append_jsonl(
-        run_dir / "events.jsonl",
-        {
-            "at": utc_now(),
-            "event": "backlog-item-closed",
-            "id6": item["id6"],
-            "backlog_item": item_id6,
-            "evidence": verdict.evidence,
-            "rule": verdict.rule,
-            "commit": record["commit"],
-            "wrote_in": record["wrote_in"],
-        },
-    )
-    print(
-        Palette(should_color(sys.stdout))(
-            f"  \u2713 backlog item {item_id6} closed done (evidence {verdict.evidence})",
-            "green",
+                    }
+                    append_jsonl(
+                        run_dir / "events.jsonl",
+                        {
+                            "at": utc_now(),
+                            "event": "backlog-close-integrity-violation",
+                            "id6": item["id6"],
+                            "backlog_item": item_id6,
+                            "rule": rule,
+                            "paths": committed_claimants,
+                            "commit": commit_sha,
+                            "count": len(committed_claimants),
+                            "detail": detail,
+                        },
+                    )
+                    sys.stderr.write(
+                        f"warning: backlog item {item_id6} exists at {len(committed_claimants)} paths in commit {commit_sha} "
+                        f"({', '.join(committed_claimants)}); `aw attention` will report {rule} and its board is NOT authoritative until this is repaired "
+                        "(a pre-move copy probably survived beside its destination)\n"
+                    )
+        per_item_records[item_id6] = record
+        append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": utc_now(),
+                "event": "backlog-item-closed",
+                "id6": item["id6"],
+                "backlog_item": item_id6,
+                "evidence": verdict.evidence,
+                "rule": verdict.rule,
+                "commit": record["commit"],
+                "wrote_in": record["wrote_in"],
+            },
         )
+        print(
+            Palette(should_color(sys.stdout))(
+                f"  \u2713 backlog item {item_id6} closed done (evidence {verdict.evidence})",
+                "green",
+            )
+        )
+
+    if is_multi:
+        item["backlog_closes"] = per_item_records
+    item["backlog_close"] = _summarize_backlog_closes(
+        item_ids, per_item_records, resolved_wrote_in
     )
 
 
@@ -68506,8 +68587,8 @@ def perform_coordinator_backlog_close(
       - RECONCILED_RACED: a peer commit landed since the snapshot. Rebuilds on the new tip
         within `max_raced_attempts`, bounded by `contention_wait`.
     """
-    item_id6 = item.get("from_backlog")
-    if not item_id6:
+    item_ids = _from_backlog_ids(item.get("from_backlog"))
+    if not item_ids:
         return
 
     repo = Path(state["repo"])
@@ -68532,14 +68613,61 @@ def perform_coordinator_backlog_close(
     from agent_workflows import commit_lock, contention_wait, ipd_lifecycle
 
     plan_id6 = str(item.get("id6") or "close")
+    is_multi = len(item_ids) > 1
+    pre_close = copy.deepcopy(item.get("backlog_close"))
+    pre_closes = copy.deepcopy(item.get("backlog_closes"))
+    if is_multi:
+        already_closed_ids: set[str] = {
+            bid
+            for bid in item_ids
+            if isinstance(pre_closes, Mapping)
+            and isinstance(pre_closes.get(bid), Mapping)
+            and bool(pre_closes[bid].get("closed"))
+        }
+    else:
+        already_closed_ids = (
+            {item_ids[0]}
+            if isinstance(pre_close, Mapping) and bool(pre_close.get("closed"))
+            else set()
+        )
+
+    def _per_item_records() -> dict[str, dict[str, Any]]:
+        if is_multi:
+            raw_map = item.get("backlog_closes")
+            return raw_map if isinstance(raw_map, dict) else {}
+        single_rec = item.get("backlog_close")
+        return {item_ids[0]: single_rec} if isinstance(single_rec, dict) else {}
+
+    def _recompute_summary(landing_info: dict[str, Any] | None = None) -> None:
+        if not is_multi:
+            return
+        per_item = _per_item_records()
+        summary = _summarize_backlog_closes(item_ids, per_item, "coordinator_worktree")
+        if landing_info is not None:
+            summary["landing"] = dict(landing_info)
+        item["backlog_close"] = summary
+
     raced_attempts = 0
     last_landing: Any = None
+    last_newly_closed_ids: list[str] = []
 
     def _try_raced_close() -> tuple[bool, Any]:
-        nonlocal raced_attempts, last_landing
+        nonlocal raced_attempts, last_landing, last_newly_closed_ids
         if raced_attempts >= max_raced_attempts:
             return True, "raced-exhausted"
         raced_attempts += 1
+
+        # Restore pre-coordinator close state at the start of every attempt so a
+        # RECONCILED_RACED retry in a fresh worktree re-closes every item not yet landed on main
+        # rather than skipping items marked closed in the discarded raced worktree.
+        if pre_close is None:
+            item.pop("backlog_close", None)
+        else:
+            item["backlog_close"] = copy.deepcopy(pre_close)
+        if pre_closes is None:
+            item.pop("backlog_closes", None)
+        else:
+            item["backlog_closes"] = copy.deepcopy(pre_closes)
 
         rc, cur_head_str, _ = _run_git(repo, ["rev-parse", "HEAD"])
         cur_base = cur_head_str.strip()
@@ -68559,65 +68687,101 @@ def perform_coordinator_backlog_close(
             finally:
                 item.pop("_wrote_in", None)
 
-            record = item.get("backlog_close") or {}
-            if not record.get("closed"):
+            per_item = _per_item_records()
+            newly_closed_ids = [
+                bid
+                for bid in item_ids
+                if bid not in already_closed_ids
+                and bool((per_item.get(bid) or {}).get("closed"))
+            ]
+            last_newly_closed_ids = list(newly_closed_ids)
+            if not newly_closed_ids:
                 return True, "not-closed"
 
-            commit_sha = record.get("commit")
-            if not commit_sha:
-                record["closed"] = False
-                record["reason"] = (
+            new_commits = [
+                str(per_item[bid]["commit"])
+                for bid in newly_closed_ids
+                if per_item.get(bid) and per_item[bid].get("commit")
+            ]
+            if not new_commits:
+                reason_str = (
                     "close commit was rejected in the coordinator worktree (hooks ran)"
                 )
-                record["landing"] = {
+                landing_info = {
                     "status": "rejected",
-                    "detail": record["reason"],
+                    "detail": reason_str,
                 }
-                append_jsonl(
-                    run_dir / "events.jsonl",
-                    {
-                        "at": utc_now(),
-                        "event": "backlog-close-refused",
-                        "id6": item.get("id6"),
-                        "backlog_item": item.get("from_backlog"),
-                        "detail": record["reason"],
-                    },
-                )
+                for bid in newly_closed_ids:
+                    rec = per_item.get(bid)
+                    if rec is not None:
+                        rec["closed"] = False
+                        rec["reason"] = reason_str
+                        rec["landing"] = dict(landing_info)
+                    append_jsonl(
+                        run_dir / "events.jsonl",
+                        {
+                            "at": utc_now(),
+                            "event": "backlog-close-refused",
+                            "id6": item.get("id6"),
+                            "backlog_item": bid,
+                            "detail": reason_str,
+                        },
+                    )
+                _recompute_summary(landing_info)
                 return True, "commit-rejected"
 
+            commit_sha = new_commits[-1]
             landing = ipd_lifecycle.land_worktree_commit(
                 repo, commit_sha, expected_base=cur_base
             )
             last_landing = landing
 
             if landing.status == ipd_lifecycle.RECONCILED_OK:
-                record["closed"] = True
-                record["commit"] = commit_sha
-                record["landing"] = {
+                landing_info = {
                     "status": landing.status,
                     "detail": landing.detail,
                 }
+                for bid in newly_closed_ids:
+                    rec = per_item.get(bid)
+                    if rec is not None:
+                        rec["closed"] = True
+                        if not rec.get("commit"):
+                            rec["commit"] = commit_sha
+                        rec["landing"] = dict(landing_info)
+                if not is_multi:
+                    single_rec = item.get("backlog_close")
+                    if isinstance(single_rec, dict):
+                        single_rec["commit"] = commit_sha
+                        single_rec["landing"] = dict(landing_info)
+                else:
+                    _recompute_summary(landing_info)
                 return True, "ok"
 
             elif landing.status == ipd_lifecycle.RECONCILED_REFUSED:
-                record["closed"] = False
-                record["reason"] = f"fast-forward landing refused: {landing.detail}"
-                record["landing"] = {
+                reason_str = f"fast-forward landing refused: {landing.detail}"
+                landing_info = {
                     "status": landing.status,
                     "detail": landing.detail,
                     "returncode": landing.returncode,
                     "paths": list(landing.paths),
                 }
-                append_jsonl(
-                    run_dir / "events.jsonl",
-                    {
-                        "at": utc_now(),
-                        "event": "backlog-close-refused",
-                        "id6": item.get("id6"),
-                        "backlog_item": item.get("from_backlog"),
-                        "detail": record["reason"],
-                    },
-                )
+                for bid in newly_closed_ids:
+                    rec = per_item.get(bid)
+                    if rec is not None:
+                        rec["closed"] = False
+                        rec["reason"] = reason_str
+                        rec["landing"] = dict(landing_info)
+                    append_jsonl(
+                        run_dir / "events.jsonl",
+                        {
+                            "at": utc_now(),
+                            "event": "backlog-close-refused",
+                            "id6": item.get("id6"),
+                            "backlog_item": bid,
+                            "detail": reason_str,
+                        },
+                    )
+                _recompute_summary(landing_info)
                 return True, "refused"
 
             elif landing.status == ipd_lifecycle.RECONCILED_RACED:
@@ -68626,15 +68790,18 @@ def perform_coordinator_backlog_close(
                 return False, landing
 
             else:
-                record["closed"] = False
-                record["reason"] = (
-                    f"landing returned unexpected status: {landing.status}"
-                )
+                reason_str = f"landing returned unexpected status: {landing.status}"
+                for bid in newly_closed_ids:
+                    rec = per_item.get(bid)
+                    if rec is not None:
+                        rec["closed"] = False
+                        rec["reason"] = reason_str
+                _recompute_summary()
                 return True, "unexpected"
 
     wait_res = contention_wait.wait_until(
         _try_raced_close,
-        what=f"coordinator backlog close landing for {item.get('from_backlog')}",
+        what=f"coordinator backlog close landing for {', '.join(item_ids)}",
         holder=lambda: (
             f"new tip {_run_git(repo, ['rev-parse', '--short', 'HEAD'])[1].strip()}"
         ),
@@ -68646,27 +68813,32 @@ def perform_coordinator_backlog_close(
     if wait_res.value == "raced-exhausted" or (
         not wait_res.ok and last_landing is not None
     ):
-        record = item.get("backlog_close") or {}
-        record["closed"] = False
         detail_msg = last_landing.detail if last_landing else wait_res.detail
-        record["reason"] = (
-            f"fast-forward landing raced: {detail_msg} (exhausted {raced_attempts} attempts)"
-        )
-        record["landing"] = {
+        reason_str = f"fast-forward landing raced: {detail_msg} (exhausted {raced_attempts} attempts)"
+        landing_info = {
             "status": ipd_lifecycle.RECONCILED_RACED,
-            "detail": record["reason"],
+            "detail": reason_str,
             "returncode": getattr(last_landing, "returncode", 128),
         }
-        append_jsonl(
-            run_dir / "events.jsonl",
-            {
-                "at": utc_now(),
-                "event": "backlog-close-refused",
-                "id6": item.get("id6"),
-                "backlog_item": item.get("from_backlog"),
-                "detail": record["reason"],
-            },
-        )
+        per_item = _per_item_records()
+        rollback_ids = last_newly_closed_ids or ([item_ids[0]] if not is_multi else [])
+        for bid in rollback_ids:
+            rec = per_item.get(bid)
+            if rec is not None:
+                rec["closed"] = False
+                rec["reason"] = reason_str
+                rec["landing"] = dict(landing_info)
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "backlog-close-refused",
+                    "id6": item.get("id6"),
+                    "backlog_item": bid,
+                    "detail": reason_str,
+                },
+            )
+        _recompute_summary(landing_info)
 
 
 class ProposalFilingResult(NamedTuple):
@@ -71684,9 +71856,20 @@ def classify_unclosed(
     for item in queue_entries:
         if not isinstance(item, Mapping):
             continue
-        item_id6 = item.get("from_backlog")
-        if item_id6 and (item.get("backlog_close") or {}).get("closed"):
-            closed_in_run.add(str(item_id6))
+        item_ids = _from_backlog_ids(item.get("from_backlog"))
+        if not item_ids:
+            continue
+        per_item_closes = item.get("backlog_closes")
+        if isinstance(per_item_closes, Mapping):
+            for bid in item_ids:
+                per_rec = per_item_closes.get(bid)
+                if isinstance(per_rec, Mapping) and per_rec.get("closed"):
+                    closed_in_run.add(bid)
+        else:
+            single_close = item.get("backlog_close") or {}
+            if isinstance(single_close, Mapping) and single_close.get("closed"):
+                for bid in item_ids:
+                    closed_in_run.add(bid)
 
     repo_path_raw = state.get("repo")
     repo_root_live: Path | None = None
@@ -71716,77 +71899,91 @@ def classify_unclosed(
     for item in queue_entries:
         if not isinstance(item, Mapping):
             continue
-        item_id6 = item.get("from_backlog")
-        if not item_id6 or item_id6 in seen:
-            continue
-        if str(item_id6) in closed_in_run or _backlog_is_done_on_disk(str(item_id6)):
-            seen.add(item_id6)
+        item_ids = _from_backlog_ids(item.get("from_backlog"))
+        if not item_ids:
             continue
         plan_id6 = str(item.get("id6") or "")
-        record = item.get("backlog_close") or {}
-        if record.get("closed"):
-            seen.add(item_id6)
-            continue
-        if not record and (
-            _rsp.is_pre_executed_skip_item(item)
-            or (
-                str(item.get("action") or "").strip() == "skip"
-                and not item.get("attempts")
-            )
-        ):
-            seen.add(item_id6)
-            continue
-
-        raw_reason = record.get("reason") or (
-            f"IPD {plan_id6} ended {item.get('status', 'unknown')}, so the close was "
-            f"never evaluated"
-        )
-
-        if record.get("closed") is False:
-            refusal_reason = str(record.get("reason") or "")
-            if refusal_reason.startswith("IPD carrier(s) not executed"):
-                cause = "waiting-on-carriers"
-                needs_action = False
-                extracted = _extract_carrier_id6s(refusal_reason)
-                detail = ", ".join(sorted(extracted)) if extracted else refusal_reason
+        per_item_closes = item.get("backlog_closes")
+        summary_close = item.get("backlog_close") or {}
+        for item_id6 in item_ids:
+            if item_id6 in seen:
+                continue
+            if item_id6 in closed_in_run or _backlog_is_done_on_disk(item_id6):
+                seen.add(item_id6)
+                continue
+            if isinstance(per_item_closes, Mapping) and isinstance(
+                per_item_closes.get(item_id6), Mapping
+            ):
+                record: Mapping[str, Any] = per_item_closes[item_id6]
+            elif len(item_ids) == 1 and isinstance(summary_close, Mapping):
+                record = summary_close
             else:
-                cause = "close-refused"
-                needs_action = True
-                detail = refusal_reason
-        else:
-            status = str(item.get("status") or "")
-            action = str(item.get("action") or "")
-            if status in ("interrupted", "stalled") or status.startswith("fail-"):
-                cause = "plan-failed"
-                needs_action = True
-                detail = status
-            elif status == "reviewed" or action == "review":
-                cause = "review-only"
-                needs_action = False
-                detail = "reviewed" if status == "reviewed" else action
-            elif status == "queued":
-                cause = "not-started"
-                needs_action = False
-                if plan_id6 in stopped_not_started:
-                    detail = "the run was stopped before this plan ran"
+                record = {}
+            if record.get("closed"):
+                seen.add(item_id6)
+                continue
+            if not record and (
+                _rsp.is_pre_executed_skip_item(item)
+                or (
+                    str(item.get("action") or "").strip() == "skip"
+                    and not item.get("attempts")
+                )
+            ):
+                seen.add(item_id6)
+                continue
+
+            raw_reason = record.get("reason") or (
+                f"IPD {plan_id6} ended {item.get('status', 'unknown')}, so the close was "
+                f"never evaluated"
+            )
+
+            if record.get("closed") is False:
+                refusal_reason = str(record.get("reason") or "")
+                if refusal_reason.startswith("IPD carrier(s) not executed"):
+                    cause = "waiting-on-carriers"
+                    needs_action = False
+                    extracted = _extract_carrier_id6s(refusal_reason)
+                    detail = (
+                        ", ".join(sorted(extracted)) if extracted else refusal_reason
+                    )
                 else:
-                    detail = "the run ended before reaching this plan"
+                    cause = "close-refused"
+                    needs_action = True
+                    detail = refusal_reason
             else:
-                cause = "unknown"
-                needs_action = True
-                detail = status
+                status = str(item.get("status") or "")
+                action = str(item.get("action") or "")
+                if status in ("interrupted", "stalled") or status.startswith("fail-"):
+                    cause = "plan-failed"
+                    needs_action = True
+                    detail = status
+                elif status == "reviewed" or action == "review":
+                    cause = "review-only"
+                    needs_action = False
+                    detail = "reviewed" if status == "reviewed" else action
+                elif status == "queued":
+                    cause = "not-started"
+                    needs_action = False
+                    if plan_id6 in stopped_not_started:
+                        detail = "the run was stopped before this plan ran"
+                    else:
+                        detail = "the run ended before reaching this plan"
+                else:
+                    cause = "unknown"
+                    needs_action = True
+                    detail = status
 
-        seen.add(item_id6)
-        out.append(
-            UnclosedItem(
-                item_id6=item_id6,
-                plan_id6=plan_id6,
-                cause=cause,
-                detail=detail,
-                needs_action=needs_action,
-                reason=raw_reason,
+            seen.add(item_id6)
+            out.append(
+                UnclosedItem(
+                    item_id6=item_id6,
+                    plan_id6=plan_id6,
+                    cause=cause,
+                    detail=detail,
+                    needs_action=needs_action,
+                    reason=raw_reason,
+                )
             )
-        )
     return out
 
 

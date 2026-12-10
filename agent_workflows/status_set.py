@@ -712,6 +712,58 @@ def _normalize_id_flag(
     return _core.normalize_artifact_id_lookup(value) or value
 
 
+def _normalize_from_backlog_flag(
+    value: str | None,
+) -> tuple[str | None, str | None]:
+    """Validate and canonicalize a single- or multi-ID ``--from-backlog`` flag.
+
+    Returns ``(canonical_or_sentinel, error_or_None)``:
+      - ``(None, None)`` when ``value`` is ``None``;
+      - ``("-", None)`` when ``value`` is the clear sentinel ``-``;
+      - ``(", ".join(ids), None)`` when every comma-separated token normalizes to a unique
+        valid canonical artifact ID (preserving compact ``id10`` and uppercase inputs);
+      - ``(None, error)`` on empty input, empty comma segments, malformed tokens, or
+        duplicate IDs.
+    """
+    if value is None:
+        return None, None
+    raw = str(value)
+    if raw.strip(" \t") == "-":
+        return "-", None
+    if not raw.strip(" \t"):
+        return (
+            None,
+            "--from-backlog requires one or more valid backlog IDs (or '-' to clear); got empty value",
+        )
+    norm_tokens: list[str] = []
+    for seg in raw.split(","):
+        cleaned = seg.strip(" \t")
+        if not cleaned:
+            return None, f"--from-backlog contains an empty segment: {raw!r}"
+        norm = _core.normalize_artifact_id_lookup(cleaned)
+        if norm is None:
+            return (
+                None,
+                f"--from-backlog contains malformed backlog ID {cleaned!r} (use '-' to clear)",
+            )
+        norm_tokens.append(norm)
+    cls = _ipd_schema.classify_from_backlog(", ".join(norm_tokens))
+    if cls.verdict != _ipd_schema.SOURCE_LINK_USABLE:
+        detail_parts: list[str] = []
+        if cls.duplicate_tokens:
+            detail_parts.append(f"duplicate ID(s): {', '.join(cls.duplicate_tokens)}")
+        if cls.malformed_tokens:
+            detail_parts.append(
+                f"malformed token(s): {', '.join(repr(t) for t in cls.malformed_tokens)}"
+            )
+        detail = "; ".join(detail_parts) or f"got {raw!r}"
+        return (
+            None,
+            f"--from-backlog must be one or more unique valid backlog IDs ({detail})",
+        )
+    return ", ".join(cls.ids), None
+
+
 def match_selector(
     selector: str,
     all_records: list[ArtifactRecord],
@@ -1798,25 +1850,54 @@ def inherited_backlog_release_gate(
     verb_label: str = "aw set",
     quiet: bool = False,
 ) -> str | None:
-    """The release gate a graduation INHERITS from its backlog item, or None (which replaced the
-    text-in/text-out `inherit_from_backlog_release_gate`, plan 24nef-poc55 E-07). Same three semantics: never a
-    refusal, an explicit ``blocks_release`` wins, and an existing gate on the carrier is kept."""
+    """The release gate a graduation INHERITS from its backlog item(s), or None (plan 24nef-poc55 E-07;
+    extended to multi-ID From-Backlog by plan 54may-zog54 E-02).
+
+    An explicit ``blocks_release`` wins, and an existing gate on the carrier is kept. When multiple
+    backlog items are linked, all gated items must resolve to the same release (via
+    ``check_engine._same_release``); conflicting release gates raise ``ValueError`` naming the
+    conflicting items and gates.
+    """
     if not from_backlog or from_backlog == "-":
         return None
     if blocks_release is not None or carrier_blocks_release is not None:
         return None
-    from agent_workflows import backlog as _backlog
-
-    item_gate = _backlog.blocks_release_of_item(Path(repo_root), from_backlog)
-    if not item_gate:
+    fb_ids = _ipd_schema.parse_from_backlog_ids(from_backlog)
+    if not fb_ids:
         return None
+    from agent_workflows import backlog as _backlog
+    from agent_workflows import check_engine as _ce
+
+    repo_p = Path(repo_root)
+    gated_items: list[tuple[str, str]] = []
+    for bid in fb_ids:
+        item_gate = _backlog.blocks_release_of_item(repo_p, bid)
+        if item_gate:
+            gated_items.append((bid, item_gate))
+    if not gated_items:
+        return None
+    first_bid, first_gate = gated_items[0]
+    for other_bid, other_gate in gated_items[1:]:
+        if not _ce._same_release(repo_p, first_gate, other_gate):
+            conflict_desc = ", ".join(f"{b}={g}" for b, g in gated_items)
+            raise ValueError(
+                f"conflicting Blocks-Release gates across --from-backlog items "
+                f"({conflict_desc}); pass --blocks-release explicitly or resolve the conflict"
+            )
     prefix = verb_label if verb_label.endswith(":") else f"{verb_label}:"
     if not quiet:
-        sys.stdout.write(
-            f"{prefix} inherited - Blocks-Release: {item_gate} from backlog item "
-            f"{from_backlog} (graduation handoff: the gate travels with the work)\n"
-        )
-    return item_gate
+        if len(gated_items) == 1:
+            sys.stdout.write(
+                f"{prefix} inherited - Blocks-Release: {first_gate} from backlog item "
+                f"{first_bid} (graduation handoff: the gate travels with the work)\n"
+            )
+        else:
+            src_ids = ", ".join(b for b, _g in gated_items)
+            sys.stdout.write(
+                f"{prefix} inherited - Blocks-Release: {first_gate} from backlog items "
+                f"{src_ids} (graduation handoff: the gate travels with the work)\n"
+            )
+    return first_gate
 
 
 def _record_state(
@@ -2395,16 +2476,29 @@ def _prepare_status_change(
         if rel_exempt_kind is not None:
             _set("release_exempt_kind", rel_exempt_kind)
 
-    fb = _normalize_id_flag(getattr(args, "from_backlog", None))
+    fb, fb_err = _normalize_from_backlog_flag(getattr(args, "from_backlog", None))
+    if fb_err is not None:
+        raise ValueError(fb_err)
     if fb is not None:
         if fb != "-":
             from agent_workflows import backlog as _backlog
 
             known_backlog = _backlog.existing_backlog_ids(repo_root)
-            if known_backlog and fb not in known_backlog:
-                raise ValueError(
-                    f"unresolvable backlog id '{fb}' (does not resolve to an existing backlog item)"
-                )
+            if known_backlog:
+                missing_fb = [
+                    bid
+                    for bid in _ipd_schema.parse_from_backlog_ids(fb)
+                    if bid not in known_backlog
+                ]
+                if missing_fb:
+                    if len(missing_fb) == 1:
+                        raise ValueError(
+                            f"unresolvable backlog id '{missing_fb[0]}' (does not resolve to an existing backlog item)"
+                        )
+                    raise ValueError(
+                        f"unresolvable backlog ids {', '.join(repr(m) for m in missing_fb)} "
+                        "(do not resolve to existing backlog items)"
+                    )
         _set("from_backlog", fb)
         inherited = inherited_backlog_release_gate(
             current_state.get("blocks_release"),
@@ -4316,28 +4410,43 @@ def run_set_command(
             return 2
         args.graduated_to = _gt_canonical
 
-    # IPD 82ren-buh20 E-03: validate `--from-backlog` value BEFORE any artifact is resolved or written,
-    # so an unresolvable backlog id refuses with exit 2 instead of creating a dangling link.
-    # Resolves via existing authority `backlog.existing_backlog_ids` (P8: no second scanner).
-    # An empty id set skips the refusal so an invisible backlog corpus cannot make every write fail.
-    # DELIBERATE DIVERGENCE FROM CHECKER (F-12): `releases.check_from-backlog` has no empty-set skip
-    # and its own docstring explicitly records that asymmetry ("THE TWO BACK-LINK TWINS DISAGREE ON
-    # FAIL-SAFETY, AND THIS ONE IS THE LESS SAFE ... Do NOT 'harmonize' that guard away to match this
-    # function; the difference is a known gap here, not a standard to spread"). The setter takes the
-    # safe posture rather than copying the checker's less-safe posture.
-    fb_val = _normalize_id_flag(getattr(args, "from_backlog", None))
+    # IPD 82ren-buh20 E-03 / IPD 54may-zog54 E-02: validate `--from-backlog` BEFORE any artifact is
+    # resolved or written, running descriptive-safety first (bound_length=False so multi-ID lists are
+    # not capped at 300 chars while newlines/control characters fail with the exact --from-backlog/newline
+    # refusal), then parsing and normalizing comma-separated tokens and checking every ID against
+    # `backlog.existing_backlog_ids` (preserving the non-empty corpus guard).
+    raw_fb = getattr(args, "from_backlog", None)
+    if isinstance(raw_fb, str):
+        _fb_safe_err = _refuse_unsafe_descriptive(
+            "aw set", "--from-backlog", raw_fb, bound_length=False
+        )
+        if _fb_safe_err:
+            return _emit_exit2(_fb_safe_err, stderr_human=True)
+    fb_val, fb_err = _normalize_from_backlog_flag(raw_fb)
+    if fb_err is not None:
+        return _emit_exit2(f"aw set: {fb_err}")
     if fb_val is not None:
         args.from_backlog = fb_val
     if fb_val is not None and fb_val != "-":
         from agent_workflows import backlog as _backlog
 
         known_backlog = _backlog.existing_backlog_ids(repo_root)
-        if known_backlog and fb_val not in known_backlog:
-            term.status(
-                "fail",
-                f"aw set: unresolvable backlog id '{fb_val}' (does not resolve to an existing backlog item)",
-            )
-            return 2
+        if known_backlog:
+            missing_fb = [
+                bid
+                for bid in _ipd_schema.parse_from_backlog_ids(fb_val)
+                if bid not in known_backlog
+            ]
+            if missing_fb:
+                if len(missing_fb) == 1:
+                    return _emit_exit2(
+                        f"aw set: unresolvable backlog id '{missing_fb[0]}' "
+                        "(does not resolve to an existing backlog item)"
+                    )
+                return _emit_exit2(
+                    f"aw set: unresolvable backlog ids {', '.join(repr(m) for m in missing_fb)} "
+                    "(do not resolve to existing backlog items)"
+                )
 
     # IPD 40qad-ked18 E-02 (review finding PR-504): validate `--from-spec` value BEFORE any artifact
     # is resolved or written, so an unresolvable spec id6 refuses with a nonzero exit instead of
@@ -4396,7 +4505,7 @@ def run_set_command(
         (getattr(args, "gate_summary", None), "--gate-summary", True),
         (getattr(args, "blocks_release", None), "--blocks-release", True),
         (getattr(args, "gate_kind", None), "--gate-kind", True),
-        (getattr(args, "from_backlog", None), "--from-backlog", True),
+        (getattr(args, "from_backlog", None), "--from-backlog", False),
         (getattr(args, "attended", None), "--attended", True),
         (getattr(args, "main_checkout", None), "--main-checkout", True),
         (getattr(args, "local_inputs", None), "--local-inputs", False),
@@ -4790,6 +4899,30 @@ def run_set_command(
         _rc_pair_main = _check_main_checkout_pairing(matched_records)
         if _rc_pair_main is not None:
             return _rc_pair_main
+
+        # IPD 54may-zog54 E-02: pre-flight release-gate inheritance conflict check across all
+        # resolved targets before any spec preview or write loop so conflicting gates across
+        # multi-ID `--from-backlog` items exit 2 atomically with zero partial mutations.
+        if (
+            fb_val is not None
+            and fb_val != "-"
+            and getattr(args, "blocks_release", None) is None
+        ):
+            for rec in matched_records:
+                cur_rec_st = _record_state(rec, repo_root)
+                if cur_rec_st.get("blocks_release") is None:
+                    try:
+                        inherited_backlog_release_gate(
+                            None,
+                            repo_root,
+                            fb_val,
+                            None,
+                            verb_label=prefix,
+                            quiet=True,
+                        )
+                    except ValueError as exc:
+                        return _emit_exit2(f"{prefix}: {exc}")
+                    break
 
         if getattr(args, "history_date", None) and any(
             r.record_type == "specs" for r in matched_records
