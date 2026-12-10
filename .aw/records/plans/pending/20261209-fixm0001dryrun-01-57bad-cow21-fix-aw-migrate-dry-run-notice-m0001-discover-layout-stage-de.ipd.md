@@ -1,6 +1,6 @@
 ---
 id: 57bad-cow21
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/57bad-cow21.jsonl; use `aw show 57bad-cow21`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix aw migrate --dry-run notice, m0001_discover layout-stage detection, and preflight finalized-lane checks
