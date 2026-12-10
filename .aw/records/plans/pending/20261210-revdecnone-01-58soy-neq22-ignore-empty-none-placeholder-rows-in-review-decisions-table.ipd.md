@@ -1,6 +1,6 @@
 ---
 id: 58soy-neq22
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/58soy-neq22.jsonl; use `aw show 58soy-neq22`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Ignore empty (none) placeholder rows in review Decisions tables
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-This Implementation Plan Document (IPD) implements backlog item `40yeh-zaw12` (`.aw/records/backlog/open/20261209-revdecnone-01-40yeh-zaw12-treat-none-placeholder-rows-in-review-decisions-ta.backlog.md`) so `agent_workflows/review_findings.py::parse_review_text` ignores `| (none) | | | | | |` placeholder rows (where the first cell is `(none)` case-insensitively and all five remaining columns are empty) under `### Decisions` instead of parsing them as real `Decision` records with an empty `Reversible` cell. It also aligns `.aw/system/workflows/plan-review/steps/s5-questions.md` and `.aw/records/reviews/README.md` so reviewers omit `### Decisions` when no questions were self-resolved rather than emitting placeholder rows, preventing false-positive `check.review-decision-unescalated` warnings and phantom `UNJUDGED` rows in `aw show review-decisions`.
+This Implementation Plan Document (IPD) implements backlog item `40yeh-zaw12` (`.aw/records/backlog/graduated/20261209-revdecnone-01-40yeh-zaw12-treat-none-placeholder-rows-in-review-decisions-ta.backlog.md`) so `agent_workflows/review_findings.py::parse_review_text` ignores `| (none) | | | | | |` placeholder rows (where the first cell is `(none)` case-insensitively and all five remaining columns are empty) under `### Decisions` instead of parsing them as real `Decision` records with an empty `Reversible` cell. It also aligns `.aw/system/workflows/plan-review/steps/s5-questions.md` and `.aw/records/reviews/README.md` so reviewers omit `### Decisions` when no questions were self-resolved rather than emitting placeholder rows, preventing false-positive `check.review-decision-unescalated` warnings and phantom `UNJUDGED` rows in `aw show review-decisions`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -18,7 +18,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 1: Ignore empty `(none)` placeholder rows in `review_findings`
 
 - [ ] E-01 Ignore empty `(none)` placeholder rows under `### Decisions` in `agent_workflows/review_findings.py`.
-  1. Add a helper function `_is_empty_decisions_placeholder(cells: Sequence[str]) -> bool` beside `agent_workflows/review_findings.py::_is_header`. Return `True` only when `cells` is non-empty, `cells[0].strip().lower() == "(none)"`, and every remaining cell in `cells[1:]` is empty after `.strip()`.
+  1. Add a helper function `_is_empty_decisions_placeholder(cells: Sequence[str]) -> bool` beside `agent_workflows/review_findings.py::_is_header`. Return `True` only when `len(cells) == len(DECISION_COLUMNS)`, `cells[0].strip().lower() == "(none)"`, and every remaining cell in `cells[1:]` is empty after `.strip()`.
   2. In `agent_workflows/review_findings.py::parse_review_text`, inside the `if cur_section.startswith(H_DECISIONS.lower()):` branch, call `_is_empty_decisions_placeholder(cells)` immediately after the `len(cells) != len(DECISION_COLUMNS)` check and before appending a `Decision`. When it returns `True`, skip the row with `continue` without appending a `Decision` and without emitting any `Diagnostic`.
   3. Preserve all existing parser guarantees:
      - Run the `len(cells) != len(DECISION_COLUMNS)` check before `_is_empty_decisions_placeholder(cells)` so a malformed row with the wrong column count (such as `| (none) | |`) still emits `D_MALFORMED_ROW` (`REV-P001`).
