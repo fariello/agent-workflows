@@ -1,6 +1,6 @@
 ---
 id: 67gep-jox31
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/67gep-jox31.jsonl; use `aw show 67gep-jox31`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add public single-pass metadata-block scanner in artifact_meta and migrate runner_shared._region_bullet_keys
