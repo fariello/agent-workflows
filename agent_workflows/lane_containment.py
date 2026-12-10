@@ -4401,6 +4401,7 @@ class LaneInventory(NamedTuple):
     submission_detail: str | None = None
     unlanded_commits: bool = False
     superseded_verified: bool = False
+    promoted_verified: bool = False
 
     @property
     def unknown(self) -> tuple[str, ...]:
@@ -4506,6 +4507,7 @@ class LaneInventory(NamedTuple):
             "submission_detail": self.submission_detail,
             "unlanded_commits": self.unlanded_commits,
             "superseded_verified": self.superseded_verified,
+            "promoted_verified": self.promoted_verified,
             "retention_reasons": list(self.reason_codes),
         }
 
@@ -4878,6 +4880,38 @@ def _verify_superseded_lane(
         return False
 
 
+def _verify_promoted_only_lane(
+    *,
+    lane: Path,
+    branch: str,
+    repo: Path | None,
+    base_commit: str | None,
+    promoted_paths: Sequence[str] | None,
+    promoted_commit: str | None,
+    target: str | None,
+) -> bool:
+    """Fail-closed check authorizing teardown when lane commits are covered by promoted paths."""
+    try:
+        effective_repo = (
+            Path(repo) if repo is not None else _resolve_repo_root_from_lane(lane)
+        )
+        if effective_repo is None:
+            return False
+        if not branch or not base_commit or not promoted_paths or not promoted_commit:
+            return False
+        effective_target = target or runner_shared.LANE_INTEGRATION_TARGET_FALLBACK
+        return runner_shared.lane_commits_covered_by_promoted_paths(
+            effective_repo,
+            branch,
+            base_commit=str(base_commit),
+            promoted_paths=promoted_paths,
+            promoted_commit=str(promoted_commit),
+            target=effective_target,
+        )
+    except Exception:
+        return False
+
+
 def inventory_lane(
     *,
     lane_root: Path | str,
@@ -4891,6 +4925,9 @@ def inventory_lane(
     allow_superseded: bool = False,
     target: str | None = None,
     ignore_self_owner: bool = False,
+    promoted_paths: Sequence[str] | None = None,
+    promoted_base_commit: str | None = None,
+    promoted_commit: str | None = None,
 ) -> LaneInventory:
     """Classify everything a lane holds BEFORE any teardown decision (spec R5.5, R5.7, criterion A15, A21).
 
@@ -4974,6 +5011,7 @@ def inventory_lane(
 
     effective_target = target or runner_shared.LANE_INTEGRATION_TARGET_FALLBACK
     superseded_verified = False
+    promoted_verified = False
     if not branch:
         unlanded = True
     else:
@@ -4992,6 +5030,18 @@ def inventory_lane(
             ):
                 unlanded = False
                 superseded_verified = True
+        if unlanded and promoted_paths:
+            if _verify_promoted_only_lane(
+                lane=lane,
+                branch=str(branch),
+                repo=repo,
+                base_commit=promoted_base_commit,
+                promoted_paths=promoted_paths,
+                promoted_commit=promoted_commit,
+                target=effective_target,
+            ):
+                unlanded = False
+                promoted_verified = True
 
     dirty_tracked: list[str] = []
     unknown_untracked: list[str] = []
@@ -5082,6 +5132,7 @@ def inventory_lane(
         submission_detail=submissions.detail,
         unlanded_commits=unlanded,
         superseded_verified=superseded_verified,
+        promoted_verified=promoted_verified,
     )
 
 
@@ -5120,6 +5171,9 @@ def teardown_lane_if_classified(
     ignore_self_owner: bool = False,
     teardown: Callable[[Path, Any], None] | None = None,
     git_runner: Callable[[Path, list[str]], tuple[int, str, str]] | None = None,
+    promoted_paths: Sequence[str] | None = None,
+    promoted_base_commit: str | None = None,
+    promoted_commit: str | None = None,
 ) -> LaneTeardownDecision:
     """THE teardown gate (spec R5.5). Tear a lane down ONLY when the inventory accounts for all of it.
 
@@ -5148,6 +5202,9 @@ def teardown_lane_if_classified(
         allow_superseded=allow_superseded,
         target=target,
         ignore_self_owner=ignore_self_owner,
+        promoted_paths=promoted_paths,
+        promoted_base_commit=promoted_base_commit,
+        promoted_commit=promoted_commit,
     )
     if not inventory.classified:
         return LaneTeardownDecision(torn_down=False, inventory=inventory)

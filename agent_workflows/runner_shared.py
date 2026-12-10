@@ -152,7 +152,7 @@ from collections.abc import (
     MutableMapping,
     Sequence,
 )
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import (
     Any,
     Callable,
@@ -2092,6 +2092,199 @@ def lane_work_landed_by_content(
     if any(ln.startswith("+") for ln in lines):
         return False
     return any(ln.startswith("-") for ln in lines)
+
+
+def _normalize_promoted_blob_text(raw: bytes) -> str | None:
+    """Decode strict UTF-8 and normalize CRLF, trailing spaces/tabs, and trailing EOF newlines."""
+    try:
+        text = raw.decode("utf-8", errors="strict")
+    except UnicodeDecodeError:
+        return None
+    normalized_lines = [
+        line.rstrip(" \t") for line in text.replace("\r\n", "\n").split("\n")
+    ]
+    return "\n".join(normalized_lines).rstrip("\n")
+
+
+def lane_commits_covered_by_promoted_paths(
+    repo: Path,
+    branch: str,
+    *,
+    base_commit: str,
+    promoted_paths: Sequence[str],
+    promoted_commit: str,
+    target: str = LANE_INTEGRATION_TARGET_FALLBACK,
+) -> bool:
+    """Return True only when every committed diff on ``branch`` since ``base_commit`` is a promoted file on ``target``.
+
+    Fails closed (returns False) on unsafe refs or paths, unresolvable commits, missing ancestry,
+    empty diffs, any non-addition (``M``/``D``/``T``/``U``/rename) or non-regular file mode, any
+    path outside ``promoted_paths``, or any semantic content divergence between ``branch`` and
+    ``promoted_commit``. Tolerates harmless pre-commit CRLF, trailing horizontal whitespace, and
+    trailing EOF newline normalizations when both blobs decode as strict UTF-8.
+    """
+    try:
+
+        def _valid_ref(raw: Any) -> str | None:
+            if not isinstance(raw, str):
+                return None
+            if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw):
+                return None
+            stripped = raw.strip()
+            if not stripped or stripped.startswith("-"):
+                return None
+            return stripped
+
+        target_ref = _valid_ref(target)
+        branch_ref = _valid_ref(branch)
+        base_ref = _valid_ref(base_commit)
+        promoted_ref = _valid_ref(promoted_commit)
+        if not (target_ref and branch_ref and base_ref and promoted_ref):
+            return False
+
+        if not promoted_paths or isinstance(promoted_paths, (str, bytes)):
+            return False
+        normalized_promoted: set[str] = set()
+        for raw_path in promoted_paths:
+            if not isinstance(raw_path, str):
+                return False
+            if (
+                not raw_path
+                or raw_path.startswith("/")
+                or "\\" in raw_path
+                or "\x00" in raw_path
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in raw_path)
+            ):
+                return False
+            if ".." in raw_path.split("/"):
+                return False
+            norm_path = PurePosixPath(raw_path).as_posix()
+            if (
+                not norm_path
+                or norm_path == "."
+                or norm_path.startswith("/")
+                or "\\" in norm_path
+                or ".." in norm_path.split("/")
+            ):
+                return False
+            normalized_promoted.add(norm_path)
+        if not normalized_promoted:
+            return False
+
+        from agent_workflows import ipd_lifecycle
+
+        common_dir = ipd_lifecycle.checkout_git_common_dir(repo)
+        if common_dir is None:
+            return False
+
+        def _run_common_git(args: list[str]) -> subprocess.CompletedProcess[bytes]:
+            return subprocess.run(
+                _gch_lockfree([f"--git-dir={common_dir}", *args]),
+                cwd=str(repo),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+        def _resolve_commit(ref: str) -> str | None:
+            proc = _run_common_git(
+                ["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"]
+            )
+            if proc.returncode != 0:
+                return None
+            resolved = proc.stdout.decode("ascii", errors="strict").strip()
+            return resolved or None
+
+        resolved_target = _resolve_commit(target_ref)
+        resolved_branch = _resolve_commit(branch_ref)
+        resolved_base = _resolve_commit(base_ref)
+        resolved_promoted = _resolve_commit(promoted_ref)
+        if not (
+            resolved_target and resolved_branch and resolved_base and resolved_promoted
+        ):
+            return False
+
+        for anc, desc in (
+            (resolved_base, resolved_branch),
+            (resolved_base, resolved_target),
+            (resolved_promoted, resolved_target),
+        ):
+            mb_proc = _run_common_git(["merge-base", "--is-ancestor", anc, desc])
+            if mb_proc.returncode != 0:
+                return False
+
+        diff_proc = _run_common_git(
+            [
+                "diff",
+                "--raw",
+                "-z",
+                "--no-renames",
+                resolved_base,
+                resolved_branch,
+            ]
+        )
+        if diff_proc.returncode != 0 or not diff_proc.stdout:
+            return False
+        if not diff_proc.stdout.endswith(b"\x00"):
+            return False
+
+        tokens = diff_proc.stdout[:-1].split(b"\x00")
+        if not tokens or len(tokens) % 2 != 0:
+            return False
+
+        matched_paths: list[str] = []
+        idx = 0
+        while idx < len(tokens):
+            header_bytes = tokens[idx]
+            path_bytes = tokens[idx + 1]
+            idx += 2
+
+            if not header_bytes.startswith(b":"):
+                return False
+            header = header_bytes[1:].decode("ascii", errors="strict")
+            parts = header.split()
+            if len(parts) != 5:
+                return False
+            _src_mode, dst_mode, _src_sha, _dst_sha, status = parts
+            if status != "A":
+                return False
+            if dst_mode not in _LANE_BACKLOG_REGULAR_MODES:
+                return False
+
+            rel_path = path_bytes.decode("utf-8", errors="strict")
+            if (
+                not rel_path
+                or rel_path.startswith("/")
+                or "\\" in rel_path
+                or ".." in rel_path.split("/")
+                or rel_path not in normalized_promoted
+            ):
+                return False
+            matched_paths.append(rel_path)
+
+        if not matched_paths:
+            return False
+
+        for rel_path in matched_paths:
+            lane_blob_proc = _run_common_git(
+                ["cat-file", "blob", f"{resolved_branch}:{rel_path}"]
+            )
+            if lane_blob_proc.returncode != 0:
+                return False
+            promoted_blob_proc = _run_common_git(
+                ["cat-file", "blob", f"{resolved_promoted}:{rel_path}"]
+            )
+            if promoted_blob_proc.returncode != 0:
+                return False
+            if lane_blob_proc.stdout == promoted_blob_proc.stdout:
+                continue
+            norm_lane = _normalize_promoted_blob_text(lane_blob_proc.stdout)
+            norm_promoted = _normalize_promoted_blob_text(promoted_blob_proc.stdout)
+            if norm_lane is None or norm_promoted is None or norm_lane != norm_promoted:
+                return False
+
+        return True
+    except Exception:
+        return False
 
 
 _LANE_ATTEMPT_SUFFIX_RE = re.compile(r"[:_]attempt\d+$")
@@ -58628,13 +58821,90 @@ def execute_item_core(
                 )
 
                 if wt_handle is not None:
-                    lane_containment.record_lane_preserved(
-                        run_dir=run_dir,
-                        item=item,
-                        handle=wt_handle,
-                        reason="the item proposed a change and stopped awaiting human decision; lane preserved",
-                        reason_codes=("agent-proposal-needs-human",),
-                    )
+                    if filing_res.filed:
+                        from agent_workflows import ipd_lifecycle
+
+                        matched_attempts = lane_containment.item_lane_attempt_numbers(
+                            item, wt_handle
+                        ) or (attempt_no,)
+                        promoted_commit = (
+                            filing_res.commit
+                            if filing_res.landing_status == ipd_lifecycle.RECONCILED_OK
+                            else None
+                        )
+                        td_decision: Any = None
+                        td_exc: Exception | None = None
+                        try:
+                            td_decision = lane_containment.teardown_lane_if_classified(
+                                repo=repo,
+                                handle=wt_handle,
+                                run_dir=run_dir,
+                                item=item,
+                                attempt=attempt_no,
+                                attempts=matched_attempts,
+                                promoted_paths=filing_res.promoted_lane_paths,
+                                promoted_base_commit=wt_handle.base_commit,
+                                promoted_commit=promoted_commit,
+                            )
+                        except Exception as exc:
+                            td_exc = exc
+
+                        if td_decision is not None and td_decision.torn_down:
+                            if _preserved_state_matches_handle(item, wt_handle):
+                                lane_containment.clear_preserved_lane_state(item)
+                            append_jsonl(
+                                run_dir / "events.jsonl",
+                                {
+                                    "at": utc_now(),
+                                    "event": "proposal-lane-torn-down",
+                                    "id6": item["id6"],
+                                    "attempt": attempt_no,
+                                    "lane_id": getattr(wt_handle, "lane_id", None),
+                                    "branch": getattr(wt_handle, "branch", None),
+                                    "worktree": str(getattr(wt_handle, "path", "")),
+                                    "promoted_paths": list(
+                                        filing_res.promoted_lane_paths
+                                    ),
+                                    "promoted_verified": bool(
+                                        td_decision.inventory.promoted_verified
+                                    ),
+                                    "proposal_commit": filing_res.commit,
+                                    "proposal_record_id6": filing_res.record_id6,
+                                },
+                            )
+                            wt_handle = None
+                        else:
+                            if td_decision is not None:
+                                detail = td_decision.inventory.as_dict()
+                                detail["inventory_retention_reasons"] = detail.pop(
+                                    "retention_reasons", []
+                                )
+                                if td_decision.error:
+                                    detail["teardown_error"] = td_decision.error
+                            else:
+                                detail = {
+                                    "teardown_exception": (
+                                        f"{type(td_exc).__name__}: {td_exc}"
+                                        if td_exc is not None
+                                        else "unknown teardown error"
+                                    )
+                                }
+                            lane_containment.record_lane_preserved(
+                                run_dir=run_dir,
+                                item=item,
+                                handle=wt_handle,
+                                reason="the item proposed a change and stopped awaiting human decision; lane preserved",
+                                reason_codes=("agent-proposal-needs-human",),
+                                detail=detail,
+                            )
+                    else:
+                        lane_containment.record_lane_preserved(
+                            run_dir=run_dir,
+                            item=item,
+                            handle=wt_handle,
+                            reason="the item proposed a change and stopped awaiting human decision; lane preserved",
+                            reason_codes=("agent-proposal-needs-human",),
+                        )
 
                 defect_verdict = validate_defect_report(outcome)
                 defect_rec = defect_report_record(
@@ -66061,6 +66331,7 @@ class ProposalFilingResult(NamedTuple):
     reason: str | None = None
     recovered_backlog_paths: tuple[str, ...] = ()
     skipped_backlog_reasons: tuple[tuple[str, str], ...] = ()
+    promoted_lane_paths: tuple[str, ...] = ()
 
     @property
     def fallback_reason(self) -> str | None:
@@ -66612,18 +66883,20 @@ def perform_coordinator_proposal_file(
         *,
         records_dir_override: Path | None = None,
         commit_root_override: Path | None = None,
-    ) -> tuple[list[str], list[str], list[tuple[str, str]]]:
+    ) -> tuple[list[str], list[str], list[str], list[tuple[str, str]]]:
         """Validate and atomically write qualifying lane open backlogs into `coord_path` (or external `records_dir_override`).
 
-        Returns ``(recovered_backlog_paths, recovered_log_paths, skipped_reasons)`` so callers
-        can commit/rollback companion ``meta/<id6>.jsonl`` logs while keeping
-        ``ProposalFilingResult.recovered_backlog_paths`` limited to ``.backlog.md`` paths.
+        Returns ``(recovered_backlog_paths, recovered_log_paths, promoted_lane_paths, skipped_reasons)``
+        so callers can commit/rollback companion ``meta/<id6>.jsonl`` logs and report exact lane-relative
+        promoted paths while keeping ``ProposalFilingResult.recovered_backlog_paths`` limited to
+        ``.backlog.md`` paths.
         """
         recovered: list[str] = []
         recovered_logs: list[str] = []
+        promoted_lane: list[str] = []
         skipped: list[tuple[str, str]] = list(lane_pre_skipped)
         if not lane_candidates:
-            return recovered, recovered_logs, skipped
+            return recovered, recovered_logs, promoted_lane, skipped
 
         from agent_workflows import (
             artifact_core as _core,
@@ -66775,9 +67048,12 @@ def perform_coordinator_proposal_file(
 
             target_path.parent.mkdir(parents=True, exist_ok=True)
             _core.atomic_write(target_path, text)
+            promoted_lane.append(rel_path)
             if target_log_path is not None and log_text is not None:
                 target_log_path.parent.mkdir(parents=True, exist_ok=True)
                 _core.atomic_write(target_log_path, log_text)
+                if log_rel_in_lane:
+                    promoted_lane.append(log_rel_in_lane)
                 if commit_root_override is not None:
                     try:
                         log_recorded_rel = (
@@ -66809,7 +67085,7 @@ def perform_coordinator_proposal_file(
             else:
                 recovered.append(rel_path)
 
-        return recovered, recovered_logs, skipped
+        return recovered, recovered_logs, promoted_lane, skipped
 
     from agent_workflows import project_context as _proj_ctx
 
@@ -67037,6 +67313,7 @@ def perform_coordinator_proposal_file(
                 (
                     recovered_paths,
                     recovered_log_paths,
+                    promoted_lane_paths,
                     skipped_reasons,
                 ) = _stage_validated_lane_backlogs(
                     repo,
@@ -67138,6 +67415,7 @@ def perform_coordinator_proposal_file(
                     )
                     recovered_paths = []
                     recovered_log_paths = []
+                    promoted_lane_paths = []
                     if needs_attended_unchanged:
                         return ProposalFilingResult(
                             filed=True,
@@ -67401,6 +67679,7 @@ def perform_coordinator_proposal_file(
                     (
                         recovered_paths,
                         recovered_log_paths,
+                        promoted_lane_paths,
                         skipped_reasons,
                     ) = _stage_validated_lane_backlogs(coord.path, record_id6)
                     last_skipped = tuple(skipped_reasons)
@@ -67489,6 +67768,7 @@ def perform_coordinator_proposal_file(
                         )
                         recovered_paths = []
                         recovered_log_paths = []
+                        promoted_lane_paths = []
                         last_skipped = tuple(skipped_reasons)
                         if needs_attended_unchanged:
                             return ProposalFilingResult(
@@ -67545,6 +67825,7 @@ def perform_coordinator_proposal_file(
                             landing_status=landing.status,
                             recovered_backlog_paths=tuple(recovered_paths),
                             skipped_backlog_reasons=tuple(skipped_reasons),
+                            promoted_lane_paths=tuple(promoted_lane_paths),
                         )
                     elif landing.status == ipd_lifecycle.RECONCILED_RACED:
                         if rebuild_on_race and raced_attempts < max_raced_attempts:
