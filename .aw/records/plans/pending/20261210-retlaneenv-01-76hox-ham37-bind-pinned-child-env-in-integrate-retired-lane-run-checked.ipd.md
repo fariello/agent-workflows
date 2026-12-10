@@ -92,14 +92,13 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- **Other `run_checked=globals()["run_checked"]` call sites inside `agent_workflows/runner_shared.py::execute_item_core`**: `execute_item_core` also passes `run_checked=globals()["run_checked"]` to `integrate_under_repository_lock` and `prepare_lane_for_conflict_resolution` in review and regular execution integration paths. Backlog item `97gag-fem33` specifically scopes this fix to `integrate_retired_lane`; auditing and updating `execute_item_core` call sites is outside this item's scope and may be filed as a separate backlog item if desired.
-- **Removing the `_run_git` fallback in `agent_workflows/runner_shared.py::_resolved_main_tip`**: `_resolved_main_tip` intentionally keeps `_run_git` for callers such as the out-of-band `integrate` verb where `run_checked` is `None`.
+none
 
 ## Scope check
 
 - Over-scope: none. Deliberate non-goals excluded from this plan:
-  - Changing `execute_item_core` integration call sites outside `integrate_retired_lane`.
-  - Modifying `integrate_under_repository_lock`, `_resolved_main_tip`, `integrate_lane_branch`, or `build_lane_outcome`.
+  - Changing `run_checked=globals()["run_checked"]` call sites inside `agent_workflows/runner_shared.py::execute_item_core` outside `integrate_retired_lane` (outside backlog item `97gag-fem33`'s scope).
+  - Modifying `integrate_under_repository_lock`, `_resolved_main_tip` (which intentionally keeps its `_run_git` fallback for callers such as the out-of-band `integrate` verb where `run_checked` is `None`), `integrate_lane_branch`, or `build_lane_outcome`.
   - Changing `integrate_verified_split_lane` (already uses `_default_run_checked = functools.partial(run_checked, env_builder=pinned_child_env)`).
 - Under-scope: none. Both unbound `run_checked` pass-through sites inside `integrate_retired_lane` (`integrate_under_repository_lock` and the `_publish` `TypeError` fallback) are bound to `pinned_child_env`, and anti-vacuous behavioral tests verify both sites end to end.
 
