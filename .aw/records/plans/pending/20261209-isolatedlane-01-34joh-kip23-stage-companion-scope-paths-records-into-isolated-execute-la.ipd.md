@@ -1,6 +1,6 @@
 ---
 id: 34joh-kip23
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/34joh-kip23.jsonl; use `aw show 34joh-kip23`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stage companion Scope-Paths records into isolated execute lanes
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Graduate open backlog item `18siv-vak17` for external-records repositories (`records_backend == "companion"`, and configured `~/.aw/` `home` or `clean-delta` storage). Before launching an isolated execute worker, resolve every logical `.aw/records/...` exact path and glob declared in the active plan's `Scope-Paths` against the external records root. Stage each matching existing file into the lane worktree through `agent_workflows/lane_containment.py::resolve_companion_lane_path` with `overwrite=False`, enforcing containment and no-symlink rules so worker edits route back through `agent_workflows/runner_shared.py::route_companion_lane_records` on integration.
+Implement graduated backlog item `18siv-vak17` for external-records repositories (`records_backend == "companion"`, and configured `~/.aw/` `home` or `clean-delta` storage). Before launching an isolated plan execute worker, resolve every logical `.aw/records/...` exact path, directory, and glob declared in the active plan's `Scope-Paths` against the external records root. Stage each matching existing non-symlink file into the lane worktree through `agent_workflows/lane_containment.py::resolve_companion_lane_path` with `overwrite=False`, enforcing containment and no-symlink rules so worker edits route back through `agent_workflows/runner_shared.py::route_companion_lane_records` on integration.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -19,17 +19,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 Add `stage_companion_scope_paths` (proposed) and its supporting helpers in `agent_workflows/lane_containment.py` to resolve logical `.aw/records/...` entries from a plan's `Scope-Paths` against the external records root (`companion` or configured `home` / `clean-delta` via `agent_workflows/lane_containment.py::is_external_records_backend`) and stage each matching existing non-symlink file via `agent_workflows/lane_containment.py::resolve_companion_lane_path(..., overwrite=False)`.
   - Depends on: none
-  - Expected outcome: `stage_companion_scope_paths` reads `scope_paths` from v2 metadata logs (`agent_workflows/artifact_meta.py::read`) with fallback to legacy inline `- Scope-Paths:` (`agent_workflows/artifact_meta.py::read_text`), and matches literal paths and globs via `agent_workflows/ipd_lifecycle.py::_scope_match`. It skips `.git` directories, top-level `runs` (unless explicitly targeted), unmatched globs, nonexistent literal paths, `..` traversal paths, and symlinks without crashing or escaping containment. It stages each matched file with `overwrite=False` (recording baseline SHA-256 digests in `.aw/state/companion-staged-baseline.json`) and returns a deterministic sorted `tuple[Path, ...]` of staged lane paths, or `()` for non-external backends.
+  - Expected outcome: `stage_companion_scope_paths` reads `scope_paths` from v2 metadata logs (`agent_workflows/artifact_meta.py::read`) with fallback to legacy inline `- Scope-Paths:` (`agent_workflows/artifact_meta.py::read_text`), checks `agent_workflows/ipd_schema.py::is_todo_scope_placeholder` and converts sequences to comma-separated strings for `agent_workflows/ipd_schema.py::parse_scope_paths` without aborting valid sibling entries on invalid entries, and matches literal paths, directories, and globs via `agent_workflows/ipd_lifecycle.py::_scope_match`. It skips `.git` directories at any depth, top-level `runs` (unless explicitly targeted), unmatched globs, nonexistent literal paths, `..` traversal paths, and source-side symlinks without crashing or escaping containment, while allowing lane-side containment `ValueError` checks from `resolve_companion_lane_path` to fail closed. It stages each matched file with `overwrite=False` (recording baseline SHA-256 digests in `.aw/state/companion-staged-baseline.json`) and returns a deterministic sorted `tuple[Path, ...]` of staged lane files currently present (`staged.is_file()`), or `()` for non-external backends.
   - Execution state: pending
 
-- [ ] E-02 Wire `agent_workflows/lane_containment.py::stage_companion_scope_paths` into the isolated execute-lane preparation block of `agent_workflows/runner_shared.py::execute_item_core` immediately after `lane_containment.resolve_companion_lane_path` stages `lane_plan_path`, before prompt construction (`build_prompt` / `build_answer_notice`) and worker launch (`spawn_executor`).
+- [ ] E-02 Wire `agent_workflows/lane_containment.py::stage_companion_scope_paths` into the isolated plan execute-lane preparation block of `agent_workflows/runner_shared.py::execute_item_core` (guarded with `if not is_prompt_execution:`) immediately after `agent_workflows/lane_containment.py::resolve_companion_lane_path` stages `lane_plan_path`, before prompt construction (`agent_workflows/runner_shared.py::build_prompt` / `agent_workflows/runner_shared.py::build_answer_notice`) and worker launch (the `spawn_executor` callback).
   - Depends on: E-01
-  - Expected outcome: Every isolated execute turn across all host drivers (`oc`, `agy`, `codex`, `kiro`) stages declared `.aw/records/...` `Scope-Paths` files into `<lane>/.aw/records/...` and records their baseline hashes before the worker starts, while leaving non-isolated turns and `repository`-backend repositories unchanged.
+  - Expected outcome: Every isolated plan execute turn across all host drivers (`oc`, `agy`, `codex`, `kiro`) stages declared `.aw/records/...` `Scope-Paths` files into `<lane>/.aw/records/...` and records their baseline hashes before the worker starts, while leaving tracked prompt executions (`is_prompt_execution`), review/production lanes, non-isolated turns, and `repository`-backend repositories unchanged.
   - Execution state: pending
 
 ### Task group 2: Behavioral regression tests for companion and home backends
 
-- [ ] E-03 Add behavioral regression tests in `tests/test_companion_runner_integration.py` covering `companion`-backend `Scope-Paths` staging (exact paths, recursive globs, v2 log-backed and legacy inline plans), pre-turn baseline recording, retry preservation (`overwrite=False`), full round-trip routing through `execute_item_core` and `integrate_lane_branch` / `route_companion_lane_records` (proving companion commits the edited record while target `.aw/records/` stays untouched and untouched staged records stay clean under `inventory_lane`), and containment guards (unmatched globs, nonexistent literal paths, `..` traversal paths, and escaping file/directory symlinks).
+- [ ] E-03 Add behavioral regression tests in `tests/test_companion_runner_integration.py` covering `companion`-backend `Scope-Paths` staging (exact paths, recursive globs, v2 log-backed and legacy inline plans), pre-turn baseline recording, retry preservation (`overwrite=False`, preserving edits and neither resurrecting nor returning deleted files), full round-trip routing through `agent_workflows/runner_shared.py::execute_item_core` and `agent_workflows/runner_shared.py::integrate_lane_branch` / `agent_workflows/runner_shared.py::route_companion_lane_records` (proving companion commits the edited record while target `.aw/records/` stays untouched and untouched staged records stay clean under `agent_workflows/lane_containment.py::inventory_lane`), and containment guards (unmatched globs, nonexistent literal paths, `..` traversal paths alongside valid sibling entries, and escaping file/directory symlinks).
   - Depends on: E-01, E-02
   - Expected outcome: All new and existing tests in `tests/test_companion_runner_integration.py` pass with real target and companion Git repositories.
   - Execution state: pending
@@ -43,19 +43,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - **Host-neutral lane containment (`agent_workflows/lane_containment.py`)**: All four host runners (`agent_workflows/runners/oc.py`, `agy.py`, `codex.py`, `kiro.py`) delegate item execution to `agent_workflows/runner_shared.py::execute_item_core`, and lane staging rules live in `agent_workflows/lane_containment.py` so no host duplicates staging logic.
 - **External records backends (`companion` and `home` / `clean-delta`)**: `agent_workflows/lane_containment.py::is_external_records_backend` and `resolve_companion_lane_path` already support both `records_backend == "companion"` and configured `records_backend == "home"` (`tracked` and `clean-delta`, unversioned and local-git) following executed IPD `75yov-gej68` (Set `comphome`, Order 06).
-- **Metadata-log storage of `Scope-Paths`**: Post-cutover v2 plans store `scope_paths` in `.aw/records/meta/<id6>.jsonl` (as `list[str]`) rather than in the `.ipd.md` body, while pre-cutover plans carry `- Scope-Paths:` inline. Reading `scope_paths` must consult `agent_workflows/artifact_meta.py::read` (with `ephemeral_if_uninitialized()` and `force_in_memory_cache()`) and fall back to `agent_workflows/artifact_meta.py::read_text`, then parse via `agent_workflows/ipd_schema.py::parse_scope_paths`.
+- **Metadata-log storage of `Scope-Paths`**: Post-cutover v2 plans store `scope_paths` in `.aw/records/meta/<id6>.jsonl` (returned by `agent_workflows/artifact_meta.py::read` in `State.fields["scope_paths"]` as `list[str]`) rather than in the `.ipd.md` body, while pre-cutover plans carry `- Scope-Paths:` inline. Reading `scope_paths` must consult `agent_workflows/artifact_meta.py::read` (with `agent_workflows/artifact_meta.py::ephemeral_if_uninitialized` and `agent_workflows/artifact_meta.py::force_in_memory_cache`) and fall back to `agent_workflows/artifact_meta.py::read_text`. Because `agent_workflows/ipd_schema.py::parse_scope_paths` accepts only a `str` and returns `(paths, is_grandfathered, errors)` with all comma-split entries still present in `paths`, the helper must check `agent_workflows/ipd_schema.py::is_todo_scope_placeholder` first, join any sequence into a comma-separated string before calling `parse_scope_paths`, and skip invalid entries per-entry rather than discarding valid sibling entries when `errors` is non-empty.
 - **Segment-aware `Scope-Paths` glob semantics**: `agent_workflows/ipd_lifecycle.py::_scope_match` defines the authoritative `Scope-Paths` matching contract (literal file, trailing-slash or bare directory prefix, single-segment `*`/`?`/`[...]`, and zero-or-more-segment `**`). Reusing `_scope_match` guarantees staging matches the exact set of paths the scope checker authorizes.
-- **Baseline manifest and teardown coupling**: `agent_workflows/lane_containment.py::stage_companion_lane_artifact` copies files atomically with mode `0644` (never symlink, never hardlink), stages paired `meta/<id6>.jsonl` logs, and records SHA-256 digests in `.aw/state/companion-staged-baseline.json`. `agent_workflows/runner_shared.py::_collect_companion_lane_record_changes` diffs lane `.aw/records/**` against that baseline (skipping untouched copies), and `agent_workflows/lane_containment.py::driver_written_lane_paths` marks digest-verified baseline entries as driver-written so `inventory_lane` teardown remains clean while preserving unrouted edits per spec `50wuq-buw14` R5.5.
-- **Home local-git `.git/` inside `records_root`**: In `home` local-git mode (`tests/test_home_isolation.py::TestHomeBackendIsolatedLanesAndBacklogClose::_provision_home_repo`), `.git` is a direct subdirectory of `records_root`. Walking `records_root` for broad patterns such as `.aw/records/**` must prune `.git` unconditionally and prune top-level `runs` unless the pattern explicitly targets `.aw/records/runs`.
+- **Baseline manifest and teardown coupling**: `agent_workflows/lane_containment.py::stage_companion_lane_artifact` copies files atomically with mode `0644` (never symlink, never hardlink), stages paired `meta/<id6>.jsonl` logs, and records SHA-256 digests in `.aw/state/companion-staged-baseline.json`. `agent_workflows/runner_shared.py::_collect_companion_lane_record_changes` diffs lane `.aw/records/**` against that baseline (skipping untouched copies), and `agent_workflows/lane_containment.py::driver_written_lane_paths` marks digest-verified baseline entries as driver-written so `agent_workflows/lane_containment.py::inventory_lane` teardown remains clean while preserving unrouted edits per spec `50wuq-buw14` R5.5.
+- **Home local-git `.git/` inside `records_root`**: In `home` local-git mode (`tests/test_home_isolation.py::TestHomeBackendIsolatedLanesAndBacklogClose._provision_home_repo`), `.git` is a direct subdirectory of `records_root`. Walking `records_root` for broad patterns such as `.aw/records/**` must prune `.git` unconditionally at any depth and prune top-level `runs` (only where `Path(dirpath).resolve() == records_root_res`) unless the pattern explicitly targets `.aw/records/runs`.
 - **Behavioral tests only**: Tests must execute real functions and Git worktrees and assert observable filesystem, Git, and return-value outcomes (no `inspect`, `ast`, or source-scanning tests).
 
 ## Findings
 
 | Area | Verified current state | Required change |
 |---|---|---|
-| Isolated execute-lane staging (`agent_workflows/runner_shared.py::execute_item_core`) | Calls `lane_containment.resolve_companion_lane_path(lane_root, lane_plan_path, repo=repo, overwrite=False)` only for the active plan (`lane_plan_path`). Other `.aw/records/...` files declared in the plan's `Scope-Paths` are never staged into `<lane>/.aw/records/...`, causing execute steps that update another companion record (such as appending a dated `## Workflow history` note to an executed plan) to fail with missing-file blocks. | Call `lane_containment.stage_companion_scope_paths(lane_root, lane_plan_path, repo=repo, plan_id=item.get("id6"))` right after staging `lane_plan_path` in `execute_item_core`. |
+| Isolated execute-lane staging (`agent_workflows/runner_shared.py::execute_item_core`) | Calls `agent_workflows/lane_containment.py::resolve_companion_lane_path(lane_root, lane_plan_path, repo=repo, overwrite=False)` only for the active plan (`lane_plan_path`). Other `.aw/records/...` files declared in the plan's `Scope-Paths` are never staged into `<lane>/.aw/records/...`, causing execute steps that update another companion record (such as appending a dated `## Workflow history` note to an executed plan) to fail with missing-file blocks. Note that `if work_dir and not is_review and not is_production:` also runs for tracked prompt executions (`is_prompt_execution`). | Call `lane_containment.stage_companion_scope_paths(lane_root, lane_plan_path, repo=repo, plan_id=item.get("id6"))` guarded by `if not is_prompt_execution:` right after staging `lane_plan_path` in `execute_item_core`. |
 | Scope-path resolution helper (`agent_workflows/lane_containment.py`) | `resolve_companion_lane_path` and `stage_companion_lane_artifact` stage one concrete source path and enforce lane/root containment, no-symlink checks, `overwrite=False` edit preservation, and baseline SHA-256 recording, but no helper exists to read a plan's `Scope-Paths` and expand logical `.aw/records/...` entries (exact paths, directories, and globs) safely under the external records root. | Add `stage_companion_scope_paths` (proposed) and internal normalization/matching helpers in `agent_workflows/lane_containment.py`. |
-| Integration routing (`agent_workflows/runner_shared.py::route_companion_lane_records` and `integrate_lane_branch`) | Already inspects all lane `.aw/records/**` files against `read_companion_staged_baseline`, skips untouched staged copies, writes and commits modified companion files in the companion/home Git root, updates the baseline manifest, and enforces the fail-closed target-repo `.aw/records/**` merge guard. | No routing code change is required; verify round-trip integration end to end in behavioral tests. |
+| Integration routing (`agent_workflows/runner_shared.py::route_companion_lane_records` and `agent_workflows/runner_shared.py::integrate_lane_branch`) | Already inspects all lane `.aw/records/**` files against `agent_workflows/lane_containment.py::read_companion_staged_baseline`, skips untouched staged copies, writes (and commits when git-backed) modified companion files in the companion/home records root, updates the baseline manifest, and enforces the fail-closed target-repo `.aw/records/**` merge guard. | No routing code change is required; verify round-trip integration end to end in behavioral tests. |
 | Regression test coverage (`tests/test_companion_runner_integration.py`, `tests/test_home_isolation.py`) | Existing tests cover staging the active plan, review artifacts, and backlog-close carriers, but no test covers staging and round-trip routing of a non-target companion or `home` record declared in `- Scope-Paths:`, nor containment against escaping symlinks and traversal entries in `Scope-Paths`. | Add end-to-end companion and `home` regression tests covering exact paths, globs, round-trip commits, retry preservation, containment guards, and `.git`/`runs` exclusion. |
 
 ## Proposed changes (ordered, validatable)
@@ -64,8 +64,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ```mermaid
 flowchart TD
-    A["Prepare isolated execute lane in execute_item_core"] --> B["Stage active plan via resolve_companion_lane_path"]
-    B --> C["Call stage_companion_scope_paths"]
+    A["Prepare isolated plan execute lane in execute_item_core"] --> B["Stage active plan via resolve_companion_lane_path"]
+    B --> C["Call stage_companion_scope_paths (when not is_prompt_execution)"]
     C --> D{"External records backend?"}
     D -->|No| I["Build prompt and launch worker"]
     D -->|Yes| E["Read active plan Scope-Paths from metadata log or inline text"]
@@ -80,7 +80,7 @@ flowchart TD
     L --> I
     I --> M["Worker edits staged companion record in lane"]
     M --> N["integrate_lane_branch calls route_companion_lane_records"]
-    N --> O["Commit modified records in external records repo; target .aw/records/ untouched"]
+    N --> O["Write (and commit when git-backed) modified records in external records root; target .aw/records/ untouched"]
 ```
 
 ### Detailed changes
@@ -89,36 +89,37 @@ flowchart TD
    - Add `stage_companion_scope_paths(lane_root: Path, plan_path: Path, *, repo: Path | None = None, plan_id: str | None = None, scope_paths: Sequence[str] | None = None) -> tuple[Path, ...]` (proposed).
    - Resolve external-records context using the same candidate order as `resolve_companion_lane_path` (`[Path(repo), Path(lane_root)]` when `repo` is supplied, else `[Path(lane_root)]`). Return `()` when no candidate satisfies `is_external_records_backend(ctx)` or when `records_root` does not exist, is a symlink, or resolves to `lane_root / ".aw" / "records"`.
    - When `scope_paths is None`, load declared `scope_paths` from the active plan:
-     - Derive `plan_id` from the argument, front-matter mirror (`artifact_meta.read_mirror_id6`), or filename (`artifact_naming.identity_parts`).
-     - Query `artifact_meta.read(resolved_id6, project_context=meta_ctx)` inside `artifact_meta.ephemeral_if_uninitialized()` and `artifact_meta.force_in_memory_cache()`, preferring a staged-records context when `plan_path` lies under `companion_staged_records_root(lane_root)` and `meta/<id6>.jsonl` exists there, otherwise using `records_root`.
-     - If `scope_paths` is not present in the log state, fall back to `artifact_meta.read_text(plan_path.read_text(encoding="utf-8", errors="replace"), record_type="ipd")`.
-     - Normalize list or string values through `ipd_schema.parse_scope_paths`. Return `()` when empty, `grandfathered`, or a `TODO` placeholder.
+     - Derive `plan_id` from the argument, front-matter mirror (`agent_workflows/artifact_meta.py::read_mirror_id6`), or filename (`agent_workflows/artifact_naming.py::identity_parts`).
+     - Query `agent_workflows/artifact_meta.py::read(resolved_id6, project_context=meta_ctx)` inside `agent_workflows/artifact_meta.py::ephemeral_if_uninitialized()` and `agent_workflows/artifact_meta.py::force_in_memory_cache()`, preferring a staged-records context when `plan_path` lies under `companion_staged_records_root(lane_root)` and `meta/<id6>.jsonl` exists there, otherwise using `records_root`.
+     - If `scope_paths` is not present in the log state and `plan_path.is_file()`, fall back to `agent_workflows/artifact_meta.py::read_text(plan_path.read_text(encoding="utf-8", errors="replace"), record_type="ipd")` (catching `OSError` and returning `()` when the file cannot be read).
+     - Return `()` when the raw `scope_paths` value is empty or matches `agent_workflows/ipd_schema.py::is_todo_scope_placeholder`. If the raw value is a non-string sequence, join its non-empty stripped string elements with `", "` before calling `agent_workflows/ipd_schema.py::parse_scope_paths(raw)` (because `parse_scope_paths` accepts only `str`). Return `()` when `is_grandfathered` is `True` or `paths` is empty. Do NOT abort the entire list when `parse_scope_paths` reports `errors`: iterate `paths` so invalid entries (such as `..` traversals) are skipped individually below while valid sibling entries still stage.
    - Process each entry independently:
      - Normalize `\` to `/`, strip repeated leading `./`, and skip entries that are empty, contain NUL bytes, are absolute or Windows-drive paths, or contain any `..` segment.
-     - Accept only entries equal to `.aw/records`, `.aw/records/`, `.aw/records/**`, or starting with `.aw/records/`. Strip the `.aw/records/` prefix to obtain `rel_pattern`.
+     - Accept only entries equal to `.aw/records`, `.aw/records/`, `.aw/records/**`, or starting with `.aw/records/`. Strip the `.aw/records` prefix to obtain `rel_pattern` (so `.aw/records` and `.aw/records/` yield `""`, `.aw/records/**` yields `"**"`, and `.aw/records/foo` yields `"foo"`).
      - Skip any entry with a `.git` path segment. Note `explicitly_targets_runs = (rel_pattern == "runs" or rel_pattern.startswith("runs/"))`.
      - For a literal entry (no `*`, `?`, `[` characters):
-       - Walk each component from `records_root_res` through `records_root_res / rel_clean` and abort that entry if any component `is_symlink()`.
+       - Walk each component from `records_root_res` through `records_root_res / rel_clean` (where `rel_clean = rel_pattern.strip("/")`) and abort that entry if any component `is_symlink()`.
        - Verify `candidate.resolve().relative_to(records_root_res)` (catch `(OSError, ValueError)` and skip).
        - If `candidate.is_file()` and not `candidate.is_symlink()`, record `candidate`.
-       - If `candidate.is_dir()` and not `candidate.is_symlink()`, walk `candidate` with `os.walk(candidate, followlinks=False)`, pruning `.git`, symlinked directories, and top-level `runs` (when `not explicitly_targets_runs`), and collect every non-symlink regular file whose resolved path stays inside `records_root_res`.
+       - If `candidate.is_dir()` and not `candidate.is_symlink()`, walk `candidate` with `os.walk(candidate, followlinks=False)`, pruning `.git` at every depth, symlinked directories, and top-level `runs` (only when `Path(dirpath).resolve() == records_root_res` and `not explicitly_targets_runs`), and collect every non-symlink regular file whose resolved path stays inside `records_root_res`.
        - If `candidate` does not exist, skip silently (plans may declare new records to be created during execution).
      - For a glob entry:
-       - Compute the longest concrete non-glob leading directory prefix under `records_root_res`, verify no symlink components from `records_root_res` through `walk_root` and that `walk_root.is_dir()` and stays inside `records_root_res`, then walk with `os.walk(walk_root, followlinks=False)` pruning `.git`, symlinked directories, and top-level `runs` (unless `explicitly_targets_runs`).
-       - For each non-symlink regular file whose resolved path stays inside `records_root_res`, compute `logical_path = f".aw/records/{rel_under_records.as_posix()}"` and collect the file when `ipd_lifecycle._scope_match(logical_path, norm_entry)` is `True`.
-   - Sort deduplicated matched source files by relative POSIX path under `records_root_res` and stage each via `resolve_companion_lane_path(lane_root, src_path, repo=repo, overwrite=False)`. Return the resulting `tuple[Path, ...]` of staged lane paths.
+       - Compute the longest concrete non-glob leading directory prefix under `records_root_res` (yielding `records_root_res` itself for `.aw/records/**`), verify no symlink components from `records_root_res` through `walk_root` and that `walk_root.is_dir()` and stays inside `records_root_res`, then walk with `os.walk(walk_root, followlinks=False)` pruning `.git` at every depth, symlinked directories, and top-level `runs` (only when `Path(dirpath).resolve() == records_root_res` and `not explicitly_targets_runs`).
+       - For each non-symlink regular file whose resolved path stays inside `records_root_res`, compute `logical_path = f".aw/records/{rel_under_records.as_posix()}"` and collect the file when `agent_workflows/ipd_lifecycle.py::_scope_match(logical_path, norm_entry)` is `True`.
+   - Sort deduplicated matched source files by relative POSIX path under `records_root_res` and stage each via `resolve_companion_lane_path(lane_root, src_path, repo=repo, overwrite=False)` (do not swallow lane-side containment `ValueError` exceptions from `resolve_companion_lane_path`). Include a returned lane path in the result only when `staged is not None and staged.is_file()` (so a retry after worker deletion neither resurrects the file nor falsely reports a missing path as staged). Return the resulting `tuple[Path, ...]`.
 
 2. **`agent_workflows/runner_shared.py` (`E-02`)**:
-   - In `execute_item_core` inside `if work_dir and not is_review and not is_production:`, immediately after `staged_exec_plan = lane_containment.resolve_companion_lane_path(...)` updates `lane_plan_path`, invoke:
+   - In `execute_item_core` inside `if work_dir and not is_review and not is_production:`, immediately after `staged_exec_plan = lane_containment.resolve_companion_lane_path(...)` updates `lane_plan_path`, invoke under an explicit `if not is_prompt_execution:` guard (because `is_prompt_execution` also enters the outer `if` before its own block later in `execute_item_core`):
      ```python
-     lane_containment.stage_companion_scope_paths(
-         lane_root,
-         lane_plan_path,
-         repo=repo,
-         plan_id=item.get("id6"),
-     )
+     if not is_prompt_execution:
+         lane_containment.stage_companion_scope_paths(
+             lane_root,
+             lane_plan_path,
+             repo=repo,
+             plan_id=item.get("id6"),
+         )
      ```
-   - This runs before `project_worker_paths`, `build_prompt`, `build_answer_notice`, `materialize_lane_inputs`, and `spawn_executor`, so the worker sees every declared existing companion/home record immediately on turn start (including recovery and answer-resume turns, with `overwrite=False` protecting prior lane edits).
+   - This runs before `agent_workflows/lane_containment.py::project_worker_paths`, `agent_workflows/runner_shared.py::build_prompt`, `agent_workflows/runner_shared.py::build_answer_notice`, `agent_workflows/lane_containment.py::materialize_lane_inputs`, and the `spawn_executor` callback, so the worker sees every declared existing companion/home record immediately on turn start (including recovery and answer-resume turns, with `overwrite=False` protecting prior lane edits).
 
 3. **`tests/test_companion_runner_integration.py` (`E-03`)**:
    - Add a dedicated test class or test methods exercising:
@@ -135,7 +136,7 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- Staging `Scope-Paths` records for review lanes (`is_review`) or production lanes (`is_production`): backlog item `18siv-vak17` scopes this fix to isolated execute lanes (`execute_item_core` execute branch), and review/production artifacts do not execute `Scope-Paths` edits.
+- Staging `Scope-Paths` records for review lanes (`is_review`), production lanes (`is_production`), or tracked prompt executions (`is_prompt_execution`): backlog item `18siv-vak17` scopes this fix to isolated plan execute lanes (`execute_item_core` plan execute branch), and review, production, and prompt items do not execute IPD `Scope-Paths` edits.
   - Carrier-Declined: outside the scope of backlog item `18siv-vak17`.
 - Fixing `ValueError` in `perform_coordinator_proposal_file` for companion-repo proposals: already resolved in `done` backlog item `60tay-kuy83` (commit `9c26b49be`).
   - Carrier-Declined: already resolved outside this plan under `done` backlog item `60tay-kuy83` (commit `9c26b49be`).
@@ -164,12 +165,12 @@ No open questions.
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `git diff agent_workflows/lane_containment.py` showing `stage_companion_scope_paths` (v2 metadata-log and legacy inline `Scope-Paths` reading, `_scope_match` glob expansion, containment and no-symlink checks, `.git` and default `runs` pruning, and `resolve_companion_lane_path(..., overwrite=False)` calls) plus passing `python3 -m pytest tests/test_companion_runner_integration.py` output covering unit and containment cases.
+  - Required evidence: paste `git diff agent_workflows/lane_containment.py` showing `stage_companion_scope_paths` (v2 metadata-log and legacy inline `Scope-Paths` reading, `is_todo_scope_placeholder` and sequence-to-string normalization for `parse_scope_paths` without dropping valid sibling entries on invalid entries, `_scope_match` glob expansion, containment and no-symlink checks, `.git` and top-level `runs` pruning, `resolve_companion_lane_path(..., overwrite=False)` calls with lane-side `ValueError` fail-closed propagation, and `staged.is_file()` filtering on retry) plus passing `python3 -m pytest tests/test_companion_runner_integration.py` output covering unit and containment cases.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste `git diff agent_workflows/runner_shared.py` showing `execute_item_core` invoking `lane_containment.stage_companion_scope_paths` inside the isolated execute-lane preparation block before prompt build and worker launch, plus passing `python3 -m pytest tests/test_companion_runner_integration.py` output where `execute_item_core` stages declared companion `Scope-Paths` records before `spawn_executor` runs.
+  - Required evidence: paste `git diff agent_workflows/runner_shared.py` showing `execute_item_core` invoking `lane_containment.stage_companion_scope_paths` under an explicit `if not is_prompt_execution:` guard inside the isolated execute-lane preparation block before prompt build and worker launch, plus passing `python3 -m pytest tests/test_companion_runner_integration.py` output where `execute_item_core` stages declared companion `Scope-Paths` records before the `spawn_executor` callback runs.
   - Observed evidence:
   - Result: pending
 
@@ -188,4 +189,9 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Do not execute this plan until it is `reviewed` and `approved` (or `auto-approved`). Commit only modified paths inside `Scope-Paths` through `aw commit 34joh-kip23 -- <paths>`, never push without explicit human instruction, and complete the terminal transition via `aw ipd finalize 34joh-kip23` after all `E-*` items are `performed` and all `V-*` items are `pass`.
+Execution contract:
+1. **Approval and open questions:** Do not execute this plan until it is `reviewed` and `approved` (or `auto-approved`). All blocking open questions must be resolved before execution starts (none remain open).
+2. **Scope fence:** `Scope-Paths` declares the expected file set (`agent_workflows/lane_containment.py`, `agent_workflows/runner_shared.py`, `tests/test_companion_runner_integration.py`, `tests/test_home_isolation.py`). Do not stop over a scope question: if execution genuinely requires an out-of-scope edit or leaves a declared path unmodified, justify each path via `--scope-reason` or `--scope-ack` at finalization.
+3. **Verification honesty:** Every `Observed evidence:` field MUST contain verbatim pasted command output from real execution in this lane (never paraphrased claims or unrun test results). Every test must assert observable behavior and outcomes (never `inspect`, `ast`, or source-code scanning).
+4. **Commits and push:** Commit only your own modified paths through `aw commit 34joh-kip23 -- <paths>`. Never revert, stage, or commit another party's uncommitted changes, and never push without explicit human instruction.
+5. **Lifecycle transition:** All `E-*` items must be `performed` and all `V-*` items must be `pass` before finalization. Never hand-run `git mv` into `executed/`. Under an autonomous runner (`aw oc run`, `aw agy run`, `aw codex run`, `aw kiro run` with `self_finalize`), leave the final `aw ipd finalize 34joh-kip23` transition to the driver (which ran `aw ipd begin` before the turn); only a standalone/manual executor runs `aw ipd begin 34joh-kip23` before editing and `aw ipd finalize 34joh-kip23` after all validation passes.
