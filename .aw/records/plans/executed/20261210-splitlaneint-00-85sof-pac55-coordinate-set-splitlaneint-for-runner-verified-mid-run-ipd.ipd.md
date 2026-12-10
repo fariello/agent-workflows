@@ -1,6 +1,6 @@
 ---
 id: 85sof-pac55
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/85sof-pac55.jsonl; use `aw show 85sof-pac55`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set splitlaneint for runner verified mid-run IPD split integration
@@ -12,6 +12,9 @@ status: approved
 This orchestrator Implementation Plan Document (IPD) coordinates graduated backlog item `83fav-yog26` (`.aw/records/backlog/graduated/20261128-splitlaneint-01-83fav-yog26-runner-verified-split-lane-integration.backlog.md`) across two child IPDs in Set `splitlaneint`. Child `19nov-quk93` (Order 01) implements the fail-closed `VERIFIED_SPLIT` verifier verdict, `verified-split` verification disposition and runner status, deterministic split gate, verifier prompt guidance, lock-serialized non-finalizing lane integration with teardown in `agent_workflows/runner_shared.py`, and totality-guarded status registrations. Child `52yaj-taw47` (Order 02) updates `aw runs`, `aw runs watch`, dashboard summaries, analytics, and artifact audit, adds end-to-end `oc` and `agy` behavioral tests in `tests/test_runner_verified_split.py`, updates `CHANGELOG.md`, and performs whole-Set validation.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
