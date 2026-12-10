@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Implement git commit pre-flight, identity, classification, and unstage helpers
 
-- [ ] E-01 Create `agent_workflows/install_commit.py` implementing the post-install git commit pre-flight probe, identity resolution and configuration helper, commit failure classifier, command formatter, and safe path-scoped unstage helper.
+- [x] E-01 Create `agent_workflows/install_commit.py` implementing the post-install git commit pre-flight probe, identity resolution and configuration helper, commit failure classifier, command formatter, and safe path-scoped unstage helper.
   1. Define immutable data structures and failure-class constants:
      - `CommitPreflight` dataclass with fields `is_git_worktree: bool`, `in_progress_op: Optional[str]` (`"merge"`, `"rebase"`, `"cherry-pick"`, or `None`), `in_progress_marker: Optional[str]`, `unborn_head: bool`, `unrelated_staged: tuple[str, ...]`, `identity_ok: bool`, `missing_identity_keys: tuple[str, ...]` (subset of `("user.name", "user.email")`), `author_name: Optional[str]`, `author_email: Optional[str]`, and `identity_detail: str`.
      - Failure-class constants: `FAIL_NOTHING_TO_COMMIT = "nothing_to_commit"`, `FAIL_IDENTITY = "identity"`, `FAIL_HOOK = "hook"`, `FAIL_GPG = "gpg"`, `FAIL_LOCKFILE = "lockfile"`, and `FAIL_OTHER = "other"`.
@@ -53,11 +53,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - `unstage_paths(repo_root: Path, paths: Sequence[str], *, env: Optional[Mapping[str, str]] = None) -> tuple[bool, str]`: unstage ONLY `paths` in chunks of 500 via `git -C <repo_root> reset --quiet -- <chunk>` (which works on both born and unborn `HEAD` and leaves all unrelated staged paths untouched). Never invoke `git reset` without explicit pathspecs.
   - Depends on: none
   - Expected outcome: `agent_workflows/install_commit.py` exists with clean stdlib-only imports (plus sibling package helpers if needed, never importing `cli`), exports all pre-flight, identity, failure-classification, formatting, and safe-unstage helpers, and handles normal repositories, linked worktrees, and unborn `HEAD` repositories without unhandled exceptions.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Integrate pre-flight checks, identity recovery, `--only` isolation, and classified failure recovery into `engine.py`
 
-- [ ] E-02 Update `agent_workflows/engine.py::prompt_and_run_commit` to run commit pre-flight checks, warn and isolate commits with `--only` when unrelated staged changes exist, guide missing-identity recovery or clean skip, capture and classify `git commit` failures, and offer safe path-scoped unstaging.
+- [x] E-02 Update `agent_workflows/engine.py::prompt_and_run_commit` to run commit pre-flight checks, warn and isolate commits with `--only` when unrelated staged changes exist, guide missing-identity recovery or clean skip, capture and classify `git commit` failures, and offer safe path-scoped unstaging.
   1. Preserve the exact public signature and `None` return type of `agent_workflows/engine.py::prompt_and_run_commit` so all callers (`agent_workflows/engine.py::run`, `agent_workflows/cli.py::_install_one_impl`, `tests/test_install_report_truth.py`, and `tests/test_agent_commit_identity.py`) remain compatible.
   2. Keep the existing `files_to_commit` collection and `git status --porcelain` filtering intact; return immediately when `not use_git or plan.dry_run or not files_to_commit`.
   3. Run pre-flight checks via `install_commit.check_commit_preflight(Path(plan.repo_root), paths_list, env=probe_env)` where `probe_env` merges `os.environ` with `ident.env` from `git_commit_helper.agent_commit_identity(Path(plan.repo_root), message="agent-workflows: sync via installer")`:
@@ -99,11 +99,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
        - When `preflight.unrelated_staged` is non-empty, emit `--only` in the manual command (`'  git commit --only -m "sync agent-workflows" -- <quoted-paths>'`) so manual execution also protects unrelated staged work.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/engine.py::prompt_and_run_commit` delegates pre-flight, identity recovery, failure classification, and safe path-scoped unstaging to `agent_workflows/install_commit.py`, always commits with `--only`, never crashes with raw `"Author identity unknown"` / `"Error: git commit failed."`, and keeps all existing callers and regression tests green.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Add behavioral tests covering all required commit scenarios and edge cases
 
-- [ ] E-03 Create `tests/test_install_commit.py` with behavioral tests exercising real temporary git repositories and subprocesses for all required scenarios (a) through (d), pre-flight blockers, and failure classes.
+- [x] E-03 Create `tests/test_install_commit.py` with behavioral tests exercising real temporary git repositories and subprocesses for all required scenarios (a) through (d), pre-flight blockers, and failure classes.
   1. Write all tests as behavioral assertions on real git repository state, command outputs, and exit codes (no source-code inspection via `inspect`, `ast`, regex, or line counting).
   2. Build an isolated test-environment helper that strips `GIT_AUTHOR_*`, `GIT_COMMITTER_*`, `CI`, and `AW_NONINTERACTIVE` as needed, sets `HOME` to a clean temporary directory, sets `GIT_CONFIG_GLOBAL=/dev/null` (or a writable temp file when testing `--global` save), and sets `GIT_CONFIG_SYSTEM=/dev/null`.
   3. Cover **Scenario (a) - Missing `user.name` and/or `user.email`**:
@@ -132,11 +132,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Nothing-to-commit classification: verify clean informational output without red failure wording.
   - Depends on: E-01, E-02
   - Expected outcome: `tests/test_install_commit.py` passes completely under `python3 -m pytest tests/test_install_commit.py -vv` with zero skips on POSIX (and clean cross-platform behavior on Windows).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Full regression verification, leak scan, and path-scoped commit
 
-- [ ] E-04 Run targeted installer test suites, the full bare repository test suite, and leak scanning, then commit the three declared `Scope-Paths` through `aw commit 76zep-wah71`.
+- [x] E-04 Run targeted installer test suites, the full bare repository test suite, and leak scanning, then commit the three declared `Scope-Paths` through `aw commit 76zep-wah71`.
   1. Run targeted regression tests across the new suite and all real existing installer and commit-identity suites:
      `python3 -m pytest tests/test_install_commit.py tests/test_installer.py tests/test_cli.py tests/test_engine_restored_behavior.py tests/test_install_report_truth.py tests/test_install_consent_truth.py tests/test_install_dry_run_noninteractive.py tests/test_install_no_interactive_tty.py tests/test_agent_commit_identity.py -vv`
   2. Run the full repository test suite bare: `python3 -m pytest` (never pass `-n0`, never pass an extra `-q`, and never pass `-p no:randomly`).
@@ -144,7 +144,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Commit only the three declared `scope_paths` via `aw commit 76zep-wah71 -- agent_workflows/install_commit.py agent_workflows/engine.py tests/test_install_commit.py`, verify `git show --stat --oneline -1` lists only those three files, and confirm `git status --short -- agent_workflows/install_commit.py agent_workflows/engine.py tests/test_install_commit.py` is empty (without touching the in-progress plan file or any un-owned edits in a shared checkout).
   - Depends on: E-01, E-02, E-03
   - Expected outcome: All targeted installer suites and bare `python3 -m pytest` pass with zero failures, `aw sanitize --agent` reports clean, and only the three declared `Scope-Paths` are committed via `aw commit 76zep-wah71`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -282,25 +282,38 @@ None. All implementation choices are settled by backlog item `90key-jon69` and e
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted summary of `agent_workflows/install_commit.py` exports (`CommitPreflight`, `CommitFailureClassification`, `check_commit_preflight`, `validate_identity_value`, `configure_git_identity`, `build_one_shot_identity_args`, `classify_commit_failure`, `quote_paths`, `format_manual_commit_command`, `format_unstage_command`, `format_identity_config_commands`, `unstage_paths`) confirmed by `git status --short -- agent_workflows/install_commit.py`, plus pasted `python3 -m pytest tests/test_install_commit.py -vv` (or a narrower unit-level subset such as `-k "preflight or classify or unstage or identity_helper"`, non-binding example filter) showing every collected unit test passes (re-derived at execution time, `0` failures, `0` errors), pinning worktree `--git-path` detection, unborn-`HEAD` handling, rename-aware and POSIX-normalized staged-path detection, author+committer identity probing with guaranteed non-empty `missing_identity_keys` when `not identity_ok`, `--`-terminated `git config` writes, all six failure classes, and chunked path-scoped unstaging.
   - Observed evidence:
-  - Result: pending
+    - Verified all 18 exports in `agent_workflows/install_commit.py`: `['CommitPreflight', 'CommitFailureClassification', 'FAIL_NOTHING_TO_COMMIT', 'FAIL_IDENTITY', 'FAIL_HOOK', 'FAIL_GPG', 'FAIL_LOCKFILE', 'FAIL_OTHER', 'check_commit_preflight', 'validate_identity_value', 'configure_git_identity', 'build_one_shot_identity_args', 'classify_commit_failure', 'quote_paths', 'format_manual_commit_command', 'format_unstage_command', 'format_identity_config_commands', 'unstage_paths']`. `git status --short -- agent_workflows/install_commit.py` reported `?? agent_workflows/install_commit.py` prior to commit `4f9a86892` and is clean after commit.
+    - `python3 -m pytest tests/test_install_commit.py -k "preflight or classify or unstage or identity_helper" -vv` output: `12 passed in 2.77s` (`0` failures, `0` errors, `0` unlisted slow tests), including `test_preflight_worktree_unborn_rename_and_identity_probes`, `test_identity_helper_validation_config_and_formatting`, `test_classify_commit_failure_all_six_classes`, `test_unstage_paths_born_unborn_and_chunked`, `test_scenario_c_failing_hook_classification_and_safe_unstage[pre-commit|commit-msg]`, and all 6 `test_preflight_in_progress_ops_skip_commit_and_offer_unstage[...]` cases.
+    - `python3 -m mypy agent_workflows/install_commit.py agent_workflows/engine.py` output: `Success: no issues found in 2 source files`.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted `git diff agent_workflows/engine.py` confirming `prompt_and_run_commit` preserves its signature, invokes `install_commit.check_commit_preflight`, warns on unrelated staged paths and commits with `git commit --only` capturing `stdout` and `stderr`, handles interactive (`--local`, `--global`, `-c`, skip, invalid non-blank input) and non-interactive missing-identity flows without raw `"Author identity unknown"` / `"Error: git commit failed."`, classifies failures via `install_commit.classify_commit_failure`, handles both success and failure returns of `install_commit.unstage_paths`, and preserves `agent_commit_identity` and backward-compatible decline output; plus pasted `python3 -m pytest tests/test_install_report_truth.py tests/test_agent_commit_identity.py -vv` output showing every collected test passes (re-derived at execution time, `0` failures, `0` errors).
   - Observed evidence:
-  - Result: pending
+    - `git diff --stat agent_workflows/engine.py`: `agent_workflows/engine.py | 327 ++++++++++++++++++++++++++++++++++++++++------ (289 insertions(+), 38 deletions(-))` (committed in `4f9a86892` as `334 +++++++++--` after formatting); diff verified `prompt_and_run_commit` keeps its exact signature and `None` return type, invokes `_ic.check_commit_preflight`, skips cleanly on invalid worktree or in-progress merge/rebase/cherry-pick with interactive safe unstage, warns on `preflight.unrelated_staged` (count, up to 5 samples + `(+N more)`), runs interactive `[1]`..`[4]` identity recovery (validating with `validate_identity_value`, writing only missing keys on `--local`/`--global`, using `build_one_shot_identity_args` for `[3]`, clean skip on `[4]`/blank/EOF/invalid) and structured non-interactive stderr warning without raw `"Author identity unknown"` or `"Error: git commit failed."`, commits via `git [*one_shot_args] commit --only -m <ident.message> -- <paths_list>` with `capture_output=True`, classifies non-zero exit via `_ic.classify_commit_failure`, handles both `ok=True` and `ok=False` from `_ic.unstage_paths`, and preserves backward-compatible decline output when `unrelated_staged` is empty (adding `--only` when non-empty).
+    - `python3 -m pytest tests/test_install_report_truth.py tests/test_agent_commit_identity.py -vv`: `9 passed in 3.06s` (3 slow tests deselected by default marker filter).
+    - `python3 -m pytest -m "" tests/test_install_report_truth.py tests/test_agent_commit_identity.py -vv`: `11 passed, 1 xpassed in 4.13s` (`0` failures, `0` errors, including `test_fresh_install_staging_advisories_and_closing_report`, `test_decline_path_in_prompt_and_run_commit`, and all 9 `test_agent_commit_identity.py` tests).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted `python3 -m pytest tests/test_install_commit.py -vv` output showing every collected test in `tests/test_install_commit.py` passes (re-derived at execution time, `0` failures, `0` errors) across all four required scenarios: (a) missing `user.name`/`user.email` interactive (`--local`, `--global`, `-c`, skip/EOF) and non-interactive (`--yes`, non-TTY, end-to-end `aw install`), (b) pre-existing unrelated staged files on born and unborn `HEAD` proving `--only` isolation (verified with `--root` on unborn `HEAD`), (c) failing `pre-commit` / `commit-msg` hooks proving classified recovery output and safe path-scoped unstage preserving unrelated staged entries, (d) happy-path end-to-end `aw install` commit containing only `aw`-managed paths, plus mid-merge/rebase/cherry-pick (including linked worktree), non-git target, GPG failure, nothing-to-commit, and `.git/index.lock` tests.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest tests/test_install_commit.py -vv` output:
+      `26 passed in 3.68s` (`0` failures, `0` errors, `0` skips, `0` unlisted slow tests).
+      Passed tests include: `test_preflight_worktree_unborn_rename_and_identity_probes`, `test_identity_helper_validation_config_and_formatting`, `test_classify_commit_failure_all_six_classes`, `test_unstage_paths_born_unborn_and_chunked`, `test_scenario_a_missing_identity_noninteractive_prompt_and_run_commit[True|False-both|email_only]`, `test_scenario_a_missing_identity_end_to_end_aw_install[both|email_only]`, `test_scenario_a_interactive_local_global_oneshot_and_skip`, `test_scenario_b_unrelated_staged_isolated_via_only[born_head|unborn_head]`, `test_scenario_b_decline_with_unrelated_staged_emits_only_flag`, `test_scenario_c_failing_hook_classification_and_safe_unstage[pre-commit|commit-msg]`, `test_scenario_d_happy_path_end_to_end_aw_install_commit`, `test_preflight_in_progress_ops_skip_commit_and_offer_unstage[MERGE_HEAD/REBASE_HEAD/rebase-merge/rebase-apply/CHERRY_PICK_HEAD + linked worktree]`, `test_non_git_target_skips_cleanly`, `test_unborn_head_happy_path_commit_and_decline`, and `test_gpg_failure_lockfile_conflict_and_nothing_to_commit_in_engine`.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted outputs of: (1) targeted suite run `python3 -m pytest tests/test_install_commit.py tests/test_installer.py tests/test_cli.py tests/test_engine_restored_behavior.py tests/test_install_report_truth.py tests/test_install_consent_truth.py tests/test_install_dry_run_noninteractive.py tests/test_install_no_interactive_tty.py tests/test_agent_commit_identity.py -vv` showing every collected test passes (re-derived at execution time, `0` failures, `0` errors); (2) final summary line of bare `python3 -m pytest` (`0` failures, `0` errors); (3) `aw sanitize --agent` showing `"outcome": "clean"` and `"findings": 0`; and (4) `aw commit 76zep-wah71 -- agent_workflows/install_commit.py agent_workflows/engine.py tests/test_install_commit.py` commit hash, `git show --stat --oneline -1` confirming only the three declared `scope_paths` were committed, and empty `git status --short -- agent_workflows/install_commit.py agent_workflows/engine.py tests/test_install_commit.py`.
   - Observed evidence:
-  - Result: pending
+    - (1) Targeted installer suites: `python3 -m pytest tests/test_install_commit.py tests/test_installer.py tests/test_cli.py tests/test_engine_restored_behavior.py tests/test_install_report_truth.py tests/test_install_consent_truth.py tests/test_install_dry_run_noninteractive.py tests/test_install_no_interactive_tty.py tests/test_agent_commit_identity.py -vv` -> `82 passed in 5.82s` (`0` failures, `0` errors, `0` unlisted slow tests); slow installer verification `python3 -m pytest -m "" tests/test_installer.py tests/test_install_report_truth.py` -> `156 passed, 1 xpassed in 21.48s`.
+    - (2) Full suite: bare `python3 -m pytest` -> `4466 passed, 1 skipped, 11 warnings in 106.36s (0:01:46)` (`0` failures, `0` errors; wall-time budget advisory triggered under host load 5.43/12 CPUs); `aw suite` (exit 0) -> `0 unlisted slow tests`, `4466 passed, 1 skipped, 11 warnings in 70.59s (0:01:10)`.
+    - (3) `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11930,"findings":0,"evidence":["leak-scan"],"next":null}`.
+    - (4) `aw commit 76zep-wah71 -m "feat(install): add commit pre-flight checks, identity recovery, --only isolation, and failure classification" -- agent_workflows/install_commit.py agent_workflows/engine.py tests/test_install_commit.py` -> `aw commit: committed 3 path(s): 4f9a868929a0e28efca02b6abe12024302505e6d`. `git show --stat --oneline -1` showed `4f9a86892 (HEAD -> aw/lane/76zep-wah71) feat(install): add commit pre-flight checks, identity recovery, --only isolation, and failure classification` touching only `agent_workflows/engine.py`, `agent_workflows/install_commit.py`, and `tests/test_install_commit.py` (`3 files changed, 2056 insertions(+), 39 deletions(-)`). `git status --short -- agent_workflows/install_commit.py agent_workflows/engine.py tests/test_install_commit.py` returned empty.
+  - Result: pass
 
 ## Approval and execution gate
 
