@@ -17,34 +17,34 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Set-shared baseline staging, promotion, and lane retention
 
-- [ ] E-01 Add Set-shared baseline constants, validation, two-phase staging (`stage_set_baselines`), and write-once integration promotion (`promote_set_baselines`) in `agent_workflows/lane_containment.py`.
+- [x] E-01 Add Set-shared baseline constants, validation, two-phase staging (`stage_set_baselines`), and write-once integration promotion (`promote_set_baselines`) in `agent_workflows/lane_containment.py`.
   - Depends on: none
   - Expected outcome: `agent_workflows/lane_containment.py` defines `SET_BASELINES_DIR_NAME`, `SET_BASELINES_REL_PREFIX`, `SET_BASELINES_MANIFEST_REL`, `SET_BASELINES_PROMOTED_MANIFEST_REL`, `SetBaselinesStagingResult`, `SetBaselinesPromotionResult`, `validate_set_baseline_id`, `set_baselines_shared_dir`, `set_baselines_lane_rel`, `read_set_baselines_manifest`, `read_set_baselines_promoted_manifest`, `stage_set_baselines`, and `promote_set_baselines`. `stage_set_baselines` returns cleanly when the shared directory does not exist, validates every source, destination, and manifest path in Phase 1 before writing anything, and refuses symlinks, path escapes, and git-tracked destinations. On retry, `stage_set_baselines` preserves worker-modified pre-staged files (retaining the prior manifest digest) and worker-created files absent from the prior manifest (omitting them from both the staged manifest and `result.staged` so teardown and promotion still treat them as worker-created). For all other regular files, Phase 2 copies atomically as read-only (`0444`) link-independent files and writes `.aw/state/set-baselines-staged.json`. `promote_set_baselines` validates ancestor components against symlinks, copies newly created regular non-symlink files under `.aw/state/set-baselines/<set_id>/` atomically into `set_baselines_shared_dir` under a per-Set lock, skips unchanged pre-staged files, treats identical destination SHA-256 as idempotent success, refuses to overwrite an existing shared baseline with different content (recording conflicts without mutating the shared file), and atomically writes `.aw/state/set-baselines-promoted.json`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update `driver_written_lane_paths` and `inventory_lane` in `agent_workflows/lane_containment.py` to account for staged and promoted Set baselines while preserving unpromoted, modified, or conflicting baseline files.
+- [x] E-02 Update `driver_written_lane_paths` and `inventory_lane` in `agent_workflows/lane_containment.py` to account for staged and promoted Set baselines while preserving unpromoted, modified, or conflicting baseline files.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/lane_containment.py::driver_written_lane_paths` includes `.aw/state/set-baselines-staged.json`, `.aw/state/set-baselines-promoted.json`, and every non-symlink regular file recorded in either manifest whose on-disk SHA-256 still matches. `agent_workflows/lane_containment.py::inventory_lane` classifies any file under `.aw/state/set-baselines/` (or any key in the staged manifest or promotion conflict list) that is absent from `accounted` as `unknown_untracked`, so clean lanes tear down after successful staging and promotion while any unpromoted, worker-modified, or conflicting Set baseline refuses teardown and preserves the lane.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Runner and interactive worktree wiring
 
-- [ ] E-03 Wire `stage_set_baselines`, the `## Shared Set baselines` prompt block, and `promote_set_baselines` into `agent_workflows/runner_shared.py`.
+- [x] E-03 Wire `stage_set_baselines`, the `## Shared Set baselines` prompt block, and `promote_set_baselines` into `agent_workflows/runner_shared.py`.
   - Depends on: E-01, E-02
   - Expected outcome: In `agent_workflows/runner_shared.py::execute_item_core`, isolated execute turns for plans with a valid `set_id` call `lane_containment.stage_set_baselines` before prompt build and worker launch. If `stage_set_baselines` detects any invalid shared-store entry, the driver fails closed (`fail-gate` with refusal code `set-baselines-stage-failed` and clean teardown of a freshly created empty lane). When files are staged, the driver records `attempt["lane_set_baselines_staged"]` and emits event `lane-set-baselines-staged`. Both isolated `build_prompt` call sites in `execute_item_core` pass lane-relative `set_baselines_dir` and `staged_set_baselines` to `agent_workflows/runner_shared.py::build_prompt`, which emits pure-ASCII, lane-relative `## Shared Set baselines` guidance only when `lane_root is not None` (leaving non-isolated prompts byte-identical). On successful integration to `main` across all three isolated-lane execute integration paths (`execute_item_core`, `retry_deferred_integrations` before `teardown_lane_if_classified`, and `reintegrate_lane` for non-retired lanes with an existing worktree directory), the driver calls `lane_containment.promote_set_baselines`, records `lane-set-baselines-promoted` (and `lane-set-baselines-promotion-conflict` or surfaced `ReintegrationOutcome.reason` warnings when conflicts or invalid entries occur), and never promotes baselines from failed or unintegrated lanes.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Wire `stage_set_baselines` into `agent_workflows/work_cmd.py::run_work_begin` for isolated worktrees.
+- [x] E-04 Wire `stage_set_baselines` into `agent_workflows/work_cmd.py::run_work_begin` for isolated worktrees.
   - Depends on: E-01, E-02
   - Expected outcome: When `aw work begin <id6>` allocates an isolated lane worktree for a plan with a valid `set_id`, `run_work_begin` calls `lane_containment.stage_set_baselines(Path(handle.path), repo_root, set_id)`. If `sb_res.invalid` is non-empty, `run_work_begin` tears down a freshly created worktree via `lane_containment.teardown_lane_if_classified`, prints an error naming the invalid paths, and returns exit code `2` before opening a session. When files are staged, `run_work_begin` reports the staged shared-baseline file count in the startup output line. Plans running in main-checkout mode (`main_checkout: required` with `attended: required`) return before worktree allocation and skip staging.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral regression tests
 
-- [ ] E-05 Add behavioral regression tests in `tests/test_set_baselines.py` covering staging, promotion, retention, clean-delta routing, `oc` and `agy` end-to-end Set runs, `retry_deferred_integrations`, `reintegrate_lane`, `aw work begin`, and prompt purity.
+- [x] E-05 Add behavioral regression tests in `tests/test_set_baselines.py` covering staging, promotion, retention, clean-delta routing, `oc` and `agy` end-to-end Set runs, `retry_deferred_integrations`, `reintegrate_lane`, `aw work begin`, and prompt purity.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: `tests/test_set_baselines.py` passes alongside `tests/test_lane_local_inputs.py`, `tests/test_lane_prompt_purity.py`, `tests/test_driver_prompt_ascii.py`, `tests/test_runner_shared.py`, and bare `python3 -m pytest`, proving that an earlier plan's baselines written under `.aw/state/set-baselines/<set_id>/` survive integration (direct, deferred, and reintegrated) and teardown, and are readable read-only (`0444`) inside a later sibling plan's isolated lane across both `oc` and `agy` without rebuilding.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -219,30 +219,233 @@ None. Repository evidence settles the architecture cleanly: `.aw/.gitignore` and
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition; as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste the `git diff -- agent_workflows/lane_containment.py` hunks showing `SET_BASELINES_DIR_NAME`, `SET_BASELINES_REL_PREFIX`, `SET_BASELINES_MANIFEST_REL`, `SET_BASELINES_PROMOTED_MANIFEST_REL`, `validate_set_baseline_id`, `set_baselines_shared_dir`, `stage_set_baselines`, and `promote_set_baselines`, plus passing `python3 -m pytest -v tests/test_set_baselines.py` test names covering empty-store staging, `0444` link-independent copy staging, Phase 1 symlink/manifest-symlink/tracked zero-write refusal, retry preservation for both worker-modified and worker-created files, write-once promotion, idempotent re-promotion, and conflict non-overwrite.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    @@ -1566,4 +1567,760 @@ def stage_local_inputs(
+    +SET_BASELINES_DIR_NAME = "set-baselines"
+    +SET_BASELINES_REL_PREFIX = ".aw/state/set-baselines"
+    +SET_BASELINES_MANIFEST_REL = ".aw/state/set-baselines-staged.json"
+    +SET_BASELINES_PROMOTED_MANIFEST_REL = ".aw/state/set-baselines-promoted.json"
+    +class SetBaselinesStagingResult(NamedTuple): ...
+    +class SetBaselinesPromotionResult(NamedTuple): ...
+    +def validate_set_baseline_id(set_id: str | None) -> str | None: ...
+    +def set_baselines_shared_dir(repo: Path | str, set_id: str) -> Path:
+    +    ...
+    +    return _ipd_lifecycle.control_state_dir(repo, SET_BASELINES_DIR_NAME, valid_set_id)
+    +def set_baselines_lane_rel(set_id: str) -> str: ...
+    +def read_set_baselines_manifest(lane_root: Path | str) -> dict[str, str]: ...
+    +def read_set_baselines_promoted_manifest(lane_root: Path | str) -> tuple[dict[str, str], tuple[str, ...]]: ...
+    +def stage_set_baselines(lane_root: Path, repo: Path, set_id: str) -> SetBaselinesStagingResult: ...
+    +def promote_set_baselines(lane_root: Path, repo: Path, set_id: str) -> SetBaselinesPromotionResult: ...
+    ```
+    ```text
+    $ python3 -m pytest -v -rA tests/test_set_baselines.py
+    PASSED tests/test_set_baselines.py::test_validate_set_baseline_id_and_lane_rel
+    PASSED tests/test_set_baselines.py::test_set_baselines_shared_dir_routes_standard_vs_clean_delta
+    PASSED tests/test_set_baselines.py::test_stage_set_baselines_empty_or_absent_store_returns_clean_empty
+    PASSED tests/test_set_baselines.py::test_stage_set_baselines_copies_0444_link_independent_and_writes_manifest
+    PASSED tests/test_set_baselines.py::test_stage_set_baselines_phase1_refuses_symlinks_manifest_symlink_and_tracked_zero_writes
+    PASSED tests/test_set_baselines.py::test_stage_set_baselines_retry_preserves_modified_and_worker_created_files
+    PASSED tests/test_set_baselines.py::test_promote_set_baselines_write_once_idempotent_conflict_and_symlinks
+    ============================== 22 passed in 5.52s ==============================
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste the `git diff -- agent_workflows/lane_containment.py` hunks showing `driver_written_lane_paths` and `inventory_lane` updates, plus passing `python3 -m pytest -v tests/test_set_baselines.py -k "teardown or inventory or preserve or tamper"` output proving clean teardown for untouched staged and promoted baselines (with and without `.aw/.gitignore`), rejection of tampered manifests naming paths outside `.aw/state/set-baselines/<set_id>/`, and preservation (`unknown_untracked`) for unpromoted, modified, and conflicting Set baselines.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    @@ -4673,4 +5430,64 @@ def driver_written_lane_paths(lane_root: Path | str) -> set[str]:
+    +    sb_staged_file = root / SET_BASELINES_MANIFEST_REL
+    +    ...
+    +            paths.add(SET_BASELINES_MANIFEST_REL)
+    +            for rel_posix, expected_sha in read_set_baselines_manifest(root).items():
+    +                if not rel_posix.startswith(SET_BASELINES_REL_PREFIX + "/"):
+    +                    continue
+    +                ...
+    +                    if _sha256_file(candidate_res) == expected_sha:
+    +                        paths.add(rel_posix)
+    +    sb_promoted_file = root / SET_BASELINES_PROMOTED_MANIFEST_REL
+    +    ...
+    +            paths.add(SET_BASELINES_PROMOTED_MANIFEST_REL)
+    +            promoted_map, _conflict_keys = read_set_baselines_promoted_manifest(root)
+    +            for rel_posix, expected_sha in promoted_map.items():
+    +                ...
+    +                    if _sha256_file(candidate_res) == expected_sha:
+    +                        paths.add(rel_posix)
+    @@ -5010,2 +5850,5 @@ def inventory_lane(
+         local_inputs_manifest_keys = set(read_local_inputs_manifest(lane))
+    +    set_baselines_manifest_keys = set(read_set_baselines_manifest(lane))
+    +    _sb_promoted_map, _sb_conflict_tuple = read_set_baselines_promoted_manifest(lane)
+    +    set_baselines_conflict_keys = set(_sb_conflict_tuple)
+    @@ -5115,6 +5958,13 @@ def inventory_lane(
+    -        elif status == PORCELAIN_UNTRACKED or norm_path in local_inputs_manifest_keys:
+    +        elif (
+    +            status == PORCELAIN_UNTRACKED
+    +            or norm_path in local_inputs_manifest_keys
+    +            or norm_path.startswith(SET_BASELINES_REL_PREFIX + "/")
+    +            or norm_path in set_baselines_manifest_keys
+    +            or norm_path in set_baselines_conflict_keys
+    +        ):
+                 unknown_untracked.append(path)
+    ```
+    ```text
+    $ python3 -m pytest -v -rA tests/test_set_baselines.py -k "teardown or inventory or preserve or tamper"
+    PASSED tests/test_set_baselines.py::test_tampered_manifests_outside_prefix_are_rejected_by_inventory
+    PASSED tests/test_set_baselines.py::test_stage_set_baselines_retry_preserves_modified_and_worker_created_files
+    PASSED tests/test_set_baselines.py::test_teardown_and_inventory_clean_after_stage_and_promote[True]
+    PASSED tests/test_set_baselines.py::test_teardown_and_inventory_clean_after_stage_and_promote[False]
+    PASSED tests/test_set_baselines.py::test_inventory_and_teardown_preserve_unpromoted_modified_and_conflicting_baselines
+    PASSED tests/test_set_baselines.py::test_deferred_integration_promotes_set_baselines_before_teardown
+    ============================== 6 passed in 1.80s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste the `git diff -- agent_workflows/runner_shared.py` hunks showing `build_prompt`, `execute_item_core` staging (both `build_prompt` call sites) and post-integration promotion, `retry_deferred_integrations` promotion, and `reintegrate_lane` promotion, plus passing `python3 -m pytest -v tests/test_set_baselines.py -k "runner or deferred or reintegrate or prompt"` output proving two-plan Set baseline handoff across both `oc` and `agy`, no promotion on failed turns, `retry_deferred_integrations` promotion, `reintegrate_lane` promotion (with repo-scoped context and surfaced conflict warning), R1.1 zero out-of-lane paths, and R1.3 byte-identical non-isolated prompts.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    @@ -16578,2 +16578,18 @@ def retry_deferred_integrations(
+    +        if (handle is not None and getattr(handle, "path", None)
+    +            and Path(handle.path).is_dir() and Path(handle.path).resolve() != repo.resolve()):
+    +            deferred_set_id = _item_set_baseline_id(item, repo=repo)
+    +            if deferred_set_id:
+    +                _promote_integrated_lane_set_baselines(lane_root=Path(handle.path), repo=repo, set_id=deferred_set_id, run_dir=run_dir, item=item, attempt=(attempts[-1] if attempts else None))
+    @@ -17347,2 +17363,41 @@ def reintegrate_lane(
+    +    if (not retired and bool(candidate.worktree and str(candidate.worktree).strip())
+    +        and handle.path.is_dir() and handle.path.resolve() != repo.resolve()):
+    +        ...
+    +        _reint_ctx = _meta_context_for_repo(repo, _am, _pc)
+    +        _reint_st = _am.read(candidate.id6, project_context=_reint_ctx)
+    +        ...
+    +        if reint_set_id:
+    +            promo_res = _promote_integrated_lane_set_baselines(lane_root=handle.path, repo=repo, set_id=reint_set_id)
+    +            if promo_res is not None and (promo_res.conflicts or promo_res.invalid):
+    +                reason = f"{reason}; warning: Set baseline promotion for {reint_set_id} left unpromoted file(s) in the lane (...)"
+    @@ -31926,2 +31981,3 @@
+    +SET_BASELINES_STAGE_FAILED_CODE: str = "set-baselines-stage-failed"
+    @@ -48094,2 +48262,4 @@ def build_prompt(
+    +    set_baselines_dir: str | None = None,
+    +    staged_set_baselines: Sequence[str] | None = None,
+    @@ -48231,3 +48427,3 @@ def build_prompt(
+    -Mode: {mode}{lane_notice}{verify_notice}{correction_notice}{isolation_notice}{staged_inputs_notice}
+    +Mode: {mode}{lane_notice}{verify_notice}{correction_notice}{isolation_notice}{staged_inputs_notice}{set_baselines_notice}
+    @@ -57328,2 +57527,88 @@ def execute_item_core(
+    +            set_id = _item_set_baseline_id(item, repo=repo, plan_path=plan_path)
+    +            if set_id:
+    +                sb_res = lane_containment.stage_set_baselines(lane_root, repo, set_id)
+    +                if sb_res.invalid: ... record_refusal(item, code=SET_BASELINES_STAGE_FAILED_CODE, ...) ... return
+    +                set_baselines_dir = lane_containment.set_baselines_lane_rel(set_id)
+    +                staged_set_baselines = sb_res.staged
+    @@ -57373,2 +57658,4 @@ def execute_item_core(
+    +                set_baselines_dir=set_baselines_dir,
+    +                staged_set_baselines=staged_set_baselines or None,
+    @@ -57390,2 +57677,4 @@ def execute_item_core(
+    +                    set_baselines_dir=set_baselines_dir,
+    +                    staged_set_baselines=staged_set_baselines or None,
+    @@ -63833,2 +64122,15 @@ def execute_item_core(
+    +                            if wt_handle is not None and work_dir:
+    +                                promo_set_id = set_id or _item_set_baseline_id(item, repo=repo, plan_path=plan_path)
+    +                                if promo_set_id:
+    +                                    _promote_integrated_lane_set_baselines(lane_root=Path(work_dir), repo=repo, set_id=promo_set_id, run_dir=run_dir, item=item, attempt=attempt)
+    ```
+    ```text
+    $ python3 -m pytest -v -rA tests/test_set_baselines.py -k "runner or deferred or reintegrate or prompt"
+    PASSED tests/test_set_baselines.py::test_prompt_purity_r11_r13_and_ascii_with_set_baselines
+    PASSED tests/test_set_baselines.py::test_deferred_integration_promotes_set_baselines_before_teardown
+    PASSED tests/test_set_baselines.py::test_runner_invalid_shared_baseline_fails_closed_and_tears_down_lane[oc]
+    PASSED tests/test_set_baselines.py::test_runner_invalid_shared_baseline_fails_closed_and_tears_down_lane[agy]
+    PASSED tests/test_set_baselines.py::test_runner_failed_turn_does_not_promote_set_baselines[agy]
+    PASSED tests/test_set_baselines.py::test_reintegrate_lane_promotes_baselines_outside_cwd_and_surfaces_conflict_warning
+    PASSED tests/test_set_baselines.py::test_runner_failed_turn_does_not_promote_set_baselines[oc]
+    PASSED tests/test_set_baselines.py::test_runner_two_plan_set_handoff[oc]
+    PASSED tests/test_set_baselines.py::test_runner_two_plan_set_handoff[agy]
+    ============================== 9 passed in 3.98s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste the `git diff -- agent_workflows/work_cmd.py` hunks showing `stage_set_baselines` wiring and freshly created worktree cleanup on invalid shared-store failure in `run_work_begin`, plus passing `python3 -m pytest -v tests/test_set_baselines.py -k "work_begin"` output proving `aw work begin` stages existing Set baselines into an isolated worktree and tears down a freshly created worktree while exiting `2` on invalid shared-store entries.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    @@ -598,6 +598,29 @@ def run_work_begin(args: argparse.Namespace) -> int:
+    +    staged_set_baselines: Tuple[str, ...] = ()
+    +    from agent_workflows import lane_containment as _lc
+    +
+    +    raw_set_id = getattr(plan_state, "set_id", None) or plan_fields.get("set")
+    +    set_id = _lc.validate_set_baseline_id(
+    +        raw_set_id if isinstance(raw_set_id, str) else None
+    +    )
+    +    if set_id:
+    +        sb_res = _lc.stage_set_baselines(Path(handle.path), repo_root, set_id)
+    +        if sb_res.invalid:
+    +            if getattr(handle, "disposition", "created") == "created":
+    +                _lc.teardown_lane_if_classified(
+    +                    repo=repo_root,
+    +                    handle=handle,
+    +                    allow_no_run_if_no_submissions=True,
+    +                )
+    +            print(
+    +                f"aw work begin: cannot stage shared Set baselines for {plan_id} "
+    +                f"(set {set_id}): invalid: " + ", ".join(sb_res.invalid)
+    +            )
+    +            return 2
+    +        staged_set_baselines = sb_res.staged
+    @@ -616,9 +639,14 @@ def run_work_begin(args: argparse.Namespace) -> int:
+    +    sb_note = (
+    +        f"; staged {len(staged_set_baselines)} set-baselines file(s)"
+    +        if staged_set_baselines
+    +        else ""
+    +    )
+         print(
+             f"aw work begin: validated {plan_path.name}; allocated worktree {handle.path} "
+    -        f"(branch {handle.branch}, base {handle.base_commit[:12]}){staged_note}"
+    +        f"(branch {handle.branch}, base {handle.base_commit[:12]}){staged_note}{sb_note}"
+         )
+    ```
+    ```text
+    $ python3 -m pytest -v -rA tests/test_set_baselines.py -k "work_begin"
+    PASSED tests/test_set_baselines.py::test_work_begin_main_checkout_skips_set_baselines_staging
+    PASSED tests/test_set_baselines.py::test_work_begin_stages_set_baselines_and_cleans_up_fresh_worktree_on_invalid
+    ============================== 2 passed in 2.98s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste passing outputs from `python3 -m pytest tests/test_set_baselines.py tests/test_lane_local_inputs.py tests/test_lane_prompt_purity.py tests/test_driver_prompt_ascii.py tests/test_runner_shared.py`, the bare core suite `python3 -m pytest`, `aw check meta`, `aw ipd lint --phase pre-transition .aw/records/plans/pending/20261210-planfambls-01-65raf-qok76-implement-set-shared-baselines-staging-integration-promotion.ipd.md`, and `git show --stat` of the `aw commit 65raf-qok76` commit listing only declared `Scope-Paths`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_set_baselines.py tests/test_lane_local_inputs.py tests/test_lane_prompt_purity.py tests/test_driver_prompt_ascii.py tests/test_runner_shared.py
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    196 passed in 7.42s
+
+    $ aw suite
+    NOTE: 10110 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    4539 passed, 1 skipped, 11 warnings in 92.38s (0:01:32)
+
+    $ aw check meta
+    0 metadata drift findings across 3961 record(s)
+
+    $ aw ipd lint --phase pre-transition .aw/records/plans/pending/20261210-planfambls-01-65raf-qok76-implement-set-shared-baselines-staging-integration-promotion.ipd.md
+    -    ◕  approved     plan        20261210-planfambls-01-65raf-qok76  [low]  conforming
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11971,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ git show --stat 7eead8cca4e8ca93e7795923e70ba7e0b0e746bf
+    commit 7eead8cca4e8ca93e7795923e70ba7e0b0e746bf (HEAD -> aw/lane/65raf-qok76)
+        work(65raf-qok76): Implement Set-shared baselines staging, integration promotion, and lane retention
+     agent_workflows/lane_containment.py |  860 ++++++++++++++++++-
+     agent_workflows/runner_shared.py    |  304 ++++++-
+     agent_workflows/work_cmd.py         |   30 +-
+     tests/test_set_baselines.py         | 1566 +++++++++++++++++++++++++++++++++++
+     4 files changed, 2753 insertions(+), 7 deletions(-)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
