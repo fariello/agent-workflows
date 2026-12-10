@@ -17,27 +17,27 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Multi-ID `From-Backlog` schema and metadata lineage projection
 
-- [ ] E-01 Add multi-ID `From-Backlog` parsing and classification in `agent_workflows/ipd_schema.py` while keeping `classify_source_link` single-valued for `From-Spec`.
+- [x] E-01 Add multi-ID `From-Backlog` parsing and classification in `agent_workflows/ipd_schema.py` while keeping `classify_source_link` single-valued for `From-Spec`.
   - Depends on: none
   - Expected outcome: `agent_workflows/ipd_schema.py` defines `FromBacklogClassification`, `classify_from_backlog(value: object) -> FromBacklogClassification`, and `parse_from_backlog_ids(value: object) -> Tuple[str, ...]` built strictly on `source_link_is_absent` and `artifact_core.is_valid_artifact_id`. Absent inputs (`None`, empty string, empty list, or one of `SOURCE_LINK_ABSENT_SENTINELS`) classify as `SOURCE_LINK_ABSENT` with `ids=()`. Comma-separated strings (`"id1, id2"` or `"id1,id2"`) and sequences of strings (`["id1", "id2"]`) containing one or more unique valid artifact IDs classify as `SOURCE_LINK_USABLE` with `ids` in declaration order. Any empty comma segment (leading, trailing, or double comma), invalid artifact ID token, or duplicate ID within the declaration classifies as `SOURCE_LINK_MALFORMED` with `ids=()` and populates `malformed_tokens` and `duplicate_tokens`. `classify_source_link` remains single-valued for `From-Spec`, and comments on `META_FROM_BACKLOG` document the multi-valued contract.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update `agent_workflows/artifact_meta.py` to project one `from_backlog` lineage row per valid token fail-closed and exempt `from_backlog` from the 300-character scalar length cap.
+- [x] E-02 Update `agent_workflows/artifact_meta.py` to project one `from_backlog` lineage row per valid token fail-closed and exempt `from_backlog` from the 300-character scalar length cap.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/artifact_meta.py` adds `"from_backlog"` to `_PROSE_FIELDS` so multi-ID declarations are not rejected by the 300-character single-line descriptive bound. For `rel_field == "from_backlog"`, `_project_lineage_rows` classifies scalar strings via `ipd_schema.classify_from_backlog`: usable multi-ID strings (`"id1, id2"`) emit one sorted `lineage` row per ID (`relation="from_backlog"`, `parent_raw=id`, `parent_id6=id`), matching JSON list storage (`["id1", "id2"]`), while absent or malformed strings (including empty segments, invalid tokens such as `"id1, bad"`, or duplicates such as `"id1, id1"`) fail closed to one unsplit row with `parent_id6=None`. For list/tuple inputs, any malformed token fails closed (`parent_id6=None` on every entry), while legacy repeated-bullet or YAML-flow-list inputs containing only valid IDs remain deduplicated with resolved `parent_id6`. `artifact_meta.query(from_backlog_ids=...)` and `artifact_meta.read(id6).lineage` match a valid multi-ID plan under every listed backlog ID and match a malformed declaration under zero IDs.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Multi-ID `From-Backlog` checkers, carrier indexing, and behavioral tests
 
-- [ ] E-03 Update `agent_workflows/releases.py::check_from_backlog` and all `From-Backlog` readers and carrier indexers in `agent_workflows/check_engine.py` to evaluate every listed backlog ID.
+- [x] E-03 Update `agent_workflows/releases.py::check_from_backlog` and all `From-Backlog` readers and carrier indexers in `agent_workflows/check_engine.py` to evaluate every listed backlog ID.
   - Depends on: E-02
   - Expected outcome: `agent_workflows/releases.py::check_from_backlog` classifies each plan, specification, or backlog item's `from_backlog` value with `ipd_schema.classify_from_backlog`: absent values emit zero findings; `SOURCE_LINK_MALFORMED` emits `check.from-backlog-malformed` without consulting `known` (preserving corpus independence and naming malformed or duplicate tokens); `SOURCE_LINK_USABLE` checks every `id6` in `cls.ids` against `known` and emits one `check.from-backlog-dangling` finding per unresolved ID. `agent_workflows/check_engine.py` adds `_meta_from_backlog_ids(st) -> Tuple[str, ...]` and `_from_backlog_values(text) -> Tuple[str, ...]`, updates `_meta_from_backlog` and `_from_backlog_value` to return canonical `", ".join(ids)` (or `None` when absent/malformed), and updates `_meta_records_with_fields`, `find_from_backlog_plans`, `find_from_backlog_specs`, `_from_backlog_carrier_records`, and `build_graduation_reverse_index` so every listed ID indexes the plan across `_from_backlog_carrier_index`, `check_release_gate_consistency`, `check_live_bug_gate`, `orphaned_live_blocker_warnings`, `graduated_closable_warnings`, `evaluate_blocking_close`, and `evaluate_handoff_ready`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Update `tests/test_from_backlog_cardinality.py`, `tests/test_artifact_meta_legacy.py`, and `tests/test_cutover_log_checkers.py`, add behavioral tests in `tests/test_multi_from_backlog_core.py`, run full validation, and commit scoped paths via `aw commit 34yew-cit60`.
+- [x] E-04 Update `tests/test_from_backlog_cardinality.py`, `tests/test_artifact_meta_legacy.py`, and `tests/test_cutover_log_checkers.py`, add behavioral tests in `tests/test_multi_from_backlog_core.py`, run full validation, and commit scoped paths via `aw commit 34yew-cit60`.
   - Depends on: E-03
   - Expected outcome: `tests/test_from_backlog_cardinality.py` keeps single-ID, sentinel, and malformed parity assertions across `check_engine._from_backlog_value`, `runner_shared._read_from_backlog`, and `production_checks._read_from_backlog` (whose multi-ID reader updates land in Order 02 `54may-zog54`), while asserting multi-ID acceptance on `check_engine`, `releases.check_from_backlog`, and `artifact_meta` and fail-closed rejection (with zero carrier links) on malformed tokens, empty comma segments, and duplicate IDs. `tests/test_artifact_meta_legacy.py` updates its comma-bearing `from_backlog` replay case to assert two resolved lineage rows while keeping `from_spec` single-valued (`parent_id6=None`) and asserting malformed `from_backlog` fails closed (`parent_id6=None`). `tests/test_cutover_log_checkers.py` updates `pl1003` to a genuinely malformed value (such as `"bk1001, not-an-id"`) so `check.from-backlog-malformed` remains exercised. `tests/test_multi_from_backlog_core.py` (`pytestmark = pytest.mark.core`, using `tests/record_builder.py::RecordBuilder` with zero source-code inspection) verifies that a plan carrying two or more valid IDs in `from_backlog` passes `aw ipd lint`, `aw check`, and `aw attention --check`, indexes under every listed ID in `find_from_backlog_artifacts`, `_from_backlog_carrier_index`, `build_graduation_reverse_index`, `evaluate_handoff_ready`, `evaluate_blocking_close`, `check_release_gate_consistency` (including mixed gated/ungated sibling items and conflicting release gates), `check_live_bug_gate`, and `graduated_closable_warnings`. Targeted tests, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, `aw sanitize --agent`, and `aw ipd lint --phase pre-transition` pass, and `aw commit 34yew-cit60` commits only declared `Scope-Paths`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -171,25 +171,32 @@ None. Multi-ID `From-Backlog` schema acceptance, malformed/duplicate rejection, 
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `python3 -m pytest -v tests/test_from_backlog_cardinality.py tests/test_multi_from_backlog_core.py` output confirming `ipd_schema.classify_from_backlog` and `parse_from_backlog_ids` accept multi-ID strings and lists, treat sentinels as absent, reject empty segments, invalid tokens, and duplicates as malformed, and leave `classify_source_link` single-valued for `From-Spec`.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -v tests/test_from_backlog_cardinality.py tests/test_multi_from_backlog_core.py` -> `6 workers [58 items]; 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 58 passed in 3.46s` (verified `TestClassifyFromBacklogSchema` across absent inputs, usable multi-ID strings/lists, malformed/duplicate fail-closed rejection, and single-valued `classify_source_link` for `From-Spec`).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste `python3 -m pytest -v tests/test_from_backlog_cardinality.py tests/test_artifact_meta_legacy.py tests/test_multi_from_backlog_core.py` output confirming `artifact_meta._project_lineage_rows` emits one `from_backlog` lineage row per ID for valid comma-separated strings and JSON lists, fails closed (`parent_id6=None`) on malformed strings (`"id1, bad"`, `"id1,"`, `"id1, id1"`), preserves legacy repeated-bullet/YAML-flow-list deduplication, `artifact_meta.query(from_backlog_ids=...)` finds valid plans under every listed ID and never matches malformed declarations, and long multi-ID lists are not rejected by the 300-character scalar bound.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -v tests/test_from_backlog_cardinality.py tests/test_artifact_meta_legacy.py tests/test_multi_from_backlog_core.py` -> `6 workers [155 items]; 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 155 passed in 2.53s` (verified `TestArtifactMetaMultiFromBacklogLineage`, `test_replay_read_and_read_text_lineage_parity_markdown_prose_scalar_and_cache`, and `test_read_text_loose_lineage_dedup_fences_h2_bounding_and_yaml_flow_list`).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest -v tests/test_from_backlog_cardinality.py tests/test_cutover_log_checkers.py tests/test_multi_from_backlog_core.py tests/test_check_engine.py` output confirming `releases.check_from_backlog` emits `check.from-backlog-malformed` corpus-independently and `check.from-backlog-dangling` per unresolved ID, and confirming `find_from_backlog_artifacts`, `_from_backlog_carrier_index`, `build_graduation_reverse_index`, `evaluate_handoff_ready`, `evaluate_blocking_close`, `check_release_gate_consistency`, `check_live_bug_gate`, and `graduated_closable_warnings` recognize every listed backlog ID and reject malformed declarations.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m pytest -v tests/test_from_backlog_cardinality.py tests/test_cutover_log_checkers.py tests/test_multi_from_backlog_core.py tests/test_check_engine.py` -> `6 workers [129 items]; 0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 129 passed in 7.14s`; plus `python3 -m pytest tests/test_check_engine.py tests/test_artifact_id_checks_and_lint.py` -> `0 unlisted slow tests; 154 passed in 3.98s`.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste `python3 -m pytest tests/test_from_backlog_cardinality.py tests/test_artifact_meta_legacy.py tests/test_cutover_log_checkers.py tests/test_multi_from_backlog_core.py` output (100% pass, `0 unlisted slow tests`), bare `python3 -m pytest` summary line, `make typecheck` summary, `aw check all --agent` and `aw sanitize --agent` outcomes (zero `fail`), `aw ipd lint --phase pre-transition .aw/records/plans/pending/20261210-multifrombk-01-34yew-cit60-support-multi-id-from-backlog-in-schema-metadata-lineage-che.ipd.md` output, and `git show --stat` of the `aw commit 34yew-cit60` commit confirming only declared `Scope-Paths`.
   - Observed evidence:
-  - Result: pending
+    - Targeted suite (`python3 -m pytest tests/test_from_backlog_cardinality.py tests/test_artifact_meta_legacy.py tests/test_cutover_log_checkers.py tests/test_multi_from_backlog_core.py`): `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 164 passed in 4.23s`.
+    - Core suite (`aw suite` running `python3 -m pytest`): `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 4617 passed, 1 skipped, 11 warnings in 95.00s (0:01:35)`.
+    - `make typecheck`: `Success: no issues found in 241 source files` (exit 0).
+    - `aw check all --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":50,"findings_by_severity":{"error":0,"warning":0,"info":50}}`.
+    - `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11984,"findings":0,"evidence":["leak-scan"],"next":null}`.
+    - `git show --stat --format="%H %s" 5a0b4f1a321980e1e65e5909ceee9abc7d46cb85`: `8 files changed, 1529 insertions(+), 184 deletions(-)` (`agent_workflows/artifact_meta.py`, `agent_workflows/check_engine.py`, `agent_workflows/ipd_schema.py`, `agent_workflows/releases.py`, `tests/test_artifact_meta_legacy.py`, `tests/test_cutover_log_checkers.py`, `tests/test_from_backlog_cardinality.py`, `tests/test_multi_from_backlog_core.py` — exact declared `Scope-Paths`).
+    - Pre-transition lint (`aw ipd lint --phase pre-transition`): `-    ◕  approved     plan        20261210-multifrombk-01-34yew-cit60  [medium]  conforming` (exit 0).
+  - Result: pass
 
 
 ## Approval and execution gate
