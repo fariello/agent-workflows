@@ -2,3 +2,4 @@
 {"actor":{"tool":"aw ipd sync"},"append":2,"at":"2026-12-10T09:28:41.565526+00:00","fields":{"highest_e_allocated":"04"},"op":"set","seq":2,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-10T09:29:39.655511+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-10T09:29:39.655511+00:00","message":"set Item-Dependencies to none","op":"note","seq":4,"v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-10T09:29:49.481288+00:00","from":"draft","message":"Author review-ready IPD graduating backlog 67nes-xiw49","op":"transition","seq":5,"to":"to-review","v":1}
