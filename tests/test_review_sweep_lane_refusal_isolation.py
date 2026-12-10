@@ -203,6 +203,12 @@ def test_deferred_review_is_parked_next_review_lands_and_retry_integrates(
             "validate": False,
             "self_finalize": False,
             "isolate_review": True,
+            # agent_workflows/runner_shared.py::execute_item_core refuses unconsented
+            # pre-launch dirty edits overlapping an isolated review artifact
+            # (IPD 39teh-xoj62); allow_dirty_base consents only to the pre-launch gate
+            # and leaves the integration-time dirty_tree_overlap deferral (merge-retry)
+            # active.
+            "allow_dirty_base": True,
             "output_mode": "quiet",
         },
     }

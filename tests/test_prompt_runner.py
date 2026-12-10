@@ -438,6 +438,10 @@ def test_type_prompt_all_and_named_selectors_and_mismatch_refusal(
     )
     plan_id = "pln001"
     _seed_approved_ipd(repo, id6=plan_id)
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(
+        ["git", "commit", "-q", "-m", "seed artifacts"], cwd=repo, check=True
+    )
 
     # 1. `all --type prompt` freezes the pending tracked prompt entry.
     state_all = _init_prepared_run(mod, repo, "all", types=("prompt",))
@@ -484,6 +488,10 @@ def test_mixed_type_gate_with_prompts_and_resolve_selected_artifact_paths(
     plan_path = _seed_approved_ipd(repo, id6=plan_id)
     spec_id = "spc001"
     _seed_to_review_spec(repo, id6=spec_id)
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(
+        ["git", "commit", "-q", "-m", "seed artifacts"], cwd=repo, check=True
+    )
 
     # 1. `all --type ipd --type spec --type prompt` without `--allow-mixed` refuses cleanly.
     with pytest.raises(runner_shared.DriverError) as exc_mixed:
