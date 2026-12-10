@@ -1,6 +1,6 @@
 ---
 id: 82xar-sek97
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/82xar-sek97.jsonl; use `aw show 82xar-sek97`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set multifrombk for multi-ID From-Backlog and discharged artifact gate visibility
@@ -12,6 +12,9 @@ status: approved
 This orchestrator Implementation Plan Document (IPD) coordinates graduated backlog item `20voc-xoc18` (`.aw/records/backlog/graduated/20261129-multifrombk-01-20voc-xoc18-multi-from-backlog-and-discharged-gates.backlog.md`) across three child IPDs in Set `multifrombk`. Child `34yew-cit60` (Order 01) implements multi-ID `From-Backlog` schema parsing, metadata lineage projection, cross-tree checking, and carrier indexing. Child `54may-zog54` (Order 02) implements multi-ID `--from-backlog` Command Line Interface (CLI) authoring and setters, production-check membership, and multi-item runner backlog close. Child `87qas-dah17` (Order 03) implements read-only discharged artifact gate visibility in `aw attention` (schema v8), report-only runner discharged-gate follow-up notices, the consolidated `CHANGELOG.md` entry, and whole-Set validation.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
