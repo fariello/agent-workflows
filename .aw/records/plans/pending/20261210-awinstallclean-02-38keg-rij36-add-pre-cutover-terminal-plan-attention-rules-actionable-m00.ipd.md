@@ -134,6 +134,7 @@ flowchart TD
 
 - Fixing `.aw/.gitignore` commit crash, `.aw/config/config.json` reconciliation, `status_migration` transaction closure, and migrated README refresh (Acceptance Criteria 1 through 4 of backlog item `28tug-tir65`): owned by prerequisite sibling child `74vot-mar10` (Set `awinstallclean`, Order 01).
   - Carrier: 74vot-mar10
+  - Carrier-Evidence: .aw/records/plans/executed/20261210-awinstallclean-01-74vot-mar10-fix-aw-install-to-aw-commit-staging-config-reconciliation-tr.ipd.md
 - Mutating historical executed/superseded plan files on disk during `--to-aw` to rewrite legacy `- Status:` lines: declined in favor of the documented pre-cutover terminal-disposition rule in `agent_workflows/attention.py` (permitted by Acceptance Criterion 5), which preserves immutable terminal execution records and `m0001` round-trip fidelity.
   - Carrier-Declined: Acceptance Criterion 5 explicitly authorizes a documented pre-cutover terminal-disposition rule in `attention.py`, preserving append-only terminal history.
 
