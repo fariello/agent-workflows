@@ -1,6 +1,6 @@
 ---
 id: 38keg-rij36
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/38keg-rij36.jsonl; use `aw show 38keg-rij36`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add pre-cutover terminal-plan attention rules, actionable m0001 collision guidance, post-migration health gate, and end-to-end regression test

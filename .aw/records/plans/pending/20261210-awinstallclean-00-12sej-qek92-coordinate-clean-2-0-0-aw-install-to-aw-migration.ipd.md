@@ -1,6 +1,6 @@
 ---
 id: 12sej-qek92
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/12sej-qek92.jsonl; use `aw show 12sej-qek92`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate clean 2.0.0 aw install --to-aw migration

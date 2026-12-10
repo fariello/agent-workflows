@@ -1,6 +1,6 @@
 ---
 id: 25rok-hej41
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/25rok-hej41.jsonl; use `aw show 25rok-hej41`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Honor recorded receipt scope justifications in check_engine.check_scope_drift

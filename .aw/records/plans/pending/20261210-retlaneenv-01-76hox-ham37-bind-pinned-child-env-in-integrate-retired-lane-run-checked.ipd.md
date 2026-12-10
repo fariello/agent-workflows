@@ -1,6 +1,6 @@
 ---
 id: 76hox-ham37
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/76hox-ham37.jsonl; use `aw show 76hox-ham37`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Bind pinned_child_env in integrate_retired_lane run_checked calls

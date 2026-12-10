@@ -1,6 +1,6 @@
 ---
 id: 74vot-mar10
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/74vot-mar10.jsonl; use `aw show 74vot-mar10`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix aw install --to-aw commit staging, config reconciliation, transaction closure, and migrated README refresh
