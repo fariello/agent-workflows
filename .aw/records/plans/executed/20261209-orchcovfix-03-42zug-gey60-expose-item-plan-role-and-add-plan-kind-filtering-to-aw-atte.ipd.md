@@ -1,6 +1,6 @@
 ---
 id: 42zug-gey60
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/42zug-gey60.jsonl; use `aw show 42zug-gey60`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Expose Item.plan_role and add plan-kind filtering to aw attention
