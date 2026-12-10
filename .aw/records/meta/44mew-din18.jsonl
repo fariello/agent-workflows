@@ -3,3 +3,6 @@
 {"actor":{"tool":"aw set"},"append":2,"at":"2026-12-10T01:38:53.312689+00:00","message":"set orchestrator scope_paths to self","op":"note","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-10T01:39:30.391597+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-10T01:39:30.391597+00:00","message":"orchestrator coordinates child table","op":"note","seq":5,"v":1}
+{"actor":{"tool":"aw ipd sync"},"append":6,"at":"2026-12-10T01:40:48.404869+00:00","fields":{"highest_e_allocated":"03"},"op":"set","seq":6,"v":1}
+{"actor":{"model":"uri/its_direct/pt3-claude-opus-5.5-1m-us","tool":"aw oc run"},"append":7,"at":"2026-12-10T01:41:18.680065+00:00","coverage":"pass","coverage_fingerprint":"bb62be6caba319a0b795eccf02692b64d7800c0328092cd1bc96d154b84a55ee","message":"fingerprint bb62be6caba3, model uri/its_direct/pt3-claude-opus-5.5-1m-us","op":"coverage","seq":7,"v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-10T01:42:00.569270+00:00","from":"draft","message":"review-ready orchestrator for Set fixisolrunner graduating backlog 61yor-giy46","op":"transition","seq":8,"to":"to-review","v":1}
