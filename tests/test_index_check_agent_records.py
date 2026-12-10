@@ -19,6 +19,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import pytest
+
 from agent_workflows import agent_schema
 from agent_workflows.result_types import CommandResult, Diagnostic
 
@@ -26,6 +28,8 @@ from agent_workflows.result_types import CommandResult, Diagnostic
 # rather than forking a subprocess harness.
 from tests.support import REPO_ROOT, clone_template_git_repo, run_cli_inproc as run_cli
 from tests.record_builder import RecordBuilder
+
+pytestmark = pytest.mark.core
 
 
 def _create_fixture_repo(root: Path, *, mode: str = "missing") -> None:

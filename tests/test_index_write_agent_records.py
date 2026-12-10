@@ -27,17 +27,20 @@ import io
 import json
 import os
 import shutil
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
+import pytest
+
 from agent_workflows import agent_schema, meta_cli
-from tests.conformance_matrix import REPO_ROOT, run_cli_inproc as run_cli
 from tests.record_builder import RecordBuilder
+from tests.support import REPO_ROOT, clone_template_git_repo, run_cli_inproc as run_cli
 from tests.test_index_check_agent_records import _create_fixture_repo
 from tests.test_research_index import _write
+
+pytestmark = pytest.mark.core
 
 VERBS = ("plans", "prompts", "research")
 
@@ -46,7 +49,7 @@ NOTICE_TAIL = "is an alias of `aw index rebuild`; INDEX files are no longer gene
 
 def _setup_fixture_for_verb(root: Path, verb: str) -> tuple[Path, str]:
     """Create isolated fixture repo and return (index_dir, rel_dir_posix)."""
-    subprocess.run(["git", "init"], cwd=root, capture_output=True, check=True)
+    clone_template_git_repo(root, with_commit=False)
     _create_fixture_repo(root, mode="missing")
     if verb == "plans":
         index_dir = root / ".aw" / "records" / "plans"
@@ -202,7 +205,7 @@ class IndexWriteSubprocessTests(unittest.TestCase):
         self.assertFalse((index_dir / "INDEX.md").exists())
 
     def test_refusal_research_invalid_frontmatter(self):
-        subprocess.run(["git", "init"], cwd=self.root, capture_output=True, check=True)
+        clone_template_git_repo(self.root, with_commit=False)
         _write(
             self.root,
             set_id="seta",
@@ -257,7 +260,7 @@ class IndexWriteSubprocessTests(unittest.TestCase):
     # ----------------------------------------------------------------------------------
 
     def test_unsupported_type_specs(self):
-        subprocess.run(["git", "init"], cwd=self.root, capture_output=True, check=True)
+        clone_template_git_repo(self.root, with_commit=False)
         res = run_cli(["index", "specs", "--agent"], cwd=self.root)
         self.assertEqual(res.returncode, 2)
         lines = res.stdout.splitlines()
@@ -274,7 +277,7 @@ class IndexWriteSubprocessTests(unittest.TestCase):
     # ----------------------------------------------------------------------------------
 
     def test_all_write_mixed_outcome_refusal(self):
-        subprocess.run(["git", "init"], cwd=self.root, capture_output=True, check=True)
+        clone_template_git_repo(self.root, with_commit=False)
         _create_fixture_repo(self.root, mode="missing")
         shutil.rmtree(self.root / ".aw" / "records" / "research", ignore_errors=True)
         meta_c = self.root / ".aw" / "records" / "meta" / "cccccc.jsonl"
@@ -327,14 +330,12 @@ class IndexWriteSubprocessTests(unittest.TestCase):
     def test_all_write_human_invariance(self):
         repo_all = self.root / "human_all"
         repo_all.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "init"], cwd=repo_all, capture_output=True, check=True)
+        clone_template_git_repo(repo_all, with_commit=False)
         _create_fixture_repo(repo_all, mode="missing")
 
         repo_single = self.root / "human_single"
         repo_single.mkdir(parents=True, exist_ok=True)
-        subprocess.run(
-            ["git", "init"], cwd=repo_single, capture_output=True, check=True
-        )
+        clone_template_git_repo(repo_single, with_commit=False)
         _create_fixture_repo(repo_single, mode="missing")
 
         res_all = run_cli(["index", "all"], cwd=repo_all)
@@ -366,9 +367,7 @@ class IndexWriteMissingDirTests(unittest.TestCase):
             with self.subTest(verb=verb):
                 repo = self.temp_dir / f"repo_{verb}"
                 repo.mkdir()
-                subprocess.run(
-                    ["git", "init"], cwd=repo, capture_output=True, check=True
-                )
+                clone_template_git_repo(repo, with_commit=False)
                 home = self.temp_dir / f"home_{verb}"
                 home.mkdir()
 
@@ -421,7 +420,7 @@ class IndexWriteMissingDirTests(unittest.TestCase):
     def test_partial_tree_all_rebuilds_without_creating_dirs(self):
         repo = self.temp_dir / "repo_partial"
         repo.mkdir()
-        subprocess.run(["git", "init"], cwd=repo, capture_output=True, check=True)
+        clone_template_git_repo(repo, with_commit=False)
         (repo / ".aw" / "records" / "plans").mkdir(parents=True)
         home = self.temp_dir / "home_partial"
         home.mkdir()
@@ -461,9 +460,7 @@ class IndexWriteMissingDirTests(unittest.TestCase):
             with self.subTest(verb=verb, audience="json"):
                 repo = self.temp_dir / f"repo_json_{verb}"
                 repo.mkdir()
-                subprocess.run(
-                    ["git", "init"], cwd=repo, capture_output=True, check=True
-                )
+                clone_template_git_repo(repo, with_commit=False)
                 home = self.temp_dir / f"home_json_{verb}"
                 home.mkdir()
 
@@ -500,9 +497,7 @@ class IndexWriteMissingDirTests(unittest.TestCase):
             with self.subTest(verb=verb, audience="human"):
                 repo = self.temp_dir / f"repo_human_{verb}"
                 repo.mkdir()
-                subprocess.run(
-                    ["git", "init"], cwd=repo, capture_output=True, check=True
-                )
+                clone_template_git_repo(repo, with_commit=False)
                 home = self.temp_dir / f"home_human_{verb}"
                 home.mkdir()
 
@@ -528,7 +523,7 @@ class IndexWriteMissingDirTests(unittest.TestCase):
     def test_explicit_dir_inside_project(self):
         repo = self.temp_dir / "repo_proj"
         repo.mkdir()
-        subprocess.run(["git", "init"], cwd=repo, capture_output=True, check=True)
+        clone_template_git_repo(repo, with_commit=False)
         home = self.temp_dir / "home_proj"
         home.mkdir()
 
@@ -568,7 +563,7 @@ class IndexWriteMissingDirTests(unittest.TestCase):
     def test_inprocess_rebuild_refusal_is_silent(self):
         repo = self.temp_dir / "repo_quiet"
         repo.mkdir()
-        subprocess.run(["git", "init"], cwd=repo, capture_output=True, check=True)
+        clone_template_git_repo(repo, with_commit=False)
         home = self.temp_dir / "home_quiet"
         home.mkdir()
 
