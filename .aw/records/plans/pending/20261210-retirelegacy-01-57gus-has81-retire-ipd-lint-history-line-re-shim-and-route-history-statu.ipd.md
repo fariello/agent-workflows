@@ -1,6 +1,6 @@
 ---
 id: 57gus-has81
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/57gus-has81.jsonl; use `aw show 57gus-has81`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retire ipd_lint._HISTORY_LINE_RE shim and route history status checks through artifact_meta
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-This Implementation Plan Document (IPD) graduates backlog item `67nes-xiw49` (`.aw/records/backlog/open/20261124-retirelegacy-01-67nes-xiw49-ipd-lint-history-line-re-survives-as-the-non-regex.backlog.md`). It retires the surviving `agent_workflows/ipd_lint.py::_LegacyHistoryLineMatcher` and `_HISTORY_LINE_RE` compatibility shim (left behind by executed IPD `13cuh-mam42`) by adding a single canonical status-token parser, `history_record_status_token`, to `agent_workflows/artifact_meta.py` and routing `agent_workflows/check_engine.py` and `agent_workflows/ipd_lint.py` history-status checks through `artifact_meta`.
+This Implementation Plan Document (IPD) graduates backlog item `67nes-xiw49` (`.aw/records/backlog/graduated/20261124-retirelegacy-01-67nes-xiw49-ipd-lint-history-line-re-survives-as-the-non-regex.backlog.md`). It retires the surviving `agent_workflows/ipd_lint.py::_LegacyHistoryLineMatcher` and `_HISTORY_LINE_RE` compatibility shim (left behind by executed IPD `13cuh-mam42`) by adding a single canonical status-token parser, `history_record_status_token`, to `agent_workflows/artifact_meta.py` and routing `agent_workflows/check_engine.py` and `agent_workflows/ipd_lint.py` history-status checks through `artifact_meta`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -39,8 +39,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Replace `_lint._HISTORY_LINE_RE.match(line.strip())` with `_meta.history_record_status_token(line) == want` when `isinstance(row.get("line"), str)`.
      - Preserve the existing structured event branches unchanged (`op == "transition"` matching `row.get("to")`, and `op == "create"` matching `(row.get("fields") or {}).get("status")`).
   2. In `agent_workflows/check_engine.py::_has_matching_history_line`:
-     - Replace `from agent_workflows import ipd_lint as _lint`, `_lint.parse(text)`, and `_lint._HISTORY_LINE_RE.match(...)` with `from agent_workflows import artifact_meta as _meta` and `return _has_matching_history_row(_meta.read_text(text).history_events, status)` when `text` is non-empty (returning `False` when `not text`).
-     - Update the docstring of `_has_matching_history_line` to state that it extracts history events through `artifact_meta.read_text` and delegates matching to `_has_matching_history_row`.
+     - Replace `from agent_workflows import ipd_lint as _lint`, `_lint.parse(text)`, and `_lint._HISTORY_LINE_RE.match(...)` with `from agent_workflows import artifact_meta as _meta` and `return _has_matching_history_row([{"line": line_text} for _lineno, line_text in _meta.history_section_lines(text)], status)` when `text` is non-empty (returning `False` when `not text`). Use `artifact_meta.history_section_lines(text)` rather than `artifact_meta.read_text(text).history_events`, because `_history_block` inside `read_text` is not fence-aware and would match fenced `## Workflow history` examples, whereas `history_section_lines` is fence-aware and matches what `ipd_lint.parse(text).history_lines` previously extracted.
+     - Update the docstring of `_has_matching_history_line` to state that it extracts unfenced `## Workflow history` bullet lines through `artifact_meta.history_section_lines` and delegates matching to `_has_matching_history_row`.
   3. In `tests/test_history_order.py`:
      - Keep existing assertions in `TestHistoryOrder.test_history_section_bullets_ipd_lint_and_matching_history` (`ce._has_matching_history_line(text, "approved")` is `True` and `ce._has_matching_history_line(text, "executed")` is `False`).
      - Add assertions verifying fenced-code exclusion (`ce._has_matching_history_line(text, "fake")` is `False`, and a document whose only `## Workflow history` heading sits inside a fenced code block returns `False`).
@@ -63,20 +63,20 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 4: Repository verification, leak scan, and path-scoped commit
 
 - [ ] E-04 Verify zero surviving shim references across the codebase, run targeted and full test suites, run `aw ipd lint --all` and `aw sanitize --agent`, and commit the five scoped files via `aw commit 57gus-has81`.
-  1. Confirm zero surviving references outside `.aw/` by running `git grep -n "_HISTORY_LINE_RE\|_LegacyHistoryLineMatcher\|_history_line_status_token" -- agent_workflows/ tests/ docs/ tools/` (must exit `1` with no matches).
+  1. Confirm zero surviving shim references in production code, docs, and tools by running `git grep -n "_HISTORY_LINE_RE\|_LegacyHistoryLineMatcher\|_history_line_status_token" -- agent_workflows/ docs/ tools/` (must exit `1` with no matches), and confirm `git grep -n "_HISTORY_LINE_RE\|_LegacyHistoryLineMatcher\|_history_line_status_token" -- tests/` matches only the negative `not hasattr(ipd_lint, ...)` retirement assertions in `tests/test_history_order.py`.
   2. Run targeted pytest modules: `python3 -m pytest tests/test_artifact_meta_legacy.py tests/test_history_order.py tests/test_check_engine_status_meta.py tests/test_readers_read_at_gates.py tests/test_ipd_lint.py tests/test_readers_ipd_lint.py tests/test_status_set.py -vv`.
   3. Run `aw ipd lint --all` and verify exit `0`.
   4. Run the bare repository test suite: `python3 -m pytest` (must not pass `-n0`, must not pass an extra `-q`, and must not pass `-p no:randomly`).
   5. Run `aw sanitize --agent` and verify `"outcome": "clean"` and `"findings": 0`.
-  6. Commit only the five declared `Scope-Paths` via `aw commit 57gus-has81 -- agent_workflows/artifact_meta.py agent_workflows/check_engine.py agent_workflows/ipd_lint.py tests/test_artifact_meta_legacy.py tests/test_history_order.py` and verify `git status --short` is clean.
+  6. Commit only the five declared `scope_paths` via `aw commit 57gus-has81 -- agent_workflows/artifact_meta.py agent_workflows/check_engine.py agent_workflows/ipd_lint.py tests/test_artifact_meta_legacy.py tests/test_history_order.py`, verify `git show --stat --oneline -1` lists only those five files, and verify `git status --short -- agent_workflows/artifact_meta.py agent_workflows/check_engine.py agent_workflows/ipd_lint.py tests/test_artifact_meta_legacy.py tests/test_history_order.py` is empty (without touching the in-progress plan file or any un-owned edits in a shared checkout).
   - Depends on: E-01, E-02, E-03
-  - Expected outcome: Zero shim symbols remain outside `.aw/`, targeted and bare full pytest runs pass with zero failures, `aw ipd lint --all` exits `0`, `aw sanitize --agent` reports clean, and only the five declared files are committed via `aw commit 57gus-has81`.
+  - Expected outcome: Zero shim symbols remain in `agent_workflows/`, `docs/`, or `tools/` (and `tests/` contains only the negative retirement assertions in `tests/test_history_order.py`), targeted and bare full pytest runs pass with zero failures, `aw ipd lint --all` exits `0`, `aw sanitize --agent` reports clean, and only the five declared files are committed via `aw commit 57gus-has81`.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
 - Specification `45xew-rij49` C5 establishes `agent_workflows/artifact_meta.py` as the single owner of metadata and `## Workflow history` parsing grammar. Existing public helpers in `agent_workflows/artifact_meta.py` include `history_records`, `split_history_section`, `history_record_blocks`, `history_section_lines`, `history_record_date`, `is_history_record`, `read_text`, and `history`.
-- `agent_workflows/artifact_meta.py::read_text` parses both YAML front-matter records and legacy bullet records, returning a `State` whose `history_events` field holds `_history_records_to_events(_history_block(text).records)` (fence-aware and bounded to unfenced `## Workflow history`).
+- `agent_workflows/artifact_meta.py::history_section_lines` is the fence-aware scanner bounded to unfenced `## Workflow history` sections (the same helper `ipd_lint.parse(text).history_lines` calls), returning `(lineno, line)` tuples for bullet lines outside fenced code blocks. In contrast, `artifact_meta.read_text(text).history_events` calls `_history_block(text)` (`_HISTORY_HEADING_RE.search(text)`), which is not fence-aware and matches fenced `## Workflow history` examples.
 - `agent_workflows/ipd_lint.py` and `agent_workflows/check_engine.py` import `agent_workflows.artifact_meta as _meta` lazily inside function bodies rather than at module import time.
 - Behavioral tests must test observable outputs, exit codes, and module behavior, and must not inspect source code with `inspect`, `ast`, regex, or line counting.
 - Run the full repository test suite bare via `python3 -m pytest` (never `-n0`, never an extra `-q`, and never `-p no:randomly`), and commit exclusively through `aw commit`.
@@ -105,7 +105,7 @@ flowchart TD
     end
 
     subgraph ArtifactMeta["agent_workflows/artifact_meta.py"]
-        READ_TEXT["artifact_meta.read_text(text).history_events"]
+        HIST_LINES["artifact_meta.history_section_lines(text)"]
         STATUS_TOK["artifact_meta.history_record_status_token(line)"]
     end
 
@@ -115,7 +115,7 @@ flowchart TD
     LEG["legacy row with str row['line']"]
     OTHER["note or other op: no match"]
 
-    CE_LINE --> READ_TEXT --> CE_ROW
+    CE_LINE --> HIST_LINES --> CE_ROW
     CE_ROW --> BRANCH
     BRANCH -->|"transition"| TR
     BRANCH -->|"create"| CR
@@ -128,9 +128,9 @@ flowchart TD
 ### Ordered changes
 
 1. `E-01` (`agent_workflows/artifact_meta.py`, `tests/test_artifact_meta_legacy.py`): Add `history_record_status_token(line: str) -> Optional[str]` next to `history_record_date` and `is_history_record` so `artifact_meta` owns the single status-token parser for legacy `## Workflow history` lines, and cover valid and invalid inputs in `tests/test_artifact_meta_legacy.py`.
-2. `E-02` (`agent_workflows/check_engine.py`, `tests/test_history_order.py`): Update `_has_matching_history_row` to call `artifact_meta.history_record_status_token` on legacy `"line"` events while keeping structured `transition` and `create` checks unchanged, update `_has_matching_history_line` to delegate through `artifact_meta.read_text(text).history_events` and `_has_matching_history_row`, and expand behavioral coverage in `tests/test_history_order.py`.
+2. `E-02` (`agent_workflows/check_engine.py`, `tests/test_history_order.py`): Update `_has_matching_history_row` to call `artifact_meta.history_record_status_token` on legacy `"line"` events while keeping structured `transition` and `create` checks unchanged, update `_has_matching_history_line` to extract unfenced lines via `artifact_meta.history_section_lines(text)` and delegate to `_has_matching_history_row`, and expand behavioral coverage in `tests/test_history_order.py`.
 3. `E-03` (`agent_workflows/ipd_lint.py`, `tests/test_history_order.py`): Switch `check_checkpoint` and `_newest_executed_history` to `artifact_meta.history_record_status_token`, delete `_history_line_status_token`, `_LegacyHistoryLineMatcher`, and `_HISTORY_LINE_RE`, and assert module-level attribute removal in `tests/test_history_order.py`.
-4. `E-04` (verification and commit): Confirm zero remaining shim references outside `.aw/`, run targeted pytest modules, `aw ipd lint --all`, bare `python3 -m pytest`, and `aw sanitize --agent`, then commit only the five declared `Scope-Paths` via `aw commit 57gus-has81`.
+4. `E-04` (verification and commit): Confirm zero remaining shim references in `agent_workflows/`, `docs/`, and `tools/` (and only the negative retirement assertions in `tests/test_history_order.py`), run targeted pytest modules, `aw ipd lint --all`, bare `python3 -m pytest`, and `aw sanitize --agent`, then commit only the five declared `scope_paths` via `aw commit 57gus-has81`.
 
 ## Deferred / out of scope (with reason)
 
@@ -139,7 +139,7 @@ flowchart TD
 - Editing `tests/test_status_set.py` or `tests/test_readers_read_at_gates.py`: although those were the two test callers of `_HISTORY_LINE_RE` when `67nes-xiw49` was filed on 2026-11-24, both already migrated onto `artifact_meta.history(...)` before this plan was authored (F-05). Both remain in the targeted regression run (`E-04`) to confirm no regression.
   - Carrier-Declined: no remaining shim references exist in either file at `HEAD`.
 - Deleting `agent_workflows/check_engine.py::_has_matching_history_line`: backlog item `67nes-xiw49` explicitly asks to move `check_engine._has_matching_history_line` onto `artifact_meta` history rather than removing it, and `tests/test_history_order.py::TestHistoryOrder::test_history_section_bullets_ipd_lint_and_matching_history` calls it directly.
-  - Carrier-Declined: keeping `_has_matching_history_line` as a thin wrapper over `artifact_meta.read_text` and `_has_matching_history_row` preserves the test interface while eliminating all `ipd_lint` coupling.
+  - Carrier-Declined: keeping `_has_matching_history_line` as a thin wrapper over `artifact_meta.history_section_lines` and `_has_matching_history_row` preserves the test interface while eliminating all `ipd_lint` coupling.
 
 ## Scope check
 
@@ -151,7 +151,7 @@ flowchart TD
 - Direct `artifact_meta` helper unit tests: `python3 -m pytest tests/test_artifact_meta_legacy.py -vv` (`V-01`).
 - `check_engine` history-matching and status-untooled regression tests: `python3 -m pytest tests/test_history_order.py tests/test_check_engine_status_meta.py tests/test_readers_read_at_gates.py -vv` (`V-02`).
 - `ipd_lint` post-transition history and shim-removal tests: `python3 -m pytest tests/test_ipd_lint.py tests/test_readers_ipd_lint.py tests/test_history_order.py -vv` (`V-03`).
-- Zero-reference audit outside `.aw/`: `git grep -n "_HISTORY_LINE_RE\|_LegacyHistoryLineMatcher\|_history_line_status_token" -- agent_workflows/ tests/ docs/ tools/` (`V-04`).
+- Zero-reference audit outside `.aw/`: `git grep -n "_HISTORY_LINE_RE\|_LegacyHistoryLineMatcher\|_history_line_status_token" -- agent_workflows/ docs/ tools/` (exits `1`) plus `git grep -n "_HISTORY_LINE_RE\|_LegacyHistoryLineMatcher\|_history_line_status_token" -- tests/` (only the negative `not hasattr(ipd_lint, ...)` assertions in `tests/test_history_order.py`) (`V-04`).
 - Combined targeted pytest run including `tests/test_status_set.py`, corpus lint via `aw ipd lint --all`, full bare repository test suite via `python3 -m pytest` (no `-n0`, no extra `-q`, no `-p no:randomly`), and leak scan via `aw sanitize --agent` (`V-04`).
 
 ## Spec / documentation sync
@@ -167,22 +167,22 @@ None. Backlog item `67nes-xiw49` and specification `45xew-rij49` C5 settle every
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Pasted `git diff agent_workflows/artifact_meta.py tests/test_artifact_meta_legacy.py` confirming `history_record_status_token` is added beside `is_history_record` with ASCII date validation, trailing-colon stripping, and lowercase normalization, plus pasted `python3 -m pytest tests/test_artifact_meta_legacy.py -vv` summary showing all tests (including the new valid and rejection cases for `history_record_status_token`) pass with `0` failures.
+  - Required evidence: Pasted `git diff agent_workflows/artifact_meta.py tests/test_artifact_meta_legacy.py` confirming `history_record_status_token` is added beside `is_history_record` with ASCII date validation, trailing-colon stripping, and lowercase normalization, plus pasted `python3 -m pytest tests/test_artifact_meta_legacy.py -vv` summary showing every collected test (re-derived at execution time, including the new valid and rejection cases for `history_record_status_token`) passes with `0` failures and `0` errors.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Pasted `git diff agent_workflows/check_engine.py tests/test_history_order.py` confirming `_has_matching_history_row` uses `artifact_meta.history_record_status_token` (preserving `transition` and `create` checks and rejecting empty `status`) and `_has_matching_history_line` delegates to `artifact_meta.read_text(text).history_events` and `_has_matching_history_row` with no `ipd_lint` import, plus pasted `python3 -m pytest tests/test_history_order.py tests/test_check_engine_status_meta.py tests/test_readers_read_at_gates.py -vv` summary showing `0` failures.
+  - Required evidence: Pasted `git diff agent_workflows/check_engine.py tests/test_history_order.py` confirming `_has_matching_history_row` uses `artifact_meta.history_record_status_token` (preserving `transition` and `create` checks and rejecting empty `status`) and `_has_matching_history_line` extracts unfenced lines via `artifact_meta.history_section_lines(text)` and delegates to `_has_matching_history_row` with no `ipd_lint` import, plus pasted `python3 -m pytest tests/test_history_order.py tests/test_check_engine_status_meta.py tests/test_readers_read_at_gates.py -vv` summary showing every collected test passes (re-derived at execution time, `0` failures, `0` errors), including fenced-code exclusion and `_has_matching_history_row` cases.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Pasted `git diff agent_workflows/ipd_lint.py tests/test_history_order.py` confirming `_history_line_status_token`, `_LegacyHistoryLineMatcher`, and `_HISTORY_LINE_RE` are deleted from `agent_workflows/ipd_lint.py`, both `check_checkpoint` and `_newest_executed_history` call `artifact_meta.history_record_status_token`, and `tests/test_history_order.py` asserts `not hasattr(ipd_lint, "_HISTORY_LINE_RE")` and `not hasattr(ipd_lint, "_LegacyHistoryLineMatcher")`, plus pasted `python3 -m pytest tests/test_ipd_lint.py tests/test_readers_ipd_lint.py tests/test_history_order.py -vv` summary showing `0` failures.
+  - Required evidence: Pasted `git diff agent_workflows/ipd_lint.py tests/test_history_order.py` confirming `_history_line_status_token`, `_LegacyHistoryLineMatcher`, and `_HISTORY_LINE_RE` are deleted from `agent_workflows/ipd_lint.py`, both `check_checkpoint` and `_newest_executed_history` call `artifact_meta.history_record_status_token`, and `tests/test_history_order.py` asserts `not hasattr(ipd_lint, "_HISTORY_LINE_RE")` and `not hasattr(ipd_lint, "_LegacyHistoryLineMatcher")`, plus pasted `python3 -m pytest tests/test_ipd_lint.py tests/test_readers_ipd_lint.py tests/test_history_order.py -vv` summary showing every collected test passes (re-derived at execution time, `0` failures, `0` errors).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: Pasted outputs of: (1) `git grep -n "_HISTORY_LINE_RE\|_LegacyHistoryLineMatcher\|_history_line_status_token" -- agent_workflows/ tests/ docs/ tools/` exiting `1` with zero matches; (2) `python3 -m pytest tests/test_artifact_meta_legacy.py tests/test_history_order.py tests/test_check_engine_status_meta.py tests/test_readers_read_at_gates.py tests/test_ipd_lint.py tests/test_readers_ipd_lint.py tests/test_status_set.py -vv` passing with `0` failures; (3) `aw ipd lint --all` exiting `0`; (4) the final summary line of bare `python3 -m pytest` showing `0` failures; (5) `aw sanitize --agent` showing `"outcome": "clean"` and `"findings": 0`; and (6) `aw commit 57gus-has81 -- agent_workflows/artifact_meta.py agent_workflows/check_engine.py agent_workflows/ipd_lint.py tests/test_artifact_meta_legacy.py tests/test_history_order.py` commit hash plus clean `git status --short`.
+  - Required evidence: Pasted outputs of: (1) `git grep -n "_HISTORY_LINE_RE\|_LegacyHistoryLineMatcher\|_history_line_status_token" -- agent_workflows/ docs/ tools/` exiting `1` with zero matches, plus `git grep -n "_HISTORY_LINE_RE\|_LegacyHistoryLineMatcher\|_history_line_status_token" -- tests/` showing only the negative `not hasattr(ipd_lint, ...)` assertions in `tests/test_history_order.py`; (2) `python3 -m pytest tests/test_artifact_meta_legacy.py tests/test_history_order.py tests/test_check_engine_status_meta.py tests/test_readers_read_at_gates.py tests/test_ipd_lint.py tests/test_readers_ipd_lint.py tests/test_status_set.py -vv` showing every collected test passes (re-derived at execution time, `0` failures, `0` errors); (3) `aw ipd lint --all` exiting `0`; (4) the final summary line of bare `python3 -m pytest` showing `0` failures and `0` errors; (5) `aw sanitize --agent` showing `"outcome": "clean"` and `"findings": 0`; and (6) `aw commit 57gus-has81 -- agent_workflows/artifact_meta.py agent_workflows/check_engine.py agent_workflows/ipd_lint.py tests/test_artifact_meta_legacy.py tests/test_history_order.py` commit hash, `git show --stat --oneline -1` confirming only the five declared `scope_paths` were committed, and empty `git status --short -- agent_workflows/artifact_meta.py agent_workflows/check_engine.py agent_workflows/ipd_lint.py tests/test_artifact_meta_legacy.py tests/test_history_order.py`.
   - Observed evidence:
   - Result: pending
 
