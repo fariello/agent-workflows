@@ -17,51 +17,51 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Layout migration staging and transaction closure
 
-- [ ] E-01 Update `tools/migrations/layout_migration.py` to stage `.aw/.gitignore`, unstage it cleanly on rollback, close completed transactions in status reporting, and keep `commit_paths()` consistent with staged/reconciled files.
+- [x] E-01 Update `tools/migrations/layout_migration.py` to stage `.aw/.gitignore`, unstage it cleanly on rollback, close completed transactions in status reporting, and keep `commit_paths()` consistent with staged/reconciled files.
   1. In `tools/migrations/layout_migration.py::MigrationManager._ensure_gitignore`, after `agent_workflows/engine.py::_ensure_aw_gitignore(Path(self.target_repo))` writes or confirms `.aw/.gitignore`, stage `.aw/.gitignore` with `_run_git(Path(self.target_repo), ["add", "--", str(gi)])` when `self._git_toplevel(Path(self.target_repo)) is not None` and `_run_git(Path(self.target_repo), ["check-ignore", "-q", "--", str(gi)]).returncode != 0`.
   2. In `tools/migrations/layout_migration.py::MigrationManager.rollback_migration`, when `gi.get("created")` is true, unstage `.aw/.gitignore` from the git index with `_run_git(target_top, ["rm", "--cached", "--ignore-unmatch", "--", str(gi["path"])])` (safe on both born and unborn `HEAD`) in addition to unlinking `Path(gi["path"])`, so rollback leaves no staged `AD .aw/.gitignore` residue.
   3. In `tools/migrations/layout_migration.py::MigrationManager.status_migration`, return `"active": tx.get("status") not in ("completed", "rolled_back")` instead of hardcoding `"active": True` whenever `migration_transaction.json` exists. Keep `"transaction_id"`, `"status"`, `"last_verified_checkpoint"`, `"authority"`, `"target_backend"`, `"switch_receipt"`, and `"retention_manifest"` unchanged so `aw migrate-layout rollback` continues to work after completion.
   4. In `tools/migrations/layout_migration.py::MigrationManager.commit_paths`, return `.aw/.gitignore` whenever `gi.get("written")` is true or `.aw/.gitignore` is present on disk and `git status --porcelain -- .aw/.gitignore` is non-empty (covering staged, modified, and untracked states), and include `.aw/config/config.json` only when that file still exists on disk (already guarded by `if cfg.is_file():`).
   - Depends on: none
   - Expected outcome: Layout migration stages `.aw/.gitignore` when writing or confirming it, `aw migrate-layout status` reports `Active Transaction: False` with `Status: completed` and `Authority: switched` after migration completes, and `aw migrate-layout rollback` reverses a completed migration with a clean git index (no leftover `AD .aw/.gitignore`).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Installer staging, commit path merging, and migrated README refresh
 
-- [ ] E-02 Update `agent_workflows/engine.py` so `install_into_repo` and `prompt_and_run_commit` stage untracked installer/migration files safely before `git commit --only`, accept extra migration commit paths with rename-endpoint preservation, and refresh all framework-shipped legacy READMEs.
+- [x] E-02 Update `agent_workflows/engine.py` so `install_into_repo` and `prompt_and_run_commit` stage untracked installer/migration files safely before `git commit --only`, accept extra migration commit paths with rename-endpoint preservation, and refresh all framework-shipped legacy READMEs.
   1. In `agent_workflows/engine.py::install_into_repo` (`_install_into_repo_impl`), after the `_ensure_aw_gitignore(repo_root)` check, also stage `AW_GITIGNORE_PATH` via `git_add_optional(repo_root, AW_GITIGNORE_PATH)` when `not clean and not dry_run and use_git and (repo_root / AW_GITIGNORE_PATH).is_file() and not git_is_tracked(repo_root, AW_GITIGNORE_PATH)`. This covers the case where `tools/migrations/layout_migration.py::MigrationManager._ensure_gitignore` wrote `.aw/.gitignore` before `install_into_repo` ran and `_ensure_aw_gitignore` returned `False`.
   2. In `agent_workflows/engine.py::prompt_and_run_commit`, add an optional keyword parameter `extra_commit_paths: Sequence[str] | None = None` (default `None` so existing callers remain backward-compatible). Normalize and merge each non-empty repo-relative path from `extra_commit_paths` into `files_to_commit` without overwriting existing entries, deriving its display label from git status (`"removed"` for deletions and rename sources, `"added"` for additions/untracked, `"modified"` for modifications and rename destinations) before the `git status --porcelain` filter runs. In that `git status --porcelain` filter (currently dropping the old path on `old -> new` lines), preserve BOTH rename endpoints (`old` and `new`, using `git status --porcelain -z` or unquoting both sides cleanly) in `_changed` so `git mv` source paths stay in `files_to_commit`, are not reported as `unrelated_staged` by `agent_workflows/install_commit.py::check_commit_preflight`, and are committed together with their destinations by `git commit --only`.
   3. In `agent_workflows/engine.py::prompt_and_run_commit`, before building `paths_list` and invoking `git commit --only -m <msg> -- <paths_list>`, identify any path in `files_to_commit` that git reports as untracked (`??`) and stage each one via `git_add_optional(Path(plan.repo_root), rel)` (never staging unrelated untracked files). If `git_add_optional` returns `False` because a path is gitignored, remove that path from `files_to_commit` so `git commit --only` never aborts with `error: pathspec '<path>' did not match any file(s) known to git`.
   4. Keep `agent_workflows/engine.py::RETIRED_RECORDS_ROOT_README_HASHES` unchanged (preserving the closed v1/v2 census tested by `tests/test_installer.py::ClassifyRecordsRootReadmeUnitTests.test_retired_hash_literals_match_historical_texts`). Define a separate `aw`-layout-only constant (for example `RETIRED_AW_RECORDS_ROOT_README_HASHES`) containing the normalized hash of `.aw/system/workflows/templates/agents-legacy-README.md` (`cec5b6766b17ee049872cb401bb05699e1199810bc8240afa27806acbfa91047`), and union it with `RETIRED_RECORDS_ROOT_README_HASHES` inside `agent_workflows/engine.py::ensure_plans_readmes` ONLY when `layout == "aw"`. Do not treat `agents-legacy-README.md` as retired when `layout == "legacy"`, and preserve genuinely user-customized READMEs verbatim.
   - Depends on: none
   - Expected outcome: `prompt_and_run_commit` stages untracked target paths via `git_add_optional`, retains both endpoints of `git mv` renames so migration moves are committed cleanly without `unrelated_staged` warnings or leftover staged deletions, and `ensure_plans_readmes` / `ensure_docs_readmes` / `ensure_prompts_readmes` refresh every migrated framework-shipped legacy README (including `agents-legacy-README.md`) so `agent_workflows/doctor.py::probe_installed_doc_references` emits zero warnings for framework-managed READMEs.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: CLI wiring for `--to-aw` commit paths, config reconciliation, and pre-flight ordering
 
-- [ ] E-03 Wire migration commit paths and `.aw/config/config.json` reconciliation through `agent_workflows/cli.py`.
+- [x] E-03 Wire migration commit paths and `.aw/config/config.json` reconciliation through `agent_workflows/cli.py`.
   1. Add a companion helper (for example `_handle_legacy_migration_result` returning a small dataclass `_LegacyMigrationResult` with `kept_legacy: bool`, `migrated_to_aw: bool`, `synthesized_config_json: bool`, and `commit_paths: list[str]`) while keeping `agent_workflows/cli.py::_handle_legacy_migration(repo_root, args, term) -> bool` as a thin wrapper preserving its existing boolean contract for direct unit-test callers. Determine `synthesized_config_json` by checking before `mgr.execute_migration(...)` that `.aw/config/config.json` did not exist and was not tracked (`not engine.git_is_tracked(repo_root, ".aw/config/config.json")`) and exists after migration. When `dry_run` is `True` or migration is refused (`PreflightGateError` / `StaleInputError`), return `migrated_to_aw=False`, `synthesized_config_json=False`, and `commit_paths=[]` without calling `mgr.commit_paths()`.
   2. In `agent_workflows/cli.py::_run_install` after `persist_project_policy` writes `.aw/config/project.json` (and in `agent_workflows/cli.py::_install_all` / `agent_workflows/cli.py::_run_setup` after layout migration creates `.aw/config/project.json` via `_stamp_cutovers`), if `synthesized_config_json` is `True`, `.aw/config/config.json` is not tracked in git, and `.aw/config/project.json` exists on disk, remove the redundant untracked `.aw/config/config.json` and drop it from `migration_commit_paths`. Preserve `.aw/config/config.json` when it was already tracked in git or when `aw migrate-layout` runs standalone without `aw install`.
   3. Add an optional `extra_commit_paths: Sequence[str] | None = None` keyword parameter to `agent_workflows/cli.py::_install_one` and `agent_workflows/cli.py::_install_one_impl`, and forward it to `agent_workflows/engine.py::prompt_and_run_commit(...)`. In `_install_all` and `_run_setup`, pass `extra_commit_paths=migration_commit_paths` to `_install_one` ONLY when `migration_commit_paths` is non-empty so existing 4-positional-argument monkeypatches (`tests/test_install_more.py::test_install_more_tip_once_for_install_all` and `tests/test_cli.py::SetupRunnerProfileIntegrationTests`) remain compatible.
   4. In `agent_workflows/cli.py::_run_install`, run `_diagnostics_ok(repo_root, args)` before invoking the legacy migration helper (matching `_install_all` and `_run_setup`) so migration-staged `git mv` changes do not trigger a false dirty-repository warning during the same `aw install --to-aw` invocation.
   - Depends on: E-01, E-02
   - Expected outcome: Running `aw install --to-aw --yes` on a clean legacy `.agents/` repository produces no false dirty-repo warning, commits all migration and sync changes in one clean commit (exit 0), leaves zero untracked or leftover staged files (`git status --porcelain` is empty), keeps existing `_install_one` / `_handle_legacy_migration` tests passing, and keeps standalone `aw migrate-layout` behavior unchanged.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral tests and validation
 
-- [ ] E-04 Add behavioral tests in `tests/test_layout_migration.py`, `tests/test_install_commit.py`, and `tests/test_installer.py` verifying all changes in `E-01` through `E-03`.
+- [x] E-04 Add behavioral tests in `tests/test_layout_migration.py`, `tests/test_install_commit.py`, and `tests/test_installer.py` verifying all changes in `E-01` through `E-03`.
   1. In `tests/test_install_commit.py`, add a behavioral test where `.aw/.gitignore` exists on disk as an untracked file (`??`) and `extra_commit_paths` includes both endpoints of a staged `git mv` rename (`old` and `new`); verify `prompt_and_run_commit` stages `.aw/.gitignore`, retains both rename endpoints without reporting `old` as an unrelated staged file, commits with exit code 0, and leaves `git status --porcelain` completely empty. Also cover a gitignored untracked path in `files_to_commit` being skipped without failing `git commit --only`.
   2. In `tests/test_layout_migration.py`, add tests verifying: (a) after `execute_migration` completes, `mgr.status_migration()` returns `active=False`, `status="completed"`, and `authority="switched"`, while `mgr.rollback_migration()` reverses the migration cleanly and unstages `.aw/.gitignore` so `git status --porcelain` has no leftover `AD .aw/.gitignore`; (b) `aw install --to-aw --yes` on a legacy `.agents/` repository with `.agents/docs/README.md` and `.agents/skills/` commits with exit code 0, leaves zero untracked or staged files (`git status --porcelain` empty; no untracked `.aw/.gitignore` or `.aw/config/config.json`), leaves no `.aw/records/docs/` directory, and makes `aw migrate --dry-run` report no pending layout migration under both `--leftovers remove` and `--leftovers defer`.
   3. In `tests/test_installer.py`, add a test migrating a legacy `.agents/` repository populated with shipped legacy framework READMEs (including `agents-legacy-README.md`, legacy `plans-README.md`, `prompts-README.md`, and `agents-docs-prompts-README.md`) plus one user-customized README; verify `aw install --to-aw --yes` refreshes every framework-shipped README so `agent_workflows/doctor.py::probe_installed_doc_references` emits zero warnings for framework-managed READMEs while preserving the user-customized README verbatim, and verify `agents-legacy-README.md` is not treated as retired when `layout == "legacy"`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: All new and existing tests in `tests/test_layout_migration.py`, `tests/test_install_commit.py`, `tests/test_installer.py`, `tests/test_migrate_layout_cli.py`, `tests/test_cli.py`, and `tests/test_install_more.py` pass with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run static type checking, targeted pytest suites, bare core `python3 -m pytest`, and leak scanning, then commit path-scoped with `aw commit 74vot-mar10 -- <changed paths>`.
+- [x] E-05 Run static type checking, targeted pytest suites, bare core `python3 -m pytest`, and leak scanning, then commit path-scoped with `aw commit 74vot-mar10 -- <changed paths>`.
   - Depends on: E-04
   - Expected outcome: `mypy`, targeted suites, bare `python3 -m pytest`, and `aw sanitize --agent` pass cleanly, and one path-scoped commit lands in the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -140,26 +140,26 @@ None open. All design choices within Acceptance Criteria 1 through 4 are fixed b
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_layout_migration.py` and `tests/test_migrate_layout_cli.py` exercising `tools/migrations/layout_migration.py::MigrationManager._ensure_gitignore`, `status_migration`, `commit_paths`, and `rollback_migration` (`E-01`), proving `.aw/.gitignore` is staged on creation, `status_migration()` returns `active=False` with `status="completed"` and `authority="switched"`, and rollback reverses the migration cleanly with `.aw/.gitignore` unstaged (no leftover `AD .aw/.gitignore`).
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: `python3 -m pytest tests/test_layout_migration.py tests/test_migrate_layout_cli.py -v -k "test_completed_migration_closes_status_stages_gitignore_and_clean_rollback or test_rollback_removes_created_project_json or test_rollback_restores_original_plan_bytes"` -> `3 passed in 3.76s` (`0 unlisted slow tests`). Also ran `python3 -m pytest tests/test_m0001_layout_stage.py tests/test_compat_migration_rollback.py` within the 174-test pass confirming embedded stage-one rollback and compat recovery remain clean.
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_install_commit.py` and `tests/test_installer.py` exercising `agent_workflows/engine.py::_install_into_repo_impl`, `prompt_and_run_commit`, and `ensure_plans_readmes` (`E-02`), proving untracked `.aw/.gitignore` is staged via `git_add_optional` before `git commit --only` (and gitignored paths are skipped cleanly), `extra_commit_paths` retains both rename endpoints without `unrelated_staged` warnings or leftover staged deletions, `RETIRED_RECORDS_ROOT_README_HASHES` keeps its closed v1/v2 census test green, and migrated framework-shipped READMEs (including `agents-legacy-README.md` in `aw` layout only) refresh with zero `agent_workflows/doctor.py::probe_installed_doc_references` warnings while user-owned READMEs stay intact.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: `python3 -m pytest tests/test_install_commit.py -v -k "test_prompt_and_run_commit_stages_untracked_gitignore_and_preserves_rename_endpoints or test_prompt_and_run_commit_skips_gitignored_untracked_path_without_failing"` -> `2 passed in 2.78s`; `python3 -m pytest -m "" tests/test_installer.py -k "test_retired_hash_literals_match_historical_texts or test_install_to_aw_refreshes_shipped_legacy_readmes_and_preserves_custom_readme or test_legacy_migration"` -> `6 passed in 3.54s` (`0 unlisted slow tests`).
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_layout_migration.py`, `tests/test_installer.py`, `tests/test_cli.py`, and `tests/test_install_more.py` exercising `agent_workflows/cli.py::main(["install", ..., "--to-aw", "--yes"])` (`E-03`), proving clean commit exit code 0, empty `git status --porcelain` (zero untracked `.aw/.gitignore` or `.aw/config/config.json`, zero leftover staged deletions), no false dirty-repo preflight warning, no `.aw/records/docs/` directory, `aw migrate --dry-run` reporting no pending layout migration under both `--leftovers remove` and `--leftovers defer`, and compatibility with existing `_install_one` / `_handle_legacy_migration` tests.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+  - Observed evidence: `python3 -m pytest tests/test_layout_migration.py tests/test_installer.py tests/test_cli.py tests/test_install_more.py -v -k "test_install_to_aw_clean_commit_closed_status_and_idempotent_migrate_dry_run or test_install_more_tip_once_for_install_all or SetupRunnerProfileIntegrationTests or test_legacy_migration"` -> `3 passed in 3.76s` (plus all 6 slow `test_installer.py` legacy migration/README tests passing in `3.54s` and both slow `test_layout_migration.py` end-to-end tests passing in `3.64s`, confirming `status_a1 == []`, clean `git status --porcelain`, zero `Git Warning:` in stderr, no `.aw/config/config.json` or `.aw/records/docs/`, and no pending `layout` step in `aw migrate --dry-run --json` under both `--leftovers remove` and `--leftovers defer`).
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste the full `python3 -m pytest tests/test_install_commit.py tests/test_layout_migration.py tests/test_migrate_layout_cli.py tests/test_installer.py tests/test_cli.py tests/test_install_more.py` summary showing all new and existing tests pass with 0 failures.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-05 validates E-05
+  - Observed evidence: Default marker run `python3 -m pytest tests/test_install_commit.py tests/test_layout_migration.py tests/test_migrate_layout_cli.py tests/test_installer.py tests/test_cli.py tests/test_install_more.py` -> `130 passed in 5.47s` (`0 unlisted slow tests`). Full fast+slow run `python3 -m pytest -m "" tests/test_install_commit.py tests/test_layout_migration.py tests/test_migrate_layout_cli.py tests/test_installer.py tests/test_cli.py tests/test_install_more.py` -> `353 passed in 42.16s` (`0 unlisted slow tests`).
+  - Result: pass
+- [x] V-05 validates E-05
   - Required evidence: paste actual outputs of `python3 -m mypy tools/migrations/layout_migration.py agent_workflows/engine.py agent_workflows/cli.py` (0 issues), bare `python3 -m pytest` (pass summary), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short`, and the `aw commit 74vot-mar10` commit hash.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `python3 -m mypy tools/migrations/layout_migration.py agent_workflows/engine.py agent_workflows/cli.py` -> `Success: no issues found in 3 source files`; `aw suite` (bare core `python3 -m pytest`) -> `4670 passed, 1 skipped, 11 warnings in 110.35s (0:01:50)`; `aw sanitize --agent` -> `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12008,"findings":0,"evidence":["leak-scan"],"next":null}`; `aw commit 74vot-mar10` committed all 6 declared scope paths at `4e74559d60a07f10e340ddae33daf8ce346f507b` with empty `git status --short`.
+  - Result: pass
 
 ## Approval and execution gate
 
