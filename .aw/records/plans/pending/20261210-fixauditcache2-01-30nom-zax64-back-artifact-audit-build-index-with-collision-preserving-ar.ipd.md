@@ -1,6 +1,6 @@
 ---
 id: 30nom-zax64
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/30nom-zax64.jsonl; use `aw show 30nom-zax64`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Back artifact_audit.build_index with collision-preserving artifact_meta SQLite files table

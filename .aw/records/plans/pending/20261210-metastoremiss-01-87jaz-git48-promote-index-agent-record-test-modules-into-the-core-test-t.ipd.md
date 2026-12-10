@@ -1,6 +1,6 @@
 ---
 id: 87jaz-git48
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/87jaz-git48.jsonl; use `aw show 87jaz-git48`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Promote index agent-record test modules into the core test tier
