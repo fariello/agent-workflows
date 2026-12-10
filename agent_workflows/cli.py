@@ -25513,9 +25513,9 @@ def _run_migrate_layout(args: argparse.Namespace, term: Term) -> int:
                 term.status("fail", str(exc))
             return 1
 
-    # 4. Preview / dry-run path selection: plan action or explicit --dry-run
+    # 4. Preview / dry-run path selection: plan/preview action or explicit --dry-run
     dry_run_requested = getattr(args, "dry_run", False)
-    if action == "plan" or dry_run_requested:
+    if action in ("plan", "preview") or dry_run_requested:
         roots = inv_mod._default_roots(repo_path)
         for r_arg in all_roots:
             roots.append(inv_mod.parse_root(r_arg, repo_path))
@@ -26728,13 +26728,20 @@ def _run_migrate_bare(
         )
         return get_renderer(ctx).emit(res, ctx)
 
+    human_dry_run = (not apply_mode) and (not ctx.is_json) and (not ctx.is_agent)
+    if human_dry_run:
+        term.status(
+            "info",
+            "DRY RUN: previewing pending migration steps; zero files will be modified.",
+        )
+
     # Step 1: layout
     if layout_pending:
         step_names.append("layout")
         layout_args = argparse.Namespace(
             action="apply"
             if apply_mode
-            else ("plan" if (ctx.is_json or ctx.is_agent) else None),
+            else ("plan" if (ctx.is_json or ctx.is_agent) else "preview"),
             dry_run=not apply_mode,
             json=bool(ctx.is_json or ctx.is_agent),
             agent=False,
@@ -26965,6 +26972,12 @@ def _run_migrate_bare(
             repo_root=repo_path,
         )
         return get_renderer(ctx).emit(res, ctx)
+
+    if human_dry_run:
+        term.status(
+            "info",
+            "DRY RUN complete: zero files were modified. Re-run without --dry-run to apply.",
+        )
 
     return 0
 

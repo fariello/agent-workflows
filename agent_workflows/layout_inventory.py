@@ -182,11 +182,13 @@ def classify_item(
                 "disposition": "migrate",
             }
         if label == "installer-backups":
+            # `.agent-workflows-installer-backups/` stays at repo root for `aw install --undo`
+            # and must never be copied into `.aw/state/durable/`.
             return {
                 "ownership": "state-runtime",
                 "lifecycle_class": "state-runtime",
                 "expected_destination_class": "durable_state",
-                "disposition": "preserve",
+                "disposition": "skip",
             }
         if label == "partial-aw":
             return {
@@ -395,11 +397,13 @@ def classify_item(
             "disposition": "migrate",
         }
     if label == "installer-backups":
+        # `.agent-workflows-installer-backups/` stays at repo root for `aw install --undo`
+        # and must never be copied into `.aw/state/durable/`.
         return {
             "ownership": "state-runtime",
             "lifecycle_class": "state-runtime",
             "expected_destination_class": "durable_state",
-            "disposition": "preserve",
+            "disposition": "skip",
         }
     if label == "partial-aw":
         first = posix.split("/", 1)[0] if posix else ""
@@ -932,7 +936,7 @@ def build_migration_map(
         override = item.get("destination_relpath_override")
         # Host-required discovery files (host-adapter-in-place) stay at their exact source path
         # (spec S3.1/S9); they are NOT relocated under .aw/. This is distinct from other
-        # preserve dispositions (e.g. installer-backups preserved AS durable_state) which are
+        # preserve dispositions (e.g. `.agents/state/` preserved as durable_state) which are
         # still relocated to their .aw/ class destination.
         preserve_in_place = dest_class == "host-adapter-in-place"
         if preserve_in_place:

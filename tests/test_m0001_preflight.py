@@ -1070,3 +1070,220 @@ def test_sidecar_classification_queueing_and_orphan_export(
     assert orphan_lines == [rec_orphan, rec_synthetic]
     assert not (rec_root / "meta" / "zz9999.jsonl").exists()
     assert not (rec_root / "meta" / "cm1001.jsonl").exists()
+
+
+# --------------------------------------------------------------------------------------
+# IPD 57bad-cow21 E-04 / V-04: preflight finalized-lane & patch-ID-landed lane checks
+# --------------------------------------------------------------------------------------
+
+
+def test_preflight_linked_lane_clears_rebased_finalized_and_patch_id_and_refuses_unsafe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Preflight clears rebased finalized lanes (id6, id10, legacy in-file ID) and patch-ID lanes, while refusing unsafe lanes."""
+    # --- (a) Clean rebased/re-committed lane whose touched plans are committed in plans/executed/ on main ---
+    repo = _init_repo(tmp_path, monkeypatch, name="preflight_finalized_lanes")
+    plans_pending = repo / ".aw" / "records" / "plans" / "pending"
+    plans_executed = repo / ".aw" / "records" / "plans" / "executed"
+    plans_executed.mkdir(parents=True, exist_ok=True)
+
+    id10_plan = plans_pending / "20261102-demo-02-57bad-cow21-id10-plan.ipd.md"
+    id10_plan.write_text(
+        "---\nid: 57bad-cow21\nstatus: approved\n---\n# IPD: ID10 Plan\n",
+        encoding="utf-8",
+    )
+    legacy_plan = plans_pending / "20261102-0900-01-sample-legacy.md"
+    legacy_plan.write_text(
+        "# IPD: Legacy named plan\n\n- Id: lg0001\n- Status: approved\n",
+        encoding="utf-8",
+    )
+    pending_only_plan = plans_pending / "20261102-demo-03-pl0099-still-pending.ipd.md"
+    pending_only_plan.write_text(
+        "---\nid: pl0099\nstatus: approved\n---\n# IPD: Still Pending\n",
+        encoding="utf-8",
+    )
+    _git(repo, "add", ".aw/records")
+    _git(repo, "commit", "-m", "add id10, legacy, and pending plans")
+
+    # Create a linked lane touching pl0001, 57bad-cow21, and lg0001 in pending/.
+    wt_finalized = tmp_path / "wt-finalized"
+    _git(
+        repo,
+        "worktree",
+        "add",
+        "-b",
+        "aw/lane/rebased-finalized",
+        str(wt_finalized),
+        "HEAD",
+    )
+    for rel in (
+        ".aw/records/plans/pending/20261101-demo-01-pl0001-sample-plan.ipd.md",
+        ".aw/records/plans/pending/20261102-demo-02-57bad-cow21-id10-plan.ipd.md",
+        ".aw/records/plans/pending/20261102-0900-01-sample-legacy.md",
+    ):
+        p = wt_finalized / rel
+        p.write_text(
+            p.read_text(encoding="utf-8") + "\nLane draft note\n", encoding="utf-8"
+        )
+    _git(wt_finalized, "add", ".aw/records")
+    _git(wt_finalized, "commit", "-m", "lane work on three plans")
+
+    # On main, move all three plans to plans/executed/ with DIFFERENT content (so neither ancestor nor patch-ID match).
+    for fname in (
+        "20261101-demo-01-pl0001-sample-plan.ipd.md",
+        "20261102-demo-02-57bad-cow21-id10-plan.ipd.md",
+        "20261102-0900-01-sample-legacy.md",
+    ):
+        src = plans_pending / fname
+        dst = plans_executed / fname
+        _git(repo, "mv", str(src.relative_to(repo)), str(dst.relative_to(repo)))
+        dst.write_text(
+            dst.read_text(encoding="utf-8") + "\nFinalized on main with new evidence\n",
+            encoding="utf-8",
+        )
+    _git(repo, "add", ".aw/records")
+    _git(repo, "commit", "-m", "finalize three plans on main")
+
+    # Confirm the lane is neither an ancestor nor patch-ID equivalent.
+    assert (
+        runner_shared.lane_work_has_landed(repo, "aw/lane/rebased-finalized") is False
+    )
+    assert (
+        runner_shared.lane_work_landed_by_content(repo, "aw/lane/rebased-finalized")
+        is False
+    )
+
+    res_finalized = m0001_preflight.check_preflight(repo)
+    assert res_finalized["ok"] is True
+    assert res_finalized["warnings"] == []
+    assert len(res_finalized["finalized_lanes"]) == 1
+    entry = res_finalized["finalized_lanes"][0]
+    assert entry["branch"] == "aw/lane/rebased-finalized"
+    assert entry["plan_ids"] == ["57bad-cow21", "lg0001", "pl0001"]
+
+    # --- (d) Executed lane with dirty uncommitted plans/ edits must still refuse with LANES & uncommitted ---
+    dirty_plan = (
+        wt_finalized
+        / ".aw"
+        / "records"
+        / "plans"
+        / "pending"
+        / "20261101-demo-01-pl0001-sample-plan.ipd.md"
+    )
+    dirty_orig = dirty_plan.read_text(encoding="utf-8")
+    dirty_plan.write_text(dirty_orig + "\nUncommitted edit\n", encoding="utf-8")
+    with pytest.raises(layout_migration.PreflightGateError) as exc_dirty:
+        m0001_preflight.check_preflight(repo)
+    assert "LANES" in str(exc_dirty.value)
+    assert "uncommitted" in str(exc_dirty.value)
+    dirty_plan.write_text(dirty_orig, encoding="utf-8")
+
+    # --- (f) Detached finalized lane must still refuse with LANES & landed=unknown ---
+    _git(wt_finalized, "checkout", "--detach")
+    with pytest.raises(layout_migration.PreflightGateError) as exc_det:
+        m0001_preflight.check_preflight(repo)
+    assert "LANES" in str(exc_det.value)
+    assert "landed=unknown" in str(exc_det.value)
+    _git(wt_finalized, "checkout", "aw/lane/rebased-finalized")
+
+    # --- (b) Clean patch-ID-equivalent cherry-picked lane clears preflight ---
+    wt_cherry = tmp_path / "wt-cherry"
+    _git(repo, "worktree", "add", "-b", "aw/lane/cherry-pl0099", str(wt_cherry), "HEAD")
+    cherry_plan = (
+        wt_cherry
+        / ".aw"
+        / "records"
+        / "plans"
+        / "pending"
+        / "20261102-demo-03-pl0099-still-pending.ipd.md"
+    )
+    cherry_plan.write_text(
+        cherry_plan.read_text(encoding="utf-8") + "\nCherry-picked edit\n",
+        encoding="utf-8",
+    )
+    _git(wt_cherry, "add", ".aw/records")
+    _git(wt_cherry, "commit", "-m", "edit pl0099 in lane")
+    lane_sha = _git(wt_cherry, "rev-parse", "HEAD").stdout.strip()
+
+    # Advance main with an unrelated commit, then cherry-pick lane_sha onto main.
+    (repo / "unrelated.txt").write_text("advance main\n", encoding="utf-8")
+    _git(repo, "add", "unrelated.txt")
+    _git(repo, "commit", "-m", "advance main")
+    _git(repo, "cherry-pick", lane_sha)
+
+    assert runner_shared.lane_work_has_landed(repo, "aw/lane/cherry-pl0099") is False
+    assert (
+        runner_shared.lane_work_landed_by_content(repo, "aw/lane/cherry-pl0099") is True
+    )
+    res_cherry = m0001_preflight.check_preflight(repo)
+    assert res_cherry["ok"] is True
+    assert res_cherry["warnings"] == []
+    # Only the rebased-finalized lane is recorded in finalized_lanes (cherry-picked cleared as landed).
+    assert [fl["branch"] for fl in res_cherry["finalized_lanes"]] == [
+        "aw/lane/rebased-finalized"
+    ]
+
+    # --- (c) Mixed executed-plus-pending lane refuses with LANES & landed=false ---
+    wt_mixed = tmp_path / "wt-mixed"
+    _git(
+        repo,
+        "worktree",
+        "add",
+        "-b",
+        "aw/lane/mixed",
+        str(wt_mixed),
+        "aw/lane/rebased-finalized",
+    )
+    mixed_pending = (
+        wt_mixed
+        / ".aw"
+        / "records"
+        / "plans"
+        / "pending"
+        / "20261102-demo-03-pl0099-still-pending.ipd.md"
+    )
+    mixed_pending.write_text(
+        mixed_pending.read_text(encoding="utf-8") + "\nUnmerged pending edit\n",
+        encoding="utf-8",
+    )
+    _git(wt_mixed, "add", ".aw/records")
+    _git(wt_mixed, "commit", "-m", "touch pending plan alongside executed ones")
+
+    with pytest.raises(layout_migration.PreflightGateError) as exc_mixed:
+        m0001_preflight.check_preflight(repo)
+    assert "LANES" in str(exc_mixed.value)
+    assert "landed=false" in str(exc_mixed.value)
+    assert "aw/lane/mixed" in str(exc_mixed.value)
+    _git(repo, "worktree", "remove", "--force", str(wt_mixed))
+
+    # --- (e) Genuinely unmerged non-finalized lane refuses with LANES & landed=false ---
+    wt_unmerged = tmp_path / "wt-unmerged"
+    _git(
+        repo,
+        "worktree",
+        "add",
+        "-b",
+        "aw/lane/unmerged-pl0099",
+        str(wt_unmerged),
+        "HEAD",
+    )
+    unmerged_plan = (
+        wt_unmerged
+        / ".aw"
+        / "records"
+        / "plans"
+        / "pending"
+        / "20261102-demo-03-pl0099-still-pending.ipd.md"
+    )
+    unmerged_plan.write_text(
+        unmerged_plan.read_text(encoding="utf-8") + "\nGenuinely unmerged work\n",
+        encoding="utf-8",
+    )
+    _git(wt_unmerged, "add", ".aw/records")
+    _git(wt_unmerged, "commit", "-m", "unmerged work on pl0099")
+
+    with pytest.raises(layout_migration.PreflightGateError) as exc_unm:
+        m0001_preflight.check_preflight(repo)
+    assert "LANES" in str(exc_unm.value)
+    assert "landed=false" in str(exc_unm.value)
+    assert "aw/lane/unmerged-pl0099" in str(exc_unm.value)

@@ -19,10 +19,12 @@ from agent_workflows import (
     attention,
     cli,
     ipd_lifecycle,
+    layout_inventory,
     project_context,
     runner_shared,
 )
 from tools.migrations import layout_migration
+from tools.migrations import m0001_discover
 from tools.migrations import m0001_metadata_v2
 from tests import migration_corpus, support
 
@@ -499,3 +501,234 @@ def test_home_backend_apply_skips_runs_info_exclude_entry(
     )
     assert not any("runs" in line for line in exclude_lines), exclude_lines
     assert _git(repo, "status", "--porcelain").stdout.strip() == ""
+
+
+# --------------------------------------------------------------------------------------
+# IPD 57bad-cow21 E-02 / E-03 (V-02 / V-03): switched layout authority & installer backups
+# --------------------------------------------------------------------------------------
+
+
+def test_discover_switched_authority_non_record_agents_assets_vs_remaining_records(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Switched layout authority skips Stage 1 when .agents/ holds only non-record host assets, and requires it when records remain."""
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+
+    repo = support.clone_template_git_repo(
+        tmp_path / "switched_repo", with_commit=False
+    )
+    (repo / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
+    (
+        repo
+        / ".aw"
+        / "records"
+        / "plans"
+        / "pending"
+        / "20261101-demo-01-sw0001-switched-plan.ipd.md"
+    ).write_text(
+        "# IPD: Switched plan\n\n- Id: sw0001\n- Status: approved\n- Set: demo\n- Order: 1\n",
+        encoding="utf-8",
+    )
+    (repo / ".aw" / "config").mkdir(parents=True)
+    (repo / ".aw" / "config" / "config.json").write_text(
+        json.dumps({"records_backend": "repository"}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    # Plant non-record host assets under .agents/ plus ignored manifests/runtime dirs.
+    (repo / ".agents" / "skills" / "demo").mkdir(parents=True)
+    (repo / ".agents" / "skills" / "demo" / "SKILL.md").write_text(
+        "# Demo skill\n", encoding="utf-8"
+    )
+    (repo / ".agents" / "README.md").write_text("# Legacy README\n", encoding="utf-8")
+    (repo / ".agents" / "AGENTS.md").write_text("# Pointer\n", encoding="utf-8")
+    (repo / ".agents" / "workflows").mkdir(parents=True)
+    (repo / ".agents" / "workflows" / "index.md").write_text(
+        "# Workflows\n", encoding="utf-8"
+    )
+    (repo / ".agents" / "docs").mkdir(parents=True)
+    (repo / ".agents" / "docs" / "README.md").write_text(
+        "# Docs README\n", encoding="utf-8"
+    )
+    (repo / ".agents" / "plans" / "pending").mkdir(parents=True)
+    (repo / ".agents" / "plans" / "pending" / ".gitkeep").write_text(
+        "", encoding="utf-8"
+    )
+    (repo / ".agents" / "plans" / "README.md").write_text(
+        "# Plans README\n", encoding="utf-8"
+    )
+    (repo / ".agents" / "plans" / "untracked").mkdir(parents=True)
+    (repo / ".agents" / "plans" / "untracked" / "scratch.md").write_text(
+        "# Untracked scratch\n", encoding="utf-8"
+    )
+    _git(repo, "add", ".aw", ".agents")
+    _git(repo, "commit", "-q", "-m", "seed repo with non-record .agents assets")
+
+    # Without switch_receipt or switched transaction, layout stage is still needed.
+    inv_unswitched = m0001_discover.discover(repo)
+    assert inv_unswitched.layout_stage_needed is True
+
+    # Corrupt, non-dict, or authority="legacy" switch receipts must fail closed (never crash).
+    receipt = repo / ".aw" / "state" / "durable" / "migrations" / "switch_receipt.json"
+    receipt.parent.mkdir(parents=True, exist_ok=True)
+    for bad_payload in ("{not-json", "[]", json.dumps({"authority": "legacy"})):
+        receipt.write_text(bad_payload, encoding="utf-8")
+        inv_bad = m0001_discover.discover(repo)
+        assert inv_bad.layout_stage_needed is True
+
+    # Valid switched receipt with zero legacy record trees -> layout_stage_needed is False.
+    receipt.write_text(
+        json.dumps({"transaction_id": "tx-1", "authority": "switched"}, indent=2),
+        encoding="utf-8",
+    )
+    inv_switched = m0001_discover.discover(repo)
+    assert inv_switched.layout_stage_needed is False
+    assert (
+        inv_switched.layout_stage_reason
+        == "layout authority switched and no legacy record trees remain in .agents/"
+    )
+
+    # Transaction status in ("switched", "retained", "completed") also clears when receipt absent.
+    receipt.unlink()
+    tx_file = (
+        repo
+        / ".aw"
+        / "state"
+        / "runtime"
+        / "transactions"
+        / "migration_transaction.json"
+    )
+    tx_file.parent.mkdir(parents=True, exist_ok=True)
+    tx_file.write_text(
+        json.dumps({"transaction_id": "tx-2", "status": "completed"}, indent=2),
+        encoding="utf-8",
+    )
+    inv_tx_completed = m0001_discover.discover(repo)
+    assert inv_tx_completed.layout_stage_needed is False
+
+    # Adding a real record under .agents/plans/pending/ flips layout_stage_needed back to True.
+    rem_plan = (
+        repo
+        / ".agents"
+        / "plans"
+        / "pending"
+        / "20261102-demo-02-sw0002-remaining.ipd.md"
+    )
+    rem_plan.write_text(
+        "# IPD: Remaining legacy plan\n\n- Id: sw0002\n- Status: approved\n",
+        encoding="utf-8",
+    )
+    inv_remaining = m0001_discover.discover(repo)
+    assert inv_remaining.layout_stage_needed is True
+    assert "plans" in inv_remaining.layout_stage_reason
+
+
+def test_installer_backups_excluded_from_map_stage_one_and_scratch_while_agents_state_preserved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`.agent-workflows-installer-backups/` stays valid in inventory with disposition='skip' and never copies to `.aw/state/`."""
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+
+    dest = tmp_path / "legacy_with_backups"
+    dest.mkdir()
+    repo = migration_corpus.legacy_agents_layout(dest)
+
+    backup_file = (
+        repo
+        / ".agent-workflows-installer-backups"
+        / "20261101-120000"
+        / "AGENTS.md.bak"
+    )
+    backup_file.parent.mkdir(parents=True, exist_ok=True)
+    backup_file.write_text("# Old backup\n", encoding="utf-8")
+
+    agents_state_file = repo / ".agents" / "state" / "prefs.json"
+    agents_state_file.parent.mkdir(parents=True, exist_ok=True)
+    agents_state_file.write_text('{"keep": true}\n', encoding="utf-8")
+    _git(repo, "add", ".agents/state")
+    _git(repo, "commit", "-q", "-m", "add legacy agents state")
+
+    # 1. layout_inventory.inventory recognizes installer-backups as valid with disposition="skip".
+    roots = layout_inventory._default_roots(repo)
+    assert any(label == "installer-backups" for label, _ in roots)
+    inv_res = layout_inventory.inventory(repo, roots, False)
+    assert inv_res["valid"] is True, inv_res["errors"]
+    ib_items = [
+        item for item in inv_res["items"] if item["source_root"] == "installer-backups"
+    ]
+    assert ib_items
+    assert all(item["disposition"] == "skip" for item in ib_items)
+
+    # 2. build_migration_map excludes installer-backups while preserving .agents/state/ mapping.
+    map_res = layout_inventory.build_migration_map(repo, inv_res)
+    assert map_res["valid"] is True, map_res["errors"]
+    assert not any(m["source_root"] == "installer-backups" for m in map_res["items"])
+    assert not any(
+        "AGENTS.md.bak" in m["destination_relpath"] for m in map_res["items"]
+    )
+    state_maps = [
+        m
+        for m in map_res["items"]
+        if m["source_root"] == "agents" and m["source_relpath"] == "state/prefs.json"
+    ]
+    assert len(state_maps) == 1
+    assert state_maps[0]["disposition"] == "preserve"
+    assert state_maps[0]["destination_relpath"] == "state/durable/prefs.json"
+
+    # 3. Stage 1 planning and scratch projection exclude installer-backups completely.
+    mgr = layout_migration.MigrationManager(str(repo), aw_home=str(aw_home))
+    plan_doc = mgr.plan_embedded_stage_one()
+    assert plan_doc["valid"] is True
+    assert not any(
+        item["source_root"] == "installer-backups"
+        for item in plan_doc["inventory"]["items"]
+    )
+    assert not any(
+        m["source_root"] == "installer-backups"
+        for m in plan_doc["migration_map"]["items"]
+    )
+    assert not any(
+        ".agent-workflows-installer-backups" in grp for grp in plan_doc["groups"]
+    )
+
+    scratch = tmp_path / "scratch_no_backups"
+    proj = mgr.project_stage_one_to_scratch(plan_doc, scratch, backfill_ids=False)
+    assert proj["status"] == "planned"
+    assert (scratch / ".aw" / "state" / "durable" / "prefs.json").is_file()
+    assert not list((scratch / ".aw" / "state").rglob("*AGENTS.md.bak*"))
+
+    # 4. Defensive skip: even if an installer-backups mapping is injected into a plan_doc,
+    #    _summarize_planned_groups and project_stage_one_to_scratch skip it cleanly.
+    synthetic_plan = json.loads(json.dumps(plan_doc))
+    synthetic_item_id = "synthetic-installer-backup-file"
+    synthetic_plan["inventory"]["items"].append(
+        {
+            "item_id": synthetic_item_id,
+            "source_root": "installer-backups",
+            "source_relpath": "20261101-120000/AGENTS.md.bak",
+            "repo_relpath": ".agent-workflows-installer-backups/20261101-120000/AGENTS.md.bak",
+            "kind": "file",
+            "sha256": "deadbeef",
+        }
+    )
+    synthetic_plan["migration_map"]["items"].append(
+        {
+            "item_id": synthetic_item_id,
+            "source_root": "installer-backups",
+            "source_relpath": "20261101-120000/AGENTS.md.bak",
+            "destination_root_class": "durable_state",
+            "destination_relpath": "state/durable/20261101-120000/AGENTS.md.bak",
+            "disposition": "preserve",
+        }
+    )
+    planned_cnt, groups = mgr._summarize_planned_groups(synthetic_plan)
+    assert planned_cnt == plan_doc["planned_count"]
+    assert not any(".agent-workflows-installer-backups" in g for g in groups)
+
+    scratch_def = tmp_path / "scratch_defensive"
+    mgr.project_stage_one_to_scratch(synthetic_plan, scratch_def, backfill_ids=False)
+    assert not list((scratch_def / ".aw" / "state").rglob("*AGENTS.md.bak*"))

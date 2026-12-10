@@ -1988,6 +1988,8 @@ class MigrationManager:
         groups: Dict[str, int] = {}
         planned_count = 0
         for mapping in plan_doc.get("migration_map", {}).get("items", []):
+            if mapping.get("source_root") == "installer-backups":
+                continue
             if mapping.get("destination_root_class") == "host-adapter-in-place":
                 continue
             if mapping.get("disposition", "migrate") not in ("migrate", "preserve"):
@@ -2028,7 +2030,11 @@ class MigrationManager:
             if target_backend is not None
             else self._select_embedded_target_backend()
         )
-        roots = inv_mod._default_roots(repo_path)
+        roots = [
+            (label, root_path)
+            for label, root_path in inv_mod._default_roots(repo_path)
+            if label != "installer-backups"
+        ]
         inv_res = inv_mod.inventory(repo_path, roots, False)
         map_res = inv_mod.build_migration_map(repo_path, inv_res, eff_backend)
         risk_res = inv_mod.analyze_migration_risks(repo_path, inv_res, map_res)
@@ -2084,6 +2090,8 @@ class MigrationManager:
         dest_seen: Dict[Path, Optional[str]] = {}
 
         for mapping in plan_doc.get("migration_map", {}).get("items", []):
+            if mapping.get("source_root") == "installer-backups":
+                continue
             if mapping.get("destination_root_class") == "host-adapter-in-place":
                 continue
             if mapping.get("disposition", "migrate") not in ("migrate", "preserve"):
@@ -2271,6 +2279,8 @@ class MigrationManager:
 
             if not journaled_ids:
                 for mapping in ls.get("items", []):
+                    if mapping.get("source_root") == "installer-backups":
+                        continue
                     item_id = mapping.get("item_id")
                     inv_item = inv_item_map.get(item_id, {})
                     src_rel = (
@@ -2294,6 +2304,8 @@ class MigrationManager:
 
             target_top = repo_path.resolve()
             for mapping in ls.get("items", []):
+                if mapping.get("source_root") == "installer-backups":
+                    continue
                 item_id = mapping.get("item_id")
                 if item_id in journaled_ids:
                     continue

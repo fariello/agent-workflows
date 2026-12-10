@@ -19,6 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import datetime
 import io
+import json
 import os
 from pathlib import Path
 import re
@@ -444,6 +445,89 @@ def _effective_tree_and_disposition(
     return rtype, disp, top
 
 
+_EXCLUDED_LEGACY_SCAN_DIRS: frozenset[str] = frozenset(
+    {"untracked", "local", "comms", "runs", "meta", "prompt-library"}
+)
+
+
+def _layout_authority_switched(repo_path: Path) -> bool:
+    """Return True when layout migration authority has switched to ``.aw/``.
+
+    Fails closed to False (never raising) on missing, unreadable, corrupt, or
+    non-dict JSON state files.
+    """
+    receipt_path = (
+        repo_path / ".aw" / "state" / "durable" / "migrations" / "switch_receipt.json"
+    )
+    if receipt_path.is_file():
+        try:
+            receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            receipt = None
+        if isinstance(receipt, dict):
+            raw_auth = receipt.get("authority")
+            if not (isinstance(raw_auth, str) and raw_auth.strip().lower() == "legacy"):
+                return True
+
+    tx_path = (
+        repo_path
+        / ".aw"
+        / "state"
+        / "runtime"
+        / "transactions"
+        / "migration_transaction.json"
+    )
+    if tx_path.is_file():
+        try:
+            tx = json.loads(tx_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            tx = None
+        if isinstance(tx, dict) and tx.get("status") in (
+            "switched",
+            "retained",
+            "completed",
+        ):
+            return True
+
+    return False
+
+
+def _legacy_record_trees_remaining(agents_dir: Path) -> List[str]:
+    """Return sorted legacy record tree labels under ``.agents/`` with remaining record files."""
+    candidate_trees: List[Tuple[str, Path]] = [
+        (top, agents_dir / top)
+        for top in (*TREE_DIR_TO_TYPE.keys(), "reviews", "records")
+    ]
+    docs_dir = agents_dir / "docs"
+    for sub in (*TREE_DIR_TO_TYPE.keys(), "reviews"):
+        candidate_trees.append((f"docs/{sub}", docs_dir / sub))
+
+    remaining: List[str] = []
+    for label, tree_path in candidate_trees:
+        if not tree_path.is_dir() or tree_path.is_symlink():
+            continue
+        found = False
+        for _cur, dirs, files in os.walk(tree_path, followlinks=False):
+            dirs[:] = [
+                d
+                for d in sorted(dirs)
+                if not d.startswith(".")
+                and d not in _EXCLUDED_LEGACY_SCAN_DIRS
+                and not d.endswith(".data")
+            ]
+            for fname in files:
+                if fname.startswith(".") or is_non_record_filename(fname):
+                    continue
+                found = True
+                break
+            if found:
+                break
+        if found:
+            remaining.append(label)
+
+    return sorted(remaining)
+
+
 def _compute_layout_stage_needed(
     repo_path: Path, records_root: Path
 ) -> Tuple[bool, str]:
@@ -463,12 +547,25 @@ def _compute_layout_stage_needed(
         for p in sorted(agents_dir.iterdir())
         if p.name != skills_top and not p.name.startswith(".")
     ]
-    if non_skill_entries:
+    if not non_skill_entries:
+        return False, "only preserved .agents/skills/ present"
+
+    if _layout_authority_switched(repo_path):
+        remaining_trees = _legacy_record_trees_remaining(agents_dir)
+        if not remaining_trees:
+            return (
+                False,
+                "layout authority switched and no legacy record trees remain in .agents/",
+            )
         return (
             True,
-            f"legacy .agents/ entries present ({', '.join(non_skill_entries[:5])})",
+            f"legacy record trees remain in .agents/ ({', '.join(remaining_trees[:5])})",
         )
-    return False, "only preserved .agents/skills/ present"
+
+    return (
+        True,
+        f"legacy .agents/ entries present ({', '.join(non_skill_entries[:5])})",
+    )
 
 
 def infer_record_date(path: Path, repo_root: Optional[Path] = None) -> str:

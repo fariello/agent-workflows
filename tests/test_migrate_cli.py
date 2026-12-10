@@ -567,3 +567,126 @@ def test_load_tools_migration_fails_closed_when_tools_unavailable(
         chain.load_tools_migration("layout_migration")
     assert "layout_migration" in str(exc_info.value)
     assert "tools/migrations/migrate_repo.py" in str(exc_info.value)
+
+
+# --------------------------------------------------------------------------------------
+# IPD 57bad-cow21 E-01 / V-01: interactive human-mode `aw migrate --dry-run`
+# --------------------------------------------------------------------------------------
+
+
+def test_bare_migrate_dry_run_interactive_never_prompts_and_prints_notices(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Interactive human-mode `aw migrate --dry-run` prints DRY RUN banner & zero-files notice and never calls input()."""
+    import builtins
+
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+    repo = tmp_path / "repo"
+    _seed_legacy_agents_repo(repo)
+
+    def _forbid_input(*_args, **_kwargs):
+        raise AssertionError("builtins.input must not be called during --dry-run")
+
+    monkeypatch.setattr(chain, "CURRENT_METADATA_SCHEMA", 2)
+    monkeypatch.setattr("agent_workflows.term.is_interactive", lambda *a, **kw: True)
+    monkeypatch.setattr(builtins, "input", _forbid_input)
+
+    before = _tree_sha256(repo)
+    rc, out, err = _run_cli_inproc(repo, ["migrate", "--dry-run"], aw_home=aw_home)
+    after = _tree_sha256(repo)
+
+    assert rc == 0, err or out
+    assert before == after
+    assert _git(repo, "status", "--porcelain").stdout.strip() == ""
+    assert "DRY RUN" in out
+    assert "zero files were modified" in out.lower()
+    assert "Dry run only" in out
+    assert "Also rename migrated records" not in out
+    assert "Select backend" not in out
+    assert "AW Layout Migration Wizard" not in out
+    assert out.index("DRY RUN") < out.index("Step 1: layout")
+    assert out.index("layout") < out.index("metadata")
+
+
+def test_bare_migrate_dry_run_aw_only_human_mode_prints_banner_and_notice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Human-mode `aw migrate --dry-run` with only metadata pending prints DRY RUN banner and zero-files notice."""
+    import builtins
+
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+    repo = tmp_path / "repo"
+    _seed_legacy_aw_repo(repo, with_sidecar=False)
+
+    def _forbid_input(*_args, **_kwargs):
+        raise AssertionError("builtins.input must not be called during --dry-run")
+
+    monkeypatch.setattr(chain, "CURRENT_METADATA_SCHEMA", 2)
+    monkeypatch.setattr("agent_workflows.term.is_interactive", lambda *a, **kw: True)
+    monkeypatch.setattr(builtins, "input", _forbid_input)
+
+    before = _tree_sha256(repo)
+    rc, out, err = _run_cli_inproc(repo, ["migrate", "--dry-run"], aw_home=aw_home)
+    after = _tree_sha256(repo)
+
+    assert rc == 0, err or out
+    assert before == after
+    assert "DRY RUN" in out
+    assert "zero files were modified" in out.lower()
+    assert "Step 1: layout" not in out
+    assert "metadata" in out
+
+
+def test_migrate_layout_plan_keeps_json_while_preview_renders_human(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`aw migrate-layout plan` keeps JSON output while `_run_migrate_layout` action='preview' renders human preview."""
+    import argparse
+    import builtins
+
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+    repo = tmp_path / "repo"
+    _seed_legacy_agents_repo(repo)
+
+    def _forbid_input(*_args, **_kwargs):
+        raise AssertionError("builtins.input must not be called during preview/plan")
+
+    monkeypatch.setattr("agent_workflows.term.is_interactive", lambda *a, **kw: True)
+    monkeypatch.setattr(builtins, "input", _forbid_input)
+
+    rc_plan, out_plan, err_plan = _run_cli_inproc(
+        repo, ["migrate-layout", "plan"], aw_home=aw_home
+    )
+    assert rc_plan == 0, err_plan or out_plan
+    parsed = json.loads(out_plan)
+    assert parsed["valid"] is True
+    assert "migration_map" in parsed
+
+    preview_stream = io.StringIO()
+    preview_term = cli.Term(color=False, stream=preview_stream)
+    preview_args = argparse.Namespace(
+        action="preview",
+        dry_run=True,
+        json=False,
+        output=None,
+        dir=str(repo),
+        config=None,
+        target_backend=None,
+        leftovers=None,
+        root=[],
+        confirm=False,
+        yes=False,
+        apply=False,
+        rename_to_grammar=False,
+        fault_injection=None,
+        include_root_paths=False,
+    )
+    rc_prev = cli._run_migrate_layout(preview_args, preview_term)
+    prev_out = preview_stream.getvalue()
+    assert rc_prev == 0, prev_out
+    assert "AW Layout Migration Plan" in prev_out
+    assert "Dry run only" in prev_out
+    assert not prev_out.lstrip().startswith("{")

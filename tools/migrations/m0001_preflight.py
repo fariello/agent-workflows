@@ -21,12 +21,15 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Sequence, Set, Tuple, Union
 
 from agent_workflows import (
+    artifact_core,
+    artifact_meta,
+    artifact_naming,
     ipd_lifecycle,
     platform_lock,
     project_context,
     runner_shared,
 )
-from tools.migrations import layout_migration
+from tools.migrations import layout_migration, m0001_discover
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +58,7 @@ def _run_git(cwd: Path, args: Sequence[str]) -> Tuple[int, str, str]:
             ["git", "-C", str(cwd), *args],
             capture_output=True,
             text=True,
+            errors="replace",
             check=False,
         )
         return proc.returncode, proc.stdout, proc.stderr
@@ -327,6 +331,66 @@ def _plans_pathspecs(repo_path: Path, records_root: Path) -> List[str]:
     return pathspecs
 
 
+def _extract_plan_id_from_diff_path(
+    repo_path: Path,
+    wt_ref: str,
+    rel_path: str,
+    *,
+    fallback_ref: Optional[str] = None,
+) -> Optional[str]:
+    """Extract a valid artifact ID (id6 or id10) from a diffed plan path or blob content."""
+    filename = Path(rel_path).name
+    if not filename.endswith(".md") or m0001_discover.is_non_record_filename(filename):
+        return None
+    if m0001_discover.classify_name(filename) != "legacy":
+        m_attr = artifact_naming.parse_attributed(filename)
+        if m_attr is not None and artifact_core.is_valid_artifact_id(m_attr.id6):
+            return m_attr.id6
+        m_clust = artifact_naming.parse_clustered(filename)
+        if m_clust is not None:
+            cand = m_clust.group("id6")
+            if artifact_core.is_valid_artifact_id(cand):
+                return cand
+        m_pref = artifact_naming.parse_clustered_prefix(filename)
+        if m_pref is not None:
+            cand = m_pref.group("id6")
+            if artifact_core.is_valid_artifact_id(cand):
+                return cand
+
+    refs_to_try: List[str] = [r for r in (wt_ref, fallback_ref) if r]
+    checked_refs: Set[str] = set()
+    tried_merge_base = False
+    idx = 0
+    while idx < len(refs_to_try):
+        ref = refs_to_try[idx]
+        idx += 1
+        if ref in checked_refs:
+            continue
+        checked_refs.add(ref)
+        rc, blob_text, _ = _run_git(repo_path, ["show", f"{ref}:{rel_path}"])
+        if rc == 0 and blob_text:
+            mirror_id = artifact_meta.read_mirror_id6(blob_text)
+            if mirror_id and artifact_core.is_valid_artifact_id(mirror_id):
+                return mirror_id
+            try:
+                state = artifact_meta.read_text(blob_text, record_type="ipd")
+            except Exception:
+                state = None
+            if (
+                state is not None
+                and state.id6
+                and artifact_core.is_valid_artifact_id(state.id6)
+            ):
+                return state.id6
+        if idx == len(refs_to_try) and not tried_merge_base and wt_ref and fallback_ref:
+            tried_merge_base = True
+            rc_mb, out_mb, _ = _run_git(repo_path, ["merge-base", fallback_ref, wt_ref])
+            mb = out_mb.strip() if rc_mb == 0 else ""
+            if mb and mb not in checked_refs:
+                refs_to_try.append(mb)
+    return None
+
+
 def _check_linked_lanes(
     repo_path: Path,
     records_root: Path,
@@ -336,6 +400,7 @@ def _check_linked_lanes(
     failures: List[str],
     overridden: List[Dict[str, str]],
     warnings: List[str],
+    finalized_lanes: Optional[List[Dict[str, Any]]] = None,
 ) -> int:
     """Evaluate step-1 condition (4) LANES; return count of linked worktrees checked."""
     if common_dir is None:
@@ -389,13 +454,23 @@ def _check_linked_lanes(
             branch_short = raw_branch
 
         wt_ref = raw_branch or (entry.get("head") or "")
+        diff_paths: List[str] = []
         diff_touches = False
         if common_head and wt_ref:
             rc_df, out_df, _ = _run_git(
                 repo_path,
-                ["diff", "--name-only", f"{common_head}...{wt_ref}", "--", *pathspecs],
+                [
+                    "diff",
+                    "--name-only",
+                    "-z",
+                    f"{common_head}...{wt_ref}",
+                    "--",
+                    *pathspecs,
+                ],
             )
-            diff_touches = rc_df == 0 and bool(out_df.strip())
+            if rc_df == 0 and out_df:
+                diff_paths = [p for p in out_df.split("\0") if p]
+                diff_touches = bool(diff_paths)
 
         rc_ws, out_ws, _ = _run_git(
             wt_path, ["status", "--porcelain", "--", *pathspecs]
@@ -406,6 +481,49 @@ def _check_linked_lanes(
             continue
 
         landed = runner_shared.lane_work_has_landed(repo_path, branch_short)
+        # Clean linked lanes that are not strict git ancestors can still be safe when every
+        # commit landed by patch ID or every touched plan is already committed in executed/.
+        if not status_touches and diff_touches and landed is False:
+            if (
+                runner_shared.lane_work_landed_by_content(repo_path, branch_short)
+                is True
+            ):
+                continue
+            resolved_ids: Set[str] = set()
+            all_resolved = True
+            for rel_path in diff_paths:
+                art_id = _extract_plan_id_from_diff_path(
+                    repo_path,
+                    wt_ref,
+                    rel_path,
+                    fallback_ref=common_head or None,
+                )
+                if art_id is None:
+                    all_resolved = False
+                    break
+                resolved_ids.add(art_id)
+            if (
+                all_resolved
+                and resolved_ids
+                and all(
+                    runner_shared.lane_plan_is_executed_on_target(
+                        repo_path, {"id6": art_id}
+                    )
+                    is True
+                    for art_id in sorted(resolved_ids)
+                )
+            ):
+                if finalized_lanes is not None:
+                    finalized_lanes.append(
+                        {
+                            "worktree": str(wt_path),
+                            "branch": branch_short,
+                            "plan_ids": sorted(resolved_ids),
+                            "reason": "plans-executed-on-target",
+                        }
+                    )
+                continue
+
         # Uncommitted changes in a linked lane are never landed even if the branch tip is.
         if (diff_touches and landed is not True) or status_touches:
             landed_str = (
@@ -461,6 +579,7 @@ def check_preflight(
     failures: List[str] = []
     overridden: List[Dict[str, str]] = []
     warnings: List[str] = []
+    finalized_lanes: List[Dict[str, Any]] = []
 
     common_dir, worktree_overridden = _check_worktree(
         repo_path,
@@ -495,6 +614,7 @@ def check_preflight(
         failures=failures,
         overridden=overridden,
         warnings=warnings,
+        finalized_lanes=finalized_lanes,
     )
 
     if failures:
@@ -510,6 +630,7 @@ def check_preflight(
         "lock_overridden": lock_overridden,
         "overridden": overridden,
         "warnings": warnings,
+        "finalized_lanes": finalized_lanes,
         "checked": ["WORKTREE", "UNCOMMITTED", "LOCK", "LANES"],
         "linked_worktrees_checked": linked_checked,
     }
