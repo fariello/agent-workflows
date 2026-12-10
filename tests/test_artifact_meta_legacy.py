@@ -1826,8 +1826,9 @@ def test_replay_read_and_read_text_lineage_parity_markdown_prose_scalar_and_cach
     assert read_state.lineage == expected_lineage
     assert text_state.lineage == expected_lineage
 
-    # Prose containing a 6-letter lowercase word ("across") must never resolve as an id6,
-    # and comma-bearing scalar values must remain one unsplit row with parent_id6 = None.
+    # Prose containing a 6-letter lowercase word ("across") must never resolve as an id6;
+    # comma-separated valid from_backlog values project one resolved row per ID while from_spec
+    # remains single-valued (unsplit, parent_id6 = None) and malformed from_backlog fails closed.
     edge_events = [
         {
             "v": 1,
@@ -1852,8 +1853,14 @@ def test_replay_read_and_read_text_lineage_parity_markdown_prose_scalar_and_cach
         {
             "child_id6": "par002",
             "relation": "from_backlog",
-            "parent_raw": "47ruj-zec73, 10der-fur58",
-            "parent_id6": None,
+            "parent_raw": "10der-fur58",
+            "parent_id6": "10der-fur58",
+        },
+        {
+            "child_id6": "par002",
+            "relation": "from_backlog",
+            "parent_raw": "47ruj-zec73",
+            "parent_id6": "47ruj-zec73",
         },
         {
             "child_id6": "par002",
@@ -1870,6 +1877,38 @@ def test_replay_read_and_read_text_lineage_parity_markdown_prose_scalar_and_cach
     ]
     assert edge_state.lineage == expected_edges
     assert edge_proj["lineage"] == expected_edges
+
+    # Malformed multi-token from_backlog fails closed to one unsplit row with parent_id6 = None.
+    malformed_events = [
+        {
+            "v": 1,
+            "seq": 1,
+            "append": 1,
+            "at": "2026-12-08T10:00:00Z",
+            "actor": {"tool": "test"},
+            "op": "create",
+            "path": "plans/pending/20261208-parset-03-par003-malformed.ipd.md",
+            "fields": {
+                "id": "par003",
+                "type": "ipd",
+                "status": "draft",
+                "from_backlog": "47ruj-zec73, not-an-id",
+            },
+        }
+    ]
+    malformed_state, _, _, malformed_proj = meta.replay(
+        "par003", "ipd", malformed_events
+    )
+    expected_malformed = [
+        {
+            "child_id6": "par003",
+            "relation": "from_backlog",
+            "parent_raw": "47ruj-zec73, not-an-id",
+            "parent_id6": None,
+        }
+    ]
+    assert malformed_state.lineage == expected_malformed
+    assert malformed_proj["lineage"] == expected_malformed
 
     # rev_log_states cache compatibility: pre-existing cached row omitting "lineage" deserializes cleanly
     subprocess.run(["git", "-C", str(repo), "add", ".aw/records"], check=True)

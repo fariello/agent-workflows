@@ -1261,16 +1261,18 @@ FROM_BACKLOG_MALFORMED_RULE = "check.from-backlog-malformed"
 
 def check_from_backlog(repo_root: Path) -> List[_core.Drift]:
     """Scan plans (and, symmetrically, specs/backlog) for a `From-Backlog` value and flag any that
-    is malformed (`check.from-backlog-malformed`, fbcardinal 88raj-fiy50) or does not resolve to an
-    existing backlog item id6 (`check.from-backlog-dangling`, bklggrad 70jiq-dep36). Folds into the awcheck
-    cross-tree sweep the same way `check_blocks_release` does. The graduation link's primary home is
-    the plan; the scan tolerates it anywhere for symmetry. `rglob` recurses the disposition subdirs
-    (pending/executed/...).
+    is malformed (`check.from-backlog-malformed`, fbcardinal 88raj-fiy50 / multifrombk 34yew-cit60)
+    or does not resolve to an existing backlog item id6 (`check.from-backlog-dangling`, bklggrad
+    70jiq-dep36). Folds into the awcheck cross-tree sweep the same way `check_blocks_release` does.
+    The graduation link's primary home is the plan; the scan tolerates it anywhere for symmetry.
+    `rglob` recurses the disposition subdirs (pending/executed/...).
 
-    SHAPE AND RESOLUTION ARE SEPARATE FINDINGS: a malformed value (such as a multi-valued or
-    comma-bearing string) is flagged by `check.from-backlog-malformed` on shape alone without
-    consulting the backlog corpus, keeping it corpus-independent. Only a well-formed single id6 is
-    checked for resolution against `existing_backlog_ids`.
+    SHAPE AND RESOLUTION ARE SEPARATE FINDINGS: a malformed value (such as an empty comma segment,
+    an invalid artifact ID token, or a duplicate ID within the declaration) is flagged by
+    `check.from-backlog-malformed` on shape alone without consulting the backlog corpus, keeping it
+    corpus-independent. Every ID in a usable single-ID or comma-separated multi-ID declaration is
+    checked for resolution against `existing_backlog_ids`, emitting one
+    `check.from-backlog-dangling` finding per unresolved ID.
 
     ITS FORWARD MIRROR IS `check_graduated_to` BELOW (setidhard Order 39rez-moq17), which validates the
     OTHER direction of the same graduation: this function asks "does the source this artifact claims to
@@ -1324,33 +1326,43 @@ def check_from_backlog(repo_root: Path) -> List[_core.Drift]:
                         p, text, repo_root, state_map
                     )
                     if is_log and st is not None:
-                        raw_link = (st.fields or {}).get("from_backlog")
-                        if isinstance(raw_link, list):
-                            link = ", ".join(str(x) for x in raw_link)
-                        else:
-                            link = raw_link
+                        raw_link: Any = (st.fields or {}).get("from_backlog")
                     else:
-                        link = _meta.read_text(text).fields.get("from_backlog")
-                    if link is None:
+                        raw_link = _meta.read_text(text).fields.get("from_backlog")
+                    if raw_link is None:
                         continue
-                    cls = _schema.classify_source_link(link)
+                    cls = _schema.classify_from_backlog(raw_link)
                     if cls.verdict == _schema.SOURCE_LINK_MALFORMED:
+                        details: List[str] = []
+                        if cls.malformed_tokens:
+                            bad_desc = ", ".join(
+                                "<empty>" if tok == "" else repr(tok)
+                                for tok in cls.malformed_tokens
+                            )
+                            details.append(f"malformed token(s): {bad_desc}")
+                        if cls.duplicate_tokens:
+                            dup_desc = ", ".join(
+                                repr(tok) for tok in cls.duplicate_tokens
+                            )
+                            details.append(f"duplicate id(s): {dup_desc}")
+                        detail_suffix = f" ({'; '.join(details)})" if details else ""
                         drift.append(
                             _core.Drift(
                                 str(p),
                                 FROM_BACKLOG_MALFORMED_RULE,
-                                f"From-Backlog {link!r} is not a valid backlog item id6",
+                                f"From-Backlog {raw_link!r} is not a valid backlog item id6 list{detail_suffix}",
                             )
                         )
                     elif cls.verdict == _schema.SOURCE_LINK_USABLE:
-                        if cls.id6 not in known:
-                            drift.append(
-                                _core.Drift(
-                                    str(p),
-                                    FROM_BACKLOG_DANGLING_RULE,
-                                    f"From-Backlog {cls.id6!r} does not resolve to a backlog item",
+                        for bid in cls.ids:
+                            if bid not in known:
+                                drift.append(
+                                    _core.Drift(
+                                        str(p),
+                                        FROM_BACKLOG_DANGLING_RULE,
+                                        f"From-Backlog {bid!r} does not resolve to a backlog item",
+                                    )
                                 )
-                            )
     return drift
 
 

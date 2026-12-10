@@ -582,7 +582,7 @@ def test_releases_links_graduated_to_sentinels_and_blockers(tmp_path: Path) -> N
         {
             "status": "draft",
             "set": "corefix",
-            "from_backlog": "bk1001, bk1002",
+            "from_backlog": "bk1001, not-an-id",
         },
         "# IPD: Malformed from-backlog\n",
         destination="plans/pending/20261125-corefix-03-pl1003-malformed.ipd.md",

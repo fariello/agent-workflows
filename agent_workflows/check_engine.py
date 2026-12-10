@@ -291,7 +291,8 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.from-backlog-dangling": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-07"
     ),
-    # fbcardinal Order 01 (88raj-fiy50): From-Backlog value is not a usable single id6 nor an absent sentinel.
+    # fbcardinal Order 01 (88raj-fiy50) / multifrombk Order 01 (34yew-cit60): From-Backlog value is
+    # neither an absent sentinel nor a valid single/comma-separated list of unique artifact IDs.
     # Same severity (`error`), same assurance class, and the SAME invariant I-07 as its dangling sibling,
     # because a malformed value the gate cannot read breaks the same gate-preservation invariant.
     "check.from-backlog-malformed": RuleSpec(
@@ -6644,14 +6645,18 @@ def _meta_declared_id6(st: Any) -> Optional[str]:
     return id6 if (id6 and _ARTIFACT_ID_RE.fullmatch(str(id6))) else None
 
 
-def _meta_from_backlog(st: Any) -> Optional[str]:
+def _meta_from_backlog_ids(st: Any) -> Tuple[str, ...]:
     if st is None:
-        return None
+        return ()
     raw = (getattr(st, "fields", None) or {}).get("from_backlog")
     if not raw:
-        return None
-    cls = _S.classify_source_link(str(raw))
-    return cls.id6 if cls.verdict == _S.SOURCE_LINK_USABLE else None
+        return ()
+    return _S.parse_from_backlog_ids(raw)
+
+
+def _meta_from_backlog(st: Any) -> Optional[str]:
+    ids = _meta_from_backlog_ids(st)
+    return ", ".join(ids) if ids else None
 
 
 def _meta_context_for_repo(repo_root: Path) -> Any:
@@ -6767,9 +6772,8 @@ def _meta_records_with_fields(
                 continue
             if has_release_gate and not (st.fields or {}).get("blocks_release"):
                 continue
-            if (
-                norm_from_backlog_ids is not None
-                and _meta_from_backlog(st) not in norm_from_backlog_ids
+            if norm_from_backlog_ids is not None and not (
+                set(_meta_from_backlog_ids(st)) & norm_from_backlog_ids
             ):
                 continue
 
@@ -6937,9 +6941,8 @@ def _meta_records_with_fields(
                             "blocks_release"
                         ):
                             continue
-                        if (
-                            norm_from_backlog_ids is not None
-                            and _meta_from_backlog(st) not in norm_from_backlog_ids
+                        if norm_from_backlog_ids is not None and not (
+                            set(_meta_from_backlog_ids(st)) & norm_from_backlog_ids
                         ):
                             continue
                         staged_entries.append((sp, st))
@@ -7355,8 +7358,16 @@ def _resolve_plan_state_from_text(repo_root: Path, plan_text: str) -> Optional[A
         return None
 
 
+def _from_backlog_values(text: str) -> Tuple[str, ...]:
+    """Return the captured `- From-Backlog:` artifact IDs, or () if absent, sentinel, or malformed."""
+    from agent_workflows import artifact_meta as _meta
+
+    st = _meta.read_text(text)
+    return _meta_from_backlog_ids(st)
+
+
 def _from_backlog_value(text: str) -> Optional[str]:
-    """Return the captured `- From-Backlog:` value, or None if absent, sentinel, or malformed (plan 88raj-fiy50)."""
+    """Return the captured `- From-Backlog:` value, or None if absent, sentinel, or malformed."""
     from agent_workflows import artifact_meta as _meta
 
     st = _meta.read_text(text)
@@ -7671,7 +7682,7 @@ def find_from_backlog_plans(repo_root: Path, item_id6: str) -> List[Tuple[Path, 
     """Every plan whose `- From-Backlog:` names `item_id6`. Returns [(path, blocks_release_or_'')].
 
     Uses an indexed ``from_backlog_ids`` SQLite lookup through :func:`_meta_records_with_fields`
-    and validates each returned plan via :func:`_meta_from_backlog`.
+    and validates each returned plan via :func:`_meta_from_backlog_ids`.
     """
     out: List[Tuple[Path, str]] = []
     if not item_id6 or not _ARTIFACT_ID_RE.fullmatch(item_id6):
@@ -7679,7 +7690,7 @@ def find_from_backlog_plans(repo_root: Path, item_id6: str) -> List[Tuple[Path, 
     for p, st in _meta_records_with_fields(
         repo_root, "ipd", suffix=".ipd.md", from_backlog_ids=(item_id6,)
     ):
-        if _meta_from_backlog(st) == item_id6:
+        if item_id6 in _meta_from_backlog_ids(st):
             out.append((p, _meta_single_token(st.fields.get("blocks_release")) or ""))
     return out
 
@@ -7688,7 +7699,7 @@ def find_from_backlog_specs(repo_root: Path, item_id6: str) -> List[Tuple[Path, 
     """Every spec whose `- From-Backlog:` names `item_id6`. Returns [(path, blocks_release_or_'')].
 
     Uses an indexed ``from_backlog_ids`` SQLite lookup through :func:`_meta_records_with_fields`
-    and validates each returned spec via :func:`_meta_from_backlog`.
+    and validates each returned spec via :func:`_meta_from_backlog_ids`.
     """
     out: List[Tuple[Path, str]] = []
     if not item_id6 or not _ARTIFACT_ID_RE.fullmatch(item_id6):
@@ -7696,7 +7707,7 @@ def find_from_backlog_specs(repo_root: Path, item_id6: str) -> List[Tuple[Path, 
     for p, st in _meta_records_with_fields(
         repo_root, "spec", suffix=".spec.md", from_backlog_ids=(item_id6,)
     ):
-        if _meta_from_backlog(st) == item_id6:
+        if item_id6 in _meta_from_backlog_ids(st):
             out.append((p, _meta_single_token(st.fields.get("blocks_release")) or ""))
     return out
 
@@ -7851,6 +7862,14 @@ def build_graduation_reverse_index(
     with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
         rows = _meta.query_lineage(project_context=ctx)
 
+    # Pre-count null-parent_id6 from_backlog rows per child so a fail-closed multi-row list
+    # (where every row carries parent_id6=None) never partially resolves via legacy unsplit fallback.
+    null_fb_count_by_child: Dict[str, int] = {}
+    for row in rows:
+        if row.get("relation") == "from_backlog" and not row.get("parent_id6"):
+            cid = str(row.get("child_id6") or "")
+            null_fb_count_by_child[cid] = null_fb_count_by_child.get(cid, 0) + 1
+
     for row in rows:
         rel_name = row.get("relation")
         if rel_name not in ("from_backlog", "from_spec"):
@@ -7883,16 +7902,23 @@ def build_graduation_reverse_index(
             continue
 
         parent_raw = row.get("parent_raw") or ""
-        source_key: Optional[Tuple[str, str]] = None
+        source_keys: List[Tuple[str, str]] = []
         if rel_name == "from_backlog":
-            cls = _S.classify_source_link(parent_raw)
-            if cls.verdict == _S.SOURCE_LINK_USABLE and cls.id6:
-                source_key = ("backlog", cls.id6)
+            parent_id6 = row.get("parent_id6")
+            if isinstance(parent_id6, str) and _core.is_valid_artifact_id(parent_id6):
+                source_keys.append(("backlog", parent_id6))
+            elif (
+                not parent_id6
+                and "," in parent_raw
+                and null_fb_count_by_child.get(str(row.get("child_id6") or ""), 0) == 1
+            ):
+                for bid in _S.parse_from_backlog_ids(parent_raw):
+                    source_keys.append(("backlog", bid))
         else:
             tok = _meta_single_token(parent_raw)
             if tok and not _S.source_link_is_absent(tok):
-                source_key = ("spec", tok)
-        if source_key is None:
+                source_keys.append(("spec", tok))
+        if not source_keys:
             continue
 
         try:
@@ -7926,9 +7952,15 @@ def build_graduation_reverse_index(
                 setid=setid,
                 path=rel,
             )
-            per_artifact[sort_key] = (record, [source_key])
+            dedup_keys: List[Tuple[str, str]] = []
+            for sk in source_keys:
+                if sk not in dedup_keys:
+                    dedup_keys.append(sk)
+            per_artifact[sort_key] = (record, dedup_keys)
         else:
-            entry[1].append(source_key)
+            for sk in source_keys:
+                if sk not in entry[1]:
+                    entry[1].append(sk)
 
     for _sort_key, (record, keys) in sorted(per_artifact.items(), key=lambda kv: kv[0]):
         for key in keys:
@@ -8776,7 +8808,7 @@ def _from_backlog_carrier_records(
 
     When ``backlog_ids`` is given, queries only carriers referencing those backlog ``id6`` tokens
     via :func:`_meta_records_with_fields` (short-circuiting to ``{}`` when empty) and validates
-    every returned carrier through :func:`_meta_from_backlog`.
+    every returned carrier through :func:`_meta_from_backlog_ids`.
     """
     norm_ids = _normalize_id6_filter(backlog_ids)
     if norm_ids is not None and not norm_ids:
@@ -8789,12 +8821,10 @@ def _from_backlog_carrier_records(
             suffix=suffix,
             from_backlog_ids=norm_ids,
         ):
-            val = _meta_from_backlog(st)
-            if not val:
-                continue
-            if norm_ids is not None and val not in norm_ids:
-                continue
-            index.setdefault(val, []).append((p, st))
+            for val in _meta_from_backlog_ids(st):
+                if norm_ids is not None and val not in norm_ids:
+                    continue
+                index.setdefault(val, []).append((p, st))
     return index
 
 

@@ -224,15 +224,18 @@ ITEM_DEPENDENCIES_NONE = "none"
 # IPD-M103 "unknown field" lint error; value validation (does the target resolve to a release
 # record) lives in the `aw check` surface (child 03), not the schema layer.
 META_BLOCKS_RELEASE = "Blocks-Release"
-# From-Backlog (Order 70jiq-dep36; ratified single-valued in fact by plan 88raj-fiy50, Set fbcardinal): an
-# optional, single-valued link field naming the backlog item id6 this plan graduated from, so the
-# backlog->plan graduation relationship is machine-readable (the bklggrad close-legitimacy predicate
-# in child 02 consumes it to confirm a blocking backlog item's release gate was handed off to a plan).
-# The field is single-valued IN FACT as of plan 88raj-fiy50; `Graduated-To` remains the one multi-valued
-# link field. Recognized but OPTIONAL (NOT in META_REQUIRED), mirroring META_SCOPE_PATHS/
-# META_BLOCKS_RELEASE: recognition here only stops the IPD-M103 "unknown field" lint error; value
-# validation (does the target resolve to a backlog item id6, is the token malformed) lives in the
-# `aw check` surface (check.from-backlog-dangling / check.from-backlog-malformed), not the schema layer.
+# From-Backlog (Order 70jiq-dep36; extended to comma-separated multi-ID declarations by backlog
+# 20voc-xoc18 / IPD 34yew-cit60): an optional, multi-valued link field naming one or more backlog
+# item artifact IDs (`id6` or canonical 10-character IDs, comma-separated in text or stored as a
+# list of strings in JSONL metadata) that this plan or spec graduated from, so the backlog->plan
+# graduation relationship is machine-readable across carrier indexing, release-gate consistency,
+# and runner close evaluation. `From-Spec` remains single-valued (classified via
+# `classify_source_link`); `From-Backlog` is classified via `classify_from_backlog` and
+# `parse_from_backlog_ids`. Recognized but OPTIONAL (NOT in META_REQUIRED), mirroring
+# META_SCOPE_PATHS / META_BLOCKS_RELEASE: recognition here only stops the IPD-M103 "unknown field"
+# lint error; value validation (do all targets resolve to backlog items, are any tokens malformed,
+# empty, or duplicated) lives in the `aw check` surface (`check.from-backlog-dangling` and
+# `check.from-backlog-malformed`), not the schema layer.
 META_FROM_BACKLOG = "From-Backlog"
 # Graduation-source link absent sentinels (plan 16xeb-ver48): these literal values mean "no source item"
 # and every reader of a graduation-source link (`From-Backlog` AND `From-Spec`) treats them as if
@@ -280,7 +283,7 @@ class SourceLinkClassification(NamedTuple):
 
 
 def classify_source_link(value: Optional[str]) -> SourceLinkClassification:
-    """Classify a graduation-source link value (`From-Backlog` or `From-Spec`).
+    """Classify a single-valued graduation-source link value (such as `From-Spec`).
 
     Returns a three-way verdict:
       - absent: None, empty string, or an absent sentinel (`-`, `none`, `unresolved`),
@@ -289,10 +292,10 @@ def classify_source_link(value: Optional[str]) -> SourceLinkClassification:
         `artifact_core.is_valid_artifact_id`.
       - malformed: anything else, including any comma-bearing or multi-token value.
 
-    The field is single-valued IN FACT as of plan 88raj-fiy50 (Set fbcardinal). `Graduated-To` remains
-    the one multi-valued link field in the IPD contract. Built strictly on `source_link_is_absent`
-    and `artifact_core.is_valid_artifact_id`; introduces no new regex and no duplicate validator
-    (GUIDING_PRINCIPLES P8).
+    `From-Spec` remains single-valued; multi-ID `From-Backlog` values use
+    `classify_from_backlog` and `parse_from_backlog_ids`. Built strictly on
+    `source_link_is_absent` and `artifact_core.is_valid_artifact_id`; introduces no new
+    regex and no duplicate validator (GUIDING_PRINCIPLES P8).
     """
     if source_link_is_absent(value):
         return SourceLinkClassification(SOURCE_LINK_ABSENT, None)
@@ -304,6 +307,116 @@ def classify_source_link(value: Optional[str]) -> SourceLinkClassification:
 
 
 classify_source_link_value = classify_source_link
+
+
+class FromBacklogClassification(NamedTuple):
+    """Three-way classification verdict for a multi-valued `From-Backlog` declaration.
+
+    `verdict` is one of `SOURCE_LINK_ABSENT` ("absent"), `SOURCE_LINK_USABLE` ("usable"), or
+    `SOURCE_LINK_MALFORMED` ("malformed"). `ids` holds the canonical artifact IDs in declaration
+    order only when `verdict == SOURCE_LINK_USABLE`, else `()`. `malformed_tokens` and
+    `duplicate_tokens` capture every invalid/empty segment and repeated ID when malformed.
+    """
+
+    verdict: str
+    ids: Tuple[str, ...] = ()
+    malformed_tokens: Tuple[str, ...] = ()
+    duplicate_tokens: Tuple[str, ...] = ()
+
+    @property
+    def is_absent(self) -> bool:
+        return self.verdict == SOURCE_LINK_ABSENT
+
+    @property
+    def is_usable(self) -> bool:
+        return self.verdict == SOURCE_LINK_USABLE
+
+    @property
+    def is_malformed(self) -> bool:
+        return self.verdict == SOURCE_LINK_MALFORMED
+
+
+def classify_from_backlog(value: object) -> FromBacklogClassification:
+    """Classify a `From-Backlog` declaration (single ID, comma-separated string, or string sequence).
+
+    Returns a three-way verdict:
+      - absent: `None`, empty string, empty sequence, or a single absent sentinel (`-`, `none`,
+        `unresolved`), delegated to `source_link_is_absent`.
+      - usable: one or more unique valid canonical artifact IDs (validated by
+        `artifact_core.is_valid_artifact_id`) in declaration order.
+      - malformed: any empty comma segment (leading, trailing, or consecutive commas), any
+        non-valid artifact ID token, any duplicate ID within the declaration, or any unsupported
+        value type.
+    """
+    if value is None:
+        return FromBacklogClassification(SOURCE_LINK_ABSENT)
+
+    raw_segments: List[object] = []
+    if isinstance(value, str):
+        if source_link_is_absent(value):
+            return FromBacklogClassification(SOURCE_LINK_ABSENT)
+        raw_segments = list(value.split(","))
+    elif isinstance(value, (list, tuple)):
+        if not value:
+            return FromBacklogClassification(SOURCE_LINK_ABSENT)
+        if len(value) == 1 and (
+            value[0] is None
+            or (isinstance(value[0], str) and source_link_is_absent(value[0]))
+        ):
+            return FromBacklogClassification(SOURCE_LINK_ABSENT)
+        for elem in value:
+            if isinstance(elem, str):
+                if "," in elem:
+                    raw_segments.extend(elem.split(","))
+                else:
+                    raw_segments.append(elem)
+            else:
+                raw_segments.append(elem)
+    else:
+        return FromBacklogClassification(
+            SOURCE_LINK_MALFORMED,
+            (),
+            (str(value),),
+            (),
+        )
+
+    valid_ids: List[str] = []
+    seen: set[str] = set()
+    malformed_tokens: List[str] = []
+    duplicate_tokens: List[str] = []
+    for seg in raw_segments:
+        if not isinstance(seg, str):
+            malformed_tokens.append(str(seg))
+            continue
+        cleaned = seg.strip().strip("\"'").strip()
+        if not cleaned:
+            malformed_tokens.append("")
+            continue
+        if not _core.is_valid_artifact_id(cleaned):
+            malformed_tokens.append(cleaned)
+            continue
+        norm = _core.normalize_artifact_id_lookup(cleaned) or cleaned
+        if norm in seen:
+            if norm not in duplicate_tokens:
+                duplicate_tokens.append(norm)
+        else:
+            seen.add(norm)
+            valid_ids.append(norm)
+
+    if malformed_tokens or duplicate_tokens or not valid_ids:
+        return FromBacklogClassification(
+            SOURCE_LINK_MALFORMED,
+            (),
+            tuple(malformed_tokens),
+            tuple(duplicate_tokens),
+        )
+    return FromBacklogClassification(SOURCE_LINK_USABLE, tuple(valid_ids))
+
+
+def parse_from_backlog_ids(value: object) -> Tuple[str, ...]:
+    """Return canonical `From-Backlog` artifact IDs when usable, else `()`."""
+    cls = classify_from_backlog(value)
+    return cls.ids if cls.verdict == SOURCE_LINK_USABLE else ()
 
 
 # From-Spec (detrun Order 22qur-peh16, spec 76hik-sih74; the surviving residue of an otherwise-shipped Set): the

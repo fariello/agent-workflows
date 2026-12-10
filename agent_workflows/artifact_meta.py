@@ -1303,9 +1303,16 @@ def _validate_path_value(
 
 #: Field values that are prose or carry a list, so they take the prose length class rather than the
 #: 300-character single-line bound: `approval` embeds the approval `--message` (24nef-poc55 D-03), and
-#: `item_dependencies`/`graduated_to` grow with their edge count.
+#: `item_dependencies`/`graduated_to`/`from_backlog` grow with their edge count.
 _PROSE_FIELDS: FrozenSet[str] = frozenset(
-    ("close_evidence", "gate_summary", "approval", "item_dependencies", "graduated_to")
+    (
+        "close_evidence",
+        "gate_summary",
+        "approval",
+        "item_dependencies",
+        "graduated_to",
+        "from_backlog",
+    )
 )
 
 
@@ -1803,10 +1810,98 @@ def _project_lineage_rows(
         rel_raw = values_by_relation.get(rel_field)
         if not rel_raw:
             continue
+        seen_raws: Set[str] = set()
+        if rel_field == "from_backlog":
+            if isinstance(rel_raw, (list, tuple)):
+                cls = _ipd_schema.classify_from_backlog(rel_raw)
+                has_malformed_comma_elem = any(
+                    isinstance(elem, str)
+                    and "," in elem
+                    and _ipd_schema.classify_from_backlog(elem).verdict
+                    == _ipd_schema.SOURCE_LINK_MALFORMED
+                    for elem in rel_raw
+                )
+                if cls.malformed_tokens or has_malformed_comma_elem:
+                    for item in rel_raw:
+                        if item is None:
+                            continue
+                        raw_s = str(item).strip()
+                        if not raw_s or raw_s in seen_raws:
+                            continue
+                        seen_raws.add(raw_s)
+                        rows.append(
+                            {
+                                "child_id6": child_id6,
+                                "relation": rel_field,
+                                "parent_raw": raw_s,
+                                "parent_id6": None,
+                            }
+                        )
+                else:
+                    for item in rel_raw:
+                        if item is None:
+                            continue
+                        raw_s = str(item).strip()
+                        if not raw_s:
+                            continue
+                        elem_cls = _ipd_schema.classify_from_backlog(raw_s)
+                        if elem_cls.verdict == _ipd_schema.SOURCE_LINK_USABLE:
+                            for bid in elem_cls.ids:
+                                if bid in seen_raws:
+                                    continue
+                                seen_raws.add(bid)
+                                rows.append(
+                                    {
+                                        "child_id6": child_id6,
+                                        "relation": rel_field,
+                                        "parent_raw": bid,
+                                        "parent_id6": bid,
+                                    }
+                                )
+                        else:
+                            if raw_s in seen_raws:
+                                continue
+                            seen_raws.add(raw_s)
+                            rows.append(
+                                {
+                                    "child_id6": child_id6,
+                                    "relation": rel_field,
+                                    "parent_raw": raw_s,
+                                    "parent_id6": None,
+                                }
+                            )
+            else:
+                raw_s = str(rel_raw).strip()
+                if not raw_s:
+                    continue
+                cls = _ipd_schema.classify_from_backlog(rel_raw)
+                if cls.verdict == _ipd_schema.SOURCE_LINK_USABLE:
+                    for bid in cls.ids:
+                        if bid in seen_raws:
+                            continue
+                        seen_raws.add(bid)
+                        rows.append(
+                            {
+                                "child_id6": child_id6,
+                                "relation": rel_field,
+                                "parent_raw": bid,
+                                "parent_id6": bid,
+                            }
+                        )
+                else:
+                    rows.append(
+                        {
+                            "child_id6": child_id6,
+                            "relation": rel_field,
+                            "parent_raw": raw_s,
+                            "parent_id6": None,
+                        }
+                    )
+            continue
+
         items: Iterable[Any] = (
             rel_raw if isinstance(rel_raw, (list, tuple)) else [rel_raw]
         )
-        seen_raws: Set[str] = set()
         for item in items:
             if item is None:
                 continue
