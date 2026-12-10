@@ -192,7 +192,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     1. Targeted pytest: `42 passed in 4.45s` (0 failed).
     2. Core suite (`aw suite`): `4499 passed, 1 skipped, 11 warnings in 123.77s (0:02:03)` (0 failed). `mypy agent_workflows`: `Success: no issues found in 241 source files`.
     3. `aw check --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":50,"findings_by_severity":{"error":0,"warning":0,"info":50}}`; `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11944,"findings":0,"evidence":["leak-scan"],"next":null}`.
-    4. Pending commit capture via `aw commit 34mip-gaq17`.
+    4. `aw commit 34mip-gaq17` output: `aw commit: committed 7 path(s): df67265683e266c255f500cda65acc84514c5d99`. `git show --stat` on `df67265683e266c255f500cda65acc84514c5d99`: `.aw/QUICKSTART.md`, `.aw/records/plans/pending/20261210-migratedocs-01-34mip-gaq17-document-the-aw-migrate-command-family-in-readme-and-referen.ipd.md`, `README.md`, `agent_workflows/engine.py`, `docs/README.md`, `docs/cli-human-guide.md`, `docs/migrate.md` (`7 files changed, 342 insertions(+), 64 deletions(-)`), listing only `scope_paths` files and this plan.
   - Result: pass
 
 
