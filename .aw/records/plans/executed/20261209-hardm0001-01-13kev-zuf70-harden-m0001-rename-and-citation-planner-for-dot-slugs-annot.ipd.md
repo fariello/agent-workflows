@@ -1,6 +1,6 @@
 ---
 id: 13kev-zuf70
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/13kev-zuf70.jsonl; use `aw show 13kev-zuf70`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Harden m0001 rename and citation planner for dot slugs, annotated Order, multi-error refusals, and prefix warnings
