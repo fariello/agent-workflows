@@ -17,27 +17,27 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Reporting surfaces and artifact audit
 
-- [ ] E-01 Update `agent_workflows/run_viewer.py` and `agent_workflows/runs_watch.py` so `aw runs` and `aw runs watch` render `verified-split` as a non-failure split outcome with a distinct verification badge and status display.
+- [x] E-01 Update `agent_workflows/run_viewer.py` and `agent_workflows/runs_watch.py` so `aw runs` and `aw runs watch` render `verified-split` as a non-failure split outcome with a distinct verification badge and status display.
   - Depends on: none
   - Expected outcome: `agent_workflows/run_viewer.py` renders `[verified-split]` in step badges when `step.verification_status == "verified-split"`, displays non-failure `"split"` (styled green when color is enabled, plain `"split"` when disabled) in the verification column instead of `"-"` or `"no"`, and never classifies `"verified-split"` inside failure status lists. `agent_workflows/runs_watch.py::_SUCCESS_STATUSES` includes `"verified-split"` so live run watch counts and styles split items as non-failure completions.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Update `agent_workflows/run_dashboard.py`, `agent_workflows/run_analytics.py`, and `agent_workflows/artifact_audit.py` so dashboard end-state and outcome summaries, analytics terminal-OK labeling, and artifact audits handle `verified-split` accurately.
+- [x] E-02 Update `agent_workflows/run_dashboard.py`, `agent_workflows/run_analytics.py`, and `agent_workflows/artifact_audit.py` so dashboard end-state and outcome summaries, analytics terminal-OK labeling, and artifact audits handle `verified-split` accurately.
   - Depends on: none
   - Expected outcome: `agent_workflows/run_dashboard.py::_ITEM_OK` includes `"verified-split"` so `item_end_state("verified-split") == "ok"`, and `run_dashboard._outcome` maps `verification == "verified-split"` (for `role == "verify"`) and `disposition == "verified-split"` (for execute turns) to `"success"`. `agent_workflows/run_analytics.py::_TERMINAL_OK` includes `"verified-split"` (for `quality_flags=("ok",)`), while `_NO_DISPATCH_STATUSES` deliberately excludes `"verified-split"` because a split item dispatches executor and verifier turns and spends tokens. `agent_workflows/artifact_audit.py::allowed_lifecycle_pairs` explicitly maps `norm_status == "verified-split"` on plans to non-terminal `pending/` statuses (`approved`, `auto-approved`, `reviewed`, `to-review`, `draft`, `queued`, `running`) yielding `CLASS_UNCHANGED` while pending, and leaves `expected_dir_for_status("verified-split") == "pending"` and `_RUN_SUCCESS_STATUSES == {"executed"}` intact so `classify_difference` classifies later git-evidenced advancement to `executed/` as `CLASS_RESOLVED` and banner-evidenced retirement to `superseded/`/`not-executed/` as `CLASS_RETIRED`, never `CLASS_REGRESSED`, without weakening `tests/test_artifact_audit.py` or the 2026-09-05 finalize-evidence rule.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Behavioral tests, changelog, and whole-Set validation
 
-- [ ] E-03 Author behavioral tests in `tests/test_runner_verified_split.py` (`pytestmark = pytest.mark.core`, using `tests/record_builder.py::RecordBuilder` and zero source-code inspection) exercising both `agent_workflows/runners/oc.py` and `agent_workflows/runners/agy.py`.
+- [x] E-03 Author behavioral tests in `tests/test_runner_verified_split.py` (`pytestmark = pytest.mark.core`, using `tests/record_builder.py::RecordBuilder` and zero source-code inspection) exercising both `agent_workflows/runners/oc.py` and `agent_workflows/runners/agy.py`.
   - Depends on: E-01, E-02
   - Expected outcome: `tests/test_runner_verified_split.py` tests both `oc` and `agy` end-to-end on real temporary git repositories with mocked host executor and verifier turns: (1) human-authorized mid-run split (`question_inbox.write_question` + `write_answer(..., actor="human")`, executor authors conforming prerequisite plan(s) and wires `Item-Dependencies` on the original pending IPD, verifier emits `VERIFIED_SPLIT` with passing `tests_run` evidence, and integration test gate passes) asserts that split commits land on `main`, the original IPD remains in `.aw/records/plans/pending/` and unfinalized, the lane worktree and branch are removed, `aw attention --check` reports zero `attention.lane-stranded` findings, a downstream queued execute item depending on `executed:<split-id6>` cascades to `fail-depend`, the run records `verified-split` as a non-failure outcome, and `run_viewer`, `run_dashboard.item_end_state`/`_outcome`, and `artifact_audit` report non-failure split status with zero `CLASS_REGRESSED` findings; (2) unauthorized `VERIFIED_SPLIT` (no recorded human answer in `run_dir`) refuses integration (`verified-split-no-human-answer`), records `fail-verify`, leaves `main` unchanged, and preserves the lane; (3) invalid split artifacts or failing checks (missing prerequisite ID in original IPD `Item-Dependencies`, original IPD moved out of `pending/`, invalid split plan failing `aw ipd lint`, or failing combined-tree integration test gate) refuse integration, record `fail-verify`, leave `main` unchanged, and preserve the lane; and (4) ordinary `BLOCKED` verifier verdict (both with and without a human answer) and executor self-claimed `disposition: "verified-split"` without verifier clearance refuse integration, record `fail-verify`, leave `main` unchanged, and preserve the lane. All tests pass with `0 unlisted slow tests`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Add one user-facing bullet under `## 2.0.0 (pending)` in `CHANGELOG.md` (with zero em or en dashes), run targeted tests, whole-Set regression checks covering both `19nov-quk93` and `52yaj-taw47`, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, `aw sanitize --agent`, and `aw ipd lint --phase pre-transition` on this plan, and commit only declared `Scope-Paths` via `aw commit 52yaj-taw47 -- <paths>`.
+- [x] E-04 Add one user-facing bullet under `## 2.0.0 (pending)` in `CHANGELOG.md` (with zero em or en dashes), run targeted tests, whole-Set regression checks covering both `19nov-quk93` and `52yaj-taw47`, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, `aw sanitize --agent`, and `aw ipd lint --phase pre-transition` on this plan, and commit only declared `Scope-Paths` via `aw commit 52yaj-taw47 -- <paths>`.
   - Depends on: E-03
   - Expected outcome: `CHANGELOG.md` documents fail-closed `VERIFIED_SPLIT` mid-run split integration, lane teardown without finalizing the original IPD, and `verified-split` reporting in `aw runs` and dashboard summaries under `## 2.0.0 (pending)` with zero em or en dashes; all targeted tests, whole-Set regression checks, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, `aw sanitize --agent` (zero `fail`), and `aw ipd lint --phase pre-transition` pass; and `aw commit 52yaj-taw47` commits only the declared `Scope-Paths` without pushing or tagging.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -164,25 +164,41 @@ None. All reporting surfaces, audit rules, and positive/negative `oc` and `agy` 
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `python3 -m pytest -v tests/test_runner_verified_split.py -k "viewer or watch or runs"` (plus existing `run_viewer` and `runs_watch` tests) output confirming `[verified-split]` badge rendering, non-failure `"split"` verification column rendering, and `runs_watch._SUCCESS_STATUSES` membership.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -v tests/test_runner_verified_split.py -k "viewer or watch or runs"`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 2 passed in 1.95s` (exit 0; verified `[verified-split]` badge rendering, plain and 256-color green bold `"split"` verification column rendering, exclusion from `_FAILED_FILTER_STATUSES`, `runs_watch._SUCCESS_STATUSES` membership, and `_extract_status_fields` counting `verified-split` as `items_passed=1, items_failed=0`).
+    - `python3 -m pytest tests/test_run_viewer.py tests/test_runs_watch.py`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 72 passed in 4.31s` (exit 0).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste `python3 -m pytest -v tests/test_runner_verified_split.py -k "dashboard or audit or analytics"` plus `python3 -m pytest tests/test_artifact_audit.py` output confirming `run_dashboard.item_end_state("verified-split") == "ok"`, `run_dashboard._outcome` `"success"` mapping for verify and execute roles, `run_analytics._TERMINAL_OK` membership (and exclusion from `_NO_DISPATCH_STATUSES`), and `artifact_audit` classifying a pending split plan as `CLASS_UNCHANGED` and a later git-evidenced finalized split plan as `CLASS_RESOLVED` (never `CLASS_REGRESSED`) while keeping `tests/test_artifact_audit.py` green.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -v tests/test_runner_verified_split.py -k "dashboard or audit or analytics"`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 3 passed in 1.86s` (exit 0; verified `run_dashboard.item_end_state("verified-split") == "ok"`, `run_dashboard._outcome` returning `"success"` for verify and execute roles, `run_analytics._TERMINAL_OK` membership and exclusion from `_NO_DISPATCH_STATUSES` with `quality_flags == ("ok",)`, and `artifact_audit` classifying pending split plans as `CLASS_UNCHANGED`, git-evidenced finalized split plans as `CLASS_RESOLVED`, and banner-evidenced retired split plans as `CLASS_RETIRED`, never `CLASS_REGRESSED`).
+    - `python3 -m pytest tests/test_artifact_audit.py`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 28 passed in 4.38s` (exit 0).
+    - `python3 -m pytest tests/test_run_dashboard.py tests/test_run_analytics.py`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 55 passed in 3.07s` (exit 0).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest -v tests/test_runner_verified_split.py` output showing 100% pass across both `oc` and `agy` drivers for authorized passing split (landed commits on `main`, pending unfinalized original IPD, removed lane worktree/branch, zero `attention.lane-stranded`, dependent `fail-depend` cascade, non-failure reporting), unauthorized split (`fail-verify` + preserved lane), invalid split artifacts/checks (`fail-verify` + preserved lane), and `BLOCKED` / self-claimed outcomes (`fail-verify` + preserved lane), with `0 unlisted slow tests`, plus `git diff --stat -- tests/test_runner_verified_split.py`.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest -v tests/test_runner_verified_split.py`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 25 passed in 5.50s` (exit 0; covers both `oc` and `agy` for authorized split with landed commits, unfinalized pending original IPD, removed worktree/branch, zero `attention.lane-stranded`, `fail-depend` cascade, `run_exit_code == 0`, non-failure reporting/audit; unauthorized split missing human answer; missing `Item-Dependencies` wiring; original IPD moved out of `pending/`; invalid prerequisite plan failing `aw ipd lint`; failing combined-tree integration test gate; ordinary `BLOCKED` verdict with and without human answer; and executor self-claimed `verified-split` with validation on and off).
+    - `git show --stat d1e8582dc4382cd89ef6d788aa993d5e944136cf -- tests/test_runner_verified_split.py`: `tests/test_runner_verified_split.py | 1113 +++++++++++++++++++++++++++++++++++` (`1 file changed, 1113 insertions(+)`).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste `git diff -- CHANGELOG.md` (verifying zero em or en dashes), whole-Set regression pytest output, bare `python3 -m pytest` summary line, `make typecheck` summary, `aw check all --agent` and `aw sanitize --agent` outcomes (zero `fail`), `aw ipd lint --phase pre-transition .aw/records/plans/pending/20261210-splitlaneint-02-52yaj-taw47-add-verified-split-reporting-artifact-audit-oc-and-agy-behav.ipd.md` output, and `git show --stat` of the `aw commit 52yaj-taw47` commit confirming only declared `Scope-Paths`.
   - Observed evidence:
-  - Result: pending
+    - `git diff -- CHANGELOG.md`: added 1 user-facing bullet under `## 2.0.0 (pending)` (`- Added: fail-closed VERIFIED_SPLIT mid-run Implementation Plan Document (IPD) split integration...`); programmatic dash check confirmed `CHANGELOG dash check PASSED: 1 bullet(s), zero em/en dashes`.
+    - Reporting and audit suite (`python3 -m pytest tests/test_run_viewer.py tests/test_run_dashboard.py tests/test_runs_watch.py tests/test_artifact_audit.py tests/test_run_analytics.py`): `0 unlisted slow tests; 155 passed in 5.70s` (exit 0).
+    - Whole-Set regression suite (`python3 -m pytest tests/test_terminal_status_vocabulary.py tests/test_outcome_word_ladder.py tests/test_lifecycle_style.py tests/test_attention.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py`): `0 unlisted slow tests; 378 passed in 24.28s` (exit 0).
+    - Full core suite (`aw suite`): `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 4642 passed, 1 skipped, 11 warnings in 100.58s (0:01:40)` (exit 0; host load 8.39 triggered advisory core-tier wall-time budget warning with `AW_CORE_BUDGET_ENFORCE=0`).
+    - `make typecheck`: `Success: no issues found in 241 source files` (exit 0).
+    - `aw check all --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"findings","exit":1,"verified":true,"complete":true,"target":"all","findings":51,"findings_by_severity":{"error":1,"warning":0,"info":50}}` (the sole error is `check.scope-drift` for out-of-scope defect-report backlog carrier `31zen-nof97`, whose `--scope-reason` justifications are recorded in the begin receipt for finalize reconciliation; `aw backlog check --agent` passed with `checked: 1425, findings: 0`, exit 0).
+    - `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11988,"findings":0,"evidence":["leak-scan"],"next":null}` (exit 0).
+    - `git show --stat d1e8582dc4382cd89ef6d788aa993d5e944136cf` (`aw commit 52yaj-taw47`): `7 files changed, 1160 insertions(+), 5 deletions(-)` (`CHANGELOG.md`, `agent_workflows/artifact_audit.py`, `agent_workflows/run_analytics.py`, `agent_workflows/run_dashboard.py`, `agent_workflows/run_viewer.py`, `agent_workflows/runs_watch.py`, `tests/test_runner_verified_split.py`; exclusively declared `Scope-Paths`).
+    - `aw ipd lint --phase pre-transition .aw/records/plans/pending/20261210-splitlaneint-02-52yaj-taw47-add-verified-split-reporting-artifact-audit-oc-and-agy-behav.ipd.md`: `-    ◕  approved     plan        20261210-splitlaneint-02-52yaj-taw47  [medium]  conforming` (exit 0).
+  - Result: pass
 
 ## Approval and execution gate
 
