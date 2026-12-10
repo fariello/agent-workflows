@@ -27772,6 +27772,8 @@ def enforce_freeze_time_refusal(
 
     findings: list[str] = []
     ipd_diags: list[_IpdPreflightDiag] = []
+    direct_failing_ipd_ids: set[str] = set()
+    deferred_stale_orchs: list[tuple[str, str, str]] = []
     waitable_external_deps: list[tuple[str, str, str, str]] = []
     waitable_findings: list[str] = []
     queue_by_id = {str(entry.get("id6")): entry for entry in queue if entry.get("id6")}
@@ -27853,6 +27855,8 @@ def enforce_freeze_time_refusal(
         # 2. Non-conformant artifact (spec 5.2, 1.3, E-04)
         # -------------------------------------------------------------------------
         if abs_path is None or not abs_path.is_file():
+            if atype == "ipd" and id6:
+                direct_failing_ipd_ids.add(id6)
             findings.append(
                 f"[RUN-STRUCTURE-PREFLIGHT] {atype} {styled_id6} ({rel_path}) in status {status} violates RUN-NOT-FOUND:\n"
                 f"  Problem: artifact file '{rel_path}' does not exist on disk.\n"
@@ -27914,6 +27918,8 @@ def enforce_freeze_time_refusal(
                                         )
                                     )
                             else:
+                                if id6:
+                                    direct_failing_ipd_ids.add(id6)
                                 findings.append(
                                     f"[RUN-STRUCTURE-PREFLIGHT] ipd {styled_id6} ({rel_path}) in status {status} violates IPD-ERROR:\n"
                                     f"  Problem: structural checker error.\n"
@@ -27923,6 +27929,8 @@ def enforce_freeze_time_refusal(
                             action in ("execute", "orchestrate")
                             and not lint_res.passing
                         ):
+                            if id6:
+                                direct_failing_ipd_ids.add(id6)
                             disp_label = str(lint_res.disposition or "non-conforming")
                             if disp_label == "quarantined":
                                 next_hint = (
@@ -27940,6 +27948,8 @@ def enforce_freeze_time_refusal(
                                 f"  Next:    {next_hint}"
                             )
                     except Exception as exc:
+                        if id6:
+                            direct_failing_ipd_ids.add(id6)
                         findings.append(
                             f"[RUN-STRUCTURE-PREFLIGHT] ipd {styled_id6} ({rel_path}) in status {status} violates IPD-READ-ERROR:\n"
                             f"  Problem: {exc}\n"
@@ -28240,8 +28250,33 @@ def enforce_freeze_time_refusal(
 
     if ipd_diags:
         failing_ipd_ids = {rec.id6 for rec in ipd_diags if rec.code != "IPD-S408"}
+        all_failing_ipd_ids = failing_ipd_ids | direct_failing_ipd_ids
         remaining_ipd_diags: list[_IpdPreflightDiag] = []
         collapsed_s408_by_orch: dict[str, tuple[_IpdPreflightDiag, list[str]]] = {}
+
+        orch_readiness_mod: Any = None
+        has_stale_s408 = False
+        memberships: dict[str, Any] = {}
+        orch_membership_by_id: dict[str, tuple[str, Any]] = {}
+        deferred_seen: set[str] = set()
+        retirement_cache: dict[str, bool] = {}
+
+        if any(rec.code == "IPD-S408" for rec in ipd_diags):
+            from agent_workflows import orchestrator_readiness as _orch_readiness
+
+            orch_readiness_mod = _orch_readiness
+            has_stale_s408 = any(
+                rec.code == "IPD-S408"
+                and orch_readiness_mod.is_coverage_stale_diagnostic(rec.message)
+                for rec in ipd_diags
+            )
+            if has_stale_s408:
+                memberships = orch_readiness_mod.resolve_all_set_memberships(repo)
+                for m_setid, m_obj in memberships.items():
+                    if m_obj is not None and m_obj.orchestrator is not None:
+                        orch_id = str(m_obj.orchestrator.id6 or "").strip()
+                        if orch_id:
+                            orch_membership_by_id[orch_id] = (m_setid, m_obj)
 
         for rec in ipd_diags:
             if rec.code == "IPD-S408":
@@ -28256,6 +28291,69 @@ def enforce_freeze_time_refusal(
                             if child_id6 not in cids:
                                 cids.append(child_id6)
                         continue
+                if (
+                    has_stale_s408
+                    and orch_readiness_mod is not None
+                    and orch_readiness_mod.is_coverage_stale_diagnostic(rec.message)
+                ):
+                    entry = queue_by_id.get(rec.id6)
+                    if (
+                        entry is not None
+                        and str(entry.get("action") or "") == "orchestrate"
+                    ):
+                        setid = ""
+                        membership: Any = None
+                        raw_set = str(
+                            entry.get("setid") or entry.get("set") or ""
+                        ).strip()
+                        if raw_set:
+                            cand_membership = memberships.get(raw_set)
+                            if cand_membership is not None:
+                                cand_orch = cand_membership.orchestrator
+                                if cand_orch is None or cand_orch.id6 == rec.id6:
+                                    setid = raw_set
+                                    membership = cand_membership
+                        if membership is None:
+                            fallback = orch_membership_by_id.get(rec.id6)
+                            if fallback is not None:
+                                setid, membership = fallback
+                        if membership is not None and setid:
+                            has_dispatchable_child = False
+                            for child in membership.children:
+                                child_entry = queue_by_id.get(child.id6)
+                                if child_entry is None:
+                                    continue
+                                if str(child_entry.get("action") or "") != "execute":
+                                    continue
+                                if child_entry.get(
+                                    NEEDS_INPUT_KEY, False
+                                ) or child_entry.get("needs_input", False):
+                                    continue
+                                child_q_status = (
+                                    str(child_entry.get("status") or "").strip().lower()
+                                )
+                                if child_q_status not in (
+                                    "queued",
+                                    "approved",
+                                    "auto-approved",
+                                ):
+                                    continue
+                                if child.id6 in all_failing_ipd_ids:
+                                    continue
+                                has_dispatchable_child = True
+                                break
+                            if has_dispatchable_child:
+                                if setid not in retirement_cache:
+                                    retirement_cache[setid] = evaluate_set_retirement(
+                                        repo, setid
+                                    ).eligible
+                                if not retirement_cache[setid]:
+                                    if rec.id6 not in deferred_seen:
+                                        deferred_seen.add(rec.id6)
+                                        deferred_stale_orchs.append(
+                                            (rec.id6, rec.styled_id6, setid)
+                                        )
+                                    continue
             remaining_ipd_diags.append(rec)
 
         grouped_ipd: dict[tuple[str, ...], list[_IpdPreflightDiag]] = {}
@@ -28355,6 +28453,13 @@ def enforce_freeze_time_refusal(
         )
         raise WaitableExternalDependencies(
             waitable_external_deps, message, claimed_queue=queue
+        )
+
+    for orch_id6, styled_orch_id6, setid in deferred_stale_orchs:
+        sys.stderr.write(
+            f"note: orchestrator {styled_orch_id6} (set {setid}) has a stale coverage record; "
+            f"deferring coverage refresh to run-start probe / retirement gate so approved children "
+            f"can execute (run 'aw ipd coverage {orch_id6}' to refresh now)\n"
         )
 
 

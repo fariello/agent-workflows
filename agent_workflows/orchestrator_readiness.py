@@ -18,7 +18,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -36,6 +36,26 @@ CODE_COVERAGE_FAIL = "coverage-fail"
 CODE_COVERAGE_COULD_NOT_ASK = "coverage-could-not-ask"
 CODE_COVERAGE_UNKNOWN = "coverage-unknown"
 CODE_COVERAGE_NOT_WRITTEN = "coverage-record-not-written"
+
+_ALL_FINDING_CODES: frozenset[str] = frozenset(
+    {
+        CODE_TABLE_UNUSABLE,
+        CODE_CHILD_UNAUTHORED,
+        CODE_CHILD_OPEN_ENDED,
+        CODE_CHILD_STATUS,
+        CODE_CHILD_TERMINAL,
+        CODE_CHILD_LINT,
+        CODE_ROW_NONCONFORMING,
+        CODE_COVERAGE_ABSENT,
+        CODE_COVERAGE_STALE,
+        CODE_COVERAGE_FAIL,
+        CODE_COVERAGE_COULD_NOT_ASK,
+        CODE_COVERAGE_UNKNOWN,
+        CODE_COVERAGE_NOT_WRITTEN,
+    }
+)
+
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 # Condition 4 code set exported for runner consumers (spec 76hik-sih74 2.5d / Order 04 58qop-muj91)
 CONDITION_4_CODES: frozenset[str] = frozenset(
@@ -388,6 +408,71 @@ def resolve_all_set_memberships(repo: Path | str) -> dict[str, Any]:
             setid=setid, orchestrator=orch, children=tuple(children)
         )
     return res
+
+
+def diagnostic_finding_code(message: str) -> str | None:
+    """Return the canonical CODE_* token at the start of an IPD-S408 diagnostic message."""
+    cleaned = _ANSI_RE.sub("", str(message or "")).strip()
+    if not cleaned:
+        return None
+    cut_positions = [pos for sep in (" (", ":") if (pos := cleaned.find(sep)) >= 0]
+    if cut_positions:
+        token = cleaned[: min(cut_positions)].strip()
+    else:
+        token = cleaned.split(None, 1)[0]
+    return token if token in _ALL_FINDING_CODES else None
+
+
+def is_coverage_stale_diagnostic(message: str) -> bool:
+    """Return True only when an IPD-S408 diagnostic message has finding code CODE_COVERAGE_STALE."""
+    return diagnostic_finding_code(message) == CODE_COVERAGE_STALE
+
+
+def find_stale_orchestrators_in_sets(
+    repo: Path | str,
+    setids: Iterable[str],
+) -> list[tuple[str, str, Path, ReviewReadiness]]:
+    """Return non-terminal orchestrators in `setids` whose coverage record is stale."""
+    from agent_workflows import coverage_record as _cr
+    from agent_workflows import run_selection_policy as _rsp
+    from agent_workflows import selectors as _sel
+
+    normalized = sorted({str(s).strip() for s in setids if str(s or "").strip()})
+    if not normalized:
+        return []
+
+    repo_path = Path(repo)
+    stale: list[tuple[str, str, Path, ReviewReadiness]] = []
+    with _sel.scan_once():
+        memberships = resolve_all_set_memberships(repo_path)
+        for setid in normalized:
+            membership = memberships.get(setid)
+            if membership is None or membership.orchestrator is None:
+                continue
+            orch = membership.orchestrator
+            if not orch.path.is_file() or _rsp.is_in_terminal_directory(str(orch.path)):
+                continue
+            try:
+                text = orch.path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            plan_state = _read_plan_state(repo_path, orch.path, text=text)
+            rec = _cr.read(text, state=plan_state, plan_path=orch.path, repo=repo_path)
+            is_curr = _cr.is_current(
+                text, state=plan_state, plan_path=orch.path, repo=repo_path
+            )
+            if not (
+                rec.verdict in (_cr.COVERAGE_PASS, _cr.COVERAGE_FAIL)
+                and bool(rec.fingerprint)
+                and not is_curr
+            ):
+                continue
+            res = review_readiness(
+                repo_path, orch.path, ask=False, membership=membership
+            )
+            if any(f.code == CODE_COVERAGE_STALE for f in res.findings):
+                stale.append((orch.id6, setid, orch.path, res))
+    return stale
 
 
 def review_readiness(

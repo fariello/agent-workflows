@@ -40,6 +40,7 @@ def _make_orchestrator(
     id6: str = "orc001",
     setid: str = "tstset",
     status: str = "to-review",
+    disposition: str = "pending",
     child_rows: list[tuple[str, str, str]] | None = None,
     checklist_item: str = "- [ ] E-01 CONFIRM chd001 REACHED executed\n  - Depends on: none\n  - Expected outcome: done\n  - Execution state: pending",
     omit_child_table: bool = False,
@@ -116,7 +117,7 @@ def _make_orchestrator(
     )
     return Path(
         RecordBuilder(repo).plan(
-            disposition="pending",
+            disposition=disposition,
             title=f"Orchestrator {id6}",
             when="2026-10-04",
             plan_role="orchestrator",
@@ -934,6 +935,243 @@ class TestOrchestratorReadinessRefusalStylingAndFormatting(unittest.TestCase):
             # One query for membership + one cached query for ipd_lint across all 3 children.
             self.assertLessEqual(spy_query.call_count, 2)
             self.assertIsNone(selectors.current_scan_cache())
+
+
+class TestStaleCoverageDiagnosticAndDiscoveryHelpers(unittest.TestCase):
+    """Behavioral tests for diagnostic_finding_code, is_coverage_stale_diagnostic, and find_stale_orchestrators_in_sets."""
+
+    def test_diagnostic_finding_code_and_is_coverage_stale_plain_and_ansi(self):
+        cases = [
+            (
+                "coverage-record-stale (orc001): plan changed since the check on 2026-12-09",
+                readiness.CODE_COVERAGE_STALE,
+                True,
+            ),
+            (
+                "\x1b[1;33mcoverage-record-stale\x1b[0m (\x1b[1;33morc001\x1b[0m): plan changed",
+                readiness.CODE_COVERAGE_STALE,
+                True,
+            ),
+            (
+                "coverage-record-stale: fingerprint mismatch",
+                readiness.CODE_COVERAGE_STALE,
+                True,
+            ),
+            (
+                "coverage-record-absent (orc001): plan has no coverage record",
+                readiness.CODE_COVERAGE_ABSENT,
+                False,
+            ),
+            (
+                "coverage-fail (orc001): uncovered obligation: do X",
+                readiness.CODE_COVERAGE_FAIL,
+                False,
+            ),
+            (
+                "child-lint-failing (chd001): child chd001 fails author lint",
+                readiness.CODE_CHILD_LINT,
+                False,
+            ),
+            (
+                "\x1b[1;31morchestrator-row-nonconforming\x1b[0m (E-01): untyped prose item",
+                readiness.CODE_ROW_NONCONFORMING,
+                False,
+            ),
+        ]
+        for message, expected_code, expected_stale in cases:
+            with self.subTest(message=message):
+                self.assertEqual(
+                    readiness.diagnostic_finding_code(message), expected_code
+                )
+                self.assertIs(
+                    readiness.is_coverage_stale_diagnostic(message), expected_stale
+                )
+
+    def test_diagnostic_finding_code_empty_and_unrecognized(self):
+        for message in (
+            "",
+            "   \n\t ",
+            "\x1b[1;33m\x1b[0m",
+            "unknown-finding-code (orc001): something failed",
+            "IPD-M113: missing readiness attestation",
+            ": missing token before colon",
+            " (orc001): missing token before paren",
+        ):
+            with self.subTest(message=message):
+                self.assertIsNone(readiness.diagnostic_finding_code(message))
+                self.assertFalse(readiness.is_coverage_stale_diagnostic(message))
+
+    def test_find_stale_orchestrators_in_sets_filters_deduplicates_and_sorts(self):
+        from agent_workflows import meta_cli
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = _init_repo(Path(td))
+            cfg_dir = repo / ".aw" / "config"
+            cfg_dir.mkdir(parents=True, exist_ok=True)
+            (cfg_dir / "project.json").write_text(
+                json.dumps({"metadata_schema": 2}) + "\n", encoding="utf-8"
+            )
+
+            # (a) Current Coverage: pass orchestrator -> skipped
+            curr_child = _make_child(
+                repo, id6="chdcur", setid="setcur", order=1, status="approved"
+            )
+            curr_orch = _make_orchestrator(
+                repo,
+                id6="orccur",
+                setid="setcur",
+                status="approved",
+                child_rows=[("01", "chdcur", curr_child.relative_to(repo).as_posix())],
+                checklist_item=(
+                    "- [ ] E-01 CONFIRM chdcur REACHED executed\n"
+                    "  - Depends on: none\n"
+                    "  - Expected outcome: done\n"
+                    "  - Execution state: pending"
+                ),
+            )
+            coverage_record.write(curr_orch, "pass", model="fixture", tool="test")
+
+            # (b) Absent coverage record (CODE_COVERAGE_ABSENT) -> skipped
+            abs_child = _make_child(
+                repo, id6="chdabs", setid="setabs", order=1, status="approved"
+            )
+            _make_orchestrator(
+                repo,
+                id6="orcabs",
+                setid="setabs",
+                status="approved",
+                child_rows=[("01", "chdabs", abs_child.relative_to(repo).as_posix())],
+                checklist_item=(
+                    "- [ ] E-01 CONFIRM chdabs REACHED executed\n"
+                    "  - Depends on: none\n"
+                    "  - Expected outcome: done\n"
+                    "  - Execution state: pending"
+                ),
+            )
+
+            # (c) Terminal orchestrator under plans/executed/ with mutated child table -> skipped
+            term_child = _make_child(
+                repo,
+                id6="chdtrm",
+                setid="settrm",
+                order=1,
+                status="executed",
+                in_executed=True,
+            )
+            term_orch = _make_orchestrator(
+                repo,
+                id6="orctrm",
+                setid="settrm",
+                status="executed",
+                disposition="executed",
+                child_rows=[("01", "chdtrm", term_child.relative_to(repo).as_posix())],
+                checklist_item=(
+                    "- [ ] E-01 CONFIRM chdtrm REACHED executed\n"
+                    "  - Depends on: none\n"
+                    "  - Expected outcome: done\n"
+                    "  - Execution state: pending"
+                ),
+            )
+            coverage_record.write(term_orch, "pass", model="fixture", tool="test")
+            term_orch.write_text(
+                term_orch.read_text(encoding="utf-8").replace(
+                    "| pending |", "| executed |"
+                ),
+                encoding="utf-8",
+            )
+
+            # (d1) Non-terminal stale orchestrator in set "setz" (child table edited after Coverage: pass)
+            stale_z_child = _make_child(
+                repo, id6="chdstz", setid="setz", order=1, status="approved"
+            )
+            stale_z_orch = _make_orchestrator(
+                repo,
+                id6="orcstz",
+                setid="setz",
+                status="approved",
+                child_rows=[
+                    ("01", "chdstz", stale_z_child.relative_to(repo).as_posix())
+                ],
+                checklist_item=(
+                    "- [ ] E-01 CONFIRM chdstz REACHED executed\n"
+                    "  - Depends on: none\n"
+                    "  - Expected outcome: done\n"
+                    "  - Execution state: pending"
+                ),
+            )
+            coverage_record.write(stale_z_orch, "pass", model="fixture", tool="test")
+            stale_z_orch.write_text(
+                stale_z_orch.read_text(encoding="utf-8").replace(
+                    "| pending |", "| reviewed |"
+                ),
+                encoding="utf-8",
+            )
+
+            # (d2) Non-terminal stale orchestrator in set "seta" (child table edited after Coverage: pass)
+            stale_a_child = _make_child(
+                repo, id6="chdsta", setid="seta", order=1, status="approved"
+            )
+            stale_a_orch = _make_orchestrator(
+                repo,
+                id6="orcsta",
+                setid="seta",
+                status="approved",
+                child_rows=[
+                    ("01", "chdsta", stale_a_child.relative_to(repo).as_posix())
+                ],
+                checklist_item=(
+                    "- [ ] E-01 CONFIRM chdsta REACHED executed\n"
+                    "  - Depends on: none\n"
+                    "  - Expected outcome: done\n"
+                    "  - Execution state: pending"
+                ),
+            )
+            coverage_record.write(stale_a_orch, "pass", model="fixture", tool="test")
+            stale_a_orch.write_text(
+                stale_a_orch.read_text(encoding="utf-8").replace(
+                    "| pending |", "| approved |"
+                ),
+                encoding="utf-8",
+            )
+
+            meta_cli.index_rebuild(repo)
+
+            # Pass unsorted, duplicated, and blank Set IDs to verify deduplication and deterministic sorting.
+            found = readiness.find_stale_orchestrators_in_sets(
+                repo,
+                [
+                    "setz",
+                    "setcur",
+                    "setabs",
+                    "settrm",
+                    "seta",
+                    "setz",
+                    " ",
+                    "",
+                    "nosuchset",
+                ],
+            )
+            self.assertEqual(
+                [(id6, sid, p.resolve()) for id6, sid, p, _ in found],
+                [
+                    ("orcsta", "seta", stale_a_orch.resolve()),
+                    ("orcstz", "setz", stale_z_orch.resolve()),
+                ],
+            )
+            for _id6, _sid, _path, res in found:
+                self.assertTrue(res.applies)
+                self.assertFalse(res.ready)
+                self.assertIn(
+                    readiness.CODE_COVERAGE_STALE, [f.code for f in res.findings]
+                )
+
+    def test_find_stale_orchestrators_in_sets_empty_input(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = _init_repo(Path(td))
+            self.assertEqual(readiness.find_stale_orchestrators_in_sets(repo, []), [])
+            self.assertEqual(
+                readiness.find_stale_orchestrators_in_sets(repo, ["", "   "]), []
+            )
 
 
 if __name__ == "__main__":

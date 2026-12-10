@@ -8,6 +8,8 @@ E-08 / V-08: The three predicate-boundary cases (a, b, c) and review-consumer re
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import subprocess
 import tempfile
@@ -1469,6 +1471,379 @@ class TestGroupedPreflightDiagnostics(unittest.TestCase):
                 "fix the issue above, run aw check plans grp801 grp802, then: aw oc run grp801 grp802",
                 msg,
             )
+
+
+class TestUnfinishedSetStaleCoverageDeferral(unittest.TestCase):
+    """Behavioral tests for unfinished-set CODE_COVERAGE_STALE deferral in enforce_freeze_time_refusal."""
+
+    @staticmethod
+    def _commit_all(repo: Path) -> None:
+        subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-qm", "add fixtures"], cwd=repo, check=True)
+
+    @staticmethod
+    def _make_stale_orchestrator(
+        repo: Path,
+        id6: str,
+        *,
+        setid: str,
+        child_ids: list[str],
+    ) -> Path:
+        orch = TestGroupedPreflightDiagnostics._write_orchestrator(
+            repo, id6, setid=setid, child_ids=child_ids, with_readiness=True
+        )
+        # Mutate the child table after writing Coverage: pass so the coverage fingerprint is stale.
+        text = orch.read_text(encoding="utf-8")
+        orch.write_text(
+            text.replace("| pending |", "| approved |"),
+            encoding="utf-8",
+        )
+        return orch
+
+    def test_unfinished_set_defers_stale_coverage_with_dispatchable_child_and_emits_stderr_notice(
+        self,
+    ):
+        for color in (False, True):
+            with self.subTest(color=color), tempfile.TemporaryDirectory() as td:
+                repo = _init_repo(Path(td))
+                orch = self._make_stale_orchestrator(
+                    repo, "orc701", setid="defset", child_ids=["chd701"]
+                )
+                child = _write_plan(
+                    repo, "chd701", status="approved", order=1, setid="defset"
+                )
+                self._commit_all(repo)
+                queue = [
+                    {
+                        "id6": "orc701",
+                        "artifact_type": "ipd",
+                        "status": "queued",
+                        "initial_status": "approved",
+                        "action": "orchestrate",
+                        "setid": "defset",
+                        "configured_file": str(orch.relative_to(repo)),
+                    },
+                    {
+                        "id6": "chd701",
+                        "artifact_type": "ipd",
+                        "status": "queued",
+                        "initial_status": "approved",
+                        "action": "execute",
+                        "setid": "defset",
+                        "configured_file": str(child.relative_to(repo)),
+                    },
+                ]
+                buf = io.StringIO()
+                with contextlib.redirect_stderr(buf):
+                    runner_shared.enforce_freeze_time_refusal(
+                        queue, repo=repo, host="oc", color=color
+                    )
+                err = buf.getvalue()
+                lines = [ln for ln in err.splitlines() if ln.strip()]
+                self.assertEqual(
+                    len(lines), 1, f"Expected 1 stderr notice, got: {err!r}"
+                )
+                expected_orch = "\033[1;33morc701\033[0m" if color else "orc701"
+                self.assertIn(
+                    f"note: orchestrator {expected_orch} (set defset)", lines[0]
+                )
+                self.assertIn("has a stale coverage record", lines[0])
+                self.assertIn("aw ipd coverage orc701", lines[0])
+
+    def test_direct_stale_orchestrator_alone_still_refuses_with_s408(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = _init_repo(Path(td))
+            orch = self._make_stale_orchestrator(
+                repo, "orc702", setid="dirsq1", child_ids=["chd702"]
+            )
+            _write_plan(repo, "chd702", status="approved", order=1, setid="dirsq1")
+            self._commit_all(repo)
+            queue = [
+                {
+                    "id6": "orc702",
+                    "artifact_type": "ipd",
+                    "status": "queued",
+                    "initial_status": "approved",
+                    "action": "orchestrate",
+                    "setid": "dirsq1",
+                    "configured_file": str(orch.relative_to(repo)),
+                }
+            ]
+            buf = io.StringIO()
+            with contextlib.redirect_stderr(buf):
+                with self.assertRaises(runner_shared.DriverError) as cm:
+                    runner_shared.enforce_freeze_time_refusal(
+                        queue, repo=repo, host="oc", color=False
+                    )
+            msg = str(cm.exception)
+            self.assertIn("IPD-S408", msg)
+            self.assertIn("coverage-record-stale", msg)
+            self.assertEqual(buf.getvalue(), "")
+
+    def test_ready_to_retire_set_with_all_executed_children_still_refuses_stale_coverage(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as td:
+            repo = _init_repo(Path(td))
+            orch = self._make_stale_orchestrator(
+                repo, "orc703", setid="rtrset", child_ids=["chd703"]
+            )
+            exec_child = Path(
+                RecordBuilder(repo).plan(
+                    disposition="executed",
+                    id6="chd703",
+                    title="Executed child chd703",
+                    when="2026-09-27",
+                    set="rtrset",
+                    order=1,
+                    slug="plan",
+                    status="executed",
+                    scope_paths="README.md",
+                    item_dependencies="none",
+                    priority="medium",
+                    work_kind="feature",
+                    readiness="go-pending-approval",
+                    approval="2026-09-27, test",
+                    history=[
+                        "- 2026-09-27 approved (tester): approved",
+                        "- 2026-09-27 executed (tester): executed",
+                    ],
+                    body=(
+                        "## Goal\nDone.\n\n"
+                        "## Detailed Implementation Checklist (TODO)\n"
+                        "- [x] E-01 Step 1\n"
+                        "  - Depends on: none\n"
+                        "  - Expected outcome: done\n"
+                        "  - Execution state: performed\n\n"
+                        "## Project conventions discovered (Step 0)\nNone.\n\n"
+                        "## Findings\nNone.\n\n"
+                        "## Proposed changes (ordered, validatable)\nNone.\n\n"
+                        "## Deferred / out of scope (with reason)\nNone.\n\n"
+                        "## Scope check\nNone.\n\n"
+                        "## Required tests / validation\nNone.\n\n"
+                        "## Spec / documentation sync\nNone.\n\n"
+                        "## Open questions\nNone.\n\n"
+                        "## Validation and cross-check (verify before reporting done)\n"
+                        "- [x] V-01 validates E-01\n"
+                        "  - Required evidence: done\n"
+                        "  - Observed evidence: verified\n"
+                        "  - Result: pass\n\n"
+                        "## Approval and execution gate\n"
+                        "- Size assessment: standard\n"
+                        "- Cohesion rationale: not required"
+                    ),
+                )
+            )
+            self.assertTrue(
+                runner_shared.evaluate_set_retirement(repo, "rtrset").eligible
+            )
+            self._commit_all(repo)
+            # Even if the executed child is placed in the queue with action="execute",
+            # retirement eligibility must keep CODE_COVERAGE_STALE as a hard refusal.
+            queue = [
+                {
+                    "id6": "orc703",
+                    "artifact_type": "ipd",
+                    "status": "queued",
+                    "initial_status": "approved",
+                    "action": "orchestrate",
+                    "setid": "rtrset",
+                    "configured_file": str(orch.relative_to(repo)),
+                },
+                {
+                    "id6": "chd703",
+                    "artifact_type": "ipd",
+                    "status": "queued",
+                    "initial_status": "executed",
+                    "action": "execute",
+                    "setid": "rtrset",
+                    "configured_file": str(exec_child.relative_to(repo)),
+                },
+            ]
+            buf = io.StringIO()
+            with contextlib.redirect_stderr(buf):
+                with self.assertRaises(runner_shared.DriverError) as cm:
+                    runner_shared.enforce_freeze_time_refusal(
+                        queue, repo=repo, host="oc", color=False
+                    )
+            msg = str(cm.exception)
+            self.assertIn("IPD-S408", msg)
+            self.assertIn("coverage-record-stale", msg)
+            self.assertEqual(buf.getvalue(), "")
+
+    def test_stale_orchestrator_with_only_frozen_reviewed_child_still_refuses(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = _init_repo(Path(td))
+            orch = self._make_stale_orchestrator(
+                repo, "orc704", setid="frzset", child_ids=["chd704"]
+            )
+            child = _write_plan(
+                repo,
+                "chd704",
+                status="reviewed",
+                readiness="go-pending-approval",
+                order=1,
+                setid="frzset",
+            )
+            self._commit_all(repo)
+            queue = [
+                {
+                    "id6": "orc704",
+                    "artifact_type": "ipd",
+                    "status": "queued",
+                    "initial_status": "approved",
+                    "action": "orchestrate",
+                    "setid": "frzset",
+                    "configured_file": str(orch.relative_to(repo)),
+                },
+                {
+                    "id6": "chd704",
+                    "artifact_type": "ipd",
+                    "status": "reviewed",
+                    "initial_status": "reviewed",
+                    "needs_input": True,
+                    "action": "execute",
+                    "setid": "frzset",
+                    "configured_file": str(child.relative_to(repo)),
+                },
+            ]
+            buf = io.StringIO()
+            with contextlib.redirect_stderr(buf):
+                with self.assertRaises(runner_shared.DriverError) as cm:
+                    runner_shared.enforce_freeze_time_refusal(
+                        queue, repo=repo, host="oc", color=False
+                    )
+            msg = str(cm.exception)
+            self.assertIn("IPD-S408", msg)
+            self.assertIn("coverage-record-stale", msg)
+            self.assertEqual(buf.getvalue(), "")
+
+    def test_non_stale_s408_findings_still_refuse_alongside_dispatchable_child(self):
+        from agent_workflows import orchestrator_readiness
+
+        cases = [
+            (
+                orchestrator_readiness.CODE_COVERAGE_ABSENT,
+                "orc705",
+                "plan has no coverage record (never checked); run `aw ipd coverage orc705`",
+                orchestrator_readiness.REMEDY_COVERAGE_RECORD,
+            ),
+            (
+                orchestrator_readiness.CODE_COVERAGE_FAIL,
+                "orc705",
+                "uncovered obligation: ship feature X",
+                orchestrator_readiness.REMEDY_COVERAGE_FAIL,
+            ),
+            (
+                orchestrator_readiness.CODE_ROW_NONCONFORMING,
+                "E-01",
+                "untyped prose item without CONFIRM",
+                orchestrator_readiness.REMEDY_ROW_NONCONFORMING,
+            ),
+        ]
+        for code, subject, detail, remedy in cases:
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as td:
+                repo = _init_repo(Path(td))
+                orch = TestGroupedPreflightDiagnostics._write_orchestrator(
+                    repo, "orc705", setid="nstset", child_ids=["chd705"]
+                )
+                child = _write_plan(
+                    repo, "chd705", status="approved", order=1, setid="nstset"
+                )
+                self._commit_all(repo)
+                fake_readiness = orchestrator_readiness.ReviewReadiness(
+                    applies=True,
+                    ready=False,
+                    findings=(
+                        orchestrator_readiness.Finding(
+                            code=code,
+                            subject=subject,
+                            detail=detail,
+                            remedy=remedy,
+                        ),
+                    ),
+                    id6="orc705",
+                    setid="nstset",
+                )
+                queue = [
+                    {
+                        "id6": "orc705",
+                        "artifact_type": "ipd",
+                        "status": "queued",
+                        "initial_status": "approved",
+                        "action": "orchestrate",
+                        "setid": "nstset",
+                        "configured_file": str(orch.relative_to(repo)),
+                    },
+                    {
+                        "id6": "chd705",
+                        "artifact_type": "ipd",
+                        "status": "queued",
+                        "initial_status": "approved",
+                        "action": "execute",
+                        "setid": "nstset",
+                        "configured_file": str(child.relative_to(repo)),
+                    },
+                ]
+                buf = io.StringIO()
+                with (
+                    contextlib.redirect_stderr(buf),
+                    mock.patch(
+                        "agent_workflows.orchestrator_readiness.review_readiness",
+                        return_value=fake_readiness,
+                    ),
+                ):
+                    with self.assertRaises(runner_shared.DriverError) as cm:
+                        runner_shared.enforce_freeze_time_refusal(
+                            queue, repo=repo, host="oc", color=False
+                        )
+                msg = str(cm.exception)
+                self.assertIn("IPD-S408", msg)
+                self.assertIn(code, msg)
+                self.assertEqual(buf.getvalue(), "")
+
+    def test_stale_orchestrator_with_only_lint_failing_child_still_refuses(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = _init_repo(Path(td))
+            orch = self._make_stale_orchestrator(
+                repo, "orc706", setid="badchd", child_ids=["chd706"]
+            )
+            child = _write_plan(
+                repo, "chd706", status="approved", order=1, setid="badchd"
+            )
+            TestGroupedPreflightDiagnostics._strip_readiness_line(child)
+            self._commit_all(repo)
+            queue = [
+                {
+                    "id6": "orc706",
+                    "artifact_type": "ipd",
+                    "status": "queued",
+                    "initial_status": "approved",
+                    "action": "orchestrate",
+                    "setid": "badchd",
+                    "configured_file": str(orch.relative_to(repo)),
+                },
+                {
+                    "id6": "chd706",
+                    "artifact_type": "ipd",
+                    "status": "queued",
+                    "initial_status": "approved",
+                    "action": "execute",
+                    "setid": "badchd",
+                    "configured_file": str(child.relative_to(repo)),
+                },
+            ]
+            buf = io.StringIO()
+            with contextlib.redirect_stderr(buf):
+                with self.assertRaises(runner_shared.DriverError) as cm:
+                    runner_shared.enforce_freeze_time_refusal(
+                        queue, repo=repo, host="oc", color=False
+                    )
+            msg = str(cm.exception)
+            self.assertIn("IPD-M113", msg)
+            self.assertIn("IPD-S408", msg)
+            self.assertIn("coverage-record-stale", msg)
+            self.assertEqual(buf.getvalue(), "")
 
 
 if __name__ == "__main__":
