@@ -127,7 +127,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import contextvars
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import datetime as dt
 import functools
 import hashlib
@@ -22018,6 +22018,21 @@ RUN_POLICY_FLAGS: tuple = (
         metavar="DURATION",
     ),
     RunPolicyFlag(
+        flag="--skip-unsatisfiable",
+        dest="skip_unsatisfiable",
+        kind="bool",
+        implemented=True,
+        owner="runner_shared.narrow_queue_to_runnable_frontier",
+        help=(
+            "Narrow the queue to the fixed-point runnable frontier when selected items have "
+            "unsatisfiable dependencies (alias: --runnable); skipped items and their root "
+            "blockers are logged to stderr, state.json, events.jsonl, and execution-report.md. "
+            "Structural and other freeze-time gates still fail closed, and an empty runnable "
+            "frontier refuses with zero durable state (backlog 97cux-jud43)"
+        ),
+        resume_rule=RESUME_REFUSE,
+    ),
+    RunPolicyFlag(
         flag="--pre-prompt",
         dest="pre_prompt",
         kind="str",
@@ -22122,8 +22137,13 @@ def register_run_policy_flags(
         if row.dest in skipped:
             continue
         if row.kind == "bool":
+            bool_flags = (
+                (row.flag, "--runnable")
+                if row.dest == "skip_unsatisfiable"
+                else (row.flag,)
+            )
             parser.add_argument(
-                row.flag,
+                *bool_flags,
                 dest=row.dest,
                 action=_argparse.BooleanOptionalAction,
                 default=None if resume else False,
@@ -28217,6 +28237,973 @@ class _IpdPreflightDiag(NamedTuple):
     message: str
 
 
+@dataclass(frozen=True)
+class RootBlockerGroup:
+    """One root blocker and every direct and transitive queue item it blocks."""
+
+    root_id6: str
+    edge_tok: str
+    target_status: str
+    target_artifact_type: str
+    in_queue: bool
+    why: str
+    direct_dependents: tuple[str, ...]
+    transitive_dependents: tuple[str, ...]
+    waitable_external: bool
+    #: Per-direct-dependent ``(artifact_type, rel_path, status)`` for single-item rendering.
+    direct_dependent_meta: Mapping[str, tuple[str, str, str]] = field(
+        default_factory=dict
+    )
+
+
+@dataclass(frozen=True)
+class FreezeDependencyAnalysis:
+    """Fixed-point freeze-time dependency analysis over a candidate queue."""
+
+    runnable_frontier_ids: tuple[str, ...]
+    blocked_item_ids: tuple[str, ...]
+    non_dispatchable_ids: tuple[str, ...]
+    orchestrator_blocked_ids: tuple[str, ...]
+    root_blocker_groups: tuple[RootBlockerGroup, ...]
+    item_root_blockers: dict[str, tuple[str, ...]]
+    waitable_external_deps: tuple[tuple[str, str, str, str], ...]
+
+
+class _UnmetEdgeEval(NamedTuple):
+    """Cached single-edge evaluation for one queue item before fixed-point pruning."""
+
+    edge: Any
+    edge_tok: str
+    target_id6: str
+    target_status: str
+    target_artifact_type: str
+    in_queue: bool
+    intrinsic_ok: bool
+    why: str
+    waitable_external: bool
+
+
+def _is_dispatchable_entry(entry: Mapping[str, Any]) -> bool:
+    """Return True when a queue entry will be actively dispatched in this run."""
+    if entry.get(NEEDS_INPUT_KEY, False) or entry.get("needs_input", False):
+        return False
+    action = str(entry.get("action") or "").strip().lower()
+    if action not in ("review", "execute", "plan", "orchestrate"):
+        return False
+    raw_status = str(entry.get("status") or "").strip().lower()
+    if "initial_status" in entry:
+        return raw_status == "queued"
+    if raw_status in (
+        "executed",
+        "superseded",
+        "not-executed",
+        "done",
+        "not-run",
+        "awaiting-human",
+        "blocked",
+        "fail-depend",
+        "dependency-blocked",
+    ):
+        return False
+    return initial_queue_status(entry.get("status"), action=action) == "queued"
+
+
+def _is_terminal_plan_entry(entry: Mapping[str, Any]) -> bool:
+    """Return True when a queue entry is already in a terminal disposition on disk."""
+    st = str(entry.get("initial_status") or entry.get("status") or "").strip().lower()
+    return st in ("executed", "superseded", "not-executed")
+
+
+def _resolve_entry_artifact_paths(
+    repo: Path, entry: Mapping[str, Any]
+) -> tuple[Path | None, str]:
+    """Resolve ``(abs_path, rel_path)`` for a queue entry using the freeze-time rules."""
+    id6 = str(entry.get("id6") or "")
+    atype = str(entry.get("artifact_type") or "")
+    conf_file = str(entry.get("configured_file") or "")
+    file_path = Path(conf_file) if conf_file else None
+
+    abs_path: Path | None = None
+    rel_path = ""
+    if file_path:
+        if not file_path.is_absolute():
+            rel_path = str(file_path).replace("\\", "/")
+            cand = (repo / file_path).resolve()
+            if cand.is_file():
+                abs_path = cand
+            elif rel_path.startswith(".aw/records/"):
+                try:
+                    from agent_workflows import project_context as _proj_ctx
+
+                    rec_cand = (
+                        _proj_ctx.project_records_dir(repo)
+                        / rel_path[len(".aw/records/") :]
+                    ).resolve()
+                    if rec_cand.is_file():
+                        abs_path = rec_cand
+                except Exception:
+                    pass
+            if abs_path is None:
+                abs_path = cand
+        else:
+            abs_path = file_path.resolve()
+            try:
+                rel_path = str(abs_path.relative_to(repo.resolve()))
+            except ValueError:
+                rel_path = str(abs_path)
+
+    if (
+        (abs_path is None or not abs_path.is_file())
+        and id6
+        and atype in QUEUEABLE_TYPES
+    ):
+        try:
+            resolved_art = queue_artifact_path(repo, entry).resolve()
+            if resolved_art.is_file() and (
+                not conf_file or resolved_art.name == Path(conf_file).name
+            ):
+                abs_path = resolved_art
+                if not rel_path:
+                    rel_path = resolved_art.name
+        except Exception:
+            pass
+    return abs_path, rel_path
+
+
+def _evaluate_unmet_edge_for_freeze(
+    entry: Mapping[str, Any],
+    dep: Any,
+    *,
+    repo: Path,
+    queue: Sequence[Mapping[str, Any]],
+    queue_by_id: Mapping[str, Mapping[str, Any]],
+    full_auto: bool,
+    review_unreviewed_deps: bool,
+    allow_waitable_external_deps: bool,
+) -> _UnmetEdgeEval | None:
+    """Return an ``_UnmetEdgeEval`` if ``dep`` is not already satisfied, else ``None``."""
+    edge = parse_dependency_token(dep)
+    if edge is None:
+        return None
+    consumer_item = dict(entry)
+    action = str(entry.get("action") or "")
+    state = {
+        "repo": repo,
+        "queue": queue,
+        "options": {"review_unreviewed_deps": review_unreviewed_deps},
+    }
+    satisfied, edge_reason = edge_satisfied(
+        edge, consumer_item, state, dict(queue_by_id)
+    )
+    if satisfied:
+        return None
+
+    target_id6 = str(getattr(edge, "id6", "") or "")
+    edge_tok = str(getattr(edge, "canonical", lambda: str(dep))())
+    in_queue = bool(target_id6 and target_id6 in queue_by_id)
+    target_status = "absent"
+    target_artifact_type = (
+        str(queue_by_id[target_id6].get("artifact_type") or "")
+        if in_queue
+        else str(getattr(edge, "target_type", None) or "plan")
+    )
+    intrinsic_ok = False
+    why = ""
+
+    if edge.kind == "executed":
+        if in_queue:
+            target_entry = queue_by_id[target_id6]
+            target_status = str(
+                target_entry.get("initial_status") or target_entry.get("status") or ""
+            )
+        else:
+            try:
+                dep_path = resolve_plan_path(repo, "", target_id6)
+                target_status = (
+                    _read_plan_status(repo, dep_path, id6=target_id6) or "unknown"
+                )
+            except Exception:
+                target_status = "absent"
+
+        if not in_queue:
+            why = "is not in this run"
+        else:
+            target_entry = queue_by_id[target_id6]
+            t_q_status = target_entry.get("status")
+            t_action = target_entry.get("action")
+            if not _is_dispatchable_entry(target_entry):
+                why = f"is frozen in status '{t_q_status}' awaiting approval and will not be dispatched"
+            elif action == "review":
+                if t_action in ("review", "execute", "orchestrate"):
+                    intrinsic_ok = True
+                else:
+                    why = f"is queued with action '{t_action}' which cannot reach reviewed/executed"
+            else:
+                if t_action in ("execute", "orchestrate"):
+                    intrinsic_ok = True
+                elif t_action == "review":
+                    if full_auto:
+                        intrinsic_ok = True
+                    else:
+                        why = (
+                            "is queued for review only and this run is not --full-auto"
+                        )
+                else:
+                    why = f"is queued with action '{t_action}' which cannot reach executed"
+
+    elif edge.kind in ("exists", "state"):
+        if in_queue:
+            target_entry = queue_by_id[target_id6]
+            target_status = str(
+                target_entry.get("initial_status") or target_entry.get("status") or ""
+            )
+            t_q_status = target_entry.get("status")
+            if not _is_dispatchable_entry(target_entry):
+                why = f"is frozen in status '{t_q_status}' awaiting approval and will not be dispatched"
+            else:
+                can_satisfy, bridge_reason = action_can_satisfy_edge(
+                    edge,
+                    str(
+                        target_entry.get("artifact_type")
+                        or getattr(edge, "target_type", "")
+                    ),
+                    target_status,
+                    action=target_entry.get("action") or "",
+                )
+                if can_satisfy:
+                    intrinsic_ok = True
+                else:
+                    why = bridge_reason
+        else:
+            target_type = getattr(edge, "target_type", None) or "plan"
+            if target_type in ("plan", "ipd"):
+                try:
+                    dep_path = resolve_plan_path(repo, "", target_id6)
+                    target_status = (
+                        _read_plan_status(repo, dep_path, id6=target_id6) or "unknown"
+                    )
+                except Exception:
+                    target_status = "absent"
+            else:
+                from agent_workflows import ipd_schema as _schema
+
+                record_type = _schema.ITEM_DEP_TYPE_TO_RECORD_TYPE.get(target_type)
+                owners = _artifact_owners(repo, record_type or "", target_id6)
+                if owners:
+                    target_status = owners[0][0]
+                else:
+                    target_status = "absent"
+            why = edge_reason or "is not satisfied and this run cannot change that"
+
+    waitable_external = bool(
+        allow_waitable_external_deps
+        and target_id6
+        and not in_queue
+        and _is_waitable_external_dep(edge, target_status)
+    )
+    return _UnmetEdgeEval(
+        edge=edge,
+        edge_tok=edge_tok,
+        target_id6=target_id6,
+        target_status=target_status,
+        target_artifact_type=target_artifact_type,
+        in_queue=in_queue,
+        intrinsic_ok=intrinsic_ok,
+        why=why,
+        waitable_external=waitable_external,
+    )
+
+
+def analyze_freeze_dependencies(
+    queue: Sequence[Mapping[str, Any]],
+    *,
+    repo: Path,
+    full_auto: bool = False,
+    review_unreviewed_deps: bool = False,
+    allow_waitable_external_deps: bool = False,
+) -> FreezeDependencyAnalysis:
+    """Compute the fixed-point runnable frontier and root-blocker groups for ``queue``."""
+    queue_order: list[str] = []
+    queue_by_id: dict[str, Mapping[str, Any]] = {}
+    for entry in queue:
+        eid = str(entry.get("id6") or "").strip()
+        if eid and eid not in queue_by_id:
+            queue_order.append(eid)
+            queue_by_id[eid] = entry
+
+    dispatchable_ids = {
+        eid for eid in queue_order if _is_dispatchable_entry(queue_by_id[eid])
+    }
+    non_dispatchable_ids = tuple(
+        eid for eid in queue_order if eid not in dispatchable_ids
+    )
+
+    unmet_by_item: dict[str, list[_UnmetEdgeEval]] = {}
+    for eid in queue_order:
+        entry = queue_by_id[eid]
+        unmet: list[_UnmetEdgeEval] = []
+        for dep in entry.get("dependencies", []) or []:
+            ev = _evaluate_unmet_edge_for_freeze(
+                entry,
+                dep,
+                repo=repo,
+                queue=queue,
+                queue_by_id=queue_by_id,
+                full_auto=full_auto,
+                review_unreviewed_deps=review_unreviewed_deps,
+                allow_waitable_external_deps=allow_waitable_external_deps,
+            )
+            if ev is not None:
+                unmet.append(ev)
+        if unmet:
+            unmet_by_item[eid] = unmet
+
+    set_members: dict[str, list[str]] = {}
+    for eid in queue_order:
+        sid = str(queue_by_id[eid].get("setid") or "").strip()
+        if sid:
+            set_members.setdefault(sid, []).append(eid)
+
+    runnable_ids = set(dispatchable_ids)
+    pruned_by_dep: set[str] = set()
+    orchestrator_blocked_set: set[str] = set()
+
+    changed = True
+    while changed:
+        changed = False
+        # Dependency fixed-point pruning.
+        dep_changed = True
+        while dep_changed:
+            dep_changed = False
+            for eid in queue_order:
+                if eid not in runnable_ids:
+                    continue
+                for ev in unmet_by_item.get(eid, ()):
+                    if not (ev.intrinsic_ok and ev.target_id6 in runnable_ids):
+                        runnable_ids.remove(eid)
+                        pruned_by_dep.add(eid)
+                        dep_changed = True
+                        changed = True
+                        break
+        # Exclude any orchestrator whose Set has non-runnable, non-terminal members in the queue.
+        for eid in queue_order:
+            if eid not in runnable_ids:
+                continue
+            entry = queue_by_id[eid]
+            if str(entry.get("action") or "").strip().lower() != "orchestrate":
+                continue
+            sid = str(entry.get("setid") or "").strip()
+            if not sid:
+                continue
+            members = set_members.get(sid, ())
+            has_blocked_member = any(
+                mid != eid
+                and mid not in runnable_ids
+                and not _is_terminal_plan_entry(queue_by_id[mid])
+                for mid in members
+            )
+            if has_blocked_member:
+                runnable_ids.remove(eid)
+                orchestrator_blocked_set.add(eid)
+                changed = True
+
+    runnable_frontier_ids = tuple(eid for eid in queue_order if eid in runnable_ids)
+    orchestrator_blocked_ids = tuple(
+        eid for eid in queue_order if eid in orchestrator_blocked_set
+    )
+
+    # Root-blocker grouping: inspect every item in queue order (including non-dispatchable
+    # entries that declare broken edges), separating direct root-blocker hits from
+    # transitive downstream dependents.
+    GroupKey = tuple[str, str, str, str]
+    group_order: list[GroupKey] = []
+    group_meta: dict[GroupKey, dict[str, Any]] = {}
+    group_direct: dict[GroupKey, list[str]] = {}
+    group_direct_meta: dict[GroupKey, dict[str, tuple[str, str, str]]] = {}
+    group_transitive: dict[GroupKey, list[str]] = {}
+
+    def _ensure_group(
+        ev: _UnmetEdgeEval, *, why_override: str | None = None
+    ) -> GroupKey:
+        eff_why = why_override if why_override is not None else ev.why
+        key: GroupKey = (ev.target_id6, ev.edge_tok, ev.target_status, eff_why)
+        if key not in group_meta:
+            group_order.append(key)
+            group_meta[key] = {
+                "root_id6": ev.target_id6,
+                "edge_tok": ev.edge_tok,
+                "target_status": ev.target_status,
+                "target_artifact_type": ev.target_artifact_type,
+                "in_queue": ev.in_queue,
+                "why": eff_why,
+                "waitable_external": ev.waitable_external,
+            }
+            group_direct[key] = []
+            group_direct_meta[key] = {}
+            group_transitive[key] = []
+        return key
+
+    direct_keys_by_item: dict[str, list[GroupKey]] = {}
+    transitive_edges_by_item: dict[str, list[_UnmetEdgeEval]] = {}
+    blocked_items_seen: set[str] = set()
+
+    for eid in queue_order:
+        entry = queue_by_id[eid]
+        for ev in unmet_by_item.get(eid, ()):
+            if ev.intrinsic_ok and ev.target_id6 in runnable_ids:
+                continue
+            blocked_items_seen.add(eid)
+            is_transitive_target = (
+                ev.intrinsic_ok
+                and ev.in_queue
+                and (
+                    ev.target_id6 in pruned_by_dep
+                    or ev.target_id6 in orchestrator_blocked_set
+                )
+            )
+            if is_transitive_target:
+                transitive_edges_by_item.setdefault(eid, []).append(ev)
+            else:
+                gkey = _ensure_group(ev)
+                if eid not in group_direct[gkey]:
+                    group_direct[gkey].append(eid)
+                    _abs, rel_path = _resolve_entry_artifact_paths(repo, entry)
+                    atype = str(entry.get("artifact_type") or "")
+                    status = str(
+                        entry.get("initial_status") or entry.get("status") or ""
+                    )
+                    group_direct_meta[gkey][eid] = (atype, rel_path, status)
+                if gkey not in direct_keys_by_item.setdefault(eid, []):
+                    direct_keys_by_item[eid].append(gkey)
+
+    def _collect_upstream_root_keys(start_id: str, visited: set[str]) -> list[GroupKey]:
+        if start_id in visited:
+            return []
+        visited.add(start_id)
+        found: list[GroupKey] = []
+        for gk in direct_keys_by_item.get(start_id, ()):
+            if gk not in found:
+                found.append(gk)
+        for tev in transitive_edges_by_item.get(start_id, ()):
+            for gk in _collect_upstream_root_keys(tev.target_id6, visited):
+                if gk not in found:
+                    found.append(gk)
+        if start_id in orchestrator_blocked_set:
+            sid = str(queue_by_id[start_id].get("setid") or "").strip()
+            for mid in set_members.get(sid, ()):
+                if mid != start_id and mid not in runnable_ids:
+                    for gk in _collect_upstream_root_keys(mid, visited):
+                        if gk not in found:
+                            found.append(gk)
+        return found
+
+    item_root_blockers_list: dict[str, list[str]] = {}
+    for eid in queue_order:
+        for gk in direct_keys_by_item.get(eid, ()):
+            rid = group_meta[gk]["root_id6"]
+            if rid and rid not in item_root_blockers_list.setdefault(eid, []):
+                item_root_blockers_list[eid].append(rid)
+
+    for eid in queue_order:
+        trans_edges = transitive_edges_by_item.get(eid)
+        if not trans_edges:
+            continue
+        entry = queue_by_id[eid]
+        for ev in trans_edges:
+            upstream_keys = _collect_upstream_root_keys(ev.target_id6, {eid})
+            if upstream_keys:
+                for gk in upstream_keys:
+                    if eid not in group_direct[gk] and eid not in group_transitive[gk]:
+                        group_transitive[gk].append(eid)
+                    rid = group_meta[gk]["root_id6"]
+                    if rid and rid not in item_root_blockers_list.setdefault(eid, []):
+                        item_root_blockers_list[eid].append(rid)
+            else:
+                # Cycle fallback: no non-runnable root outside the cycle.
+                fallback_why = (
+                    ev.why or "is blocked by a dependency cycle and cannot be satisfied"
+                )
+                gkey = _ensure_group(ev, why_override=fallback_why)
+                if eid not in group_direct[gkey]:
+                    group_direct[gkey].append(eid)
+                    _abs, rel_path = _resolve_entry_artifact_paths(repo, entry)
+                    atype = str(entry.get("artifact_type") or "")
+                    status = str(
+                        entry.get("initial_status") or entry.get("status") or ""
+                    )
+                    group_direct_meta[gkey][eid] = (atype, rel_path, status)
+                rid = group_meta[gkey]["root_id6"]
+                if rid and rid not in item_root_blockers_list.setdefault(eid, []):
+                    item_root_blockers_list[eid].append(rid)
+
+    root_blocker_groups: list[RootBlockerGroup] = []
+    waitable_external_deps: list[tuple[str, str, str, str]] = []
+    for gk in group_order:
+        meta = group_meta[gk]
+        direct_tuple = tuple(group_direct[gk])
+        direct_set = set(direct_tuple)
+        trans_tuple = tuple(
+            tid for tid in group_transitive[gk] if tid not in direct_set
+        )
+        grp = RootBlockerGroup(
+            root_id6=meta["root_id6"],
+            edge_tok=meta["edge_tok"],
+            target_status=meta["target_status"],
+            target_artifact_type=meta["target_artifact_type"],
+            in_queue=meta["in_queue"],
+            why=meta["why"],
+            direct_dependents=direct_tuple,
+            transitive_dependents=trans_tuple,
+            waitable_external=meta["waitable_external"],
+            direct_dependent_meta=dict(group_direct_meta[gk]),
+        )
+        root_blocker_groups.append(grp)
+        if grp.waitable_external:
+            for consumer_id6 in grp.direct_dependents:
+                waitable_external_deps.append(
+                    (consumer_id6, grp.edge_tok, grp.root_id6, grp.target_status)
+                )
+
+    blocked_item_ids = tuple(eid for eid in queue_order if eid in blocked_items_seen)
+    item_root_blockers = {
+        eid: tuple(rids) for eid, rids in item_root_blockers_list.items()
+    }
+    return FreezeDependencyAnalysis(
+        runnable_frontier_ids=runnable_frontier_ids,
+        blocked_item_ids=blocked_item_ids,
+        non_dispatchable_ids=non_dispatchable_ids,
+        orchestrator_blocked_ids=orchestrator_blocked_ids,
+        root_blocker_groups=tuple(root_blocker_groups),
+        item_root_blockers=item_root_blockers,
+        waitable_external_deps=tuple(waitable_external_deps),
+    )
+
+
+def format_unsatisfiable_dependency_findings(
+    analysis: FreezeDependencyAnalysis,
+    *,
+    queue_by_id: Mapping[str, Mapping[str, Any]],
+    host: str,
+    pal: Palette,
+) -> tuple[list[str], list[str]]:
+    """Format ``[RUN-DEPENDENCY-UNSATISFIABLE]`` findings into ``(blocking, waitable)`` lists."""
+    blocking_findings: list[str] = []
+    waitable_findings: list[str] = []
+
+    for group in analysis.root_blocker_groups:
+        styled_target_id6 = (
+            pal(group.root_id6, "bold", "cyan") if group.root_id6 else group.root_id6
+        )
+        styled_edge_tok = (
+            group.edge_tok.replace(group.root_id6, styled_target_id6)
+            if group.root_id6
+            else group.edge_tok
+        )
+        t_status_norm = str(group.target_status or "").strip().lower()
+        approve_verb = (
+            "aw specs set approved"
+            if group.target_artifact_type in ("spec", "specs")
+            else "aw ipd set approved"
+        )
+        total_dependents = len(group.direct_dependents) + len(
+            group.transitive_dependents
+        )
+
+        if len(group.direct_dependents) == 1 and len(group.transitive_dependents) == 0:
+            consumer_id6 = group.direct_dependents[0]
+            styled_id6 = pal(consumer_id6, "bold", "yellow")
+            meta_tuple = group.direct_dependent_meta.get(consumer_id6)
+            if meta_tuple is not None:
+                atype, rel_path, status = meta_tuple
+            else:
+                q_entry = queue_by_id.get(consumer_id6) or {}
+                atype = str(q_entry.get("artifact_type") or "")
+                rel_path = str(q_entry.get("configured_file") or "")
+                status = str(
+                    q_entry.get("initial_status") or q_entry.get("status") or ""
+                )
+            if group.in_queue:
+                if t_status_norm == "reviewed":
+                    recovery = (
+                        f"Approve {styled_target_id6} ({approve_verb} {styled_target_id6}) "
+                        f"or re-run with --full-auto, then: aw {host} run {styled_id6}"
+                    )
+                elif t_status_norm in ("draft", "to-review"):
+                    recovery = (
+                        f"Review and approve {styled_target_id6} first (status is '{group.target_status}'), "
+                        f"then: aw {host} run {styled_id6}"
+                    )
+                elif "queued for review only" in group.why:
+                    recovery = (
+                        f"Approve {styled_target_id6} after review (or re-run with --full-auto), "
+                        f"then: aw {host} run {styled_id6}"
+                    )
+                else:
+                    recovery = (
+                        f"Advance {styled_target_id6} to satisfy {styled_edge_tok}, "
+                        f"then: aw {host} run {styled_id6}"
+                    )
+            elif t_status_norm == "absent":
+                recovery = (
+                    f"Create or restore {styled_target_id6} to satisfy {styled_edge_tok}, "
+                    f"then: aw {host} run {styled_id6}"
+                )
+            elif t_status_norm == "reviewed":
+                recovery = (
+                    f"Approve {styled_target_id6} ({approve_verb} {styled_target_id6}) and add it "
+                    f"to the selection or pass --with-dependencies, then: aw {host} run {styled_id6}"
+                )
+            elif t_status_norm in ("draft", "to-review"):
+                recovery = (
+                    f"Review and approve {styled_target_id6} (currently '{group.target_status}') and "
+                    f"include it in the run (or pass --with-dependencies), then: aw {host} run {styled_id6}"
+                )
+            else:
+                recovery = (
+                    f"Add it to the selection or run with --with-dependencies, "
+                    f"then: aw {host} run {styled_id6}"
+                )
+            finding_msg = (
+                f"[RUN-DEPENDENCY-UNSATISFIABLE] {styled_id6} requires {styled_edge_tok}; "
+                f"{styled_target_id6} is {group.target_status} and {group.why} "
+                f"[{atype} {styled_id6} at {rel_path}, status: {status}]. {recovery}"
+            )
+        else:
+            if group.in_queue:
+                if t_status_norm == "reviewed":
+                    root_next = (
+                        f"Approve {styled_target_id6} ({approve_verb} {styled_target_id6}) "
+                        f"or re-run with --full-auto."
+                    )
+                elif t_status_norm in ("draft", "to-review"):
+                    if "queued for review only" in group.why:
+                        root_next = (
+                            f"Review and approve {styled_target_id6} "
+                            f"({approve_verb} {styled_target_id6}) or re-run with --full-auto."
+                        )
+                    else:
+                        root_next = (
+                            f"Review and approve {styled_target_id6} first "
+                            f"(status is '{group.target_status}')."
+                        )
+                elif "queued for review only" in group.why:
+                    root_next = (
+                        f"Approve {styled_target_id6} after review "
+                        f"({approve_verb} {styled_target_id6}) or re-run with --full-auto."
+                    )
+                else:
+                    root_next = (
+                        f"Advance {styled_target_id6} to satisfy {styled_edge_tok}."
+                    )
+            elif t_status_norm == "absent":
+                root_next = f"Create or restore {styled_target_id6} to satisfy {styled_edge_tok}."
+            elif t_status_norm == "reviewed":
+                root_next = (
+                    f"Approve {styled_target_id6} ({approve_verb} {styled_target_id6}) "
+                    f"and add it to the selection or pass --with-dependencies."
+                )
+            elif t_status_norm in ("draft", "to-review"):
+                root_next = (
+                    f"Review and approve {styled_target_id6} (currently '{group.target_status}') "
+                    f"and include it in the run (or pass --with-dependencies)."
+                )
+            else:
+                root_next = f"Add {styled_target_id6} to the selection or re-run with --with-dependencies."
+
+            direct_str = ", ".join(
+                pal(cid, "bold", "yellow") for cid in group.direct_dependents
+            )
+            block_lines = [
+                f"[RUN-DEPENDENCY-UNSATISFIABLE] Root blocker {styled_target_id6} "
+                f"(status: {group.target_status}; {group.why}) blocks "
+                f"{total_dependents} item(s) via {styled_edge_tok}:",
+                f"  Direct:     {direct_str}",
+            ]
+            if group.transitive_dependents:
+                trans_str = ", ".join(
+                    pal(cid, "bold", "yellow") for cid in group.transitive_dependents
+                )
+                block_lines.append(f"  Transitive: {trans_str}")
+            block_lines.append(f"  Next:       {root_next}")
+            finding_msg = "\n".join(block_lines)
+
+        if group.waitable_external:
+            waitable_findings.append(finding_msg)
+        else:
+            blocking_findings.append(finding_msg)
+
+    return blocking_findings, waitable_findings
+
+
+def format_runnable_frontier_hint(
+    frontier_ids: Sequence[str],
+    *,
+    total_count: int,
+    host: str,
+    pal: Palette,
+    selectors: Sequence[str] | None = None,
+) -> list[str]:
+    """Format runnable-frontier lines and copyable next command(s) for dependency refusals."""
+    ids = [str(fid).strip() for fid in frontier_ids if str(fid).strip()]
+    if not ids:
+        return [f"Runnable frontier: none (0 of {total_count} item(s) ready now)."]
+    styled_ids = ", ".join(pal(fid, "bold", "yellow") for fid in ids)
+    plain_frontier_cmd = f"aw {host} run {' '.join(ids)}"
+    lines = [
+        f"Runnable frontier ({len(ids)} of {total_count} item(s) ready now): {styled_ids}"
+    ]
+    sel_tokens = [str(s) for s in (selectors or ()) if str(s).strip()]
+    if sel_tokens:
+        lines.append(
+            f"  Run runnable subset: aw {host} run --skip-unsatisfiable {shlex.join(sel_tokens)}"
+        )
+        lines.append(f"  Or run frontier IDs: {plain_frontier_cmd}")
+    else:
+        lines.append(f"  Run frontier IDs: {plain_frontier_cmd}")
+    return lines
+
+
+def _compute_advertised_frontier_ids(
+    analysis: FreezeDependencyAnalysis,
+    *,
+    queue: Sequence[Mapping[str, Any]],
+    repo: Path,
+    direct_failing_ids: set[str],
+    has_repo_preflight_findings: bool,
+    review_unreviewed_deps: bool = False,
+) -> tuple[str, ...]:
+    """Exclude items with non-dependency findings and their dependents from the advertised frontier."""
+    if has_repo_preflight_findings or not analysis.runnable_frontier_ids:
+        return ()
+    if not direct_failing_ids:
+        return analysis.runnable_frontier_ids
+
+    queue_by_id = {
+        str(entry.get("id6") or "").strip(): entry
+        for entry in queue
+        if entry.get("id6")
+    }
+    set_members: dict[str, list[str]] = {}
+    for eid, entry in queue_by_id.items():
+        sid = str(entry.get("setid") or "").strip()
+        if sid:
+            set_members.setdefault(sid, []).append(eid)
+
+    surviving = set(analysis.runnable_frontier_ids) - set(direct_failing_ids)
+    changed = True
+    while changed:
+        changed = False
+        for eid in list(surviving):
+            entry = queue_by_id.get(eid)
+            if entry is None:
+                continue
+            removed = False
+            for dep in entry.get("dependencies", []) or []:
+                edge = parse_dependency_token(dep)
+                if edge is None:
+                    continue
+                target_id6 = str(getattr(edge, "id6", "") or "")
+                if not target_id6 or target_id6 not in queue_by_id:
+                    continue
+                state = {
+                    "repo": repo,
+                    "queue": queue,
+                    "options": {"review_unreviewed_deps": review_unreviewed_deps},
+                }
+                satisfied, _reason = edge_satisfied(
+                    edge, dict(entry), state, queue_by_id
+                )
+                if not satisfied and target_id6 not in surviving:
+                    surviving.remove(eid)
+                    changed = True
+                    removed = True
+                    break
+            if removed:
+                continue
+            if str(entry.get("action") or "").strip().lower() == "orchestrate":
+                sid = str(entry.get("setid") or "").strip()
+                if sid and any(
+                    mid != eid
+                    and mid not in surviving
+                    and not _is_terminal_plan_entry(queue_by_id[mid])
+                    for mid in set_members.get(sid, ())
+                ):
+                    surviving.remove(eid)
+                    changed = True
+
+    return tuple(fid for fid in analysis.runnable_frontier_ids if fid in surviving)
+
+
+def narrow_queue_to_runnable_frontier(
+    queue: Sequence[Mapping[str, Any]],
+    *,
+    repo: Path,
+    full_auto: bool = False,
+    host: str = "oc",
+    color: bool | None = None,
+    review_unreviewed_deps: bool = False,
+    selectors: Sequence[str] | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """Narrow ``queue`` to its fixed-point runnable frontier when unsatisfiable deps exist.
+
+    Returns ``(queue_copy, None)`` untouched when no unsatisfiable dependencies exist.
+    Raises ``DriverError`` before durable state if narrowing leaves an empty frontier.
+    """
+    analysis = analyze_freeze_dependencies(
+        queue,
+        repo=repo,
+        full_auto=full_auto,
+        review_unreviewed_deps=review_unreviewed_deps,
+        allow_waitable_external_deps=False,
+    )
+    if not analysis.root_blocker_groups:
+        return [dict(entry) for entry in queue], None
+
+    queue_by_id = {
+        str(entry.get("id6") or "").strip(): entry
+        for entry in queue
+        if entry.get("id6")
+    }
+    if not analysis.runnable_frontier_ids:
+        enabled_color = should_color(sys.stderr) if color is None else bool(color)
+        pal = Palette(enabled_color)
+        blocking_findings, _waitable = format_unsatisfiable_dependency_findings(
+            analysis, queue_by_id=queue_by_id, host=host, pal=pal
+        )
+        lines = list(blocking_findings)
+        lines.append(
+            f"--skip-unsatisfiable left an empty runnable frontier "
+            f"(0 of {len(queue)} selected item(s) runnable)."
+        )
+        lines.append("No work started, and nothing durable was created.")
+        raise DriverError("\n".join(lines))
+
+    frontier_set = set(analysis.runnable_frontier_ids)
+    blocked_set = set(analysis.blocked_item_ids)
+    orch_blocked_set = set(analysis.orchestrator_blocked_ids)
+    root_blocker_ids = {g.root_id6 for g in analysis.root_blocker_groups if g.root_id6}
+
+    narrowed: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
+    for entry in queue:
+        eid = str(entry.get("id6") or "").strip()
+        if eid in frontier_set:
+            copied = dict(entry)
+            copied["position"] = len(narrowed) + 1
+            narrowed.append(copied)
+            continue
+
+        item_status = str(entry.get("initial_status") or entry.get("status") or "")
+        item_action = str(entry.get("action") or "")
+        item_setid = str(entry.get("setid") or "")
+        if eid in blocked_set:
+            reason = "unsatisfiable-dependency"
+            item_roots = list(analysis.item_root_blockers.get(eid, ()))
+        elif eid in orch_blocked_set:
+            reason = "orchestrator-with-blocked-children"
+            set_roots: list[str] = []
+            for other in queue:
+                oid = str(other.get("id6") or "").strip()
+                if not oid or oid == eid:
+                    continue
+                if str(other.get("setid") or "").strip() != item_setid:
+                    continue
+                for r in analysis.item_root_blockers.get(oid, ()):
+                    if r not in set_roots:
+                        set_roots.append(r)
+                if oid in root_blocker_ids and oid not in set_roots:
+                    set_roots.append(oid)
+            item_roots = set_roots
+        elif eid in root_blocker_ids:
+            reason = "non-dispatchable-blocker"
+            item_roots = [eid]
+        else:
+            reason = "non-dispatchable"
+            item_roots = list(analysis.item_root_blockers.get(eid, ()))
+
+        skipped.append(
+            {
+                "id6": eid,
+                "setid": item_setid,
+                "status": item_status,
+                "action": item_action,
+                "reason": reason,
+                "root_blockers": item_roots,
+            }
+        )
+
+    root_blockers = [
+        {
+            "id6": g.root_id6,
+            "edge": g.edge_tok,
+            "status": g.target_status,
+            "why": g.why,
+            "direct_dependents": list(g.direct_dependents),
+            "transitive_dependents": list(g.transitive_dependents),
+        }
+        for g in analysis.root_blocker_groups
+    ]
+    skip_record: dict[str, Any] = {
+        "runnable_ids": list(analysis.runnable_frontier_ids),
+        "skipped": skipped,
+        "root_blockers": root_blockers,
+    }
+    return narrowed, skip_record
+
+
+def _emit_runnable_frontier_narrowed_notice(
+    record: Mapping[str, Any],
+    *,
+    color: bool | None = None,
+) -> None:
+    """Print a concise grouped summary of skipped items to ``sys.stderr``."""
+    enabled_color = should_color(sys.stderr) if color is None else bool(color)
+    pal = Palette(enabled_color)
+    runnable_ids = [str(rid) for rid in (record.get("runnable_ids") or []) if rid]
+    skipped_items = [s for s in (record.get("skipped") or []) if isinstance(s, Mapping)]
+    root_blockers = [
+        rb for rb in (record.get("root_blockers") or []) if isinstance(rb, Mapping)
+    ]
+    styled_runnable = ", ".join(pal(rid, "bold", "yellow") for rid in runnable_ids)
+    lines = [
+        f"[aw] --skip-unsatisfiable narrowed queue to {len(runnable_ids)} runnable item(s) "
+        f"({styled_runnable}); skipped {len(skipped_items)} item(s):"
+    ]
+    for rb in root_blockers:
+        rb_id = str(rb.get("id6") or "")
+        rb_status = str(rb.get("status") or "unknown")
+        rb_why = str(rb.get("why") or "")
+        styled_rb = pal(rb_id, "bold", "cyan") if rb_id else rb_id
+        why_suffix = f"; {rb_why}" if rb_why else ""
+        lines.append(f"  Root blocker {styled_rb} (status: {rb_status}{why_suffix}):")
+        direct_deps = [str(d) for d in (rb.get("direct_dependents") or []) if d]
+        trans_deps = [str(d) for d in (rb.get("transitive_dependents") or []) if d]
+        if direct_deps:
+            lines.append(
+                "    Direct:     "
+                + ", ".join(pal(d, "bold", "yellow") for d in direct_deps)
+            )
+        if trans_deps:
+            lines.append(
+                "    Transitive: "
+                + ", ".join(pal(d, "bold", "yellow") for d in trans_deps)
+            )
+    other_skipped = [
+        sk
+        for sk in skipped_items
+        if str(sk.get("reason") or "") != "unsatisfiable-dependency"
+    ]
+    if other_skipped:
+        parts = []
+        for sk in other_skipped:
+            sk_id = str(sk.get("id6") or "")
+            sk_reason = str(sk.get("reason") or "")
+            styled_sk = pal(sk_id, "bold", "yellow") if sk_id else sk_id
+            parts.append(f"{styled_sk} ({sk_reason})")
+        lines.append("  Other skipped: " + ", ".join(parts))
+    print("\n".join(lines), file=sys.stderr, flush=True)
+
+
 def enforce_freeze_time_refusal(
     queue: Sequence[Mapping[str, Any]],
     *,
@@ -28226,6 +29213,7 @@ def enforce_freeze_time_refusal(
     color: bool | None = None,
     review_unreviewed_deps: bool = False,
     allow_waitable_external_deps: bool = False,
+    selectors: Sequence[str] | None = None,
 ) -> None:
     """Freeze-time whole-run refusal gate (spec `52zoy-zeg35` 1.3, 1.4, 1.7; plan `43dok-caf63`).
 
@@ -28253,10 +29241,9 @@ def enforce_freeze_time_refusal(
 
     findings: list[str] = []
     ipd_diags: list[_IpdPreflightDiag] = []
+    direct_failing_ids: set[str] = set()
     direct_failing_ipd_ids: set[str] = set()
     deferred_stale_orchs: list[tuple[str, str, str]] = []
-    waitable_external_deps: list[tuple[str, str, str, str]] = []
-    waitable_findings: list[str] = []
     queue_by_id = {str(entry.get("id6")): entry for entry in queue if entry.get("id6")}
 
     for entry in queue:
@@ -28265,58 +29252,14 @@ def enforce_freeze_time_refusal(
         atype = str(entry.get("artifact_type") or "")
         status = str(entry.get("initial_status") or entry.get("status") or "")
         action = str(entry.get("action") or "")
-        conf_file = str(entry.get("configured_file") or "")
-        file_path = Path(conf_file) if conf_file else None
-
-        abs_path: Path | None = None
-        rel_path = ""
-        if file_path:
-            if not file_path.is_absolute():
-                rel_path = str(file_path).replace("\\", "/")
-                cand = (repo / file_path).resolve()
-                if cand.is_file():
-                    abs_path = cand
-                elif rel_path.startswith(".aw/records/"):
-                    try:
-                        from agent_workflows import project_context as _proj_ctx
-
-                        rec_cand = (
-                            _proj_ctx.project_records_dir(repo)
-                            / rel_path[len(".aw/records/") :]
-                        ).resolve()
-                        if rec_cand.is_file():
-                            abs_path = rec_cand
-                    except Exception:
-                        pass
-                if abs_path is None:
-                    abs_path = cand
-            else:
-                abs_path = file_path.resolve()
-                try:
-                    rel_path = str(abs_path.relative_to(repo.resolve()))
-                except ValueError:
-                    rel_path = str(abs_path)
-
-        if (
-            (abs_path is None or not abs_path.is_file())
-            and id6
-            and atype in QUEUEABLE_TYPES
-        ):
-            try:
-                resolved_art = queue_artifact_path(repo, entry).resolve()
-                if resolved_art.is_file() and (
-                    not conf_file or resolved_art.name == Path(conf_file).name
-                ):
-                    abs_path = resolved_art
-                    if not rel_path:
-                        rel_path = resolved_art.name
-            except Exception:
-                pass
+        abs_path, rel_path = _resolve_entry_artifact_paths(repo, entry)
 
         # -------------------------------------------------------------------------
         # 1. Undetermined action (spec 5.1, 1.7, E-03)
         # -------------------------------------------------------------------------
         if action == "undetermined":
+            if id6:
+                direct_failing_ids.add(id6)
             if atype == "ipd":
                 setter = f"aw ipd set <status> {styled_id6}"
             elif atype == "spec":
@@ -28336,14 +29279,18 @@ def enforce_freeze_time_refusal(
         # 2. Non-conformant artifact (spec 5.2, 1.3, E-04)
         # -------------------------------------------------------------------------
         if abs_path is None or not abs_path.is_file():
-            if atype == "ipd" and id6:
-                direct_failing_ipd_ids.add(id6)
+            if id6:
+                direct_failing_ids.add(id6)
+                if atype == "ipd":
+                    direct_failing_ipd_ids.add(id6)
             findings.append(
                 f"[RUN-STRUCTURE-PREFLIGHT] {atype} {styled_id6} ({rel_path}) in status {status} violates RUN-NOT-FOUND:\n"
                 f"  Problem: artifact file '{rel_path}' does not exist on disk.\n"
                 f"  Next:    repair it, run aw check all {styled_id6}, then: aw {host} run {styled_id6}"
             )
         elif atype not in ("ipd", "spec", "backlog", "prompt"):
+            if id6:
+                direct_failing_ids.add(id6)
             findings.append(
                 f"[RUN-STRUCTURE-PREFLIGHT] {atype} {styled_id6} ({rel_path}) in status {status} violates RUN-TYPE-UNKNOWN:\n"
                 f"  Problem: unrecognized artifact type '{atype}'.\n"
@@ -28355,12 +29302,16 @@ def enforce_freeze_time_refusal(
 
                 raw_prompt = abs_path.read_text(encoding="utf-8", errors="replace")
                 if not _prompt_run.strip_prompt_record_headers(raw_prompt).strip():
+                    if id6:
+                        direct_failing_ids.add(id6)
                     findings.append(
                         f"[RUN-STRUCTURE-PREFLIGHT] prompt {styled_id6} ({rel_path}) in status {status} violates PROMPT-EMPTY:\n"
                         f"  Problem: prompt body is empty after stripping headers.\n"
                         f"  Next:    add prompt instructions to {rel_path}, then: aw {host} run {styled_id6}"
                     )
             except Exception as exc:
+                if id6:
+                    direct_failing_ids.add(id6)
                 findings.append(
                     f"[RUN-STRUCTURE-PREFLIGHT] prompt {styled_id6} ({rel_path}) in status {status} violates PROMPT-READ-ERROR:\n"
                     f"  Problem: {exc}\n"
@@ -28458,6 +29409,8 @@ def enforce_freeze_time_refusal(
                     _FREEZE_GATE_CACHE[cache_key] = drifts
                 for d in drifts:
                     if getattr(d, "severity", "") != "info":
+                        if id6:
+                            direct_failing_ids.add(id6)
                         styled_detail = _highlight_id6_token(d.detail, id6, styled_id6)
                         findings.append(
                             f"[RUN-STRUCTURE-PREFLIGHT] spec {styled_id6} ({rel_path}) in status {status} violates {d.rule}:\n"
@@ -28465,6 +29418,8 @@ def enforce_freeze_time_refusal(
                             f"  Next:    fix the issue above, run aw check specs {styled_id6}, then: aw {host} run {styled_id6}"
                         )
             except Exception as exc:
+                if id6:
+                    direct_failing_ids.add(id6)
                 findings.append(
                     f"[RUN-STRUCTURE-PREFLIGHT] spec {styled_id6} ({rel_path}) in status {status} violates SPEC-READ-ERROR:\n"
                     f"  Problem: {exc}\n"
@@ -28492,6 +29447,8 @@ def enforce_freeze_time_refusal(
                     _FREEZE_GATE_CACHE[cache_key] = drifts
                 for d in drifts:
                     if getattr(d, "severity", "") != "info":
+                        if id6:
+                            direct_failing_ids.add(id6)
                         styled_detail = _highlight_id6_token(d.detail, id6, styled_id6)
                         findings.append(
                             f"[RUN-STRUCTURE-PREFLIGHT] backlog {styled_id6} ({rel_path}) in status {status} violates {d.rule}:\n"
@@ -28499,235 +29456,34 @@ def enforce_freeze_time_refusal(
                             f"  Next:    fix the issue above, run aw check backlog {styled_id6}, then: aw {host} run {styled_id6}"
                         )
             except Exception as exc:
+                if id6:
+                    direct_failing_ids.add(id6)
                 findings.append(
                     f"[RUN-STRUCTURE-PREFLIGHT] backlog {styled_id6} ({rel_path}) in status {status} violates BACKLOG-READ-ERROR:\n"
                     f"  Problem: {exc}\n"
                     f"  Next:    repair it, run aw check backlog {styled_id6}, then: aw {host} run {styled_id6}"
                 )
 
-        # -------------------------------------------------------------------------
-        # 3. Provably unsatisfiable dependency (spec 5.3, 1.4, E-05)
-        # -------------------------------------------------------------------------
-        deps = entry.get("dependencies", [])
-        for dep in deps:
-            edge = parse_dependency_token(dep)
-            if edge is None:
-                continue
-            consumer_item = dict(entry)
-            state = {
-                "repo": repo,
-                "queue": queue,
-                "options": {"review_unreviewed_deps": review_unreviewed_deps},
-            }
-            satisfied, edge_reason = edge_satisfied(
-                edge, consumer_item, state, queue_by_id
-            )
-            if not satisfied:
-                could_be_met = False
-                why = ""
-                target_id6 = getattr(edge, "id6", "")
-                target_status = "absent"
+    # -------------------------------------------------------------------------
+    # 3. Provably unsatisfiable dependency (spec 5.3, 1.4; backlog 97cux-jud43)
+    # -------------------------------------------------------------------------
+    dep_analysis = analyze_freeze_dependencies(
+        queue,
+        repo=repo,
+        full_auto=full_auto,
+        review_unreviewed_deps=review_unreviewed_deps,
+        allow_waitable_external_deps=allow_waitable_external_deps,
+    )
+    blocking_dep_findings, waitable_findings = format_unsatisfiable_dependency_findings(
+        dep_analysis,
+        queue_by_id=queue_by_id,
+        host=host,
+        pal=pal,
+    )
+    waitable_external_deps = list(dep_analysis.waitable_external_deps)
+    findings.extend(blocking_dep_findings)
 
-                if edge.kind == "executed":
-                    if target_id6 in queue_by_id:
-                        target_entry = queue_by_id[target_id6]
-                        target_status = str(
-                            target_entry.get("initial_status")
-                            or target_entry.get("status")
-                            or ""
-                        )
-                    else:
-                        try:
-                            dep_path = resolve_plan_path(repo, "", target_id6)
-                            target_status = (
-                                _read_plan_status(repo, dep_path, id6=target_id6)
-                                or "unknown"
-                            )
-                        except Exception:
-                            target_status = "absent"
-
-                    if action == "review":
-                        # Review consumer relaxation
-                        if target_id6 not in queue_by_id:
-                            why = "is not in this run"
-                        else:
-                            target_entry = queue_by_id[target_id6]
-                            t_q_status = target_entry.get("status")
-                            t_needs_input = target_entry.get(
-                                NEEDS_INPUT_KEY, False
-                            ) or target_entry.get("needs_input", False)
-                            if t_q_status != "queued" or t_needs_input:
-                                why = f"is frozen in status '{t_q_status}' awaiting approval and will not be dispatched"
-                            elif target_entry.get("action") in (
-                                "review",
-                                "execute",
-                                "orchestrate",
-                            ):
-                                could_be_met = True
-                            else:
-                                why = f"is queued with action '{target_entry.get('action')}' which cannot reach reviewed/executed"
-                    else:
-                        # Execute consumer
-                        if target_id6 not in queue_by_id:
-                            why = "is not in this run"
-                        else:
-                            target_entry = queue_by_id[target_id6]
-                            t_q_status = target_entry.get("status")
-                            t_needs_input = target_entry.get(
-                                NEEDS_INPUT_KEY, False
-                            ) or target_entry.get("needs_input", False)
-                            if t_q_status != "queued" or t_needs_input:
-                                why = f"is frozen in status '{t_q_status}' awaiting approval and will not be dispatched"
-                            else:
-                                t_action = target_entry.get("action")
-                                if t_action in ("execute", "orchestrate"):
-                                    could_be_met = True
-                                elif t_action == "review":
-                                    # Decision (A): only under full_auto
-                                    if full_auto:
-                                        could_be_met = True
-                                    else:
-                                        why = "is queued for review only and this run is not --full-auto"
-                                else:
-                                    why = f"is queued with action '{t_action}' which cannot reach executed"
-
-                elif edge.kind in ("exists", "state"):
-                    if target_id6 in queue_by_id:
-                        target_entry = queue_by_id[target_id6]
-                        target_status = str(
-                            target_entry.get("initial_status")
-                            or target_entry.get("status")
-                            or ""
-                        )
-                        t_q_status = target_entry.get("status")
-                        t_needs_input = target_entry.get(
-                            NEEDS_INPUT_KEY, False
-                        ) or target_entry.get("needs_input", False)
-                        if t_q_status != "queued" or t_needs_input:
-                            why = f"is frozen in status '{t_q_status}' awaiting approval and will not be dispatched"
-                        else:
-                            can_satisfy, bridge_reason = action_can_satisfy_edge(
-                                edge,
-                                str(
-                                    target_entry.get("artifact_type")
-                                    or getattr(edge, "target_type", "")
-                                ),
-                                target_status,
-                                action=target_entry.get("action") or "",
-                            )
-                            if can_satisfy:
-                                could_be_met = True
-                            else:
-                                why = bridge_reason
-                    else:
-                        target_type = getattr(edge, "target_type", None) or "plan"
-                        if target_type in ("plan", "ipd") or edge.kind == "executed":
-                            try:
-                                dep_path = resolve_plan_path(repo, "", target_id6)
-                                target_status = (
-                                    _read_plan_status(repo, dep_path, id6=target_id6)
-                                    or "unknown"
-                                )
-                            except Exception:
-                                target_status = "absent"
-                        else:
-                            from agent_workflows import ipd_schema as _schema
-
-                            record_type = _schema.ITEM_DEP_TYPE_TO_RECORD_TYPE.get(
-                                target_type
-                            )
-                            owners = _artifact_owners(
-                                repo, record_type or "", target_id6
-                            )
-                            if owners:
-                                target_status = owners[0][0]
-                            else:
-                                target_status = "absent"
-
-                        why = (
-                            edge_reason
-                            or "is not satisfied and this run cannot change that"
-                        )
-
-                if not could_be_met:
-                    edge_tok = getattr(edge, "canonical", lambda: str(dep))()
-                    styled_target_id6 = (
-                        pal(target_id6, "bold", "cyan") if target_id6 else target_id6
-                    )
-                    styled_edge_tok = (
-                        edge_tok.replace(target_id6, styled_target_id6)
-                        if target_id6
-                        else edge_tok
-                    )
-                    t_status_norm = str(target_status or "").strip().lower()
-                    in_queue = bool(target_id6 and target_id6 in queue_by_id)
-                    t_artifact_type = (
-                        str(queue_by_id[target_id6].get("artifact_type") or "")
-                        if in_queue
-                        else str(getattr(edge, "target_type", None) or "plan")
-                    )
-                    approve_verb = (
-                        "aw specs set approved"
-                        if t_artifact_type in ("spec", "specs")
-                        else "aw ipd set approved"
-                    )
-                    if in_queue:
-                        if t_status_norm == "reviewed":
-                            recovery = (
-                                f"Approve {styled_target_id6} ({approve_verb} {styled_target_id6}) "
-                                f"or re-run with --full-auto, then: aw {host} run {styled_id6}"
-                            )
-                        elif t_status_norm in ("draft", "to-review"):
-                            recovery = (
-                                f"Review and approve {styled_target_id6} first (status is '{target_status}'), "
-                                f"then: aw {host} run {styled_id6}"
-                            )
-                        elif "queued for review only" in why:
-                            recovery = (
-                                f"Approve {styled_target_id6} after review (or re-run with --full-auto), "
-                                f"then: aw {host} run {styled_id6}"
-                            )
-                        else:
-                            recovery = (
-                                f"Advance {styled_target_id6} to satisfy {styled_edge_tok}, "
-                                f"then: aw {host} run {styled_id6}"
-                            )
-                    elif t_status_norm == "absent":
-                        recovery = (
-                            f"Create or restore {styled_target_id6} to satisfy {styled_edge_tok}, "
-                            f"then: aw {host} run {styled_id6}"
-                        )
-                    elif t_status_norm == "reviewed":
-                        recovery = (
-                            f"Approve {styled_target_id6} ({approve_verb} {styled_target_id6}) and add it "
-                            f"to the selection or pass --with-dependencies, then: aw {host} run {styled_id6}"
-                        )
-                    elif t_status_norm in ("draft", "to-review"):
-                        recovery = (
-                            f"Review and approve {styled_target_id6} (currently '{target_status}') and "
-                            f"include it in the run (or pass --with-dependencies), then: aw {host} run {styled_id6}"
-                        )
-                    else:
-                        recovery = (
-                            f"Add it to the selection or run with --with-dependencies, "
-                            f"then: aw {host} run {styled_id6}"
-                        )
-                    finding_msg = (
-                        f"[RUN-DEPENDENCY-UNSATISFIABLE] {styled_id6} requires {styled_edge_tok}; {styled_target_id6} is {target_status} and {why} "
-                        f"[{atype} {styled_id6} at {rel_path}, status: {status}]. {recovery}"
-                    )
-                    if (
-                        allow_waitable_external_deps
-                        and target_id6
-                        and target_id6 not in queue_by_id
-                        and _is_waitable_external_dep(edge, target_status)
-                    ):
-                        waitable_external_deps.append(
-                            (id6, edge_tok, target_id6, target_status)
-                        )
-                        waitable_findings.append(finding_msg)
-                    else:
-                        findings.append(finding_msg)
+    direct_failing_ids.update(direct_failing_ipd_ids)
 
     if ipd_diags:
         failing_ipd_ids = {rec.id6 for rec in ipd_diags if rec.code != "IPD-S408"}
@@ -28837,6 +29593,9 @@ def enforce_freeze_time_refusal(
                                     continue
             remaining_ipd_diags.append(rec)
 
+        direct_failing_ids.update(r.id6 for r in remaining_ipd_diags if r.id6)
+        direct_failing_ids.update(collapsed_s408_by_orch.keys())
+
         grouped_ipd: dict[tuple[str, ...], list[_IpdPreflightDiag]] = {}
         grouped_seen_ids: dict[tuple[str, ...], set[str]] = {}
         for rec in remaining_ipd_diags:
@@ -28913,6 +29672,9 @@ def enforce_freeze_time_refusal(
 
     preflight_report = _run_preflight.evaluate_queue_preflight(repo, queue, host=host)
     if not preflight_report.ok:
+        direct_failing_ids.update(
+            f.item_id for f in preflight_report.item_findings if f.item_id
+        )
         findings.extend(
             _run_preflight.format_preflight_findings(
                 preflight_report, host=host, color=enabled_color
@@ -28920,7 +29682,25 @@ def enforce_freeze_time_refusal(
         )
 
     if findings:
-        all_findings = findings + waitable_findings
+        all_findings = list(findings) + list(waitable_findings)
+        if blocking_dep_findings or waitable_findings:
+            advertised_frontier = _compute_advertised_frontier_ids(
+                dep_analysis,
+                queue=queue,
+                repo=repo,
+                direct_failing_ids=direct_failing_ids,
+                has_repo_preflight_findings=bool(preflight_report.repo_findings),
+                review_unreviewed_deps=review_unreviewed_deps,
+            )
+            all_findings.extend(
+                format_runnable_frontier_hint(
+                    advertised_frontier,
+                    total_count=len(queue),
+                    host=host,
+                    pal=pal,
+                    selectors=selectors,
+                )
+            )
         message = (
             "\n".join(all_findings)
             + "\nNo work started, and nothing durable was created."
@@ -47797,6 +48577,54 @@ def write_report(
                 f"(limit: {info.get('limit')}, spent: {info.get('spent')})"
             )
 
+    skipped_unsat = state.get("skipped_unsatisfiable")
+    if isinstance(skipped_unsat, Mapping) and skipped_unsat.get("skipped"):
+        lines.extend(["", "## Skipped Unsatisfiable Items (--skip-unsatisfiable)", ""])
+        root_blockers = skipped_unsat.get("root_blockers") or []
+        if isinstance(root_blockers, Sequence):
+            for rb in root_blockers:
+                if not isinstance(rb, Mapping):
+                    continue
+                rb_id = str(rb.get("id6") or "")
+                rb_status = str(rb.get("status") or "unknown")
+                rb_why = str(rb.get("why") or "")
+                rb_edge = str(rb.get("edge") or "")
+                edge_note = f" via `{rb_edge}`" if rb_edge else ""
+                why_note = f"; {rb_why}" if rb_why else ""
+                lines.append(
+                    f"- Root blocker `{rb_id}` (status: `{rb_status}`{why_note}){edge_note}:"
+                )
+                direct_deps = [str(d) for d in (rb.get("direct_dependents") or []) if d]
+                trans_deps = [
+                    str(d) for d in (rb.get("transitive_dependents") or []) if d
+                ]
+                if direct_deps:
+                    lines.append(
+                        f"  - Direct skipped: {', '.join(f'`{d}`' for d in direct_deps)}"
+                    )
+                if trans_deps:
+                    lines.append(
+                        f"  - Transitive skipped: {', '.join(f'`{d}`' for d in trans_deps)}"
+                    )
+        other_skipped = [
+            s
+            for s in (skipped_unsat.get("skipped") or [])
+            if isinstance(s, Mapping)
+            and str(s.get("reason") or "") != "unsatisfiable-dependency"
+        ]
+        if other_skipped:
+            lines.append("- Other skipped items:")
+            for sk in other_skipped:
+                sk_id = str(sk.get("id6") or "")
+                sk_reason = str(sk.get("reason") or "")
+                sk_roots = [str(r) for r in (sk.get("root_blockers") or []) if r]
+                roots_suffix = (
+                    f" (root blockers: {', '.join(f'`{r}`' for r in sk_roots)})"
+                    if sk_roots
+                    else ""
+                )
+                lines.append(f"  - `{sk_id}`: {sk_reason}{roots_suffix}")
+
     lines.extend(
         [
             "",
@@ -48625,6 +49453,13 @@ def initialize_run_core(
     and execution report emission.
     """
     poll_interval = resolve_poll_for_deps(getattr(args, "poll_for_deps", None))
+    if bool(getattr(args, "skip_unsatisfiable", False)) and poll_interval is not None:
+        raise RunFlagRefusal(
+            "--skip-unsatisfiable (alias --runnable) and --poll-for-deps cannot be combined: "
+            "--skip-unsatisfiable narrows the queue immediately to the runnable frontier, "
+            "while --poll-for-deps waits for actionable external dependencies before creating a run. "
+            "Pass one or the other."
+        )
     poll_enabled = poll_interval is not None and not bool(
         getattr(args, "prepare_only", False)
     )
@@ -49365,6 +50200,34 @@ def _initialize_run_core_once(
         # 2. Non-conformant artifact structure (spec 5.2, 1.3)
         # 3. Provably unsatisfiable dependency in this run (spec 5.3, 1.4)
         # Sited immediately ahead of enforce_orchestrator_shape_gate.
+        frontier_narrow_record: dict[str, Any] | None = None
+        if bool(getattr(args, "skip_unsatisfiable", False)):
+            queue, frontier_narrow_record = narrow_queue_to_runnable_frontier(
+                queue,
+                repo=repo,
+                full_auto=full_auto,
+                host=host,
+                color=_init_color_override,
+                review_unreviewed_deps=bool(
+                    getattr(args, "review_unreviewed_deps", False)
+                ),
+                selectors=args.selectors,
+            )
+            if frontier_narrow_record is not None:
+                queue_ids = [
+                    str(entry.get("id6") or "") for entry in queue if entry.get("id6")
+                ]
+                surviving_sets = {
+                    str(entry.get("setid") or "")
+                    for entry in queue
+                    if entry.get("setid")
+                }
+                set_sessions = {
+                    sid: sess
+                    for sid, sess in set_sessions.items()
+                    if sid in surviving_sets
+                }
+
         enforce_freeze_time_refusal(
             queue,
             repo=repo,
@@ -49373,9 +50236,16 @@ def _initialize_run_core_once(
             color=_init_color_override,
             review_unreviewed_deps=bool(getattr(args, "review_unreviewed_deps", False)),
             allow_waitable_external_deps=allow_waitable_external_deps,
+            selectors=args.selectors,
         )
 
         enforce_orchestrator_shape_gate({"queue": queue}, repo=repo)
+
+        if frontier_narrow_record is not None:
+            _emit_runnable_frontier_narrowed_notice(
+                frontier_narrow_record,
+                color=_init_color_override,
+            )
 
     preflight_events: list[dict[str, Any]] = []
     unanswered_preflight: list[tuple[dict[str, Any], PreflightQuestion]] = []
@@ -50120,6 +50990,8 @@ def _initialize_run_core_once(
     _active_startup = active_startup_tracker()
     if _active_startup is not None and _active_startup.invocation_kind == "start":
         state["startup_timings"] = _active_startup.snapshot()
+    if frontier_narrow_record is not None:
+        state["skipped_unsatisfiable"] = frontier_narrow_record
     atomic_write_json(run_dir / "state.json", state)
     for p_ev in preflight_events:
         append_jsonl(run_dir / "events.jsonl", p_ev)
@@ -50191,6 +51063,15 @@ def _initialize_run_core_once(
                     }
                     for oid, ost, oact in skipped_orchestrators
                 ],
+            },
+        )
+    if frontier_narrow_record is not None:
+        append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": utc_now(),
+                "event": "runnable-frontier-narrowed",
+                **frontier_narrow_record,
             },
         )
     write_report_fn(run_dir, state)
