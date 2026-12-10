@@ -28,7 +28,15 @@ from agent_workflows import (
 
 
 _SUCCESS_STATUSES = frozenset(
-    ("executed", "reviewed", "verified", "retired", "auto-approved", "done")
+    (
+        "executed",
+        "reviewed",
+        "verified",
+        "retired",
+        "verified-split",
+        "auto-approved",
+        "done",
+    )
 )
 _FAIL_STATUSES = frozenset(
     (

@@ -853,7 +853,9 @@ _FAIL = {
 #: Item END STATES for "how did the queue items finish": completed OK, ended in a failure state, or
 #: never completed. Keyed on the queue item's final ``status`` (the runner's verdict for the item,
 #: after every attempt), not on one attempt's disposition.
-_ITEM_OK = frozenset({"executed", "reviewed", "approved", "already-landed", "retired"})
+_ITEM_OK = frozenset(
+    {"executed", "reviewed", "approved", "already-landed", "retired", "verified-split"}
+)
 _ITEM_NOT_COMPLETED = frozenset(
     {"queued", "running", "not-run", "interrupted", "dependency-blocked", "fail-depend"}
 )
@@ -880,13 +882,13 @@ def _outcome(disposition: str | None, role: str, verification: str | None) -> st
     """Collapse the many dispositions into success / partial / failed / unknown for comparison."""
 
     if role == "verify":
-        if verification == "verified":
+        if verification in ("verified", "verified-split"):
             return "success"
         if verification in ("unverified", "blocked"):
             return "failed"
         return "unknown"
     d = (disposition or "").strip()
-    if d in ("executed", "reviewed", "approved"):
+    if d in ("executed", "reviewed", "approved", "verified-split"):
         return "success"
     # aw: dead-status-token-exempt 46fan-dar37 Raw token must be checked before canonicalization:
     # canonical_terminal_status("partial") is "fail-verify" and

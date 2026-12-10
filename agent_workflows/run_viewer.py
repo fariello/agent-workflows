@@ -2054,6 +2054,12 @@ def format_step_line(
         badges.append(
             term.style_lifecycle_text("[verified]", _resolve_item_status("verified"))
         )
+    elif step.verification_status == "verified-split":
+        badges.append(
+            term.style_lifecycle_text(
+                "[verified-split]", _resolve_item_status("verified-split")
+            )
+        )
     elif step.verification_status == "failed":
         badges.append(
             term.style_lifecycle_text("[verify-failed]", _resolve_item_status("failed"))
@@ -2618,6 +2624,12 @@ def render_steps_table(
                 term.color256("yes", 46, bold=True)
                 if getattr(term, "color", False)
                 else "yes"
+            )
+        elif v_val == "verified-split":
+            v_disp = (
+                term.color256("split", 46, bold=True)
+                if getattr(term, "color", False)
+                else "split"
             )
         elif v_val in ("unverified", "verify-failed", "failed"):
             v_disp = (

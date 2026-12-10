@@ -153,7 +153,7 @@ PRODUCER_EVENT_KEYS: tuple[str, ...] = (
 
 #: Queue-item statuses that mean the item finished successfully. Used only to label an outcome, never
 #: to decide whether a fact exists.
-_TERMINAL_OK = frozenset({"executed", "reviewed", "auto-approved"})
+_TERMINAL_OK = frozenset({"executed", "reviewed", "auto-approved", "verified-split"})
 
 #: Key under ``options`` carrying runner-resolved cost attribution records.
 #: Defined locally to avoid importing runner_shared (see E-02 / F-8); mirrors

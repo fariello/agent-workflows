@@ -692,6 +692,24 @@ def allowed_lifecycle_pairs(
     if norm_status == "retired":
         return [("superseded", "superseded"), ("not-executed", "not-executed")]
 
+    if norm_status == "verified-split" and canonical_type == "plans":
+        # A verified-split run lands prerequisite plans and dependency updates on main while
+        # deliberately leaving the original IPD unfinalized in pending/. Later git-evidenced
+        # finalization to executed/ classifies as CLASS_RESOLVED and banner-evidenced
+        # retirement classifies as CLASS_RETIRED (never CLASS_REGRESSED) via classify_difference.
+        return [
+            (s, "pending")
+            for s in (
+                "approved",
+                "auto-approved",
+                "reviewed",
+                "to-review",
+                "draft",
+                "queued",
+                "running",
+            )
+        ]
+
     # Pre-terminal / in-flight / non-terminal outcomes (queued, running, interrupted, fail-gate, failed, etc.)
     init_st = initial_status.strip().lower() if initial_status else None
     if init_st:
