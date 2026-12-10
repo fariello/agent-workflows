@@ -1327,14 +1327,22 @@ def backlog_graduate_count(
 
     # Condition (a): after the turn there is no active plan linking the item at all
     if not all_linked:
-        if not new_linked and not unlinked_new_plans:
+        if not unlinked_new_plans:
             from agent_workflows import runner_shared as _rs
 
             comp = _rs.backlog_item_already_complete(repo, item_id6)
             if comp.status == _rs.BACKLOG_COMPLETE:
                 return []
+            msg = (
+                f"[BACKLOG-GRADUATE-COUNT] Backlog {item_id6} produced 0 linked IPDs; "
+                "expected at least one IPD carrying From-Backlog. No plan was authored; "
+                f"inspect the turn log for why no plan was written, then re-run with: aw {host} run {item_id6}"
+            )
+            return [("BACKLOG-GRADUATE-COUNT", item_id6, msg)]
+        unlinked_str = ", ".join(sorted(unlinked_new_plans))
         msg = (
-            f"[BACKLOG-GRADUATE-COUNT] Backlog {item_id6} produced 0 linked IPDs; "
+            f"[BACKLOG-GRADUATE-COUNT] Backlog {item_id6} produced 0 linked IPDs "
+            f"(new plan(s) {unlinked_str} link a different item or none); "
             "expected at least one, each carrying From-Backlog. Quarantine the action, "
             f"reconcile them, run aw check all, then: aw {host} run {item_id6}"
         )
@@ -1452,6 +1460,63 @@ def backlog_graduate_set(
     return findings
 
 
+def _normalize_lane_worktree_display(
+    repo: Path, lane_worktree: Path | str | None
+) -> str | None:
+    """Return a repository-relative forward-slash display path for ``lane_worktree``, never ``'.'``."""
+    if lane_worktree is None:
+        return None
+    raw = str(lane_worktree).strip()
+    if not raw:
+        return None
+    lane_path = Path(raw)
+    if not lane_path.is_absolute():
+        rel = raw.replace("\\", "/")
+        while rel.startswith("./"):
+            rel = rel[2:]
+        rel = rel.rstrip("/")
+        if not rel or rel == ".":
+            return None
+        return rel
+    try:
+        lane_res = lane_path.resolve()
+    except OSError:
+        lane_res = lane_path
+    try:
+        repo_res = Path(repo).resolve()
+    except OSError:
+        repo_res = Path(repo)
+    try:
+        rel = lane_res.relative_to(repo_res).as_posix()
+        if rel and rel != ".":
+            return rel
+    except ValueError:
+        pass
+    return raw.replace("\\", "/")
+
+
+def format_backlog_graduate_ipd_remedy(
+    repo: Path,
+    item_id6: str,
+    *,
+    host: str = "<host>",
+    host_command: str | None = None,
+    run_id: str = "<run-id>",
+    lane_worktree: Path | str | None = None,
+) -> str:
+    """Format the operator recovery instruction for a ``BACKLOG-GRADUATE-IPD`` failure."""
+    cmd = (host_command or f"aw {host} run").strip()
+    lane_rel = _normalize_lane_worktree_display(repo, lane_worktree)
+    fix_loc = f"Fix it in preserved lane worktree {lane_rel}" if lane_rel else "Fix it"
+    run_id_clean = str(run_id or "").strip()
+    if run_id_clean:
+        return (
+            f"{fix_loc}, then: {cmd} resume {run_id_clean} --retry-incomplete "
+            f"(or re-run single item: {cmd} {item_id6})"
+        )
+    return f"{fix_loc}, then: {cmd} {item_id6}"
+
+
 def backlog_graduate_ipd(
     repo: Path,
     item_id6: str,
@@ -1460,6 +1525,9 @@ def backlog_graduate_ipd(
     host: str = "<host>",
     run_id: str = "<run-id>",
     continued_ids: Container[str] | None = None,
+    lane_worktree: Path | str | None = None,
+    base_repo: Path | None = None,
+    host_command: str | None = None,
 ) -> list[tuple[str, str, str]]:
     """Verify BACKLOG-GRADUATE-IPD: each produced plan is canonical, to-review, in pending/,
     carries From-Backlog, concrete Scope-Paths, resolved Item-Dependencies, and conformant E/V checklists.
@@ -1469,6 +1537,14 @@ def backlog_graduate_ipd(
       and is conformant.
     """
     repo = Path(repo)
+    remedy = format_backlog_graduate_ipd_remedy(
+        base_repo if base_repo is not None else repo,
+        item_id6,
+        host=host,
+        host_command=host_command,
+        run_id=run_id,
+        lane_worktree=lane_worktree,
+    )
     findings: list[tuple[str, str, str]] = []
 
     from agent_workflows import artifact_meta as _meta
@@ -1482,7 +1558,7 @@ def backlog_graduate_ipd(
             for code, detail in diags:
                 msg = (
                     f"[BACKLOG-GRADUATE-IPD] IPD {plan_id} generated from backlog {item_id6} "
-                    f"fails {code}: {detail}. Fix it, then: aw {host} run resume {run_id}"
+                    f"fails {code}: {detail}. {remedy}"
                 )
                 findings.append(("BACKLOG-GRADUATE-IPD", plan_id, msg))
 

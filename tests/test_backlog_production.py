@@ -1120,9 +1120,15 @@ class TestBacklogProductionE07(unittest.TestCase):
                     ):
                         work_dir = kwargs.get("work_dir")
                         target = Path(work_dir) if work_dir else Path(state["repo"])
-                        _write_conforming_plan(
-                            target, id6="pln103", backlog_id6="bkl103", status="draft"
-                        )
+                        if not (
+                            target / ".aw" / "records" / "meta" / "pln103.jsonl"
+                        ).exists():
+                            _write_conforming_plan(
+                                target,
+                                id6="pln103",
+                                backlog_id6="bkl103",
+                                status="draft",
+                            )
                         return 0, "session", rdir / "log.txt", ["cmd"]
 
                     with _patch_host_agent(mod, fake_agent):

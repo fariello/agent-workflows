@@ -350,19 +350,35 @@ class TestProductionCorrectionTurn(unittest.TestCase):
         self.assertTrue(dec_ex.exhausted)
         self.assertIn("budget is exhausted", dec_ex.reason)
 
-        # 4. Mixed findings (non-set finding present) -> retry=False, exhausted=False
+        # 4. BACKLOG-GRADUATE-IPD alone and combined with BACKLOG-GRADUATE-SET -> retry=True
+        ipd_only = [
+            ("BACKLOG-GRADUATE-IPD", "pln001", "check.scope-paths failed"),
+        ]
+        dec_ipd = rs.production_set_retry_decision(item, state, ipd_only, attempt_no=1)
+        self.assertTrue(dec_ipd.retry)
+        self.assertFalse(dec_ipd.exhausted)
+
+        set_and_ipd = [
+            ("BACKLOG-GRADUATE-SET", "orc001", "orchestrator not ready"),
+            ("BACKLOG-GRADUATE-IPD", "pln001", "check.scope-paths failed"),
+        ]
+        dec_set_ipd = rs.production_set_retry_decision(
+            item, state, set_and_ipd, attempt_no=1
+        )
+        self.assertTrue(dec_set_ipd.retry)
+        self.assertFalse(dec_set_ipd.exhausted)
+
+        # 5. Mixed findings (non-retryable finding present) -> retry=False, exhausted=False
         mixed_findings = [
             ("BACKLOG-GRADUATE-SET", "orc001", "orchestrator not ready"),
-            ("BACKLOG-GRADUATE-IPD", "orc001", "check.from-backlog failed"),
+            ("BACKLOG-GRADUATE-COUNT", "bkl001", "unlinked plan created"),
         ]
         dec_mixed = rs.production_set_retry_decision(
             item, state, mixed_findings, attempt_no=1
         )
         self.assertFalse(dec_mixed.retry)
         self.assertFalse(dec_mixed.exhausted)
-        self.assertIn(
-            "not in the retryable Set-level production classes", dec_mixed.reason
-        )
+        self.assertIn("not in the retryable production classes", dec_mixed.reason)
 
     def test_e02_backlog_production_fixed_on_first_correction(self) -> None:
         """E-02, E-05 (1): Backlog production fixed on 1st correction turn -> source graduated, 1 correction turn."""

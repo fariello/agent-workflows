@@ -6150,18 +6150,38 @@ def commit_backlog_production_output(
                     continue
         remaining.append((p_str, norm_p))
 
-    # Pass 2: admit companion `meta/<id6>.jsonl` logs belonging to `allowed_plan_ids`.
+    # Pass 2: admit companion `meta/<id6>.jsonl` logs belonging to `allowed_plan_ids`
+    # or to an existing newly produced / continued `pending/` IPD on disk in `wt`
+    # (so metadata-only correction turns such as `aw ipd scope set` commit cleanly).
+    existing_eligible_pending_ids: set[str] | None = None
     for p_str, norm_p in remaining:
         meta_id = _companion_meta_log_id6(norm_p)
         if (
             meta_id is not None
-            and meta_id in allowed_plan_ids
             and (wt / p_str).is_file()
             and p_str not in deleted_paths
             and p_str not in renamed_paths
         ):
-            allowed.append(p_str)
-            continue
+            if meta_id in allowed_plan_ids:
+                allowed.append(p_str)
+                continue
+            if existing_eligible_pending_ids is None:
+                from agent_workflows import check_engine as _ce
+
+                existing_eligible_pending_ids = set()
+                for ipd_path, ipd_text in _ce._iter_plan_ipds(wt):
+                    if _ce._plan_disposition(wt, ipd_path) != "pending":
+                        continue
+                    ipd_id = production_checks._extract_plan_id(ipd_path, ipd_text)
+                    if not ipd_id:
+                        continue
+                    if ipd_id not in baseline_plan_ids or (
+                        continued_plan_ids and ipd_id in continued_plan_ids
+                    ):
+                        existing_eligible_pending_ids.add(ipd_id)
+            if meta_id in existing_eligible_pending_ids:
+                allowed.append(p_str)
+                continue
         out_of_scope.append(p_str)
 
     allowed = sorted(allowed)
@@ -36990,9 +37010,9 @@ REVIEW_ORCHESTRATOR_RETRY_COUNT_KEY: str = "review_orchestrator_retry_attempts"
 #: Idempotency keys spent for review orchestrator retries.
 REVIEW_ORCHESTRATOR_RETRY_KEYS_KEY: str = "review_orchestrator_retry_keys"
 
-#: Set-level production refusal codes eligible for bounded correction.
+#: Production refusal codes eligible for bounded correction turns.
 PRODUCTION_SET_RETRYABLE_FINDING_CODES: frozenset[str] = frozenset(
-    {"BACKLOG-GRADUATE-SET", "SPEC-PLAN-SET"}
+    {"BACKLOG-GRADUATE-IPD", "BACKLOG-GRADUATE-SET", "SPEC-PLAN-SET"}
 )
 
 
@@ -37032,21 +37052,21 @@ class ProductionSetRetryDecision(NamedTuple):
 def production_set_findings_are_retryable(
     findings: Sequence[Any],
 ) -> tuple[bool, str]:
-    """Check if all findings are in the retryable Set-level production classes."""
+    """Check if all findings are in the retryable production correction classes."""
     if not findings:
         return False, "no findings provided"
+    allowed_str = ", ".join(sorted(PRODUCTION_SET_RETRYABLE_FINDING_CODES))
     for f in findings:
         code = getattr(f, "code", None) if not isinstance(f, (list, tuple)) else f[0]
         if code not in PRODUCTION_SET_RETRYABLE_FINDING_CODES:
             return (
                 False,
-                f"finding code {code!r} is not in the retryable Set-level production classes "
-                f"({' or '.join(sorted(PRODUCTION_SET_RETRYABLE_FINDING_CODES))})",
+                f"finding code {code!r} is not in the retryable production classes "
+                f"({allowed_str})",
             )
     return (
         True,
-        f"all findings are in retryable Set-level production classes "
-        f"({' or '.join(sorted(PRODUCTION_SET_RETRYABLE_FINDING_CODES))})",
+        f"all findings are in retryable production classes ({allowed_str})",
     )
 
 
@@ -37492,61 +37512,126 @@ def build_production_set_correction_prompt(
     attempt_no: int,
     decision: ProductionSetRetryDecision,
 ) -> str:
-    """Build the correction prompt for a production Set-level failure (IPD 11wiv-nen26 E-02)."""
+    """Build the correction prompt for retryable production failures (Set readiness and IPD conformance)."""
     from agent_workflows import check_engine as _ce
     from agent_workflows import orchestrator_readiness as _orch_readiness
     from agent_workflows import production_checks as _pc
 
-    lines = [
-        f"# Correction Turn: Production Set Verification for {item.get('id6', '')}",
-        "",
-        f"This is bounded correction turn {decision.attempts + 1} of {decision.budget}.",
-        "Production verification failed because one or more orchestrator plans in this Set are not ready for review.",
-        "",
-        "## Invariants and Rules",
-        "",
-        "- Every whole-Set obligation must name the child that performs it (author a new child plan and table row for work no child performs, and never delete the checklist).",
-        "- Edit only plans in this Set.",
-        "",
-        "## Findings per Not-Ready Orchestrator",
-        "",
-    ]
-
+    ipd_findings: list[tuple[str, str, str]] = []
+    set_findings: list[tuple[str, str, str]] = []
     for f in findings:
-        code = getattr(f, "code", None) if not isinstance(f, (list, tuple)) else f[0]
-        subj = getattr(f, "subject", None) if not isinstance(f, (list, tuple)) else f[1]
-        msg = getattr(f, "msg", None) if not isinstance(f, (list, tuple)) else f[2]
-
-        lines.append(f"### Orchestrator `{subj}` ({code})")
-        lines.append("")
-
-        readiness_findings = None
-        for p, text in _ce._iter_plan_ipds(target_tree):
-            p_id = _pc._extract_plan_id(p, text)
-            if p_id == subj:
-                readiness = _orch_readiness.review_readiness(target_tree, p, ask=False)
-                if readiness.findings:
-                    readiness_findings = readiness.findings
-                break
-
-        if readiness_findings:
-            for rf in readiness_findings:
-                remedy = _orch_readiness.REMEDIES.get(rf.code, rf.remedy)
-                remedy_rendered = (
-                    str(remedy)
-                    .replace("<id6>", subj)
-                    .replace("<child-id6>", str(rf.subject))
-                )
-                lines.append(f"- **Finding Subject**: `{rf.subject}`")
-                lines.append(f"  - **Finding Code**: `{rf.code}`")
-                lines.append(f"  - **Quoted Passage / Detail**: {rf.detail}")
-                lines.append(f"  - **Remedy**: {remedy_rendered}")
+        code = str(
+            (getattr(f, "code", None) if not isinstance(f, (list, tuple)) else f[0])
+            or ""
+        )
+        subj = str(
+            (getattr(f, "subject", None) if not isinstance(f, (list, tuple)) else f[1])
+            or ""
+        )
+        msg = str(
+            (getattr(f, "msg", None) if not isinstance(f, (list, tuple)) else f[2])
+            or ""
+        )
+        if code == "BACKLOG-GRADUATE-IPD":
+            ipd_findings.append((code, subj, msg))
         else:
-            lines.append(f"- **Detail**: {msg}")
+            set_findings.append((code, subj, msg))
+
+    item_id6 = str(item.get("id6", ""))
+    only_ipd = bool(ipd_findings) and not set_findings
+
+    if only_ipd:
+        lines = [
+            f"# Correction Turn: Production IPD Conformance for {item_id6}",
+            "",
+            f"This is bounded correction turn {decision.attempts + 1} of {decision.budget}.",
+            "Production verification failed because one or more generated IPDs failed conformance checks.",
+            "",
+            "## Invariants and Rules",
+            "",
+            "- Edit only plans produced for this backlog item.",
+            "- Satisfy every IPD conformance requirement: concrete `Scope-Paths`, `Status: to-review` under `pending/`, valid `From-Backlog`, resolved `Item-Dependencies`, and a conforming `aw ipd lint --phase review-finalize <plan>` result.",
+            "",
+        ]
+    else:
+        lines = [
+            f"# Correction Turn: Production Set Verification for {item_id6}",
+            "",
+            f"This is bounded correction turn {decision.attempts + 1} of {decision.budget}.",
+        ]
+        if ipd_findings:
             lines.append(
-                "- **Remedy**: Assign the quoted obligation by id6 to a child in the table or add a child for it; do not delete the checklist."
+                "Production verification failed because one or more orchestrator plans in this Set are not ready for review and one or more generated IPDs failed conformance checks."
+            )
+        else:
+            lines.append(
+                "Production verification failed because one or more orchestrator plans in this Set are not ready for review."
+            )
+        lines.extend(
+            [
+                "",
+                "## Invariants and Rules",
+                "",
+                "- Every whole-Set obligation must name the child that performs it (author a new child plan and table row for work no child performs, and never delete the checklist).",
+                "- Edit only plans in this Set.",
+            ]
+        )
+        if ipd_findings:
+            lines.append(
+                "- Also resolve every generated IPD conformance failure (concrete `Scope-Paths`, `Status: to-review` under `pending/`, valid `From-Backlog`, resolved `Item-Dependencies`, and `aw ipd lint --phase review-finalize <plan>`)."
             )
         lines.append("")
+
+    if set_findings:
+        lines.extend(["## Findings per Not-Ready Orchestrator", ""])
+        for code, subj, msg in set_findings:
+            lines.append(f"### Orchestrator `{subj}` ({code})")
+            lines.append("")
+
+            readiness_findings = None
+            for p, text in _ce._iter_plan_ipds(target_tree):
+                p_id = _pc._extract_plan_id(p, text)
+                if p_id == subj:
+                    readiness = _orch_readiness.review_readiness(
+                        target_tree, p, ask=False
+                    )
+                    if readiness.findings:
+                        readiness_findings = readiness.findings
+                    break
+
+            if readiness_findings:
+                for rf in readiness_findings:
+                    remedy = _orch_readiness.REMEDIES.get(rf.code, rf.remedy)
+                    remedy_rendered = (
+                        str(remedy)
+                        .replace("<id6>", subj)
+                        .replace("<child-id6>", str(rf.subject))
+                    )
+                    lines.append(f"- **Finding Subject**: `{rf.subject}`")
+                    lines.append(f"  - **Finding Code**: `{rf.code}`")
+                    lines.append(f"  - **Quoted Passage / Detail**: {rf.detail}")
+                    lines.append(f"  - **Remedy**: {remedy_rendered}")
+            else:
+                lines.append(f"- **Detail**: {msg}")
+                lines.append(
+                    "- **Remedy**: Assign the quoted obligation by id6 to a child in the table or add a child for it; do not delete the checklist."
+                )
+            lines.append("")
+
+    if ipd_findings:
+        lines.extend(["## Findings per Non-Conforming IPD", ""])
+        for code, subj, msg in ipd_findings:
+            lines.append(f"### Plan `{subj}` ({code})")
+            lines.append("")
+            lines.append(f"- **Detail**: {msg}")
+            lines.append(
+                "- **Remedy**: Repair the reported IPD conformance failure using the IPD authoring tools: "
+                f"set concrete paths with `aw ipd scope set {subj} ...`, "
+                f"resolve dependencies with `aw ipd dependencies set {subj} ...`, "
+                f"promote status with `aw ipd set to-review {subj} --message ...`, "
+                "and verify zero blocking findings with `aw ipd lint --phase review-finalize <plan>`."
+            )
+            lines.append("")
 
     lines.extend([FIX_IT_RULE_TEXT, ""])
     return "\n".join(lines)
@@ -60581,6 +60666,7 @@ def execute_item_core(
             all_verified_paths = [p for _id, p in all_verified_plans]
 
             findings: list[tuple[str, str, str]] = []  # type: ignore[no-redef]  # benign re-annotation in disjoint branch
+            lane_wt_path = wt_handle.path if wt_handle is not None else None
             if exit_code != 0:
                 findings.append(
                     (
@@ -60628,6 +60714,9 @@ def execute_item_core(
                             host=host_name,
                             run_id=str(state.get("run_id") or ""),
                             continued_ids=continued_ids,
+                            lane_worktree=lane_wt_path,
+                            base_repo=repo,
+                            host_command=host_labels.command,
                         )
                     )
                     findings.extend(
@@ -60826,6 +60915,9 @@ def execute_item_core(
                             host=host_name,
                             run_id=str(state.get("run_id") or ""),
                             continued_ids=continued_ids,
+                            lane_worktree=lane_wt_path,
+                            base_repo=repo,
+                            host_command=host_labels.command,
                         )
                     )
                     findings.extend(
@@ -60891,6 +60983,8 @@ def execute_item_core(
             if findings:
                 disposition = "fail-gate"
                 used_turns = production_set_retry_attempts(item)
+                host_name = _host_key_for_labels(host_labels)
+                run_id_val = str(state.get("run_id") or "")
                 for code, _subj, msg in findings:
                     print(
                         pal(
@@ -60903,11 +60997,22 @@ def execute_item_core(
                     reason_msg = msg
                     if used_turns > 0:
                         reason_msg = f"correction budget exhausted ({used_turns} correction turn{'s' if used_turns != 1 else ''} spent); {msg}"
+                    if code == "BACKLOG-GRADUATE-IPD":
+                        refusal_remedy = _pc.format_backlog_graduate_ipd_remedy(
+                            repo,
+                            item["id6"],
+                            host=host_name,
+                            host_command=host_labels.command,
+                            run_id=run_id_val,
+                            lane_worktree=lane_wt_path,
+                        )
+                    else:
+                        refusal_remedy = f"{host_labels.command} {item['id6']}"
                     record_refusal(
                         item,
                         code=code,
                         reason=reason_msg,
-                        remedy=f"{host_labels.command} {item['id6']}",
+                        remedy=refusal_remedy,
                     )
                 if prod_dec is not None and prod_dec.cap is not None:
                     record_fix_it_cap_stop(
