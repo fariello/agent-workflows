@@ -18,6 +18,7 @@ import unittest
 from pathlib import Path
 
 from agent_workflows import artifact_audit as _audit
+from agent_workflows import artifact_meta as _meta
 from agent_workflows import selectors as _sel
 from tests.record_builder import RecordBuilder
 
@@ -266,6 +267,232 @@ class TestArtifactAuditIdentityStaleness(unittest.TestCase):
                 self.assertEqual(ans2.path, truth.path)
             finally:
                 _sel._iter_paths = orig_iter
+
+
+class TestArtifactAuditIdentityStalenessSqlite(unittest.TestCase):
+    """SQLite-backed (meta/ + index.db) staleness, collision, and zero-walk checks."""
+
+    def _init_sqlite_repo(self, root: Path) -> Path:
+        (root / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+        (root / ".aw" / "config" / "project.json").write_text(
+            '{"metadata_schema": 2}\n', encoding="utf-8"
+        )
+        (root / ".aw" / "records" / "meta").mkdir(parents=True, exist_ok=True)
+        (root / ".aw" / "state").mkdir(parents=True, exist_ok=True)
+        pending_dir = root / ".aw" / "records" / "plans" / "pending"
+        pending_dir.mkdir(parents=True, exist_ok=True)
+        return pending_dir
+
+    def _warm_cache(self, root: Path) -> None:
+        ctx = _meta.legacy_context(root)
+        _meta.query_record_files(project_context=ctx)
+        self.assertTrue((root / ".aw" / "state" / "index.db").exists())
+
+    def test_sqlite_stale_positive_standalone_and_in_scan_once(self) -> None:
+        """Stale positive on SQLite-backed repo resolves to None both standalone and in scan_once()."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            pending_dir = self._init_sqlite_repo(root)
+            art_x = pending_dir / "20261001-set1-01-xxxxxx-plan-x.ipd.md"
+            art_x.write_text(
+                RecordBuilder().plan(id6="aaaaaa", status="draft", text_only=True),
+                encoding="utf-8",
+            )
+            self._warm_cache(root)
+
+            stale_idx = _audit.build_index(root)
+            self.assertEqual(stale_idx.by_declared_id.get("aaaaaa"), [art_x])
+
+            art_x.write_text(
+                RecordBuilder().plan(id6="cccccc", status="draft", text_only=True),
+                encoding="utf-8",
+            )
+
+            standalone_ans = _audit.find_artifact(
+                root, "aaaaaa", artifact_index=stale_idx
+            )
+            self.assertIsNone(standalone_ans.path)
+            self.assertEqual(standalone_ans.collisions, [])
+            self.assertEqual(_audit.find_artifact(root, "cccccc").path, art_x)
+
+            # Reset and verify inside scan_once() where cache freshness is already marked warm.
+            art_x.write_text(
+                RecordBuilder().plan(id6="aaaaaa", status="draft", text_only=True),
+                encoding="utf-8",
+            )
+            with _meta.scan_once():
+                stale_in_scan = _audit.build_index(root)
+                self.assertEqual(stale_in_scan.by_declared_id.get("aaaaaa"), [art_x])
+
+                art_x.write_text(
+                    RecordBuilder().plan(id6="dddddd", status="draft", text_only=True),
+                    encoding="utf-8",
+                )
+                scan_ans = _audit.find_artifact(
+                    root, "aaaaaa", artifact_index=stale_in_scan
+                )
+                self.assertIsNone(scan_ans.path)
+                self.assertEqual(scan_ans.collisions, [])
+                self.assertEqual(_audit.find_artifact(root, "dddddd").path, art_x)
+
+    def test_sqlite_wrong_path_standalone_and_in_scan_once(self) -> None:
+        """Wrong path on SQLite-backed repo resolves to the new owner standalone and in scan_once()."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            pending_dir = self._init_sqlite_repo(root)
+            art_x = pending_dir / "20261001-set1-01-xxxxxx-plan-x.ipd.md"
+            art_y = pending_dir / "20261001-set1-02-yyyyyy-plan-y.ipd.md"
+            art_x.write_text(
+                RecordBuilder().plan(id6="aaaaaa", status="draft", text_only=True),
+                encoding="utf-8",
+            )
+            art_y.write_text(
+                RecordBuilder().plan(id6="bbbbbb", status="draft", text_only=True),
+                encoding="utf-8",
+            )
+            self._warm_cache(root)
+
+            stale_idx = _audit.build_index(root)
+            art_x.write_text(
+                RecordBuilder().plan(id6="cccccc", status="draft", text_only=True),
+                encoding="utf-8",
+            )
+            art_y.write_text(
+                RecordBuilder().plan(id6="aaaaaa", status="draft", text_only=True),
+                encoding="utf-8",
+            )
+
+            standalone_ans = _audit.find_artifact(
+                root, "aaaaaa", artifact_index=stale_idx
+            )
+            self.assertEqual(standalone_ans.path, art_y)
+            self.assertEqual(standalone_ans.collisions, [])
+
+            # Verify inside scan_once() with caller-held stale index.
+            art_x.write_text(
+                RecordBuilder().plan(id6="aaaaaa", status="draft", text_only=True),
+                encoding="utf-8",
+            )
+            art_y.write_text(
+                RecordBuilder().plan(id6="bbbbbb", status="draft", text_only=True),
+                encoding="utf-8",
+            )
+            with _meta.scan_once():
+                stale_in_scan = _audit.build_index(root)
+                self.assertEqual(stale_in_scan.by_declared_id.get("aaaaaa"), [art_x])
+
+                art_x.write_text(
+                    RecordBuilder().plan(id6="cccccc", status="draft", text_only=True),
+                    encoding="utf-8",
+                )
+                art_y.write_text(
+                    RecordBuilder().plan(id6="aaaaaa", status="draft", text_only=True),
+                    encoding="utf-8",
+                )
+                scan_ans = _audit.find_artifact(
+                    root, "aaaaaa", artifact_index=stale_in_scan
+                )
+                self.assertEqual(scan_ans.path, art_y)
+                self.assertEqual(scan_ans.collisions, [])
+
+    def test_sqlite_phantom_collision_standalone_and_in_scan_once(self) -> None:
+        """Genuine collision is visible via SQLite, and phantom collision resolves cleanly."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            pending_dir = self._init_sqlite_repo(root)
+            art_x = pending_dir / "20261001-set1-01-xxxxxx-plan-x.ipd.md"
+            art_y = pending_dir / "20261001-set1-02-yyyyyy-plan-y.ipd.md"
+            art_x.write_text(
+                RecordBuilder().plan(id6="aaaaaa", status="draft", text_only=True),
+                encoding="utf-8",
+            )
+            art_y.write_text(
+                RecordBuilder().plan(id6="aaaaaa", status="draft", text_only=True),
+                encoding="utf-8",
+            )
+            self._warm_cache(root)
+
+            # Genuine collision survives SQLite backing.
+            prime = _audit.find_artifact(root, "aaaaaa")
+            self.assertIsNone(prime.path)
+            self.assertEqual(prime.collisions, sorted([art_x, art_y], key=str))
+            stale_idx = _audit.build_index(root)
+
+            art_y.write_text(
+                RecordBuilder().plan(id6="bbbbbb", status="draft", text_only=True),
+                encoding="utf-8",
+            )
+            standalone_ans = _audit.find_artifact(
+                root, "aaaaaa", artifact_index=stale_idx
+            )
+            self.assertEqual(standalone_ans.path, art_x)
+            self.assertEqual(standalone_ans.collisions, [])
+
+            # Re-introduce collision and test resolution inside scan_once().
+            art_y.write_text(
+                RecordBuilder().plan(id6="aaaaaa", status="draft", text_only=True),
+                encoding="utf-8",
+            )
+            with _meta.scan_once():
+                stale_in_scan = _audit.build_index(root)
+                self.assertEqual(len(stale_in_scan.by_declared_id.get("aaaaaa", [])), 2)
+
+                art_y.write_text(
+                    RecordBuilder().plan(id6="bbbbbb", status="draft", text_only=True),
+                    encoding="utf-8",
+                )
+                scan_ans = _audit.find_artifact(
+                    root, "aaaaaa", artifact_index=stale_in_scan
+                )
+                self.assertEqual(scan_ans.path, art_x)
+                self.assertEqual(scan_ans.collisions, [])
+
+    def test_warm_sqlite_build_index_does_not_walk_or_read_headers_for_indexed_type(
+        self,
+    ) -> None:
+        """Warm index.db answers build_index(root, record_types=('plans',)) with zero walk/header calls."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            pending_dir = self._init_sqlite_repo(root)
+            art_x = pending_dir / "20261001-set1-01-11bab-bob11-plan-x.ipd.md"
+            art_y = pending_dir / "20261001-set1-02-22dad-dod22-plan-y.ipd.md"
+            art_x.write_text(
+                RecordBuilder().plan(id6="11bab-bob11", status="draft", text_only=True),
+                encoding="utf-8",
+            )
+            art_y.write_text(
+                RecordBuilder().plan(id6="22dad-dod22", status="draft", text_only=True),
+                encoding="utf-8",
+            )
+            self._warm_cache(root)
+
+            orig_iter = _sel._iter_paths
+            orig_header = _sel._read_header
+            iter_calls = 0
+            header_calls = 0
+
+            def counted_iter(*args, **kwargs):
+                nonlocal iter_calls
+                iter_calls += 1
+                return orig_iter(*args, **kwargs)
+
+            def counted_header(*args, **kwargs):
+                nonlocal header_calls
+                header_calls += 1
+                return orig_header(*args, **kwargs)
+
+            _sel._iter_paths = counted_iter
+            _sel._read_header = counted_header
+            try:
+                idx = _audit.build_index(root, record_types=("plans",))
+            finally:
+                _sel._iter_paths = orig_iter
+                _sel._read_header = orig_header
+
+            self.assertEqual(iter_calls, 0)
+            self.assertEqual(header_calls, 0)
+            self.assertEqual(idx.by_declared_id.get("11bab-bob11"), [art_x])
+            self.assertEqual(idx.by_declared_id.get("22dad-dod22"), [art_y])
 
 
 if __name__ == "__main__":

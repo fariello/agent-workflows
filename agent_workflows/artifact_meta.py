@@ -3060,6 +3060,31 @@ def read_mirror_id6(text: str) -> Optional[str]:
     return None
 
 
+def read_declared_id6(text: str) -> Optional[str]:
+    """Read an explicitly declared artifact ID from in-file front matter, or ``None``.
+
+    Returns :func:`read_mirror_id6` when a post-cutover YAML or staged-prompt mirror declares a
+    valid ID. Otherwise strips any leading UTF-8 Byte Order Mark (BOM, ``\\ufeff``), parses
+    ``metadata_region(clean)`` through :func:`read_text`, and returns ``st.id6`` only under the
+    strict YAML front-matter rule (``region.startswith("---")``, ``st.loose_id is None``, and
+    ``"id" in st.fields``) or the strict bullet rule (``artifact_core.is_valid_artifact_id(st.id6)``
+    and ``st.fields.get("id") == st.id6``).
+    """
+    mirror_id = read_mirror_id6(text)
+    if mirror_id:
+        return mirror_id
+    clean = text.lstrip("\ufeff") if text else ""
+    region = metadata_region(clean)
+    st = read_text(region)
+    if not st.id6:
+        return None
+    if region.startswith("---") and st.loose_id is None and "id" in st.fields:
+        return st.id6
+    if _core.is_valid_artifact_id(st.id6) and st.fields.get("id") == st.id6:
+        return st.id6
+    return None
+
+
 # --------------------------------------------------------------------------------------
 # 8. Cache Schema & SQLite Storage (E-08, E-09, 4.5, 4.5a)
 # --------------------------------------------------------------------------------------
@@ -3083,7 +3108,11 @@ LAYOUT_VERSION = "layout_v1"
 #: `artifacts`/`release` cache rows inside `_load_sources` (`_recompute_release_gate_targets`)
 #: and clears stale resolutions to `NULL`, rebuilding pre-existing caches so previously-`NULL`
 #: `release_gates.release_id6` rows populate automatically.
-LOADER_VERSION = "log_v6"
+#: "log_v7" (30nom-zax64): adds nullable `files.declared_id6` populated by `read_declared_id6`
+#: for `artifact` and `walkthrough` rows so `query_record_files` preserves multi-file `id6`
+#: collisions and keeps declared IDs separate from filename-only fallback IDs; rebuilds
+#: pre-existing caches automatically via `compute_schema_hash`.
+LOADER_VERSION = "log_v7"
 
 # The cache table set (4.5a core + 68guy-yox20 body/citation/staleness + 93gim-xeb44 open_questions): 31 tables
 CACHE_TABLES_4_5A: Tuple[str, ...] = (
@@ -3184,6 +3213,7 @@ def generate_schema(registry: Optional[Dict[str, Dict[str, FieldDef]]] = None) -
             path TEXT PRIMARY KEY,
             file_role TEXT,
             id6 TEXT,
+            declared_id6 TEXT,
             size INTEGER,
             mtime_ns INTEGER,
             content_digest TEXT,
@@ -5859,6 +5889,7 @@ def _load_sources(
                 # error, recorded as an invalid row so `aw check meta` reports it.
                 text_s = pre_bytes.decode("utf-8", errors="replace")
                 file_id6 = read_mirror_id6(text_s) or id6
+                declared_id6 = read_declared_id6(text_s)
                 load_error: Optional[str] = None
                 if not file_id6:
                     load_error = "orphan: no in-file id mirror and no metadata log"
@@ -5866,12 +5897,13 @@ def _load_sources(
                     load_error = f"orphan: no metadata log meta/{file_id6}.jsonl"
                 conn.execute(
                     """INSERT OR REPLACE INTO files (
-                        path, file_role, id6, size, mtime_ns, content_digest, loaded_at, load_error
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                        path, file_role, id6, declared_id6, size, mtime_ns, content_digest, loaded_at, load_error
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (
                         path_str,
                         role,
                         file_id6,
+                        declared_id6,
                         st.st_size,
                         st.st_mtime_ns,
                         digest,
@@ -8561,6 +8593,91 @@ def query_review_file_paths(
         if should_close:
             conn.close()
     return [r[0] for r in rows]
+
+
+_VALID_FILE_ROLES: FrozenSet[str] = frozenset(
+    ("artifact", "walkthrough", "review", "log")
+)
+
+
+class RecordFileEntry(NamedTuple):
+    """One path-keyed row from the SQLite ``files`` table preserving duplicate declared IDs."""
+
+    path: str
+    file_role: str
+    declared_id6: Optional[str]
+
+
+def query_record_files(
+    *,
+    project_context: Any = None,
+    file_roles: Sequence[str] = ("artifact", "walkthrough"),
+    force_freshness: bool = False,
+) -> Tuple[RecordFileEntry, ...]:
+    """Return every cached ``files`` row matching ``file_roles``, preserving multi-file ``id6`` collisions.
+
+    Reads the path-keyed ``files`` table directly so two distinct files declaring the same ``id6``
+    both appear in the result (unlike ``artifacts``, whose primary key is ``id6``). Validates
+    ``file_roles`` against ``("artifact", "walkthrough", "review", "log")``, binds all SQL values
+    with ``?``, and runs :func:`check_freshness` directly when ``force_freshness=True``.
+    """
+    if isinstance(file_roles, str):
+        raise ValueError(
+            f"file_roles must be a sequence of role names, not str: {file_roles!r}"
+        )
+    roles = tuple(dict.fromkeys(file_roles))
+    if not roles:
+        raise ValueError("file_roles must contain at least one valid role")
+    unknown = [r for r in roles if r not in _VALID_FILE_ROLES]
+    if unknown:
+        raise ValueError(
+            f"unknown file_roles {unknown!r}; expected a subset of {sorted(_VALID_FILE_ROLES)!r}"
+        )
+    ctx, records_root, state_root = _resolve_ctx_and_roots(project_context)
+    scan_repo = _scan_repo_root(ctx, records_root)
+    cache_key = _scan_root_key(records_root, state_root)
+    conn, should_close = _open_for_read(records_root, state_root, cache_key=cache_key)
+    try:
+        if force_freshness:
+            check_freshness(
+                conn,
+                records_root,
+                project_context=ctx,
+                repo_root=scan_repo,
+            )
+            unidx_map = _SCAN_ONCE_UNINDEXED.get()
+            if unidx_map is not None:
+                unidx_map.pop(cache_key, None)
+            fresh_set = _SCAN_ONCE_FRESH.get()
+            if fresh_set is not None:
+                fresh_set.add(cache_key)
+        else:
+            _maybe_check_freshness(
+                conn,
+                records_root,
+                state_root,
+                project_context=ctx,
+                repo_root=scan_repo,
+                cache_key=cache_key,
+            )
+        placeholders = ", ".join("?" for _ in roles)
+        rows = conn.execute(
+            f"SELECT path, file_role, declared_id6 FROM files "
+            f"WHERE file_role IN ({placeholders}) ORDER BY path",
+            roles,
+        ).fetchall()
+    finally:
+        if should_close:
+            conn.close()
+    return tuple(
+        RecordFileEntry(
+            path=str(r[0]),
+            file_role=str(r[1]),
+            declared_id6=str(r[2]) if r[2] is not None else None,
+        )
+        for r in rows
+        if r and r[0]
+    )
 
 
 def query_unindexed_record_files(

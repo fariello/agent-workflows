@@ -1173,3 +1173,266 @@ def test_log_v5_cache_rebuilds_automatically_to_log_v6_with_release_gates(
         "33fub-fab33": ("next", "11bab-bob11"),
         "44gig-gag44": ("11bab-bob11", "11bab-bob11"),
     }
+
+
+# --------------------------------------------------------------------------------------
+# IPD 30nom-zax64: files.declared_id6, LOADER_VERSION log_v7, and query_record_files
+# --------------------------------------------------------------------------------------
+
+
+def test_log_v6_cache_rebuilds_automatically_to_log_v7_with_declared_id6(
+    tmp_path: Path,
+):
+    import hashlib
+    import json
+
+    assert meta.LOADER_VERSION.startswith("log_v")
+    assert int(meta.LOADER_VERSION.removeprefix("log_v")) >= 7
+    assert len(meta.CACHE_TABLES_4_5A) == 31
+
+    records_root = tmp_path / "repo" / ".aw" / "records"
+    state_root = tmp_path / "repo" / ".aw" / "state"
+    plan_dir = records_root / "plans" / "pending"
+    plan_dir.mkdir(parents=True)
+    state_root.mkdir(parents=True)
+    ctx = type(
+        "Ctx", (), {"logical_roots": {"records": records_root, "state": state_root}}
+    )()
+
+    _create_sample_record(records_root, "11bab-bob11", "approved")
+    plan_file = plan_dir / "20261210-set1-01-11bab-bob11-plan.ipd.md"
+    plan_file.write_text(
+        meta.render_in_file_mirror("11bab-bob11", "ipd", "approved") + "\n# Plan\n",
+        encoding="utf-8",
+    )
+
+    items = []
+    for t in sorted(meta.REGISTRY.keys()):
+        field_items = []
+        for f in sorted(meta.REGISTRY[t].keys()):
+            fdef = meta.REGISTRY[t][f]
+            vals = sorted(list(fdef.allowed_values)) if fdef.allowed_values else []
+            field_items.append((f, fdef.value_type, fdef.ownership, vals))
+        items.append((t, field_items))
+    log_v6_hash = hashlib.sha256(
+        json.dumps(
+            {"version": meta.LAYOUT_VERSION, "loader": "log_v6", "registry": items},
+            sort_keys=True,
+        ).encode("utf-8")
+    ).hexdigest()
+
+    # Build a synthetic log_v6 index.db whose files table lacks declared_id6.
+    db_file = state_root / "index.db"
+    conn1 = sqlite3.connect(str(db_file))
+    try:
+        conn1.executescript(
+            """
+            CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
+            CREATE TABLE files (
+                path TEXT PRIMARY KEY,
+                file_role TEXT,
+                id6 TEXT,
+                size INTEGER,
+                mtime_ns INTEGER,
+                content_digest TEXT,
+                loaded_at TEXT,
+                load_error TEXT
+            );
+            """
+        )
+        conn1.execute(
+            "INSERT INTO meta (key, value) VALUES ('schema_hash', ?)",
+            (log_v6_hash,),
+        )
+        conn1.commit()
+        cols_before = [
+            r[1] for r in conn1.execute("PRAGMA table_info(files)").fetchall()
+        ]
+        assert "declared_id6" not in cols_before
+    finally:
+        conn1.close()
+
+    # Re-opening must rebuild automatically to log_v7 with declared_id6 populated.
+    conn2 = meta.open_cache(records_root, state_root)
+    try:
+        cols_after = [
+            r[1] for r in conn2.execute("PRAGMA table_info(files)").fetchall()
+        ]
+        assert "declared_id6" in cols_after
+        stored_hash = conn2.execute(
+            "SELECT value FROM meta WHERE key = 'schema_hash'"
+        ).fetchone()[0]
+        assert stored_hash == meta.compute_schema_hash()
+    finally:
+        conn2.close()
+
+    entries = meta.query_record_files(project_context=ctx)
+    assert entries == (
+        meta.RecordFileEntry(
+            path="plans/pending/20261210-set1-01-11bab-bob11-plan.ipd.md",
+            file_role="artifact",
+            declared_id6="11bab-bob11",
+        ),
+    )
+
+
+def test_read_declared_id6_and_files_declared_id6_formats(tmp_path: Path):
+    yaml_mirror = "---\nid: 11bab-bob11\nstatus: draft\n---\n# Mirror\n"
+    prompt_mirror = (
+        "<!-- aw-managed-prompt: id: 22dad-dod22 status: pending -->\n# Prompt\n"
+    )
+    legacy_bullet = "# Legacy Plan\n\n- Id: 33fub-fab33\n- Status: draft\n\n## Goal\n"
+    bom_yaml = "\ufeff---\nid: 44gig-gag44\nstatus: reference\n---\n# Research\n"
+    filename_only_body = "# Plan without declared id\n\n## Goal\nBody text.\n"
+    loose_bullet = "# Loose\n\n- Id: 55huk-hak55 (extra trailing text)\n\n## Goal\n"
+
+    assert meta.read_declared_id6(yaml_mirror) == "11bab-bob11"
+    assert meta.read_declared_id6(prompt_mirror) == "22dad-dod22"
+    assert meta.read_declared_id6(legacy_bullet) == "33fub-fab33"
+    assert meta.read_declared_id6(bom_yaml) == "44gig-gag44"
+    assert meta.read_declared_id6(filename_only_body) is None
+    assert meta.read_declared_id6(loose_bullet) is None
+
+    repo = tmp_path / "repo"
+    records_root = repo / ".aw" / "records"
+    state_root = repo / ".aw" / "state"
+    (repo / ".aw" / "config").mkdir(parents=True)
+    (repo / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
+    (records_root / "meta").mkdir(parents=True)
+    (records_root / "plans" / "pending").mkdir(parents=True)
+    (records_root / "prompts" / "pending").mkdir(parents=True)
+    (records_root / "research").mkdir(parents=True)
+    state_root.mkdir(parents=True)
+
+    p_yaml = (
+        records_root / "plans" / "pending" / "20261210-set1-01-11bab-bob11-yaml.ipd.md"
+    )
+    p_yaml.write_text(yaml_mirror, encoding="utf-8")
+
+    p_prompt = (
+        records_root
+        / "prompts"
+        / "pending"
+        / "20261210-set1-01-22dad-dod22-prompt.prompt.md"
+    )
+    p_prompt.write_text(prompt_mirror, encoding="utf-8")
+
+    p_bullet = (
+        records_root
+        / "plans"
+        / "pending"
+        / "20261210-set1-02-33fub-fab33-bullet.ipd.md"
+    )
+    p_bullet.write_text(legacy_bullet, encoding="utf-8")
+
+    p_fn_only = (
+        records_root
+        / "plans"
+        / "pending"
+        / "20261210-set1-03-66jod-jad66-fnonly.ipd.md"
+    )
+    p_fn_only.write_text(filename_only_body, encoding="utf-8")
+
+    ctx = meta.legacy_context(repo)
+    entries = meta.query_record_files(project_context=ctx)
+    by_path = {e.path: e for e in entries}
+
+    assert (
+        by_path["plans/pending/20261210-set1-01-11bab-bob11-yaml.ipd.md"].declared_id6
+        == "11bab-bob11"
+    )
+    assert (
+        by_path[
+            "prompts/pending/20261210-set1-01-22dad-dod22-prompt.prompt.md"
+        ].declared_id6
+        == "22dad-dod22"
+    )
+    assert (
+        by_path["plans/pending/20261210-set1-02-33fub-fab33-bullet.ipd.md"].declared_id6
+        == "33fub-fab33"
+    )
+    assert (
+        by_path["plans/pending/20261210-set1-03-66jod-jad66-fnonly.ipd.md"].declared_id6
+        is None
+    )
+
+    # Filename-only fallback in files.id6 is preserved for orphan/body projections.
+    conn = sqlite3.connect(str(state_root / "index.db"))
+    try:
+        row = conn.execute(
+            "SELECT id6, declared_id6 FROM files WHERE path = ?",
+            ("plans/pending/20261210-set1-03-66jod-jad66-fnonly.ipd.md",),
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row == ("66jod-jad66", None)
+
+
+def test_query_record_files_preserves_collisions_validates_roles_and_forces_freshness(
+    tmp_path: Path,
+):
+    repo = tmp_path / "repo"
+    records_root = repo / ".aw" / "records"
+    state_root = repo / ".aw" / "state"
+    (repo / ".aw" / "config").mkdir(parents=True)
+    (repo / ".aw" / "config" / "project.json").write_text(
+        '{"metadata_schema": 2}\n', encoding="utf-8"
+    )
+    (records_root / "meta").mkdir(parents=True)
+    pending = records_root / "plans" / "pending"
+    pending.mkdir(parents=True)
+    state_root.mkdir(parents=True)
+
+    p1 = pending / "20261210-set1-01-xxxxxx-first.ipd.md"
+    p2 = pending / "20261210-set1-02-yyyyyy-second.ipd.md"
+    p1.write_text(
+        "---\nid: 11bab-bob11\nstatus: draft\n---\n# First\n", encoding="utf-8"
+    )
+    p2.write_text(
+        "---\nid: 11bab-bob11\nstatus: draft\n---\n# Second\n", encoding="utf-8"
+    )
+
+    ctx = meta.legacy_context(repo)
+
+    # Validation: empty, bare str, or unknown role raises ValueError.
+    with pytest.raises(ValueError):
+        meta.query_record_files(project_context=ctx, file_roles=())
+    with pytest.raises(ValueError):
+        meta.query_record_files(project_context=ctx, file_roles="artifact")
+    with pytest.raises(ValueError):
+        meta.query_record_files(project_context=ctx, file_roles=("artifact", "bogus"))
+
+    # Both colliding paths survive in query_record_files ordered by path.
+    entries = meta.query_record_files(project_context=ctx)
+    assert entries == (
+        meta.RecordFileEntry(
+            path="plans/pending/20261210-set1-01-xxxxxx-first.ipd.md",
+            file_role="artifact",
+            declared_id6="11bab-bob11",
+        ),
+        meta.RecordFileEntry(
+            path="plans/pending/20261210-set1-02-yyyyyy-second.ipd.md",
+            file_role="artifact",
+            declared_id6="11bab-bob11",
+        ),
+    )
+
+    # Inside scan_once(), force_freshness=True detects an in-place declared-id rewrite.
+    with meta.scan_once():
+        first_read = meta.query_record_files(project_context=ctx)
+        assert [e.declared_id6 for e in first_read] == ["11bab-bob11", "11bab-bob11"]
+
+        p2.write_text(
+            "---\nid: 22dad-dod22\nstatus: draft\n---\n# Second rewritten\n",
+            encoding="utf-8",
+        )
+
+        # Without force_freshness, scan_once reuses the cached freshness decision.
+        cached_read = meta.query_record_files(project_context=ctx)
+        assert [e.declared_id6 for e in cached_read] == ["11bab-bob11", "11bab-bob11"]
+
+        # With force_freshness=True, check_freshness runs and observes the new declared_id6.
+        forced_read = meta.query_record_files(project_context=ctx, force_freshness=True)
+        assert [e.declared_id6 for e in forced_read] == ["11bab-bob11", "22dad-dod22"]

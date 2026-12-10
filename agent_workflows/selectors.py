@@ -515,21 +515,7 @@ def _is_yaml_front_matter(text: str) -> bool:
 def _read_id(text: str) -> str | None:
     from agent_workflows import artifact_meta as _meta
 
-    mirror_id = _meta.read_mirror_id6(text)
-    if mirror_id:
-        return mirror_id
-    clean = text.lstrip("\ufeff") if text else ""
-    region = _meta.metadata_region(clean)
-    st = _meta.read_text(region)
-    if not st.id6:
-        return None
-    # YAML fallback accepts any non-empty normalized lowercase id scalar;
-    # bullet strict reader requires exact 6-char id6 matching the whole value.
-    if _is_yaml_front_matter(region) and st.loose_id is None and "id" in st.fields:
-        return st.id6
-    if _core.is_valid_artifact_id(st.id6) and st.fields.get("id") == st.id6:
-        return st.id6
-    return None
+    return _meta.read_declared_id6(text)
 
 
 def _read_status(text: str) -> str | None:

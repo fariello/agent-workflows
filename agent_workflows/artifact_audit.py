@@ -73,6 +73,7 @@ TRACKED-ONLY: see :func:`audit_tracked_artifact`.
 from __future__ import annotations
 
 import contextlib
+import os
 import re
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -1100,17 +1101,25 @@ class ArtifactIndex:
     by_filename_id: dict
 
 
-# NO IN-PROCESS INDEX CACHE (spec `45xew-rij49` 4.5, IPD 79juq-xes15). `build_index` enumerates afresh on EVERY
-# call, so a record added, deleted, moved or re-`- Id:`-ed after one call is reflected by the next.
-# The bounded in-process LRU and its recursive directory-signature invalidation that used to live here were
-# replaced by the SQLite metadata cache (`artifact_meta`), which owns freshness; front matter is parsed
-# through `selectors._read_id`, which reads via `artifact_meta.read_text`. A caller that audits many
-# rows in one command (the run viewer) builds the index ONCE and passes it as `artifact_index=`, which
-# is what keeps a per-step walk off the hot path.
+# SQLITE-BACKED INDEX WITH COLLISION PRESERVATION (spec `45xew-rij49` 4.5, IPD `30nom-zax64`;
+# replaces the deleted in-process LRU removed by IPD `79juq-xes15`). When a repository has a
+# SQLite metadata cache (`.aw/state/index.db`) or an active `artifact_meta.scan_once()` session
+# over a `meta/` tree and no traversal override (`_INCLUDE_IGNORED_DIRS` / `_MAX_DEPTH`) is set,
+# `build_index` reads indexed record types from the path-keyed `files` table via
+# `artifact_meta.query_record_files` (`files.declared_id6`). Keying on `files.path` preserves
+# multi-file `id6` collisions that `artifacts` (`id6 TEXT PRIMARY KEY`) cannot represent, and
+# `artifact_meta` owns incremental freshness so additions, deletions, moves, and in-place `- Id:`
+# edits are reflected on the next call. Excluded or non-indexed trees (`comms`, `other`,
+# `prompts/untracked`, and unknown or non-indexed types such as `reviews`) are supplemented via
+# `selectors`, and uninitialized repositories or cache/schema errors fall back cleanly to
+# `_build_index_from_walk`. A caller that audits many rows in one command (the run viewer) builds
+# the index ONCE and passes it as `artifact_index=`.
 #
 # ONLY PATH FACTS ARE HELD IN AN `ArtifactIndex`: a record's `- Status:` is always read fresh in
-# `audit_artifact`. A caller-held `ArtifactIndex` can still go stale; `find_artifact` verifies tier-one
-# identity claims against disk at the point of use and re-derives from a fresh index when one fails.
+# `audit_artifact`. A caller-held `ArtifactIndex` can still go stale; `find_artifact` verifies
+# tier-one identity claims against disk at the point of use and re-derives via
+# `_build_index_impl(..., force_refresh=True)` when one fails, forcing a fresh disk check even
+# inside an active `artifact_meta.scan_once()` scope.
 
 
 def _read_declared_id_for_path(p: Path) -> Optional[str]:
@@ -1132,16 +1141,10 @@ def _read_declared_id_for_path(p: Path) -> Optional[str]:
     return _sel._read_id(header) if header else None
 
 
-def build_index(
+def _build_index_from_walk(
     repo_root: Path, *, record_types: Sequence[str] = TYPE_PRECEDENCE
 ) -> ArtifactIndex:
-    """Enumerate every record of ``record_types`` ONCE and build both id6 maps.
-
-    Enumeration goes through ``selectors._iter_paths``, so the dual ``.aw/``/``.agents/`` roots, the
-    monthly-shard recursion and the traversal exclusions are the resolver's rather than a private
-    walk's; the exact ``- Id:`` reading uses ``selectors``' own bounded header reader, so this module
-    matches what ``aw find <id6>`` matches.
-    """
+    """Build an :class:`ArtifactIndex` by walking ``record_types`` through ``selectors``."""
     repo_root = Path(repo_root)
     paths: List[Path] = []
     by_declared: dict = {}
@@ -1149,7 +1152,7 @@ def build_index(
     seen: set = set()
     for rt in record_types:
         try:
-            candidates = list(_sel._iter_paths(repo_root, rt))
+            candidates = sorted(_sel._iter_paths(repo_root, rt), key=str)
         except Exception:
             continue
         for p in candidates:
@@ -1168,6 +1171,185 @@ def build_index(
     return ArtifactIndex(
         paths=paths, by_declared_id=by_declared, by_filename_id=by_filename
     )
+
+
+def _build_index_impl(
+    repo_root: Path,
+    *,
+    record_types: Sequence[str] = TYPE_PRECEDENCE,
+    force_refresh: bool = False,
+) -> ArtifactIndex:
+    """Build an :class:`ArtifactIndex`, using ``artifact_meta.query_record_files`` when eligible."""
+    repo_root = Path(repo_root)
+    if _sel._INCLUDE_IGNORED_DIRS or _sel._MAX_DEPTH is not None:
+        return _build_index_from_walk(repo_root, record_types=record_types)
+
+    indexed_types = [rt for rt in record_types if rt in _sel._META_TYPE_FOR_RECORD]
+    if not indexed_types:
+        return _build_index_from_walk(repo_root, record_types=record_types)
+
+    try:
+        from agent_workflows import artifact_meta as _am
+
+        ctx, records_root, state_root = _am._resolve_ctx_and_roots(
+            _am.legacy_context(repo_root)
+        )
+        conns_map = _am._SCAN_ONCE_CONNS.get()
+        has_index_db = (state_root / "index.db").exists()
+        has_scan_once_cache = False
+        if conns_map is not None:
+            cache_key = _am._scan_root_key(records_root, state_root)
+            has_scan_once_cache = (
+                records_root / "meta"
+            ).is_dir() or cache_key in conns_map
+        if not has_index_db and not has_scan_once_cache:
+            return _build_index_from_walk(repo_root, record_types=record_types)
+
+        scan_repo = _am._scan_repo_root(ctx, records_root)
+        with _am.ephemeral_if_uninitialized():
+            entries = _am.query_record_files(
+                project_context=ctx,
+                file_roles=("artifact", "walkthrough"),
+                force_freshness=force_refresh,
+            )
+        records_root_res = records_root.resolve()
+        scan_repo_res = scan_repo.resolve() if scan_repo is not None else None
+    except Exception:
+        return _build_index_from_walk(repo_root, record_types=record_types)
+
+    sep = os.sep
+    ordered_indexed = list(dict.fromkeys(indexed_types))
+    dir_specs_by_rt: Dict[str, List[Tuple[Path, str, str]]] = {}
+    for rt in ordered_indexed:
+        specs: List[Tuple[Path, str, str]] = []
+        try:
+            rdirs = _sel.record_dirs(repo_root, rt)
+        except Exception:
+            rdirs = []
+        for d in rdirs:
+            try:
+                d_res_str = os.path.normpath(str(d.resolve()))
+            except OSError:
+                continue
+            d_pfx = d_res_str if d_res_str.endswith(sep) else d_res_str + sep
+            d_disp_s = str(d)
+            d_disp_pfx = d_disp_s if d_disp_s.endswith(sep) else d_disp_s + sep
+            specs.append((d, d_pfx, d_disp_pfx))
+        dir_specs_by_rt[rt] = specs
+
+    buckets: Dict[str, List[Tuple[str, Path, Optional[str]]]] = {
+        rt: [] for rt in ordered_indexed
+    }
+    rt_dir_specs: List[Tuple[str, str, str]] = [
+        (rt, d_pfx, d_disp_pfx)
+        for rt in ordered_indexed
+        for (_d, d_pfx, d_disp_pfx) in dir_specs_by_rt.get(rt, ())
+    ]
+    rec_res_s = os.path.normpath(str(records_root_res))
+    rec_res_pfx = rec_res_s if rec_res_s.endswith(sep) else rec_res_s + sep
+    skip_names = _sel._SKIP_NAMES
+    for entry in entries:
+        ep = entry.path
+        if (
+            ep
+            and not ep.startswith(("@repo/", "/"))
+            and "\\" not in ep
+            and "//" not in ep
+            and ".." not in ep.split("/")
+        ):
+            res_str = rec_res_pfx + (ep.replace("/", sep) if sep != "/" else ep)
+        else:
+            try:
+                res_p = _am.source_path(ep, records_root_res, scan_repo_res)
+            except Exception:
+                continue
+            res_str = os.path.normpath(str(res_p))
+        for rt, d_pfx, d_disp_pfx in rt_dir_specs:
+            if res_str.startswith(d_pfx):
+                rel_tail = res_str[len(d_pfx) :]
+                base_name = rel_tail.rsplit(sep, 1)[-1]
+                if base_name not in skip_names:
+                    disp_str = d_disp_pfx + rel_tail
+                    buckets[rt].append((disp_str, Path(disp_str), entry.declared_id6))
+                break
+
+    # Supplement prompts/untracked/ when present because artifact_meta._FRESHNESS_EXCLUDED_DIRS
+    # intentionally keeps untracked/ out of index.db.
+    if "prompts" in buckets:
+        seen_untracked: Set[str] = set()
+        for d_disp, _d_pfx, _d_disp_pfx in dir_specs_by_rt.get("prompts", ()):
+            untracked_dir = d_disp / "untracked"
+            if not untracked_dir.is_dir():
+                continue
+            try:
+                for p in _sel._iter_md(untracked_dir):
+                    if p.name in skip_names:
+                        continue
+                    try:
+                        rp = str(p.resolve())
+                    except OSError:
+                        rp = str(p)
+                    if rp in seen_untracked:
+                        continue
+                    seen_untracked.add(rp)
+                    did = _read_declared_id_for_path(p)
+                    buckets["prompts"].append((str(p), p, did))
+            except Exception:
+                continue
+
+    paths: List[Path] = []
+    by_declared: dict = {}
+    by_filename: dict = {}
+    seen: set = set()
+    for rt in record_types:
+        if rt in buckets:
+            for k, p, did in sorted(buckets[rt], key=lambda item: item[0]):
+                if k in seen:
+                    continue
+                seen.add(k)
+                paths.append(p)
+                fid = _filename_id6(p.name)
+                if fid:
+                    by_filename.setdefault(fid, []).append(p)
+                if did:
+                    by_declared.setdefault(did, []).append(p)
+        else:
+            try:
+                candidates = sorted(_sel._iter_paths(repo_root, rt), key=str)
+            except Exception:
+                continue
+            for p in candidates:
+                k = str(p)
+                if k in seen:
+                    continue
+                seen.add(k)
+                paths.append(p)
+                fid = _filename_id6(p.name)
+                if fid:
+                    by_filename.setdefault(fid, []).append(p)
+                did = _read_declared_id_for_path(p)
+                if did:
+                    by_declared.setdefault(did, []).append(p)
+
+    return ArtifactIndex(
+        paths=paths, by_declared_id=by_declared, by_filename_id=by_filename
+    )
+
+
+def build_index(
+    repo_root: Path, *, record_types: Sequence[str] = TYPE_PRECEDENCE
+) -> ArtifactIndex:
+    """Enumerate every record of ``record_types`` ONCE and build both id6 maps.
+
+    When a SQLite metadata cache is eligible and no traversal override is active, reads indexed
+    record types from ``artifact_meta.query_record_files`` (preserving multi-file ``declared_id6``
+    collisions) and supplements excluded or non-indexed trees (``comms``, ``other``,
+    ``prompts/untracked``, and unknown or non-indexed types such as ``reviews``) through
+    ``selectors``. Falls back to ``_build_index_from_walk`` for bare/uninitialized repositories,
+    traversal overrides, or cache/schema errors, preserving exact ``Path`` prefix parity with
+    ``selectors._iter_paths``.
+    """
+    return _build_index_impl(repo_root, record_types=record_types)
 
 
 def find_artifact(
@@ -1219,7 +1401,9 @@ def find_artifact(
                     # the caller owns that object's lifetime; we deliberately do NOT mutate the
                     # caller's ArtifactIndex, leaving it untouched while answering this query
                     # from the rebuilt index.
-                    fresh = build_index(repo_root, record_types=record_types)
+                    fresh = _build_index_impl(
+                        repo_root, record_types=record_types, force_refresh=True
+                    )
                     return find_artifact(
                         repo_root,
                         id6,
