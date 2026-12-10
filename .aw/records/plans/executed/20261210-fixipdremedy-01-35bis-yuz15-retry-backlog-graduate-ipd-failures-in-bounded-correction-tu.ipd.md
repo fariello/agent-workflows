@@ -1,6 +1,6 @@
 ---
 id: 35bis-yuz15
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/35bis-yuz15.jsonl; use `aw show 35bis-yuz15`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retry BACKLOG-GRADUATE-IPD failures in bounded correction turn and align BACKLOG-GRADUATE remedies
