@@ -1,6 +1,6 @@
 ---
 id: 78xey-pud52
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/78xey-pud52.jsonl; use `aw show 78xey-pud52`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add stale-coverage diagnostic helpers and defer CODE_COVERAGE_STALE for unfinished Sets in freeze-time preflight
