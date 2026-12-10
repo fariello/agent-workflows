@@ -1,6 +1,6 @@
 ---
 id: 40yav-sod75
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/40yav-sod75.jsonl; use `aw show 40yav-sod75`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Register main_checkout and local_inputs IPD metadata fields, lint rules, and authoring CLI flags
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Graduate part 1 of open backlog item `61yor-giy46` (`.aw/records/backlog/open/20261130-fixisolrunner-01-61yor-giy46-runner-attended-plans-isolated-worktree-missing-st.backlog.md`) by registering two optional Implementation Plan Document (IPD) metadata fields in the closed v2 metadata registry, schema validator, linter, and Command-Line Interface (CLI): `main_checkout` (`required`, paired with `attended: required`) for plans that must execute directly in the main checkout, and `local_inputs` (list of concrete repo-relative file paths) for plans that need gitignored main-checkout files staged into an isolated lane worktree.
+Implement part 1 of graduated backlog item `61yor-giy46` (`.aw/records/backlog/graduated/20261130-fixisolrunner-01-61yor-giy46-runner-attended-plans-isolated-worktree-missing-st.backlog.md`) by registering two optional Implementation Plan Document (IPD) metadata fields in the closed v2 metadata registry, schema validator, linter, and Command-Line Interface (CLI): `main_checkout` (`required`, paired with `attended: required`) for plans that must execute directly in the main checkout, and `local_inputs` (list of concrete repo-relative file paths) for plans that need gitignored main-checkout files staged into an isolated lane worktree.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,52 +17,52 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Metadata registry, schema validation, and linter wiring
 
-- [ ] E-01 Register `main_checkout` (`string`, `generic`) and `local_inputs` (`string list`, `generic`) in `agent_workflows/artifact_meta.py::FIELD_REGISTRY["ipd"]`, and add the corresponding constants, helpers, and validation rules in `agent_workflows/ipd_schema.py`.
+- [ ] E-01 Register `main_checkout` (`string`, `generic`) and `local_inputs` (`string list`, `generic`) in `agent_workflows/artifact_meta.py::REGISTRY["ipd"]`, and add the corresponding constants, helpers, and validation rules in `agent_workflows/ipd_schema.py`.
   - Depends on: none
-  - Expected outcome: `agent_workflows/artifact_meta.py::FIELD_REGISTRY["ipd"]` accepts `main_checkout` and `local_inputs`. `agent_workflows/ipd_schema.py` defines `META_MAIN_CHECKOUT = "Main-Checkout"`, `MAIN_CHECKOUT_REQUIRED = "required"`, and `META_LOCAL_INPUTS = "Local-Inputs"`, includes both in `META_RECOGNIZED`, exposes `plan_requires_main_checkout`, `parse_local_inputs`, and `validate_local_input_path`, and validates both fields in `validate_metadata` (refusing any `Main-Checkout` value other than `"required"`, refusing `Main-Checkout: required` unless `Attended` is `"required"`, and refusing invalid `Local-Inputs` paths).
+  - Expected outcome: `agent_workflows/artifact_meta.py::REGISTRY["ipd"]` accepts `main_checkout` and `local_inputs`. `agent_workflows/ipd_schema.py` defines `META_MAIN_CHECKOUT = "Main-Checkout"`, `MAIN_CHECKOUT_REQUIRED = "required"`, and `META_LOCAL_INPUTS = "Local-Inputs"`, includes both in `META_RECOGNIZED`, exposes `plan_requires_main_checkout`, `parse_local_inputs`, and `validate_local_input_path`, and validates both fields in `agent_workflows/ipd_schema.py::validate_metadata` (refusing any `Main-Checkout` value other than `"required"`, refusing `Main-Checkout: required` unless `Attended` is `"required"`, and refusing empty or unsafe `Local-Inputs` paths including directories, `.` segments, `..`, case-insensitive `.git`, absolute or `^[A-Za-z]:` paths, control characters, and globs).
   - Execution state: pending
 
-- [ ] E-02 Wire `("main_checkout", S.META_MAIN_CHECKOUT)` and `("local_inputs", S.META_LOCAL_INPUTS)` into `agent_workflows/ipd_lint.py::_STATE_FIELD_TO_META` so `aw ipd lint` validates both v2 metadata-log fields and formats list-valued `local_inputs` consistently for `ipd_schema.validate_metadata`.
+- [ ] E-02 Wire `("main_checkout", S.META_MAIN_CHECKOUT)` and `("local_inputs", S.META_LOCAL_INPUTS)` into `agent_workflows/ipd_lint.py::_STATE_FIELD_TO_META` so `aw ipd lint` projects both v2 metadata-log fields via `agent_workflows/ipd_lint.py::_overlay_state_into_meta_fields` and `_format_state_meta_value` for `agent_workflows/ipd_schema.py::validate_metadata`.
   - Depends on: E-01
-  - Expected outcome: `aw ipd lint` reports `conforming` for plans with valid `main_checkout` (paired with `attended: required`) and valid `local_inputs`, and reports `IPD-M104` when `main_checkout` carries an invalid value, appears without `attended: required`, or `local_inputs` contains an invalid path.
+  - Expected outcome: `aw ipd lint` reports `conforming` for plans with valid `main_checkout` (paired with `attended: required`) and valid `local_inputs`, and reports `IPD-M104` when `main_checkout` carries an invalid value, appears without `attended: required`, or `local_inputs` is empty or contains an invalid path.
   - Execution state: pending
 
 ### Task group 2: Authoring and setter CLI surface
 
-- [ ] E-03 Support `--main-checkout` and `--local-inputs` in `agent_workflows/ipd_authoring.py::run_scaffold` (or the scaffold handler holding `raw_attended`) and `agent_workflows/status_set.py` (for both `aw ipd set` and `aw set`, including `-` to clear each field and `_effective` cross-field validation).
+- [ ] E-03 Support `--main-checkout` and `--local-inputs` in `agent_workflows/ipd_authoring.py::run_scaffold` and `agent_workflows/status_set.py` (for both `aw ipd set` and `aw set`, including `-` to clear each field, status-omitted single-selector updates, output-safety checks, `_RETRY_FLAG_ALLOWLIST`, preflight cross-field pairing refusal, and `_prepare_status_change` defense-in-depth validation).
   - Depends on: E-01
-  - Expected outcome: `aw ipd scaffold --attended required --main-checkout required --local-inputs "<p1>,<p2>" --apply` writes both fields into `.aw/records/meta/<id6>.jsonl`. `aw ipd set` and `aw set` accept `--main-checkout required|-` and `--local-inputs <paths>|-`, refuse fail-closed (exit 2 without writing) on invalid values, refuse setting `main_checkout: required` when the resulting `attended` value is not `required`, refuse clearing `--attended -` while `main_checkout: required` remains active unless `--main-checkout -` is passed in the same call, and refuse non-plan targets.
+  - Expected outcome: `aw ipd scaffold --attended required --main-checkout required --local-inputs "<p1>,<p2>" --apply` writes both fields into `.aw/records/meta/<id6>.jsonl`, and invalid `--main-checkout`, unpaired `--main-checkout required`, or invalid `--local-inputs` fails closed (exit 2) on both preview and `--apply`. `aw ipd set` and `aw set` accept `--main-checkout required|-` and `--local-inputs <paths>|-` (including status-omitted single-selector invocations), refuse fail-closed (exit 2 before writing any record across human, `--json`, and `--agent` modes) on invalid values, refuse setting `main_checkout: required` when the resulting `attended` value is not `required`, refuse clearing `--attended -` while `main_checkout: required` remains active unless `--main-checkout -` is passed in the same call, and refuse non-plan targets.
   - Execution state: pending
 
-- [ ] E-04 Register `--main-checkout` and `--local-inputs` arguments on `ipd scaffold`, `ipd set`, and `set` in `agent_workflows/cli.py`, and add both flags to `legacy_flags` for those commands in `agent_workflows/command_surface.py`.
+- [ ] E-04 Register `--main-checkout` and `--local-inputs` arguments on `p_ipd_scaffold`, `p_ipd_set`, and `p_set` in `agent_workflows/cli.py`, and add both flags to `legacy_flags` for `ipd scaffold`, `ipd set`, and `set` in `agent_workflows/command_surface.py`.
   - Depends on: E-03
-  - Expected outcome: `aw ipd scaffold --help`, `aw ipd set --help`, and `aw set --help` list `--main-checkout` and `--local-inputs`; `tests/test_command_surface_declarations.py` and `tests/test_cli_dest_shadowing.py` pass with zero undeclared leaves, zero dest shadowing, and exact `legacy_flags` parity.
+  - Expected outcome: `aw ipd scaffold --help`, `aw ipd set --help`, and `aw set --help` list `--main-checkout` and `--local-inputs`; `agent_workflows/command_surface.py::get_declaration` includes both flags in `legacy_flags` for `ipd scaffold`, `ipd set`, and `set`; and `tests/test_command_surface_declarations.py` and `tests/test_cli_dest_shadowing.py` pass with zero undeclared leaves, zero unreachable declarations, and zero dest shadowing.
   - Execution state: pending
 
 ### Task group 3: Behavioral schema, lint, and CLI regression tests
 
-- [ ] E-05 Update `FIELDS` in `tests/test_ipd_schema.py` for `Main-Checkout` and `Local-Inputs`, and add behavioral tests in `tests/test_ipd_schema.py` exercising `aw ipd scaffold`, `aw ipd set`, `aw set`, `aw ipd lint`, `aw check meta`, and `artifact_meta.read` across valid and refused cases.
+- [ ] E-05 Update `FIELDS` in `tests/test_ipd_schema.py` for `Main-Checkout` and `Local-Inputs`, and add behavioral tests in `tests/test_ipd_schema.py` exercising `aw ipd scaffold`, `aw ipd set`, `aw set`, `aw ipd lint`, `aw check meta`, `agent_workflows/command_surface.py::get_declaration`, and `agent_workflows/artifact_meta.py::read` across valid and refused cases.
   - Depends on: E-01, E-02, E-03, E-04
-  - Expected outcome: `tests/test_ipd_schema.py`, `tests/test_ipd_lint.py`, `tests/test_ipd_authoring.py`, `tests/test_command_surface_declarations.py`, `tests/test_cli_dest_shadowing.py`, and `tests/test_attended_first_class_and_drain_fixes.py` pass, proving valid field persistence, clearing with `-`, `main_checkout` + `attended` pairing enforcement, and `local_inputs` path-safety refusals.
+  - Expected outcome: `tests/test_ipd_schema.py`, `tests/test_ipd_lint.py`, `tests/test_ipd_authoring.py`, `tests/test_command_surface_declarations.py`, `tests/test_cli_dest_shadowing.py`, and `tests/test_attended_first_class_and_drain_fixes.py` pass, proving valid field persistence, status-omitted single-selector updates, clearing with `-`, atomic exit-2 `main_checkout` + `attended` pairing enforcement, non-plan target refusal, `command_surface` `legacy_flags` coverage, and `local_inputs` path-safety refusals.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
-- **Closed v2 metadata registry (`agent_workflows/artifact_meta.py::FIELD_REGISTRY`)**: All `aw`-owned IPD metadata lives in `.aw/records/meta/<id6>.jsonl`. Unknown fields are rejected by `artifact_meta`, and new optional IPD fields follow the `attended` field pattern (`FieldDef("attended", "string", "generic")`) and `scope_paths` list pattern (`FieldDef("scope_paths", "string list", "generic")`).
+- **Closed v2 metadata registry (`agent_workflows/artifact_meta.py::REGISTRY`)**: All `aw`-owned IPD metadata lives in `.aw/records/meta/<id6>.jsonl`. Unknown fields are rejected by `agent_workflows/artifact_meta.py`, and new optional IPD fields follow the `attended` field pattern (`FieldDef("attended", "string", "generic")`) and `scope_paths` list pattern (`FieldDef("scope_paths", "string list", "generic")`).
 - **Two-sided schema table guard (`tests/test_ipd_schema.py`)**: `tests/test_ipd_schema.py` asserts a strict bidirectional match between its `FIELDS` table and `agent_workflows/ipd_schema.py::META_RECOGNIZED`. Adding any field to `META_RECOGNIZED` requires a matching row in `tests/test_ipd_schema.py::FIELDS`.
-- **Linter metadata-log projection (`agent_workflows/ipd_lint.py::_STATE_FIELD_TO_META`)**: `ipd_lint` maps v2 metadata-log field keys (snake_case) to logical schema field names (Title-Case) through `_STATE_FIELD_TO_META` before running `ipd_schema.validate_metadata`.
-- **Cross-field setter validation (`agent_workflows/status_set.py::_effective`)**: `status_set` builds pending `set`/`unset` events and exposes `_effective(field)` to inspect the post-mutation state before committing events to the log, enabling atomic cross-field checks (such as ensuring `main_checkout: required` never outlives `attended: required`).
-- **CLI surface declarations (`agent_workflows/command_surface.py`)**: Every flag added to `ipd scaffold`, `ipd set`, or `set` in `agent_workflows/cli.py` must be registered in the corresponding `CommandDeclaration.legacy_flags` tuple in `agent_workflows/command_surface.py` and avoid parser destination collisions (`tests/test_cli_dest_shadowing.py`).
+- **Linter metadata-log projection (`agent_workflows/ipd_lint.py::_STATE_FIELD_TO_META`)**: `agent_workflows/ipd_lint.py::_overlay_state_into_meta_fields` maps v2 metadata-log field keys (snake_case) to logical schema field names (Title-Case) through `_STATE_FIELD_TO_META` and `_format_state_meta_value` (which joins `list` values with `", "`) before running `agent_workflows/ipd_schema.py::validate_metadata`.
+- **Setter preflight refusal and atomic batch safety (`agent_workflows/status_set.py::run_set_command`, `_prepare_status_change`)**: `run_set_command`'s apply loop (`apply_status_change`) does not catch `ValueError`, so cross-field refusals (such as rejecting `main_checkout: required` without `attended: required`) must run in the preflight refusal pass before any record is written, returning exit 2 cleanly across human, `--json`, and `--agent` outputs; `_prepare_status_change` mirrors the check with `_effective(field)` as defense-in-depth for direct Python callers. Status-omitted single-selector updates (`aw ipd set --attended required <id6>`) run through the early fast-path in `run_set_command`.
+- **CLI surface declarations (`agent_workflows/command_surface.py`)**: Register `--main-checkout` and `--local-inputs` in `CommandDeclaration.legacy_flags` for `ipd scaffold`, `ipd set`, and `set`, keep parser declarations reachable (`tests/test_command_surface_declarations.py`), and avoid parser destination collisions (`tests/test_cli_dest_shadowing.py`).
 - **No code-pinning tests**: Tests must invoke real functions and CLI entry points and assert observable exit codes, JSONL metadata state, and lint diagnostics without `inspect`, `ast`, or source regex checks.
 
 ## Findings
 
 | Area | Verified current state | Required change |
 |---|---|---|
-| Metadata registry (`agent_workflows/artifact_meta.py::FIELD_REGISTRY`) | Registers `"attended"` (`string`, `generic`) and `"scope_paths"` (`string list`, `generic`), but has no field to declare main-checkout execution or gitignored main-checkout inputs. | Register `"main_checkout"` (`string`, `generic`) and `"local_inputs"` (`string list`, `generic`) under `FIELD_REGISTRY["ipd"]`. |
-| Schema and linter (`agent_workflows/ipd_schema.py`, `agent_workflows/ipd_lint.py`) | `META_RECOGNIZED` and `_STATE_FIELD_TO_META` recognize `Attended` only. There is no validation enforcing that main-checkout execution requires `attended: required` or that `local_inputs` entries are safe concrete repo-relative file paths. | Add `META_MAIN_CHECKOUT`, `MAIN_CHECKOUT_REQUIRED`, `META_LOCAL_INPUTS`, parsing/validation helpers, `validate_metadata` rules, and `_STATE_FIELD_TO_META` entries. |
-| Authoring and setter CLI (`agent_workflows/ipd_authoring.py`, `agent_workflows/status_set.py`, `agent_workflows/cli.py`, `agent_workflows/command_surface.py`) | Supports `--attended required` on `aw ipd scaffold` and `--attended required|-` on `aw ipd set` and `aw set`, with no flags for `main_checkout` or `local_inputs`. | Add `--main-checkout` and `--local-inputs` to `ipd scaffold`, `ipd set`, `set`, and `command_surface.py`, failing closed (exit 2) on invalid values or broken `main_checkout` + `attended` pairing. |
-| Schema contract tests (`tests/test_ipd_schema.py`) | Enforces exact parity between `FIELDS` and `META_RECOGNIZED`, with no coverage for `main_checkout` or `local_inputs`. | Add `Main-Checkout` and `Local-Inputs` rows to `FIELDS` and add behavioral tests for scaffold, set/clear, lint, and meta checks. |
+| Metadata registry (`agent_workflows/artifact_meta.py::REGISTRY`) | Registers `"attended"` (`string`, `generic`) and `"scope_paths"` (`string list`, `generic`), but has no field to declare main-checkout execution or gitignored main-checkout inputs. | Register `"main_checkout"` (`string`, `generic`) and `"local_inputs"` (`string list`, `generic`) under `REGISTRY["ipd"]`. |
+| Schema and linter (`agent_workflows/ipd_schema.py`, `agent_workflows/ipd_lint.py`) | `META_RECOGNIZED` and `_STATE_FIELD_TO_META` recognize `Attended` only. There is no validation enforcing that main-checkout execution requires `attended: required` or that `local_inputs` entries are non-empty, safe, concrete repo-relative file paths. | Add `META_MAIN_CHECKOUT`, `MAIN_CHECKOUT_REQUIRED`, `META_LOCAL_INPUTS`, parsing/validation helpers, `validate_metadata` rules, and `_STATE_FIELD_TO_META` entries. |
+| Authoring and setter CLI (`agent_workflows/ipd_authoring.py`, `agent_workflows/status_set.py`, `agent_workflows/cli.py`, `agent_workflows/command_surface.py`) | Supports `--attended required` on `aw ipd scaffold` and `--attended required|-` on `aw ipd set` and `aw set` (including status-omitted single-selector updates and `_RETRY_FLAG_ALLOWLIST`), with no flags for `main_checkout` or `local_inputs`. | Add `--main-checkout` and `--local-inputs` to `ipd scaffold`, `ipd set`, `set`, and `command_surface.py`, failing closed (exit 2 before writing any record) on invalid values, non-plan targets, or broken `main_checkout` + `attended` pairing. |
+| Schema contract tests (`tests/test_ipd_schema.py`) | Enforces exact parity between `FIELDS` and `META_RECOGNIZED`, with no coverage for `main_checkout` or `local_inputs`. | Add `Main-Checkout` and `Local-Inputs` rows to `FIELDS` and add behavioral tests for scaffold, set/clear, status-omitted updates, lint, command-surface declarations, and meta checks. |
 
 ## Proposed changes (ordered, validatable)
 
@@ -73,14 +73,14 @@ The flowchart below shows how `main_checkout` and `local_inputs` pass through au
 ```mermaid
 flowchart TD
     A["CLI: aw ipd scaffold / aw ipd set / aw set"] --> B["Parse --main-checkout and --local-inputs"]
-    B --> C{"Valid main_checkout value?"}
+    B --> C{"--main-checkout omitted, '-', or 'required'?"}
     C -->|No| R["Refuse exit 2 without writing"]
-    C -->|Yes| D{"main_checkout=required and effective attended=required?"}
+    C -->|Yes| D{"If effective main_checkout=required, is effective attended=required?"}
     D -->|No| R
-    D -->|Yes| E{"All local_inputs concrete repo-relative paths?"}
+    D -->|Yes| E{"--local-inputs omitted, '-', or valid concrete repo-relative file paths?"}
     E -->|No| R
     E -->|Yes| F["Write events to .aw/records/meta/<id6>.jsonl"]
-    F --> G["aw ipd lint reads via _STATE_FIELD_TO_META"]
+    F --> G["aw ipd lint projects via _STATE_FIELD_TO_META"]
     G --> H["ipd_schema.validate_metadata checks rules"]
     H --> I["Conforming or IPD-M104 refusal"]
 ```
@@ -88,32 +88,36 @@ flowchart TD
 ### Detailed changes
 
 1. **`agent_workflows/artifact_meta.py` (`E-01`)**:
-   - Add `"main_checkout": FieldDef("main_checkout", "string", "generic")` and `"local_inputs": FieldDef("local_inputs", "string list", "generic")` to `FIELD_REGISTRY["ipd"]` adjacent to `"attended"`.
+   - Add `"main_checkout": FieldDef("main_checkout", "string", "generic")` and `"local_inputs": FieldDef("local_inputs", "string list", "generic")` to `agent_workflows/artifact_meta.py::REGISTRY["ipd"]` adjacent to `"attended"`.
 2. **`agent_workflows/ipd_schema.py` (`E-01`)**:
    - Add `META_MAIN_CHECKOUT = "Main-Checkout"`, `MAIN_CHECKOUT_REQUIRED = "required"`, and `META_LOCAL_INPUTS = "Local-Inputs"`.
    - Add `META_MAIN_CHECKOUT` and `META_LOCAL_INPUTS` to `META_RECOGNIZED` (optional fields; never added to `META_REQUIRED` so existing plans remain unaffected).
-   - Add `plan_requires_main_checkout(text: str) -> bool` mirroring `plan_requires_attended`.
+   - Add `plan_requires_main_checkout(text: str) -> bool` (proposed) mirroring `agent_workflows/ipd_schema.py::plan_requires_attended` (reading `state.fields.get("main_checkout")` through `agent_workflows/artifact_meta.py::read_text`, which automatically maps legacy `- Main-Checkout:` bullets to `"main_checkout"`).
    - Add `validate_local_input_path(path: str) -> Optional[str]` (proposed) returning `None` when valid or a concise error string when invalid. Reject:
      - empty or whitespace-only strings;
-     - strings containing NUL (`\x00`) or control characters;
-     - absolute paths (starting with `/` or `\` or Windows drive prefix such as `C:`);
-     - paths containing any `..` segment after normalizing `\` to `/`;
-     - paths containing a `.git` segment;
+     - strings containing NUL (`\x00`) or control characters (`ord(ch) < 32` or `ord(ch) == 127`);
+     - absolute paths (starting with `/` or `\`) or any Windows drive prefix (`^[A-Za-z]:`, catching both `C:\foo` and drive-relative `C:foo`);
+     - trailing path separators (`/` or `\`) because `local_inputs` must name concrete files, not directories;
+     - paths equal to `.` or `./`, empty segments (`//`), or any `.` or `..` segment remaining after normalizing `\` to `/` and stripping repeated leading `./`;
+     - any segment matching `.git` case-insensitively (`seg.lower() == ".git"`);
      - glob metacharacters (`*`, `?`, `[`, `]`) because `local_inputs` must declare concrete files to stage deterministically.
-   - Add `parse_local_inputs(raw: Any) -> Tuple[List[str], Optional[str]]` (proposed) that accepts a `list[str]` or comma-separated string, normalizes `\` to `/` and strips leading `./`, deduplicates while preserving order, validates every entry via `validate_local_input_path`, and returns `(paths, None)` or `([], error_message)`.
-   - In `validate_metadata`:
+   - Add `parse_local_inputs(raw: Any) -> Tuple[List[str], Optional[str]]` (proposed) that accepts a non-empty `list[str]` (rejecting non-string elements and empty lists) or non-empty comma-separated string (rejecting empty or comma-only strings), strips surrounding whitespace per entry, validates every entry via `validate_local_input_path`, normalizes `\` to `/` and strips repeated leading `./`, deduplicates while preserving order, and returns `(paths, None)` or `([], error_message)`.
+   - In `agent_workflows/ipd_schema.py::validate_metadata`:
      - If `META_MAIN_CHECKOUT` is present: accept only `"required"` (case-insensitive), else emit `MetaError(META_MAIN_CHECKOUT, "invalid value (only 'required' is accepted)")`. When `"required"`, verify `fields.get(META_ATTENDED)` is `"required"` (case-insensitive); otherwise emit `MetaError(META_MAIN_CHECKOUT, "Main-Checkout: required requires Attended: required")`.
-     - If `META_LOCAL_INPUTS` is present: validate via `parse_local_inputs` and emit `MetaError(META_LOCAL_INPUTS, err)` on any invalid entry.
+     - If `META_LOCAL_INPUTS` is present: validate via `parse_local_inputs` (including rejecting an empty string projected from an empty list `[]`) and emit `MetaError(META_LOCAL_INPUTS, err)` on any invalid entry.
 3. **`agent_workflows/ipd_lint.py` (`E-02`)**:
-   - Add `("main_checkout", S.META_MAIN_CHECKOUT)` and `("local_inputs", S.META_LOCAL_INPUTS)` to `_STATE_FIELD_TO_META`.
-   - Confirm how `_merge_log_metadata` / `_STATE_FIELD_TO_META` stringifies list-valued fields (as it already does for `scope_paths`) so list-valued `local_inputs` from `.aw/records/meta/<id6>.jsonl` reaches `ipd_schema.validate_metadata` cleanly without false positives.
+   - Add `("main_checkout", S.META_MAIN_CHECKOUT)` and `("local_inputs", S.META_LOCAL_INPUTS)` to `agent_workflows/ipd_lint.py::_STATE_FIELD_TO_META`.
+   - Rely on `agent_workflows/ipd_lint.py::_overlay_state_into_meta_fields` and `_format_state_meta_value` (which joins `list` values with `", "`) so list-valued `local_inputs` from `.aw/records/meta/<id6>.jsonl` reaches `agent_workflows/ipd_schema.py::validate_metadata` cleanly (and an empty list `[]` projects to `""`, triggering `IPD-M104` rather than passing silently).
 4. **`agent_workflows/ipd_authoring.py` and `agent_workflows/status_set.py` (`E-03`)**:
-   - In `ipd_authoring.py`: parse `--main-checkout` (accepting only `"required"`; refusing unless `--attended required` is also passed) and `--local-inputs` (parsing and validating via `ipd_schema.parse_local_inputs`), writing `"main_checkout"` and `"local_inputs"` (list of normalized repo-relative strings) into `fields` on `--apply`.
-   - In `status_set.py`: mirror the existing `attended` handling in both early validation (`aw set`) and plan field mutation (`aw ipd set` / `aw set`):
-     - `--main-checkout required` sets `main_checkout` to `"required"`; `--main-checkout -` unsets `main_checkout`; any other value fails closed with exit 2.
-     - `--local-inputs <csv>` parses via `ipd_schema.parse_local_inputs` and sets `local_inputs` to the normalized list; `--local-inputs -` unsets `local_inputs`; invalid paths fail closed with exit 2.
-     - Reject `--main-checkout` and `--local-inputs` on non-plan targets (exit 2), matching `--attended`.
-     - After queuing `attended` and `main_checkout` events, check `_effective("main_checkout")` and `_effective("attended")`: if effective `main_checkout == "required"` and effective `attended != "required"`, refuse fail-closed (exit 2 without writing) naming both fields and the fix (`--attended required` or `--main-checkout -`).
+   - In `agent_workflows/ipd_authoring.py::run_scaffold`: before preview or `--apply`, parse `--main-checkout` (accepting only `"required"`; refusing exit 2 via `_refuse_scaffold` unless `--attended required` is also passed) and `--local-inputs` (parsing and validating via `agent_workflows/ipd_schema.py::parse_local_inputs`, refusing exit 2 on error), then write `"main_checkout"` and `"local_inputs"` (list of normalized repo-relative strings) into `fields` on `--apply`.
+   - In `agent_workflows/status_set.py`: mirror and extend the existing `attended` handling across `run_set_command`, `_prepare_status_change`, and `_RETRY_FLAG_ALLOWLIST`:
+     - In the output-safety loop (`_refuse_unsafe_descriptive`): check `--main-checkout` with `bound_length=True` and `--local-inputs` with `bound_length=False` (line-integrity mode, rejecting `\n`, `\r`, and control characters without rejecting valid multi-path lists exceeding `MAX_DESCRIPTIVE_LEN`).
+     - In early CLI validation: `--main-checkout` accepts `"required"` or `"-"`, else exit 2; `--local-inputs` accepts `"-"` or a valid comma-separated list validated via `parse_local_inputs`, else exit 2.
+     - Extend the status-omitted single-selector fast-path in `run_set_command` (which currently checks only `args.attended`) to trigger when any of `--attended`, `--main-checkout`, or `--local-inputs` is provided with a single selector, validating all supplied flags and refusing non-plan targets (exit 2) before delegating to the same-status path.
+     - In `run_set_command` non-plan target rejection: reject `--main-checkout` and `--local-inputs` on non-plan targets (exit 2 across human, `--json`, and `--agent` modes), matching `--attended`.
+     - In `run_set_command`'s preflight check (before the apply loop touches disk): for each matched plan, compute effective `attended` and `main_checkout` from current state plus `--attended` / `--main-checkout` overrides; if effective `main_checkout == "required"` and effective `attended != "required"`, refuse fail-closed (exit 2 without mutating any record in the batch, rendered cleanly for human, `--json`, and `--agent`) naming both fields and the fix (`--attended required` or `--main-checkout -`).
+     - In `_prepare_status_change`: set or unset (`-`) `main_checkout` and `local_inputs` (storing the normalized `list[str]` for `local_inputs`), and repeat the `_effective("main_checkout") == "required"` + `_effective("attended") != "required"` check raising `ValueError` as defense-in-depth for direct Python callers.
+     - Add `("main_checkout", "--main-checkout", True)` and `("local_inputs", "--local-inputs", True)` to `_RETRY_FLAG_ALLOWLIST`.
 5. **`agent_workflows/cli.py` and `agent_workflows/command_surface.py` (`E-04`)**:
    - Add `--main-checkout` and `--local-inputs` arguments to `p_ipd_scaffold`, `p_ipd_set`, and `p_set` in `agent_workflows/cli.py` (using distinct destinations `main_checkout` and `local_inputs`).
    - Add `"--main-checkout"` and `"--local-inputs"` to `legacy_flags` for `ipd scaffold`, `ipd set`, and `set` in `agent_workflows/command_surface.py`.
@@ -121,9 +125,10 @@ flowchart TD
    - Add rows for `("Main-Checkout", "META_MAIN_CHECKOUT", False, ...)` and `("Local-Inputs", "META_LOCAL_INPUTS", False, ...)` to `FIELDS`.
    - Add behavioral tests covering:
      - `aw ipd scaffold --attended required --main-checkout required --local-inputs ".aw/records/history.jsonl, .aw/state/durable/migrations/m0001/descriptions.jsonl" --apply` -> `artifact_meta.read` returns expected values, `aw ipd lint` conforms, `aw check meta` is clean.
-     - `aw ipd scaffold --main-checkout required` without `--attended required` -> exit 2, writes nothing.
-     - `aw ipd set` and `aw set` setting and clearing (`-`) both fields, refusing invalid values, refusing `--main-checkout required` on an unattended plan, refusing `--attended -` while `main_checkout: required` remains set, and succeeding when `--attended - --main-checkout -` are passed together.
-     - `aw ipd scaffold` / `aw ipd set` / `aw ipd lint` refusing `local_inputs` entries that are absolute, use `..`, contain `.git`, or contain glob characters (`*`, `?`, `[`).
+     - `aw ipd scaffold --main-checkout required` without `--attended required` (both preview and `--apply`) -> exit 2, writes nothing.
+     - `aw ipd set` and `aw set` setting and clearing (`-`) both fields (including status-omitted single-selector invocations `aw ipd set --main-checkout required <id6>` and `aw ipd set --local-inputs <path> <id6>`), refusing invalid values, refusing non-plan targets (exit 2), refusing `--main-checkout required` on an unattended plan (exit 2 without writing), refusing `--attended -` while `main_checkout: required` remains set (exit 2 without writing), and succeeding when `--attended - --main-checkout -` are passed together.
+     - `aw ipd scaffold` / `aw ipd set` / `aw ipd lint` refusing `local_inputs` entries that are empty, directories (trailing `/`), `.` or `./` or interior `.`, absolute or Windows drive-prefixed (`C:foo`, `C:\foo`), use `..`, contain `.git` or `.GIT`, contain control characters, or contain glob characters (`*`, `?`, `[`).
+     - `agent_workflows/command_surface.py::get_declaration` listing `--main-checkout` and `--local-inputs` in `legacy_flags` for `ipd scaffold`, `ipd set`, and `set`.
 
 ## Deferred / out of scope (with reason)
 
@@ -142,7 +147,7 @@ flowchart TD
 Run and paste outputs from:
 1. `python3 -m pytest tests/test_ipd_schema.py tests/test_ipd_lint.py tests/test_ipd_authoring.py tests/test_command_surface_declarations.py tests/test_cli_dest_shadowing.py tests/test_attended_first_class_and_drain_fixes.py`
 2. `python3 -m pytest` (bare core suite)
-3. `aw check meta` and `aw ipd lint --phase pre-transition 40yav-sod75`
+3. `aw check meta` and `aw ipd lint --phase pre-transition .aw/records/plans/pending/20261209-fixisolrunner-01-40yav-sod75-register-main-checkout-and-local-inputs-ipd-metadata-fields.ipd.md`
 
 ## Spec / documentation sync
 
@@ -157,27 +162,27 @@ None. Design choice grounded in repository evidence: keeping ordinary `attended:
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition; as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste the `git diff -- agent_workflows/artifact_meta.py agent_workflows/ipd_schema.py` hunks showing `FIELD_REGISTRY["ipd"]` registrations, `META_MAIN_CHECKOUT`, `META_LOCAL_INPUTS`, `plan_requires_main_checkout`, `parse_local_inputs`, `validate_local_input_path`, and `validate_metadata` rules, plus the passing `tests/test_ipd_schema.py` test output naming the new schema validation tests.
+  - Required evidence: paste the `git diff -- agent_workflows/artifact_meta.py agent_workflows/ipd_schema.py` hunks showing `REGISTRY["ipd"]` registrations, `META_MAIN_CHECKOUT`, `META_LOCAL_INPUTS`, `plan_requires_main_checkout`, `parse_local_inputs`, `validate_local_input_path`, and `validate_metadata` rules, plus passing `tests/test_ipd_schema.py` pytest output proving `Main-Checkout` / `Local-Inputs` vocabulary registration, `Main-Checkout: required` pairing with `Attended: required`, and `Local-Inputs` path-safety refusals (directories, `.`, `..`, case-insensitive `.git`, absolute/`^[A-Za-z]:`, control chars, globs, empty values).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste the `git diff -- agent_workflows/ipd_lint.py` hunk updating `_STATE_FIELD_TO_META` and the passing pytest output for `tests/test_ipd_lint.py` and the `aw ipd lint` behavioral checks in `tests/test_ipd_schema.py` covering conforming `main_checkout`/`local_inputs` plans and `IPD-M104` refusals.
+  - Required evidence: paste the `git diff -- agent_workflows/ipd_lint.py` hunk updating `_STATE_FIELD_TO_META` and passing pytest output for `tests/test_ipd_lint.py` and the `aw ipd lint` behavioral checks in `tests/test_ipd_schema.py` proving `_overlay_state_into_meta_fields` / `_format_state_meta_value` project v2 log fields so valid `main_checkout` / `local_inputs` plans conform and invalid or empty values emit `IPD-M104`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste the `git diff -- agent_workflows/ipd_authoring.py agent_workflows/status_set.py` hunks and the passing pytest output for `tests/test_ipd_authoring.py`, `tests/test_attended_first_class_and_drain_fixes.py`, and the new `aw ipd scaffold`, `aw ipd set`, and `aw set` tests in `tests/test_ipd_schema.py` proving set, clear (`-`), and fail-closed exit-2 refusals (including clearing `--attended -` while `main_checkout: required` is active).
+  - Required evidence: paste the `git diff -- agent_workflows/ipd_authoring.py agent_workflows/status_set.py` hunks and passing pytest output for `tests/test_ipd_authoring.py`, `tests/test_attended_first_class_and_drain_fixes.py`, and the `aw ipd scaffold`, `aw ipd set`, and `aw set` tests in `tests/test_ipd_schema.py` proving set, status-omitted single-selector updates, clear (`-`), non-plan exit-2 refusal, and atomic preflight exit-2 refusals without writing (including unpaired `--main-checkout required` and clearing `--attended -` while `main_checkout: required` is active).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: paste the `git diff -- agent_workflows/cli.py agent_workflows/command_surface.py` hunks, the `aw ipd scaffold --help` / `aw ipd set --help` / `aw set --help` lines showing `--main-checkout` and `--local-inputs`, and the passing pytest output for `tests/test_command_surface_declarations.py` and `tests/test_cli_dest_shadowing.py`.
+  - Required evidence: paste the `git diff -- agent_workflows/cli.py agent_workflows/command_surface.py` hunks, the `aw ipd scaffold --help` / `aw ipd set --help` / `aw set --help` lines showing `--main-checkout` and `--local-inputs`, and passing pytest output for `tests/test_command_surface_declarations.py`, `tests/test_cli_dest_shadowing.py`, and the `command_surface.get_declaration` parity check in `tests/test_ipd_schema.py`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: paste the passing pytest output naming every new behavioral test in `tests/test_ipd_schema.py`, the bare `python3 -m pytest` pass summary line, and `aw check meta` exit 0 output.
+  - Required evidence: paste the passing pytest output for `tests/test_ipd_schema.py` proving all registered schema, lint, scaffold, setter, command-surface, and path-safety behaviors, the bare `python3 -m pytest` pass summary line, and `aw check meta` exit 0 output.
   - Observed evidence:
   - Result: pending
 
