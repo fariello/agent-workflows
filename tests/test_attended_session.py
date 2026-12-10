@@ -392,3 +392,661 @@ def test_attended_turn_nonzero_empty_exit_fails_without_val_err_or_retry(
     assert "attended-session-failed" in events
     assert "ipd-silent-turn" not in events
     assert "ipd-turn-retry" not in events
+
+
+# --- main_checkout: required non-isolated execution and aw work begin parity (fixisolrunner 32gob-zos43) ---
+
+
+def _repo_with_plan(
+    tmp_path: Path,
+    *,
+    id6: str = "mc0001",
+    attended: str | None = "required",
+    main_checkout: str | None = None,
+    local_inputs: list[str] | None = None,
+) -> tuple[Path, Path]:
+    from tests.test_freeze_time_refusal import _init_repo
+
+    repo = _init_repo(tmp_path)
+    gitignore = repo / ".gitignore"
+    gitignore.write_text(
+        gitignore.read_text(encoding="utf-8") + ".aw/records/history.jsonl\n",
+        encoding="utf-8",
+    )
+    extra: dict[str, Any] = {}
+    if attended is not None:
+        extra["attended"] = attended
+    if main_checkout is not None:
+        extra["main_checkout"] = main_checkout
+    if local_inputs is not None:
+        extra["local_inputs"] = local_inputs
+    plan_path = RecordBuilder(repo).plan(
+        id6=id6,
+        title=f"Plan {id6}",
+        when="2026-12-09",
+        set="demo",
+        order=1,
+        slug="plan",
+        status="approved",
+        readiness="go-pending-approval",
+        approval="2026-12-09, test",
+        scope_paths="README.md",
+        work_kind="feature",
+        history=[
+            "- 2026-12-09 approved (tester): approved",
+            "- 2026-12-09 /plan-review (tester): APPROVE",
+        ],
+        **extra,
+    )
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "plan"], cwd=repo, check=True)
+    return repo, plan_path
+
+
+def _hold_peer_driver_lock(repo: Path):
+    """Context manager holding a real flock on a peer run directory's driver.lock."""
+    import contextlib
+
+    from agent_workflows import platform_lock
+
+    @contextlib.contextmanager
+    def _ctx():
+        peer_dir = runner_shared.state_root(repo) / "run-20261210T010000Z-99999"
+        peer_dir.mkdir(parents=True, exist_ok=True)
+        lock_file = peer_dir / "driver.lock"
+        lock_file.write_text(
+            "pid=99999 started=2026-12-10T01:00:00Z\n", encoding="utf-8"
+        )
+        fcntl_mod = platform_lock.posix_primitive()
+        assert fcntl_mod is not None
+        fd = os.open(str(lock_file), os.O_RDWR)
+        try:
+            fcntl_mod.flock(fd, fcntl_mod.LOCK_EX | fcntl_mod.LOCK_NB)
+            yield peer_dir
+        finally:
+            try:
+                fcntl_mod.flock(fd, fcntl_mod.LOCK_UN)
+            finally:
+                os.close(fd)
+
+    return _ctx()
+
+
+def _inspecting_fake_agent(tmp_path: Path, name: str = "fake_inspect") -> Path:
+    """Fake interactive agent that records cwd, prompt text, and optional gitignored file content."""
+    return support.make_fake_executable(
+        tmp_path / name,
+        """#!/usr/bin/env python3
+import json, os, re, sys
+from pathlib import Path
+cwd = Path(os.getcwd())
+read_target = os.environ.get("FAKE_READ_REL", "")
+read_content = None
+if read_target:
+    target = cwd / read_target
+    if target.is_file():
+        read_content = target.read_text(encoding="utf-8")
+text = " ".join(sys.argv[1:])
+m = re.search(r"The full runner prompt is in (\\S+?)\\.?$", text)
+prompt_text = ""
+if m and Path(m.group(1)).is_file():
+    prompt_text = Path(m.group(1)).read_text(encoding="utf-8")
+    out = re.search(r"Required JSON outcome: (\\S+)", prompt_text)
+    if out:
+        p = Path(out.group(1))
+        if not p.is_absolute():
+            p = cwd / p
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(os.environ.get("FAKE_PAYLOAD_JSON", "{}"), encoding="utf-8")
+rec = {
+    "argv": sys.argv[1:],
+    "cwd": str(cwd),
+    "prompt": prompt_text,
+    "read_content": read_content,
+}
+Path(os.environ["FAKE_RECORD"]).write_text(json.dumps(rec), encoding="utf-8")
+sys.exit(int(os.environ.get("FAKE_EXIT", "0")))
+""",
+    )
+
+
+@pytest.mark.parametrize("module", [oc_runipd, agy_runipd], ids=["oc", "agy"])
+def test_queue_freeze_records_main_checkout_and_local_inputs_and_preserves_on_requeue(
+    tmp_path: Path, module: Any
+) -> None:
+    repo, _ = _repo_with_plan(
+        tmp_path,
+        id6="mc0010",
+        attended="required",
+        main_checkout="required",
+        local_inputs=[".aw/records/history.jsonl"],
+    )
+    # Interactive freeze records ATTENDED_KEY, MAIN_CHECKOUT_KEY, and LOCAL_INPUTS_KEY.
+    st_int = _freeze(module, repo, ["mc0010"], interactive=True)
+    entry_int = st_int["queue"][0]
+    assert entry_int[runner_shared.ATTENDED_KEY] is True
+    assert entry_int[runner_shared.MAIN_CHECKOUT_KEY] is True
+    assert entry_int[runner_shared.LOCAL_INPUTS_KEY] == [".aw/records/history.jsonl"]
+
+    # Unattended freeze holds attended, yet still preserves MAIN_CHECKOUT_KEY and LOCAL_INPUTS_KEY.
+    st_held = _freeze(module, repo, ["mc0010"], interactive=False)
+    entry_held = st_held["queue"][0]
+    assert entry_held["status"] == "not-run"
+    assert entry_held[runner_shared.MAIN_CHECKOUT_KEY] is True
+    assert entry_held[runner_shared.LOCAL_INPUTS_KEY] == [".aw/records/history.jsonl"]
+
+    # Dispatch-time hold strips ATTENDED_KEY but keeps MAIN_CHECKOUT_KEY; requeue restores ATTENDED_KEY.
+    run_dir = tmp_path / f"run-requeue-{module.__name__.split('.')[-1]}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    with mock.patch.object(term, "is_interactive", return_value=False):
+        held = runner_shared.hold_attended_if_unattended(
+            run_dir,
+            {"options": {}, "queue": [entry_int]},
+            entry_int,
+            save_state=lambda *a: None,
+            append_jsonl=runner_shared.append_jsonl,
+        )
+    assert held is True
+    assert entry_int[runner_shared.MAIN_CHECKOUT_KEY] is True
+    runner_shared.remark_attended_on_requeue(entry_int)
+    assert entry_int[runner_shared.ATTENDED_KEY] is True
+    assert entry_int[runner_shared.MAIN_CHECKOUT_KEY] is True
+
+
+@pytest.mark.parametrize("module", [oc_runipd, agy_runipd], ids=["oc", "agy"])
+def test_queue_freeze_records_local_inputs_on_unattended_plan(
+    tmp_path: Path, module: Any
+) -> None:
+    repo, _ = _repo_with_plan(
+        tmp_path,
+        id6="li0011",
+        attended=None,
+        main_checkout=None,
+        local_inputs=[
+            ".aw/records/history.jsonl",
+            ".aw/state/durable/migrations/m0001/descriptions.jsonl",
+        ],
+    )
+    state = _freeze(module, repo, ["li0011"], interactive=False)
+    entry = state["queue"][0]
+    assert entry["status"] == "queued"
+    assert not entry.get(runner_shared.ATTENDED_KEY)
+    assert not entry.get(runner_shared.MAIN_CHECKOUT_KEY)
+    assert entry[runner_shared.LOCAL_INPUTS_KEY] == [
+        ".aw/records/history.jsonl",
+        ".aw/state/durable/migrations/m0001/descriptions.jsonl",
+    ]
+
+
+@pytest.mark.parametrize("runner_name", ["oc", "agy"])
+def test_main_checkout_required_runs_non_isolated_in_repo_root(
+    tmp_path: Path, runner_name: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, plan_file = _repo_with_plan(
+        tmp_path,
+        id6="mc0020",
+        attended="required",
+        main_checkout="required",
+    )
+    gitignored_file = repo / ".aw" / "records" / "history.jsonl"
+    gitignored_file.parent.mkdir(parents=True, exist_ok=True)
+    gitignored_file.write_text('{"event":"from-main-checkout"}\n', encoding="utf-8")
+
+    fake = _inspecting_fake_agent(tmp_path, f"fake_mc_{runner_name}")
+    record = tmp_path / f"rec_mc_{runner_name}.json"
+    run_dir = runner_shared.state_root(repo) / f"run-mc-{runner_name}"
+    for sub in ("outcomes", "prompts"):
+        (run_dir / sub).mkdir(parents=True, exist_ok=True)
+    item: dict[str, Any] = {
+        "id6": "mc0020",
+        "setid": "demo",
+        "position": 1,
+        "action": "execute",
+        "status": "queued",
+        "configured_file": str(plan_file.relative_to(repo)),
+        "attempts": [],
+        runner_shared.ATTENDED_KEY: True,
+        runner_shared.MAIN_CHECKOUT_KEY: True,
+    }
+    state: dict[str, Any] = {
+        "repo": str(repo),
+        "run_id": f"run-mc-{runner_name}",
+        "queue": [item],
+        "options": {
+            "no_verify": True,
+            "validate": False,
+            "self_finalize": True,
+            "isolate_execute": True,
+            "output_mode": "quiet",
+        },
+    }
+    module = oc_runipd if runner_name == "oc" else agy_runipd
+    state["options"]["opencode" if runner_name == "oc" else "agy"] = str(fake)
+    payload = {
+        "disposition": "partial",
+        "summary": "read main-checkout gitignored file",
+        "defect_report": {"state": "none-found", "findings": []},
+        "pushed": False,
+    }
+    with mock.patch.dict(
+        os.environ,
+        {
+            "FAKE_RECORD": str(record),
+            "FAKE_PAYLOAD_JSON": json.dumps(payload),
+            "FAKE_READ_REL": ".aw/records/history.jsonl",
+        },
+    ), coordinator_role():
+        module.execute_item(run_dir, state, item, recovery=False)
+
+    rec = json.loads(record.read_text(encoding="utf-8"))
+    assert Path(rec["cwd"]).resolve() == repo.resolve()
+    assert not (repo / ".aw" / "worktrees" / "mc0020").exists()
+    assert "## Work here" not in rec["prompt"]
+    assert "ISOLATED GIT WORKTREE" not in rec["prompt"]
+    assert rec["read_content"] == '{"event":"from-main-checkout"}\n'
+    assert item["attempts"][0]["main_checkout_execution"] is True
+    assert "worktree" not in item["attempts"][0]
+
+    events = [
+        json.loads(line)
+        for line in (run_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    start_events = [e for e in events if e.get("event") == "attended-session-start"]
+    assert len(start_events) == 1
+    assert start_events[0]["isolated"] is False
+    assert start_events[0]["main_checkout"] is True
+    captured = capsys.readouterr()
+    assert "(main checkout, non-isolated)" in captured.err
+
+
+@pytest.mark.parametrize("runner_name", ["oc", "agy"])
+def test_ordinary_attended_plan_remains_isolated_under_default_policy(
+    tmp_path: Path, runner_name: str
+) -> None:
+    repo, plan_file = _repo_with_plan(
+        tmp_path,
+        id6="at0021",
+        attended="required",
+        main_checkout=None,
+    )
+    fake = _inspecting_fake_agent(tmp_path, f"fake_att_iso_{runner_name}")
+    record = tmp_path / f"rec_att_iso_{runner_name}.json"
+    run_dir = runner_shared.state_root(repo) / f"run-att-iso-{runner_name}"
+    for sub in ("outcomes", "prompts"):
+        (run_dir / sub).mkdir(parents=True, exist_ok=True)
+    item: dict[str, Any] = {
+        "id6": "at0021",
+        "setid": "demo",
+        "position": 1,
+        "action": "execute",
+        "status": "queued",
+        "configured_file": str(plan_file.relative_to(repo)),
+        "attempts": [],
+        runner_shared.ATTENDED_KEY: True,
+    }
+    state: dict[str, Any] = {
+        "repo": str(repo),
+        "run_id": f"run-att-iso-{runner_name}",
+        "queue": [item],
+        "options": {
+            "no_verify": True,
+            "validate": False,
+            "self_finalize": True,
+            "isolate_execute": True,
+            "output_mode": "quiet",
+        },
+    }
+    module = oc_runipd if runner_name == "oc" else agy_runipd
+    state["options"]["opencode" if runner_name == "oc" else "agy"] = str(fake)
+    payload = {
+        "disposition": "partial",
+        "summary": "ran in isolated worktree",
+        "defect_report": {"state": "none-found", "findings": []},
+        "pushed": False,
+    }
+    with mock.patch.dict(
+        os.environ,
+        {"FAKE_RECORD": str(record), "FAKE_PAYLOAD_JSON": json.dumps(payload)},
+    ), coordinator_role():
+        module.execute_item(run_dir, state, item, recovery=False)
+
+    rec = json.loads(record.read_text(encoding="utf-8"))
+    expected_wt = repo / ".aw" / "worktrees" / "at0021"
+    assert Path(rec["cwd"]).resolve() == expected_wt.resolve()
+    assert "## Work here" in rec["prompt"]
+    assert "ISOLATED GIT WORKTREE" in rec["prompt"]
+    events = [
+        json.loads(line)
+        for line in (run_dir / "events.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    start_events = [e for e in events if e.get("event") == "attended-session-start"]
+    assert len(start_events) == 1
+    assert start_events[0]["isolated"] is True
+    assert start_events[0]["main_checkout"] is False
+
+
+@pytest.mark.parametrize("runner_name", ["oc", "agy"])
+def test_main_checkout_refuses_hardened_profile_before_launch(
+    tmp_path: Path, runner_name: str
+) -> None:
+    repo, plan_file = _repo_with_plan(
+        tmp_path,
+        id6="mc0022",
+        attended="required",
+        main_checkout="required",
+    )
+    fake = _inspecting_fake_agent(tmp_path, f"fake_hard_{runner_name}")
+    record = tmp_path / f"rec_hard_{runner_name}.json"
+    run_dir = runner_shared.state_root(repo) / f"run-hard-{runner_name}"
+    for sub in ("outcomes", "prompts"):
+        (run_dir / sub).mkdir(parents=True, exist_ok=True)
+    item: dict[str, Any] = {
+        "id6": "mc0022",
+        "setid": "demo",
+        "position": 1,
+        "action": "execute",
+        "status": "queued",
+        "configured_file": str(plan_file.relative_to(repo)),
+        "attempts": [],
+        runner_shared.ATTENDED_KEY: True,
+        runner_shared.MAIN_CHECKOUT_KEY: True,
+    }
+    state: dict[str, Any] = {
+        "repo": str(repo),
+        "run_id": f"run-hard-{runner_name}",
+        "queue": [item],
+        "options": {
+            "no_verify": True,
+            "validate": False,
+            "self_finalize": True,
+            "execution_profile": "hardened",
+            "output_mode": "quiet",
+        },
+    }
+    module = oc_runipd if runner_name == "oc" else agy_runipd
+    state["options"]["opencode" if runner_name == "oc" else "agy"] = str(fake)
+    with mock.patch.dict(os.environ, {"FAKE_RECORD": str(record)}), coordinator_role():
+        module.execute_item(run_dir, state, item, recovery=False)
+
+    assert not record.exists()
+    assert item["status"] == "fail-gate"
+    assert item["refusal"]["code"] == runner_shared.MAIN_CHECKOUT_HARDENED_CODE
+    events = (run_dir / "events.jsonl").read_text(encoding="utf-8")
+    assert "main-checkout-refused" in events
+
+
+@pytest.mark.parametrize("runner_name", ["oc", "agy"])
+def test_main_checkout_refuses_active_peer_driver_before_launch(
+    tmp_path: Path, runner_name: str
+) -> None:
+    repo, plan_file = _repo_with_plan(
+        tmp_path,
+        id6="mc0023",
+        attended="required",
+        main_checkout="required",
+    )
+    fake = _inspecting_fake_agent(tmp_path, f"fake_peer_{runner_name}")
+    record = tmp_path / f"rec_peer_{runner_name}.json"
+    run_dir = runner_shared.state_root(repo) / f"run-peer-{runner_name}"
+    for sub in ("outcomes", "prompts"):
+        (run_dir / sub).mkdir(parents=True, exist_ok=True)
+    item: dict[str, Any] = {
+        "id6": "mc0023",
+        "setid": "demo",
+        "position": 1,
+        "action": "execute",
+        "status": "queued",
+        "configured_file": str(plan_file.relative_to(repo)),
+        "attempts": [],
+        runner_shared.ATTENDED_KEY: True,
+        runner_shared.MAIN_CHECKOUT_KEY: True,
+    }
+    state: dict[str, Any] = {
+        "repo": str(repo),
+        "run_id": f"run-peer-{runner_name}",
+        "queue": [item],
+        "options": {
+            "no_verify": True,
+            "validate": False,
+            "self_finalize": True,
+            "output_mode": "quiet",
+        },
+    }
+    module = oc_runipd if runner_name == "oc" else agy_runipd
+    state["options"]["opencode" if runner_name == "oc" else "agy"] = str(fake)
+    with _hold_peer_driver_lock(repo), mock.patch.dict(
+        os.environ, {"FAKE_RECORD": str(record)}
+    ), coordinator_role():
+        module.execute_item(run_dir, state, item, recovery=False)
+
+    assert not record.exists()
+    assert item["status"] == "fail-gate"
+    assert item["refusal"]["code"] == runner_shared.MAIN_CHECKOUT_PEER_ACTIVE_CODE
+    assert "run-20261210T010000Z-99999" in item["refusal"]["reason"]
+    events = (run_dir / "events.jsonl").read_text(encoding="utf-8")
+    assert "main-checkout-refused" in events
+
+
+@pytest.mark.parametrize("runner_name", ["oc", "agy"])
+def test_main_checkout_enforces_clean_tracked_base_even_when_self_finalize_false(
+    tmp_path: Path, runner_name: str
+) -> None:
+    repo, plan_file = _repo_with_plan(
+        tmp_path,
+        id6="mc0024",
+        attended="required",
+        main_checkout="required",
+    )
+    (repo / "README.md").write_text("dirty tracked edit\n", encoding="utf-8")
+    fake = _inspecting_fake_agent(tmp_path, f"fake_dirty_{runner_name}")
+    record = tmp_path / f"rec_dirty_{runner_name}.json"
+    run_dir = runner_shared.state_root(repo) / f"run-dirty-{runner_name}"
+    for sub in ("outcomes", "prompts"):
+        (run_dir / sub).mkdir(parents=True, exist_ok=True)
+    item: dict[str, Any] = {
+        "id6": "mc0024",
+        "setid": "demo",
+        "position": 1,
+        "action": "execute",
+        "status": "queued",
+        "configured_file": str(plan_file.relative_to(repo)),
+        "attempts": [],
+        runner_shared.ATTENDED_KEY: True,
+        runner_shared.MAIN_CHECKOUT_KEY: True,
+    }
+    state: dict[str, Any] = {
+        "repo": str(repo),
+        "run_id": f"run-dirty-{runner_name}",
+        "queue": [item],
+        "options": {
+            "no_verify": True,
+            "validate": False,
+            "self_finalize": False,
+            "output_mode": "quiet",
+        },
+    }
+    module = oc_runipd if runner_name == "oc" else agy_runipd
+    state["options"]["opencode" if runner_name == "oc" else "agy"] = str(fake)
+    with mock.patch.dict(os.environ, {"FAKE_RECORD": str(record)}), coordinator_role():
+        module.execute_item(run_dir, state, item, recovery=False)
+
+    assert not record.exists()
+    assert item["status"] == "fail-gate"
+    assert "README.md" in item["attempts"][0].get("clean_base_dirty_paths", [])
+    events = (run_dir / "events.jsonl").read_text(encoding="utf-8")
+    assert "clean-base-refused" in events
+
+
+def test_work_begin_main_checkout_runs_in_repo_and_enforces_guards(
+    tmp_path: Path,
+) -> None:
+    repo, _ = _repo_with_plan(
+        tmp_path,
+        id6="mc0030",
+        attended="required",
+        main_checkout="required",
+    )
+    # Gitignored files in main checkout do NOT block main-checkout execution.
+    hist = repo / ".aw" / "records" / "history.jsonl"
+    hist.parent.mkdir(parents=True, exist_ok=True)
+    hist.write_text('{"k":1}\n', encoding="utf-8")
+
+    fake = _fake_agent(tmp_path)
+    record = tmp_path / "rec_wb_mc.json"
+
+    # Happy path: launches directly in repo, writes no worktree or lease.
+    buf = io.StringIO()
+    with mock.patch.object(term, "is_interactive", return_value=True), mock.patch.dict(
+        os.environ, {"FAKE_RECORD": str(record)}
+    ), redirect_stdout(buf):
+        rc = cli.main(
+            [
+                "work",
+                "begin",
+                "mc0030",
+                "--dir",
+                str(repo),
+                "--host",
+                "opencode",
+                "--host-bin",
+                str(fake),
+            ]
+        )
+    out = buf.getvalue()
+    assert rc == 0, out
+    rec = json.loads(record.read_text(encoding="utf-8"))
+    assert Path(rec["cwd"]).resolve() == repo.resolve()
+    assert not (repo / ".aw" / "worktrees" / "mc0030").exists()
+    assert not (repo / ".aw" / "state" / "work" / "mc0030" / "work-lease.json").exists()
+    assert "running directly in main checkout" in out
+    assert "in main checkout" in out
+
+    # Active peer driver refuses with exit 1 and launches nothing.
+    record.unlink()
+    buf_peer = io.StringIO()
+    with _hold_peer_driver_lock(repo), mock.patch.object(
+        term, "is_interactive", return_value=True
+    ), mock.patch.dict(os.environ, {"FAKE_RECORD": str(record)}), redirect_stdout(
+        buf_peer
+    ):
+        rc_peer = cli.main(
+            [
+                "work",
+                "begin",
+                "mc0030",
+                "--dir",
+                str(repo),
+                "--host",
+                "opencode",
+                "--host-bin",
+                str(fake),
+            ]
+        )
+    assert rc_peer == 1
+    assert not record.exists()
+    assert "run-20261210T010000Z-99999" in buf_peer.getvalue()
+
+    # Dirty tracked tree refuses with exit 1 and launches nothing.
+    (repo / "README.md").write_text("dirty\n", encoding="utf-8")
+    buf_dirty = io.StringIO()
+    with mock.patch.object(term, "is_interactive", return_value=True), mock.patch.dict(
+        os.environ, {"FAKE_RECORD": str(record)}
+    ), redirect_stdout(buf_dirty):
+        rc_dirty = cli.main(
+            [
+                "work",
+                "begin",
+                "mc0030",
+                "--dir",
+                str(repo),
+                "--host",
+                "opencode",
+                "--host-bin",
+                str(fake),
+            ]
+        )
+    assert rc_dirty == 1
+    assert not record.exists()
+    assert "README.md" in buf_dirty.getvalue()
+
+
+def test_work_begin_isolated_local_inputs_stages_and_refuses_missing_without_leak(
+    tmp_path: Path,
+) -> None:
+    repo, _ = _repo_with_plan(
+        tmp_path,
+        id6="li0031",
+        attended="required",
+        main_checkout=None,
+        local_inputs=[".aw/state/durable/migrations/m0001/descriptions.jsonl"],
+    )
+    fake = _fake_agent(tmp_path)
+    record = tmp_path / "rec_wb_li.json"
+
+    # Missing source: exits 2 before allocating any worktree or lease.
+    buf_miss = io.StringIO()
+    with mock.patch.object(term, "is_interactive", return_value=True), mock.patch.dict(
+        os.environ, {"FAKE_RECORD": str(record)}
+    ), redirect_stdout(buf_miss):
+        rc_miss = cli.main(
+            [
+                "work",
+                "begin",
+                "li0031",
+                "--dir",
+                str(repo),
+                "--host",
+                "opencode",
+                "--host-bin",
+                str(fake),
+            ]
+        )
+    assert rc_miss == 2
+    assert not record.exists()
+    assert not (repo / ".aw" / "worktrees" / "li0031").exists()
+    assert not (repo / ".aw" / "state" / "work" / "li0031" / "work-lease.json").exists()
+    assert "descriptions.jsonl" in buf_miss.getvalue()
+
+    # Present source: allocates worktree and stages read-only copy + manifest.
+    src = (
+        repo
+        / ".aw"
+        / "state"
+        / "durable"
+        / "migrations"
+        / "m0001"
+        / "descriptions.jsonl"
+    )
+    src.parent.mkdir(parents=True, exist_ok=True)
+    src.write_text('{"id":"x","desc":"ok"}\n', encoding="utf-8")
+
+    buf_ok = io.StringIO()
+    with mock.patch.object(term, "is_interactive", return_value=True), mock.patch.dict(
+        os.environ, {"FAKE_RECORD": str(record)}
+    ), redirect_stdout(buf_ok):
+        rc_ok = cli.main(
+            [
+                "work",
+                "begin",
+                "li0031",
+                "--dir",
+                str(repo),
+                "--host",
+                "opencode",
+                "--host-bin",
+                str(fake),
+            ]
+        )
+    assert rc_ok == 0, buf_ok.getvalue()
+    wt = repo / ".aw" / "worktrees" / "li0031"
+    staged = (
+        wt / ".aw" / "state" / "durable" / "migrations" / "m0001" / "descriptions.jsonl"
+    )
+    assert staged.is_file()
+    assert staged.read_text(encoding="utf-8") == '{"id":"x","desc":"ok"}\n'
+    assert (staged.stat().st_mode & 0o777) == 0o444
+    assert (wt / ".aw" / "state" / "local-inputs-staged.json").is_file()
+    rec = json.loads(record.read_text(encoding="utf-8"))
+    assert Path(rec["cwd"]).resolve() == wt.resolve()

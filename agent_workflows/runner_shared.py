@@ -30807,6 +30807,144 @@ ATTENDED_REQUIRED_CODE: str = "attended-session-required"
 #: INTERACTIVE session at a terminal instead of a headless turn (backlog `70xod-wod58`, DECISIONS D176).
 ATTENDED_KEY: str = "attended"
 
+#: Queue-entry key marking an attended execute plan that requires direct main-checkout execution
+#: without worktree isolation (backlog `61yor-giy46`, fixisolrunner Order 02 `32gob-zos43`).
+MAIN_CHECKOUT_KEY: str = "main_checkout"
+
+#: Queue-entry key carrying declared repo-relative gitignored files to stage into an isolated lane
+#: before worker launch (backlog `61yor-giy46`, fixisolrunner Order 02 `32gob-zos43`).
+LOCAL_INPUTS_KEY: str = "local_inputs"
+
+#: Refusal codes for fail-closed main-checkout preflight guards and missing/invalid `local_inputs`.
+MAIN_CHECKOUT_HARDENED_CODE: str = "main-checkout-hardened-conflict"
+MAIN_CHECKOUT_PEER_ACTIVE_CODE: str = "main-checkout-peer-driver-active"
+LOCAL_INPUT_MISSING_CODE: str = "local-input-missing"
+
+
+def _extract_local_inputs_raw(
+    st: Any, raw_text: str | None, plan_path: Path | None
+) -> list[str]:
+    """Read declared `local_inputs` from artifact metadata or legacy header text."""
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import ipd_schema as _schema
+
+    fields = getattr(st, "fields", None) or {}
+    raw_li = fields.get("local_inputs")
+    if raw_li is None and plan_path is not None:
+        if raw_text is None:
+            try:
+                raw_text = plan_path.read_text(encoding="utf-8")
+            except OSError:
+                raw_text = None
+        if raw_text and "Local-Inputs:" in raw_text:
+            legacy_st = _meta.read_text(
+                _meta.metadata_region(raw_text), record_type="ipd"
+            )
+            raw_li = (getattr(legacy_st, "fields", None) or {}).get("local_inputs")
+    if raw_li is None:
+        return []
+    parsed, err = _schema.parse_local_inputs(raw_li)
+    if err is None and parsed:
+        return list(parsed)
+    if isinstance(raw_li, list):
+        return [str(x) for x in raw_li if str(x).strip()]
+    if isinstance(raw_li, str) and raw_li.strip():
+        return [x.strip() for x in raw_li.split(",") if x.strip()]
+    return []
+
+
+def _item_requires_main_checkout(
+    item: Mapping[str, Any] | None,
+    *,
+    repo: Path | None = None,
+    plan_path: Path | None = None,
+) -> bool:
+    """True when `item` (or its on-disk plan metadata) declares `main_checkout: required`."""
+    if isinstance(item, Mapping) and bool(item.get(MAIN_CHECKOUT_KEY)):
+        return True
+    if plan_path is None:
+        return False
+    p = Path(plan_path)
+    if not p.is_file():
+        return False
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import ipd_schema as _schema
+    from agent_workflows import project_context as _proj_ctx
+
+    owner_root = Path(repo) if repo is not None else _proj_ctx.record_owner_root(p)
+    if owner_root is None:
+        cand = _core.repo_root_of(p)
+        owner_root = p.parent if cand == p.resolve() else cand
+    st, raw_text = _read_state_for_path(owner_root, p, record_type="ipd")
+    if st is not None:
+        mc_val = (
+            str((getattr(st, "fields", None) or {}).get("main_checkout") or "")
+            .strip()
+            .lower()
+        )
+        if mc_val == _schema.MAIN_CHECKOUT_REQUIRED:
+            return True
+    if raw_text is None:
+        try:
+            raw_text = p.read_text(encoding="utf-8")
+        except OSError:
+            return False
+    return _schema.plan_requires_main_checkout(raw_text)
+
+
+def _item_local_inputs(
+    item: Mapping[str, Any] | None,
+    *,
+    repo: Path | None = None,
+    plan_path: Path | None = None,
+) -> list[str]:
+    """Return declared `local_inputs` from `item` or on-disk plan metadata."""
+    if isinstance(item, Mapping) and LOCAL_INPUTS_KEY in item:
+        val = item.get(LOCAL_INPUTS_KEY)
+        if isinstance(val, (list, tuple)):
+            return [str(x) for x in val]
+        if isinstance(val, str) and val.strip():
+            return [x.strip() for x in val.split(",") if x.strip()]
+    if plan_path is None:
+        return []
+    p = Path(plan_path)
+    if not p.is_file():
+        return []
+    from agent_workflows import artifact_core as _core
+    from agent_workflows import project_context as _proj_ctx
+
+    owner_root = Path(repo) if repo is not None else _proj_ctx.record_owner_root(p)
+    if owner_root is None:
+        cand = _core.repo_root_of(p)
+        owner_root = p.parent if cand == p.resolve() else cand
+    st, raw_text = _read_state_for_path(owner_root, p, record_type="ipd")
+    return _extract_local_inputs_raw(st, raw_text, p)
+
+
+def effective_item_isolation(
+    options: Mapping[str, Any] | None,
+    action: str,
+    item: Mapping[str, Any] | None,
+    *,
+    repo: Path | None = None,
+    plan_path: Path | None = None,
+) -> bool:
+    """Resolve effective worktree isolation for one queue item and action.
+
+    Returns ``False`` for an attended ``execute`` item declaring ``main_checkout: required``
+    (checked on the queue entry and, as defense in depth, via on-disk plan metadata). Ordinary
+    ``attended: required`` items keep the default isolation policy (DECISIONS D176).
+    """
+    opts_dict = dict(options) if isinstance(options, Mapping) else None
+    base = isolation_for_action(opts_dict, action)
+    if not base or action != "execute" or not isinstance(item, Mapping):
+        return base
+    if bool(item.get(ATTENDED_KEY)) and _item_requires_main_checkout(
+        item, repo=repo, plan_path=plan_path
+    ):
+        return False
+    return base
+
 
 def hold_attended_plan(
     q_entry: dict[str, Any], plan_path: Path | None, *, interactive: bool = False
@@ -30817,6 +30955,10 @@ def hold_attended_plan(
     HEADLESS runner turn cannot ask. Dispatching one headless was measured to burn a turn that does
     the read-only first step, marks everything else blocked, and files a "run this attended" stub
     (`43qag-vaz74` -> `15kuv-piw69`, 2026-10-17).
+
+    Also freezes declared `local_inputs` onto both unattended and attended execute entries and
+    freezes `main_checkout: True` onto both interactive and held attended entries so resume
+    (`remark_attended_on_requeue`) preserves it.
 
     ``interactive`` (the run is at a terminal with no ``--unattended``): the entry stays QUEUED and is
     marked :data:`ATTENDED_KEY`. When its turn comes the runner pauses the queue and opens an
@@ -30841,9 +30983,11 @@ def hold_attended_plan(
     st, raw_text = _read_state_for_path(owner_root, p, record_type="ipd")
     if st is None:
         return False
-    attended_val = (
-        str((getattr(st, "fields", None) or {}).get("attended") or "").strip().lower()
-    )
+    fields = getattr(st, "fields", None) or {}
+    local_inputs = _extract_local_inputs_raw(st, raw_text, p)
+    if local_inputs:
+        q_entry[LOCAL_INPUTS_KEY] = list(local_inputs)
+    attended_val = str(fields.get("attended") or "").strip().lower()
     if attended_val == "required":
         requires_attended = True
     else:
@@ -30855,6 +30999,20 @@ def hold_attended_plan(
         requires_attended = _schema.plan_requires_attended(raw_text)
     if not requires_attended:
         return False
+    mc_val = str(fields.get("main_checkout") or "").strip().lower()
+    if mc_val == _schema.MAIN_CHECKOUT_REQUIRED:
+        requires_main_checkout = True
+    else:
+        if raw_text is None:
+            try:
+                raw_text = p.read_text(encoding="utf-8")
+            except OSError:
+                raw_text = None
+        requires_main_checkout = bool(
+            raw_text and _schema.plan_requires_main_checkout(raw_text)
+        )
+    if requires_main_checkout:
+        q_entry[MAIN_CHECKOUT_KEY] = True
     if interactive:
         q_entry[ATTENDED_KEY] = True
         return False
@@ -30885,7 +31043,8 @@ def remark_attended_on_requeue(item: dict[str, Any]) -> None:
 
     ``--retry-incomplete`` flips ``not-run`` back to ``queued``. Without this, a held attended plan
     would then run as an ordinary headless turn. Re-marked, the dispatch-time check either opens an
-    interactive session (a terminal is present) or holds it again.
+    interactive session (a terminal is present) or holds it again, preserving frozen
+    :data:`MAIN_CHECKOUT_KEY` and :data:`LOCAL_INPUTS_KEY`.
     """
 
     refusal = item.get("refusal") if isinstance(item.get("refusal"), Mapping) else {}
@@ -30987,6 +31146,8 @@ def run_attended_turn(
     )
     log_path = attempt_log_path(run_dir, dict(item), attempt_no)
     log_path.parent.mkdir(parents=True, exist_ok=True)
+    is_isolated = work_dir is not None
+    is_main_checkout = bool(item.get(MAIN_CHECKOUT_KEY))
     started = utc_now()
     append_jsonl(
         run_dir / "events.jsonl",
@@ -30996,10 +31157,17 @@ def run_attended_turn(
             "id6": id6,
             "host": host,
             "cwd": str(cwd),
+            "isolated": is_isolated,
+            "main_checkout": is_main_checkout,
         },
     )
+    mode_tag = (
+        " (main checkout, non-isolated)"
+        if (not is_isolated and is_main_checkout)
+        else ""
+    )
     print(
-        f"\n[aw] pausing the queue: {id6} needs you present. Opening {host} in {cwd}.\n"
+        f"\n[aw] pausing the queue: {id6} needs you present. Opening {host} in {cwd}{mode_tag}.\n"
         "[aw] answer its questions there; exit the session when it is done and the run will continue.\n",
         file=sys.stderr,
         flush=True,
@@ -46753,6 +46921,7 @@ def build_prompt(
     build_verify_and_continue_notice: Callable[
         [Path, Any], str
     ] = build_verify_and_continue_notice,
+    staged_local_inputs: Sequence[str] | None = None,
 ) -> str:
     """The execution turn prompt, ONE definition for both hosts.
 
@@ -46841,6 +47010,16 @@ def build_prompt(
         else ""
     )
     isolation_notice = build_isolation_notice(lane_root)
+    staged_inputs_notice = ""
+    if lane_root is not None and staged_local_inputs:
+        staged_lines = "\n".join(f"- `{p}`" for p in staged_local_inputs)
+        staged_inputs_notice = (
+            "\n\n## Staged local inputs\n\n"
+            "The following gitignored main-checkout files declared in `local_inputs` were "
+            "copied read-only (`0444`) into your workspace at these lane-relative paths:\n\n"
+            f"{staged_lines}\n\n"
+            "Read them directly from those paths inside your workspace."
+        )
     # WHO OWNS THE TRANSITION is a RUN OPTION, read here exactly as the dispatcher reads it before
     # calling `driver_begin` (`state["options"]["self_finalize"]`, defaulting True), so the prompt can
     # never claim an ownership the run does not have.
@@ -46880,7 +47059,7 @@ def build_prompt(
     gate_rule_body = f"\n\n{FIX_IT_RULE_TEXT}\n" if not correction_notice else ""
     return f"""# {labels.product} IPD Driver Turn
 
-Mode: {mode}{lane_notice}{verify_notice}{correction_notice}{isolation_notice}
+Mode: {mode}{lane_notice}{verify_notice}{correction_notice}{isolation_notice}{staged_inputs_notice}
 Run ID: {state["run_id"]}
 Queue position: {item["position"]}
 Assigned IPD: {item["id6"]}
@@ -54768,7 +54947,9 @@ def execute_item_core(
     # production). `--continue` attaches to whatever foreign conversation was most recently active
     # on the host (e.g. an operator's interactive chat or a concurrent driver), hijacking that
     # session and causing silent no-op turns in the isolated worktree.
-    action_is_isolated = isolation_for_action(options, action)
+    action_is_isolated = effective_item_isolation(
+        options, action, item, repo=repo, plan_path=plan_path
+    )
     use_continue = (
         False
         if (
@@ -54887,15 +55068,109 @@ def execute_item_core(
         pass
 
     self_finalize = options.get("self_finalize", True)
-    isolate = isolation_for_action(
-        options,
-        "review" if is_review else ("plan" if is_production else "execute"),
+    effective_action = (
+        "review" if is_review else ("plan" if is_production else "execute")
     )
+    isolate = effective_item_isolation(
+        options, effective_action, item, repo=repo, plan_path=plan_path
+    )
+    is_main_checkout_item = (
+        effective_action == "execute"
+        and not is_prompt_execution
+        and bool(item.get(ATTENDED_KEY))
+        and _item_requires_main_checkout(item, repo=repo, plan_path=plan_path)
+    )
+    if is_main_checkout_item:
+        item[MAIN_CHECKOUT_KEY] = True
+        if str(options.get("execution_profile") or "").strip().lower() == "hardened":
+            reason = (
+                f"plan {item['id6']} declares `main_checkout: required`, which is "
+                "incompatible with execution_profile=hardened"
+            )
+            remedy = f"re-run without --profile hardened or run `aw work begin {item['id6']}`"
+            record_refusal(
+                item,
+                code=MAIN_CHECKOUT_HARDENED_CODE,
+                reason=reason,
+                remedy=remedy,
+            )
+            attempt["ended_at"] = utc_now()
+            attempt["disposition"] = "fail-gate"
+            item["status"] = "fail-gate"
+            save_state(run_dir, state)
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "main-checkout-refused",
+                    "id6": item["id6"],
+                    "code": MAIN_CHECKOUT_HARDENED_CODE,
+                    "detail": reason,
+                },
+            )
+            print(
+                pal(
+                    f"\u2717 IPD {seq:02d}/{total} {item['id6']} refused: {reason}",
+                    "red",
+                ),
+                file=sys.stderr,
+            )
+            return
+        peers = peer_drivers(repo, exclude_run_dir=run_dir)
+        if peers:
+            peer_desc = ", ".join(
+                f"{p.run_id} (pid={p.pid}, state={p.state})"
+                if p.pid is not None
+                else f"{p.run_id} (state={p.state})"
+                for p in peers
+            )
+            reason = (
+                f"plan {item['id6']} declares `main_checkout: required`, but active "
+                f"or unprobeable peer driver(s) are running: {peer_desc}"
+            )
+            remedy = (
+                "wait for active peer driver(s) to finish before running a "
+                "main-checkout plan"
+            )
+            record_refusal(
+                item,
+                code=MAIN_CHECKOUT_PEER_ACTIVE_CODE,
+                reason=reason,
+                remedy=remedy,
+            )
+            attempt["ended_at"] = utc_now()
+            attempt["disposition"] = "fail-gate"
+            item["status"] = "fail-gate"
+            save_state(run_dir, state)
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "main-checkout-refused",
+                    "id6": item["id6"],
+                    "code": MAIN_CHECKOUT_PEER_ACTIVE_CODE,
+                    "peers": [
+                        {"run_id": p.run_id, "pid": p.pid, "state": p.state}
+                        for p in peers
+                    ],
+                    "detail": reason,
+                },
+            )
+            print(
+                pal(
+                    f"\u2717 IPD {seq:02d}/{total} {item['id6']} refused: {reason}",
+                    "red",
+                ),
+                file=sys.stderr,
+            )
+            return
+        attempt["main_checkout_execution"] = True
+        save_state(run_dir, state)
     wt_handle = None
     work_dir: str | None = None
 
     if (
-        self_finalize
+        (self_finalize or is_main_checkout_item)
         and not is_review
         and not is_production
         and not is_prompt_execution
@@ -55679,6 +55954,102 @@ def execute_item_core(
 
     if work_dir and not is_review and not is_production:
         lane_root = Path(work_dir)
+        staged_local_inputs: tuple[str, ...] = ()
+        if not is_prompt_execution:
+            declared_local_inputs = _item_local_inputs(
+                item, repo=repo, plan_path=plan_path
+            )
+            if declared_local_inputs:
+                stage_res = lane_containment.stage_local_inputs(
+                    lane_root, repo, declared_local_inputs
+                )
+                if stage_res.missing or stage_res.invalid:
+                    teardown_ok = None
+                    if (
+                        wt_handle is not None
+                        and getattr(wt_handle, "disposition", "created") == "created"
+                    ):
+                        td = lane_containment.teardown_lane_if_classified(
+                            repo=repo,
+                            handle=wt_handle,
+                            run_dir=run_dir,
+                            item=item,
+                            attempt=attempt_no,
+                        )
+                        teardown_ok = td.torn_down
+                        if not td.torn_down:
+                            lane_containment.record_lane_preserved(
+                                run_dir=run_dir,
+                                item=item,
+                                handle=wt_handle,
+                                reason=td.reason,
+                                reason_codes=td.reason_codes,
+                                detail=td.inventory.as_dict(),
+                            )
+                    err_parts: list[str] = []
+                    if stage_res.missing:
+                        err_parts.append("missing: " + ", ".join(stage_res.missing))
+                    if stage_res.invalid:
+                        err_parts.append("invalid: " + ", ".join(stage_res.invalid))
+                    detail = "; ".join(err_parts)
+                    reason = (
+                        f"cannot stage declared local_inputs for plan {item['id6']}: "
+                        f"{detail}"
+                    )
+                    remedy = (
+                        "ensure every path in `local_inputs` exists as a non-symlink "
+                        "gitignored regular file in the main checkout (not git-tracked "
+                        "in the lane), or update `local_inputs` with `aw ipd set "
+                        "--local-inputs ...`"
+                    )
+                    record_refusal(
+                        item,
+                        code=LOCAL_INPUT_MISSING_CODE,
+                        reason=reason,
+                        remedy=remedy,
+                    )
+                    attempt["ended_at"] = utc_now()
+                    attempt["disposition"] = "fail-gate"
+                    attempt["lane_local_inputs_missing"] = list(stage_res.missing)
+                    attempt["lane_local_inputs_invalid"] = list(stage_res.invalid)
+                    item["status"] = "fail-gate"
+                    save_state(run_dir, state)
+                    append_jsonl(
+                        run_dir / "events.jsonl",
+                        {
+                            "at": utc_now(),
+                            "event": "lane-local-inputs-missing",
+                            "id6": item["id6"],
+                            "missing": list(stage_res.missing),
+                            "invalid": list(stage_res.invalid),
+                            "lane_torn_down": teardown_ok,
+                            "detail": reason,
+                        },
+                    )
+                    print(
+                        pal(
+                            f"\u2717 IPD {seq:02d}/{total} {item['id6']} refused: {reason}",
+                            "red",
+                        ),
+                        file=sys.stderr,
+                    )
+                    return
+                staged_local_inputs = stage_res.staged
+                attempt["lane_local_inputs"] = list(stage_res.staged)
+                append_jsonl(
+                    run_dir / "events.jsonl",
+                    {
+                        "at": utc_now(),
+                        "event": "lane-local-inputs-staged",
+                        "id6": item["id6"],
+                        "inputs": list(stage_res.staged),
+                        "manifest": (
+                            str(stage_res.manifest_path)
+                            if stage_res.manifest_path is not None
+                            else None
+                        ),
+                    },
+                )
         # Prompt-building fallback is advisory (context degradation vs. finalize lifecycle transition; 72jos-bup93 F-7).
         try:
             lane_plan_path = resolve_plan_path(
@@ -55723,6 +56094,7 @@ def execute_item_core(
                 lane_root=lane_root,
                 routing=routing,
                 labels=host_labels,
+                staged_local_inputs=staged_local_inputs or None,
             )
             prompt_text = apply_operator_prompt_wrappers(
                 f"{notice}\n\n{normal_p}" if notice else normal_p,
@@ -55739,6 +56111,7 @@ def execute_item_core(
                     lane_root=lane_root,
                     routing=routing,
                     labels=host_labels,
+                    staged_local_inputs=staged_local_inputs or None,
                 ),
                 state,
             )

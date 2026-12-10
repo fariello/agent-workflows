@@ -1307,6 +1307,264 @@ def stage_companion_scope_paths(
     return tuple(staged_paths)
 
 
+# ---- Gitignored main-checkout local_inputs lane staging (fixisolrunner Order 02 `32gob-zos43` E-01) ---
+
+#: Lane-relative manifest recording SHA-256 digests of gitignored main-checkout files declared in
+#: `local_inputs` and copied into the lane before worker launch. Lives under gitignored `.aw/state/`
+#: so `driver_written_lane_paths` can account for untouched staged copies while preserving any
+#: worker-modified file during `inventory_lane` teardown.
+LOCAL_INPUTS_MANIFEST_REL = ".aw/state/local-inputs-staged.json"
+
+
+class LocalInputsStagingResult(NamedTuple):
+    """Outcome of staging declared `local_inputs` from the main checkout into a lane worktree."""
+
+    staged: tuple[str, ...]
+    missing: tuple[str, ...]
+    invalid: tuple[str, ...]
+    manifest_path: Path | None
+    digests: dict[str, str]
+
+
+def _normalize_local_input_rel(raw: str) -> str:
+    norm = raw.strip().replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm
+
+
+def read_local_inputs_manifest(lane_root: Path | str) -> dict[str, str]:
+    """Return `{repo_rel: sha256}` from `.aw/state/local-inputs-staged.json`, or `{}` if absent/invalid."""
+    from agent_workflows import ipd_schema as _ipd_schema
+
+    root = Path(lane_root)
+    path = root / LOCAL_INPUTS_MANIFEST_REL
+    if not path.is_file() or path.is_symlink():
+        return {}
+    try:
+        root_res = root.resolve()
+        _assert_no_symlink_components(root_res, Path(LOCAL_INPUTS_MANIFEST_REL))
+        path.resolve().relative_to(root_res)
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    inputs = raw.get("inputs")
+    if not isinstance(inputs, dict):
+        return {}
+    result: dict[str, str] = {}
+    for k, v in inputs.items():
+        if not isinstance(k, str) or not isinstance(v, str):
+            continue
+        digest = v.strip()
+        if not digest:
+            continue
+        if _ipd_schema.validate_local_input_path(k) is not None:
+            continue
+        rel = _normalize_local_input_rel(k)
+        if rel:
+            result[rel] = digest
+    return result
+
+
+def validate_local_inputs_sources(
+    repo: Path, local_inputs: Sequence[str]
+) -> tuple[list[str], list[str], list[str]]:
+    """Validate `local_inputs` declarations against `repo` without modifying any files.
+
+    Returns ``(valid_rels, missing_rels, invalid_rels)``. Each entry is checked with
+    ``ipd_schema.validate_local_input_path``, no-symlink traversal under ``repo``, resolved
+    containment inside ``repo``, and existence as a non-symlink regular file.
+    """
+    from agent_workflows import ipd_schema as _ipd_schema
+
+    repo_res = Path(repo).resolve()
+    valid_rels: list[str] = []
+    missing_rels: list[str] = []
+    invalid_rels: list[str] = []
+    seen: set[str] = set()
+
+    for raw in local_inputs:
+        if not isinstance(raw, str):
+            invalid_rels.append(str(raw))
+            continue
+        if _ipd_schema.validate_local_input_path(raw) is not None:
+            invalid_rels.append(raw)
+            continue
+        rel = _normalize_local_input_rel(raw)
+        if rel in seen:
+            continue
+        seen.add(rel)
+        rel_path = Path(rel)
+        try:
+            _assert_no_symlink_components(repo_res, rel_path)
+        except (OSError, ValueError):
+            invalid_rels.append(rel)
+            continue
+        src = repo_res / rel_path
+        try:
+            src_res = src.resolve()
+            src_res.relative_to(repo_res)
+        except (OSError, ValueError):
+            invalid_rels.append(rel)
+            continue
+        if src.is_symlink():
+            invalid_rels.append(rel)
+            continue
+        if not src.exists():
+            missing_rels.append(rel)
+            continue
+        if not src.is_file():
+            invalid_rels.append(rel)
+            continue
+        valid_rels.append(rel)
+
+    return valid_rels, missing_rels, invalid_rels
+
+
+def stage_local_inputs(
+    lane_root: Path, repo: Path, local_inputs: Sequence[str]
+) -> LocalInputsStagingResult:
+    """Copy declared `local_inputs` from `repo` into `lane_root` in two strict phases.
+
+    Phase 1 validates every source and destination path before writing anything so partial
+    failures leave zero files written in `lane_root`. Refuses any path that is git-tracked in
+    `lane_root` or pre-exists outside the staging manifest, while preserving any previously staged
+    file whose SHA-256 differs from the manifest (worker-modified).
+
+    Phase 2 copies every non-preserved file atomically (never hardlink or symlink, mode `0444`)
+    and atomically writes `.aw/state/local-inputs-staged.json` with SHA-256 digests.
+    """
+    if not local_inputs:
+        return LocalInputsStagingResult(
+            staged=(),
+            missing=(),
+            invalid=(),
+            manifest_path=None,
+            digests={},
+        )
+
+    lane_path = Path(lane_root)
+    repo_path = Path(repo)
+    valid_rels, missing_rels, invalid_rels = validate_local_inputs_sources(
+        repo_path, local_inputs
+    )
+
+    if lane_path.is_symlink() or not lane_path.is_dir():
+        invalid_rels.extend(r for r in valid_rels if r not in invalid_rels)
+        return LocalInputsStagingResult(
+            staged=(),
+            missing=tuple(missing_rels),
+            invalid=tuple(invalid_rels),
+            manifest_path=None,
+            digests={},
+        )
+
+    lane_res = lane_path.resolve()
+    try:
+        _assert_no_symlink_components(lane_res, Path(LOCAL_INPUTS_MANIFEST_REL))
+        (lane_res / LOCAL_INPUTS_MANIFEST_REL).resolve().relative_to(lane_res)
+    except (OSError, ValueError):
+        invalid_rels.append(LOCAL_INPUTS_MANIFEST_REL)
+
+    existing_manifest = read_local_inputs_manifest(lane_res)
+
+    tracked_set: set[str] = set()
+    if valid_rels:
+        rc_tr, out_tr, _err_tr = runner_shared._run_git(
+            lane_res, ["ls-files", "-z", "--", *valid_rels]
+        )
+        if rc_tr == 0 and out_tr:
+            tracked_set = {
+                tok.replace("\\", "/") for tok in out_tr.split("\x00") if tok
+            }
+
+    preserve_modified: dict[str, str] = {}
+    stageable_rels: list[str] = []
+
+    for rel in valid_rels:
+        if rel == LOCAL_INPUTS_MANIFEST_REL:
+            invalid_rels.append(rel)
+            continue
+        rel_path = Path(rel)
+        try:
+            _assert_no_symlink_components(lane_res, rel_path)
+            dst = lane_res / rel_path
+            dst.resolve().relative_to(lane_res)
+        except (OSError, ValueError):
+            invalid_rels.append(rel)
+            continue
+        if rel in tracked_set:
+            invalid_rels.append(rel)
+            continue
+        if dst.is_symlink():
+            invalid_rels.append(rel)
+            continue
+        if dst.exists():
+            if not dst.is_file():
+                invalid_rels.append(rel)
+                continue
+            if rel not in existing_manifest:
+                invalid_rels.append(rel)
+                continue
+            try:
+                cur_sha = _sha256_file(dst)
+            except OSError:
+                invalid_rels.append(rel)
+                continue
+            if cur_sha != existing_manifest[rel]:
+                preserve_modified[rel] = existing_manifest[rel]
+        stageable_rels.append(rel)
+
+    if missing_rels or invalid_rels:
+        return LocalInputsStagingResult(
+            staged=(),
+            missing=tuple(missing_rels),
+            invalid=tuple(invalid_rels),
+            manifest_path=None,
+            digests={},
+        )
+
+    # Phase 2: all entries verified; copy atomically and write manifest.
+    repo_res = repo_path.resolve()
+    digests: dict[str, str] = dict(existing_manifest)
+    staged_rels: list[str] = []
+
+    for rel in stageable_rels:
+        if rel in preserve_modified:
+            digests[rel] = preserve_modified[rel]
+            staged_rels.append(rel)
+            continue
+        src = repo_res / rel
+        dst = lane_res / rel
+        payload = src.read_bytes()
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if dst.exists():
+            with contextlib.suppress(OSError):
+                os.chmod(dst, 0o600)
+        _atomic_write_bytes(dst, payload)
+        os.chmod(dst, SEALED_FILE_MODE)
+        digests[rel] = _sha256_file(dst)
+        staged_rels.append(rel)
+
+    manifest_path = lane_res / LOCAL_INPUTS_MANIFEST_REL
+    manifest_payload = {
+        "schema_version": 1,
+        "inputs": dict(sorted(digests.items())),
+    }
+    _atomic_write_text(
+        manifest_path, json.dumps(manifest_payload, indent=2, sort_keys=True) + "\n"
+    )
+    return LocalInputsStagingResult(
+        staged=tuple(staged_rels),
+        missing=(),
+        invalid=(),
+        manifest_path=manifest_path,
+        digests=dict(digests),
+    )
+
+
 # ---- R2.3: the run-wide decisions register ---------------------------------------------------------
 
 _BLOCK_OPEN = "<!-- aw:lane-decisions {key} -->"
@@ -4379,6 +4637,40 @@ def driver_written_lane_paths(lane_root: Path | str) -> set[str]:
                                 paths.add(f".aw/records/{norm_rel}")
                         except (OSError, ValueError):
                             continue
+
+    # Account for staged local_inputs manifest and digest-verified untouched staged copies so
+    # clean lanes tear down while any worker-modified staged file remains unknown and preserved.
+    local_manifest_file = root / LOCAL_INPUTS_MANIFEST_REL
+    if local_manifest_file.is_file() and not local_manifest_file.is_symlink():
+        try:
+            local_root_res: Path | None = root.resolve()
+            _assert_no_symlink_components(
+                local_root_res, Path(LOCAL_INPUTS_MANIFEST_REL)
+            )
+            local_manifest_file.resolve().relative_to(local_root_res)
+            paths.add(LOCAL_INPUTS_MANIFEST_REL)
+        except (OSError, ValueError):
+            local_root_res = None
+
+        if local_root_res is not None:
+            from agent_workflows import ipd_schema as _ipd_schema
+
+            for rel_posix, expected_sha in read_local_inputs_manifest(root).items():
+                if _ipd_schema.validate_local_input_path(rel_posix) is not None:
+                    continue
+                norm_rel = _normalize_local_input_rel(rel_posix)
+                rel_path = Path(norm_rel)
+                try:
+                    _assert_no_symlink_components(local_root_res, rel_path)
+                    candidate = local_root_res / rel_path
+                    if not candidate.is_file() or candidate.is_symlink():
+                        continue
+                    candidate_res = candidate.resolve()
+                    candidate_res.relative_to(local_root_res)
+                    if _sha256_file(candidate_res) == expected_sha:
+                        paths.add(norm_rel)
+                except (OSError, ValueError):
+                    continue
     return paths
 
 
@@ -4679,6 +4971,7 @@ def inventory_lane(
     accounted = sorted(
         driver_written_lane_paths(lane) | set(submissions.collected_paths)
     )
+    local_inputs_manifest_keys = set(read_local_inputs_manifest(lane))
 
     effective_target = target or runner_shared.LANE_INTEGRATION_TARGET_FALLBACK
     superseded_verified = False
@@ -4709,6 +5002,7 @@ def inventory_lane(
         if status not in (PORCELAIN_UNTRACKED, PORCELAIN_IGNORED):
             dirty_tracked.append(path)
             continue
+        norm_path = path.strip().strip('"').removeprefix("./")
         if _is_within(path, accounted) or runner_shared.generated_manifest_paths(
             [path]
         ):
@@ -4738,7 +5032,10 @@ def inventory_lane(
             # lane that changed a status holds one. It is an empty coordination file, never work, so
             # it is discardable; matched on exactly that shape, owned by `artifact_meta`.
             discardable.append(path)
-        elif _is_driver_written_history_sidecar(path):
+        elif (
+            _is_driver_written_history_sidecar(path)
+            and norm_path not in local_inputs_manifest_keys
+        ):
             # THE GLOBAL HISTORY SIDECAR is driver-written too, for the same MEASURED reason the index
             # manifests above are, and it became reachable in a lane only when dirtygates-03 (`79yuh-rod24`)
             # moved the BACKLOG CLOSE inside the lane: `aw backlog set` appends one record to
@@ -4767,7 +5064,10 @@ def inventory_lane(
             # writer, so no lane writes this file any more; the rule stays so a lane that still holds
             # a leftover copy is not preserved for it.
             discardable.append(path)
-        elif status == PORCELAIN_UNTRACKED:
+        elif status == PORCELAIN_UNTRACKED or norm_path in local_inputs_manifest_keys:
+            # A staged `local_inputs` file absent from `accounted` had its SHA-256 modified by the
+            # worker after unsealing `0444`; preserve it like an unknown untracked file even when
+            # its path is gitignored, while leaving unrelated gitignored residue under `unknown_ignored`.
             unknown_untracked.append(path)
         else:
             unknown_ignored.append(path)

@@ -488,12 +488,115 @@ def run_work_begin(args: argparse.Namespace) -> int:
             print(f"  {d.rule}: {d.detail}")
         return 1
 
+    from agent_workflows import ipd_schema as _schema
+
+    plan_fields = getattr(plan_state, "fields", None) or {}
+    attended_val = str(plan_fields.get("attended") or "").strip().lower()
+    attended_required = attended_val == _schema.ATTENDED_REQUIRED or (
+        _schema.plan_requires_attended(text)
+    )
+    main_checkout_val = str(plan_fields.get("main_checkout") or "").strip().lower()
+    main_checkout_required = main_checkout_val == _schema.MAIN_CHECKOUT_REQUIRED or (
+        _schema.plan_requires_main_checkout(text)
+    )
+    raw_local_inputs = plan_fields.get("local_inputs")
+    local_inputs: List[str] = []
+    if isinstance(raw_local_inputs, list):
+        local_inputs = [str(x) for x in raw_local_inputs if str(x).strip()]
+    elif isinstance(raw_local_inputs, str) and raw_local_inputs.strip():
+        parsed_li, li_err = _schema.parse_local_inputs(raw_local_inputs)
+        if li_err is None and parsed_li:
+            local_inputs = list(parsed_li)
+        else:
+            local_inputs = [
+                tok.strip() for tok in raw_local_inputs.split(",") if tok.strip()
+            ]
+
+    if main_checkout_required and attended_required:
+        from agent_workflows import runner_shared as _rs
+
+        base = _rs.evaluate_clean_base_for_launch(repo_root, shared_tree=True)
+        if not base.clean:
+            print(
+                f"aw work begin: refusing main-checkout execution for {plan_id}: {base.reason}"
+            )
+            return 1
+        peers = _rs.peer_drivers(repo_root)
+        if peers:
+            peer_desc = ", ".join(
+                f"{p.run_id} (pid={p.pid}, state={p.state})"
+                if p.pid is not None
+                else f"{p.run_id} (state={p.state})"
+                for p in peers
+            )
+            print(
+                f"aw work begin: refusing main-checkout execution for {plan_id}: "
+                f"active or unprobeable peer driver(s) detected: {peer_desc}"
+            )
+            return 1
+        rc_br, out_br, _err_br = _git(repo_root, ["rev-parse", "--abbrev-ref", "HEAD"])
+        branch_name = out_br.strip() if rc_br == 0 else ""
+        if not branch_name or branch_name == "HEAD":
+            branch_name = "main"
+        print(
+            f"aw work begin: validated {plan_path.name}; running directly in main checkout "
+            f"{repo_root} (branch {branch_name}, non-isolated; main_checkout: required)"
+        )
+        return _open_work_session(
+            args, repo_root, plan_id, repo_root, branch_name, main_checkout=True
+        )
+
+    if local_inputs:
+        from agent_workflows import lane_containment as _lc
+
+        valid_rels, missing_rels, invalid_rels = _lc.validate_local_inputs_sources(
+            repo_root, local_inputs
+        )
+        if valid_rels:
+            rc_tr, out_tr, _err_tr = _git(
+                repo_root, ["ls-files", "-z", "--", *valid_rels]
+            )
+            if rc_tr == 0 and out_tr:
+                for tok in out_tr.split("\x00"):
+                    norm_tok = tok.replace("\\", "/")
+                    if norm_tok and norm_tok not in invalid_rels:
+                        invalid_rels.append(norm_tok)
+        if missing_rels or invalid_rels:
+            parts: List[str] = []
+            if missing_rels:
+                parts.append("missing: " + ", ".join(missing_rels))
+            if invalid_rels:
+                parts.append("invalid: " + ", ".join(invalid_rels))
+            print(
+                f"aw work begin: cannot stage declared local_inputs for {plan_id}: "
+                + "; ".join(parts)
+            )
+            return 2
+
     # Allocate an isolated worktree via the SHARED lease machinery (no second worktree path).
     try:
         handle = _wl.allocate_worktree(repo_root, plan_id)
     except _wl.WorktreeError as exc:
         print(f"aw work begin: worktree allocation failed: {exc}")
         return 2
+
+    staged_inputs: Tuple[str, ...] = ()
+    if local_inputs:
+        from agent_workflows import lane_containment as _lc
+
+        stage_res = _lc.stage_local_inputs(Path(handle.path), repo_root, local_inputs)
+        if stage_res.missing or stage_res.invalid:
+            parts = []
+            if stage_res.missing:
+                parts.append("missing: " + ", ".join(stage_res.missing))
+            if stage_res.invalid:
+                parts.append("invalid: " + ", ".join(stage_res.invalid))
+            print(
+                f"aw work begin: cannot stage declared local_inputs for {plan_id}: "
+                + "; ".join(parts)
+            )
+            return 2
+        staged_inputs = stage_res.staged
 
     try:
         plan_rel = str(plan_path.relative_to(repo_root)).replace("\\", "/")
@@ -510,9 +613,12 @@ def run_work_begin(args: argparse.Namespace) -> int:
         "allocated_at": _now_iso(),
     }
     _atomic_write_json(_lease_path(repo_root, plan_id), lease)
+    staged_note = (
+        f"; staged {len(staged_inputs)} local_inputs file(s)" if staged_inputs else ""
+    )
     print(
         f"aw work begin: validated {plan_path.name}; allocated worktree {handle.path} "
-        f"(branch {handle.branch}, base {handle.base_commit[:12]})"
+        f"(branch {handle.branch}, base {handle.base_commit[:12]}){staged_note}"
     )
     return _open_work_session(
         args, repo_root, plan_id, Path(handle.path), handle.branch
@@ -532,7 +638,13 @@ def _default_session_host(repo_root: Path) -> list[str]:
 
 
 def _open_work_session(
-    args: argparse.Namespace, repo_root: Path, plan_id: str, worktree: Path, branch: str
+    args: argparse.Namespace,
+    repo_root: Path,
+    plan_id: str,
+    worktree: Path,
+    branch: str,
+    *,
+    main_checkout: bool = False,
 ) -> int:
     """Open an interactive agent session in ``worktree``, told to execute ``plan_id``.
 
@@ -580,10 +692,16 @@ def _open_work_session(
     if rc == 127:
         print(f"aw work begin: could not start {argv[0]} (not found)")
         return 2
-    print(
-        f"aw work begin: the {host} session ended (exit {rc}). The worktree {worktree} "
-        f"(branch {branch}) is kept; to continue there: cd {worktree} && {argv[0]}"
-    )
+    if main_checkout:
+        print(
+            f"aw work begin: the {host} session ended (exit {rc}) in main checkout "
+            f"{worktree} (branch {branch}); to continue there: cd {worktree} && {argv[0]}"
+        )
+    else:
+        print(
+            f"aw work begin: the {host} session ended (exit {rc}). The worktree {worktree} "
+            f"(branch {branch}) is kept; to continue there: cd {worktree} && {argv[0]}"
+        )
     return 0
 
 
