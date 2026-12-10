@@ -1,6 +1,6 @@
 ---
 id: 34mip-gaq17
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/34mip-gaq17.jsonl; use `aw show 34mip-gaq17`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Document the aw migrate command family in README and reference docs
