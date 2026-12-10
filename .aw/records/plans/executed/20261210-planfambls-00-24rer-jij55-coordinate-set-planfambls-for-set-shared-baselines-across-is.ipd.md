@@ -1,6 +1,6 @@
 ---
 id: 24rer-jij55
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/24rer-jij55.jsonl; use `aw show 24rer-jij55`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set planfambls for Set-shared baselines across isolated lane worktrees
@@ -12,6 +12,9 @@ status: approved
 This orchestrator Implementation Plan Document (IPD) coordinates graduated backlog item `19doz-tev11` (`.aw/records/backlog/graduated/20261124-planfambls-01-19doz-tev11-plan-family-baselines-kept-under-gitignored-aw-sta.backlog.md`) across two child IPDs in Set `planfambls`. Child `65raf-qok76` (Order 01) implements Set-shared baseline staging, write-once integration promotion, manifest-backed lane retention, runner prompt and lifecycle wiring, `aw work begin` parity, and behavioral regression tests. Child `97kaw-naw76` (Order 02) amends specification `50wuq-buw14` Section R5 (`R5.8`), appends the architectural decision to `DECISIONS.md`, updates `.aw/records/plans/README.md`, and performs whole-Set validation.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
