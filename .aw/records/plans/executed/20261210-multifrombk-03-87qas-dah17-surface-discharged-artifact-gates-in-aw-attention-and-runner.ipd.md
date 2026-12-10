@@ -1,6 +1,6 @@
 ---
 id: 87qas-dah17
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/87qas-dah17.jsonl; use `aw show 87qas-dah17`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Surface discharged artifact gates in aw attention and runner reports
