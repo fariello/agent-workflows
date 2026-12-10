@@ -1,6 +1,6 @@
 ---
 id: 82xar-sek97
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/82xar-sek97.jsonl; use `aw show 82xar-sek97`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set multifrombk for multi-ID From-Backlog and discharged artifact gate visibility

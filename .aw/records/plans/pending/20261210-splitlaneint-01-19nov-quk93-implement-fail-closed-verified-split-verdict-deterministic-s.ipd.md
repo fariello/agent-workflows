@@ -1,6 +1,6 @@
 ---
 id: 19nov-quk93
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/19nov-quk93.jsonl; use `aw show 19nov-quk93`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Implement fail-closed verified-split verdict, deterministic split gate, and lane integration in runner_shared

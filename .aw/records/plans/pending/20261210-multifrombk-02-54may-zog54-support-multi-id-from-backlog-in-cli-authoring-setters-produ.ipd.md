@@ -1,6 +1,6 @@
 ---
 id: 54may-zog54
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/54may-zog54.jsonl; use `aw show 54may-zog54`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Support multi-ID From-Backlog in CLI authoring, setters, production checks, and runner backlog close
