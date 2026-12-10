@@ -77,7 +77,6 @@ import shutil
 import subprocess
 import sys
 import os
-import shlex
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -5479,54 +5478,285 @@ def prompt_and_run_commit(
     if not files_to_commit:
         return
 
-    print()
-    print("Ready to commit framework sync changes:")
-    for path, action in sorted(files_to_commit.items()):
-        if action == "added":
-            prefix = term.colorize("[added    ]", "green", "bold")
-        elif action == "modified":
-            prefix = term.colorize("[modified ]", "yellow", "bold")
-        elif action == "chmod":
-            prefix = term.colorize("[chmod    ]", "cyan", "bold")
-        else:
-            prefix = term.colorize("[removed  ]", "red", "bold")
-        print(f"  {prefix} {path}")
+    from agent_workflows import git_commit_helper as _gch
+    from agent_workflows import install_commit as _ic
 
-    print()
-    is_interactive = is_interactive_session(plan)
-    choice = "n"
+    repo_root = Path(plan.repo_root)
+    paths_list = sorted(files_to_commit.keys())
+    ident = _gch.agent_commit_identity(
+        repo_root, message="agent-workflows: sync via installer"
+    )
+    probe_env = os.environ.copy()
+    probe_env.update(ident.env)
+    preflight = _ic.check_commit_preflight(repo_root, paths_list, env=probe_env)
 
-    if is_interactive:
+    def _offer_interactive_unstage(env_for_reset: dict[str, str]) -> None:
         try:
-            choice = (
-                input("Would you like the installer to commit these changes? [Y/n] ")
+            unstage_ans = (
+                input(
+                    "Unstage only the installer-staged files (leaving any unrelated staged changes intact)? [y/N] "
+                )
                 .strip()
                 .lower()
             )
-            if choice not in ("", "y", "yes"):
-                is_interactive = False
         except EOFError:
             print()
-            is_interactive = False
+            unstage_ans = "n"
+        if unstage_ans in ("y", "yes"):
+            ok, err = _ic.unstage_paths(repo_root, paths_list, env=env_for_reset)
+            if ok:
+                msg = f"Unstaged {len(paths_list)} installer file(s)."
+                if preflight.unrelated_staged:
+                    msg += f" Preserved {len(preflight.unrelated_staged)} unrelated staged file(s)."
+                print(term.colorize(msg, "green"))
+                quoted = _ic.quote_paths(paths_list)
+                commit_cmd = _ic.format_manual_commit_command(paths_list, only=True)
+                print("To re-stage and commit only the installer files later, run:")
+                print(f"  git add -- {quoted} && {commit_cmd}")
+            else:
+                sys.stderr.write(
+                    term.colorize(
+                        f"Warning: could not unstage installer files: {err}\n",
+                        "yellow",
+                    )
+                )
+                print("To unstage only the installer files once resolved, run:")
+                print(f"  {_ic.format_unstage_command(paths_list)}")
+        else:
+            print("Installer files remain staged in the index for retry.")
 
-    paths_list = sorted(files_to_commit.keys())
-    if plan.yes or (is_interactive and choice in ("", "y", "yes")):
-        from agent_workflows import git_commit_helper as _gch
-
-        print("Committing changes...")
-        ident = _gch.agent_commit_identity(
-            Path(plan.repo_root), message="agent-workflows: sync via installer"
+    def _print_identity_skip_commands(missing_keys: tuple[str, ...]) -> None:
+        print()
+        print(
+            "Skipped git commit. To configure git identity and commit only the installer files, run:"
         )
+        for cfg_cmd in _ic.format_identity_config_commands(
+            missing_keys, scope="--local"
+        ):
+            print(f"  {cfg_cmd}")
+        print(f"  {_ic.format_manual_commit_command(paths_list, only=True)}")
+        print("To unstage only the installer files instead, run:")
+        print(f"  {_ic.format_unstage_command(paths_list)}")
+
+    if not preflight.is_git_worktree:
+        print(
+            term.colorize(
+                "Skipping git commit: target directory is not a valid git working tree.",
+                "yellow",
+            )
+        )
+        return
+
+    if preflight.in_progress_op is not None:
+        op = preflight.in_progress_op
+        marker = preflight.in_progress_marker or op
+        sys.stderr.write(
+            term.colorize(
+                f"Warning: skipping git commit because a git {op} is in progress ({marker} present).\n",
+                "yellow",
+            )
+        )
+        sys.stderr.write(
+            f"Finish or abort the in-progress {op} before committing installer files.\n"
+        )
+        print()
+        print("To unstage only the installer files, run:")
+        print(f"  {_ic.format_unstage_command(paths_list)}")
+        print("To commit only the installer files after resolving the operation, run:")
+        print(f"  {_ic.format_manual_commit_command(paths_list, only=True)}")
+        if is_interactive_session(plan):
+            _offer_interactive_unstage(probe_env)
+        return
+
+    if preflight.unrelated_staged:
+        count = len(preflight.unrelated_staged)
+        sample = list(preflight.unrelated_staged[:5])
+        extra = count - len(sample)
+        sample_str = ", ".join(sample)
+        if extra > 0:
+            sample_str += f" (+{extra} more)"
+        print()
+        print(
+            term.colorize(
+                f"Warning: {count} unrelated staged file(s) detected in the git index: {sample_str}",
+                "yellow",
+            )
+        )
+        print(
+            "The installer will restrict its commit to aw-installed paths via `git commit --only` so unrelated staged work stays untouched."
+        )
+
+    one_shot_args: list[str] = []
+    should_commit = False
+
+    if not preflight.identity_ok:
+        missing_keys = preflight.missing_identity_keys or ("user.name", "user.email")
+        missing_str = ", ".join(missing_keys)
+        if not is_interactive_session(plan):
+            sys.stderr.write(
+                term.colorize(
+                    f"Warning: skipping git commit because git identity is not configured (missing: {missing_str}).\n",
+                    "yellow",
+                )
+            )
+            _print_identity_skip_commands(missing_keys)
+            return
+
+        print()
+        print(
+            term.colorize(
+                f"Git identity is not configured (missing: {missing_str}).",
+                "yellow",
+            )
+        )
+        print("Choose how to proceed:")
+        print(
+            "  [1] Enter name/email and save for this repository (git config --local)"
+        )
+        print("  [2] Enter name/email and save globally (git config --global)")
+        print(
+            "  [3] Enter name/email for this commit only (git -c user.name=... -c user.email=...)"
+        )
+        print("  [4] Skip commit")
+        try:
+            menu_choice = input("Select an option [1/2/3/4] (default: 4): ").strip()
+        except EOFError:
+            print()
+            menu_choice = "4"
+
+        if menu_choice not in ("1", "2", "3"):
+            _print_identity_skip_commands(missing_keys)
+            return
+
+        entered_name: str | None = None
+        entered_email: str | None = None
+
+        if "user.name" in missing_keys:
+            try:
+                raw_name = input("Enter git user.name (blank to skip): ")
+            except EOFError:
+                print()
+                _print_identity_skip_commands(missing_keys)
+                return
+            validated_name = _ic.validate_identity_value(raw_name)
+            if validated_name is None:
+                if raw_name.strip():
+                    sys.stderr.write(
+                        term.colorize(
+                            "Invalid git user.name: must not contain '<', '>', or control characters.\n",
+                            "yellow",
+                        )
+                    )
+                _print_identity_skip_commands(missing_keys)
+                return
+            entered_name = validated_name
+
+        if "user.email" in missing_keys:
+            try:
+                raw_email = input("Enter git user.email (blank to skip): ")
+            except EOFError:
+                print()
+                _print_identity_skip_commands(missing_keys)
+                return
+            validated_email = _ic.validate_identity_value(raw_email)
+            if validated_email is None:
+                if raw_email.strip():
+                    sys.stderr.write(
+                        term.colorize(
+                            "Invalid git user.email: must not contain '<', '>', or control characters.\n",
+                            "yellow",
+                        )
+                    )
+                _print_identity_skip_commands(missing_keys)
+                return
+            entered_email = validated_email
+
+        if menu_choice in ("1", "2"):
+            scope = "local" if menu_choice == "1" else "global"
+            cfg_ok, cfg_err = _ic.configure_git_identity(
+                repo_root,
+                scope=scope,
+                name=entered_name,
+                email=entered_email,
+                env=os.environ,
+            )
+            if not cfg_ok:
+                sys.stderr.write(
+                    term.colorize(
+                        f"Warning: failed to save git {scope} config: {cfg_err}\n",
+                        "yellow",
+                    )
+                )
+                _print_identity_skip_commands(missing_keys)
+                return
+            ident = _gch.agent_commit_identity(
+                repo_root, message="agent-workflows: sync via installer"
+            )
+        else:
+            chosen_name = (
+                entered_name if entered_name is not None else preflight.author_name
+            )
+            chosen_email = (
+                entered_email if entered_email is not None else preflight.author_email
+            )
+            one_shot_args = _ic.build_one_shot_identity_args(chosen_name, chosen_email)
+
+        should_commit = True
+    else:
+        print()
+        print("Ready to commit framework sync changes:")
+        for path, action in sorted(files_to_commit.items()):
+            if action == "added":
+                prefix = term.colorize("[added    ]", "green", "bold")
+            elif action == "modified":
+                prefix = term.colorize("[modified ]", "yellow", "bold")
+            elif action == "chmod":
+                prefix = term.colorize("[chmod    ]", "cyan", "bold")
+            else:
+                prefix = term.colorize("[removed  ]", "red", "bold")
+            print(f"  {prefix} {path}")
+
+        print()
+        if plan.yes:
+            should_commit = True
+        elif is_interactive_session(plan):
+            try:
+                choice = (
+                    input(
+                        "Would you like the installer to commit these changes? [Y/n] "
+                    )
+                    .strip()
+                    .lower()
+                )
+                should_commit = choice in ("", "y", "yes")
+            except EOFError:
+                print()
+                should_commit = False
+
+    if should_commit:
+        print("Committing changes...")
         cmd = [
             "git",
+            *one_shot_args,
             "commit",
+            "--only",
             "-m",
             ident.message,
             "--",
-        ] + paths_list
+            *paths_list,
+        ]
         run_env = os.environ.copy()
         run_env.update(ident.env)
-        res = subprocess.run(cmd, cwd=str(plan.repo_root), shell=False, env=run_env)
+        res = subprocess.run(
+            cmd,
+            cwd=str(plan.repo_root),
+            shell=False,
+            env=run_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
         if res.returncode == 0:
             sha_res = subprocess.run(
                 ["git", "-C", str(plan.repo_root), "rev-parse", "--short", "HEAD"],
@@ -5536,19 +5766,45 @@ def prompt_and_run_commit(
             short_sha = sha_res.stdout.strip()
             print(term.colorize(f"Changes committed: {short_sha}", "green"))
         else:
-            sys.stderr.write(term.colorize("Error: git commit failed.\n", "red"))
-            print("Changes are STAGED but NOT committed.")
-    else:
-        quoted_paths = []
-        for p in paths_list:
-            if " " in p or '"' in p or "'" in p:
-                quoted_paths.append(shlex.quote(p))
+            failure = _ic.classify_commit_failure(
+                res.returncode,
+                res.stdout or "",
+                res.stderr or "",
+                repo_root,
+                env=run_env,
+            )
+            if failure.kind == _ic.FAIL_NOTHING_TO_COMMIT:
+                print(failure.summary)
+                return
+
+            sys.stderr.write(term.colorize(f"{failure.summary}\n", "red"))
+            if failure.raw_output:
+                sys.stderr.write(f"{failure.raw_output}\n")
+            if failure.recovery_steps:
+                print()
+                print("Recovery steps:")
+                for step in failure.recovery_steps:
+                    print(f"  - {step}")
+            print()
+            print("To retry committing only the installer files, run:")
+            print(f"  {_ic.format_manual_commit_command(paths_list, only=True)}")
+            if is_interactive_session(plan):
+                _offer_interactive_unstage(run_env)
             else:
-                quoted_paths.append(p)
+                print(
+                    "To unstage only the installer files (leaving any unrelated staged changes intact), run:"
+                )
+                print(f"  {_ic.format_unstage_command(paths_list)}")
+    else:
+        manual_cmd = _ic.format_manual_commit_command(
+            paths_list,
+            message="sync agent-workflows",
+            only=bool(preflight.unrelated_staged),
+        )
         print()
         print("Changes are STAGED but NOT committed.")
         print("To commit these changes manually, run:")
-        print(f'  git commit -m "sync agent-workflows" -- {" ".join(quoted_paths)}')
+        print(f"  {manual_cmd}")
 
 
 def format_output_item(item: str, term: Term) -> str:
