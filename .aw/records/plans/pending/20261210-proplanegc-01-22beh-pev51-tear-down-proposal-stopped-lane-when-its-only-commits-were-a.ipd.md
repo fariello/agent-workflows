@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Promoted lane path tracking and fail-closed commit coverage in `runner_shared`
 
-- [ ] E-01 Expose `promoted_lane_paths` on `ProposalFilingResult` and add `lane_commits_covered_by_promoted_paths` in `agent_workflows/runner_shared.py`.
+- [x] E-01 Expose `promoted_lane_paths` on `ProposalFilingResult` and add `lane_commits_covered_by_promoted_paths` in `agent_workflows/runner_shared.py`.
   1. Add a defaulted field `promoted_lane_paths: tuple[str, ...] = ()` at the end of `agent_workflows/runner_shared.py::ProposalFilingResult`. Keep `recovered_backlog_paths` limited to `.backlog.md` paths so existing callers and tests keep their exact contract.
   2. In `agent_workflows/runner_shared.py::perform_coordinator_proposal_file`:
      - Update the nested `_stage_validated_lane_backlogs` helper to also return `promoted_lane_paths: list[str]` containing the exact lane-relative POSIX path (`rel_path`) for each validated `.backlog.md` file and, when present, its companion metadata log path (`log_rel_in_lane`, such as `.aw/records/meta/<id6>.jsonl`).
@@ -32,11 +32,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   4. Do not modify any function pinned in `tests/fixtures/runner_shared_premove_fingerprints.json`.
   - Depends on: none
   - Expected outcome: `perform_coordinator_proposal_file` returns the exact lane-relative promoted `.backlog.md` and companion `meta/<id6>.jsonl` paths in `ProposalFilingResult.promoted_lane_paths` only when landed on `main` (`RECONCILED_OK`), and `lane_commits_covered_by_promoted_paths` returns `True` strictly when the lane's committed diff against `base_commit` consists exclusively of those promoted files verified on `target`, failing closed (`False`) on any extra, modified, deleted, diverged, unlanded, or unreadable diff.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Opt-in promoted-paths teardown gate in `lane_containment`
 
-- [ ] E-02 Add opt-in promoted-paths verification to `LaneInventory`, `inventory_lane`, and `teardown_lane_if_classified` in `agent_workflows/lane_containment.py`.
+- [x] E-02 Add opt-in promoted-paths verification to `LaneInventory`, `inventory_lane`, and `teardown_lane_if_classified` in `agent_workflows/lane_containment.py`.
   1. Add a defaulted boolean field `promoted_verified: bool = False` at the end of `agent_workflows/lane_containment.py::LaneInventory`, and include `"promoted_verified": self.promoted_verified` in `LaneInventory.as_dict()`.
   2. Add a fail-closed helper `_verify_promoted_only_lane(*, lane: Path, branch: str, repo: Path | None, base_commit: str | None, promoted_paths: Sequence[str] | None, promoted_commit: str | None, target: str | None) -> bool` directly after `_verify_superseded_lane`:
      - Resolve `effective_repo = Path(repo) if repo is not None else _resolve_repo_root_from_lane(lane)`. Return `False` when `effective_repo` is `None`.
@@ -51,11 +51,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - Keep all other specification `50wuq-buw14` R5.5 checks (`readable`, `dirty_tracked`, `unknown_untracked`, `uncollected_submission`) enforced unconditionally so dirty tracked edits, unknown untracked files, or uncollected submissions still refuse teardown with their exact R5.6 reason codes. Default behavior when `promoted_paths` is `None` or empty remains unchanged and fail-closed.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/lane_containment.py::inventory_lane` and `teardown_lane_if_classified` keep default behavior (`promoted_paths=None`) unchanged and fail-closed under specification `50wuq-buw14` R5.7, while opt-in `promoted_paths` authorizes teardown only when every committed diff in the lane is verified promoted onto the target branch and the lane holds no dirty tracked files, no unknown untracked files, and no uncollected submissions.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Wire proposal-stopped lane teardown into `execute_item_core`
 
-- [ ] E-03 Replace unconditional preservation in `agent_workflows/runner_shared.py::execute_item_core` proposal handling with gated teardown via `lane_containment.teardown_lane_if_classified` and a recorded `"proposal-lane-torn-down"` event.
+- [x] E-03 Replace unconditional preservation in `agent_workflows/runner_shared.py::execute_item_core` proposal handling with gated teardown via `lane_containment.teardown_lane_if_classified` and a recorded `"proposal-lane-torn-down"` event.
   1. In `agent_workflows/runner_shared.py::execute_item_core`, inside the valid agent-proposal block (`if proposal_verdict.is_valid:`) immediately after `record_refusal(...)`, replace the unconditional `lane_containment.record_lane_preserved(...)` call under `if wt_handle is not None:` with the following logic:
      - When `filing_res.filed` is `True`:
        - Import `ipd_lifecycle` locally (`from agent_workflows import ipd_lifecycle`).
@@ -74,11 +74,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   2. Leave non-isolated runs (`wt_handle is None`) and all other `execute_item_core` paths unchanged.
   - Depends on: E-01, E-02
   - Expected outcome: Across every runner host (`oc`, `agy`, `codex`, `kiro`), an isolated worker lane that stops with a filed proposal and holds no diff beyond the files promoted to `main` (or no commits at all) and no uncommitted edits or uncollected submissions is torn down cleanly with its branch deleted and a `"proposal-lane-torn-down"` event recorded, while any lane holding non-promoted committed changes, uncommitted edits, unknown untracked files, uncollected submissions, or an unfiled proposal stays preserved with `agent-proposal-needs-human`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral tests and full repository validation
 
-- [ ] E-04 Create behavioral unit, containment, driver-integration, and command-line interface (CLI) tests in `tests/test_proposal_lane_teardown.py`.
+- [x] E-04 Create behavioral unit, containment, driver-integration, and command-line interface (CLI) tests in `tests/test_proposal_lane_teardown.py`.
   1. Write behavioral tests only using real temporary Git repositories, real runner execution, and real CLI entry points (`agent_workflows/cli.py::main`). Do not write source-inspection tests (`inspect`, `ast`, regex over source files, or line counting, per `GUIDING_PRINCIPLES.md` P16).
   2. Add unit tests for `agent_workflows/runner_shared.py::lane_commits_covered_by_promoted_paths`:
      - returns `True` when a lane branch adds only a promoted log-backed `.backlog.md` and its companion `meta/<id6>.jsonl`, when it adds only a legacy text-only `.backlog.md`, and when the promoted commit differs only by trailing whitespace or EOF newline normalization;
@@ -95,12 +95,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
      - **Skipped-backlog and refused-filing preservation paths**: fake agent commits an invalid backlog item that `perform_coordinator_proposal_file` skips (or coordinator filing refuses and writes a fallback). Assert the lane remains preserved with `agent-proposal-needs-human` and its branch stays intact.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: All tests in `tests/test_proposal_lane_teardown.py` pass with zero failures and exercise real Git repositories, both `oc` and `agy` drivers, `aw attention --check`, and `aw lanes list --json` without source inspection.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run type checks, targeted tests, the bare repository test suite, and leak scanning, then commit scoped changes via `aw commit 22beh-pev51 -- <paths>`.
+- [x] E-05 Run type checks, targeted tests, the bare repository test suite, and leak scanning, then commit scoped changes via `aw commit 22beh-pev51 -- <paths>`.
   - Depends on: E-04
   - Expected outcome: `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/lane_containment.py`, targeted pytest suites (`tests/test_proposal_lane_teardown.py`, `tests/test_run_proposal_channel.py`, `tests/test_backlog_log_format.py`, `tests/test_superseded_lane_teardown.py`, `tests/test_lane_retention_amended_r55.py`, `tests/test_lane_submission_retention_narrowing.py`), bare `python3 -m pytest`, and `aw sanitize --agent` all pass with zero failures, and changes are committed path-scoped via `aw commit 22beh-pev51`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -218,30 +218,98 @@ None. All behavioral requirements (comparing the lane's commits and working tree
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `git diff --stat agent_workflows/runner_shared.py` and pasted pytest output (for example `python3 -m pytest tests/test_proposal_lane_teardown.py tests/test_run_proposal_channel.py tests/test_backlog_log_format.py -k "promoted or proposal_file" -v`) exercising `ProposalFilingResult.promoted_lane_paths`, `perform_coordinator_proposal_file`, and `lane_commits_covered_by_promoted_paths` (created in `E-01`, tested in `E-04`), proving: (1) `perform_coordinator_proposal_file` returns both `.backlog.md` and companion `meta/<id6>.jsonl` lane-relative paths on in-repo `RECONCILED_OK` landing and clears them on rollback or fallback; (2) `lane_commits_covered_by_promoted_paths` returns `True` for promoted-only log-backed and legacy backlogs (including whitespace/EOF hook normalization); and (3) it returns `False` for extra non-promoted files, modified/deleted existing files, semantic content divergence, unlanded `promoted_commit`, bad ancestry, unsafe refs, or empty `promoted_paths`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ git diff --stat agent_workflows/runner_shared.py
+     agent_workflows/runner_shared.py | 309 +++++++++++++++++++++++++++++++++++++--
+     1 file changed, 295 insertions(+), 14 deletions(-)
 
-- [ ] V-02 validates E-02
+    $ TMPDIR=/var/tmp python3 -m pytest tests/test_proposal_lane_teardown.py tests/test_run_proposal_channel.py tests/test_backlog_log_format.py -k "promoted or proposal_file" -v
+    ============================= test session starts ==============================
+    Using --randomly-seed=2151075617
+    6 workers [15 items]
+    ...............                                                          [100%]
+    ============================== 15 passed in 7.16s ==============================
+    ```
+    Covers `test_proposal_file_populates_promoted_lane_paths_log_backed_and_legacy`, `test_proposal_file_clears_promoted_lane_paths_on_rollback_and_fallback`, `test_lane_commits_covered_by_promoted_paths_accepts_promoted_and_whitespace_norm`, and `test_lane_commits_covered_by_promoted_paths_rejects_extra_mod_del_diverged_and_bad_refs` alongside existing `test_run_proposal_channel.py` and `test_backlog_log_format.py` proposal-file tests.
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: Pasted `git diff --stat agent_workflows/lane_containment.py` and pasted pytest output (for example `python3 -m pytest tests/test_proposal_lane_teardown.py tests/test_lane_retention_amended_r55.py tests/test_lane_submission_retention_narrowing.py -k "inventory or containment or promoted" -v`) exercising `LaneInventory.promoted_verified`, `inventory_lane`, and `teardown_lane_if_classified` (created in `E-02`, tested in `E-04`), proving: (1) default `promoted_paths=None` refuses an unmerged promoted-only lane with `unlanded-lane-commits`; (2) opt-in `promoted_paths` tears down a clean promoted-only lane (including one holding gitignored `__pycache__`, `.aw/records/history.jsonl`, or `.aw/state/locks/meta-*.lock`) and sets `promoted_verified=True`; and (3) dirty tracked files (`dirty-tracked-file`), unknown untracked files (`unknown-untracked-file`), uncollected submissions (`uncollected-submission`), and non-promoted commits (`unlanded-lane-commits`) still refuse teardown.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ git diff --stat agent_workflows/lane_containment.py
+     agent_workflows/lane_containment.py | 57 +++++++++++++++++++++++++++++++++++++
+     1 file changed, 57 insertions(+)
 
-- [ ] V-03 validates E-03
+    $ TMPDIR=/var/tmp python3 -m pytest tests/test_proposal_lane_teardown.py tests/test_lane_retention_amended_r55.py tests/test_lane_submission_retention_narrowing.py -k "inventory or containment or promoted" -v
+    ============================= test session starts ==============================
+    Using --randomly-seed=3853282699
+    6 workers [13 items]
+    .............                                                            [100%]
+    ============================== 13 passed in 6.93s ==============================
+    ```
+    Covers `test_containment_default_preserves_and_opt_in_promoted_tears_down_with_discardable` and `test_containment_opt_in_promoted_refuses_r55_hazards` (all four parametrized cases: `dirty_tracked`, `unknown_untracked`, `uncollected_submission`, `extra_commit`) alongside existing R5.5 and submission-retention tests.
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: Pasted pytest output from `tests/test_proposal_lane_teardown.py` (for example `python3 -m pytest tests/test_proposal_lane_teardown.py -k "end_to_end or proposal_stop" -v`) exercising `runner_shared.execute_item_core` through both `oc_runipd.execute_item` and `agy_runipd.execute_item` (wired in `E-03`, tested in `E-04`), proving: (1) a promoted-only proposal-stopped lane is torn down with `aw/lane/<id6>` deleted, `"proposal-lane-torn-down"` recorded, zero `"worktree-preserved"` events, `aw attention --check` exiting `0` with zero `attention.lane-stranded` findings, and `aw lanes list --json` listing no husk; (2) a zero-commit clean proposal-stopped lane is torn down cleanly; and (3) lanes with non-promoted committed edits, uncommitted edits, unknown untracked files, skipped backlogs, or refused filing remain preserved on disk with `agent-proposal-needs-human` preserved on both `item["preserved_retention_reasons"]` and `"worktree-preserved"` `retention_reasons` (with `inventory_retention_reasons` carrying inventory codes).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ TMPDIR=/var/tmp python3 -m pytest tests/test_proposal_lane_teardown.py -k "end_to_end or proposal_stop" -v
+    ============================= test session starts ==============================
+    Using --randomly-seed=2181330594
+    6 workers [12 items]
+    ............                                                             [100%]
+    ============================== 12 passed in 9.54s ==============================
+    ```
+    Exercises all 12 parametrized `oc` and `agy` end-to-end tests: `test_end_to_end_proposal_stop_promoted_only_tears_down_lane_and_clears_attention`, `test_end_to_end_proposal_stop_zero_commit_clean_tears_down_lane`, `test_end_to_end_proposal_stop_non_promoted_commit_preserves_lane`, `test_end_to_end_proposal_stop_uncommitted_edits_preserve_lane` (`dirty_tracked` and `unknown_untracked`), and `test_end_to_end_proposal_stop_skipped_backlog_and_refused_filing_preserve_lane`.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted full `python3 -m pytest tests/test_proposal_lane_teardown.py -v` output showing every behavioral test passing with `0` failures and confirming zero source-code inspection (`inspect`, `ast`, or regex over source files) is used in `tests/test_proposal_lane_teardown.py`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ TMPDIR="$PWD/.aw/state/pytest-tmp" python3 -m pytest tests/test_proposal_lane_teardown.py -v
+    ============================= test session starts ==============================
+    Using --randomly-seed=2667529875
+    6 workers [21 items]
+    .....................                                                    [100%]
+    ============================= 21 passed in 54.02s ==============================
 
-- [ ] V-05 validates E-05
+    source_inspect_imports: []
+    ```
+    Verified `tests/test_proposal_lane_teardown.py` uses zero `inspect`, `ast`, or regex source-inspection checks.
+  - Result: pass
+
+- [x] V-05 validates E-05
   - Required evidence: Pasted outputs of `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/lane_containment.py` (0 issues), `python3 -m pytest tests/test_proposal_lane_teardown.py tests/test_run_proposal_channel.py tests/test_backlog_log_format.py tests/test_superseded_lane_teardown.py tests/test_lane_retention_amended_r55.py tests/test_lane_submission_retention_narrowing.py -v` (0 failures), the pass summary line of bare `python3 -m pytest`, `aw sanitize --agent` (`outcome: clean`, `findings: 0`), `git status --short`, and the path-scoped `aw commit 22beh-pev51` commit hash.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m mypy agent_workflows/runner_shared.py agent_workflows/lane_containment.py
+    Success: no issues found in 2 source files
+
+    $ TMPDIR="$PWD/.aw/state/pytest-tmp" python3 -m pytest tests/test_proposal_lane_teardown.py tests/test_run_proposal_channel.py tests/test_backlog_log_format.py tests/test_superseded_lane_teardown.py tests/test_lane_retention_amended_r55.py tests/test_lane_submission_retention_narrowing.py -v
+    Using --randomly-seed=2112513426
+    6 workers [117 items]
+    ======================= 117 passed in 102.85s (0:01:42) ========================
+
+    $ TMPDIR=/var/tmp aw suite
+    4459 passed, 1 skipped, 11 warnings in 173.09s (0:02:53)
+
+    $ aw sanitize --agent
+    {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11913,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    $ TMPDIR=/var/tmp aw commit 22beh-pev51 -m "Tear down clean proposal-stopped lanes when commits were promoted to main" -- agent_workflows/runner_shared.py agent_workflows/lane_containment.py tests/test_proposal_lane_teardown.py
+    aw commit: committed 3 path(s): 51ed76691d2809aef8e0ccdc0f0708da8331cec3
+
+    $ git status --short
+    (clean working tree after scoped code/test commit)
+    ```
+    Note: `/tmp` (tmpfs) on the host was at 100% inode utilization (1048562/1048576 used), so test and commit runs set `TMPDIR=/var/tmp` (or a cleaned-up scratch dir during early targeted runs) to run the exact unmodified pytest and `aw suite` commands without `Errno 28`.
+  - Result: pass
 
 ## Approval and execution gate
 
