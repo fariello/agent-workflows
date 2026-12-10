@@ -113,12 +113,11 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- `tools/aw_repo_survey.py::_LEGACY_TIMESTAMP_RE`: standalone one-off corpus survey script outside the `m0001` rename and citation planner and not imported by `agent_workflows` or `tools/migrations`. No follow-up carrier required unless the survey script is later reused on dotted legacy filenames.
-- `agent_workflows/artifact_refs.py::plan_reference_rewrites_with_warnings`: already leaves ambiguous shared `YYYYMMDD-HHMM-NN` short handles unrewritten while rewriting unambiguous full-filename citations and returning warnings; no changes to `artifact_refs.py` are needed.
+- None.
 
 ## Scope check
 
-- Over-scope: none. Every file in `Scope-Paths` directly implements or tests one of the five acceptance criteria of backlog item `69huk-zos36` (including `agent_workflows/cli.py::_print_metadata_migration_report` so recorded citation warnings are surfaced in the CLI migration report per Acceptance Criterion 4).
+- Over-scope: none. Every file in `Scope-Paths` directly implements or tests one of the five acceptance criteria of backlog item `69huk-zos36` (including `agent_workflows/cli.py::_print_metadata_migration_report` so recorded citation warnings are surfaced in the CLI migration report per Acceptance Criterion 4). `agent_workflows/artifact_refs.py::plan_reference_rewrites_with_warnings` requires no edits because it already rewrites unambiguous full-filename citations while leaving ambiguous shared `YYYYMMDD-HHMM-NN` short handles untouched and returning warnings; `tools/aw_repo_survey.py::_LEGACY_TIMESTAMP_RE` is a standalone survey script not imported by `agent_workflows` or `tools/migrations`.
 - Under-scope: none. All five acceptance criteria of backlog item `69huk-zos36` are mapped to E-01 through E-05 and V-01 through V-05, accounting for the post-`9676e8140` relocation of `m0001_renames.py` to `tools/migrations/m0001_renames.py`.
 
 ## Required tests / validation
