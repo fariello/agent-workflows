@@ -139,6 +139,7 @@ Create `tests/test_orchestrator_stale_coverage_sweep.py` with behavioral tests u
   - Carrier-Evidence: .aw/records/plans/executed/20261209-orchcovfix-01-78xey-pud52-add-stale-coverage-diagnostic-helpers-and-defer-code-coverag.ipd.md
 - `aw attention` plan-kind filtering (`--kind`/`--plan-role`, `--not-kind`/`--not-plan-role`, `Item.plan_role`, `attention.SCHEMA_VERSION = 7`): owned by independent sibling Order 03 (`42zug-gey60`).
   - Carrier: 42zug-gey60
+  - Carrier-Evidence: .aw/records/plans/executed/20261209-orchcovfix-03-42zug-gey60-expose-item-plan-role-and-add-plan-kind-filtering-to-aw-atte.ipd.md
 
 ## Scope check
 
