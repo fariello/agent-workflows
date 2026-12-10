@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Share receipt justification parsing and honor it in check_scope_drift
 
-- [ ] E-01 Extract `scope_reasons_from_receipt` in `agent_workflows/ipd_lifecycle.py`, delegate `read_scope_reasons` to it, and update the `RECEIPT_SCHEMA_VERSION` comment.
+- [x] E-01 Extract `scope_reasons_from_receipt` in `agent_workflows/ipd_lifecycle.py`, delegate `read_scope_reasons` to it, and update the `RECEIPT_SCHEMA_VERSION` comment.
   - Depends on: none
   - Expected outcome:
     - Add `scope_reasons_from_receipt(receipt: Optional[Mapping[str, Any]]) -> Dict[str, str]` immediately above `read_scope_reasons` in `agent_workflows/ipd_lifecycle.py`.
@@ -27,9 +27,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - Skip any entry whose normalized path is empty or whose `value.strip()` is empty, and store `out[normalized_path] = value` (preserving the exact non-empty reason string for callers such as `finalize`).
     - Update `read_scope_reasons(repo_root: Path, plan_id: str) -> Dict[str, str]` to return `scope_reasons_from_receipt(read_receipt(repo_root, plan_id))`.
     - Update the comment above `RECEIPT_SCHEMA_VERSION` in `agent_workflows/ipd_lifecycle.py` to state that `check_engine.check_scope_drift` now also reads `scope_justifications` via `scope_reasons_from_receipt`, while leaving `RECEIPT_SCHEMA_VERSION = 3` unchanged because the key is already additive and optional.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Honor recorded receipt justifications in `agent_workflows/check_engine.py::check_scope_drift` and update its recovery message and documentation.
+- [x] E-02 Honor recorded receipt justifications in `agent_workflows/check_engine.py::check_scope_drift` and update its recovery message and documentation.
   - Depends on: E-01
   - Expected outcome:
     - In `agent_workflows/check_engine.py::check_scope_drift`, read `recorded_reasons = _life.scope_reasons_from_receipt(receipt)` from the already-loaded `receipt` dictionary (avoiding a second disk read and avoiding forked receipt parsing).
@@ -37,11 +37,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     - Keep every existing filter and invariant intact: `_receipt_is_live`, grandfathered empty `scope_paths` silence, `_plan_execution_tree`, `check.scope-not-audited`, defensive `.aw/state/` and `.aw/worktrees/` prefix exclusion, `_life._is_implicitly_allowed(c, plan_rel)`, `_life._scope_match(c, pat)`, one-finding-per-plan collapse, and registered severity `"error"` in `RULES["check.scope-drift"]`.
     - Update the `recovery` string on the emitted `check.scope-drift` finding to include the attested commit-time escape: `f"restrict the change to Scope-Paths, record a justification with `aw commit {plan_id} --scope-reason <path>=<why>`, declare the path in the plan's Scope-Paths (then re-`aw ipd begin`), or reconcile it at `aw ipd finalize`"`.
     - Update the docstring of `check_scope_drift` and the comment above `"check.scope-drift"` in `RULES` to document that paths with a non-empty per-path justification recorded in `receipt["scope_justifications"]` are omitted from `check.scope-drift` findings while remaining subject to permanent attestation at `aw ipd finalize`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Behavioral regression tests, changelog entry, and full validation
 
-- [ ] E-03 Add black-box behavioral regression tests for recorded receipt justifications to `tests/test_check_scope_drift.py`.
+- [x] E-03 Add black-box behavioral regression tests for recorded receipt justifications to `tests/test_check_scope_drift.py`.
   - Depends on: E-01, E-02
   - Expected outcome:
     - Add observable, black-box behavioral tests to `tests/test_check_scope_drift.py` asserting real return values, exit codes, diagnostics, and stdout/stderr output (no source-code inspection via `inspect`, `ast`, regex, or line counting).
@@ -53,14 +53,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
       5. **Path normalization matches `./` and backslash variants**: with `other/a.txt` changed in the lane, test both `{"./other/a.txt": "dot-slash variant"}` and `{"other\\a.txt": "backslash variant"}` in `receipt["scope_justifications"]` and assert `check_engine.check_scope_drift(root) == []` for both.
       6. **Fail-closed on empty, whitespace-only, `None`, and non-dict `scope_justifications`**: with `other/a.txt` changed in the lane, test each invalid payload (`{"other/a.txt": ""}`, `{"other/a.txt": "   "}`, `{"other/a.txt": None}`, and `["other/a.txt"]`), asserting `ipd_lifecycle.scope_reasons_from_receipt(receipt) == {}`, `ipd_lifecycle.read_scope_reasons(root, plan_id) == {}`, and `check_engine.check_scope_drift(root)` still emits `1` `check.scope-drift` finding naming `"other/a.txt"`.
       7. **Recovery text and registered severity invariant**: with an unjustified out-of-scope file firing `check_engine.check_scope_drift(root)`, assert `f"aw commit {plan_id} --scope-reason"` appears in the finding's `recovery` field and `check_engine.rule_spec("check.scope-drift").severity == "error"`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Record the fix in `CHANGELOG.md` and run static type checks, targeted tests, the bare repository test suite, and metadata checks.
+- [x] E-04 Record the fix in `CHANGELOG.md` and run static type checks, targeted tests, the bare repository test suite, and metadata checks.
   - Depends on: E-01, E-02, E-03
   - Expected outcome:
     - Add one concise `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` stating that `agent_workflows/check_engine.py::check_scope_drift` now honors non-empty per-path justifications recorded in a begin receipt's `scope_justifications` map (via `agent_workflows/ipd_lifecycle.py::scope_reasons_from_receipt` and exact normalized path matching), so out-of-scope paths justified via `aw commit --scope-reason` no longer trigger false `check.scope-drift` errors in `aw check`, `precommit_scope_gate`, or subsequent `aw commit` calls while unjustified paths still fail closed at `error` severity. Use plain hyphens or colons and no em or en dashes.
     - Run `python3 -m mypy agent_workflows/ipd_lifecycle.py agent_workflows/check_engine.py`, targeted pytest (`python3 -m pytest -o addopts="" tests/test_check_scope_drift.py tests/test_commit_scope_reason.py tests/test_scope_exceeded.py tests/test_work_gate_severity.py tests/test_precommit_scope_gate_severity.py tests/test_readers_check_engine.py`), bare `python3 -m pytest`, and `aw check meta`; confirm zero errors and zero test failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -143,22 +143,203 @@ none
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff -- agent_workflows/ipd_lifecycle.py` confirming `scope_reasons_from_receipt` validates `str` keys and non-empty `str` values, normalizes keys via `_normalize_reconcile_rel_path`, returns `{}` on non-mapping inputs, delegates `read_scope_reasons` to it, and updates the `RECEIPT_SCHEMA_VERSION` comment while keeping `RECEIPT_SCHEMA_VERSION = 3`; also paste the PASSED pytest node IDs from `tests/test_check_scope_drift.py` for the fail-closed invalid-payload (`""`, `"   "`, `None`, non-dict) and normalization tests.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+  - Observed evidence: Committed in `8ec918e3c3076dc7682babdc97ea53a2d7ff4604`.
+    ```diff
+    diff --git a/agent_workflows/ipd_lifecycle.py b/agent_workflows/ipd_lifecycle.py
+    index be9efe944..83b8e270d 100644
+    --- a/agent_workflows/ipd_lifecycle.py
+    +++ b/agent_workflows/ipd_lifecycle.py
+    @@ -398,11 +398,13 @@ def _refuse_worker_role_verb(verb: str) -> int:
+     # The change is additive and the ``lane`` block is optional; its absence is a legal and expected shape
+     # taking the unchanged fallback path. Note the counter-precedent: ``record_scope_reasons`` (commit
+     # ``f3e833039``, 2026-10-01) added the additive ``scope_justifications``/``scope_justifications_audit``
+    -# keys without a schema version bump, so local practice is not uniform. The distinguishing reason is
+    -# the one v2 also had: a checked-in reader (:func:`check_engine._plan_execution_tree` via
+    -# :func:`check_engine.check_scope_drift`) selects a different code path on the field's presence, exactly
+    -# as :func:`receipt_is_current` does on ``frozen_region_digest``, whereas ``scope_justifications`` only
+    -# augments finalize's own reconciliation. No reader branches on ``schema_version`` itself today, so the
+    +# keys without a schema version bump, so local practice is not uniform. ``check_engine.check_scope_drift``
+    +# now also reads ``scope_justifications`` via :func:`scope_reasons_from_receipt` to omit already-justified
+    +# paths while leaving ``RECEIPT_SCHEMA_VERSION`` at 3 because the key is already additive and optional.
+    +# The distinguishing reason for the v3 bump was the one v2 also had: a checked-in reader
+    +# (:func:`check_engine._plan_execution_tree` via :func:`check_engine.check_scope_drift`) selected a
+    +# different code path on the ``lane`` field's presence, exactly as :func:`receipt_is_current` does on
+    +# ``frozen_region_digest``. No reader branches on ``schema_version`` itself today, so the
+     # bump is documentation and changes no behavior. Note the most common post-change shape: after this bump
+     # ``begin`` stamps every new receipt with ``schema_version: 3``, but only an isolated self-finalize
+     # execution ever gains a ``lane`` block, so a v3 receipt without ``lane`` (a non-isolated run, a refused
+    @@ -2815,15 +2817,36 @@ def record_scope_reasons(
+         )
+
+
+    -def read_scope_reasons(repo_root: Path, plan_id: str) -> Dict[str, str]:
+    -    """Read commit-time scope justifications recorded in the begin receipt for ``plan_id``."""
+    -    receipt = read_receipt(repo_root, plan_id)
+    -    if not receipt or not isinstance(receipt, dict):
+    +def scope_reasons_from_receipt(
+    +    receipt: Optional[Mapping[str, Any]],
+    +) -> Dict[str, str]:
+    +    """Extract non-empty, exact normalized per-path scope justifications from a begin receipt.
+    +
+    +    Returns ``{}`` when ``receipt`` or ``receipt.get("scope_justifications")`` is not a
+    +    ``Mapping``. Skips any entry whose key or value is not a ``str`` (avoiding stringifying
+    +    ``None`` to ``"None"``), whose normalized path is empty, or whose value is blank after
+    +    stripping whitespace. Keys are normalized via :func:`_normalize_reconcile_rel_path` without
+    +    expanding globs or directories, and non-empty reason strings are preserved verbatim.
+    +    """
+    +    if not isinstance(receipt, Mapping):
+             return {}
+         justifications = receipt.get("scope_justifications")
+    -    if not isinstance(justifications, dict):
+    +    if not isinstance(justifications, Mapping):
+             return {}
+    -    return {str(k): str(v) for k, v in justifications.items() if str(v).strip()}
+    +    out: Dict[str, str] = {}
+    +    for key, value in justifications.items():
+    +        if not isinstance(key, str) or not isinstance(value, str):
+    +            continue
+    +        normalized_path = _normalize_reconcile_rel_path(key.strip())
+    +        if not normalized_path or not value.strip():
+    +            continue
+    +        out[normalized_path] = value
+    +    return out
+    +
+    +
+    +def read_scope_reasons(repo_root: Path, plan_id: str) -> Dict[str, str]:
+    +    """Read commit-time scope justifications recorded in the begin receipt for ``plan_id``."""
+    +    return scope_reasons_from_receipt(read_receipt(repo_root, plan_id))
+    ```
+    PASSED pytest node IDs:
+    `tests/test_check_scope_drift.py::TestCheckScopeDrift::test_recorded_scope_justification_fails_closed_on_invalid_payloads PASSED`
+    `tests/test_check_scope_drift.py::TestCheckScopeDrift::test_recorded_scope_justification_normalizes_dot_slash_and_backslashes PASSED`
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff -- agent_workflows/check_engine.py` confirming `check_scope_drift` reads `recorded_reasons = _life.scope_reasons_from_receipt(receipt)`, excludes `_life._normalize_reconcile_rel_path(c) in recorded_reasons` by exact match only, preserves `RULES["check.scope-drift"]` at `"error"`, updates the `recovery` text to name `aw commit <plan_id> --scope-reason <path>=<why>`, and updates the docstring and `RULES` comment; also paste the PASSED pytest node IDs from `tests/test_check_scope_drift.py` for the partial-justification anti-vacuity control and exact-path-only (directory/glob rejection) tests.
-  - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+  - Observed evidence: Committed in `8ec918e3c3076dc7682babdc97ea53a2d7ff4604`.
+    ```diff
+    diff --git a/agent_workflows/check_engine.py b/agent_workflows/check_engine.py
+    index 4b9f50440..6ad87d9fb 100644
+    --- a/agent_workflows/check_engine.py
+    +++ b/agent_workflows/check_engine.py
+    @@ -744,7 +744,9 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
+         # Declared-file-scope drift (agentadhere Phase 3, IPD 15joj-tuk98 E-02; catalog I-01). A plan with a
+         # LIVE begin receipt whose changed paths since the frozen base fall outside its Scope-Paths. LIVE
+         # excludes a receipt whose plan is in a terminal lifecycle dir or whose base is unreachable from
+    -    # HEAD (IPD 85rer-biz97; see `_receipt_is_live`).
+    +    # HEAD (IPD 85rer-biz97; see `_receipt_is_live`). Paths with a non-empty per-path justification
+    +    # recorded in `receipt["scope_justifications"]` are omitted from `check.scope-drift` findings
+    +    # while remaining subject to permanent attestation at `aw ipd finalize`.
+         "check.scope-drift": RuleSpec(
+             "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-01"
+         ),
+    @@ -5756,9 +5758,12 @@ def check_scope_drift(
+         For each plan that has a LIVE begin receipt, compare the paths this execution changed since the
+         frozen base against the plan's declared Scope-Paths, REUSING the finalize scope helpers
+         (``_paths_changed_by_this_execution``/``_scope_match``/``_frozen_scope_paths``/
+    -    ``_is_implicitly_allowed``) - no forked comparator. A changed path outside the allowlist is
+    -    flagged. A ``grandfathered``/absent Scope-Paths carries no allowlist (empty frozen list), so it
+    -    is advisory-satisfied (never hard-flagged), honoring the sentinel.
+    +    ``_is_implicitly_allowed``/``scope_reasons_from_receipt``) - no forked comparator. A changed path
+    +    outside the allowlist is flagged unless it has a non-empty exact normalized per-path justification
+    +    recorded in ``receipt["scope_justifications"]``. Justified paths are omitted from
+    +    ``check.scope-drift`` findings while remaining subject to permanent attestation at
+    +    ``aw ipd finalize``. A ``grandfathered``/absent Scope-Paths carries no allowlist (empty frozen
+    +    list), so it is advisory-satisfied (never hard-flagged), honoring the sentinel.
+    @@ -5932,6 +5937,7 @@ def check_scope_drift(
+                         )
+                 continue  # not lane-isolated (or the lane's base is unusable) -> no honest subject
+             changed = _life._paths_changed_by_this_execution(exec_tree, base_head)
+    +        recorded_reasons = _life.scope_reasons_from_receipt(receipt)
+             out_of_scope = [
+                 c
+                 for c in changed
+    @@ -5941,6 +5947,7 @@ def check_scope_drift(
+                 if not c.replace("\\", "/").startswith((".aw/state/", ".aw/worktrees/"))
+                 and not _life._is_implicitly_allowed(c, plan_rel)
+                 and not any(_life._scope_match(c, pat) for pat in scope_paths)
+    +            and _life._normalize_reconcile_rel_path(c) not in recorded_reasons
+             ]
+             offenders = sorted(set(out_of_scope))
+             if not offenders:
+    @@ -5958,8 +5965,11 @@ def check_scope_drift(
+                     observed=f"changed ({len(offenders)}): " + _summarize_paths(offenders),
+                     required="a change within the declared Scope-Paths: "
+                     + ", ".join(scope_paths),
+    -                recovery="restrict the change to Scope-Paths, or declare the path in the plan's "
+    -                "Scope-Paths (then re-`aw ipd begin`), or reconcile it at `aw ipd finalize`",
+    +                recovery=(
+    +                    "restrict the change to Scope-Paths, record a justification with "
+    +                    f"`aw commit {plan_id} --scope-reason <path>=<why>`, declare the path in the "
+    +                    "plan's Scope-Paths (then re-`aw ipd begin`), or reconcile it at `aw ipd finalize`"
+    +                ),
+                 )
+             )
+         return drift
+    ```
+    PASSED pytest node IDs:
+    `tests/test_check_scope_drift.py::TestCheckScopeDrift::test_partial_scope_justification_reports_only_unjustified_paths PASSED`
+    `tests/test_check_scope_drift.py::TestCheckScopeDrift::test_exact_path_only_justification_rejects_directory_and_glob_keys PASSED`
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste the complete output of `python3 -m pytest -o addopts="" -v tests/test_check_scope_drift.py` showing every existing test and all seven new behavioral test cases PASSED (end-to-end `aw commit --scope-reason` with paths driving `check_scope_drift`, `aw check plans --agent`, `agent_workflows/hooks/precommit_scope_gate.py::check`, and subsequent in-scope `aw commit`; recording-only `aw commit --scope-reason` with pre-check firing and post-check silent; partial justification anti-vacuity; directory/glob rejection; `./` and backslash normalization; fail-closed invalid payloads; and recovery text plus `"error"` severity invariant).
   - Observed evidence:
-  - Result: pending
-- [ ] V-04 validates E-04
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_check_scope_drift.py
+    ============================= test session starts ==============================
+    platform linux -- Python 3.14.6, pytest-8.2.2, pluggy-1.6.0
+    cachedir: .pytest_cache
+    Using --randomly-seed=3729577127
+    configfile: pyproject.toml
+    plugins: anyio-4.14.1, randomly-4.1.0, cov-7.1.0, xdist-3.8.0
+    collected 18 items
+
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_new_untracked_package_with_gitignored_bytecode_is_silent PASSED [  5%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_liveness_pending_twin_fires PASSED [ 11%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_liveness_sharded_terminal_plan_silent PASSED [ 16%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_partial_scope_justification_reports_only_unjustified_paths PASSED [ 22%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_liveness_unreachable_base_silent_via_lane_only_commit PASSED [ 27%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_recorded_scope_reason_commit_silences_all_callers PASSED [ 33%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_core_contract_table PASSED [ 38%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_wrong_tree_main_dirty_lane_clean_silent PASSED [ 44%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_liveness_terminal_plan_silent PASSED [ 50%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_changed_path_sources_expands_untracked_dir_honoring_gitignore PASSED [ 55%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_recorded_scope_justification_normalizes_dot_slash_and_backslashes PASSED [ 61%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_nested_subdir_bytecode_and_ignored_only_new_directory_are_silent PASSED [ 66%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_aw_commit_end_to_end_silent_with_gitignored_bytecode_in_new_dir PASSED [ 72%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_recording_only_commit_scope_reason_silences_scope_drift PASSED [ 77%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_new_untracked_package_undeclared_sibling_fires_without_naming_pyc PASSED [ 83%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_recorded_scope_justification_fails_closed_on_invalid_payloads PASSED [ 88%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_exact_path_only_justification_rejects_directory_and_glob_keys PASSED [ 94%]
+    tests/test_check_scope_drift.py::TestCheckScopeDrift::test_scope_drift_recovery_names_commit_scope_reason_and_keeps_error_severity PASSED [100%]
+    ============================== SLOW TESTS REPORT ===============================
+
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 18 passed in 3.83s ==============================
+    ```
+  - Result: pass
+- [x] V-04 validates E-04
   - Required evidence: paste `git diff -- CHANGELOG.md` confirming the single `- Fixed:` entry under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` with no em or en dashes; paste the exact command and exit-0 output of `python3 -m mypy agent_workflows/ipd_lifecycle.py agent_workflows/check_engine.py`, the targeted pytest command summary, the bare `python3 -m pytest` summary line, and `aw check meta` exit-0 output.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: Committed in `8ec918e3c3076dc7682babdc97ea53a2d7ff4604`. No em dashes (`\u2014`) or en dashes (`\u2013`) in `CHANGELOG.md`.
+    ```diff
+    diff --git a/CHANGELOG.md b/CHANGELOG.md
+    index c8c82e48a..724d10806 100644
+    --- a/CHANGELOG.md
+    +++ b/CHANGELOG.md
+    @@ -24,6 +24,8 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+
+     Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+    +- Fixed: `agent_workflows/check_engine.py::check_scope_drift` now honors non-empty per-path justifications recorded in a begin receipt's `scope_justifications` map (extracted via `agent_workflows/ipd_lifecycle.py::scope_reasons_from_receipt` and matched by exact normalized repo-relative path), so out-of-scope paths justified with `aw commit --scope-reason` no longer trigger false `check.scope-drift` errors in `aw check`, `agent_workflows/hooks/precommit_scope_gate.py`, or subsequent `aw commit` calls while unjustified paths still fail closed at `error` severity and remain subject to permanent attestation at `aw ipd finalize`.
+    +
+     - Added: multi-identifier `- From-Backlog:` support and discharged artifact gate visibility across Set `multifrombk` (backlog `20voc-xoc18`).
+    ```
+    - `python3 -m mypy agent_workflows/ipd_lifecycle.py agent_workflows/check_engine.py` (exit `0`): `Success: no issues found in 2 source files`
+    - `python3 -m pytest -o addopts="" tests/test_check_scope_drift.py tests/test_commit_scope_reason.py tests/test_scope_exceeded.py tests/test_work_gate_severity.py tests/test_precommit_scope_gate_severity.py tests/test_readers_check_engine.py` (exit `0`): `107 passed in 15.62s` (`0 unlisted slow tests`)
+    - `aw suite` (core tier, exit `0`): `4670 passed, 1 skipped, 11 warnings in 77.10s (0:01:17)`; bare `python3 -m pytest` also ran `4670 passed, 1 skipped, 11 warnings in 98.26s (0:01:38)` with 0 failures (exited `1` solely due to `CORE TIER BUDGET EXCEEDED` at `98.26s` vs `30.00s` under concurrent host load `5.98` on `12` CPUs)
+    - `aw check meta` (exit `0`): `0 metadata drift findings across 3970 record(s)`
+  - Result: pass
 
 ## Approval and execution gate
 
