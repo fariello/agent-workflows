@@ -20,7 +20,7 @@ import select
 import subprocess
 import sys
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Callable
 
@@ -1547,7 +1547,10 @@ def build_lane_outcome(repo: Path, handle: Any, id6: str) -> Any:
 
 
 def evaluate_clean_base_for_launch(
-    repo: Path, *, shared_tree: bool = False
+    repo: Path,
+    *,
+    shared_tree: bool = False,
+    overlapping_paths: Sequence[str] = (),
 ) -> lane_containment.CleanBaseResult:
     """lanectn Order 02 (`43qeb-fip42`) E-05, spec R5.4: is `repo` a complete base for an unattended turn?
 
@@ -1561,13 +1564,14 @@ def evaluate_clean_base_for_launch(
     `lane_containment.evaluate_clean_base`. See that function for why untracked files are excluded and
     for how this differs from the integration-time `dirty_tree_overlap` above.
 
-    `shared_tree` is PASSED THROUGH, never interpreted (dirtybase `28wun-bip93` E-03). It selects which
-    true refusal sentence the shared rule produces - a `--no-isolate-worktree` turn is not isolated
-    and omits nothing, so the lane wording would be false for it - and it changes NOTHING about what
+    `shared_tree` and `overlapping_paths` are PASSED THROUGH, never interpreted (`28wun-bip93` E-03,
+    `39teh-xoj62` E-04). They select the refusal/report consequence and message without changing what
     counts as dirty. Deciding the message here would fork the rule (R6.1) and let the hosts drift on a
     containment guarantee (CID-3).
     """
-    return runner_shared.evaluate_clean_base_for_launch(repo, shared_tree=shared_tree)
+    return runner_shared.evaluate_clean_base_for_launch(
+        repo, shared_tree=shared_tree, overlapping_paths=overlapping_paths
+    )
 
 
 def integrate_lane_branch(

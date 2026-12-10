@@ -21,7 +21,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 
@@ -1836,7 +1836,10 @@ def collect_lane_earned_paths(repo: Path, handle: Any) -> list[str]:
 
 
 def evaluate_clean_base_for_launch(
-    repo: Path, *, shared_tree: bool = False
+    repo: Path,
+    *,
+    shared_tree: bool = False,
+    overlapping_paths: Sequence[str] = (),
 ) -> lane_containment.CleanBaseResult:
     """lanectn Order 02 (`43qeb-fip42`) E-05, spec R5.4: is `repo` a complete base for an unattended turn?
 
@@ -1845,10 +1848,13 @@ def evaluate_clean_base_for_launch(
     `lane_containment.evaluate_clean_base`. Re-deciding here what counts as dirty would fork the rule
     (spec R6.1) and let the hosts drift on a containment guarantee (CID-3).
 
-    `shared_tree` is PASSED THROUGH, never interpreted (dirtybase `28wun-bip93` E-03): it selects which true
-    refusal sentence the shared rule produces and changes nothing about what counts as dirty.
+    `shared_tree` and `overlapping_paths` are PASSED THROUGH, never interpreted (`28wun-bip93` E-03,
+    `39teh-xoj62` E-04): they select the refusal/report consequence and message without changing what
+    counts as dirty.
     """
-    return runner_shared.evaluate_clean_base_for_launch(repo, shared_tree=shared_tree)
+    return runner_shared.evaluate_clean_base_for_launch(
+        repo, shared_tree=shared_tree, overlapping_paths=overlapping_paths
+    )
 
 
 def integrate_lane_branch(

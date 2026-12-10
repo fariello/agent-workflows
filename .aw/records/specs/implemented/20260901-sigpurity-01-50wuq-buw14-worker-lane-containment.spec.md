@@ -442,39 +442,47 @@ therefore establish link independence, not merely symlink absence.
 R5.3 Every `--file` style attachment handed to an isolated worker MUST resolve inside the lane.
 
 R5.4 Before an unattended turn, the driver MUST evaluate whether the target checkout has dirty TRACKED
-paths, and MUST do so BEFORE any worker process is spawned. The EVALUATION is uniform; the CONSEQUENCE is
-SPLIT BY PATH, and both halves are normative:
+paths, and MUST do so BEFORE any worker process is spawned. The EVALUATION is uniform (`clean` and
+`dirty_paths` are identical across shared-tree and isolated paths); the CONSEQUENCE is SPLIT BY PATH
+AND OVERLAP, and every branch below is normative:
 
-- SHARED TREE (`--no-isolate-worktree`): the turn MUST be REFUSED, and the refusal MUST name the dirty
-  paths. The turn executes IN the polluted tree, so at commit or finalize time its own changes cannot be
-  told apart from the uncommitted work already there. This is the case where dirt is MOST dangerous and it
-  keeps the full obligation.
-- ISOLATED: the turn MUST NOT be refused. The dirty paths MUST still be REPORTED, naming them, and MUST be
-  recorded in durable run state so the observation is auditable rather than only printed.
+- SHARED TREE (`--no-isolate-worktree`): the turn MUST be REFUSED on any dirty tracked path (unless
+  acknowledged with `--allow-dirty-base`), and the refusal MUST name the dirty paths. The turn executes
+  IN the polluted tree, so at commit or finalize time its own changes cannot be told apart from the
+  uncommitted work already there.
+- ISOLATED, DISJOINT DIRTY TRACKED PATHS: when every dirty tracked path in the target checkout is
+  disjoint from the queued work, the turn MUST NOT be refused. The dirty paths MUST still be REPORTED
+  (`CLEAN_BASE_WARN`), naming them, and MUST be recorded in durable run state so the observation is
+  auditable rather than only printed.
+- ISOLATED, OVERLAPPING DIRTY TRACKED PATHS: when any dirty tracked path in `main` overlaps a queued
+  item's own repo-relative artifact path, its companion metadata log (`<records_root>/meta/<id6>.jsonl`),
+  its declared `Scope-Paths` (for `execute` IPDs), or its known carrier target pending plans and their
+  metadata logs (for `execute` IPDs), the driver MUST fail closed before allocating any worktree or
+  spawning any worker. At run start on an interactive terminal (TTY, without `--unattended` or
+  `--full-auto`), the driver MUST list each overlapping path, affected item, and overlap source and
+  prompt `[y/N]` (default No); non-interactively (or on decline/EOF), the driver MUST refuse unless
+  `--allow-dirty-base` was supplied. Per-item dispatch MUST re-evaluate overlap live before worktree
+  allocation and refuse (`fail-gate`) unconsented mid-run overlap.
+- ISOLATED, `HEAD`-VS-WORKING-TREE STATUS DRIFT: whenever a repository has a valid `HEAD`
+  (`git rev-parse --verify HEAD` succeeds) and an isolated in-repo item's committed `HEAD` status
+  disagrees with the qualifying working-tree status (or the artifact is absent at `HEAD`), the driver
+  MUST fail closed unconditionally at both run start and per-item dispatch, naming the item, its `HEAD`
+  status, its working-tree status, and the commit remedy. `--allow-dirty-base` MUST NOT waive this
+  refusal.
 
-AMENDED 2026-09-13/16 by dirtygates Order 01 (`37god-baq45`); the original text required the refusal on the
-isolated path unconditionally. THE AMENDMENT IS A SPLIT, NOT A REMOVAL, and the shared-tree obligation
-above is deliberately preserved in force because dirtybase Order 01 (`28wun-bip93`) E-03 extends it.
+AMENDED 2026-09-13/16 by dirtygates Order 01 (`37god-baq45`) and narrowed 2026-12-10 by `39teh-xoj62`
+(from backlog `51roq-tew40`). THE NARROWING PRESERVES BOTH LESSONS: disjoint dirty tracked paths still
+warn without refusing (preventing the 2026-09-13 regressions where one unrelated dirty markdown file
+blocked 18 to 27 queue items per run), while overlapping dirty tracked paths and uncommitted status
+transitions fail closed before launching lanes that would branch from a stale `HEAD` and hit
+predictable `fail-merge` at integration (measured in `run-20261126T014957Z-3020938`, where uncommitted
+approvals stranded three verified lanes and failed their orchestrator).
 
-WHY THE ISOLATED REFUSAL WAS WITHDRAWN, stated so it is not restored on intuition. It did not prevent the
-harm it named; it deferred it. MEASURED 2026-09-13: a worker lane cut from HEAD that lacked an uncommitted
-tracked change passed its new test inside the lane, merged with no overlap, then failed against the real
-tree; committing that same change with NO lane involved produced the IDENTICAL failure. So the lane was
-never the cause, and the refusal only postponed the failure to whenever the operator committed, which had
-to happen anyway. What ACTUALLY catches a stale base is the merge-and-revalidate gate, which re-runs
-validation against the COMBINED result and so produces a real test failure instead of an inference from a
-dirty file.
-
-THE MEASURED COST OF KEEPING IT, which is why this is an amendment rather than a note: across three
-consecutive runs on 2026-09-13 the gate blocked 27 of 42, 23 of 41, and 18 of 43 queue items, each refusal
-naming exactly ONE uncommitted markdown file that no plan declared, and cascading 36 further items into
-`fail-depend` (legacy `dependency-blocked`). Reviews were exempt and some items still ran, so this was not a total failure of
-each run, but the majority of every run was lost to a file no lane would have touched.
-
-Untracked files remain deliberately EXCLUDED on BOTH paths: a lane is created from a commit, so untracked
-content was never silently omitted the way an uncommitted tracked edit is, and refusing on untracked files
-would make an unattended run unstartable in any working checkout. Untracked content is REPORTED once per
-run instead.
+Untracked files remain deliberately EXCLUDED from `evaluate_clean_base` on BOTH paths: a lane is
+created from a commit, so untracked content was never silently omitted the way an uncommitted tracked
+edit is, and refusing on unrelated untracked files would make an unattended run unstartable in any
+working checkout. Untracked content is REPORTED once per run instead, while an uncommitted new artifact
+that is absent at `HEAD` is caught by the `HEAD`-vs-working-tree status drift refusal above.
 
 R5.5 Teardown MUST be refused while a lane holds content the driver cannot classify: a dirty tracked
 file, an unknown untracked file, an uncollected submission, or unlanded lane commits. Gitignored files
@@ -672,20 +680,27 @@ re-flag it as a traceability gap.
   the out-of-position dispatch scoping of part (iii). (R5.1a)
 - A13. Every attachment handed to an isolated worker resolves inside the lane, asserted over ALL
   attachments with at least two checked. (R5.3)
-- A14. With a dirty TRACKED file, the evaluation happens before any worker process is spawned, and its
-  consequence is asserted SEPARATELY FOR EACH PATH, because a single assertion would hide half the
-  requirement. (i) SHARED TREE (`--no-isolate-worktree`): the run is REFUSED and the refusal names the
-  dirty paths. (ii) ISOLATED: the run PROCEEDS, and the dirty paths are reported AND present in durable run
-  state. (iii) With a clean tree it proceeds on both paths. (iv) An UNTRACKED file triggers no refusal on
-  either path. AMENDED with R5.4 by `37god-baq45`: a test asserting an isolated refusal now asserts behavior the
-  spec forbids, and a test asserting only that the isolated turn proceeds does NOT satisfy this criterion,
-  because it would pass equally if the report were silently dropped. (R5.4)
-- A14b. THE SHARED RULE AND THE CALLER'S DISPOSITION ARE PINNED SEPARATELY. Show that the rule still
-  classifies a dirty tracked tree as NOT CLEAN and still names the paths on BOTH paths (identical
-  classification, identical path list), and that only the isolated CALLER declines to refuse. A test that
-  achieves the isolated behavior by making the rule report CLEAN fails this criterion: that would discard
-  the dirty-path list the report exists to print and would leave the shared-tree refusal unreachable
-  through the same rule. (R5.4, R6.1)
+- A14. With a dirty TRACKED file, the evaluation happens before any worktree is allocated or worker
+  process is spawned, and its consequence is asserted SEPARATELY FOR EACH CASE: (i) SHARED TREE
+  (`--no-isolate-worktree`): the run is REFUSED on any dirty tracked path (unless `--allow-dirty-base`
+  is set) and the refusal names the dirty paths. (ii) ISOLATED, DISJOINT DIRTY PATHS: the run PROCEEDS
+  with `CLEAN_BASE_WARN`, and the dirty paths are reported AND recorded in durable run state. (iii)
+  ISOLATED, OVERLAPPING DIRTY PATHS (own artifact, companion metadata log, declared `Scope-Paths`, or
+  known carrier targets): the run FAILS CLOSED before worktree allocation (prompting `[y/N]` on an
+  interactive TTY at run start, or refusing non-interactively unless `--allow-dirty-base` is passed)
+  and names the overlapping paths. (iv) ISOLATED, `HEAD`-VS-WORKING-TREE STATUS DRIFT (or artifact
+  absent at `HEAD` when `HEAD` exists): the run FAILS CLOSED unconditionally at run start and per-item
+  dispatch even when `--allow-dirty-base` is passed. (v) With a clean tree it proceeds on both paths.
+  (vi) An UNTRACKED file outside the queued artifacts triggers no clean-base refusal on either path.
+  AMENDED with R5.4 by `37god-baq45` and narrowed by `39teh-xoj62`. (R5.4)
+- A14b. THE SHARED RULE AND THE CALLER'S DISPOSITION ARE PINNED SEPARATELY. Show that the shared rule
+  (`evaluate_clean_base`) classifies a dirty tracked tree identically as NOT CLEAN (`clean=False`) with
+  identical `dirty_paths` on BOTH shared-tree and isolated paths, sets `refuses=False` only for an
+  isolated base with disjoint dirty paths (`overlapping_paths == ()`), and sets `refuses=True` for both
+  shared-tree dirt and isolated overlapping dirty paths (`overlapping_paths` non-empty). A test that
+  achieves disjoint isolated pass-through by making the rule report CLEAN fails this criterion: that
+  would discard the dirty-path list the report exists to print and would leave the shared-tree refusal
+  unreachable through the same rule. (R5.4, R6.1)
 - A15. A lane holding an unknown untracked file, a dirty tracked file, or an uncollected submission is not
   torn down and an event records the reason; gitignored files do not block teardown; a fully classified
   clean lane is torn down. (R5.5, R5.6)

@@ -17,39 +17,39 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Core classification and overlap/HEAD-status rules
 
-- [ ] E-01 Extend `CleanBaseResult` and `evaluate_clean_base` in `agent_workflows/lane_containment.py` with additive `overlapping_paths: tuple[str, ...] = ()` support.
+- [x] E-01 Extend `CleanBaseResult` and `evaluate_clean_base` in `agent_workflows/lane_containment.py` with additive `overlapping_paths: tuple[str, ...] = ()` support.
   - Depends on: none
   - Expected outcome: `CleanBaseResult` gains a defaulted `overlapping_paths: tuple[str, ...] = ()` field; `evaluate_clean_base(porcelain, *, shared_tree=False, overlapping_paths=())` intersects normalized `overlapping_paths` with `dirty_paths` (sorted, deduplicated) while keeping `clean` and `dirty_paths` identical for `shared_tree=False` and `shared_tree=True`; `CleanBaseResult.refuses` returns `not self.clean and (self.shared_tree or bool(self.overlapping_paths))`; `CleanBaseResult.reason` adds an isolated-overlap refusal branch that names the overlapping dirty tracked paths and explains the integration `fail-merge` and stale-worktree risk without advising anyone to modify un-owned work, while preserving the existing shared-tree refusal branch and disjoint isolated warning branch.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Add overlap target computation, `HEAD` status comparison, and updated clean-base decision helpers in `agent_workflows/runner_shared.py`.
+- [x] E-02 Add overlap target computation, `HEAD` status comparison, and updated clean-base decision helpers in `agent_workflows/runner_shared.py`.
   - Depends on: E-01
   - Expected outcome: `agent_workflows/runner_shared.py` defines shared pure and repository helpers (proposed names `item_dirty_overlap_paths`, `queue_dirty_overlap_report`, `read_head_artifact_status`, and `find_head_status_mismatches`) with four behaviors. (a) Overlap detection intersects main's dirty tracked paths (`git status --porcelain --untracked-files=no` parsed via `lane_containment.parse_porcelain_paths`) against each actionable queued item's own repo-relative artifact path, own companion metadata log path (`<records_root>/meta/<id6>.jsonl` computed relative to `repo` via `project_context.project_records_dir(repo)` without requiring `is_file()`, so working-tree deletions of tracked metadata logs are still matched and all record types `ipd`, `spec`, `backlog`, and `prompt` are covered), declared `Scope-Paths` for `execute` IPDs (read via `_read_state_for_path(repo, plan_path, record_type="ipd", id6=id6)` so metadata-v2 JSON lists in `st.fields["scope_paths"]` and legacy comma-separated strings parsed through `ipd_schema.parse_scope_paths` both work, matched via `ipd_lifecycle._scope_match`, ignoring `grandfathered`), and known carrier target pending plans for `execute` IPDs (via `check_engine.find_obligations_carried_by` plus each target's repo-relative `<records_root>/meta/<target_id6>.jsonl`). External companion artifact, metadata-log, and carrier-target paths outside `repo` are skipped, while an external execute IPD's repo-relative `Scope-Paths` are still checked against `main`. (b) `HEAD` status comparison reads committed `HEAD` status for in-repo isolated items using the item's record type (`queue_entry_type(item)`: `"ipd"`, `"spec"`, `"backlog"`, or `"prompt"`), replaying `HEAD:<meta_log_rel>` via `artifact_meta.decode_line` and `artifact_meta.replay(id6, record_type, ...)` when present, falling back to `HEAD:<artifact_rel>` via `_read_text_with_loose(..., record_type=record_type)`, normalizing with `_plan_status_from_state` for `"ipd"` and `_non_plan_status_from_state` for non-IPD records, verifying `HEAD:<artifact_rel>` exists, and reporting any mismatch against the qualifying working-tree status (skipping unborn `HEAD` repos only when `git rev-parse --verify HEAD` fails). (c) `CleanBaseDecision` gains a defaulted `overlapping_paths: tuple[str, ...] = ()` field, `evaluate_clean_base_for_launch` accepts and forwards optional `overlapping_paths: Sequence[str] = ()`, and `clean_base_launch_decision` propagates `overlapping_paths` and returns `CLEAN_BASE_WARN` only when `not base.refuses`, `CLEAN_BASE_REFUSE` on unconsented overlap or shared-tree dirt, and `CLEAN_BASE_CONSENTED` (naming overlapping paths when present) when `allow_dirty_base=True`. (d) `TrackedDirtReport.notice` and the `--allow-dirty-base` help entry in `RUN_POLICY_FLAGS` state that disjoint dirty tracked paths warn while overlapping dirty tracked paths refuse unless acknowledged.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Run-start preflight gate and per-item dispatch enforcement
 
-- [ ] E-03 Add `enforce_overlapping_dirty_base_gate` in `agent_workflows/runner_shared.py` and call it in `_initialize_run_core_once`.
+- [x] E-03 Add `enforce_overlapping_dirty_base_gate` in `agent_workflows/runner_shared.py` and call it in `_initialize_run_core_once`.
   - Depends on: E-02
   - Expected outcome: `enforce_overlapping_dirty_base_gate` runs inside `_initialize_run_core_once` alongside `enforce_red_ci_gate`, `enforce_main_typecheck_gate`, and `enforce_spec_edit_ack_gate` (after `state.json` creation and before the `--prepare-only` early return, any worktree allocation, or any agent turn). It evaluates only actionable queued items (`item.get("status") == "queued"` and `item.get("action") in ("execute", "review", "plan", "orchestrate")`, excluding pre-executed skips via `run_selection_policy.is_pre_executed_skip_item`, frozen awaiting-approval `reviewed` entries, headless attended holds, and `not-run` entries). (a) For isolated actionable items (`effective_item_isolation(...)` is `True` and `action != "orchestrate"`), if committed `HEAD` status disagrees with the qualifying working-tree status (or the artifact is absent at `HEAD` in a repo where `git rev-parse --verify HEAD` succeeds), the gate fails closed unconditionally (never waived by `--allow-dirty-base`), records a structured refusal (`head-status-mismatch`) on the affected queue items via `runner_shared.record_refusal`, persists `state.json`, appends a `head-status-mismatch-refused` event to `events.jsonl`, and raises `DriverError` naming each item, its `HEAD` status, its working-tree status, and the commit remedy. (b) If dirty tracked paths overlap actionable queued items and `allow_dirty_base` is set, the gate records an `overlapping-dirty-base-gate` event (`override: "flag"`, with `overlapping_paths` and affected item IDs) and proceeds. (c) If dirty tracked paths overlap actionable queued items and `interactive` is true (`is_interactive_run(args)`, an interactive terminal / TTY without `--unattended` or `--full-auto`), the gate prints each overlapping path with its affected item and overlap source (`own-plan`, `meta-log`, `scope-path`, or `carrier-target`) and prompts `[y/N]` via `prompt_for_gate_phrase` (default No), setting `state["options"]["allow_dirty_base"] = True`, persisting `state.json`, and recording `override: "interactive"` on `y`/`yes`, or recording refusal (`overlapping-dirty-base`) via `runner_shared.record_refusal` and raising `DriverError` on decline or EOF. (d) If non-interactive without `--allow-dirty-base`, the gate records refusal (`overlapping-dirty-base`) via `runner_shared.record_refusal`, appends the refusal event, and raises `DriverError` naming the overlapping paths, affected items, and `--allow-dirty-base` or commit remedies. (e) Disjoint dirty tracked paths neither prompt nor refuse at run start (leaving shared-tree `--no-isolate-worktree` and `main_checkout` enforcement at `execute_item_core` unchanged).
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Enforce per-item overlap and `HEAD`-status checks in `agent_workflows/runner_shared.py::execute_item_core` and forward `overlapping_paths` in `agent_workflows/runners/oc.py` and `agent_workflows/runners/agy.py`.
+- [x] E-04 Enforce per-item overlap and `HEAD`-status checks in `agent_workflows/runner_shared.py::execute_item_core` and forward `overlapping_paths` in `agent_workflows/runners/oc.py` and `agent_workflows/runners/agy.py`.
   - Depends on: E-03
   - Expected outcome: Before any worktree is allocated in `execute_item_core`, the per-item clean-base and `HEAD`-status guards run for all isolated items (isolated `execute` IPDs, `review` IPDs/specs, `plan` specs/backlogs, and `action == "execute"` `artifact_type == "prompt"` turns) as well as non-isolated shared-tree (`not isolate`) and `main_checkout` items (preserving existing shared-tree refusal on any dirty tracked path). (a) Isolated in-repo items re-check committed `HEAD` status against current working-tree qualifying status using `read_head_artifact_status` (skipping unborn `HEAD` repos only when `git rev-parse --verify HEAD` fails) and fail closed (`record_refusal` with `code="head-status-mismatch"`, `item["status"] = "fail-gate"`, `attempt["disposition"] = "fail-gate"`, `head-status-mismatch-refused` event, no worktree allocated, never waived by `--allow-dirty-base`) if they disagree or the artifact is absent at `HEAD`. (b) For isolated items, `execute_item_core` computes the item's overlapping dirty tracked paths against live `main` porcelain and passes `overlapping_paths` into `evaluate_clean_base_for_launch` and `clean_base_launch_decision`, keeping `CLEAN_BASE_WARN` for disjoint dirty paths, failing closed (`record_refusal` with `code="overlapping-dirty-base"`, `fail-gate`, `clean-base-refused` event with `overlapping_paths`) on unconsented overlap, and recording `overlapping_paths` on `clean-base-consented` when `allow_dirty_base=True`. (c) `agent_workflows/runners/oc.py::evaluate_clean_base_for_launch` and `agent_workflows/runners/agy.py::evaluate_clean_base_for_launch` accept optional `overlapping_paths: Sequence[str] = ()` and forward it to `runner_shared.evaluate_clean_base_for_launch`, keeping all four hosts (`oc`, `agy`, `codex`, `kiro`) consistent.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Spec alignment and behavioral verification
 
-- [ ] E-05 Amend specifications `.aw/records/specs/implemented/20260901-sigpurity-01-50wuq-buw14-worker-lane-containment.spec.md` and `.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md`.
+- [x] E-05 Amend specifications `.aw/records/specs/implemented/20260901-sigpurity-01-50wuq-buw14-worker-lane-containment.spec.md` and `.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md`.
   - Depends on: E-04
   - Expected outcome: In `50wuq-buw14`, `R5.4`, `A14`, and `A14b` are amended to narrow isolated non-refusal to disjoint dirty tracked paths, specify fail-closed refusal (interactive `[y/N]` prompt on an interactive terminal, `--allow-dirty-base` non-interactively) when dirty tracked paths overlap queued artifacts, their companion metadata logs, their declared `Scope-Paths`, or their known carrier targets, and require an unconditional fail-closed refusal when an isolated item's committed `HEAD` status disagrees with its qualifying working-tree status. In `76hik-sih74`, Section 2.1's `--allow-dirty-base` bullet states that the flag overrides both shared-tree dirty bases and isolated overlapping-dirty-path refusals, records covered paths, and never waives a `HEAD`-vs-working-tree qualifying status mismatch.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-06 Add comprehensive behavioral tests in `tests/test_dirty_plan_overlap_gate.py` and verify existing clean-base tests and the full pytest suite pass.
+- [x] E-06 Add comprehensive behavioral tests in `tests/test_dirty_plan_overlap_gate.py` and verify existing clean-base tests and the full pytest suite pass.
   - Depends on: E-05
   - Expected outcome: `tests/test_dirty_plan_overlap_gate.py` exercises observable behavior with real temporary Git repositories (`tests.support.init_repo`, stripped git environment via `tests.support.clean_git_env`) and zero source-code inspection. Coverage includes: (a) pure `evaluate_clean_base` and `clean_base_launch_decision` across clean, disjoint dirty, overlapping dirty (with and without `allow_dirty_base`), and shared-tree shapes; (b) overlap detection for own plan file, companion metadata log `.aw/records/meta/<id6>.jsonl` (including modified and working-tree-deleted tracked logs), metadata-v2 list and legacy string `Scope-Paths` (literal, directory, and glob patterns, plus `grandfathered` exclusion), external companion plans whose in-repo `Scope-Paths` still overlap `main`, and carrier targets (reproducing the backlog `51roq-tew40` three-plan carrier-overlap incident shape where two plans had uncommitted approvals and a third plan carried an obligation referencing one of them); (c) `HEAD`-vs-working-tree status mismatch detection for metadata-v2 plans, legacy plans, non-IPD records (`spec`, `backlog`, `prompt`), and uncommitted new plans, proving `--allow-dirty-base` cannot waive it; (d) run-start `initialize_run` across `oc` and `agy` covering interactive `[y/N]` accept and decline/EOF, non-interactive refusal, `--allow-dirty-base` consent, disjoint dirty warning pass-through, non-actionable `reviewed`/`skip` item exclusion, and unborn-`HEAD` repo compatibility; and (e) per-item `execute_item_core` dispatch enforcement on `oc` and `agy` proving mid-run dirty overlap and mid-run `HEAD` status drift refuse (`fail-gate`) with structured refusals before worktree creation across `execute`, `review`, `plan`, and prompt execution while preserving shared-tree refusal. `tests/test_clean_base_untracked.py`, `tests/test_clean_base_tracked_scope.py`, and bare `python3 -m pytest` all pass with zero failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -212,35 +212,150 @@ classDiagram
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) - as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction - name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `git diff agent_workflows/lane_containment.py` showing `CleanBaseResult.overlapping_paths`, updated `evaluate_clean_base`, `refuses`, and `reason`, plus pasted `python3 -m pytest tests/test_clean_base_tracked_scope.py tests/test_clean_base_untracked.py -v` output confirming all existing clean-base tests pass unchanged and pasted `python3 -m pytest tests/test_dirty_plan_overlap_gate.py -k "clean_base" -v` output confirming disjoint dirty returns `refuses=False` while overlapping dirty returns `refuses=True` with identical `clean`/`dirty_paths` across `shared_tree=False` and `shared_tree=True`.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    --- a/agent_workflows/lane_containment.py
+    +++ b/agent_workflows/lane_containment.py
+    +def _normalize_repo_rel(path: str) -> str:
+    +    norm = str(path).strip().replace("\\", "/")
+    +    while norm.startswith("./"):
+    +        norm = norm[2:]
+    +    return norm.rstrip("/")
+     class CleanBaseResult(NamedTuple):
+         clean: bool
+         dirty_paths: tuple[str, ...]
+         shared_tree: bool = False
+    +    overlapping_paths: tuple[str, ...] = ()
+         @property
+         def refuses(self) -> bool:
+    -        return not self.clean and self.shared_tree
+    +        return not self.clean and (self.shared_tree or bool(self.overlapping_paths))
+    +        if self.overlapping_paths:
+    +            overlap_str = ", ".join(self.overlapping_paths)
+    +            return ("refusing to launch an unattended isolated turn over overlapping dirty TRACKED ...")
+     def evaluate_clean_base(
+         porcelain: str,
+         *,
+         shared_tree: bool = False,
+    +    overlapping_paths: Sequence[str] = (),
+     ) -> CleanBaseResult:
+         dirty = sorted(parse_porcelain_paths(porcelain))
+    +    dirty_set = set(dirty)
+    +    norm_overlap = {norm for raw in overlapping_paths if (norm := _normalize_repo_rel(raw))}
+    +    matched_overlap = tuple(sorted(dirty_set & norm_overlap))
+         return CleanBaseResult(clean=not dirty, dirty_paths=tuple(dirty), shared_tree=bool(shared_tree), overlapping_paths=matched_overlap)
+    ```
+    ```text
+    $ python3 -m pytest tests/test_clean_base_tracked_scope.py tests/test_clean_base_untracked.py -v
+    6 workers [5 items]
+    .....                                                                    [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 5 passed in 2.40s ===============================
 
-- [ ] V-02 validates E-02
+    $ python3 -m pytest tests/test_dirty_plan_overlap_gate.py -k "clean_base" -v
+    6 workers [1 item]
+    .                                                                        [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 1 passed in 1.95s ===============================
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: Pasted `git diff --stat agent_workflows/runner_shared.py` and pasted pytest output from `tests/test_dirty_plan_overlap_gate.py` (for example `python3 -m pytest tests/test_dirty_plan_overlap_gate.py -k "overlap or head_status or launch_decision" -v`) demonstrating: (1) overlap detection for own artifact file, companion `.aw/records/meta/<id6>.jsonl` (both modified and working-tree-deleted), metadata-v2 list and legacy string `Scope-Paths` (literal/directory/glob and `grandfathered` skip), external companion plan with in-repo `Scope-Paths`, and carrier target via `check_engine.find_obligations_carried_by`; (2) `HEAD` status comparison across metadata-v2 IPDs, legacy IPDs, non-IPD records (`spec`, `backlog`, `prompt`), and uncommitted-new plans; (3) `CleanBaseDecision.overlapping_paths` propagation with `clean_base_launch_decision` returning `CLEAN_BASE_WARN` for disjoint dirt, `CLEAN_BASE_REFUSE` for unconsented overlap, and `CLEAN_BASE_CONSENTED` for consented overlap; and (4) updated `TrackedDirtReport.notice` and `RUN_POLICY_FLAGS` `--allow-dirty-base` help text.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ git diff --stat agent_workflows/runner_shared.py
+     agent_workflows/runner_shared.py | 1098 ++++++++++++++++++++++++++++++++++++--
+     1 file changed, 1054 insertions(+), 44 deletions(-)
 
-- [ ] V-03 validates E-03
+    $ python3 -m pytest tests/test_dirty_plan_overlap_gate.py -k "overlap or head_status or launch_decision" -v
+    6 workers [16 items]
+    ................                                                         [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 16 passed in 6.11s ==============================
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: Pasted pytest output from `tests/test_dirty_plan_overlap_gate.py` (for example `python3 -m pytest tests/test_dirty_plan_overlap_gate.py -k "initialize or preflight" -v`) exercising `initialize_run` across both `oc` and `agy` (created by E-03 and tested by E-06) showing: (1) hard refusal on `HEAD`-vs-working-tree status mismatch even with `--allow-dirty-base`, recording `head-status-mismatch-refused` in `events.jsonl` and `head-status-mismatch` refusal in `state.json`; (2) interactive TTY `[y/N]` prompt declining on empty/No/EOF and proceeding with recorded `override: "interactive"` and `state["options"]["allow_dirty_base"] = True` on `y`; (3) non-interactive refusal without `--allow-dirty-base` and consent with `--allow-dirty-base`; (4) disjoint dirty tracked paths proceeding without prompting or refusing and non-actionable `reviewed`/`skip` items excluded; and (5) unborn-`HEAD` repo compatibility.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_dirty_plan_overlap_gate.py -k "initialize or preflight" -v
+    6 workers [5 items]
+    .....                                                                    [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 5 passed in 4.69s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted `git diff agent_workflows/runners/oc.py agent_workflows/runners/agy.py` showing `overlapping_paths` forwarding, plus pasted pytest output from `tests/test_dirty_plan_overlap_gate.py` (for example `python3 -m pytest tests/test_dirty_plan_overlap_gate.py -k "execute_item or dispatch" -v`) exercising `execute_item_core` across `oc` and `agy` (created by E-04 and tested by E-06) proving that mid-run overlapping dirty paths and mid-run `HEAD` status drift set `fail-gate`, record structured refusals via `runner_shared.record_refusal`, and emit `clean-base-refused` / `head-status-mismatch-refused` before any worktree is allocated across `execute`, `review`, `plan`, and prompt execution, while disjoint dirty paths record `CLEAN_BASE_WARN` and shared-tree (`not isolate`) dirty bases still refuse.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/agent_workflows/runners/agy.py b/agent_workflows/runners/agy.py
+    -def evaluate_clean_base_for_launch(repo: Path, *, shared_tree: bool = False) -> lane_containment.CleanBaseResult:
+    +def evaluate_clean_base_for_launch(repo: Path, *, shared_tree: bool = False, overlapping_paths: Sequence[str] = ()) -> lane_containment.CleanBaseResult:
+    -    return runner_shared.evaluate_clean_base_for_launch(repo, shared_tree=shared_tree)
+    +    return runner_shared.evaluate_clean_base_for_launch(repo, shared_tree=shared_tree, overlapping_paths=overlapping_paths)
+    diff --git a/agent_workflows/runners/oc.py b/agent_workflows/runners/oc.py
+    -def evaluate_clean_base_for_launch(repo: Path, *, shared_tree: bool = False) -> lane_containment.CleanBaseResult:
+    +def evaluate_clean_base_for_launch(repo: Path, *, shared_tree: bool = False, overlapping_paths: Sequence[str] = ()) -> lane_containment.CleanBaseResult:
+    -    return runner_shared.evaluate_clean_base_for_launch(repo, shared_tree=shared_tree)
+    +    return runner_shared.evaluate_clean_base_for_launch(repo, shared_tree=shared_tree, overlapping_paths=overlapping_paths)
+    ```
+    ```text
+    $ python3 -m pytest tests/test_dirty_plan_overlap_gate.py -k "execute_item or dispatch" -v
+    6 workers [4 items]
+    ....                                                                     [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 4 passed in 4.29s ===============================
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Pasted `git diff .aw/records/specs/implemented/20260901-sigpurity-01-50wuq-buw14-worker-lane-containment.spec.md .aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md` showing the R5.4, A14, A14b, and Section 2.1 amendments, plus pasted `aw specs check 50wuq-buw14`, `aw specs check 76hik-sih74`, and `aw check specs` output exiting 0.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md b/.aw/records/specs/approved/20260826-specawrunver-01-76hik-sih74-aw-run-deterministic-run-and-verify.spec.md
+    @@ -262,3 +262,3 @@ Rules:
+    +- `--allow-dirty-base` acknowledges that the target checkout has uncommitted changes to TRACKED files and that this run may launch anyway. It overrides both shared-tree (`--no-isolate-worktree`) dirty-base refusals and isolated overlapping-dirty-path refusals (when dirty tracked paths in `main` overlap a queued artifact, its companion metadata log, its declared `Scope-Paths`, or its known carrier targets). For isolated runs whose dirty tracked paths are completely disjoint from the queued work, the runner warns without refusing (`CLEAN_BASE_WARN`) and does not record false consent. Consent covers THIS run's base and nothing else: it MUST NOT waive a `HEAD`-vs-working-tree qualifying status mismatch (or an artifact absent at `HEAD`), the approval gate, the scope gate, the Section 4.2 V-evidence checks, or the integration-time dirty-overlap refusal, and a lane whose changed files OVERLAP a dirty path is still refused at integration. ... Amended 2026-12-10 by `39teh-xoj62`.
+    diff --git a/.aw/records/specs/implemented/20260901-sigpurity-01-50wuq-buw14-worker-lane-containment.spec.md b/.aw/records/specs/implemented/20260901-sigpurity-01-50wuq-buw14-worker-lane-containment.spec.md
+    (R5.4 narrowed to split SHARED TREE, ISOLATED DISJOINT DIRTY TRACKED PATHS, ISOLATED OVERLAPPING DIRTY TRACKED PATHS, and ISOLATED HEAD-VS-WORKING-TREE STATUS DRIFT; A14 and A14b updated to match; 63 insertions, 48 deletions.)
+    ```
+    ```text
+    $ aw specs check 50wuq-buw14
+    aw specs check: all specs conform. 1 specs checked.
+    $ aw specs check 76hik-sih74
+    aw specs check: all specs conform. 1 specs checked.
+    $ aw check specs
+    AW check  specs
+    ✓ CONFORMS  14 specs checked
+    Evidence: checked 14, errors 0, warnings 0, info 1
+    ```
+  - Result: pass
 
-- [ ] V-06 validates E-06
+- [x] V-06 validates E-06
   - Required evidence: Pasted `python3 -m pytest tests/test_dirty_plan_overlap_gate.py tests/test_clean_base_untracked.py tests/test_clean_base_tracked_scope.py -v` output showing all tests passing, plus the pasted summary line of a bare `python3 -m pytest` run across the entire repository with zero failures.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_dirty_plan_overlap_gate.py tests/test_clean_base_untracked.py tests/test_clean_base_tracked_scope.py -v
+    6 workers [21 items]
+    .....................                                                    [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    ============================== 21 passed in 4.57s ==============================
+
+    $ python3 -m pytest  # (TMPDIR set off full /tmp tmpfs)
+    4459 passed, 1 skipped, 11 warnings in 77.53s (0:01:17)
+
+    $ aw suite --slots 1  # (exit 0)
+    4459 passed, 1 skipped, 11 warnings in 66.88s (0:01:06)
+
+    $ python3 -m mypy agent_workflows/lane_containment.py agent_workflows/runner_shared.py agent_workflows/runners/oc.py agent_workflows/runners/agy.py
+    Success: no issues found in 4 source files
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

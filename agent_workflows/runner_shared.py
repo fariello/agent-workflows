@@ -21480,11 +21480,15 @@ RUN_POLICY_FLAGS: tuple = (
         owner="runner_shared.clean_base_launch_decision",
         help=(
             "Acknowledge that the target checkout has uncommitted changes to TRACKED files and "
-            "launch anyway. Without it, such a base is REFUSED before anything is spawned, naming "
-            "the paths. Consent covers this run's base ONLY: the approval, scope, and V-evidence "
-            "gates still apply, and a lane whose changed files OVERLAP a dirty path is still "
-            "refused at integration. It does not apply to UNTRACKED content, which is reported at "
-            "run start and refuses on nothing, and it does not silence that report"
+            "launch anyway. For isolated worktrees, disjoint dirty tracked paths warn without "
+            "refusing, while overlapping dirty tracked paths (a queued artifact, its metadata "
+            "log, declared Scope-Paths, or known carrier targets) REFUSE unless acknowledged "
+            "here or interactively on a TTY; for shared-tree runs (--no-isolate-worktree), any "
+            "dirty tracked path refuses without this flag. Consent covers this run's base ONLY: "
+            "the approval, HEAD-vs-working-tree qualifying status, scope, and V-evidence gates "
+            "still apply, and a lane whose changed files OVERLAP a dirty path is still refused "
+            "at integration. It does not apply to UNTRACKED content, which is reported at run "
+            "start and refuses on nothing, and it does not silence that report"
         ),
     ),
     # integpath-03 (`23cok-mih99`) E-02/E-05: the integration deferral ladder's two flags. They are in
@@ -22958,12 +22962,16 @@ class TrackedDirtReport(NamedTuple):
         return (
             f"run start: the target checkout has {self.total} dirty TRACKED path(s), which an "
             "isolated turn's lane does NOT carry because a lane is created from HEAD: "
-            f"{listed}. This does NOT refuse an isolated turn: a lane cut from a commit fails in "
-            "exactly the same way whether or not it was refused first, so validation at "
-            "merge-and-revalidate time is what surfaces a genuinely stale base, with real evidence. "
-            "A turn sharing this checkout (--no-isolate-worktree) IS still refused, because its own "
-            "changes could not be told apart from the uncommitted work already here. If you did not "
-            "expect these paths, decide whose they are before spending a run against them."
+            f"{listed}. Disjoint dirty tracked paths warn and do not refuse an isolated turn "
+            "(validation at merge-and-revalidate time surfaces a stale base with real evidence). "
+            "Dirty tracked paths that overlap a queued artifact, its metadata log, declared "
+            "Scope-Paths, or carrier targets REFUSE an isolated turn unless acknowledged "
+            "(interactive prompt on a TTY, or --allow-dirty-base non-interactively), and a "
+            "HEAD-vs-working-tree qualifying status mismatch is always refused. "
+            "A turn sharing this checkout (--no-isolate-worktree) IS still refused on any dirty "
+            "tracked path, because its own changes could not be told apart from the uncommitted "
+            "work already here. If you did not expect these paths, decide whose they are before "
+            "spending a run against them."
         )
 
 
@@ -23201,7 +23209,7 @@ CLEAN_BASE_WARN = "warn"
 
 
 class CleanBaseDecision(NamedTuple):
-    """WHETHER a turn may launch against this base, and WHY (dirtybase `28wun-bip93`).
+    """WHETHER a turn may launch against this base, and WHY (dirtybase `28wun-bip93`, `39teh-xoj62`).
 
     ONE DECISION REACHED FROM BOTH HOSTS. The `--full-auto` default diverged between the two drivers
     precisely because each decided a policy question in its own body, so the policy lives here and
@@ -23212,6 +23220,7 @@ class CleanBaseDecision(NamedTuple):
     verdict: str
     dirty_paths: tuple[str, ...]
     reason: str
+    overlapping_paths: tuple[str, ...] = ()
 
     @property
     def refused(self) -> bool:
@@ -23223,7 +23232,7 @@ class CleanBaseDecision(NamedTuple):
 
     @property
     def warned(self) -> bool:
-        """A dirty base that is REPORTED and launched anyway (dirtygates `37god-baq45`, isolated path)."""
+        """A dirty base that is REPORTED and launched anyway (dirtygates `37god-baq45`, isolated disjoint path)."""
         return self.verdict == CLEAN_BASE_WARN
 
 
@@ -23236,58 +23245,63 @@ def clean_base_launch_decision(
 
     THE RULE IS NOT RE-DECIDED HERE. What is dirty, how a refusal reads, and WHETHER this path refuses
     at all are all `lane_containment.evaluate_clean_base`'s (plan `43qeb-fip42` E-05, extended by `28wun-bip93`
-    E-03 with a shared-tree message variant, amended by dirtygates `37god-baq45` E-01/E-03 so the isolated
-    path REPORTS). This adds exactly one thing: `--allow-dirty-base` turns a REFUSAL into a recorded
-    CONSENT.
-
-    THE WARN VERDICT IS READ FROM THE RULE, NEVER DECIDED HERE (`37god-baq45` E-01). `CleanBaseResult
-    .refuses` answers "does this dirty base refuse?", so a dirty ISOLATED base reaches
-    `CLEAN_BASE_WARN` and a dirty SHARED tree still reaches `CLEAN_BASE_REFUSE`. Writing that split as
-    an `if isolate` in either driver's body is the failure this whole function exists to prevent: that
-    is precisely how the `--full-auto` default came to differ between the two runners.
+    E-03, amended by `37god-baq45` E-01/E-03, narrowed by `39teh-xoj62` E-01/E-02 so isolated disjoint dirt
+    reports while isolated overlapping dirt and shared-tree dirt refuse). This adds exactly one thing:
+    `--allow-dirty-base` turns a REFUSAL into a recorded CONSENT.
 
     CONSENT IS NOT CONSULTED ON A PATH THAT DOES NOT REFUSE, and the ordering below is load-bearing.
     `--allow-dirty-base` exists to override a REFUSAL; reporting `consented` where nothing was refused
     would claim the operator overrode a guard that never fired, which is a false audit record in the
     one direction an audit most needs to trust.
-
-    WHAT CONSENT DOES NOT WAIVE, which is the sentence a future reader will rely on. It acknowledges
-    a dirty TRACKED base for THIS run and nothing else. It does not waive the approval gate, the
-    scope gate, the V-evidence checks, or the integration-time dirty-overlap refusal - that last one
-    protects a DIFFERENT party's work at a DIFFERENT time and is not this flag's to waive. It also
-    does not suppress the once-per-run untracked report: consenting to proceed is not a request to be
-    told less.
     """
 
+    overlap = tuple(getattr(base, "overlapping_paths", ()) or ())
     if base.clean:
         return CleanBaseDecision(
-            verdict=CLEAN_BASE_PROCEED, dirty_paths=(), reason=base.reason
+            verdict=CLEAN_BASE_PROCEED,
+            dirty_paths=(),
+            reason=base.reason,
+            overlapping_paths=(),
         )
     if not base.refuses:
-        # The isolated path: the base IS dirty and is NOT clean, but it does not refuse, so this is a
-        # report. The paths ride along so the caller records them without re-deriving anything.
+        # The isolated disjoint path: the base IS dirty and is NOT clean, but it does not refuse,
+        # so this is a report. The paths ride along so the caller records them without re-deriving.
         return CleanBaseDecision(
             verdict=CLEAN_BASE_WARN,
             dirty_paths=tuple(base.dirty_paths),
             reason=base.reason,
+            overlapping_paths=overlap,
         )
     if allow_dirty_base:
-        return CleanBaseDecision(
-            verdict=CLEAN_BASE_CONSENTED,
-            dirty_paths=tuple(base.dirty_paths),
-            reason=(
+        if overlap and not getattr(base, "shared_tree", False):
+            reason = (
+                "--allow-dirty-base: proceeding over "
+                f"{len(overlap)} overlapping dirty TRACKED path(s) by explicit operator consent: "
+                + ", ".join(overlap)
+                + ". Consent covers this base for this run ONLY: the approval, HEAD-status, "
+                "scope, and V-evidence gates still apply, and a lane whose changed files overlap "
+                "a dirty path will still be refused at integration"
+            )
+        else:
+            reason = (
                 "--allow-dirty-base: proceeding over "
                 f"{len(base.dirty_paths)} dirty TRACKED path(s) by explicit operator consent: "
                 + ", ".join(base.dirty_paths)
-                + ". Consent covers this base for this run ONLY: the approval, scope, and "
-                "V-evidence gates still apply, and a lane whose changed files overlap one of these "
-                "paths will still be refused at integration"
-            ),
+                + ". Consent covers this base for this run ONLY: the approval, HEAD-status, "
+                "scope, and V-evidence gates still apply, and a lane whose changed files overlap "
+                "one of these paths will still be refused at integration"
+            )
+        return CleanBaseDecision(
+            verdict=CLEAN_BASE_CONSENTED,
+            dirty_paths=tuple(base.dirty_paths),
+            reason=reason,
+            overlapping_paths=overlap,
         )
     return CleanBaseDecision(
         verdict=CLEAN_BASE_REFUSE,
         dirty_paths=tuple(base.dirty_paths),
         reason=base.reason,
+        overlapping_paths=overlap,
     )
 
 
@@ -28968,6 +28982,889 @@ def enforce_spec_edit_ack_gate(
         impacts=tuple(impacts),
         refusal=refusal,
         message=f"{reason}. {remedy}",
+    )
+
+
+# ==================================================================================================
+# dirtyplanov (`39teh-xoj62`): OVERLAPPING DIRTY TRACKED PATHS AND HEAD STATUS DRIFT GATES
+# ==================================================================================================
+
+HEAD_STATUS_MISMATCH_REFUSAL_CODE = "head-status-mismatch"
+OVERLAPPING_DIRTY_BASE_REFUSAL_CODE = "overlapping-dirty-base"
+_ACTIONABLE_OVERLAP_ACTIONS = frozenset({"execute", "review", "plan", "orchestrate"})
+
+
+class DirtyOverlapEntry(NamedTuple):
+    """One overlapping dirty tracked path matched to a queued item and its overlap source."""
+
+    path: str
+    id6: str
+    source: str  # "own-plan" | "meta-log" | "scope-path" | "carrier-target"
+    action: str = ""
+    artifact_type: str = "ipd"
+
+
+class QueueDirtyOverlapReport(NamedTuple):
+    """Aggregated dirty tracked path overlaps across actionable items in a run queue."""
+
+    dirty_paths: tuple[str, ...]
+    overlapping_paths: tuple[str, ...]
+    entries: tuple[DirtyOverlapEntry, ...]
+    affected_id6s: tuple[str, ...]
+
+
+class HeadArtifactStatus(NamedTuple):
+    """Committed HEAD presence and normalized status for an in-repo artifact."""
+
+    exists: bool
+    status: str | None
+
+
+class HeadStatusMismatch(NamedTuple):
+    """One isolated item whose committed HEAD status disagrees with its qualifying working-tree status."""
+
+    id6: str
+    artifact_type: str
+    action: str
+    artifact_rel: str
+    head_status: str | None
+    working_status: str | None
+    absent_at_head: bool = False
+
+
+class OverlappingDirtyBaseDecision(NamedTuple):
+    """Verdict of the run-start HEAD-status and overlapping-dirty-base preflight gate."""
+
+    proceed: bool
+    overlapping_paths: tuple[str, ...] = ()
+    affected_id6s: tuple[str, ...] = ()
+    head_mismatches: tuple[HeadStatusMismatch, ...] = ()
+    override: str = ""  # "flag" | "interactive" | ""
+    refusal: Any = None
+    message: str = ""
+
+
+def _repo_rel_posix(repo: Path, path: Path) -> str | None:
+    """Return normalized repo-relative POSIX path when ``path`` lies inside ``repo``, else None."""
+    try:
+        repo_res = Path(repo).resolve()
+        p = Path(path)
+        if not p.is_absolute():
+            p = repo_res / p
+        rel = p.resolve().relative_to(repo_res).as_posix()
+    except (OSError, ValueError):
+        return None
+    if not rel or rel == "." or rel.startswith("../"):
+        return None
+    return rel
+
+
+def _companion_meta_log_repo_rel(repo: Path, id6: str) -> str | None:
+    """Return repo-relative POSIX path to ``<records_root>/meta/<id6>.jsonl`` if inside ``repo``.
+
+    Does not require ``is_file()``, so working-tree deletions of tracked metadata logs still match.
+    """
+    clean_id = str(id6 or "").strip()
+    if not clean_id:
+        return None
+    from agent_workflows import project_context as _proj_ctx
+
+    try:
+        records_root = Path(_proj_ctx.project_records_dir(Path(repo)))
+    except Exception:
+        records_root = Path(repo) / ".aw" / "records"
+    return _repo_rel_posix(repo, records_root / "meta" / f"{clean_id}.jsonl")
+
+
+def _resolve_item_artifact_path(
+    repo: Path,
+    item: Mapping[str, Any],
+    *,
+    plan_path: Path | None = None,
+) -> Path | None:
+    """Resolve the artifact path for any typed queue item (ipd, spec, backlog, prompt)."""
+    if plan_path is not None:
+        return Path(plan_path)
+    first_candidate: Path | None = None
+    for key in ("path", "plan_path", "last_plan_path", "configured_file"):
+        raw = item.get(key)
+        if not raw:
+            continue
+        cand = Path(str(raw))
+        if not cand.is_absolute():
+            cand = Path(repo) / cand
+        if first_candidate is None:
+            first_candidate = cand
+        if cand.is_file():
+            return cand
+    try:
+        return queue_artifact_path(repo, item)
+    except Exception:
+        return first_candidate
+
+
+def _is_actionable_queued_item(item: Mapping[str, Any]) -> bool:
+    """Return True iff ``item`` is an actionable queued entry eligible for overlap/HEAD checks."""
+    from agent_workflows import run_selection_policy as _rsp
+
+    if _rsp.is_pre_executed_skip_item(item):
+        return False
+    if str(item.get("status") or "").strip().lower() != "queued":
+        return False
+    action = str(item.get("action") or "").strip().lower()
+    return action in _ACTIONABLE_OVERLAP_ACTIONS
+
+
+def _read_dirty_tracked_paths(repo: Path) -> set[str]:
+    """Read live dirty tracked repo-relative paths via `git status --porcelain --untracked-files=no`."""
+    from agent_workflows import lane_containment as _lc
+
+    rc, out, _err = _run_git(
+        Path(repo), ["status", "--porcelain", "--untracked-files=no"]
+    )
+    if rc != 0:
+        return set()
+    return _lc.parse_porcelain_paths(out)
+
+
+def _normalize_dirty_path_set(dirty_paths: Sequence[str] | set[str]) -> set[str]:
+    from agent_workflows import lane_containment as _lc
+
+    out: set[str] = set()
+    for raw in dirty_paths:
+        norm = _lc._normalize_repo_rel(raw)
+        if norm:
+            out.add(norm)
+    return out
+
+
+def _find_companion_meta_log_near_artifact(
+    artifact_path: Path, id6: str
+) -> Path | None:
+    """Locate ``meta/<id6>.jsonl`` relative to an artifact's own records tree, if present."""
+    clean_id = str(id6 or "").strip()
+    if not clean_id:
+        return None
+    cur = Path(artifact_path).resolve().parent
+    for _ in range(5):
+        cand = cur / "meta" / f"{clean_id}.jsonl"
+        if cand.is_file():
+            return cand
+        if cur.parent == cur:
+            break
+        cur = cur.parent
+    return None
+
+
+def _declared_scope_patterns_for_plan(
+    repo: Path,
+    plan_path: Path,
+    *,
+    id6: str | None = None,
+) -> list[str]:
+    """Return declared Scope-Paths patterns for an IPD (empty when grandfathered or unreadable)."""
+    from agent_workflows import ipd_schema as _schema
+
+    st, _raw = _read_state_for_path(repo, plan_path, record_type="ipd", id6=id6)
+    raw_val = (
+        (getattr(st, "fields", None) or {}).get("scope_paths")
+        if st is not None
+        else None
+    )
+    if raw_val is None and id6:
+        meta_file = _find_companion_meta_log_near_artifact(plan_path, id6)
+        if meta_file is not None:
+            try:
+                st_meta = _replay_meta_log_text(
+                    repo,
+                    id6,
+                    "ipd",
+                    meta_file.read_text(encoding="utf-8"),
+                )
+            except OSError:
+                st_meta = None
+            if st_meta is not None:
+                raw_val = (getattr(st_meta, "fields", None) or {}).get("scope_paths")
+    if not raw_val:
+        return []
+    if isinstance(raw_val, (list, tuple)):
+        out: list[str] = []
+        for entry in raw_val:
+            tok = str(entry).strip()
+            if not tok or tok.lower() in (
+                _schema.SCOPE_PATHS_GRANDFATHERED,
+                "none",
+            ):
+                continue
+            if _schema.is_todo_scope_placeholder(tok):
+                continue
+            out.append(tok)
+        return out
+    if isinstance(raw_val, str):
+        paths, is_grandfathered, _errors = _schema.parse_scope_paths(raw_val)
+        if is_grandfathered:
+            return []
+        return [
+            p
+            for p in paths
+            if p
+            and p.strip().lower() not in (_schema.SCOPE_PATHS_GRANDFATHERED, "none")
+        ]
+    return []
+
+
+def _item_dirty_overlap_entries(
+    repo: Path,
+    item: Mapping[str, Any],
+    dirty_paths: set[str],
+    *,
+    plan_path: Path | None = None,
+) -> list[DirtyOverlapEntry]:
+    """Return overlapping dirty path entries (with source labels) for one queue item."""
+    if not dirty_paths:
+        return []
+    from agent_workflows import check_engine as _ce
+    from agent_workflows import ipd_lifecycle as _il
+
+    repo_path = Path(repo)
+    id6 = str(item.get("id6") or "").strip()
+    action = str(item.get("action") or "execute").strip().lower()
+    atype = queue_entry_type(item)
+
+    entries: list[DirtyOverlapEntry] = []
+    seen: set[tuple[str, str]] = set()
+
+    def _add(rel_path: str, source: str) -> None:
+        key = (rel_path, source)
+        if key not in seen:
+            seen.add(key)
+            entries.append(
+                DirtyOverlapEntry(
+                    path=rel_path,
+                    id6=id6,
+                    source=source,
+                    action=action,
+                    artifact_type=atype,
+                )
+            )
+
+    art_path = _resolve_item_artifact_path(repo_path, item, plan_path=plan_path)
+    # 1. Own repo-relative artifact path (external companion paths outside repo are skipped).
+    if art_path is not None:
+        art_rel = _repo_rel_posix(repo_path, art_path)
+        if art_rel is not None and art_rel in dirty_paths:
+            _add(art_rel, "own-plan")
+
+    # 2. Own companion metadata log `<records_root>/meta/<id6>.jsonl` (covers all record types,
+    #    including working-tree deletions of tracked logs).
+    if id6:
+        meta_rel = _companion_meta_log_repo_rel(repo_path, id6)
+        if meta_rel is not None and meta_rel in dirty_paths:
+            _add(meta_rel, "meta-log")
+
+    # 3 & 4. Declared Scope-Paths and known carrier target pending plans for execute IPDs.
+    if action == "execute" and atype == "ipd":
+        if art_path is not None and art_path.is_file():
+            patterns = _declared_scope_patterns_for_plan(
+                repo_path, art_path, id6=id6 or None
+            )
+            if patterns:
+                for dirty_p in sorted(dirty_paths):
+                    if any(_il._scope_match(dirty_p, pat) for pat in patterns):
+                        _add(dirty_p, "scope-path")
+        if id6:
+            obligations = _ce.find_obligations_carried_by(repo_path, id6)
+            for ob in obligations:
+                target_rel = _repo_rel_posix(repo_path, Path(ob.plan_path))
+                if target_rel is not None and target_rel in dirty_paths:
+                    _add(target_rel, "carrier-target")
+                target_id6 = str(getattr(ob, "plan_id6", "") or "").strip()
+                if target_id6:
+                    target_meta_rel = _companion_meta_log_repo_rel(
+                        repo_path, target_id6
+                    )
+                    if target_meta_rel is not None and target_meta_rel in dirty_paths:
+                        _add(target_meta_rel, "carrier-target")
+
+    return entries
+
+
+def item_dirty_overlap_paths(
+    repo: Path,
+    item: Mapping[str, Any],
+    dirty_paths: Sequence[str] | set[str] | None = None,
+    *,
+    plan_path: Path | None = None,
+) -> tuple[str, ...]:
+    """Return sorted dirty tracked paths in ``repo`` that overlap ``item``."""
+    dirty_set = (
+        _read_dirty_tracked_paths(repo)
+        if dirty_paths is None
+        else _normalize_dirty_path_set(dirty_paths)
+    )
+    if not dirty_set:
+        return ()
+    entries = _item_dirty_overlap_entries(repo, item, dirty_set, plan_path=plan_path)
+    return tuple(sorted({e.path for e in entries}))
+
+
+def queue_dirty_overlap_report(
+    repo: Path,
+    queue: Sequence[Mapping[str, Any]],
+    dirty_paths: Sequence[str] | set[str] | None = None,
+) -> QueueDirtyOverlapReport:
+    """Compute dirty tracked path overlaps across all actionable queued items."""
+    dirty_set = (
+        _read_dirty_tracked_paths(repo)
+        if dirty_paths is None
+        else _normalize_dirty_path_set(dirty_paths)
+    )
+    sorted_dirty = tuple(sorted(dirty_set))
+    if not dirty_set:
+        return QueueDirtyOverlapReport(
+            dirty_paths=(),
+            overlapping_paths=(),
+            entries=(),
+            affected_id6s=(),
+        )
+    all_entries: list[DirtyOverlapEntry] = []
+    affected_order: list[str] = []
+    for item in queue:
+        if not _is_actionable_queued_item(item):
+            continue
+        item_entries = _item_dirty_overlap_entries(repo, item, dirty_set)
+        if item_entries:
+            all_entries.extend(item_entries)
+            item_id = str(item.get("id6") or "").strip()
+            if item_id and item_id not in affected_order:
+                affected_order.append(item_id)
+    overlapping = tuple(sorted({e.path for e in all_entries}))
+    return QueueDirtyOverlapReport(
+        dirty_paths=sorted_dirty,
+        overlapping_paths=overlapping,
+        entries=tuple(all_entries),
+        affected_id6s=tuple(affected_order),
+    )
+
+
+def _repo_has_head(repo: Path) -> bool:
+    """Return True iff ``repo`` has a valid committed HEAD (`git rev-parse --verify HEAD`)."""
+    rc, _out, _err = _run_git(Path(repo), ["rev-parse", "--verify", "HEAD"])
+    return rc == 0
+
+
+def _read_git_blob_text(repo: Path, rev_path: str) -> str | None:
+    """Return UTF-8 text of ``rev_path`` (e.g. ``HEAD:path``) or None when absent."""
+    rc, out, _err = _run_git(Path(repo), ["show", rev_path])
+    if rc != 0:
+        return None
+    return out
+
+
+def _replay_meta_log_text(
+    repo: Path,
+    id6: str,
+    record_type: str,
+    meta_text: str,
+) -> Any | None:
+    """Replay a metadata-v2 JSONL text string via ``artifact_meta.decode_line`` + ``replay``."""
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import project_context as _proj_ctx
+
+    lines = [
+        ln
+        for ln in meta_text.replace("\r\n", "\n").splitlines(keepends=True)
+        if ln.strip()
+    ]
+    if not lines:
+        return None
+    try:
+        events = [_meta.decode_line(ln) for ln in lines]
+        try:
+            records_root = Path(_proj_ctx.project_records_dir(Path(repo)))
+        except Exception:
+            records_root = Path(repo) / ".aw" / "records"
+        st, _, _, _ = _meta.replay(
+            id6,
+            record_type,
+            events,
+            records_root=records_root,
+        )
+        return st
+    except Exception:
+        return None
+
+
+def _extract_id6_for_head_check(
+    art_rel: str, art_text: str, explicit_id6: str | None
+) -> str | None:
+    from agent_workflows import artifact_meta as _meta
+    from agent_workflows import artifact_naming as _an
+
+    if explicit_id6 and str(explicit_id6).strip():
+        return str(explicit_id6).strip()
+    mirror_id = _meta.read_mirror_id6(art_text)
+    if mirror_id:
+        return mirror_id
+    fn_parts = _an.identity_parts(Path(art_rel).name)
+    if fn_parts and ID6_RE.fullmatch(fn_parts[3]):
+        return fn_parts[3]
+    ids = _core.iter_artifact_ids_in_text(Path(art_rel).name)
+    return ids[0] if ids else None
+
+
+def read_head_artifact_status(
+    repo: Path,
+    artifact_path: Path,
+    *,
+    record_type: str = "ipd",
+    id6: str | None = None,
+) -> HeadArtifactStatus:
+    """Read committed HEAD presence and normalized status for an in-repo artifact.
+
+    Verifies ``HEAD:<artifact_rel>`` exists first. When ``HEAD:<meta_log_rel>`` is present,
+    replays it via ``artifact_meta.decode_line`` and ``artifact_meta.replay``; otherwise falls
+    back to parsing ``HEAD:<artifact_rel>`` via ``_read_text_with_loose``. Normalizes via
+    ``_plan_status_from_state`` for ``"ipd"`` and ``_non_plan_status_from_state`` otherwise.
+    """
+    repo_path = Path(repo)
+    art_rel = _repo_rel_posix(repo_path, artifact_path)
+    if art_rel is None:
+        return HeadArtifactStatus(exists=False, status=None)
+    art_text = _read_git_blob_text(repo_path, f"HEAD:{art_rel}")
+    if art_text is None:
+        return HeadArtifactStatus(exists=False, status=None)
+
+    rec_type = str(record_type or "ipd").strip().lower() or "ipd"
+    resolved_id6 = _extract_id6_for_head_check(art_rel, art_text, id6)
+
+    st: Any = None
+    if resolved_id6:
+        meta_rel = _companion_meta_log_repo_rel(repo_path, resolved_id6)
+        if meta_rel is not None:
+            meta_text = _read_git_blob_text(repo_path, f"HEAD:{meta_rel}")
+            if meta_text is not None:
+                st = _replay_meta_log_text(repo_path, resolved_id6, rec_type, meta_text)
+
+    if st is None:
+        st = _read_text_with_loose(art_text, record_type=rec_type)
+
+    norm_status = (
+        _plan_status_from_state(st)
+        if rec_type == "ipd"
+        else _non_plan_status_from_state(st)
+    )
+    if norm_status is not None:
+        norm_status = norm_status.strip().lower() or None
+    return HeadArtifactStatus(exists=True, status=norm_status)
+
+
+def _read_working_tree_artifact_status(
+    repo: Path,
+    artifact_path: Path,
+    *,
+    record_type: str = "ipd",
+    id6: str | None = None,
+) -> str | None:
+    """Read live working-tree normalized status for an artifact (bypassing stale cache)."""
+    repo_path = Path(repo)
+    art_path = Path(artifact_path)
+    rec_type = str(record_type or "ipd").strip().lower() or "ipd"
+
+    st: Any = None
+    if id6 and str(id6).strip():
+        meta_rel = _companion_meta_log_repo_rel(repo_path, str(id6).strip())
+        if meta_rel is not None:
+            meta_file = repo_path / meta_rel
+            if meta_file.is_file():
+                try:
+                    st = _replay_meta_log_text(
+                        repo_path,
+                        str(id6).strip(),
+                        rec_type,
+                        meta_file.read_text(encoding="utf-8"),
+                    )
+                except OSError:
+                    st = None
+
+    if st is None:
+        st, raw_text = _read_state_for_path(
+            repo_path, art_path, record_type=rec_type, id6=id6
+        )
+        if st is None and raw_text is None and art_path.is_file():
+            try:
+                st = _read_text_with_loose(
+                    art_path.read_text(encoding="utf-8"), record_type=rec_type
+                )
+            except OSError:
+                st = None
+
+    status = (
+        _plan_status_from_state(st)
+        if rec_type == "ipd"
+        else _non_plan_status_from_state(st)
+    )
+    if status is None and art_path.is_file():
+        try:
+            st2 = _read_text_with_loose(
+                art_path.read_text(encoding="utf-8"), record_type=rec_type
+            )
+            status = (
+                _plan_status_from_state(st2)
+                if rec_type == "ipd"
+                else _non_plan_status_from_state(st2)
+            )
+        except OSError:
+            status = None
+    if status is not None:
+        status = status.strip().lower() or None
+    return status
+
+
+def _check_item_head_status_mismatch(
+    repo: Path,
+    item: Mapping[str, Any],
+    *,
+    plan_path: Path | None = None,
+) -> HeadStatusMismatch | None:
+    """Check one isolated in-repo item for HEAD-vs-working-tree qualifying status mismatch.
+
+    Caller must verify `_repo_has_head(repo)` before calling.
+    """
+    repo_path = Path(repo)
+    id6 = str(item.get("id6") or "").strip()
+    action = str(item.get("action") or "execute").strip().lower()
+    rec_type = queue_entry_type(item)
+
+    art_path = _resolve_item_artifact_path(repo_path, item, plan_path=plan_path)
+    if art_path is None:
+        return None
+    art_rel = _repo_rel_posix(repo_path, art_path)
+    if art_rel is None:
+        # External companion artifact outside repo: skip HEAD check.
+        return None
+
+    head_st = read_head_artifact_status(
+        repo_path, art_path, record_type=rec_type, id6=id6 or None
+    )
+    working_st = _read_working_tree_artifact_status(
+        repo_path, art_path, record_type=rec_type, id6=id6 or None
+    )
+    raw_init = str(item.get("initial_status") or "").strip().lower() or None
+    qualifying_st = working_st if working_st is not None else raw_init
+
+    if not head_st.exists:
+        return HeadStatusMismatch(
+            id6=id6,
+            artifact_type=rec_type,
+            action=action,
+            artifact_rel=art_rel,
+            head_status=None,
+            working_status=qualifying_st,
+            absent_at_head=True,
+        )
+
+    if working_st is not None and head_st.status != working_st:
+        return HeadStatusMismatch(
+            id6=id6,
+            artifact_type=rec_type,
+            action=action,
+            artifact_rel=art_rel,
+            head_status=head_st.status,
+            working_status=working_st,
+            absent_at_head=False,
+        )
+
+    if working_st is None and raw_init is not None:
+        # Directory-derived legacy prompt status (no explicit status field at HEAD or on disk)
+        # matches whenever the artifact exists at the same path at HEAD.
+        if not (rec_type == "prompt" and head_st.status is None):
+            if head_st.status != raw_init:
+                return HeadStatusMismatch(
+                    id6=id6,
+                    artifact_type=rec_type,
+                    action=action,
+                    artifact_rel=art_rel,
+                    head_status=head_st.status,
+                    working_status=raw_init,
+                    absent_at_head=False,
+                )
+
+    return None
+
+
+def find_head_status_mismatches(
+    repo: Path,
+    queue: Sequence[Mapping[str, Any]],
+    options: Mapping[str, Any] | None = None,
+) -> tuple[HeadStatusMismatch, ...]:
+    """Find isolated actionable in-repo queue items whose HEAD status disagrees with working tree.
+
+    Skips unborn-HEAD repos where `git rev-parse --verify HEAD` fails.
+    """
+    repo_path = Path(repo)
+    if not _repo_has_head(repo_path):
+        return ()
+
+    opts = options if isinstance(options, Mapping) else {}
+    mismatches: list[HeadStatusMismatch] = []
+    for item in queue:
+        if not _is_actionable_queued_item(item):
+            continue
+        action = str(item.get("action") or "execute").strip().lower()
+        if action == "orchestrate":
+            continue
+        art_path = _resolve_item_artifact_path(repo_path, item)
+        if not effective_item_isolation(
+            opts, action, item, repo=repo_path, plan_path=art_path
+        ):
+            continue
+        mismatch = _check_item_head_status_mismatch(repo_path, item, plan_path=art_path)
+        if mismatch is not None:
+            mismatches.append(mismatch)
+    return tuple(mismatches)
+
+
+def _format_head_mismatch_summary(m: HeadStatusMismatch) -> str:
+    if m.absent_at_head:
+        return (
+            f"{m.id6} ({m.artifact_type}, {m.artifact_rel}): absent at HEAD "
+            f"vs working-tree status '{m.working_status or 'unknown'}'"
+        )
+    return (
+        f"{m.id6} ({m.artifact_type}, {m.artifact_rel}): HEAD status "
+        f"'{m.head_status or 'missing'}' != working-tree status "
+        f"'{m.working_status or 'unknown'}'"
+    )
+
+
+def enforce_overlapping_dirty_base_gate(
+    run_dir: Path,
+    state: dict[str, Any],
+    *,
+    repo: Path,
+    interactive: bool,
+    write_report_fn: Any = None,
+    allow_dirty_base: bool | None = None,
+    prompt: Callable[[str], str | None] | None = None,
+    raise_on_refuse: bool = True,
+) -> OverlappingDirtyBaseDecision:
+    """Run-start gate for HEAD status drift and overlapping dirty tracked paths (`39teh-xoj62` E-03).
+
+    Sited inside `_initialize_run_core_once` alongside `enforce_red_ci_gate`,
+    `enforce_main_typecheck_gate`, and `enforce_spec_edit_ack_gate` (after `state.json`
+    creation and before `--prepare-only`, worktree allocation, or any agent turn).
+    """
+    repo_path = Path(repo)
+    run_dir_path = Path(run_dir)
+    options = state.setdefault("options", {})
+    allow_flag = (
+        bool(options.get("allow_dirty_base", False))
+        if allow_dirty_base is None
+        else bool(allow_dirty_base)
+    )
+    queue: list[dict[str, Any]] = list(state.get("queue") or [])
+
+    def _persist() -> None:
+        if write_report_fn is not None:
+            save_state(run_dir_path, state, write_report=write_report_fn)
+        else:
+            save_state(run_dir_path, state)
+
+    # (a) Unconditional fail-closed guard on HEAD-vs-working-tree qualifying status mismatch
+    #     for isolated actionable items. Never waived by --allow-dirty-base.
+    mismatches = find_head_status_mismatches(repo_path, queue, options)
+    if mismatches:
+        details = "; ".join(_format_head_mismatch_summary(m) for m in mismatches)
+        reason = (
+            "refusing run: committed HEAD status disagrees with qualifying working-tree "
+            f"status for isolated item(s): {details}"
+        )
+        remedy = (
+            "Commit the artifact status transition (and companion metadata log) in main "
+            "before launching isolated worktrees. --allow-dirty-base does not waive "
+            "HEAD-vs-working-tree status drift."
+        )
+        mismatch_ids = {m.id6 for m in mismatches}
+        last_refusal = None
+        for item in queue:
+            if str(item.get("id6") or "").strip() in mismatch_ids:
+                last_refusal = record_refusal(
+                    item,
+                    code=HEAD_STATUS_MISMATCH_REFUSAL_CODE,
+                    reason=reason,
+                    remedy=remedy,
+                )
+        _persist()
+        append_jsonl(
+            run_dir_path / "events.jsonl",
+            {
+                "at": utc_now(),
+                "event": "head-status-mismatch-refused",
+                "proceed": False,
+                "code": HEAD_STATUS_MISMATCH_REFUSAL_CODE,
+                "mismatches": [
+                    {
+                        "id6": m.id6,
+                        "artifact_type": m.artifact_type,
+                        "action": m.action,
+                        "artifact_rel": m.artifact_rel,
+                        "head_status": m.head_status,
+                        "working_status": m.working_status,
+                        "absent_at_head": m.absent_at_head,
+                    }
+                    for m in mismatches
+                ],
+                "reason": reason,
+                "remedy": remedy,
+            },
+        )
+        msg = f"{reason}. {remedy}"
+        if raise_on_refuse:
+            raise DriverError(msg)
+        return OverlappingDirtyBaseDecision(
+            proceed=False,
+            affected_id6s=tuple(m.id6 for m in mismatches),
+            head_mismatches=mismatches,
+            refusal=last_refusal,
+            message=msg,
+        )
+
+    # (b)-(e) Overlapping dirty tracked paths across actionable queued items.
+    report = queue_dirty_overlap_report(repo_path, queue)
+    if not report.overlapping_paths:
+        # Disjoint dirty tracked paths (or clean tree): neither prompt nor refuse at run start.
+        return OverlappingDirtyBaseDecision(proceed=True)
+
+    overlap_entries = [
+        {
+            "path": e.path,
+            "id6": e.id6,
+            "source": e.source,
+            "action": e.action,
+            "artifact_type": e.artifact_type,
+        }
+        for e in report.entries
+    ]
+
+    # (b) Explicit --allow-dirty-base consent.
+    if allow_flag:
+        append_jsonl(
+            run_dir_path / "events.jsonl",
+            {
+                "at": utc_now(),
+                "event": "overlapping-dirty-base-gate",
+                "proceed": True,
+                "override": "flag",
+                "overlapping_paths": list(report.overlapping_paths),
+                "affected_id6s": list(report.affected_id6s),
+                "entries": overlap_entries,
+            },
+        )
+        msg = (
+            "--allow-dirty-base: proceeding over overlapping dirty tracked path(s): "
+            + ", ".join(report.overlapping_paths)
+        )
+        print(msg, file=sys.stderr)
+        return OverlappingDirtyBaseDecision(
+            proceed=True,
+            overlapping_paths=report.overlapping_paths,
+            affected_id6s=report.affected_id6s,
+            override="flag",
+            message=msg,
+        )
+
+    # (c) Interactive TTY prompt [y/N] (default No).
+    if interactive:
+        lines = ["Dirty tracked path(s) in main overlap actionable queued item(s):"]
+        for e in report.entries:
+            lines.append(f"  {e.path} (item {e.id6}, source: {e.source})")
+        lines.append(
+            "Isolated lanes branch from HEAD without these uncommitted edits and may hit fail-merge at integration."
+        )
+        lines.append("Proceed with risk acknowledged? [y/N]: ")
+        question = "\n".join(lines)
+
+        if prompt is not None:
+            answer = prompt(question)
+        else:
+            answer = prompt_for_gate_phrase(question, timeout=None)
+        if answer is not None and str(answer).strip().lower() in ("y", "yes"):
+            options["allow_dirty_base"] = True
+            _persist()
+            append_jsonl(
+                run_dir_path / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "overlapping-dirty-base-gate",
+                    "proceed": True,
+                    "override": "interactive",
+                    "overlapping_paths": list(report.overlapping_paths),
+                    "affected_id6s": list(report.affected_id6s),
+                    "entries": overlap_entries,
+                },
+            )
+            msg = (
+                "overlapping dirty tracked path(s) acknowledged interactively: "
+                + ", ".join(report.overlapping_paths)
+            )
+            print(msg, file=sys.stderr)
+            return OverlappingDirtyBaseDecision(
+                proceed=True,
+                overlapping_paths=report.overlapping_paths,
+                affected_id6s=report.affected_id6s,
+                override="interactive",
+                message=msg,
+            )
+
+    # (d) Non-interactive without --allow-dirty-base (or interactive decline / EOF): fail closed.
+    overlap_desc = "; ".join(
+        f"{e.path} (item {e.id6}, source: {e.source})" for e in report.entries
+    )
+    reason = (
+        "refusing run: dirty tracked path(s) in main overlap actionable queued item(s): "
+        f"{overlap_desc}"
+    )
+    remedy = (
+        "If those uncommitted changes belong to another agent or human sharing this checkout, "
+        "do NOT touch their work; if they are yours, commit them in main before launching. "
+        "Otherwise re-run interactively on a TTY and confirm 'y', or pass --allow-dirty-base "
+        "to proceed with the risk acknowledged."
+    )
+    affected_set = set(report.affected_id6s)
+    last_refusal = None
+    for item in queue:
+        if str(item.get("id6") or "").strip() in affected_set:
+            last_refusal = record_refusal(
+                item,
+                code=OVERLAPPING_DIRTY_BASE_REFUSAL_CODE,
+                reason=reason,
+                remedy=remedy,
+            )
+    _persist()
+    append_jsonl(
+        run_dir_path / "events.jsonl",
+        {
+            "at": utc_now(),
+            "event": "overlapping-dirty-base-gate",
+            "proceed": False,
+            "code": OVERLAPPING_DIRTY_BASE_REFUSAL_CODE,
+            "overlapping_paths": list(report.overlapping_paths),
+            "affected_id6s": list(report.affected_id6s),
+            "entries": overlap_entries,
+            "reason": reason,
+            "remedy": remedy,
+        },
+    )
+    msg = f"{reason}. {remedy}"
+    if raise_on_refuse:
+        raise DriverError(msg)
+    return OverlappingDirtyBaseDecision(
+        proceed=False,
+        overlapping_paths=report.overlapping_paths,
+        affected_id6s=report.affected_id6s,
+        refusal=last_refusal,
+        message=msg,
     )
 
 
@@ -48886,6 +49783,18 @@ def _initialize_run_core_once(
     if not spec_ack_decision.proceed:
         raise DriverError(spec_ack_decision.message)
 
+    # dirtyplanov (`39teh-xoj62`) E-03: THE OVERLAPPING DIRTY-BASE AND HEAD-STATUS PREFLIGHT GATE,
+    # sited here alongside the red-CI, main-typecheck, and spec-edit-ack gates (after `state.json`
+    # creation and before the `--prepare-only` early return, worktree allocation, or any agent turn).
+    enforce_overlapping_dirty_base_gate(
+        run_dir,
+        state,
+        repo=repo,
+        interactive=is_interactive_run(args),
+        write_report_fn=write_report_fn,
+        allow_dirty_base=bool(state.get("options", {}).get("allow_dirty_base", False)),
+    )
+
     # orchprobe-03 (`53heq-pic48`) E-05: THE ORCHESTRATOR COVERAGE GATE, sited HERE and nowhere earlier.
     #
     # THIS IS A PRICED EXCEPTION TO A STATED INVARIANT, not an ordering oversight. Each host resolves
@@ -51751,11 +52660,14 @@ def evaluate_clean_base_for_launch(
     repo: Path,
     *,
     shared_tree: bool = False,
+    overlapping_paths: Sequence[str] = (),
 ) -> Any:
     from agent_workflows import lane_containment
 
     _rc, out, _err = _run_git(repo, ["status", "--porcelain", "--untracked-files=no"])
-    return lane_containment.evaluate_clean_base(out, shared_tree=shared_tree)
+    return lane_containment.evaluate_clean_base(
+        out, shared_tree=shared_tree, overlapping_paths=overlapping_paths
+    )
 
 
 def _record_checkpoint_stop(
@@ -55169,13 +56081,73 @@ def execute_item_core(
     wt_handle = None
     work_dir: str | None = None
 
-    if (
+    # dirtyplanov (`39teh-xoj62`) E-04: Enforce live per-item HEAD-status agreement (isolated
+    # in-repo items, unconditional fail-closed) and overlapping dirty-path / shared-tree clean-base
+    # checks before any worktree is allocated across execute, review, plan, and prompt items.
+    if isolate and _repo_has_head(repo):
+        head_mismatch = _check_item_head_status_mismatch(
+            repo, item, plan_path=plan_path
+        )
+        if head_mismatch is not None:
+            mismatch_reason = (
+                f"refusing item {item['id6']}: committed HEAD status disagrees with "
+                "qualifying working-tree status: "
+                + _format_head_mismatch_summary(head_mismatch)
+            )
+            mismatch_remedy = (
+                "Commit the artifact status transition (and companion metadata log) in "
+                "main before launching an isolated worktree. --allow-dirty-base does not "
+                "waive HEAD-vs-working-tree status drift."
+            )
+            record_refusal(
+                item,
+                code=HEAD_STATUS_MISMATCH_REFUSAL_CODE,
+                reason=mismatch_reason,
+                remedy=mismatch_remedy,
+            )
+            attempt["ended_at"] = utc_now()
+            attempt["head_status_mismatch_refused"] = mismatch_reason
+            attempt["disposition"] = "fail-gate"
+            item["status"] = "fail-gate"
+            save_state(run_dir, state)
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "head-status-mismatch-refused",
+                    "id6": item["id6"],
+                    "code": HEAD_STATUS_MISMATCH_REFUSAL_CODE,
+                    "artifact_type": head_mismatch.artifact_type,
+                    "artifact_rel": head_mismatch.artifact_rel,
+                    "head_status": head_mismatch.head_status,
+                    "working_status": head_mismatch.working_status,
+                    "absent_at_head": head_mismatch.absent_at_head,
+                    "detail": mismatch_reason,
+                },
+            )
+            print(
+                pal(
+                    f"\u2717 IPD {seq:02d}/{total} {item['id6']} refused: {mismatch_reason}",
+                    "red",
+                ),
+                file=sys.stderr,
+            )
+            return
+
+    run_clean_base_check = isolate or (
         (self_finalize or is_main_checkout_item)
         and not is_review
         and not is_production
         and not is_prompt_execution
-    ):
-        base = evaluate_clean_base_for_launch(repo, shared_tree=not isolate)
+    )
+    if run_clean_base_check:
+        if isolate:
+            item_overlap = item_dirty_overlap_paths(repo, item, plan_path=plan_path)
+            base = evaluate_clean_base_for_launch(
+                repo, shared_tree=False, overlapping_paths=item_overlap
+            )
+        else:
+            base = evaluate_clean_base_for_launch(repo, shared_tree=True)
         decision = clean_base_launch_decision(
             base,
             allow_dirty_base=bool(
@@ -55198,6 +56170,10 @@ def execute_item_core(
         elif decision.consented:
             attempt["clean_base_consented"] = decision.reason
             attempt["clean_base_dirty_paths"] = list(decision.dirty_paths)
+            if decision.overlapping_paths:
+                attempt["clean_base_overlapping_paths"] = list(
+                    decision.overlapping_paths
+                )
             append_jsonl(
                 run_dir / "events.jsonl",
                 {
@@ -55205,14 +56181,39 @@ def execute_item_core(
                     "event": "clean-base-consented",
                     "id6": item["id6"],
                     "dirty_paths": list(decision.dirty_paths),
+                    "overlapping_paths": list(decision.overlapping_paths),
                     "detail": decision.reason,
                 },
             )
             print(pal(f"  {decision.reason}", "yellow"), file=sys.stderr)
         elif decision.refused:
+            if isolate and decision.overlapping_paths:
+                refusal_code = OVERLAPPING_DIRTY_BASE_REFUSAL_CODE
+                refusal_remedy = (
+                    "If those uncommitted changes belong to another agent or human sharing "
+                    "this checkout, do NOT touch their work; if they are yours, commit them "
+                    "in main before launching, or pass --allow-dirty-base to proceed with "
+                    "the risk acknowledged."
+                )
+            else:
+                refusal_code = "clean-base-refused"
+                refusal_remedy = (
+                    "Re-run without --no-isolate-worktree so the turn runs in an isolated "
+                    "worktree, or pass --allow-dirty-base to proceed with the risk acknowledged."
+                )
+            record_refusal(
+                item,
+                code=refusal_code,
+                reason=decision.reason,
+                remedy=refusal_remedy,
+            )
             attempt["ended_at"] = utc_now()
             attempt["clean_base_refused"] = decision.reason
             attempt["clean_base_dirty_paths"] = list(decision.dirty_paths)
+            if decision.overlapping_paths:
+                attempt["clean_base_overlapping_paths"] = list(
+                    decision.overlapping_paths
+                )
             attempt["disposition"] = "fail-gate"
             item["status"] = "fail-gate"
             item["clean_base_refusal"] = decision.reason
@@ -55223,7 +56224,9 @@ def execute_item_core(
                     "at": utc_now(),
                     "event": "clean-base-refused",
                     "id6": item["id6"],
+                    "code": refusal_code,
                     "dirty_paths": list(decision.dirty_paths),
+                    "overlapping_paths": list(decision.overlapping_paths),
                     "detail": decision.reason,
                 },
             )

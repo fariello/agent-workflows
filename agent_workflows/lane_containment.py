@@ -4040,6 +4040,14 @@ def parse_porcelain_paths(porcelain: str) -> set[str]:
     return {path for _status, path in parse_porcelain_entries(porcelain)}
 
 
+def _normalize_repo_rel(path: str) -> str:
+    """Normalize a repo-relative POSIX path for overlap matching."""
+    norm = str(path).strip().replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm.rstrip("/")
+
+
 class CleanBaseResult(NamedTuple):
     """Whether a checkout is a valid base for an unattended turn (spec R5.4).
 
@@ -4049,42 +4057,43 @@ class CleanBaseResult(NamedTuple):
     neither clause is true of a `--no-isolate-worktree` run, which is not isolated and omits nothing.
     Emitting a refusal whose stated reason is wrong is worse than the silence it replaces.
 
-    THE TWO PATHS NOW DIFFER IN CONSEQUENCE AS WELL AS IN WORDING (dirtygates Order 01 `37god-baq45`
-    E-03, spec R5.4 as amended). The SHARED-TREE sentence is still a REFUSAL, because a turn writing
-    directly into a polluted tree cannot tell its own changes from the uncommitted work already there
-    at commit or finalize time. The ISOLATED sentence is now a REPORT, because that turn's lane is cut
-    from a COMMIT: measured 2026-09-13, a lane missing an uncommitted change fails IDENTICALLY to
-    committing that change with no lane involved, so the gate never prevented the stale-base failure
-    it named - it only deferred it to whenever the operator committed, which had to happen anyway. The
-    merge-and-revalidate gate re-runs the suite against the COMBINED result and is what actually
-    catches a stale base, with real evidence instead of a guess.
+    THE TWO PATHS DIFFER IN CONSEQUENCE AS WELL AS IN WORDING (dirtygates Order 01 `37god-baq45`
+    E-03, narrowed by `39teh-xoj62` E-01, spec R5.4 as amended):
 
-    BOTH SHAPES REMAIN EXPRESSIBLE ON PURPOSE. This type is the ONE string both call sites consume,
-    so hard-coding a report-only wording would leave the shared-tree refusal (approved plan `28wun-bip93`
-    E-03, `Blocks-Release: next`) printing a sentence that contradicts its own behavior.
+    * SHARED TREE (`shared_tree=True`): any dirty tracked path REFUSES, because a turn writing
+      directly into a polluted tree cannot tell its own changes from the uncommitted work already
+      there at commit or finalize time.
+    * ISOLATED WITH OVERLAPPING DIRTY PATHS (`shared_tree=False`, `overlapping_paths` non-empty):
+      REFUSES, because the dirty tracked path overlaps the queued artifact, its metadata log,
+      declared `Scope-Paths`, or known carrier targets. Branching a lane from `HEAD` omits those
+      uncommitted edits and predictably hits `fail-merge` at integration or runs on stale state.
+    * ISOLATED WITH DISJOINT DIRTY PATHS (`shared_tree=False`, `overlapping_paths` empty):
+      REPORTS without refusing, because disjoint edits do not overlap the queued work and the
+      merge-and-revalidate gate surfaces any genuine stale base against the combined result.
 
-    DEFAULTED, so this stays additive: every pre-existing construction, call, and assertion keeps its
-    exact meaning and only the shared-tree call site opts in.
+    DEFAULTED (`shared_tree=False`, `overlapping_paths=()`), so this stays additive: every
+    pre-existing construction, call, and assertion keeps its exact meaning.
     """
 
     clean: bool
     dirty_paths: tuple[str, ...]
     shared_tree: bool = False
+    overlapping_paths: tuple[str, ...] = ()
 
     @property
     def refuses(self) -> bool:
         """Whether this result's CONSEQUENCE is a refusal rather than a report (R5.4 as amended).
 
         THE VERDICT IS THE RULE'S, NOT EACH CALLER'S, which is why it is a property here rather than
-        an `if isolate` in two driver bodies: that is precisely how `--full-auto` came to mean opt-in
-        on one host and opt-out on the other. `runner_shared.clean_base_launch_decision` reads this to
-        decide `refuse` versus `warn`, so neither driver re-decides it.
+        an `if isolate` in driver bodies: `runner_shared.clean_base_launch_decision` reads this to
+        decide `refuse` versus `warn`, so no driver re-decides it.
 
-        NOT THE SAME QUESTION AS `clean`. A dirty ISOLATED base is NOT clean (the classification is
-        untouched, and the paths are still named) yet it does not refuse. Collapsing the two would
-        either resurrect the refusal this plan removed or silence the report that replaced it.
+        NOT THE SAME QUESTION AS `clean`. A dirty ISOLATED base with only DISJOINT dirty tracked
+        paths is NOT clean (`clean=False`, `dirty_paths` populated) yet does not refuse. A dirty
+        ISOLATED base whose dirty paths overlap the queued work (`overlapping_paths` non-empty)
+        refuses, just as a dirty shared tree does.
         """
-        return not self.clean and self.shared_tree
+        return not self.clean and (self.shared_tree or bool(self.overlapping_paths))
 
     @property
     def reason(self) -> str:
@@ -4109,9 +4118,26 @@ class CleanBaseResult(NamedTuple):
                 "to another agent or human sharing this checkout, do NOT touch their work; if they "
                 "are yours, land them or set them aside first"
             )
-        # THE ISOLATED REASON, and it is a REPORT (dirtygates `37god-baq45`). It still NAMES the paths,
-        # because the operator's signal is the whole value that survives removing the refusal, and it
-        # states WHERE a genuine stale base will actually surface rather than implying none can.
+        if self.overlapping_paths:
+            # THE ISOLATED-OVERLAP REASON, and it is a REFUSAL (`39teh-xoj62` E-01, spec R5.4).
+            # An isolated lane branches from HEAD without these uncommitted edits, so overlapping
+            # dirty paths produce stale worktrees and predictable `fail-merge` at integration.
+            # Keeps the same shared-checkout discipline: never advise touching un-owned work.
+            overlap_str = ", ".join(self.overlapping_paths)
+            return (
+                "refusing to launch an unattended isolated turn over overlapping dirty TRACKED "
+                f"path(s): {len(self.overlapping_paths)} dirty path(s) in the target checkout "
+                "overlap the queued artifact, its metadata log, declared Scope-Paths, or carrier "
+                f"targets: {overlap_str}. Because an isolated lane branches from HEAD, it would "
+                "run on a stale worktree missing those uncommitted edits and predictably hit "
+                "fail-merge at integration. If those changes belong to another agent or human "
+                "sharing this checkout, do NOT touch their work; if they are yours, commit them "
+                "before launching, or pass --allow-dirty-base to proceed with the risk acknowledged"
+            )
+        # THE ISOLATED DISJOINT REASON, and it is a REPORT (dirtygates `37god-baq45`). It still
+        # NAMES the paths, because the operator's signal is the whole value that survives removing
+        # the refusal, and it states WHERE a genuine stale base will actually surface rather than
+        # implying none can.
         #
         # NO REMEDY THAT TOUCHES UN-OWNED WORK IS SUGGESTED, the same discipline the shared-tree
         # sentence and the untracked report both keep: this says what is there and where it would
@@ -4132,6 +4158,7 @@ def evaluate_clean_base(
     porcelain: str,
     *,
     shared_tree: bool = False,
+    overlapping_paths: Sequence[str] = (),
 ) -> CleanBaseResult:
     """Classify `git status --porcelain --untracked-files=no` output for the R5.4 guard.
 
@@ -4139,56 +4166,28 @@ def evaluate_clean_base(
     its own runner (the two modules deliberately keep separate git wrappers), and so a test can drive
     every case without a repository.
 
-    `shared_tree` CHANGES THE MESSAGE AND THE CONSEQUENCE, BUT NOT THE CLASSIFICATION (dirtybase
-    `28wun-bip93` E-03, amended by dirtygates `37god-baq45` E-03). The tracked/untracked SCOPE is identical on
-    both paths - untracked content is reported once per run by
+    `shared_tree` and `overlapping_paths` CHANGE THE MESSAGE AND THE CONSEQUENCE, BUT NOT THE
+    CLASSIFICATION (`clean` / `dirty_paths`). The tracked/untracked SCOPE is identical on both
+    paths - untracked content is reported once per run by
     `runner_shared.report_untracked_dirt_at_run_start` and refuses on NEITHER path - and `clean` /
     `dirty_paths` are computed identically for both, which is asserted in
     `tests/test_clean_base_tracked_scope.py::test_clean_base_tracked_scope_identical_on_both_paths`.
-    What DOES differ is what the caller then
-    does, and `CleanBaseResult.refuses` is where that lives: a dirty
-    SHARED tree REFUSES, a dirty ISOLATED base is REPORTED and proceeds.
-
-    THIS FUNCTION STILL CLASSIFIES A DIRTY ISOLATED TREE AS `clean=False`, and that is deliberate
-    rather than a leftover. The RULE's job is "is HEAD a complete base?", and the honest answer is no;
-    only the CALLER's disposition moved. Collapsing the two - returning `clean=True` for a dirty
-    isolated tree - would silently discard the dirty-path list the report exists to print, and would
-    make the two hosts' `--no-isolate-worktree` refusal unreachable through the same rule.
-
-    WHY THE ISOLATED PATH STOPPED REFUSING, since a future reader will otherwise "fix" it back.
-    MEASURED 2026-09-13: a lane cut from HEAD that lacked an uncommitted change failed its validation
-    in EXACTLY the way committing that change with no lane involved failed, so the refusal prevented
-    nothing and merely deferred the failure to whenever the operator committed. The cost of keeping it
-    was measured on three consecutive runs - 27 of 42, 23 of 41 and 18 of 43 queue items refused, each
-    naming ONE uncommitted markdown file, cascading 36 more into `dependency-blocked`.
-
-    UNTRACKED FILES ARE EXCLUDED BY THE CALLER'S `--untracked-files=no`, and that exclusion is
-    DELIBERATE (spec R5.4, plan finding F-4). A lane is created from a COMMIT, so an untracked file's
-    absence from the lane is CORRECT and expected - nothing was silently omitted. An uncommitted
-    TRACKED edit is the opposite: it is a change to a file the lane DOES have, at a version the lane
-    does NOT, so the worker would silently work against a base missing it. Tightening this to include
-    untracked files would make an unattended run unstartable in essentially any working checkout, which
-    is why it must not be "fixed".
-
-    HOW THIS DIFFERS FROM THE INTEGRATION-TIME OVERLAP CHECK (`dirty_tree_overlap`), since both read
-    porcelain and the two are easy to confuse. That one runs AFTER a lane's work exists and asks a
-    NARROW, RELATIVE question: does the incoming lane's `changed_files` INTERSECT main's dirty paths,
-    i.e. would merging clobber an un-owned edit to those specific paths? This one runs BEFORE any
-    worker is spawned and asks a BROAD, ABSOLUTE question: is the whole tracked tree clean, i.e. is
-    HEAD a complete base? Neither subsumes the other: a dirty file OUTSIDE the incoming change is
-    irrelevant to integration but still makes the base incomplete here, and this check cannot run at
-    integration time because there is no `changed_files` yet.
-
-    THE CONTRAST IS NOW SHARPER, NOT WEAKER, after `37god-baq45`: on the isolated path the two checks differ
-    in CONSEQUENCE as well as in question, since this one REPORTS a disjoint dirty path while the
-    overlap check REFUSES an intersecting one. That is the correct asymmetry: an intersecting dirty
-    path means merging would CLOBBER a specific un-owned edit, which is a live, unrecoverable harm at
-    that moment; a disjoint one merely means HEAD was an incomplete base, which the revalidation step
-    surfaces on its own.
+    What DOES differ is what the caller then does, and `CleanBaseResult.refuses` is where that
+    lives: a dirty SHARED tree REFUSES on any dirty tracked path, a dirty ISOLATED base REFUSES
+    when normalized `overlapping_paths` intersects `dirty_paths`, and a dirty ISOLATED base with
+    only disjoint dirty tracked paths is REPORTED and proceeds.
     """
     dirty = sorted(parse_porcelain_paths(porcelain))
+    dirty_set = set(dirty)
+    norm_overlap = {
+        norm for raw in overlapping_paths if (norm := _normalize_repo_rel(raw))
+    }
+    matched_overlap = tuple(sorted(dirty_set & norm_overlap))
     return CleanBaseResult(
-        clean=not dirty, dirty_paths=tuple(dirty), shared_tree=bool(shared_tree)
+        clean=not dirty,
+        dirty_paths=tuple(dirty),
+        shared_tree=bool(shared_tree),
+        overlapping_paths=matched_overlap,
     )
 
 
