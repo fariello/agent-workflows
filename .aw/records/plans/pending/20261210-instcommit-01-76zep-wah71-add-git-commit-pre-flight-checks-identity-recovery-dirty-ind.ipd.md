@@ -1,6 +1,6 @@
 ---
 id: 76zep-wah71
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/76zep-wah71.jsonl; use `aw show 76zep-wah71`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add git commit pre-flight checks, identity recovery, dirty-index isolation, and classified failure handling to aw install

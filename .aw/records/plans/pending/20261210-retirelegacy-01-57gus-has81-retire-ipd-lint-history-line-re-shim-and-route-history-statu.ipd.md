@@ -1,6 +1,6 @@
 ---
 id: 57gus-has81
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/57gus-has81.jsonl; use `aw show 57gus-has81`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Retire ipd_lint._HISTORY_LINE_RE shim and route history status checks through artifact_meta
