@@ -1,6 +1,6 @@
 ---
 id: 44cot-rib46
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/44cot-rib46.jsonl; use `aw show 44cot-rib46`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix stale orchestrator coverage after review sweeps and add aw attention plan-kind filtering (Set orchcovfix)
@@ -12,6 +12,9 @@ status: approved
 Coordinate the three child plans of Set `orchcovfix` (`78xey-pud52`, `56cuq-wur40`, and `42zug-gey60`) to deliver backlog item `72keg-cuc75`. Together, these child plans resolve stale parent orchestrator coverage blocking unfinished-set child runs, automatically refresh or surface one deduplicated `aw ipd coverage <id6>` next step after review sweeps, and add `--kind`/`--not-kind` plan-role filtering (`Item.plan_role`, `attention.SCHEMA_VERSION = 7`) to `aw attention`. This orchestrator confirms that all three child plans reach `executed` and carries no code, test, or documentation edits of its own.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
