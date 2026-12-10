@@ -1,6 +1,6 @@
 ---
 id: 40yeh-zaw12
-status: graduated
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/40yeh-zaw12.jsonl; use `aw show 40yeh-zaw12`; agents read .aw/AGENT_QUICKSTART.md -->
 
