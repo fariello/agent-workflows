@@ -17,32 +17,32 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Shared vocabulary, fail-closed split gate, and verifier prompt
 
-- [ ] E-01 Define the verified-split verdict, verification disposition, and canonical runner status tokens in `agent_workflows/runner_shared.py`, wire them into verdict mapping, anti-fabrication outcome precedence, reporting success sets, defect-reask skip set, and retry classification, and gate `integration_is_earned` fail-closed.
+- [x] E-01 Define the verified-split verdict, verification disposition, and canonical runner status tokens in `agent_workflows/runner_shared.py`, wire them into verdict mapping, anti-fabrication outcome precedence, reporting success sets, defect-reask skip set, and retry classification, and gate `integration_is_earned` fail-closed.
   - Depends on: none
   - Expected outcome: `agent_workflows/runner_shared.py` defines `VERDICT_VERIFIED_SPLIT = "VERIFIED_SPLIT"`, `VERIFY_DISP_VERIFIED_SPLIT = "verified-split"`, and `VERIFIED_SPLIT_STATUS = "verified-split"`. `_VERDICT_TABLE` maps `VERDICT_VERIFIED_SPLIT` to `VerdictMapping(VERIFY_DISP_VERIFIED_SPLIT, False, "verified", True)` so `ADVERTISED_VERDICTS` and `render_advertised_verdicts()` automatically include it and `check_verifier_state_authority` authorizes `verifying -> verified`. `TERMINAL_STATES_CANONICAL`, `INTENTIONALLY_UNMAPPED_DRIVER_STATUSES`, `EXECUTE_OR_RETIRED_REPORTING_SUCCESS_STATES`, `DEFECT_REASK_SKIPPED_STATUSES`, and `TURN_RETRY_CLASSIFICATION` each include `VERIFIED_SPLIT_STATUS`, while `EXECUTION_SUCCESS_STATES` remains `{"executed"}` and `EXECUTE_REPORTING_SUCCESS_STATES` remains `SUCCESS_STATES - {"reviewed"}`. `outcome_precedence_disposition` normalizes whitespace, casing, and underscores and downgrades any executor self-claim of `verified-split` (or `split`) to `"fail-gate"`. `integration_is_earned` adds keyword parameter `split_gate_passed: bool = False` and returns `IntegrationVerdict(True, INTEGRATION_EARNED_BY_VERIFIER, ...)` for `verify_disp == VERIFY_DISP_VERIFIED_SPLIT` only when `validate=True` and `split_gate_passed=True`, failing closed with `INTEGRATION_REFUSED_VERIFIER_DECLINED` otherwise.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Implement `VerifiedSplitGateResult` and `evaluate_verified_split_gate` in `agent_workflows/runner_shared.py` and add pure-ASCII split-verification guidance plus ASCII-sanitized recorded-human-answer context to `agent_workflows/runner_shared.py::build_verifier_prompt`.
+- [x] E-02 Implement `VerifiedSplitGateResult` and `evaluate_verified_split_gate` in `agent_workflows/runner_shared.py` and add pure-ASCII split-verification guidance plus ASCII-sanitized recorded-human-answer context to `agent_workflows/runner_shared.py::build_verifier_prompt`.
   - Depends on: E-01
   - Expected outcome: `evaluate_verified_split_gate` verifies every required condition fail-closed against `run_dir`, `lane_repo`, `wt_handle`, `item`, and verifier payload `v_data`: (1) at least one recorded human-authored answer (`actor == "human"`, non-empty stripped `answer`) exists in `run_dir` (`question_inbox.read_questions` / `question_inbox.read_answers`) for an active gating question (status not in `{"dismissed", "expired", "superseded"}`, gating flag true) targeting `item["id6"]`; (2) the isolated lane exists, has at least one commit ahead of `base_commit`, and has a clean working tree; (3) the original IPD remains in `.aw/records/plans/pending/` with a non-terminal status, at least one new non-orchestrator pending IPD was added on the lane (`base_commit..HEAD`), and the original IPD's `Item-Dependencies` (read from `artifact_meta` state via `_read_state_for_path` and `_deps_from_state`, with legacy fallback to `_read_item_dependencies` only when metadata state is absent, and parsed via `ipd_schema.parse_item_dependencies`) declares an `executed:<pid>` IPD dependency edge for every newly added non-orchestrator prerequisite plan ID; (4) `ipd_lint.lint_file` returns `res.disposition == ipd_schema.DISPOSITION_CONFORMING` on every newly added or modified pending plan on the lane, backlog validation (`backlog._iter_items`, `backlog.read_item_state`, `backlog.validate_item`, and duplicate-ID check) passes on `lane_repo` via `artifact_core.drift_exit_code`, and tracked-tree attention validation (`attention.scan(lane_repo)`) reports zero blocking drift via `artifact_core.drift_exit_code`; and (5) `has_verifier_test_evidence(v_data)` is true. Each failure returns a structured `VerifiedSplitGateResult(passed=False, code=..., reason=..., remedy=...)`. `build_verifier_prompt` remains pure ASCII (including ASCII sanitization of any embedded human answer text), documents when to emit `VERIFIED_SPLIT` in in-run mode (`audit=False`), and appends redacted recorded human answer context when present for `item["id6"]` in `run_dir`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Implement `integrate_verified_split_lane` and `make_integration_validation_runner(..., force_revalidate=False)` in `agent_workflows/runner_shared.py`, and wire verified-split evaluation, refusal downgrading, and lock-serialized lane integration into `agent_workflows/runner_shared.py::execute_item_core`.
+- [x] E-03 Implement `integrate_verified_split_lane` and `make_integration_validation_runner(..., force_revalidate=False)` in `agent_workflows/runner_shared.py`, and wire verified-split evaluation, refusal downgrading, and lock-serialized lane integration into `agent_workflows/runner_shared.py::execute_item_core`.
   - Depends on: E-02
   - Expected outcome: In `execute_item_core`, when `_run_verifier_turn` receives `verify_disp == VERIFY_DISP_VERIFIED_SPLIT` without a session collision, it enforces `has_verifier_test_evidence(v_data)` and calls `evaluate_verified_split_gate`. When the gate passes, it persists `attempt["verified_split_gate"]` and `item["verified_split_gate"]` and sets `disposition = VERIFIED_SPLIT_STATUS`; when any check fails, it records the refusal via `record_refusal` and `attempt[VERIFICATION_REFUSED_KEY]` and downgrades `verify_disp = VERIFY_DISP_UNVERIFIED` and `disposition = "fail-verify"` so the lane stays preserved and unmerged. `integration_gate_relevant` includes `VERIFIED_SPLIT_STATUS`, and `integration_is_earned` receives `split_gate_passed`. Ahead of the `self_finalize` block, when `disposition == VERIFIED_SPLIT_STATUS` and `self_finalize` and `wt_handle is not None` and `integration.earned` and `split_gate_passed` all hold, `execute_item_core` calls `integrate_verified_split_lane`. `integrate_verified_split_lane` passes `force_revalidate=True` to `make_integration_validation_runner` (so the combined merge tree passes the integration test gate), merges via `integrate_under_repository_lock` and `integrate_lane_branch(..., action_kind="execute")`, never calls `driver_finalize` (`aw ipd finalize`) or `perform_coordinator_backlog_close`, computes `matched_attempts` via `lane_containment.item_lane_attempt_numbers(item, wt_handle)` and removes the lane worktree and branch via `lane_containment.teardown_lane_if_classified` (clearing stale preserved-lane fields via `lane_containment.clear_preserved_lane_state` and persisting state via `save_state`), records `"ipd-verified-split-integrated"` in `events.jsonl`, and on a failing integration test gate or merge conflict returns `"fail-verify"` while preserving the lane without modifying `main`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Totality-guarded status consumers and verification
 
-- [ ] E-04 Register `"verified-split"` across totality-guarded status tables in `agent_workflows/runner_shutdown.py`, `agent_workflows/render_stream.py`, `agent_workflows/lifecycle_style.py`, `agent_workflows/attention.py`, `agent_workflows/attention_contract.py`, `tests/test_terminal_status_vocabulary.py`, and `tests/test_outcome_word_ladder.py`.
+- [x] E-04 Register `"verified-split"` across totality-guarded status tables in `agent_workflows/runner_shutdown.py`, `agent_workflows/render_stream.py`, `agent_workflows/lifecycle_style.py`, `agent_workflows/attention.py`, `agent_workflows/attention_contract.py`, `tests/test_terminal_status_vocabulary.py`, and `tests/test_outcome_word_ladder.py`.
   - Depends on: E-01
   - Expected outcome: `runner_shutdown.KNOWN_ITEM_STATUSES` includes `"verified-split"`. `render_stream.RUN_OUTCOME_CLASS_BY_STATUS` maps `"verified-split"` to `OUTCOME_CLASS_SUCCESS`. `lifecycle_style.NATIVE_MAPS[FAMILY_RUNNER_ITEM]` maps `"verified-split"` to `DONE`. `attention_contract.RUN_SORT_ORDER`, `attention._RUN_SORT_RANK` (fallback tuple), `attention._RUN_STATUS_ALIASES`, and `attention._RUN_PRIORITY_ORDER` recognize `"verified-split"` with non-failure rank alongside `"retired"`. `tests/test_terminal_status_vocabulary.py::EXPECTED_CANONICAL_STATES` includes `"verified-split"`, and `tests/test_outcome_word_ladder.py::EXPECTED_WORDS` includes `"verified-split": ("COMPLETED", "PARTIAL", "COMPLETED", "PARTIAL")`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run targeted totality, verifier, prompt-ASCII, and runner suites, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, `aw sanitize --agent`, and `aw ipd lint --phase pre-transition` on this plan, then commit only declared `Scope-Paths` via `aw commit 19nov-quk93 -- <paths>`.
+- [x] E-05 Run targeted totality, verifier, prompt-ASCII, and runner suites, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, `aw sanitize --agent`, and `aw ipd lint --phase pre-transition` on this plan, then commit only declared `Scope-Paths` via `aw commit 19nov-quk93 -- <paths>`.
   - Depends on: E-03, E-04
   - Expected outcome: All targeted test modules, bare `python3 -m pytest`, `make typecheck`, `aw check all --agent`, `aw sanitize --agent` (zero `fail`), and `aw ipd lint --phase pre-transition` pass cleanly; `aw commit 19nov-quk93` commits only the declared `Scope-Paths` without pushing or tagging.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -213,30 +213,45 @@ None. Backlog item `83fav-yog26` delegates token naming to the governing plan an
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `python3 -m pytest tests/test_terminal_status_vocabulary.py tests/test_retry_class_mapping.py tests/test_runwire_state_translation.py tests/test_run_exit_aggregate.py tests/test_stranded_run_exit_code.py tests/test_defect_report.py` output and a `python3 -c` smoke assertion confirming `map_verdict("VERIFIED_SPLIT")`, `outcome_precedence_disposition("pending", {"disposition": "verified-split"}) == "fail-gate"`, `outcome_precedence_disposition("pending", {"disposition": "VERIFIED_SPLIT"}) == "fail-gate"`, `VERIFIED_SPLIT_STATUS in DEFECT_REASK_SKIPPED_STATUSES`, `integration_is_earned(validate=True, verify_disp="verified-split", suite_result=None).earned is False`, and `integration_is_earned(validate=True, verify_disp="verified-split", suite_result=None, split_gate_passed=True).earned is True`.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest tests/test_terminal_status_vocabulary.py tests/test_retry_class_mapping.py tests/test_runwire_state_translation.py tests/test_run_exit_aggregate.py tests/test_stranded_run_exit_code.py tests/test_defect_report.py`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 76 passed in 3.45s` (exit 0).
+    - `python3 -c` smoke assertions: `V-01 smoke assertions PASSED: VerdictMapping(verify_disp='verified-split', downgrade=False, state='verified', recognized=True) VERIFIED|CORRECTION_REQUIRED|BLOCKED|NOT CONFORMING|VERIFIED_SPLIT` (exit 0).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste `python3 -m pytest tests/test_driver_prompt_ascii.py tests/test_oc_runipd.py -k "VerdictPromptAgreement or ascii"` output confirming pure-ASCII verifier prompts and exact `_VERDICT_TABLE`/prompt bijection, plus a `python3 -c` verification exercising `evaluate_verified_split_gate` on both a missing-human-answer case (failing closed with `verified-split-no-human-answer`) and a conforming post-cutover split fixture (with `item_dependencies` stored in `.aw/records/meta/<id6>.jsonl`), and confirming `build_verifier_prompt` stays pure ASCII when a recorded human answer contains non-ASCII text.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest tests/test_driver_prompt_ascii.py tests/test_oc_runipd.py -k "VerdictPromptAgreement or ascii"`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 4 passed in 2.91s` (exit 0).
+    - `python3 -c` verification on missing human answer, non-ASCII human answer in `build_verifier_prompt`, and conforming post-cutover split fixture with `item_dependencies` in `.aw/records/meta/<id6>.jsonl`: `V-02 checks PASSED: verified-split-no-human-answer -> ok prereqs= ('22faf-gag22',) pure_ascii=True` (exit 0).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `python3 -m pytest tests/test_verifier_evidence.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py` output confirming zero regressions across existing verifier, integration, and `oc`/`agy` runner tests, a `python3 -c` behavioral check confirming `make_integration_validation_runner(..., force_revalidate=True)` invokes `suite_check` even under `validate=True` (while `force_revalidate=False` preserves the skip) and `integrate_verified_split_lane` returns `"verified-split"` on merge success without calling `driver_finalize` and returns `"fail-verify"` with a recorded refusal on non-transient integration refusal, plus `git diff --stat -- agent_workflows/runner_shared.py`.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest tests/test_verifier_evidence.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 254 passed in 22.09s` (exit 0).
+    - `python3 -c` behavioral check: `V-03 behavioral checks PASSED: force_revalidate=True invoked suite_check, success-> verified-split refusal-> fail-verify` (exit 0; confirmed lane commit landed on `main`, original IPD stayed in `pending/`, lane worktree removed on success, and `main` unchanged with lane preserved and refusal recorded on non-transient refusal).
+    - `git diff --stat -- agent_workflows/runner_shared.py` (at commit `d361027506411e6056e0627e146abe39ceab0f17`): `agent_workflows/runner_shared.py | 1151 +++++++++++++++++++++++++++++-`.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste `python3 -m pytest tests/test_terminal_status_vocabulary.py tests/test_outcome_word_ladder.py tests/test_lifecycle_style.py tests/test_attention.py` output confirming every totality test across `KNOWN_ITEM_STATUSES` and `TERMINAL_STATES` passes with `"verified-split"` registered.
   - Observed evidence:
-  - Result: pending
+    - `python3 -m pytest tests/test_terminal_status_vocabulary.py tests/test_outcome_word_ladder.py tests/test_lifecycle_style.py tests/test_attention.py`: `0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt). 139 passed in 4.01s` (exit 0).
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste bare `python3 -m pytest` summary line, `make typecheck` summary, `aw check all --agent` and `aw sanitize --agent` outcomes (zero `fail`), `aw ipd lint --phase pre-transition .aw/records/plans/pending/20261210-splitlaneint-01-19nov-quk93-implement-fail-closed-verified-split-verdict-deterministic-s.ipd.md` output, and `git show --stat` of the `aw commit 19nov-quk93` commit confirming only declared `Scope-Paths`.
   - Observed evidence:
-  - Result: pending
+    - Targeted suite #1 (`test_terminal_status_vocabulary.py`..`test_defect_report.py`): `200 passed in 8.68s` (exit 0). Targeted suite #2 (`test_driver_prompt_ascii.py`..`test_agy_runipd_cli.py`): `257 passed in 23.10s` (exit 0).
+    - Bare `python3 -m pytest`: `4566 passed, 1 skipped, 11 warnings in 95.96s (0:01:35)` (0 test failures; host load 5.83 triggered wall-time budget warning). `aw suite`: `0 unlisted slow tests; 4566 passed, 1 skipped, 11 warnings in 71.44s (0:01:11)` (exit 0).
+    - `make typecheck`: `Success: no issues found in 241 source files` (exit 0).
+    - `aw check all --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check","outcome":"conforms","exit":0,"verified":true,"complete":true,"target":"all","findings":50,"findings_by_severity":{"error":0,"warning":0,"info":50}}` (exit 0).
+    - `aw sanitize --agent`: `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":11982,"findings":0,"evidence":["leak-scan"],"next":null}` (exit 0).
+    - `git show --stat d361027506411e6056e0627e146abe39ceab0f17`: `8 files changed, 1154 insertions(+), 13 deletions(-)` (`agent_workflows/attention.py`, `agent_workflows/attention_contract.py`, `agent_workflows/lifecycle_style.py`, `agent_workflows/render_stream.py`, `agent_workflows/runner_shared.py`, `agent_workflows/runner_shutdown.py`, `tests/test_outcome_word_ladder.py`, `tests/test_terminal_status_vocabulary.py` -- exactly the 8 declared `Scope-Paths`).
+    - `aw ipd lint --phase pre-transition .aw/records/plans/pending/20261210-splitlaneint-01-19nov-quk93-implement-fail-closed-verified-split-verdict-deterministic-s.ipd.md`: `-    ◕  approved     plan        20261210-splitlaneint-01-19nov-quk93  [medium]  conforming` (exit 0).
+  - Result: pass
 
 ## Approval and execution gate
 
