@@ -1,6 +1,6 @@
 ---
 id: 39teh-xoj62
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/39teh-xoj62.jsonl; use `aw show 39teh-xoj62`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Gate overlapping dirty tracked paths and HEAD status drift in isolated runner preflight
