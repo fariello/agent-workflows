@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from agent_workflows import artifact_meta, runner_shared
+from agent_workflows import artifact_meta, runner_shared, worktree_lease
 from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
 from tests.record_builder import RecordBuilder
@@ -846,6 +846,255 @@ class InLaneRetirementBacklogCloseTests(unittest.TestCase):
                             / bitem.name
                         ).is_file()
                     )
+
+
+class IntegrateRetiredLaneBoundEnvTests(unittest.TestCase):
+    """Regression tests for pinned_child_env binding in runner_shared.integrate_retired_lane (backlog 97gag-fem33)."""
+
+    def setUp(self) -> None:
+        support.declare_execution_role(self)
+
+    def _retire_plan_in_lane(self, wt_path: Path, plan_name: str) -> None:
+        sup_dir = wt_path / ".aw" / "records" / "plans" / "superseded"
+        sup_dir.mkdir(parents=True, exist_ok=True)
+        artifact_meta.append(
+            "ret001",
+            [
+                {
+                    "op": "transition",
+                    "from": "approved",
+                    "to": "superseded",
+                    "path": f"plans/superseded/{plan_name}",
+                    "message": "retire ret001 in isolated lane",
+                },
+                {"op": "unset", "fields": ["approval"]},
+            ],
+            dry_run=False,
+            project_context=artifact_meta.legacy_context(wt_path),
+            actor={"tool": "aw set"},
+        )
+        dest = sup_dir / plan_name
+        dest.write_text(
+            _insert_after_mirror(
+                dest.read_text(encoding="utf-8"),
+                "RETIRED 2026-12-10: retired in lane for bound env_builder regression test.\n\n",
+            ),
+            encoding="utf-8",
+        )
+        subprocess.run(["git", "add", "-A"], cwd=wt_path, check=True)
+        subprocess.run(
+            ["git", "commit", "-qm", "retire ret001"], cwd=wt_path, check=True
+        )
+
+    def test_direct_integrate_lane_branch_fallback_uses_bound_pinned_child_env(
+        self,
+    ) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        repo = Path(temp.name) / "repo"
+        plan = _init_repo_with_conforming_plan(repo, id6="ret001")
+        wt_handle = worktree_lease.allocate_worktree(repo, "ret001")
+        self._retire_plan_in_lane(wt_handle.path, plan.name)
+
+        pre_merge_head = _git_out(repo, "rev-parse", "HEAD")
+        run_dir = repo / ".aw" / "records" / "runs" / "run-test"
+        run_dir.mkdir(parents=True, exist_ok=True)
+        state, item = _state_and_item(repo, plan)
+        attempt: dict[str, Any] = {}
+
+        real_run_checked = runner_shared.run_checked
+        observed: list[
+            tuple[list[str], dict[str, Any], str | None, BaseException | None]
+        ] = []
+
+        def spy_run_checked(argv: Any, *args: Any, **kwargs: Any) -> str:
+            try:
+                out = real_run_checked(argv, *args, **kwargs)
+            except BaseException as exc:
+                observed.append((list(argv), dict(kwargs), None, exc))
+                raise
+            observed.append((list(argv), dict(kwargs), out, None))
+            return out
+
+        with mock.patch.object(
+            runner_shared, "run_checked", side_effect=spy_run_checked
+        ):
+            disposition = runner_shared.integrate_retired_lane(
+                repo=repo,
+                run_dir=run_dir,
+                state=state,
+                item=item,
+                attempt=attempt,
+                wt_handle=wt_handle,
+                work_dir=wt_handle.path,
+                host_labels=runner_shared.OC_HOST_LABELS,
+                save_state=runner_shared.save_state,
+                append_jsonl=runner_shared.append_jsonl,
+                integrate_lane_branch=runner_shared.integrate_lane_branch,
+                make_validation_runner=runner_shared.make_integration_validation_runner,
+                run_suite_check=_passing_suite,
+                process_backlog_close=lambda *a, **k: None,
+                git_head=lambda p: _git_out(p, "rev-parse", "HEAD"),
+                git_status=lambda p: _git_out(p, "status", "--porcelain"),
+            )
+
+        self.assertEqual(disposition, runner_shared.RETIRED_STATUS)
+        self.assertEqual(item["status"], runner_shared.RETIRED_STATUS)
+        self.assertEqual(attempt["disposition"], runner_shared.RETIRED_STATUS)
+
+        serialization = item.get("integration_serialization") or {}
+        self.assertIs(serialization.get("acquired"), True)
+        main_tip = str(serialization.get("main_tip_in_lock") or "")
+        self.assertEqual(main_tip, pre_merge_head)
+        self.assertEqual(len(main_tip), 40)
+        self.assertTrue(all(ch in "0123456789abcdef" for ch in main_tip))
+
+        type_errors = [rec for rec in observed if isinstance(rec[3], TypeError)]
+        self.assertEqual(type_errors, [])
+
+        rev_parse_head_calls = [
+            rec
+            for rec in observed
+            if rec[0] == ["git", "rev-parse", "HEAD"]
+            and rec[1].get("env_builder") is runner_shared.pinned_child_env
+            and rec[3] is None
+            and (rec[2] or "").strip() == pre_merge_head
+        ]
+        self.assertTrue(
+            rev_parse_head_calls,
+            f"expected bound rev-parse HEAD call returning {pre_merge_head}, got {observed}",
+        )
+
+        branch_rev_parse_calls = [
+            rec
+            for rec in observed
+            if rec[0] == ["git", "rev-parse", wt_handle.branch]
+            and rec[1].get("env_builder") is runner_shared.pinned_child_env
+            and rec[3] is None
+        ]
+        self.assertTrue(
+            branch_rev_parse_calls,
+            f"expected bound build_lane_outcome git rev-parse {wt_handle.branch} call, got {observed}",
+        )
+
+        diff_range = f"{wt_handle.base_commit}..{wt_handle.branch}"
+        diff_name_only_calls = [
+            rec
+            for rec in observed
+            if rec[0] == ["git", "diff", "--name-only", diff_range]
+            and rec[1].get("env_builder") is runner_shared.pinned_child_env
+            and rec[3] is None
+        ]
+        diff_full_calls = [
+            rec
+            for rec in observed
+            if rec[0] == ["git", "diff", diff_range]
+            and rec[1].get("env_builder") is runner_shared.pinned_child_env
+            and rec[3] is None
+        ]
+        self.assertTrue(
+            diff_name_only_calls,
+            f"expected bound build_lane_outcome git diff --name-only call, got {observed}",
+        )
+        self.assertTrue(
+            diff_full_calls,
+            f"expected bound build_lane_outcome git diff call, got {observed}",
+        )
+
+        sup_path = repo / ".aw" / "records" / "plans" / "superseded" / plan.name
+        pending_path = repo / ".aw" / "records" / "plans" / "pending" / plan.name
+        executed_path = repo / ".aw" / "records" / "plans" / "executed" / plan.name
+        self.assertTrue(sup_path.is_file(), "retired plan must land in superseded/")
+        self.assertFalse(
+            pending_path.exists(), "retired plan must not remain in pending/"
+        )
+        self.assertFalse(
+            executed_path.exists(), "retired plan must not appear in executed/"
+        )
+        self.assertFalse(
+            wt_handle.path.exists(), "lane worktree directory must be torn down"
+        )
+
+    def test_four_arg_host_wrapper_resolves_main_tip_via_bound_pinned_child_env(
+        self,
+    ) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        repo = Path(temp.name) / "repo"
+        plan = _init_repo_with_conforming_plan(repo, id6="ret001")
+        wt_handle = worktree_lease.allocate_worktree(repo, "ret001")
+
+        pre_merge_head = _git_out(repo, "rev-parse", "HEAD")
+        run_dir = repo / ".aw" / "records" / "runs" / "run-test"
+        run_dir.mkdir(parents=True, exist_ok=True)
+        state, item = _state_and_item(repo, plan)
+        attempt: dict[str, Any] = {}
+
+        wrapper_calls: list[tuple[Path, Any, str, Any]] = []
+
+        def host_wrapper_integrate(
+            target_repo: Path, handle: Any, id6: str, val_runner: Any
+        ) -> tuple[bool, str, str]:
+            wrapper_calls.append((target_repo, handle, id6, val_runner))
+            return (True, "ff", "integrated")
+
+        real_run_checked = runner_shared.run_checked
+        observed: list[
+            tuple[list[str], dict[str, Any], str | None, BaseException | None]
+        ] = []
+
+        def spy_run_checked(argv: Any, *args: Any, **kwargs: Any) -> str:
+            try:
+                out = real_run_checked(argv, *args, **kwargs)
+            except BaseException as exc:
+                observed.append((list(argv), dict(kwargs), None, exc))
+                raise
+            observed.append((list(argv), dict(kwargs), out, None))
+            return out
+
+        with mock.patch.object(
+            runner_shared, "run_checked", side_effect=spy_run_checked
+        ):
+            disposition = runner_shared.integrate_retired_lane(
+                repo=repo,
+                run_dir=run_dir,
+                state=state,
+                item=item,
+                attempt=attempt,
+                wt_handle=wt_handle,
+                work_dir=wt_handle.path,
+                host_labels=runner_shared.OC_HOST_LABELS,
+                save_state=runner_shared.save_state,
+                append_jsonl=runner_shared.append_jsonl,
+                integrate_lane_branch=host_wrapper_integrate,
+                make_validation_runner=runner_shared.make_integration_validation_runner,
+                run_suite_check=_passing_suite,
+                process_backlog_close=lambda *a, **k: None,
+                git_head=lambda p: _git_out(p, "rev-parse", "HEAD"),
+                git_status=lambda p: _git_out(p, "status", "--porcelain"),
+            )
+
+        self.assertEqual(disposition, runner_shared.RETIRED_STATUS)
+        self.assertEqual(len(wrapper_calls), 1)
+        serialization = item.get("integration_serialization") or {}
+        self.assertIs(serialization.get("acquired"), True)
+        self.assertEqual(serialization.get("main_tip_in_lock"), pre_merge_head)
+
+        type_errors = [rec for rec in observed if isinstance(rec[3], TypeError)]
+        self.assertEqual(type_errors, [])
+
+        rev_parse_head_calls = [
+            rec
+            for rec in observed
+            if rec[0] == ["git", "rev-parse", "HEAD"]
+            and rec[1].get("env_builder") is runner_shared.pinned_child_env
+            and rec[3] is None
+            and (rec[2] or "").strip() == pre_merge_head
+        ]
+        self.assertTrue(
+            rev_parse_head_calls,
+            f"expected bound rev-parse HEAD call returning {pre_merge_head}, got {observed}",
+        )
 
 
 if __name__ == "__main__":

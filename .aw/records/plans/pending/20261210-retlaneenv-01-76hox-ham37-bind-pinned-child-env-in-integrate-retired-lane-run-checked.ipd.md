@@ -17,18 +17,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Bind pinned_child_env in integrate_retired_lane
 
-- [ ] E-01 Bind `functools.partial(run_checked, env_builder=pinned_child_env)` inside `agent_workflows/runner_shared.py::integrate_retired_lane` and pass it to both `integrate_under_repository_lock` and the `_publish` fallback.
+- [x] E-01 Bind `functools.partial(run_checked, env_builder=pinned_child_env)` inside `agent_workflows/runner_shared.py::integrate_retired_lane` and pass it to both `integrate_under_repository_lock` and the `_publish` fallback.
   - Depends on: none
   - Expected outcome:
     - In `agent_workflows/runner_shared.py::integrate_retired_lane`, define `_default_run_checked = functools.partial(run_checked, env_builder=pinned_child_env)` before `_publish`, matching `agent_workflows/runner_shared.py::integrate_verified_split_lane`.
     - Inside `_publish`'s `except TypeError:` branch, replace `run_checked=globals()["run_checked"]` with `run_checked=_default_run_checked`.
     - In the `integrate_under_repository_lock(...)` call, replace `run_checked=globals()["run_checked"]` with `run_checked=_default_run_checked`.
     - Do not change the function signature, lock ordering, `record_integration_refusal` behavior, `RETIRED_STATUS` recording, lane teardown, or `perform_coordinator_backlog_close` guard of `integrate_retired_lane`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Behavioral regression tests, changelog entry, and full validation
 
-- [ ] E-02 Add black-box behavioral regression tests for bound `run_checked` execution in `integrate_retired_lane` to `tests/test_inlane_retirement_lands.py`.
+- [x] E-02 Add black-box behavioral regression tests for bound `run_checked` execution in `integrate_retired_lane` to `tests/test_inlane_retirement_lands.py`.
   - Depends on: E-01
   - Expected outcome:
     - Add observable, black-box behavioral tests to `tests/test_inlane_retirement_lands.py` asserting real return values, recorded metadata, git repository state, and filesystem outcomes (never inspect source code with `inspect`, `ast`, regex, or line counting).
@@ -41,14 +41,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
          - Anti-vacuity for the `_publish` fallback: the spy observed `build_lane_outcome`'s lane-branch calls (`git rev-parse <branch>` and `git diff` commands), each receiving `kwargs.get("env_builder") is runner_shared.pinned_child_env`.
          - Observable merge outcome: the retired plan exists under `.aw/records/plans/superseded/` in `repo`, does not exist under `.aw/records/plans/pending/` or `.aw/records/plans/executed/`, and the lane worktree directory is torn down.
       2. **Host-wrapper 4-argument `integrate_lane_branch` path still resolves `main_tip_in_lock` via bound `run_checked`**: call `runner_shared.integrate_retired_lane` with a 4-argument `integrate_lane_branch` callable returning `(True, "ff", "integrated")` (so `_publish` does not enter its `TypeError` branch) while spying on `runner_shared.run_checked` as above. Assert `integrate_retired_lane` returns `runner_shared.RETIRED_STATUS`, `item["integration_serialization"]["main_tip_in_lock"] == pre_merge_head`, and the spy observed `["git", "rev-parse", "HEAD"]` called with `env_builder=runner_shared.pinned_child_env` without raising `TypeError`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Record the fix in `CHANGELOG.md` and run static type checks, targeted tests, the bare repository test suite, and metadata checks.
+- [x] E-03 Record the fix in `CHANGELOG.md` and run static type checks, targeted tests, the bare repository test suite, and metadata checks.
   - Depends on: E-01, E-02
   - Expected outcome:
     - Add one concise `- Fixed:` bullet under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` stating that `agent_workflows/runner_shared.py::integrate_retired_lane` now binds `functools.partial(run_checked, env_builder=pinned_child_env)` (matching `integrate_verified_split_lane`) for both `integrate_under_repository_lock` and the `_publish` `TypeError` fallback, so resolving `main_tip_in_lock` and calling `runner_shared.integrate_lane_branch` directly execute git commands with the pinned child environment instead of raising `TypeError` (backlog `97gag-fem33`). Use plain hyphens or colons and no em or en dashes.
     - Run `python3 -m mypy agent_workflows/runner_shared.py`, targeted pytest (`python3 -m pytest -o addopts="" -v tests/test_inlane_retirement_lands.py tests/test_unmeasured_refusal_console.py tests/test_concurrent_driver_guard.py`), bare `python3 -m pytest`, and `aw check meta`; confirm zero errors and zero test failures.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -124,18 +124,112 @@ none
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition) (as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction), name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff -- agent_workflows/runner_shared.py` confirming `integrate_retired_lane` defines `_default_run_checked = functools.partial(run_checked, env_builder=pinned_child_env)` and passes `run_checked=_default_run_checked` to both `_publish`'s `TypeError` fallback and `integrate_under_repository_lock`, with no changes outside `integrate_retired_lane`.
   - Observed evidence:
-  - Result: pending
-- [ ] V-02 validates E-02
+    - `git diff -- agent_workflows/runner_shared.py`:
+      ```diff
+      diff --git a/agent_workflows/runner_shared.py b/agent_workflows/runner_shared.py
+      index 31f8ffddb..ee4d47e88 100644
+      --- a/agent_workflows/runner_shared.py
+      +++ b/agent_workflows/runner_shared.py
+      @@ -56556,6 +56556,8 @@ def integrate_retired_lane(
+               state, run_dir, item, suite_check=run_suite_check
+           )
+
+      +    _default_run_checked = functools.partial(run_checked, env_builder=pinned_child_env)
+      +
+           def _publish(_item: Any, _handle: Any) -> tuple[bool, str, str]:
+               try:
+                   return integrate_lane_branch(repo, _handle, _item["id6"], val_runner)
+      @@ -56566,7 +56568,7 @@ def integrate_retired_lane(
+                       _item["id6"],
+                       val_runner,
+                       host_label=host_labels.command,
+      -                run_checked=globals()["run_checked"],
+      +                run_checked=_default_run_checked,
+                       action_kind="execute",
+                   )
+
+      @@ -56578,7 +56580,7 @@ def integrate_retired_lane(
+               holder_label=integration_lock_holder_label(state),
+               integrate=_publish,
+               progress=integration_lock_progress_reporter(),
+      -        run_checked=globals()["run_checked"],
+      +        run_checked=_default_run_checked,
+           )
+           _record_lane_ending_facts(
+               attempt, work_dir, git_head_fn=git_head, git_status_fn=git_status
+      ```
+  - Result: pass
+- [x] V-02 validates E-02
   - Required evidence: paste the complete output of `python3 -m pytest -o addopts="" -v tests/test_inlane_retirement_lands.py` showing every existing test and the new behavioral regression tests PASSED (covering direct `runner_shared.integrate_lane_branch` execution returning `RETIRED_STATUS`, landing the `superseded/` plan on `main`, tearing down the lane, recording non-empty `main_tip_in_lock == pre_merge_head`, and observing `runner_shared.run_checked` called with `env_builder=runner_shared.pinned_child_env` for both `git rev-parse HEAD` and `build_lane_outcome` commands, plus the 4-argument host-wrapper path).
   - Observed evidence:
-  - Result: pending
-- [ ] V-03 validates E-03
+    - `python3 -m pytest -o addopts="" -v tests/test_inlane_retirement_lands.py` (exit 0):
+      ```text
+      Using --randomly-seed=3315457700
+      collected 12 items
+
+      tests/test_inlane_retirement_lands.py::InLaneRetirementBacklogCloseTests::test_case_1_success_arm PASSED [  8%]
+      tests/test_inlane_retirement_lands.py::InLaneRetirementBacklogCloseTests::test_case_2_failure_arm PASSED [ 16%]
+      tests/test_inlane_retirement_lands.py::InLaneRetirementBacklogCloseTests::test_case_4_refusing_shape_unchanged PASSED [ 25%]
+      tests/test_inlane_retirement_lands.py::InLaneRetirementBacklogCloseTests::test_case_3_missing_guard PASSED [ 33%]
+      tests/test_inlane_retirement_lands.py::InLaneRetirementLandsTests::test_verified_retirement_lands_on_main_without_finalize PASSED [ 41%]
+      tests/test_inlane_retirement_lands.py::InLaneRetirementLandsTests::test_unverified_retirement_does_not_land PASSED [ 50%]
+      tests/test_inlane_retirement_lands.py::RetiredLaneReintegrationTests::test_finish_records_retired_not_executed PASSED [ 58%]
+      tests/test_inlane_retirement_lands.py::RetiredLaneReintegrationTests::test_retired_lane_reintegrates_and_is_marked_retired PASSED [ 66%]
+      tests/test_inlane_retirement_lands.py::IntegrateRetiredLaneBoundEnvTests::test_direct_integrate_lane_branch_fallback_uses_bound_pinned_child_env PASSED [ 75%]
+      tests/test_inlane_retirement_lands.py::IntegrateRetiredLaneBoundEnvTests::test_four_arg_host_wrapper_resolves_main_tip_via_bound_pinned_child_env PASSED [ 83%]
+      tests/test_inlane_retirement_lands.py::InLaneRetirementLandsTests::test_retired_never_satisfies_an_executed_edge PASSED [ 91%]
+      tests/test_inlane_retirement_lands.py::InLaneRetirementLandsTests::test_hand_retirement_receives_fix_it_turn PASSED [100%]
+      ============================== SLOW TESTS REPORT ===============================
+
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      ============================= 12 passed in 13.55s ==============================
+      ```
+  - Result: pass
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff -- CHANGELOG.md` confirming the single `- Fixed:` entry under `CHANGELOG.md#2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` with no em or en dashes; paste the exact command and exit-0 output of `python3 -m mypy agent_workflows/runner_shared.py`, the targeted pytest command summary, the bare `python3 -m pytest` summary line, and `aw check meta` exit-0 output.
   - Observed evidence:
-  - Result: pending
+    - `git diff -- CHANGELOG.md`:
+      ```diff
+      diff --git a/CHANGELOG.md b/CHANGELOG.md
+      index 724d10806..afbe2da5d 100644
+      --- a/CHANGELOG.md
+      +++ b/CHANGELOG.md
+      @@ -24,6 +24,8 @@ now under way. The direction of the 2.x line (in progress, not all shipped in th
+
+       Major storage-layout boundary. The logical model (D126-D129) was superseded by the PHYSICAL `.aw/` hierarchy specified in `20260810-awphysmig-01-22moq-row81-physical-aw-hierarchy-placement-and-migration.spec.md` (D130, D134-D137), which the framework now implements and has migrated its own repository onto:
+
+      +- Fixed: `agent_workflows/runner_shared.py::integrate_retired_lane` now binds `functools.partial(run_checked, env_builder=pinned_child_env)` (matching `integrate_verified_split_lane`) for both `integrate_under_repository_lock` and the `_publish` `TypeError` fallback, so resolving `main_tip_in_lock` and calling `runner_shared.integrate_lane_branch` directly execute git commands with the pinned child environment instead of raising `TypeError` (backlog `97gag-fem33`).
+      +
+       - Fixed: `agent_workflows/check_engine.py::check_scope_drift` now honors non-empty per-path justifications recorded in a begin receipt's `scope_justifications` map (extracted via `agent_workflows/ipd_lifecycle.py::scope_reasons_from_receipt` and matched by exact normalized repo-relative path), so out-of-scope paths justified with `aw commit --scope-reason` no longer trigger false `check.scope-drift` errors in `aw check`, `agent_workflows/hooks/precommit_scope_gate.py`, or subsequent `aw commit` calls while unjustified paths still fail closed at `error` severity and remain subject to permanent attestation at `aw ipd finalize`.
+      ```
+    - `python3 -m mypy agent_workflows/runner_shared.py` (exit 0):
+      ```text
+      Success: no issues found in 1 source file
+      ```
+    - `python3 -m pytest -o addopts="" -v tests/test_inlane_retirement_lands.py tests/test_unmeasured_refusal_console.py tests/test_concurrent_driver_guard.py` (exit 0):
+      ```text
+      Using --randomly-seed=72821939
+      collected 47 items
+      ...
+      0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+      ============================= 47 passed in 21.64s ==============================
+      ```
+    - `python3 -m pytest` (bare core suite; 0 test failures, exit 1 solely on pre-existing 30s core-tier wall-time budget tracked in backlog `90kuc-tit99`, host 1-minute load average 6.34 on 12 CPUs):
+      ```text
+      4670 passed, 1 skipped, 11 warnings in 94.92s (0:01:34)
+      ```
+    - `aw suite` (core suite with `AW_CORE_BUDGET_ENFORCE=0`, exit 0):
+      ```text
+      4670 passed, 1 skipped, 11 warnings in 75.71s (0:01:15)
+      ```
+    - `aw check meta` (exit 0):
+      ```text
+      0 metadata drift findings across 3970 record(s)
+      ```
+  - Result: pass
 
 ## Approval and execution gate
 

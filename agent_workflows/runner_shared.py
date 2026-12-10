@@ -56556,6 +56556,8 @@ def integrate_retired_lane(
         state, run_dir, item, suite_check=run_suite_check
     )
 
+    _default_run_checked = functools.partial(run_checked, env_builder=pinned_child_env)
+
     def _publish(_item: Any, _handle: Any) -> tuple[bool, str, str]:
         try:
             return integrate_lane_branch(repo, _handle, _item["id6"], val_runner)
@@ -56566,7 +56568,7 @@ def integrate_retired_lane(
                 _item["id6"],
                 val_runner,
                 host_label=host_labels.command,
-                run_checked=globals()["run_checked"],
+                run_checked=_default_run_checked,
                 action_kind="execute",
             )
 
@@ -56578,7 +56580,7 @@ def integrate_retired_lane(
         holder_label=integration_lock_holder_label(state),
         integrate=_publish,
         progress=integration_lock_progress_reporter(),
-        run_checked=globals()["run_checked"],
+        run_checked=_default_run_checked,
     )
     _record_lane_ending_facts(
         attempt, work_dir, git_head_fn=git_head, git_status_fn=git_status
