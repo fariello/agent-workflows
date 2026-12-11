@@ -13,6 +13,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Iterator
 from unittest import mock
@@ -1076,6 +1077,12 @@ class TestCodexTerminalFailuresStreamingModelObservationAndPromptBounding:
         _init_git_repo(repo)
         _add_approved_plan(repo, id6="cdx303", order=1, slug="stall-recover")
 
+        # On Windows CI under xdist load, spawning a Python subprocess can exceed 0.2s
+        # before emitting its first JSONL line; give the recovery turn generous startup
+        # headroom while still making the scripted stall reliably exceed stall_timeout.
+        stall_timeout = 2.0 if sys.platform == "win32" else 0.5
+        hang_seconds = 10.0 if sys.platform == "win32" else 3.0
+
         install_direct = install_fake_codex_cli(
             tmp_path / "fake-codex-direct",
             codex_qualified_scenario(
@@ -1083,7 +1090,7 @@ class TestCodexTerminalFailuresStreamingModelObservationAndPromptBounding:
                     {
                         "thread_id": "019c0de0-stalled-000000000099",
                         "stream_mode": "stall",
-                        "hang_seconds": 3.0,
+                        "hang_seconds": hang_seconds,
                     },
                 ]
             ),
@@ -1099,7 +1106,7 @@ class TestCodexTerminalFailuresStreamingModelObservationAndPromptBounding:
             "repo": str(repo),
             "options": {
                 "codex_executable": str(install_direct.executable),
-                "stall_timeout": 0.2,
+                "stall_timeout": stall_timeout,
                 "output_mode": "quiet",
             },
             "queue": [],
@@ -1133,7 +1140,7 @@ class TestCodexTerminalFailuresStreamingModelObservationAndPromptBounding:
                     {
                         "thread_id": "019c0de0-stalled-000000000099",
                         "stream_mode": "stall",
-                        "hang_seconds": 3.0,
+                        "hang_seconds": hang_seconds,
                     },
                     {
                         "thread_id": "019c0de0-stalled-000000000099",
@@ -1159,7 +1166,7 @@ class TestCodexTerminalFailuresStreamingModelObservationAndPromptBounding:
             extra_flags=[
                 "--no-verify",
                 "--stall-timeout",
-                "0.2",
+                str(stall_timeout),
                 "--retry-budget",
                 "1",
                 "--quiet",

@@ -6,8 +6,8 @@ import io
 import json
 import os
 import signal
-import stat
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -24,8 +24,14 @@ from agent_workflows import (
 from agent_workflows.runners import agy as agy_runner
 from agent_workflows.runners import oc as oc_runner
 from tests.record_builder import RecordBuilder
+from tests.support import make_fake_executable
 
 pytestmark = pytest.mark.core
+
+_SKIP_WIN32_SIGINT = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="POSIX SIGINT signal delivery required (runner_stop signal triggers are POSIX-only)",
+)
 
 
 _FAKE_HOST_SCRIPT = r"""#!/usr/bin/env python3
@@ -284,10 +290,7 @@ def _init_temp_repo(tmp_path: Path, id6: str = "42fok-bap11") -> tuple[Path, Pat
 
 
 def _write_fake_host(tmp_path: Path, name: str) -> Path:
-    script = tmp_path / f"fake_{name}.py"
-    script.write_text(_FAKE_HOST_SCRIPT, encoding="utf-8")
-    script.chmod(script.stat().st_mode | stat.S_IXUSR | stat.S_IRUSR)
-    return script
+    return make_fake_executable(tmp_path / f"fake_{name}", _FAKE_HOST_SCRIPT)
 
 
 class _ScriptedStdin:
@@ -635,6 +638,7 @@ def test_cancel_blank_and_eof_resume_and_option5_ordering_and_r9_monotonicity(
     assert runner_stop.stop_request_path(run_dir).read_bytes() == before_bytes
 
 
+@_SKIP_WIN32_SIGINT
 def test_real_reentrant_sigint_during_prompt_entry_returns_to_menu_then_cleans_up(
     tmp_path: Path,
 ) -> None:
@@ -877,6 +881,7 @@ def _run_execute_item_with_real_binding(
         )
 
 
+@_SKIP_WIN32_SIGINT
 @pytest.mark.parametrize("host", ["oc", "agy"])
 def test_end_to_end_sigint_prompt_injection_both_hosts(
     tmp_path: Path, host: str
@@ -996,6 +1001,7 @@ def test_end_to_end_sigint_prompt_injection_both_hosts(
     assert not runner_stop.stop_request_path(run_dir).exists()
 
 
+@_SKIP_WIN32_SIGINT
 @pytest.mark.parametrize("host", ["oc", "agy"])
 def test_bounded_wind_down_on_silent_child_both_hosts(
     tmp_path: Path, host: str
@@ -1069,6 +1075,7 @@ def test_bounded_wind_down_on_silent_child_both_hosts(
     assert len(item["attempts"]) == 1
 
 
+@_SKIP_WIN32_SIGINT
 @pytest.mark.parametrize("host", ["oc", "agy"])
 def test_consecutive_injections_in_one_attempt_both_hosts(
     tmp_path: Path, host: str
@@ -1165,6 +1172,7 @@ def test_consecutive_injections_in_one_attempt_both_hosts(
     assert len(item["attempts"][0]["injected_prompts"]) == 2
 
 
+@_SKIP_WIN32_SIGINT
 @pytest.mark.parametrize("host", ["oc", "agy"])
 def test_pre_session_id_refusal_live_turn_both_hosts(tmp_path: Path, host: str) -> None:
     id6 = "42fok-bap14"
@@ -1237,6 +1245,7 @@ def test_pre_session_id_refusal_live_turn_both_hosts(tmp_path: Path, host: str) 
     assert len(_read_jsonl(fake_state / "invocations.jsonl")) == 1
 
 
+@_SKIP_WIN32_SIGINT
 @pytest.mark.parametrize("host", ["oc", "agy"])
 def test_verifier_turn_refusal_after_session_id_emitted_both_hosts(
     tmp_path: Path, host: str
