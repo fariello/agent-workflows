@@ -3,3 +3,5 @@
 {"actor":{"tool":"aw set"},"append":2,"at":"2026-12-11T16:46:36.772396+00:00","message":"set Item-Dependencies to none","op":"note","seq":3,"v":1}
 {"actor":{"tool":"aw ipd sync"},"append":4,"at":"2026-12-11T16:48:24.725311+00:00","fields":{"highest_e_allocated":"05"},"op":"set","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-11T16:49:02.511417+00:00","from":"draft","message":"Author review-ready Wave 2 child plans for Set testeff2 (backlog 82tac-foz42)","op":"transition","seq":5,"to":"to-review","v":1}
+{"actor":{"tool":"aw reviews record"},"append":6,"at":"2026-12-11T17:43:42.011984+00:00","findings_summary":"6 findings (PR-001..PR-006), all fixed in place; 3 reversible decisions (D-1..D-3); 0 open questions","op":"review","readiness":"go-pending-approval","review_depth":"standard","review_kind":"gate","reviewer":"antigravity/gemini","round":1,"seq":6,"v":1,"verdict":"APPROVE WITH REVISIONS APPLIED"}
+{"actor":{"tool":"aw set"},"append":7,"at":"2026-12-11T17:43:43.675682+00:00","from":"to-review","message":"APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003, PR-004, PR-005, PR-006","op":"transition","seq":7,"to":"reviewed","v":1}
