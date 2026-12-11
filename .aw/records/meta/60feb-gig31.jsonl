@@ -3,3 +3,5 @@
 {"actor":{"tool":"aw set"},"append":2,"at":"2026-12-10T23:41:02.225429+00:00","message":"Depend on Order 01 CLI relocation","op":"note","seq":3,"v":1}
 {"actor":{"tool":"aw ipd sync"},"append":4,"at":"2026-12-10T23:42:34.586737+00:00","fields":{"highest_e_allocated":"04"},"op":"set","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-10T23:46:27.659114+00:00","from":"draft","message":"Ready for plan-review (graduating backlog 28jiz-mif11)","op":"transition","seq":5,"to":"to-review","v":1}
+{"actor":{"tool":"aw reviews record"},"append":6,"at":"2026-12-11T03:05:22.175682+00:00","findings_summary":"PR-001..PR-003 fixed in place (0 open, 0 deferred)","op":"review","readiness":"go-pending-approval","review_depth":"complex","review_kind":"gate","reviewer":"antigravity/gemini","round":1,"seq":6,"v":1,"verdict":"APPROVE WITH REVISIONS APPLIED"}
+{"actor":{"tool":"aw set"},"append":7,"at":"2026-12-11T03:05:26.047982+00:00","from":"to-review","message":"APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003","op":"transition","seq":7,"to":"reviewed","v":1}

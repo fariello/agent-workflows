@@ -1,6 +1,6 @@
 ---
 id: 60feb-gig31
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/60feb-gig31.jsonl; use `aw show 60feb-gig31`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Update plan-review and spec-review workflow prompts for relocated review-event writer
@@ -25,8 +25,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Execution state: pending
 
 - [ ] E-02 Update the `/spec-review` prompt and rationale document (`.aw/system/workflows/spec-review/spec-review.md` and `.aw/system/workflows/spec-review/README.md`) to invoke `aw meta log-review` while preserving every load-bearing element tested by `tests/test_spec_review_attestation.py`.
-  1. Replace all 13 `aw reviews record` occurrences in `.aw/system/workflows/spec-review/spec-review.md` and the 1 occurrence in `.aw/system/workflows/spec-review/README.md` with `aw meta log-review`.
-  2. Preserve every prohibition against passing `--readiness` on a spec subject and every load-bearing token asserted by `tests/test_spec_review_attestation.py` (`aw specs note`, `aw specs check`, `aw specs set approved`, `subject:`, `subject_type:`, `- Readiness:`, `` `status` front-matter mirror ``, `subject_gating_blocks`, `review_findings.SEVERITIES`, `plan_readiness.VERDICTS`, `review_findings.is_gating`, and `## What is SHARED and must not be re-stated here`).
+  1. Replace all 14 `aw reviews record` occurrences (across 13 lines, including both occurrences on line 65) in `.aw/system/workflows/spec-review/spec-review.md` and both occurrences (on line 27) in `.aw/system/workflows/spec-review/README.md` with `aw meta log-review`.
+  2. Preserve every prohibition against passing `--readiness` on a spec subject and every load-bearing token asserted by `tests/test_spec_review_attestation.py::WorkflowPackageTests.REQUIRED` (body tokens `aw specs set reviewed`, `aw specs note`, `aw specs check`, `aw specs set approved`, `subject:`, `subject_type:`, `- Readiness:`, `` `status` front-matter mirror ``, `subject_gating_blocks`, `review_findings.SEVERITIES`, `plan_readiness.VERDICTS`, `review_findings.is_gating`, and `## What is SHARED and must not be re-stated here`; README tokens `review_findings`, `plan_readiness.VERDICTS`, and `/spec-review`).
   - Depends on: E-01
   - Expected outcome: Both `/spec-review` files use `aw meta log-review`, pass all attestation and feasibility tests, and contain zero `aw reviews record` references.
   - Execution state: pending
@@ -40,10 +40,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 2: Validation and scoped commit
 
 - [ ] E-04 Verify zero stale `aw reviews` references remain under `.aw/system/workflows/`, run workflow and full repository validation suites, and commit path-scoped with `aw commit 60feb-gig31 -- <paths>`.
-  1. Run `git grep -n -E "aw reviews|reviews record" -- .aw/system/workflows/` and confirm 0 matches.
-  2. Run `python3 -m pytest tests/test_plan_review_step_files.py tests/test_plan_review_feasibility_rule.py tests/test_spec_review_attestation.py tests/test_installer.py`.
+  1. Run `git grep -n -E "aw reviews|reviews record|reviews-record" -- .aw/system/workflows/` and confirm 0 matches.
+  2. Run `python3 -m pytest tests/test_plan_review_step_files.py tests/test_plan_review_feasibility_rule.py tests/test_spec_review_attestation.py tests/test_workflow_bodies_writing_standard.py tests/test_installer.py`.
   3. Run bare `python3 -m pytest`, `aw attention --check`, and `aw sanitize --agent`.
-  4. Commit only the modified files in declared `- Scope-Paths:` (plus this plan) using `aw commit 60feb-gig31 -- <paths>`.
+  4. Commit only the modified files in declared `scope_paths` (plus this plan) using `aw commit 60feb-gig31 -- <paths>`.
   - Depends on: E-02, E-03
   - Expected outcome: Zero stale references remain in `.aw/system/workflows/`, all workflow and full-suite checks pass cleanly, and a path-scoped commit lands in the lane worktree.
   - Execution state: pending
@@ -58,9 +58,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | Id | Evidence | Finding |
 |---|---|---|
-| F-01 | `.aw/system/workflows/plan-review/plan-review.md` (1 hit), `steps/r2-executability.md` (2 hits), `steps/s6-rereview.md` (3 hits), `steps/s7-finalize.md` (7 hits) | 13 references across four `/plan-review` files instruct reviewing agents to run `aw reviews record`, which exits 2 once `66kos-fij26` lands. |
-| F-02 | `.aw/system/workflows/spec-review/spec-review.md` (13 hits) and `.aw/system/workflows/spec-review/README.md` (1 hit) | 14 references across `/spec-review` instruct reviewing agents to run `aw reviews record` and document its `--readiness` refusal on specs. |
-| F-03 | `.aw/system/workflows/templates/plans-README.md` (2 hits) | The `plans-README.md` installer template copies `aw reviews record` into target repositories during `aw install`. |
+| F-01 | `.aw/system/workflows/plan-review/plan-review.md` (1 occurrence on 1 line), `steps/r2-executability.md` (2 occurrences on 2 lines), `steps/s6-rereview.md` (3 occurrences on 3 lines), `steps/s7-finalize.md` (8 occurrences across 7 lines, with 2 on line 100) | 14 occurrences across 13 lines in four `/plan-review` files instruct reviewing agents to run `aw reviews record`, which exits 2 once `66kos-fij26` lands. |
+| F-02 | `.aw/system/workflows/spec-review/spec-review.md` (14 occurrences across 13 lines, with 2 on line 65) and `.aw/system/workflows/spec-review/README.md` (2 occurrences on line 27) | 16 occurrences across 14 lines in `/spec-review` instruct reviewing agents to run `aw reviews record` and document its `--readiness` refusal on specs. |
+| F-03 | `.aw/system/workflows/templates/plans-README.md` (2 occurrences across 2 lines) | The `plans-README.md` installer template copies `aw reviews record` into target repositories during `aw install`. |
 
 ## Proposed changes (ordered, validatable)
 
@@ -90,12 +90,12 @@ flowchart LR
 ## Scope check
 
 - Over-scope: none. Only the seven workflow and template files under `.aw/system/workflows/` that contain `aw reviews record` references are modified.
-- Under-scope: none. Every file under `.aw/system/workflows/` matching `aw reviews` or `reviews record` is included in `- Scope-Paths:`.
+- Under-scope: none. Every file under `.aw/system/workflows/` matching `aw reviews`, `reviews record`, or `reviews-record` is included in declared `scope_paths`.
 
 ## Required tests / validation
 
-- `git grep -n -E "aw reviews|reviews record" -- .aw/system/workflows/` returning 0 matches (`V-04`).
-- `python3 -m pytest tests/test_plan_review_step_files.py tests/test_plan_review_feasibility_rule.py tests/test_spec_review_attestation.py tests/test_installer.py`, bare `python3 -m pytest`, `aw attention --check`, and `aw sanitize --agent` (`V-02`, `V-04`).
+- `git grep -n -E "aw reviews|reviews record|reviews-record" -- .aw/system/workflows/` returning 0 matches (`V-01`, `V-02`, `V-04`).
+- `python3 -m pytest tests/test_plan_review_step_files.py tests/test_plan_review_feasibility_rule.py tests/test_spec_review_attestation.py tests/test_workflow_bodies_writing_standard.py tests/test_installer.py`, bare `python3 -m pytest`, `aw attention --check`, and `aw sanitize --agent` (`V-02`, `V-04`).
 
 ## Spec / documentation sync
 
@@ -111,12 +111,12 @@ None open. (Prerequisite child `66kos-fij26` owns non-blocking `OQ-01` confirmin
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `git diff .aw/system/workflows/plan-review/` confirming all 13 `aw reviews record` occurrences across `plan-review.md`, `steps/r2-executability.md`, `steps/s6-rereview.md`, and `steps/s7-finalize.md` now name `aw meta log-review` with all flags and step-ordering rules intact.
+  - Required evidence: paste `git diff .aw/system/workflows/plan-review/` and `git grep -n -E "aw reviews|reviews record|reviews-record" -- .aw/system/workflows/plan-review/` (0 matches), confirming all 14 `aw reviews record` occurrences across 13 lines in `plan-review.md`, `steps/r2-executability.md`, `steps/s6-rereview.md`, and `steps/s7-finalize.md` now name `aw meta log-review` with all flags and step-ordering rules intact.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste `git diff .aw/system/workflows/spec-review/` and `python3 -m pytest tests/test_spec_review_attestation.py tests/test_plan_review_feasibility_rule.py` pass output confirming all 14 occurrences use `aw meta log-review` and every load-bearing prohibition and token check passes.
+  - Required evidence: paste `git diff .aw/system/workflows/spec-review/`, `git grep -n -E "aw reviews|reviews record|reviews-record" -- .aw/system/workflows/spec-review/` (0 matches), and `python3 -m pytest tests/test_spec_review_attestation.py tests/test_plan_review_feasibility_rule.py` pass output confirming all 16 occurrences across 14 lines use `aw meta log-review` and every load-bearing prohibition and token check passes.
   - Observed evidence:
   - Result: pending
 
@@ -126,7 +126,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: paste `git grep -n -E "aw reviews|reviews record" -- .aw/system/workflows/` (0 matches), `python3 -m pytest tests/test_plan_review_step_files.py tests/test_plan_review_feasibility_rule.py tests/test_spec_review_attestation.py tests/test_installer.py` pass output, bare `python3 -m pytest` pass summary, `aw attention --check` (exit 0), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), and the `aw commit 60feb-gig31` commit hash.
+  - Required evidence: paste `git grep -n -E "aw reviews|reviews record|reviews-record" -- .aw/system/workflows/` (0 matches), `python3 -m pytest tests/test_plan_review_step_files.py tests/test_plan_review_feasibility_rule.py tests/test_spec_review_attestation.py tests/test_workflow_bodies_writing_standard.py tests/test_installer.py` pass output, bare `python3 -m pytest` pass summary, `aw attention --check` (exit 0), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), and the `aw commit 60feb-gig31` commit hash.
   - Observed evidence:
   - Result: pending
 
@@ -135,4 +135,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after human approval (`Status: approved`) and after prerequisite child `66kos-fij26` reaches `executed`; open questions: none open on this child. Work in an isolated git worktree, never directly on `main`. Scope fence (declared in `.aw/records/meta/60feb-gig31.jsonl`): only the seven declared workflow files plus this plan file; justify any required edit outside `- Scope-Paths:` with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: paste the actual command output for every command named in `V-01` through `V-04`; never claim a check passed without running it. Commit only through `aw commit 60feb-gig31 -- <paths>`; never push. Lifecycle transition: after `aw ipd lint --phase pre-transition` conforms and every `V-*` reads `pass` with pasted evidence, stop in a managed runner lane so the runner runs `aw ipd finalize`; in a hand-run session run `aw ipd finalize 60feb-gig31 --actor <agent/model> --message "<summary>" --apply` (never use a raw `git mv` to `executed/`).
+Execute only after human approval (`Status: approved`) and after prerequisite child `66kos-fij26` reaches `executed`; open questions: none open on this child. Work in an isolated git worktree, never directly on `main`. Scope fence (declared `scope_paths` in `.aw/records/meta/60feb-gig31.jsonl`, inspected with `aw show 60feb-gig31`): only the seven declared workflow files plus this plan file; justify any required edit outside declared `scope_paths` with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: paste the actual command output for every command named in `V-01` through `V-04`; never claim a check passed without running it. Commit only through `aw commit 60feb-gig31 -- <paths>`; never push. Lifecycle transition: after `aw ipd lint --phase pre-transition` conforms and every `V-*` reads `pass` with pasted evidence, stop in a managed runner lane so the runner runs `aw ipd finalize`; in a hand-run session run `aw ipd finalize 60feb-gig31 --actor <agent/model> --message "<summary>" --apply` (never use a raw `git mv` to `executed/`).
