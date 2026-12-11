@@ -1,6 +1,6 @@
 ---
 id: 88sug-qox37
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/88sug-qox37.jsonl; use `aw show 88sug-qox37`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migrate runner, suite cache, and runfresh slow suites onto shared helpers
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Eliminate eligible command-line interface (CLI) subprocess startups and repeated git-repository setup spawns across `tests/test_oc_runipd.py` (91.61s), `tests/test_suite_cache.py` (45.89s), and `tests/test_runfresh_end_to_end.py` (52.39s) by migrating them onto `tests/support.py::run_cli_inproc` and `tests/support.py::clone_template_git_repo` while preserving process-boundary tests and proving unchanged defect detection via `tools/mutation_probe.py`. This Implementation Plan Document (IPD) is Order 02 of Set `testeff2` (orchestrated by `91juq-daf71`) graduating open backlog item `82tac-foz42`.
+Eliminate eligible command-line interface (CLI) subprocess startups and repeated git-repository setup spawns across `tests/test_oc_runipd.py` (91.61s), `tests/test_suite_cache.py` (45.89s), and `tests/test_runfresh_end_to_end.py` (52.39s) by migrating them onto `tests/support.py::run_cli_inproc` and `tests/support.py::clone_template_git_repo` while preserving process-boundary tests and proving unchanged defect detection via `tools/mutation_probe.py`. This Implementation Plan Document (IPD) is Order 02 of Set `testeff2` (orchestrated by `91juq-daf71`) implementing work from graduated backlog item `82tac-foz42`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,49 +17,50 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Migrate `tests/test_oc_runipd.py`
 
-- [ ] E-01 Migrate non-process-boundary `_DRIVER_CMD` and `sys.executable -m agent_workflows` subprocess calls in `tests/test_oc_runipd.py` onto `tests/support.py::run_cli_inproc`, covering the `--prepare-only`, review-alias, action-legality, launch-profile, verifier-freeze, and fake-agent start test classes detailed in Proposed changes item 1. Keep `StallWatchdogTests` and `ChildTerminationTests` as real OS subprocesses because they test process signals and child-process reaping.
+- [ ] E-01 Migrate the 18 eligible non-process-boundary `_DRIVER_CMD` and `sys.executable -m agent_workflows` subprocess calls in `tests/test_oc_runipd.py` (listed in `## Proposed changes` item 1) onto `tests/support.py::run_cli_inproc`. Because `_DRIVER_CMD` invokes `agent_workflows.runners.oc` directly (`tests/test_oc_runipd.py:49`), route `_DRIVER_CMD + rest` through `run_cli_inproc(["oc", "runipd", *rest], cwd=repo, env=env)` (forwarding verbatim via `agent_workflows/cli.py`'s `argparse.REMAINDER` passthrough), and route `sys.executable -m agent_workflows <rest>` calls through `run_cli_inproc(rest, cwd=repo, env=env)`. Pass each test's explicit `cwd` and `env` (preserving `_DRIVER_ENV`, `_profile_store`, and `AW_CONFIG_DIR`), and set `AW_NO_DRIVER_RESTART="1"` in the in-process `env` of full fake-agent driver runs (`DriverTests`, `ReviewPlanRoutingTests`, `AllSelectorAndFullAutoTests`) so in-process execution can never call `os.execv` inside pytest. Keep `StallWatchdogTests` (2 `_DRIVER_CMD` calls) and `ChildTerminationTests` (2 helper script spawns) as real OS subprocesses because they test process signals and child-process reaping.
   - Depends on: none
-  - Expected outcome: Eligible driver CLI invocations in `tests/test_oc_runipd.py` run in-process via `tests/support.py::run_cli_inproc` with identical assertions, while OS signal and reaping tests remain subprocess-backed.
+  - Expected outcome: Eligible driver and CLI invocations in `tests/test_oc_runipd.py` run in-process via `tests/support.py::run_cli_inproc` with identical assertions and zero `os.execv` risk, while `StallWatchdogTests` and `ChildTerminationTests` remain subprocess-backed.
   - Execution state: pending
 
-- [ ] E-02 Reduce redundant git-commit setup spawns in `tests/test_oc_runipd.py` where fixtures call `tests/support.py::clone_template_git_repo(..., with_commit=False)` and immediately perform two separate `git add` plus `git commit` pairs (first `.gitignore` and `README`, then plans). Collapse eligible base setups onto a per-worker cached committed base repository built on `tests/support.py::clone_template_git_repo` or a single combined setup commit, preserving every test's repository state and assertions.
+- [ ] E-02 Reduce redundant git-commit setup spawns in `tests/test_oc_runipd.py` where fixtures call `tests/support.py::clone_template_git_repo(..., with_commit=False)` and immediately perform two separate `git add` plus `git commit` pairs (first `.gitignore` and `README`, then plans, as in `DriverTests`, `ReviewPlanRoutingTests`, and `AllSelectorAndFullAutoTests`). Collapse eligible base setups onto a per-worker cached committed base repository built on `tests/support.py::clone_template_git_repo` or a single combined setup commit, preserving every test's repository state and assertions.
   - Depends on: E-01
-  - Expected outcome: `tests/test_oc_runipd.py` passes all 175 tests with fewer git subprocesses, zero host `.git/config` mutations, and a measurable net wall-time reduction.
+  - Expected outcome: `tests/test_oc_runipd.py` passes all collected tests (175 measured at authoring; re-derived at execution) with 0 failures, fewer git subprocesses, untouched host `.git/config`, and a measurable net wall-time reduction.
   - Execution state: pending
 
 ### Task group 2: Migrate `tests/test_suite_cache.py` and `tests/test_runfresh_end_to_end.py`
 
-- [ ] E-03 In `tests/test_suite_cache.py`, migrate `_run_aw_suite` onto `tests/support.py::run_cli_inproc` (keeping at most one explicit subprocess smoke check if needed for CLI entry-point parity), and migrate `_init_fixture_repo` from `tests/repo_template.py::copy_template_repo` plus per-test `git add` and `git commit` onto a per-worker cached committed base fixture built on `tests/support.py::clone_template_git_repo`. For cache-miss fixture runs that do not assert xdist slot-scaling math (where `_fixture_env` already documents that slot-math tests pass explicit `env` dicts), pass single-worker or lightweight pytest execution settings so 1-test dummy fixtures avoid multi-worker xdist startup overhead on every miss while keeping real pytest execution and cache storage intact.
+- [ ] E-03 In `tests/test_suite_cache.py`, migrate `_run_aw_suite` onto `tests/support.py::run_cli_inproc(["suite", *args], cwd=repo, env=_fixture_env(extra_env))` (preserving `AW_SUITE_LOCK_DIR`, `AW_NO_REEXEC`, and `AW_SUITE_SLOTS`; keeping at most one explicit subprocess smoke check if needed for CLI entry-point parity). Migrate `_init_fixture_repo` from `tests/repo_template.py::copy_template_repo` plus per-test `git add` and `git commit` onto a per-worker cached committed base fixture built on `tests/support.py::clone_template_git_repo` (for the default `test_body is None` case, cloning and committing only the modified `test_sample.py` when a custom `test_body` is supplied). Because `agent_workflows/suite_cache.py::resolve_suite_workers` hard-floors `aw suite` xdist workers at `max(2, cpus // slots)` via `PYTEST_ADDOPTS`, do not expect env vars to disable xdist on `aw suite` misses; for direct `suite_cache.run_full_suite` calls that do not test worker scaling (`test_reproducible_failure_stored_and_not_served_to_seam` and `test_collection_error_and_corrupt_or_expired_records`), pass `argv=[sys.executable, "-m", "pytest", "-n", "0"]` (which `_normalize_argv_after_interpreter` strips so `suite_key` matches `SUITE_CHECK_ARGV` while CLI `-n 0` overrides `PYTEST_ADDOPTS`, matching existing budget tests).
   - Depends on: none
-  - Expected outcome: `tests/test_suite_cache.py` passes all 20 tests with identical cache-key, cache-hit, cache-miss, and failure-handling assertions and a measurable net wall-time reduction.
+  - Expected outcome: `tests/test_suite_cache.py` passes all collected tests (20 measured at authoring; re-derived at execution) with 0 failures, identical cache-key, cache-hit, cache-miss, and failure-handling assertions, and a measurable net wall-time reduction.
   - Execution state: pending
 
-- [ ] E-04 In `tests/test_runfresh_end_to_end.py`, migrate `_get_runfresh_base_template` from raw `subprocess.run(["git", "init", ...])` and three raw `git config` calls onto `tests/support.py::clone_template_git_repo(tpl, with_commit=False, branch="main")` (gaining `clean_git_env()`, `--local`, and `rev-parse --absolute-git-dir` guards). Preserve the subprocess calls in `test_e01_pre_run_linter_drift`, `test_e02_oc_restart_enabled`, `test_e02_oc_restart_disabled`, `test_e02_agy_restart_enabled`, `test_e02_agy_restart_disabled`, and `test_e05_nested_call_pin_reestablished_after_exec`, because those tests mutate a fixture copy of `agent_workflows/` on `PYTHONPATH` or exercise real `os.execv` process re-execution, which cannot run in-process inside pytest.
+- [ ] E-04 In `tests/test_runfresh_end_to_end.py`, migrate `_get_runfresh_base_template` from raw `subprocess.run(["git", "init", ...])` and three raw `git config` calls onto `tests/support.py::clone_template_git_repo(tpl, with_commit=False, branch="main")` (gaining `clean_git_env()`, `--local`, and `rev-parse --absolute-git-dir` guards). Preserve the real subprocess calls in `RunfreshEndToEndTests` (listed in `## Proposed changes` item 3), because those tests mutate a fixture copy of `agent_workflows/` on `PYTHONPATH` or exercise real `os.execv` process re-execution, which cannot run in-process inside pytest.
   - Depends on: none
-  - Expected outcome: `tests/test_runfresh_end_to_end.py` has zero raw `git init` or `git config` calls, passes all 6 tests with identical restart and re-pinning assertions, and leaves host `.git/config` untouched.
+  - Expected outcome: `tests/test_runfresh_end_to_end.py` has zero raw `git init` or `git config` calls, passes all collected tests (6 measured at authoring; re-derived at execution) with 0 failures and identical restart and re-pinning assertions, and leaves host `.git/config` untouched.
   - Execution state: pending
 
 ### Task group 3: Defect-detection verification
 
-- [ ] E-05 Run `tools/mutation_probe.py` against one representative production function for each migrated file: `agent_workflows/runners/oc.py::initialize_run` (or `agent_workflows/runner_shared.py::reconcile_disposition`) tested by `tests/test_oc_runipd.py`, `agent_workflows/suite_cache.py::suite_key` tested by `tests/test_suite_cache.py`, and `agent_workflows/runner_shared.py::restart_decision` tested by `tests/test_runfresh_end_to_end.py`.
+- [ ] E-05 Commit the completed `E-01` through `E-04` changes first via `aw commit 88sug-qox37 -- tests/test_oc_runipd.py tests/test_suite_cache.py tests/test_runfresh_end_to_end.py` (required because `tools/mutation_probe.py::probe` creates its isolated worktree from committed `HEAD`). Then run `tools/mutation_probe.py` against one representative production function for each migrated file: `agent_workflows/runners/oc.py::initialize_run` (or `agent_workflows/runner_shared.py::reconcile_disposition`) tested by `tests/test_oc_runipd.py`, `agent_workflows/suite_cache.py::suite_key` tested by `tests/test_suite_cache.py`, and `agent_workflows/runner_shared.py::restart_decision` tested by `tests/test_runfresh_end_to_end.py`, plus `python3 -m mypy agent_workflows`.
   - Depends on: E-02, E-03, E-04
-  - Expected outcome: All three `tools/mutation_probe.py` runs report `verdict: "killed"`, proving zero regression in defect detection after migration.
+  - Expected outcome: All three `tools/mutation_probe.py` runs probe the post-migration committed `HEAD` (`head` matches `git rev-parse HEAD`) and report `verdict: "killed"` with `baseline_failing: 0`, and `python3 -m mypy agent_workflows` reports 0 issues.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
 
 - `tests/support.py::run_cli_inproc` and `tests/support.py::clone_template_git_repo` are already exported and verified in Set `testeff` Order 02 (`49sem-geh94`).
-- `tests/test_oc_runipd.py` already migrated its raw `git init` sites to `tests/support.py::clone_template_git_repo` in `49sem-geh94`, but still spawns 22 Python CLI/driver subprocesses (`_DRIVER_CMD` and `sys.executable -m agent_workflows`) and 94 git subprocesses across 175 tests (25 allowlisted in `tests/slow_allowlist.txt`).
-- `tests/test_suite_cache.py` runs `_run_aw_suite` as a Python subprocess on every cache miss, cache hit, `--explain`, and `--no-cache` call, uses `copy_template_repo` plus `git add`/`git commit` on every test, and runs nested 2-worker xdist pytest on 1-test dummy repositories (`_fixture_env` sets `AW_SUITE_SLOTS=12`).
-- `tests/test_runfresh_end_to_end.py` still runs raw `git init` plus 3 `git config` commands inside `_get_runfresh_base_template`, while its 6 tests (`_drive_host_run`, `test_e01_pre_run_linter_drift`, `test_e05_nested_call_pin_reestablished_after_exec`) require real subprocess boundaries for `os.execv` restart and mutated-`PYTHONPATH` import isolation.
+- `tests/test_oc_runipd.py` already migrated its raw `git init` sites to `tests/support.py::clone_template_git_repo` in `49sem-geh94`, but still spawns 20 Python CLI/driver subprocesses (16 `_DRIVER_CMD` invoking `-m agent_workflows.runners.oc`, of which 2 are in `StallWatchdogTests`, plus 4 `sys.executable -m agent_workflows` calls, yielding 18 eligible sites), 2 `ChildTerminationTests` helper subprocesses, and repeated two-stage git-commit setups across 175 tests (25 allowlisted in `tests/slow_allowlist.txt`). `agent_workflows/cli.py` forwards `aw oc runipd <rest>` verbatim via `argparse.REMAINDER` to `agent_workflows/runners/oc.py::main`.
+- `tests/test_suite_cache.py` runs `_run_aw_suite` as a Python subprocess on every cache miss, cache hit, `--explain`, and `--no-cache` call (17 call sites across 20 tests, 7 allowlisted in `tests/slow_allowlist.txt`), uses `copy_template_repo` plus `git add`/`git commit` on every `_init_fixture_repo` call, and runs nested xdist pytest (`agent_workflows/suite_cache.py::resolve_suite_workers` hard-floors `aw suite` workers at `max(2, cpus // slots)` via `PYTEST_ADDOPTS`, while `_normalize_argv_after_interpreter` strips `-n` tokens from `suite_key` so direct `run_full_suite(..., argv=[..., "-n", "0"])` preserves exact key parity).
+- `tests/test_runfresh_end_to_end.py` still runs raw `git init` plus 3 `git config` commands inside `_get_runfresh_base_template`, while its 6 tests (`_drive_host_run`, `test_e01_pre_run_linter_drift`, `test_e05_nested_call_pin_reestablished_after_exec`; 6 allowlisted in `tests/slow_allowlist.txt`) require real subprocess boundaries for `os.execv` restart and mutated-`PYTHONPATH` import isolation.
+- `tools/mutation_probe.py::probe` checks out committed `HEAD` into a detached temporary worktree, so migration edits must be committed before running the mutation probe.
 - Behavioral tests only (`GEMINI.md` Rule 6 and `GUIDING_PRINCIPLES.md` P16): no `inspect`, `ast`, or source-reading assertions.
 
 ## Findings
 
 | ID | Severity | Remediation Risk | Persona | Finding |
 |---|---|---|---|---|
-| F-01 | High | Low-Medium | Performance / Software Engineer | `tests/test_oc_runipd.py` is the #2 slowest file in `make test-all` (91.61s across 51 tests >= 0.5s) due to 18+ eligible non-process-boundary `_DRIVER_CMD` / `agent_workflows` CLI subprocesses and repeated two-stage base git commits. |
-| F-02 | High | Low-Medium | Performance / Software Engineer | `tests/test_suite_cache.py` is the #4 slowest file in `make test-all` (45.89s across 11 tests >= 0.5s) because `_run_aw_suite` spawns a Python CLI subprocess per call, `_init_fixture_repo` commits from scratch per test, and 1-test dummy cache-miss runs pay multi-worker xdist startup overhead. |
+| F-01 | High | Low-Medium | Performance / Software Engineer | `tests/test_oc_runipd.py` is the #2 slowest file in `make test-all` (91.61s across 51 tests >= 0.5s) due to 18 eligible non-process-boundary `_DRIVER_CMD` / `agent_workflows` CLI subprocesses and repeated two-stage base git commits. |
+| F-02 | High | Low-Medium | Performance / Software Engineer | `tests/test_suite_cache.py` is the #4 slowest file in `make test-all` (45.89s across 11 tests >= 0.5s) because `_run_aw_suite` spawns a Python CLI subprocess per call, `_init_fixture_repo` commits from scratch per test, and direct `run_full_suite` cache-miss calls pay multi-worker xdist startup overhead on 1-test dummy repos. |
 | F-03 | Low | Low | Performance / QA | `tests/test_runfresh_end_to_end.py` is the #3 slowest file (52.39s across 6 tests); its `_get_runfresh_base_template` uses raw `git init` and `git config` instead of `tests/support.py::clone_template_git_repo`, while its driver and linter subprocesses are genuine `os.execv` and mutated-`PYTHONPATH` process-boundary checks that must remain subprocesses. |
 
 ## Proposed changes (ordered, validatable)
@@ -67,15 +68,15 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ```mermaid
 flowchart TD
     E1["E-01: Migrate eligible CLI subprocesses in tests/test_oc_runipd.py"] --> E2["E-02: Cache base git setup in tests/test_oc_runipd.py"]
-    E3["E-03: Migrate _run_aw_suite and _init_fixture_repo in tests/test_suite_cache.py"] --> E5["E-05: Run tools/mutation_probe.py across all 3 suites"]
+    E3["E-03: Migrate _run_aw_suite and _init_fixture_repo in tests/test_suite_cache.py"] --> E5["E-05: Commit changes and run tools/mutation_probe.py across all 3 suites"]
     E4["E-04: Migrate _get_runfresh_base_template in tests/test_runfresh_end_to_end.py"] --> E5
     E2 --> E5
 ```
 
-1. **`tests/test_oc_runipd.py` (Remediation Risk: Low-Medium):** Replace eligible `_DRIVER_CMD` and `sys.executable -m agent_workflows` CLI calls (`SelectorResolutionTests.test_default_start_command_invocation`, `HostReviewAliasExpansionTests.test_alias_freezes_the_same_run_state_as_the_canonical_invocation`, `ActionLegalityTests._refusal_run`, `EmptyReviewSweepExitsZeroTests.test_end_to_end_empty_sweep_cli`, `LaunchProfileResolutionTests.test_unknown_wrong_runner_and_malformed_all_fail`, `LaunchProfileDurableStateTests._start`, `LaunchProfileFrozenTurnArgvTests`, `VerifierLaunchFreezeTests`, `DriverTests.test_atomic_state_and_set_session_continuity`, `ReviewPlanRoutingTests.test_to_review_plans_invoke_plan_review_and_share_session`, and `AllSelectorAndFullAutoTests`) with `tests/support.py::run_cli_inproc` (retaining `StallWatchdogTests` and `ChildTerminationTests` as subprocesses). Reduce redundant initial `.gitignore` + `README` git commits via a per-worker cached base repository built on `tests/support.py::clone_template_git_repo` or combined single-commit setup.
-2. **`tests/test_suite_cache.py` (Remediation Risk: Low-Medium):** Replace `_run_aw_suite` subprocess spawns with `tests/support.py::run_cli_inproc`, build `_init_fixture_repo` on a worker-cached committed base fixture cloned from `tests/support.py::clone_template_git_repo`, and avoid unnecessary multi-worker xdist overhead on 1-test dummy cache-miss runs where slot/worker math is not under test.
-3. **`tests/test_runfresh_end_to_end.py` (Remediation Risk: Low):** Replace raw `git init` and `git config` in `_get_runfresh_base_template` with `tests/support.py::clone_template_git_repo(tpl, with_commit=False, branch="main")` while preserving the genuine `os.execv` and mutated-`PYTHONPATH` process-boundary subprocesses.
-4. **Mutation proof (Remediation Risk: Low):** Run `tools/mutation_probe.py` against one production function per file (`oc.py::initialize_run`, `suite_cache.py::suite_key`, `runner_shared.py::restart_decision`) and confirm `verdict: "killed"`.
+1. **`tests/test_oc_runipd.py` (Remediation Risk: Low-Medium):** Replace the 18 eligible `_DRIVER_CMD` and `sys.executable -m agent_workflows` CLI calls (`SelectorResolutionTests.test_default_start_command_invocation`, `HostReviewAliasExpansionTests.test_alias_freezes_the_same_run_state_as_the_canonical_invocation`, `ActionLegalityTests._refusal_run`, `EmptyReviewSweepExitsZeroTests.test_end_to_end_empty_sweep_cli`, `LaunchProfileResolutionTests.test_unknown_wrong_runner_and_malformed_all_fail`, `LaunchProfileDurableStateTests._start`, `LaunchProfileFrozenTurnArgvTests`, `VerifierLaunchFreezeTests`, `DriverTests.test_atomic_state_and_set_session_continuity`, `ReviewPlanRoutingTests.test_to_review_plans_invoke_plan_review_and_share_session`, and `AllSelectorAndFullAutoTests`) with `tests/support.py::run_cli_inproc` (prepending `["oc", "runipd", ...]` for `_DRIVER_CMD` invocations, forwarding `cwd` and `env`, and setting `AW_NO_DRIVER_RESTART="1"` on full fake-agent runs; retaining `StallWatchdogTests` and `ChildTerminationTests` as subprocesses). Reduce redundant initial `.gitignore` + `README` git commits via a per-worker cached base repository built on `tests/support.py::clone_template_git_repo` or combined single-commit setup.
+2. **`tests/test_suite_cache.py` (Remediation Risk: Low-Medium):** Replace `_run_aw_suite` subprocess spawns with `tests/support.py::run_cli_inproc(["suite", *args], cwd=repo, env=_fixture_env(extra_env))`, build `_init_fixture_repo` on a worker-cached committed base fixture cloned from `tests/support.py::clone_template_git_repo`, and pass `argv=[sys.executable, "-m", "pytest", "-n", "0"]` on direct non-scaling `suite_cache.run_full_suite` calls (`test_reproducible_failure_stored_and_not_served_to_seam`, `test_collection_error_and_corrupt_or_expired_records`) while preserving exact `suite_key` parity.
+3. **`tests/test_runfresh_end_to_end.py` (Remediation Risk: Low):** Replace raw `git init` and `git config` in `_get_runfresh_base_template` with `tests/support.py::clone_template_git_repo(tpl, with_commit=False, branch="main")` while preserving the genuine `os.execv` and mutated-`PYTHONPATH` subprocesses in `test_e01_pre_run_linter_drift`, `test_e02_oc_restart_enabled`, `test_e02_oc_restart_disabled`, `test_e02_agy_restart_enabled`, `test_e02_agy_restart_disabled`, and `test_e05_nested_call_pin_reestablished_after_exec`.
+4. **Commit and mutation proof (Remediation Risk: Low):** Commit the `E-01` through `E-04` changes via `aw commit 88sug-qox37 -- tests/test_oc_runipd.py tests/test_suite_cache.py tests/test_runfresh_end_to_end.py`, then run `tools/mutation_probe.py` against one production function per file (`agent_workflows/runners/oc.py::initialize_run`, `agent_workflows/suite_cache.py::suite_key`, `agent_workflows/runner_shared.py::restart_decision`) on that committed `HEAD`, confirming `verdict: "killed"`, `baseline_failing: 0`, and `python3 -m mypy agent_workflows` with 0 issues.
 
 ## Deferred / out of scope (with reason)
 
@@ -89,12 +90,12 @@ flowchart TD
 ## Scope check
 
 - Over-scope: none. Declared `scope_paths` contain only 3 test files (`tests/test_oc_runipd.py`, `tests/test_suite_cache.py`, `tests/test_runfresh_end_to_end.py`) with zero overlap against sibling Orders 01 and 03.
-- Under-scope: none. Covers every eligible subprocess CLI and git-init migration in all three files plus per-file mutation-probe verification.
+- Under-scope: none. Covers every eligible subprocess CLI and git-init migration in all three files plus post-commit per-file mutation-probe verification.
 
 ## Required tests / validation
 
 - Before and after wall-clock timing runs of `python3 -m pytest -m "" tests/test_oc_runipd.py`, `python3 -m pytest -m "" tests/test_suite_cache.py`, and `python3 -m pytest -m "" tests/test_runfresh_end_to_end.py`.
-- Three `tools/mutation_probe.py` JSON runs (one per migrated test file) confirming `verdict: "killed"`.
+- Three post-commit `tools/mutation_probe.py` JSON runs (one per migrated test file) confirming `head` matches `git rev-parse HEAD`, `baseline_failing: 0`, and `verdict: "killed"`.
 - `python3 -m mypy agent_workflows` reporting 0 issues.
 
 ## Spec / documentation sync
@@ -110,27 +111,27 @@ No open questions. Backlog `82tac-foz42` and executed Set `testeff` (`49sem-geh9
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Paste `python3 -m pytest -m "" tests/test_oc_runipd.py -k "SelectorResolutionTests or HostReviewAliasExpansionTests or ActionLegalityTests or EmptyReviewSweepExitsZeroTests or LaunchProfile or VerifierLaunchFreezeTests or StallWatchdogTests or ChildTerminationTests"` output showing 0 failures, plus counts confirming eligible `_DRIVER_CMD` / `agent_workflows` CLI subprocess calls moved to `run_cli_inproc` while `StallWatchdogTests` and `ChildTerminationTests` remain subprocess-backed.
+  - Required evidence: Paste `python3 -m pytest -m "" tests/test_oc_runipd.py -k "SelectorResolutionTests or HostReviewAliasExpansionTests or ActionLegalityTests or EmptyReviewSweepExitsZeroTests or LaunchProfile or VerifierLaunchFreezeTests or DriverTests or ReviewPlanRoutingTests or AllSelectorAndFullAutoTests or StallWatchdogTests or ChildTerminationTests"` output showing 0 failures, plus re-derived counts confirming the 18 eligible `_DRIVER_CMD` / `agent_workflows` CLI subprocess calls moved to `run_cli_inproc` while `StallWatchdogTests` and `ChildTerminationTests` remain subprocess-backed.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Paste before and after `python3 -m pytest -m "" tests/test_oc_runipd.py` pass counts and wall-clock timings showing all 175 tests pass with 0 failures and net wall-time reduction.
+  - Required evidence: Paste before and after `python3 -m pytest -m "" tests/test_oc_runipd.py` pass counts and wall-clock timings showing 0 failures, identical re-derived pass counts before and after migration (175 at authoring; re-derive at execution), untouched host `.git/config`, and measurable net wall-time reduction.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Paste before and after `python3 -m pytest -m "" tests/test_suite_cache.py` pass counts and wall-clock timings showing all 20 tests pass with 0 failures and net wall-time reduction, confirming `_run_aw_suite` uses `run_cli_inproc` and `_init_fixture_repo` clones a worker-cached template built on `clone_template_git_repo`.
+  - Required evidence: Paste before and after `python3 -m pytest -m "" tests/test_suite_cache.py` pass counts and wall-clock timings showing 0 failures, identical re-derived pass counts before and after migration (20 at authoring; re-derive at execution), and measurable net wall-time reduction, confirming `_run_aw_suite` uses `run_cli_inproc` and `_init_fixture_repo` clones a worker-cached committed template built on `clone_template_git_repo`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: Paste `python3 -m pytest -m "" tests/test_runfresh_end_to_end.py` output showing all 6 tests pass with 0 failures, plus confirmation that zero raw `git init` or `git config` subprocess calls remain in `tests/test_runfresh_end_to_end.py` and host `.git/config` is untouched.
+  - Required evidence: Paste `python3 -m pytest -m "" tests/test_runfresh_end_to_end.py` output showing 0 failures with matching re-derived pass count (6 at authoring; re-derive at execution), plus confirmation that zero raw `git init` or `git config` subprocess calls remain in `tests/test_runfresh_end_to_end.py` and host `.git/config` is untouched.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: Paste actual `python3 tools/mutation_probe.py <target> --op <op> --format json -- -m "" <test_file>` JSON outputs for all three targets (`agent_workflows/runners/oc.py::initialize_run` against `tests/test_oc_runipd.py`, `agent_workflows/suite_cache.py::suite_key` against `tests/test_suite_cache.py`, and `agent_workflows/runner_shared.py::restart_decision` against `tests/test_runfresh_end_to_end.py`) showing `"verdict": "killed"`, plus `python3 -m mypy agent_workflows` reporting 0 issues.
+  - Required evidence: Paste `git rev-parse HEAD` for the post-migration commit plus actual `python3 tools/mutation_probe.py <target> --op <op> --format json -- -m "" <test_file>` JSON outputs for all three targets (`agent_workflows/runners/oc.py::initialize_run` against `tests/test_oc_runipd.py`, `agent_workflows/suite_cache.py::suite_key` against `tests/test_suite_cache.py`, and `agent_workflows/runner_shared.py::restart_decision` against `tests/test_runfresh_end_to_end.py`) showing `"head"` equal to that commit SHA, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`, plus `python3 -m mypy agent_workflows` reporting 0 issues.
   - Observed evidence:
   - Result: pending
 
