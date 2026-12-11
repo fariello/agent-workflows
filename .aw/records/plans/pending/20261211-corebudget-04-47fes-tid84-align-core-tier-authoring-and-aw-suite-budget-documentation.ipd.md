@@ -1,6 +1,6 @@
 ---
 id: 47fes-tid84
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/47fes-tid84.jsonl; use `aw show 47fes-tid84`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Align core-tier authoring and aw suite budget documentation and run whole-Set verification
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Align repository developer guidance (`AGENTS.md` repo-local section, `CONTRIBUTING.md`, and `docs/cli-human-guide.md`) on core-tier marker selection and `aw suite` vs. bare `python3 -m pytest` wall-time budget enforcement, prune any stale or newly fast entries from `tests/slow_allowlist.txt` after Orders 01 through 03 merge, and execute whole-Set verification for plan Set `corebudget` confirming bare `python3 -m pytest` passes under `conftest.py`'s 30.00s budget with full module and command-leaf coverage. This Implementation Plan Document (IPD) is Order 04 of plan Set `corebudget` (orchestrated by `71dum-mag86`), completing open backlog item `90kuc-tit99` after Order 03 (`69xih-roh83`) merges.
+Align repository developer guidance (`AGENTS.md` repo-local section, `CONTRIBUTING.md`, and `docs/cli-human-guide.md`) on core-tier marker selection and `aw suite` vs. bare `python3 -m pytest` wall-time budget enforcement, prune any stale or newly fast entries from `tests/slow_allowlist.txt` after Orders 01 through 03 merge, and execute whole-Set verification for plan Set `corebudget` confirming bare `python3 -m pytest` passes under `conftest.py`'s 30.00s budget with full module and command-leaf coverage. This Implementation Plan Document (IPD) is Order 04 of plan Set `corebudget` (orchestrated by `71dum-mag86`), completing `graduated` backlog item `90kuc-tit99` after Order 03 (`69xih-roh83`) merges.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Align core-tier authoring rules and `aw suite` vs. bare pytest budget documentation
 
-- [ ] E-01 Update the repo-local section of `AGENTS.md` (strictly below `<!-- /aw:block -->` under `## Repository development contract (repo-local rule)`, leaving the managed block untouched), `CONTRIBUTING.md` (under `## Self-tests`), and `docs/cli-human-guide.md` (under `## Running the test suite (aw suite)`). Document both rules specified in `## Proposed changes` item 1 in plain, dash-free technical prose: (1) the core-tier marker authoring rule (module-level `pytestmark = pytest.mark.core` for fast in-process unit modules only; per-test `@pytest.mark.core` for 1 to 3 fast invariants in heavy subprocess, pseudo-terminal (PTY), multi-host, or git-worktree suites) and (2) `aw suite` vs. bare `python3 -m pytest` wall-time budget enforcement (`AW_CORE_BUDGET_ENFORCE=0` correctness gating vs. enforced 30.00s budget on unloaded >= 12-CPU hosts). Preserve executed Set `testeff` sibling records (`49sem-geh94`, `23qaj-keg13`, `80jiy-yox90`) unmodified as immutable terminal history.
+- [ ] E-01 Update the repo-local section of `AGENTS.md` (strictly below `<!-- /aw:block -->` under `## Repository development contract (repo-local rule)`, leaving the managed block untouched), `CONTRIBUTING.md` (under `## Self-tests (run before pushing tool changes)`), and `docs/cli-human-guide.md` (under ``## Running the test suite (`aw suite`)``). Document both rules specified in `## Proposed changes` item 1 in plain, dash-free technical prose: (1) the core-tier marker authoring rule (module-level `pytestmark = pytest.mark.core` for fast in-process unit modules only; per-test `@pytest.mark.core` for 1 to 3 fast invariants in heavy subprocess, pseudo-terminal (PTY), multi-host, or git-worktree suites) and (2) `aw suite` vs. bare `python3 -m pytest` wall-time budget enforcement (`AW_CORE_BUDGET_ENFORCE=0` correctness gating vs. enforced 30.00s budget on unloaded >= 12-CPU hosts). Preserve executed Set `testeff` sibling records (`49sem-geh94`, `23qaj-keg13`, `80jiy-yox90`) unmodified as immutable terminal history.
   - Depends on: none
   - Expected outcome: `AGENTS.md` (repo-local section only), `CONTRIBUTING.md`, and `docs/cli-human-guide.md` state consistent, unambiguous core-tier authoring and `aw suite` vs. bare `python3 -m pytest` budget enforcement rules, `python3 -m tools.regen_agents_block --check` exits 0, and `python3 -m pytest tests/test_agents_block_target_neutral.py` passes with 0 failures.
   - Execution state: pending
@@ -29,12 +29,12 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 2: Whole-Set runtime, coverage, and conformance verification
 
-- [ ] E-03 Run whole-Set core-tier budget and coverage verification on combined HEAD: (1) run bare `python3 -m pytest` (with budget enforcement active, without `AW_CORE_BUDGET_ENFORCE=0`) three consecutive times and confirm exit 0, 0 failures, and warm median `< 25.0s` (with all runs `< 30.00s` on an unloaded >= 12-CPU host; record host CPU/load if load average exceeds CPU count); (2) run `aw suite` and confirm exit 0 and 0 failures; (3) run `python3 -m tests.tools.core_measure --out .aw/state/corebudget-final` and confirm `zero_core_full_covered == 0`; and (4) run `python3 -m pytest -p tests.tools.leaf_probe --leaf-probe-out .aw/state/corebudget-final/leaves.json` and confirm 0 newly missing declared `aw` command leaves.
+- [ ] E-03 Run whole-Set core-tier budget and coverage verification on combined HEAD: (1) record host CPU count and 1-minute load average (`python3 -c "import os; print(os.cpu_count(), os.getloadavg())"`) and run bare `python3 -m pytest` (with budget enforcement active, without `AW_CORE_BUDGET_ENFORCE=0`) three consecutive times confirming exit 0, 0 failures, and warm median `< 25.0s` (with all runs `< 30.00s` on an unloaded >= 12-CPU host); (2) run `aw suite` and confirm exit 0 and 0 failures; (3) run `AW_CORE_BUDGET_ENFORCE=0 python3 -m tests.tools.core_measure --out .aw/state/corebudget-final` and confirm `Zero core coverage modules: ... (0 covered by thorough)` (`zero_core_full_covered == 0`); and (4) after `.aw/state/corebudget-final/` exists, run `AW_CORE_BUDGET_ENFORCE=0 python3 -m pytest -p tests.tools.leaf_probe --leaf-probe-out .aw/state/corebudget-final/leaves.json` and confirm 0 newly missing declared `aw` command leaves compared to executed `69xih-roh83`'s `V-01`/`V-04` recorded leaf counts.
   - Depends on: E-01, E-02
   - Expected outcome: Bare `python3 -m pytest` exits 0 under the 30.00s budget (warm median `< 25.0s`), `aw suite` exits 0, every thorough-covered `agent_workflows/` module retains non-zero core coverage, and declared `aw` command-leaf coverage is preserved.
   - Execution state: pending
 
-- [ ] E-04 Run whole-Set thorough and repository conformance verification on combined HEAD: (1) `make test-all` confirming 0 failures, `0 unlisted slow tests`, and total collected test count greater than or equal to the pre-Set baseline (zero deleted tests); (2) `python3 -m mypy agent_workflows` confirming 0 issues; (3) `aw check --agent` confirming 0 errors or warnings introduced; (4) `aw attention --check` confirming exit 0; and (5) `aw sanitize --agent` confirming `outcome: clean` and `findings: 0`.
+- [ ] E-04 Run whole-Set thorough and repository conformance verification on combined HEAD: (1) `make test-all` confirming 0 failures, `0 unlisted slow tests`, and total collected test count greater than or equal to executed `69xih-roh83` `V-01`'s baseline (zero deleted tests); (2) `python3 -m mypy agent_workflows` confirming 0 issues; (3) `aw check --agent` confirming 0 errors or warnings introduced; (4) `aw attention --check` confirming exit 0; and (5) `aw sanitize --agent` confirming `outcome: clean` and `findings: 0`.
   - Depends on: E-03
   - Expected outcome: Thorough test suite, static type gate, repository conformance checks, attention check, and leak sanitizer all pass cleanly on combined HEAD.
   - Execution state: pending
@@ -67,7 +67,7 @@ flowchart TD
 
 1. **`AGENTS.md`, `CONTRIBUTING.md`, and `docs/cli-human-guide.md` (Remediation Risk: Low):** Document in plain, dash-free technical prose per `.aw/system/workflows/technical-writing/technical-writing.md`: (a) the core-tier marker authoring rule (module-level `pytestmark = pytest.mark.core` for fast pure-unit modules only; per-test `@pytest.mark.core` for 1 to 3 fast behavioral invariants in heavy subprocess, PTY, multi-host runner, or git-worktree suites, matching `tests/test_attributable_typecheck.py`, verified with `tests.tools.core_measure` and `tests.tools.leaf_probe` so bare `python3 -m pytest` stays under 30.00s), and (b) `aw suite` vs. bare `python3 -m pytest` budget enforcement (`aw suite` and runner merge gates default `AW_CORE_BUDGET_ENFORCE=0` via `agent_workflows/suite_cache.py::build_suite_child_env` so host load never rejects a correct tree, whereas bare `python3 -m pytest` / `make test` enforces `conftest.py`'s 30.00s budget on unloaded >= 12-CPU hosts and demotes to a warning when 1-minute load average exceeds CPU count, allowing plan `V-*` items to choose bare `python3 -m pytest` for correctness plus budget enforcement or `aw suite` for load-immune cached correctness gating). Keep `AGENTS.md` edits strictly below `<!-- /aw:block -->`.
 2. **`tests/slow_allowlist.txt` (Remediation Risk: Low):** Cross-check allowlist entries against `--collect-only` and `make test-all`'s `SLOW TESTS REPORT`, pruning stale or consistently sub-2s entries and documenting any genuinely > 2s thorough test.
-3. **Whole-Set core-tier verification (Remediation Risk: Low):** Run 3 consecutive bare `python3 -m pytest` invocations confirming exit 0 and warm median `< 25.0s`, plus `aw suite`, `tests.tools.core_measure`, and `tests.tools.leaf_probe`.
+3. **Whole-Set core-tier verification (Remediation Risk: Low):** Record host CPU/load (`python3 -c "import os; print(os.cpu_count(), os.getloadavg())"`), run 3 consecutive bare `python3 -m pytest` invocations confirming exit 0 and warm median `< 25.0s`, plus `aw suite`, `AW_CORE_BUDGET_ENFORCE=0 python3 -m tests.tools.core_measure --out .aw/state/corebudget-final`, and `AW_CORE_BUDGET_ENFORCE=0 python3 -m pytest -p tests.tools.leaf_probe --leaf-probe-out .aw/state/corebudget-final/leaves.json`.
 4. **Whole-Set thorough and conformance verification (Remediation Risk: Low):** Run `make test-all`, `python3 -m mypy agent_workflows`, `aw check --agent`, `aw attention --check`, and `aw sanitize --agent` on combined HEAD and paste real outputs in `V-04`.
 
 ## Deferred / out of scope (with reason)
@@ -86,7 +86,7 @@ flowchart TD
 
 - `python3 -m tools.regen_agents_block --check` and `python3 -m pytest tests/test_agents_block_target_neutral.py` (confirming `AGENTS.md` managed block stays untouched and target-neutral).
 - `python3 -m pytest tests/ -m "" --collect-only -q -o addopts=""` cross-check against `tests/slow_allowlist.txt`.
-- Three consecutive bare `python3 -m pytest` runs (budget enforced, exit 0, warm median `< 25.0s`), `aw suite`, `python3 -m tests.tools.core_measure`, and `python3 -m pytest -p tests.tools.leaf_probe`.
+- Three consecutive bare `python3 -m pytest` runs (budget enforced, exit 0, warm median `< 25.0s`) with host CPU/load, `aw suite`, `AW_CORE_BUDGET_ENFORCE=0 python3 -m tests.tools.core_measure --out .aw/state/corebudget-final`, and `AW_CORE_BUDGET_ENFORCE=0 python3 -m pytest -p tests.tools.leaf_probe --leaf-probe-out .aw/state/corebudget-final/leaves.json`.
 - `make test-all` (0 failures, `0 unlisted slow tests`, zero deleted tests), `python3 -m mypy agent_workflows`, `aw check --agent`, `aw attention --check`, and `aw sanitize --agent`.
 
 ## Spec / documentation sync
@@ -111,12 +111,12 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Paste actual outputs on combined HEAD of (1) three consecutive bare `python3 -m pytest` runs (without `AW_CORE_BUDGET_ENFORCE=0`) showing exit 0, 0 failures, host CPU/load, and warm median wall time `< 25.0s` (under `conftest.py`'s 30.00s budget), (2) `aw suite` showing exit 0 and 0 failures, (3) `python3 -m tests.tools.core_measure --out .aw/state/corebudget-final` summary showing `zero_core_full_covered == 0`, and (4) `python3 -m pytest -p tests.tools.leaf_probe --leaf-probe-out .aw/state/corebudget-final/leaves.json` summary showing 0 newly missing declared `aw` command leaves.
+  - Required evidence: Paste actual outputs on combined HEAD of (1) host CPU/load (`python3 -c "import os; print(os.cpu_count(), os.getloadavg())"`) plus three consecutive bare `python3 -m pytest` runs (without `AW_CORE_BUDGET_ENFORCE=0`) showing exit 0, 0 failures, and warm median wall time `< 25.0s` (under `conftest.py`'s 30.00s budget), (2) `aw suite` showing exit 0 and 0 failures, (3) `AW_CORE_BUDGET_ENFORCE=0 python3 -m tests.tools.core_measure --out .aw/state/corebudget-final` summary showing `Zero core coverage modules: ... (0 covered by thorough)` (`zero_core_full_covered == 0`), and (4) `AW_CORE_BUDGET_ENFORCE=0 python3 -m pytest -p tests.tools.leaf_probe --leaf-probe-out .aw/state/corebudget-final/leaves.json` summary showing 0 newly missing declared `aw` command leaves relative to executed `69xih-roh83`'s `V-01`/`V-04` baseline.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: Paste actual outputs on combined HEAD of (1) `make test-all` showing 0 failures, `0 unlisted slow tests`, wall time, and total collected test count greater than or equal to the pre-Set baseline, (2) `python3 -m mypy agent_workflows` showing 0 issues, (3) `aw check --agent` showing 0 errors or warnings introduced, (4) `aw attention --check` exiting 0, and (5) `aw sanitize --agent` showing `outcome: clean` and `findings: 0`.
+  - Required evidence: Paste actual outputs on combined HEAD of (1) `make test-all` showing 0 failures, `0 unlisted slow tests`, wall time, and total collected test count greater than or equal to executed `69xih-roh83` `V-01`'s baseline, (2) `python3 -m mypy agent_workflows` showing 0 issues, (3) `aw check --agent` showing 0 errors or warnings introduced, (4) `aw attention --check` exiting 0, and (5) `aw sanitize --agent` showing `outcome: clean` and `findings: 0`.
   - Observed evidence:
   - Result: pending
 
