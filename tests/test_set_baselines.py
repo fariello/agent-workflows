@@ -461,7 +461,10 @@ def test_promote_set_baselines_write_once_idempotent_conflict_and_symlinks(
     # Verify shared store state: new file written with 0644, existing files never overwritten.
     promoted_dst = shared2 / "sub" / "brand_new.txt"
     assert promoted_dst.read_bytes() == b"brand new bytes\n"
-    assert stat.S_IMODE(promoted_dst.stat().st_mode) == 0o644
+    if os.name != "nt":
+        assert stat.S_IMODE(promoted_dst.stat().st_mode) == 0o644
+    else:
+        assert bool(stat.S_IMODE(promoted_dst.stat().st_mode) & stat.S_IWUSR)
     assert (shared2 / "mod_staged.txt").read_bytes() == b"original staged\n"
     assert (shared2 / "conflict.txt").read_bytes() == b"keep shared bytes\n"
     assert not (shared2 / "bad_link.txt").exists()

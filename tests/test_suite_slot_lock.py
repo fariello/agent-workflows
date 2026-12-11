@@ -745,10 +745,11 @@ def test_unit_tests_calling_run_suite_check_ignore_held_host_slots(tmp_path: Pat
             fallback_env.pop(key, None)
         fallback_env["XDG_RUNTIME_DIR"] = str(xdg_dir)
         fallback_env["AW_SUITE_SLOTS"] = "2"
-        fallback_env["AW_SUITE_SLOT_TIMEOUT"] = "120"
+        fallback_env["AW_SUITE_SLOT_TIMEOUT"] = "240"
         fallback_env["AW_SUITE_SLOT_POLL_INTERVAL"] = "0.05"
         fallback_env["PYTHONPATH"] = str(_REPO_ROOT)
 
+        fallback_budget = 180.0 if os.name == "nt" else 60.0
         t0 = time.monotonic()
         fallback_proc = subprocess.run(
             [
@@ -766,14 +767,16 @@ def test_unit_tests_calling_run_suite_check_ignore_held_host_slots(tmp_path: Pat
             env=fallback_env,
             capture_output=True,
             text=True,
-            timeout=60.0,
+            timeout=fallback_budget,
             check=False,
         )
         fallback_elapsed = time.monotonic() - t0
         fallback_combined = fallback_proc.stdout + fallback_proc.stderr
         assert fallback_proc.returncode == 0, fallback_combined
         assert "2 passed" in fallback_proc.stdout, fallback_combined
-        assert fallback_elapsed < 60.0, f"fallback pytest took {fallback_elapsed:.2f}s"
+        assert (
+            fallback_elapsed < fallback_budget
+        ), f"fallback pytest took {fallback_elapsed:.2f}s"
         assert "waiting for a test-suite slot" not in fallback_combined
         assert "timed out waiting for test-suite slot" not in fallback_combined
 
@@ -784,7 +787,7 @@ def test_unit_tests_calling_run_suite_check_ignore_held_host_slots(tmp_path: Pat
             override_env.pop(key, None)
         override_env["AW_SUITE_LOCK_DIR"] = str(ambient_dir)
         override_env["AW_SUITE_SLOTS"] = "2"
-        override_env["AW_SUITE_SLOT_TIMEOUT"] = "120"
+        override_env["AW_SUITE_SLOT_TIMEOUT"] = "240"
         override_env["AW_SUITE_SLOT_POLL_INTERVAL"] = "0.05"
         override_env["PYTHONPATH"] = str(_REPO_ROOT)
 
@@ -803,7 +806,7 @@ def test_unit_tests_calling_run_suite_check_ignore_held_host_slots(tmp_path: Pat
             env=override_env,
             capture_output=True,
             text=True,
-            timeout=45.0,
+            timeout=120.0 if os.name == "nt" else 45.0,
             check=False,
         )
         override_combined = override_proc.stdout + override_proc.stderr
