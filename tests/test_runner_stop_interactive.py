@@ -26,9 +26,9 @@ class InteractivePromptTests(unittest.TestCase):
 
         output = out_buf.getvalue()
         plain_lines = [strip_ansi(line) for line in output.split("\n")]
-        # Box rows: top, 4 options, bottom
+        # Box rows: top, 5 options, bottom
         box_rows = [line for line in plain_lines if line.startswith(("╭─", "│", "╰"))]
-        self.assertEqual(len(box_rows), 6)
+        self.assertEqual(len(box_rows), 7)
         widths = [visible_width(r) for r in box_rows]
         self.assertTrue(len(set(widths)) == 1, f"Box rows not equal width: {widths}")
         self.assertEqual(widths[0], 62)
@@ -39,7 +39,8 @@ class InteractivePromptTests(unittest.TestCase):
         self.assertIn("2. Finish current item, clean up, and exit?", box_rows[2])
         self.assertIn("3. Clean up and exit?", box_rows[3])
         self.assertIn("4. Exit, leaving a mess?", box_rows[4])
-        self.assertIn("Choice [1-4]:", plain_lines[-1])
+        self.assertIn("5. Send prompt to current turn?", box_rows[5])
+        self.assertIn("Choice [1-5]:", plain_lines[-1])
 
     def test_prompt_box_layout_and_rectangular_width_ascii(self):
         """Verify prompt box layout in ASCII mode."""
@@ -53,7 +54,7 @@ class InteractivePromptTests(unittest.TestCase):
         output = out_buf.getvalue()
         plain_lines = [strip_ansi(line) for line in output.split("\n")]
         box_rows = [line for line in plain_lines if line.startswith(("+", "|"))]
-        self.assertEqual(len(box_rows), 6)
+        self.assertEqual(len(box_rows), 7)
         widths = [visible_width(r) for r in box_rows]
         self.assertTrue(
             len(set(widths)) == 1, f"ASCII box rows not equal width: {widths}"
@@ -61,7 +62,7 @@ class InteractivePromptTests(unittest.TestCase):
         self.assertEqual(widths[0], 62)
 
     def test_prompt_choices_and_retries(self):
-        """Verify valid choices 3 and 4, invalid retry, and EOF."""
+        """Verify valid choices 3, 4, and 5, invalid retry, and EOF."""
         # Choice 3
         in_3 = io.StringIO("3\n")
         self.assertEqual(
@@ -76,6 +77,13 @@ class InteractivePromptTests(unittest.TestCase):
             runner_stop.INTERRUPT_ACTION_TERMINATE_NO_CLEANUP,
         )
 
+        # Choice 5
+        in_5 = io.StringIO("5\n")
+        self.assertEqual(
+            runner_stop.prompt_interrupt_action(stdin=in_5, stream=io.StringIO()),
+            runner_stop.INTERRUPT_ACTION_INJECT_PROMPT,
+        )
+
         # Invalid then valid
         in_retry = io.StringIO("invalid\n1\n")
         out_retry = io.StringIO()
@@ -83,7 +91,7 @@ class InteractivePromptTests(unittest.TestCase):
             runner_stop.prompt_interrupt_action(stdin=in_retry, stream=out_retry),
             runner_stop.INTERRUPT_ACTION_RESUME,
         )
-        self.assertIn("Please enter 1, 2, 3, or 4:", out_retry.getvalue())
+        self.assertIn("Please enter 1, 2, 3, 4, or 5:", out_retry.getvalue())
 
         # EOF
         in_eof = io.StringIO("")

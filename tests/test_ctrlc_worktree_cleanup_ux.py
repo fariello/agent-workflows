@@ -103,9 +103,11 @@ class CappedPillCtrlCMenuTests(unittest.TestCase):
         box_lines = [
             line for line in rendered.splitlines() if line.startswith(("╭─", "│", "╰"))
         ]
-        self.assertEqual(len(box_lines), 6)
+        self.assertEqual(len(box_lines), 7)
         widths = [term.visible_width(line) for line in box_lines]
-        self.assertEqual(widths, [62] * 6)
+        self.assertEqual(widths, [62] * 7)
+        self.assertIn("5. Send prompt to current turn?", rendered)
+        self.assertIn("Choice [1-5]:", rendered)
 
     def test_unicode_capped_pill_with_256_color(self) -> None:
         pill_colored, pill_plain = render_stream.format_capped_pill(

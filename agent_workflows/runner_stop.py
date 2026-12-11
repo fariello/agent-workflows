@@ -191,6 +191,16 @@ __all__ = [
     "INTERRUPT_ACTION_FINISH_CURRENT",
     "INTERRUPT_ACTION_CLEANUP",
     "INTERRUPT_ACTION_TERMINATE_NO_CLEANUP",
+    "INTERRUPT_ACTION_INJECT_PROMPT",
+    "DEFAULT_INJECT_WIND_DOWN_SECONDS",
+    "InjectPromptInterrupt",
+    "ActiveTurnContext",
+    "prompt_injection_scope",
+    "active_turn_context",
+    "current_active_turn",
+    "update_active_turn_session_id",
+    "InjectWindDownWatch",
+    "prompt_injection_text",
     "pause_live_children",
     "resume_live_children",
     "prompt_interrupt_action",
@@ -996,15 +1006,17 @@ def is_oc_safe_checkpoint(line: str) -> bool:
 def is_agy_safe_checkpoint(line: str) -> bool:
     """Does this `agy` stream line END at a safe checkpoint (spec R10)?
 
-    The agy schema is NOT the oc schema: completion is `{"type": "step_update", "step_update":
-    {"state": "DONE"}}`, so this reads `step_update.state`, never oc's `part.state.status`. `ACTIVE`,
-    `ERROR`, and `FAILED` are not checkpoints.
+    The agy schema is NOT the oc schema: completion is a `step_update` object (keyed by
+    `"event": "step_update"` on the live Antigravity stream or `"type": "step_update"` in
+    synthetic fixtures) whose `step_update.state` is `DONE`, never oc's `part.state.status`.
+    `ACTIVE`, `ERROR`, and `FAILED` are not checkpoints.
     """
 
     event = _decode_event(line)
     if event is None:
         return False
-    if event.get("type") != AGY_STEP_EVENT_TYPE:
+    event_type = event.get("type") or event.get("event")
+    if event_type != AGY_STEP_EVENT_TYPE:
         return False
     step = event.get(AGY_STEP_EVENT_TYPE)
     if not isinstance(step, dict):
@@ -1023,7 +1035,7 @@ def event_label(line: str) -> str:
     event = _decode_event(line)
     if event is None:
         return "unknown"
-    event_type = str(event.get("type") or "unknown")
+    event_type = str(event.get("type") or event.get("event") or "unknown")
     part = event.get("part")
     if isinstance(part, dict):
         tool = part.get("tool")
@@ -1963,15 +1975,25 @@ def report_request(
 _SIGINT_PRESSES = 0
 _TERMINAL_RAISED_AT: float = 0.0
 _HANDLER_RUN_DIR: Path | None = None
+_IN_INTERACTIVE_INTERRUPT: bool = False
+_PROMPT_INJECTION_SCOPE_STACK: list[bool] = []
+_ACTIVE_TURN_STACK: list["ActiveTurnContext"] = []
 
 
 def reset_signal_ladder() -> None:
-    """Reset the process-local SIGINT press counter (for tests and for a fresh run in-process)."""
+    """Reset process-local signal-handler and prompt-injection state (for tests and fresh runs)."""
 
-    global _SIGINT_PRESSES, _TERMINAL_RAISED_AT, _HANDLER_RUN_DIR
+    global \
+        _SIGINT_PRESSES, \
+        _TERMINAL_RAISED_AT, \
+        _HANDLER_RUN_DIR, \
+        _IN_INTERACTIVE_INTERRUPT
     _SIGINT_PRESSES = 0
     _TERMINAL_RAISED_AT = 0.0
     _HANDLER_RUN_DIR = None
+    _IN_INTERACTIVE_INTERRUPT = False
+    _PROMPT_INJECTION_SCOPE_STACK.clear()
+    _ACTIVE_TURN_STACK.clear()
 
 
 def signal_presses() -> int:
@@ -1984,6 +2006,257 @@ INTERRUPT_ACTION_RESUME = 1
 INTERRUPT_ACTION_FINISH_CURRENT = 2
 INTERRUPT_ACTION_CLEANUP = 3
 INTERRUPT_ACTION_TERMINATE_NO_CLEANUP = 4
+INTERRUPT_ACTION_INJECT_PROMPT = 5
+
+DEFAULT_INJECT_WIND_DOWN_SECONDS = 15.0
+
+
+class InjectPromptInterrupt(Exception):
+    """Unwind sentinel raised when an operator queues a mid-turn prompt injection.
+
+    Unwinds out of the host stream loop through the existing `except BaseException`
+    `runner_shutdown.clean_shutdown` teardown back to `runner_shared._run_turn_with_prompt_injection`,
+    which persists the prompt, logs `operator-prompt-injected`, and resumes the same session
+    without spawning a subprocess inside a signal handler or consuming a retry attempt.
+    """
+
+    def __init__(
+        self,
+        *,
+        prompt_text: str,
+        session_id: str,
+        stopped_at_checkpoint: bool,
+        checkpoint_label: str | None = None,
+        events_seen: int = 0,
+    ) -> None:
+        self.prompt_text = prompt_text
+        self.session_id = session_id
+        self.stopped_at_checkpoint = stopped_at_checkpoint
+        self.checkpoint_label = checkpoint_label
+        self.events_seen = events_seen
+        where = (
+            f"at safe checkpoint ({checkpoint_label})"
+            if stopped_at_checkpoint
+            else "after bounded wind-down timeout"
+        )
+        super().__init__(
+            f"operator prompt injection queued for session {session_id or '<unknown>'} "
+            f"{where} after {events_seen} event(s)"
+        )
+
+
+@dataclass
+class ActiveTurnContext:
+    """Process-local state for the live host turn currently eligible for Ctrl-C prompt injection.
+
+    Pending injection storage uses a single atomic tuple attribute `_pending` (`(prompt_text,
+    requested_at)`) rather than a `threading.Lock` so `queue_injection` is safe to invoke inside a
+    POSIX `SIGINT` handler on the main thread without risking self-deadlock if `SIGINT` interrupts
+    `consume_injection`.
+    """
+
+    phase: str
+    session_id: str | None = None
+    allow_inject: bool = False
+    ineligible_reason: str = ""
+    _pending: tuple[str, float] | None = field(default=None, init=False, repr=False)
+
+    @property
+    def pending_injection(self) -> str | None:
+        pending = self._pending
+        return pending[0] if pending is not None else None
+
+    @property
+    def pending_requested_at(self) -> float | None:
+        pending = self._pending
+        return pending[1] if pending is not None else None
+
+    def set_session_id(self, sid: str | None) -> None:
+        """Record a non-empty observed session id, preserving `ses_`-prefixed precedence."""
+
+        if not isinstance(sid, str):
+            return
+        cleaned = sid.strip()
+        if not cleaned:
+            return
+        if self.session_id and self.session_id.startswith("ses_"):
+            return
+        if cleaned.startswith("ses_"):
+            self.session_id = cleaned
+            return
+        if not self.session_id:
+            self.session_id = cleaned
+
+    def can_inject(self) -> tuple[bool, str]:
+        """Return `(True, "")` when the active turn can accept an injected prompt, else `(False, reason)`."""
+
+        if not self.allow_inject:
+            return (
+                False,
+                self.ineligible_reason
+                or "prompt injection is unavailable for the current turn",
+            )
+        if not (isinstance(self.session_id, str) and self.session_id.strip()):
+            return (False, "session_id has not been emitted by the host yet")
+        return (True, "")
+
+    def queue_injection(self, prompt_text: str) -> None:
+        """Record a pending operator prompt lock-free (safe to call from a POSIX signal handler)."""
+
+        self._pending = (prompt_text, time.monotonic())
+
+    def peek_pending(self) -> tuple[str, float] | None:
+        """Atomically read the pending `(prompt_text, requested_at)` tuple without consuming it."""
+
+        return self._pending
+
+    def consume_injection(self) -> str | None:
+        """Consume and clear the pending operator prompt on the main thread."""
+
+        pending = self._pending
+        if pending is None:
+            return None
+        self._pending = None
+        return pending[0]
+
+
+def _prompt_injection_scope_enabled() -> bool:
+    return bool(_PROMPT_INJECTION_SCOPE_STACK and _PROMPT_INJECTION_SCOPE_STACK[-1])
+
+
+@contextlib.contextmanager
+def prompt_injection_scope(enabled: bool = True) -> Iterator[None]:
+    """Re-entrant scope opting a turn-dispatch caller into handling `InjectPromptInterrupt`."""
+
+    _PROMPT_INJECTION_SCOPE_STACK.append(bool(enabled))
+    try:
+        yield
+    finally:
+        if _PROMPT_INJECTION_SCOPE_STACK:
+            _PROMPT_INJECTION_SCOPE_STACK.pop()
+
+
+@contextlib.contextmanager
+def active_turn_context(
+    *,
+    phase: str,
+    session_id: str | None = None,
+    is_verifier: bool = False,
+) -> Iterator[ActiveTurnContext]:
+    """Register the live host turn for Ctrl-C menu eligibility checks and restore on exit."""
+
+    if is_verifier:
+        allow_inject = False
+        ineligible_reason = (
+            "prompt injection is disabled during an independent verifier turn"
+        )
+    elif not _prompt_injection_scope_enabled():
+        allow_inject = False
+        ineligible_reason = (
+            "active runner flow does not support mid-turn prompt injection"
+        )
+    else:
+        allow_inject = True
+        ineligible_reason = ""
+
+    ctx = ActiveTurnContext(
+        phase=phase,
+        session_id=None,
+        allow_inject=allow_inject,
+        ineligible_reason=ineligible_reason,
+    )
+    if session_id:
+        ctx.set_session_id(session_id)
+    _ACTIVE_TURN_STACK.append(ctx)
+    try:
+        yield ctx
+    finally:
+        for idx in range(len(_ACTIVE_TURN_STACK) - 1, -1, -1):
+            if _ACTIVE_TURN_STACK[idx] is ctx:
+                _ACTIVE_TURN_STACK.pop(idx)
+                break
+
+
+def current_active_turn() -> ActiveTurnContext | None:
+    """Return the innermost active turn context, or None when no turn is running."""
+
+    return _ACTIVE_TURN_STACK[-1] if _ACTIVE_TURN_STACK else None
+
+
+def update_active_turn_session_id(session_id: str | None) -> None:
+    """Update the live session id on the current active turn context, if one is registered."""
+
+    ctx = current_active_turn()
+    if ctx is not None:
+        ctx.set_session_id(session_id)
+
+
+class InjectWindDownWatch:
+    """Out-of-band daemon watch bounding how long a queued prompt injection waits for a checkpoint.
+
+    Because the host stream loop blocks on `for line in process.stdout`, a silent child would
+    otherwise wait indefinitely for a safe checkpoint after the operator queues a prompt. This
+    watch polls `turn_ctx.peek_pending()` on a short interval; once a prompt is queued, it
+    enforces `deadline = requested_at + timeout_seconds` and invokes `on_timeout()` once if the
+    child is still alive at the deadline (to reap via `runner_shutdown.clean_shutdown` and unblock
+    the stdout read loop).
+    """
+
+    def __init__(
+        self,
+        turn_ctx: ActiveTurnContext,
+        *,
+        on_timeout: Callable[[], None],
+        timeout_seconds: float = DEFAULT_INJECT_WIND_DOWN_SECONDS,
+        check_interval: float = 0.05,
+        is_alive: Callable[[], bool] | None = None,
+    ) -> None:
+        self._turn_ctx = turn_ctx
+        self._on_timeout = on_timeout
+        self.timeout_seconds = max(0.0, float(timeout_seconds))
+        base_interval = max(0.005, float(check_interval))
+        if self.timeout_seconds > 0.0:
+            self.check_interval = max(
+                0.005, min(base_interval, self.timeout_seconds / 3.0)
+            )
+        else:
+            self.check_interval = base_interval
+        self._is_alive = is_alive
+        self._stop = threading.Event()
+        self._timed_out = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    @property
+    def timed_out(self) -> bool:
+        return self._timed_out.is_set()
+
+    def _run(self) -> None:
+        while not self._stop.wait(self.check_interval):
+            if self._is_alive is not None and not self._is_alive():
+                return
+            pending = self._turn_ctx.peek_pending()
+            if pending is None:
+                continue
+            _prompt_text, requested_at = pending
+            deadline = requested_at + self.timeout_seconds
+            if time.monotonic() >= deadline:
+                if self._is_alive is not None and not self._is_alive():
+                    return
+                self._timed_out.set()
+                with contextlib.suppress(Exception):
+                    self._on_timeout()
+                return
+
+    def __enter__(self) -> "InjectWindDownWatch":
+        thread = threading.Thread(target=self._run, daemon=True)
+        self._thread = thread
+        thread.start()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=1.0)
 
 
 def interrupt_menu_is_safe(
@@ -2050,6 +2323,7 @@ def prompt_interrupt_action(
     2. Finish current item, clean up, and exit?
     3. Clean up and exit?
     4. Exit, leaving a mess?
+    5. Send prompt to current turn?
     """
     from agent_workflows import render_stream, term
 
@@ -2068,6 +2342,7 @@ def prompt_interrupt_action(
         ("2.", "Finish current item, clean up, and exit?", "yellow"),
         ("3.", "Clean up and exit?", "magenta"),
         ("4.", "Exit, leaving a mess?", "red"),
+        ("5.", "Send prompt to current turn?", "cyan"),
     ]
 
     body_lines = [
@@ -2083,7 +2358,7 @@ def prompt_interrupt_action(
         use_unicode=use_unicode,
         color=is_color,
     )
-    prompt_box = "\n" + box + "\n " + pal("Choice [1-4]: ", "bold cyan")
+    prompt_box = "\n" + box + "\n " + pal("Choice [1-5]: ", "bold cyan")
     out_stream.write(prompt_box)
     out_stream.flush()
 
@@ -2105,7 +2380,11 @@ def prompt_interrupt_action(
                 return INTERRUPT_ACTION_CLEANUP
             if choice == "4":
                 return INTERRUPT_ACTION_TERMINATE_NO_CLEANUP
-            out_stream.write(" " + pal("Please enter 1, 2, 3, or 4: ", "bold yellow"))
+            if choice == "5":
+                return INTERRUPT_ACTION_INJECT_PROMPT
+            out_stream.write(
+                " " + pal("Please enter 1, 2, 3, 4, or 5: ", "bold yellow")
+            )
             out_stream.flush()
         except KeyboardInterrupt:
             out_stream.write(
@@ -2118,6 +2397,45 @@ def prompt_interrupt_action(
             return INTERRUPT_ACTION_CLEANUP
 
 
+def prompt_injection_text(
+    stdin: TextIO | None = None,
+    stream: TextIO | None = None,
+) -> tuple[str, str | None]:
+    """Read operator prompt text after option 5 is chosen in the Ctrl-C interrupt menu.
+
+    Returns:
+      - `("ok", stripped_text)` when non-empty prompt text was entered;
+      - `("cancel", None)` on blank input or EOF (cancel injection and resume);
+      - `("menu", None)` when `KeyboardInterrupt` occurs during `readline()` (return to menu).
+    """
+    from agent_workflows import render_stream, term
+
+    in_stream = stdin if stdin is not None else sys.stdin
+    out_stream = stream if stream is not None else sys.stderr
+
+    is_color = term.should_color(out_stream)
+    use_unicode = term.should_unicode(out_stream)
+    pal = render_stream.Palette(is_color, use_unicode=use_unicode)
+
+    out_stream.write(
+        "\n"
+        + pal("Enter prompt to send to the current turn ", "bold cyan")
+        + pal("(empty line cancels and resumes; Ctrl-C returns to menu):", "dim")
+        + "\n> "
+    )
+    out_stream.flush()
+    try:
+        line = in_stream.readline()
+    except KeyboardInterrupt:
+        return ("menu", None)
+    if not line:
+        return ("cancel", None)
+    stripped = line.strip()
+    if not stripped:
+        return ("cancel", None)
+    return ("ok", stripped)
+
+
 def handle_interactive_interrupt(
     run_dir: Path | str | None = None,
     requester: str = "",
@@ -2126,6 +2444,7 @@ def handle_interactive_interrupt(
     on_action: Callable[[int], None] | None = None,
 ) -> int:
     """Handle interactive SIGINT: pause children and statusline, prompt user, and resolve choice."""
+    global _IN_INTERACTIVE_INTERRUPT
     from agent_workflows import (
         render_stream,
         runner_shutdown,
@@ -2137,94 +2456,143 @@ def handle_interactive_interrupt(
 
     out = stream if stream is not None else sys.stderr
 
-    with _tab_status.temporary_active_state(_tab_status.STATE_PAUSED):
-        try:
-            action = prompt_interrupt_action(stdin=stdin, stream=stream)
-        except Exception:
-            action = INTERRUPT_ACTION_CLEANUP
-
-    if action == INTERRUPT_ACTION_RESUME:
-        out.write("\nResuming...\n")
-        out.flush()
-        if on_action is not None:
-            with contextlib.suppress(Exception):
-                on_action(action)
-        resume_live_children(paused_children)
-        render_stream.resume_active_statusline()
-        return INTERRUPT_ACTION_RESUME
-
-    if action == INTERRUPT_ACTION_FINISH_CURRENT:
-        out.write("\nFinishing current item before stopping...\n")
-        out.flush()
-        if on_action is not None:
-            with contextlib.suppress(Exception):
-                on_action(action)
-        resume_live_children(paused_children)
-        render_stream.resume_active_statusline()
-        return INTERRUPT_ACTION_FINISH_CURRENT
-
-    if action == INTERRUPT_ACTION_CLEANUP and run_dir is not None:
-        # Before killing the paused child process, check whether worktrees hold unmerged work so
-        # the operator can choose a batch policy OR choose option 5 ("Cancel, and resume the work.")
-        # to unpause and keep running with zero lost progress.
-        try:
-            in_stream = stdin if stdin is not None else sys.stdin
-            is_tty_pair = stdin is not None or (
-                getattr(in_stream, "isatty", None)
-                and in_stream.isatty()
-                and getattr(out, "isatty", None)
-                and out.isatty()
-            )
-            state_file = Path(run_dir) / "state.json"
-            if is_tty_pair and state_file.is_file():
-                from agent_workflows import runner_shared
-
-                st_data = json.loads(state_file.read_text(encoding="utf-8"))
-                repo_str = str(st_data.get("repo") or "").strip()
-                if repo_str and Path(repo_str).is_dir():
-                    work_lanes, interrupted_id = (
-                        runner_shared.classify_work_holding_lanes(
-                            Path(repo_str), st_data
-                        )
+    cancelled_injection = False
+    _IN_INTERACTIVE_INTERRUPT = True
+    try:
+        with _tab_status.temporary_active_state(_tab_status.STATE_PAUSED):
+            while True:
+                try:
+                    action = prompt_interrupt_action(stdin=stdin, stream=stream)
+                except Exception:
+                    action = INTERRUPT_ACTION_CLEANUP
+                    break
+                if action != INTERRUPT_ACTION_INJECT_PROMPT:
+                    break
+                active_turn = current_active_turn()
+                if active_turn is None:
+                    out.write(
+                        "\nPrompt injection is unavailable: no active turn is registered.\n"
                     )
-                    if work_lanes:
-                        batch_choice = runner_shared.prompt_worktree_batch_action(
-                            work_lanes,
-                            interrupted_lane_id=interrupted_id,
-                            allow_resume=True,
-                            stdin=in_stream,
-                            stream=out,
-                        )
-                        if batch_choice == "cancel-resume":
-                            out.write("\nResuming...\n")
-                            out.flush()
-                            if on_action is not None:
-                                with contextlib.suppress(Exception):
-                                    on_action(INTERRUPT_ACTION_RESUME)
-                            resume_live_children(paused_children)
-                            render_stream.resume_active_statusline()
-                            return INTERRUPT_ACTION_RESUME
-                        if batch_choice is not None:
-                            runner_shared.set_pending_lane_reclaim_policy(
-                                run_dir,
-                                batch_choice,
-                                interrupted_lane_id=interrupted_id,
-                            )
-        except Exception:
-            pass
+                    out.flush()
+                    continue
+                eligible, reason = active_turn.can_inject()
+                if not eligible:
+                    out.write(f"\nPrompt injection is unavailable: {reason}.\n")
+                    out.flush()
+                    continue
+                status_code, prompt_text = prompt_injection_text(
+                    stdin=stdin, stream=stream
+                )
+                if status_code == "menu":
+                    out.write("\n(Prompt entry cancelled; returning to menu)\n")
+                    out.flush()
+                    continue
+                if status_code == "cancel" or not prompt_text:
+                    out.write("\n(Prompt injection cancelled; resuming...)\n")
+                    out.flush()
+                    cancelled_injection = True
+                    action = INTERRUPT_ACTION_RESUME
+                    break
+                active_turn.queue_injection(prompt_text)
+                break
 
-    resume_live_children(paused_children)
-    render_stream.pause_active_statusline()
-    if on_action is not None:
-        with contextlib.suppress(Exception):
-            on_action(action)
-    for p in paused_children:
-        with contextlib.suppress(Exception):
-            runner_shutdown.clean_shutdown(
-                p, run_dir=Path(run_dir) if run_dir else None
+        if action == INTERRUPT_ACTION_INJECT_PROMPT:
+            out.write(
+                "\nPrompt queued; stopping current turn at next safe checkpoint...\n"
             )
+            out.flush()
+            if on_action is not None:
+                with contextlib.suppress(Exception):
+                    on_action(INTERRUPT_ACTION_INJECT_PROMPT)
+            resume_live_children(paused_children)
+            render_stream.resume_active_statusline()
+            return INTERRUPT_ACTION_INJECT_PROMPT
 
-    return action
+        if action == INTERRUPT_ACTION_RESUME:
+            if not cancelled_injection:
+                out.write("\nResuming...\n")
+                out.flush()
+            if on_action is not None:
+                with contextlib.suppress(Exception):
+                    on_action(action)
+            resume_live_children(paused_children)
+            render_stream.resume_active_statusline()
+            return INTERRUPT_ACTION_RESUME
+
+        if action == INTERRUPT_ACTION_FINISH_CURRENT:
+            out.write("\nFinishing current item before stopping...\n")
+            out.flush()
+            if on_action is not None:
+                with contextlib.suppress(Exception):
+                    on_action(action)
+            resume_live_children(paused_children)
+            render_stream.resume_active_statusline()
+            return INTERRUPT_ACTION_FINISH_CURRENT
+
+        if action == INTERRUPT_ACTION_CLEANUP and run_dir is not None:
+            # Before killing the paused child process, check whether worktrees hold unmerged work so
+            # the operator can choose a batch policy OR choose option 5 ("Cancel, and resume the work.")
+            # to unpause and keep running with zero lost progress.
+            try:
+                in_stream = stdin if stdin is not None else sys.stdin
+                is_tty_pair = stdin is not None or (
+                    getattr(in_stream, "isatty", None)
+                    and in_stream.isatty()
+                    and getattr(out, "isatty", None)
+                    and out.isatty()
+                )
+                state_file = Path(run_dir) / "state.json"
+                if is_tty_pair and state_file.is_file():
+                    from agent_workflows import runner_shared
+
+                    st_data = json.loads(state_file.read_text(encoding="utf-8"))
+                    repo_str = str(st_data.get("repo") or "").strip()
+                    if repo_str and Path(repo_str).is_dir():
+                        work_lanes, interrupted_id = (
+                            runner_shared.classify_work_holding_lanes(
+                                Path(repo_str), st_data
+                            )
+                        )
+                        if work_lanes:
+                            batch_choice = runner_shared.prompt_worktree_batch_action(
+                                work_lanes,
+                                interrupted_lane_id=interrupted_id,
+                                allow_resume=True,
+                                stdin=in_stream,
+                                stream=out,
+                            )
+                            if batch_choice == "cancel-resume":
+                                out.write("\nResuming...\n")
+                                out.flush()
+                                if on_action is not None:
+                                    with contextlib.suppress(Exception):
+                                        on_action(INTERRUPT_ACTION_RESUME)
+                                resume_live_children(paused_children)
+                                render_stream.resume_active_statusline()
+                                return INTERRUPT_ACTION_RESUME
+                            if batch_choice is not None:
+                                runner_shared.set_pending_lane_reclaim_policy(
+                                    run_dir,
+                                    batch_choice,
+                                    interrupted_lane_id=interrupted_id,
+                                )
+            except Exception:
+                pass
+
+        resume_live_children(paused_children)
+        render_stream.pause_active_statusline()
+        if on_action is not None:
+            with contextlib.suppress(Exception):
+                on_action(action)
+        for p in paused_children:
+            with contextlib.suppress(Exception):
+                runner_shutdown.clean_shutdown(
+                    p, run_dir=Path(run_dir) if run_dir else None
+                )
+
+        return action
+    finally:
+        _IN_INTERACTIVE_INTERRUPT = False
 
 
 def install_stop_signal_handlers(
@@ -2284,6 +2652,8 @@ def install_stop_signal_handlers(
         )
 
     def _sigint(signum: int, frame: Any) -> None:  # noqa: ARG001 - signal handler signature
+        if _IN_INTERACTIVE_INTERRUPT:
+            raise KeyboardInterrupt
         global _SIGINT_PRESSES
         _SIGINT_PRESSES += 1
 
@@ -2307,7 +2677,11 @@ def install_stop_signal_handlers(
                 stream=stream,
                 on_action=_on_interrupt_action,
             )
-            if action in (INTERRUPT_ACTION_RESUME, INTERRUPT_ACTION_FINISH_CURRENT):
+            if action in (
+                INTERRUPT_ACTION_RESUME,
+                INTERRUPT_ACTION_FINISH_CURRENT,
+                INTERRUPT_ACTION_INJECT_PROMPT,
+            ):
                 return
             if action == INTERRUPT_ACTION_TERMINATE_NO_CLEANUP:
                 raise KeyboardInterrupt("just-terminate-no-cleanup")

@@ -3582,6 +3582,21 @@ def _launch_opencode_once(
             # the lane would make an in-lane request look absent whenever the lane legitimately lacks an
             # ignored file - the exact case a report is for.
             missing_input = lane_containment.MissingInputObserver(state["repo"])
+            is_verifier = bool(
+                use_verifier_launch
+                or telemetry_phase == runner_shared.TELEMETRY_PHASE_VALIDATE
+            )
+            turn_phase = (
+                "verify" if is_verifier else ("review" if is_review else "execute")
+            )
+            inject_timed_out = False
+
+            def _note_inject_timeout() -> None:
+                nonlocal inject_timed_out
+                inject_timed_out = True
+                report = runner_shutdown.clean_shutdown(process, run_dir=run_dir)
+                if not report.all_satisfied:
+                    print(report.render(), file=sys.stderr)
 
             try:
                 # The poller shares the turn's scope, so its thread cannot outlive the turn or
@@ -3634,6 +3649,22 @@ def _launch_opencode_once(
                     force_watch,
                     escalation_watch,
                     turn_bounds,
+                    runner_stop.active_turn_context(
+                        phase=turn_phase,
+                        session_id=session,
+                        is_verifier=is_verifier,
+                    ) as active_turn,
+                    runner_stop.InjectWindDownWatch(
+                        active_turn,
+                        timeout_seconds=float(
+                            options.get(
+                                "inject_wind_down_seconds",
+                                runner_stop.DEFAULT_INJECT_WIND_DOWN_SECONDS,
+                            )
+                        ),
+                        on_timeout=_note_inject_timeout,
+                        is_alive=lambda: process.poll() is None,
+                    ),
                 ):
                     for line in process.stdout:
                         log.write(line)
@@ -3665,6 +3696,9 @@ def _launch_opencode_once(
                         # Do not name that heartbeat symbol in this comment: the sibling test locates it
                         # with `rindex`, so a mention here would become the anchor it measures from.
                         missing_input.note_line(line, run_dir, item, attempt_no)
+                        live_sid = runner_shared.extract_session_id_from_line(line)
+                        if live_sid:
+                            active_turn.set_session_id(live_sid)
                         # runstop 77jas-ceg78 (level 4, spec R7/A2): checked FIRST and BEFORE the line is
                         # classified, because level 4 must NOT wait for a checkpoint. The out-of-band
                         # `force_watch` above is what makes it prompt on a silent child; this is the
@@ -3765,12 +3799,40 @@ def _launch_opencode_once(
                                 repo_root=display_repo_root,
                                 work_dir=work_dir,
                             )
+                        if (
+                            active_turn.pending_injection is not None
+                            and checkpoint_observer.last_checkpoint_index
+                            == checkpoint_observer.events_seen
+                        ):
+                            pending_prompt = active_turn.consume_injection()
+                            if pending_prompt is not None:
+                                sid = active_turn.session_id or extract_session_id(
+                                    log_path
+                                )
+                                raise runner_stop.InjectPromptInterrupt(
+                                    prompt_text=pending_prompt,
+                                    session_id=sid or "",
+                                    stopped_at_checkpoint=True,
+                                    checkpoint_label=checkpoint_observer.last_checkpoint_label,
+                                    events_seen=checkpoint_observer.events_seen,
+                                )
                     # runstop 77jas-ceg78 (level 4): the stream also ENDS when `force_watch` reaped a silent
                     # child, which is how the blocking iteration above is unblocked at all. Re-check here
                     # so that path raises the same `StopNowForce` rather than falling through to a normal
                     # `process.wait()` and reporting an ordinary nonzero exit.
                     _raise_if_forced()
-            except BaseException:
+                    if active_turn.pending_injection is not None:
+                        pending_prompt = active_turn.consume_injection()
+                        if pending_prompt is not None:
+                            sid = active_turn.session_id or extract_session_id(log_path)
+                            raise runner_stop.InjectPromptInterrupt(
+                                prompt_text=pending_prompt,
+                                session_id=sid or "",
+                                stopped_at_checkpoint=not inject_timed_out,
+                                checkpoint_label=checkpoint_observer.last_checkpoint_label,
+                                events_seen=checkpoint_observer.events_seen,
+                            )
+            except BaseException as exc:
                 if breach_watch is not None:
                     breach_watch.__exit__(None, None, None)
                 # runstop 37ker-yiy32: the stop MECHANISM. `clean_shutdown` owns the reaper (spec R5), so the
@@ -3790,7 +3852,9 @@ def _launch_opencode_once(
                 log.flush()
                 with contextlib.suppress(OSError):
                     os.fsync(log.fileno())
-                if watchdog.stalled:
+                if watchdog.stalled and not isinstance(
+                    exc, runner_stop.InjectPromptInterrupt
+                ):
                     timeout_val = int(watchdog.timeout) if watchdog.timeout else 0
                     stalled_session_id = getattr(
                         observer, "parent_session_id", None

@@ -2969,6 +2969,20 @@ def run_agy_turn(
             # See `16dat-zez82` OQ-02/OQ-05, which record that judgement so a reviewer can challenge it.
             host_truncation = lane_containment.HostTruncationObserver()
             last_result_payload: dict[str, Any] | None = None
+            is_verifier = bool(
+                telemetry_phase == runner_shared.TELEMETRY_PHASE_VALIDATE
+            )
+            turn_phase = (
+                "verify" if is_verifier else ("review" if is_review else "execute")
+            )
+            inject_timed_out = False
+
+            def _note_inject_timeout() -> None:
+                nonlocal inject_timed_out
+                inject_timed_out = True
+                report = runner_shutdown.clean_shutdown(process, run_dir=run_dir)
+                if not report.all_satisfied:
+                    print(report.render(), file=sys.stderr)
 
             try:
                 # `escalation_watch` (runstop 13tig-nuq61) joins the turn's scope for the same reason
@@ -3006,6 +3020,22 @@ def run_agy_turn(
                     force_watch,
                     escalation_watch,
                     turn_bounds,
+                    runner_stop.active_turn_context(
+                        phase=turn_phase,
+                        session_id=session_id,
+                        is_verifier=is_verifier,
+                    ) as active_turn,
+                    runner_stop.InjectWindDownWatch(
+                        active_turn,
+                        timeout_seconds=float(
+                            options.get(
+                                "inject_wind_down_seconds",
+                                runner_stop.DEFAULT_INJECT_WIND_DOWN_SECONDS,
+                            )
+                        ),
+                        on_timeout=_note_inject_timeout,
+                        is_alive=lambda: process.poll() is None,
+                    ),
                 ):
                     for raw_line in process.stdout:
                         log.write(raw_line)
@@ -3021,6 +3051,9 @@ def run_agy_turn(
                         # relative point (immediately after the poll) and independent of `output_mode`, so
                         # the two hosts cannot drift on WHEN a report is noticed (CID-3).
                         missing_input.note_line(raw_line, run_dir, item, attempt_no)
+                        live_sid = runner_shared.extract_session_id_from_line(raw_line)
+                        if live_sid:
+                            active_turn.set_session_id(live_sid)
                         # reaskscore 16dat-zez82 E-03: the host's truncation admission, observed HERE for
                         # EVERY raw line and independently of `output_mode`. NOT inside the rendering
                         # branches below: a signal parsed inside one is silently inert under `raw` and
@@ -3126,11 +3159,39 @@ def run_agy_turn(
                                 work_dir=work_dir,
                                 tracker=tracker,
                             )
+                        if (
+                            active_turn.pending_injection is not None
+                            and checkpoint_observer.last_checkpoint_index
+                            == checkpoint_observer.events_seen
+                        ):
+                            pending_prompt = active_turn.consume_injection()
+                            if pending_prompt is not None:
+                                sid = active_turn.session_id or extract_session_id(
+                                    log_path
+                                )
+                                raise runner_stop.InjectPromptInterrupt(
+                                    prompt_text=pending_prompt,
+                                    session_id=sid or "",
+                                    stopped_at_checkpoint=True,
+                                    checkpoint_label=checkpoint_observer.last_checkpoint_label,
+                                    events_seen=checkpoint_observer.events_seen,
+                                )
                     # runstop 77jas-ceg78 (level 4): the stream also ENDS when `force_watch` reaped a silent
                     # child (that reap is what unblocks the read at all), so re-check here rather than
                     # falling through to a normal `process.wait()` and reporting an ordinary exit code.
                     _raise_if_forced()
-            except BaseException:
+                    if active_turn.pending_injection is not None:
+                        pending_prompt = active_turn.consume_injection()
+                        if pending_prompt is not None:
+                            sid = active_turn.session_id or extract_session_id(log_path)
+                            raise runner_stop.InjectPromptInterrupt(
+                                prompt_text=pending_prompt,
+                                session_id=sid or "",
+                                stopped_at_checkpoint=not inject_timed_out,
+                                checkpoint_label=checkpoint_observer.last_checkpoint_label,
+                                events_seen=checkpoint_observer.events_seen,
+                            )
+            except BaseException as exc:
                 if breach_watch is not None:
                     breach_watch.__exit__(None, None, None)
                 # runstop 37ker-yiy32: route the stop through the SHARED reaper (spec R5), not a local
@@ -3146,7 +3207,9 @@ def run_agy_turn(
                 log.flush()
                 with contextlib.suppress(OSError):
                     os.fsync(log.fileno())
-                if watchdog.stalled:
+                if watchdog.stalled and not isinstance(
+                    exc, runner_stop.InjectPromptInterrupt
+                ):
                     timeout_val = int(watchdog.timeout) if watchdog.timeout else 0
                     stalled_session_id = extract_session_id(log_path) or session_id
                     raise StallTimeout(

@@ -160,6 +160,7 @@ from typing import (
     NamedTuple,
     Optional,
     TextIO,
+    cast,
 )
 
 # artifact-ids Order 06 (`45fij-nif38`): module-level import of `artifact_core` is safe because
@@ -41416,39 +41417,59 @@ def run_review_sequence(
         cur_session: str | None,
     ) -> tuple[int, str | None, Path, list[str]]:
         log_suffix = f"review-step-{k:02d}-{lbl}"
-        res = _dispatch_followup_turn(
-            FollowupTurnRequest(
-                state=state,
-                run_dir=run_dir,
-                item=item,
-                plan_path=plan_path,
-                prompt_path=p_path,
-                attempt_no=attempt_no,
-                session_id=cur_session,
-                work_dir=work_dir,
-                log_suffix=log_suffix,
-                label_suffix=log_suffix,
-                tracker=tracker,
-            ),
+
+        def _invoke_step() -> tuple[int, str | None, Path, list[str]]:
+            res = _dispatch_followup_turn(
+                FollowupTurnRequest(
+                    state=state,
+                    run_dir=run_dir,
+                    item=item,
+                    plan_path=plan_path,
+                    prompt_path=p_path,
+                    attempt_no=attempt_no,
+                    session_id=cur_session,
+                    work_dir=work_dir,
+                    log_suffix=log_suffix,
+                    label_suffix=log_suffix,
+                    tracker=tracker,
+                ),
+                spawn_followup=spawn_followup,
+                raw_launcher=raw_launcher,
+                host_labels=host_labels,
+            )
+            if isinstance(res, tuple):
+                c_code = res[0] if len(res) > 0 else 0
+                s_id = res[1] if len(res) > 1 and res[1] else cur_session
+                l_path = (
+                    Path(res[2])
+                    if len(res) > 2 and res[2]
+                    else (
+                        run_dir
+                        / "sessions"
+                        / f"{attempt_no:02d}-{item['id6']}-attempt-{attempt_no}-{log_suffix}.jsonl"
+                    )
+                )
+                a_argv = res[3] if len(res) > 3 else []
+                return c_code, s_id, l_path, a_argv
+            return 0, cur_session, run_dir / f"{log_suffix}.jsonl", []
+
+        return _run_turn_with_prompt_injection(
+            _invoke_step,
+            run_dir=run_dir,
+            state=state,
+            item=item,
+            attempt=attempt,
+            attempt_no=attempt_no,
+            plan_path=plan_path,
+            work_dir=work_dir,
+            tracker=tracker,
+            host_labels=host_labels,
+            spawn_executor=spawn_executor,
             spawn_followup=spawn_followup,
             raw_launcher=raw_launcher,
-            host_labels=host_labels,
+            save_state_fn=save_state,
+            append_jsonl_fn=append_jsonl,
         )
-        if isinstance(res, tuple):
-            c_code = res[0] if len(res) > 0 else 0
-            s_id = res[1] if len(res) > 1 and res[1] else cur_session
-            l_path = (
-                Path(res[2])
-                if len(res) > 2 and res[2]
-                else (
-                    run_dir
-                    / "sessions"
-                    / f"{attempt_no:02d}-{item['id6']}-attempt-{attempt_no}-{log_suffix}.jsonl"
-                )
-            )
-            a_argv = res[3] if len(res) > 3 else []
-            return c_code, s_id, l_path, a_argv
-        return 0, cur_session, run_dir / f"{log_suffix}.jsonl", []
 
     def _check_verdict_guard(cur_text: str) -> bool:
         cur_st, cur_hist = _read_plan_log_state_and_history()
@@ -41692,14 +41713,30 @@ def run_review_sequence(
         p1_text = apply_operator_prompt_wrappers(p1_text, state)
         p1_prompt_path = write_prompt(run_dir, item, p1_text, attempt_no)
 
-        exit_code, session_id, log_path, argv = spawn_executor(
-            p1_prompt_path,
-            work_dir,
-            tracker,
-            plan_path,
-            attempt_no,
-            session_id,
-            False,
+        exit_code, session_id, log_path, argv = _run_turn_with_prompt_injection(
+            lambda: spawn_executor(
+                p1_prompt_path,
+                work_dir,
+                tracker,
+                plan_path,
+                attempt_no,
+                session_id,
+                False,
+            ),
+            run_dir=run_dir,
+            state=state,
+            item=item,
+            attempt=attempt,
+            attempt_no=attempt_no,
+            plan_path=plan_path,
+            work_dir=work_dir,
+            tracker=tracker,
+            host_labels=host_labels,
+            spawn_executor=spawn_executor,
+            spawn_followup=spawn_followup,
+            raw_launcher=raw_launcher,
+            save_state_fn=save_state,
+            append_jsonl_fn=append_jsonl,
         )
 
         log_p = Path(log_path)
@@ -41986,6 +42023,7 @@ def run_review_sequence(
                 StallTimeout,
                 runner_stop.StopNowForce,
                 runner_stop.StopAtCheckpoint,
+                runner_stop.InjectPromptInterrupt,
             ):
                 raise
             except Exception as disp_err:
@@ -42558,6 +42596,7 @@ def run_review_sequence(
                     StallTimeout,
                     runner_stop.StopNowForce,
                     runner_stop.StopAtCheckpoint,
+                    runner_stop.InjectPromptInterrupt,
                 ):
                     raise
                 except Exception as r_err:
@@ -43244,14 +43283,30 @@ def run_nogo_answer_clearing(
     )
 
     # Never pass use_continue=True (spec 34var-nim29 MD-13).
-    exit_code, captured_sid, log_path, argv = spawn_executor(
-        answer_prompt_path,
-        work_dir,
-        tracker,
-        plan_path,
-        attempt_no,
-        session_id,
-        False,
+    exit_code, captured_sid, log_path, argv = _run_turn_with_prompt_injection(
+        lambda: spawn_executor(
+            answer_prompt_path,
+            work_dir,
+            tracker,
+            plan_path,
+            attempt_no,
+            session_id,
+            False,
+        ),
+        run_dir=run_dir,
+        state=state,
+        item=item,
+        attempt=attempt,
+        attempt_no=attempt_no,
+        plan_path=plan_path,
+        work_dir=work_dir,
+        tracker=tracker,
+        host_labels=host_labels,
+        spawn_executor=spawn_executor,
+        spawn_followup=spawn_followup,
+        raw_launcher=raw_launcher,
+        save_state_fn=save_state,
+        append_jsonl_fn=append_jsonl,
     )
     if exit_code != 0:
         return exit_code, captured_sid, log_path, argv
@@ -43292,24 +43347,51 @@ def run_nogo_answer_clearing(
             reask_prompt_path = write_prompt(
                 run_dir, item, reask_msg, attempt_no, suffix="nogo-answer-reask"
             )
-            reask_res = _dispatch_followup_turn(
-                FollowupTurnRequest(
-                    state=state,
-                    run_dir=run_dir,
-                    item=item,
-                    plan_path=plan_path,
-                    prompt_path=reask_prompt_path,
-                    attempt_no=attempt_no,
-                    session_id=captured_sid,
-                    use_continue=False,
-                    work_dir=work_dir,
-                    log_suffix="nogo-answer-reask",
-                    label_suffix="nogo-answer-reask",
-                    tracker=tracker,
-                ),
+
+            def _invoke_nogo_reask() -> tuple[int, str | None, Path, list[str]]:
+                res = _dispatch_followup_turn(
+                    FollowupTurnRequest(
+                        state=state,
+                        run_dir=run_dir,
+                        item=item,
+                        plan_path=plan_path,
+                        prompt_path=reask_prompt_path,
+                        attempt_no=attempt_no,
+                        session_id=captured_sid,
+                        use_continue=False,
+                        work_dir=work_dir,
+                        log_suffix="nogo-answer-reask",
+                        label_suffix="nogo-answer-reask",
+                        tracker=tracker,
+                    ),
+                    spawn_followup=spawn_followup,
+                    raw_launcher=raw_launcher,
+                    host_labels=host_labels,
+                )
+                if isinstance(res, tuple):
+                    r_rc = int(res[0]) if len(res) > 0 and res[0] is not None else 0
+                    r_sid = res[1] if len(res) > 1 and res[1] else captured_sid
+                    r_log = Path(res[2]) if len(res) > 2 and res[2] else log_path
+                    r_argv = list(res[3]) if len(res) > 3 and res[3] else []
+                    return r_rc, r_sid, r_log, r_argv
+                return 0, captured_sid, log_path, []
+
+            reask_res = _run_turn_with_prompt_injection(
+                _invoke_nogo_reask,
+                run_dir=run_dir,
+                state=state,
+                item=item,
+                attempt=attempt,
+                attempt_no=attempt_no,
+                plan_path=plan_path,
+                work_dir=work_dir,
+                tracker=tracker,
+                host_labels=host_labels,
+                spawn_executor=spawn_executor,
                 spawn_followup=spawn_followup,
                 raw_launcher=raw_launcher,
-                host_labels=host_labels,
+                save_state_fn=save_state,
+                append_jsonl_fn=append_jsonl,
             )
             reask_log = log_path
             if isinstance(reask_res, tuple):
@@ -47108,6 +47190,39 @@ def extract_session_id(log_path: Path) -> str | None:
     return fallback
 
 
+def extract_session_id_from_line(raw_line: str) -> str | None:
+    """Extract a session or conversation id from one streamed JSONL line, for either host.
+
+    Reuses `_SESSION_ID_KEYS` and `_SESSION_ID_NESTS` with the same `ses_`-prefixed precedence
+    as `extract_session_id`. Returns None for blank, malformed, or non-dict JSON lines.
+    """
+    text = raw_line.strip()
+    if not text:
+        return None
+    try:
+        event = json.loads(text)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    if not isinstance(event, dict):
+        return None
+    scopes: list[Mapping[str, Any]] = [event]
+    for nest in _SESSION_ID_NESTS:
+        nested = event.get(nest)
+        if isinstance(nested, dict):
+            scopes.append(nested)
+    fallback: str | None = None
+    for scope in scopes:
+        for key in _SESSION_ID_KEYS:
+            value = scope.get(key)
+            if not isinstance(value, str) or not value.strip():
+                continue
+            if value.startswith("ses_"):
+                return value
+            if fallback is None:
+                fallback = value
+    return fallback
+
+
 def begin_baseline_env(isolated: bool) -> dict[str, str]:
     """The child-env overlay declaring WHICH baseline `aw ipd begin` should measure.
 
@@ -47662,6 +47777,190 @@ def _dispatch_followup_turn(
             "tracker": request.tracker,
         },
     )
+
+
+def _run_turn_with_prompt_injection(
+    initial_turn_fn: Callable[[], tuple[int, str | None, Path, list[str]]],
+    *,
+    run_dir: Path,
+    state: MutableMapping[str, Any],
+    item: dict[str, Any],
+    attempt: MutableMapping[str, Any],
+    attempt_no: int,
+    plan_path: Path,
+    work_dir: Path | str | None,
+    tracker: Any,
+    host_labels: HostLabels,
+    spawn_executor: Callable[..., tuple[int, str | None, Path, list[str]]],
+    spawn_followup: Callable[[FollowupTurnRequest], Any] | None = None,
+    raw_launcher: Callable[..., Any] | None = None,
+    save_state_fn: Callable[[Path, Any], Any] | None = None,
+    append_jsonl_fn: Callable[..., Any] | None = None,
+    write_report_fn: Callable[[Path, dict[str, Any]], None] | None = None,
+) -> tuple[int, str | None, Path, list[str]]:
+    """Run one host turn inside `prompt_injection_scope` and resume in-session on `InjectPromptInterrupt`.
+
+    Supports arbitrary consecutive mid-turn prompt injections (`inject-1`, `inject-2`, ...)
+    within the same attempt without incrementing `attempt_no`, appending to `item["attempts"]`,
+    marking the item failed/interrupted, or tearing down `work_dir`.
+    """
+    from agent_workflows import runner_stop
+
+    effective_write_report: Callable[[Path, dict[str, Any]], None] = (
+        write_report_fn
+        if write_report_fn is not None
+        else (lambda rd, st: write_report(rd, st, labels=host_labels))
+    )
+    save_state_cb = (
+        save_state_fn
+        if save_state_fn is not None
+        else (lambda rd, st: save_state(rd, st, write_report=effective_write_report))
+    )
+    append_jsonl_cb = append_jsonl_fn if append_jsonl_fn is not None else append_jsonl
+    work_dir_str = str(work_dir) if work_dir is not None else None
+
+    with runner_stop.prompt_injection_scope(enabled=True):
+        current_turn_fn = initial_turn_fn
+        active_inject_record: dict[str, Any] | None = None
+        active_inject_sid: str | None = None
+        while True:
+            try:
+                exit_code, returned_sid, log_path, argv = current_turn_fn()
+                if active_inject_record is not None:
+                    active_inject_record["log_path"] = str(log_path)
+                    save_state_cb(run_dir, state)
+                return exit_code, (returned_sid or active_inject_sid), log_path, argv
+            except runner_stop.InjectPromptInterrupt as inject_exc:
+                target_sid = (inject_exc.session_id or "").strip()
+                if not target_sid:
+                    raise DriverError(
+                        "Refusing to inject prompt without an observed session_id; "
+                        "cannot launch an orphaned fresh session."
+                    ) from inject_exc
+
+                if (
+                    active_inject_record is not None
+                    and "log_path" not in active_inject_record
+                ):
+                    prev_idx = active_inject_record.get("injection_index")
+                    if prev_idx is not None:
+                        prev_log = attempt_log_path(
+                            run_dir, item, attempt_no, suffix=f"inject-{prev_idx}"
+                        )
+                        if prev_log.exists():
+                            active_inject_record["log_path"] = str(prev_log)
+
+                injected_list = attempt.setdefault("injected_prompts", [])
+                inject_index = len(injected_list) + 1
+                inject_suffix = f"inject-{inject_index}"
+                prompt_path = (
+                    run_dir
+                    / "prompts"
+                    / f"{item['position']:02d}-{item['id6']}-{inject_suffix}-attempt-{attempt_no}.md"
+                )
+                now = utc_now()
+                audit_record: dict[str, Any] = {
+                    "at": now,
+                    "injection_index": inject_index,
+                    "session_id": target_sid,
+                    "prompt_path": str(prompt_path),
+                    "stopped_at_checkpoint": bool(inject_exc.stopped_at_checkpoint),
+                    "checkpoint_label": inject_exc.checkpoint_label,
+                    "events_observed": inject_exc.events_seen,
+                    "work_dir": work_dir_str,
+                }
+                append_jsonl_cb(
+                    run_dir / "events.jsonl",
+                    {
+                        "at": now,
+                        "event": "operator-prompt-injected",
+                        "id6": item.get("id6"),
+                        "attempt": attempt_no,
+                        "injection_index": inject_index,
+                        "session_id": target_sid,
+                        "prompt_path": str(prompt_path),
+                        "stopped_at_checkpoint": bool(inject_exc.stopped_at_checkpoint),
+                        "checkpoint_label": inject_exc.checkpoint_label,
+                        "events_observed": inject_exc.events_seen,
+                        "work_dir": work_dir_str,
+                    },
+                )
+                injected_list.append(audit_record)
+                active_inject_record = injected_list[-1]
+                active_inject_sid = target_sid
+                save_state_cb(run_dir, state)
+
+                def _spawn_injected(
+                    *,
+                    prompt_path: Path,
+                    attempt_no: int,
+                    session_id: str | None,
+                    use_continue: bool,
+                    work_dir: str | None,
+                    tracker: Any,
+                    suffix: str = "",
+                ) -> tuple[int, str | None, Path, list[str]]:
+                    if spawn_followup is not None or raw_launcher is not None:
+                        return cast(
+                            tuple[int, str | None, Path, list[str]],
+                            _dispatch_followup_turn(
+                                FollowupTurnRequest(
+                                    state=state,
+                                    run_dir=run_dir,
+                                    item=item,
+                                    plan_path=plan_path,
+                                    prompt_path=prompt_path,
+                                    attempt_no=attempt_no,
+                                    session_id=session_id,
+                                    work_dir=work_dir,
+                                    log_suffix=suffix,
+                                    label_suffix=suffix,
+                                    tracker=tracker,
+                                    use_continue=False,
+                                ),
+                                spawn_followup=spawn_followup,
+                                raw_launcher=raw_launcher,
+                                host_labels=host_labels,
+                            ),
+                        )
+                    return spawn_executor(
+                        prompt_path,
+                        work_dir,
+                        tracker,
+                        plan_path,
+                        attempt_no,
+                        session_id,
+                        False,
+                    )
+
+                prompt_text_to_send = inject_exc.prompt_text
+                suffix_to_send = inject_suffix
+                sid_to_send = target_sid
+
+                def _next_injected_turn(
+                    _prompt_text: str = prompt_text_to_send,
+                    _sid: str = sid_to_send,
+                    _suffix: str = suffix_to_send,
+                ) -> tuple[int, str | None, Path, list[str]]:
+                    return continue_session_turn(
+                        run_dir=run_dir,
+                        state=cast(dict[str, Any], state),
+                        item=item,
+                        prompt_text=_prompt_text,
+                        session_id=_sid,
+                        use_continue=False,
+                        work_dir=work_dir_str,
+                        tracker=tracker,
+                        spawn_turn_fn=_spawn_injected,
+                        suffix=_suffix,
+                        attempt_no=attempt_no,
+                        record_attempt=False,
+                        event_prefix="operator-prompt-inject",
+                        write_report_fn=effective_write_report,
+                    )
+
+                current_turn_fn = _next_injected_turn
+                continue
 
 
 CARRIER_VERIFICATION_REFUSAL_CODE: str = "carrier-verification-unresolved"
@@ -61112,14 +61411,33 @@ def execute_item_core(
                         spawn_followup=spawn_followup,
                     )
                 else:
-                    exit_code, session_id, log_path, argv = spawn_executor(
-                        prompt_path,
-                        work_dir,
-                        tracker,
-                        plan_path,
-                        attempt_no,
-                        session_id,
-                        use_continue,
+                    exit_code, session_id, log_path, argv = (
+                        _run_turn_with_prompt_injection(
+                            lambda: spawn_executor(
+                                prompt_path,
+                                work_dir,
+                                tracker,
+                                plan_path,
+                                attempt_no,
+                                session_id,
+                                use_continue,
+                            ),
+                            run_dir=run_dir,
+                            state=state,
+                            item=item,
+                            attempt=attempt,
+                            attempt_no=attempt_no,
+                            plan_path=plan_path,
+                            work_dir=work_dir,
+                            tracker=tracker,
+                            host_labels=host_labels,
+                            spawn_executor=spawn_executor,
+                            spawn_followup=spawn_followup,
+                            raw_launcher=raw_launcher,
+                            save_state_fn=save_state,
+                            append_jsonl_fn=append_jsonl,
+                            write_report_fn=write_report,
+                        )
                     )
             except (
                 FileNotFoundError,
@@ -75800,22 +76118,24 @@ def continue_session_turn(
         KeyboardInterrupt,
         runner_stop.StopNowForce,
         runner_stop.StopAtCheckpoint,
-    ):
+        runner_stop.InjectPromptInterrupt,
+    ) as exc:
+        is_injected = isinstance(exc, runner_stop.InjectPromptInterrupt)
         if attempt_record is not None:
             attempt_record["ended_at"] = utc_now()
             attempt_record["returncode"] = 130
-        append_jsonl(
-            run_dir / "events.jsonl",
-            {
-                "at": utc_now(),
-                "event": f"{event_prefix}-finished",
-                "id6": item.get("id6"),
-                "attempt": effective_attempt_no,
-                "returncode": 130,
-                "interrupted": True,
-                "session_id": session_id,
-            },
-        )
+        finished_event: dict[str, Any] = {
+            "at": utc_now(),
+            "event": f"{event_prefix}-finished",
+            "id6": item.get("id6"),
+            "attempt": effective_attempt_no,
+            "returncode": 130,
+            "interrupted": True,
+            "session_id": session_id,
+        }
+        if is_injected:
+            finished_event["injected"] = True
+        append_jsonl(run_dir / "events.jsonl", finished_event)
         save_state(run_dir, state, write_report=write_report_fn)
         raise
     except BaseException as exc:
