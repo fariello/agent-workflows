@@ -2,3 +2,6 @@
 {"actor":{"tool":"aw ipd sync"},"append":2,"at":"2026-12-11T05:14:18.803976+00:00","fields":{"highest_e_allocated":"02"},"op":"set","seq":2,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-11T05:15:34.448979+00:00","fields":{"item_dependencies":"executed:21wid-qam78, executed:29mem-vag24"},"op":"set","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-11T05:15:34.448979+00:00","message":"Whole-Set simulation and validation follows Part 1 Order 03 and Part 2 Order 05","op":"note","seq":4,"v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-11T05:15:44.954396+00:00","from":"draft","message":"Authored review-ready child plans in Set qpipe for approved spec 96kuv-bif43","op":"transition","seq":5,"to":"to-review","v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-11T05:15:44.954396+00:00","fields":{"blocks_release":"next"},"op":"set","seq":6,"v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-11T05:15:44.954396+00:00","fields":{"from_spec":"96kuv-bif43"},"op":"set","seq":7,"v":1}
