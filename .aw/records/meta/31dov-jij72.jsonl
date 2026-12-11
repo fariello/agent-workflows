@@ -4,3 +4,5 @@
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-11T04:57:17.218503+00:00","from":"draft","message":"Authored review-ready child plans for approved spec 96neb-muh63","op":"transition","seq":4,"to":"to-review","v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-11T04:57:17.218503+00:00","fields":{"from_spec":"96neb-muh63"},"op":"set","seq":5,"v":1}
 {"actor":{"tool":"aw ipd sync"},"append":6,"at":"2026-12-11T04:58:27.439055+00:00","fields":{"highest_e_allocated":"05"},"op":"set","seq":6,"v":1}
+{"actor":{"tool":"antigravity/gemini"},"append":7,"at":"2026-12-11T05:26:56.490875+00:00","fields":{"scope_paths":["agent_workflows/lifecycle_policy.py","agent_workflows/attention_contract.py","agent_workflows/config.py","tests/test_lifecycle_policy.py","tests/test_lifecycle_policy_config.py","tests/test_transition_authority_extension.py","tests/test_attention_contract.py"]},"op":"set","seq":7,"v":1}
+{"actor":{"tool":"antigravity/gemini"},"append":7,"at":"2026-12-11T05:26:56.490875+00:00","message":"plan-review PR-001: add tests/test_attention_contract.py to update TRANSITION_AUTHORITY reachability test","op":"note","seq":8,"v":1}
