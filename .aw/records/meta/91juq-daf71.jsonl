@@ -3,3 +3,6 @@
 {"actor":{"tool":"aw set"},"append":2,"at":"2026-12-11T16:46:12.359193+00:00","message":"set Scope-Paths to .aw/records/plans/pending/20261211-testeff2-00-91juq-daf71-coordinate-set-testeff2-wave-2-thorough-suite-speedup-for-to.ipd.md","op":"note","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-11T16:46:23.819788+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-11T16:46:23.819788+00:00","message":"set Item-Dependencies to none","op":"note","seq":5,"v":1}
+{"actor":{"tool":"aw ipd sync"},"append":6,"at":"2026-12-11T16:48:22.495262+00:00","fields":{"highest_e_allocated":"04"},"op":"set","seq":6,"v":1}
+{"actor":{"model":"uri/its_direct/pt3-claude-opus-5.5-1m-us","tool":"aw oc run"},"append":7,"at":"2026-12-11T16:49:15.149959+00:00","coverage":"pass","coverage_fingerprint":"3b5cecb515b171ab9d76d4cb30b219f660c621f9e57f89bbe7b6381a7c59b1be","message":"fingerprint 3b5cecb515b1, model uri/its_direct/pt3-claude-opus-5.5-1m-us","op":"coverage","seq":7,"v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-11T16:49:25.282673+00:00","from":"draft","message":"Author review-ready orchestrator plan for Set testeff2 (backlog 82tac-foz42)","op":"transition","seq":8,"to":"to-review","v":1}
