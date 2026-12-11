@@ -1,6 +1,6 @@
 ---
 id: 90kuc-tit99
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/90kuc-tit99.jsonl; use `aw show 90kuc-tit99`; agents read .aw/AGENT_QUICKSTART.md -->
 
