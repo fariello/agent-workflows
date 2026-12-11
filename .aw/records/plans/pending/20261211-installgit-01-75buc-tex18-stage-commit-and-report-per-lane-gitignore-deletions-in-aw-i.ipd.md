@@ -1,6 +1,6 @@
 ---
 id: 75buc-tex18
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/75buc-tex18.jsonl; use `aw show 75buc-tex18`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stage, commit, and report per-lane .gitignore deletions in aw install
@@ -9,14 +9,14 @@ status: to-review
 
 ## Goal
 
-Graduate open backlog item `86xok-kab66` (`.aw/records/backlog/open/20261211-installgit-01-86xok-kab66-install-unstaged-gitignore-deletes.backlog.md`) so `aw install` reports, stages, and commits every legacy per-lane `.gitignore` file it removes under `.aw/records/`:
+Implement this Implementation Plan Document (IPD) for graduated backlog item `86xok-kab66` (`.aw/records/backlog/graduated/20261211-installgit-01-86xok-kab66-install-unstaged-gitignore-deletes.backlog.md`) so `aw install` reports, stages, and commits every legacy per-lane `.gitignore` file it removes under `.aw/records/`:
 
 1. Update `agent_workflows/engine.py::migrate_local_lanes_to_untracked` so it records every removed `.aw/records/*/.gitignore` path as a repository-relative Portable Operating System Interface (POSIX) path, supports dry-run inspection without mutating disk, and removes stale `.aw/records/*/.gitignore` files even before `untracked/` directories exist on disk.
 2. Thread those removed paths through `agent_workflows/engine.py::create_setup_artifacts`, `agent_workflows/engine.py::_install_into_repo_impl`, and `agent_workflows/engine.py::print_summary` so tracked deletions are staged in Git, included in the installer sync commit via `agent_workflows/engine.py::prompt_and_run_commit`, and listed in installer output both with and without committing (including under `--no-prune`).
 
 ## Detailed Implementation Checklist (TODO)
 
-Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
+Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work `scope_paths`, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
 ### Task group 1: Report and safely remove per-lane `.gitignore` files in `migrate_local_lanes_to_untracked`
 
@@ -25,7 +25,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Expected outcome: `agent_workflows/engine.py::migrate_local_lanes_to_untracked` accepts optional keyword-only parameters `removed: list[str] | None = None` and `dry_run: bool = False`, while keeping its positional signature `(repo_root: Path, dirs: dict)` and its `list[str]` return value of renamed lane paths unchanged so existing callers (`agent_workflows/cli.py` `normalize-lanes` and existing tests) remain compatible. For each candidate lane base from `_lane_bases(repo_root, dirs or {})`:
     1. When `old` (`base / "local"`) is a directory: if `not dry_run`, rename `old` to `new` (`base / "untracked"`) or merge recursively with `_merge_tree(old, new)`; append the repository-relative POSIX path of `new` to `renamed` (using the existing `relative_to` fallback chain).
     2. Compute `rel` and `in_repo` for `base` before checking `new.is_dir()`. Set `lane_present = new.is_dir() or (dry_run and old.is_dir())`.
-    3. When `in_repo` is `True` and `rel.startswith(".aw/records/")`: check `stale = base / ".gitignore"` and `has_stale = stale.is_file()`. If `lane_present or has_stale`, set `want_aw_gitignore = True`. If `has_stale`, compute `stale_rel = f"{rel}/.gitignore"`; if `not dry_run`, call `stale.unlink()`; if `removed is not None`, append `stale_rel` to `removed`.
+    3. When `in_repo` is `True` and `rel.startswith(".aw/records/")`: check `stale = base / ".gitignore"` and `has_stale = stale.is_file()`. If `lane_present or has_stale`, set `want_aw_gitignore = True`. If `has_stale`, compute `stale_rel = f"{rel}/.gitignore"`; if `not dry_run`, call `stale.unlink()`; if `removed is not None` and `stale_rel not in removed`, append `stale_rel` to `removed`.
     4. When `lane_present` is `True`, `in_repo` is `True`, `not is_canonical_aw`, and `rel == ".agents"` or `rel.startswith(".agents/")`: if `not dry_run`, call `_ensure_untracked_gitignore(base)`.
     5. At the end of the function, when `want_aw_gitignore` is `True`, `not dry_run`, and `not _is_clean_delta_install(repo_root)`: call `_ensure_aw_gitignore(repo_root)`.
     6. Update the function docstring to document `removed` and `dry_run`.
@@ -47,7 +47,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-03 Add behavioral regression tests in `tests/test_install_gitignore_deletions.py` covering tracked per-lane `.gitignore` deletion with commit enabled, with commit declined or disabled, on rerun, under `--no-prune`, under `--dry-run`, and for untracked stale `.gitignore` files.
   - Depends on: E-01, E-02
-  - Expected outcome: Create `tests/test_install_gitignore_deletions.py` marked `pytestmark = pytest.mark.core`. Every test must use real temporary Git repositories with isolated `HOME`, `AW_NO_REEXEC=1`, and repository-local Git identity (`user.name`, `user.email`, `commit.gpgsign=false`) and must assert observable filesystem, Git, and command-line interface (CLI) outputs with zero source-code inspection (`inspect`, abstract syntax tree (`ast`), or regex over source files). Include tests covering all acceptance criteria from backlog item `86xok-kab66`:
+  - Expected outcome: Create `tests/test_install_gitignore_deletions.py` marked `pytestmark = pytest.mark.core`. Every test must use real temporary Git repositories with isolated `HOME`, `AW_HOME`, `AW_NO_REEXEC=1`, and repository-local Git identity (`user.name`, `user.email`, `commit.gpgsign=false`), invoke `cli.main(...)` in-process (keeping total file runtime well within the 30-second core budget), and assert observable filesystem, Git, and command-line interface (CLI) outputs with zero source-code inspection (`inspect`, abstract syntax tree (`ast`), or regex over source files). Include tests covering all acceptance criteria from backlog item `86xok-kab66`:
     1. **Commit-enabled install (fresh layout without pre-existing `untracked/` and already-installed layout with pre-existing `untracked/`):** create a temporary Git repository with tracked `.aw/records/prompts/.gitignore` and `.aw/records/comms/.gitignore` files containing `local/`; run `cli.main(["install", str(repo), "--preset", "private-target", "-y", "--no-interactive"])`; assert exit code `0`, both `.gitignore` files absent from the working tree, `git show --name-status --format= HEAD` contains deletions for both `.aw/records/prompts/.gitignore` and `.aw/records/comms/.gitignore`, captured output names both removed files, and `git status --porcelain` is empty.
     2. **Commit-disabled / declined install (default pruning and `--no-prune`):** create the same temporary Git repository with both tracked per-lane `.gitignore` files; run `cli.main(["install", str(repo), "--preset", "private-target", "--no-interactive"])` (without `-y`, so commit is declined) and a separate case with `--no-prune`; assert exit code `0`, both files absent from the working tree, captured stdout names both `.aw/records/prompts/.gitignore` and `.aw/records/comms/.gitignore` (including in `print_summary` and in the staged-not-committed output), and `git status --porcelain` shows both deletions staged (`D  .aw/records/prompts/.gitignore` and `D  .aw/records/comms/.gitignore`). Also assert that `print_summary` names both files when `use_git=False`.
     3. **Idempotent rerun:** rerun `cli.main(["install", str(repo), "--preset", "private-target", "-y", "--no-interactive"])` on the already-migrated repository from case 1; assert exit code `0`, `HEAD` commit hash is unchanged, and `git status --porcelain` is empty.
@@ -57,9 +57,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 4: Validation and path-scoped commit
 
-- [ ] E-04 Run targeted installer tests, the full repository test suite, repository conformance checks, and leak checks; verify `git diff --stat` against declared `Scope-Paths`; and commit path-scoped via `aw commit 75buc-tex18`.
+- [ ] E-04 Run targeted installer tests, the full repository test suite, repository conformance checks, and leak checks; verify `git diff --stat` against declared `scope_paths`; and commit path-scoped via `aw commit 75buc-tex18`.
   - Depends on: E-01, E-02, E-03
-  - Expected outcome: Targeted suites (`tests/test_install_gitignore_deletions.py`, `tests/test_engine_restored_behavior.py`, `tests/test_install_commit.py`, `tests/test_install_report_truth.py`, `tests/test_cli.py`, `tests/test_companion_containment_and_storage.py`, `tests/test_home_isolation.py`), bare `python3 -m pytest`, `aw check`, `aw check meta`, `aw attention --check`, and `aw sanitize --agent` all exit `0` with zero failures or findings. `git diff --stat` matches `agent_workflows/engine.py` and `tests/test_install_gitignore_deletions.py`, and all changes are committed via `aw commit 75buc-tex18 -- agent_workflows/engine.py tests/test_install_gitignore_deletions.py`.
+  - Expected outcome: Targeted suites (`tests/test_install_gitignore_deletions.py`, `tests/test_engine_restored_behavior.py`, `tests/test_install_commit.py`, `tests/test_install_report_truth.py`, `tests/test_cli.py`, `tests/test_companion_containment_and_storage.py`, `tests/test_home_isolation.py` with `-m ""` so slow suites execute), bare `python3 -m pytest`, `aw check`, `aw check meta`, `aw attention --check`, and `aw sanitize --agent` all exit `0` with zero failures or findings. `git diff --stat` matches `agent_workflows/engine.py` and `tests/test_install_gitignore_deletions.py`, and all changes are committed via `aw commit 75buc-tex18 -- agent_workflows/engine.py tests/test_install_gitignore_deletions.py`.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -135,10 +135,10 @@ flowchart TD
 
 ## Required tests / validation
 
-1. Run targeted installer and lane-migration tests with `aw test 75buc-tex18 -- python3 -m pytest tests/test_install_gitignore_deletions.py tests/test_engine_restored_behavior.py tests/test_install_commit.py tests/test_install_report_truth.py tests/test_cli.py tests/test_companion_containment_and_storage.py tests/test_home_isolation.py`.
+1. Run targeted installer and lane-migration tests (with `-m ""` so `tests/test_install_report_truth.py` and `tests/test_cli.py`, which are marked `slow`, execute rather than being deselected by `pyproject.toml` `addopts`) with `aw test 75buc-tex18 -- python3 -m pytest -m "" tests/test_install_gitignore_deletions.py tests/test_engine_restored_behavior.py tests/test_install_commit.py tests/test_install_report_truth.py tests/test_cli.py tests/test_companion_containment_and_storage.py tests/test_home_isolation.py`.
 2. Run the full repository test suite with `aw test 75buc-tex18 -- python3 -m pytest` (bare invocation; no `-n0`, no extra `-q`, no `-p no:randomly`).
 3. Run `aw check`, `aw check meta`, `aw attention --check`, and `aw sanitize --agent`.
-4. Verify `git diff --stat` matches the two declared `Scope-Paths`.
+4. Verify `git diff --stat` matches the two declared `scope_paths`.
 
 ## Spec / documentation sync
 
@@ -158,12 +158,12 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Paste pytest output from `python3 -m pytest tests/test_install_gitignore_deletions.py tests/test_install_commit.py tests/test_install_report_truth.py tests/test_cli.py` plus captured command output and `git show --name-status --format= HEAD` / `git status --porcelain` snippets from the behavioral tests demonstrating: (a) commit-enabled `aw install -y` deletes both tracked per-lane `.gitignore` files, includes both deletions in the installer sync commit, lists both files in `print_summary`, and leaves `git status --porcelain` empty; (b) commit-declined `aw install --no-interactive` (both with default pruning and with `--no-prune`) stages both deletions and names both files in `print_summary` and the staged-not-committed report; and (c) rerunning `aw install -y` on the already-migrated repository makes no commit and leaves `git status --porcelain` empty (via `agent_workflows/engine.py::create_setup_artifacts`, `_install_into_repo_impl`, `print_summary`, and `prompt_and_run_commit`, wired by `E-02` and exercised by `E-03`).
+  - Required evidence: Paste pytest output from `python3 -m pytest -m "" tests/test_install_gitignore_deletions.py tests/test_install_commit.py tests/test_install_report_truth.py tests/test_cli.py` plus captured command output and `git show --name-status --format= HEAD` / `git status --porcelain` snippets from the behavioral tests demonstrating: (a) commit-enabled `aw install -y` deletes both tracked per-lane `.gitignore` files, includes both deletions in the installer sync commit, lists both files in `print_summary`, and leaves `git status --porcelain` empty; (b) commit-declined `aw install --no-interactive` (both with default pruning and with `--no-prune`) stages both deletions and names both files in `print_summary` and the staged-not-committed report; and (c) rerunning `aw install -y` on the already-migrated repository makes no commit and leaves `git status --porcelain` empty (via `agent_workflows/engine.py::create_setup_artifacts`, `_install_into_repo_impl`, `print_summary`, and `prompt_and_run_commit`, wired by `E-02` and exercised by `E-03`).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Paste the full pytest pass summary from `python3 -m pytest -o addopts="" tests/test_install_gitignore_deletions.py` showing every new behavioral test case (commit-enabled fresh and pre-installed fixtures, commit-declined default and `--no-prune`, `use_git=False`, idempotent rerun, `migrate_local_lanes_to_untracked` + `--dry-run`, and untracked stale `.gitignore`) passes with zero failures and zero source-inspection assertions.
+  - Required evidence: Paste the full pytest pass summary from `python3 -m pytest -v tests/test_install_gitignore_deletions.py` showing every new behavioral test case (commit-enabled fresh and pre-installed fixtures, commit-declined default and `--no-prune`, `use_git=False`, idempotent rerun, `migrate_local_lanes_to_untracked` + `--dry-run`, and untracked stale `.gitignore`) passes with zero failures and zero source-inspection assertions.
   - Observed evidence:
   - Result: pending
 
@@ -180,7 +180,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 
 Execution contract:
 1. **Approval:** Execute this plan only after human approval (status `approved` or `auto-approved`).
-2. **Scope fence:** Declared `Scope-Paths` are `agent_workflows/engine.py` and `tests/test_install_gitignore_deletions.py`. Do not expand scope casually; if execution genuinely requires an out-of-scope edit or leaves a declared path unmodified, justify each path via `--scope-reason` or `--scope-ack` at finalization.
+2. **Scope fence:** Declared `scope_paths` are `agent_workflows/engine.py` and `tests/test_install_gitignore_deletions.py`. Do not expand scope casually; if execution genuinely requires an out-of-scope edit or leaves a declared path unmodified, justify each path via `--scope-reason` or `--scope-ack` at finalization.
 3. **Verification honesty:** Every `Observed evidence:` field must contain verbatim pasted command output from real execution in this lane (never paraphrased claims or unrun test results), recorded through `aw test 75buc-tex18 -- <cmd>` where applicable. Every test must verify observable behavior on temporary Git repositories (never `inspect`, `ast`, or source-code scanning).
 4. **Commits and push:** Commit only this plan's changed paths through `aw commit 75buc-tex18 -- <paths>`. Never revert, stage, or commit another party's uncommitted changes, and never push without explicit human authorization.
 5. **Lifecycle transition:** Every `E-*` item must reach `performed` and every `V-*` item must reach `pass` before finalization. Never move the plan to `executed/` with raw `git mv`. Under a managed runner lane (`aw oc run`, `aw agy run`, `aw codex run`, or `aw kiro run`), leave `aw ipd begin` and `aw ipd finalize 75buc-tex18` to the driver; outside a managed runner lane, run `aw ipd begin 75buc-tex18 --actor <actor>` before editing and `aw ipd finalize 75buc-tex18 --actor <actor> -m "<message>" --apply` after all validation passes.
