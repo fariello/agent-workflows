@@ -47902,7 +47902,7 @@ def _run_turn_with_prompt_injection(
                 ) -> tuple[int, str | None, Path, list[str]]:
                     if spawn_followup is not None or raw_launcher is not None:
                         return cast(
-                            tuple[int, str | None, Path, list[str]],
+                            "tuple[int, str | None, Path, list[str]]",
                             _dispatch_followup_turn(
                                 FollowupTurnRequest(
                                     state=state,

@@ -2109,7 +2109,9 @@ def resolve_project_context(
     )
     cache_key: Optional[tuple] = None
     if cacheable:
-        repo_key = str(target_repo) if target_repo else os.getcwd()
+        repo_key = (
+            os.path.abspath(os.fspath(target_repo)) if target_repo else os.getcwd()
+        )
         resolved_aw_home_key, _, _ = _resolve_effective_aw_home()
         cache_key = (
             repo_key,

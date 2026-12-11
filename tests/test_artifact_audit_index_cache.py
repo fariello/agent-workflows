@@ -566,6 +566,42 @@ class TestArtifactAuditIndexCacheSqlite(unittest.TestCase):
             finally:
                 os.chdir(orig_cwd)
 
+    def test_relative_dot_repo_root_does_not_leak_project_context_cache_across_chdir(
+        self,
+    ) -> None:
+        from agent_workflows import project_context as _pc
+
+        with tempfile.TemporaryDirectory() as td:
+            root_a = Path(td) / "repo_a"
+            root_b = Path(td) / "repo_b"
+            for root, id6 in ((root_a, "11bab-bob11"), (root_b, "22dad-dod22")):
+                root.mkdir(parents=True)
+                self._init_sqlite_repo(root)
+                plans_dir = root / ".aw" / "records" / "plans" / "pending"
+                plans_dir.mkdir(parents=True)
+                (plans_dir / f"20260901-set1-01-{id6}-plan.ipd.md").write_text(
+                    RecordBuilder().plan(id6=id6, status="draft", text_only=True),
+                    encoding="utf-8",
+                )
+                self._warm_cache(root)
+
+            orig_cwd = os.getcwd()
+            try:
+                os.chdir(root_a)
+                ctx_a = _pc.resolve_project_context(target_repo=".")
+                idx_a = _audit._build_index_from_walk(Path("."))
+                self.assertEqual(Path(ctx_a.target_repo).resolve(), root_a.resolve())
+                self.assertIn("11bab-bob11", idx_a.by_declared_id)
+
+                os.chdir(root_b)
+                ctx_b = _pc.resolve_project_context(target_repo=".")
+                idx_b = _audit._build_index_from_walk(Path("."))
+                self.assertEqual(Path(ctx_b.target_repo).resolve(), root_b.resolve())
+                self.assertIn("22dad-dod22", idx_b.by_declared_id)
+                self.assertNotIn("11bab-bob11", idx_b.by_declared_id)
+            finally:
+                os.chdir(orig_cwd)
+
     def test_sqlite_traversal_overrides_fall_back_to_walk(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
