@@ -2486,7 +2486,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--action",
         choices=ACTION_CHOICES,
         default=None,
-        help="Require a specific action for every selected item ('review', 'plan', or 'execute')",
+        help="Require a specific action for every selected item ('review', 'plan', 'execute', or 'validate')",
     )
     start.add_argument(
         "-y",

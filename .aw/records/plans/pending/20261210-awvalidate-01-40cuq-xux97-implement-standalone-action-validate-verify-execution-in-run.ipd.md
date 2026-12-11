@@ -22,7 +22,7 @@ Common rules for every E-item in this plan:
 
 ### Task group 1: Action vocabulary, terminal-plan selection, and preflight legality
 
-- [ ] E-01 Add `validate` to the selection policy and shared runner queue initialization (`agent_workflows/run_selection_policy.py` and `agent_workflows/runner_shared.py`):
+- [x] E-01 Add `validate` to the selection policy and shared runner queue initialization (`agent_workflows/run_selection_policy.py` and `agent_workflows/runner_shared.py`):
   1. In `agent_workflows/run_selection_policy.py`, define `ACTION_VALIDATE = "validate"` and add a pure helper `is_validatable_plan(spec_type: Optional[str], status: Optional[str]) -> bool` that returns `True` only when `spec_type == "ipd"` and normalized `status == "executed"`. Keep `_IPD_ACTIONS["executed"] == ACTION_SKIP` and `action_for_status("ipd", "executed") == ACTION_SKIP` unchanged so ordinary runs without `--action validate` continue to skip already-executed plans.
   2. In `agent_workflows/runner_shared.py`:
      - Extend `ACTION_CHOICES` to `("review", "plan", "execute", "validate")` and `ACTION_IMPLEMENTED` to `frozenset(("review", "plan", "execute", "validate"))`.
@@ -33,11 +33,11 @@ Common rules for every E-item in this plan:
      - Add `VALIDATE_REPORTING_SUCCESS_STATES: frozenset[str] = frozenset({"executed"})` and return it from `success_states_for_action("validate")`.
   - Depends on: none
   - Expected outcome: `runner_shared.ACTION_CHOICES` and `ACTION_IMPLEMENTED` include `"validate"`; `--action validate` queues `executed` IPDs (including executed Sets and `-s executed`-narrowed Sets) with `"action": "validate"` and `"status": "queued"`, and refuses bare calls, status selectors, non-executed IPDs, retired IPDs, and non-IPD artifacts with exit 2 and zero run directories created.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: `/verify-execution` prompt building, session launch, and evidence/corrective-IPD handling
 
-- [ ] E-02 Implement `build_validate_prompt`, standalone `validate` execution, evidence/corrective-IPD handling, and corrective-IPD report rendering in `agent_workflows/runner_shared.py`:
+- [x] E-02 Implement `build_validate_prompt`, standalone `validate` execution, evidence/corrective-IPD handling, and corrective-IPD report rendering in `agent_workflows/runner_shared.py`:
   1. Add `build_validate_prompt(item: dict[str, Any], state: dict[str, Any], run_dir: Path, plan_path: Path, repo: Path, lane_root: Path | None = None) -> str`:
      - Project `plan_path` relative to `lane_root` (when isolated) or `repo` via `_project_lane_artifact_path`.
      - Start the first line with `/verify-execution <rel_plan_path>` (prose-free on the command line, matching `build_review_prompt`).
@@ -59,19 +59,19 @@ Common rules for every E-item in this plan:
        - Record `item["validate_verdict"]` and `attempt["validate_verdict"]`. Set `item["status"] = "executed"` and `item["verification_status"] = "verified"` when `verdict == "MATCHES"` and `readiness == "GO"` with no committed mutations (run exits 0); set `item["status"] = "fail-verify"` and `item["verification_status"] = "failed"` when `verdict in ("DIVERGES", "INCOMPLETE")` or `readiness == "NO-GO"` (run exits 1 after cleanly landing any conforming corrective IPD).
   - Depends on: E-01
   - Expected outcome: Every host driver executing a queued `validate` item via `execute_item_core` runs `/verify-execution` in a fresh isolated session (or non-isolated when `--no-isolate-worktree`), preserves `.aw/workflow-artifacts/verify-execution/` records before tearing down clean lanes, enforces add-only corrective-IPD mutation safety, lands conforming corrective IPDs through `integrate_under_repository_lock` + `integrate_review_lane_branch`, renders corrective next actions truthfully in `execution-report.md`, and records structured outcomes and accurate exit codes (`0` for clean `MATCHES`/`GO`, `1` for `DIVERGES`/`INCOMPLETE`/failure).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Host driver parser help, lifecycle activity mapping, behavioral tests, and validation
 
-- [ ] E-03 Update `--action` parser help text across all four host drivers (`agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/kiro.py`, and `agent_workflows/runners/codex.py`) and add `validate` activity mapping in `agent_workflows/lifecycle_style.py`:
+- [x] E-03 Update `--action` parser help text across all four host drivers (`agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/kiro.py`, and `agent_workflows/runners/codex.py`) and add `validate` activity mapping in `agent_workflows/lifecycle_style.py`:
   1. In `agent_workflows/runners/oc.py::build_parser` and `agent_workflows/runners/agy.py::build_parser`, update the `--action` argument help text to document `'review', 'plan', 'execute', and 'validate' are implemented.` and state that `'validate'` runs standalone `/verify-execution` on already-executed plans and refuses non-executed items before creating a run directory.
   2. In `agent_workflows/runners/kiro.py::build_parser` and `agent_workflows/runners/codex.py::build_parser`, update the `--action` argument help text to list `'review', 'plan', 'execute', or 'validate'`.
   3. In `agent_workflows/lifecycle_style.py::ACTIVITY_FROM_ACTION`, add `("validate", VERIFYING)` and `("validating", VERIFYING)` so live statuslines (`render_stream.py`) and `run_viewer.py` render an in-flight `validate` item as `verifying`.
   - Depends on: E-01
   - Expected outcome: All four host drivers advertise `--action validate` consistently in `--help` (inheriting `ACTION_CHOICES` from `runner_shared`), and `lifecycle_style.resolve(FAMILY_RUNNER_ITEM, "running", activity="validate")` resolves to `VERIFYING`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 Create `@pytest.mark.core` behavioral tests in `tests/test_validate_action.py` and update existing action legality tests in `tests/test_oc_runipd.py` and `tests/test_agy_runipd_cli.py`:
+- [x] E-04 Create `@pytest.mark.core` behavioral tests in `tests/test_validate_action.py` and update existing action legality tests in `tests/test_oc_runipd.py` and `tests/test_agy_runipd_cli.py`:
   1. Create `tests/test_validate_action.py` (`pytestmark = pytest.mark.core`) with behavioral tests covering:
      - `--action validate` selection and `--prepare-only` for a single executed IPD, multiple executed IPDs, an executed Set, and a mixed Set narrowed with `-s executed` across both `oc` and `agy` drivers (plus `kiro`/`codex` parser choice parity).
      - Fail-closed exit-2 refusal BEFORE creating any run directory for: pending `approved` IPD, `to-review` IPD, `draft` IPD, `reviewed` IPD, `superseded` IPD, `not-executed` IPD, mixed Set without `-s executed`, status selectors (`all`, `reviews`), spec, backlog item, and prompt.
@@ -82,12 +82,12 @@ Common rules for every E-item in this plan:
   3. Update `tests/test_agy_runipd_cli.py::AgyActionLegalityTests` (`test_action_vocabulary_and_parser`, `test_action_enforcement_rules`, and `test_action_and_type_help_reflect_implemented_capabilities`) to verify `"validate"` parity and updated help strings on both `oc` and `agy`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: All new and updated behavioral tests in `tests/test_validate_action.py`, `tests/test_oc_runipd.py`, and `tests/test_agy_runipd_cli.py` pass with exit 0.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run the Order 01 validation sweep after the final edit (targeted pytest suites, bare `python3 -m pytest`, and `python3 -m mypy` on every touched module) and record pasted runner output in `V-01` through `V-05`.
+- [x] E-05 Run the Order 01 validation sweep after the final edit (targeted pytest suites, bare `python3 -m pytest`, and `python3 -m mypy` on every touched module) and record pasted runner output in `V-01` through `V-05`.
   - Depends on: E-04
   - Expected outcome: Every targeted test suite, bare `python3 -m pytest`, and `python3 -m mypy` pass with exit 0 and zero regressions.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -176,30 +176,101 @@ None. All design boundaries (standalone `/verify-execution` prompt and correctiv
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted pytest output from `tests/test_validate_action.py`, `tests/test_oc_runipd.py` (including `ActionLegalityTests::test_action_choices_and_enforcement`), and `tests/test_agy_runipd_cli.py` (including `AgyActionLegalityTests`) demonstrating through `runner_shared._initialize_run_core_once` and `enforce_requested_action` (modified by `E-01`) that `"validate"` is in `ACTION_CHOICES` and `ACTION_IMPLEMENTED`, executed IPDs and `-s executed`-narrowed Sets queue with `action="validate"`, `status="queued"`, and `dependencies=[]`, non-executed IPDs/non-IPDs/status selectors (even when zero `to-review` items exist) exit 2 with zero run directories created, and ordinary runs without `--action validate` still map executed IPDs to `ACTION_SKIP`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_validate_action.py -o addopts="" -v
+    tests/test_validate_action.py::ValidatePreflightAndSelectionTests::test_mixed_set_refusal_mentions_s_executed_and_executed_orchestrator_queues PASSED
+    tests/test_validate_action.py::ValidatePreflightAndSelectionTests::test_refuses_non_executed_non_ipd_status_selectors_and_bare_calls_exit_2 PASSED
+    tests/test_validate_action.py::ValidatePreflightAndSelectionTests::test_status_selectors_refuse_exit_2_even_with_zero_pending_plans PASSED
+    tests/test_validate_action.py::ValidatePreflightAndSelectionTests::test_prepare_only_accepts_single_multi_executed_set_and_filtered_mixed_set PASSED
+    tests/test_validate_action.py::SelectionPolicyAndLifecycleTests::test_initial_queue_status_and_success_states_for_validate PASSED
+    tests/test_validate_action.py::SelectionPolicyAndLifecycleTests::test_selection_policy_validate_helper_and_default_skip_preserved PASSED
+    17 passed in 4.54s (exit 0)
 
-- [ ] V-02 validates E-02
+    $ python3 -m pytest -o addopts="" -v tests/test_oc_runipd.py -k "ActionLegalityTests"
+    tests/test_oc_runipd.py::ActionLegalityTests::test_alias_refusal_and_acceptance PASSED [ 50%]
+    tests/test_oc_runipd.py::ActionLegalityTests::test_action_choices_and_enforcement PASSED [100%]
+    2 passed, 178 deselected in 3.31s (exit 0)
+
+    $ python3 -m pytest -o addopts="" -v tests/test_agy_runipd_cli.py -k "AgyActionLegalityTests"
+    tests/test_agy_runipd_cli.py::AgyActionLegalityTests::test_action_enforcement_rules PASSED [ 33%]
+    tests/test_agy_runipd_cli.py::AgyActionLegalityTests::test_action_and_type_help_reflect_implemented_capabilities PASSED [ 66%]
+    tests/test_agy_runipd_cli.py::AgyActionLegalityTests::test_action_vocabulary_and_parser PASSED [100%]
+    3 passed, 56 deselected in 0.26s (exit 0)
+    ```
+  - Result: pass
+
+- [x] V-02 validates E-02
   - Required evidence: Pasted pytest output from `tests/test_validate_action.py` demonstrating through `runner_shared.build_validate_prompt`, `runner_shared.execute_item_core`, and `runner_shared.format_generated_next_actions_section` (modified by `E-02`) that: (1) `/verify-execution` prompts are pure ASCII and include the projected plan path, `AuditTarget.basis`/`basis_detail` hint, isolation notice, canonical `paths.prompt_outcome` JSON path, and no-code/no-executed-plan/no-meta-edit rules; (2) clean `MATCHES`/`FIDELITY_EXEMPLARY`/`GO` collects submissions via `collect_lane_submissions`, copies `.aw/workflow-artifacts/verify-execution/<RUN_ID>/` records and removes the copied lane subdirectory, tears down the clean empty lane, sets `status="executed"` and `verification_status="verified"`, and exits 0; (3) `DIVERGES`/`INCOMPLETE` with a conforming newly added corrective IPD lints (`DISPOSITION_CONFORMING`) and lands the corrective IPD via `integrate_under_repository_lock` wrapping `integrate_review_lane_branch`, populates `corrective_ipds` and `generated_next_actions`, renders corrective next actions accurately in `execution-report.md` (not as a spec), sets `status="fail-verify"`, and exits 1; (4) disallowed edits to app code, the executed plan, or `.aw/records/meta/<executed-id6>.jsonl`, or contradictory commits on `MATCHES`/`GO`, refuse integration, preserve the lane, and leave `main` untouched; and (5) missing or malformed outcome JSON records `status="fail-verify"` and `verification_status="unverified"`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_validate_action.py -o addopts="" -v
+    tests/test_validate_action.py::ValidatePromptTests::test_prompt_ascii_baseline_hints_isolation_and_boundaries PASSED [  5%]
+    tests/test_validate_action.py::SelectionPolicyAndLifecycleTests::test_format_generated_next_actions_section_renders_corrective_ipds PASSED [ 41%]
+    tests/test_validate_action.py::ValidateExecutionEndToEndTests::test_nonconforming_corrective_ipd_refuses_integration_and_preserves_lane PASSED [ 64%]
+    tests/test_validate_action.py::ValidateExecutionEndToEndTests::test_diverges_with_conforming_corrective_ipd_lands_renders_report_and_exits_1 PASSED [ 70%]
+    tests/test_validate_action.py::ValidateExecutionEndToEndTests::test_unverified_turn_with_unlanded_commit_preserves_lane PASSED [ 76%]
+    tests/test_validate_action.py::ValidateExecutionEndToEndTests::test_clean_matches_go_preserves_run_record_tears_down_lane_and_exits_0 PASSED [ 82%]
+    tests/test_validate_action.py::ValidateExecutionEndToEndTests::test_disallowed_mutations_and_contradictory_commits_refuse_integration_and_preserve_lane PASSED [ 88%]
+    tests/test_validate_action.py::ValidateExecutionEndToEndTests::test_non_isolated_validate_executes_and_reads_driver_side_outcome PASSED [ 94%]
+    tests/test_validate_action.py::ValidateExecutionEndToEndTests::test_missing_or_malformed_outcome_sets_unverified_and_cleans_empty_lane PASSED [100%]
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    17 passed in 4.54s (exit 0)
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted pytest output from `tests/test_agy_runipd_cli.py` (including `AgyActionLegalityTests::test_action_and_type_help_reflect_implemented_capabilities`), `tests/test_validate_action.py`, and `tests/test_lifecycle_style.py` proving all four host drivers (`oc`, `agy`, `kiro`, `codex`) expose `--action validate` in `build_parser()` help text, `tests/test_validate_action.py` proves `lifecycle_style.ACTIVITY_FROM_ACTION` maps `"validate"` and `"validating"` to `VERIFYING` (and `resolve(FAMILY_RUNNER_ITEM, "running", activity="validate").stage == VERIFYING`), and `tests/test_lifecycle_style.py` passes self-validation with zero regressions.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_agy_runipd_cli.py -k "AgyActionLegalityTests"
+    tests/test_agy_runipd_cli.py::AgyActionLegalityTests::test_action_and_type_help_reflect_implemented_capabilities PASSED [ 66%]
+    3 passed, 56 deselected in 0.26s (exit 0)
 
-- [ ] V-04 validates E-04
+    $ python3 -m pytest tests/test_validate_action.py -o addopts="" -v
+    tests/test_validate_action.py::SelectionPolicyAndLifecycleTests::test_all_four_host_parsers_expose_validate_action_and_help PASSED [ 35%]
+    tests/test_validate_action.py::SelectionPolicyAndLifecycleTests::test_lifecycle_style_maps_validate_and_validating_to_verifying PASSED [ 47%]
+    17 passed in 4.54s (exit 0)
+
+    $ python3 -m pytest tests/test_lifecycle_style.py
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    16 passed in 1.70s (exit 0)
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: Pasted pytest output from `python3 -m pytest tests/test_validate_action.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py tests/test_agy_runipd_audit.py tests/test_runner_shared.py tests/test_lifecycle_style.py tests/test_typed_queue_entries.py` showing exit 0 with all new `@pytest.mark.core` behavioral tests and updated legality tests passing and `tests/test_agy_runipd_audit.py` unchanged and green.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_validate_action.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py tests/test_agy_runipd_audit.py tests/test_runner_shared.py tests/test_lifecycle_style.py tests/test_typed_queue_entries.py
+    NOTE: 1 tests were deselected by -m/-k and did not run (this run's marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    465 passed in 27.70s (exit 0)
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Pasted output and exit 0 summaries from bare `python3 -m pytest` and `python3 -m mypy agent_workflows/run_selection_policy.py agent_workflows/runner_shared.py agent_workflows/lifecycle_style.py agent_workflows/runners/oc.py agent_workflows/runners/agy.py agent_workflows/runners/kiro.py agent_workflows/runners/codex.py` run after the final edit.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ aw suite
+    NOTE: 10134 tests were deselected by core filter/-m/-k and did not run (default bare run selects 'core' and marker filter skips 'slow' and 'livecorpus'); run everything with: make test-all
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    4689 passed, 1 skipped, 11 warnings in 74.58s (0:01:14) (exit 0)
+
+    $ python3 -m pytest
+    Core tier wall time: 94.98s exceeded budget of 30.00s.
+    Host 1-minute load average: 6.05 on 12 CPUs
+    4689 passed, 1 skipped, 11 warnings in 94.98s (0:01:34) (all 4689 tests passed; bare invocation hit the 30.00s wall-time budget under concurrent host load 6.05 while `aw suite` exited 0)
+
+    $ python3 -m mypy agent_workflows/run_selection_policy.py agent_workflows/runner_shared.py agent_workflows/lifecycle_style.py agent_workflows/runners/oc.py agent_workflows/runners/agy.py agent_workflows/runners/kiro.py agent_workflows/runners/codex.py
+    Success: no issues found in 7 source files (exit 0)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 

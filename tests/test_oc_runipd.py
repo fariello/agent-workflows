@@ -5703,9 +5703,12 @@ class ActionLegalityTests(unittest.TestCase):
     """
 
     def test_action_choices_and_enforcement(self):
-        self.assertEqual(driver.ACTION_CHOICES, ("review", "plan", "execute"))
         self.assertEqual(
-            driver.ACTION_IMPLEMENTED, frozenset({"review", "plan", "execute"})
+            driver.ACTION_CHOICES, ("review", "plan", "execute", "validate")
+        )
+        self.assertEqual(
+            driver.ACTION_IMPLEMENTED,
+            frozenset({"review", "plan", "execute", "validate"}),
         )
 
         driver.enforce_requested_action(None, [("x", "approved", "execute")])
@@ -5715,6 +5718,10 @@ class ActionLegalityTests(unittest.TestCase):
         driver.enforce_requested_action(
             "execute",
             [("a", "approved", "execute"), ("b", "approved", "orchestrate")],
+        )
+        driver.enforce_requested_action(
+            "validate",
+            [("a", "executed", "validate"), ("b", "executed", "validate")],
         )
 
         for items, expected in [
@@ -5735,6 +5742,16 @@ class ActionLegalityTests(unittest.TestCase):
             with self.subTest(execute_illegal=items):
                 with self.assertRaises(driver.DriverError) as ctx:
                     driver.enforce_requested_action("execute", items)
+                self.assertIn(expected, str(ctx.exception))
+
+        for items, expected in [
+            ([("a", "approved", "execute")], "-s executed"),
+            ([("a", "to-review", "review")], "plans/executed/"),
+            ([("a", "executed", "skip")], "illegal"),
+        ]:
+            with self.subTest(validate_illegal=items):
+                with self.assertRaises(driver.DriverError) as ctx:
+                    driver.enforce_requested_action("validate", items)
                 self.assertIn(expected, str(ctx.exception))
 
         with self.assertRaises(driver.DriverError) as ctx:

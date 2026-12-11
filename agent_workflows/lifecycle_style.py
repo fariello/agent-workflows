@@ -659,6 +659,8 @@ ACTIVITY_FROM_ACTION: Mapping[str, str] = _build_map(
         ("implementing", EXECUTING),
         ("verify", VERIFYING),
         ("verifying", VERIFYING),
+        ("validate", VERIFYING),
+        ("validating", VERIFYING),
         ("test", VERIFYING),
         ("testing", VERIFYING),
         ("merge", INTEGRATING),

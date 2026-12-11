@@ -111,6 +111,7 @@ TYPE_LABELS: Mapping[str, str] = {
 ACTION_REVIEW = "review"
 ACTION_PLAN = "plan"
 ACTION_EXECUTE = "execute"
+ACTION_VALIDATE = "validate"
 ACTION_SKIP = "skip"
 ACTION_ORCHESTRATE = "orchestrate"
 # NOT an action: the honest answer when the action cannot be derived from STATUS alone, because the
@@ -354,6 +355,22 @@ def action_for_status(spec_type: Optional[str], status: Optional[str]) -> str:
     if table is None or norm_status is None:
         return ACTION_UNDETERMINED
     return table.get(norm_status, ACTION_UNDETERMINED)
+
+
+def is_validatable_plan(spec_type: Optional[str], status: Optional[str]) -> bool:
+    """Return True only when the artifact is an IPD whose normalized status is ``executed``.
+
+    Ordinary runs without ``--action validate`` continue to map executed IPDs to
+    :data:`ACTION_SKIP` via :func:`action_for_status`. Standalone ``--action validate``
+    consults this helper (together with the ``plans/executed/`` bucket check) to admit
+    already-executed IPDs for post-execution verification.
+    """
+    if spec_type is None or status is None:
+        return False
+    return (
+        str(spec_type).strip().lower() == "ipd"
+        and str(status).strip().lower() == "executed"
+    )
 
 
 def _action_for(spec_type: Optional[str], status: Optional[str]) -> str:

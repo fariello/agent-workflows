@@ -33405,6 +33405,8 @@ def initial_queue_status(status: str | None, *, action: str | None = None) -> st
     An entry with action `skip` that would otherwise start `queued` is therefore frozen as `not-run`.
     """
     norm = (status or "").lower().strip()
+    if action == "validate":
+        return "queued"
     # A plan with status 'reviewed' waiting for human approval is frozen 'reviewed' (not dispatched).
     if norm == "reviewed" and action != "review":
         return "reviewed"
@@ -33414,7 +33416,14 @@ def initial_queue_status(status: str | None, *, action: str | None = None) -> st
         if norm in TERMINAL_QUEUE_STATUSES:
             return norm
         return "reviewed"
-    if action in {"review", "execute", "plan", "orchestrate", "undetermined"}:
+    if action in {
+        "review",
+        "execute",
+        "plan",
+        "orchestrate",
+        "validate",
+        "undetermined",
+    }:
         return "queued"
     if norm in NON_TERMINAL_QUEUE_STATUSES:
         return "queued"
@@ -46403,6 +46412,136 @@ def build_review_prompt(
     )
 
 
+VALIDATE_VERDICTS: frozenset[str] = frozenset({"MATCHES", "DIVERGES", "INCOMPLETE"})
+VALIDATE_READINESS_VALUES: frozenset[str] = frozenset({"GO", "NO-GO"})
+VALIDATE_FIDELITY_VALUES: frozenset[str] = frozenset(
+    {
+        "FIDELITY_EXEMPLARY",
+        "FIDELITY_SURFACE_ONLY",
+        "FIDELITY_PARTIAL",
+        "FIDELITY_UNVERIFIED",
+        "FIDELITY_DIVERGED",
+    }
+)
+
+
+def build_validate_prompt(
+    item: dict[str, Any],
+    state: dict[str, Any],
+    run_dir: Path,
+    plan_path: Path,
+    repo: Path,
+    lane_root: Path | None = None,
+) -> str:
+    """Build the pure-ASCII `/verify-execution` prompt for a standalone `--action validate` turn.
+
+    The first line is strictly `/verify-execution <rel_plan_path>` (prose-free on the command line,
+    matching `build_review_prompt`). Subsequent lines carry any surviving begin-receipt baseline
+    hint from `plan_audit_target`, the isolation notice when isolated, the canonical projected
+    `paths.prompt_outcome` JSON contract, and the `/verify-execution` mutation boundaries.
+    """
+    from agent_workflows import lane_containment
+
+    item_id6 = str(item.get("id6") or "").strip()
+    rel_path = _project_lane_artifact_path(plan_path, repo, lane_root)
+    command = f"/verify-execution {rel_path}"
+
+    audit_target = plan_audit_target(repo, item_id6)
+    if audit_target.basis != AUDIT_BASIS_NONE and audit_target.basis_detail:
+        basis_detail_ascii = audit_target.basis_detail.encode(
+            "ascii", errors="replace"
+        ).decode("ascii")
+        baseline_hint = (
+            f"Baseline hint (basis: {audit_target.basis}): {basis_detail_ascii}"
+        )
+    else:
+        baseline_hint = (
+            f"Baseline hint (basis: {AUDIT_BASIS_NONE}): no surviving begin-receipt baseline "
+            f"exists for `{item_id6}`. Derive the execution commits from `git log` and "
+            f"`aw show {item_id6} --history` per "
+            ".aw/system/workflows/verify-execution/verify-execution.md."
+        )
+
+    paths = lane_containment.project_worker_paths(
+        item=item,
+        run_id=state["run_id"],
+        run_dir=run_dir,
+        plan_path=plan_path,
+        lane_root=lane_root,
+        repo=repo,
+    )
+    lane_containment.prepare_lane_submission_dir(paths)
+
+    iso_block = (
+        lane_containment.isolation_notice(lane_root) if lane_root is not None else ""
+    )
+
+    outcome_schema = (
+        "{\n"
+        '  "schema_version": 1,\n'
+        f'  "id6": "{item_id6}",\n'
+        '  "verdict": "MATCHES | DIVERGES | INCOMPLETE",\n'
+        '  "fidelity": "FIDELITY_EXEMPLARY | FIDELITY_SURFACE_ONLY | FIDELITY_PARTIAL | FIDELITY_UNVERIFIED | FIDELITY_DIVERGED",\n'
+        '  "readiness": "GO | NO-GO",\n'
+        '  "summary": "Concise factual summary of findings and validation results",\n'
+        '  "run_record_path": ".aw/workflow-artifacts/verify-execution/<RUN_ID>/",\n'
+        '  "corrective_ipd": ".aw/records/plans/pending/<file>.ipd.md or null",\n'
+        '  "tests_run": [\n'
+        '    {"command": "python3 -m pytest ...", "exit_code": 0, "summary": "N passed"}\n'
+        "  ]\n"
+        "}"
+    )
+
+    body_sections: list[str] = [
+        command,
+        "",
+        "## Post-execution verification instructions",
+        "",
+        "Follow `.aw/system/workflows/verify-execution/verify-execution.md` in full: read the "
+        "executed plan, discover its execution commits and real diff, run the 5-dimension Intent "
+        "& Spirit Audit, and empirically re-run the repository validation commands in the "
+        "FOREGROUND (wait for each command to finish; do not claim tests passed without running them).",
+        "",
+        baseline_hint,
+    ]
+    if iso_block:
+        body_sections.append(iso_block)
+    body_sections.extend(
+        [
+            "",
+            "## Strict boundaries",
+            "",
+            f"- NEVER modify the executed plan (`{rel_path}`) or its metadata log "
+            f"(`.aw/records/meta/{item_id6}.jsonl`).",
+            "- NEVER edit application code, tests, or configuration in place.",
+            "- NEVER push.",
+            "- ALWAYS write the verification run record under "
+            "`.aw/workflow-artifacts/verify-execution/<RUN_ID>/`.",
+            "- When gaps exist (verdict `DIVERGES` or `INCOMPLETE`, or readiness `NO-GO`), "
+            "emit ONE corrective IPD under `.aw/records/plans/pending/` using `aw ipd scaffold`, "
+            "transition it via `aw ipd set`, and commit ONLY the newly created corrective IPD "
+            "and its companion `.aw/records/meta/<corr-id6>.jsonl` log path-scoped via "
+            '`aw commit --no-plan -m "..." -- <paths>`.',
+            "- When verdict is `MATCHES` and readiness is `GO`, do NOT emit a corrective IPD "
+            "and leave zero committed changes in the workspace.",
+            "",
+            f"## Required JSON outcome: {paths.prompt_outcome}",
+            "",
+            f"Before exiting, write valid JSON to `{paths.prompt_outcome}` matching:",
+            "",
+            "```json",
+            outcome_schema,
+            "```",
+            "",
+            "Rules for the outcome JSON: `tests_run` must be a non-empty list of the validation "
+            "commands you actually executed with their real exit codes; set `readiness` to `GO` "
+            "ONLY when `verdict` is `MATCHES` and `fidelity` is `FIDELITY_EXEMPLARY`.",
+        ]
+    )
+    rendered = "\n".join(body_sections)
+    return rendered.encode("ascii", errors="replace").decode("ascii")
+
+
 #: Backlog `49nop-gez63` and `23yik-coh91`: review agents pushed long commands (`aw check plans`, checks)
 #: into the background and then polled them, and every poll replays the whole context. Waiting in
 #: the foreground is safe for the stall watchdog, which counts command output as progress. Backlog
@@ -47879,8 +48018,8 @@ NEEDS_INPUT_KEY = NEEDS_INPUT_TOKEN
 
 #: The `--action` values the CLI accepts, and the subset actually implemented. Read by
 #: `enforce_requested_action`, which is spec `76hik-sih74` 2.6's enforcement point.
-ACTION_CHOICES = ("review", "plan", "execute")
-ACTION_IMPLEMENTED = frozenset(("review", "plan", "execute"))
+ACTION_CHOICES = ("review", "plan", "execute", "validate")
+ACTION_IMPLEMENTED = frozenset(("review", "plan", "execute", "validate"))
 
 
 #: The REPORTING success bar for an item whose action WRITES CODE (49bah-vox50 E-02): `SUCCESS_STATES`
@@ -47931,6 +48070,11 @@ PLAN_REPORTING_SUCCESS_STATES: frozenset[str] = frozenset(
     {"reviewed", "approved", "executed"}
 )
 
+#: The reporting success bar for a standalone `validate` action (`40cuq-xux97` E-01).
+#: A clean `MATCHES`/`FIDELITY_EXEMPLARY`/`GO` verification ends with queue status `executed`
+#: (and `verification_status="verified"`); any gap or error ends with `fail-verify` (exit 1).
+VALIDATE_REPORTING_SUCCESS_STATES: frozenset[str] = frozenset({"executed"})
+
 
 def success_states_for_action(action: str | None) -> Container[str]:
     """The REPORTING success bar for ONE item, given the ACTION it was queued for (49bah-vox50 E-02, 66cad-wek13 E-07).
@@ -47970,6 +48114,8 @@ def success_states_for_action(action: str | None) -> Container[str]:
         return SKIP_REPORTING_SUCCESS_STATES
     if action == "plan":
         return PLAN_REPORTING_SUCCESS_STATES
+    if action == "validate":
+        return VALIDATE_REPORTING_SUCCESS_STATES
     # An execute turn that correctly RETIRED its plan in-lane (a genuine stop condition, verified)
     # is a success for the turn; see `RETIRED_STATUS`.
     return EXECUTE_OR_RETIRED_REPORTING_SUCCESS_STATES
@@ -49041,14 +49187,20 @@ def enforce_requested_action(
                 "would REVIEW, which is not what 'plan' asks for. No run was started and no session "
                 f"launched. To plan an approved spec instead, run: {labels.command} --action plan <selector>"
             )
-        else:
+        if action == "validate":
             raise DriverError(
-                f"--action review is illegal for {len(illegal)} selected item(s): {detail}. "
-                "Review is the next legal action only for a to-review or draft plan; an approved or "
-                "reviewed plan would EXECUTE, which is not what 'review' asks for. No run was started "
-                "and no session launched. To sweep only what actually awaits review, run: "
-                f"{labels.review_command}"
+                f"--action validate is illegal for {len(illegal)} selected item(s): {detail}. "
+                "--action validate is legal only for executed IPDs under plans/executed/. "
+                "No run was started and no session launched. "
+                "To narrow a Set to executed plans only, pass -s executed."
             )
+        raise DriverError(
+            f"--action review is illegal for {len(illegal)} selected item(s): {detail}. "
+            "Review is the next legal action only for a to-review or draft plan; an approved or "
+            "reviewed plan would EXECUTE, which is not what 'review' asks for. No run was started "
+            "and no session launched. To sweep only what actually awaits review, run: "
+            f"{labels.review_command}"
+        )
 
 
 class _ActionPreflightEntry(NamedTuple):
@@ -49063,15 +49215,24 @@ def _build_action_preflight_entries(
     manifest: dict[str, Any],
     repo: Path,
     queue_ids: Sequence[str],
+    requested_action: str | None = None,
 ) -> list[_ActionPreflightEntry]:
     """Derive typed status, kind, and legality action for each ID in `queue_ids`.
 
     Uses `lookup_manifest_artifact`, `resolve_manifest_kind`, `action_for(..., for_legality=True)`,
     and `run_selection_policy.runner_action(..., for_legality=True)` so implicit orchestrator
     filtering, pre-prompt legality checks, and final legality enforcement share one derivation.
+    When `requested_action == "validate"`, an IPD derives `"validate"` only when
+    `run_selection_policy.is_validatable_plan("ipd", st_str)` is True AND
+    `plan_bucket(probe_path) == "executed"`; non-executed IPDs, status-drifted plans outside
+    `plans/executed/`, and non-IPD items retain their normal derived legality action so they
+    fail closed in `enforce_requested_action`.
     """
     from agent_workflows import run_selection_policy as _policy
 
+    norm_requested = (
+        str(requested_action).strip().lower() if requested_action is not None else None
+    )
     entries: list[_ActionPreflightEntry] = []
     for id6 in queue_ids:
         atype, item_info = lookup_manifest_artifact(manifest, repo, id6)
@@ -49090,11 +49251,19 @@ def _build_action_preflight_entries(
                     st = None
             st_str = str(st or "approved")
             kind = resolve_manifest_kind(item_info, probe_path)
-            act = action_for(
-                kind,
-                st_str,
-                for_legality=True,
-            )
+            if (
+                norm_requested == "validate"
+                and _policy.is_validatable_plan("ipd", st_str)
+                and probe_path is not None
+                and plan_bucket(probe_path) == "executed"
+            ):
+                act = _policy.ACTION_VALIDATE
+            else:
+                act = action_for(
+                    kind,
+                    st_str,
+                    for_legality=True,
+                )
             entries.append(
                 _ActionPreflightEntry(
                     id6=id6,
@@ -49215,18 +49384,34 @@ def format_generated_next_actions_section(
     has_split = any(
         isinstance(act, Mapping) and act.get("split_from") for _src, act in actions
     )
-    has_spec = any(
-        isinstance(act, Mapping) and not act.get("split_from") for _src, act in actions
+    has_corrective = any(
+        isinstance(act, Mapping) and act.get("corrective_for") for _src, act in actions
     )
-    if has_split and not has_spec:
+    has_spec = any(
+        isinstance(act, Mapping)
+        and not act.get("split_from")
+        and not act.get("corrective_for")
+        for _src, act in actions
+    )
+    if has_corrective and not has_split and not has_spec:
+        intro = (
+            "The following corrective plans were emitted by post-execution validation "
+            "and were NOT executed in this run."
+        )
+    elif has_split and not has_spec and not has_corrective:
         intro = (
             "The following plans were created by splitting over-large plans and must be "
             "reviewed in a subsequent run. They were NOT run in this run."
         )
-    elif has_split and has_spec:
+    elif has_split and has_spec and not has_corrective:
         intro = (
             "The following plans were produced from approved specs or plan splits and "
             "must be reviewed before execution. They were NOT run in this run."
+        )
+    elif has_corrective:
+        intro = (
+            "The following plans were generated during this run (from approved specs, "
+            "plan splits, or post-execution validation) and were NOT executed in this run."
         )
     else:
         intro = (
@@ -49251,9 +49436,20 @@ def format_generated_next_actions_section(
             lines.append(
                 f"- `{p_id6}` (split from plan `{act['split_from']}`{set_lbl}): `{p_path}`"
             )
+            lines.append(f"  - Review command: `{cmd_prefix} {p_id6}`")
+        elif act.get("corrective_for"):
+            corr_status = str(act.get("status") or "to-review").strip()
+            lines.append(
+                f"- `{p_id6}` (corrective IPD for executed plan `{act['corrective_for']}`, "
+                f"status `{corr_status}`): `{p_path}`"
+            )
+            if corr_status in ("approved", "auto-approved"):
+                lines.append(f"  - Execute command: `{cmd_prefix} {p_id6}`")
+            else:
+                lines.append(f"  - Review command: `{cmd_prefix} {p_id6}`")
         else:
             lines.append(f"- `{p_id6}` (from spec `{src_id6}`): `{p_path}`")
-        lines.append(f"  - Review command: `{cmd_prefix} {p_id6}`")
+            lines.append(f"  - Review command: `{cmd_prefix} {p_id6}`")
     return lines
 
 
@@ -50620,6 +50816,22 @@ def _initialize_run_core_once(
 
     _init_color_override = _init_term.color_override(args)
 
+    requested_action = getattr(args, "action", None)
+    normalized_action = (
+        str(requested_action).strip().lower() if requested_action is not None else None
+    )
+    action_labels = _resolve_host_labels(host=host, labels=labels)
+
+    if normalized_action == "validate" and is_status_selector(args.selectors):
+        sel_str = " ".join(str(s) for s in args.selectors)
+        raise DriverError(
+            f"--action validate does not accept status selector {sel_str!r}: "
+            "status selectors sweep non-executed items, whereas --action validate "
+            "is legal only for executed IPDs under plans/executed/. "
+            "No run was started. Name one or more executed IPD id6 values or a Set "
+            "(pass -s executed to narrow a mixed Set)."
+        )
+
     with _scan_selectors.scan_once():
         if report_start_notices:
             report_invalid_board_at_run_start(repo, color=_init_color_override)
@@ -50698,13 +50910,6 @@ def _initialize_run_core_once(
                         f"No queued artifacts match the selector filters ({filter_summary})"
                     )
 
-        requested_action = getattr(args, "action", None)
-        normalized_action = (
-            str(requested_action).strip().lower()
-            if requested_action is not None
-            else None
-        )
-        action_labels = _resolve_host_labels(host=host, labels=labels)
         skipped_orchestrators: list[tuple[str, str, str]] = []
         skipped_executed_siblings: list[tuple[str, str, str]] = []
 
@@ -50814,13 +51019,16 @@ def _initialize_run_core_once(
         #
         # AHEAD OF THE RUN DIRECTORY, so a `ClosureRefusal` leaves nothing durable behind, which is the
         # same property `refuse_unimplemented_run_flags` has and for the same reason.
-        queue_ids, closure_record = expand_dependency_closure(
-            repo,
-            manifest,
-            queue_ids,
-            with_dependencies=bool(getattr(args, "with_dependencies", False)),
-            edge_satisfied_fn=edge_satisfied_fn,
-        )
+        if normalized_action == "validate":
+            closure_record: dict[str, Any] = {"applied": False, "added": []}
+        else:
+            queue_ids, closure_record = expand_dependency_closure(
+                repo,
+                manifest,
+                queue_ids,
+                with_dependencies=bool(getattr(args, "with_dependencies", False)),
+                edge_satisfied_fn=edge_satisfied_fn,
+            )
         if closure_record["applied"] and closure_record["added"]:
             # An expansion that changed the queue is ANNOUNCED. The operator asked for prerequisites to be
             # pulled in; which ones, and on whose behalf, is the answer to that request.
@@ -50844,7 +51052,8 @@ def _initialize_run_core_once(
             repo, manifest, queue_ids, run_types
         )
         selected_plan_paths = list(selection.plan_paths)
-        enforce_dependency_preflight_fn(repo, selected_plan_paths)
+        if normalized_action != "validate":
+            enforce_dependency_preflight_fn(repo, selected_plan_paths)
 
         rereview_ids: set[str] = set()
         if requested_action is not None:
@@ -50854,7 +51063,7 @@ def _initialize_run_core_once(
             from agent_workflows import run_selection_policy as _policy
 
             preflight_entries = _build_action_preflight_entries(
-                manifest, repo, queue_ids
+                manifest, repo, queue_ids, requested_action=normalized_action
             )
             preflight_items: list[tuple[str, str, str]] = [
                 (e.id6, e.status, e.action) for e in preflight_entries
@@ -50986,7 +51195,9 @@ def _initialize_run_core_once(
                     status = "approved"
 
                 kind = resolve_manifest_kind(plan, p_path)
-                if id6 in rereview_ids:
+                if normalized_action == "validate":
+                    action = "validate"
+                elif id6 in rereview_ids:
                     action = "review"
                 else:
                     if status == "reviewed" and full_auto and p_path:
@@ -51008,7 +51219,7 @@ def _initialize_run_core_once(
                         kind, status or "approved", authoring_complete=complete
                     )
                 if (
-                    action in ("review", "execute", "orchestrate")
+                    action in ("review", "execute", "orchestrate", "validate")
                     and resolve_err is not None
                 ):
                     unresolvable_ipds.append(
@@ -51020,7 +51231,11 @@ def _initialize_run_core_once(
                     "setid": setid,
                     "configured_file": plan["file"],
                     "artifact_type": "ipd",
-                    "dependencies": plan.get("dependencies", []),
+                    "dependencies": (
+                        []
+                        if normalized_action == "validate"
+                        else plan.get("dependencies", [])
+                    ),
                     "kind": kind,
                     "order": plan.get("order"),
                     "from_backlog": plan.get("from_backlog")
@@ -51037,7 +51252,11 @@ def _initialize_run_core_once(
                     # reported differently by each surface. Children 02/03 of this Set print and count it,
                     # so it is named once, here, under the token the package already ships for this
                     # meaning (`run_gates.GATE_STATUS_NEEDS_INPUT`).
-                    NEEDS_INPUT_KEY: item_needs_approval(status, action),
+                    NEEDS_INPUT_KEY: (
+                        False
+                        if normalized_action == "validate"
+                        else item_needs_approval(status, action)
+                    ),
                 }
                 if id6 in rereview_ids:
                     q_entry["rereview"] = True
@@ -51159,7 +51378,8 @@ def _initialize_run_core_once(
             selectors=args.selectors,
         )
 
-        enforce_orchestrator_shape_gate({"queue": queue}, repo=repo)
+        if normalized_action != "validate":
+            enforce_orchestrator_shape_gate({"queue": queue}, repo=repo)
 
         if frontier_narrow_record is not None:
             _emit_runnable_frontier_narrowed_notice(
@@ -51171,7 +51391,7 @@ def _initialize_run_core_once(
     unanswered_preflight: list[tuple[dict[str, Any], PreflightQuestion]] = []
     current_hashes: dict[str, str] = {}
 
-    if not getattr(args, "prepare_only", False):
+    if not getattr(args, "prepare_only", False) and normalized_action != "validate":
         blocking_only = bool(getattr(args, "blocking_only", False))
         q_timeout = resolve_question_timeout(getattr(args, "question_timeout", None))
         preflight_qs = collect_preflight_questions(
@@ -57660,6 +57880,770 @@ def _prior_lane_was_reclaimed_empty(run_dir: Path, id6: str, lane_branch: str) -
     return reclaimed_empty
 
 
+def _validate_verify_outcome_payload(
+    payload: Any, expected_id6: str
+) -> tuple[bool, str]:
+    """Validate structured JSON written by a standalone `--action validate` turn."""
+    if not isinstance(payload, Mapping):
+        return False, "validate outcome JSON must be an object"
+    if payload.get("schema_version") != 1:
+        return (
+            False,
+            f"validate outcome schema_version must be 1, got {payload.get('schema_version')!r}",
+        )
+    raw_id6 = payload.get("id6")
+    if raw_id6 is not None and str(raw_id6).strip() != expected_id6:
+        return (
+            False,
+            f"validate outcome id6 mismatch: expected {expected_id6!r}, got {raw_id6!r}",
+        )
+    verdict = str(payload.get("verdict") or "").strip()
+    if verdict not in VALIDATE_VERDICTS:
+        return (
+            False,
+            f"validate outcome verdict {verdict!r} is not in {sorted(VALIDATE_VERDICTS)}",
+        )
+    fidelity = str(payload.get("fidelity") or "").strip()
+    if fidelity not in VALIDATE_FIDELITY_VALUES:
+        return (
+            False,
+            f"validate outcome fidelity {fidelity!r} is not in {sorted(VALIDATE_FIDELITY_VALUES)}",
+        )
+    readiness = str(payload.get("readiness") or "").strip()
+    if readiness not in VALIDATE_READINESS_VALUES:
+        return (
+            False,
+            f"validate outcome readiness {readiness!r} is not in {sorted(VALIDATE_READINESS_VALUES)}",
+        )
+    tests_run = payload.get("tests_run")
+    if not isinstance(tests_run, list) or len(tests_run) == 0:
+        return False, "validate outcome tests_run must be a non-empty list"
+    if readiness == "GO" and not (
+        verdict == "MATCHES" and fidelity == "FIDELITY_EXEMPLARY"
+    ):
+        return (
+            False,
+            "validate outcome readiness 'GO' requires verdict 'MATCHES' and fidelity "
+            f"'FIDELITY_EXEMPLARY' (got verdict={verdict!r}, fidelity={fidelity!r})",
+        )
+    return True, ""
+
+
+def _preserve_validate_run_records(
+    lane_root: Path, repo: Path, pre_existing: set[str]
+) -> list[str]:
+    """Copy newly created `.aw/workflow-artifacts/verify-execution/<RUN_ID>/` subdirs to `repo`.
+
+    Once each copied directory is verified on disk in `repo`, remove the lane copy and prune
+    empty parent directories so `lane_containment.inventory_lane` sees a clean lane.
+    """
+    ve_lane_dir = lane_root / ".aw" / "workflow-artifacts" / "verify-execution"
+    if not ve_lane_dir.is_dir():
+        return []
+    copied: list[str] = []
+    dest_root = repo / ".aw" / "workflow-artifacts" / "verify-execution"
+    for sub in sorted(ve_lane_dir.iterdir()):
+        if not sub.is_dir() or sub.name in pre_existing:
+            continue
+        dest_sub = dest_root / sub.name
+        dest_root.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(sub, dest_sub, dirs_exist_ok=True)
+        # Verify every regular file under sub exists at dest_sub with matching size before pruning.
+        verified = dest_sub.is_dir()
+        if verified:
+            for src_file in sub.rglob("*"):
+                if src_file.is_file():
+                    rel = src_file.relative_to(sub)
+                    dst_file = dest_sub / rel
+                    if (
+                        not dst_file.is_file()
+                        or dst_file.stat().st_size != src_file.stat().st_size
+                    ):
+                        verified = False
+                        break
+        if verified:
+            shutil.rmtree(sub)
+            copied.append(f".aw/workflow-artifacts/verify-execution/{sub.name}")
+    # Prune empty parent directories in the lane so gitignored dirs do not linger.
+    for parent in (ve_lane_dir, lane_root / ".aw" / "workflow-artifacts"):
+        if parent.is_dir():
+            try:
+                if not any(parent.iterdir()):
+                    parent.rmdir()
+            except OSError:
+                pass
+    return copied
+
+
+def _extract_corrective_ipd_id6(plan_file: Path, repo_root: Path) -> str:
+    """Extract the id6 for a newly added corrective IPD file."""
+    try:
+        rec = parse_plan_file(plan_file, repo_root)
+        if rec and rec.id6:
+            return str(rec.id6).strip()
+    except Exception:
+        pass
+    try:
+        text = plan_file.read_text(encoding="utf-8", errors="replace")
+        m_fm = re.search(r"(?m)^id:\s*([A-Za-z0-9-]+)\s*$", text)
+        if m_fm:
+            return m_fm.group(1).strip()
+    except OSError:
+        pass
+    m_name = ID6_RE.search(plan_file.name)
+    if m_name:
+        return m_name.group(0)
+    return ""
+
+
+def _inspect_validate_lane_changes(
+    lane_root: Path, base_commit: str, executed_id6: str
+) -> tuple[bool, list[tuple[str, str]], list[str], list[str], str]:
+    """Inspect committed and working-tree changes in an isolated validate lane.
+
+    Allows committed changes ONLY when every committed entry is an Added (`A`) file matching
+    `.aw/records/plans/pending/*.ipd.md` or `.aw/records/meta/<corr-id6>.jsonl` whose
+    `<corr-id6>` matches an added pending corrective IPD's id6 (and never `executed_id6`),
+    with no uncommitted tracked edits or unknown untracked files.
+
+    Returns `(allowed, added_ipds, committed_paths, dirty_paths, reason)`.
+    """
+    rc_diff, diff_out, diff_err = _run_git(
+        lane_root,
+        ["-c", "core.quotepath=false", "diff", "--name-status", f"{base_commit}..HEAD"],
+    )
+    if rc_diff != 0:
+        return (
+            False,
+            [],
+            [],
+            [],
+            f"failed to inspect validate lane diff: {diff_err.strip() or diff_out.strip()}",
+        )
+
+    rc_st, st_out, st_err = _run_git(
+        lane_root,
+        ["-c", "core.quotepath=false", "status", "--porcelain", "-uall"],
+    )
+    if rc_st != 0:
+        return (
+            False,
+            [],
+            [],
+            [],
+            f"failed to inspect validate lane status: {st_err.strip() or st_out.strip()}",
+        )
+
+    committed_paths: list[str] = []
+    added_ipds: list[tuple[str, str]] = []
+    added_metas: list[tuple[str, str]] = []
+    disallowed_committed: list[str] = []
+
+    for raw_line in diff_out.splitlines():
+        if not raw_line.strip():
+            continue
+        parts = raw_line.split("\t")
+        status_code = parts[0].strip()
+        paths_in_line = [p.replace("\\", "/") for p in parts[1:] if p]
+        committed_paths.extend(paths_in_line)
+        if status_code != "A" or len(paths_in_line) != 1:
+            disallowed_committed.append(raw_line.strip())
+            continue
+        rel = paths_in_line[0]
+        rel_p = Path(rel)
+        parent_posix = rel_p.parent.as_posix()
+        if parent_posix == ".aw/records/plans/pending" and rel_p.name.endswith(
+            ".ipd.md"
+        ):
+            corr_id6 = _extract_corrective_ipd_id6(lane_root / rel, lane_root)
+            if not corr_id6 or corr_id6 == executed_id6:
+                disallowed_committed.append(
+                    f"A\t{rel} (invalid or executed id6 {corr_id6!r})"
+                )
+            else:
+                added_ipds.append((corr_id6, rel))
+        elif parent_posix == ".aw/records/meta" and rel_p.suffix == ".jsonl":
+            meta_id6 = rel_p.stem
+            if not meta_id6 or meta_id6 == executed_id6:
+                disallowed_committed.append(f"A\t{rel} (executed or invalid meta log)")
+            else:
+                added_metas.append((meta_id6, rel))
+        else:
+            disallowed_committed.append(f"A\t{rel}")
+
+    added_ipd_ids = {cid for cid, _ in added_ipds}
+    for meta_id6, meta_rel in added_metas:
+        if meta_id6 not in added_ipd_ids:
+            disallowed_committed.append(
+                f"A\t{meta_rel} (meta log has no matching added pending corrective IPD)"
+            )
+
+    dirty_paths: list[str] = []
+    for raw_line in st_out.splitlines():
+        if not raw_line.strip():
+            continue
+        code = raw_line[:2]
+        path_part = raw_line[3:].strip().replace("\\", "/")
+        if code == "??":
+            if (
+                path_part.startswith(".aw/state/lane-submissions/")
+                or path_part == ".aw/state/lane-submissions"
+                or path_part.startswith(".aw/state/index.db")
+            ):
+                continue
+        dirty_paths.append(raw_line.strip())
+
+    reasons: list[str] = []
+    if disallowed_committed:
+        reasons.append(
+            "disallowed committed lane change(s): " + "; ".join(disallowed_committed)
+        )
+    if dirty_paths:
+        reasons.append(
+            "uncommitted or unknown untracked lane file(s): " + "; ".join(dirty_paths)
+        )
+    if reasons:
+        return False, added_ipds, committed_paths, dirty_paths, "; ".join(reasons)
+    return True, added_ipds, committed_paths, dirty_paths, ""
+
+
+def _execute_validate_item(
+    *,
+    run_dir: Path,
+    state: dict[str, Any],
+    item: dict[str, Any],
+    repo: Path,
+    plan_path: Path,
+    attempt_no: int,
+    recovery: bool,
+    pal: Any,
+    host_labels: HostLabels,
+    spawn_executor: Callable[..., tuple[int, str | None, Path, list[str]]],
+    tracker: StreamTracker | None,
+    save_state: Callable[[Path, dict[str, Any]], Any],
+    run_checked: Callable[..., str],
+    git_head: Callable[[Path], str],
+    git_status: Callable[[Path], str],
+    allocate_isolation_worktree: Callable[[Path, str], Any],
+    integrate_review_lane_branch: Callable[[Path, Any, str], tuple[bool, str, str]],
+    host_capability_check_error: str | None = None,
+) -> None:
+    """Execute one standalone `--action validate` (`/verify-execution`) queue item."""
+    from agent_workflows import ipd_lint, ipd_schema, lane_containment
+
+    action = "validate"
+    options = state.get("options", {}) or {}
+    isolate = isolation_for_action(options, "validate")
+    exec_model, exec_model_source = launch_model_for_role(options, role="execute")
+
+    total = dispatchable_work_total(state["queue"])
+    mode_note = " (recovery)" if recovery else ""
+    seq = execution_index(item, state)
+    banner = (
+        pal("\u25b6 ", "cyan")
+        + pal(f"IPD {seq:02d}/{total} {item['id6']}", "bold", "cyan")
+        + pal(
+            f"  set={item['setid']}  action={action}  attempt {attempt_no}{mode_note}",
+            "dim",
+        )
+    )
+    print(banner)
+    print(pal(f"  plan: {plan_path}", "dim"))
+
+    attempt: dict[str, Any] = {
+        "number": attempt_no,
+        "started_at": utc_now(),
+        "starting_head": git_head(repo),
+        "starting_branch": git_branch(repo),
+        "starting_status": git_status(repo),
+        "prompt": None,
+        "prompt_sha256": None,
+        "session_id": None,
+        "verify_session_id": None,
+        "log": str(attempt_log_path(run_dir, item, attempt_no)),
+        "recovery": recovery,
+        "action": action,
+        "model": exec_model,
+        "model_source": exec_model_source,
+    }
+    if host_capability_check_error is not None:
+        attempt["host_capability_check_error"] = host_capability_check_error
+
+    item.setdefault("attempts", []).append(attempt)
+    item["status"] = "running"
+    save_state(run_dir, state)
+    append_jsonl(
+        run_dir / "events.jsonl",
+        {
+            "at": utc_now(),
+            "event": "ipd-started",
+            "id6": item["id6"],
+            "action": action,
+            "attempt": attempt_no,
+        },
+    )
+
+    def _finish(
+        final_status: str,
+        verification_status: str | None,
+        *,
+        event_exit_code: int,
+        session_id_val: str | None = None,
+        note: str = "",
+    ) -> None:
+        attempt["ended_at"] = attempt.get("ended_at") or utc_now()
+        attempt["disposition"] = final_status
+        item["status"] = final_status
+        if verification_status is not None:
+            item["verification_status"] = verification_status
+        save_state(run_dir, state)
+        finish_resolved = resolve_item_lifecycle(final_status)
+        finish_line = (
+            pal.lifecycle_glyph(finish_resolved, width=2)
+            + pal(f"IPD {seq:02d}/{total} {item['id6']}", "bold")
+            + pal(f" ({action})", "dim")
+            + " -> "
+            + pal.lifecycle(finish_resolved, final_status)
+            + (pal(f"  ({note})", "dim") if note else "")
+        )
+        print(finish_line)
+        print()
+        append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": utc_now(),
+                "event": "ipd-finished",
+                "id6": item["id6"],
+                "action": action,
+                "attempt": attempt_no,
+                "exit_code": event_exit_code,
+                "status": final_status,
+                "session_id": session_id_val,
+                "verification_status": item.get("verification_status"),
+            },
+        )
+
+    def _teardown_or_preserve(
+        handle: Any, *, preserve_reason: str | None = None
+    ) -> None:
+        if handle is None:
+            return
+        if preserve_reason is not None:
+            lane_containment.record_lane_preserved(
+                run_dir=run_dir,
+                item=item,
+                handle=handle,
+                reason=preserve_reason,
+                reason_codes=("validate-lane-preserved",),
+            )
+            return
+        td = lane_containment.teardown_lane_if_classified(
+            repo=repo,
+            handle=handle,
+            run_dir=run_dir,
+            item=item,
+            attempts=lane_containment.item_lane_attempt_numbers(item, handle),
+        )
+        if not td.torn_down:
+            lane_containment.record_lane_preserved(
+                run_dir=run_dir,
+                item=item,
+                handle=handle,
+                reason=td.error or td.inventory.reason or "teardown refused",
+                reason_codes=td.reason_codes,
+                detail=td.inventory.as_dict(),
+            )
+
+    wt_handle: Any = None
+    lane_root: Path | None = None
+    work_dir: str | None = None
+    pre_existing_ve_runs: set[str] = set()
+
+    if isolate:
+        try:
+            wt_handle = allocate_isolation_worktree(repo, item["id6"])
+            lane_root = Path(wt_handle.path)
+            work_dir = str(lane_root)
+            attempt["worktree"] = work_dir
+            attempt["worktree_branch"] = wt_handle.branch
+            attempt["worktree_lane_id"] = wt_handle.lane_id
+            attempt["worktree_base"] = wt_handle.base_commit
+            attempt["worktree_disposition"] = getattr(
+                wt_handle, "disposition", "created"
+            )
+            ve_lane_dir = lane_root / ".aw" / "workflow-artifacts" / "verify-execution"
+            if ve_lane_dir.is_dir():
+                pre_existing_ve_runs = {
+                    p.name for p in ve_lane_dir.iterdir() if p.is_dir()
+                }
+        except Exception as exc:
+            item["worktree_error"] = str(exc)
+            append_jsonl(
+                run_dir / "events.jsonl",
+                {
+                    "at": utc_now(),
+                    "event": "validate-lane-alloc-failed",
+                    "id6": item["id6"],
+                    "detail": str(exc),
+                },
+            )
+            print(
+                pal(
+                    f"\u2717 IPD {seq:02d}/{total} {item['id6']} validate lane allocation "
+                    f"failed; not launching. {exc}",
+                    "red",
+                ),
+                file=sys.stderr,
+            )
+            _finish("fail-lane", None, event_exit_code=1, note="lane allocation failed")
+            return
+
+    prompt_text = apply_operator_prompt_wrappers(
+        build_validate_prompt(
+            item, state, run_dir, plan_path, repo, lane_root=lane_root
+        ),
+        state,
+    )
+    prompt_path = write_prompt(run_dir, item, prompt_text, attempt_no)
+    attempt["prompt"] = str(prompt_path)
+    attempt["prompt_sha256"] = sha256_file(prompt_path)
+    save_state(run_dir, state)
+
+    try:
+        exit_code, session_id, log_path, argv = spawn_executor(
+            prompt_path,
+            work_dir,
+            tracker,
+            plan_path,
+            attempt_no,
+            None,
+            False,
+        )
+    except (FileNotFoundError, PermissionError, OSError, HostSpawnError) as spawn_err:
+        redacted_err = _redact_absolute_paths(str(spawn_err))
+        attempt["exit_code"] = None
+        attempt["turn_failure_kind"] = "spawn-failure"
+        attempt["spawn_error"] = redacted_err
+        append_jsonl(
+            run_dir / "events.jsonl",
+            {
+                "at": utc_now(),
+                "event": "host-spawn-failed",
+                "id6": item["id6"],
+                "attempt": attempt_no,
+                "error": redacted_err,
+            },
+        )
+        print(
+            pal(
+                f"\u2717 IPD {seq:02d}/{total} {item['id6']} spawn failed: {redacted_err}",
+                "red",
+            ),
+            file=sys.stderr,
+        )
+        if isolate and lane_root is not None and wt_handle is not None:
+            lane_containment.collect_lane_submissions(
+                run_dir=run_dir,
+                item=item,
+                run_id=state["run_id"],
+                lane_root=lane_root,
+                plan_path=plan_path,
+                attempt=attempt_no,
+            )
+            _teardown_or_preserve(wt_handle)
+        _finish("failed-safely", "unverified", event_exit_code=1, note="spawn failed")
+        return
+
+    attempt["exit_code"] = exit_code
+    attempt["session_id"] = session_id
+    attempt["log"] = str(log_path)
+    attempt["argv"] = list(argv)
+    attempt["ended_at"] = utc_now()
+
+    if isolate and lane_root is not None and wt_handle is not None:
+        lane_containment.collect_lane_submissions(
+            run_dir=run_dir,
+            item=item,
+            run_id=state["run_id"],
+            lane_root=lane_root,
+            plan_path=plan_path,
+            attempt=attempt_no,
+        )
+        copied_records = _preserve_validate_run_records(
+            lane_root, repo, pre_existing_ve_runs
+        )
+        if copied_records:
+            attempt["validate_run_records"] = copied_records
+            item["validate_run_records"] = copied_records
+
+    outcome_path = run_dir / "outcomes" / f"{lane_containment.item_slug(item)}.json"
+    parsed_outcome: dict[str, Any] | None = None
+    outcome_error: str | None = None
+    if outcome_path.is_file():
+        try:
+            raw_parsed = json.loads(outcome_path.read_text(encoding="utf-8"))
+            ok_schema, schema_err = _validate_verify_outcome_payload(
+                raw_parsed, str(item["id6"])
+            )
+            if ok_schema:
+                parsed_outcome = dict(raw_parsed)
+            else:
+                outcome_error = schema_err
+        except Exception as exc:
+            outcome_error = f"failed to parse validate outcome JSON: {exc}"
+    else:
+        outcome_error = f"validate outcome JSON missing at {outcome_path.name}"
+
+    mutations_allowed = True
+    added_ipds: list[tuple[str, str]] = []
+    committed_paths: list[str] = []
+    dirty_paths: list[str] = []
+    mutation_reason = ""
+    if isolate and lane_root is not None and wt_handle is not None:
+        (
+            mutations_allowed,
+            added_ipds,
+            committed_paths,
+            dirty_paths,
+            mutation_reason,
+        ) = _inspect_validate_lane_changes(
+            lane_root, str(wt_handle.base_commit), str(item["id6"])
+        )
+
+    if not mutations_allowed:
+        attempt["validate_error"] = mutation_reason
+        if parsed_outcome is not None:
+            verdict_rec = {
+                "verdict": parsed_outcome["verdict"],
+                "fidelity": parsed_outcome["fidelity"],
+                "readiness": parsed_outcome["readiness"],
+                "summary": str(parsed_outcome.get("summary") or ""),
+                "run_record_path": parsed_outcome.get("run_record_path"),
+                "corrective_ipd": parsed_outcome.get("corrective_ipd"),
+                "tests_run": list(parsed_outcome.get("tests_run") or []),
+            }
+            item["validate_verdict"] = verdict_rec
+            attempt["validate_verdict"] = verdict_rec
+        if wt_handle is not None:
+            lane_containment.record_lane_preserved(
+                run_dir=run_dir,
+                item=item,
+                handle=wt_handle,
+                reason=mutation_reason,
+                reason_codes=("validate-disallowed-mutation",),
+            )
+        _finish(
+            "fail-verify",
+            "failed",
+            event_exit_code=1,
+            session_id_val=session_id,
+            note="disallowed lane mutation",
+        )
+        return
+
+    if exit_code != 0 or parsed_outcome is None:
+        err_msg = (
+            f"validate turn exited with code {exit_code}"
+            if exit_code != 0
+            else (outcome_error or "missing or invalid validate outcome JSON")
+        )
+        if exit_code != 0 and outcome_error:
+            err_msg = f"{err_msg}; {outcome_error}"
+        attempt["validate_error"] = err_msg
+        if isolate and wt_handle is not None:
+            if committed_paths or dirty_paths:
+                lane_containment.record_lane_preserved(
+                    run_dir=run_dir,
+                    item=item,
+                    handle=wt_handle,
+                    reason=f"validate turn failed with unlanded lane changes: {err_msg}",
+                    reason_codes=("validate-turn-unverified",),
+                )
+            else:
+                _teardown_or_preserve(wt_handle)
+        _finish(
+            "fail-verify",
+            "unverified",
+            event_exit_code=1,
+            session_id_val=session_id,
+            note="unverified outcome",
+        )
+        return
+
+    verdict = str(parsed_outcome["verdict"]).strip()
+    fidelity = str(parsed_outcome["fidelity"]).strip()
+    readiness = str(parsed_outcome["readiness"]).strip()
+    verdict_record = {
+        "verdict": verdict,
+        "fidelity": fidelity,
+        "readiness": readiness,
+        "summary": str(parsed_outcome.get("summary") or ""),
+        "run_record_path": parsed_outcome.get("run_record_path"),
+        "corrective_ipd": parsed_outcome.get("corrective_ipd"),
+        "tests_run": list(parsed_outcome.get("tests_run") or []),
+    }
+    item["validate_verdict"] = verdict_record
+    attempt["validate_verdict"] = verdict_record
+
+    if verdict == "MATCHES" and readiness == "GO":
+        if isolate and wt_handle is not None and committed_paths:
+            contra_reason = (
+                "contradictory validate output: verdict MATCHES / readiness GO yet "
+                f"lane committed changes: {', '.join(committed_paths)}"
+            )
+            attempt["validate_error"] = contra_reason
+            lane_containment.record_lane_preserved(
+                run_dir=run_dir,
+                item=item,
+                handle=wt_handle,
+                reason=contra_reason,
+                reason_codes=("validate-contradictory-commits",),
+            )
+            _finish(
+                "fail-verify",
+                "failed",
+                event_exit_code=1,
+                session_id_val=session_id,
+                note="contradictory commits on MATCHES/GO",
+            )
+            return
+        if isolate and wt_handle is not None:
+            _teardown_or_preserve(wt_handle)
+        _finish(
+            "executed",
+            "verified",
+            event_exit_code=0,
+            session_id_val=session_id,
+            note="MATCHES / GO",
+        )
+        return
+
+    # Verdict is DIVERGES / INCOMPLETE or readiness is NO-GO.
+    if isolate and lane_root is not None and wt_handle is not None:
+        if committed_paths:
+            for corr_id6, corr_rel in added_ipds:
+                lint_res = ipd_lint.lint_file(lane_root / corr_rel, checkpoint="author")
+                if lint_res.disposition != ipd_schema.DISPOSITION_CONFORMING:
+                    diag_summary = "; ".join(
+                        f"{d.code}: {d.message}" for d in (lint_res.diagnostics or [])
+                    )
+                    lint_reason = (
+                        f"corrective IPD {corr_rel} failed author lint "
+                        f"(disposition={lint_res.disposition!r})"
+                        + (f": {diag_summary}" if diag_summary else "")
+                    )
+                    attempt["validate_error"] = lint_reason
+                    lane_containment.record_lane_preserved(
+                        run_dir=run_dir,
+                        item=item,
+                        handle=wt_handle,
+                        reason=lint_reason,
+                        reason_codes=("validate-corrective-ipd-nonconforming",),
+                    )
+                    _finish(
+                        "fail-verify",
+                        "failed",
+                        event_exit_code=1,
+                        session_id_val=session_id,
+                        note="corrective IPD non-conforming",
+                    )
+                    return
+
+            integrated, int_reason, int_kind = integrate_under_repository_lock(
+                repo,
+                item,
+                wt_handle,
+                state=state,
+                holder_label=host_labels.command,
+                integrate=lambda it, h: integrate_review_lane_branch(
+                    repo, h, str(it.get("id6") or "")
+                ),
+                progress=integration_lock_progress_reporter(),
+                run_checked=run_checked,
+            )
+            if not integrated:
+                attempt["integration_error"] = int_reason
+                lane_containment.record_lane_preserved(
+                    run_dir=run_dir,
+                    item=item,
+                    handle=wt_handle,
+                    reason=int_reason,
+                    reason_codes=(f"validate-integration-{int_kind}",),
+                )
+                _finish(
+                    "fail-verify",
+                    "failed",
+                    event_exit_code=1,
+                    session_id_val=session_id,
+                    note="corrective IPD integration refused",
+                )
+                return
+
+            for corr_id6, corr_rel in added_ipds:
+                corr_status = "to-review"
+                try:
+                    corr_rec = parse_plan_file(repo / corr_rel, repo)
+                    if corr_rec and corr_rec.status:
+                        corr_status = str(corr_rec.status).strip()
+                except Exception:
+                    pass
+                entry_dict = {
+                    "id6": corr_id6,
+                    "path": corr_rel,
+                    "corrective_for": item["id6"],
+                    "status": corr_status,
+                }
+                existing_corr = item.setdefault("corrective_ipds", [])
+                if not any(
+                    isinstance(e, Mapping) and e.get("id6") == corr_id6
+                    for e in existing_corr
+                ):
+                    existing_corr.append(dict(entry_dict))
+                existing_next = item.setdefault("generated_next_actions", [])
+                if not any(
+                    isinstance(e, Mapping) and e.get("id6") == corr_id6
+                    for e in existing_next
+                ):
+                    existing_next.append(dict(entry_dict))
+
+            _teardown_or_preserve(wt_handle)
+        else:
+            _teardown_or_preserve(wt_handle)
+    else:
+        raw_corr = parsed_outcome.get("corrective_ipd")
+        if isinstance(raw_corr, str) and raw_corr.strip():
+            corr_rel = raw_corr.strip().replace("\\", "/")
+            corr_abs = repo / corr_rel
+            if corr_abs.is_file():
+                corr_id6 = _extract_corrective_ipd_id6(corr_abs, repo)
+                corr_status = "to-review"
+                try:
+                    corr_rec = parse_plan_file(corr_abs, repo)
+                    if corr_rec and corr_rec.status:
+                        corr_status = str(corr_rec.status).strip()
+                except Exception:
+                    pass
+                if corr_id6:
+                    entry_dict = {
+                        "id6": corr_id6,
+                        "path": corr_rel,
+                        "corrective_for": item["id6"],
+                        "status": corr_status,
+                    }
+                    item.setdefault("corrective_ipds", []).append(dict(entry_dict))
+                    item.setdefault("generated_next_actions", []).append(
+                        dict(entry_dict)
+                    )
+
+    _finish(
+        "fail-verify",
+        "failed",
+        event_exit_code=1,
+        session_id_val=session_id,
+        note=f"{verdict} / {readiness}",
+    )
+
+
 def execute_item_core(
     run_dir: Path,
     state: dict[str, Any],
@@ -57940,13 +58924,14 @@ def execute_item_core(
     repo = Path(state["repo"])
     pal = Palette(should_color(sys.stdout))
     action = item.get("action", "execute")
-    # E-06: A skip entry (or any action outside review/execute/plan) must never be executed.
-    if action not in ("review", "execute", "plan"):
+    # E-06: A skip entry (or any action outside review/execute/plan/validate) must never be executed.
+    if action not in ("review", "execute", "plan", "validate"):
         raise DriverError(
-            f"Cannot execute item {item.get('id6', '<unknown>')}: invalid action {action!r} (expected 'review', 'execute', or 'plan')"
+            f"Cannot execute item {item.get('id6', '<unknown>')}: invalid action {action!r} (expected 'review', 'execute', 'plan', or 'validate')"
         )
     is_review = action == "review"
     is_production = action == "plan"
+    is_validate = action == "validate"
     is_spec_production = is_production and queue_entry_type(item) == "spec"
     is_backlog_production = is_production and queue_entry_type(item) == "backlog"
     is_prompt_execution = action == "execute" and queue_entry_type(item) == "prompt"
@@ -58142,6 +59127,29 @@ def execute_item_core(
                 return
     except Exception as ex:
         host_capability_check_error = str(ex)
+
+    if is_validate:
+        _execute_validate_item(
+            run_dir=run_dir,
+            state=state,
+            item=item,
+            repo=repo,
+            plan_path=plan_path,
+            attempt_no=attempt_no,
+            recovery=recovery,
+            pal=pal,
+            host_labels=host_labels,
+            spawn_executor=spawn_executor,
+            tracker=tracker,
+            save_state=save_state,
+            run_checked=run_checked,
+            git_head=git_head,
+            git_status=git_status,
+            allocate_isolation_worktree=allocate_isolation_worktree,
+            integrate_review_lane_branch=integrate_review_lane_branch,
+            host_capability_check_error=host_capability_check_error,
+        )
+        return
 
     is_answer_resume = bool(item.get("resume_with_answers"))
     consumed_answers = list(item.get("answers_pending") or [])

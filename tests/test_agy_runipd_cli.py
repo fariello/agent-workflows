@@ -1918,6 +1918,16 @@ class AgyActionLegalityTests(unittest.TestCase):
         self.assertIn("illegal", str(ctx.exception))
         self.assertIn("'to-review'", str(ctx.exception))
 
+        # `validate` accepts executed plans derived as `validate`, and refuses non-validate items.
+        agy_runipd.enforce_requested_action("validate", [("a", "executed", "validate")])
+        with self.assertRaises(agy_runipd.DriverError) as ctx:
+            agy_runipd.enforce_requested_action(
+                "validate", [("a", "approved", "execute")]
+            )
+        self.assertIn("illegal", str(ctx.exception))
+        self.assertIn("plans/executed/", str(ctx.exception))
+        self.assertIn("-s executed", str(ctx.exception))
+
     def test_action_and_type_help_reflect_implemented_capabilities(self):
         import argparse as _ap
         import re as _re
@@ -1931,8 +1941,10 @@ class AgyActionLegalityTests(unittest.TestCase):
                 )
                 rendered = _re.sub(r"\s+", " ", sub.choices["start"].format_help())
                 self.assertIn(
-                    "'review', 'plan', and 'execute' are implemented.", rendered
+                    "'review', 'plan', 'execute', and 'validate' are implemented.",
+                    rendered,
                 )
+                self.assertIn("/verify-execution", rendered)
                 self.assertNotIn("refused as not yet implemented", rendered)
                 self.assertNotIn("Only 'review' is implemented", rendered)
                 self.assertNotIn("'plan' and 'execute' are accepted", rendered)

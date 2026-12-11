@@ -4790,12 +4790,14 @@ LAUNCH IDENTITY (model / variant / agent):
         "--action",
         choices=ACTION_CHOICES,
         default=None,
-        help="Require a specific action for every selected item. 'review', 'plan', and 'execute' "
+        help="Require a specific action for every selected item. 'review', 'plan', 'execute', and 'validate' "
         "are implemented. 'review' refuses the run if any selected item's next legal action is not "
         "review, so it can never execute a plan (this is what 'aw oc review' expands to). 'plan' "
         "refuses the run if any selected item's next legal action is not plan (approved specs, "
         "implementing specs with uncited non-deferred TRACE IDs, or open backlog items). 'execute' "
-        "refuses the run if any selected item's next legal action is not execute or orchestrate.",
+        "refuses the run if any selected item's next legal action is not execute or orchestrate. "
+        "'validate' runs standalone /verify-execution on already-executed plans and refuses "
+        "non-executed items before creating a run directory.",
     )
     start.add_argument(
         "-y",
