@@ -4541,14 +4541,14 @@ class SelectorCompletionTests(unittest.TestCase):
 
 @pytest.mark.core
 class VerbFirstCompletionTests(unittest.TestCase):
-    """28fod-toq58 E-03 / E-04: completions for review/rev, exec, plan/grad/graduate, approve,
-    profile, and all seven aw show views (with reviews decisions absent and reviews record intact)."""
+    """28fod-toq58 E-03 / E-04 and 19goq-bab41 E-04: completions for review/rev, exec,
+    plan/grad/graduate, validate, approve, profile, and all seven aw show views (with reviews
+    decisions absent and reviews record intact)."""
 
     def test_top_level_verbs_profile_and_show_views_in_complete_query(self) -> None:
         top = completion.complete_query(["aw", ""], 1)
-        for cmd in ("review", "exec", "plan", "approve", "profile", "show"):
+        for cmd in ("review", "exec", "plan", "validate", "approve", "profile", "show"):
             self.assertIn(cmd, top)
-        self.assertNotIn("validate", top)
 
         show_views = completion.complete_query(["aw", "show", ""], 2)
         for view in (
@@ -4580,15 +4580,27 @@ class VerbFirstCompletionTests(unittest.TestCase):
             self.assertIn(sub, profile_subs)
 
     def test_verb_first_router_selector_and_status_completions(self) -> None:
-        for verb in ("review", "rev", "exec", "plan", "grad", "graduate"):
+        for verb in (
+            "review",
+            "rev",
+            "exec",
+            "plan",
+            "grad",
+            "graduate",
+            "validate",
+        ):
             with self.subTest(verb=verb):
                 flags = completion.complete_query(["aw", verb, "--"], 2)
                 self.assertIn("--host", flags)
                 self.assertIn("--as", flags)
                 self.assertIn("--priority", flags)
                 self.assertIn("--not-status", flags)
+                self.assertIn("--sid", flags)
                 self.assertIn("--model", flags)
                 self.assertIn("--prepare-only", flags)
+
+                short_flags = completion.complete_query(["aw", verb, "-"], 2)
+                self.assertIn("-s", short_flags)
 
                 host_choices = completion.complete_query(["aw", verb, "--host", ""], 3)
                 self.assertEqual(host_choices, ["agy", "codex", "kiro", "oc"])
@@ -4598,6 +4610,13 @@ class VerbFirstCompletionTests(unittest.TestCase):
                 )
                 self.assertIn("approved", status_vals)
                 self.assertIn("active", status_vals)
+
+        validate_s_vals = completion.complete_query(["aw", "validate", "-s", "e"], 3)
+        self.assertIn("executed", validate_s_vals)
+        validate_ns_vals = completion.complete_query(
+            ["aw", "validate", "--not-status", "e"], 3
+        )
+        self.assertIn("executed", validate_ns_vals)
 
         approve_flags = completion.complete_query(["aw", "approve", "--"], 2)
         for expected in (
@@ -4627,6 +4646,7 @@ class VerbFirstCompletionTests(unittest.TestCase):
                     "exec",
                     "review",
                     "plan",
+                    "validate",
                     "profile",
                     "review-decisions",
                     "stale-reviews",

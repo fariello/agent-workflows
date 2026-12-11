@@ -340,6 +340,15 @@ _DESCRIPTIONS = {
         "detection, requires an explicit selector, and forwards driver and selector "
         "flags verbatim with --action plan."
     ),
+    "validate": (
+        "Dispatch standalone AI post-execution verification (/verify-execution) on "
+        "already-executed plans through the configured host runner. Resolves host "
+        "and profile from the 'validate' state binding, --host, --as, default_runner, "
+        "or single-host PATH detection, requires an explicit selector, refuses "
+        "non-executed items before creating a run directory, and forwards driver and "
+        "selector flags verbatim with --action validate. Fast deterministic local "
+        "checks remain on `aw check` and `aw doctor`."
+    ),
     "approve": (
         "Approve or re-affirm plans and specs via the shared status setter. On an "
         "interactive terminal (not --agent or --json), attests human approval "
@@ -7281,6 +7290,18 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "verb_args",
         nargs=argparse.REMAINDER,
         help="Target backlog/spec selector(s), --host/--as router overrides, and driver flags forwarded verbatim.",
+    )
+
+    p_validate = sub.add_parser(
+        "validate",
+        add_help=False,
+        help="Verify already-executed plans (/verify-execution) via the configured runner.",
+        description=_DESCRIPTIONS["validate"],
+    )
+    p_validate.add_argument(
+        "verb_args",
+        nargs=argparse.REMAINDER,
+        help="Target executed-plan selector(s), --host/--as router overrides, and driver flags forwarded verbatim.",
     )
 
     p_approve = sub.add_parser(
@@ -28863,9 +28884,10 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         and argv_list[1] in _run_dispatch.ROUTES
     ):
         return _run_dispatch.dispatch(argv_list[1], list(argv_list[2:]))
-    # cliverbs Order 03 (`28fod-toq58` E-01): verb-first top-level runner commands (`review`/`rev`,
-    # `exec`, `plan`/`grad`/`graduate`). Intercepted BEFORE `parse_args` so router-owned `--host`
-    # and `--as` are peeled cleanly, leading `-h`/`--help` renders route help without requiring
+    # cliverbs Order 03 (`28fod-toq58` E-01) and awvalidate Order 02 (`19goq-bab41` E-01):
+    # verb-first top-level runner commands (`review`/`rev`, `exec`, `plan`/`grad`/`graduate`,
+    # `validate`). Intercepted BEFORE `parse_args` so router-owned `--host` and `--as` are
+    # peeled cleanly, leading `-h`/`--help` renders route help without requiring
     # `default_runner`, and every remaining selector/driver token reaches the host driver verbatim.
     if argv_list and argv_list[0] in _run_dispatch.VERB_ROUTES:
         return _run_dispatch.dispatch_verb(

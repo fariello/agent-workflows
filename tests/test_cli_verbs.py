@@ -1,14 +1,12 @@
-"""Behavioral tests for verb-first top-level CLI commands (`28fod-toq58`, spec `12com-duv52`).
+"""Behavioral tests for verb-first top-level CLI commands (`28fod-toq58`, `19goq-bab41`, spec `12com-duv52`).
 
 Covers:
-1. `aw review`/`rev`, `aw exec`, and `aw plan`/`grad`/`graduate` routing through
-   `run_dispatch.dispatch_for_state` to both OpenCode (`oc`) and Antigravity (`agy`),
-   per-state profile routing, `--host`/`--as`/`--model`/`--variant`/`--effort` forwarding,
-   leading `--help` exit 0 without `default_runner`, single-host `PATH` fallback for both
-   `opencode`-only and `agy`-only, normalized selector forwarding, `--action execute`
-   legality (approved IPDs + Set orchestrators accepted; `to-review`/`draft`/non-IPDs
-   refused with exit 2), bare `aw exec`/`aw plan` refusing without a selector rather than
-   running `"all"`, and `aw validate` omitted (deferred to backlog `51yuf-boh78`).
+1. `aw review`/`rev`, `aw exec`, `aw plan`/`grad`/`graduate`, and `aw validate` routing through
+   `run_dispatch.dispatch_for_state` across OpenCode (`oc`), Antigravity (`agy`), Kiro (`kiro`),
+   and Codex (`codex`), per-state profile routing, `--host`/`--as`/`--model`/`--variant`/`--effort`
+   forwarding, leading `--help` exit 0 without `default_runner`, single-host `PATH` fallback for
+   both `opencode`-only and `agy`-only, normalized selector forwarding, `--action execute` and
+   `--action validate` legality, and bare-verb / non-executed refusals with zero run directories.
 2. `aw approve` interactive TTY auto-attestation for plans, specs, and selector-only
    `aw approve -s reviewed --sid <set>`, non-interactive/`--agent`/`--json` refusal with
    exit 2 when `--by-human` or `--message` is missing, approval succeeding with
@@ -16,8 +14,8 @@ Covers:
    exit-2 refusal on bare `aw approve`, invalid selector expressions, or non-plan/non-spec
    targets.
 3. Backward compatibility for `aw run` (including `aw run as <agy-profile>` reaching
-   `agy_runipd.main` with native `model` + `validate` resolution), `aw oc`, `aw agy`,
-   and `aw set`.
+   `agy_runipd.main` with native `model` + `validate` resolution), `aw oc`, `aw agy`, `aw kiro`,
+   `aw codex`, `aw check`, `aw doctor`, and `aw set`.
 """
 
 from __future__ import annotations
@@ -38,6 +36,7 @@ import pytest
 from agent_workflows import (
     cli,
     coverage_record,
+    run_dispatch,
     runner_profiles as rp,
     term as term_mod,
 )
@@ -278,6 +277,7 @@ class TestVerbFirstRunnerRouting(_VerbTestBase):
                 ("plan", "graduate"),
                 ("grad", "graduate"),
                 ("graduate", "graduate"),
+                ("validate", "validate"),
             ):
                 for flag in ("--help", "-h"):
                     with self.subTest(verb=verb, flag=flag):
@@ -288,11 +288,8 @@ class TestVerbFirstRunnerRouting(_VerbTestBase):
                         self.assertIn("--as", out)
                         self.assertIn("aw oc run --help", out)
                         self.assertIn("aw agy run --help", out)
-
-    def test_validate_is_not_registered_as_top_level_command(self) -> None:
-        rc, _out, err = _run_cli(["validate", "--help"])
-        self.assertEqual(rc, 2)
-        self.assertIn("invalid choice", err)
+                        self.assertIn("aw kiro run --help", out)
+                        self.assertIn("aw codex run --help", out)
 
     def test_per_state_routing_and_flag_forwarding_across_oc_and_agy(self) -> None:
         self._seed_profiles()
@@ -962,6 +959,514 @@ class TestAwApprove(_VerbTestBase):
             self.assertEqual(rc_acc, 0, f"out={out_a} err={err_a}")
             assert_field(p_a_path, "status", "approved")
             assert_field(Path(p_b), "status", "approved")
+
+
+@pytest.mark.core
+class TestAwValidate(_VerbTestBase):
+    """Behavioral tests for top-level `aw validate` (`19goq-bab41`, backlog `51yuf-boh78`, spec `12com-duv52` R-15)."""
+
+    def _seed_validate_profiles(self) -> rp.ProfileConfig:
+        cfg = self._seed_profiles()
+        cfg = rp.add_profile(
+            cfg,
+            "oc-val",
+            rp.LaunchProfile(
+                runner="oc", model=_OC_SONNET, variant="high", validate=False
+            ),
+        )
+        cfg = rp.add_profile(
+            cfg,
+            "agy-val",
+            rp.LaunchProfile(runner="agy", model=_AGY_OPUS, validate=False),
+        )
+        cfg = rp.add_profile(
+            cfg,
+            "kiro-val",
+            rp.LaunchProfile(
+                runner="kiro",
+                model="claude-sonnet-4-5",
+                effort="medium",
+                validate=False,
+            ),
+        )
+        cfg = rp.add_profile(
+            cfg,
+            "codex-val",
+            rp.LaunchProfile(
+                runner="codex", model="gpt-5.3-codex", effort="low", validate=False
+            ),
+        )
+        cfg = rp.set_state_profile(cfg, "validate", "oc-val")
+        rp.save(cfg, self.store_path)
+        return rp.load(self.store_path)
+
+    def _seed_validate_repo(self) -> Path:
+        repo = self._seed_repo()
+        rb = RecordBuilder(repo)
+        # Executed plan in mixed Set `mixset` alongside a pending approved plan.
+        rb.plan(
+            id6="done01",
+            set_name="mixset",
+            order=1,
+            slug="mixed-executed-child",
+            status="executed",
+            disposition="executed",
+            priority="high",
+            title="IPD: Mixed set executed child",
+            scope_paths="src/mix1.py",
+        )
+        rb.plan(
+            id6="pend01",
+            set_name="mixset",
+            order=2,
+            slug="mixed-pending-child",
+            status="approved",
+            approval="2026-11-22, human",
+            readiness="go-pending-approval",
+            priority="high",
+            title="IPD: Mixed set pending child",
+            scope_paths="src/mix2.py",
+        )
+        # Pure executed Set `doneset` for whole-Set validation.
+        rb.plan(
+            id6="done02",
+            set_name="doneset",
+            order=1,
+            slug="done-set-child",
+            status="executed",
+            disposition="executed",
+            priority="medium",
+            title="IPD: Done set executed child",
+            scope_paths="src/done2.py",
+        )
+        _git_commit_all(repo, "seed validate test artifacts")
+        return repo
+
+    def _run_dirs(self, repo: Path) -> list[str]:
+        runs_dir = repo / ".aw" / "records" / "runs"
+        if not runs_dir.is_dir():
+            return []
+        return sorted(
+            p.name
+            for p in runs_dir.iterdir()
+            if p.is_dir() and p.name.startswith("run-")
+        )
+
+    def test_leading_help_exits_0_without_default_runner_or_host_binaries(self) -> None:
+        with mock.patch("shutil.which", side_effect=_make_which()):
+            for flag in ("--help", "-h"):
+                with self.subTest(flag=flag):
+                    rc, out, err = _run_cli(["validate", flag])
+                    self.assertEqual(rc, 0, f"err={err}")
+                    self.assertIn("aw validate <SELECTOR ...>", out)
+                    self.assertIn("'validate'", out)
+                    self.assertIn("aw profile set-state validate <profile>", out)
+                    self.assertIn("--action validate", out)
+                    self.assertIn("/verify-execution", out)
+                    self.assertIn("--host", out)
+                    self.assertIn("--as", out)
+                    self.assertIn("aw oc run --help", out)
+                    self.assertIn("aw agy run --help", out)
+                    self.assertIn("aw kiro run --help", out)
+                    self.assertIn("aw codex run --help", out)
+
+    def test_state_default_explicit_hosts_as_profile_and_flag_forwarding(self) -> None:
+        self._seed_validate_profiles()
+        repo = self._seed_validate_repo()
+
+        # 1. Default `states["validate"]` (`oc-val`) routes `aw validate <executed-id6>`
+        rc, out, err = _run_cli(
+            [
+                "validate",
+                "done01",
+                "--repo",
+                str(repo),
+                "--run-id",
+                "run-val-state-default",
+                "--prepare-only",
+            ]
+        )
+        self.assertEqual(rc, 0, f"out={out} err={err}")
+        st_default = json.loads(
+            (
+                repo
+                / ".aw"
+                / "records"
+                / "runs"
+                / "run-val-state-default"
+                / "state.json"
+            ).read_text(encoding="utf-8")
+        )
+        self.assertEqual(st_default["driver"]["id"], "oc_runipd")
+        self.assertEqual(st_default["options"]["action"], "validate")
+        self.assertEqual(st_default["options"]["model"], _OC_SONNET)
+        self.assertEqual(st_default["options"]["variant"], "high")
+        self.assertEqual([it["id6"] for it in st_default["queue"]], ["done01"])
+        self.assertEqual(st_default["queue"][0]["action"], "validate")
+        self.assertEqual(st_default["queue"][0]["status"], "queued")
+
+        # 2. Mixed Set narrowed with normalized selector `-s executed` succeeds and queues only done01
+        rc, out, err = _run_cli(
+            [
+                "validate",
+                "mixset",
+                "-s",
+                "executed",
+                "--repo",
+                str(repo),
+                "--run-id",
+                "run-val-mix-narrow",
+                "--prepare-only",
+            ]
+        )
+        self.assertEqual(rc, 0, f"out={out} err={err}")
+        st_mix = json.loads(
+            (
+                repo / ".aw" / "records" / "runs" / "run-val-mix-narrow" / "state.json"
+            ).read_text(encoding="utf-8")
+        )
+        self.assertEqual(st_mix["options"]["action"], "validate")
+        self.assertEqual([it["id6"] for it in st_mix["queue"]], ["done01"])
+
+        # 3. Explicit `--host` across `oc`, `agy`, and `codex` (live `--prepare-only` queue
+        #    initialization) plus `kiro` (verified through `runners.kiro.main` and `kiro.build_parser`
+        #    because live `kiro` dispatch is fail-closed without a V3 qualification registry).
+        host_cases = (
+            (
+                "oc",
+                "oc_runipd",
+                ["--model", _OC_FLASH, "--variant", "low", "--priority", "high"],
+                {"model": _OC_FLASH, "variant": "low"},
+            ),
+            (
+                "agy",
+                "agy_runipd",
+                ["--model", _AGY_FLASH, "--effort", "high", "--priority", "high"],
+                {"model": _AGY_FLASH, "effort": "high"},
+            ),
+            (
+                "codex",
+                "codex_runipd",
+                ["--model", "gpt-5.3-codex", "--effort", "high", "--priority", "high"],
+                {"model": "gpt-5.3-codex", "effort": "high"},
+            ),
+        )
+        for host_name, expected_driver, extra_flags, expected_opts in host_cases:
+            rid = f"run-val-host-{host_name}"
+            with self.subTest(host=host_name):
+                rc, out, err = _run_cli(
+                    [
+                        "validate",
+                        "--host",
+                        host_name,
+                        "mixset",
+                        "-s",
+                        "executed",
+                        *extra_flags,
+                        "--repo",
+                        str(repo),
+                        "--run-id",
+                        rid,
+                        "--prepare-only",
+                    ]
+                )
+                self.assertEqual(rc, 0, f"host={host_name} out={out} err={err}")
+                st_h = json.loads(
+                    (repo / ".aw" / "records" / "runs" / rid / "state.json").read_text(
+                        encoding="utf-8"
+                    )
+                )
+                self.assertEqual(st_h["driver"]["id"], expected_driver)
+                self.assertEqual(st_h["options"]["action"], "validate")
+                for key, val in expected_opts.items():
+                    self.assertEqual(st_h["options"][key], val)
+                self.assertEqual([it["id6"] for it in st_h["queue"]], ["done01"])
+
+        # Explicit `--host kiro`: verify verbatim forwarding into `runners.kiro.main` and that
+        # `runners.kiro.build_parser()` parses the forwarded `--action validate` argv cleanly.
+        from agent_workflows.runners import kiro as kiro_runner
+
+        kiro_seen: list[list[str]] = []
+
+        def _fake_kiro_main(argv: Sequence[str]) -> int:
+            kiro_seen.append(list(argv))
+            return 0
+
+        with mock.patch.object(kiro_runner, "main", side_effect=_fake_kiro_main):
+            rc_k, out_k, err_k = _run_cli(
+                [
+                    "validate",
+                    "--host",
+                    "kiro",
+                    "mixset",
+                    "-s",
+                    "executed",
+                    "--model",
+                    "claude-sonnet-4-5",
+                    "--effort",
+                    "low",
+                    "--priority",
+                    "high",
+                    "--repo",
+                    str(repo),
+                    "--prepare-only",
+                ]
+            )
+        self.assertEqual(rc_k, 0, f"out={out_k} err={err_k}")
+        self.assertEqual(
+            kiro_seen,
+            [
+                [
+                    "mixset",
+                    "-s",
+                    "executed",
+                    "--model",
+                    "claude-sonnet-4-5",
+                    "--effort",
+                    "low",
+                    "--priority",
+                    "high",
+                    "--repo",
+                    str(repo),
+                    "--prepare-only",
+                    "--action",
+                    "validate",
+                ]
+            ],
+        )
+        kiro_parsed = kiro_runner.build_parser().parse_args(["start", *kiro_seen[0]])
+        self.assertEqual(kiro_parsed.action, "validate")
+        self.assertEqual(kiro_parsed.model, "claude-sonnet-4-5")
+        self.assertEqual(kiro_parsed.effort, "low")
+        self.assertTrue(kiro_parsed.prepare_only)
+
+        # 4. `--as <profile>` selects that profile's host and preserves CLI flag overrides verbatim
+        rc, out, err = _run_cli(
+            [
+                "validate",
+                "--as",
+                "agy-val",
+                "doneset",
+                "--effort",
+                "low",
+                "--repo",
+                str(repo),
+                "--run-id",
+                "run-val-as-agy",
+                "--prepare-only",
+            ]
+        )
+        self.assertEqual(rc, 0, f"out={out} err={err}")
+        st_as = json.loads(
+            (
+                repo / ".aw" / "records" / "runs" / "run-val-as-agy" / "state.json"
+            ).read_text(encoding="utf-8")
+        )
+        self.assertEqual(st_as["driver"]["id"], "agy_runipd")
+        self.assertEqual(st_as["options"]["action"], "validate")
+        self.assertEqual(st_as["options"]["model"], _AGY_OPUS)
+        self.assertEqual(st_as["options"]["effort"], "low")
+        self.assertEqual([it["id6"] for it in st_as["queue"]], ["done02"])
+
+        # 5. Direct `run_dispatch.dispatch_verb("validate", ...)` forwards verbatim through `dispatch_for_state`
+        captured: list[tuple[str, list[str], Optional[str], Optional[str]]] = []
+
+        def _fake_dispatch_for_state(
+            state: str,
+            tail: Sequence[str],
+            *,
+            host: Optional[str] = None,
+            profile: Optional[str] = None,
+            env=None,
+            which=None,
+        ) -> int:
+            captured.append((state, list(tail), host, profile))
+            return 0
+
+        with mock.patch.object(
+            run_dispatch, "dispatch_for_state", side_effect=_fake_dispatch_for_state
+        ):
+            rc_direct = run_dispatch.dispatch_verb(
+                "validate",
+                [
+                    "--host",
+                    "codex",
+                    "--as",
+                    "codex-val",
+                    "done01",
+                    "--effort",
+                    "medium",
+                ],
+            )
+        self.assertEqual(rc_direct, 0)
+        self.assertEqual(
+            captured,
+            [
+                (
+                    "validate",
+                    ["done01", "--effort", "medium", "--action", "validate"],
+                    "codex",
+                    "codex-val",
+                )
+            ],
+        )
+
+    def test_single_host_path_fallback_opencode_only_and_agy_only(self) -> None:
+        # Empty profile store: single-host PATH detection picks opencode-only or agy-only automatically.
+        repo = self._seed_validate_repo()
+
+        with mock.patch("shutil.which", side_effect=_make_which("opencode")):
+            rc, out, err = _run_cli(
+                [
+                    "validate",
+                    "done01",
+                    "--repo",
+                    str(repo),
+                    "--run-id",
+                    "run-val-path-oc",
+                    "--prepare-only",
+                ]
+            )
+            self.assertEqual(rc, 0, f"out={out} err={err}")
+            st_oc = json.loads(
+                (
+                    repo / ".aw" / "records" / "runs" / "run-val-path-oc" / "state.json"
+                ).read_text(encoding="utf-8")
+            )
+            self.assertEqual(st_oc["driver"]["id"], "oc_runipd")
+            self.assertEqual(st_oc["options"]["action"], "validate")
+
+        with mock.patch("shutil.which", side_effect=_make_which("agy")):
+            rc, out, err = _run_cli(
+                [
+                    "validate",
+                    "done01",
+                    "--repo",
+                    str(repo),
+                    "--run-id",
+                    "run-val-path-agy",
+                    "--prepare-only",
+                ]
+            )
+            self.assertEqual(rc, 0, f"out={out} err={err}")
+            st_agy = json.loads(
+                (
+                    repo
+                    / ".aw"
+                    / "records"
+                    / "runs"
+                    / "run-val-path-agy"
+                    / "state.json"
+                ).read_text(encoding="utf-8")
+            )
+            self.assertEqual(st_agy["driver"]["id"], "agy_runipd")
+            self.assertEqual(st_agy["options"]["action"], "validate")
+
+        # Ambiguous PATH (both binaries, no default_runner) refuses with exit 2 and no new run dir.
+        before = self._run_dirs(repo)
+        with mock.patch("shutil.which", side_effect=_make_which("opencode", "agy")):
+            rc, _out, err = _run_cli(
+                ["validate", "done01", "--repo", str(repo), "--prepare-only"]
+            )
+            self.assertEqual(rc, 2)
+            self.assertIn("aw profile default-runner", err)
+        self.assertEqual(self._run_dirs(repo), before)
+
+    def test_refusals_create_zero_run_directories(self) -> None:
+        self._seed_validate_profiles()
+        repo = self._seed_validate_repo()
+
+        # Bare `aw validate`, status selectors (`all`, `reviews`), non-executed plans,
+        # un-narrowed mixed Set, spec, and backlog items all refuse at exit 2 with zero run dirs.
+        refusal_cases = (
+            ("bare", []),
+            ("status-all", ["all"]),
+            ("status-reviews", ["reviews"]),
+            ("pending-approved", ["exec01"]),
+            ("to-review", ["revw01"]),
+            ("draft", ["drft01"]),
+            ("reviewed", ["rvwed1"]),
+            ("mixed-set-unnarrowed", ["mixset"]),
+            ("spec", ["spec01"]),
+            ("backlog", ["bklg01"]),
+        )
+        for label, sel_args in refusal_cases:
+            with self.subTest(case=label):
+                rc, _out, err = _run_cli(
+                    ["validate", *sel_args, "--repo", str(repo), "--prepare-only"]
+                )
+                self.assertEqual(rc, 2, f"case={label} err={err}")
+                self.assertEqual(
+                    self._run_dirs(repo), [], f"case={label} created run dir"
+                )
+
+        # `aw validate reviews` on a repository with ZERO to-review items still refuses at exit 2.
+        empty_rev_repo = copy_template_repo(self.base / "repo-no-reviews")
+        RecordBuilder(empty_rev_repo).plan(
+            id6="done99",
+            set_name="onlydone",
+            order=1,
+            slug="only-executed-plan",
+            status="executed",
+            disposition="executed",
+            title="IPD: Only executed plan",
+            scope_paths="src/only.py",
+        )
+        _git_commit_all(empty_rev_repo, "seed repo with zero to-review items")
+        for status_sel in ("all", "reviews"):
+            with self.subTest(empty_reviews_selector=status_sel):
+                rc, _out, err = _run_cli(
+                    [
+                        "validate",
+                        status_sel,
+                        "--repo",
+                        str(empty_rev_repo),
+                        "--prepare-only",
+                    ]
+                )
+                self.assertEqual(rc, 2, f"selector={status_sel} err={err}")
+                self.assertEqual(self._run_dirs(empty_rev_repo), [])
+
+        # Missing value for router flags `--host` / `--as` refuses at exit 2.
+        for bad_argv in (
+            ["validate", "--host"],
+            ["validate", "--as"],
+            ["validate", "--host="],
+            ["validate", "--as="],
+        ):
+            with self.subTest(bad_argv=bad_argv):
+                rc, _out, err = _run_cli(bad_argv)
+                self.assertEqual(rc, 2)
+                self.assertIn("requires a", err)
+
+    def test_existing_verbs_hosts_and_deterministic_checks_remain_unaffected(
+        self,
+    ) -> None:
+        self._seed_validate_profiles()
+        repo = self._seed_validate_repo()
+
+        # Deterministic local checks (`aw check` and `aw doctor`) stay untouched.
+        rc_chk, _out_chk, err_chk = _run_cli(["check", "--dir", str(repo)])
+        self.assertIn(rc_chk, (0, 1), f"unexpected exit for aw check: {err_chk}")
+        rc_doc, _out_doc, err_doc = _run_cli(["doctor", "--dir", str(repo)])
+        self.assertIn(rc_doc, (0, 1), f"unexpected exit for aw doctor: {err_doc}")
+
+        # Existing runner verbs, `aw approve`, `aw run`, and all four host groups stay intact.
+        for help_argv in (
+            ["review", "--help"],
+            ["exec", "--help"],
+            ["plan", "--help"],
+            ["approve", "--help"],
+            ["run", "ipd", "--help"],
+            ["oc", "run", "--help"],
+            ["agy", "run", "--help"],
+            ["kiro", "run", "--help"],
+            ["codex", "run", "--help"],
+        ):
+            with self.subTest(help_argv=help_argv):
+                rc, out, err = _run_cli(help_argv)
+                self.assertEqual(rc, 0, f"argv={help_argv} err={err}")
+                self.assertTrue(out.strip(), f"argv={help_argv} produced empty help")
 
 
 if __name__ == "__main__":
