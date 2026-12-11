@@ -134,12 +134,11 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- Changing `agent_workflows/engine.py::detect_split_brain_layout` or altering `aw doctor`, `aw status`, or `aw install` (`_split_brain_guard`): out of scope per backlog item `23qut-kox42`, which requires preserving `detect_split_brain_layout` for genuine pre-switch split-brain detection unless a separate specification update changes its contract.
-- Modifying `tools/migrations/m0001_metadata_v2.py::run`: not required because implemented specification `45xew-rij49` Section 5.2 steps 0 and 3 already mandate retaining gitignored `journal.json` during dry run for minted-ID stability, and executed plan `m4apfh` already deletes `scratch/` in the dry-run `finally` block.
+- None.
 
 ## Scope check
 
-- Over-scope: none. Every declared file (`agent_workflows/cli.py`, `docs/migrate.md`, `tests/test_migrate_cli.py`, `tests/test_m0001_layout_stage.py`) directly implements, documents, or tests the two migration residuals in backlog item `23qut-kox42`. `agent_workflows/engine.py` and `tools/migrations/m0001_metadata_v2.py` were inspected and require no code changes.
+- Over-scope: none. Every declared file (`agent_workflows/cli.py`, `docs/migrate.md`, `tests/test_migrate_cli.py`, `tests/test_m0001_layout_stage.py`) directly implements, documents, or tests the two migration residuals in backlog item `23qut-kox42`. `agent_workflows/engine.py::detect_split_brain_layout` (and its `aw doctor`, `aw status`, and `aw install` callers) is intentionally preserved unchanged per `23qut-kox42`, and `tools/migrations/m0001_metadata_v2.py::run` requires no edits because spec `45xew-rij49` Section 5.2 steps 0 and 3 already specify retaining gitignored `journal.json` while `m4apfh` already removes `scratch/` on dry run.
 - Under-scope: none. All five acceptance criteria of backlog item `23qut-kox42` map directly to `E-01` through `E-05` and `V-01` through `V-05`.
 
 ## Required tests / validation
