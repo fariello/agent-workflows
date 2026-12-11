@@ -171,9 +171,9 @@ flowchart TD
 ### OQ-01: Default fail-closed transition set beyond Section 6.4 contract-closed pairs (`96neb-muh63` Section 6.5)
 
 - Blocking: no
-- Status: open
-- Owner: maintainer
-- Resolution or deferral rationale: Specification `96neb-muh63` Section 6.5 requires the shipped default to close at minimum every Section 6.4 contract-closed wildcard pair (`ipd:*->approved`, `spec:*->approved`, `spec:*->implemented`) and invites the implementing Set to propose, and the maintainer to settle, whether any currently-permitted automated advance should also close by default. This plan proposes closing ONLY the three Section 6.4 contract-closed pairs in `DEFAULT_CLOSED_TRANSITIONS` so zero shipped automated transitions break on day one (matching `96neb-muh63` Section 5.2, Criterion 2, and Criterion 13). Execution proceeds with this minimum safe default unless the maintainer directs additional default-closed pairs in `DEFAULT_CLOSED_TRANSITIONS` before approving this plan.
+- Status: resolved
+- Owner: plan author
+- Resolution or deferral rationale: Specification `96neb-muh63` Section 6.5 requires the shipped default to close at minimum every Section 6.4 contract-closed wildcard pair (`ipd:*->approved`, `spec:*->approved`, `spec:*->implemented`) and assigns the implementing Set to propose, and the maintainer to settle, whether any currently-permitted automated advance should also close by default. This plan resolves the shipped default to close ONLY the three Section 6.4 contract-closed pairs in `DEFAULT_CLOSED_TRANSITIONS` so zero shipped automated transitions break on day one (matching `96neb-muh63` Section 5.2, Criterion 2, and Criterion 13). Because execution requires explicit human approval (`status: approved`), the maintainer confirms this minimum safe default at approval or directs additional default-closed pairs before approving; any later per-transition tightening is configured in `.aw/config/project.json`.
 
 ### OQ-02: Configuration key name and policy override vocabulary
 

@@ -99,7 +99,7 @@ This orchestrator runs no tests directly. Child `70suw-bas52` performs whole-Set
 
 ## Open questions
 
-None open on this orchestrator. Child `31dov-jij72` (Order 01) owns non-blocking `OQ-01` (`Status: open`, `Owner: maintainer`, proposing that `DEFAULT_CLOSED_TRANSITIONS` close only the three Section 6.4 contract-closed wildcard pairs so zero existing automated transitions break on day one, per `96neb-muh63` Section 6.5, unless the maintainer adds further default-closed pairs before approving) and resolved `OQ-02` (`Status: resolved`, `Owner: plan author`, selecting `lifecycle_automation_policy` in `.aw/config/project.json` and `--policy-allow` / `--policy-deny` CLI override flags).
+None open on this orchestrator. Child `31dov-jij72` (Order 01) owns resolved non-blocking `OQ-01` (`Status: resolved`, `Owner: plan author`, setting `DEFAULT_CLOSED_TRANSITIONS` to close only the three Section 6.4 contract-closed wildcard pairs so zero existing automated transitions break on day one, per `96neb-muh63` Section 6.5, confirmed or overridden by the maintainer at approval) and resolved `OQ-02` (`Status: resolved`, `Owner: plan author`, selecting `lifecycle_automation_policy` in `.aw/config/project.json` and `--policy-allow` / `--policy-deny` CLI override flags).
 
 ## Validation and cross-check (verify before reporting the Set complete)
 
