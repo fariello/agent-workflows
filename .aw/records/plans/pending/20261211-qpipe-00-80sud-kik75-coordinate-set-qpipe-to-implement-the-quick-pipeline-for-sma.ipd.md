@@ -1,6 +1,6 @@
 ---
 id: 80sud-kik75
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/80sud-kik75.jsonl; use `aw show 80sud-kik75`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set qpipe to implement the quick pipeline for small changes (spec 96kuv-bif43)
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Coordinate six child Implementation Plan Documents (IPDs) in Set `qpipe` to implement approved specification `96kuv-bif43` (the quick pipeline for small changes) in two independent parts plus the optional standalone `OQ-03` enforcement plan: Part 1 delivers `Pipeline` metadata, `quickpipe.excluded_paths` config, pure Section 3.2 admission rules, and `IPD-M114` lint fallback advisories (`90bof-xow27`), the `aw ipd quick` CLI verb and `aw ipd scaffold --quick` alias with `backlog.decide_gate_default` (`39zuj-qah75`), and the `check.live-plan-bug-ungated` release-gate check plus Part 1 documentation (`29mem-vag24`); standalone `69xaf-fov13` covers `OQ-03` mechanical `--by-human` enforcement on `aw ipd set approved` if adopted by the maintainer; and Part 2 delivers runner auto-approval integration through `lifecycle_policy` (`21wid-qam78`) plus end-to-end simulation and whole-Set verification (`47rut-naz27`) once Set `lifepol` executes and the maintainer confirms `OQ-05`.
+Coordinate six child Implementation Plan Documents (IPDs) in Set `qpipe` to implement specification `96kuv-bif43` (the quick pipeline for small changes; approved 2026-10-25, currently `implementing`) in two independent parts plus the optional standalone `OQ-03` enforcement plan. Part 1 delivers `Pipeline` metadata, `quickpipe.excluded_paths` configuration, pure Section 3.2 admission rules, and `IPD-M114` lint fallback advisories (`90bof-xow27`), the `aw ipd quick` Command-Line Interface (CLI) verb and `aw ipd scaffold --quick` alias with `backlog.decide_gate_default` (`39zuj-qah75`), and the `check.live-plan-bug-ungated` release-gate check plus Part 1 documentation (`29mem-vag24`). Standalone child `69xaf-fov13` covers `OQ-03` mechanical `--by-human` enforcement on `aw ipd set approved` if adopted by the maintainer. Part 2 delivers runner auto-approval integration through `lifecycle_policy` (`21wid-qam78`) plus end-to-end simulation and whole-Set verification (`47rut-naz27`) once Set `lifepol` executes and the maintainer answers `OQ-05`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -38,7 +38,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Execution state: pending
 
 - [ ] E-05 CONFIRM 21wid-qam78 REACHED executed
-  - Depends on: E-02
+  - Depends on: E-01, E-02
   - Expected outcome: Child `21wid-qam78` (after `53kuj-pem47`, `54rus-hug83`, and maintainer confirmation of `OQ-05`; otherwise retired `not-executed` if Part 2 is dropped) adds `qualifies_for_quick_auto_approval` in `quick_pipeline.py`, wires Part 2 quick auto-approval through `lifecycle_policy` in `runner_shared.py`, updates `docs/artifact-lifecycles.md`, and passes all runner unit tests.
   - Execution state: pending
 
@@ -62,9 +62,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 flowchart LR
     Spec["Approved Spec 96kuv-bif43"] --> C1["01 90bof-xow27<br/>(Part 1: Pipeline, config, admission, IPD-M114)"]
     C1 --> C2["02 39zuj-qah75<br/>(Part 1: aw ipd quick, scaffold --quick, gate default)"]
+    C1 --> C5["05 21wid-qam78<br/>(Part 2: runner_shared + lifecycle_policy)"]
     C2 --> C3["03 29mem-vag24<br/>(Part 1: check.live-plan-bug-ungated, Part 1 docs)"]
     C2 --> C4["04 69xaf-fov13<br/>(OQ-03: --by-human on aw ipd set approved)"]
-    C2 --> C5["05 21wid-qam78<br/>(Part 2: runner_shared + lifecycle_policy)"]
+    C2 --> C5
     Ext1["Executed 53kuj-pem47<br/>(34var-nim29 pilot)"] --> C5
     Ext2["Pending 54rus-hug83<br/>(Set lifepol / 96neb-muh63)"] --> C5
     C3 --> C6["06 47rut-naz27<br/>(Part 2 simulation + whole-Set validation)"]
@@ -76,7 +77,7 @@ flowchart LR
 - `ipd_schema.META_RECOGNIZED` includes `Pipeline` (`{standard, quick}`, `IPD-M104` on invalid values), `config.quickpipe_excluded_paths` reads `.aw/config/project.json` (seeded with the seven guarded modules), `agent_workflows/quick_pipeline.py` enforces all eight Section 3.2 mechanical admission rules, and `ipd_lint.py` emits visible non-blocking `IPD-M114` advisories on post-creation violations while preserving standard-pipeline eligibility. Owner: `90bof-xow27`.
 - `aw ipd quick` and its `aw ipd scaffold --quick` alias create backlog-free `child` `draft` plans with `pipeline: quick`, auto-assign the lowest free child Order when `--order` is omitted, refuse every creation-time admission violation with nonzero exit and zero files written, default `blocks_release` through `backlog.decide_gate_default`, register in `cli.py` and `command_surface.py`, and pass all CLI tests. Owner: `39zuj-qah75`.
 - `check_engine.check_live_plan_bug_gate` (`check.live-plan-bug-ungated`) flags ungated pending plans whose `work_kind` is in `release_gate_work_kinds` without flagging gated or executed plans, Part 1 standard-path record retention is verified, and the IPD structure spec, `.aw/records/plans/README.md`, and `docs/artifact-lifecycles.md` are updated with zero em or en dashes in user-facing prose. Owner: `29mem-vag24`.
-- Mechanical `--by-human` enforcement on `aw ipd set approved` is implemented with its caller/test compatibility census (or cleanly retired `not-executed` if the maintainer declines `OQ-03`), and no quick-pipeline code path writes `approved`. Owner: `69xaf-fov13`.
+- Mechanical `--by-human` enforcement on `aw ipd set approved` is implemented with its caller/test compatibility census (or cleanly retired `not-executed` if the maintainer declines `OQ-03`), while the unconditional non-approval invariant (`no quick-pipeline code path writes approved`, `96kuv-bif43 AC-05`) is verified regardless of `OQ-03`. Owner: `69xaf-fov13` (and `39zuj-qah75` for the unconditional Part 1 creation invariant).
 - Part 2 runner integration evaluates `qualifies_for_quick_auto_approval` on current plan text, clears qualifying `simple` quick plans to `auto-approved` exclusively through `lifecycle_policy` under the maintainer's `OQ-05` choice, leaves non-qualifying and non-`simple` plans unchanged at `reviewed`, updates `docs/artifact-lifecycles.md`, and passes runner unit tests (or is retired `not-executed` if the maintainer selects `OQ-05` option (d)). Owner: `21wid-qam78`.
 - Part 2 end-to-end runner simulation tests verify `standard`-tier fallback preservation, the full `auto-approved` and policy-denial matrix, separate review and execution ledger attempts, and isolated worktree execution, and whole-Set validation passes across all quick-pipeline suites, mypy, bare pytest, `aw check release-gates`, `aw attention --check`, and `aw sanitize --agent` (or is retired `not-executed` alongside `21wid-qam78` if Part 2 is dropped). Owner: `47rut-naz27`.
 
@@ -107,11 +108,11 @@ flowchart LR
 
 ## Required tests / validation
 
-This orchestrator runs no tests directly. Part 1 test verification is performed by children `90bof-xow27` (`tests/test_quick_pipeline_admission.py`), `39zuj-qah75` (`tests/test_ipd_quick_cli.py`), and `29mem-vag24` (`tests/test_plan_bug_release_gate.py` plus `aw check release-gates`); `OQ-03` test verification is performed by child `69xaf-fov13` (`tests/test_ipd_set_approved_by_human.py`); Part 2 runner unit verification is performed by child `21wid-qam78` (`tests/test_quick_pipeline_runner.py`); and whole-Set simulation and combined verification (`tests/test_quick_pipeline_simulation.py`, all quick-pipeline suites, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, `aw check release-gates`, `aw attention --check`, and `aw sanitize --agent`) is performed by child `47rut-naz27`.
+This orchestrator runs no tests directly. Part 1 test verification is performed by children `90bof-xow27` (`tests/test_quick_pipeline_admission.py`, `tests/test_ipd_schema.py`), `39zuj-qah75` (`tests/test_ipd_quick_cli.py` and the six CLI conformance suites), and `29mem-vag24` (`tests/test_plan_bug_release_gate.py`, release-gate conformance suites, `aw check release-gates`, and `aw specs check`); `OQ-03` test verification is performed by child `69xaf-fov13` (`tests/test_ipd_set_approved_by_human.py` and migrated approval-caller suites); Part 2 runner unit verification is performed by child `21wid-qam78` (`tests/test_quick_pipeline_runner.py` and `lifecycle_policy` inventory/full-auto suites); and whole-Set simulation and combined verification (`tests/test_quick_pipeline_simulation.py`, all quick-pipeline suites, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, `aw check release-gates`, `aw attention --check`, and `aw sanitize --agent`) is performed by child `47rut-naz27`.
 
 ## Open questions
 
-None open on this orchestrator. Part 1 (`90bof-xow27`, `39zuj-qah75`, `29mem-vag24`) has zero open questions and can execute immediately upon approval. Maintainer decisions `OQ-03` and `OQ-05` from specification `96kuv-bif43` are carried as open non-blocking `OQ-01` items on the specific child plans they govern: `69xaf-fov13` (Order 04, for `OQ-03`) and `21wid-qam78` (Order 05, for `OQ-05`).
+None open on this orchestrator. Part 1 (`90bof-xow27`, `39zuj-qah75`, `29mem-vag24`) has zero open questions and can execute immediately upon approval. Maintainer decisions `OQ-03` and `OQ-05` from specification `96kuv-bif43` do not block Part 1 and are carried as open `OQ-01` items gating the specific child plans they govern: `69xaf-fov13` (Order 04, for `OQ-03`) and `21wid-qam78` (Order 05, for `OQ-05`).
 
 ## Validation and cross-check (verify before reporting the Set complete)
 
@@ -152,4 +153,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: orchestration only.
 
-Execute only after human approval (`Status: approved`) and after `aw ipd coverage 80sud-kik75` records that every parent obligation is child-covered. Open questions: none open on this orchestrator (`69xaf-fov13` owns `OQ-01` for `OQ-03`, and `21wid-qam78` owns `OQ-01` for `OQ-05`). Scope fence (declared `scope_paths` in `.aw/records/meta/80sud-kik75.jsonl`, inspected with `aw show 80sud-kik75`): `.aw/records/plans/pending/20261211-qpipe-00-80sud-kik75-coordinate-set-qpipe-to-implement-the-quick-pipeline-for-sma.ipd.md`; justify any required edit outside declared `scope_paths` with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: paste the actual command output for any verification claimed in `V-01` through `V-06`; never claim child execution or test success without verifying it on disk. Commit only scoped changes with `aw commit 80sud-kik75 -- <paths>`; never push. Under a managed runner, the runner retires this orchestrator automatically once all six children in `## Child IPDs, sequence, and dependencies` (`90bof-xow27`, `39zuj-qah75`, `29mem-vag24`, `69xaf-fov13`, `21wid-qam78`, `47rut-naz27`) reach a terminal status on disk; outside a managed runner lane, finalize only through `aw ipd finalize 80sud-kik75 --actor <agent/model> --message "<summary>" --apply` after all children are terminal and every validation item passes (never use a raw `git mv` to `executed/`).
+Execute only after human approval (`Status: approved`) or authorized automated clear (`Status: auto-approved`) and after `aw ipd coverage 80sud-kik75` records that every parent obligation is child-covered. Open questions: none open on this orchestrator (`69xaf-fov13` owns `OQ-01` for `OQ-03`, and `21wid-qam78` owns `OQ-01` for `OQ-05`). Scope fence (declared `scope_paths` in `.aw/records/meta/80sud-kik75.jsonl`, inspected with `aw show 80sud-kik75`): `.aw/records/plans/pending/20261211-qpipe-00-80sud-kik75-coordinate-set-qpipe-to-implement-the-quick-pipeline-for-sma.ipd.md`; justify any required edit outside declared `scope_paths` with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: paste the actual command output for any verification claimed in `V-01` through `V-06`; never claim child execution or test success without verifying it on disk. Commit only scoped changes with `aw commit 80sud-kik75 -- <paths>`; never push. Lifecycle ownership: under a managed runner, the runner retires this orchestrator automatically once all six children in `## Child IPDs, sequence, and dependencies` (`90bof-xow27`, `39zuj-qah75`, `29mem-vag24`, `69xaf-fov13`, `21wid-qam78`, `47rut-naz27`) reach a terminal status on disk (worker-role processes must not invoke `begin` or `finalize`, per `C-8`); outside a managed runner lane, run `aw ipd begin 80sud-kik75 --actor <agent/model>` before editing and finalize only through `aw ipd finalize 80sud-kik75 --actor <agent/model> --message "<summary>" --apply` after all children are terminal and every validation item passes (never use a raw `git mv` to `executed/`).
