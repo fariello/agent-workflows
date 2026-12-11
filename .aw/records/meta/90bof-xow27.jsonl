@@ -5,3 +5,5 @@
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-11T05:15:44.584270+00:00","from":"draft","message":"Authored review-ready child plans in Set qpipe for approved spec 96kuv-bif43","op":"transition","seq":5,"to":"to-review","v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-11T05:15:44.584270+00:00","fields":{"blocks_release":"next"},"op":"set","seq":6,"v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-11T05:15:44.584270+00:00","fields":{"from_spec":"96kuv-bif43"},"op":"set","seq":7,"v":1}
+{"actor":{"tool":"antigravity/gemini"},"append":8,"at":"2026-12-11T15:25:45.263402+00:00","fields":{"scope_paths":["agent_workflows/ipd_schema.py","agent_workflows/config.py","agent_workflows/quick_pipeline.py","agent_workflows/ipd_lint.py",".aw/config/project.json","tests/test_quick_pipeline_admission.py","tests/test_ipd_schema.py"]},"op":"set","seq":8,"v":1}
+{"actor":{"tool":"antigravity/gemini"},"append":8,"at":"2026-12-11T15:25:45.263402+00:00","message":"Add tests/test_ipd_schema.py for MetadataFieldVocabularyTests.FIELDS parity with META_RECOGNIZED (PR-001)","op":"note","seq":9,"v":1}
