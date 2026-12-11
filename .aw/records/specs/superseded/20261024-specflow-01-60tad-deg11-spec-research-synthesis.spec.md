@@ -1,6 +1,6 @@
 ---
 id: 60tad-deg11
-status: draft
+status: superseded
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/60tad-deg11.jsonl; use `aw show 60tad-deg11`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Configurable Spec and Research Synthesis

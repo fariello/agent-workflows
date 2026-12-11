@@ -1,6 +1,6 @@
 ---
 id: 72das-vif83
-status: draft
+status: superseded
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/72das-vif83.jsonl; use `aw show 72das-vif83`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Configurable spec and research synthesis: independent candidate

@@ -1,6 +1,6 @@
 ---
 id: 44hej-nac64
-status: draft
+status: superseded
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/44hej-nac64.jsonl; use `aw show 44hej-nac64`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Multi-participant spec and research synthesis (aw synth)
