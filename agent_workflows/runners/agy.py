@@ -3037,7 +3037,7 @@ def run_agy_turn(
                         is_alive=lambda: process.poll() is None,
                     ),
                 ):
-                    for raw_line in process.stdout:
+                    for raw_line in runner_shutdown.iter_process_stdout(process.stdout):
                         log.write(raw_line)
                         log.flush()
                         statusline.touch("stdout")

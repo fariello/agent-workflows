@@ -3666,7 +3666,7 @@ def _launch_opencode_once(
                         is_alive=lambda: process.poll() is None,
                     ),
                 ):
-                    for line in process.stdout:
+                    for line in runner_shutdown.iter_process_stdout(process.stdout):
                         log.write(line)
                         log.flush()
                         statusline.touch("stdout")

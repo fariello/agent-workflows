@@ -910,10 +910,17 @@ class KiroV3AcpAndCliQualifyTests(unittest.TestCase):
 
             # 2. `aw host qualify kiro` saves to default AW_CONFIG_DIR path and auto-loads without env override.
             env = {
-                "PATH": os.environ.get("PATH", ""),
-                "AW_CONFIG_DIR": str(cfg_dir),
-                **_synthetic_auth_env("qualcli"),
+                k: v
+                for k, v in os.environ.items()
+                if k
+                not in (
+                    hcr.KIRO_QUALIFICATION_REGISTRY_ENV,
+                    "KIRO_API_KEY",
+                    "KIRO_HOME",
+                )
             }
+            env["AW_CONFIG_DIR"] = str(cfg_dir)
+            env.update(_synthetic_auth_env("qualcli"))
             buf_ok = io.StringIO()
             ns_ok = argparse.Namespace(
                 host="kiro",
@@ -961,6 +968,16 @@ class KiroV3AcpAndCliQualifyTests(unittest.TestCase):
             self.assertTrue(report.qualified)
 
             # Without KIRO_API_KEY, active kiro-cli whoami login satisfies preflight.
+            cli_login_env = {
+                k: v
+                for k, v in os.environ.items()
+                if k
+                not in (
+                    "KIRO_API_KEY",
+                    "KIRO_HOME",
+                    hcr.KIRO_QUALIFICATION_REGISTRY_ENV,
+                )
+            }
             with mock.patch.object(
                 hcr,
                 "detect_kiro_cli_login",
@@ -969,7 +986,7 @@ class KiroV3AcpAndCliQualifyTests(unittest.TestCase):
                 caps, verdict = kiro_runner.preflight_kiro_qualification(
                     executable=str(install.executable),
                     registry=reg,
-                    env={"PATH": os.environ.get("PATH", "")},
+                    env=cli_login_env,
                     item_id="reviews",
                 )
             self.assertTrue(caps.supports_kiro_v3_contract)

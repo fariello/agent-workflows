@@ -12,6 +12,7 @@ import datetime
 import json
 import os
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -174,6 +175,12 @@ def _clean_kiro_env(
     }
     if registry_path is not None:
         env[hcr.KIRO_QUALIFICATION_REGISTRY_ENV] = str(registry_path)
+    else:
+        # Isolate AW_CONFIG_DIR so an operator's ~/.config/agent-workflows/kiro-qualification-registry.json
+        # cannot bleed into unqualified-Kiro unit tests.
+        env["AW_CONFIG_DIR"] = str(
+            Path(tempfile.gettempdir()) / f"aw-kiro-test-empty-cfg-{os.getpid()}"
+        )
     if api_key is not None:
         env["KIRO_API_KEY"] = api_key
     return env

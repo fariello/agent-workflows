@@ -1620,3 +1620,31 @@ def test_nogo_answer_clearing_injection_resumes_and_evaluates(
     assert followup_calls[0].log_suffix == "inject-1"
     assert item["attempts"][0]["nogo_clearing_decision"] == "clear"
     assert item["attempts"][0]["nogo_material_marker"] == "no"
+
+
+def test_iter_process_stdout_treats_concurrent_close_valueerror_as_eof() -> None:
+    """Concurrent stream.close() during wind-down/stop shutdown must end iteration cleanly."""
+    from agent_workflows import runner_shutdown
+
+    class _ClosingStream:
+        def __init__(self) -> None:
+            self.closed = False
+            self._calls = 0
+
+        def readline(self) -> str:
+            self._calls += 1
+            if self._calls == 1:
+                return "line-1\n"
+            self.closed = True
+            raise ValueError("I/O operation on closed file.")
+
+    assert list(runner_shutdown.iter_process_stdout(_ClosingStream())) == ["line-1\n"]
+
+    class _OpenErrorStream:
+        closed = False
+
+        def readline(self) -> str:
+            raise ValueError("unexpected open-stream decode error")
+
+    with pytest.raises(ValueError, match="unexpected open-stream decode error"):
+        list(runner_shutdown.iter_process_stdout(_OpenErrorStream()))

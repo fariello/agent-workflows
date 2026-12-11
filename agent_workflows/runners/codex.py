@@ -1919,7 +1919,7 @@ def run_codex_turn(
                     escalation_watch,
                     turn_bounds,
                 ):
-                    for raw_line in process.stdout:
+                    for raw_line in runner_shutdown.iter_process_stdout(process.stdout):
                         safe_line, line_redacted = _redact_codex_jsonl_line(
                             raw_line, redaction_policy
                         )

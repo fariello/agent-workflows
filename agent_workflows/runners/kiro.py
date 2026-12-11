@@ -744,6 +744,12 @@ def materialize_kiro_lane_policy(
         allowed_match_globs.append(d)
         allowed_match_globs.append(f"{d}/**")
 
+    if is_verifier:
+        tools_settings["read"] = {"allowedPaths": list(allowed_match_globs)}
+    else:
+        tools_settings["read"] = {"allowedPaths": list(allowed_match_globs)}
+        tools_settings["write"] = {"allowedPaths": list(allowed_match_globs)}
+
     v3_permission_rules: list[dict[str, Any]] = [
         {
             "capability": "fs_read",
@@ -1712,7 +1718,7 @@ def run_kiro_turn(
                     escalation_watch,
                     turn_bounds,
                 ):
-                    for raw_line in process.stdout:
+                    for raw_line in runner_shutdown.iter_process_stdout(process.stdout):
                         safe_line, line_redacted = _redact_kiro_jsonl_line(
                             raw_line, redaction_policy
                         )

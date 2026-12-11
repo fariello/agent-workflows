@@ -145,6 +145,33 @@ def _close_process_streams(process: subprocess.Popen) -> None:
                 stream.close()
 
 
+def iter_process_stdout(stream: Any) -> Iterator[str]:
+    """Yield lines from a child stdout stream, ending cleanly if concurrent shutdown closes it.
+
+    Background watchers (`InjectWindDownWatch`, `StallWatchdog`, `ForceStopWatch`,
+    `BudgetBreachWatch`, `TurnBoundsWatch`) call `clean_shutdown(process)` from another
+    thread while the driver thread is blocked reading `process.stdout`. Because
+    `_close_process_streams` closes the pipe to unblock that read, `readline()` can
+    raise `ValueError: I/O operation on closed file.` (or `OSError`) on macOS/Python 3.9
+    instead of returning EOF. Treat closed-stream errors as clean EOF so the driver
+    reaches its post-loop stop/injection/stall checks.
+    """
+    readline = getattr(stream, "readline", None)
+    if readline is None:
+        yield from stream
+        return
+    while True:
+        try:
+            line = readline()
+        except (ValueError, OSError):
+            if getattr(stream, "closed", False):
+                return
+            raise
+        if not line:
+            return
+        yield line
+
+
 _REAL_POPEN = subprocess.Popen
 _REAL_SUBPROCESS_RUN = subprocess.run
 
