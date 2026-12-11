@@ -4,3 +4,5 @@
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-11T18:18:41.983173+00:00","message":"Set orchestrator scope_paths","op":"note","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-11T18:18:50.562627+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":5,"v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-11T18:18:50.562627+00:00","message":"set Item-Dependencies to none","op":"note","seq":6,"v":1}
+{"actor":{"model":"uri/its_direct/pt3-claude-opus-5.5-1m-us","tool":"aw oc run"},"append":7,"at":"2026-12-11T18:19:06.372303+00:00","coverage":"pass","coverage_fingerprint":"2e110e3f460c6b9a6ec23522783260fa3b4e8032b8d20f85b85efa007f3756a8","message":"fingerprint 2e110e3f460c, model uri/its_direct/pt3-claude-opus-5.5-1m-us","op":"coverage","seq":7,"v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-11T18:19:48.056809+00:00","from":"draft","message":"Authored review-ready orchestrator plan for Set corebudget graduating backlog 90kuc-tit99","op":"transition","seq":8,"to":"to-review","v":1}
