@@ -1,6 +1,6 @@
 ---
 id: 88net-zih61
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/88net-zih61.jsonl; use `aw show 88net-zih61`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Update engine templates, AGENTS.md, quickstart, and code comments for relocated review-event writer
@@ -19,16 +19,16 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 Update the `AGENTS.md` managed-section generator and `_AGENT_QUICKSTART_TEMPLATE` in `agent_workflows/engine.py`, then regenerate `AGENTS.md` and `.aw/system/managed-sections.json` using `tools/regen_agents_block.py`.
   1. Confirm the shipped subcommand name from `agent_workflows/command_surface.py::COMMAND_INVENTORY` (delivered by `66kos-fij26`; `aw meta log-review`).
-  2. In `agent_workflows/engine.py`, replace the `aw reviews record` reference inside the execution-contract attestation paragraph (in the managed-section generator) and both `aw reviews record` references inside `_AGENT_QUICKSTART_TEMPLATE` with `aw meta log-review`.
+  2. In `agent_workflows/engine.py`, replace the `aw reviews record` reference inside `agent_workflows/engine.py::agents_pointer_prose` (execution-contract attestation paragraph) and both `aw reviews record` references inside `agent_workflows/engine.py::_AGENT_QUICKSTART_TEMPLATE` with `aw meta log-review`.
   3. Run `python3 -m tools.regen_agents_block` to rewrite the `<!-- aw:block -->` region of `AGENTS.md` and update the matching section sha256 entry in `.aw/system/managed-sections.json` (never run `aw install .` on this repo).
   - Depends on: none
   - Expected outcome: `agent_workflows/engine.py`, `AGENTS.md`, and `.aw/system/managed-sections.json` are in step with `aw meta log-review`, and `python3 -m tools.regen_agents_block --check` exits 0.
   - Execution state: pending
 
 - [ ] E-02 Sync `.aw/AGENT_QUICKSTART.md` with `agent_workflows/engine.py::_AGENT_QUICKSTART_TEMPLATE` so both `aw reviews record` occurrences become `aw meta log-review`.
-  1. Update `.aw/AGENT_QUICKSTART.md` to match `engine._AGENT_QUICKSTART_TEMPLATE` cleanly (both the attestation rule and the command-to-field table row), ensuring zero em or en dashes are introduced.
+  1. Update `.aw/AGENT_QUICKSTART.md` to match `agent_workflows/engine.py::_AGENT_QUICKSTART_TEMPLATE` byte-for-byte (both the attestation rule and the command-to-field table row), ensuring zero em or en dashes are introduced.
   - Depends on: E-01
-  - Expected outcome: `.aw/AGENT_QUICKSTART.md` matches `agent_workflows/engine.py::_AGENT_QUICKSTART_TEMPLATE` and carries zero `aw reviews record` references.
+  - Expected outcome: `.aw/AGENT_QUICKSTART.md` matches `agent_workflows/engine.py::_AGENT_QUICKSTART_TEMPLATE` byte-for-byte and carries zero `aw reviews record` references.
   - Execution state: pending
 
 ### Task group 2: Remaining code comments and docstrings
@@ -37,17 +37,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   1. In `agent_workflows/ipd_schema.py`, replace all five `aw reviews record` references in module docstrings and comments (`READINESS_VALUES`, `REVIEW_DEPTH_VALUES`, and `readiness` field documentation) with `aw meta log-review`.
   2. In `agent_workflows/check_engine.py` (comment on `"check.review-decision-unescalated"`), replace the stale `aw reviews decisions` comment with `aw show review-decisions`.
   - Depends on: E-01
-  - Expected outcome: `git grep -n -E "aw reviews|reviews record" -- agent_workflows/` returns 0 matches across the entire Python package.
+  - Expected outcome: `git grep -n -E "aw reviews|reviews record|reviews-record" -- agent_workflows/` returns 0 matches across the entire Python package.
   - Execution state: pending
 
 ### Task group 3: Validation and scoped commit
 
 - [ ] E-04 Run managed-section, installer, type-check, and full repository validation checks, then commit path-scoped with `aw commit 88net-zih61 -- <paths>`.
   1. Run `python3 -m tools.regen_agents_block --check` and confirm exit 0.
-  2. Run `git grep -n -E "aw reviews|reviews record" -- agent_workflows/ AGENTS.md .aw/AGENT_QUICKSTART.md` and confirm 0 matches.
+  2. Run `git grep -n -E "aw reviews|reviews record|reviews-record" -- agent_workflows/ AGENTS.md .aw/AGENT_QUICKSTART.md` and confirm 0 matches.
   3. Run `python3 -m pytest tests/test_agents_section_records.py tests/test_installer.py tests/test_cutover_log_defects_unmarked_h1.py` and `python3 -m mypy agent_workflows/engine.py agent_workflows/ipd_schema.py agent_workflows/check_engine.py`.
   4. Run bare `python3 -m pytest`, `aw attention --check`, and `aw sanitize --agent`.
-  5. Commit only the modified files in declared `- Scope-Paths:` (plus this plan) using `aw commit 88net-zih61 -- <paths>`.
+  5. Commit only the modified files in declared `scope_paths` (plus this plan) using `aw commit 88net-zih61 -- <paths>`.
   - Depends on: E-02, E-03
   - Expected outcome: All managed-section, installer, mypy, pytest, attention, and sanitizer checks pass cleanly, and a path-scoped commit lands in the lane worktree.
   - Execution state: pending
@@ -62,8 +62,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | Id | Evidence | Finding |
 |---|---|---|
-| F-01 | `agent_workflows/engine.py` (managed execution contract prose and `_AGENT_QUICKSTART_TEMPLATE`), `AGENTS.md`, `.aw/AGENT_QUICKSTART.md` | Both `AGENTS.md` (1 hit) and `.aw/AGENT_QUICKSTART.md` (2 hits), plus their source strings in `agent_workflows/engine.py` (3 hits), tell agents to run `aw reviews record`. |
-| F-02 | `agent_workflows/ipd_schema.py` (5 hits) and `agent_workflows/check_engine.py` (`"check.review-decision-unescalated"` comment, 1 hit) | Remaining stale `aw reviews record` and `aw reviews decisions` docstrings/comments inside `agent_workflows/` violate AC-3 ("Zero stale `aw reviews record` references remain across `agent_workflows/`"). |
+| F-01 | `agent_workflows/engine.py::agents_pointer_prose` and `agent_workflows/engine.py::_AGENT_QUICKSTART_TEMPLATE`, `AGENTS.md`, `.aw/AGENT_QUICKSTART.md` | Both `AGENTS.md` (1 hit) and `.aw/AGENT_QUICKSTART.md` (2 hits), plus their source strings in `agent_workflows/engine.py` (3 hits), tell agents to run `aw reviews record`. |
+| F-02 | `agent_workflows/ipd_schema.py` (5 hits) and `agent_workflows/check_engine.py` (`"check.review-decision-unescalated"` comment, 1 hit) | Remaining stale `aw reviews record` and `aw reviews decisions` docstrings and comments inside `agent_workflows/` violate backlog `28jiz-mif11` Acceptance criteria ("Zero stale `aw reviews record` references remain across `agent_workflows/`"). |
 
 ## Proposed changes (ordered, validatable)
 
@@ -93,12 +93,12 @@ flowchart LR
 ## Scope check
 
 - Over-scope: none. Only the engine template source, its regenerated `AGENTS.md` and `.aw/system/managed-sections.json` outputs, `.aw/AGENT_QUICKSTART.md`, and the two remaining Python modules with stale comments are modified.
-- Under-scope: none. After this plan executes on top of `66kos-fij26`, zero `aw reviews` or `reviews record` references remain anywhere in `agent_workflows/`, `AGENTS.md`, or `.aw/AGENT_QUICKSTART.md`.
+- Under-scope: none. After this plan executes on top of `66kos-fij26`, zero `aw reviews`, `reviews record`, or `reviews-record` references remain anywhere in `agent_workflows/`, `AGENTS.md`, or `.aw/AGENT_QUICKSTART.md`.
 
 ## Required tests / validation
 
 - `python3 -m tools.regen_agents_block --check` (exit 0) (`V-01`, `V-04`).
-- `git grep -n -E "aw reviews|reviews record" -- agent_workflows/ AGENTS.md .aw/AGENT_QUICKSTART.md` (0 matches) (`V-03`, `V-04`).
+- `git grep -n -E "aw reviews|reviews record|reviews-record" -- agent_workflows/ AGENTS.md .aw/AGENT_QUICKSTART.md` (0 matches) (`V-03`, `V-04`).
 - `python3 -m pytest tests/test_agents_section_records.py tests/test_installer.py tests/test_cutover_log_defects_unmarked_h1.py`, `python3 -m mypy agent_workflows/engine.py agent_workflows/ipd_schema.py agent_workflows/check_engine.py`, bare `python3 -m pytest`, `aw attention --check`, and `aw sanitize --agent` (`V-04`).
 
 ## Spec / documentation sync
@@ -120,17 +120,17 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste `git diff .aw/AGENT_QUICKSTART.md` and a check confirming `.aw/AGENT_QUICKSTART.md` matches `agent_workflows/engine.py::_AGENT_QUICKSTART_TEMPLATE` with zero `aw reviews record` occurrences and zero em or en dashes.
+  - Required evidence: paste `git diff .aw/AGENT_QUICKSTART.md` and the exit-0 check `python3 -c "from pathlib import Path; from agent_workflows import engine; assert Path('.aw/AGENT_QUICKSTART.md').read_text(encoding='utf-8') == engine._AGENT_QUICKSTART_TEMPLATE; print('exact match')"` confirming byte-for-byte parity with `agent_workflows/engine.py::_AGENT_QUICKSTART_TEMPLATE`, zero `aw reviews record` occurrences, and zero em or en dashes.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste `git diff agent_workflows/ipd_schema.py agent_workflows/check_engine.py` and `git grep -n -E "aw reviews|reviews record" -- agent_workflows/` returning 0 matches across the entire `agent_workflows/` package.
+  - Required evidence: paste `git diff agent_workflows/ipd_schema.py agent_workflows/check_engine.py` and `git grep -n -E "aw reviews|reviews record|reviews-record" -- agent_workflows/` returning 0 matches across the entire `agent_workflows/` package.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: paste actual outputs of `python3 -m tools.regen_agents_block --check` (exit 0), `git grep -n -E "aw reviews|reviews record" -- agent_workflows/ AGENTS.md .aw/AGENT_QUICKSTART.md` (0 matches), `python3 -m pytest tests/test_agents_section_records.py tests/test_installer.py tests/test_cutover_log_defects_unmarked_h1.py` (0 failures), `python3 -m mypy agent_workflows/engine.py agent_workflows/ipd_schema.py agent_workflows/check_engine.py` (0 issues), bare `python3 -m pytest` (pass summary), `aw attention --check` (exit 0), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), and the `aw commit 88net-zih61` commit hash.
+  - Required evidence: paste actual outputs of `python3 -m tools.regen_agents_block --check` (exit 0), `git grep -n -E "aw reviews|reviews record|reviews-record" -- agent_workflows/ AGENTS.md .aw/AGENT_QUICKSTART.md` (0 matches), `python3 -m pytest tests/test_agents_section_records.py tests/test_installer.py tests/test_cutover_log_defects_unmarked_h1.py` (0 failures), `python3 -m mypy agent_workflows/engine.py agent_workflows/ipd_schema.py agent_workflows/check_engine.py` (0 issues), bare `python3 -m pytest` (pass summary), `aw attention --check` (exit 0), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), and the `aw commit 88net-zih61` commit hash.
   - Observed evidence:
   - Result: pending
 
@@ -139,4 +139,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after human approval (`Status: approved`) and after prerequisite child `66kos-fij26` reaches `executed`; open questions: none open on this child. Work in an isolated git worktree, never directly on `main`. Scope fence (declared in `.aw/records/meta/88net-zih61.jsonl`): only the six declared work files plus this plan file; justify any required edit outside `- Scope-Paths:` with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: paste the actual command output for every command named in `V-01` through `V-04`; never claim a check passed without running it. Commit only through `aw commit 88net-zih61 -- <paths>`; never push. Lifecycle transition: after `aw ipd lint --phase pre-transition` conforms and every `V-*` reads `pass` with pasted evidence, stop in a managed runner lane so the runner runs `aw ipd finalize`; in a hand-run session run `aw ipd finalize 88net-zih61 --actor <agent/model> --message "<summary>" --apply` (never use a raw `git mv` to `executed/`).
+Execute only after human approval (`Status: approved`) and after prerequisite child `66kos-fij26` reaches `executed`; open questions: none open on this child. Work in an isolated git worktree, never directly on `main`. Scope fence (declared `scope_paths` in `.aw/records/meta/88net-zih61.jsonl`, inspected with `aw show 88net-zih61`): only the six declared work files plus this plan file; justify any required edit outside declared `scope_paths` with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: paste the actual command output for every command named in `V-01` through `V-04`; never claim a check passed without running it. Commit only through `aw commit 88net-zih61 -- <paths>`; never push. Lifecycle transition: after `aw ipd lint --phase pre-transition` conforms and every `V-*` reads `pass` with pasted evidence, stop in a managed runner lane so the runner runs `aw ipd finalize`; in a hand-run session run `aw ipd finalize 88net-zih61 --actor <agent/model> --message "<summary>" --apply` (never use a raw `git mv` to `executed/`).
