@@ -1,6 +1,6 @@
 ---
 id: 96kuv-bif43
-status: approved
+status: implementing
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/96kuv-bif43.jsonl; use `aw show 96kuv-bif43`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Quick pipeline for small changes
