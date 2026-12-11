@@ -1,6 +1,6 @@
 ---
 id: 86xok-kab66
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/86xok-kab66.jsonl; use `aw show 86xok-kab66`; agents read .aw/AGENT_QUICKSTART.md -->
 
