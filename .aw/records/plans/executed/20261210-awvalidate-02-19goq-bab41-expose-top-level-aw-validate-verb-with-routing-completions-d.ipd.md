@@ -1,6 +1,6 @@
 ---
 id: 19goq-bab41
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/19goq-bab41.jsonl; use `aw show 19goq-bab41`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Expose top-level aw validate verb with routing, completions, declarations, and docs
