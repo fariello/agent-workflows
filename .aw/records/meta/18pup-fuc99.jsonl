@@ -4,3 +4,5 @@
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-11T18:35:08.324820+00:00","message":"Set orchestrator scope_paths","op":"note","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-11T18:35:10.438686+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":5,"v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-11T18:35:10.438686+00:00","message":"set Item-Dependencies to none","op":"note","seq":6,"v":1}
+{"actor":{"model":"uri/its_direct/pt3-claude-opus-5.5-1m-us","tool":"aw oc run"},"append":7,"at":"2026-12-11T18:37:24.151462+00:00","coverage":"pass","coverage_fingerprint":"53a1ac9081d0cca3bce8c7ba42a3529227cf17fc764de74370c2872f5acf86b4","message":"fingerprint 53a1ac9081d0, model uri/its_direct/pt3-claude-opus-5.5-1m-us","op":"coverage","seq":7,"v":1}
+{"actor":{"tool":"aw set"},"append":8,"at":"2026-12-11T18:37:59.440495+00:00","from":"draft","message":"Authored review-ready orchestrator plan for Set awfed graduating backlog 41gun-meg27","op":"transition","seq":8,"to":"to-review","v":1}
