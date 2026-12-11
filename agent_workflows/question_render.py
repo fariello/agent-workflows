@@ -341,8 +341,17 @@ def render_question_box(
     """Render one ``aw.question/v2`` dict in the standard bordered box (spec ``95cah-bic45`` R-05)."""
     target_stream = sys.stdout if stream is None else stream
     use_color = term.should_color(target_stream)
-    styler = term.Term(target_stream, color=use_color)
+    depth = term.resolve_color_depth(target_stream) if use_color else term.DEPTH_NONE
+    styler = term.Term(target_stream, color=use_color, depth=depth)
     use_unicode = _use_unicode_box(target_stream)
+    use_pills = use_unicode and depth != term.DEPTH_NONE
+    if use_pills:
+        encoding = getattr(target_stream, "encoding", None)
+        if encoding:
+            try:
+                "\ue0b6\ue0b4".encode(encoding)
+            except (UnicodeEncodeError, LookupError):
+                use_pills = False
 
     if use_unicode:
         tl, tr, bl, br, h, v, ml, mr = "╭", "╮", "╰", "╯", "─", "│", "├", "┤"
@@ -352,17 +361,27 @@ def render_question_box(
     box_width = _resolve_box_width(width)
     inner_width = box_width - 4
 
+    def _border(text: str) -> str:
+        return styler.color256(text, 67)
+
     def _border_with_label(left: str, right: str, label: str) -> str:
-        max_label = box_width - 6
+        max_label = box_width - (8 if use_pills else 6)
         clean_label = label
         if term.visible_width(clean_label) > max_label:
             clean_label = term.truncate_visible(clean_label, max_label)
-        prefix = f"{left}{h} {clean_label} "
-        fill = max(1, box_width - term.visible_width(prefix) - 1)
-        return f"{prefix}{h * fill}{right}"
+        if use_pills:
+            from agent_workflows.render_stream import format_capped_pill
+
+            styled_label, plain_label = format_capped_pill(
+                clean_label, bg_code=110, color=True, depth=depth
+            )
+        else:
+            styled_label = plain_label = f" {clean_label} "
+        fill = max(1, box_width - 3 - term.visible_width(plain_label))
+        return _border(left + h) + styled_label + _border(h * fill + right)
 
     def _box_row(content: str) -> str:
-        return f"{v} {term.pad_visible(content, inner_width)} {v}"
+        return f"{_border(v)} {term.pad_visible(content, inner_width)} {_border(v)}"
 
     set_id = _sanitize_single_line(question.get("set_id")) or "none"
     artifact_id = (
@@ -383,7 +402,7 @@ def render_question_box(
     full_header = f"{pos_label}: {meta_label}"
 
     rows: list[str] = []
-    if term.visible_width(full_header) <= box_width - 6:
+    if term.visible_width(full_header) <= box_width - (8 if use_pills else 6):
         rows.append(_border_with_label(tl, tr, full_header))
     else:
         rows.append(_border_with_label(tl, tr, pos_label))
@@ -607,7 +626,7 @@ def render_question_box(
         for line in _wrap_visible_block(uncertainty, inner_width):
             rows.append(_box_row(line))
 
-    rows.append(f"{bl}{h * (box_width - 2)}{br}")
+    rows.append(_border(f"{bl}{h * (box_width - 2)}{br}"))
     return "\n".join(rows)
 
 

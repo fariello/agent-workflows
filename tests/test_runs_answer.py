@@ -184,6 +184,57 @@ def test_runs_answer_unknown_run(tmp_path: Path) -> None:
     assert agent_schema.validate_agent_record(rec) == []
 
 
+def test_runs_answer_color_flags_style_question_and_keep_answer_recording(
+    tmp_path: Path,
+) -> None:
+    repo = _create_test_repo(tmp_path)
+    plan = _create_plan_file(repo, "ans001")
+    run_id = "run-20261017T230000Z-000001"
+    run_dir = repo / ".aw" / "records" / "runs" / run_id
+    run_dir.mkdir(parents=True)
+    runner_shared.save_state(
+        run_dir, {"run_id": run_id, "repo": str(repo), "queue": []}
+    )
+    qid = "01-ans001-a1-color"
+    question_inbox.write_question(
+        run_dir,
+        {
+            "position": 1,
+            "id6": "ans001",
+            "action": "execute",
+            "configured_file": str(plan),
+            "repo": str(repo),
+            "run_id": run_id,
+        },
+        {
+            "question_id": qid,
+            "text": "Which storage?",
+            "options": ["SQLite", "Memory"],
+            "allow_free_text": True,
+            "evidence": ["Local storage"],
+        },
+    )
+
+    plain = _run_cli(repo, ["runs", "answer", run_id, "--no-interactive", "--no-color"])
+    assert plain.returncode == 0
+    assert "\x1b[" not in plain.stdout
+    assert "Evidence" in plain.stdout
+
+    colored = _run_cli(
+        repo,
+        ["runs", "answer", run_id, "--interactive", "--color"],
+        input_str="1\n",
+    )
+    assert colored.returncode == 0
+    assert "\x1b[38;5;67m╭─" in colored.stdout
+    assert "\ue0b6" in colored.stdout and "\ue0b4" in colored.stdout
+    assert "\x1b[48;5;" in colored.stdout
+    assert (
+        json.loads((run_dir / "answers" / f"{qid}.json").read_text())["answer"]
+        == "SQLite"
+    )
+
+
 def test_runs_answer_interactive_and_ansi_stripped(tmp_path: Path) -> None:
     """E-02 / V-02: Interactive form answers two questions via piped stdin, strips ANSI from question text."""
     repo = _create_test_repo(tmp_path)

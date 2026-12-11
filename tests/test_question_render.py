@@ -673,12 +673,17 @@ def test_render_question_box_color_and_encoding_matrix() -> None:
                         f"[{case}] unexpected ANSI escape in plain mode; this row exists because: {why}"
                     )
 
+            plain_rows = [term.strip_ansi(row) for row in rows]
             if expect_ascii:
-                if not (rows[0].startswith("+- ") and rows[0].endswith("+")):
+                if not (
+                    plain_rows[0].startswith("+- ") and plain_rows[0].endswith("+")
+                ):
                     failures.append(
                         f"[{case}] expected ASCII top border, got {rows[0]!r}; this row exists because: {why}"
                     )
-                if not any(r.startswith("| ") and r.endswith(" |") for r in rows[1:-1]):
+                if not any(
+                    r.startswith("| ") and r.endswith(" |") for r in plain_rows[1:-1]
+                ):
                     failures.append(
                         f"[{case}] expected ASCII vertical bars; this row exists because: {why}"
                     )
@@ -687,7 +692,7 @@ def test_render_question_box_color_and_encoding_matrix() -> None:
                         f"[{case}] Unicode box char leaked in ASCII mode; this row exists because: {why}"
                     )
             else:
-                if not (rows[0].startswith("╭─ ") and rows[0].endswith("╮")):
+                if not (plain_rows[0].startswith("╭─") and plain_rows[0].endswith("╮")):
                     failures.append(
                         f"[{case}] expected Unicode top border, got {rows[0]!r}; this row exists because: {why}"
                     )
@@ -698,6 +703,56 @@ def test_render_question_box_color_and_encoding_matrix() -> None:
         f"{len(failures)} failure(s) across {len(_CAPABILITY_MATRIX)} capability rows:\n"
         + "\n".join(failures)
     )
+
+
+def test_colored_question_borders_and_capped_section_headings() -> None:
+    q = _base_choice_question()
+    stream = _FakeStream(is_tty=True)
+    for depth in (term.DEPTH_256, term.DEPTH_16):
+        with (
+            mock.patch.dict(os.environ, {"TERM": "xterm-256color"}, clear=True),
+            mock.patch(
+                "agent_workflows.term._configured_color_depth", return_value=depth
+            ),
+        ):
+            box = question_render.render_question_box(
+                q, position=1, total=1, stream=stream, width=72
+            )
+        _assert_box_geometry(box, 72, context=depth)
+        rows = box.splitlines()
+        assert rows[0].startswith("\x1b[")
+        assert "\x1b[" in rows[-1]
+        assert any(
+            row.startswith("\x1b[") and "Subject and purpose:" in row for row in rows
+        )
+        for heading in (
+            "Evidence",
+            "Options",
+            "Recommendation (strong)",
+            "Uncertainty",
+        ):
+            row = next(row for row in rows if heading in row and "\ue0b6" in row)
+            assert f"\ue0b6 {heading} \ue0b4" in term.strip_ansi(row)
+            expected_background = "\x1b[48;5;" if depth == term.DEPTH_256 else "\x1b[4"
+            assert expected_background in row
+
+
+def test_colored_box_falls_back_when_stream_cannot_encode_pills() -> None:
+    # Big5 can encode these box-drawing characters but not the pill glyphs.
+    stream = _FakeStream(is_tty=True, encoding="big5")
+    with (
+        mock.patch.dict(os.environ, {"TERM": "xterm-256color"}, clear=True),
+        mock.patch(
+            "agent_workflows.term._configured_color_depth", return_value=term.DEPTH_256
+        ),
+    ):
+        box = question_render.render_question_box(
+            _base_choice_question(), position=1, total=1, stream=stream, width=72
+        )
+    _assert_box_geometry(box, 72)
+    assert "\ue0b6" not in box and "\ue0b4" not in box
+    assert "├─ Evidence ─" in term.strip_ansi(box)
+    box.encode("big5")
 
 
 # Table-driven answer hint matrix (V-02).
