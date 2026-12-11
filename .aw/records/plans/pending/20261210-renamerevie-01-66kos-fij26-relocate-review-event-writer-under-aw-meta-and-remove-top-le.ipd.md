@@ -1,6 +1,6 @@
 ---
 id: 66kos-fij26
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/66kos-fij26.jsonl; use `aw show 66kos-fij26`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Relocate review-event writer under aw meta and remove top-level aw reviews
@@ -19,9 +19,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 Relocate the review-event writer subparser and dispatch from top-level `reviews` to `meta log-review` in `agent_workflows/cli.py`, and update `agent_workflows/command_surface.py` and `agent_workflows/meta_cli.py`.
   1. In `agent_workflows/cli.py::_build_parser`, remove the top-level `p_reviews` parser (`sub.add_parser("reviews", ...)`), its `reviews_sub` subparser group, and `p_reviews_record`.
-  2. Under `meta_sub` (`p_meta.add_subparsers(dest="meta_command")`), register `log-review` (`meta_sub.add_parser("log-review", ...)`), preserving every argument and default from `p_reviews_record` (`subject`, `--round`, `--kind`, `--verdict`, `--readiness`, `--review-depth`, `--reviewer`, `--review-ref`, `--findings-summary`, and `--dir`). Update the help text, examples, and epilog on `p_meta` and `p_meta_log_review` to describe both `repair` and `log-review` with zero em or en dashes.
+  2. Under `meta_sub` (`p_meta.add_subparsers(dest="meta_command")`), register `log-review` (`meta_sub.add_parser("log-review", parents=[common], formatter_class=argparse.RawDescriptionHelpFormatter, ...)`), preserving `parents=[common]` and every argument and default from `p_reviews_record` (`subject`, `--round`, `--kind`, `--verdict`, `--readiness`, `--review-depth`, `--reviewer`, `--review-ref`, `--findings-summary`, and `--dir`). Update `p_meta`'s `help` string, add an `epilog` with examples on `p_meta`, and update `p_meta_log_review`'s `help` and `epilog` so both describe `repair` and `log-review` with zero em or en dashes.
   3. In `agent_workflows/cli.py::_DESCRIPTIONS`, delete `"reviews"` and `"reviews record"`, update `"meta"` to describe both `aw meta repair` and `aw meta log-review`, and add `"meta log-review"`.
-  4. In `agent_workflows/cli.py::main`, remove the `if args.command == "reviews":` dispatch block and add `if meta_cmd == "log-review":` inside the `if args.command == "meta":` block calling `agent_workflows.reviews.run_record(args)`.
+  4. In `agent_workflows/cli.py::main`, remove the `if args.command == "reviews":` dispatch block. Inside `if args.command == "meta":`, add `if meta_cmd == "log-review":` using a local import `from agent_workflows import reviews as _reviews` and returning `_reviews.run_record(args)`, and update the bare-`aw meta` fallback call from `_show_family_help(parser, "meta", "aw meta repair --help", term, context)` to `_show_family_help(parser, "meta", "aw meta --help", term, context)`.
   5. In `agent_workflows/command_surface.py::COMMAND_INVENTORY`, replace `CommandDeclaration(command="reviews record", ...)` with `CommandDeclaration(command="meta log-review", ...)` while preserving `command_class="mutation"`, `human_recipe="text"`, `agent_record_kind="result"`, `mutation_gate="none"`, `empty_error_renderer="renderer_boundary"`, all `legacy_flags`, and `exit_contract=(0, 2)`.
   6. In `agent_workflows/meta_cli.py`, update the module docstring list of `aw meta` surfaces to note `aw meta log-review` (implemented in `agent_workflows/reviews.py::run_record`) alongside `aw meta repair`.
   - Depends on: none
@@ -40,7 +40,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 2: Behavioral and conformance tests
 
 - [ ] E-03 Update `tests/test_reviews_record_walkthrough_new.py` and `tests/test_artifact_id_callees.py` to exercise `aw meta log-review` and prove top-level `aw reviews` is retired.
-  1. In `tests/test_reviews_record_walkthrough_new.py`, update `_record_argv` to invoke `["meta", "log-review", ...]`, update assertions on `ev["actor"]` (`{"tool": "aw meta log-review"}`), human stdout prefix (`"aw meta log-review: recorded review round 1 (gate): APPROVE"`), and `meta-log-review.*` diagnostic rules, and update the module docstring and section comments.
+  1. In `tests/test_reviews_record_walkthrough_new.py`, update `_record_argv` to invoke `["meta", "log-review", ...]`, assert `rec["cmd"] == "meta log-review"` on emitted `aw.agent/v1` records, update assertions on `ev["actor"]` (`{"tool": "aw meta log-review"}`), human stdout prefix (`"aw meta log-review: recorded review round 1 (gate): APPROVE"`), and `meta-log-review.*` diagnostic rules, and update the module docstring and section comments.
   2. Add behavioral tests in `tests/test_reviews_record_walkthrough_new.py` confirming that invoking `aw reviews` and `aw reviews record` through `cli.main` exits `2` as an unrecognized command, and that `aw --help` output lists no top-level `reviews` command while `aw review` remains present.
   3. In `tests/test_artifact_id_callees.py` (in the `reviews.record_review` malformed-id6 test), update the expected refusal rule from `"reviews-record.invalid-id6"` to `"meta-log-review.invalid-id6"` and update the accompanying comment.
   - Depends on: E-02
@@ -57,10 +57,10 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 3: Verification and scoped commit
 
 - [ ] E-05 Run targeted CLI, usage-refusal, completion, conformance, type-check, and full repository validation suites, then commit path-scoped with `aw commit 66kos-fij26 -- <paths>`.
-  1. Run `python3 -m pytest tests/test_reviews_record_walkthrough_new.py tests/test_usage_refusal_agent_record.py tests/test_review_decisions.py tests/test_completion.py tests/test_artifact_id_callees.py tests/test_command_surface_declarations.py tests/test_exit_contract_conformance.py tests/test_agent_surface_conformance.py tests/test_shared_flag_honored.py tests/test_conformance_matrix_structure.py`.
+  1. Run `python3 -m pytest tests/test_reviews_record_walkthrough_new.py tests/test_usage_refusal_agent_record.py tests/test_review_decisions.py tests/test_completion.py tests/test_artifact_id_callees.py tests/test_command_surface_declarations.py tests/test_exit_contract_conformance.py tests/test_agent_surface_conformance.py tests/test_family_root_agent_conformance.py tests/test_shared_flag_honored.py tests/test_conformance_matrix_structure.py`.
   2. Run `python3 -m mypy agent_workflows/cli.py agent_workflows/reviews.py agent_workflows/command_surface.py agent_workflows/meta_cli.py`.
   3. Run bare `python3 -m pytest`, `aw attention --check`, and `aw sanitize --agent`.
-  4. Commit only the modified files in declared `- Scope-Paths:` (plus this plan) using `aw commit 66kos-fij26 -- <paths>`.
+  4. Commit only the modified files in declared `scope_paths` (plus this plan) using `aw commit 66kos-fij26 -- <paths>`.
   - Depends on: E-03, E-04
   - Expected outcome: All targeted suites, mypy, bare full pytest, `aw attention --check`, and `aw sanitize --agent` pass with zero regressions, and a clean path-scoped commit lands in the lane worktree.
   - Execution state: pending
@@ -122,7 +122,7 @@ flowchart LR
 
 ## Required tests / validation
 
-- `python3 -m pytest tests/test_reviews_record_walkthrough_new.py tests/test_usage_refusal_agent_record.py tests/test_review_decisions.py tests/test_completion.py tests/test_artifact_id_callees.py tests/test_command_surface_declarations.py tests/test_exit_contract_conformance.py tests/test_agent_surface_conformance.py tests/test_shared_flag_honored.py tests/test_conformance_matrix_structure.py` (`V-01`, `V-03`, `V-04`, `V-05`).
+- `python3 -m pytest tests/test_reviews_record_walkthrough_new.py tests/test_usage_refusal_agent_record.py tests/test_review_decisions.py tests/test_completion.py tests/test_artifact_id_callees.py tests/test_command_surface_declarations.py tests/test_exit_contract_conformance.py tests/test_agent_surface_conformance.py tests/test_family_root_agent_conformance.py tests/test_shared_flag_honored.py tests/test_conformance_matrix_structure.py` (`V-01`, `V-03`, `V-04`, `V-05`).
 - `python3 -m mypy agent_workflows/cli.py agent_workflows/reviews.py agent_workflows/command_surface.py agent_workflows/meta_cli.py`, bare `python3 -m pytest`, `aw attention --check`, and `aw sanitize --agent` (`V-05`).
 
 ## Spec / documentation sync
@@ -136,8 +136,8 @@ flowchart LR
 
 - Blocking: no
 - Status: resolved
-- Owner: maintainer
-- Resolution or deferral rationale: Backlog item `28jiz-mif11` instructs choosing a clear, unambiguous home under `aw meta` and lists `aw meta log-review` first in both Summary and Desired Outcome alongside `aw meta record-review`. Selecting `aw meta log-review` (`command="meta log-review"`, `actor={"tool": "aw meta log-review"}`, diagnostic rule prefix `meta-log-review.*`) is shortest, verb-first, directly names appending a review event to the metadata log, and eliminates all noun/verb ambiguity around "record". Because execution requires explicit human approval (`Status: approved`), the maintainer may approve `aw meta log-review` as written or direct a substitution to `aw meta record-review` across Set `renamerevie` during review or approval.
+- Owner: plan author
+- Resolution or deferral rationale: Backlog item `28jiz-mif11` instructs choosing a clear, unambiguous home under `aw meta` and lists `aw meta log-review` first in both Summary and Desired Outcome alongside `aw meta record-review`. The plan author selected `aw meta log-review` (`command="meta log-review"`, `actor={"tool": "aw meta log-review"}`, diagnostic rule prefix `meta-log-review.*`) because it is shortest, verb-first, directly names appending a review event to the metadata log, and eliminates all noun/verb ambiguity around "record". Because execution requires explicit human approval (`status: approved`), the maintainer confirms `aw meta log-review` at approval or directs a substitution to `aw meta record-review` across Set `renamerevie` before approving.
 
 ## Validation and cross-check (verify before reporting done)
 
@@ -154,17 +154,17 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste full pytest output from `python3 -m pytest tests/test_reviews_record_walkthrough_new.py tests/test_artifact_id_callees.py` showing 0 failures, including the new tests proving `aw reviews` and `aw reviews record` exit 2 and `aw --help` omits `reviews`. Code path: `agent_workflows/cli.py::main` and `agent_workflows/reviews.py::run_record` / `record_review` (updated by E-01 and E-02).
+  - Required evidence: paste full pytest output from `python3 -m pytest tests/test_reviews_record_walkthrough_new.py tests/test_artifact_id_callees.py` showing 0 failures, confirming `aw.agent/v1` `cmd == "meta log-review"`, `actor.tool == "aw meta log-review"`, `meta-log-review.*` diagnostic rules, and the new tests proving `aw reviews` and `aw reviews record` exit 2 and `aw --help` omits `reviews`. Code path: `agent_workflows/cli.py::main` and `agent_workflows/reviews.py::run_record` / `record_review` (updated by E-01 and E-02).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: paste full pytest output from `python3 -m pytest tests/test_review_decisions.py tests/test_completion.py -k "retired or VerbFirstCompletionTests"` showing 0 failures, confirming top-level `aw reviews` is retired and `log-review` appears in `aw meta` completions. Code path: `agent_workflows/completion.py::complete_query` over `agent_workflows/cli.py::_build_parser` (updated by E-01).
+  - Required evidence: paste full pytest output from `python3 -m pytest tests/test_review_decisions.py` and `python3 -m pytest tests/test_completion.py -k VerbFirstCompletionTests` showing 0 failures, confirming top-level `aw reviews`, `aw reviews decisions`, and `aw reviews record` exit 2, `aw meta log-review --help` exits 0, and `log-review` appears in `aw meta` completions while `"reviews"` is absent from top-level completions. Code path: `agent_workflows/cli.py::main` and `agent_workflows/completion.py::complete_query` over `agent_workflows/cli.py::_build_parser` (updated by E-01).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: paste actual outputs of the targeted conformance pytest command (`tests/test_reviews_record_walkthrough_new.py`, `tests/test_usage_refusal_agent_record.py`, `tests/test_review_decisions.py`, `tests/test_completion.py`, `tests/test_artifact_id_callees.py`, `tests/test_command_surface_declarations.py`, `tests/test_exit_contract_conformance.py`, `tests/test_agent_surface_conformance.py`, `tests/test_shared_flag_honored.py`, `tests/test_conformance_matrix_structure.py`), `python3 -m mypy agent_workflows/cli.py agent_workflows/reviews.py agent_workflows/command_surface.py agent_workflows/meta_cli.py` (0 issues), bare `python3 -m pytest` (pass summary), `aw attention --check` (exit 0), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), and the `aw commit 66kos-fij26` commit hash.
+  - Required evidence: paste actual outputs of the targeted conformance pytest command (`tests/test_reviews_record_walkthrough_new.py`, `tests/test_usage_refusal_agent_record.py`, `tests/test_review_decisions.py`, `tests/test_completion.py`, `tests/test_artifact_id_callees.py`, `tests/test_command_surface_declarations.py`, `tests/test_exit_contract_conformance.py`, `tests/test_agent_surface_conformance.py`, `tests/test_family_root_agent_conformance.py`, `tests/test_shared_flag_honored.py`, `tests/test_conformance_matrix_structure.py`), `python3 -m mypy agent_workflows/cli.py agent_workflows/reviews.py agent_workflows/command_surface.py agent_workflows/meta_cli.py` (0 issues), bare `python3 -m pytest` (pass summary), `aw attention --check` (exit 0), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), and the `aw commit 66kos-fij26` commit hash.
   - Observed evidence:
   - Result: pending
 
@@ -173,4 +173,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after human approval (`Status: approved`). Open questions: `OQ-01` is resolved to `aw meta log-review` (`Blocking: no`); if the maintainer selects another spelling before approval, update the command name across Set `renamerevie` before executing. Work in an isolated git worktree, never directly on `main`. Scope fence (declared in `.aw/records/meta/66kos-fij26.jsonl`): only the eight declared work files plus this plan file; justify any required edit outside `- Scope-Paths:` with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: paste the actual command output for every command named in `V-01` through `V-05`; never claim a test or check passed without running it. Commit only through `aw commit 66kos-fij26 -- <paths>`; never push. Lifecycle transition: after `aw ipd lint --phase pre-transition` conforms and every `V-*` reads `pass` with pasted evidence, stop in a managed runner lane so the runner runs `aw ipd finalize`; in a hand-run session run `aw ipd finalize 66kos-fij26 --actor <agent/model> --message "<summary>" --apply` (never use a raw `git mv` to `executed/`).
+Execute only after human approval (`Status: approved`). Open questions: `OQ-01` is resolved to `aw meta log-review` (`Blocking: no`); if the maintainer selects another spelling before approval, update the command name across Set `renamerevie` before executing. Work in an isolated git worktree, never directly on `main`. Scope fence (declared `scope_paths` in `.aw/records/meta/66kos-fij26.jsonl`, inspected with `aw show 66kos-fij26`): only the eight declared work files plus this plan file; justify any required edit outside declared `scope_paths` with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: paste the actual command output for every command named in `V-01` through `V-05`; never claim a test or check passed without running it. Commit only through `aw commit 66kos-fij26 -- <paths>`; never push. Lifecycle transition: after `aw ipd lint --phase pre-transition` conforms and every `V-*` reads `pass` with pasted evidence, stop in a managed runner lane so the runner runs `aw ipd finalize`; in a hand-run session run `aw ipd finalize 66kos-fij26 --actor <agent/model> --message "<summary>" --apply` (never use a raw `git mv` to `executed/`).
