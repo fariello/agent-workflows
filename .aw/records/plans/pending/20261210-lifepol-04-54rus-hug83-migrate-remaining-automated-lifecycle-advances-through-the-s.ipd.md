@@ -1,0 +1,170 @@
+---
+id: 54rus-hug83
+status: to-review
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/54rus-hug83.jsonl; use `aw show 54rus-hug83`; agents read .aw/AGENT_QUICKSTART.md -->
+# IPD: Migrate remaining automated lifecycle advances through the shared performer and police the inventory
+
+> Write and proofread this plan per the technical writing standard, `.aw/system/workflows/technical-writing/technical-writing.md` (`.agents/workflows/technical-writing/technical-writing.md` in a legacy-layout install), including requirement 12 (diagrams).
+
+## Goal
+
+Migrate every remaining automated lifecycle-status transition measured at HEAD `6249c9c8a` (finalize, orchestrator rollup, backlog close, spec/backlog production and rollback, review promotions and demotions, split retirement, `aw prompt run --mark-executed`, and the callerless `runners/oc.py::finalize_orchestrator` sibling) through the single shared `lifecycle_policy.perform_policy_transition` / `evaluate_transition` path, enforce `C-5` (automated `--scope-reason` answering policy), keep automated artifact creation out of scope per closed `OQ-06`, and ship the inventory-policing test suite (`96neb-muh63` Sections 3.1-3.10, 4.1, 5.5, 5.7, 7.3, Criteria 1, 4, 7, 8, 14).
+
+## Detailed Implementation Checklist (TODO)
+
+Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Right-sizing rule: write for a modest executor that cannot hold much in its head. Each E-item is one step (one concern, about one file, executable in one focused pass) and its V-item names each unit it covers with its own check; a plan stays at about 5 E-items and 8 work Scope-Paths, else split it into more child plans (guidance, `IPD-Z603`). Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
+
+### Task group 1: Migrate runner terminal, production, and review automated advances
+
+- [ ] E-01 Migrate `runner_shared.py` terminal and production automated transitions through `lifecycle_policy.perform_policy_transition` / `evaluate_transition` (`96neb-muh63` Sections 3.3, 3.4, 3.6, 3.10 A-1..A-3/A-5, 4.1 C-5/C-6/C-7, 5.5, 7.3, Criteria 1, 8, 14).
+  1. In `runner_shared.driver_finalize`, evaluate `C-7` (automated terminal write `ipd:<pre-terminal>->executed`) and `C-5` (whether the automated driver may supply `--scope-reason` unattended when out-of-scope edits exist, while leaving `ipd_lifecycle.finalize`'s demand for `--scope-reason` as an untouched invariant) through `lifecycle_policy.perform_policy_transition(site_id="runner.driver_finalize", ...)` and surface a policy refusal cleanly as a non-executed item preserving the lane.
+  2. In `runner_shared.dispatch_orchestrator_item`, route the Order-0 rollup `ipd:<pre-terminal>->executed` call to `ipd_lifecycle.retire_orchestrator` through `lifecycle_policy.evaluate_transition` (site `"runner.retire_orchestrator"`), preserving `ROLLUP_OMITTED_GATES` (`95mon-hep29` R-5) and mapping a policy refusal to `TERMINATE` (not retry/spin).
+  3. In `runner_shared.close_backlog_item` (serving both post-execution earned close 3.4 and dispatch/post-turn already-complete close 3.10 A-5), route `backlog:<open|blocked|graduated>->done` through `lifecycle_policy.perform_policy_transition(site_id="runner.close_backlog_item", ...)`, preserving `evaluate_blocking_close`'s `->done` invariant and recording `backlog-item-left-open` or `fail-gate` with the policy reason on refusal.
+  4. In `runner_shared.execute_item_core`, route SPEC production (`spec:approved->implementing`, A-1), BACKLOG production (`backlog:open->graduated`, A-2), and post-transition BACKLOG rollback reversal (`backlog:graduated->open`, A-3) through `lifecycle_policy.perform_policy_transition` with registered `site_id`s, keeping `perform_coordinator_proposal_file` (`aw ipd scaffold` / `aw backlog new`) out of the policy surface per closed `OQ-06` (`96neb-muh63` Section 5.7).
+  - Depends on: none
+  - Expected outcome: All terminal and production automated advances in `runner_shared.py` go through the single shared policy performer/predicate, `C-5` automated `--scope-reason` answering is policy-governed, and artifact creation stays untouched.
+  - Execution state: pending
+
+- [ ] E-02 Migrate remaining review, demotion, split-retirement, prompt-run, and callerless-rollup automated transitions through `lifecycle_policy.perform_policy_transition` / `evaluate_transition` (`96neb-muh63` Sections 3.6, 3.10 A-4, 5.5, 7.3, Criteria 1, 4, 8, 14).
+  1. In `agent_workflows/runner_shared.py`: route `handle_review_orchestrator_readiness` (`ipd:reviewed->to-review` reversal, A-4), `_promote_reviewed_plan` (`ipd:to-review->reviewed`, discovered at HEAD `6249c9c8a`), and `execute_item_core` re-review demotion (`ipd:reviewed|approved|auto-approved->to-review`, discovered at HEAD `6249c9c8a`) through `lifecycle_policy.perform_policy_transition` with registered `site_id`s.
+  2. In `agent_workflows/review_split.py::apply_split_graph_and_retire`, gate the automated `ipd:*->superseded` retirement through `lifecycle_policy.evaluate_transition` (site `"review_split.retire_original"`) before delegating to `status_set.run_set_command`, recording the automated actor and raising a clear refusal error if policy closes plan retirement.
+  3. In `agent_workflows/prompt_run.py::run_prompt_command`, gate the automated `--mark-executed` transition (`prompt:pending->executed`) through `lifecycle_policy.evaluate_transition` (site `"prompt_run.mark_executed"`) before delegating to `status_set.run_set_command`.
+  4. In `agent_workflows/runners/oc.py::finalize_orchestrator` (the callerless Section 3.6 sibling), route its `aw ipd set executed` call through `lifecycle_policy.perform_policy_transition(site_id="oc.finalize_orchestrator_legacy", ...)` so it is governed if ever wired up (`96neb-muh63` Section 3.6).
+  5. Synchronize `agent_workflows/lifecycle_policy.py::AUTOMATED_TRANSITION_INVENTORY` and `INVENTORY_EXCLUDED_OPERATIONS` so every live `site_id` matches its exact module, symbol, and transition pair key.
+  - Depends on: E-01
+  - Expected outcome: Every automated lifecycle-status write across `agent_workflows/` is routed through `lifecycle_policy` under a registered `site_id`, with zero duplicate transition-performing paths.
+  - Execution state: pending
+
+### Task group 2: Behavioral tests and inventory-policing gate
+
+- [ ] E-03 Write behavioral tests in `tests/test_lifecycle_policy_automated_advances.py` covering every migrated surface in E-01 and E-02 (`96neb-muh63` Sections 3.10, 4.1 C-5/C-7, 5.5, 5.7 OQ-06, Criteria 1, 7, 8, 14).
+  1. Test default-permissive execution AND policy-closed refusal for: `driver_finalize` (including `C-5` automated `--scope-reason` denied vs allowed while `ipd_lifecycle.finalize` still demands a reason on out-of-scope edits), `dispatch_orchestrator_item` rollup (refusal maps to `TERMINATE`, never loops), `close_backlog_item` (both earned 3.4 and already-complete A-5), `execute_item_core` spec `->implementing` (A-1), backlog `->graduated` (A-2), backlog rollback `graduated->open` (A-3), `handle_review_orchestrator_readiness` (A-4), `_promote_reviewed_plan`, re-review demotion, `review_split.apply_split_graph_and_retire`, `prompt_run.run_prompt_command --mark-executed`, and `runners/oc.py::finalize_orchestrator`.
+  2. Test that a loosening override re-opens a policy-closed transition and records the override in the actor string, while a tightening override is never recorded (`96neb-muh63` Criterion 7).
+  3. Test that `perform_coordinator_proposal_file` (`aw ipd scaffold` / `aw backlog new`) continues operating unaffected even when transitions are tightened, confirming automated artifact creation remains out of scope (`96neb-muh63` Section 5.7 OQ-06).
+  - Depends on: E-02
+  - Expected outcome: Every migrated automated transition has behavioral proof under default, tightened, and loosened policies, and artifact creation stays out of scope.
+  - Execution state: pending
+
+- [ ] E-04 Write the inventory-policing test suite in `tests/test_lifecycle_policy_inventory.py` and re-run the Section 3.9/3.10 exhaustiveness searches at execution HEAD (`96neb-muh63` Section 3.9, Section 3.10, Criteria 4, 14).
+  1. Add `lifecycle_policy.validate_inventory_completeness(observed_sites)` (pure data-validation helper comparing an explicit observed set against `AUTOMATED_TRANSITION_INVENTORY` and `INVENTORY_EXCLUDED_OPERATIONS`) and test in `tests/test_lifecycle_policy_inventory.py` that:
+     - Every row in `AUTOMATED_TRANSITION_INVENTORY` carries a unique `site_id`, canonical artifact type, legal transition key, resolvable live module + callable symbol, and valid automated actor shape;
+     - Every Section 3.1-3.7, Section 3.10 (`A-1`..`A-5`), and HEAD `6249c9c8a` automated transition appears in `AUTOMATED_TRANSITION_INVENTORY`;
+     - `perform_policy_transition` refuses any unregistered `site_id` fail-closed;
+     - Adding a simulated/new automated site not listed in `AUTOMATED_TRANSITION_INVENTORY` or `INVENTORY_EXCLUDED_OPERATIONS` causes `validate_inventory_completeness` to fail naming the unlisted site, AND a behavioral live-site registry check verifies that every automated transition entrypoint registered across `agent_workflows/` is accounted for in `AUTOMATED_TRANSITION_INVENTORY` or `INVENTORY_EXCLUDED_OPERATIONS` (`96neb-muh63` Criterion 4).
+  2. Re-run the Section 3.9 + 3.10 exhaustiveness searches (`pinned_module_argv(`, `argv_builder(`, `apply_status_change`, `retire_orchestrator`, `run_set_command`) at execution HEAD, confirm zero uninventoried automated status writes exist, and paste the full search output in `V-04` (`96neb-muh63` Criterion 14).
+  - Depends on: E-02
+  - Expected outcome: `AUTOMATED_TRANSITION_INVENTORY` is carried as data, verified complete at execution HEAD, and policed by automated tests that fail if any new automated advance lacks a row.
+  - Execution state: pending
+
+### Task group 3: Verification and scoped commit
+
+- [ ] E-05 Run targeted pytest suites, type checks, bare full pytest, `aw attention --check`, `aw sanitize --agent`, and commit path-scoped with `aw commit 54rus-hug83 -- <paths>`.
+  1. Run `python3 -m pytest tests/test_lifecycle_policy_automated_advances.py tests/test_lifecycle_policy_inventory.py tests/test_lifecycle_policy.py tests/test_lifecycle_policy_full_auto.py tests/test_orchestrator_retirement.py`.
+  2. Run `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/runners/oc.py agent_workflows/review_split.py agent_workflows/prompt_run.py agent_workflows/lifecycle_policy.py`.
+  3. Run bare `python3 -m pytest`, `aw attention --check`, and `aw sanitize --agent`.
+  4. Commit only modified files in declared `scope_paths` (plus this plan) using `aw commit 54rus-hug83 -- <paths>`.
+  - Depends on: E-03, E-04
+  - Expected outcome: All targeted suites, mypy, bare full pytest, `aw attention --check`, and `aw sanitize --agent` pass with zero regressions, and a clean path-scoped commit lands.
+  - Execution state: pending
+
+## Project conventions discovered (Step 0)
+
+- At HEAD `6249c9c8a`, the exhaustiveness scan (`pinned_module_argv(`, `argv_builder(`, `apply_status_change`, `retire_orchestrator`, `run_set_command`) identified four automated lifecycle-status writes added after spec `96neb-muh63`'s `ad9213cc6` audit (`runner_shared._promote_reviewed_plan`, `runner_shared.execute_item_core` re-review demotion, `review_split.apply_split_graph_and_retire`, and `prompt_run.run_prompt_command --mark-executed`), in addition to Sections 3.1-3.7 and 3.10 `A-1`..`A-5`.
+- `runner_shared.driver_begin` writes a local execution-authority receipt without modifying artifact status (`96neb-muh63` Section 3.2) and `runner_shared.perform_coordinator_proposal_file` performs artifact creation (`aw ipd scaffold` / `aw backlog new`), which closed `OQ-06` excludes from the policy surface (`96neb-muh63` Section 5.7).
+- `runner_shared.dispatch_orchestrator_item` converts a structural refusal from `retire_orchestrator` into `TERMINATE` (`finalize-refused`) rather than `RECONSIDER` so an un-retirable orchestrator never spins.
+- `tests/test_orchestrator_retirement.py::GateParityBetweenTheTwoPaths` demonstrates the repository's approved pattern for policing an explicit data table (`ROLLUP_SHARED_GATES` / `ROLLUP_OMITTED_GATES`) via behavioral assertions rather than source-inspection tests (`GEMINI.md` Rule 6).
+
+## Findings
+
+| Id | Evidence | Finding |
+|---|---|---|
+| F-01 | `agent_workflows/runner_shared.py::driver_finalize`, `close_backlog_item`, `dispatch_orchestrator_item`, `execute_item_core`, `handle_review_orchestrator_readiness`, `_promote_reviewed_plan` | Nine live automated lifecycle-status write sites in `runner_shared.py` currently invoke CLI setters or `retire_orchestrator` directly without consulting `lifecycle_policy.perform_policy_transition`. |
+| F-02 | `agent_workflows/review_split.py::apply_split_graph_and_retire`, `agent_workflows/prompt_run.py::run_prompt_command`, `agent_workflows/runners/oc.py::finalize_orchestrator` | Three additional automated transition sites outside `runner_shared.py` (`ipd:*->superseded`, `prompt:pending->executed`, and the callerless `ipd:*->executed` sibling) must route through `lifecycle_policy` and carry rows in `AUTOMATED_TRANSITION_INVENTORY`. |
+| F-03 | `agent_workflows/runner_shared.py::driver_finalize` | Currently computes and supplies `--scope-reason` programmatically without checking a policy surface; `96neb-muh63` Section 4.1 C-5 classifies the demand for a reason as INVARIANT and automated answering as POLICY. |
+
+## Proposed changes (ordered, validatable)
+
+1. `E-01`: Route `driver_finalize` (including `C-5`), `dispatch_orchestrator_item`, `close_backlog_item` (3.4 + A-5), and `execute_item_core` spec/backlog production and rollback (A-1..A-3) through `lifecycle_policy`.
+2. `E-02`: Route `handle_review_orchestrator_readiness` (A-4), `_promote_reviewed_plan`, re-review demotion, `review_split.apply_split_graph_and_retire`, `prompt_run.run_prompt_command`, and `runners/oc.py::finalize_orchestrator` through `lifecycle_policy`, and synchronize `AUTOMATED_TRANSITION_INVENTORY`.
+3. `E-03`: Add behavioral tests in `tests/test_lifecycle_policy_automated_advances.py` for every migrated transition, `C-5`, overrides, and `OQ-06` exclusion.
+4. `E-04`: Add inventory-policing tests in `tests/test_lifecycle_policy_inventory.py` and paste fresh execution-HEAD exhaustiveness search output in `V-04`.
+5. `E-05`: Run targeted pytest, mypy, bare full pytest, `aw attention --check`, `aw sanitize --agent`, and commit path-scoped.
+
+```mermaid
+flowchart LR
+    subgraph AutomatedCallers["Migrated Automated Callers (E-01, E-02)"]
+        DF["driver_finalize<br/>(ipd->executed + C-5)"]
+        OR["dispatch_orchestrator_item<br/>(rollup ipd->executed)"]
+        BC["close_backlog_item<br/>(backlog->done, 3.4 & A-5)"]
+        PR["execute_item_core<br/>(A-1..A-3, re-review)"]
+        RV["handle_review_orchestrator_readiness<br/>& _promote_reviewed_plan"]
+        OT["review_split, prompt_run,<br/>oc.finalize_orchestrator"]
+    end
+    AutomatedCallers --> PPT["lifecycle_policy.perform_policy_transition<br/>/ evaluate_transition"]
+    PPT --> INV["AUTOMATED_TRANSITION_INVENTORY<br/>(policed by test_lifecycle_policy_inventory.py)"]
+    PPT --> SET["status_set / ipd_lifecycle"]
+```
+
+## Deferred / out of scope (with reason)
+
+- Updating user-facing documentation (`docs/artifact-lifecycles.md`, `docs/cli-output-contract.md`, `.aw/records/plans/README.md`, `CHANGELOG.md`) and running whole-Set acceptance verification: assigned to sibling child `70suw-bas52` (Order 05).
+  - Carrier: 70suw-bas52
+- Governing automated artifact creation (`perform_coordinator_proposal_file`: `aw ipd scaffold`, `aw backlog new`): explicitly out of scope per `96neb-muh63` Section 5.7 (`OQ-06`).
+  - Carrier-Declined: closed spec disposition `OQ-06`.
+
+## Scope check
+
+- Over-scope: none. Every listed file is a migrated automated transition caller, the shared inventory module, or one of the two new test suites.
+- Under-scope: none. Every automated advance in `96neb-muh63` Section 3.1-3.10 and the HEAD `6249c9c8a` scan is covered across `39jox-yih87` (`--full-auto`) and this plan (`54rus-hug83`).
+
+## Required tests / validation
+
+- `python3 -m pytest tests/test_lifecycle_policy_automated_advances.py tests/test_lifecycle_policy_inventory.py tests/test_lifecycle_policy.py tests/test_lifecycle_policy_full_auto.py tests/test_orchestrator_retirement.py` (`V-01` through `V-05`).
+- Execution-HEAD exhaustiveness search (`pinned_module_argv(`, `argv_builder(`, `apply_status_change`, `retire_orchestrator`, `run_set_command`) pasted in `V-04` (`96neb-muh63` Criterion 14).
+- `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/runners/oc.py agent_workflows/review_split.py agent_workflows/prompt_run.py agent_workflows/lifecycle_policy.py`, bare `python3 -m pytest`, `aw attention --check`, and `aw sanitize --agent` (`V-05`).
+
+## Spec / documentation sync
+
+- Updates docstrings on migrated callers and `AUTOMATED_TRANSITION_INVENTORY` entries in `agent_workflows/lifecycle_policy.py`.
+- User documentation is synchronized by sibling child `70suw-bas52` (Order 05).
+
+## Open questions
+
+None open on this plan. Every automated transition site and exclusion (`OQ-06`) is settled by approved specification `96neb-muh63` and prior children `31dov-jij72`, `73gon-zom99`, and `39jox-yih87`.
+
+## Validation and cross-check (verify before reporting done)
+
+Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
+
+- [ ] V-01 validates E-01
+  - Required evidence: paste pytest output from `tests/test_lifecycle_policy_automated_advances.py` confirming `driver_finalize` (including `C-5` automated `--scope-reason` policy vs invariant demand), `dispatch_orchestrator_item` (rollup policy refusal maps to `TERMINATE`), `close_backlog_item` (3.4 + A-5), and `execute_item_core` (A-1..A-3) all consult `lifecycle_policy` and leave `perform_coordinator_proposal_file` untouched (`96neb-muh63` Criteria 1, 8, 14). Code path: `agent_workflows/runner_shared.py` functions updated by E-01.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-02 validates E-02
+  - Required evidence: paste pytest output from `tests/test_lifecycle_policy_automated_advances.py` confirming `handle_review_orchestrator_readiness` (A-4), `_promote_reviewed_plan`, re-review demotion, `review_split.apply_split_graph_and_retire`, `prompt_run.run_prompt_command --mark-executed`, and `runners/oc.py::finalize_orchestrator` all consult `lifecycle_policy` under registered `site_id`s in `AUTOMATED_TRANSITION_INVENTORY` (`96neb-muh63` Criteria 1, 4, 14). Code path: callers updated by E-02.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-03 validates E-03
+  - Required evidence: paste full verbose pytest output from `python3 -m pytest -v tests/test_lifecycle_policy_automated_advances.py` showing 0 failures across default-permissive, policy-closed refusal, loosening-override actor recording, unrecorded tightening override, and `OQ-06` artifact-creation exclusion cases (`96neb-muh63` Criteria 1, 7, 8). Code path: `tests/test_lifecycle_policy_automated_advances.py` created by E-03.
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-04 validates E-04
+  - Required evidence: paste (1) full verbose pytest output from `python3 -m pytest -v tests/test_lifecycle_policy_inventory.py` showing 0 failures (including negative test proving an unregistered automated transition fails the inventory check, `96neb-muh63` Criterion 4), AND (2) the raw output of the re-run Section 3.9/3.10 exhaustiveness search at execution HEAD (`pinned_module_argv(`, `argv_builder(`, `apply_status_change`, `retire_orchestrator`, `run_set_command`) reconciling every hit against `AUTOMATED_TRANSITION_INVENTORY` or `INVENTORY_EXCLUDED_OPERATIONS` (`96neb-muh63` Criterion 14). Code path: `agent_workflows/lifecycle_policy.py::AUTOMATED_TRANSITION_INVENTORY` and `tests/test_lifecycle_policy_inventory.py` (E-04).
+  - Observed evidence:
+  - Result: pending
+
+- [ ] V-05 validates E-05
+  - Required evidence: paste outputs and exit codes from `python3 -m mypy agent_workflows/runner_shared.py agent_workflows/runners/oc.py agent_workflows/review_split.py agent_workflows/prompt_run.py agent_workflows/lifecycle_policy.py` (exit 0), bare `python3 -m pytest` (0 failures), `aw attention --check` (exit 0), `aw sanitize --agent` (clean), and `git show --stat HEAD` confirming only declared `Scope-Paths` (plus this plan) were committed via `aw commit 54rus-hug83 -- <paths>`.
+  - Observed evidence:
+  - Result: pending
+
+## Approval and execution gate
+
+- Size assessment: standard
+- Cohesion rationale: not required
+
+Execute only after human approval (`Status: approved`) or authorized automated clear (`Status: auto-approved`) and after `39jox-yih87` reaches `executed`. Before beginning work, run `aw ipd begin 54rus-hug83 --actor <agent/model>` to freeze scope and base HEAD. Scope fence (declared `scope_paths` in `.aw/records/meta/54rus-hug83.jsonl`, inspected with `aw show 54rus-hug83`): `agent_workflows/runner_shared.py`, `agent_workflows/runners/oc.py`, `agent_workflows/review_split.py`, `agent_workflows/prompt_run.py`, `agent_workflows/lifecycle_policy.py`, `tests/test_lifecycle_policy_automated_advances.py`, `tests/test_lifecycle_policy_inventory.py` (plus this plan); justify any required edit outside declared `scope_paths` with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: paste actual command output for every verification claimed in `V-01` through `V-05`; never claim tests pass without running them. Commit only scoped changes with `aw commit 54rus-hug83 -- <paths>`; never push. Finalize only through `aw ipd finalize 54rus-hug83 --actor <agent/model> --message "<summary>" --apply` after every `E-*` is `performed` and every `V-*` is `pass` (never use a raw `git mv` to `executed/`).
