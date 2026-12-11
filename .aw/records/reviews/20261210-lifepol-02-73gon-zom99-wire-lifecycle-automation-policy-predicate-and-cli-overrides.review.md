@@ -1,0 +1,123 @@
+---
+subject: 73gon-zom99
+subject_type: ipd
+---
+<!-- aw-managed: review metadata lives in .aw/records/meta/73gon-zom99.jsonl; use `aw show 73gon-zom99`; agents read .aw/AGENT_QUICKSTART.md -->
+# Review findings: ipd 73gon-zom99
+
+## Round 1
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+| --- | --- | --- | --- |
+| `## Goal` | Single 74-word sentence | Two direct, active sentences citing `agent_workflows/lifecycle_policy.py::evaluate_transition` and `event_overrides` | Technical writing reqs 2, 8 (`PR-007`) |
+| `E-01`, `E-02`, `E-05`, `## Proposed changes`, Mermaid flowchart, `V-01`, `V-02` | Registered `--policy-allow`/`--policy-deny` only on `set`, `ipd set`, `specs set`, `backlog set`, `ipd finalize`; omitted `aw prompts set`, `aw approve`, and `_retry_command` flag forwarding | Added `aw prompts set` (`p_prompts_set`) and `aw approve` (`p_approve`) via a shared registration helper in `cli.py::_build_parser_impl`, updated `command_surface.COMMAND_INVENTORY`, and required repeatable flag forwarding in `status_set._retry_command` | Close CLI verb gaps and preserve tightening flags on retry (`PR-001`, `PR-007`) |
+| `E-02`, `E-05`, `V-02` | Did not distinguish human vs automated callers on `CONTRACT_CLOSED_TRANSITIONS` or skip same-status metadata notes; placed override recording only in `apply_status_change` | Added same-status guard (`old_status != norm_status`), explicit human vs automated caller classification in `ConditionState` so legitimate `--by-human` approvals and human `spec:*->implemented` keep working while automated callers fail closed as `contract-closed`, placed override folding in `status_set._prepare_status_change` (used by both `apply_status_change` and `run_set_command`), and pinned `C-3` floor and tightening-wins conflict precedence | Prevent breaking human approvals, align with `_prepare_status_change`, and align with `31dov-jij72` API (`PR-002`, `PR-003`, `PR-006`) |
+| `E-03`, `## Project conventions`, `## Proposed changes`, `V-03` | Omitted explicit `policy_allow`/`policy_deny` params on `finalize`/`retire_orchestrator`, typed rollup refusal constant, `"lifecycle-policy"` in `ROLLUP_SHARED_GATES`, and non-double-appending override threading | Added optional `policy_allow`/`policy_deny` kwargs on `finalize` and `retire_orchestrator`, pre-transaction evaluation, `_build_finalize_transition_inputs` override threading without double-appending, `ROLLUP_REFUSED_POLICY`, and `"lifecycle-policy"` in `ROLLUP_SHARED_GATES` while preserving exact `ROLLUP_OMITTED_GATES` | Match `ipd_lifecycle.py` and `test_orchestrator_retirement.py` contracts (`PR-003`) |
+| `E-04`, `E-05`, `## Project conventions`, `## Required tests / validation`, `V-04` | Omitted optional `policy_override`/`actor` kwargs on `evaluate_blocking_close`, omitted `RULE_REGISTRY` registration and `check_types` full-sweep seam for the new rule, and cited `hooks/backlog_blocking_close_gate.py` instead of `agent_workflows/hooks/backlog_blocking_close_gate.py` | Added backwards-compatible `policy_override=None`/`actor=None` kwargs on `evaluate_blocking_close`, registered `check.lifecycle-policy-config-invalid` in `RULE_REGISTRY`, wired `check_lifecycle_automation_policy_config` into `check_types`, fixed the `agent_workflows/hooks/` path, and added `tests/test_check_engine_release_gate.py` plus rule-spec/CLI assertions to `V-04` | Ensure `aw check` executes the rule cleanly without breaking existing hook/check callers (`PR-004`, `PR-006`) |
+| `## Approval and execution gate`, `V-05` | Unconditionally instructed the executor to run `aw ipd begin` and `aw ipd finalize`, omitted open-questions statement, and used `Scope-Paths` casing | Added explicit `Open questions: none open on this plan`, conditional managed-runner vs standalone lifecycle ownership (`C-8`), and consistent `scope_paths` casing | Satisfy R2 / S7 execution-gate contract (`PR-005`, `PR-007`) |
+
+#### Issues
+
+| ID | Location | Ambiguity | Information needed | Recommended answer | Recommendation strength |
+| --- | --- | --- | --- | --- | --- |
+| (none) | (none) | No unresolved proofreading ambiguities remain. | None | None | very strong |
+
+### Step T
+
+1. Public interface, spec, contract, or workflow instructions: **Yes** - adds repeatable `--policy-allow` and `--policy-deny` CLI flags across all lifecycle status-setting verbs (`set`, `approve`, `ipd set`, `specs set`, `backlog set`, `prompts set`, `ipd finalize`), updates `command_surface.COMMAND_INVENTORY`, and adds error-severity rule `check.lifecycle-policy-config-invalid` to `check_engine.RULE_REGISTRY`.
+2. Sensitive/private data, git commits, worktree isolation, merges to `main`, or sandbox boundaries: **No** - does not touch leak sanitization, commit locking, worktree containment, or sandbox profiles, though it enforces human-approval and release-blocker gates inside `status_set`, `ipd_lifecycle`, and `check_engine`.
+3. Large or cross-cutting across modules or Set coordination: **Yes** - Child 02 of six-plan Set `lifepol` (`64dir-guv21` orchestrator, depends on `executed:31dov-jij72`, prerequisite for `39jox-yih87`, `54rus-hug83`, `70suw-bas52`), touching 5 core modules and 2 new test suites.
+4. All modified files listed in `scope_paths`: **Yes** - all 7 files are declared in `.aw/records/meta/73gon-zom99.jsonl`.
+5. Risk of data loss, breaking existing behavior, or hard-to-undo mistakes: **Yes** - miswiring `status_set.validate_transition_allowed` or `ipd_lifecycle.retire_orchestrator` could break legitimate human approvals, same-status notes, `tests/test_orchestrator_retirement.py`, or CLI conformance suites.
+- Selected tier: `complex`
+
+AW-TIER: complex
+
+### Step R1
+
+- Checked: `.aw/records/plans/pending/20261210-lifepol-02-73gon-zom99-wire-lifecycle-automation-policy-predicate-and-cli-overrides.ipd.md`, `.aw/records/meta/73gon-zom99.jsonl`, reviewed prerequisite `31dov-jij72`, sibling plans (`64dir-guv21`, `39jox-yih87`, `54rus-hug83`, `70suw-bas52`), approved spec `96neb-muh63`, `agent_workflows/cli.py`, `agent_workflows/command_surface.py`, `agent_workflows/status_set.py`, `agent_workflows/specs.py`, `agent_workflows/backlog.py`, `agent_workflows/ipd_lifecycle.py`, `agent_workflows/check_engine.py`, `agent_workflows/hooks/backlog_blocking_close_gate.py`, `tests/test_orchestrator_retirement.py`, and `tests/test_check_engine.py`.
+- Verified `specs.run_set` (`specs.py:1245-1310`) and `backlog.run_set` (`backlog.py:1565-1635`) pass `args` untouched into `status_set.run_set_command`.
+- Found and fixed `PR-001` (`p_prompts_set` at `cli.py:10595`, `p_approve` at `cli.py:7349`, `_build_parser_impl` at `cli.py:2109`, and `_RETRY_FLAG_SPEC` at `status_set.py:3140-3157`), `PR-003` (`status_set._prepare_status_change` at `status_set.py:2107, 2329-2365, 2940, 5373` and `ROLLUP_REFUSED_*` at `ipd_lifecycle.py:6312-6318`), and `PR-004` (`agent_workflows/hooks/backlog_blocking_close_gate.py` path and `check_engine.RULE_REGISTRY` / `check_types` seam at `check_engine.py:176, 6408-6460`).
+
+### Step R2
+
+- Checked: `E-01`..`E-05`, `V-01`..`V-05`, `scope_paths`, `item_dependencies`, `## Required tests / validation`, `## Open questions`, `## Deferred / out of scope`, and `## Approval and execution gate`.
+- Verified `E-*`/`V-*` 1:1 bijection (`5/5`), `item_dependencies: executed:31dov-jij72`, qualified `96neb-muh63` citations across `E-*` and `V-*`, zero hardcoded test counts as V-item bars, zero disguised human preconditions (`IPD-Q502`), and runtime-demonstration reachability for all 5 `V-*` items.
+- Found and fixed `PR-005` (`## Approval and execution gate` unconditional `aw ipd begin` / `aw ipd finalize` and missing open-questions clause) and strengthened `V-01`..`V-04` (`PR-001`, `PR-002`, `PR-003`, `PR-006`).
+- Verified `aw ipd lint --phase author --agent` (pre-edit) and `aw ipd lint --phase review-finalize --agent` (post-edit) both exited `0` (`clean`, 0 findings).
+
+### Step R3
+
+- Checked (full form, `complex` tier):
+  - **Contract-closed vs human approval boundary (`PR-002`)**: distinguished automated callers (`--agent`/`--json`, automated `--actor`, `auto-approved`, or non-`--by-human` on human-gated targets) from legitimate human `--by-human` / `--evidence` callers so automated `ipd:*->approved`, `spec:*->approved`, and `spec:*->implemented` refuse unconditionally with `closure_kind="contract-closed"` while human approvals keep working and `--policy-deny` can tighten any caller.
+  - **Invariant exclusion & floor (`96neb-muh63` 4.1, 4.2)**: verified zero Section 4.1 invariants appear on the CLI (`E-01` item 2), `C-3` review-findings floor refuses loosening overrides (`E-02` item 3), and `C-4`, `C-5` demand, `C-6` `->done`, `C-8`, `C-9`, `C-10` remain untouched invariants.
+  - **Tightening preservation (`PR-001`, `PR-002`)**: preserved repeatable `--policy-deny` across `_retry_command` so retries never silently loosen a tightened invocation, and enforced tightening-wins precedence on conflicting overrides.
+  - **Fail-closed malformed config (`96neb-muh63` 6.1)**: both setters (`validate_transition_allowed`, `finalize`, `retire_orchestrator`) and `aw check` (`check.lifecycle-policy-config-invalid`) surface malformed `lifecycle_automation_policy` entries as errors without falling back to permissive.
+
+### Step R4
+
+- Checked: correctness, atomicity (policy checked before any file write or `_finalize_transaction`), backwards compatibility (`evaluate_blocking_close` optional kwargs), anti-regression invariants (`ROLLUP_OMITTED_GATES` exact 3-element set in `test_orchestrator_retirement.py`), testing/verification, KISS, P16 behavioral testing, right-sizing (5 E-items, 3 task groups, 7 `scope_paths`), and `## Spec / documentation sync`.
+- Found and fixed `PR-002` (human vs automated caller boundary and same-status no-op guard), `PR-003` (`_prepare_status_change` as the single override-recording hook and non-double-appending override threading through `_build_finalize_transition_inputs`), and `PR-004` (`RULE_REGISTRY` + `check_types` full-sweep registration and `evaluate_blocking_close` optional kwargs).
+
+### Step R5
+
+- Checked through all eight reviewer viewpoints by reference to `.aw/system/workflows/release-review/00-run-protocol.md#Review mindset: the eight reviewer personas`:
+  - **QA / QC**: caught `PR-002` (breaking human approvals / same-status notes if `validate_transition_allowed` did not distinguish human vs automated callers or `old_status == norm_status`) and `PR-003` (override recording lives in `_prepare_status_change`, not solely `apply_status_change`).
+  - **Testing and regression**: added `tests/test_check_engine_release_gate.py`, human-approval and same-status regression checks, and `rule_spec`/`aw check all --agent` verification to `E-05`/`V-02`/`V-04`.
+  - **UI / UX**: ensured `--policy-allow` / `--policy-deny` work uniformly on `aw prompts set` and `aw approve` as well as `set`/`ipd set`/`specs set`/`backlog set`/`ipd finalize`, with zero em/en dashes in CLI `--help`.
+  - **Architect**: verified single-predicate alignment across `status_set`, `ipd_lifecycle`, `check_engine`, and `agent_workflows/hooks/backlog_blocking_close_gate.py`, and shared parser-flag helper in `cli.py::_build_parser_impl`.
+  - **Software engineer**: prevented double-appended override strings in `_build_finalize_transition_inputs` -> `apply_status_change`, pinned `ROLLUP_REFUSED_POLICY`, and kept `evaluate_blocking_close` backwards-compatible.
+  - **Power user**: ensured `_retry_command` preserves `--policy-deny` / `--policy-allow` on retry so CI tightening scripts are not weakened by retry suggestions.
+  - **Novice**: clarified `## Goal` and kept the Mermaid diagram synchronized with all wired surfaces.
+  - **Stakeholder**: verified full compliance with `96neb-muh63` Criteria 1, 5, 6, 7, 8, 9 without disrupting existing workflows.
+
+### Step R6
+
+- Checked: `E-01`..`E-05` conceptual density, 7 `scope_paths`, and Set `lifepol` partitioning (`31dov-jij72` core -> `73gon-zom99` CLI/setters/finalize/check -> `39jox-yih87` `--full-auto` -> `54rus-hug83` remaining advances -> `70suw-bas52` docs/validation). All five items in Order 02 form one cohesive setter/CLI/gate integration layer.
+- Split-Recommended: no
+
+### Step R7
+
+- Checked: reviewed Order 01 (`31dov-jij72`), orchestrator `64dir-guv21`, and downstream Orders 03-05 (`39jox-yih87`, `54rus-hug83`, `70suw-bas52`).
+- Verified `item_dependencies: executed:31dov-jij72`, aligned `ConditionState`/`PolicyOverride`/`PolicyVerdict`/`closure_kind` contracts directly with reviewed `31dov-jij72` (`PR-006`), confirmed `39jox-yih87` and `54rus-hug83` can pass `--policy-allow`/`--policy-deny` into every CLI setter (including `aw prompts set` and `aw ipd finalize`), and confirmed every deferred carrier (`39jox-yih87`, `54rus-hug83`, `70suw-bas52`) matches its sibling's scope.
+
+### Step S5
+
+- Checked: `## Open questions` (`None open on this plan`), `## Deferred / out of scope` (every deferred item carries a valid `- Carrier:`), and all seven findings (`PR-001`..`PR-007`).
+- Every finding has `Overall:Low` remediation risk and was fixed in place from verified repository evidence. Recorded three reversible engineering decisions (`D-1`..`D-3`) below. Zero blocking human questions remain; wrote `{"questions": []}` to `.aw/state/lane-submissions/run-20261211T051918Z-3044373/03-73gon-zom99/attempt-1/outcomes/03-73gon-zom99.json`.
+
+### Step S6
+
+- No `E-*`/`V-*` items were added or removed, `scope_paths` and `item_dependencies` did not change, and no new ambiguities were introduced by the revisions; re-read the edited sections and confirmed `aw ipd lint --phase review-finalize --agent` exits `0` (`clean`, 0 findings).
+
+AW-REVIEW: DONE
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PR-001 | HIGH | UNDER-SCOPE | R1 / R4 / R3 (CLI verb coverage & retry preservation) | `.aw/records/plans/pending/20261210-lifepol-02-73gon-zom99-wire-lifecycle-automation-policy-predicate-and-cli-overrides.ipd.md:20-23`; `agent_workflows/cli.py::p_prompts_set:10595`; `agent_workflows/cli.py::p_approve:7349,7397`; `agent_workflows/status_set.py::_RETRY_FLAG_SPEC:3140-3157` | `E-01` omitted two lifecycle transition verbs that dispatch into `status_set` (`aw prompts set` and `aw approve`), and `E-02` omitted forwarding repeatable `--policy-allow`/`--policy-deny` flags in `status_set._retry_command` (which would silently drop `--policy-deny` on retry). | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-01`, `E-02`, `E-05`, `## Proposed changes`, Mermaid diagram, `V-01`, and `V-02` to register `--policy-allow`/`--policy-deny` via a shared helper in `cli.py::_build_parser_impl` across `set`, `approve`, `ipd set`, `specs set`, `backlog set`, `prompts set`, and `ipd finalize`, sync `command_surface.COMMAND_INVENTORY`, and preserve repeatable policy flags in `_retry_command` (`D-1`). Recommendation strength: very strong. |
+| PR-002 | BLOCKER | IN-SCOPE | R3 (Security) & R4 (Correctness / Anti-regression) | `.aw/records/plans/pending/20261210-lifepol-02-73gon-zom99-wire-lifecycle-automation-policy-predicate-and-cli-overrides.ipd.md:30-35`; `agent_workflows/status_set.py::validate_transition_allowed:1471-1492,1510`; `.aw/records/specs/implementing/20260920-lifecyclepol-01-96neb-muh63-lifecycle-automation-policy.spec.md:621-626` | `E-02` wired `evaluate_transition` into `status_set.validate_transition_allowed` without guarding same-status metadata notes (`old_status == norm_status`) or specifying human vs automated caller classification in `ConditionState`, risking refusal of legitimate human `--by-human` approvals and human `spec:*->implemented --evidence` transitions as `contract-closed`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-02`, `E-05`, and `V-02` to guard `evaluate_transition` behind `old_status != norm_status` and explicitly populate `ConditionState.is_automated` / `by_human` so automated callers fail closed as `contract-closed` on Section 6.4 pairs while legitimate human approvals and `--evidence` completions continue succeeding (and `--policy-deny` tightens any caller). Recommendation strength: very strong. |
+| PR-003 | HIGH | IN-SCOPE | R1 (References) & R4 (Architecture / Correctness) | `.aw/records/plans/pending/20261210-lifepol-02-73gon-zom99-wire-lifecycle-automation-policy-predicate-and-cli-overrides.ipd.md:33,38-43`; `agent_workflows/status_set.py::_prepare_status_change:2107,2329-2365,2940,5373`; `agent_workflows/ipd_lifecycle.py::ROLLUP_REFUSED_*:6312-6318`; `agent_workflows/ipd_lifecycle.py::_finalize_transaction:7355-7360`; `tests/test_orchestrator_retirement.py::GateParityBetweenTheTwoPaths:3079-3134` | `E-02` placed override recording in `apply_status_change` rather than `_prepare_status_change` (which both `apply_status_change` and `run_set_command`'s spec preview call); `E-03` omitted `policy_allow`/`policy_deny` kwargs on `finalize`/`retire_orchestrator`, non-double-appending override threading through `_build_finalize_transition_inputs`, a typed `ROLLUP_REFUSED_POLICY` code, and `"lifecycle-policy"` in `ROLLUP_SHARED_GATES`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-02`, `E-03`, `## Project conventions`, `## Proposed changes`, `V-02`, and `V-03` to record effective loosening overrides in `_prepare_status_change`, add optional `policy_allow`/`policy_deny` kwargs on `finalize` and `retire_orchestrator`, thread `attested_actor`/`effective_overrides` through `_build_finalize_transition_inputs` without double-appending, and add `ROLLUP_REFUSED_POLICY` and `"lifecycle-policy"` in `ROLLUP_SHARED_GATES` while keeping `ROLLUP_OMITTED_GATES` unchanged (`D-2`). Recommendation strength: very strong. |
+| PR-004 | HIGH | IN-SCOPE | R4 (Architecture) & R1 (References) | `.aw/records/plans/pending/20261210-lifepol-02-73gon-zom99-wire-lifecycle-automation-policy-predicate-and-cli-overrides.ipd.md:46-50,69`; `agent_workflows/check_engine.py::RULE_REGISTRY:176`; `agent_workflows/check_engine.py::check_types:6408-6460`; `agent_workflows/check_engine.py::evaluate_blocking_close:8489`; `agent_workflows/hooks/backlog_blocking_close_gate.py` | `E-04` did not specify backwards-compatible optional `policy_override`/`actor` kwargs on `evaluate_blocking_close` (or forwarding them from `status_set.run_set_command:5058`), did not register the malformed-policy check rule in `RULE_REGISTRY` or wire it into `check_types`'s full-sweep seam, and cited `hooks/backlog_blocking_close_gate.py` instead of `agent_workflows/hooks/backlog_blocking_close_gate.py`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `E-02`, `E-04`, `## Project conventions`, `## Proposed changes`, and `V-04` to add optional `policy_override=None`/`actor=None` kwargs on `evaluate_blocking_close`, register `check.lifecycle-policy-config-invalid` in `RULE_REGISTRY`, invoke `check_lifecycle_automation_policy_config` in `check_types`'s full-sweep seam (`D-3`), and fix the `agent_workflows/hooks/` path. Recommendation strength: very strong. |
+| PR-005 | MEDIUM | IN-SCOPE | R2 (Executability / G) & S7 (Execution gate) | `.aw/records/plans/pending/20261210-lifepol-02-73gon-zom99-wire-lifecycle-automation-policy-predicate-and-cli-overrides.ipd.md:159`; `.aw/system/workflows/plan-review/steps/r2-executability.md:59-62`; `.aw/system/workflows/plan-review/steps/s7-finalize.md:31-36` | `## Approval and execution gate` unconditionally instructed the executor to run `aw ipd begin` and `aw ipd finalize` (ignoring managed runner lane ownership where `C-8` refuses worker-role `begin`/`finalize`) and omitted the required open-questions status clause. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Updated `## Approval and execution gate` with explicit open-questions status (`none open on this plan`) and conditional managed-runner vs standalone lifecycle ownership. Recommendation strength: very strong. |
+| PR-006 | MEDIUM | IN-SCOPE | R7 (Cross-plan consistency) & R4 (Verification) | `.aw/records/plans/pending/20261210-lifepol-02-73gon-zom99-wire-lifecycle-automation-policy-predicate-and-cli-overrides.ipd.md:31-33,55-60,134-146`; reviewed `.aw/records/plans/pending/20261210-lifepol-01-31dov-jij72-add-stdlib-cheap-lifecycle-automation-policy-predicate-confi.ipd.md:49-54` | `E-02`, `E-05`, and `V-02`/`V-04` did not reference reviewed Order 01's exact typed contracts (`ConditionState`, `PolicyOverride`, `PolicyVerdict`, `closure_kind="config-error"`, `C-3` invariant floor non-overridability, tightening-wins conflict precedence), omitted `tests/test_check_engine_release_gate.py`, and did not verify `rule_spec("check.lifecycle-policy-config-invalid")` or `aw check all --agent` exit codes in `V-04`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Aligned `E-02`, `E-03`, `E-05`, `## Required tests / validation`, `V-02`, and `V-04` with reviewed `31dov-jij72` types and added `tests/test_check_engine_release_gate.py` plus `rule_spec`/`aw check all --agent` verification to `V-04`. Recommendation strength: strong. |
+| PR-007 | LOW | IN-SCOPE | P (Proofreading / Tech Writing Reqs 2, 4, 8, 12) | `.aw/records/plans/pending/20261210-lifepol-02-73gon-zom99-wire-lifecycle-automation-policy-predicate-and-cli-overrides.ipd.md:12,88-95,150` | `## Goal` was a single 74-word sentence, `Scope-Paths` vs `scope_paths` casing varied in `V-05`, and the Mermaid flowchart needed sync with `approve`, `prompts set`, `_prepare_status_change`, and `check.lifecycle-policy-config-invalid`. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Split `## Goal` into two active sentences, standardized `scope_paths` casing, and synchronized the Mermaid diagram with the updated normative text. Recommendation strength: strong. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+| --- | --- | --- | --- | --- | --- |
+| D-1 | Should `--policy-allow` and `--policy-deny` also be registered on `aw prompts set` and `aw approve` alongside `set`, `ipd set`, `specs set`, `backlog set`, and `ipd finalize`? | Yes: register both repeatable flags via one shared helper across all seven lifecycle status-setting parsers (`set`, `approve`, `ipd set`, `specs set`, `backlog set`, `prompts set`, `ipd finalize`) and forward them in `status_set._retry_command`. | Leave `aw prompts set` and `aw approve` without policy override flags (rejected: `prompt:pending->executed` is an inventoried automated transition and `aw approve` already carries `--allow-open-questions` and delegates to `status_set.run_set_command`, so omitting them creates a spelling asymmetry). | `agent_workflows/cli.py:7349-7410,10595-10631,29689,30119`; `agent_workflows/status_set.py:3140-3165`; `.aw/records/specs/implementing/20260920-lifecyclepol-01-96neb-muh63-lifecycle-automation-policy.spec.md:587-595,706-722`. | yes |
+| D-2 | Should `ipd_lifecycle.retire_orchestrator` add `"lifecycle-policy"` to `ROLLUP_SHARED_GATES` and introduce a typed `ROLLUP_REFUSED_POLICY` refusal constant? | Yes: add `"lifecycle-policy"` to `ROLLUP_SHARED_GATES` and `ROLLUP_REFUSED_POLICY = "lifecycle-policy-refused"` alongside existing `ROLLUP_REFUSED_*` constants, while leaving `ROLLUP_OMITTED_GATES` untouched. | Return untyped prose refusal or omit from `ROLLUP_SHARED_GATES` (rejected: `retire_orchestrator` uses typed `ROLLUP_REFUSED_*` codes so `runner_shared.dispatch_orchestrator_item` never string-matches prose, and `GateParityBetweenTheTwoPaths` allows additive entries in `ROLLUP_SHARED_GATES` while pinning exact `ROLLUP_OMITTED_GATES`). | `agent_workflows/ipd_lifecycle.py:6229-6319`; `tests/test_orchestrator_retirement.py:3079-3134`. | yes |
+| D-3 | Where in `check_engine.py` should `check_lifecycle_automation_policy_config` run so `aw check` reports malformed `.aw/config/project.json` policy entries without duplicating findings per artifact type? | Register `"check.lifecycle-policy-config-invalid"` (severity `"error"`) in `check_engine.RULE_REGISTRY` and invoke `check_lifecycle_automation_policy_config(repo_root)` once from `check_engine.check_types`'s full-sweep seam (`collisions` / `all`), beside `check_lifecycle_placement` and `check_setid_length`. | Invoke inside per-type `check_type` (rejected: would emit duplicate findings for the same `project.json` error once per checked record type). | `agent_workflows/check_engine.py:176-205,6408-6460`. | yes |
+
+### Verdict
+
+- Verdict: `APPROVE WITH REVISIONS APPLIED`
+- Readiness: `go-pending-approval`
+- Review depth: `complex`
