@@ -715,6 +715,11 @@ MUTATION_EXEMPTION_REGISTRY: Dict[str, Exemption] = {
         citation="positional argument required",
         reason="Forwarded runner verb; requires runner configuration and does not accept bare --agent.",
     ),
+    "validate": Exemption(
+        reason_kind="arg_fixture_needed",
+        citation="positional argument required",
+        reason="Requires executed plan selector(s); does not accept bare --agent.",
+    ),
     "set": Exemption(
         reason_kind="arg_fixture_needed",
         citation="positional argument required",

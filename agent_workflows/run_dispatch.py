@@ -406,7 +406,7 @@ def dispatch_for_state(
 
 
 # ==================================================================================================
-# Verb-first top-level runner routes (`review`/`rev`, `exec`, `plan`/`grad`/`graduate`)
+# Verb-first top-level runner routes (`review`/`rev`, `exec`, `plan`/`grad`/`graduate`, `validate`)
 # ==================================================================================================
 
 #: Top-level verb token -> ``(canonical_verb, workflow_state, driver_action)``.
@@ -418,6 +418,7 @@ VERB_ROUTES: Mapping[str, tuple[str, str, str]] = {
     "plan": ("plan", "graduate", "plan"),
     "grad": ("plan", "graduate", "plan"),
     "graduate": ("plan", "graduate", "plan"),
+    "validate": ("validate", "validate", "validate"),
 }
 
 
@@ -507,6 +508,20 @@ def verb_route_help(verb: str) -> str:
             "are forwarded verbatim to the resolved host driver. Run `aw oc run --help`,\n"
             "`aw agy run --help`, `aw kiro run --help`, or `aw codex run --help` for full driver and selector flags."
         )
+    if canonical == "validate":
+        return (
+            "Verify already-executed plans (/verify-execution) through the configured runner.\n\n"
+            "usage: aw validate <SELECTOR ...> [--host <oc|agy|kiro|codex>] [--as <profile>] [DRIVER_FLAGS ...]\n\n"
+            f"State route: '{state}' (configure with `aw profile set-state {state} <profile>`).\n"
+            f"Driver action: --action {action} (standalone /verify-execution on already-executed plans;\n"
+            "an explicit selector is required; non-executed items are refused before creating a run directory).\n\n"
+            "Router options:\n"
+            "  --host <oc|agy|kiro|codex>  Override the runner host for this invocation.\n"
+            "  --as <profile>              Launch with a named runner profile.\n\n"
+            "All other flags (normalized selectors, --model, --variant, --effort, --prepare-only)\n"
+            "are forwarded verbatim to the resolved host driver. Run `aw oc run --help`,\n"
+            "`aw agy run --help`, `aw kiro run --help`, or `aw codex run --help` for full driver and selector flags."
+        )
     return (
         "Plan or graduate open backlog items or approved specs through the configured runner.\n\n"
         "usage: aw plan     <SELECTOR ...> [--host <oc|agy|kiro|codex>] [--as <profile>] [DRIVER_FLAGS ...]\n"
@@ -531,7 +546,7 @@ def dispatch_verb(
     env: Optional[Mapping[str, str]] = None,
     which: Optional[Callable[[str], Optional[str]]] = None,
 ) -> int:
-    """Route top-level ``review``/``rev``, ``exec``, or ``plan``/``grad``/``graduate``."""
+    """Route top-level ``review``/``rev``, ``exec``, ``plan``/``grad``/``graduate``, or ``validate``."""
 
     entry = VERB_ROUTES.get(verb)
     if entry is None:  # pragma: no cover - guarded by caller

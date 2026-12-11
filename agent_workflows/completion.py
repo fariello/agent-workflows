@@ -400,7 +400,7 @@ def _attach_delegated_subtrees(
         "flag_choices": {"--host": ["agy", "codex", "kiro", "oc"]},
         "flag_takes_value": ["--as", "--host"],
     }
-    for path in (("review",), ("exec",), ("plan",)):
+    for path in (("review",), ("exec",), ("plan",), ("validate",)):
         node = _ready(path)
         if node is not None:
             for get_rt in (
@@ -1751,6 +1751,7 @@ def _is_status_position(words: List[str], cword: int) -> Optional[str]:
                 "plan",
                 "grad",
                 "graduate",
+                "validate",
                 "approve",
             ):
                 return "all"
