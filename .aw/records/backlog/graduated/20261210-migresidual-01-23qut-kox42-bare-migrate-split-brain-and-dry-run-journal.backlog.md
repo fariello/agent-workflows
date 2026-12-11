@@ -1,6 +1,6 @@
 ---
 id: 23qut-kox42
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/23qut-kox42.jsonl; use `aw show 23qut-kox42`; agents read .aw/AGENT_QUICKSTART.md -->
 
