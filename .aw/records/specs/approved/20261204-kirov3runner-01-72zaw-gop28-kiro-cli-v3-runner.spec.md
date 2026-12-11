@@ -183,47 +183,33 @@ Qualification probes must run in a disposable repository with isolated `HOME` an
 
 ### Operator live-probe recipe (gates live Kiro V3 dispatch)
 
-Live Kiro dispatch remains refused (`unsupported` for V2 or missing binary; `unverified` for unprobed or expired V3) until a separately authorized operator runs the live qualification probe against a real Kiro CLI V3 installation:
+Live Kiro dispatch remains refused (`unsupported` for V2 or missing binary; `unverified` for unprobed or expired V3) until an operator runs the live qualification probe against a Kiro CLI V3 installation:
 
 ```sh
-# 1. Verify the installed binary reports version 3.x and does not rely on --dir.
+# 1. Verify the installed binary reports version 3.x and active auth (KIRO_API_KEY or kiro-cli login).
 kiro-cli --version
-kiro-cli chat --help
+kiro-cli whoami
 
-# 2. Run the isolated V3 qualification probe in a disposable directory with KIRO_API_KEY
-#    exported in the environment (never passed in argv or committed to the repository).
-#    Set probe_sandbox=True and require_sandbox=True if qualifying --sandbox enforcement.
-python3 - <<'PY'
-import tempfile
-from pathlib import Path
-from agent_workflows import host_capability_registry as hcr
+# 2. Run the isolated V3 qualification probe and save the TTL-bounded registry to the default
+#    user-config path (~/.config/agent-workflows/kiro-qualification-registry.json).
+aw host qualify kiro
 
-reg = hcr.HostCapabilityRegistry()
-out_path = Path.home() / ".config" / "agent-workflows" / "kiro-qualification-registry.json"
-with tempfile.TemporaryDirectory(prefix="aw-kiro-v3-qual-") as td:
-    report = hcr.qualify_kiro_v3(
-        td,
-        registry=reg,
-        executable="kiro-cli",
-        probe_sandbox=True,
-        require_sandbox=False,
-        operator="operator-live-probe",
-        source_type=hcr.SOURCE_OPERATOR_PROBE,
-    )
-    print("qualified:", report.qualified, "status:", report.status, "version:", report.observed_version)
-    print("reasons:", report.reasons)
-    if report.qualified:
-        reg.save_to_json(out_path)
-        print("saved registry:", out_path)
-PY
-
-# 3. Point aw at the saved registry and confirm aw host capabilities kiro promotes execute.
-export AW_KIRO_QUALIFICATION_REGISTRY="$HOME/.config/agent-workflows/kiro-qualification-registry.json"
+# 3. Confirm aw host capabilities kiro promotes execute (AW_KIRO_QUALIFICATION_REGISTRY is
+#    optional; when unset, aw auto-loads ~/.config/agent-workflows/kiro-qualification-registry.json).
 aw host capabilities kiro
 aw host capabilities kiro --agent
 ```
 
-If `AW_KIRO_QUALIFICATION_REGISTRY` is unset, missing, unreadable, expired past 90 days (`DEFAULT_EVIDENCE_TTL_DAYS`), or mismatched against the installed `kiro-cli --version`, `detect_host_capabilities("kiro")` and `preflight_host_capabilities("execute", ..., host="kiro", ...)` revert fail-closed to `unverified`/`unsupported` and refuse `execute` with `RUN-HOST-CAPABILITY`.
+If neither `AW_KIRO_QUALIFICATION_REGISTRY` nor `~/.config/agent-workflows/kiro-qualification-registry.json` exists, or the saved registry is unreadable, expired past 90 days (`DEFAULT_EVIDENCE_TTL_DAYS`), or mismatched against the installed `kiro-cli --version`, `detect_host_capabilities("kiro")` and `preflight_host_capabilities("execute", ..., host="kiro", ...)` revert fail-closed to `unverified`/`unsupported` and refuse `execute` with `RUN-HOST-CAPABILITY`.
+
+### Empirical Kiro CLI 3.10.2 ACP stream-json and policy alignment (2026-12-10)
+
+Live probing against `kiro-cli 3.10.2` verified four upstream V3 contract details and amended `host_capability_registry.py` and `runners/kiro.py` accordingly:
+
+1. **ACP JSON Lines envelopes**: `kiro-cli 3.10.2 --output-format stream-json` emits ACP envelopes (`runStarted`, `sandboxStatus`, `sessionUpdate` with `tool_call`, `tool_call_update`, and `agent_message_chunk`, `metadata`, and terminal `runFinished` carrying `data.sessionId`, `data.status`, `data.stopReason`, and `data.finalText`). Both `classify_kiro_jsonl_stream` and `render_kiro_event` / `is_kiro_safe_checkpoint` handle ACP envelopes alongside the earlier flat fixture shapes.
+2. **Native V3 `permissions.rules` path scoping**: `materialize_kiro_lane_policy` emits native V3 `permissions.rules` with `match: [<dir>, "<dir>/**"]` for `fs_read` and (executor-only) `fs_write`, preventing V3 auto-upgrade from widening `allowedTools` into unscoped external writes.
+3. **IAM Identity Center / CLI login with per-lane `KIRO_HOME` isolation**: `kiro-cli 3.10.2` stores OAuth/IAM Identity Center credentials under `XDG_DATA_HOME`/`HOME` (`~/.local/share/kiro-cli/data.sqlite3`) while reading/writing sessions, leases, logs, and custom agents strictly under `KIRO_HOME`. When `KIRO_API_KEY` is unset and `kiro-cli whoami` confirms an active login, `aw kiro` preserves `HOME`/`XDG_*` for auth while keeping `KIRO_HOME`, `AW_HOME`, and `AW_CONFIG_DIR` isolated per lane.
+4. **Optional `--sandbox`**: `kiro-cli 3.10.2 chat --help` does not advertise `--sandbox` (only `--cloud`), so `kiro_sandbox` remains unverified and `--sandbox` requests continue to fail closed.
 
 ## 6. Acceptance criteria
 
@@ -242,7 +228,7 @@ If `AW_KIRO_QUALIFICATION_REGISTRY` is unset, missing, unreadable, expired past 
 | D-1 | Supported CLI floor | Capability floor for Kiro CLI V3 (must pass V3 flag, stream, session, permission, and sandbox probes; observed version recorded) | Fixed numeric version check alone or Kiro CLI 2.x compatibility | Research `52vef-hed48` R-04, R-05; plan `34qek-kuy17` `OQ-01` | No |
 | D-2 | Approval sequence and offline vs live qualification | Approve `72zaw-gop28` first; build and test Set `kirorunner` offline against a fake Kiro CLI fixture; keep live Kiro dispatch refused until an operator runs the live V3 probe on an authorized V3 install | Block implementation on live paid V3 turns or run unapproved implementation before spec approval | Maintainer ruling on `12vif-had28` `OQ-03` and `34qek-kuy17` `OQ-03` (2026-12-05, Option 1) | No |
 | D-3 | Shared queue-driver seam | Turn-level `HostQueueBinding` and shared `run_queue_core` in `runner_shared.py` while each host driver (`agent_workflows/runners/{oc,agy,kiro}.py`) retains argv, stream, and session logic | Copy `run_queue` into `runners/kiro.py` (third fork) or pull host stream parsers into `runner_shared.py` | Research `52vef-hed48` R-01, R-02; `GUIDING_PRINCIPLES.md` P6, P8 | No |
-| D-4 | `KIRO_HOME` isolation policy | Require both `KIRO_API_KEY` (or qualified isolated auth) and current isolated-`KIRO_HOME` qualification evidence; refuse fail-closed without fallback to shared state | Silently inherit global `HOME`/`KIRO_HOME` session state on auth failure | Research `52vef-hed48` R-07; plan `92tab-hes52` `OQ-01` | No |
+| D-4 | `KIRO_HOME` isolation and auth policy (amended 2026-12-10) | Accept either `KIRO_API_KEY` (with isolated `HOME`, `XDG_*`, and `KIRO_HOME`) or an active `kiro-cli login` / IAM Identity Center session verified by `kiro-cli whoami` (keeping `KIRO_HOME`, `AW_HOME`, and `AW_CONFIG_DIR` isolated per lane while preserving `HOME`/`XDG_*` for credentials), gated by current TTL-bounded qualification evidence from `AW_KIRO_QUALIFICATION_REGISTRY` or default `~/.config/agent-workflows/kiro-qualification-registry.json` (`aw host qualify kiro`); refuse fail-closed when neither auth method is available | Require `KIRO_API_KEY` exclusively (blocks IAM Identity Center users) or drop the executed-probe qualification gate entirely | Maintainer Option 1 ruling (2026-12-10) + empirical `kiro-cli 3.10.2` verification showing `KIRO_HOME` isolates sessions/agents independently of IAM Identity Center auth | No |
 | D-5 | Verification default and `--effort` profile field | Register `"kiro"` with `validate_default=True`, `supports_agent=True`, `supports_variant=False`, and distinct shell-safe `effort` field (`supports_effort=True`, refused on `oc`/`agy`) | Default verification off (`oc` posture) or overload `variant` for Kiro `--effort` | `agent_workflows/runner_profiles.py::RunnerSpec` (required per-host decision); plan `36gad-muc32` `OQ-01` | **Yes** (published `runner-profiles.json` schema key `effort` and `aw kiro` CLI/trailer names once released) |
 | D-6 | Tier-5 `PATH` auto-detection | Exclude `"kiro"` from `runner_profiles.py::HOST_BINARIES` while `runner_profiles.py` stays pure stdlib | Auto-detect `kiro-cli` on `PATH` (triggers multi-host refusal or V2 dispatch on V2 machines) | `agent_workflows/runner_profiles.py::resolve_for_state` pure-stdlib boundary; observed local `kiro-cli 2.21.0` | No |
 
@@ -255,7 +241,7 @@ If `AW_KIRO_QUALIFICATION_REGISTRY` is unset, missing, unreadable, expired past 
 
 ## 9. Honest limits
 
-1. **Live Kiro CLI V3 behavior is not yet empirically verified locally.** The locally installed binary at authoring and review time is `kiro-cli 2.21.0`, and no live paid or authenticated V3 turn has executed (research `52vef-hed48` Limitations). Exact V3 JSON Lines field names, `--sandbox` activation behavior, custom-agent configuration loading, and isolated `KIRO_HOME` authentication remain unverified until an operator runs the live V3 qualification probe against a separately authorized Kiro CLI V3 installation.
+1. **Live Kiro CLI 3.10.2 behavior verified locally on 2026-12-10.** All 8 qualification probe steps (`version_detection`, `v3_help_flags`, `positive_headless_stream_json`, `positive_session_resume`, `isolated_kiro_home_auth_fail_closed`, `negative_denied_permission`, `negative_no_user_input`, `negative_external_path_refusal`) passed against `kiro-cli 3.10.2` via `aw host qualify kiro`. Optional `--sandbox` is not advertised by `kiro-cli 3.10.2` (only `--cloud`), so `kiro_sandbox` remains unverified and fails closed if `--sandbox` is requested.
 2. **Offline fake-CLI tests do not prove upstream Kiro CLI V3 conformance.** Fake-CLI tests prove that `aw`'s argv construction, JSON Lines parser, session guards, redaction boundary, and fail-closed refusals behave as specified against the recorded V3 fixture; they do not prove that an upstream `kiro-cli` release implements that schema until live qualification passes.
 3. **Permission policies and prompts are accident guards, not adversarial boundaries.** Per spec `50wuq-buw14` Section 0.2 and `GUIDING_PRINCIPLES.md` P15, lane prompts and Kiro tool/agent policies prevent accidental reflex actions by a cooperative worker, not deliberate evasion by a hostile same-user process. Hard confinement requires an OS boundary (hardened execution profile or verified Kiro `--sandbox`).
 4. **Point-in-time qualification can drift between probes.** Capability evidence is bound to an observed version and TTL (`DEFAULT_EVIDENCE_TTL_DAYS = 90` or explicit `expiry`); an unannounced upstream behavior change under the same version string is not detected until re-probed or surfaced as a runtime stream/exit failure.

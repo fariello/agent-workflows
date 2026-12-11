@@ -5788,6 +5788,48 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         default=None,
         help="Host to report on (default: every runner host).",
     )
+    p_host_qualify = host_sub.add_parser(
+        "qualify",
+        parents=[common],
+        help="Run isolated live qualification probes for a host (currently kiro) and save its registry.",
+    )
+    p_host_qualify.add_argument(
+        "host",
+        nargs="?",
+        default="kiro",
+        help="Host to qualify (default: kiro).",
+    )
+    p_host_qualify.add_argument(
+        "--executable",
+        default=None,
+        help="Path or name of the host CLI binary (default: kiro-cli).",
+    )
+    p_host_qualify.add_argument(
+        "--output",
+        default=None,
+        help="Destination path for the qualification registry JSON (default: ~/.config/agent-workflows/kiro-qualification-registry.json).",
+    )
+    p_host_qualify.add_argument(
+        "--probe-sandbox",
+        action="store_true",
+        help="Also run the optional --sandbox qualification probe.",
+    )
+    p_host_qualify.add_argument(
+        "--require-sandbox",
+        action="store_true",
+        help="Require --sandbox enforcement to pass qualification.",
+    )
+    p_host_qualify.add_argument(
+        "--timeout",
+        type=float,
+        default=None,
+        help="Per-probe timeout in seconds.",
+    )
+    p_host_qualify.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Run probes without writing the qualification registry JSON to disk.",
+    )
 
     p_context = sub.add_parser(
         "context",
@@ -30224,11 +30266,13 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         )
     if args.command == "host":
         host_cmd = getattr(args, "host_command", None)
-        if host_cmd in ("probe", "capabilities"):
+        if host_cmd in ("probe", "capabilities", "qualify"):
             from agent_workflows import host_cmd as _host_cmd
 
             if host_cmd == "probe":
                 return _host_cmd.run_probe(args)
+            if host_cmd == "qualify":
+                return _host_cmd.run_qualify(args)
             return _host_cmd.run_capabilities(args)
         return _show_family_help(parser, "host", "aw host capabilities", term, context)
     if args.command == "context":

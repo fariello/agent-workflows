@@ -265,4 +265,207 @@ def run_capabilities(args) -> int:
     return _emit(args, "host capabilities", host, reports, summary)
 
 
-__all__ = ["DEFAULT_HOSTS", "run_probe", "run_capabilities"]
+def run_qualify(args) -> int:
+    """`aw host qualify <host>`: execute isolated host qualification probes and save the registry.
+
+    Currently supports ``kiro`` (spec ``72zaw-gop28``). Runs ``qualify_kiro_v3`` inside a
+    disposable temporary directory (repository-read-only) and, when qualified and not
+    ``--dry-run``, writes the TTL-bounded qualification registry JSON to ``--output`` or
+    the default user-config path ``~/.config/agent-workflows/kiro-qualification-registry.json``
+    with mode ``0o600``.
+
+    Exit contract: ``0`` when qualified, ``1`` when qualification probes failed, ``2`` for
+    usage or unsupported-host errors.
+    """
+    import os
+    import tempfile
+    from pathlib import Path
+
+    from agent_workflows import host_capability_registry as hcr
+    from agent_workflows.renderers import get_renderer
+    from agent_workflows.result_types import (
+        CommandResult,
+        Diagnostic,
+        Evidence,
+        NextAction,
+        select_output,
+    )
+
+    host = str(getattr(args, "host", None) or "kiro").strip().lower()
+    ctx = select_output(args)
+    if host != "kiro":
+        msg = (
+            f"Unsupported host for qualification: {host!r} "
+            "(currently supported: kiro)."
+        )
+        if ctx.is_agent or ctx.is_json:
+            res = CommandResult(
+                command="host qualify",
+                status="error",
+                exit_code=2,
+                summary=msg,
+                diagnostics=[
+                    Diagnostic(
+                        location=f"host:{host}",
+                        rule="host.qualify.unsupported",
+                        detail=msg,
+                        severity="error",
+                    )
+                ],
+                target=host,
+                verified=True,
+                complete=True,
+            )
+            return get_renderer(ctx).emit(res, ctx)
+        sys.stderr.write(f"aw host qualify: {msg}\n")
+        return 2
+
+    executable = (
+        str(getattr(args, "executable", None) or "kiro-cli").strip() or "kiro-cli"
+    )
+    raw_output = getattr(args, "output", None)
+    out_path = (
+        Path(str(raw_output)).expanduser()
+        if raw_output
+        else hcr.default_kiro_qualification_registry_path()
+    )
+    dry_run = bool(getattr(args, "dry_run", False))
+    probe_sandbox = bool(getattr(args, "probe_sandbox", False))
+    require_sandbox = bool(getattr(args, "require_sandbox", False))
+    timeout_seconds = float(
+        getattr(args, "timeout", hcr.DEFAULT_KIRO_PROBE_TIMEOUT_SECONDS)
+        or hcr.DEFAULT_KIRO_PROBE_TIMEOUT_SECONDS
+    )
+
+    reg = hcr.HostCapabilityRegistry()
+    with tempfile.TemporaryDirectory(prefix="aw-kiro-v3-qual-") as td:
+        report = hcr.qualify_kiro_v3(
+            td,
+            registry=reg,
+            executable=executable,
+            probe_sandbox=probe_sandbox,
+            require_sandbox=require_sandbox,
+            timeout_seconds=timeout_seconds,
+            operator="aw-host-qualify",
+            source_type=hcr.SOURCE_OPERATOR_PROBE,
+        )
+
+    saved_path: str | None = None
+    if report.qualified and not dry_run:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        reg.save_to_json(out_path)
+        if os.name != "nt":
+            try:
+                os.chmod(out_path, 0o600)
+            except OSError:
+                pass
+        saved_path = str(out_path)
+
+    exit_code = 0 if report.qualified else 1
+    ver_label = report.observed_version or "unknown"
+    if report.qualified:
+        if saved_path:
+            summary = f"kiro {ver_label} qualified and saved to {saved_path}"
+        else:
+            summary = f"kiro {ver_label} qualified (dry-run; registry not written)"
+    else:
+        reason_text = "; ".join(report.reasons) or f"status={report.status}"
+        summary = (
+            f"kiro {ver_label} qualification failed ({report.status}): {reason_text}"
+        )
+
+    if ctx.is_agent or ctx.is_json:
+        evidence_items = [
+            Evidence(
+                key="kiro:qualification",
+                value=f"{report.status} ({ver_label})",
+                status="clean" if report.qualified else "fail",
+            ),
+            Evidence(
+                key="kiro:steps",
+                value=[
+                    {
+                        "name": s.name,
+                        "capability": s.capability,
+                        "passed": s.passed,
+                        "classification": s.classification,
+                        "exit_code": s.exit_code,
+                    }
+                    for s in report.steps
+                ],
+                status="clean" if report.qualified else "fail",
+            ),
+        ]
+        if saved_path:
+            evidence_items.append(
+                Evidence(key="registry_path", value=saved_path, status="clean")
+            )
+        diagnostics = [
+            Diagnostic(
+                location=f"kiro:{s.capability}",
+                rule="host.qualify.step-failed",
+                detail=f"{s.name}: {s.classification} (exit={s.exit_code})",
+                severity="error",
+            )
+            for s in report.steps
+            if not s.passed
+        ]
+        next_actions = (
+            [
+                NextAction(
+                    command="aw host capabilities kiro",
+                    description="verify promoted capabilities",
+                )
+            ]
+            if report.qualified
+            else [
+                NextAction(
+                    command="kiro-cli whoami",
+                    description="verify Kiro CLI V3 login or KIRO_API_KEY",
+                )
+            ]
+        )
+        res = CommandResult(
+            command="host qualify",
+            status="clean" if report.qualified else "fail",
+            exit_code=exit_code,
+            summary=summary,
+            diagnostics=diagnostics,
+            evidence=evidence_items,
+            next_actions=next_actions,
+            data={
+                "host": "kiro",
+                "qualified": report.qualified,
+                "status": report.status,
+                "observed_version": report.observed_version,
+                "registry_path": saved_path,
+                "dry_run": dry_run,
+                "reasons": list(report.reasons),
+                "capability_statuses": dict(report.capability_statuses),
+                "steps": [s.to_dict() for s in report.steps],
+            },
+            target="kiro",
+            verified=True,
+            complete=True,
+            applied=bool(saved_path),
+        )
+        return get_renderer(ctx).emit(res, ctx)
+
+    out = sys.stdout
+    out.write(
+        f"host kiro  version={ver_label}  status={report.status}  "
+        f"qualified={'yes' if report.qualified else 'NO'}\n"
+    )
+    for step in report.steps:
+        mark = "yes" if step.passed else "NO"
+        out.write(
+            f"  {mark:<4} {step.name}  [{step.capability}]  "
+            f"classification={step.classification}  exit={step.exit_code}\n"
+        )
+    if saved_path:
+        out.write(f"\nSaved qualification registry: {saved_path}\n")
+    out.write(f"\n{summary}\n")
+    return exit_code
+
+
+__all__ = ["DEFAULT_HOSTS", "run_probe", "run_capabilities", "run_qualify"]

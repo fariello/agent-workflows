@@ -694,73 +694,309 @@ class KiroHostCapabilityGateTests(unittest.TestCase):
         )
         self.assertIn("kiro", host_cmd.DEFAULT_HOSTS)
 
-        # Scrub ambient AW_KIRO_QUALIFICATION_REGISTRY so this test stays deterministic
-        # even on machines where an operator has qualified Kiro CLI V3.
-        clean_env = {
-            k: v
-            for k, v in os.environ.items()
-            if k != hcr.KIRO_QUALIFICATION_REGISTRY_ENV
-        }
-        with mock.patch.dict(os.environ, clean_env, clear=True):
-            # Human output for kiro shows refusal with RUN-HOST-CAPABILITY
-            buf_human = io.StringIO()
-            ns_human = argparse.Namespace(
-                host="kiro", agent=False, json=False, no_color=True, dir=None
-            )
-            with redirect_stdout(buf_human):
-                rc_human = host_cmd.run_capabilities(ns_human)
-            self.assertEqual(rc_human, 0)
-            human_out = buf_human.getvalue()
-            self.assertIn("host kiro", human_out)
-            self.assertIn("REFUSED  execute  [RUN-HOST-CAPABILITY]", human_out)
-            self.assertIn("supports_kiro_v3_contract", human_out)
-
-            # Agent JSONL output carries RUN-HOST-CAPABILITY diagnostic for kiro:execute
-            buf_agent = io.StringIO()
-            ns_agent = argparse.Namespace(
-                host="kiro", agent=True, json=False, no_color=True, dir=None
-            )
-            with redirect_stdout(buf_agent):
-                rc_agent = host_cmd.run_capabilities(ns_agent)
-            self.assertEqual(rc_agent, 0)
-            rec = json.loads(buf_agent.getvalue().strip())
-            self.assertEqual(rec["cmd"], "host capabilities")
-            self.assertEqual(rec["exit"], 0)
-            self.assertGreaterEqual(rec["findings"], 1)
-            self.assertTrue(
-                any(
-                    d.get("location") == "kiro:execute"
-                    and d.get("rule") == hsp.RUN_HOST_CAPABILITY
-                    for d in rec.get("diagnostics", [])
+        # Scrub ambient AW_KIRO_QUALIFICATION_REGISTRY and isolate AW_CONFIG_DIR so this test
+        # stays deterministic even on machines where an operator has saved a default Kiro registry.
+        with tempfile.TemporaryDirectory() as empty_cfg:
+            clean_env = {
+                k: v
+                for k, v in os.environ.items()
+                if k != hcr.KIRO_QUALIFICATION_REGISTRY_ENV
+            }
+            clean_env["AW_CONFIG_DIR"] = empty_cfg
+            with mock.patch.dict(os.environ, clean_env, clear=True):
+                # Human output for kiro shows refusal with RUN-HOST-CAPABILITY
+                buf_human = io.StringIO()
+                ns_human = argparse.Namespace(
+                    host="kiro", agent=False, json=False, no_color=True, dir=None
                 )
-            )
+                with redirect_stdout(buf_human):
+                    rc_human = host_cmd.run_capabilities(ns_human)
+                self.assertEqual(rc_human, 0)
+                human_out = buf_human.getvalue()
+                self.assertIn("host kiro", human_out)
+                self.assertIn("REFUSED  execute  [RUN-HOST-CAPABILITY]", human_out)
+                self.assertIn("supports_kiro_v3_contract", human_out)
 
-            # Default hosts report opencode, antigravity, kiro, codex, and scripted honestly:
-            # existing hosts remain clean while unqualified kiro reports its execute refusal.
-            buf_def = io.StringIO()
-            ns_def = argparse.Namespace(
-                host=None, agent=True, json=False, no_color=True, dir=None
-            )
-            with redirect_stdout(buf_def):
-                rc_def = host_cmd.run_capabilities(ns_def)
-            self.assertEqual(rc_def, 0)
-            def_rec = json.loads(buf_def.getvalue().strip())
-            self.assertEqual(def_rec["exit"], 0)
-            for host_name in ("opencode", "antigravity", "kiro", "codex", "scripted"):
-                self.assertIn(host_name, def_rec["evidence"])
-            non_kiro_diags = [
-                d
-                for d in def_rec.get("diagnostics", [])
-                if not str(d.get("location", "")).startswith("kiro:")
-            ]
-            self.assertEqual(non_kiro_diags, [])
-            self.assertTrue(
-                any(
-                    d.get("location") == "kiro:execute"
-                    and d.get("rule") == hsp.RUN_HOST_CAPABILITY
+                # Agent JSONL output carries RUN-HOST-CAPABILITY diagnostic for kiro:execute
+                buf_agent = io.StringIO()
+                ns_agent = argparse.Namespace(
+                    host="kiro", agent=True, json=False, no_color=True, dir=None
+                )
+                with redirect_stdout(buf_agent):
+                    rc_agent = host_cmd.run_capabilities(ns_agent)
+                self.assertEqual(rc_agent, 0)
+                rec = json.loads(buf_agent.getvalue().strip())
+                self.assertEqual(rec["cmd"], "host capabilities")
+                self.assertEqual(rec["exit"], 0)
+                self.assertGreaterEqual(rec["findings"], 1)
+                self.assertTrue(
+                    any(
+                        d.get("location") == "kiro:execute"
+                        and d.get("rule") == hsp.RUN_HOST_CAPABILITY
+                        for d in rec.get("diagnostics", [])
+                    )
+                )
+
+                # Default hosts report opencode, antigravity, kiro, codex, and scripted honestly:
+                # existing hosts remain clean while unqualified kiro reports its execute refusal.
+                buf_def = io.StringIO()
+                ns_def = argparse.Namespace(
+                    host=None, agent=True, json=False, no_color=True, dir=None
+                )
+                with redirect_stdout(buf_def):
+                    rc_def = host_cmd.run_capabilities(ns_def)
+                self.assertEqual(rc_def, 0)
+                def_rec = json.loads(buf_def.getvalue().strip())
+                self.assertEqual(def_rec["exit"], 0)
+                for host_name in (
+                    "opencode",
+                    "antigravity",
+                    "kiro",
+                    "codex",
+                    "scripted",
+                ):
+                    self.assertIn(host_name, def_rec["evidence"])
+                non_kiro_diags = [
+                    d
                     for d in def_rec.get("diagnostics", [])
+                    if not str(d.get("location", "")).startswith("kiro:")
+                ]
+                self.assertEqual(non_kiro_diags, [])
+                self.assertTrue(
+                    any(
+                        d.get("location") == "kiro:execute"
+                        and d.get("rule") == hsp.RUN_HOST_CAPABILITY
+                        for d in def_rec.get("diagnostics", [])
+                    )
                 )
+
+
+class KiroV3AcpAndCliQualifyTests(unittest.TestCase):
+    """Verify real Kiro CLI 3.10.2 ACP stream-json parsing, default registry auto-load, and aw host qualify."""
+
+    def test_acp_stream_json_classification_rendering_and_checkpoints(self) -> None:
+        from agent_workflows import render_stream
+        from agent_workflows.runners import kiro as kiro_runner
+
+        acp_lines = [
+            json.dumps(
+                {"type": "runStarted", "data": {"payloadSchema": "acp", "engine": "v3"}}
+            ),
+            json.dumps(
+                {
+                    "type": "sandboxStatus",
+                    "data": {"sessionId": "sess_acp01", "status": "disabled"},
+                }
+            ),
+            json.dumps(
+                {
+                    "type": "sessionUpdate",
+                    "data": {
+                        "sessionId": "sess_acp01",
+                        "update": {
+                            "sessionUpdate": "tool_call",
+                            "toolCallId": "toolu_1",
+                            "title": "Write File",
+                            "kind": "edit",
+                            "rawInput": {"path": "src/demo.py"},
+                        },
+                    },
+                }
+            ),
+            json.dumps(
+                {
+                    "type": "sessionUpdate",
+                    "data": {
+                        "sessionId": "sess_acp01",
+                        "update": {
+                            "sessionUpdate": "tool_call_update",
+                            "toolCallId": "toolu_1",
+                            "title": "Write File",
+                            "status": "completed",
+                            "locations": [{"path": "src/demo.py"}],
+                        },
+                    },
+                }
+            ),
+            json.dumps(
+                {
+                    "type": "sessionUpdate",
+                    "data": {
+                        "sessionId": "sess_acp01",
+                        "update": {
+                            "sessionUpdate": "agent_message_chunk",
+                            "content": {"type": "text", "text": "Done."},
+                        },
+                    },
+                }
+            ),
+            json.dumps(
+                {
+                    "type": "runFinished",
+                    "data": {
+                        "sessionId": "sess_acp01",
+                        "status": "success",
+                        "stopReason": "end_turn",
+                        "finalText": "Done.",
+                    },
+                }
+            ),
+        ]
+        cls = hcr.classify_kiro_jsonl_stream("\n".join(acp_lines), exit_code=0)
+        self.assertTrue(cls.ok)
+        self.assertEqual(cls.classification, hcr.KIRO_OUTCOME_COMPLETED)
+        self.assertEqual(cls.session_id, "sess_acp01")
+        self.assertEqual(cls.agent_text, "Done.")
+        self.assertEqual(len(cls.tool_events), 2)
+
+        # ACP runFinished with status=error fails closed even on exit 0.
+        err_stream = json.dumps(
+            {
+                "type": "runFinished",
+                "data": {
+                    "sessionId": "sess_acp02",
+                    "status": "error",
+                    "message": "denied",
+                },
+            }
+        )
+        err_cls = hcr.classify_kiro_jsonl_stream(err_stream, exit_code=0)
+        self.assertFalse(err_cls.ok)
+        self.assertEqual(err_cls.classification, hcr.KIRO_OUTCOME_RUN_ERROR)
+
+        # Renderer emits tool lines, tracks modified files, suppresses control events, and checkpoints cleanly.
+        pal = render_stream.Palette(False)
+        tracker = render_stream.StreamTracker()
+        self.assertIsNone(
+            kiro_runner.render_kiro_event(acp_lines[0], pal, tracker=tracker)
+        )
+        self.assertIsNone(
+            kiro_runner.render_kiro_event(acp_lines[1], pal, tracker=tracker)
+        )
+        rendered_call = kiro_runner.render_kiro_event(
+            acp_lines[2], pal, tracker=tracker
+        )
+        self.assertIsNotNone(rendered_call)
+        self.assertIn("Write File", rendered_call or "")
+        self.assertIn("src/demo.py", rendered_call or "")
+        self.assertIn("src/demo.py", tracker.modified_files)
+        self.assertTrue(kiro_runner.is_kiro_safe_checkpoint(acp_lines[3]))
+        self.assertTrue(kiro_runner.is_kiro_safe_checkpoint(acp_lines[5]))
+
+    def test_default_registry_autoload_and_host_qualify_cli(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            install = install_fake_kiro_cli(root / "fake-v3", v3_qualified_scenario())
+            cfg_dir = root / "aw-cfg"
+            out_path = cfg_dir / hcr.DEFAULT_KIRO_QUALIFICATION_REGISTRY_FILENAME
+
+            # 1. Unsupported host returns exit 2.
+            buf_err = io.StringIO()
+            ns_bad = argparse.Namespace(
+                host="bogus",
+                executable=None,
+                output=None,
+                probe_sandbox=False,
+                require_sandbox=False,
+                timeout=None,
+                dry_run=True,
+                agent=True,
+                json=False,
+                no_color=True,
             )
+            with redirect_stdout(buf_err):
+                rc_bad = host_cmd.run_qualify(ns_bad)
+            self.assertEqual(rc_bad, 2)
+
+            # 2. `aw host qualify kiro` saves to default AW_CONFIG_DIR path and auto-loads without env override.
+            env = {
+                "PATH": os.environ.get("PATH", ""),
+                "AW_CONFIG_DIR": str(cfg_dir),
+                **_synthetic_auth_env("qualcli"),
+            }
+            buf_ok = io.StringIO()
+            ns_ok = argparse.Namespace(
+                host="kiro",
+                executable=str(install.executable),
+                output=None,
+                probe_sandbox=False,
+                require_sandbox=False,
+                timeout=15.0,
+                dry_run=False,
+                agent=True,
+                json=False,
+                no_color=True,
+            )
+            with mock.patch.dict(os.environ, env, clear=True), redirect_stdout(buf_ok):
+                rc_ok = host_cmd.run_qualify(ns_ok)
+            self.assertEqual(rc_ok, 0, buf_ok.getvalue())
+            self.assertTrue(out_path.is_file())
+            rec = json.loads(buf_ok.getvalue().strip())
+            self.assertEqual(rec["cmd"], "host qualify")
+            self.assertEqual(rec["exit"], 0)
+            self.assertEqual(rec["outcome"], "clean")
+
+            # Auto-discovery loads the default path with AW_KIRO_QUALIFICATION_REGISTRY unset.
+            loaded, err = hcr.load_kiro_qualification_registry(
+                env={"AW_CONFIG_DIR": str(cfg_dir)}
+            )
+            self.assertIsNone(err)
+            self.assertTrue(hcr.is_kiro_v3_qualified(loaded, "3.0.0").qualified)
+
+    def test_preflight_accepts_cli_login_without_api_key_and_policy_has_v3_rules(
+        self,
+    ) -> None:
+        from agent_workflows.runners import kiro as kiro_runner
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            install = install_fake_kiro_cli(root / "fake-v3", v3_qualified_scenario())
+            reg = hcr.HostCapabilityRegistry()
+            report = hcr.qualify_kiro_v3(
+                root / "qual",
+                registry=reg,
+                executable=str(install.executable),
+                env_overrides=_synthetic_auth_env("clilogin"),
+            )
+            self.assertTrue(report.qualified)
+
+            # Without KIRO_API_KEY, active kiro-cli whoami login satisfies preflight.
+            with mock.patch.object(
+                hcr,
+                "detect_kiro_cli_login",
+                return_value=(True, "Logged in with IAM Identity Center"),
+            ):
+                caps, verdict = kiro_runner.preflight_kiro_qualification(
+                    executable=str(install.executable),
+                    registry=reg,
+                    env={"PATH": os.environ.get("PATH", "")},
+                    item_id="reviews",
+                )
+            self.assertTrue(caps.supports_kiro_v3_contract)
+            self.assertTrue(verdict.qualified)
+
+            # Native V3 permissions.rules are materialized for executor (read+write) and verifier (read-only).
+            _en, _et, exec_pol = kiro_runner.materialize_kiro_lane_policy(
+                scratch_root=root / "sc-e",
+                kiro_home=root / "kh-e",
+                agent_dir=root / "wt",
+                is_verifier=False,
+            )
+            exec_doc = json.loads(exec_pol.read_text(encoding="utf-8"))
+            exec_caps = [r["capability"] for r in exec_doc["permissions"]["rules"]]
+            self.assertIn("fs_read", exec_caps)
+            self.assertIn("fs_write", exec_caps)
+
+            _vn, _vt, ver_pol = kiro_runner.materialize_kiro_lane_policy(
+                scratch_root=root / "sc-v",
+                kiro_home=root / "kh-v",
+                agent_dir=root / "wt",
+                is_verifier=True,
+            )
+            ver_doc = json.loads(ver_pol.read_text(encoding="utf-8"))
+            ver_caps = [r["capability"] for r in ver_doc["permissions"]["rules"]]
+            self.assertIn("fs_read", ver_caps)
+            self.assertNotIn("fs_write", ver_caps)
 
 
 if __name__ == "__main__":

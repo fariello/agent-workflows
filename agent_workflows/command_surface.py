@@ -1945,6 +1945,16 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         legacy_flags=("--agent", "--json"),
         exit_contract=(0, 2),
     ),
+    CommandDeclaration(
+        command="host qualify",
+        command_class="check",
+        human_recipe="detail",
+        agent_record_kind="result",
+        mutation_gate="none",
+        empty_error_renderer="renderer_boundary",
+        legacy_flags=("--agent", "--json"),
+        exit_contract=(0, 1, 2),
+    ),
     # --- Backlog Family ---
     CommandDeclaration(
         command="backlog new",

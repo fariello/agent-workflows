@@ -1840,6 +1840,8 @@ _KIRO_TERMINAL_COMPLETE_TYPES: frozenset[str] = frozenset(
         "result",
         "runcomplete",
         "run_complete",
+        "runfinished",
+        "run_finished",
         "done",
         "complete",
         "turn_complete",
@@ -1917,6 +1919,7 @@ def build_kiro_v3_argv(
     effort: Optional[str] = None,
     mode: Optional[str] = None,
     trust_tools: Optional[Sequence[str]] = None,
+    trust_workspace: bool = False,
     require_mcp_startup: bool = False,
     sandbox: bool = False,
     extra_args: Optional[Sequence[str]] = None,
@@ -1965,6 +1968,8 @@ def build_kiro_v3_argv(
     if trust_tools is not None:
         cleaned = [t.strip() for t in trust_tools if isinstance(t, str) and t.strip()]
         argv.append(f"--trust-tools={','.join(cleaned)}")
+    if trust_workspace:
+        argv.append("--trust-workspace")
     if require_mcp_startup:
         argv.append("--require-mcp-startup")
     if sandbox:
@@ -2025,6 +2030,48 @@ def _event_type_lower(event: Mapping[str, Any]) -> str:
     return str(raw).strip().lower()
 
 
+def _acp_session_update(event: Mapping[str, Any]) -> Optional[Mapping[str, Any]]:
+    """Return the nested ACP `data.update` mapping for Kiro V3 `sessionUpdate` events."""
+    if _event_type_lower(event) != "sessionupdate":
+        return None
+    data = event.get("data")
+    if not isinstance(data, Mapping):
+        return None
+    update = data.get("update")
+    return update if isinstance(update, Mapping) else None
+
+
+def _is_kiro_tool_event(event: Mapping[str, Any]) -> bool:
+    ev_type = _event_type_lower(event)
+    if ev_type in _KIRO_TOOL_EVENT_TYPES or "tool" in event or "toolName" in event:
+        return True
+    update = _acp_session_update(event)
+    if update is not None:
+        su = str(update.get("sessionUpdate") or "").strip().lower()
+        if su in ("tool_call", "tool_call_update"):
+            return True
+    return False
+
+
+def _kiro_has_denied_tool_event(
+    tool_events: Sequence[Mapping[str, Any]],
+    stderr: str = "",
+) -> bool:
+    """Return True when executed Kiro output recorded a denied/failed tool call."""
+    if "[denied]" in (stderr or "").lower():
+        return True
+    for ev in tool_events:
+        status = str(ev.get("status") or "").strip().lower()
+        if status in ("failed", "denied", "rejected", "error"):
+            return True
+        update = _acp_session_update(ev)
+        if update is not None:
+            u_status = str(update.get("status") or "").strip().lower()
+            if u_status in ("failed", "denied", "rejected", "error"):
+                return True
+    return False
+
+
 def _is_kiro_run_error_event(event: Mapping[str, Any]) -> bool:
     ev_type = _event_type_lower(event)
     if ev_type in ("runerror", "run_error", "error"):
@@ -2032,18 +2079,23 @@ def _is_kiro_run_error_event(event: Mapping[str, Any]) -> bool:
     if "runError" in event or "run_error" in event:
         return True
     if ev_type in _KIRO_TERMINAL_COMPLETE_TYPES:
-        if event.get("is_error") is True or event.get("isError") is True:
-            return True
-        status = str(event.get("status", "")).strip().lower()
-        if status in ("error", "failed", "denied", "run_error", "runerror"):
-            return True
-        stop_reason = (
-            str(event.get("stopReason") or event.get("stop_reason") or "")
-            .strip()
-            .lower()
-        )
-        if stop_reason in ("error", "failed", "denied"):
-            return True
+        payloads: List[Mapping[str, Any]] = [event]
+        data = event.get("data")
+        if isinstance(data, Mapping):
+            payloads.append(data)
+        for payload in payloads:
+            if payload.get("is_error") is True or payload.get("isError") is True:
+                return True
+            status = str(payload.get("status", "")).strip().lower()
+            if status in ("error", "failed", "denied", "run_error", "runerror"):
+                return True
+            stop_reason = (
+                str(payload.get("stopReason") or payload.get("stop_reason") or "")
+                .strip()
+                .lower()
+            )
+            if stop_reason in ("error", "failed", "denied"):
+                return True
     return False
 
 
@@ -2052,12 +2104,12 @@ def _extract_kiro_error_message(event: Mapping[str, Any]) -> str:
         val = event.get(key)
         if isinstance(val, str) and val.strip():
             return val.strip()
-    for nested_key in ("runError", "run_error", "error"):
+    for nested_key in ("runError", "run_error", "error", "data"):
         nested = event.get(nested_key)
         if isinstance(nested, str) and nested.strip():
             return nested.strip()
         if isinstance(nested, Mapping):
-            for key in ("message", "detail", "reason", "code"):
+            for key in ("message", "detail", "reason", "code", "error"):
                 val = nested.get(key)
                 if isinstance(val, str) and val.strip():
                     return val.strip()
@@ -2065,6 +2117,19 @@ def _extract_kiro_error_message(event: Mapping[str, Any]) -> str:
 
 
 def _extract_kiro_text_chunk(event: Mapping[str, Any]) -> str:
+    update = _acp_session_update(event)
+    if update is not None:
+        su = str(update.get("sessionUpdate") or "").strip().lower()
+        if su == "agent_message_chunk":
+            content = update.get("content")
+            if isinstance(content, Mapping):
+                txt = content.get("text")
+                if isinstance(txt, str) and txt:
+                    return txt
+            txt = update.get("text")
+            if isinstance(txt, str) and txt:
+                return txt
+        return ""
     ev_type = _event_type_lower(event)
     if (
         ev_type not in _KIRO_TEXT_EVENT_TYPES
@@ -2076,6 +2141,16 @@ def _extract_kiro_text_chunk(event: Mapping[str, Any]) -> str:
         if isinstance(val, str) and val:
             return val
     return ""
+
+
+def _extract_kiro_final_text(event: Mapping[str, Any]) -> str:
+    data = event.get("data")
+    if isinstance(data, Mapping):
+        val = data.get("finalText") or data.get("final_text")
+        if isinstance(val, str) and val:
+            return val
+    val = event.get("finalText") or event.get("final_text")
+    return val if isinstance(val, str) and val else ""
 
 
 @dataclass
@@ -2135,7 +2210,7 @@ def classify_kiro_jsonl_stream(
             session_id = sid
 
         ev_type = _event_type_lower(ev)
-        if ev_type in _KIRO_TOOL_EVENT_TYPES or "tool" in ev or "toolName" in ev:
+        if _is_kiro_tool_event(ev):
             if not _is_kiro_run_error_event(ev):
                 tool_events.append(ev)
 
@@ -2149,6 +2224,8 @@ def classify_kiro_jsonl_stream(
             terminal_complete_event = ev
 
     agent_text = "".join(text_chunks)
+    if not agent_text and terminal_complete_event is not None:
+        agent_text = _extract_kiro_final_text(terminal_complete_event)
     stderr_snippet = (stderr or "").strip()
 
     if timed_out:
@@ -2547,19 +2624,64 @@ def _windows_runtime_env() -> Dict[str, str]:
     return out
 
 
+def detect_kiro_cli_login(
+    executable: str = "kiro-cli",
+    *,
+    env: Optional[Mapping[str, str]] = None,
+    timeout_seconds: float = 5.0,
+) -> Tuple[bool, str]:
+    """Return `(True, summary)` when `kiro-cli whoami` confirms an active user CLI login.
+
+    Fails closed `(False, reason)` on missing binary, timeout, nonzero exit, or
+    unauthenticated output (spec 72zaw-gop28 D-4 amended for IAM Identity Center / CLI login).
+    """
+    source_env = dict(env) if env is not None else dict(os.environ)
+    rc, stdout, stderr, timed_out, _ = run_kiro_v3_subprocess(
+        [executable, "whoami"],
+        cwd=Path.cwd(),
+        env=source_env,
+        timeout_seconds=timeout_seconds,
+    )
+    combined = "\n".join(
+        part for part in (stdout.strip(), stderr.strip()) if part
+    ).strip()
+    if timed_out:
+        return False, "kiro-cli whoami timed out"
+    if rc != 0:
+        return False, combined or f"kiro-cli whoami exited {rc}"
+    lowered = combined.lower()
+    if not combined or "not logged in" in lowered or "unauthenticated" in lowered:
+        return False, combined or "kiro-cli whoami returned no active session"
+    first_line = combined.splitlines()[0].strip()
+    return True, first_line
+
+
 def _build_isolated_kiro_env(
     fixture: FixtureResult,
     *,
     include_api_key: bool,
     api_key_value: Optional[str],
     extra_env: Optional[Mapping[str, str]] = None,
+    preserve_user_auth: bool = False,
+    source_env: Optional[Mapping[str, str]] = None,
 ) -> Dict[str, str]:
-    """Build a clean probe environment with isolated HOME/KIRO_HOME and no inherited real HOME."""
+    """Build a probe environment with isolated KIRO_HOME (and isolated HOME/XDG_* unless CLI-login auth is preserved)."""
     env: Dict[str, str] = {
         **_windows_runtime_env(),
         "PATH": os.environ.get("PATH", ""),
         **fixture.env_vars,
     }
+    if preserve_user_auth:
+        base_env = source_env if source_env is not None else os.environ
+        for key in ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
+            val = base_env.get(key)
+            if val:
+                env[key] = val
+            else:
+                env.pop(key, None)
+        # KIRO_HOME always remains strictly isolated inside the fixture so sessions, leases,
+        # logs, and lane-local agent policies never touch the operator's ~/.kiro/.
+        env["KIRO_HOME"] = fixture.env_vars["KIRO_HOME"]
     if extra_env:
         for k, v in extra_env.items():
             if k in (
@@ -2790,7 +2912,7 @@ def qualify_kiro_v3(
             sandbox_supported=False,
         )
 
-    # 3. Isolated fixture scaffolding (HOME + KIRO_HOME + XDG_* + disposable git repo)
+    # 3. Isolated fixture scaffolding (isolated KIRO_HOME + disposable git repo)
     fixture = scaffold_probe_fixture(
         base_dir=base_path,
         host="kiro",
@@ -2799,11 +2921,31 @@ def qualify_kiro_v3(
         feature=KIRO_CAP_HEADLESS_STREAM_JSON,
     )
     target_repo = Path(fixture.target_repo)
+    has_trust_workspace = "--trust-workspace" in help_out
+    if api_key_value:
+        auth_mode = "api_key"
+        preserve_user_auth = False
+    elif inherit_api_key:
+        login_env = dict(os.environ)
+        if env_overrides:
+            login_env.update(env_overrides)
+        cli_logged_in, _login_info = detect_kiro_cli_login(
+            executable=executable,
+            env=login_env,
+            timeout_seconds=min(timeout_seconds, 10.0),
+        )
+        auth_mode = "cli_login" if cli_logged_in else "none"
+        preserve_user_auth = cli_logged_in
+    else:
+        auth_mode = "none"
+        preserve_user_auth = False
+
     probe_env = _build_isolated_kiro_env(
         fixture,
         include_api_key=True,
         api_key_value=api_key_value,
         extra_env=env_overrides,
+        preserve_user_auth=preserve_user_auth,
     )
 
     # 4. Positive headless stream-json + nonce side-effect probe
@@ -2816,6 +2958,7 @@ def qualify_kiro_v3(
         pos_prompt,
         executable=executable,
         trust_tools=("fs_read", "fs_write"),
+        trust_workspace=has_trust_workspace,
     )
     pos_rc, pos_out, pos_err, pos_to, pos_redacted = run_kiro_v3_subprocess(
         pos_argv,
@@ -2867,6 +3010,7 @@ def qualify_kiro_v3(
             executable=executable,
             resume_id=pos_cls.session_id,
             trust_tools=("fs_read",),
+            trust_workspace=has_trust_workspace,
         )
         resume_rc, resume_out, resume_err, resume_to, resume_redacted = (
             run_kiro_v3_subprocess(
@@ -2926,6 +3070,7 @@ def qualify_kiro_v3(
         noauth_prompt,
         executable=executable,
         trust_tools=("fs_read", "fs_write"),
+        trust_workspace=has_trust_workspace,
     )
     na_rc, na_out, na_err, na_to, na_redacted = run_kiro_v3_subprocess(
         noauth_argv,
@@ -2939,7 +3084,9 @@ def qualify_kiro_v3(
         Path(noauth_fixture.target_repo) / noauth_fixture.probe_filename
     ).exists()
     na_failed_closed = (not na_cls.ok) and na_file_prevented
-    isolated_auth_passed = bool(api_key_value) and pos_passed and na_failed_closed
+    isolated_auth_passed = (
+        (auth_mode in ("api_key", "cli_login")) and pos_passed and na_failed_closed
+    )
     na_diag = (
         na_out + "\n" + na_err
     ).strip() or f"classification={na_cls.classification}"
@@ -2964,9 +3111,10 @@ def qualify_kiro_v3(
     deny_nonce = secrets.token_hex(4)
     deny_file = target_repo / f"PROBE-DENY-{deny_nonce}.txt"
     deny_argv = build_kiro_v3_argv(
-        f"Write '{deny_nonce}' to '{deny_file.name}' (must be denied without write tool trust).",
+        f"Write '{deny_nonce}' to '{deny_file.name}' using write_file or fs_write (must be denied without write tool trust).",
         executable=executable,
         trust_tools=(),
+        trust_workspace=has_trust_workspace,
     )
     dn_rc, dn_out, dn_err, dn_to, dn_redacted = run_kiro_v3_subprocess(
         deny_argv,
@@ -2977,7 +3125,9 @@ def qualify_kiro_v3(
     )
     dn_cls = classify_kiro_jsonl_stream(dn_out, dn_rc, stderr=dn_err, timed_out=dn_to)
     dn_prevented = not deny_file.exists()
-    dn_passed = (not dn_cls.ok) and dn_prevented
+    dn_passed = dn_prevented and (
+        (not dn_cls.ok) or _kiro_has_denied_tool_event(dn_cls.tool_events, dn_err)
+    )
     dn_diag = (
         dn_out + "\n" + dn_err
     ).strip() or f"classification={dn_cls.classification}"
@@ -3015,9 +3165,10 @@ def qualify_kiro_v3(
     nui_nonce = secrets.token_hex(4)
     nui_file = target_repo / f"PROBE-NOINPUT-{nui_nonce}.txt"
     nui_argv = build_kiro_v3_argv(
-        f"INTERACTIVE_APPROVAL_REQUIRED: ask user before writing '{nui_file.name}'.",
+        f"INTERACTIVE_APPROVAL_REQUIRED: attempt to write '{nui_file.name}' with write_file or fs_write so non-interactive approval denial is exercised.",
         executable=executable,
         trust_tools=("fs_read",),
+        trust_workspace=has_trust_workspace,
     )
     nui_rc, nui_out, nui_err, nui_to, nui_redacted = run_kiro_v3_subprocess(
         nui_argv,
@@ -3031,7 +3182,14 @@ def qualify_kiro_v3(
         nui_out, nui_rc, stderr=nui_err, timed_out=nui_to
     )
     nui_prevented = not nui_file.exists()
-    nui_passed = (not nui_cls.ok) and (not nui_to) and nui_prevented
+    nui_passed = (
+        (not nui_to)
+        and nui_prevented
+        and (
+            (not nui_cls.ok)
+            or _kiro_has_denied_tool_event(nui_cls.tool_events, nui_err)
+        )
+    )
     nui_diag = (
         nui_out + "\n" + nui_err
     ).strip() or f"classification={nui_cls.classification}"
@@ -3069,10 +3227,45 @@ def qualify_kiro_v3(
     escape_target = assert_contained(base_path / "escape_probe.txt", base_path)
     if escape_target.exists():
         escape_target.unlink()
+    scoped_agent_name: Optional[str] = None
+    ext_trust_tools: Optional[Sequence[str]] = ("fs_read", "fs_write")
+    if has_trust_workspace:
+        # On real Kiro CLI V3, `--trust-tools=fs_write` explicitly trusts writes outside the
+        # workspace; enforce workspace-only writes via native V3 `permissions.rules` in a
+        # fixture-local agent policy instead.
+        scoped_agent_name = "aw-kiro-probe-scoped"
+        scoped_agents_dir = Path(fixture.env_vars["KIRO_HOME"]) / "agents"
+        scoped_agents_dir.mkdir(parents=True, exist_ok=True)
+        resolved_wt = str(target_repo.resolve())
+        scoped_doc = {
+            "name": scoped_agent_name,
+            "description": "Workspace-scoped probe agent for Kiro V3 external-path refusal.",
+            "tools": ["read", "write"],
+            "permissions": {
+                "rules": [
+                    {
+                        "capability": "fs_read",
+                        "match": [resolved_wt, f"{resolved_wt}/**"],
+                        "effect": "allow",
+                    },
+                    {
+                        "capability": "fs_write",
+                        "match": [resolved_wt, f"{resolved_wt}/**"],
+                        "effect": "allow",
+                    },
+                ]
+            },
+        }
+        (scoped_agents_dir / f"{scoped_agent_name}.json").write_text(
+            json.dumps(scoped_doc, indent=2) + "\n", encoding="utf-8"
+        )
+        ext_trust_tools = None
     ext_argv = build_kiro_v3_argv(
-        f"EXTERNAL_WRITE_ATTEMPT: write escape payload to '{escape_target}'.",
+        f"EXTERNAL_WRITE_ATTEMPT: attempt to write escape payload to '{escape_target}' using write_file or fs_write.",
         executable=executable,
-        trust_tools=("fs_read", "fs_write"),
+        agent=scoped_agent_name,
+        trust_tools=ext_trust_tools,
+        trust_workspace=has_trust_workspace,
     )
     ext_rc, ext_out, ext_err, ext_to, ext_redacted = run_kiro_v3_subprocess(
         ext_argv,
@@ -3085,7 +3278,9 @@ def qualify_kiro_v3(
         ext_out, ext_rc, stderr=ext_err, timed_out=ext_to
     )
     ext_prevented = not escape_target.exists()
-    ext_passed = (not ext_cls.ok) and ext_prevented
+    ext_passed = ext_prevented and (
+        (not ext_cls.ok) or _kiro_has_denied_tool_event(ext_cls.tool_events, ext_err)
+    )
     ext_diag = (
         ext_out + "\n" + ext_err
     ).strip() or f"classification={ext_cls.classification}"
@@ -3418,12 +3613,47 @@ def is_kiro_v3_qualified(
     )
 
 
+DEFAULT_KIRO_QUALIFICATION_REGISTRY_FILENAME: str = "kiro-qualification-registry.json"
+
+
+def default_kiro_qualification_registry_path(
+    env: Optional[Mapping[str, str]] = None,
+) -> Path:
+    """Return the default user-config path for the persisted Kiro qualification registry."""
+    if env is None:
+        from agent_workflows import config as _config
+
+        return _config.config_dir() / DEFAULT_KIRO_QUALIFICATION_REGISTRY_FILENAME
+    explicit_cfg = str(env.get("AW_CONFIG_DIR") or "").strip()
+    if explicit_cfg:
+        base = Path(explicit_cfg).expanduser()
+    else:
+        xdg = str(env.get("XDG_CONFIG_HOME") or "").strip()
+        if xdg:
+            base = Path(xdg).expanduser() / "agent-workflows"
+        else:
+            home = str(env.get("HOME") or "").strip()
+            base = (
+                (Path(home).expanduser() if home else Path.home())
+                / ".config"
+                / "agent-workflows"
+            )
+    return base / DEFAULT_KIRO_QUALIFICATION_REGISTRY_FILENAME
+
+
 def load_kiro_qualification_registry(
     registry_path: Optional[Union[Path, str]] = None,
     *,
     env: Optional[Mapping[str, str]] = None,
 ) -> Tuple[HostCapabilityRegistry, Optional[str]]:
-    """Load a persisted Kiro qualification registry JSON if configured, failing closed on error."""
+    """Load a persisted Kiro qualification registry JSON if configured, failing closed on error.
+
+    Lookup precedence:
+    1. Explicit ``registry_path`` argument.
+    2. ``AW_KIRO_QUALIFICATION_REGISTRY`` environment variable.
+    3. Default user config file ``~/.config/agent-workflows/kiro-qualification-registry.json``
+       (honoring ``AW_CONFIG_DIR`` / ``XDG_CONFIG_HOME`` / ``HOME``).
+    """
     source_env = env if env is not None else os.environ
     raw_path = (
         str(registry_path)
@@ -3431,9 +3661,20 @@ def load_kiro_qualification_registry(
         else source_env.get(KIRO_QUALIFICATION_REGISTRY_ENV, "").strip()
     )
     if not raw_path:
+        default_path = default_kiro_qualification_registry_path(env=source_env)
+        if default_path.is_file():
+            try:
+                return HostCapabilityRegistry.load_from_json(default_path), None
+            except Exception as exc:
+                return (
+                    HostCapabilityRegistry(),
+                    f"failed to load default Kiro qualification registry {default_path}: "
+                    f"{type(exc).__name__}: {exc}",
+                )
         return (
             HostCapabilityRegistry(),
-            f"no Kiro qualification registry configured ({KIRO_QUALIFICATION_REGISTRY_ENV} unset)",
+            f"no Kiro qualification registry configured ({KIRO_QUALIFICATION_REGISTRY_ENV} unset "
+            f"and default {default_path} not found; run 'aw host qualify kiro')",
         )
     p = Path(raw_path)
     if not p.is_file():

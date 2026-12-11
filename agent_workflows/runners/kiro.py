@@ -564,7 +564,12 @@ def preflight_kiro_qualification(
         extra = f" ({detail})" if detail else ""
         if load_note and load_note not in extra:
             extra = f"{extra} [{load_note}]"
-        raise DriverError(f"{preflight.message}{extra}")
+        hint = (
+            " Run 'aw host qualify kiro' to qualify kiro-cli V3 and save the registry."
+            if "aw host qualify kiro" not in extra
+            else ""
+        )
+        raise DriverError(f"{preflight.message}{extra}{hint}")
 
     verdict = host_capability_registry.is_kiro_v3_qualified(
         reg,
@@ -589,11 +594,19 @@ def preflight_kiro_qualification(
     if require_isolated_auth and require_api_key:
         api_key = str(source_env.get("KIRO_API_KEY") or "").strip()
         if not api_key:
-            raise DriverError(
-                "KIRO_API_KEY is required in the process environment for per-lane KIRO_HOME "
-                "isolation (spec 72zaw-gop28 R-05, OQ-01). Refusing dispatch fail-closed "
-                "rather than inheriting shared HOME/KIRO_HOME session state."
+            cli_logged_in, login_detail = (
+                host_capability_registry.detect_kiro_cli_login(
+                    executable=executable,
+                    env=source_env,
+                )
             )
+            if not cli_logged_in:
+                raise DriverError(
+                    "KIRO_API_KEY is required in the process environment (or an active "
+                    "`kiro-cli login` session verified by `kiro-cli whoami`) for per-lane "
+                    f"KIRO_HOME isolation (spec 72zaw-gop28 R-05, D-4; whoami: {login_detail}). "
+                    "Refusing dispatch fail-closed."
+                )
 
     return caps, verdict
 
@@ -726,6 +739,33 @@ def materialize_kiro_lane_policy(
         re.sub(r"[^A-Za-z0-9._-]+", "_", effective_agent).strip("_") or default_name
     )
 
+    allowed_match_globs: list[str] = []
+    for d in allowed_dirs:
+        allowed_match_globs.append(d)
+        allowed_match_globs.append(f"{d}/**")
+
+    v3_permission_rules: list[dict[str, Any]] = [
+        {
+            "capability": "fs_read",
+            "match": list(allowed_match_globs),
+            "effect": "allow",
+        },
+    ]
+    if not is_verifier:
+        v3_permission_rules.append(
+            {
+                "capability": "fs_write",
+                "match": list(allowed_match_globs),
+                "effect": "allow",
+            }
+        )
+    v3_permission_rules.extend(
+        [
+            {"capability": "shell", "effect": "allow"},
+            {"capability": "skill", "effect": "allow"},
+        ]
+    )
+
     policy_doc: dict[str, Any] = {
         "schemaVersion": 1,
         "name": effective_agent,
@@ -743,6 +783,7 @@ def materialize_kiro_lane_policy(
             "cannotReplaceLaneIsolation": True,
         },
         "toolsSettings": tools_settings,
+        "permissions": {"rules": v3_permission_rules},
     }
 
     encoded = json.dumps(policy_doc, indent=2, sort_keys=True) + "\n"
@@ -926,6 +967,12 @@ def _kiro_posture_record(
 
 
 def _kiro_tool_name(event: Mapping[str, Any]) -> str:
+    update = host_capability_registry._acp_session_update(event)
+    if update is not None:
+        for key in ("title", "kind", "toolName", "tool", "name"):
+            val = update.get(key)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
     for key in ("tool", "toolName", "tool_name", "name"):
         val = event.get(key)
         if isinstance(val, str) and val.strip():
@@ -940,6 +987,16 @@ def _kiro_tool_name(event: Mapping[str, Any]) -> str:
 
 
 def _kiro_tool_input(event: Mapping[str, Any]) -> Mapping[str, Any]:
+    update = host_capability_registry._acp_session_update(event)
+    if update is not None:
+        raw_input = update.get("rawInput") or update.get("input")
+        if isinstance(raw_input, Mapping):
+            return raw_input
+        locs = update.get("locations")
+        if isinstance(locs, list) and locs and isinstance(locs[0], Mapping):
+            p = locs[0].get("path")
+            if isinstance(p, str) and p.strip():
+                return {"path": p.strip()}
     for key in ("input", "arguments", "parameters", "params"):
         val = event.get(key)
         if isinstance(val, Mapping):
@@ -958,8 +1015,23 @@ def is_kiro_safe_checkpoint(line: str) -> bool:
     if err is not None or ev is None:
         return False
     ev_type = str(ev.get("type") or ev.get("event") or "").strip().lower()
-    if ev_type in ("result", "done", "complete", "completed", "turn_complete"):
+    if ev_type in (
+        "result",
+        "runfinished",
+        "run_finished",
+        "done",
+        "complete",
+        "completed",
+        "turn_complete",
+    ):
         return True
+    update = host_capability_registry._acp_session_update(ev)
+    if update is not None:
+        su = str(update.get("sessionUpdate") or "").strip().lower()
+        if su == "tool_call_update":
+            u_status = str(update.get("status") or "").strip().lower()
+            if u_status in ("completed", "done", "success", "failed"):
+                return True
     if ev_type in ("tool_use", "tool_call", "tool_result", "tool"):
         status = str(ev.get("status") or "").strip().lower()
         if status in ("completed", "done", "success"):
@@ -992,7 +1064,8 @@ def render_kiro_event(
     Contract (shared with `host_sandbox_profile._probe_host_event_renderer`):
     - Returns a non-empty rendered string containing the tool name for canonical Kiro tool events.
     - Returns `None` for well-formed non-tool control events (such as `session`, `heartbeat`,
-      or unknown structured types) so the capability probe distinguishes a real parser from passthrough.
+      `runStarted`, `sandboxStatus`, `config_option_update`, or unknown structured types) so the
+      capability probe distinguishes a real parser from passthrough.
     - Returns a fallback string for unparseable non-empty plain-text lines.
     """
     del repo_root, work_dir
@@ -1009,6 +1082,61 @@ def render_kiro_event(
     if host_capability_registry._is_kiro_run_error_event(ev):
         msg = host_capability_registry._extract_kiro_error_message(ev)
         return pal(f"  ! kiro error: {msg}", "red")
+
+    acp_update = host_capability_registry._acp_session_update(ev)
+    if acp_update is not None:
+        su = str(acp_update.get("sessionUpdate") or "").strip().lower()
+        if su in ("tool_call", "tool_call_update"):
+            u_status = str(acp_update.get("status") or "").strip().lower()
+            # Render initial tool_call and terminal tool_call_update; suppress noisy in_progress
+            # duplicates unless verbosity >= 2.
+            if (
+                su == "tool_call_update"
+                and u_status
+                not in (
+                    "completed",
+                    "failed",
+                    "denied",
+                )
+                and verbosity < 2
+            ):
+                return None
+            tool_name = _kiro_tool_name(ev) or "tool"
+            tool_input = _kiro_tool_input(ev)
+            u_kind = str(acp_update.get("kind") or "").strip().lower()
+            if tracker is not None and (
+                u_kind in ("edit", "write")
+                or tool_name.lower() in ("fs_write", "write", "edit", "write file")
+            ):
+                target_path = (
+                    tool_input.get("path")
+                    or tool_input.get("filePath")
+                    or tool_input.get("file_path")
+                )
+                if isinstance(target_path, str) and target_path.strip():
+                    tracker.note_modified_file(target_path.strip())
+            detail = ""
+            if "command" in tool_input and isinstance(tool_input["command"], str):
+                detail = tool_input["command"].strip()
+            elif "path" in tool_input and isinstance(tool_input["path"], str):
+                detail = tool_input["path"].strip()
+            elif verbosity >= 2 and tool_input:
+                detail = json.dumps(tool_input, sort_keys=True)
+            status_tag = (
+                f" [{u_status}]"
+                if u_status and (verbosity >= 1 or u_status in ("failed", "denied"))
+                else ""
+            )
+            color = "red" if u_status in ("failed", "denied") else "cyan"
+            if detail:
+                return pal(f"  > {tool_name}{status_tag}: {detail}", color)
+            return pal(f"  > {tool_name}{status_tag}", color)
+        if su == "agent_message_chunk":
+            text = host_capability_registry._extract_kiro_text_chunk(ev).strip()
+            if text and verbosity >= 1:
+                return f"  {text}"
+            return None
+        return None
 
     is_tool = ev_type in ("tool_use", "tool_call", "tool_result", "tool") or (
         "tool" in ev or "toolName" in ev
@@ -1052,9 +1180,19 @@ def render_kiro_event(
             return f"  {text}"
         return None
 
-    if ev_type in ("result", "done", "complete", "completed", "turn_complete"):
+    if ev_type in (
+        "result",
+        "runfinished",
+        "run_finished",
+        "done",
+        "complete",
+        "completed",
+        "turn_complete",
+    ):
         if tracker is not None:
             usage = ev.get("usage")
+            if not isinstance(usage, Mapping) and isinstance(ev.get("data"), Mapping):
+                usage = ev["data"].get("usage")
             if isinstance(usage, Mapping):
                 try:
                     inp = int(
@@ -1334,22 +1472,25 @@ def run_kiro_turn(
     child_env.pop("PWD", None)
     child_env.pop("OLDPWD", None)
 
-    # Isolate HOME, KIRO_HOME, and XDG_* inside lane-local scratch (R-05, OQ-01).
-    child_env["HOME"] = str(lane_home)
-    child_env["KIRO_HOME"] = str(lane_kiro_home)
-    child_env["XDG_CONFIG_HOME"] = str(lane_home / ".config")
-    child_env["XDG_DATA_HOME"] = str(lane_home / ".local" / "share")
-    child_env["XDG_CACHE_HOME"] = str(lane_home / ".cache")
-    for xdg_dir in (
-        Path(child_env["XDG_CONFIG_HOME"]),
-        Path(child_env["XDG_DATA_HOME"]),
-        Path(child_env["XDG_CACHE_HOME"]),
-    ):
-        xdg_dir.mkdir(parents=True, exist_ok=True)
-
-    # Credentials are read from process environment only and never written to disk/argv (R-04).
+    # Isolate KIRO_HOME inside lane-local scratch ALWAYS so sessions, leases, logs, and
+    # lane-local agent policies never touch ~/.kiro/. When KIRO_API_KEY is present, also
+    # isolate HOME and XDG_* inside lane_home; when authenticating via user CLI login
+    # (IAM Identity Center, spec 72zaw-gop28 D-4 amended), preserve HOME/XDG_* so Kiro can
+    # read its credential store (~/.local/share/kiro-cli/data.sqlite3) while AW_HOME and
+    # AW_CONFIG_DIR remain strictly isolated below.
     live_api_key = os.environ.get("KIRO_API_KEY")
+    child_env["KIRO_HOME"] = str(lane_kiro_home)
     if live_api_key:
+        child_env["HOME"] = str(lane_home)
+        child_env["XDG_CONFIG_HOME"] = str(lane_home / ".config")
+        child_env["XDG_DATA_HOME"] = str(lane_home / ".local" / "share")
+        child_env["XDG_CACHE_HOME"] = str(lane_home / ".cache")
+        for xdg_dir in (
+            Path(child_env["XDG_CONFIG_HOME"]),
+            Path(child_env["XDG_DATA_HOME"]),
+            Path(child_env["XDG_CACHE_HOME"]),
+        ):
+            xdg_dir.mkdir(parents=True, exist_ok=True)
         child_env["KIRO_API_KEY"] = live_api_key
     else:
         child_env.pop("KIRO_API_KEY", None)
@@ -2169,6 +2310,14 @@ def initialize_run(
         )
 
     # Fail-closed V3 qualification + KIRO_HOME auth preflight BEFORE creating any run directory (R-01, R-05).
+    raw_selectors = getattr(init_args, "plans", None) or getattr(
+        init_args, "selectors", None
+    )
+    preflight_item_label = (
+        " ".join(str(s) for s in raw_selectors if str(s).strip())
+        if isinstance(raw_selectors, (list, tuple)) and raw_selectors
+        else "kiro-run"
+    )
     caps, _verdict = preflight_kiro_qualification(
         executable=kiro_bin,
         require_sandbox=sandbox_requested,
@@ -2178,7 +2327,7 @@ def initialize_run(
         version_runner=version_runner,
         env=os.environ,
         now=now,
-        item_id="kiro-run",
+        item_id=preflight_item_label,
     )
 
     if execution_profile is not None:
