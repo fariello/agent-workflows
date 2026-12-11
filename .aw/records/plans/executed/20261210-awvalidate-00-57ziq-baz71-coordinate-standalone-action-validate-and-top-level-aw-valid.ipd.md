@@ -1,6 +1,6 @@
 ---
 id: 57ziq-baz71
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/57ziq-baz71.jsonl; use `aw show 57ziq-baz71`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate standalone --action validate and top-level aw validate
@@ -15,6 +15,9 @@ Coordinate graduated backlog item `51yuf-boh78` across two ordered child Impleme
 2. Child `19goq-bab41` (Order 02) exposes top-level `aw validate <ids|set>` wired through `agent_workflows/run_dispatch.py::dispatch_for_state`, synchronizes command declarations, conformance exemptions, shared-flag Section 1.3 exemptions, shell completions, documentation, and `CHANGELOG.md`, and runs whole-Set verification.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
