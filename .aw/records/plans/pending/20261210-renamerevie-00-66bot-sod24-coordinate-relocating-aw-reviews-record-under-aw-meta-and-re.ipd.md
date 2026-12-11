@@ -1,6 +1,6 @@
 ---
 id: 66bot-sod24
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/66bot-sod24.jsonl; use `aw show 66bot-sod24`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate relocating aw reviews record under aw meta and retiring top-level aw reviews
@@ -39,7 +39,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-05 CONFIRM 62gaz-ver17 REACHED executed
   - Depends on: E-01, E-02, E-03, E-04
-  - Expected outcome: Child `62gaz-ver17` documents `aw meta log-review` in specifications `45xew-rij49`, `37fer-pey79`, `41tav-mey84`, and `12com-duv52`, updates the remaining three synthetic `actor.tool` test fixtures, verifies zero stale `aw reviews record` hits across the combined Set, and runs whole-Set validation (`python3 -m pytest`, `python3 -m mypy agent_workflows`, `aw specs check`, `aw attention --check`, `aw check all --agent`, and `aw sanitize --agent`).
+  - Expected outcome: Child `62gaz-ver17` documents `aw meta log-review` in specifications `45xew-rij49`, `37fer-pey79`, `41tav-mey84`, and `12com-duv52`, updates the remaining three synthetic `actor.tool` test fixtures, verifies zero stale `aw reviews record` or `reviews-record.` hits across the combined Set, and runs whole-Set validation (`python3 -m pytest`, `python3 -m mypy agent_workflows`, `aw specs check`, `aw attention --check`, `aw check all --agent`, and `aw sanitize --agent`).
   - Execution state: pending
 
 ## Child IPDs, sequence, and dependencies
@@ -65,17 +65,17 @@ flowchart LR
 
 ## Completion criteria (the whole Set is done only when)
 
-- Running `aw reviews` exits 2 as an unrecognized command, `aw --help` lists no top-level `reviews` command (leaving singular `aw review` at top level), `aw meta log-review` passes all behavioral, usage-refusal, completion, and conformance tests in `tests/test_reviews_record_walkthrough_new.py`, `tests/test_usage_refusal_agent_record.py`, `tests/test_review_decisions.py`, `tests/test_completion.py`, and `tests/test_artifact_id_callees.py`, and `command_surface.py` matches the live parser. Owner: `66kos-fij26`.
-- Every `/plan-review`, `/spec-review`, and `plans-README.md` template file under `.aw/system/workflows/` uses `aw meta log-review` with zero stale `aw reviews record` references remaining. Owner: `60feb-gig31`.
-- `agent_workflows/engine.py`, `AGENTS.md`, `.aw/system/managed-sections.json`, `.aw/AGENT_QUICKSTART.md`, `agent_workflows/ipd_schema.py`, and `agent_workflows/check_engine.py` use `aw meta log-review` with `tools/regen_agents_block --check` exiting 0 and zero stale `aw reviews` references remaining in `agent_workflows/`. Owner: `88net-zih61`.
-- User documentation under `docs/`, tracked records READMEs (`.aw/records/plans/README.md`, `.aw/records/specs/README.md`, `.aw/records/reviews/README.md`), and `CHANGELOG.md` document `aw meta log-review` and the removal of top-level `aw reviews` with zero stale references and zero em or en dashes introduced. Owner: `80dew-xag29`.
-- Specifications `45xew-rij49` (Sections 4.1a, 4.2, and 4.8), `37fer-pey79`, `41tav-mey84`, and `12com-duv52` document `aw meta log-review`, the remaining three synthetic `actor.tool` test fixtures are updated, zero stale `aw reviews record` references remain across `agent_workflows/`, `.aw/system/workflows/`, `tests/`, and `docs/`, and whole-Set `python3 -m pytest`, `python3 -m mypy agent_workflows`, `aw attention --check`, and `aw sanitize --agent` pass cleanly. Owner: `62gaz-ver17`.
+- Running `aw reviews` and `aw reviews record` exits 2 as an unrecognized command, `aw --help` lists no top-level `reviews` command (leaving singular `aw review` at top level), `aw meta log-review` emits `cmd == "meta log-review"`, `actor.tool == "aw meta log-review"`, and `meta-log-review.*` diagnostic rules, passes all behavioral, usage-refusal, completion, and conformance tests (`tests/test_reviews_record_walkthrough_new.py`, `tests/test_usage_refusal_agent_record.py`, `tests/test_review_decisions.py`, `tests/test_completion.py`, `tests/test_artifact_id_callees.py`, and `tests/test_family_root_agent_conformance.py`), and `command_surface.py` matches the live parser. Owner: `66kos-fij26`.
+- Every `/plan-review`, `/spec-review`, and `plans-README.md` template file under `.aw/system/workflows/` uses `aw meta log-review` with zero stale `aw reviews`, `reviews record`, or `reviews-record` references remaining. Owner: `60feb-gig31`.
+- `agent_workflows/engine.py`, `AGENTS.md`, `.aw/system/managed-sections.json`, `.aw/AGENT_QUICKSTART.md` (byte-for-byte parity with `agent_workflows/engine.py::_AGENT_QUICKSTART_TEMPLATE`), `agent_workflows/ipd_schema.py`, and `agent_workflows/check_engine.py` use `aw meta log-review` with `python3 -m tools.regen_agents_block --check` exiting 0 and zero stale `aw reviews`, `reviews record`, or `reviews-record` references remaining in `agent_workflows/`, `AGENTS.md`, or `.aw/AGENT_QUICKSTART.md`. Owner: `88net-zih61`.
+- User documentation under `docs/`, tracked records READMEs (`.aw/records/plans/README.md`, `.aw/records/specs/README.md`, `.aw/records/reviews/README.md`), and `CHANGELOG.md` (under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state`) document `aw meta log-review` and the removal of top-level `aw reviews` with zero stale `aw reviews`, `reviews record`, or `reviews-record` references and zero em or en dashes introduced. Owner: `80dew-xag29`.
+- Specifications `45xew-rij49` (Sections 4.1a, 4.2, and 4.8), `37fer-pey79`, `41tav-mey84`, and `12com-duv52` document `aw meta log-review` with zero new `spec.prose-dash` notices, the remaining three synthetic `actor.tool` test fixtures are updated, zero stale `aw reviews record` or `reviews-record.` references remain across `agent_workflows/`, `.aw/system/workflows/`, `tests/`, `docs/`, `AGENTS.md`, `.aw/AGENT_QUICKSTART.md`, and `.aw/records/*/README.md`, and whole-Set `python3 -m pytest`, `python3 -m mypy agent_workflows`, `aw specs check`, `aw attention --check`, `aw check all --agent` (exit 0, `"outcome"` in `{"clean", "conforms"}` with 0 error and 0 warning findings), and `aw sanitize --agent` pass cleanly. Owner: `62gaz-ver17`.
 
 ## Cross-IPD validation
 
-- Child `66kos-fij26` establishes the `aw meta log-review` CLI surface, `command_surface.py` declaration, `reviews.py` runtime output, and completion behavior before children `60feb-gig31`, `88net-zih61`, and `80dew-xag29` update prompts, instructions, and documentation to match it. Owner: `66kos-fij26`.
-- Children `60feb-gig31`, `88net-zih61`, and `80dew-xag29` operate on disjoint file scopes (`.aw/system/workflows/`, engine/agent instructions/code comments, and `docs/`/records READMEs/`CHANGELOG.md`) and each verifies zero stale `aw reviews record` hits in its own tree against `aw meta log-review`. Owners: `60feb-gig31`, `88net-zih61`, `80dew-xag29`.
-- Child `62gaz-ver17` runs after all four preceding children land, updates the four implemented specifications and remaining three test fixtures, and executes the combined whole-Set stale-reference sweep, live CLI acceptance check, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, `aw specs check`, `aw attention --check`, `aw check all --agent`, and `aw sanitize --agent`. Owner: `62gaz-ver17`.
+- Child `66kos-fij26` establishes the `aw meta log-review` Command-Line Interface (CLI) surface, `command_surface.py` declaration, `reviews.py` runtime output, and completion behavior before children `60feb-gig31`, `88net-zih61`, and `80dew-xag29` update prompts, instructions, and documentation to match it. Owner: `66kos-fij26`.
+- Children `60feb-gig31`, `88net-zih61`, and `80dew-xag29` operate on disjoint file scopes (`.aw/system/workflows/`, engine/agent instructions/code comments, and `docs/`/records READMEs/`CHANGELOG.md`) and each verifies zero stale `aw reviews`, `reviews record`, or `reviews-record` hits in its own tree against `aw meta log-review`. Owners: `60feb-gig31`, `88net-zih61`, `80dew-xag29`.
+- Child `62gaz-ver17` runs after all four preceding children land, updates the four implemented specifications and remaining three test fixtures, and executes the combined whole-Set stale-reference sweep (`aw reviews record|reviews-record\.`), live CLI acceptance checks, `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, `aw specs check`, `aw attention --check`, `aw check all --agent` (exit 0, 0 error/warning findings), and `aw sanitize --agent`. Owner: `62gaz-ver17`.
 
 ## Deferred / out of scope (with reason)
 
@@ -95,34 +95,34 @@ This orchestrator runs no tests directly. Child `62gaz-ver17` performs whole-Set
 
 ## Open questions
 
-None open on this orchestrator. (Child `66kos-fij26` owns non-blocking `OQ-01` confirming `aw meta log-review` over `aw meta record-review`; downstream children `60feb-gig31`, `88net-zih61`, `80dew-xag29`, and `62gaz-ver17` depend on `executed:66kos-fij26` and match the shipped subcommand.)
+None open on this orchestrator. (Child `66kos-fij26` owns non-blocking `OQ-01` (`Status: resolved`, `Owner: plan author`, confirmed or overridden by the maintainer at approval) selecting `aw meta log-review` over `aw meta record-review`; downstream children `60feb-gig31`, `88net-zih61`, `80dew-xag29`, and `62gaz-ver17` depend on `executed:66kos-fij26` and match the shipped subcommand.)
 
 ## Validation and cross-check (verify before reporting the Set complete)
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `aw show 66kos-fij26` (or `aw ipd board --set renamerevie`) confirming child `66kos-fij26` reached `executed` under `.aw/records/plans/executed/` with `V-01` through `V-05` evidence recorded.
+  - Required evidence: paste `aw show 66kos-fij26` (optionally supplemented by `aw ipd board --set renamerevie`) confirming child `66kos-fij26` reached `executed` under `.aw/records/plans/executed/` with `V-01` through `V-05` evidence recorded.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste `aw show 60feb-gig31` (or `aw ipd board --set renamerevie`) confirming child `60feb-gig31` reached `executed` under `.aw/records/plans/executed/` with `V-01` through `V-04` evidence recorded.
+  - Required evidence: paste `aw show 60feb-gig31` (optionally supplemented by `aw ipd board --set renamerevie`) confirming child `60feb-gig31` reached `executed` under `.aw/records/plans/executed/` with `V-01` through `V-04` evidence recorded.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste `aw show 88net-zih61` (or `aw ipd board --set renamerevie`) confirming child `88net-zih61` reached `executed` under `.aw/records/plans/executed/` with `V-01` through `V-04` evidence recorded.
+  - Required evidence: paste `aw show 88net-zih61` (optionally supplemented by `aw ipd board --set renamerevie`) confirming child `88net-zih61` reached `executed` under `.aw/records/plans/executed/` with `V-01` through `V-04` evidence recorded.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: paste `aw show 80dew-xag29` (or `aw ipd board --set renamerevie`) confirming child `80dew-xag29` reached `executed` under `.aw/records/plans/executed/` with `V-01` through `V-04` evidence recorded.
+  - Required evidence: paste `aw show 80dew-xag29` (optionally supplemented by `aw ipd board --set renamerevie`) confirming child `80dew-xag29` reached `executed` under `.aw/records/plans/executed/` with `V-01` through `V-04` evidence recorded.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: paste `aw show 62gaz-ver17` (or `aw ipd board --set renamerevie`) confirming child `62gaz-ver17` reached `executed` under `.aw/records/plans/executed/` with `V-01` through `V-05` evidence recorded.
+  - Required evidence: paste `aw show 62gaz-ver17` (optionally supplemented by `aw ipd board --set renamerevie`) confirming child `62gaz-ver17` reached `executed` under `.aw/records/plans/executed/` with `V-01` through `V-05` evidence recorded.
   - Observed evidence:
   - Result: pending
 
@@ -131,4 +131,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: orchestration only.
 
-Execute only after human approval (`Status: approved`) and after `aw ipd coverage 66bot-sod24` records that every parent obligation is child-covered. Open questions: none open on this orchestrator (child `66kos-fij26` owns non-blocking `OQ-01` confirming `aw meta log-review`). Note for unattended Set execution: child `62gaz-ver17` edits four implemented specification files under `.aw/records/specs/implemented/`, so running Set `renamerevie` unattended requires `--ack-spec-edits <justification>` (specification `76hik-sih74` Section 2.5c). Scope fence (declared in `.aw/records/meta/66bot-sod24.jsonl`): `.aw/records/plans/pending/20261210-renamerevie-00-66bot-sod24-coordinate-relocating-aw-reviews-record-under-aw-meta-and-re.ipd.md`; justify any required edit outside declared `scope_paths` with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: paste the actual command output for any verification claimed in `V-01` through `V-05`; never claim child execution or test success without verifying it on disk. Commit only scoped changes with `aw commit 66bot-sod24 -- <paths>`; never push. Under a managed runner, the runner retires this orchestrator automatically once all five children in `## Child IPDs, sequence, and dependencies` (`66kos-fij26`, `60feb-gig31`, `88net-zih61`, `80dew-xag29`, `62gaz-ver17`) are `executed` on disk; outside a managed runner lane, finalize only through `aw ipd finalize 66bot-sod24 --actor <agent/model> --message "<summary>" --apply` after all five children are `executed` and every validation item passes (never use a raw `git mv` to `executed/`).
+Execute only after human approval (`Status: approved`) and after `aw ipd coverage 66bot-sod24` records that every parent obligation is child-covered. Open questions: none open on this orchestrator (child `66kos-fij26` owns non-blocking `OQ-01`, `Status: resolved`, `Owner: plan author`, selecting `aw meta log-review`). Note for unattended Set execution: child `62gaz-ver17` edits four implemented specification files under `.aw/records/specs/implemented/`, so running Set `renamerevie` unattended requires `--ack-spec-edits <justification>` (specification `76hik-sih74` Section 2.5c). Scope fence (declared `scope_paths` in `.aw/records/meta/66bot-sod24.jsonl`, inspected with `aw show 66bot-sod24`): `.aw/records/plans/pending/20261210-renamerevie-00-66bot-sod24-coordinate-relocating-aw-reviews-record-under-aw-meta-and-re.ipd.md`; justify any required edit outside declared `scope_paths` with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: paste the actual command output for any verification claimed in `V-01` through `V-05`; never claim child execution or test success without verifying it on disk. Commit only scoped changes with `aw commit 66bot-sod24 -- <paths>`; never push. Under a managed runner, the runner retires this orchestrator automatically once all five children in `## Child IPDs, sequence, and dependencies` (`66kos-fij26`, `60feb-gig31`, `88net-zih61`, `80dew-xag29`, `62gaz-ver17`) are `executed` on disk; outside a managed runner lane, finalize only through `aw ipd finalize 66bot-sod24 --actor <agent/model> --message "<summary>" --apply` after all five children are `executed` and every validation item passes (never use a raw `git mv` to `executed/`).
