@@ -5,3 +5,5 @@
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-11T05:15:44.896112+00:00","from":"draft","message":"Authored review-ready child plans in Set qpipe for approved spec 96kuv-bif43","op":"transition","seq":5,"to":"to-review","v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-11T05:15:44.896112+00:00","fields":{"blocks_release":"next"},"op":"set","seq":6,"v":1}
 {"actor":{"tool":"aw set"},"append":5,"at":"2026-12-11T05:15:44.896112+00:00","fields":{"from_spec":"96kuv-bif43"},"op":"set","seq":7,"v":1}
+{"actor":{"tool":"aw reviews record"},"append":8,"at":"2026-12-11T15:35:28.729787+00:00","findings_summary":"PR-001..PR-005 fixed","op":"review","readiness":"go-pending-approval","review_depth":"complex","review_kind":"gate","reviewer":"antigravity/gemini","round":1,"seq":8,"v":1,"verdict":"APPROVE WITH REVISIONS APPLIED"}
+{"actor":{"tool":"aw set"},"append":9,"at":"2026-12-11T15:35:30.551261+00:00","from":"to-review","message":"APPROVE WITH REVISIONS APPLIED; PR-001..PR-005","op":"transition","seq":9,"to":"reviewed","v":1}
