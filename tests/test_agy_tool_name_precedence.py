@@ -103,10 +103,10 @@ def test_cross_reader_tool_name_parity(
     assert f"DONE   {exp_view_name}" in formatted
 
     # 3. runner_stop.event_label
-    # Default when empty is step_type ("tool")
+    # Default when empty is step_type ("tool"); event type comes from `type` or `event` ("step_update").
     exp_stop_suffix = expected_name if expected_name else "tool"
     label = event_label(raw)
-    assert label == f"unknown:{exp_stop_suffix}"
+    assert label == f"step_update:{exp_stop_suffix}"
 
     # 4. verifier_corroboration.tool_call_from_event
     # Default when empty is ""
@@ -131,6 +131,6 @@ def test_non_mapping_tool_info_does_not_raise() -> None:
     assert agy_tool_name(step) == "safe_tool"
     assert "safe_tool" in (render_agy_event(raw, PALETTE, verbosity=1) or "")
     assert "safe_tool" in format_record(1, evt)
-    assert event_label(raw) == "unknown:safe_tool"
+    assert event_label(raw) == "step_update:safe_tool"
     tc = tool_call_from_event(evt)
     assert tc is not None and tc.tool == "safe_tool"

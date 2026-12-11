@@ -738,7 +738,7 @@ class TestScopedWarningParityAndEdgeCases:
             readiness="go-pending-approval",
         )
 
-        # 4. Open blocker referenced ONLY by malformed multi-valued and sentinel from_backlog -> NO warning
+        # 4. Open blocker referenced ONLY by malformed and sentinel from_backlog -> NO warning
         rb.backlog(
             id6="bk0004",
             status="open",
@@ -752,7 +752,7 @@ class TestScopedWarningParityAndEdgeCases:
             summary="Malformed carrier link",
         )
         rb.plan(
-            title="Multi-valued from_backlog plan",
+            title="Malformed from_backlog plan",
             id6="pl0005",
             status="executed",
             disposition="executed",
@@ -760,7 +760,7 @@ class TestScopedWarningParityAndEdgeCases:
             order=1,
             when="2026-10-12",
             slug="bad-multi",
-            from_backlog="bk0004, bk0005",
+            from_backlog="bk0004, not-an-id",
             blocks_release="rel001",
             approval="2026-10-12, human: approved",
             readiness="go-pending-approval",
