@@ -1,6 +1,6 @@
 ---
 id: 40cuq-xux97
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/40cuq-xux97.jsonl; use `aw show 40cuq-xux97`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Implement standalone --action validate (/verify-execution) in runner engine
