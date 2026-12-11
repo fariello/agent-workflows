@@ -816,11 +816,16 @@ class CommandDeclarationTests(unittest.TestCase):
             self.assertEqual(decl.mutation_gate, "none")
             self.assertNotIn(1, decl.exit_contract)
 
+        qual_decl = get_declaration("host qualify")
+        self.assertIsNotNone(qual_decl)
+        assert qual_decl is not None
+        self.assertEqual(qual_decl.command_class, "check")
+
         parser = _build_parser()
         leaves = {
             leaf for leaf in discover_parser_leaves(parser) if leaf.startswith("host ")
         }
-        self.assertEqual(leaves, {"host probe", "host capabilities"})
+        self.assertEqual(leaves, {"host probe", "host capabilities", "host qualify"})
         undeclared = {
             leaf for leaf in find_undeclared_leaves(parser) if leaf.startswith("host")
         }

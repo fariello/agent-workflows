@@ -5792,6 +5792,12 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "qualify",
         parents=[common],
         help="Run isolated live qualification probes for a host (currently kiro) and save its registry.",
+        description=(
+            "Run isolated live qualification probes for a runner host (currently kiro) inside a "
+            "disposable temporary workspace without touching repository files, and save the "
+            "TTL-bounded qualification registry JSON to --output or the default user-config path "
+            "(~/.config/agent-workflows/kiro-qualification-registry.json) unless --dry-run is set."
+        ),
     )
     p_host_qualify.add_argument(
         "host",

@@ -1631,7 +1631,10 @@ def test_iter_process_stdout_treats_concurrent_close_valueerror_as_eof() -> None
             self.closed = False
             self._calls = 0
 
-        def readline(self) -> str:
+        def __iter__(self) -> "_ClosingStream":
+            return self
+
+        def __next__(self) -> str:
             self._calls += 1
             if self._calls == 1:
                 return "line-1\n"
@@ -1639,11 +1642,15 @@ def test_iter_process_stdout_treats_concurrent_close_valueerror_as_eof() -> None
             raise ValueError("I/O operation on closed file.")
 
     assert list(runner_shutdown.iter_process_stdout(_ClosingStream())) == ["line-1\n"]
+    assert list(runner_shutdown.iter_process_stdout(mock.MagicMock())) == []
 
     class _OpenErrorStream:
         closed = False
 
-        def readline(self) -> str:
+        def __iter__(self) -> "_OpenErrorStream":
+            return self
+
+        def __next__(self) -> str:
             raise ValueError("unexpected open-stream decode error")
 
     with pytest.raises(ValueError, match="unexpected open-stream decode error"):

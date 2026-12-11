@@ -151,24 +151,23 @@ def iter_process_stdout(stream: Any) -> Iterator[str]:
     Background watchers (`InjectWindDownWatch`, `StallWatchdog`, `ForceStopWatch`,
     `BudgetBreachWatch`, `TurnBoundsWatch`) call `clean_shutdown(process)` from another
     thread while the driver thread is blocked reading `process.stdout`. Because
-    `_close_process_streams` closes the pipe to unblock that read, `readline()` can
-    raise `ValueError: I/O operation on closed file.` (or `OSError`) on macOS/Python 3.9
-    instead of returning EOF. Treat closed-stream errors as clean EOF so the driver
-    reaches its post-loop stop/injection/stall checks.
+    `_close_process_streams` closes the pipe to unblock that read, advancing the stream
+    iterator can raise `ValueError: I/O operation on closed file.` (or `OSError`) on
+    macOS/Python 3.9 instead of returning EOF. Uses the standard iterator protocol (`iter`)
+    so mock streams (such as bare `MagicMock()`) behave identically to `for line in stream`,
+    while treating closed-stream errors as clean EOF so the driver reaches its post-loop
+    stop/injection/stall checks.
     """
-    readline = getattr(stream, "readline", None)
-    if readline is None:
-        yield from stream
-        return
+    it = iter(stream)
     while True:
         try:
-            line = readline()
+            line = next(it)
+        except StopIteration:
+            return
         except (ValueError, OSError):
             if getattr(stream, "closed", False):
                 return
             raise
-        if not line:
-            return
         yield line
 
 
