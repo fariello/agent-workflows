@@ -1,6 +1,6 @@
 ---
 id: 42fiq-bem43
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/42fiq-bem43.jsonl; use `aw show 42fiq-bem43`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add Ctrl-C interrupt menu prompt injection for live aw oc and aw agy runs

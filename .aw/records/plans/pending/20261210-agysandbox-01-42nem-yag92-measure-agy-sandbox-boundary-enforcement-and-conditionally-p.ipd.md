@@ -1,6 +1,6 @@
 ---
 id: 42nem-yag92
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/42nem-yag92.jsonl; use `aw show 42nem-yag92`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Measure agy --sandbox boundary enforcement and conditionally propose specflow enforced isolation
