@@ -1,6 +1,6 @@
 ---
 id: 19goq-bab41
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/19goq-bab41.jsonl; use `aw show 19goq-bab41`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Expose top-level aw validate verb with routing, completions, declarations, and docs
@@ -37,18 +37,18 @@ Common rules for every E-item in this plan:
 
 ### Task group 2: Command declarations, conformance matrix, shell completions, and documentation
 
-- [ ] E-02 Register `"validate"` in `agent_workflows/command_surface.py`, `tests/conformance_matrix.py`, and `agent_workflows/completion.py`:
+- [ ] E-02 Register `"validate"` in `agent_workflows/command_surface.py`, `tests/conformance_matrix.py`, `tests/test_shared_flag_honored.py`, and `agent_workflows/completion.py`:
   1. In `agent_workflows/command_surface.py`, add a `CommandDeclaration` for `command="validate"` matching `review`, `exec`, and `plan` (`command_class="mutation"`, `human_recipe="status"`, `agent_record_kind="result"`, `mutation_gate="none"`, `empty_error_renderer="renderer_boundary"`, `legacy_flags=()`, `exit_contract=(0, 1, 2)`).
-  2. In `tests/conformance_matrix.py::MUTATION_EXEMPTION_REGISTRY`, add a `"validate"` `Exemption(reason_kind="arg_fixture_needed", citation="positional argument required", reason="Requires executed plan selector(s); does not accept bare --agent.")` matching `exec` and `plan` so `tests/test_command_surface_declarations.py` and `tests/test_agent_surface_conformance.py` pass with zero undeclared leaves and zero unreachable declarations.
+  2. In `tests/conformance_matrix.py::MUTATION_EXEMPTION_REGISTRY`, add a `"validate"` `Exemption(reason_kind="arg_fixture_needed", citation="positional argument required", reason="Requires executed plan selector(s); does not accept bare --agent.")` matching `exec` and `plan`, and in `tests/test_shared_flag_honored.py::SECTION_1_3_EXEMPT_LEAVES`, add `"validate": "Forwarded verb-first driver leaf: peels --host/--as and delegates argv to host runner parser."` beside `"review"`, `"exec"`, and `"plan"` so `tests/test_command_surface_declarations.py`, `tests/test_agent_surface_conformance.py`, and `tests/test_shared_flag_honored.py` (`no_json_leaves == set(SECTION_1_3_EXEMPT_LEAVES.keys())`) pass with zero undeclared leaves and zero unreachable declarations.
   3. In `agent_workflows/completion.py`:
      - Add `("validate",)` to the delegated verb tuple in `_attach_delegated_subtrees` (`(("review",), ("exec",), ("plan",), ("validate",))`) so `aw validate` completes all four host drivers' `start` flags (including normalized selectors) plus router-owned `--host` and `--as`.
      - Add `"validate"` to the status-completing verb set in `_is_status_position` so status values complete after `-s`, `-S`, `--status`, `--status-not`, and `--not-status` on `aw validate`.
   - Depends on: E-01
-  - Expected outcome: Command declarations, conformance matrix, and shell completions include `aw validate` with full flag and status completion while keeping `CompleteQueryLatencyTests`, `DelegatedAndFlagCompletionTests`, and `CompletionSurfaceParityTests` passing.
+  - Expected outcome: Command declarations, conformance matrix, shared-flag Section 1.3 exemption list, and shell completions include `aw validate` with full flag and status completion while keeping `tests/test_shared_flag_honored.py`, `CompleteQueryLatencyTests`, `DelegatedAndFlagCompletionTests`, and `CompletionSurfaceParityTests` passing.
   - Execution state: pending
 
 - [ ] E-03 Update `docs/cli-output-contract.md` and `CHANGELOG.md` with zero em or en dashes:
-  1. In `docs/cli-output-contract.md`, document top-level `aw validate <ids|set>` under the verb-first CLI section (state route `'validate'`, `--action validate` standalone `/verify-execution` on already-executed plans, normalized selector narrowing such as `-s executed`, exit-2 refusal on bare calls or non-executed items before creating a run directory, and distinction from deterministic `aw check`/`aw doctor`), update the router and profile parity bullets to include `aw validate`, and remove the stale deferral note referencing `51yuf-boh78`.
+  1. In `docs/cli-output-contract.md`, add `aw validate` across all three verb-first references: (a) Section 1.3 (`### 1.3 Flag Availability: uniform across every subcommand`) verbatim-forwarding exempt list alongside `aw review`/`rev`, `aw exec`, and `aw plan`/`grad`/`graduate`; (b) the normalized-selector verb list; and (c) the verb-first CLI section (state route `'validate'`, `--action validate` standalone `/verify-execution` on already-executed plans, normalized selector narrowing such as `-s executed`, exit-2 refusal on bare calls, status selectors, or non-executed items before creating a run directory, and distinction from deterministic `aw check`/`aw doctor`). Update the router bullet to include `aw validate` and `--host <oc|agy|kiro|codex>`, and remove ONLY the stale `51yuf-boh78` deferral sentence while preserving the adjacent `28jiz-mif11` sentence (`Top-level aw reviews remains solely for aw reviews record until follow-up backlog 28jiz-mif11 relocates it.`).
   2. In `CHANGELOG.md` under `## 2.0.0 (pending)`, add an entry documenting standalone `--action validate` (`/verify-execution` on already-executed plans across the shared runner engine and host drivers) and top-level `aw validate <ids|set>` (wired to the `validate` per-state profile default, normalized selectors, command declarations, and shell completions, resolving backlog `51yuf-boh78` and spec `12com-duv52` `R-15`). Do not rewrite historical changelog entries from earlier commits; add a new bullet at the top of `## 2.0.0 (pending)`.
   3. Verify zero em or en dashes (`U+2013`, `U+2014`) exist in changed lines of `docs/cli-output-contract.md` and `CHANGELOG.md`.
   - Depends on: E-01, E-02
@@ -62,7 +62,7 @@ Common rules for every E-item in this plan:
      - Replace `test_validate_is_not_registered_as_top_level_command` with comprehensive behavioral tests covering:
        - Leading `aw validate --help` / `aw validate -h` exits 0 without `default_runner` or host binaries on `PATH` and prints `'validate'` state and `--action validate` usage.
        - `aw validate <executed-id6>` and `aw validate <setid> -s executed` route through `run_dispatch.dispatch_for_state("validate", ...)` using the `"validate"` per-state profile default (`states["validate"]`), explicit `--host` (`oc`, `agy`, `kiro`, `codex`), `--as <profile>`, single-host `PATH` fallback (`opencode`-only and `agy`-only), and verbatim forwarding of `--model`, `--variant`, `--effort`, `--prepare-only`, and normalized selector flags.
-       - Bare `aw validate` (no selector), `aw validate <pending-approved-id6>`, `aw validate <to-review-id6>`, `aw validate <mixed-set>` (without `-s executed`), and `aw validate <backlog-or-spec-id6>` all refuse with exit 2 and create ZERO run directories under `.aw/state/runs/`.
+       - Bare `aw validate` (no selector), status selectors (`aw validate all` and `aw validate reviews`, including on a repository with zero `to-review` items), `aw validate <pending-approved-id6>`, `aw validate <to-review-id6>`, `aw validate <mixed-set>` (without `-s executed`), and `aw validate <backlog-or-spec-id6>` all refuse with exit 2 and create ZERO run directories under `.aw/records/runs/`.
        - Existing `aw review`, `aw exec`, `aw plan`, `aw approve`, `aw check`, `aw doctor`, `aw run`, `aw oc`, `aw agy`, `aw kiro`, and `aw codex` commands stay unaffected.
   2. In `tests/test_completion.py`:
      - Update the top-level verb completion assertion (`assertNotIn("validate", top)` -> `assertIn("validate", top)`).
@@ -79,15 +79,15 @@ Common rules for every E-item in this plan:
 ## Project conventions discovered (Step 0)
 
 - **Single verb routing table (`agent_workflows/run_dispatch.py::VERB_ROUTES`)**: `agent_workflows/cli.py::_dispatch` already intercepts any command token present in `run_dispatch.VERB_ROUTES` before `parse_args` and delegates to `run_dispatch.dispatch_verb`, and `runner_profiles.STATE_NAMES` already contains `"validate"` (`38xan-quv61`). Adding `"validate"` to `VERB_ROUTES` and `verb_route_help` plus registering `p_validate` in `cli.py::_build_parser_impl` wires all four hosts (`oc`, `agy`, `kiro`, `codex`) automatically via `RUNNER_ADAPTERS`.
-- **Command surface, conformance, and completion parity**: `tests/test_command_surface_declarations.py` asserts zero undeclared leaves and zero unreachable declarations against `agent_workflows/command_surface.py`; `tests/test_agent_surface_conformance.py` requires `arg_fixture_needed` entries in `tests/conformance_matrix.py::MUTATION_EXEMPTION_REGISTRY` for forwarded runner verbs; `agent_workflows/completion.py::_attach_delegated_subtrees` introspects all four host drivers' `build_parser()` trees (no duplicate flag constant); and `tests/test_completion.py::CompleteQueryLatencyTests` bounds `complete_query` latency at 250ms.
+- **Command surface, conformance, and completion parity**: `tests/test_command_surface_declarations.py` asserts zero undeclared leaves and zero unreachable declarations against `agent_workflows/command_surface.py`; `tests/test_agent_surface_conformance.py` requires `arg_fixture_needed` entries in `tests/conformance_matrix.py::MUTATION_EXEMPTION_REGISTRY` for forwarded runner verbs; `tests/test_shared_flag_honored.py` asserts exact equality between leaves without `--json` and `SECTION_1_3_EXEMPT_LEAVES` (governed by `docs/cli-output-contract.md` Section 1.3); `agent_workflows/completion.py::_attach_delegated_subtrees` introspects all four host drivers' `build_parser()` trees (no duplicate flag constant); and `tests/test_completion.py::CompleteQueryLatencyTests` bounds `complete_query` latency at 250ms.
 - **Existing tests asserting `validate` is unregistered**: `tests/test_cli_verbs.py::TestVerbFirstRunnerRouting::test_validate_is_not_registered_as_top_level_command` and `tests/test_completion.py` (`assertNotIn("validate", top)`) were deliberately added by `28fod-toq58` until `51yuf-boh78` lands; `E-04` replaces them with positive `aw validate` behavioral tests.
 - **User-facing prose dash rule**: `docs/cli-output-contract.md` and `CHANGELOG.md` are user-facing prose and must contain zero em or en dashes (`U+2013`, `U+2014`) on changed lines.
 
 ## Findings
 
 - `agent_workflows/run_dispatch.py::VERB_ROUTES` maps `review`/`rev`, `exec`, and `plan`/`grad`/`graduate`, omitting `validate`; `agent_workflows/cli.py::_build_parser_impl` registers `p_review`, `p_exec`, `p_plan`, and `p_approve`, omitting `p_validate`.
-- `agent_workflows/command_surface.py`, `tests/conformance_matrix.py::MUTATION_EXEMPTION_REGISTRY`, and `agent_workflows/completion.py` (`_attach_delegated_subtrees` and `_is_status_position`) all list `review`, `exec`, and `plan` without `validate`.
-- `docs/cli-output-contract.md` currently notes that standalone `aw validate` is deferred to backlog `51yuf-boh78`.
+- `agent_workflows/command_surface.py`, `tests/conformance_matrix.py::MUTATION_EXEMPTION_REGISTRY`, `tests/test_shared_flag_honored.py::SECTION_1_3_EXEMPT_LEAVES`, and `agent_workflows/completion.py` (`_attach_delegated_subtrees` and `_is_status_position`) all list `review`, `exec`, and `plan` without `validate`.
+- `docs/cli-output-contract.md` currently lists `review`, `exec`, and `plan` without `validate` in Section 1.3, the normalized-selector list, and the verb-first CLI section, and notes that standalone `aw validate` is deferred to backlog `51yuf-boh78` (in the same bullet as the unrelated `28jiz-mif11` note).
 - `tests/test_cli_verbs.py` and `tests/test_completion.py` explicitly assert that `validate` is not registered as a top-level command; both must be updated when `aw validate` is exposed.
 
 ## Proposed changes (ordered, validatable)
@@ -119,7 +119,7 @@ erDiagram
 ```
 
 1. Wire `"validate"` into `agent_workflows/run_dispatch.py` (`VERB_ROUTES` and `verb_route_help`) and `agent_workflows/cli.py` (`_DESCRIPTIONS` and `p_validate`) (`E-01`).
-2. Sync `agent_workflows/command_surface.py`, `tests/conformance_matrix.py::MUTATION_EXEMPTION_REGISTRY`, and `agent_workflows/completion.py` (`_attach_delegated_subtrees` and `_is_status_position`) (`E-02`).
+2. Sync `agent_workflows/command_surface.py`, `tests/conformance_matrix.py::MUTATION_EXEMPTION_REGISTRY`, `tests/test_shared_flag_honored.py::SECTION_1_3_EXEMPT_LEAVES`, and `agent_workflows/completion.py` (`_attach_delegated_subtrees` and `_is_status_position`) (`E-02`).
 3. Update `docs/cli-output-contract.md` and `CHANGELOG.md` with zero em or en dashes (`E-03`).
 4. Update `tests/test_cli_verbs.py` and `tests/test_completion.py` with `@pytest.mark.core` behavioral tests for `aw validate` (`E-04`).
 5. Run the whole-Set verification sweep for Set `awvalidate` (`E-05`).
@@ -156,17 +156,17 @@ None. All CLI grammar, state routing (`validate` state from `38xan-quv61`), norm
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: Pasted pytest output from `tests/test_cli_verbs.py` demonstrating through `cli.main` and `run_dispatch.dispatch_verb` (modified by `E-01`) and Order 01's `--action validate` backend (`40cuq-xux97`) that `aw validate --help` exits 0 without `default_runner`, `aw validate <executed-id6>` and `aw validate <setid> -s executed` route through `dispatch_for_state("validate", ...)` across `oc`, `agy`, `kiro`, and `codex` honoring `states["validate"]`, `--host`, `--as`, single-host `PATH` fallback, and normalized selector/driver flags, and bare `aw validate` plus non-executed targets exit 2 with zero run directories created.
+  - Required evidence: Pasted pytest output from `tests/test_cli_verbs.py` demonstrating through `cli.main` and `run_dispatch.dispatch_verb` (modified by `E-01`) and Order 01's `--action validate` backend (`40cuq-xux97`) that `aw validate --help` exits 0 without `default_runner`, `aw validate <executed-id6>` and `aw validate <setid> -s executed` route through `dispatch_for_state("validate", ...)` across `oc`, `agy`, `kiro`, and `codex` honoring `states["validate"]`, `--host`, `--as`, single-host `PATH` fallback, and normalized selector/driver flags, and bare `aw validate`, status selectors (`all`, `reviews`), and non-executed targets exit 2 with zero run directories created under `.aw/records/runs/`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: Pasted pytest output from `tests/test_command_surface_declarations.py`, `tests/test_agent_surface_conformance.py`, `tests/test_usage_refusal_agent_record.py`, `tests/test_group_verb_policy.py`, `tests/test_shared_flag_honored.py`, and `tests/test_completion.py` (including `CompleteQueryLatencyTests`, `DelegatedAndFlagCompletionTests`, and `CompletionSurfaceParityTests`) proving `"validate"` is declared cleanly in `command_surface.py`, exempted cleanly in `conformance_matrix.py`, and completed with host flags, `--host`/`--as`, normalized selectors, and status values in `completion.py`.
+  - Required evidence: Pasted pytest output from `tests/test_command_surface_declarations.py`, `tests/test_agent_surface_conformance.py`, `tests/test_usage_refusal_agent_record.py`, `tests/test_group_verb_policy.py`, `tests/test_shared_flag_honored.py`, and `tests/test_completion.py` (including `CompleteQueryLatencyTests`, `DelegatedAndFlagCompletionTests`, and `CompletionSurfaceParityTests`) proving `"validate"` is declared cleanly in `command_surface.py`, exempted cleanly in `conformance_matrix.py` and `tests/test_shared_flag_honored.py::SECTION_1_3_EXEMPT_LEAVES`, and completed with host flags, `--host`/`--as`, normalized selectors, and status values in `completion.py`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Pasted `git diff -- docs/cli-output-contract.md CHANGELOG.md` excerpts showing `aw validate` and `--action validate` documented with the stale `51yuf-boh78` deferral removed from `docs/cli-output-contract.md`, plus pasted `tests/test_docs_check.py` output and a `grep -nP '[\x{2013}\x{2014}]'` check over added lines returning exit 1 (zero em or en dashes).
+  - Required evidence: Pasted `git diff -- docs/cli-output-contract.md CHANGELOG.md` excerpts showing `aw validate` and `--action validate` documented (including `docs/cli-output-contract.md` Section 1.3, normalized-selector list, and verb-first CLI section) with the stale `51yuf-boh78` deferral removed while preserving the `28jiz-mif11` sentence, plus pasted `tests/test_docs_check.py` output and a `grep -nP '[\x{2013}\x{2014}]'` check over added lines returning exit 1 (zero em or en dashes).
   - Observed evidence:
   - Result: pending
 
@@ -183,7 +183,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 ## Approval and execution gate
 
 - Size assessment: standard
-- Cohesion rationale: The plan contains 5 E-items across 3 task groups and 9 work `scope_paths` (one above the 8-path `IPD-Z603` guidance because exposing a top-level forwarded CLI verb requires keeping `run_dispatch.py`, `cli.py`, `command_surface.py`, `completion.py`, `tests/conformance_matrix.py`, docs, changelog, and verb/completion tests synchronized in one atomic cutover so surface-conformance and completion-parity tests remain green).
+- Cohesion rationale: The plan contains 5 E-items across 3 task groups and 10 work `scope_paths` (two above the 8-path `IPD-Z603` guidance because exposing a top-level forwarded CLI verb requires keeping `run_dispatch.py`, `cli.py`, `command_surface.py`, `completion.py`, `tests/conformance_matrix.py`, `tests/test_shared_flag_honored.py`, docs, changelog, and verb/completion tests synchronized in one atomic cutover so surface-conformance, shared-flag Section 1.3, and completion-parity tests remain green).
 
 Execute only after human approval (status `approved` in `aw show 19goq-bab41`, recorded with `aw set approved 19goq-bab41 --by-human`) and after Order 01 (`40cuq-xux97`) reaches `executed`. Open questions: none.
 
