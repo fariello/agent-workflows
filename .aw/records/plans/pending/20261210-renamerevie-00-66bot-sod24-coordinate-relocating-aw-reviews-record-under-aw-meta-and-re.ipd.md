@@ -1,6 +1,6 @@
 ---
 id: 66bot-sod24
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/66bot-sod24.jsonl; use `aw show 66bot-sod24`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate relocating aw reviews record under aw meta and retiring top-level aw reviews

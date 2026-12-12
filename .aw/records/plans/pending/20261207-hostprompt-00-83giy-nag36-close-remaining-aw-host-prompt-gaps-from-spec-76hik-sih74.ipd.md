@@ -1,6 +1,6 @@
 ---
 id: 83giy-nag36
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/83giy-nag36.jsonl; use `aw show 83giy-nag36`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Close remaining aw host prompt gaps from spec 76hik-sih74

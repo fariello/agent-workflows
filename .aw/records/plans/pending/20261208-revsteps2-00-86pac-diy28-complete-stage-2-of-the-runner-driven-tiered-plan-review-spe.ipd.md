@@ -1,6 +1,6 @@
 ---
 id: 86pac-diy28
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/86pac-diy28.jsonl; use `aw show 86pac-diy28`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Complete Stage 2 of the runner-driven tiered plan review (spec 34var-nim29)

@@ -1,6 +1,6 @@
 ---
 id: 59daw-jif56
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/59daw-jif56.jsonl; use `aw show 59daw-jif56`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Speed up and rebalance top subprocess-heavy CLI and runner core suites

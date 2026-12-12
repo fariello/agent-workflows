@@ -1,6 +1,6 @@
 ---
 id: 91juq-daf71
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/91juq-daf71.jsonl; use `aw show 91juq-daf71`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set testeff2 Wave 2 thorough-suite speedup for top-10 slow test files

@@ -1,6 +1,6 @@
 ---
 id: 80sud-kik75
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/80sud-kik75.jsonl; use `aw show 80sud-kik75`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set qpipe to implement the quick pipeline for small changes (spec 96kuv-bif43)

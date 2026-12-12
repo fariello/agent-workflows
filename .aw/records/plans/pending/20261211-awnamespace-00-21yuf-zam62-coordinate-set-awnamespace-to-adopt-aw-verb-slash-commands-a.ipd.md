@@ -1,6 +1,6 @@
 ---
 id: 21yuf-zam62
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/21yuf-zam62.jsonl; use `aw show 21yuf-zam62`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set awnamespace to adopt /aw-<verb> slash commands and remove /aw

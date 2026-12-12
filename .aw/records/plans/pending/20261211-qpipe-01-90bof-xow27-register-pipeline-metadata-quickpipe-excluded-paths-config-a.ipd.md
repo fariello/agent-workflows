@@ -1,6 +1,6 @@
 ---
 id: 90bof-xow27
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/90bof-xow27.jsonl; use `aw show 90bof-xow27`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Register Pipeline metadata, quickpipe excluded_paths config, admission evaluator, and lint rules

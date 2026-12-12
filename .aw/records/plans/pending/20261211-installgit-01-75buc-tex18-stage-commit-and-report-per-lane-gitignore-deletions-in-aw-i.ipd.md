@@ -1,6 +1,6 @@
 ---
 id: 75buc-tex18
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/75buc-tex18.jsonl; use `aw show 75buc-tex18`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stage, commit, and report per-lane .gitignore deletions in aw install

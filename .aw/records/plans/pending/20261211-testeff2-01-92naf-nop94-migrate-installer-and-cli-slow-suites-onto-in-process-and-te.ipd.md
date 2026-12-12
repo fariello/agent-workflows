@@ -1,6 +1,6 @@
 ---
 id: 92naf-nop94
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/92naf-nop94.jsonl; use `aw show 92naf-nop94`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migrate installer and CLI slow suites onto in-process and template helpers

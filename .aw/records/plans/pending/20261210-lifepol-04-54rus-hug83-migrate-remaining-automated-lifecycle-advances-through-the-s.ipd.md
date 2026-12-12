@@ -1,6 +1,6 @@
 ---
 id: 54rus-hug83
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/54rus-hug83.jsonl; use `aw show 54rus-hug83`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migrate remaining automated lifecycle advances through the shared performer and police the inventory

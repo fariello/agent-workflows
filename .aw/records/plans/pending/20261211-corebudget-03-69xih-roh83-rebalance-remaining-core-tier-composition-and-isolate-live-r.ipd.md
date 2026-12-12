@@ -1,6 +1,6 @@
 ---
 id: 69xih-roh83
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/69xih-roh83.jsonl; use `aw show 69xih-roh83`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Rebalance remaining core-tier composition and isolate live-repo core scans under coverage gates

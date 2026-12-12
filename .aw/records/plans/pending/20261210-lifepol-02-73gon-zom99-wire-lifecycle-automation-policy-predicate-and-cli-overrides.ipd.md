@@ -1,6 +1,6 @@
 ---
 id: 73gon-zom99
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/73gon-zom99.jsonl; use `aw show 73gon-zom99`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Wire lifecycle automation policy predicate and CLI overrides into setters, finalize, rollup, and check engine

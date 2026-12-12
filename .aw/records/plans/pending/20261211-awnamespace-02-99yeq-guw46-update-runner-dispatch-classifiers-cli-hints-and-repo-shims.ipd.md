@@ -1,6 +1,6 @@
 ---
 id: 99yeq-guw46
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/99yeq-guw46.jsonl; use `aw show 99yeq-guw46`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Update runner dispatch, classifiers, CLI hints, and repo shims and skills to /aw-<verb>

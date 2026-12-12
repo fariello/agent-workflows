@@ -1,6 +1,6 @@
 ---
 id: 77pim-zab17
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/77pim-zab17.jsonl; use `aw show 77pim-zab17`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Switch shim generator, skill adapters, clean-delta, and upgrade pruning to /aw-<verb>

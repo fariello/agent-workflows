@@ -1,6 +1,6 @@
 ---
 id: 60feb-gig31
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/60feb-gig31.jsonl; use `aw show 60feb-gig31`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Update plan-review and spec-review workflow prompts for relocated review-event writer

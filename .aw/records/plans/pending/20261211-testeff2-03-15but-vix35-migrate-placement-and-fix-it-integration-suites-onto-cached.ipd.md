@@ -1,6 +1,6 @@
 ---
 id: 15but-vix35
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/15but-vix35.jsonl; use `aw show 15but-vix35`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Migrate placement and fix-it integration suites onto cached template git fixtures

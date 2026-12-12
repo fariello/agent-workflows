@@ -1,6 +1,6 @@
 ---
 id: 57nig-ven20
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/57nig-ven20.jsonl; use `aw show 57nig-ven20`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Optimize live-corpus lint tests, prune slow_allowlist, and verify Set testeff2

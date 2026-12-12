@@ -1,6 +1,6 @@
 ---
 id: 88net-zih61
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/88net-zih61.jsonl; use `aw show 88net-zih61`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Update engine templates, AGENTS.md, quickstart, and code comments for relocated review-event writer

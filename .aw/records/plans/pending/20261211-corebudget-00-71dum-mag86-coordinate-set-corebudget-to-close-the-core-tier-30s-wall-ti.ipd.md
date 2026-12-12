@@ -1,6 +1,6 @@
 ---
 id: 71dum-mag86
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/71dum-mag86.jsonl; use `aw show 71dum-mag86`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set corebudget to close the core-tier 30s wall-time budget gap
