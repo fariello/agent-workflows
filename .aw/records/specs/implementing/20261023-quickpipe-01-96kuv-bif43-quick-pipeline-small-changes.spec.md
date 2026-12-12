@@ -565,12 +565,13 @@ that nothing waits on the `34var-nim29` pilot except what depends on its result:
 #### OQ-05: What Part 2 auto-approval adds to today's `--full-auto`
 
 - Blocking: no (it blocks authoring any Part 2 plan, not approval of this spec or Part 1)
-- Status: open
+- Status: resolved
 - Owner: maintainer
 - Question: Today `--full-auto` already auto-approves EVERY `reviewed` plan with an approving readiness, of any size (Section 5.2, measured). So Part 2's "auto-approve a qualifying `simple` quick plan" must mean something else. Which? (a) A qualifying quick plan is auto-approved even in a run WITHOUT `--full-auto` (a new, narrower automatic clearance; the material risk change). (b) `--full-auto` keeps today's behavior, and Part 2 only records that the plan took the quick path (analytics, no behavior change). (c) Under `--full-auto`, only qualifying plans are auto-approved, and other plans stop at `reviewed` (a tightening of shipped behavior). (d) Drop Part 2.
 - Recommendation: (a), behind an explicit per-repository opt-in that is off by default, expressed as an `96neb-muh63` policy entry once that predicate exists.
 - Recommendation strength: Moderate. It is the only option that removes a human step for small changes, which is what `11roy-huk61` asked for; off-by-default keeps every existing run unchanged.
 - Closes when: the maintainer chooses. AC-04 is then rewritten to that choice before any Part 2 plan is authored.
+- Resolution: RESOLVED 2026-12-12 by the user via /askme: Option (a), allow qualifying quick plans to be cleared automatically without `--full-auto` only when the repository explicitly enables it and its automation policy permits it; keep the existing `--full-auto` behavior. No reason was given.
 
 ## 8. Requirements index (canonical declaration site)
 
