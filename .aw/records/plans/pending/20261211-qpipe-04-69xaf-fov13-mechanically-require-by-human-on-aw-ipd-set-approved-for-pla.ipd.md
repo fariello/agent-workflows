@@ -108,9 +108,9 @@ flowchart TD
 ### OQ-01: Adopt or decline mechanical --by-human enforcement on aw ipd set approved (spec 96kuv-bif43 OQ-03)
 
 - Blocking: no
-- Status: open
+- Status: resolved
 - Owner: maintainer
-- Resolution or deferral rationale: Specification `96kuv-bif43` `OQ-03` remains open and non-blocking with a moderate recommendation to adopt mechanical `--by-human` refusal on `aw ipd set approved` as its own child plan with a compatibility census. This plan is drafted to execute that recommended adoption when the maintainer grants human approval (`Status: approved`). Because no Part 1 or Part 2 sibling depends on this plan, if the maintainer declines `OQ-03`, the maintainer retires this plan to `not-executed` (`aw ipd set not-executed 69xaf-fov13`) and the orchestrator rolls up cleanly without it.
+- Resolution or deferral rationale: Specification `96kuv-bif43` `OQ-03` remains open and non-blocking with a moderate recommendation to adopt mechanical `--by-human` refusal on `aw ipd set approved` as its own child plan with a compatibility census. This plan is drafted to execute that recommended adoption when the maintainer grants human approval (`Status: approved`). Because no Part 1 or Part 2 sibling depends on this plan, if the maintainer declines `OQ-03`, the maintainer retires this plan to `not-executed` (`aw ipd set not-executed 69xaf-fov13`) and the orchestrator rolls up cleanly without it. RESOLVED 2026-12-12 by the user via /askme: Keep the existing plan approval behavior; do not require `--by-human` for non-interactive or machine-mode plan approval. No reason was given. This decision does not approve or execute this plan; its retirement remains a separate lifecycle action.
 - Carrier-Declined: resolved by maintainer at human approval of this plan (adopting execution or retiring this plan to not-executed); upstream approved spec `96kuv-bif43` `OQ-03` already records the decision surface.
 
 ## Validation and cross-check (verify before reporting done)

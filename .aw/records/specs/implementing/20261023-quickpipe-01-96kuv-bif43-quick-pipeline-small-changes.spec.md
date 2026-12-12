@@ -547,12 +547,13 @@ that nothing waits on the `34var-nim29` pilot except what depends on its result:
 #### OQ-03: Plan approval mechanical enforcement
 
 - Blocking: no
-- Status: open
+- Status: resolved
 - Owner: maintainer
 - Question: Should `aw ipd set approved` REFUSE a plan without `--by-human` (mirroring specs), rather than recording `- Approval: ..., recorded via aw ipd set` as it does today? This is independent of the quick pipeline: neither Part needs it. If adopted it is a breaking change to a shipped verb, and its plan must list the callers, tests, and workflow texts that run `aw ipd set approved` without the flag.
 - Recommendation: Adopt it, as its own plan in this Set (not folded into Order 01), with the compatibility census above.
 - Recommendation strength: Moderate. It closes a mislabelled-approval path, but `96neb-muh63` 6.4 already forbids automated actors from writing `approved`, so the residual risk is a human or agent typing the bare command.
 - Closes when: the maintainer answers. If declined, R-07's mechanical clause and AC-05 are deleted.
+- Resolution: RESOLVED 2026-12-12 by the user via /askme: Keep the existing plan approval behavior; do not require `--by-human` for non-interactive or machine-mode plan approval. No reason was given.
 
 #### OQ-04: Contiguous runner dispatch
 
