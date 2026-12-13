@@ -1,6 +1,6 @@
 ---
 id: 47rom-jep80
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/47rom-jep80.jsonl; use `aw show 47rom-jep80`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Handle switched-authority .agents/workflows leftovers in bare aw migrate and reconcile m0001 dry-run journal persistence
