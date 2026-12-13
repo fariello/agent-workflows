@@ -740,9 +740,11 @@ _HISTORY_RECORD_PARTS_RE = re.compile(
 
 # The tokens and patterns that mark a record as a REVIEW record (verdictread 83fiq-tof22).
 _REVIEW_WORDS = frozenset(("reviewed", "re-reviewed", "review", "re-review"))
-_WORKFLOW_LABEL_RE = re.compile(r"/(?:aw\s+)?(?:plan|spec)-review", re.IGNORECASE)
+# `aw[\s-]+` admits the current `/aw-plan-review` and `/aw-spec-review` forms (DECISIONS.md D178)
+# as well as the historical `/aw plan-review` dispatcher form and the bare `/plan-review`.
+_WORKFLOW_LABEL_RE = re.compile(r"/(?:aw[\s-]+)?(?:plan|spec)-review", re.IGNORECASE)
 _WORKFLOW_NAME_CLAUSE_RE = re.compile(
-    r"(?:/aw\s+|/)?(?:plan|spec)-review", re.IGNORECASE
+    r"(?:/aw[\s-]+|/)?(?:plan|spec)-review", re.IGNORECASE
 )
 _LEADING_VERDICT_RE = re.compile(r"^(?:APPROVE|REJECT|REVIEWED\s*-)", re.IGNORECASE)
 
@@ -753,8 +755,9 @@ def is_review_history_entry(entry: str) -> bool:
     THIS DISCRIMINATOR IS THE CENTRAL CORRECTNESS REQUIREMENT of the approval gate, and classifying
     by structure rather than review words in prose fixes three defect classes (96jam-ziv99, 26qek-bec90, 95nep-des55).
     A parsed record is a review record iff:
-      A. Its middle contains a workflow label `/plan-review` or `/spec-review` (optionally `/aw plan-review`,
-         with any suffix such as ` pass 2` or `-long`); or
+      A. Its middle contains a workflow label `/aw-plan-review`, `/aw-spec-review`, or a historical
+         `/plan-review`, `/spec-review`, or `/aw plan-review` (with any suffix such as ` pass 2` or
+         `-long`); or
       B. Its middle's FIRST token is in `_REVIEW_WORDS` AND its message either begins with a verdict token
          (`APPROVE`, `REJECT`, `REVIEWED -`) or names the review workflow (`plan-review`/`spec-review`)
          before its first `:` or `;`.
@@ -770,7 +773,8 @@ def is_review_history_entry(entry: str) -> bool:
     if not m:
         return False
     mid = m.group("mid").strip()
-    # Rule A: Middle contains a workflow label (/plan-review, /spec-review, /aw plan-review, etc.)
+    # Rule A: Middle contains a workflow label (/aw-plan-review, /aw-spec-review, /plan-review,
+    # /spec-review, /aw plan-review, etc.)
     if _WORKFLOW_LABEL_RE.search(mid):
         return True
 
@@ -1102,7 +1106,7 @@ def approval_refusals(
             refusals.append(
                 "review recorded `- Readiness: {0}`, which does not clear this plan for "
                 "execution. This refusal has NO override: get the review's readiness changed "
-                "(re-run /plan-review) rather than forcing the approval.".format(
+                "(re-run /aw-plan-review) rather than forcing the approval.".format(
                     snap.readiness
                 )
             )
@@ -1190,7 +1194,7 @@ def _one_line(text: str, limit: int = 220) -> str:
 # THE DEFECT. A `- Readiness: no-go` records a MOMENT, not a condition. Nothing re-evaluates it when
 # the cause it was set for is removed, so a plan whose blocking question has been answered stays
 # permanently unapprovable behind a refusal that, by design, has NO override (see the message in
-# `approval_refusals` above: "get the review's readiness changed (re-run /plan-review)"). The only
+# `approval_refusals` above: "get the review's readiness changed (re-run /aw-plan-review)"). The only
 # sanctioned remedy was therefore a FULL RE-REVIEW of a document whose findings were already swept.
 #
 # WHY A COMPUTATION AND NOT AN EDITING LICENCE. `AGENTS.md` forbids an agent hand-writing a

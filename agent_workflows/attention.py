@@ -4682,7 +4682,7 @@ def _colorize_tree_segment(term: T.Term, path: str, tree: str) -> str:
 
 def setup_needed(repo_root: Path) -> bool:
     """setupmarker Order 01 (was awdoctor Order 02): True iff the per-repo reminder marker
-    `.aw/setup-repo-needed.md` is present (written by `aw install`, cleared by the `/setup-repo`
+    `.aw/setup-repo-needed.md` is present (written by `aw install`, cleared by the `/aw-setup-repo`
     workflow's successful terminal pass or by the user deleting it; NOT by `aw setup`, which is the
     machine-wide install wizard and never touches the marker). DERIVED read-only from the marker;
     NEVER creates anything. Replaces the old open-`setup-repo`-action check (the ledger was
@@ -8847,7 +8847,7 @@ def _run_with_scan_once(
         if needs_setup:
             # The --all hint lives on the count line now; do not repeat it here.
             footer_lines.append(
-                'TODO: Run `/aw setup-repo` (or ask your agent to "run setup-repo") to set up this repo.'
+                'TODO: Run `/aw-setup-repo` (or ask your agent to "run setup-repo") to set up this repo.'
             )
 
         if footer_lines:

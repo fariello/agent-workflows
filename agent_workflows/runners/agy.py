@@ -2,7 +2,7 @@
 """Restartable non-interactive Antigravity (agy) driver for reviewing and executing IPDs (runagy).
 
 This driver manages execution, review, and verification queues for IPDs, Sets, and plan files:
-- For plans with status 'to-review' (or 'draft'), it invokes Antigravity with `/plan-review <path>`.
+- For plans with status 'to-review' (or 'draft'), it invokes Antigravity with `/aw-plan-review <path>`.
 - For plans with status 'approved', it executes them step-by-step using the durable
   driver runbook and records outcome state.
 - After an execution turn, it automatically executes a rigorous skeptical verification turn
@@ -3718,7 +3718,7 @@ EXAMPLE, the review sweep (the most frequent invocation):
   runagy reviews
 
 AUTOMATIC STATUS ROUTING:
-  - to-review: Runs Antigravity with `/plan-review <plan_path>`.
+  - to-review: Runs Antigravity with `/aw-plan-review <plan_path>`.
   - approved:  Executes the plan step-by-step according to the execution runbook,
                followed by independent verification in a clean session.
 
@@ -3879,7 +3879,7 @@ RED-CI GATE:
         "refuses the run if any selected item's next legal action is not plan (approved specs, "
         "implementing specs with uncited non-deferred TRACE IDs, or open backlog items). 'execute' "
         "refuses the run if any selected item's next legal action is not execute or orchestrate. "
-        "'validate' runs standalone /verify-execution on already-executed plans and refuses "
+        "'validate' runs standalone /aw-verify-execution on already-executed plans and refuses "
         "non-executed items before creating a run directory.",
     )
     start.add_argument(

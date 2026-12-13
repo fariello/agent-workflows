@@ -1201,7 +1201,7 @@ class TestGroupedPreflightDiagnostics(unittest.TestCase):
                             self.assertNotIn("\033[", msg)
                         self.assertIn(f"Plans:   {ids_csv}", msg)
                         self.assertIn(
-                            f'aw set plan to-review {ids_cmd} -m "needs /plan-review before approval"',
+                            f'aw set plan to-review {ids_cmd} -m "needs /aw-plan-review before approval"',
                             msg,
                         )
                         self.assertIn(f"aw {host} review {ids_cmd}", msg)
@@ -1235,7 +1235,7 @@ class TestGroupedPreflightDiagnostics(unittest.TestCase):
                         self.assertIn(f"ipd {tok} (", msg)
                         self.assertIn("violates IPD-M113:", msg)
                         self.assertIn(
-                            f'aw set plan to-review {tok} -m "needs /plan-review before approval"',
+                            f'aw set plan to-review {tok} -m "needs /aw-plan-review before approval"',
                             msg,
                         )
                         self.assertIn(f"aw {host} review {tok}", msg)

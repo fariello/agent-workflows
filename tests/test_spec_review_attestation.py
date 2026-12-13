@@ -542,15 +542,6 @@ class ManifestAndDocumentationTests(unittest.TestCase):
             ".opencode/commands/aw-spec.md",
             ".claude/commands/aw-spec.md",
         )
-        if all(rel in generated for rel in shim_paths) and not any(
-            (REPO / rel).exists() for rel in shim_paths
-        ):
-            # Set `awnamespace`: Order 01 (`77pim-zab17`) renames the generated shims to
-            # `aw-<verb>.md`; Order 02 (`99yeq-guw46`) regenerates this repository's committed
-            # shims. Until then none of the four exists on disk. Remove this skip in Order 02.
-            self.skipTest(
-                "committed aw-<verb>.md shims not yet synced (Order 02 99yeq-guw46)"
-            )
         wrong = []
         for rel in shim_paths:
             if rel not in generated:
@@ -790,9 +781,13 @@ class SetterAttestationTests(unittest.TestCase):
             False,
             False,
             False,
-            ("requires evidence that a review OCCURRED", "recovery:", "/spec-review"),
+            (
+                "requires evidence that a review OCCURRED",
+                "recovery:",
+                "/aw-spec-review",
+            ),
             "THE CENTRAL REFUSAL. An agent must not be able to declare a spec reviewed; the message "
-            "must also carry the RECOVERY (run /spec-review) or the agent's next move is a hand edit",
+            "must also carry the RECOVERY (run /aw-spec-review) or the agent's next move is a hand edit",
         ),
         (
             "->reviewed with a conforming record",

@@ -257,7 +257,7 @@ try:
     elif data.get("disposition") == "reviewed" and data.get("verdict") and "APPROVE" in data.get("verdict", ""):
         m_plan = re.search(r"Plan file at launch: (\S+)", all_text)
         if not m_plan:
-            m_cmd = re.search(r"^/plan-review\s+(\S+)", all_text, re.MULTILINE)
+            m_cmd = re.search(r"^/aw-plan-review\s+(\S+)", all_text, re.MULTILINE)
             if m_cmd:
                 m_plan = m_cmd
         if m_plan:

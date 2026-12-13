@@ -828,7 +828,7 @@ class TestPromptContents(unittest.TestCase):
         prompt = runner_shared.build_review_prompt(
             item, self.state, self.run_dir, self.plan_path, Path("."), lane_root=None
         )
-        self.assertEqual(prompt, f"/plan-review {self.plan_path.as_posix()}")
+        self.assertEqual(prompt, f"/aw-plan-review {self.plan_path.as_posix()}")
         self.assertEqual(len(prompt.splitlines()), 1)
 
     def test_review_prompt_contains_carrier_when_isolated(self) -> None:
@@ -854,7 +854,7 @@ class TestPromptContents(unittest.TestCase):
                 lane_root=lane_root,
             )
             lines = prompt.splitlines()
-            self.assertEqual(lines[0], "/plan-review test.ipd.md")
+            self.assertEqual(lines[0], "/aw-plan-review test.ipd.md")
             self.assertIn("Required JSON outcome:", prompt)
             self.assertIn("When a material question is the HUMAN'S to decide", prompt)
             self.assertIn(".aw/system/workflows/askme/askme.md", prompt)
@@ -1004,7 +1004,7 @@ class TestPromptContents(unittest.TestCase):
                 )
                 self.assertEqual(
                     rev_non_iso,
-                    f"/plan-review {self.plan_path.as_posix()}",
+                    f"/aw-plan-review {self.plan_path.as_posix()}",
                     f"{host_name} non-isolated review prompt drifted from single-line command",
                 )
 

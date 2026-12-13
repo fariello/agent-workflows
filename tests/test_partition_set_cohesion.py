@@ -245,7 +245,7 @@ def test_default_refusal_incomplete_set(
     assert "bchl03" in captured.err
     assert "to-review" in captured.err
     assert (
-        "/plan-review bchl03, then aw ipd set approved bchl03 --by-human"
+        "/aw-plan-review bchl03, then aw ipd set approved bchl03 --by-human"
         in captured.err
     )
     assert "achl01" not in captured.out
@@ -2145,7 +2145,7 @@ def test_render_set_block_bubbles_colors_and_same_set_cause_dedup() -> None:
                 id6="47zan-peh36",
                 status="to-review",
                 cause="needs-review",
-                fix="/plan-review 47zan-peh36, then aw ipd set approved 47zan-peh36 --by-human",
+                fix="/aw-plan-review 47zan-peh36, then aw ipd set approved 47zan-peh36 --by-human",
             ),
             BlockedMember(
                 id6="47dom-nuv20",
@@ -2162,7 +2162,7 @@ def test_render_set_block_bubbles_colors_and_same_set_cause_dedup() -> None:
     )
     assert "--with-dependencies" not in rendered_internal
     assert "More Info" not in rendered_internal
-    assert "/plan-review 47zan-peh36" in rendered_internal
+    assert "/aw-plan-review 47zan-peh36" in rendered_internal
 
 
 def test_review_partition_hints_review_unreviewed_deps_when_relevant(

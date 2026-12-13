@@ -576,7 +576,7 @@ def classify_sets(
                             id6=m.id6,
                             status=m.status,
                             cause="needs-review",
-                            fix=f"/plan-review {m.id6}, then aw ipd set approved {m.id6} --by-human",
+                            fix=f"/aw-plan-review {m.id6}, then aw ipd set approved {m.id6} --by-human",
                         )
                     )
                 elif m_status == "reviewed":
@@ -1133,11 +1133,11 @@ def render_set_block(
     if to_review:
         ids_str = " ".join(b.id6 for b in to_review)
         if len(to_review) == 1:
-            cmd1 = term.colorize(f"/plan-review {ids_str}", "cyan")
+            cmd1 = term.colorize(f"/aw-plan-review {ids_str}", "cyan")
             cmd2 = term.colorize(f"aw ipd set approved {ids_str} --by-human", "cyan")
             fix_clauses.append(f"{cmd1}, then {cmd2}")
         else:
-            cmd1 = term.colorize(f"/plan-review {ids_str}", "cyan")
+            cmd1 = term.colorize(f"/aw-plan-review {ids_str}", "cyan")
             cmd2 = term.colorize(
                 "aw ipd set approved <id6> --by-human for each", "cyan"
             )
@@ -2066,9 +2066,9 @@ def collect(
             if to_review_plans and action != "review":
                 if len(to_review_plans) <= 4:
                     ids_str = " ".join(to_review_plans)
-                    cmd = err_term.colorize(f"/plan-review {ids_str}", "cyan")
+                    cmd = err_term.colorize(f"/aw-plan-review {ids_str}", "cyan")
                 else:
-                    cmd = err_term.colorize("/plan-review <id6> for each", "cyan")
+                    cmd = err_term.colorize("/aw-plan-review <id6> for each", "cyan")
                 remedy_parts.append(f"review with {cmd}")
 
             if reviewed_specs:

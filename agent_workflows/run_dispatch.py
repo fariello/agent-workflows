@@ -510,10 +510,10 @@ def verb_route_help(verb: str) -> str:
         )
     if canonical == "validate":
         return (
-            "Verify already-executed plans (/verify-execution) through the configured runner.\n\n"
+            "Verify already-executed plans (/aw-verify-execution) through the configured runner.\n\n"
             "usage: aw validate <SELECTOR ...> [--host <oc|agy|kiro|codex>] [--as <profile>] [DRIVER_FLAGS ...]\n\n"
             f"State route: '{state}' (configure with `aw profile set-state {state} <profile>`).\n"
-            f"Driver action: --action {action} (standalone /verify-execution on already-executed plans;\n"
+            f"Driver action: --action {action} (standalone /aw-verify-execution on already-executed plans;\n"
             "an explicit selector is required; non-executed items are refused before creating a run directory).\n\n"
             "Router options:\n"
             "  --host <oc|agy|kiro|codex>  Override the runner host for this invocation.\n"

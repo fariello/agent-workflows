@@ -11608,7 +11608,7 @@ def _check_spec_review_attestation_impl(repo_root: Path, _rf: Any) -> List[_core
                     "`- Subject-Id: <this spec's id6>` plus `- Subject-Type: spec`"
                 ),
                 recovery=(
-                    "run the spec review (`/spec-review <spec>`) to produce the record, or return the "
+                    "run the spec review (`/aw-spec-review <spec>`) to produce the record, or return the "
                     'spec to `to-review` with `aw specs set to-review <id6> --message "review not '
                     'recorded"` so the attested transition can be performed properly'
                 ),

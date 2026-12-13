@@ -2,7 +2,7 @@
 """Restartable non-interactive OpenCode driver for reviewing and executing IPDs (runipd).
 
 This driver manages execution and review queues for IPDs, Sets, and plan files:
-- For plans with status 'to-review', it invokes OpenCode with `/plan-review <path>`
+- For plans with status 'to-review', it invokes OpenCode with `/aw-plan-review <path>`
   sharing the same session across all reviews.
 - For plans with status 'approved', it executes them step-by-step using the durable
   driver runbook and records outcome state.
@@ -792,7 +792,7 @@ from agent_workflows.runner_shared import (
     make_integration_validation_runner as make_integration_validation_runner,
 )
 
-# rununify 03 (`83seh-wew76`) E-02/E-03: `build_review_prompt` (the `/plan-review` command plus the isolation
+# rununify 03 (`83seh-wew76`) E-02/E-03: `build_review_prompt` (the `/aw-plan-review` command plus the isolation
 # statement) and the four symbols whose hosts' OBSERVABLE OUTPUT differed. See each shared definition's
 # docstring for what changed on which host; `attempt_log_path` in particular now produces oc's filename
 # shape on BOTH hosts, which is what `run_analytics_statistics._VERIFY_LOG_RE` matches.
@@ -3118,7 +3118,7 @@ def _launch_opencode_once(
     # six-site census omitted (finding F-8): the `not is_review` test remaining below governs only the
     # RUNBOOK attachment, and it is correct there for a reason of substance rather than of tree - a
     # review turn is not given the driver runbook at all, because its whole instruction is the
-    # `/plan-review` slash command (see `build_review_prompt`, which is deliberately prose-free).
+    # `/aw-plan-review` slash command (see `build_review_prompt`, which is deliberately prose-free).
     #
     # CORRECTION TO THIS PLAN'S FINDING F-3, recorded because the plan asserted the opposite and an
     # executor trusting it would have fixed only half the defect. F-3 says "the plan path is ALREADY
@@ -4663,7 +4663,7 @@ SELECTOR TYPES:
   - all:      Every actionable pending IPD in the repository
 
 AUTOMATIC STATUS ROUTING:
-  - to-review: Runs OpenCode with `/plan-review <plan_path>` to review and improve the plan.
+  - to-review: Runs OpenCode with `/aw-plan-review <plan_path>` to review and improve the plan.
                All reviews in a run share the same OpenCode session for continuity, and
                they run in ONE shared isolated worktree, so no review writes to the shared
                checkout. Each review's plan edit and review record reach the main checkout
@@ -4860,7 +4860,7 @@ LAUNCH IDENTITY (model / variant / agent):
         "refuses the run if any selected item's next legal action is not plan (approved specs, "
         "implementing specs with uncited non-deferred TRACE IDs, or open backlog items). 'execute' "
         "refuses the run if any selected item's next legal action is not execute or orchestrate. "
-        "'validate' runs standalone /verify-execution on already-executed plans and refuses "
+        "'validate' runs standalone /aw-verify-execution on already-executed plans and refuses "
         "non-executed items before creating a run directory.",
     )
     start.add_argument(

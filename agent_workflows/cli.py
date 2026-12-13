@@ -5,8 +5,8 @@ There is intentionally NO `update` (install is idempotent) and NO `doctor` (its 
 preflight-warn+confirm here; its readout is folded into `status`). Bare `aw` is a smart
 default: run `setup` when unconfigured, else show `status` + hints.
 
-The CLI (host-level, deterministic, multi-repo) COMPLEMENTS the LLM `/setup-repo` workflow
-(in-agent, stack-tailored). After install/setup the CLI points the user at `/setup-repo`
+The CLI (host-level, deterministic, multi-repo) COMPLEMENTS the LLM `/aw-setup-repo` workflow
+(in-agent, stack-tailored). After install/setup the CLI points the user at `/aw-setup-repo`
 for the judgment layer.
 
 All output goes through `term.Term` for accessible, degrade-when-piped styling (AC-15).
@@ -341,7 +341,7 @@ _DESCRIPTIONS = {
         "flags verbatim with --action plan."
     ),
     "validate": (
-        "Dispatch standalone AI post-execution verification (/verify-execution) on "
+        "Dispatch standalone AI post-execution verification (/aw-verify-execution) on "
         "already-executed plans through the configured host runner. Resolves host "
         "and profile from the 'validate' state binding, --host, --as, default_runner, "
         "or single-host PATH detection, requires an explicit selector, refuses "
@@ -2716,7 +2716,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help=(
             "Lifecycle checkpoint to lint against: "
             "author (a freshly drafted plan: structure + ids present), "
-            "review-finalize (after /plan-review: revisions applied, Status reviewed), "
+            "review-finalize (after /aw-plan-review: revisions applied, Status reviewed), "
             "pre-execution (approved + ready to run), "
             "pre-transition (every E step performed + every V step verified, still approved), "
             "post-transition (moved to executed/: Status executed, executed history line present)."
@@ -6748,7 +6748,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
 
     # setupmarker Order 01: the operational-action ledger was removed (redundant with backlog);
     # the complete/dismiss/reopen/history action verbs are gone. The post-install "run setup"
-    # reminder is now the `.aw/setup-repo-needed.md` marker, cleared by `aw setup` / the /setup-repo
+    # reminder is now the `.aw/setup-repo-needed.md` marker, cleared by `aw setup` / the /aw-setup-repo
     # workflow / deleting the file. `aw record-history` (a reader of the retired records sidecar) is unrelated and stays.
 
     p_record_history = sub.add_parser(
@@ -7333,7 +7333,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_validate = sub.add_parser(
         "validate",
         add_help=False,
-        help="Verify already-executed plans (/verify-execution) via the configured runner.",
+        help="Verify already-executed plans (/aw-verify-execution) via the configured runner.",
         description=_DESCRIPTIONS["validate"],
     )
     p_validate.add_argument(
@@ -11675,7 +11675,7 @@ EXAMPLES
     p_leaks.add_argument(
         "--warn",
         action="store_true",
-        help="Also report advisory auto-derived candidates (for /assess review).",
+        help="Also report advisory auto-derived candidates (for /aw-assess review).",
     )
     p_leaks.add_argument(
         "--staged",
@@ -14626,7 +14626,7 @@ def _teach(term: Term) -> None:
     term.line()
     term.status(
         "ok",
-        "Next: run the LLM '/setup-repo' workflow in each repo for "
+        "Next: run the LLM '/aw-setup-repo' workflow in each repo for "
         "stack-tailored conformance (CI, .gitignore, lifecycle contract).",
     )
 
@@ -16117,7 +16117,7 @@ def _orient(term: Term) -> None:
     term.heading("You are set up")
     term.line("The workflows are agent instructions your AI coding tool runs. Try:")
     term.line(
-        "  /release-review, /assess <concern>, /advise <persona>, /verify, /setup-repo"
+        "  /aw-release-review, /aw-assess <concern>, /aw-advise <persona>, /aw-verify, /aw-setup-repo"
     )
     term.line(
         "Or from any agent: 'Read and execute the workflows index under .aw/system/workflows/ (or .agents/workflows/ in a legacy layout)'."

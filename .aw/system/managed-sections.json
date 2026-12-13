@@ -876,137 +876,161 @@
       "logical_id": "README",
       "sha256": "76e05fe3fccc7fc59ef4916e902cf68e1b7acb06483a5a055a7c626dcdb65bc7"
     },
-    ".claude/commands/advise.md": {
+    ".claude/commands/aw-advise.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "advise",
-      "sha256": "ade8230d1e7100ae6bc669de7ab335c7909bb134ffb60abf4b5f93583687e971"
+      "logical_id": "aw-advise",
+      "sha256": "1ce75a38883442140cab0b8161a8c234c49492c68d1663b18ebc0aee608bbea0"
     },
-    ".claude/commands/assess-all.md": {
+    ".claude/commands/aw-askme.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "assess-all",
-      "sha256": "39223c0a244101ca261dd58bca86deb154380d107d8a5a5efea51b62f0b3773c"
+      "logical_id": "aw-askme",
+      "sha256": "47a74702ae1092cfc0624b7c33b36cbda4e66419bae262c74d9596bfc29a6f8e"
     },
-    ".claude/commands/assess.md": {
+    ".claude/commands/aw-assess-all.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "assess",
-      "sha256": "de130606568f196b8f6dc25496ac079c2713edf4517d287905863f6a78f5cb6c"
+      "logical_id": "aw-assess-all",
+      "sha256": "ec7532bdad1796bd042a111f8f13ff54c2fa3adac25ee4200fc8c1a317c56df1"
     },
-    ".claude/commands/aw.md": {
+    ".claude/commands/aw-assess.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "aw",
-      "sha256": "ae5eadf626cd2d8ff1ae69dbcd9a0bec9c01f8d31eeaadbc75f8cd8a2b164559"
+      "logical_id": "aw-assess",
+      "sha256": "8beb4cedd8d27a4413c5197ff63a5379317b21e973441628ec010c403e4d70ba"
     },
-    ".claude/commands/benchmark.md": {
+    ".claude/commands/aw-benchmark.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "benchmark",
-      "sha256": "70e7a7ed2e61c8b5e9ecc4666beda7568c8b090731718f343c6f9bf6b597e29d"
+      "logical_id": "aw-benchmark",
+      "sha256": "17581363a644e9ce61b46d8f2ec7405547447f2a48d5906d906b16cbcd7e6583"
     },
-    ".claude/commands/getting-started.md": {
+    ".claude/commands/aw-drain.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "getting-started",
-      "sha256": "0ddaef9b3f1c7c57922c42ae647a244724e7be297bb3eaa1bdee283c54f9abf5"
+      "logical_id": "aw-drain",
+      "sha256": "987d61877b8e220af0048d4a5b4c4b7492a88083a2e8032aa46d81f4a1b6ec37"
     },
-    ".claude/commands/handoff.md": {
+    ".claude/commands/aw-exec-set.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "handoff",
-      "sha256": "1bc3fa9d34136ae6642b7081607090ee363ee28230392bbd07646a6e5e4e1dc9"
+      "logical_id": "aw-exec-set",
+      "sha256": "be854be2754111c77b8fd267292d57fd2848473d045bc664b412b078fb7cac7e"
     },
-    ".claude/commands/incident.md": {
+    ".claude/commands/aw-getting-started.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "incident",
-      "sha256": "87a1d27287c96ab2ee7a81bd8ef5982f174764556822ffbd0c72b979e96c88e5"
+      "logical_id": "aw-getting-started",
+      "sha256": "fe436dd150b4f85f23a008a90fc7fa83a4479c4b175dead2bee099fc58638ab4"
     },
-    ".claude/commands/ipd-lifecycle.md": {
+    ".claude/commands/aw-handoff.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "ipd-lifecycle",
-      "sha256": "88e79d8aa1d3b8ec5651f060e5334dfcaab83bd4efe97a02a31eabaf6939f8e5"
+      "logical_id": "aw-handoff",
+      "sha256": "91f96e44fbdfd788da7e29c4481186d90082aae31c3863d58dbc906dd7c22031"
     },
-    ".claude/commands/list-workflows.md": {
+    ".claude/commands/aw-incident.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "list-workflows",
-      "sha256": "f6d5c95d4fcae71231a43d115a2af892cee9668867dea56789afa259d1082415"
+      "logical_id": "aw-incident",
+      "sha256": "d41d0f11cae439dcc770ee17b33b2f5358e7d8d172c15aa87ff1f1fd9743a059"
     },
-    ".claude/commands/migrate.md": {
+    ".claude/commands/aw-ipd-lifecycle.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "migrate",
-      "sha256": "fbc3e9a3cc82a096fd291ecd24579106358bdf917e78b522936d3380237c31f3"
+      "logical_id": "aw-ipd-lifecycle",
+      "sha256": "f6bb8141dc057fca4b5dc182be8c95b1967ae7d0652dd21bcbb805f050b130f6"
     },
-    ".claude/commands/plan-review.md": {
+    ".claude/commands/aw-list-workflows.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "plan-review",
-      "sha256": "47c882d4247f325f2e15bac3c10a37dfee86456f85f59056ba9d4220dd32ae10"
+      "logical_id": "aw-list-workflows",
+      "sha256": "0876d39dbf0304ea8bbf8b95a33f6be24e7c01dfca727d98e0495cb1317ea2cb"
     },
-    ".claude/commands/release-notes.md": {
+    ".claude/commands/aw-migrate.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "release-notes",
-      "sha256": "d5f48de215d7cac331de827b1d6543336f8a4d088d5634724df1b6530a8e70fa"
+      "logical_id": "aw-migrate",
+      "sha256": "7ea77c7dfdc2a1aa215f2149379f52fd584add3723f6ecf886e1d6129941fed1"
     },
-    ".claude/commands/release-review-plan.md": {
+    ".claude/commands/aw-plain.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "release-review-plan",
-      "sha256": "d4f0acec2aa5befaf63b55ba5f4c1df0230afd13f8158dd754422fdc3f54f3b3"
+      "logical_id": "aw-plain",
+      "sha256": "1575d40b27b9b6408cff6a40145fe0b1e7a82be3720ba535b9ff74e4ed56814c"
     },
-    ".claude/commands/release-review.md": {
+    ".claude/commands/aw-plan-review.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "release-review",
-      "sha256": "9a1a6a2716a67bb01f79d983b3e6b156d03b3b7797aed85add773f895fa84108"
+      "logical_id": "aw-plan-review",
+      "sha256": "d6d742a7508963642f937cc984bec99375c4a7d316b7b32c6a35a2b8c26cedc2"
     },
-    ".claude/commands/research.md": {
+    ".claude/commands/aw-release-notes.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "research",
-      "sha256": "f3faa46713940da14f681328eaca3a24ed1528c967722402189133f5f279b245"
+      "logical_id": "aw-release-notes",
+      "sha256": "66d3c304f1c58f0a6646405d052078c030a2c4423e3b3c50854c57e43832502e"
     },
-    ".claude/commands/scaffold.md": {
+    ".claude/commands/aw-release-review-plan.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "scaffold",
-      "sha256": "01b586bc56fd84a46bac1155b301865a3981a984df776d0f4fa9bc01466c69cd"
+      "logical_id": "aw-release-review-plan",
+      "sha256": "7d9ff5a007e73914314fb8eca11998f673f68986cda897fc0cdc5ea53c6fce52"
     },
-    ".claude/commands/setup-repo.md": {
+    ".claude/commands/aw-release-review.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "setup-repo",
-      "sha256": "66050375aa7dd3c3c06b6d7e1f8d1adf967081682508b54f6ee72efa31940d73"
+      "logical_id": "aw-release-review",
+      "sha256": "9cc062b11f31ced89bd6fa21a68bc4b2a503ef8c564f09fa6286eeeef9b416a1"
     },
-    ".claude/commands/spec.md": {
+    ".claude/commands/aw-research.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "spec",
-      "sha256": "5298d0f76e150df31870e7941c5de7778f305f91894137511ea837a0b9becd6d"
+      "logical_id": "aw-research",
+      "sha256": "1efda85930815a6668ec30de543d0e459c3ffc15f8ec3dd7b5a419ae5325c90e"
     },
-    ".claude/commands/verify-execution.md": {
+    ".claude/commands/aw-scaffold.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "verify-execution",
-      "sha256": "b0a27c2ca9cd96c8392f43e53816792f33a668ffed8615b923efb911a6e657b6"
+      "logical_id": "aw-scaffold",
+      "sha256": "791c718c3a4e37e9223a516a71d06ae996b8bc24a052511164ed463ace617d94"
     },
-    ".claude/commands/verify.md": {
+    ".claude/commands/aw-setup-repo.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "verify",
-      "sha256": "1d379508cd44d6070f126feb35032ab383fdcbf8acba280870b9fe31579b1e46"
+      "logical_id": "aw-setup-repo",
+      "sha256": "aa3761a3c12a3acd8248d29e843e234e2f9e7e140fdf5a26acc29aed5f52dcaa"
     },
-    ".claude/commands/whatnext.md": {
+    ".claude/commands/aw-spec-review.md": {
       "host": "claude",
       "kind": "shim",
-      "logical_id": "whatnext",
-      "sha256": "d526684e020bb5c4596f0dbf864fb9c741162442a30b71a1cfa43cee4966767e"
+      "logical_id": "aw-spec-review",
+      "sha256": "dcfbafd62dbee1a7ebe194d6d92e5f86839ee2c2874ecf0b9a9f935acb05aeb1"
+    },
+    ".claude/commands/aw-spec.md": {
+      "host": "claude",
+      "kind": "shim",
+      "logical_id": "aw-spec",
+      "sha256": "896735f177ac34d3a98d4fef349ed7f2dbd0789cb6b240f30beec2b4ed929712"
+    },
+    ".claude/commands/aw-verify-execution.md": {
+      "host": "claude",
+      "kind": "shim",
+      "logical_id": "aw-verify-execution",
+      "sha256": "6aa0b72489cc2b683216dc8ba7f940a799e18c80931715e588e16ac3b51a929a"
+    },
+    ".claude/commands/aw-verify.md": {
+      "host": "claude",
+      "kind": "shim",
+      "logical_id": "aw-verify",
+      "sha256": "c46543485e61740d000063eb7ebf34b0dd0a12b206a22bfce5295c94e33923c4"
+    },
+    ".claude/commands/aw-whatnext.md": {
+      "host": "claude",
+      "kind": "shim",
+      "logical_id": "aw-whatnext",
+      "sha256": "d4ec1afea6b486bfd61202c689a16953b30547f2a8ff3a559353b7474b652461"
     },
     ".gitignore#aw:untracked": {
       "host": "",
@@ -1020,137 +1044,161 @@
       "logical_id": "README",
       "sha256": "76e05fe3fccc7fc59ef4916e902cf68e1b7acb06483a5a055a7c626dcdb65bc7"
     },
-    ".opencode/commands/advise.md": {
+    ".opencode/commands/aw-advise.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "advise",
-      "sha256": "df6e88f60a27ba82d4ec852f4fcead61d9398441ba449c28d726b843d24f838d"
+      "logical_id": "aw-advise",
+      "sha256": "652bf1775b6348fd463e09b223cd7f65b860644e3036ad7e2f9a0c0507cf841d"
     },
-    ".opencode/commands/assess-all.md": {
+    ".opencode/commands/aw-askme.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "assess-all",
-      "sha256": "85858f2e0380c3c2b0a361f19ed3d8f3334880d79a7ba093408104011eb28ff5"
+      "logical_id": "aw-askme",
+      "sha256": "726281e40372d3ca533e442c073eabc052dbda0174274e8e13af3f6d0df7552a"
     },
-    ".opencode/commands/assess.md": {
+    ".opencode/commands/aw-assess-all.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "assess",
-      "sha256": "0711e8129bae8d30eaa5791f0ce6e6ddeecbb291a9ed8a69da8ff5b34eca8cc6"
+      "logical_id": "aw-assess-all",
+      "sha256": "c1171eef76d7ab28a87c829790b263296cdc131fec916ec1f87c0a73a6ebd450"
     },
-    ".opencode/commands/aw.md": {
+    ".opencode/commands/aw-assess.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "aw",
-      "sha256": "c69dd181cc63d25faf0a3626a00b87b46e12136cbb7e3d90168bc206305e9294"
+      "logical_id": "aw-assess",
+      "sha256": "1a92f935751cf33ca7c7a9c604afee1164698cd75fa3b7e05d295b693f8cd843"
     },
-    ".opencode/commands/benchmark.md": {
+    ".opencode/commands/aw-benchmark.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "benchmark",
-      "sha256": "be24f419baf8597177f377c43037006d1874eaa2e2dc538a15ebeb2152c10108"
+      "logical_id": "aw-benchmark",
+      "sha256": "e5cc8b21c80948aac36b02fc37388d012a5abc6b4735a43138004dd7472c25cd"
     },
-    ".opencode/commands/getting-started.md": {
+    ".opencode/commands/aw-drain.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "getting-started",
-      "sha256": "9c2ebb93d5c5341075251f1a7e4096650760721edad128f538085a864c84d065"
+      "logical_id": "aw-drain",
+      "sha256": "1eb44386c2f5f784412a522b26f540607ddc652e539071aec9a73a0dbe90a1bc"
     },
-    ".opencode/commands/handoff.md": {
+    ".opencode/commands/aw-exec-set.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "handoff",
-      "sha256": "191707ba6c054541fbea361ef5e83f4d79aeb04fdab13682cdca31859495b28b"
+      "logical_id": "aw-exec-set",
+      "sha256": "6b19e74695116ed8c43dfe307ea96867c3666e3fee8274505e3c4c71d0e5e199"
     },
-    ".opencode/commands/incident.md": {
+    ".opencode/commands/aw-getting-started.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "incident",
-      "sha256": "15d21a7a8b7ec1bb91214e1a92be81361930c558ae2916b001bb4d46d681c0ac"
+      "logical_id": "aw-getting-started",
+      "sha256": "7b1babf2432ddc695fec8ff1d7308fe5c416a53d75a3ab14a46dddc1e9c5678e"
     },
-    ".opencode/commands/ipd-lifecycle.md": {
+    ".opencode/commands/aw-handoff.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "ipd-lifecycle",
-      "sha256": "c8b16ceb9aa6991f45527f388222d46a4cc62f9aaacc4d1d7a6e4bac76d93aa3"
+      "logical_id": "aw-handoff",
+      "sha256": "198c0b5fef6e1ee38cd151f7e99e96f603d31b8148041fa5b12ee42351cd3024"
     },
-    ".opencode/commands/list-workflows.md": {
+    ".opencode/commands/aw-incident.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "list-workflows",
-      "sha256": "4eca4a94f5166158c7a8a05432bebefa527491aa26621784dc89a82ae622ade6"
+      "logical_id": "aw-incident",
+      "sha256": "2319595954183547509c10f9fabd32b75b2937ba6fbcd3107ffd8766afaa73b8"
     },
-    ".opencode/commands/migrate.md": {
+    ".opencode/commands/aw-ipd-lifecycle.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "migrate",
-      "sha256": "839b179df8499b16bf00815bcb017abfab615618b0020fd50d36f84e9575cadf"
+      "logical_id": "aw-ipd-lifecycle",
+      "sha256": "5d424a01c21d1d3f2513767e845da4ed9db76e962dafac2d3109c8433a985eba"
     },
-    ".opencode/commands/plan-review.md": {
+    ".opencode/commands/aw-list-workflows.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "plan-review",
-      "sha256": "a011be3ab768552b0902c97fabcead2d3dcd457505ad6f7e2e59cd3debac3248"
+      "logical_id": "aw-list-workflows",
+      "sha256": "e8171423329b613e1f867414ffed664bb558101fb3fe9c727b09a67add940131"
     },
-    ".opencode/commands/release-notes.md": {
+    ".opencode/commands/aw-migrate.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "release-notes",
-      "sha256": "c088bae8cc275cc087229de00653daa96ee6206a80ca0a052183443779b7a240"
+      "logical_id": "aw-migrate",
+      "sha256": "a7b3eff600a75b8d86e74edb2f49722a78a093d61aea4e36a44141dcd8bafc53"
     },
-    ".opencode/commands/release-review-plan.md": {
+    ".opencode/commands/aw-plain.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "release-review-plan",
-      "sha256": "6dcd01fc0587ff569b3fc1e18cfc45b2131a913b022ca6254501de8100cd62bb"
+      "logical_id": "aw-plain",
+      "sha256": "33ca8a543feb89265fb1102a3f3c48919e861d88dc9a8eaf0d0e87a7d37e7c66"
     },
-    ".opencode/commands/release-review.md": {
+    ".opencode/commands/aw-plan-review.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "release-review",
-      "sha256": "fa2a8e3e8bfac292a4a59be107d8115d33164d36e2d2cd24228b2bade2afffe5"
+      "logical_id": "aw-plan-review",
+      "sha256": "f4f6213313bb8c79e3496895b6eb3b5ae65dc4bdf497f72ace0be7130510de5a"
     },
-    ".opencode/commands/research.md": {
+    ".opencode/commands/aw-release-notes.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "research",
-      "sha256": "90a59101469da183cd97206133b32154a2f68908b143cac3b19ad633150cdf62"
+      "logical_id": "aw-release-notes",
+      "sha256": "d9c55f9b4c7afc134b0f1650f0c9c48637d1baac8c3d5313e59b66e33aac6b59"
     },
-    ".opencode/commands/scaffold.md": {
+    ".opencode/commands/aw-release-review-plan.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "scaffold",
-      "sha256": "0e5569494cea5863158cc8c0ddb9df8fab487dc95a8cad4585edbbe161d9cff5"
+      "logical_id": "aw-release-review-plan",
+      "sha256": "af7850eb801d4b53072f5084f7c64a2d32a28b96f289c6fbeb5d745b1037b3e9"
     },
-    ".opencode/commands/setup-repo.md": {
+    ".opencode/commands/aw-release-review.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "setup-repo",
-      "sha256": "e7ec7c0408b3e099ed099a5118615d95aaa501d3a07366a7df08e5654c21103a"
+      "logical_id": "aw-release-review",
+      "sha256": "c7b53d3e89aab44cebc742b3cbd7284f87b6bc3f992645a4b6576d1f4a416065"
     },
-    ".opencode/commands/spec.md": {
+    ".opencode/commands/aw-research.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "spec",
-      "sha256": "3425d615f29ea2a02e3a8203c1355645b0b0491e78b6f18b13d1042c511653d7"
+      "logical_id": "aw-research",
+      "sha256": "4b1abbac0fe3a0676780dcd457ab424896581a5c636b909bf2cf228dc683c597"
     },
-    ".opencode/commands/verify-execution.md": {
+    ".opencode/commands/aw-scaffold.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "verify-execution",
-      "sha256": "65605b82d481f8e0358670d3cdb6ab648e341f1fa3a869d4858e98c67f9bc010"
+      "logical_id": "aw-scaffold",
+      "sha256": "4a3eafd30ff618a49193093bfee06bc4c00686ebed26a3b507b97e1a25e4d6d4"
     },
-    ".opencode/commands/verify.md": {
+    ".opencode/commands/aw-setup-repo.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "verify",
-      "sha256": "be25035cfa3bba9a54bf5aa6fc2ce5ed3b9b96bc4452dd30e3e7b132401fbdb5"
+      "logical_id": "aw-setup-repo",
+      "sha256": "e94fe0cf3c902be9f3ddd76bde06408de627cdd39270198ccb53c9169492fc5b"
     },
-    ".opencode/commands/whatnext.md": {
+    ".opencode/commands/aw-spec-review.md": {
       "host": "opencode",
       "kind": "shim",
-      "logical_id": "whatnext",
-      "sha256": "6b99699f24decb81918a176e92b97e1901778f56a9e625e1dc391b2e634375d3"
+      "logical_id": "aw-spec-review",
+      "sha256": "31169fa7891977c546f6329534d02fe6157a1d69c5869c31c135a3c6b8246adf"
+    },
+    ".opencode/commands/aw-spec.md": {
+      "host": "opencode",
+      "kind": "shim",
+      "logical_id": "aw-spec",
+      "sha256": "f1017d8a891606b0bf35bed3edca5763f4f780c0197820846ceb79f57edc4cb4"
+    },
+    ".opencode/commands/aw-verify-execution.md": {
+      "host": "opencode",
+      "kind": "shim",
+      "logical_id": "aw-verify-execution",
+      "sha256": "0a92e0912f1dd8033341a2ac43d31b48348f79186a2fdd7535147a76f1478b1a"
+    },
+    ".opencode/commands/aw-verify.md": {
+      "host": "opencode",
+      "kind": "shim",
+      "logical_id": "aw-verify",
+      "sha256": "304d68774f7a1f3dde8a78923125f9682dd9490ed971423a3d5e658240a8ba87"
+    },
+    ".opencode/commands/aw-whatnext.md": {
+      "host": "opencode",
+      "kind": "shim",
+      "logical_id": "aw-whatnext",
+      "sha256": "6d03a0c5a855ab762ba591cf5b4b512d380d2e829be9327d6dfd2ab26f2251b8"
     },
     "AGENTS.md#aw:pointer": {
       "host": "",

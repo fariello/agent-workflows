@@ -371,6 +371,51 @@ class OrderingUnderHostDenialTests(unittest.TestCase):
                 self.assertFalse(observer_state_b.paused)
                 self.assertEqual(observer_state_b.decisions, [])
 
+    def test_isolated_aw_review_and_validate_prompts_stay_inside_the_lane(self) -> None:
+        """Set `awnamespace` (D178): the leading `/aw-<verb>` command is not an absolute path.
+
+        Each isolated review/validate prompt leads with `/aw-plan-review`, `/aw-spec-review`, or
+        `/aw-verify-execution`; containment must accept that token while still catching a real
+        out-of-lane path appended to the same prompt.
+        """
+        from agent_workflows import runner_shared
+
+        cases = (
+            ("ipd", "review", "/aw-plan-review ", "plan-review"),
+            ("spec", "review", "/aw-spec-review ", "spec-review"),
+            ("ipd", "validate", "/aw-verify-execution ", None),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            main_repo, lane, run_dir, lane_plan, state, item = _build_fixture(
+                Path(tmp), recovery=False
+            )
+            for atype, action, prefix, handler in cases:
+                with self.subTest(artifact_type=atype, action=action):
+                    case_item = dict(item, action=action, artifact_type=atype)
+                    build = (
+                        runner_shared.build_review_prompt
+                        if action == "review"
+                        else runner_shared.build_validate_prompt
+                    )
+                    prompt = build(
+                        case_item, state, run_dir, lane_plan, main_repo, lane_root=lane
+                    )
+                    self.assertTrue(prompt.startswith(prefix), prompt.splitlines()[0])
+                    if handler is not None:
+                        self.assertEqual(
+                            runner_shared.review_handler_for(case_item), handler
+                        )
+                    self.assertEqual(
+                        lane_containment.absolute_paths_outside_lane(prompt, lane), []
+                    )
+                    injected = str(run_dir / "outcomes" / "01-abc123.json")
+                    self.assertEqual(
+                        lane_containment.absolute_paths_outside_lane(
+                            prompt + f"\nWrite {injected}\n", lane
+                        ),
+                        [injected],
+                    )
+
     def test_windows_drive_paths_detected_and_scrubbed_outside_lane(self) -> None:
         """Windows drive paths outside lane_root are detected and scrubbed on all platforms."""
         lane = r"C:\Temp\work~1\tmp1234\main-checkout\.aw\worktrees\abc123"

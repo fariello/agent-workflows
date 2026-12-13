@@ -1581,7 +1581,7 @@ def check_open_questions_list(
         # `pre-execution`. The narrow version was measured insufficient on 2026-09-08: plan `71kiv-tin73`
         # carried `Blocking: yes` / `Status: open` and a default `aw ipd lint` reported CONFORMING, so
         # an agent could author, hand over, and report a plan whose load-bearing question was never
-        # put to the human. The question is the author's to ASK (`/askme`), not to carry silently.
+        # put to the human. The question is the author's to ASK (`/aw-askme`), not to carry silently.
         #
         # SCOPED TO `Blocking: yes` DELIBERATELY, on the maintainer's ruling of 2026-09-08 after the
         # alternative was measured: 66 of 103 pending plans carry a NON-blocking open question, which
@@ -1601,7 +1601,7 @@ def check_open_questions_list(
                     1,
                     C_OQ,
                     "{0}: BLOCKING question is still 'open'. Ask the human and record the answer "
-                    "(run `/askme`, then set 'Status: resolved' with a rationale). If it does not "
+                    "(run `/aw-askme`, then set 'Status: resolved' with a rationale). If it does not "
                     "actually block, set 'Blocking: no'.".format(label),
                 )
             )
@@ -2269,9 +2269,9 @@ def check_prose_dashes(text: str) -> List[Diagnostic]:
 # (e.g. "only a reviewed plan may carry Readiness"), but a review legitimately writes the field in the
 # SAME pass that sets `reviewed`, and a review can leave a plan at `to-review` with a recorded NO-GO
 # readiness. Keying on the history evidence admits both (including historical `plan-review-long`
-# entries from before retirement) while still refusing a value with nothing behind it.
+# entries from before retirement, and the current `/aw-plan-review` form) while still refusing a value with nothing behind it.
 _REVIEW_EVIDENCE_RE = re.compile(
-    r"(?i)\b(?:/?plan-review(?:-long)?\b|APPROVE\b|NO-GO\b|REJECT\b)"
+    r"(?i)\b(?:/?(?:aw-)?plan-review(?:-long)?\b|APPROVE\b|NO-GO\b|REJECT\b)"
 )
 
 
@@ -2304,7 +2304,7 @@ def check_readiness_attestation(
             f"{S.META_READINESS}: '{str(raw).strip()}' is a REVIEW OUTPUT but no review verdict "
             "appears in '## Workflow history'. Do not write this field when authoring: the "
             "auto-approve gate reads it BEFORE the history, so a hand-written value asserts that a "
-            "review cleared the plan when none has. Remove the line and let /plan-review write it.",
+            "review cleared the plan when none has. Remove the line and let /aw-plan-review write it.",
         )
     ]
 
@@ -2344,7 +2344,7 @@ def check_readiness_required(
             C_READINESS_REQUIRED,
             f"{S.META_READINESS}: missing or blank on a plan with '- Status: {raw_status}'. "
             "A plan at reviewed or ready-to-execute status must carry a structured readiness "
-            "attestation. Do not hand-write this field: re-run /plan-review, which writes it. "
+            "attestation. Do not hand-write this field: re-run /aw-plan-review, which writes it. "
             "If the plan was approved directly without a review, it must be reviewed before it can execute.",
         )
     ]

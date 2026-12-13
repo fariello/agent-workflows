@@ -1,6 +1,6 @@
 """Typed, machine-readable plan-review findings (IPD revgate Order 01 / 57mir-sis78).
 
-THE PROBLEM THIS SOLVES. A `/plan-review` classifies every finding with a Severity
+THE PROBLEM THIS SOLVES. A `/aw-plan-review` classifies every finding with a Severity
 (`BLOCKER|HIGH|MEDIUM|LOW`) and a Decision (`FIXED|DEFERRED|OPEN|REPLAN`), but those classifications
 have historically survived only as PROSE: one summary line appended to the reviewed plan's
 `## Workflow history`, plus the session transcript. Nothing deterministic could read them, which is
@@ -82,7 +82,7 @@ REVIEW_FACET = "review"
 #: through `record_producers` rather than hardcoding a second path string.
 REVIEW_RECORD_CLASS = "reviews"
 
-# The findings-table columns, in order. These are exactly the columns `/plan-review` already emits in
+# The findings-table columns, in order. These are exactly the columns `/aw-plan-review` already emits in
 # its required final report, so a reviewer transcribes rather than re-classifies. `Evidence` is
 # included because the shipped workflow table has it (steps/s7-finalize.md, "Required final report"); dropping it would lose the
 # `path:line` citation that makes a finding checkable.
@@ -1398,7 +1398,7 @@ def review_attestation_missing(
             return None
         return (
             "every review record naming {0} is a REFINEMENT review, which never attests the "
-            "`reviewed` transition; a GATE review (`/spec-review`) is required: {1}".format(
+            "`reviewed` transition; a GATE review (`/aw-spec-review`) is required: {1}".format(
                 wanted, "; ".join(str(p) for p in conforming)
             )
         )

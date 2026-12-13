@@ -149,6 +149,13 @@ class TestClassifierTable(unittest.TestCase):
         ("- 2026-09-10 reviewed (oc): /spec-review round 1; APPROVE", True),
         ("- 2026-09-10 reviewed (aw specs): REJECT - RESUBMIT", True),
         ("- 2026-09-10 reviewed round 2 (a/m): APPROVE ...", True),
+        # Set `awnamespace` (D178): the `/aw-<verb>` command names are review labels too, and the
+        # historical `/aw plan-review` dispatcher form keeps classifying as a review.
+        ("- 2026-12-12 /aw-plan-review (a/m): REVIEWED - REVISIONS APPLIED; ...", True),
+        ("- 2026-12-12 reviewed (oc): /aw-spec-review round 1; APPROVE", True),
+        ("- 2026-12-12 /aw-spec-review round 2 (a/m): findings recorded", True),
+        ("- 2026-09-10 /aw plan-review (a/m): findings recorded", True),
+        ("- 2026-09-10 /plan-review-long (a/m): findings recorded", True),
     )
 
     def test_classifier_table_rows(self) -> None:
@@ -627,3 +634,41 @@ class TestTerminalDispositionRefusal(unittest.TestCase):
                 any("terminal disposition `not-executed`" in r for r in res.refusals),
                 f"Expected not-executed disposition refusal, got {res.refusals}",
             )
+
+
+class TestAwNamespacedReviewLabels(unittest.TestCase):
+    """Set `awnamespace` (D178): `/aw-plan-review` records gate approval exactly like `/plan-review`."""
+
+    def test_aw_namespaced_review_verdicts_have_the_same_polarity_as_legacy_labels(
+        self,
+    ) -> None:
+        rows = (
+            ("/aw-plan-review", "APPROVE", plan_readiness.POSITIVE),
+            ("/plan-review", "APPROVE", plan_readiness.POSITIVE),
+            ("/aw-plan-review", "REJECT - NEEDS REPLAN", plan_readiness.NEGATIVE),
+            ("/plan-review", "REJECT - NEEDS REPLAN", plan_readiness.NEGATIVE),
+            ("/aw-spec-review", "APPROVE", plan_readiness.POSITIVE),
+        )
+        wrong = []
+        for label, verdict, expected in rows:
+            entry = f"- 2026-12-12 {label} (oc/m): {verdict}; findings recorded"
+            text = _make_plan_text([entry])
+            polarity, newest = plan_readiness.newest_verdict(text)
+            if (polarity, newest) != (expected, entry):
+                wrong.append(
+                    f"  {entry!r}: expected {expected}, got {(polarity, newest)!r}"
+                )
+        self.assertEqual(wrong, [], "\n".join(wrong))
+
+    def test_no_go_readiness_refusal_names_the_aw_plan_review_command(self) -> None:
+        text = (
+            "# IPD: F\n\n- Id: fixt01\n- Status: reviewed\n- Readiness: no-go\n\n"
+            "## Workflow history\n"
+            "- 2026-12-12 reviewed (oc): /aw-plan-review: REVIEWED - OPEN QUESTIONS\n"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            refusals = plan_readiness.approval_refusals(
+                Path(td), "f.ipd.md", plan_text=text
+            )
+        self.assertEqual(len(refusals), 1, refusals)
+        self.assertIn("(re-run /aw-plan-review)", refusals[0])
