@@ -14,7 +14,7 @@ Running log for the repository-wide drain pass.
 - Start: 2026-12-13 UTC. Baseline: `09ce37400` on `main`.
 - Status: in-progress. Slice: all work.
 - Operational prompts: enabled. Research prompts: triage only; no roster supplied.
-- Last selected unit: recovery of `31dov-jij72`, the lifecycle automation policy plan.
+- Last selected unit: planning `42nik-xuq14`, the post-migration review warning defect.
 - Active peer runs at baseline: none. Unpushed baseline: eight commits.
 - Scope restriction: do not modify the unidentified example application records.
 
@@ -67,6 +67,8 @@ The three reviewed specifications await human approval. The pending prompt query
 | 2026-12-13 02:53 | `31dov-jij72` / `lifepol` | Interrupted plan | approved | interrupted; child process still live | The orphaned child committed `d603408b5` in its lane. The worktree was clean at the snapshot, but the child was still live. `aw attention` reported a stranded lane. | approved; lane preserved | Not established | `run-20261213T020152Z-2678284`; `d603408b5` | Do not integrate, repair, or remove the lane while the child can still write. The attention view's stranded-lane diagnostic remains unresolved. |
 | 2026-12-13 02:57 | `31dov-jij72` / `lifepol` | Interrupted plan | approved | relevant; recovery in progress | The orphaned child exited, leaving two commits and a clean worktree. The pre-transition plan lint conforms. The integrator refused because the plan was not finalized on the lane. Reconciled the abandoned run as interrupted and launched recovery with independent validation. | Recovery launched | Pending | `run-20261213T020152Z-2678284`; lane tip `37c590af2` | Preserve the original lane. Do not claim execution, independent verification, or integration until the recovery run reports them. |
 | 2026-12-13 03:01 | `42nik-xuq14` / `metastale` | New bug | open | relevant | Two synthetic repositories reported a false substantive-edit warning after a successful metadata migration. Created a release-blocking backlog item and research record. | open | Not applicable | `91kig-nuy66` | The cause is not isolated. The fix must preserve committed approval baselines and detect later edits. |
+| 2026-12-13 03:03 | `90bof-xow27` / `qpipe` | Approved plan | approved | relevant and actionable | The runner independently verified and integrated the first quick-pipeline child. It cited that child as evidence in the five sibling plans that defer its work. | executed | The associated specification `96kuv-bif43` remains implementing; six linked plans are not terminal. | `run-20261213T022118Z-2862330`; integration `7c02966ac` | The final run status was executed, despite an intermediate `fail-gate` projection. The verifier's `aw suite` output appears below; a bare core-budget pass on combined main is not established. |
+| 2026-12-13 03:04 | `42nik-xuq14` / `metastale` | Backlog planning | open | relevant and actionable | Confirmed no linked plan and launched isolated planning without approving the result. | Running | Pending | `run-20261213T030311Z-74010` | Inspect the resulting plan, release-gate inheritance, and conformance before claiming graduation. |
 
 ## Worktree, Stranded-Lane, and Missed Auto-Closeout Audit
 
@@ -82,6 +84,7 @@ The three reviewed specifications await human approval. The pending prompt query
 | `75buc-tex18` / `86xok-kab66` | Completed runner closeout | Executed plan on main and its source backlog done | Both are terminal on main. An intermediate view showed `fail-gate` before the active driver completed integration. | No manual recovery required. | The transient status is not evidence of a final integration failure. |
 | `66kos-fij26` / `28jiz-mif11` | Completed runner closeout | Executed child on main; source backlog remains active until its other carriers finish | Child is executed and five sibling carriers remain approved. | No manual closeout required. | The runner recorded the out-of-scope test and documentation edits needed to preserve the merge gate. |
 | `31dov-jij72` | Stranded execution lane | Recover only after the worker exits and the runner validates and finalizes the work | The worker exited; the lane contains two commits and no uncommitted changes. `aw oc integrate` refused with `plan-not-finalized-on-lane`. | Repaired the abandoned run record to `interrupted` and launched its retry. The lane remains preserved. | The refusal correctly distinguishes a lint-conforming pending plan from a finalized, verified lane. |
+| `90bof-xow27` / `96kuv-bif43` | Completed runner closeout | Executed child on main; retain the implementing specification until its remaining work is complete | The plan is executed and integrated. Six linked plans remain approved or awaiting review. | No manual closeout. | The final run result supersedes the transient `fail-gate` status. |
 
 The `23qup-qot76` patch applied in isolation but `aw check` returned three errors, including a blocking open question and dependent-plan findings. It was reversed. The other three review patches did not apply cleanly. Their branches remain intact. The questions ask the maintainer to choose the transport-only exit contract (`23qup-qot76`), citation syntax for proposed targets (`79rov-coh11`), whether to require human attestation for plan approval (`69xaf-fov13`), and the scope of quick-pipeline auto-approval (`21wid-qam78`).
 
@@ -126,6 +129,16 @@ The independent verifier for `75buc-tex18` reported this suite result from its i
 4726 passed, 1 skipped, 11 warnings in 202.43s (0:03:22)
 EXIT=0
 ```
+
+The independent verifier for `90bof-xow27` recorded these results on its isolated lane:
+
+```text
+python3 -m pytest -o addopts="" -q tests/test_quick_pipeline_admission.py tests/test_ipd_schema.py: 125 passed in 6.86s, exit 0
+python3 -m mypy agent_workflows/ipd_schema.py agent_workflows/config.py agent_workflows/quick_pipeline.py agent_workflows/ipd_lint.py: Success: no issues found in 4 source files, exit 0
+aw suite: 4808 passed, 1 skipped, 11 warnings in 158.50s, exit 0
+```
+
+These are the verifier's recorded outputs, not a bare core-budget result on the combined main tip. Its contemporaneous `aw attention --check` reported the separate stranded `31dov-jij72` lane.
 
 On the clean records worktree at `680c3e09f`, `aw check` exited 0 with 0 errors, 0 warnings, and 52 informational findings; `aw check meta` reported 0 drift findings across 4,030 records; `aw attention --check` reported a valid view with 3,993 items and 0 violations; and `aw sanitize --agent` returned `outcome: clean`, exit 0, and 0 findings. These checks do not validate the diagnostic commit or a later combined main tip.
 
@@ -186,3 +199,4 @@ aw research run 17rof-zuj41 --roster <roster> --commit
 | 2026-12-13 02:26 | 16 commits, `origin/main..0fa0955de` | No push authorized. Nine isolated runs remain active. The core suite has not passed its wall-time gate. | not-authorized |
 | 2026-12-13 02:41 | 23 commits, `origin/main..1366eff45` | No push authorized. Seven other runs remain active, and the interrupted lifecycle-policy child process is still alive. | not-authorized |
 | 2026-12-13 02:57 | 38 commits, `origin/main..074ea2fea` | No push authorized. Seven runs are active; lifecycle-policy recovery has just been launched. | not-authorized |
+| 2026-12-13 03:04 | 44 commits, `origin/main..d8ccfad68` | No push authorized. Eight runs are active. Final combined-code validation remains outstanding. | not-authorized |
