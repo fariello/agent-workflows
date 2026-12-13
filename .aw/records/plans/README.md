@@ -66,7 +66,7 @@ records its lifecycle stage:
 A plan's structured `readiness` (`go`, `go-pending-approval`, or `no-go`) and `review_depth`
 (`simple`, `standard`, `complex`, or `orchestrator`) are event-owned attestations in
 `.aw/records/meta/<id6>.jsonl`. They are written ONLY by a gate `review` event via
-`aw reviews record` (during `/plan-review` or `aw ipd recheck-readiness`), replacing the legacy
+`aw meta log-review` (during `/plan-review` or `aw ipd recheck-readiness`), replacing the legacy
 hand-written `- Readiness:` and `- Review-Depth:` bullets and `## Workflow history` review lines. A
 generic `set` of `readiness` or `review_depth` is refused by the writer and loader (spec `45xew-rij49`
 4.2, 4.4).
@@ -79,7 +79,7 @@ generic `set` of `readiness` or `review_depth` is refused by the writer and load
   `auto-approved`.
 - Leaving `approved` clears `approval` in the same append, and stepping backward to `draft` or
   `to-review` clears `readiness` in the same append.
-- Never forge another role's attestation field; use `aw reviews record` for review verdicts,
+- Never forge another role's attestation field; use `aw meta log-review` for review verdicts,
   `aw ipd coverage` for orchestrator coverage events, and `aw ipd set approved <id6> --by-human` for
   human approval.
 

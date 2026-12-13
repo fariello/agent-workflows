@@ -36,7 +36,7 @@ event to `.aw/records/meta/<id6>.jsonl`, update the front-matter `status` mirror
 file to the matching directory. Confirmation and commit semantics are shared across every `set`
 spelling; see `.aw/records/plans/README.md` for the full contract. Note that transitioning a
 `to-review` spec to `reviewed` requires at least one gate `review` event in the spec's metadata log
-(recorded by `aw reviews record` alongside a conforming review file in `.aw/records/reviews/` whose
+(recorded by `aw meta log-review` alongside a conforming review file in `.aw/records/reviews/` whose
 front matter names `subject: <spec-id6>` and `subject_type: spec`). That validation gate exits 1
 before confirmation, so passing `--yes` will not bypass it.
 

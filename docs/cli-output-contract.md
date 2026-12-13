@@ -563,10 +563,11 @@ records, without changing record status.
     refusal on `aw prompts new`), exiting `2` on invalid input and omitting `short_description` when
     omitted or whitespace-only.
 
-## 15. Metadata Drift Check and Repair: `aw check meta` and `aw meta repair`
+## 15. Metadata Drift Check, Repair, and Review Events: `aw check meta`, `aw meta repair`, and `aw meta log-review`
 
-These two commands verify and repair artifact metadata mirrors through the metadata store
-(`artifact_meta`, backed by `.aw/state/index.db`).
+These three commands verify and repair artifact metadata mirrors through the metadata store
+(`artifact_meta`, backed by `.aw/state/index.db`) and append review events to a reviewed
+artifact's metadata log.
 
 - **`aw check meta`**: Checks every spec `45xew-rij49` Section 4.6 metadata mirror and drift rule over
   `artifact_meta.query`: in-file `id` and `status` mirrors, filename facets (`Set`, order `NN`,
@@ -598,6 +599,25 @@ These two commands verify and repair artifact metadata mirrors through the metad
   - **Exit codes**: `0` on clean preview, applied repair, or no-op; `2` (`cannot-run`) on invalid
     `id6`, missing project records root, unknown artifact, corrupt log or journal, missing recovery
     source, unreconcilable diverged tail, or diverged tail without `--confirm`.
+- **`aw meta log-review <subject-id6> --round <n> --kind gate|refinement --verdict <verdict>`**:
+  Appends one schema-2 `op: review` event to the reviewed plan's or spec's metadata log
+  (`.aw/records/meta/<subject-id6>.jsonl`). `/plan-review` and `/spec-review` call it for each
+  review round. It replaces the removed top-level plural review-record command.
+  - **Required flags**: `--round` (the round number, matching the review file's `## Round <n>`
+    heading), `--kind` (`gate` decides readiness, `refinement` improves the artifact without
+    readiness), and `--verdict` (from the vocabulary of its `--kind`).
+  - **Optional flags**: `--readiness` (gate reviews of plans only: `go`, `go-pending-approval`, or
+    `no-go`), `--review-depth` (`simple`, `standard`, `complex`, or `orchestrator`), `--reviewer`,
+    `--review-ref` (the review file's stable ref when the subject has more than one review file),
+    `--findings-summary`, and `--dir` (repo root, default the current directory).
+  - **Immediate write**: Writes one appended event at once. There is no preview flag. Before the
+    metadata cutover it refuses and names `aw migrate metadata`. It refuses `--readiness` on a
+    refinement round or on a spec subject, a verdict outside its kind's vocabulary, and a round
+    already recorded for the same review file.
+  - **Output modes**: Under `--agent`, emits `aw.agent/v1` JSONL; under `--json`, emits the
+    `CommandResult` dictionary. Human mode prints one summary line.
+  - **Exit codes**: `0` when the event is recorded, `2` (`cannot-run`) when the command refuses or
+    cannot run (nothing is written).
 
 ## 16. Artifact Selector Flags
 
