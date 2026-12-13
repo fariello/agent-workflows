@@ -142,12 +142,30 @@ class TransitionAuthorityTests(unittest.TestCase):
         target is a NON-terminal status, so the pairing with `SPEC_TRANSITIONS` is newly load-bearing.
         """
         reachable = {new for allowed in A.SPEC_TRANSITIONS.values() for new in allowed}
-        for key in A.TRANSITION_AUTHORITY:
-            self.assertTrue(key.startswith("->"), f"malformed authority key {key!r}")
+        legacy = [k for k in A.TRANSITION_AUTHORITY if k.startswith("->")]
+        paired = [k for k in A.TRANSITION_AUTHORITY if not k.startswith("->")]
+        self.assertTrue(
+            legacy, "the legacy target-only spec keys must survive the widening"
+        )
+        for key in legacy:
             self.assertIn(
                 key[2:],
                 reachable,
                 f"{key} has authority but no legal transition reaches it",
+            )
+        # lifepol 31dov-jij72: a pair key `<type>:<src>-><target>` (or `<type>:*-><target>`) must name a
+        # canonical type and a transition that type's own graph admits from at least one source.
+        for key in paired:
+            kind, sep, transition = key.partition(":")
+            self.assertEqual(sep, ":", f"malformed authority key {key!r}")
+            self.assertIn(kind, A.CANONICAL_ARTIFACT_TYPES, f"unknown type in {key!r}")
+            src, arrow, target = transition.partition("->")
+            self.assertEqual(arrow, "->", f"malformed authority key {key!r}")
+            vocab = A.ARTIFACT_STATUS_VOCABULARY[kind]
+            sources = sorted(vocab) if src == "*" else [src]
+            self.assertTrue(
+                any(A.transition_legal(kind, s, target) for s in sources),
+                f"{key} has authority but no legal {kind} transition reaches it",
             )
 
 

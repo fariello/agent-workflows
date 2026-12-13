@@ -43,6 +43,7 @@ import re
 from typing import (
     Dict,
     FrozenSet,
+    Mapping,
     NamedTuple,
     Optional,
     Tuple,
@@ -585,6 +586,21 @@ assert set(BACKLOG_TRANSITIONS.keys()) == set(
 # type, and parseability of the record are enforced; that the review was COMPETENT is not, and cannot
 # be. See APPROVAL_FLOOR's identical caveat and spec ``76hik-sih74`` Section 6.1. Do not describe this as a
 # quality guarantee.
+#
+# TWO KEY SHAPES, ONE TABLE (lifepol ``31dov-jij72`` E-01, spec ``96neb-muh63`` Sections 5.1 and 8.2).
+# The original keys are TARGET-ONLY spec keys (``->approved``), read by both spec-setting surfaces as
+# ``TRANSITION_AUTHORITY.get(f"->{status}")``; they are kept byte-for-byte so those callers keep working.
+# The lifecycle automation policy widened the table by the artifact-type axis with PAIR keys
+# ``<type>:<old>-><new>`` (``<type>`` a singular name from ``CANONICAL_ARTIFACT_TYPES``) and wildcard-source
+# keys ``<type>:*-><new>``. Every pair entry carries ``contract_closed`` (True means no policy setting and
+# no override may let an automated actor perform the transition, spec Section 6.4) and
+# ``automated_sibling_status`` (the honest automated route to the same stage, e.g. ``auto-approved``,
+# which is a member of ``ipd_schema.READY_TO_EXECUTE`` and deliberately NOT of
+# ``ipd_schema.APPROVAL_STATUSES``; it is named here, never redefined).
+#
+# ``lifecycle_policy`` READS THIS TABLE through ``transition_authority_for`` and defines NO parallel
+# authority map: a second table answering "who may perform this transition" is exactly the divergence
+# spec ``96neb-muh63`` Section 8.2 exists to end.
 TRANSITION_AUTHORITY: Dict[str, Dict[str, object]] = {
     "->reviewed": {
         "who": "reviewer",
@@ -618,7 +634,208 @@ TRANSITION_AUTHORITY: Dict[str, Dict[str, object]] = {
         "evidence": False,
         "requires_gate": True,
     },
+    # ---- Pair-keyed entries (spec 96neb-muh63 Sections 5.1, 6.4, 8.1, 8.2). ----
+    # Human `approved` on a plan, from ANY source: contract-closed to automation (Section 6.4 row 1).
+    "ipd:*->approved": {
+        "who": "human",
+        "by_human": True,
+        "human_token": True,
+        "evidence": False,
+        "contract_closed": True,
+        "automated_sibling_status": "auto-approved",
+    },
+    # The automated ready-to-execute tier (Section 8.1); an automated checker, never human approval.
+    "ipd:*->auto-approved": {
+        "who": "automated-checker",
+        "by_human": False,
+        "human_token": False,
+        "evidence": False,
+        "contract_closed": False,
+        "automated_sibling_status": None,
+    },
+    # The gated terminal transition (Sections 3.3 and 3.6): a POLICY question (C-7), not contract-closed.
+    "ipd:*->executed": {
+        "who": "executor",
+        "by_human": False,
+        "human_token": False,
+        "evidence": False,
+        "terminal": True,
+        "contract_closed": False,
+        "automated_sibling_status": None,
+    },
+    # The anti-self-approval floor, from ANY source (Section 6.4 row 2).
+    "spec:*->approved": {
+        "who": "human",
+        "by_human": True,
+        "human_token": True,
+        "evidence": False,
+        "contract_closed": True,
+        "automated_sibling_status": None,
+    },
+    # An agent may not set `implemented` (Section 6.4 row 3).
+    "spec:*->implemented": {
+        "who": "executor",
+        "by_human": False,
+        "human_token": False,
+        "evidence": True,
+        "terminal": True,
+        "contract_closed": True,
+        "automated_sibling_status": None,
+    },
+    # Automated backlog close (Sections 3.4, 3.5, 3.10 A-5): POLICY (C-7) plus the C-6 `->done` invariant.
+    "backlog:*->done": {
+        "who": "any",
+        "by_human": False,
+        "human_token": False,
+        "evidence": False,
+        "terminal": True,
+        "release_gate": True,
+        "contract_closed": False,
+        "automated_sibling_status": None,
+    },
+    # `aw prompt run --mark-executed` (Section 3.9 re-measure): an automated terminal write (C-7).
+    "prompt:pending->executed": {
+        "who": "executor",
+        "by_human": False,
+        "human_token": False,
+        "evidence": False,
+        "terminal": True,
+        "contract_closed": False,
+        "automated_sibling_status": None,
+    },
 }
+
+# The canonical SINGULAR artifact-type vocabulary of spec `76hik-sih74` Section 2.2, in that spec's order.
+# It is the same vocabulary `run_selection_policy.SPEC_TYPE_BY_RESOLVER_TYPE` maps onto; it is hosted HERE
+# (a module with no package import beyond `lifecycle_dirs`) so `lifecycle_policy` can share it without
+# importing `run_selection_policy`, which imports `status_set` and would close a cycle once `status_set`
+# consults `lifecycle_policy` (plan 73gon-zom99). A test pins the two mappings equal.
+CANONICAL_ARTIFACT_TYPES: Tuple[str, ...] = (
+    "ipd",
+    "spec",
+    "backlog",
+    "prompt",
+    "research",
+    "release",
+    "walkthrough",
+)
+
+# Plural resolver type (`status_set.canonical_type` / `detect_artifact_type`) -> singular canonical type.
+RESOLVER_TYPE_TO_ARTIFACT_TYPE: Mapping[str, str] = {
+    "plans": "ipd",
+    "specs": "spec",
+    "backlog": "backlog",
+    "prompts": "prompt",
+    "research": "research",
+    "releases": "release",
+    "walkthroughs": "walkthrough",
+}
+
+# The native status vocabulary per canonical type, DERIVED from the per-tree class maps above (each of
+# which is pinned total over its tree's native enum), never re-listed. `walkthrough` has no lifecycle.
+ARTIFACT_STATUS_VOCABULARY: Mapping[str, FrozenSet[str]] = {
+    "ipd": frozenset(_PLANS_MAP),
+    "spec": frozenset(_SPEC_MAP),
+    "backlog": frozenset(_BACKLOG_MAP),
+    "prompt": frozenset(_PROMPTS_MAP),
+    "research": frozenset(_RESEARCH_MAP),
+    "release": frozenset(_RELEASES_MAP),
+    "walkthrough": frozenset(),
+}
+
+# Statuses that END an artifact's life (spec 96neb-muh63 Section 5.5), the targets condition C-7
+# ("may an automated actor write a terminal state at all") applies to.
+TERMINAL_STATUSES_BY_TYPE: Mapping[str, FrozenSet[str]] = {
+    "ipd": frozenset(("executed", "superseded", "not-executed")),
+    "spec": frozenset(("implemented", "superseded")),
+    "backlog": frozenset(("done",)),
+    "prompt": frozenset(("executed", "superseded", "not-executed")),
+    "research": frozenset(("archive",)),
+    "release": frozenset(("shipped",)),
+    "walkthrough": frozenset(),
+}
+
+# The `TRANSITION_AUTHORITY` fields every `transition_authority_for` result carries, with their defaults.
+_PAIR_AUTHORITY_DEFAULTS: Dict[str, object] = {
+    "contract_closed": False,
+    "automated_sibling_status": None,
+    "terminal": False,
+}
+
+
+def canonical_artifact_type(artifact_type: Optional[str]) -> Optional[str]:
+    """Return the singular canonical type for a singular OR plural (resolver) name, else ``None``. Total."""
+
+    token = (artifact_type or "").strip().lower()
+    if token in CANONICAL_ARTIFACT_TYPES:
+        return token
+    return RESOLVER_TYPE_TO_ARTIFACT_TYPE.get(token)
+
+
+def transition_legal(
+    artifact_type: Optional[str], current_status: str, target_status: str
+) -> bool:
+    """True iff ``current -> target`` is a legal move for ``artifact_type`` as far as THIS module knows.
+
+    Specs and backlog items are checked against their full transition graphs. Plans and prompts are
+    checked against their status vocabulary plus the one rule ``ipd_lifecycle`` states for every
+    plan edge: no move OUT of a terminal status (``ipd_lifecycle`` itself imports ``status_set`` and so
+    cannot be imported here). Research and release records are checked against their vocabulary only.
+    Total: an unknown type or status returns False.
+    """
+
+    kind = canonical_artifact_type(artifact_type)
+    old = (current_status or "").strip().lower()
+    new = (target_status or "").strip().lower()
+    if kind is None or not old or not new or old == new:
+        return False
+    if kind == "spec":
+        return transition_allowed(old, new)
+    if kind == "backlog":
+        return backlog_transition_allowed(old, new)
+    vocab = ARTIFACT_STATUS_VOCABULARY.get(kind, frozenset())
+    if old not in vocab or new not in vocab:
+        return False
+    if kind in ("ipd", "prompt") and old in TERMINAL_STATUSES_BY_TYPE[kind]:
+        return False
+    return True
+
+
+def transition_authority_for(
+    artifact_type: Optional[str], current_status: str, target_status: str
+) -> Dict[str, object]:
+    """The authority requirements for ``(artifact_type, current -> target)``, read from ``TRANSITION_AUTHORITY``.
+
+    Resolution, most specific last so it wins: for specs the legacy target-only ``->target`` entry, then
+    the wildcard ``<type>:*->target`` entry, then the exact ``<type>:<current>->target`` entry. The result
+    is a NEW dict (the table is never mutated) that always carries ``contract_closed``,
+    ``automated_sibling_status`` and ``terminal`` (``terminal`` falls back to
+    ``TERMINAL_STATUSES_BY_TYPE``), plus ``matched_keys``, the table keys that contributed, in order.
+    Pure and total: an unknown type yields the defaults with no matched keys.
+    """
+
+    kind = canonical_artifact_type(artifact_type)
+    old = (current_status or "").strip().lower()
+    new = (target_status or "").strip().lower()
+    result: Dict[str, object] = dict(_PAIR_AUTHORITY_DEFAULTS)
+    matched = []
+    if kind is not None and new:
+        candidates = []
+        if kind == "spec":
+            candidates.append(f"->{new}")
+        candidates.append(f"{kind}:*->{new}")
+        if old:
+            candidates.append(f"{kind}:{old}->{new}")
+        for key in candidates:
+            entry = TRANSITION_AUTHORITY.get(key)
+            if entry is not None:
+                result.update(entry)
+                matched.append(key)
+        if not result.get("terminal"):
+            result["terminal"] = new in TERMINAL_STATUSES_BY_TYPE.get(kind, frozenset())
+    result["matched_keys"] = tuple(matched)
+    return result
+
 
 # The anti-self-approval FLOOR (spec F11; Order 01 finding L2-01/L4-04; revised 2026-08-15).
 # aw specs enforces that ``reviewed -> approved`` requires an explicit ``--by-human`` attestation.
