@@ -360,6 +360,20 @@ The older `oc-2680-drain` worktree contains an uncommitted walkthrough diff base
 
 At the snapshot, `aw check meta` reported `0 metadata drift findings across 4042 record(s)`. `aw attention --check --agent` exited 1 with two stranded `85suh-gof99` lanes and an informational superseded `31dov-jij72` lane. `aw research find --position unrun` listed the five prompts above; `aw find prompts --status pending` found no matching operational prompts. No roster was supplied and no push was authorized.
 
+## Documentation validation discrepancy
+
+For executed documentation plan `80dew-xag29`, the executor recorded decision `1-80dew-xag29-D1`: the required repository-wide `aw attention --check` exited 1 on three lanes, but the executor accepted a plan-scoped check instead. The plan's V-04 nevertheless says `pass`. The independent verifier also recorded the repository-wide exit 1 and returned `VERIFIED`. The run event log records `ipd-finalized` and integration. These records explain what happened in this case; they do not establish how often it happens.
+
+The deterministic pre-transition check in `agent_workflows/ipd_lint.py` checks that each validation result is `pass` and that observed evidence is nonempty. It does not determine whether that evidence satisfies the required evidence. This explains why the conflicting text alone did not make that checkpoint fail; the independent verification failure is a separate judgment. Backlog `41yat-gen18` remains open and release-blocking. The planning worker for the related validation gap `66ben-dap73` remains live, so no overlapping repair was started.
+
+At the latest combined main revision, `aw attention --check --agent` returned exit 1:
+
+```json
+{"schema":"aw.agent/v1","kind":"result","cmd":"attention","outcome":"findings","exit":1,"verified":true,"complete":true,"findings":3,"findings_by_severity":{"error":2,"warning":0,"info":1},"evidence":["attention"],"diagnostics":[{"location":"aw/lane/31dov-jij72","rule":"attention.lane-superseded"},{"location":"aw/lane/85suh-gof99","rule":"attention.lane-stranded"},{"location":"aw/lane/85suh-gof99_attempt2","rule":"attention.lane-stranded"}],"next":null}
+```
+
+`aw check meta` returned `0 metadata drift findings across 4042 record(s)`. The three orphaned planning workers for `27nik-res48`, `35reg-roq41`, and `66ben-dap73` were still running at this snapshot, despite the lane preview calling their worktrees removable. Preserve those worktrees. The proposed retirement of `69xaf-fov13` remains isolated and uncommitted: its attempted transition adds three uncarried-obligation errors, an orchestrator-readiness error, and a specification-graduation error. Do not remove the obligations or record a fictitious replacement to clear those checks.
+
 Correction attempt 2 for `85suh-gof99` has exited and left three unmerged commits. Its submission reports that two required timing bounds were missed. Running `aw ipd lint` on that lane at `pre-transition` returned `IPD-S404` for V-02 and V-03, both not `pass`. Preserve both `85suh-gof99` lanes; do not finalize or integrate the incomplete attempt as executed. Its proposed timing follow-up `39vof-dem47` remains only on that lane.
 
 At this snapshot, `aw check --agent` exited 1 on scope drift for pending plan `85suh-gof99`; `aw check meta` reported `0 metadata drift findings across 4042 record(s)`. `aw attention --check --agent` exited 1 on the superseded `31dov-jij72` lane and the two stranded `85suh-gof99` lanes. The former holds an uncollected submission. The orphaned workers for `27nik-res48`, `35reg-roq41`, and `66ben-dap73` were still live even though `aw lanes list` called their lanes removable. Preserve those lanes until the workers exit. No push was authorized.
