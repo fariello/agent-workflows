@@ -780,5 +780,6 @@ Router and profile parity:
   taking precedence over profile models) and delegating through `run_dispatch._dispatch_agy`
   without duplicating flag resolution.
 - Lower-level commands (`aw run`, `aw oc`, `aw agy`, `aw set`) remain intact and unbroken.
-- Top-level `aw reviews` remains solely for `aw reviews record` until follow-up backlog `28jiz-mif11`
-  relocates it.
+- The former top-level plural review-record command has been removed (backlog `28jiz-mif11`). The
+  review-event writer it hosted now lives at `aw meta log-review`, so singular `aw review` is the only
+  top-level review command.

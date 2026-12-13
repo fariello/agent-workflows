@@ -4541,9 +4541,9 @@ class SelectorCompletionTests(unittest.TestCase):
 
 @pytest.mark.core
 class VerbFirstCompletionTests(unittest.TestCase):
-    """28fod-toq58 E-03 / E-04 and 19goq-bab41 E-04: completions for review/rev, exec,
-    plan/grad/graduate, validate, approve, profile, and all seven aw show views (with reviews
-    decisions absent and reviews record intact)."""
+    """28fod-toq58 E-03 / E-04, 19goq-bab41 E-04, and 66kos-fij26 E-04: completions for review/rev,
+    exec, plan/grad/graduate, validate, approve, profile, and all seven aw show views, with the
+    retired top-level `reviews` absent and `aw meta` offering both `repair` and `log-review`."""
 
     def test_top_level_verbs_profile_and_show_views_in_complete_query(self) -> None:
         top = completion.complete_query(["aw", ""], 1)
@@ -4562,9 +4562,12 @@ class VerbFirstCompletionTests(unittest.TestCase):
         ):
             self.assertIn(view, show_views)
 
-        reviews_subs = completion.complete_query(["aw", "reviews", ""], 2)
-        self.assertIn("record", reviews_subs)
-        self.assertNotIn("decisions", reviews_subs)
+        self.assertNotIn("reviews", top)
+        self.assertEqual(list(completion.complete_query(["aw", "reviews", ""], 2)), [])
+
+        meta_subs = completion.complete_query(["aw", "meta", ""], 2)
+        self.assertIn("repair", meta_subs)
+        self.assertIn("log-review", meta_subs)
 
         profile_subs = completion.complete_query(["aw", "profile", ""], 2)
         for sub in (

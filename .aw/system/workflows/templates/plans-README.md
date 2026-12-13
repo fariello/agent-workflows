@@ -38,7 +38,7 @@ inspected with `aw show <id6>` and `aw show <id6> --history`) records its status
   normally-drafted plan is born here; use `draft` only for an explicit "capture now, finish
   later" stub.
 - `reviewed` - `/plan-review` done, revisions applied, and gate review round recorded via
-  `aw reviews record`; awaiting human sign-off.
+  `aw meta log-review`; awaiting human sign-off.
 - `approved` - a human signed off via `aw ipd set approved <id6> --by-human`; ready to execute.
 - `auto-approved` - ready to execute, cleared by an automated checker (e.g. `/verify-execution`)
   rather than a human; used for low-complexity mechanical correctives (D65). NOT human approval;
@@ -47,7 +47,7 @@ inspected with `aw show <id6>` and `aw show <id6> --history`) records its status
   standing.
 
 Update status only through `aw ipd set`, `aw set`, and `aw ipd finalize`, and record review rounds
-through `aw reviews record` (never hand-edit `.aw/records/meta/<id6>.jsonl` or the front-matter
+through `aw meta log-review` (never hand-edit `.aw/records/meta/<id6>.jsonl` or the front-matter
 mirror; records carry no `## Workflow history` section). The plan-mutating workflows commit (never
 push) as they go, so `git log` and `aw show <id6> --history` show the progression.
 

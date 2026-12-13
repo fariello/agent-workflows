@@ -2016,6 +2016,407 @@ def release_gate_work_kinds(
 
 
 # --------------------------------------------------------------------------------------
+# lifepol Order 01 (31dov-jij72) E-02: the lifecycle automation policy (spec 96neb-muh63 Section 6.1).
+#
+# Recorded in the COMMITTED, portable project policy (`.aw/config/project.json`) as the top-level
+# `lifecycle_automation_policy` key, read HERE and not via the XDG user config (which drops unknown
+# keys). Shape:
+#
+#     "lifecycle_automation_policy": {
+#         "transitions": {"ipd:reviewed->auto-approved": "deny", "backlog:*->done": "allow"},
+#         "conditions": {"C-1": "deny", "C-2": "deny"}
+#     }
+#
+# Deliberately NOT registered in `CONFIG_SCHEMA`: `project_schema.parse_portable_policy` preserves
+# unknown keys in `unknown_fields` and writes them BACK on serialization, so the key round-trips
+# safely, exactly as `review_findings_gate` and `release_gate_work_kinds` above do.
+# --------------------------------------------------------------------------------------
+
+LIFECYCLE_AUTOMATION_POLICY_KEY = "lifecycle_automation_policy"
+
+#: The only subkeys `lifecycle_automation_policy` may carry.
+LIFECYCLE_POLICY_SUBKEYS: Tuple[str, ...] = ("transitions", "conditions")
+
+#: The only values a transition or condition rule may carry.
+LIFECYCLE_POLICY_ACTIONS: Tuple[str, ...] = ("allow", "deny")
+
+
+@dataclass(frozen=True)
+class LifecyclePolicyConfigError:
+    """One reason the configured lifecycle automation policy cannot be honored.
+
+    ``location`` names the offending key path (e.g. ``lifecycle_automation_policy.transitions.<key>``),
+    ``code`` is a stable machine token, and ``message`` is the operator-facing explanation.
+    """
+
+    location: str
+    code: str
+    message: str
+
+
+@dataclass(frozen=True)
+class LifecyclePolicyConfigResult:
+    """The lifecycle automation policy as read from configuration.
+
+    ``transitions`` maps a canonical pair key (``<type>:<old>-><new>`` or ``<type>:*-><new>``) to
+    ``allow``/``deny``; ``conditions`` maps a Section 4.1 POLICY condition id to ``allow``/``deny``.
+    Only VALID entries appear in either mapping. ``errors`` is non-empty whenever anything configured
+    could not be honored, and a consumer MUST then refuse rather than act on the partial policy.
+    ``configured`` is True iff the key was present.
+    """
+
+    transitions: Dict[str, str]
+    conditions: Dict[str, str]
+    errors: Tuple[LifecyclePolicyConfigError, ...] = ()
+    source: Optional[str] = None
+    configured: bool = False
+
+    @property
+    def ok(self) -> bool:
+        return not self.errors
+
+
+def default_lifecycle_automation_policy() -> LifecyclePolicyConfigResult:
+    """The shipped default: nothing configured, zero errors (the predicate applies its own defaults)."""
+    return LifecyclePolicyConfigResult(transitions={}, conditions={})
+
+
+def read_lifecycle_automation_policy(
+    repo_root: "os.PathLike[str] | str",
+) -> LifecyclePolicyConfigResult:
+    """Read and validate `lifecycle_automation_policy` from `.aw/config/project.json`. Never raises.
+
+    WHY THIS READER REPORTS ERRORS INSTEAD OF FALLING BACK, which is the deliberate divergence from
+    :func:`findings_gate_threshold` (spec ``96neb-muh63`` Sections 5.2 and 6.1, Criterion 9). That
+    reader lands a typo on its default, which is safe there because the `review_findings_gate` default
+    is fail-CLOSED (``high``). This policy's default is PERMISSIVE (unlisted transitions are permitted
+    to automation), so landing a typo on the default would land it on the UNSAFE side: a misspelled
+    ``"deny"`` would silently become "allowed". So the shape is the same and the behavior is not:
+
+    * ABSENT file, or a file without the key: the shipped default with ZERO errors.
+    * An EXISTING file that cannot be read, is not JSON, or whose root is not an object; a policy value
+      that is not an object; an unknown subkey; a non-object ``transitions``/``conditions``; a malformed
+      pair key, unknown artifact type or status, or illegal transition; a value outside
+      ``allow``/``deny``; an ``allow`` for a Section 6.4 contract-closed pair (from ANY source); an
+      unknown condition id; or ANY key naming a Section 4.1 INVARIANT (C-4, the C-5 scope-reason demand,
+      the C-6 ``->done`` release gate, C-8, C-9, C-10): the valid remainder plus an explicit
+      :class:`LifecyclePolicyConfigError` per problem, which a consumer turns into a fail-closed refusal.
+    """
+    from agent_workflows import attention_contract as _ac
+    from agent_workflows import lifecycle_policy as _lp
+    from agent_workflows.project_context import project_config_dir
+
+    key = LIFECYCLE_AUTOMATION_POLICY_KEY
+    try:
+        project_file = project_config_dir(repo_root) / "project.json"
+    except Exception as exc:  # noqa: BLE001 - never raise; report instead
+        return LifecyclePolicyConfigResult(
+            transitions={},
+            conditions={},
+            errors=(
+                LifecyclePolicyConfigError(
+                    "project.json",
+                    "unresolvable",
+                    f"cannot locate project config: {exc}",
+                ),
+            ),
+        )
+    source = str(project_file)
+    try:
+        text = project_file.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return LifecyclePolicyConfigResult(transitions={}, conditions={}, source=source)
+    except (OSError, UnicodeDecodeError) as exc:
+        return LifecyclePolicyConfigResult(
+            transitions={},
+            conditions={},
+            errors=(
+                LifecyclePolicyConfigError(
+                    "project.json",
+                    "unreadable",
+                    f"{source} exists but cannot be read: {exc}",
+                ),
+            ),
+            source=source,
+        )
+    try:
+        data = json.loads(text)
+    except ValueError as exc:
+        return LifecyclePolicyConfigResult(
+            transitions={},
+            conditions={},
+            errors=(
+                LifecyclePolicyConfigError(
+                    "project.json", "unparseable", f"{source} is not valid JSON: {exc}"
+                ),
+            ),
+            source=source,
+        )
+    if not isinstance(data, dict):
+        return LifecyclePolicyConfigResult(
+            transitions={},
+            conditions={},
+            errors=(
+                LifecyclePolicyConfigError(
+                    "project.json",
+                    "non-object-root",
+                    f"{source} root is {type(data).__name__}, not an object",
+                ),
+            ),
+            source=source,
+        )
+    if key not in data:
+        return LifecyclePolicyConfigResult(transitions={}, conditions={}, source=source)
+
+    raw = data.get(key)
+    errors: List[LifecyclePolicyConfigError] = []
+    transitions: Dict[str, str] = {}
+    conditions: Dict[str, str] = {}
+    if not isinstance(raw, dict):
+        errors.append(
+            LifecyclePolicyConfigError(
+                key,
+                "non-object-policy",
+                f"{key} must be an object, got {type(raw).__name__}",
+            )
+        )
+        return LifecyclePolicyConfigResult(
+            transitions={},
+            conditions={},
+            errors=tuple(errors),
+            source=source,
+            configured=True,
+        )
+
+    for sub in raw:
+        if sub not in LIFECYCLE_POLICY_SUBKEYS:
+            errors.append(
+                LifecyclePolicyConfigError(
+                    f"{key}.{sub}",
+                    "unknown-subkey",
+                    f"unknown subkey {sub!r}; allowed: {', '.join(LIFECYCLE_POLICY_SUBKEYS)}",
+                )
+            )
+
+    raw_transitions = raw.get("transitions", {})
+    if not isinstance(raw_transitions, dict):
+        errors.append(
+            LifecyclePolicyConfigError(
+                f"{key}.transitions",
+                "non-object-transitions",
+                f"transitions must be an object, got {type(raw_transitions).__name__}",
+            )
+        )
+        raw_transitions = {}
+    for pair_key, value in raw_transitions.items():
+        loc = f"{key}.transitions.{pair_key}"
+        parsed = (
+            _lp.parse_transition_key(pair_key) if isinstance(pair_key, str) else None
+        )
+        if parsed is None:
+            errors.append(
+                LifecyclePolicyConfigError(
+                    loc,
+                    "malformed-transition-key",
+                    f"{pair_key!r} is not '<type>:<old>-><new>' or '<type>:*-><new>' over a canonical "
+                    "type and its native statuses, naming a legal transition",
+                )
+            )
+            continue
+        action = value.strip().lower() if isinstance(value, str) else None
+        if action not in LIFECYCLE_POLICY_ACTIONS:
+            errors.append(
+                LifecyclePolicyConfigError(
+                    loc,
+                    "invalid-action",
+                    f"value {value!r} is not one of {', '.join(LIFECYCLE_POLICY_ACTIONS)}",
+                )
+            )
+            continue
+        kind, old, new = parsed
+        if action == "allow":
+            authority = _ac.transition_authority_for(kind, old, new)
+            if authority.get("contract_closed"):
+                errors.append(
+                    LifecyclePolicyConfigError(
+                        loc,
+                        "contract-closed",
+                        f"{pair_key!r} is CONTRACT-CLOSED (spec 96neb-muh63 Section 6.4): no policy "
+                        "setting may open it to automation",
+                    )
+                )
+                continue
+        transitions[_lp.format_transition_key(kind, old, new)] = str(action)
+
+    raw_conditions = raw.get("conditions", {})
+    if not isinstance(raw_conditions, dict):
+        errors.append(
+            LifecyclePolicyConfigError(
+                f"{key}.conditions",
+                "non-object-conditions",
+                f"conditions must be an object, got {type(raw_conditions).__name__}",
+            )
+        )
+        raw_conditions = {}
+    for cond_key, value in raw_conditions.items():
+        loc = f"{key}.conditions.{cond_key}"
+        token = cond_key.strip().upper() if isinstance(cond_key, str) else ""
+        if token in _lp.INVARIANT_CONDITION_KEYS:
+            errors.append(
+                LifecyclePolicyConfigError(
+                    loc,
+                    "invariant-key",
+                    f"{cond_key!r} names a Section 4.1 INVARIANT ("
+                    f"{_lp.INVARIANT_CONDITION_KEYS[token]}); invariants are not on the policy surface",
+                )
+            )
+            continue
+        if token not in _lp.POLICY_CONDITIONS:
+            errors.append(
+                LifecyclePolicyConfigError(
+                    loc,
+                    "unknown-condition",
+                    f"{cond_key!r} is not a policy condition; allowed: "
+                    f"{', '.join(_lp.POLICY_CONDITIONS)}",
+                )
+            )
+            continue
+        action = value.strip().lower() if isinstance(value, str) else None
+        if action not in LIFECYCLE_POLICY_ACTIONS:
+            errors.append(
+                LifecyclePolicyConfigError(
+                    loc,
+                    "invalid-action",
+                    f"value {value!r} is not one of {', '.join(LIFECYCLE_POLICY_ACTIONS)}",
+                )
+            )
+            continue
+        conditions[token] = str(action)
+
+    return LifecyclePolicyConfigResult(
+        transitions=transitions,
+        conditions=conditions,
+        errors=tuple(errors),
+        source=source,
+        configured=True,
+    )
+
+
+# --------------------------------------------------------------------------------------
+# qpipe Order 01 (90bof-xow27) E-02: quick-pipeline guarded paths (spec 96kuv-bif43 Section 3.2 rule 5).
+#
+# Recorded in `.aw/config/project.json` as `{"quickpipe": {"excluded_paths": [...]}}`. A plan whose
+# `scope_paths` names one of these paths may not take the quick pipeline. An entry ending in `/` is a
+# directory prefix; any other entry matches that exact path only. Package default: empty.
+#
+# Deliberately NOT registered in `CONFIG_SCHEMA`, for the same reason as `release_gate_work_kinds`:
+# `project_schema.parse_portable_policy` preserves the key in `unknown_fields` and round-trips it.
+# Posture: a missing file or key returns `()` silently; a malformed shape warns and returns `()`
+# (or drops the malformed item). It never raises.
+# --------------------------------------------------------------------------------------
+
+QUICKPIPE_CONFIG_KEY = "quickpipe"
+QUICKPIPE_EXCLUDED_PATHS_KEY = "excluded_paths"
+
+
+def normalize_repo_relative_path(raw: str, *, keep_trailing_slash: bool = False) -> str:
+    """Normalize ``raw`` to a repo-relative POSIX path, or return ``""`` when nothing remains.
+
+    Converts ``\\`` to ``/``, strips leading ``./``, and collapses redundant ``/`` and ``.``
+    segments with ``posixpath.normpath``. When ``keep_trailing_slash`` is True, a trailing ``/`` on
+    the input is preserved so a directory-prefix entry stays a prefix. Pure.
+    """
+    import posixpath as _pp
+
+    s = str(raw).strip().replace("\\", "/")
+    if not s:
+        return ""
+    trailing = keep_trailing_slash and s.endswith("/")
+    while s.startswith("./"):
+        s = s[2:]
+    if not s:
+        return ""
+    norm = _pp.normpath(s)
+    if norm.startswith("//"):
+        norm = "/" + norm.lstrip("/")
+    if norm in (".", ""):
+        return ""
+    if trailing and not norm.endswith("/"):
+        norm += "/"
+    return norm
+
+
+def quickpipe_excluded_paths(
+    repo_root: "os.PathLike[str] | str",
+    *,
+    warn: Any = None,
+) -> Tuple[str, ...]:
+    """Return the normalized ``quickpipe.excluded_paths`` entries from `.aw/config/project.json`.
+
+    Returns ``()`` when the file, the ``quickpipe`` key, or ``excluded_paths`` is absent. A
+    malformed shape (``quickpipe`` not an object, ``excluded_paths`` not a list) warns via ``warn``
+    (default ``sys.stderr``) and returns ``()``; a non-string or empty item is dropped (non-string
+    items warn). Entries are normalized by :func:`normalize_repo_relative_path` with a trailing
+    ``/`` kept, and de-duplicated in first-seen order. Never raises.
+    """
+    import sys as _sys
+
+    def _emit(message: str) -> None:
+        if warn is None:
+            print(message, file=_sys.stderr)
+        else:
+            warn(message)
+
+    from agent_workflows.project_context import project_config_dir
+
+    project_file = project_config_dir(repo_root) / "project.json"
+    try:
+        data = json.loads(project_file.read_text(encoding="utf-8"))
+    except OSError:
+        return ()
+    except ValueError:
+        _emit(
+            f"WARNING: {project_file} is not valid JSON; "
+            f"{QUICKPIPE_CONFIG_KEY}.{QUICKPIPE_EXCLUDED_PATHS_KEY} reads as empty."
+        )
+        return ()
+    if not isinstance(data, dict) or QUICKPIPE_CONFIG_KEY not in data:
+        return ()
+    section = data.get(QUICKPIPE_CONFIG_KEY)
+    if section is None:
+        return ()
+    if not isinstance(section, dict):
+        _emit(
+            f"WARNING: {QUICKPIPE_CONFIG_KEY} in {project_file} is {section!r}, which is not an "
+            f"object. Using empty {QUICKPIPE_EXCLUDED_PATHS_KEY} instead."
+        )
+        return ()
+    if QUICKPIPE_EXCLUDED_PATHS_KEY not in section:
+        return ()
+    raw = section.get(QUICKPIPE_EXCLUDED_PATHS_KEY)
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        _emit(
+            f"WARNING: {QUICKPIPE_CONFIG_KEY}.{QUICKPIPE_EXCLUDED_PATHS_KEY} in {project_file} is "
+            f"{raw!r}, which is not a list. Using empty {QUICKPIPE_EXCLUDED_PATHS_KEY} instead."
+        )
+        return ()
+    out: List[str] = []
+    for item in raw:
+        if not isinstance(item, str):
+            _emit(
+                f"WARNING: {QUICKPIPE_CONFIG_KEY}.{QUICKPIPE_EXCLUDED_PATHS_KEY} in {project_file} "
+                f"contains non-string entry {item!r}. Dropping it."
+            )
+            continue
+        norm = normalize_repo_relative_path(item, keep_trailing_slash=True)
+        if norm and norm not in out:
+            out.append(norm)
+    return tuple(out)
+
+
+# --------------------------------------------------------------------------------------
 # retrytier Order 01 (16yut-dam79) E-01/E-02: the ONE repository-policy retry budget.
 #
 # Spec 76hik-sih74 5.5 declares a THREE-TIER precedence for the correction budget - CLI over

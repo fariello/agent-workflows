@@ -46,8 +46,8 @@ Re-read this before each step and before the final report:
 2. Verify claims from repository evidence, with `path:line`.
 3. Fix by default. Severity never decides whether to fix; the Fix Bar does.
 4. Resolve open questions interactively when possible; never guess a human decision.
-5. NEVER hand-edit the spec's `status` front-matter mirror or its metadata log (`.aw/records/meta/<id6>.jsonl`). `aw specs set` / `aw specs note` own status transitions and notes, and `aw reviews record` owns review events.
-6. NEVER pass `--readiness` when recording a spec review (`aw reviews record` refuses `--readiness` on a spec).
+5. NEVER hand-edit the spec's `status` front-matter mirror or its metadata log (`.aw/records/meta/<id6>.jsonl`). `aw specs set` / `aw specs note` own status transitions and notes, and `aw meta log-review` owns review events.
+6. NEVER pass `--readiness` when recording a spec review (`aw meta log-review` refuses `--readiness` on a spec).
 7. NEVER run `aw ipd lint` against a spec. `aw specs check` is the spec's structural gate.
 8. Make at most two local commits. Never push.
 9. The reviewed/not-reviewed enumeration is the literal final output.
@@ -62,7 +62,7 @@ reviewer at a spec, which is why this workflow exists as its own body.
 
 ### (a) Do NOT record readiness on a spec
 
-`../plan-review/steps/s7-finalize.md`, "Record the review round" REQUIRES passing `--readiness` to `aw reviews record` for a plan, and its own text warns that downstream automation fails closed without a gate review event. A spec has no `readiness` field in its schema, `aw reviews record` refuses `--readiness` on a spec subject, and spec `76hik-sih74` Section 3.3 stops a `reviewed` spec at an unconditional human approval gate EVEN UNDER `--full-auto`. So there is no automated readiness signal for a spec to record, and inventing one would create a machine signal that no consumer is permitted to act on.
+`../plan-review/steps/s7-finalize.md`, "Record the review round" REQUIRES passing `--readiness` to `aw meta log-review` for a plan, and its own text warns that downstream automation fails closed without a gate review event. A spec has no `readiness` field in its schema, `aw meta log-review` refuses `--readiness` on a spec subject, and spec `76hik-sih74` Section 3.3 stops a `reviewed` spec at an unconditional human approval gate EVEN UNDER `--full-auto`. So there is no automated readiness signal for a spec to record, and inventing one would create a machine signal that no consumer is permitted to act on.
 
 Your readiness judgement still belongs in the review: state it in the FINAL REPORT and in the review record's verdict. Never pass `--readiness` for a spec and never hand-write a legacy `- Readiness:` bullet.
 
@@ -70,11 +70,11 @@ Your readiness judgement still belongs in the review: state it in the FINAL REPO
 
 Metadata and history for every spec live in `.aw/records/meta/<id6>.jsonl` (mirrored in the two-key `id`/`status` YAML front matter; inspected with `aw show <id6>` and `aw show <id6> --history`). Hand-editing the front-matter mirror or the log is forbidden and caught by `aw check meta` and `hooks/status_untooled_gate.py`. Use the verbs:
 
-    aw reviews record <spec-id6> --round <n> --kind gate --verdict "<verdict>" [--reviewer "<agent/model>"] [--review-ref <ref>] [--findings-summary "<summary>"]
+    aw meta log-review <spec-id6> --round <n> --kind gate --verdict "<verdict>" [--reviewer "<agent/model>"] [--review-ref <ref>] [--findings-summary "<summary>"]
     aw specs set reviewed <id6> --message "<verdict>; <finding ids>"
     aw specs note <id6> --message "<annotation>"          # metadata-log note only, no status change
 
-The review-round recorder (`aw reviews record`, delivered by Order 13 / `45mih-hop53`; available after `aw migrate metadata`) appends the `gate` review event per spec `45xew-rij49` 4.1a. The setter validates the transition, enforces the gate-review attestation (below), appends the transition event and updates the `status` front-matter mirror, and refuses byte-identically if the result would not conform. A text edit does none of that.
+The review-round recorder (`aw meta log-review`, delivered by Order 13 / `45mih-hop53`; available after `aw migrate metadata`) appends the `gate` review event per spec `45xew-rij49` 4.1a. The setter validates the transition, enforces the gate-review attestation (below), appends the transition event and updates the `status` front-matter mirror, and refuses byte-identically if the result would not conform. A text edit does none of that.
 
 Note for agent callers: in `--agent` or `--json` mode, status setters refuse at exit 2 with
 `confirmation required` unless `--yes` is passed. Passing `--yes` confirms the mutation but creates
@@ -220,7 +220,7 @@ substitute a different design. If the specified approach is unsound, that is a `
 the minimum shape of a sound replacement, not an in-place rewrite of the decision.
 
 Remember prohibitions (a) and (b): the `status` front-matter mirror and metadata log are written ONLY by
-`aw specs set`, `aw specs note`, and `aw reviews record`, and `--readiness` is never recorded for a spec.
+`aw specs set`, `aw specs note`, and `aw meta log-review`, and `--readiness` is never recorded for a spec.
 
 ---
 ## Step 3: Resolve open questions
@@ -268,12 +268,12 @@ For each reviewed spec confirm:
 
 ### Record the review round (delivered by Order 13 / `45mih-hop53`)
 
-Record the gate review round in the spec's metadata log (`.aw/records/meta/<spec-id6>.jsonl`, per spec `45xew-rij49` 4.1a) using `aw reviews record` (delivered by Order 13 / `45mih-hop53`; available after `aw migrate metadata`) BEFORE calling `aw specs set reviewed`:
+Record the gate review round in the spec's metadata log (`.aw/records/meta/<spec-id6>.jsonl`, per spec `45xew-rij49` 4.1a) using `aw meta log-review` (delivered by Order 13 / `45mih-hop53`; available after `aw migrate metadata`) BEFORE calling `aw specs set reviewed`:
 
-    aw reviews record <spec-id6> --round <n> --kind gate --verdict "<verdict>" \
+    aw meta log-review <spec-id6> --round <n> --kind gate --verdict "<verdict>" \
         [--reviewer "<agent/model>"] [--review-ref <ref>] [--findings-summary "<summary>"]
 
-Do NOT pass `--readiness` for a spec (`aw reviews record` refuses it). Note that `--kind refinement` records an iterative refinement round using the refinement verdict vocabulary and never satisfies the `->reviewed` transition gate on its own; a `gate` review event is required.
+Do NOT pass `--readiness` for a spec (`aw meta log-review` refuses it). Note that `--kind refinement` records an iterative refinement round using the refinement verdict vocabulary and never satisfies the `->reviewed` transition gate on its own; a `gate` review event is required.
 
 ### The transition (tool-authored, and now ATTESTED)
 
@@ -281,7 +281,7 @@ Do NOT pass `--readiness` for a spec (`aw reviews record` refuses it). Note that
 
 `to-review -> reviewed` REQUIRES a conforming review record AND a `gate` review event recorded for that spec
 (`attention_contract.TRANSITION_AUTHORITY["->reviewed"]`, enforced by one shared predicate consulted by
-the setter and by `aw check`). So WRITE THE RECORD AND RUN `aw reviews record` FIRST, then set the status. If you set first, the
+the setter and by `aw check`). So WRITE THE RECORD AND RUN `aw meta log-review` FIRST, then set the status. If you set first, the
 setter refuses and names the missing review attestation.
 
 Note for agent callers and gate ordering: write the review record before running the setter. If the
@@ -310,14 +310,14 @@ design. This is intended. It also means a sloppy record blocks a maintainer's sp
 - verify the record parses (Step 2.2) before you walk away.
 
 ### Append an optional review note
-`aw reviews record` and `aw specs set reviewed` already record the review event and status transition in `.aw/records/meta/<id6>.jsonl` (inspected with `aw show <id6> --history`; records carry no `## Workflow history` section). Add an extra note ONLY through the verb:
+`aw meta log-review` and `aw specs set reviewed` already record the review event and status transition in `.aw/records/meta/<id6>.jsonl` (inspected with `aw show <id6> --history`; records carry no `## Workflow history` section). Add an extra note ONLY through the verb:
 
     aw specs note <id6> --message "/spec-review (<agent/model>): <verdict>; <finding IDs>"
 
 Use the real agent/model name, or `unknown`. The message MUST lead with exactly one verdict from the
 closed list; never pass readiness words in place of a verdict, and never hand-edit the metadata log
 or add a legacy `## Workflow history` heading. A non-review act recorded while the spec is `reviewed`
-uses `aw specs note` with its own label (for example `re-scope`), never `aw reviews record`.
+uses `aw specs note` with its own label (for example `re-scope`), never `aw meta log-review`.
 
 ### Hardened-result commit
 After revisions and decisions:
@@ -398,7 +398,7 @@ Use the SHARED four-value vocabulary (`plan_readiness.VERDICTS`), defined in
 
 - `APPROVE`, `APPROVE WITH REVISIONS APPLIED`, `REVIEWED - OPEN QUESTIONS`, `REJECT - NEEDS REPLAN`.
 
-DO NOT PASS `--readiness` TO `aw reviews record` OR RECORD A `readiness` FIELD VALUE for a spec (prohibition (a)). Report the verdict, and state
+DO NOT PASS `--readiness` TO `aw meta log-review` OR RECORD A `readiness` FIELD VALUE for a spec (prohibition (a)). Report the verdict, and state
 in prose whether the spec is ready for the human approval gate. Human approval is a separate step that
 this workflow never performs and never simulates.
 

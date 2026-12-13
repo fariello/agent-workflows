@@ -86,6 +86,7 @@ flowchart TD
 
 - Part 1 schema, CLI `aw ipd quick`, and plan-side bug release-gate check: owned by sibling children `90bof-xow27` (Order 01), `39zuj-qah75` (Order 02), and `29mem-vag24` (Order 03).
   - Carrier: 90bof-xow27, 39zuj-qah75, 29mem-vag24
+  - Carrier-Evidence: .aw/records/plans/executed/20261211-qpipe-01-90bof-xow27-register-pipeline-metadata-quickpipe-excluded-paths-config-a.ipd.md
 - Part 2 runner auto-approval integration and simulation tests: owned by sibling children `21wid-qam78` (Order 05) and `47rut-naz27` (Order 06).
   - Carrier: 21wid-qam78, 47rut-naz27
 

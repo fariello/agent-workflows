@@ -1824,7 +1824,7 @@ def agents_pointer_prose(
         "are not performing, and hand-editing a metadata log or front-matter mirror forges the "
         "evidence that a gate reads. The canonical case is review readiness "
         "(`go`/`go-pending-approval`/`no-go`), which is an output of `/aw-plan-review` recorded as a "
-        "`review` event in the plan's metadata log by `aw reviews record` (never by hand). Under "
+        "`review` event in the plan's metadata log by `aw meta log-review` (never by hand). Under "
         "the legacy bullet format (measured 2026-09-06), an agent authoring a four-plan Set wrote "
         "`Readiness: go-pending-approval` into all four having run no review, and the auto-approve "
         "predicate returned True for every one. When AUTHORING, never write readiness or hand-edit "
@@ -4771,6 +4771,7 @@ RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
             "a51a115c1796ad3687ff9883a5609366b7957a32aede69d8dd79161c5acc70b0",
             "a8d39df51e6c35d2c1f6932bfac0366853f8230970e0512c88b8ca87e9437a2f",
             "beb98872c923007bfc91de34775acb8b1751ec9f2acc457a51459693082f470c",
+            "c058d413909b73ad76acfd56e44c97f5673245139c0150404d686f4712724a90",
             "c2be26b23b15f0958994190cb53b30cdea7b01a6bdf946d04d1f5e22aeec06d4",
             "ccb9d71d451f9cc3732c7362ae85191d0a3f72b849ddc6c335dbdb64fa7ffced",
             "dee3e0fc02898b4793b13652a59830737563734087caf3dc10853fcd4af1aebb",
@@ -6005,6 +6006,10 @@ def print_summary(
                 print(format_output_item(item, term))
     else:
         print("Pruned: disabled by --no-prune")
+        if pruned:
+            print("Removed (legacy per-lane .gitignore):")
+            for item in pruned:
+                print(format_output_item(item, term))
     print()
     for path, status in agents_status.items():
         print(f"{path}: {status}")
@@ -7112,7 +7117,7 @@ flowchart LR
 1. **Never hand-edit `.aw/records/meta/<id6>.jsonl`.** Append events only through `aw` commands.
 2. **Never hand-edit in-file mirrors or banners.** Do not edit the `id`, `status`, `subject`, `subject_type`, or `ref` lines in front matter, the `<!-- aw-managed: ... -->` banner, or the `<!-- aw-managed-prompt: ... -->` comment.
 3. **Never hand-name or hand-move managed records.** Do not rename files or move them across disposition directories (`pending/`, `executed/`, `done/`, `superseded/`, `not-executed/`) with `mv` or `git mv`. Use the owner command so the log, mirror, filename, and directory stay aligned.
-4. **Never fabricate protected attestations.** Only `aw reviews record` writes `readiness` and `review_depth`, only `aw ipd set approved <id6> --by-human` or `aw specs set <path> --status approved --by-human` writes `approval`, only `aw ipd coverage <id6>` writes `coverage`, and only `aw ipd finalize` writes `scope_result` and the `executed` transition.
+4. **Never fabricate protected attestations.** Only `aw meta log-review` writes `readiness` and `review_depth`, only `aw ipd set approved <id6> --by-human` or `aw specs set <path> --status approved --by-human` writes `approval`, only `aw ipd coverage <id6>` writes `coverage`, and only `aw ipd finalize` writes `scope_result` and the `executed` transition.
 5. **Commit through `aw commit`.** Always commit path-scoped changes with `aw commit <plan-id6> -- <paths>` (or `aw commit --no-plan -m "<message>" -- <paths>`). Never use `git add -A` or `git commit -a`.
 
 ## Inspecting metadata and verifying drift
@@ -7141,7 +7146,7 @@ Most creation verbs preview by default; pass `--apply` to write files and initia
 | Plan E/V ids and `highest_e_allocated` | `aw ipd sync <plan> --apply` | Assigns `E-NN`/`V-NN` ids and updates the allocation watermark. |
 | Orchestrator coverage (`coverage`, `coverage_fingerprint`, `coverage_checked`) | `aw ipd coverage <id6>` | Only this command writes coverage attestations. |
 | Terminal plan execution (`status: executed`, `scope_result`) | `aw ipd finalize <plan> --actor <actor> --message "<summary>" --apply` | Under `aw oc run` or `aw agy run`, the runner owns `begin` and `finalize`. |
-| Review round, verdict, `readiness`, `review_depth` | `aw reviews record <subject-id6> --round <n> --kind <gate|refinement> --verdict "<verdict>"` | Pass `--readiness` and `--review-depth` on `gate` rounds for plans. |
+| Review round, verdict, `readiness`, `review_depth` | `aw meta log-review <subject-id6> --round <n> --kind <gate|refinement> --verdict "<verdict>"` | Pass `--readiness` and `--review-depth` on `gate` rounds for plans. |
 | Create or update a spec: `status`, `approval`, `gate_kind`, `gate_ref`, notes | `aw specs new`, `aw specs set <path> --status <status>`, `aw specs note` | Deferred specs require `--gate-kind` and `--gate-ref`; approval requires `--by-human`. |
 | Create or update a backlog item: `priority`, `work_kind`, `blocks_release`, `gate_kind`, `gate_ref`, `release_exempt_kind`, `release_exempt_ref` | `aw backlog new`, `aw backlog set <status> <id6>` | Both `--priority` and `--work-kind` are required at creation. |
 | Create, rename, promote, or score research: `research_kind`, `model`, `status`, `outcome`, `consumed_by` | `aw research new`, `aw research mv`, `aw research promote`, `aw research set-outcome` | Use `aw adopt .aw/inbox/<file>` to adopt raw external drops after human confirmation. |
@@ -8698,6 +8703,7 @@ def create_setup_artifacts(
     backup: bool = True,
     installed: list[str] | None = None,
     skipped: list[str] | None = None,
+    pruned: list[str] | None = None,
 ) -> list[str]:
     """Create the deterministic setup artifacts in a target repo (no-clobber, idempotent).
 
@@ -8749,6 +8755,17 @@ def create_setup_artifacts(
         for rel, _content in files:
             if not _records_member_destination(repo_root, rel).exists():
                 created.append(rel + " [dry-run]")
+        # 75buc-tex18: preview the legacy per-lane `.gitignore` removals a real run would make.
+        dry_removed: list[str] = []
+        migrate_local_lanes_to_untracked(
+            repo_root, dirs, removed=dry_removed, dry_run=True
+        )
+        for stale_rel in dry_removed:
+            how = (
+                "git rm" if (use_git and git_is_tracked(repo_root, stale_rel)) else "rm"
+            )
+            if pruned is not None:
+                pruned.append(f"{stale_rel} [{how}, dry-run]")
         return created
 
     comms_readme = f"{dirs['comms']}/README.md"
@@ -8807,7 +8824,24 @@ def create_setup_artifacts(
     # awuntrackedfix Order 01 (PR-002): rename any existing `local/` lane to `untracked/` FIRST, so a
     # populated lane is cleanly renamed/merged BEFORE we mkdir the empty `untracked/<sub>` dirs (which
     # would otherwise strand nested files under the old `local/`).
-    migrate_local_lanes_to_untracked(repo_root, dirs)
+    removed_gitignores: list[str] = []
+    migrate_local_lanes_to_untracked(repo_root, dirs, removed=removed_gitignores)
+    # 75buc-tex18: a removed per-lane `.gitignore` that git tracks must be staged as a deletion and
+    # reported through `pruned`, so the installer sync commit includes it and the tree is not left
+    # dirty. `git ls-files --error-unmatch` reads the index, so it still reports the file as tracked
+    # after the unlink above, until the deletion is staged here.
+    for stale_rel in removed_gitignores:
+        tracked = use_git and git_is_tracked(repo_root, stale_rel)
+        if tracked:
+            git_run(
+                repo_root,
+                ["rm", "--cached", "--quiet", "--ignore-unmatch", "--", stale_rel],
+            )
+            how = "git rm"
+        else:
+            how = "rm"
+        if pruned is not None:
+            pruned.append(f"{stale_rel} [{how}]")
     # Materialize the gitignored `untracked/` quarantine lanes so they are discoverable (D94): side
     # effect only (uncommittable, not `--undo`-recorded - a user may write into them).
     (
@@ -9186,13 +9220,25 @@ def _lane_bases(repo_root: Path, dirs: dict) -> list[Path]:
     return out
 
 
-def migrate_local_lanes_to_untracked(repo_root: Path, dirs: dict) -> list[str]:
+def migrate_local_lanes_to_untracked(
+    repo_root: Path,
+    dirs: dict,
+    *,
+    removed: list[str] | None = None,
+    dry_run: bool = False,
+) -> list[str]:
     """awuntracked Order 01 + awuntrackedfix Order 01/02: rename the prompts/comms `local/` quarantine
     lane to `untracked/` in EVERY layout present (canonical `.aw/records/` AND legacy `.agents/`),
     preserving contents (recursive merge, PR-002), and ensure nested `.agents/{prompts,comms}/.gitignore`
     ignores `untracked/` only when `resolve_target_layout(repo_root) == "legacy"` (canonical `.aw/`
     repositories rely on `.aw/.gitignore` and the root untracked-safety block). Idempotent. Returns
-    the list of renamed lane paths (repo-relative)."""
+    the list of renamed lane paths (repo-relative).
+
+    A stale per-lane `.aw/records/*/.gitignore` is removed whether or not the `untracked/` lane exists
+    yet (a fresh clone carries the tracked file but no ignored lane on disk). When `removed` is given,
+    each such removal is appended to it as a repo-relative POSIX path, so the caller can stage, commit,
+    and report it. With `dry_run=True` nothing on disk changes: renames, unlinks, and `.gitignore`
+    writes are skipped, but `removed` and the return value still describe what a real run would do."""
     repo_root = Path(repo_root)
     renamed: list[str] = []
     want_aw_gitignore = False
@@ -9200,11 +9246,13 @@ def migrate_local_lanes_to_untracked(repo_root: Path, dirs: dict) -> list[str]:
     for base in _lane_bases(repo_root, dirs or {}):
         old = base / "local"
         new = base / "untracked"
-        if old.is_dir():
-            if not new.exists():
-                old.rename(new)
-            else:
-                _merge_tree(old, new)  # recursive, non-clobbering (PR-002)
+        old_is_dir = old.is_dir()
+        if old_is_dir:
+            if not dry_run:
+                if not new.exists():
+                    old.rename(new)
+                else:
+                    _merge_tree(old, new)  # recursive, non-clobbering (PR-002)
             try:
                 renamed.append(new.relative_to(repo_root).as_posix())
             except ValueError:
@@ -9214,12 +9262,13 @@ def migrate_local_lanes_to_untracked(repo_root: Path, dirs: dict) -> list[str]:
                     )
                 except ValueError:
                     renamed.append(new.as_posix())
-        if not new.is_dir():
-            continue
         # awgitignore Order 01: a canonical `.aw/` lane is ignored by the ONE framework-owned
         # `.aw/.gitignore` (records/*/untracked/); drop any stale per-lane file. A legacy shared
         # `.agents/` lane keeps its nested `.gitignore` only on legacy-layout repositories.
         # External companion and AW_HOME records trees never receive nested per-lane .gitignore files.
+        # The stale-file check runs BEFORE the lane-presence check (75buc-tex18): a fresh clone has the
+        # tracked per-lane file but not yet the ignored `untracked/` lane.
+        lane_present = new.is_dir() or (dry_run and old_is_dir)
         try:
             rel = base.relative_to(repo_root).as_posix()
             in_repo = True
@@ -9231,17 +9280,25 @@ def migrate_local_lanes_to_untracked(repo_root: Path, dirs: dict) -> list[str]:
                 rel = base.as_posix()
                 in_repo = False
         if in_repo and rel.startswith(".aw/records/"):
-            want_aw_gitignore = True
             stale = base / ".gitignore"
-            if stale.is_file():
-                stale.unlink()
+            has_stale = stale.is_file()
+            if lane_present or has_stale:
+                want_aw_gitignore = True
+            if has_stale:
+                stale_rel = f"{rel}/.gitignore"
+                if not dry_run:
+                    stale.unlink()
+                if removed is not None and stale_rel not in removed:
+                    removed.append(stale_rel)
         elif (
-            in_repo
+            lane_present
+            and in_repo
             and not is_canonical_aw
             and (rel == ".agents" or rel.startswith(".agents/"))
         ):
-            _ensure_untracked_gitignore(base)
-    if want_aw_gitignore and not _is_clean_delta_install(repo_root):
+            if not dry_run:
+                _ensure_untracked_gitignore(base)
+    if want_aw_gitignore and not dry_run and not _is_clean_delta_install(repo_root):
         _ensure_aw_gitignore(repo_root)
     return renamed
 
@@ -9470,6 +9527,7 @@ def _install_into_repo_impl(
             plan=plan,
             installed=installed,
             skipped=skipped,
+            pruned=pruned,
         )
         if (
             not clean

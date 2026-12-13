@@ -9,7 +9,7 @@ the structural contract cannot fork or drift.
 Post-cutover metadata storage (spec ``45xew-rij49`` 4.1-4.2): all ``aw``-owned plan metadata and event
 history live in the tracked per-artifact JSONL log ``.aw/records/meta/<id6>.jsonl`` and are managed
 through ``aw`` commands (``aw ipd scaffold``, ``aw ipd set``, ``aw ipd dependencies set``,
-``aw ipd coverage``, ``aw reviews record``, ``aw ipd finalize``, ``aw describe``) and inspected with
+``aw ipd coverage``, ``aw meta log-review``, ``aw ipd finalize``, ``aw describe``) and inspected with
 ``aw show <id6>`` and ``aw show <id6> --history``. Each ``.ipd.md`` file carries a two-key YAML
 front-matter mirror (``id`` and ``status``) plus the ``aw-managed`` banner, and no metadata bullet
 block or ``## Workflow history`` section.
@@ -149,7 +149,7 @@ def validation_precedes_gate(kind: str) -> bool:
 #
 # Post-cutover, aw-owned plan metadata lives in `.aw/records/meta/<id6>.jsonl`, managed by `aw`
 # commands (`aw ipd scaffold`, `aw ipd set`, `aw ipd dependencies set`, `aw ipd coverage`,
-# `aw reviews record`, `aw ipd finalize`, `aw describe`) and read through `artifact_meta`
+# `aw meta log-review`, `aw ipd finalize`, `aw describe`) and read through `artifact_meta`
 # (`aw show <id6>`). The `.ipd.md` file carries only the two-key YAML front-matter mirror
 # (`id`, `status`) and the `aw-managed` banner. The field constants below name the logical metadata
 # fields validated by `validate_metadata` (replacing the quoted legacy `- Field: value` bullet block).
@@ -473,7 +473,7 @@ META_WORK_KIND = "Work-Kind"
 PLAN_WORK_KIND_GRANDFATHERED = "grandfathered"
 PLAN_WORK_KIND_UNRESOLVED = "unresolved"
 # fullauto Order 62haf-ser76 / spec 45xew-rij49 4.1a, 4.4: the STRUCTURED readiness signal a gate review
-# records in `.aw/records/meta/<id6>.jsonl` via `aw reviews record` (replacing the quoted legacy
+# records in `.aw/records/meta/<id6>.jsonl` via `aw meta log-review` (replacing the quoted legacy
 # `- Readiness:` bullet and prose regex over history lines). The closed values are `go`,
 # `go-pending-approval`, and `no-go` (mapped from `/plan-review`'s readiness vocabulary). Recognized
 # but OPTIONAL at drafting/review; ABSENT MEANS UNKNOWN, NOT CLEAR, and `IPD-M113` requires a valid
@@ -514,7 +514,7 @@ META_LOCAL_INPUTS = "Local-Inputs"
 _LOCAL_INPUT_DRIVE_RE = re.compile(r"^[A-Za-z]:")
 _LOCAL_INPUT_GLOB_CHARS = ("*", "?", "[", "]")
 # `review_depth` (`simple | standard | complex | orchestrator`; spec 34var-nim29 Section 7.2; spec 45xew-rij49
-# 4.2c). Recorded in `.aw/records/meta/<id6>.jsonl` by `aw reviews record --review-depth ...` during
+# 4.2c). Recorded in `.aw/records/meta/<id6>.jsonl` by `aw meta log-review --review-depth ...` during
 # review finalization (replacing the quoted legacy `- Review-Depth:` bullet). Recognized but OPTIONAL;
 # absent means no tier has been recorded.
 META_REVIEW_DEPTH = "Review-Depth"
@@ -526,6 +526,13 @@ REVIEW_DEPTH_VALUES: FrozenSet[str] = frozenset(
 # (replacing the quoted legacy `- Short-Description:` bullet). Recognized but OPTIONAL so plans
 # without one stay valid.
 META_SHORT_DESCRIPTION = "Short-Description"
+# `pipeline` (`standard | quick`; spec 96kuv-bif43 R-06, Set qpipe, IPD 90bof-xow27). Matches the
+# `pipeline` closed enum in `artifact_meta.REGISTRY`. Recognized but OPTIONAL: absent reads as
+# `standard`, so existing plans stay valid. A PRESENT value outside the enum is an IPD-M104 error.
+META_PIPELINE = "Pipeline"
+PIPELINE_STANDARD = "standard"
+PIPELINE_QUICK = "quick"
+PIPELINE_VALUES: FrozenSet[str] = frozenset((PIPELINE_STANDARD, PIPELINE_QUICK))
 
 # The full set of recognized field names (unknown fields are errors for new IPDs).
 META_RECOGNIZED: FrozenSet[str] = frozenset(
@@ -553,6 +560,7 @@ META_RECOGNIZED: FrozenSet[str] = frozenset(
         META_LOCAL_INPUTS,
         META_REVIEW_DEPTH,
         META_SHORT_DESCRIPTION,
+        META_PIPELINE,
     )
 )
 
@@ -699,7 +707,7 @@ def read_readiness(text: str) -> Optional[str]:
     """The plan's ``readiness`` value NORMALIZED to the closed enum, or None (fullauto 62haf-ser76).
 
     Post-cutover (spec ``45xew-rij49`` 4.1a, 4.4), ``readiness`` is written into
-    ``.aw/records/meta/<id6>.jsonl`` only by a gate ``review`` event via ``aw reviews record`` and
+    ``.aw/records/meta/<id6>.jsonl`` only by a gate ``review`` event via ``aw meta log-review`` and
     inspected with ``aw show <id6>``. Returns one of ``READINESS_VALUES`` for a recognized value,
     and None when absent or outside the enum. Absent and unrecognized return the same value here so
     downstream consumers fail closed on corrupt values while treating absence as unknown (refused at
@@ -799,6 +807,19 @@ def validate_metadata(
                 META_REVIEW_DEPTH,
                 "unrecognized review-depth value (expected one of "
                 + ", ".join(sorted(REVIEW_DEPTH_VALUES))
+                + ")",
+            )
+        )
+
+    # Pipeline (qpipe 90bof-xow27; spec 96kuv-bif43 R-06): OPTIONAL, so absence is silent and reads as
+    # `standard`; a PRESENT value outside the closed enum is an IPD-M104 error, never a silent default.
+    pipeline = fields.get(META_PIPELINE)
+    if pipeline is not None and pipeline.strip() not in PIPELINE_VALUES:
+        errors.append(
+            MetaError(
+                META_PIPELINE,
+                "unrecognized pipeline value (expected one of "
+                + ", ".join(sorted(PIPELINE_VALUES))
                 + ")",
             )
         )

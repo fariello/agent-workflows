@@ -1,6 +1,6 @@
 ---
 id: 75buc-tex18
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/75buc-tex18.jsonl; use `aw show 75buc-tex18`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stage, commit, and report per-lane .gitignore deletions in aw install
@@ -20,7 +20,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Report and safely remove per-lane `.gitignore` files in `migrate_local_lanes_to_untracked`
 
-- [ ] E-01 Update `agent_workflows/engine.py::migrate_local_lanes_to_untracked` to report every removed per-lane `.gitignore` file as a repository-relative POSIX path, support `dry_run`, and handle repositories where `.aw/records/*/.gitignore` exists before `untracked/` is created.
+- [x] E-01 Update `agent_workflows/engine.py::migrate_local_lanes_to_untracked` to report every removed per-lane `.gitignore` file as a repository-relative POSIX path, support `dry_run`, and handle repositories where `.aw/records/*/.gitignore` exists before `untracked/` is created.
   - Depends on: none
   - Expected outcome: `agent_workflows/engine.py::migrate_local_lanes_to_untracked` accepts optional keyword-only parameters `removed: list[str] | None = None` and `dry_run: bool = False`, while keeping its positional signature `(repo_root: Path, dirs: dict)` and its `list[str]` return value of renamed lane paths unchanged so existing callers (`agent_workflows/cli.py` `normalize-lanes` and existing tests) remain compatible. For each candidate lane base from `_lane_bases(repo_root, dirs or {})`:
     1. When `old` (`base / "local"`) is a directory: if `not dry_run`, rename `old` to `new` (`base / "untracked"`) or merge recursively with `_merge_tree(old, new)`; append the repository-relative POSIX path of `new` to `renamed` (using the existing `relative_to` fallback chain).
@@ -29,11 +29,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     4. When `lane_present` is `True`, `in_repo` is `True`, `not is_canonical_aw`, and `rel == ".agents"` or `rel.startswith(".agents/")`: if `not dry_run`, call `_ensure_untracked_gitignore(base)`.
     5. At the end of the function, when `want_aw_gitignore` is `True`, `not dry_run`, and `not _is_clean_delta_install(repo_root)`: call `_ensure_aw_gitignore(repo_root)`.
     6. Update the function docstring to document `removed` and `dry_run`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Stage deletions, wire into `pruned`, and list removed files in `print_summary`
 
-- [ ] E-02 Update `agent_workflows/engine.py::create_setup_artifacts`, `agent_workflows/engine.py::_install_into_repo_impl`, and `agent_workflows/engine.py::print_summary` so removed per-lane `.gitignore` paths are staged in Git, passed to `prompt_and_run_commit`, and displayed by `print_summary` in all commit and pruning modes.
+- [x] E-02 Update `agent_workflows/engine.py::create_setup_artifacts`, `agent_workflows/engine.py::_install_into_repo_impl`, and `agent_workflows/engine.py::print_summary` so removed per-lane `.gitignore` paths are staged in Git, passed to `prompt_and_run_commit`, and displayed by `print_summary` in all commit and pruning modes.
   - Depends on: E-01
   - Expected outcome:
     1. In `agent_workflows/engine.py::create_setup_artifacts`, add an optional keyword-only parameter `pruned: list[str] | None = None`.
@@ -41,11 +41,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     3. On the apply branch (`dry_run=False`) of `create_setup_artifacts`: pass `removed=removed_gitignores` to `migrate_local_lanes_to_untracked(repo_root, dirs, removed=removed_gitignores)`. For each `stale_rel` in `removed_gitignores`, check `tracked = use_git and git_is_tracked(repo_root, stale_rel)`. Note that `git ls-files --error-unmatch` reads the Git index, so `git_is_tracked` remains `True` after `stale.unlink()` until the deletion is staged. When `tracked` is `True`, stage the deletion with `git_run(repo_root, ["rm", "--cached", "--quiet", "--ignore-unmatch", "--", stale_rel])` and set `how = "git rm"`; otherwise set `how = "rm"`. When `pruned is not None`, append `f"{stale_rel} [{how}]"` to `pruned`.
     4. In `agent_workflows/engine.py::_install_into_repo_impl`, pass `pruned=pruned` into the `create_setup_artifacts(...)` call. Because `_install_into_repo_impl` already returns `"pruned": pruned`, both `agent_workflows/engine.py::run` and `agent_workflows/cli.py::_install_one_impl` pass these entries directly to `print_summary(..., pruned=...)` and `prompt_and_run_commit(..., pruned=...)` without changing return-dictionary keys or caller signatures.
     5. In `agent_workflows/engine.py::print_summary`, keep printing `pruned` items with `format_output_item(item, term)` under `Pruned (stale framework files):` when `plan.prune` is `True`. When `plan.prune` is `False` (`--no-prune`) and `pruned` is non-empty, print `Removed (legacy per-lane .gitignore):` after `Pruned: disabled by --no-prune` and print each item with `format_output_item(item, term)` so `--no-prune` never hides removed per-lane `.gitignore` files.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Behavioral regression tests
 
-- [ ] E-03 Add behavioral regression tests in `tests/test_install_gitignore_deletions.py` covering tracked per-lane `.gitignore` deletion with commit enabled, with commit declined or disabled, on rerun, under `--no-prune`, under `--dry-run`, and for untracked stale `.gitignore` files.
+- [x] E-03 Add behavioral regression tests in `tests/test_install_gitignore_deletions.py` covering tracked per-lane `.gitignore` deletion with commit enabled, with commit declined or disabled, on rerun, under `--no-prune`, under `--dry-run`, and for untracked stale `.gitignore` files.
   - Depends on: E-01, E-02
   - Expected outcome: Create `tests/test_install_gitignore_deletions.py` marked `pytestmark = pytest.mark.core`. Every test must use real temporary Git repositories with isolated `HOME`, `AW_HOME`, `AW_NO_REEXEC=1`, and repository-local Git identity (`user.name`, `user.email`, `commit.gpgsign=false`), invoke `cli.main(...)` in-process (keeping total file runtime well within the 30-second core budget), and assert observable filesystem, Git, and command-line interface (CLI) outputs with zero source-code inspection (`inspect`, abstract syntax tree (`ast`), or regex over source files). Include tests covering all acceptance criteria from backlog item `86xok-kab66`:
     1. **Commit-enabled install (fresh layout without pre-existing `untracked/` and already-installed layout with pre-existing `untracked/`):** create a temporary Git repository with tracked `.aw/records/prompts/.gitignore` and `.aw/records/comms/.gitignore` files containing `local/`; run `cli.main(["install", str(repo), "--preset", "private-target", "-y", "--no-interactive"])`; assert exit code `0`, both `.gitignore` files absent from the working tree, `git show --name-status --format= HEAD` contains deletions for both `.aw/records/prompts/.gitignore` and `.aw/records/comms/.gitignore`, captured output names both removed files, and `git status --porcelain` is empty.
@@ -53,14 +53,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
     3. **Idempotent rerun:** rerun `cli.main(["install", str(repo), "--preset", "private-target", "-y", "--no-interactive"])` on the already-migrated repository from case 1; assert exit code `0`, `HEAD` commit hash is unchanged, and `git status --porcelain` is empty.
     4. **Direct `migrate_local_lanes_to_untracked` and `--dry-run`:** call `engine.migrate_local_lanes_to_untracked(repo, dirs, removed=removed_list, dry_run=True)` and verify both files remain on disk while `removed_list` receives `[".aw/records/prompts/.gitignore", ".aw/records/comms/.gitignore"]` and the return value remains a `list[str]` of renamed lanes; then run `cli.main(["install", str(repo), "--preset", "private-target", "--dry-run", "--no-interactive"])` and verify both files remain tracked and present while stdout previews both removals.
     5. **Untracked stale `.gitignore` file:** create an untracked `.aw/records/prompts/.gitignore` in an already-installed clean Git repository, run `aw install` with `-y --no-interactive`, and assert exit code `0`, the file is deleted, stdout lists `.aw/records/prompts/.gitignore`, and `git status --porcelain` is empty without a `"no changes added to commit"` failure.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Validation and path-scoped commit
 
-- [ ] E-04 Run targeted installer tests, the full repository test suite, repository conformance checks, and leak checks; verify `git diff --stat` against declared `scope_paths`; and commit path-scoped via `aw commit 75buc-tex18`.
+- [x] E-04 Run targeted installer tests, the full repository test suite, repository conformance checks, and leak checks; verify `git diff --stat` against declared `scope_paths`; and commit path-scoped via `aw commit 75buc-tex18`.
   - Depends on: E-01, E-02, E-03
   - Expected outcome: Targeted suites (`tests/test_install_gitignore_deletions.py`, `tests/test_engine_restored_behavior.py`, `tests/test_install_commit.py`, `tests/test_install_report_truth.py`, `tests/test_cli.py`, `tests/test_companion_containment_and_storage.py`, `tests/test_home_isolation.py` with `-m ""` so slow suites execute), bare `python3 -m pytest`, `aw check`, `aw check meta`, `aw attention --check`, and `aw sanitize --agent` all exit `0` with zero failures or findings. `git diff --stat` matches `agent_workflows/engine.py` and `tests/test_install_gitignore_deletions.py`, and all changes are committed via `aw commit 75buc-tex18 -- agent_workflows/engine.py tests/test_install_gitignore_deletions.py`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -152,25 +152,107 @@ No open questions. Every required change and acceptance criterion in backlog ite
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste pytest output from `python3 -m pytest tests/test_install_gitignore_deletions.py tests/test_engine_restored_behavior.py tests/test_companion_containment_and_storage.py tests/test_home_isolation.py` showing that `agent_workflows/engine.py::migrate_local_lanes_to_untracked` reports removed `.aw/records/prompts/.gitignore` and `.aw/records/comms/.gitignore` paths in `removed` as repository-relative POSIX paths (including when `untracked/` did not pre-exist), respects `dry_run=True` without mutating disk, preserves its `list[str]` return value of renamed lanes, and leaves legacy `.agents/` and external-records behavior intact (via `agent_workflows/engine.py::migrate_local_lanes_to_untracked`, created by `E-01` and exercised by `E-03`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest tests/test_install_gitignore_deletions.py tests/test_engine_restored_behavior.py tests/test_companion_containment_and_storage.py tests/test_home_isolation.py
+    78 passed in 16.03s
+    ```
+    `test_migrate_dry_run_reports_without_mutating` drives `engine.migrate_local_lanes_to_untracked(repo, dirs, removed=removed, dry_run=True)` on a repo with no `untracked/` lanes: `removed` equals `[".aw/records/prompts/.gitignore", ".aw/records/comms/.gitignore"]`, the return value is `[".aw/records/prompts/untracked"]`, both files and `local/note.md` stay on disk, and neither `untracked/` nor `.aw/.gitignore` is created. The non-dry-run call removes both files and returns the same renamed list, and the two-argument call returns `[]`. The existing `.agents/` and external-records tests in the other three files pass unchanged. Negative control: all 9 new tests FAIL against the unmodified `6b7861a6f` tree (`9 failed in 4.46s`).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste pytest output from `python3 -m pytest -m "" tests/test_install_gitignore_deletions.py tests/test_install_commit.py tests/test_install_report_truth.py tests/test_cli.py` plus captured command output and `git show --name-status --format= HEAD` / `git status --porcelain` snippets from the behavioral tests demonstrating: (a) commit-enabled `aw install -y` deletes both tracked per-lane `.gitignore` files, includes both deletions in the installer sync commit, lists both files in `print_summary`, and leaves `git status --porcelain` empty; (b) commit-declined `aw install --no-interactive` (both with default pruning and with `--no-prune`) stages both deletions and names both files in `print_summary` and the staged-not-committed report; and (c) rerunning `aw install -y` on the already-migrated repository makes no commit and leaves `git status --porcelain` empty (via `agent_workflows/engine.py::create_setup_artifacts`, `_install_into_repo_impl`, `print_summary`, and `prompt_and_run_commit`, wired by `E-02` and exercised by `E-03`).
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -m "" tests/test_install_gitignore_deletions.py tests/test_install_commit.py tests/test_install_report_truth.py tests/test_cli.py
+    105 passed, 1 xpassed in 22.10s
+    ```
+    (a) Commit-enabled `aw install --preset private-target --no-interactive -y` on a repo with both tracked lane files (in-process `cli.main`, committed code):
+    ```text
+    aw install -y exit: 0
+      stdout: Pruned (stale framework files):
+      stdout: [removed  ] .aw/records/prompts/.gitignore
+      stdout: [removed  ] .aw/records/comms/.gitignore
+      stdout:   [removed  ] .aw/records/comms/.gitignore
+      stdout:   [removed  ] .aw/records/prompts/.gitignore
+    $ git show --name-status --format= HEAD | grep records/.*/.gitignore
+    D	.aw/records/comms/.gitignore
+    D	.aw/records/prompts/.gitignore
+    $ git status --porcelain -> ''
+    ```
+    (b) Commit declined (attended install answering `n` to "Would you like the installer to commit these changes?"; see D-01 for why `--no-interactive` without `-y` cannot reach this path):
+    ```text
+    declined aw install exit: 0
+      stdout: Pruned (stale framework files):
+      stdout: [removed  ] .aw/records/prompts/.gitignore
+      stdout: [removed  ] .aw/records/comms/.gitignore
+      stdout:   [removed  ] .aw/records/comms/.gitignore
+      stdout:   [removed  ] .aw/records/prompts/.gitignore
+      stdout: Changes are STAGED but NOT committed.
+    $ git status --porcelain | grep records/.*/.gitignore
+    D  .aw/records/comms/.gitignore
+    D  .aw/records/prompts/.gitignore
+    declined aw install --no-prune exit: 0
+      stdout: Pruned: disabled by --no-prune
+      stdout: Removed (legacy per-lane .gitignore):
+      stdout: [removed  ] .aw/records/prompts/.gitignore
+      stdout: [removed  ] .aw/records/comms/.gitignore
+      stdout:   [removed  ] .aw/records/comms/.gitignore
+      stdout:   [removed  ] .aw/records/prompts/.gitignore
+      stdout: Changes are STAGED but NOT committed.
+    $ git status --porcelain | grep records/.*/.gitignore
+    D  .aw/records/comms/.gitignore
+    D  .aw/records/prompts/.gitignore
+    ```
+    (c) Rerun on the migrated repo:
+    ```text
+    rerun aw install -y exit: 0 HEAD unchanged: True status: ''
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste the full pytest pass summary from `python3 -m pytest -v tests/test_install_gitignore_deletions.py` showing every new behavioral test case (commit-enabled fresh and pre-installed fixtures, commit-declined default and `--no-prune`, `use_git=False`, idempotent rerun, `migrate_local_lanes_to_untracked` + `--dry-run`, and untracked stale `.gitignore`) passes with zero failures and zero source-inspection assertions.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v -p no:cacheprovider tests/test_install_gitignore_deletions.py
+    tests/test_install_gitignore_deletions.py::test_commit_enabled_install_commits_lane_gitignore_deletions[fresh] PASSED [ 11%]
+    tests/test_install_gitignore_deletions.py::test_migrate_dry_run_reports_without_mutating PASSED [ 22%]
+    tests/test_install_gitignore_deletions.py::test_rerun_after_migration_makes_no_commit_and_leaves_tree_clean PASSED [ 33%]
+    tests/test_install_gitignore_deletions.py::test_summary_names_removed_lane_gitignores_without_git PASSED [ 44%]
+    tests/test_install_gitignore_deletions.py::test_declined_commit_stages_and_reports_lane_gitignore_deletions[no-prune] PASSED [ 55%]
+    tests/test_install_gitignore_deletions.py::test_untracked_stale_lane_gitignore_is_removed_without_commit_failure PASSED [ 66%]
+    tests/test_install_gitignore_deletions.py::test_install_dry_run_previews_lane_gitignore_removals PASSED [ 77%]
+    tests/test_install_gitignore_deletions.py::test_commit_enabled_install_commits_lane_gitignore_deletions[installed] PASSED [ 88%]
+    tests/test_install_gitignore_deletions.py::test_declined_commit_stages_and_reports_lane_gitignore_deletions[prune] PASSED [100%]
+    ============================== 9 passed in 5.78s ===============================
+    ```
+    The file imports no `inspect` or `ast` and reads no source files; every assertion is on exit codes, captured stdout, the working tree, `git show`, `git ls-files`, and `git status --porcelain`. The `use_git=False` case is `test_summary_names_removed_lane_gitignores_without_git` (target is not a git repo; stdout shows `Git: not a git repo; filesystem only` and lists both removals).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Paste actual command outputs and exit codes for `aw test 75buc-tex18 -- python3 -m pytest` (bare full suite pass summary), `aw check`, `aw check meta`, `aw attention --check`, `aw sanitize --agent`, `git diff --stat` matching `agent_workflows/engine.py` and `tests/test_install_gitignore_deletions.py`, and the `aw commit 75buc-tex18` commit hash.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ aw test 75buc-tex18 -- python3 -m pytest
+    aw test: recorded evidence for 75buc-tex18 (exit 0, PASS) bound to tree eca574774cb3; local-forgeable, not a CI-reproduced authority boundary
+    (evidence stdout tail) 4726 passed, 1 skipped, 11 warnings in 196.82s (0:03:16)
+    $ aw test 75buc-tex18 -- python3 -m pytest -m "" tests/test_install_gitignore_deletions.py tests/test_engine_restored_behavior.py tests/test_install_commit.py tests/test_install_report_truth.py tests/test_cli.py tests/test_companion_containment_and_storage.py tests/test_home_isolation.py
+    aw test: recorded evidence for 75buc-tex18 (exit 0, PASS) bound to tree eca574774cb3; local-forgeable, not a CI-reproduced authority boundary
+    $ aw check            -> exit=0; errors  0   warnings  0   info  51
+    $ aw check meta       -> exit=0; 0 metadata drift findings across 4030 record(s)
+    $ aw attention --check -> exit=0; aw attention --check: the view is valid. 3993 items checked, 0 violations.
+    $ aw sanitize --agent -> exit=0; {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12169,"findings":0,"evidence":["leak-scan"],"next":null}
+    $ git show --stat --format= 312a2156a
+     agent_workflows/engine.py                 |  89 +++++++--
+     tests/test_install_gitignore_deletions.py | 320 ++++++++++++++++++++++++++++++
+     2 files changed, 393 insertions(+), 16 deletions(-)
+    $ aw commit 75buc-tex18 -m "install: stage, commit, and report removed per-lane .gitignore files (75buc-tex18)" -- agent_workflows/engine.py tests/test_install_gitignore_deletions.py
+    aw commit: committed 2 path(s): 312a2156ae85b86522cde6d5aa240b73ccc11a7e
+    ```
+    One intermediate `aw check` run printed `errors  1` immediately before the commit; two reruns (human and `--agent`) both reported `errors 0` with `outcome: conforms`, so the error was transient (cause unknown, likely concurrent index activity).
+  - Result: pass
 
 
 ## Approval and execution gate

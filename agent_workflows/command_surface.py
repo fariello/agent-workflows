@@ -781,7 +781,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
     # `backlog note`, so `mutation_gate="none"`. Each refuses with exit 2, writing nothing, while
     # `metadata_schema` is below 2 and on any refused payload; there is no finding, hence no exit 1.
     CommandDeclaration(
-        command="reviews record",
+        command="meta log-review",
         command_class="mutation",
         human_recipe="text",
         agent_record_kind="result",
@@ -1222,10 +1222,42 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
             "--attended",
             "--main-checkout",
             "--local-inputs",
+            "--scope-paths",
+            "--scope",
+            "--blocks-release",
+            "--quick",
             "--apply",
             "--overwrite",
         ),
         exit_contract=(0, 2),
+    ),
+    CommandDeclaration(
+        # quickpipe Order 02 (39zuj-qah75): `aw ipd quick` shares `ipd scaffold`'s implementation
+        # (spec 96kuv-bif43 Section 7.1). Exit 0 clean/preview, 1 overwrite refusal, 2 usage or
+        # quick-pipeline admission refusal.
+        command="ipd quick",
+        command_class="mutation",
+        human_recipe="preview",
+        agent_record_kind="result",
+        mutation_gate="dry_run_default",
+        empty_error_renderer="renderer_boundary",
+        legacy_flags=(
+            "--title",
+            "--set",
+            "--order",
+            "--author",
+            "--priority",
+            "--work-kind",
+            "--scope",
+            "--scope-paths",
+            "--blocks-release",
+            "--summary",
+            "--path",
+            "--legacy-name",
+            "--apply",
+            "--overwrite",
+        ),
+        exit_contract=(0, 1, 2),
     ),
     CommandDeclaration(
         command="ipd sync",
