@@ -67,12 +67,13 @@ erDiagram
 
 ## Deferred / out of scope (with reason)
 
-- Editing plan `62gaz-ver17` to add `tests/test_ipd_scope_cli.py` to its sweep, as the backlog item's parenthetical suggests. That plan is `approved`, and the operator instructions for this graduation forbid editing an approved plan without authorization. This plan covers the intent instead: V-02 runs its own sweep for the multi-line argv form across all of `tests/`. A maintainer who still wants `62gaz-ver17` amended must re-open it for review; see `OQ-01`.
-- Changing any production code or specification. The command removal in `cd6ad1e0a` is intended behavior, and only the stale test calls are wrong.
+- None.
 
 ## Scope check
 
 - Over-scope: none. The only work file is `tests/test_ipd_scope_cli.py`.
+- Not done here, by design (no remaining obligation): this plan does not edit approved plan `62gaz-ver17` to add `tests/test_ipd_scope_cli.py` to that plan's sweep, as the backlog item's parenthetical suggests. The operator instructions for this graduation forbid editing an approved plan without authorization. This plan performs that sweep itself: V-02 searches all of `tests/` for the multi-line argv form. See `OQ-01`.
+- Non-goal: changing any production code or specification. The command removal in `cd6ad1e0a` is intended behavior, and only the stale test calls are wrong.
 - Under-scope: none. F-05 shows that no other `tests/` file calls the removed command, and V-02 re-checks this at execution time.
 
 ## Required tests / validation
@@ -93,7 +94,7 @@ N/A. The change edits test call sites only. No specification or user documentati
 - Blocking: no
 - Status: resolved
 - Owner: maintainer
-- Resolution or deferral rationale: The backlog item suggests adding this file to the `62gaz-ver17` sweep. The operator instructions for this graduation forbid editing an approved plan without authorization, so this plan does not edit `62gaz-ver17`. Execution does not depend on it: the two plans touch disjoint files, and V-02 runs a sweep that catches the multi-line argv form `62gaz-ver17` misses. If the maintainer later wants `62gaz-ver17` amended, they re-open it for review. That is a separate act and does not block this plan.
+- Resolution or deferral rationale: The backlog item suggests adding this file to the `62gaz-ver17` sweep. The operator instructions for this graduation forbid editing an approved plan without authorization, so this plan does not edit `62gaz-ver17`. Execution does not depend on it: the two plans touch disjoint files, and this plan's V-02 performs the sweep for the multi-line argv form that `62gaz-ver17` misses, so no obligation remains open. If the maintainer later wants `62gaz-ver17` amended, they re-open it for review. That is a separate act and does not block this plan.
 
 ## Validation and cross-check (verify before reporting done)
 
