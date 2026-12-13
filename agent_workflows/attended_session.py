@@ -78,7 +78,7 @@ def execute_prompt(id6: str, *, outcome_path: str | None = None) -> str:
     lines = [
         f"Execute plan {id6} now.",
         "This plan is marked `Attended: required`: the maintainer is here with you in this session,",
-        "so ask them directly (use /askme) whenever the plan needs a human answer.",
+        "so ask them directly (use /aw-askme) whenever the plan needs a human answer.",
         "Follow the repository's IPD lifecycle and AGENTS.md as usual.",
     ]
     if outcome_path:

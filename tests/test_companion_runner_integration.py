@@ -544,7 +544,7 @@ class CompanionPromptPurityTests(unittest.TestCase):
                 )
                 self.assertNotIn(str(companion), review_prompt)
                 self.assertIn(
-                    "/plan-review .aw/records/plans/pending/20261121-cmpset-01-pur001-sample.ipd.md",
+                    "/aw-plan-review .aw/records/plans/pending/20261121-cmpset-01-pur001-sample.ipd.md",
                     review_prompt,
                 )
 
@@ -648,7 +648,9 @@ class CompanionPromptPurityTests(unittest.TestCase):
                 non_iso_review = runner_shared.build_review_prompt(
                     item, state, run_dir, plan_path, target, lane_root=None
                 )
-                self.assertEqual(non_iso_review, f"/plan-review {plan_path.as_posix()}")
+                self.assertEqual(
+                    non_iso_review, f"/aw-plan-review {plan_path.as_posix()}"
+                )
                 non_iso_paths = lane_containment.project_worker_paths(
                     item=item,
                     run_id=run_dir.name,

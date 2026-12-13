@@ -375,9 +375,20 @@ _ABS_PATH_RE = re.compile(
 _WIN_DRIVE_PREFIX_RE = re.compile(r"^[A-Za-z]:[\\/]")
 
 
-#: Slash-command verbs emitted at the start of a review prompt line (`runner_shared.build_review_prompt`).
-#: These are host slash-command invocations, not filesystem paths.
-_REVIEW_SLASH_COMMAND_TOKENS = frozenset({"/plan-review", "/spec-review"})
+#: Slash-command verbs emitted at the start of a review or validate prompt line
+#: (`runner_shared.build_review_prompt`, `runner_shared.build_validate_prompt`). These are host
+#: slash-command invocations, not filesystem paths. The `/aw-<verb>` forms are current
+#: (DECISIONS.md D178); the bare forms stay exempt for prompts built before that switch.
+_REVIEW_SLASH_COMMAND_TOKENS = frozenset(
+    {
+        "/aw-plan-review",
+        "/aw-spec-review",
+        "/aw-verify-execution",
+        "/plan-review",
+        "/spec-review",
+        "/verify-execution",
+    }
+)
 
 
 def _normalize_lane_cmp(path_str: str, *, case_insensitive: bool) -> str:

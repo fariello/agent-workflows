@@ -1940,7 +1940,7 @@ def _review_attestation_refusal(spec_path: Path, text: str) -> Optional[str]:
         "aw specs set: to-review -> reviewed requires evidence that a review OCCURRED, namely a "
         "conforming review record naming this spec as its `- Subject-Id:`; refused (file unchanged).\n"
         "  reason: {0}\n"
-        "  recovery: run the spec review (`/spec-review {1}`), which writes "
+        "  recovery: run the spec review (`/aw-spec-review {1}`), which writes "
         ".aw/records/reviews/<...>.review.md with `- Subject-Id: {2}` and `- Subject-Type: spec`, "
         "then re-run this command.\n"
         "  note: this proves a review happened and was recorded. It does NOT prove the review was "

@@ -119,7 +119,7 @@ def test_interactive_argv_per_host(tmp_path: Path) -> None:
 
 def test_execute_prompt_names_plan_and_outcome() -> None:
     p = attended_session.execute_prompt("abc123")
-    assert "Execute plan abc123" in p and "/askme" in p
+    assert "Execute plan abc123" in p and "/aw-askme" in p
     r = attended_session.execute_prompt("abc123", outcome_path="/x/out.json")
     assert "/x/out.json" in r and "run continues" in r
 

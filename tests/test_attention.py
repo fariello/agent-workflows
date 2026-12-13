@@ -687,7 +687,7 @@ class StaleResearchReclassifyTests(unittest.TestCase):
             )
             self.assertTrue(
                 stripped.endswith(
-                    'TODO: Run `/aw setup-repo` (or ask your agent to "run setup-repo") to set up this repo.\n'
+                    'TODO: Run `/aw-setup-repo` (or ask your agent to "run setup-repo") to set up this repo.\n'
                 )
             )
 
@@ -3868,7 +3868,7 @@ class InboxFooterNudgeTests(unittest.TestCase):
         engine.write_setup_marker(self.root)
         (self._inbox() / "drop.md").write_text("x", encoding="utf-8")
         board = self._human()
-        self.assertIn("TODO: Run `/aw setup-repo`", board)
+        self.assertIn("TODO: Run `/aw-setup-repo`", board)
         self.assertIn("1 file waiting in `.aw/inbox/`", board)
 
     def test_no_item_is_created_and_the_class_tally_is_unchanged(self):

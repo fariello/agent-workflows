@@ -2,7 +2,7 @@
 
 Covers:
 - E-07: Dispatch and outcome cases on both hosts (oc and agy):
-  (1) Prompt is /spec-review and review_handler is spec-review, while plan review is plan-review.
+  (1) Prompt is /aw-spec-review and review_handler is spec-review, while plan review is plan-review.
   (2) Conforming record + setter -> ends reviewed, survives directory move to reviewed/.
   (3) Refusal: unchanged status when agent writes nothing -> ends fail-gate with refusal.
   (4) Refusal: hand-edited status without record -> ends fail-gate with missing attestation refusal.
@@ -84,8 +84,8 @@ class TestSpecReviewDispatchE07(unittest.TestCase):
     """E-07 Dispatch and outcome cases on both runner hosts."""
 
     def test_case1_prompt_and_handler_record_spec_and_plan(self):
-        """Case (1): to-review spec's prompt is /spec-review and handler is spec-review;
-        to-review plan's prompt is /plan-review and handler is plan-review in the same run.
+        """Case (1): to-review spec's prompt is /aw-spec-review and handler is spec-review;
+        to-review plan's prompt is /aw-plan-review and handler is plan-review in the same run.
         """
         for host_label, mod in _HOSTS:
             with self.subTest(host=host_label):
@@ -165,12 +165,12 @@ class TestSpecReviewDispatchE07(unittest.TestCase):
 
                     # Assert prompt commands
                     self.assertTrue(
-                        prompts_observed["spc001"].startswith("/spec-review "),
-                        f"Expected /spec-review for spec, got: {prompts_observed['spc001']}",
+                        prompts_observed["spc001"].startswith("/aw-spec-review "),
+                        f"Expected /aw-spec-review for spec, got: {prompts_observed['spc001']}",
                     )
                     self.assertTrue(
-                        prompts_observed["pln001"].startswith("/plan-review "),
-                        f"Expected /plan-review for plan, got: {prompts_observed['pln001']}",
+                        prompts_observed["pln001"].startswith("/aw-plan-review "),
+                        f"Expected /aw-plan-review for plan, got: {prompts_observed['pln001']}",
                     )
 
                     # Assert review_handler on attempt and item
@@ -349,7 +349,7 @@ class TestSpecReviewDispatchE07(unittest.TestCase):
                         refusal.get("code"), runner_shared.SPEC_REVIEW_REFUSAL_CODE
                     )
                     self.assertIn("to-review", refusal.get("reason", ""))
-                    self.assertIn("/spec-review", refusal.get("remedy", ""))
+                    self.assertIn("/aw-spec-review", refusal.get("remedy", ""))
 
     def test_case4_refusal_missing_attestation_when_status_edited_without_record(self):
         """Case (4): fake agent hand-edits - Status: reviewed without writing a review record.
@@ -434,7 +434,7 @@ class TestSpecReviewDispatchE07(unittest.TestCase):
                     self.assertIn(
                         "no review record names spc004", refusal.get("reason", "")
                     )
-                    self.assertIn("/spec-review", refusal.get("remedy", ""))
+                    self.assertIn("/aw-spec-review", refusal.get("remedy", ""))
 
 
 class TestSpecReviewApprovalAndScopeE08(unittest.TestCase):

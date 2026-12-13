@@ -596,7 +596,7 @@ class AgyExecutionLifecycleTests(unittest.TestCase):
                             out_p.write_text(json.dumps({{"schema_version":1,"id6":"a1b2c3","verdict":"VERIFIED","summary":"Clean audit","tests_run":["pytest"]}}))
                     print(json.dumps({{"event":"result","result":{{"status":"SUCCESS","conversation_id":verify_session,"response":"Verification done"}}}}))
                     sys.exit(0)
-                elif prompt.startswith("/plan-review"):
+                elif prompt.startswith("/aw-plan-review"):
                     target_file = prompt.split()[-1]
                     p = pathlib.Path(target_file)
                     if not p.is_absolute():

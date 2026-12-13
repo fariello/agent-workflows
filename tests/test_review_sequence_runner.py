@@ -1056,7 +1056,7 @@ class TestReviewSequenceRunner(unittest.TestCase):
             self.assertEqual(item["status"], "reviewed")
             # In single mode, exactly 1 prompt was sent
             self.assertEqual(len(calls), 1)
-            self.assertTrue(calls[0].startswith("/plan-review"))
+            self.assertTrue(calls[0].startswith("/aw-plan-review "))
 
     def test_ac14_resume_at_next_prompt_and_restart_when_session_gone(self) -> None:
         """AC-14: Resume starts at next prompt; restart at P in new session when session is gone."""

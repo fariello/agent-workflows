@@ -6952,7 +6952,7 @@ def dirty_tree_overlap(repo: Path, changed_files: Sequence[str]) -> list[str]:
 #
 # THE ALLOW-LIST IS AN ALLOW-LIST AND MUST NEVER BECOME A DENY-LIST. "Orthogonal to `- Status:`" is a
 # deny-list of ONE key, and it silently admits every field that has lifecycle or gate meaning:
-# `- Readiness:` is an attestation only `/plan-review` may write and the auto-approve predicate reads
+# `- Readiness:` is an attestation only `/aw-plan-review` may write and the auto-approve predicate reads
 # FIRST, `- Approval:` records human sign-off, `- Blocks-Release:` carries a release gate,
 # `- Item-Dependencies:` changes queue ordering, and `- Id:`/`- Set:`/`- Order:` are identity. An
 # integration that could write any one of those automatically would be strictly worse than the
@@ -8734,7 +8734,7 @@ def build_answer_notice(
             "Classify each human reply above before acting as either a **definite decision** or a **clarification request**.",
             "",
             '- Examples of a clarification request: `"I do not understand"`, `"what does X mean?"`, '
-            'a request for more context, or an askme invocation such as `"/askme that again"` or `"use /askme"`.',
+            'a request for more context, or an askme invocation such as `"/aw-askme that again"` or `"use /aw-askme"`.',
             "- If a reply is a **clarification request**:",
             "  1. Do not guess a decision, do not pick your own recommendation, and do not treat the request as consent. "
             "A complaint or clarification request is not a decision.",
@@ -17995,7 +17995,7 @@ def plan_audit_target(
     THE PLAN MUST BE TERMINAL-EXECUTED, and that is checked as a DIRECTORY question via
     :func:`plan_bucket`, never by re-reading `- Status:` (see that function's docstring: a bucket is a
     directory, readiness is a field). Auditing a plan still in `pending/` is refused because the verb's
-    whole contract is "this is finished and immutable"; a pending plan is reviewed with `/plan-review`
+    whole contract is "this is finished and immutable"; a pending plan is reviewed with `/aw-plan-review`
     and executed with a run, both of which already exist.
 
     THE BASIS IS WHATEVER IS ACTUALLY REACHABLE, in precedence order:
@@ -18041,7 +18041,7 @@ def plan_audit_target(
             reason=(
                 "{0} is in {1}/, not executed/, so there is no finished execution to audit. This "
                 "verb exists to buy a second opinion on work that is already DONE and immutable; a "
-                "plan that has not executed is reviewed with `/plan-review` and run with "
+                "plan that has not executed is reviewed with `/aw-plan-review` and run with "
                 "`{2} {0}`".format(
                     id6,
                     bucket or "an unrecognized directory",
@@ -29713,18 +29713,18 @@ def enforce_freeze_time_refusal(
                     r0 = group[0]
                     ipd_findings.append(
                         f"[RUN-STRUCTURE-PREFLIGHT] ipd {r0.styled_id6} ({r0.rel_path}) in status {r0.status} violates IPD-M113:\n"
-                        f"  Problem: This plan was set to {norm_st} without running /plan-review, so it has no '- Readiness:' attestation and cannot execute yet.\n"
-                        f"  Next:    return it to to-review, then run /plan-review:\n"
-                        f'           aw set plan to-review {styled_id_cmd} -m "needs /plan-review before approval"\n'
+                        f"  Problem: This plan was set to {norm_st} without running /aw-plan-review, so it has no '- Readiness:' attestation and cannot execute yet.\n"
+                        f"  Next:    return it to to-review, then run /aw-plan-review:\n"
+                        f'           aw set plan to-review {styled_id_cmd} -m "needs /aw-plan-review before approval"\n'
                         f"           aw {host} review {styled_id_cmd}"
                     )
                 else:
                     ipd_findings.append(
                         f"[RUN-STRUCTURE-PREFLIGHT] {len(group)} ipd plan(s) in status {norm_st} violate IPD-M113 (missing - Readiness: review attestation):\n"
                         f"  Plans:   {styled_id_csv}\n"
-                        f"  Problem: These plans were set to {norm_st} without running /plan-review, so they have no '- Readiness:' attestation and cannot execute yet.\n"
-                        f"  Next:    return them to to-review, then run /plan-review:\n"
-                        f'           aw set plan to-review {styled_id_cmd} -m "needs /plan-review before approval"\n'
+                        f"  Problem: These plans were set to {norm_st} without running /aw-plan-review, so they have no '- Readiness:' attestation and cannot execute yet.\n"
+                        f"  Next:    return them to to-review, then run /aw-plan-review:\n"
+                        f'           aw set plan to-review {styled_id_cmd} -m "needs /aw-plan-review before approval"\n'
                         f"           aw {host} review {styled_id_cmd}"
                     )
             elif len(group) >= 2:
@@ -43135,7 +43135,7 @@ def render_nogo_answer_prompt(
         "resolution rationale with the human's answer. If the question is already resolved with "
         "this answer, verify it matches.",
         "2. Apply any plan edits the human's answer requires.",
-        "3. Do NOT change `- Readiness:`, `- Status:`, or run `/plan-review` yourself. "
+        "3. Do NOT change `- Readiness:`, `- Status:`, or run `/aw-plan-review` yourself. "
         "The runner will either clear `no-go` via `aw ipd recheck-readiness` or dispatch a "
         "targeted re-review after your reply.",
         "4. End your reply with a one-sentence rationale explaining whether the answer changed "
@@ -46428,7 +46428,7 @@ def build_review_prompt(
     repo: Path,
     lane_root: Path | None = None,
 ) -> str:
-    """Return the slash command for a review turn: `/<handler> <relative path>`, plus - for an
+    """Return the slash command for a review turn: `/aw-<handler> <relative path>`, plus - for an
     ISOLATED review - the in-lane statement on its OWN LINES after it.
 
     Deliberately prose-free ON THE COMMAND LINE (terseout `81tiz-kob61` E-05). This value is handed to the
@@ -46459,10 +46459,11 @@ def build_review_prompt(
     """
 
     from agent_workflows import lane_containment
+    from agent_workflows.engine import shim_command_name
 
     handler = review_handler_for(item)
     rel_path = _project_lane_artifact_path(plan_path, repo, lane_root)
-    command = f"/{handler} {rel_path}"
+    command = f"/{shim_command_name(handler)} {rel_path}"
     if lane_root is None:
         return command
     paths = lane_containment.project_worker_paths(
@@ -46515,18 +46516,19 @@ def build_validate_prompt(
     repo: Path,
     lane_root: Path | None = None,
 ) -> str:
-    """Build the pure-ASCII `/verify-execution` prompt for a standalone `--action validate` turn.
+    """Build the pure-ASCII `/aw-verify-execution` prompt for a standalone `--action validate` turn.
 
-    The first line is strictly `/verify-execution <rel_plan_path>` (prose-free on the command line,
+    The first line is strictly `/aw-verify-execution <rel_plan_path>` (prose-free on the command line,
     matching `build_review_prompt`). Subsequent lines carry any surviving begin-receipt baseline
     hint from `plan_audit_target`, the isolation notice when isolated, the canonical projected
-    `paths.prompt_outcome` JSON contract, and the `/verify-execution` mutation boundaries.
+    `paths.prompt_outcome` JSON contract, and the `/aw-verify-execution` mutation boundaries.
     """
     from agent_workflows import lane_containment
+    from agent_workflows.engine import shim_command_name
 
     item_id6 = str(item.get("id6") or "").strip()
     rel_path = _project_lane_artifact_path(plan_path, repo, lane_root)
-    command = f"/verify-execution {rel_path}"
+    command = f"/{shim_command_name('verify-execution')} {rel_path}"
 
     audit_target = plan_audit_target(repo, item_id6)
     if audit_target.basis != AUDIT_BASIS_NONE and audit_target.basis_detail:
@@ -56128,7 +56130,7 @@ def reconcile_disposition(
                         if spec_path
                         else str(item.get("configured_file", ""))
                     )
-                remedy = f"/spec-review {rel_target}"
+                remedy = f"/aw-spec-review {rel_target}"
                 record_refusal(
                     item,
                     code=SPEC_REVIEW_REFUSAL_CODE,
@@ -58427,7 +58429,7 @@ def _execute_validate_item(
     integrate_review_lane_branch: Callable[[Path, Any, str], tuple[bool, str, str]],
     host_capability_check_error: str | None = None,
 ) -> None:
-    """Execute one standalone `--action validate` (`/verify-execution`) queue item."""
+    """Execute one standalone `--action validate` (`/aw-verify-execution`) queue item."""
     from agent_workflows import ipd_lint, ipd_schema, lane_containment
 
     action = "validate"

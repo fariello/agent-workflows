@@ -1062,7 +1062,7 @@ class TestAwValidate(_VerbTestBase):
                     self.assertIn("'validate'", out)
                     self.assertIn("aw profile set-state validate <profile>", out)
                     self.assertIn("--action validate", out)
-                    self.assertIn("/verify-execution", out)
+                    self.assertIn("/aw-verify-execution", out)
                     self.assertIn("--host", out)
                     self.assertIn("--as", out)
                     self.assertIn("aw oc run --help", out)

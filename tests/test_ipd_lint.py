@@ -991,6 +991,36 @@ class ReadinessAttestationTests(unittest.TestCase):
             + "\n".join(wrong),
         )
 
+    def test_aw_namespaced_review_label_attests_readiness_and_the_refusal_names_it(
+        self,
+    ):
+        """Set `awnamespace` (D178): a `/aw-plan-review` history line is review evidence.
+
+        The label rows carry no verdict token, so only the review-command name can attest them; the
+        legacy `/plan-review` row proves the widening is additive. The unattested row checks the
+        recovery hint names the command the operator can actually run.
+        """
+        wrong = []
+        for label in ("/aw-plan-review", "/plan-review", "/plan-review-long"):
+            review = {
+                "line": f"- 2026-12-12 reviewed (oc): {label} round 1, findings recorded"
+            }
+            res = self._plan(readiness="go-pending-approval", review=review).lint(
+                checkpoint="author", directory="pending"
+            )
+            fired = [d for d in res.diagnostics if d.code == L.C_READINESS_UNATTESTED]
+            if fired:
+                wrong.append(f"{label}: {[d.render('t') for d in fired]!r}")
+        self.assertEqual(
+            wrong, [], "review-command history lines must attest Readiness"
+        )
+        res = self._plan(readiness="go-pending-approval").lint(
+            checkpoint="author", directory="pending"
+        )
+        fired = [d for d in res.diagnostics if d.code == L.C_READINESS_UNATTESTED]
+        self.assertEqual(len(fired), 1, [d.render("t") for d in res.diagnostics])
+        self.assertIn("let /aw-plan-review write it", fired[0].message)
+
     @pytest.mark.livecorpus
     def test_every_readiness_carrying_plan_in_the_tree_is_attested(self):
         """Kept separate: sweeps the REAL tracked plan tree, so it has no fixture and no rows.
@@ -1016,6 +1046,29 @@ class ReadinessAttestationTests(unittest.TestCase):
                 continue
             offenders.append(plan.name)
         self.assertEqual(offenders, [], f"unattested Readiness in: {offenders}")
+
+
+class AwNamespacedLintHintTests(unittest.TestCase):
+    """Set `awnamespace` (D178): lint recovery hints name the `/aw-<verb>` commands."""
+
+    def test_blocking_open_question_hint_names_aw_askme(self):
+        diags = L.check_open_questions_list(
+            [{"Id": "OQ1", "Blocking": "yes", "Status": "open", "line": "7"}]
+        )
+        self.assertEqual(len(diags), 1, [d.render("t") for d in diags])
+        self.assertEqual(diags[0].code, L.C_OQ)
+        self.assertIn("(run `/aw-askme`,", diags[0].message)
+
+    def test_missing_readiness_hint_names_aw_plan_review(self):
+        res = _conforming_child_fixture(
+            status="reviewed",
+            history_events=[
+                {"op": "create", "actor": {"tool": "tester"}, "message": "c."}
+            ],
+        ).lint(checkpoint="author", directory="pending")
+        fired = [d for d in res.diagnostics if d.code == L.C_READINESS_REQUIRED]
+        self.assertEqual(len(fired), 1, [d.render("t") for d in res.diagnostics])
+        self.assertIn("re-run /aw-plan-review, which writes it", fired[0].message)
 
 
 class ReadinessRequiredTests(unittest.TestCase):

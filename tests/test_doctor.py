@@ -658,6 +658,33 @@ class DoctorRemediationTests(unittest.TestCase):
                             f"Rename/group mutation must contain --apply: {cmd}",
                         )
 
+    def test_setup_needed_names_aw_setup_repo_as_the_primary_action(self) -> None:
+        """Set `awnamespace` (D178): the setup reminder points at the `/aw-setup-repo` command.
+
+        The split-brain drift sorts first in the input so the result shows setup still wins the
+        primary slot by priority, not by position.
+        """
+        setup = core.Drift(
+            ".aw/setup-repo-needed.md", "doctor.setup-needed", "setup needed"
+        )
+        rem = doctor.build_remediation(setup, Path("."))
+        self.assertEqual(rem.command, "/aw-setup-repo")
+        self.assertEqual(rem.summary_fix, "/aw-setup-repo")
+        self.assertIn("run the /aw-setup-repo workflow in this repo", rem.detailed_fix)
+        primary, actions = doctor.resolve_next_actions(
+            [
+                core.Drift(
+                    ".agents/workflows/assess", "doctor.layout-split-brain", "x"
+                ),
+                setup,
+            ],
+            Path("."),
+        )
+        self.assertEqual(primary, "/aw-setup-repo")
+        self.assertEqual(
+            [a.command for a in actions], ["/aw-setup-repo", "aw migrate-layout"]
+        )
+
     def test_resolve_next_actions_advisory_rules_return_no_action(self) -> None:
         """E-06: resolve_next_actions returns no action for a drift set made only of the five
         rules made advisory by E-01..E-05."""

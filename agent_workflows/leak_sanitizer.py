@@ -6,7 +6,7 @@ This is the single deterministic source of truth (P8) behind every leak surface:
 - the ``aw check-local-leaks`` CLI subcommand (and the broader ``aw sanitize`` alias),
 - the pre-commit hook,
 - the ``tests/test_local_leaks.py`` / ``tests/test_leak_sanitizer.py`` regression guards,
-- the interactive ``/assess local-leaks`` lens.
+- the interactive ``/aw-assess local-leaks`` lens.
 
 It supersedes and absorbs the D92/D93 ``local_leaks`` detection engine (which now
 re-exports from here) and folds in the peer ideas contributed by pubrun's
@@ -1411,7 +1411,7 @@ def main(
 
     if warns:
         print(
-            "Advisory (auto-derived) candidates - confirm via /assess local-leaks:",
+            "Advisory (auto-derived) candidates - confirm via /aw-assess local-leaks:",
             file=sys.stderr,
         )
         for w in warns:

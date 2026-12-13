@@ -1944,7 +1944,7 @@ class AgyActionLegalityTests(unittest.TestCase):
                     "'review', 'plan', 'execute', and 'validate' are implemented.",
                     rendered,
                 )
-                self.assertIn("/verify-execution", rendered)
+                self.assertIn("/aw-verify-execution", rendered)
                 self.assertNotIn("refused as not yet implemented", rendered)
                 self.assertNotIn("Only 'review' is implemented", rendered)
                 self.assertNotIn("'plan' and 'execute' are accepted", rendered)

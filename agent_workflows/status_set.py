@@ -1937,7 +1937,7 @@ def _record_state(
 def _plan_missing_review_attestation(
     rec: ArtifactRecord, repo_root: Path
 ) -> tuple[bool, str]:
-    """Return ``(True, reason)`` when a plan has not completed ``/plan-review`` or lacks ``- Readiness:``."""
+    """Return ``(True, reason)`` when a plan has not completed ``/aw-plan-review`` or lacks ``- Readiness:``."""
     cur_status = normalize_target_status(rec.status or "draft", "plans").strip().lower()
     readiness = str(_record_state(rec, repo_root).get("readiness") or "").strip()
     if cur_status in ("draft", "to-review"):
@@ -3791,8 +3791,8 @@ def _render_refuse_batch(
             sel_str = " ".join(id_tokens)
             _summary = (
                 f"refusing to set {len(refusals)} unreviewed plan(s) to '{norm_plans_target}' "
-                "without /plan-review ('- Readiness:' review attestation). Runners refuse to "
-                "execute plans without '- Readiness:' (IPD-M113). Run /plan-review first, or "
+                "without /aw-plan-review ('- Readiness:' review attestation). Runners refuse to "
+                "execute plans without '- Readiness:' (IPD-M113). Run /aw-plan-review first, or "
                 "pass --allow-unreviewed to record an explicit override."
             )
             res = CommandResult(
@@ -3814,15 +3814,15 @@ def _render_refuse_batch(
                 next_actions=[
                     NextAction(
                         command=f"aw agy review {sel_str}",
-                        description="Review plans with Antigravity so /plan-review writes '- Readiness:'",
+                        description="Review plans with Antigravity so /aw-plan-review writes '- Readiness:'",
                     ),
                     NextAction(
                         command=f"aw oc review {sel_str}",
-                        description="Review plans with OpenCode so /plan-review writes '- Readiness:'",
+                        description="Review plans with OpenCode so /aw-plan-review writes '- Readiness:'",
                     ),
                     NextAction(
                         command=f"aw codex review {sel_str}",
-                        description="Review plans with Codex so /plan-review writes '- Readiness:'",
+                        description="Review plans with Codex so /aw-plan-review writes '- Readiness:'",
                     ),
                     NextAction(
                         command=_retry_command(
@@ -4091,7 +4091,7 @@ def _render_refuse_batch(
             f"Refusing to set {len(unreviewed)} unreviewed plan(s) to '{norm_plans_target}' "
             "before making changes:\n"
             + "\n".join(_unrev_lines)
-            + "\nApproving unreviewed plans skips /plan-review and leaves '- Readiness:' unset, "
+            + "\nApproving unreviewed plans skips /aw-plan-review and leaves '- Readiness:' unset, "
             "so runners will refuse to execute them with IPD-M113.\n"
             "Next:\n"
             f"  - Review first: aw agy review {sel_str} (or aw oc review {sel_str} / aw codex review {sel_str})\n"
@@ -5264,7 +5264,7 @@ def run_set_command(
                             rule="status.unreviewed_approval_refused",
                             exit_code=2,
                             reason=_missing_reason,
-                            remedy="Run /plan-review (aw agy review / aw oc review / aw codex review) first, or pass --allow-unreviewed",
+                            remedy="Run /aw-plan-review (aw agy review / aw oc review / aw codex review) first, or pass --allow-unreviewed",
                         )
                     )
                     refused_paths.add(rec.path)
@@ -6321,7 +6321,7 @@ def run_set_command(
                 (
                     f"approved unreviewed plan {plan_id} with --allow-unreviewed; "
                     "'- Readiness:' was not written, so `aw check plans` and `aw agy|oc|codex run` "
-                    "will refuse execution with IPD-M113 until /plan-review runs."
+                    "will refuse execution with IPD-M113 until /aw-plan-review runs."
                 ),
             )
             for dest_path, plan_id in unreviewed_overrides
@@ -6458,7 +6458,7 @@ def run_set_command(
             "warn",
             f"Approved {len(overridden_ids)} unreviewed plan(s) with --allow-unreviewed ({id_list}). "
             "'- Readiness:' was not written, so `aw check plans` and `aw agy|oc|codex run` will refuse "
-            "execution with IPD-M113 until /plan-review runs.",
+            "execution with IPD-M113 until /aw-plan-review runs.",
         )
 
     for line in rendered_transition_lines:

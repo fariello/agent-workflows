@@ -9,7 +9,7 @@ Spec 26suj-qic41 R-06:
    when only .agents/workflows/ is present.
 4. The three contract lines are identical once the leading item number is removed.
 5. The non-isolated build_review_prompt output for an IPD item is still the single line
-   '/plan-review <relative path>', remaining prose-free.
+   '/aw-plan-review <relative path>', remaining prose-free.
 """
 
 from __future__ import annotations
@@ -151,13 +151,13 @@ class ProductionPromptWritingStandardTests(unittest.TestCase):
             self.assertEqual(body_app, body_imp)
             self.assertEqual(body_app, body_bkl)
 
-            # Assert non-isolated build_review_prompt output for IPD is single line /plan-review <relative path>
+            # Assert non-isolated build_review_prompt output for IPD is single line /aw-plan-review <relative path>
             review_prompt = runner_shared.build_review_prompt(
                 plan_item, state, run_dir, plan_path, repo
             )
             self.assertEqual(
                 review_prompt,
-                f"/plan-review {plan_path.relative_to(repo).as_posix()}",
+                f"/aw-plan-review {plan_path.relative_to(repo).as_posix()}",
             )
 
     def test_production_prompts_writing_standard_legacy_layout(self):

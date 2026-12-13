@@ -1,11 +1,11 @@
-"""Behavioral tests for standalone `--action validate` (`/verify-execution`) in the runner engine.
+"""Behavioral tests for standalone `--action validate` (`/aw-verify-execution`) in the runner engine.
 
 Covers IPD `40cuq-xux97` (Set `awvalidate` Order 01):
 - Selection policy (`ACTION_VALIDATE`, `is_validatable_plan`) and untouched `ACTION_SKIP` default.
 - Preflight legality, status-selector refusal (even on empty repos), non-executed/non-IPD refusal
   at exit 2 before creating any run directory, and `--prepare-only` queue construction across hosts.
 - `build_validate_prompt` pure-ASCII output, projected paths, `AuditTarget` baseline hints,
-  isolation notice, canonical `paths.prompt_outcome`, and `/verify-execution` boundaries.
+  isolation notice, canonical `paths.prompt_outcome`, and `/aw-verify-execution` boundaries.
 - End-to-end `execute_item_core` in temporary git repositories covering clean `MATCHES`/`GO`,
   `DIVERGES`/`INCOMPLETE` with conforming/non-conforming corrective IPDs, locked integration,
   run-record preservation and lane cleanup, disallowed mutation refusals, contradictory commits,
@@ -312,7 +312,7 @@ class SelectionPolicyAndLifecycleTests(unittest.TestCase):
                         "'review', 'plan', 'execute', and 'validate' are implemented.",
                         rendered,
                     )
-                    self.assertIn("/verify-execution", rendered)
+                    self.assertIn("/aw-verify-execution", rendered)
 
     def test_format_generated_next_actions_section_renders_corrective_ipds(
         self,
@@ -713,7 +713,7 @@ class ValidatePromptTests(unittest.TestCase):
             self.assertEqual(bad_chars, [])
             rel_plan = plan_path.relative_to(repo).as_posix()
             self.assertEqual(
-                prompt_none.splitlines()[0], f"/verify-execution {rel_plan}"
+                prompt_none.splitlines()[0], f"/aw-verify-execution {rel_plan}"
             )
             self.assertIn("basis: none", prompt_none)
             self.assertIn("git log", prompt_none)
@@ -749,7 +749,7 @@ class ValidatePromptTests(unittest.TestCase):
             )
             self.assertEqual(sorted({c for c in prompt_rcpt if ord(c) > 127}), [])
             self.assertEqual(
-                prompt_rcpt.splitlines()[0], f"/verify-execution {rel_plan}"
+                prompt_rcpt.splitlines()[0], f"/aw-verify-execution {rel_plan}"
             )
             self.assertIn("basis: receipt", prompt_rcpt)
             self.assertIn(base_sha, prompt_rcpt)

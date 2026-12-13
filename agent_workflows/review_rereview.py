@@ -444,7 +444,7 @@ def render_rereview_prompt(
         )
         lines.append(
             "Record any history progress note only as `- <date> review progress (<agent/model>): ...`, "
-            "never with a `/plan-review` label."
+            "never with a `/aw-plan-review` label."
         )
         if diff_text and diff_text.strip():
             lines.append("")

@@ -18,7 +18,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Runner prompts, lane containment, and review-record classifiers
 
-- [ ] E-01 Update runner prompt builders, lane-containment slash-command allowlist, and runner help/remediation strings in `agent_workflows/runner_shared.py`, `agent_workflows/lane_containment.py`, `agent_workflows/runners/oc.py`, and `agent_workflows/runners/agy.py`:
+- [x] E-01 Update runner prompt builders, lane-containment slash-command allowlist, and runner help/remediation strings in `agent_workflows/runner_shared.py`, `agent_workflows/lane_containment.py`, `agent_workflows/runners/oc.py`, and `agent_workflows/runners/agy.py`:
   1. In `agent_workflows/runner_shared.py::build_review_prompt`, keep `review_handler_for(item)` returning `"plan-review"` or `"spec-review"` (preserving run-state `review_handler` schema and analytics), and emit `command = f"/{engine.shim_command_name(handler)} {rel_path}"` (producing `/aw-plan-review <path>` and `/aw-spec-review <path>`).
   2. In `agent_workflows/runner_shared.py::build_validate_prompt`, emit `command = f"/{engine.shim_command_name('verify-execution')} {rel_path}"` (producing `/aw-verify-execution <path>`).
   3. In `agent_workflows/lane_containment.py::_REVIEW_SLASH_COMMAND_TOKENS`, widen the leading slash-command exemption additively to include `"/aw-plan-review"`, `"/aw-spec-review"`, and `"/aw-verify-execution"` alongside legacy `"/plan-review"`, `"/spec-review"`, and `"/verify-execution"` so `absolute_paths_outside_lane` never flags isolated review or validate prompt commands as out-of-lane absolute paths.
@@ -26,18 +26,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Update CLI help text and module docstrings in `agent_workflows/runners/oc.py` and `agent_workflows/runners/agy.py` from `/plan-review` and `/verify-execution` to `/aw-plan-review` and `/aw-verify-execution`.
   - Depends on: none
   - Expected outcome: `build_review_prompt` emits `/aw-plan-review <path>` for IPDs and `/aw-spec-review <path>` for specs, `build_validate_prompt` emits `/aw-verify-execution <path>`, `lane_containment.absolute_paths_outside_lane` returns `[]` for isolated review and validate prompts, `review_handler_for` still returns `"plan-review"` / `"spec-review"`, and runner help/error messages reference `/aw-<verb>`.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-02 Widen review-history classifiers and update lint/readiness remediation messages in `agent_workflows/plan_readiness.py` and `agent_workflows/ipd_lint.py` while preserving backward compatibility for all historical records:
+- [x] E-02 Widen review-history classifiers and update lint/readiness remediation messages in `agent_workflows/plan_readiness.py` and `agent_workflows/ipd_lint.py` while preserving backward compatibility for all historical records:
   1. In `agent_workflows/plan_readiness.py`, widen `_WORKFLOW_LABEL_RE` to `re.compile(r"/(?:aw[\s-]+)?(?:plan|spec)-review", re.IGNORECASE)` and `_WORKFLOW_NAME_CLAUSE_RE` to `re.compile(r"(?:/aw[\s-]+|/)?(?:plan|spec)-review", re.IGNORECASE)`, update `approval_refusals` (`"(re-run /aw-plan-review) rather than forcing the approval."`), and update docstrings/comments to list `/aw-plan-review` and `/aw-spec-review` alongside legacy forms.
   2. In `agent_workflows/ipd_lint.py`, widen `_REVIEW_EVIDENCE_RE` to accept `/?(?:aw-)?plan-review(?:-long)?\b` alongside `APPROVE`, `NO-GO`, and `REJECT`, and update `check_open_questions_list` and `check_readiness_attestation` diagnostic hints from `/askme` and `/plan-review` to `/aw-askme` and `/aw-plan-review`.
   - Depends on: none
   - Expected outcome: Both classifiers accept historical `/plan-review`, `/spec-review`, `/plan-review-long`, and `/aw plan-review` entries AND new `/aw-plan-review` and `/aw-spec-review` entries, with zero regressions on existing tracked history records, and readiness/lint refusal hints reference `/aw-plan-review` and `/aw-askme`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: CLI, doctor, attention, partition, status, check, and session hints
 
-- [ ] E-03 Update user-facing slash-command hints across `agent_workflows/attention.py`, `agent_workflows/doctor.py`, `agent_workflows/cli.py`, `agent_workflows/run_dispatch.py`, `agent_workflows/partition.py`, `agent_workflows/specs.py`, `agent_workflows/review_findings.py`, `agent_workflows/review_rereview.py`, `agent_workflows/status_set.py`, `agent_workflows/check_engine.py`, `agent_workflows/attended_session.py`, and `agent_workflows/leak_sanitizer.py`:
+- [x] E-03 Update user-facing slash-command hints across `agent_workflows/attention.py`, `agent_workflows/doctor.py`, `agent_workflows/cli.py`, `agent_workflows/run_dispatch.py`, `agent_workflows/partition.py`, `agent_workflows/specs.py`, `agent_workflows/review_findings.py`, `agent_workflows/review_rereview.py`, `agent_workflows/status_set.py`, `agent_workflows/check_engine.py`, `agent_workflows/attended_session.py`, and `agent_workflows/leak_sanitizer.py`:
   1. `agent_workflows/attention.py`: change `TODO: Run \`/aw setup-repo\`` to `TODO: Run \`/aw-setup-repo\` (or ask your agent to "run setup-repo") to set up this repo.`.
   2. `agent_workflows/doctor.py`: update `doctor.setup-needed` remediation `cmd = "/aw-setup-repo"`, `detailed_fix` wording, and `resolve_next_actions` priority check (`if action.command == "/aw-setup-repo": primary_cmd = "/aw-setup-repo"`).
   3. `agent_workflows/cli.py` and `agent_workflows/run_dispatch.py`: update CLI help text and post-setup hints (`/setup-repo`, `/release-review`, `/assess`, `/advise`, `/verify`, `/verify-execution`, `/plan-review`) to `/aw-<verb>`.
@@ -46,20 +46,20 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   6. `agent_workflows/attended_session.py` and `agent_workflows/leak_sanitizer.py`: update attended-session prompt guidance from `(use /askme)` to `(use /aw-askme)` and advisory candidate guidance from `/assess local-leaks` to `/aw-assess local-leaks`.
   - Depends on: none
   - Expected outcome: `aw attention`, `aw doctor`, `aw` CLI help/setup output, `aw validate --help`, `aw partition`, `aw specs set`, `aw set`, `aw check`, attended-session prompts, leak-sanitizer output, and review error outputs all direct operators to `/aw-<verb>` with zero remaining `/aw <verb>` or bare `/setup-repo` / `/plan-review` / `/spec-review` / `/verify-execution` / `/askme` / `/assess local-leaks` live hints in those modules.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Atomic repo shim/skill sync and test suite alignment
 
-- [ ] E-04 Synchronize this repository's live `.opencode/commands/`, `.claude/commands/`, `.agents/skills/`, and `.aw/system/managed-sections.json` from the Order 01 (`77pim-zab17`) generators without running full `aw install .` self-commit side effects or editing `GEMINI.md`:
+- [x] E-04 Synchronize this repository's live `.opencode/commands/`, `.claude/commands/`, `.agents/skills/`, and `.aw/system/managed-sections.json` from the Order 01 (`77pim-zab17`) generators without running full `aw install .` self-commit side effects or editing `GEMINI.md`:
   1. Remove `.opencode/commands/aw.md`, `.claude/commands/aw.md`, every legacy bare `.opencode/commands/<verb>.md` and `.claude/commands/<verb>.md` shim, and `.agents/skills/aw/` (`SKILL.md` and `reference/canonical-body.md`).
   2. Derive the full expected shim map from `engine.generate_shim_members(engine.parse_manifest(Path(".aw/system/workflows")), Path(".aw/system/workflows"), target_layout="aw")` (currently 26 `aw-<verb>.md` shims plus `README.md` per host dir) and write every generated `.opencode/commands/` and `.claude/commands/` file.
   3. Derive the full expected skill package map from `host_adapters.generate_adapter_bundle(...)` (currently 64 workflow skill packages, with zero `aw/` router package) and write every generated `.agents/skills/<name>/` file carrying the updated `/aw-<verb>` trigger descriptions for non-catalog workflows.
   4. Update `.aw/system/managed-sections.json` through `agent_workflows/manifest.py`: remove retired `aw.md`, bare `<verb>.md`, and any `.agents/skills/aw/*` entries, record fresh `sha256` hashes for every generated `aw-<verb>.md` shim and `README.md` using `engine._manifest_kind_and_host` (`kind="shim"`, `host="opencode"|"claude"`, `logical_id="<stem>"`), and preserve all `AGENTS.md` and `.gitignore` section records (`python3 -m tools.regen_agents_block --check` must pass).
   - Depends on: E-01
   - Expected outcome: This repository's `.opencode/commands/` and `.claude/commands/` match `engine.generate_shim_members(...)` byte-for-byte (zero `aw.md`, zero bare `<verb>.md`), `.agents/skills/` matches `host_adapters.generate_adapter_bundle(...)` with `.agents/skills/aw` absent, every generated shim passes `engine.validate_shim_grammar`, and `.aw/system/managed-sections.json` matches every generated shim and `AGENTS.md` section.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Update affected runtime, containment, classifier, and diagnostic tests and add new coverage for `/aw-plan-review`, `/aw-spec-review`, `/aw-verify-execution`, `/aw-setup-repo`, and `/aw-askme`:
+- [x] E-05 Update affected runtime, containment, classifier, and diagnostic tests and add new coverage for `/aw-plan-review`, `/aw-spec-review`, `/aw-verify-execution`, `/aw-setup-repo`, and `/aw-askme`:
   - `tests/test_review_record_classifier.py`: add positive test cases for `/aw-plan-review` and `/aw-spec-review` alongside existing `/plan-review`, `/spec-review`, and `/aw plan-review` historical cases.
   - `tests/test_ipd_lint.py`: add test coverage verifying `_REVIEW_EVIDENCE_RE` accepts `/aw-plan-review` and diagnostic hints name `/aw-askme` / `/aw-plan-review`.
   - `tests/test_lane_prompt_purity.py`: add test coverage verifying `lane_containment.absolute_paths_outside_lane` returns `[]` for isolated `/aw-plan-review`, `/aw-spec-review`, and `/aw-verify-execution` prompts while still catching injected out-of-lane absolute paths.
@@ -69,7 +69,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - `tests/test_agy_runipd_cli.py`, `tests/test_cli_verbs.py`, `tests/test_attended_session.py`, `tests/test_freeze_time_refusal.py`, `tests/test_question_parking.py`, `tests/test_validate_action.py`, `tests/test_spec_review_dispatch.py`, `tests/test_companion_runner_integration.py`, `tests/test_question_carrier.py`, `tests/test_question_resume.py`, `tests/test_production_prompt_writing_standard.py`, `tests/test_oc_runipd.py`, `tests/test_ipdrunner_runagy_shim.py`, `tests/test_review_sequence_runner.py`, and `tests/test_partition_set_cohesion.py`: update prompt-dispatch assertions, CLI help assertions, attended-session prompt assertions, preflight recovery assertions, and fake-host prompt prefix checks from `/plan-review`, `/spec-review`, `/verify-execution`, and `/askme` to `/aw-plan-review`, `/aw-spec-review`, `/aw-verify-execution`, and `/aw-askme` while keeping historical workflow-history fixtures intact where they test backward compatibility.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: All 21 updated test modules plus `tests/test_agents_section_records.py` pass under pytest (`-m ""`), bare `python3 -m pytest` passes, and `python3 -m mypy agent_workflows` passes with zero errors.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -157,30 +157,86 @@ No open questions. Maintainer rulings are recorded in `DECISIONS.md` D178 and ba
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted Python command output verifying `runner_shared.review_handler_for` still returns `"plan-review"` and `"spec-review"`, `runner_shared.build_review_prompt` starts with `/aw-plan-review ` for an IPD and `/aw-spec-review ` for a spec, `runner_shared.build_validate_prompt` starts with `/aw-verify-execution `, and `lane_containment.absolute_paths_outside_lane` returns `[]` for isolated review and validate prompts, plus pasted output of `tests/test_validate_action.py`, `tests/test_spec_review_dispatch.py`, and `tests/test_lane_prompt_purity.py`.
   - Observed evidence:
-  - Result: pending
+    ```text
+$ python3 - (runner_shared.build_review_prompt / build_validate_prompt over tests/test_lane_prompt_purity._build_fixture, isolated lane)
+ipd/review: handler='plan-review' first_line='/aw-plan-review .aw/records/plans/pending/20261207-demo-01-abc123-sample.ipd.md' outside_lane=[]
+spec/review: handler='spec-review' first_line='/aw-spec-review .aw/records/plans/pending/20261207-demo-01-abc123-sample.ipd.md' outside_lane=[]
+ipd/validate: handler='-' first_line='/aw-verify-execution .aw/records/plans/pending/20261207-demo-01-abc123-sample.ipd.md' outside_lane=[]
+$ python3 -m pytest tests/test_validate_action.py tests/test_spec_review_dispatch.py tests/test_lane_prompt_purity.py -m "" -p no:cacheprovider
+38 passed in 3.79s
+```
+    Removing the `/aw-*` tokens from `_REVIEW_SLASH_COMMAND_TOKENS` in a scratch interpreter made `absolute_paths_outside_lane("/aw-verify-execution a.md\n", lane)` return `['/aw-verify-execution']`, so the widening is load-bearing.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted Python command output confirming `plan_readiness.is_review_history_entry` returns `True` for `/plan-review`, `/spec-review`, `/aw plan-review`, `/aw-plan-review`, and `/aw-spec-review`, `plan_readiness.approval_refusals` names `/aw-plan-review`, and `ipd_lint._REVIEW_EVIDENCE_RE.search` matches `/aw-plan-review` and `/plan-review`, plus pasted `python3 -m pytest tests/test_review_record_classifier.py tests/test_ipd_lint.py` pass output.
   - Observed evidence:
-  - Result: pending
+    ```text
+is_review_history_entry True '- 2026-09-10 /plan-review (a/m): x'
+is_review_history_entry True '- 2026-09-10 reviewed (oc): /spec-review x'
+is_review_history_entry True '- 2026-09-10 /aw plan-review (a/m): x'
+is_review_history_entry True '- 2026-12-12 /aw-plan-review (a/m): x'
+is_review_history_entry True '- 2026-12-12 reviewed (oc): /aw-spec-review x'
+approval_refusals: ["review recorded `- Readiness: no-go`, which does not clear this plan for execution. This refusal has NO override: get the review's readiness changed (re-run /aw-plan-review) rather than forcing the approval."]
+_REVIEW_EVIDENCE_RE '/aw-plan-review round 1' True
+_REVIEW_EVIDENCE_RE '/plan-review round 1' True
+_REVIEW_EVIDENCE_RE '/plan-review-long' True
+$ python3 -m pytest tests/test_review_record_classifier.py tests/test_ipd_lint.py -m "" -p no:cacheprovider
+110 passed in 15.34s
+```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Pasted grep output over `agent_workflows/attention.py`, `agent_workflows/doctor.py`, `agent_workflows/cli.py`, `agent_workflows/run_dispatch.py`, `agent_workflows/partition.py`, `agent_workflows/specs.py`, `agent_workflows/review_findings.py`, `agent_workflows/review_rereview.py`, `agent_workflows/status_set.py`, `agent_workflows/check_engine.py`, `agent_workflows/attended_session.py`, and `agent_workflows/leak_sanitizer.py` confirming zero `/aw setup-repo` or bare `/setup-repo` / `/plan-review` / `/spec-review` / `/verify-execution` / `/askme` / `/assess local-leaks` user-facing remediation strings remain, plus pasted `tests/test_attention.py`, `tests/test_doctor.py`, `tests/test_cli_verbs.py`, `tests/test_attended_session.py`, and `tests/test_partition_set_cohesion.py` pass output.
   - Observed evidence:
-  - Result: pending
+    ```text
+$ grep -nE "(^|[^a-zA-Z0-9_./-])/(aw )?(setup-repo|plan-review|spec-review|verify-execution|askme)\b|/assess local-leaks" agent_workflows/attention.py agent_workflows/doctor.py agent_workflows/cli.py agent_workflows/run_dispatch.py agent_workflows/partition.py agent_workflows/specs.py agent_workflows/review_findings.py agent_workflows/review_rereview.py agent_workflows/status_set.py agent_workflows/check_engine.py agent_workflows/attended_session.py agent_workflows/leak_sanitizer.py
+agent_workflows/review_findings.py:34:ROUNDS. Plans are demonstrably re-reviewed (the corpus carries far more ``/plan-review`` history
+agent_workflows/status_set.py:1720:    # `reviewed` with a parenthesized actor and the message `/plan-review: REJECT - NEEDS REPLAN`,
+$ python3 -m pytest tests/test_attention.py tests/test_doctor.py tests/test_cli_verbs.py tests/test_attended_session.py tests/test_partition_set_cohesion.py -m "" -p no:cacheprovider
+220 passed in 8.65s
+```
+    The two remaining grep hits are not remediation strings: one is a docstring describing the historical record corpus, the other a code comment quoting a past history-message shape the classifier must still parse. Zero `/aw setup-repo` and zero bare live hints remain.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Pasted Python verification output comparing live `.opencode/commands/`, `.claude/commands/`, and `.agents/skills/` against fresh `engine.generate_shim_members(engine.parse_manifest(Path(".aw/system/workflows")), Path(".aw/system/workflows"), target_layout="aw")` and `host_adapters.generate_adapter_bundle(...)` outputs (confirming exact file-set and byte equality, zero `aw.md`, zero bare `<verb>.md`, `.agents/skills/aw` absent, and `engine.validate_shim_grammar` passing on every committed shim), plus pasted `python3 -m tools.regen_agents_block --check` exit-0 output.
   - Observed evidence:
-  - Result: pending
+    ```text
+$ python3 - (compare live dirs against engine.generate_shim_members(..., target_layout="aw") and engine._build_skill_members(...), which wraps host_adapters.generate_adapter_bundle)
+.opencode/commands live 27 generated 27 set_equal True bytes_equal True
+  aw.md present: False  bare <verb>.md: []
+  validate_shim_grammar failures: []
+.claude/commands live 27 generated 27 set_equal True bytes_equal True
+  aw.md present: False  bare <verb>.md: []
+  validate_shim_grammar failures: []
+.agents/skills live 128 generated 128 set_equal True bytes_equal True
+  skill packages: 64  .agents/skills/aw exists: False
+managed-sections shim entries == generated: True  hashes match: True
+$ python3 -m tools.regen_agents_block --check; echo "rc=$?"
+Up to date: AGENTS.md managed block and section records.
+rc=0
+```
+    All 57 removed files were tracked (`git status` showed them as `D`); no untracked or user-authored skill or command was removed.
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Pasted pytest output with `-m ""` confirming passing checks across all 21 updated test modules (`tests/test_review_record_classifier.py`, `tests/test_ipd_lint.py`, `tests/test_lane_prompt_purity.py`, `tests/test_attention.py`, `tests/test_doctor.py`, `tests/test_spec_review_attestation.py`, `tests/test_agy_runipd_cli.py`, `tests/test_cli_verbs.py`, `tests/test_attended_session.py`, `tests/test_freeze_time_refusal.py`, `tests/test_question_parking.py`, `tests/test_validate_action.py`, `tests/test_spec_review_dispatch.py`, `tests/test_companion_runner_integration.py`, `tests/test_question_carrier.py`, `tests/test_question_resume.py`, `tests/test_production_prompt_writing_standard.py`, `tests/test_oc_runipd.py`, `tests/test_ipdrunner_runagy_shim.py`, `tests/test_review_sequence_runner.py`, and `tests/test_partition_set_cohesion.py`) plus `tests/test_agents_section_records.py`, pasted bare `python3 -m pytest` pass summary, and pasted `python3 -m mypy agent_workflows` exit-0 output.
   - Observed evidence:
-  - Result: pending
+    ```text
+$ python3 -m pytest <the 21 modules listed above> tests/test_agents_section_records.py -m "" -p no:cacheprovider
+817 passed in 61.33s (0:01:01)
+$ aw suite   (bare core tier)
+4872 passed, 1 skipped, 11 warnings in 118.65s (0:01:58)
+$ python3 -m mypy agent_workflows; echo rc
+Success: no issues found in 243 source files
+rc=0
+```
+    Thorough tier for information (`python3 -m pytest tests/ -m ""`): `2 failed, 15102 passed, 8 skipped, 1 xpassed`. Both failures are in `tests/test_ipd_scope_cli.py` (`invalid choice: 'reviews'`), and they reproduce identically on an unmodified `git archive HEAD` export of `ab3f83ecb`, so they predate this plan. Filed as backlog `82tad-xar27` (bug, gates next release).
+  - Result: pass
 
 
 ## Approval and execution gate
