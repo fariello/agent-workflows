@@ -590,8 +590,8 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     # exit code; this is deliberately not `info`, because an unescalated irreversible decision is a
     # real obligation, not a nudge.
     #
-    # Deterministic: a closed-vocabulary `Reversible` classification (shared with `aw reviews
-    # decisions` via `reviews.classify_reversible`) plus a literal `Blocking: yes` lookup in the
+    # Deterministic: a closed-vocabulary `Reversible` classification (shared with `aw show
+    # review-decisions` via `reviews.classify_reversible`) plus a literal `Blocking: yes` lookup in the
     # plan's parsed open questions. No inference, hence DET_DETERMINISTIC.
     #
     # Invariant `""`, deliberate and for the same reason the Order 02 rule states: the Phase-0 catalog
