@@ -441,3 +441,27 @@ The current attention view was invalid, so its queue counts are not authoritativ
 The `73gon-zom99` execution, `71pew-xoq57` review, and `53vav-jun20` planning run remain active. The drivers for `27nik-res48` and `66ben-dap73` have exited, but their orphaned workers remain live; their lanes remain occupied. The preview of `aw lanes prune` proposes removing `31dov-jij72`, `35reg-roq41`, and `39dam-gud72`, but their submissions or branch dispositions have not been safely resolved. None was removed.
 
 The isolated retirement of `69xaf-fov13` remains uncommitted. Its check reports three sibling carrier errors, an orchestrator-readiness error, and a specification-graduation error in addition to the existing scope-drift error. Do not weaken the approved orchestrator, invent a carrier, or discard the preserved retirement to make the check pass. At this snapshot main is 117 commits ahead of `origin/main`; no push is authorized. This drain remains in progress.
+
+## Queue and safety snapshot at 04:58 UTC
+
+At `350646a11`, `aw runs --active --short` still reports execution of `73gon-zom99`, review of `71pew-xoq57`, and planning for `53vav-jun20`. The workers for `27nik-res48` and `66ben-dap73` still run after their drivers exited. Their worktrees remain occupied. Backlog `89xag-dey90` shares the first worker's Set, and backlog `41yat-gen18` concerns the second worker's validation investigation. Do not start overlapping planning until those workers finish and their output is inspected.
+
+`aw ipd board` reports 46 pending plans: 25 approved, one reviewed, and 20 to review. `aw find backlog` reports five open and 13 graduated items. There are four approved, three implementing, and three reviewed specifications. These counts do not identify runnable work: `aw attention --order-by depth --format json` exited 1 and reports `valid: false`.
+
+The current checks returned:
+
+```text
+aw check all --agent: exit 1; 1 error, 52 informational findings
+  check.scope-drift: plan 85suh-gof99
+aw attention --check --agent: exit 1; 2 errors, 2 informational findings
+  stranded: 85suh-gof99 and 85suh-gof99_attempt2
+  informational: 31dov-jij72 and 33neb-cev11
+aw check meta: 0 metadata drift findings across 4044 record(s)
+aw sanitize --agent: outcome clean, exit 0, 0 findings
+```
+
+The previous core test run on diagnostic commit `3b07b0722` exceeded the 30-second budget. No new combined-revision core run is claimed. Both `85suh-gof99` attempts remain unmerged because the second missed two required timing bounds. The slash-command plan `33neb-cev11` remains awaiting an answer with its failed checks recorded. Rerun those checks after the underlying findings are resolved; do not waive them.
+
+The lane-prune preview still proposes removing `31dov-jij72`, `35reg-roq41`, and `39dam-gud72`. No lane was removed: the first has an uncollected submission, the second needs safe submission collection, and the third branch is not an ancestor of `main` even though its plan was recovered. Preserve the unowned worktrees and parked branches as well.
+
+`aw find prompts --status pending` returned no matches. `aw research find --position unrun` still lists the five prompts and commands recorded above; no research roster or authorization was supplied. No raw inbox drop was present at this snapshot. Main was 118 commits ahead of `origin/main` at `350646a11`; no push was authorized. Final checks have not passed, so this walkthrough remains in progress.
