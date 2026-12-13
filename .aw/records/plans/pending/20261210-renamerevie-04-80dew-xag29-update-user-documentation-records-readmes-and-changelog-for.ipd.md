@@ -17,7 +17,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: User-facing documentation under `docs/`
 
-- [ ] E-01 Update `docs/artifact-lifecycles.md`, `docs/cli-output-contract.md`, and `docs/run-analytics.md` to document `aw meta log-review` and the removal of top-level `aw reviews` with zero em or en dashes.
+- [x] E-01 Update `docs/artifact-lifecycles.md`, `docs/cli-output-contract.md`, and `docs/run-analytics.md` to document `aw meta log-review` and the removal of top-level `aw reviews` with zero em or en dashes.
   1. Confirm the shipped subcommand name from `agent_workflows/command_surface.py::COMMAND_INVENTORY` (delivered by `66kos-fij26`; `aw meta log-review`).
   2. In `docs/artifact-lifecycles.md`, replace all five `aw reviews record` occurrences (protected attestations, plan review transition, spec `-> reviewed` gate table, review-log summary, and lifecycle summary table) with `aw meta log-review`.
   3. In `docs/cli-output-contract.md`:
@@ -27,34 +27,34 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   5. Verify zero em or en dashes were introduced in any edited `docs/` file.
   - Depends on: none
   - Expected outcome: All three `docs/` files accurately document `aw meta log-review` and the removal of top-level `aw reviews`, with zero stale `aw reviews record` references and zero em or en dashes.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Tracked records tree READMEs and CHANGELOG
 
-- [ ] E-02 Update `.aw/records/plans/README.md`, `.aw/records/specs/README.md`, and `.aw/records/reviews/README.md` to reference `aw meta log-review` instead of `aw reviews record`.
+- [x] E-02 Update `.aw/records/plans/README.md`, `.aw/records/specs/README.md`, and `.aw/records/reviews/README.md` to reference `aw meta log-review` instead of `aw reviews record`.
   1. In `.aw/records/plans/README.md`, replace both `aw reviews record` occurrences with `aw meta log-review`.
   2. In `.aw/records/specs/README.md`, replace the `aw reviews record` occurrence in the `reviewed` attestation explanation with `aw meta log-review`.
   3. In `.aw/records/reviews/README.md`, replace all three `aw reviews record` occurrences (including the command example block) with `aw meta log-review`, preserving every flag and argument.
   - Depends on: E-01
   - Expected outcome: All three records READMEs document `aw meta log-review` with zero stale `aw reviews record` references and zero em or en dashes.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Add a pending 2.0.0 entry in `CHANGELOG.md` recording the relocation of `aw reviews record` to `aw meta log-review` and the removal of top-level `aw reviews` for 2.0.0 (`28jiz-mif11`, Set `renamerevie`).
+- [x] E-03 Add a pending 2.0.0 entry in `CHANGELOG.md` recording the relocation of `aw reviews record` to `aw meta log-review` and the removal of top-level `aw reviews` for 2.0.0 (`28jiz-mif11`, Set `renamerevie`).
   1. Add a concise `- Changed:` entry under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` in `CHANGELOG.md` documenting that `aw reviews record` was relocated to `aw meta log-review` and top-level `aw reviews` was removed (leaving singular `aw review` at top level), with zero em or en dashes. Do not add a separate `## [Unreleased]` heading and do not rewrite historical changelog bullets from prior releases or earlier plans.
   - Depends on: E-01
   - Expected outcome: `CHANGELOG.md` records the breaking pre-2.0.0 CLI relocation clearly under `## 2.0.0 (pending)` with zero em or en dashes.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Validation and scoped commit
 
-- [ ] E-04 Verify zero stale `aw reviews` references remain across `docs/` and `.aw/records/*/README.md`, run repository checks and tests, and commit path-scoped with `aw commit 80dew-xag29 -- <paths>`.
+- [x] E-04 Verify zero stale `aw reviews` references remain across `docs/` and `.aw/records/*/README.md`, run repository checks and tests, and commit path-scoped with `aw commit 80dew-xag29 -- <paths>`.
   1. Run `git grep -n -E "aw reviews|reviews record|reviews-record" -- docs/ .aw/records/plans/README.md .aw/records/specs/README.md .aw/records/reviews/README.md` and confirm 0 matches.
   2. Run `git diff -- docs/ .aw/records/plans/README.md .aw/records/specs/README.md .aw/records/reviews/README.md CHANGELOG.md | python3 -c "import sys; bad=[l for l in sys.stdin if l.startswith('+') and not l.startswith('+++') and ('\u2014' in l or '\u2013' in l)]; assert not bad, bad; print('0 added em/en dashes')"` and confirm 0 added em (`U+2014`) or en (`U+2013`) dashes.
   3. Run bare `python3 -m pytest`, `aw attention --check`, and `aw sanitize --agent`.
   4. Commit only the modified files in declared `scope_paths` (plus this plan) using `aw commit 80dew-xag29 -- <paths>`.
   - Depends on: E-02, E-03
   - Expected outcome: Zero stale references remain in `docs/` or records READMEs, zero em/en dashes were added, all checks pass, and a path-scoped commit lands in the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -117,25 +117,25 @@ None open. (Prerequisite child `66kos-fij26` owns non-blocking `OQ-01` confirmin
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste `git diff docs/artifact-lifecycles.md docs/cli-output-contract.md docs/run-analytics.md` confirming all eight stale matches across seven lines are updated to `aw meta log-review`, Section 15 of `docs/cli-output-contract.md` documents `aw meta log-review`, and zero em or en dashes were introduced.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `git diff 77f2cb17c 37dffd496 -- docs/` shows the `docs/cli-output-contract.md` Section 15 heading now reads `## 15. Metadata Drift Check, Repair, and Review Events: \`aw check meta\`, \`aw meta repair\`, and \`aw meta log-review\``. The intro now reads `These three commands verify and repair artifact metadata mirrors ... and append review events to a reviewed artifact's metadata log.` A new `aw meta log-review <subject-id6> --round <n> --kind gate|refinement --verdict <verdict>` bullet documents required flags (`--round`, `--kind`, `--verdict`), optional flags (`--readiness`, `--review-depth`, `--reviewer`, `--review-ref`, `--findings-summary`, `--dir`), the immediate write with no preview flag, and exit codes `0` recorded and `2` (`cannot-run`), matching `aw meta log-review --help`. The other seven stale matches (five in `docs/artifact-lifecycles.md`, the Section 17 note in `docs/cli-output-contract.md`, one in `docs/run-analytics.md`) were already replaced by prerequisite `66kos-fij26` in commit `cd6ad1e0a`: `git show cd6ad1e0a -- docs/` shows `-...aw reviews record` and `+...aw meta log-review` on each line, and the Section 17 note reads `The former top-level plural review-record command has been removed (backlog \`28jiz-mif11\`). The review-event writer it hosted now lives at \`aw meta log-review\`, so singular \`aw review\` is the only top-level review command.` Re-check per backlog `97wom-fic25`: `docs_check.check_doc` printed `docs/cli-output-contract.md 0 []`, `docs/artifact-lifecycles.md 0 []`, `docs/run-analytics.md 0 []`, and `check_docs_dir(docs)` printed `docs dir total 0`; `tests/test_docs_check.py` reported `15 passed`. Dash scan printed `0 added em/en dashes`.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste `git diff .aw/records/plans/README.md .aw/records/specs/README.md .aw/records/reviews/README.md` confirming all six occurrences are updated to `aw meta log-review` with zero em or en dashes introduced.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `git diff 77f2cb17c 37dffd496 -- .aw/records/plans/README.md .aw/records/specs/README.md .aw/records/reviews/README.md` (changed lines only): `-\`aw reviews record\` (during \`/plan-review\` or ...` -> `+\`aw meta log-review\` (during \`/plan-review\` or ...`; `-- Never forge another role's attestation field; use \`aw reviews record\` for review verdicts,` -> `+- ... use \`aw meta log-review\` for review verdicts,`; `-metadata log via \`aw reviews record\`.` -> `+metadata log via \`aw meta log-review\`.`; `-... written by \`aw reviews record\` (delivered by Order 13 / \`45mih-hop53\`;` -> `+... written by \`aw meta log-review\` (delivered by ...`; `-aw reviews record <subject-id6> --round <n> --kind gate|refinement --verdict "<verdict>" \` -> `+aw meta log-review <subject-id6> --round <n> --kind gate|refinement --verdict "<verdict>" \`; `-(recorded by \`aw reviews record\` alongside a conforming review file ...` -> `+(recorded by \`aw meta log-review\` alongside ...`. Six occurrences replaced (plans 2, reviews 3, specs 1); every flag and argument in the example block is preserved. `docs_check.check_doc` reports 0 findings on each README. Dash scan printed `0 added em/en dashes`.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: paste `git diff CHANGELOG.md` confirming a concise `- Changed:` entry under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state` records the relocation to `aw meta log-review` and removal of top-level `aw reviews`, prior historical bullets remain untouched, no duplicate `## [Unreleased]` heading was added, and zero em or en dashes were introduced.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `git diff CHANGELOG.md` shows exactly one added line (`CHANGELOG.md | 1 +`), placed directly after the historical `- Changed: retired \`aw reviews decisions\` ...` bullet under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state`: `+- Changed: breaking CLI relocation. The schema-2 review-event writer moved from \`aw reviews record\` to \`aw meta log-review\` with the same arguments and flags, and top-level \`aw reviews\` was removed, so singular \`aw review\` is the only top-level review command (backlog \`28jiz-mif11\`, Set \`renamerevie\`). Scripts that call \`aw reviews record\` must call \`aw meta log-review\` instead.` No other line changed, so prior historical bullets are untouched, and no `## [Unreleased]` heading was added. Dash scan printed `0 added em/en dashes`.
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: paste `git grep -n -E "aw reviews|reviews record|reviews-record" -- docs/ .aw/records/plans/README.md .aw/records/specs/README.md .aw/records/reviews/README.md` (0 matches), the added-line em/en dash scan output (`0 added em/en dashes`), bare `python3 -m pytest` pass summary, `aw attention --check` (exit 0), `aw sanitize --agent` (`outcome: clean`, `findings: 0`), and the `aw commit 80dew-xag29` commit hash.
-  - Observed evidence:
-  - Result: pending
+  - Observed evidence: `git grep -n -E "aw reviews|reviews record|reviews-record" -- docs/ .aw/records/plans/README.md .aw/records/specs/README.md .aw/records/reviews/README.md` printed nothing and `grep exit=1` (0 matches). Added-line dash scan printed `0 added em/en dashes`. Bare `python3 -m pytest` printed `4827 passed, 1 skipped, 11 warnings in 138.37s (0:02:18)`. `aw sanitize --agent` printed `{"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12182,"findings":0,"evidence":["leak-scan"],"next":null}`. `aw attention --check 80dew-xag29` printed `aw attention --check: the view is valid. 1 items checked, 0 violations.` (exit 0). Repo-wide `aw attention --check` exited 1 with `aw attention --check: 3 finding(s) detected across 3996 items.`; all three are lane findings about OTHER plans' driver lanes (`aw/lane/31dov-jij72` `attention.lane-superseded` severity info; `aw/lane/85suh-gof99` and `aw/lane/85suh-gof99_attempt2` `attention.lane-stranded`), with zero tracked-tree violations. None is caused by this plan, and integrating another plan's lane is outside this plan's scope (decision 1-80dew-xag29-D1). Commit: `aw commit: committed 5 path(s): 37dffd496f56a35d53b619568bd271a7d6785727`.
+  - Result: pass
 
 ## Approval and execution gate
 
