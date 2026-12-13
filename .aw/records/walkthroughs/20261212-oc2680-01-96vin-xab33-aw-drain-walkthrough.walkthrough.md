@@ -537,3 +537,19 @@ There are no pending operational prompts and no raw inbox drops. Five unrun rese
 Review run `run-20261213T055602Z-2677670` finished and integrated plan `60tay-niz17` and its review record to main in `d28e25b4f`. The verdict was `APPROVE WITH REVISIONS APPLIED`; the plan is `reviewed` and awaits human approval. It is not approved or executed. The review records 11 fixed findings, including missing metadata-log questions in the original obligation inventory and handling of deferred rows without a named carrier. It also directs sibling `40bas-ted77` to account for those rows in the specification amendment.
 
 On the combined revision, `aw ipd lint --phase review-finalize --agent` exited 0 with zero errors, zero warnings, and two informational `IPD-C802` findings. `aw check meta --agent` exited 0 with zero findings across 4,053 records. Sibling `80wip-kot49` requires `60tay-niz17` to be executed, so it is not ready for review yet. The review sweep worktree no longer appears in `git worktree list`. Five other runs remain active; do not duplicate them. At `d28e25b4f`, main was 150 commits ahead of `origin/main`; no push was authorized.
+
+## Lifecycle-policy recovery blocked at verification
+
+Run `run-20261213T031914Z-638259` finished with `fail-verify`; it did not integrate plan `73gon-zom99`. Attempt two preserved the original commits and added `c75d1c512`, which records effective policy overrides in `event_overrides` and corrects the unfinalized plan's V-05 evidence. The independent verifier found the implementation and targeted checks satisfactory, but returned `BLOCKED` because V-05 still requires two commands to exit 0. Its recorded results were:
+
+```text
+python3 -m pytest tests/test_lifecycle_policy_setters.py tests/test_lifecycle_policy_cli_overrides.py tests/test_command_surface_declarations.py tests/test_usage_refusal_agent_record.py tests/test_exit_contract_conformance.py tests/test_orchestrator_retirement.py tests/test_check_engine_release_gate.py tests/test_event_overrides.py tests/test_artifact_meta_registry.py tests/test_meta_log_append_gate.py: 461 passed in 10.00s; exit 0
+python3 -m pytest: 4914 passed, 1 skipped, 0 failed; core tier budget 82.28s > 30.00s; exit 1
+aw attention --check: 5 lane findings; exit 1
+```
+
+These are the verifier's lane results, not fresh tests on combined main. The verifier also identified an out-of-scope `agent_workflows/artifact_meta.py` edit that needs scope reconciliation at finalization. Preserve both `73gon-zom99` lanes and retry only after the required checks can pass; do not waive V-05 or integrate the unverified work. The lane-only backlog `69beq-wuc39` remains unmerged.
+
+At main revision `ee18a14dc`, `aw check all --agent` exited 1 with scope-drift errors for `73gon-zom99` and `85suh-gof99`, plus 51 informational findings. `aw attention --check --agent` exited 1 with four stranded-lane errors, one for each of their two attempts, and three informational lane findings. The attention view is invalid. `aw check meta --agent` exited 0 with zero findings across 4,053 records; `aw sanitize --agent` exited 0 with zero findings across 12,224 checked locations. No tests were run for this records-only update.
+
+Planning for `98reg-neb32`, `41yat-gen18`, and `89xag-dey90`, and review of `62qez-yen27`, remain active. The lane-prune preview includes branches with unreconciled history or submissions, so no lane was removed. No operational prompts are pending. Main was 151 commits ahead of `origin/main` at this snapshot; no push was authorized. The drain remains in progress.
