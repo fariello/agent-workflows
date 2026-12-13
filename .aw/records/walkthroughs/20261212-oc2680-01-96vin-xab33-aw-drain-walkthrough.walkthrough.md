@@ -273,3 +273,10 @@ aw research run 17rof-zuj41 --roster <roster> --commit
 | 2026-12-13 03:24 | 59 commits, `origin/main..1b0e63681` | No push authorized. Five drivers and three orphaned workers remain live. The repository and attention checks report findings. | not-authorized |
 | 2026-12-13 03:29 | 60 commits, `origin/main..ced4f605e` | No push authorized. Five drivers and three orphaned workers remain live. Final validation remains outstanding. | not-authorized |
 | 2026-12-13 03:35 | 65 commits, `origin/main..77f2cb17c` | No push authorized. Five drivers and three orphaned workers remain live. The attention check reports three lane findings; final validation remains outstanding. | not-authorized |
+| 2026-12-13 03:40 | 69 commits, `origin/main..871eb02db` | No push authorized. The attention check reports three lane findings; final validation remains outstanding. | not-authorized |
+
+## Quick-plan validation gap
+
+Executed plan `39zuj-qah75` requires a successful bare `python3 -m pytest` and `aw attention --check` in its V-04 validation. Its recorded evidence instead shows `aw suite` runs and an attention check that exited 1 for three lane findings, while V-04 is marked pass. The independent verifier recorded a successful `aw suite` run, but not the two required results. Release-blocking backlog item `66ben-dap73` records the gap and calls for investigation without changing the executed plan. The cause is not yet established.
+
+The diagnostic commit `3b07b0722` remains on the drain branch: its bare core gate exited 1 because the run exceeded the time budget. Do not integrate it until it passes validation on the combined revision. Planning workers for `27nik-res48` and `39dam-gud72`, and the correction worker for `85suh-gof99`, remain alive after their drivers exited; preserve their lanes. The `31dov-jij72` lane contains an uncollected submission, so do not prune it despite the dry-run recommendation.
