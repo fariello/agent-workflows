@@ -1,6 +1,6 @@
 ---
 id: 39zuj-qah75
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/39zuj-qah75.jsonl; use `aw show 39zuj-qah75`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add aw ipd quick CLI entry point, scaffold --quick alias, and release-gate defaulting
