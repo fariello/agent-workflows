@@ -14,7 +14,7 @@ Running log for the repository-wide drain pass.
 - Start: 2026-12-13 UTC. Baseline: `09ce37400` on `main`.
 - Status: in-progress. Slice: all work.
 - Operational prompts: enabled. Research prompts: triage only; no roster supplied.
-- Last selected unit: execute the review-command documentation update and refresh the running and interrupted lanes.
+- Last selected unit: plan the installer skill-pruning fix and execute the slash-command dispatch update.
 - Active peer runs at baseline: none. Unpushed baseline: eight commits.
 - Scope restriction: do not modify the unidentified example application records.
 
@@ -280,3 +280,15 @@ aw research run 17rof-zuj41 --roster <roster> --commit
 Executed plan `39zuj-qah75` requires a successful bare `python3 -m pytest` and `aw attention --check` in its V-04 validation. Its recorded evidence instead shows `aw suite` runs and an attention check that exited 1 for three lane findings, while V-04 is marked pass. The independent verifier recorded a successful `aw suite` run, but not the two required results. Release-blocking backlog item `66ben-dap73` records the gap and calls for investigation without changing the executed plan. The cause is not yet established.
 
 The diagnostic commit `3b07b0722` remains on the drain branch: its bare core gate exited 1 because the run exceeded the time budget. Do not integrate it until it passes validation on the combined revision. Planning workers for `27nik-res48` and `39dam-gud72`, and the correction worker for `85suh-gof99`, remain alive after their drivers exited; preserve their lanes. The `31dov-jij72` lane contains an uncollected submission, so do not prune it despite the dry-run recommendation.
+
+## Later queue and retirement checks
+
+At 2026-12-13 03:46 UTC, `77pim-zab17` had executed, passed independent verification, and landed on `main` in integration commit `ab3f83ecb`. Its source backlog `50gov-zib19` remains graduated because the other children have not finished. The run also filed release-blocking backlog `44tub-rit17`: the installer can prune user-authored skill files. Planning that fix was launched without approval authority. The next approved slash-command child, `99yeq-guw46`, was also launched with independent validation and an instruction to preserve user-owned skills. Neither new run was complete at this snapshot.
+
+The planning driver for `66ben-dap73`, which tracks the missing quick-plan validation evidence, timed out after 120 seconds. Its OpenCode worker remained alive after the driver exited. Preserve `.aw/worktrees/66ben-dap73` and do not restart or reconcile that run until the worker exits and its work is inspected. The timeout was an outer shell limit, not evidence that planning completed.
+
+The maintainer's recorded decision in specification `96kuv-bif43` declines the mandatory `--by-human` change. A proposed retirement of child `69xaf-fov13` is staged only in the isolated worktree `.aw/worktrees/oc-2680-records6`; it is not on `main`. On that proposed tree, `aw check` exits 1 with five errors: three sibling plans cite the retired child as a carrier, the orchestrator still lists it as an active child, and the specification's graduation check reports incomplete coverage. Keep the proposed retirement isolated until the declined work and remaining obligations are reconciled without bypassing those checks. Do not delete the orchestrator checklist or claim the retirement is complete.
+
+At `ab3f83ecb`, `aw check --agent` exited 0 with zero errors and 51 informational findings. `aw attention --check --agent` exited 1 with the superseded `31dov-jij72` lane and two stranded `85suh-gof99` lanes. The `85suh-gof99` correction worker remained live, and `31dov-jij72` still held an uncollected submission. `aw lanes prune` also proposed removing the timed-out `66ben-dap73` lane even though its worker remained live. Preserve all four lanes; the prune preview is not sufficient proof of safe cleanup.
+
+No push was authorized. At this snapshot `main` was 75 commits ahead of `origin/main`. The combined revision has not passed the required final checks or bare core test gate.
