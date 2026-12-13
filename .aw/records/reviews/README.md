@@ -10,7 +10,7 @@ rather than prose buried in a session transcript or a free-text note.
 The record names its subject with an artifact-neutral pair, `subject` plus `subject_type`, so it can
 describe a review of a plan (`ipd`) or of a spec (`spec`). Both `/plan-review` and `/spec-review`
 produce review records here and record each review round as an `op: review` event in the subject's
-metadata log via `aw reviews record`.
+metadata log via `aw meta log-review`.
 
 ## Why this tree exists
 
@@ -192,12 +192,12 @@ ref: <optional stable review reference when a subject has multiple review files>
 Each review round's metadata (`round`, `review_kind` [`gate` or `refinement`], `verdict`,
 `reviewer`, optional `review_ref`, `findings_summary`, and for gate reviews of plans `readiness` and
 `review_depth`) is stored as an `op: review` event in the SUBJECT's log at
-`.aw/records/meta/<subject>.jsonl`, written by `aw reviews record` (delivered by Order 13 / `45mih-hop53`;
+`.aw/records/meta/<subject>.jsonl`, written by `aw meta log-review` (delivered by Order 13 / `45mih-hop53`;
 replaces the legacy bullet block `- Subject-Id:`, `- Subject-Type:`, `- Reviewed-At:`, `- Reviewer:`,
 `- Verdict:`):
 
 ```sh
-aw reviews record <subject-id6> --round <n> --kind gate|refinement --verdict "<verdict>" \
+aw meta log-review <subject-id6> --round <n> --kind gate|refinement --verdict "<verdict>" \
     [--readiness <go|go-pending-approval|no-go>] \
     [--review-depth <simple|standard|complex|orchestrator>] \
     [--reviewer "<agent/model>"] [--review-ref <ref>] [--findings-summary "<summary>"]
