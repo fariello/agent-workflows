@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Executed plan `39zuj-qah75` was finalized with `V-04` marked `Result: pass`, although `V-04` required a bare `python3 -m pytest` run with 0 failures and `aw attention --check` with exit 0, and neither result was recorded. This plan records those two results for the combined revision, files a tracked carrier for the unfiled test failure that run observed, and fixes the established cause: the runner's execute and verifier prompts name `aw suite` as the full-suite command and never tell the agent that a `V-*` item's `Required evidence` decides which command and which result count. Backlog item `66ben-dap73` owns the request; this plan carries its release gate (`blocks_release: next`).
+Executed plan `39zuj-qah75` was finalized with `V-04` marked `Result: pass`, although `V-04` required a bare `python3 -m pytest` run with 0 failures and `aw attention --check` with exit 0, and neither result was recorded. This plan records those two results for the combined revision and strengthens the runner's execute and verifier prompts. Those prompts name `aw suite` as the full-suite command but do not explicitly say that a `V-*` item's `Required evidence` decides which command and result count. The cause of the incorrect pass is not established. Backlog item `93xif-jut10` tracks the test failure observed in the original run. Backlog item `66ben-dap73` owns the validation gap; this plan carries its release gate (`blocks_release: next`).
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -21,7 +21,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
   - Depends on: none
   - Expected outcome: Two captured command results (output plus exit code) for a revision that contains `871eb02db`, kept for E-02.
   - Execution state: pending
-- [ ] E-02 Create the findings record with `aw research new --research-kind findings --slug quick-plan-validation-evidence --set quickproof --priority high --summary "Bare pytest and attention-check evidence for executed plan 39zuj-qah75 and how its V-04 was finalized as pass" --apply`, then write its body. The body must contain these sections: (1) the commit measured and the E-01 output and exit code for each command, verbatim; (2) for each non-zero exit, the named cause: a failing test id, a budget overrun (paste the budget banner), or the named `aw attention --check` findings, and the existing carrier that owns it where one exists (for example Set `corebudget`, orchestrator `71dum-mag86`, for a core-tier budget overrun); (3) the run-record facts listed in this plan's `## Findings` table rows F-01 to F-05, attributed to run `run-20261213T030520Z-131719`; (4) the conclusion stated in F-06 (the established prompt defect) and F-07 (what is NOT a defect). Do not edit executed plan `39zuj-qah75` or its metadata log.
+- [ ] E-02 Create the findings record with `aw research new --research-kind findings --slug quick-plan-validation-evidence --set quickproof --priority high --summary "Bare pytest and attention-check evidence for executed plan 39zuj-qah75 and how its V-04 was finalized as pass" --apply`, then write its body. The body must contain these sections: (1) the commit measured and the E-01 output and exit code for each command, verbatim; (2) for each non-zero exit, the named cause: a failing test id, a budget overrun (paste the budget banner), or the named `aw attention --check` findings, and the existing carrier that owns it where one exists (for example Set `corebudget`, orchestrator `71dum-mag86`, for a core-tier budget overrun); (3) the run-record facts listed in this plan's `## Findings` table rows F-01 to F-05, attributed to run `run-20261213T030520Z-131719`; (4) the prompt limitation and unestablished cause in F-06 and the checkpoint behavior in F-07. Do not edit executed plan `39zuj-qah75` or its metadata log.
   - Depends on: E-01
   - Expected outcome: One new `.findings.md` record under `.aw/records/research/` and its metadata log, holding all four sections.
   - Execution state: pending
@@ -67,7 +67,7 @@ Facts F-01 to F-05 were read at authoring (2026-12-13) from the primary checkout
 | F-03 | `outcomes/01-39zuj-qah75-verification.json` | The verifier returned `VERIFIED`. Its `tests_run` lists targeted tests (810 passed), mypy, `aw suite` (4869 passed, exit 0) and pre-transition lint. It ran no bare `python3 -m pytest` and no `aw attention --check`, and it wrote "Executor's recorded attention --check failures concern other runs' lane branches ..., not this change". |
 | F-04 | `state.json` item fields; `events.jsonl` event `suite-baseline-skipped` | `integration_signal` is `verifier`. `post_merge_revalidation.reason` reads "validation is ON, so the VERIFIER's verdict is this item's trust signal and a post-merge suite run is deliberately not a second gate". With validation on, no runner-owned suite run took place, so the verifier's judgment was the only check of `V-04`'s content. |
 | F-05 | `state.json` `corroboration_*` fields; `agent_workflows/verifier_corroboration.py` module docstring | Corroboration was `corroborated` (4 claimed, 2 matched). That check compares the verifier's claimed commands with its observed tool calls; it does not compare them with the plan's `Required evidence`, and by design it never refuses. |
-| F-06 | F-01 to F-04; `suite_cache.build_suite_child_env`; spec `41tav-mey84` definition of `pass` | ESTABLISHED DEFECT. The execute and verifier prompts present `aw suite` as THE full-suite command and give no rule that the `V-*` item's `Required evidence` governs. `aw suite` disables the core wall-time budget, so it cannot produce the bare-run result that `V-04` demanded, and both agents treated other-lane attention findings as acceptable for a `pass`. This contradicts the spec's definition of `pass`. E-04 fixes it. |
+| F-06 | F-01 to F-04; `suite_cache.build_suite_child_env`; spec `41tav-mey84` definition of `pass` | The execute and verifier prompts name `aw suite` as the full-suite command but do not explicitly say that the `V-*` item's `Required evidence` governs. `aw suite` disables the core wall-time budget, so it cannot produce the bare-run result that `V-04` demanded. Both agents treated other-lane attention findings as acceptable for a `pass`; that result contradicts the spec's definition of `pass`. The cause of their decisions is unknown. E-04 strengthens the prompts; it does not prove that prompt wording caused the original discrepancy or that the change prevents every recurrence. |
 | F-07 | `ipd_lint.check_checkpoint` (`pre-transition`); spec `41tav-mey84` pre-transition table; `GUIDING_PRINCIPLES.md` sections 11 and 15 | NOT A DEFECT. The pre-transition lint gate behaves as specified: it checks `Result: pass` and non-empty `Observed evidence`. Whether evidence satisfies a prose demand is a judgment, which the verifier owns. A deterministic matcher would be a proxy check of the kind section 15 rejects. No lint change. |
 | F-08 | Authoring-time measurement in this lane at `5da3453b2` (contains `871eb02db`) | `aw attention --check` exited 1 with the same three lane findings as F-01. Bare `python3 -m pytest --collect-only` selected 4870 tests (10232 deselected), consistent with the 4869 passed plus 1 skipped that `aw suite` reported, so the two commands select the same tests and differ in budget enforcement and worker count. E-01 re-measures; these values are not evidence for any `V-*` item. |
 
@@ -100,11 +100,17 @@ flowchart TD
 ## Deferred / out of scope (with reason)
 
 - Changing `ipd_lint.check_checkpoint` to compare `Observed evidence` with `Required evidence`: deliberately not done (F-07).
-- Making a runner-owned suite run a second gate when validation is on: out of scope. The design in F-04 is a recorded decision, and this plan fixes the instruction the verifier follows instead.
+  - Carrier-Declined: The current checkpoint follows the cited specification; this plan strengthens verifier instructions rather than adding a deterministic evidence matcher.
+- Making a runner-owned suite run a second gate when validation is on: out of scope. The design in F-04 is a recorded decision, and this plan strengthens the instruction the verifier follows instead.
+  - Carrier-Declined: A second gate is not required for the prompt change or for recording the missing observations.
 - Fixing the core-tier wall-time budget overrun: owned by Set `corebudget` (orchestrator `71dum-mag86`).
-- Fixing the intermittent `test_ctrlc_prompt_injection` failure: E-03 files the carrier; the fix belongs to that item.
-- Resolving the stranded `85suh-gof99` lanes and the superseded `31dov-jij72` lane: a maintainer or runner action (`aw oc integrate 85suh-gof99`, then pruning), not this plan's.
-- Re-validating or editing executed plan `39zuj-qah75`: forbidden by the execution contract; E-02 records the evidence in a new record instead.
+  - Carrier: 71dum-mag86
+- Fixing the intermittent `test_ctrlc_prompt_injection` failure: E-03 cites the existing carrier.
+  - Carrier: 93xif-jut10
+- Resolving the stranded `85suh-gof99` attempts: preserve and resolve the attempts separately, without integrating work that missed its timing requirements.
+  - Carrier: 85suh-gof99
+- Editing executed plan `39zuj-qah75`: forbidden by the execution contract; E-02 records the new observations separately instead.
+  - Carrier-Declined: The executed record must remain unchanged; E-01 and E-02 record current evidence without rewriting history.
 
 ## Scope check
 
