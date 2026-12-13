@@ -417,3 +417,27 @@ Run `run-20261213T042904Z-2235592` ended `awaiting-human` for approved plan `33n
 The planning lane for `35reg-roq41` has since been recovered; it no longer appears as stranded. On `main` at `c2155c244`, `aw check all --agent --verbose` still exited 1 on `check.scope-drift` for `85suh-gof99`. The two paths named by the check are the backlog record `39vof-dem47` and its metadata file from the preserved second attempt. `aw attention --check --agent` exited 1 on both preserved `85suh-gof99` attempts, plus informational findings for `31dov-jij72` and the now-awaiting-human `33neb-cev11` lane. The prior attempt missed required timing bounds; its work must not be integrated or discarded merely to make these checks pass.
 
 The run asks whether to wait for the checks or accept the nonzero exits. This drain has no authority to waive the required evidence and will not do so. Preserve the lane and rerun the required checks after the underlying findings are resolved. The pending question remains unanswered. At this snapshot four other runs and the two orphan workers were live; no research roster or push authorization was supplied.
+
+## Kiro validation and queue refresh
+
+At main revision `0f6d4388f`, a fresh isolated worktree ran the Kiro capability, runner, integration, and third-host test files:
+
+```text
+python3 -m pytest tests/test_kiro_capability_probes.py tests/test_kiro_runipd.py tests/test_kiro_integration.py tests/test_hostdedup_third_host.py
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [ 94%]
+....                                                                     [100%]
+============================== SLOW TESTS REPORT ===============================
+0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+76 passed in 11.30s
+```
+
+This is partial validation, not proof that specification `72zaw-gop28` is complete. Executed plan `36gad-muc32` marks V-05 as passing even though its recorded thorough-suite run had six failures and was not rerun in full after four fixes. Its evidence also records `aw suite`, not the required bare `python3 -m pytest`. The offline review-session mismatch recorded in finding `73pac-tuf15` is still carried by backlog `39dam-gud72` and plan `68jot-noy13`; the live incident's cause remains unknown. Preserve the executed plan and do not close the specification on the basis of linked-plan status or this partial test run.
+
+The current attention view was invalid, so its queue counts are not authoritative. `aw check --agent --verbose` exited 1 with the same `85suh-gof99` scope-drift error. `aw attention --check --agent --verbose` exited 1 on the two stranded `85suh-gof99` lanes, with informational findings for `31dov-jij72` and `33neb-cev11`. `aw check meta` reported `0 metadata drift findings across 4044 record(s)` and `aw sanitize --agent` returned clean with zero findings.
+
+The `73gon-zom99` execution, `71pew-xoq57` review, and `53vav-jun20` planning run remain active. The drivers for `27nik-res48` and `66ben-dap73` have exited, but their orphaned workers remain live; their lanes remain occupied. The preview of `aw lanes prune` proposes removing `31dov-jij72`, `35reg-roq41`, and `39dam-gud72`, but their submissions or branch dispositions have not been safely resolved. None was removed.
+
+The isolated retirement of `69xaf-fov13` remains uncommitted. Its check reports three sibling carrier errors, an orchestrator-readiness error, and a specification-graduation error in addition to the existing scope-drift error. Do not weaken the approved orchestrator, invent a carrier, or discard the preserved retirement to make the check pass. At this snapshot main is 117 commits ahead of `origin/main`; no push is authorized. This drain remains in progress.
