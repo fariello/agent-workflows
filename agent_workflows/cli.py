@@ -2764,8 +2764,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--plan-role",
         "--kind",
         dest="plan_role",
-        required=True,
-        help="Plan role (plan_role): child or orchestrator (--kind is an alias).",
+        default=None,
+        help="Plan role (plan_role): child or orchestrator (--kind is an alias). Required "
+        "unless --quick is passed, which defaults it to child.",
     )
     p_ipd_scaffold.add_argument(
         "--title", required=True, help="IPD title (after the H1 'IPD: ')."
@@ -2784,8 +2785,9 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     p_ipd_scaffold.add_argument(
         "--order",
         type=int,
-        required=True,
-        help="Order in the Set (required; 0 for orchestrator, >=1 for child).",
+        default=None,
+        help="Order in the Set (0 for orchestrator, >=1 for child). Required unless --quick is "
+        "passed, which defaults it to the lowest free child Order in the Set.",
     )
     p_ipd_scaffold.add_argument(
         "--legacy-name",
@@ -2827,10 +2829,25 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
     )
     p_ipd_scaffold.add_argument(
         "--scope-paths",
+        "--scope",
         dest="scope_paths",
         default=None,
         help="Comma-separated repo-relative paths or pathspecs this plan may change "
-        "(or 'grandfathered'). Omit to initialize the draft scaffold placeholder.",
+        "(or 'grandfathered'). Omit to initialize the draft scaffold placeholder. --scope is an "
+        "alias; --quick requires it and accepts only 1 to 3 literal paths.",
+    )
+    p_ipd_scaffold.add_argument(
+        "--blocks-release",
+        dest="blocks_release",
+        default=None,
+        help="Release this plan gates: a release id6 or 'next' (must resolve), or '-' to file "
+        "it ungated. With --quick, omitting it defaults the gate the way 'aw backlog new' does.",
+    )
+    p_ipd_scaffold.add_argument(
+        "--quick",
+        action="store_true",
+        default=False,
+        help="Create a quick-pipeline child plan; the same as 'aw ipd quick'.",
     )
     p_ipd_scaffold.add_argument(
         "--attended",
@@ -2854,6 +2871,86 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--apply", action="store_true", help="Write the file (default is preview only)."
     )
     p_ipd_scaffold.add_argument(
+        "--overwrite", action="store_true", help="Allow overwriting an existing path."
+    )
+
+    p_ipd_quick = ipd_sub.add_parser(
+        "quick",
+        parents=[common],
+        help="Create a quick-pipeline child plan for a small change (dry-run by default; "
+        "--apply to write).",
+        description=(
+            "Create a pending child plan marked 'pipeline: quick' without a backlog item. "
+            "The command refuses, and writes nothing, when the scope breaks a quick-pipeline "
+            "admission rule: a spec file, a quickpipe.excluded_paths entry, more than 3 paths, "
+            "a glob or pathspec, or an empty, TODO, or grandfathered scope. 'aw ipd scaffold "
+            "--quick' is the same command. Dry-run by default; pass --apply to write."
+        ),
+    )
+    p_ipd_quick.add_argument(
+        "--dir",
+        default=None,
+        help="Target repository root (default: discovered project root or CWD).",
+    )
+    p_ipd_quick.add_argument(
+        "--title", required=True, help="IPD title (after the H1 'IPD: ')."
+    )
+    p_ipd_quick.add_argument(
+        "--set", dest="set", required=True, help="Ordered-Set id (required)."
+    )
+    p_ipd_quick.add_argument(
+        "--order",
+        type=int,
+        default=None,
+        help="Child Order in the Set (>= 1). Omit to use the lowest free child Order.",
+    )
+    p_ipd_quick.add_argument(
+        "--author", default=None, help="Author (or set AW_IPD_AUTHOR)."
+    )
+    p_ipd_quick.add_argument(
+        "--priority", default=None, help="high | medium | low (required)."
+    )
+    p_ipd_quick.add_argument(
+        "--work-kind",
+        dest="work_kind",
+        default=None,
+        help="bug | feature | chore | security | followup (required).",
+    )
+    p_ipd_quick.add_argument(
+        "--scope",
+        "--scope-paths",
+        dest="scope_paths",
+        default=None,
+        help="Comma-separated literal repo-relative paths this plan may change (1 to 3; required).",
+    )
+    p_ipd_quick.add_argument(
+        "--blocks-release",
+        dest="blocks_release",
+        default=None,
+        help="Release this plan gates: a release id6 or 'next' (must resolve), or '-' to file "
+        "it ungated. Omit to default the gate the way 'aw backlog new' does.",
+    )
+    p_ipd_quick.add_argument(
+        "--summary",
+        default=None,
+        help="Optional one-line short description (stored as Short-Description).",
+    )
+    p_ipd_quick.add_argument(
+        "--path",
+        default=None,
+        help="Destination file path (must match clustering grammar unless --legacy-name is "
+        "passed). Omit to derive the canonical name into .aw/records/plans/pending/.",
+    )
+    p_ipd_quick.add_argument(
+        "--legacy-name",
+        action="store_true",
+        default=False,
+        help="Allow explicit --path that does not follow the clustering grammar.",
+    )
+    p_ipd_quick.add_argument(
+        "--apply", action="store_true", help="Write the file (default is preview only)."
+    )
+    p_ipd_quick.add_argument(
         "--overwrite", action="store_true", help="Allow overwriting an existing path."
     )
 
@@ -30133,6 +30230,10 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
             from agent_workflows import ipd_authoring
 
             return ipd_authoring.run_scaffold(args)
+        if ipd_cmd == "quick":
+            from agent_workflows import ipd_authoring
+
+            return ipd_authoring.run_quick(args)
         if ipd_cmd == "sync":
             from agent_workflows import ipd_authoring
 
