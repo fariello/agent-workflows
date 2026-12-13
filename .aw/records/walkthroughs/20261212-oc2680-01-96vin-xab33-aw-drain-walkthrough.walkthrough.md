@@ -42,6 +42,8 @@ The three reviewed specifications await human approval. The pending prompt query
 | 2026-12-13 | `27nik-res48` | Backlog | open | relevant; not yet planned | Confirmed that the existing split validation can accept replacements that omit an original obligation. `aw graduation` found no linked plan. | open | Not applicable | `78vew-rik42` | A plan must define the coverage judgment and its failure policy; the existing policy plan `54rus-hug83` does not cover this comparison. |
 | 2026-12-13 | `89xag-dey90` | Backlog | open | relevant; not yet planned | Inspected the recovery investigation and checked for linked plans. | open | Not applicable | `78vew-rik42` | Design general rejected-review recovery separately from the automatic-split defect. |
 | 2026-12-13 | `39dam-gud72` | Backlog | open | relevant; investigation not yet planned | Checked the recorded Kiro session failure and searched for linked plans. The original comparison logs are not tracked. | open | Not applicable | none | The cause remains unknown. Reproduction and planning remain open; no external cause was assumed. |
+| 2026-12-13 02:08 | `27nik-res48` | Backlog planning | open | relevant and actionable | Launched an unattended planning run; instructed it not to approve artifacts and to coordinate with `54rus-hug83`. | Running | Pending | `run-20261213T020825Z-2742909` | The resulting plans and release-gate handoff still require inspection. |
+| 2026-12-13 02:09 | `39dam-gud72` | Backlog planning | open | relevant and actionable | Reproduced a session failure with the offline fake Kiro host, then launched planning with the finding and its limits. | Running | Pending | Planning process 2744229 | This does not establish the cause of the unavailable live comparison run. |
 
 ## Worktree, Stranded-Lane, and Missed Auto-Closeout Audit
 
@@ -80,6 +82,18 @@ Core tier wall time: 112.20s exceeded budget of 30.00s.
 The updated code still needs a successful bare core gate before integration. A broad Ruff invocation found 820 findings in the two existing files, and Black was unavailable. Those optional checks were not repository gate passes.
 
 The research lifecycle specification `10naf-vim64` requires the whole suite to be green. A targeted run of its research and attention tests returned `202 passed in 18.96s`, but the core gate above failed and not every acceptance criterion has been independently checked. The specification remains approved; no duplicate plan or completion claim was made.
+
+For Kiro backlog item `39dam-gud72`, an offline experiment used a qualified fake host and two review items in the same temporary Git worktree. The first turn created a session. The second attempted to resume it:
+
+```text
+first review exit: 0
+second review exit: 1
+second review classification: run_error
+second review error: Unknown session kiro-ses-0001
+session reused: True
+```
+
+`runner_shared` shares the review session across the sweep, but `kiro._lane_kiro_paths` selects a different isolated `KIRO_HOME` for each item. The fake host stores sessions in `KIRO_HOME`, so this explains the offline reproduction. The original live logs are unavailable and the location used by that live host has not been established. The observed mismatch is evidence for planning, not proof of the original failure's cause.
 
 Five unrun research prompts remain without a configured roster or explicit research authorization. Their ready-to-run commands, once a roster is chosen, are:
 
