@@ -231,7 +231,7 @@ def test_promote_reviewed_plan_succeeds_when_readiness_history_and_record_presen
 
 @pytest.mark.core
 def test_agents_template_carves_out_structured_review_workflows(tmp_path: Path) -> None:
-    """AGENTS.md template clarifies that /plan-review and /spec-review may edit and write records."""
+    """AGENTS.md template clarifies that /aw-plan-review and /aw-spec-review may edit and write records."""
     layout = engine.resolve_target_layout(tmp_path)
     sections = engine.agents_managed_sections(layout)
     body = "\n".join(s.body for s in sections)
@@ -239,8 +239,8 @@ def test_agents_template_carves_out_structured_review_workflows(tmp_path: Path) 
         "When asked to REVIEW or report, do NOT modify or commit anything: report and wait"
         in body
     )
-    assert "`/plan-review`" in body
-    assert "`/spec-review`" in body
+    assert "`/aw-plan-review`" in body
+    assert "`/aw-spec-review`" in body
 
 
 def _make_metastore_fake_review_agent(tmp_path: Path) -> Path:

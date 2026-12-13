@@ -450,9 +450,9 @@ class CompactProjection:
     skill_packages: Dict[str, _adapters.SkillPackage]
 
     def shim_for(self, command: str) -> Dict[str, str]:
-        """Return every generated shim path -> content whose file is `<command>.md`."""
+        """Return every generated shim path -> content whose file is `aw-<command>.md`."""
 
-        suffix = "/{0}.md".format(command)
+        suffix = "/{0}.md".format(engine.shim_command_name(command))
         return {p: c for p, c in self.shims.items() if p.endswith(suffix)}
 
     def to_dict(self) -> Dict[str, Any]:

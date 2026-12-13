@@ -370,7 +370,7 @@ class UninstallTests(CliTestBase):
 
     def test_uninstall_force_removes_edited_shim(self):
         repo = self._installed_repo("f")
-        shim = repo / ".opencode/commands/advise.md"
+        shim = repo / ".opencode/commands/aw-advise.md"
         shim.write_text("MY EDIT\n", encoding="utf-8")
         code, out = _run(["uninstall", str(repo), "--force"])
         self.assertEqual(code, 0, out)

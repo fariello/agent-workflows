@@ -293,7 +293,7 @@ class TestPlacementSwitchRetire(unittest.TestCase):
 
     def test_02_target_side_drifted_file_preserved_action_reported(self) -> None:
         """Case (2): hand-edited and committed command shim survives and is reported PRESERVED."""
-        advise = self.repo / ".opencode" / "commands" / "advise.md"
+        advise = self.repo / ".opencode" / "commands" / "aw-advise.md"
         self.assertTrue(advise.exists())
         advise.write_text("user customized advise command\n", encoding="utf-8")
         subprocess.run(["git", "-C", str(self.repo), "add", str(advise)], check=True)
@@ -317,11 +317,11 @@ class TestPlacementSwitchRetire(unittest.TestCase):
         preserved = [
             a
             for a in actions
-            if "PRESERVED" in a and ".opencode/commands/advise.md" in a
+            if "PRESERVED" in a and ".opencode/commands/aw-advise.md" in a
         ]
         self.assertTrue(
             len(preserved) > 0,
-            f"Expected PRESERVED report for .opencode/commands/advise.md in actions, got: {actions}",
+            f"Expected PRESERVED report for .opencode/commands/aw-advise.md in actions, got: {actions}",
         )
         print(f"[ACTION REPORTED] {preserved[0]}")
 

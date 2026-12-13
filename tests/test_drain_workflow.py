@@ -37,7 +37,7 @@ def test_drain_manifest_skill_and_shim_conformance() -> None:
     assert pkg.within_budget()
 
     shims = engine.generate_shim_members(workflows, SOURCE_WORKFLOWS)
-    drain_shims = {p: c for p, c in shims.items() if p.endswith("/drain.md")}
+    drain_shims = {p: c for p, c in shims.items() if p.endswith("/aw-drain.md")}
     assert len(drain_shims) == 2
     for path, content in drain_shims.items():
         tool = "opencode" if "opencode" in path else "claude"
@@ -205,7 +205,7 @@ def test_installer_delivers_drain_to_consumer_repo() -> None:
         for rel in (
             ".aw/system/workflows/drain/drain.md",
             ".agents/skills/drain/SKILL.md",
-            ".opencode/commands/drain.md",
-            ".claude/commands/drain.md",
+            ".opencode/commands/aw-drain.md",
+            ".claude/commands/aw-drain.md",
         ):
             assert (repo / rel).is_file(), rel

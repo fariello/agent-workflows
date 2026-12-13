@@ -54,21 +54,20 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 self.assertIn(askme_wf.arg_hint, opencode_shim)
                 self.assertIn(askme_wf.arg_hint, claude_shim)
 
-                # Carry no deprecation notice, but carry supported alias notice
-                self.assertNotIn("Deprecation notice", opencode_shim)
-                self.assertNotIn("Deprecation notice", claude_shim)
-                self.assertIn("Supported alias", opencode_shim)
-                self.assertIn("Supported alias", claude_shim)
+                # Carry neither a deprecation notice nor a supported-alias notice
+                for shim in (opencode_shim, claude_shim):
+                    self.assertNotIn("Deprecation notice", shim)
+                    self.assertNotIn("Supported alias", shim)
 
-                # Another command's shim still carries deprecation notice
+                # Another command's shim carries no deprecation notice either
                 handoff_opencode = engine.shim_body(
                     "handoff", handoff_wf, "opencode", target_layout=layout
                 )
                 handoff_claude = engine.shim_body(
                     "handoff", handoff_wf, "claude", target_layout=layout
                 )
-                self.assertIn("Deprecation notice", handoff_opencode)
-                self.assertIn("Deprecation notice", handoff_claude)
+                self.assertNotIn("Deprecation notice", handoff_opencode)
+                self.assertNotIn("Deprecation notice", handoff_claude)
 
                 # Neither askme shim is reported as customized
                 self.assertFalse(engine.is_stale_shim_customized(opencode_shim))
@@ -90,7 +89,7 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                     f"`{expected_path}` is the mandatory shared procedure whenever you ask the human a substantive project question",
                     prose,
                 )
-                self.assertIn("The user must not have to invoke `/askme`", prose)
+                self.assertIn("The user must not have to invoke `/aw-askme`", prose)
                 self.assertIn(f"read and follow `{expected_path}`", prose)
                 self.assertIn(
                     f"`{expected_path}` is the single authority whenever you ask the human a substantive project question",
@@ -128,15 +127,17 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 )
 
             # (c) Assert both askme.md shims are installed
-            opencode_shim = repo / ".opencode" / "commands" / "askme.md"
-            claude_shim = repo / ".claude" / "commands" / "askme.md"
+            opencode_shim = repo / ".opencode" / "commands" / "aw-askme.md"
+            claude_shim = repo / ".claude" / "commands" / "aw-askme.md"
             self.assertTrue(opencode_shim.is_file(), "OpenCode askme shim must exist")
             self.assertTrue(claude_shim.is_file(), "Claude askme shim must exist")
 
             opencode_text1 = opencode_shim.read_text(encoding="utf-8")
             claude_text1 = claude_shim.read_text(encoding="utf-8")
-            self.assertIn("Supported alias", opencode_text1)
-            self.assertIn("Supported alias", claude_text1)
+            self.assertNotIn("Supported alias", opencode_text1)
+            self.assertNotIn("Supported alias", claude_text1)
+            self.assertFalse((repo / ".opencode" / "commands" / "askme.md").exists())
+            self.assertFalse((repo / ".claude" / "commands" / "askme.md").exists())
             self.assertNotIn("Deprecation notice", opencode_text1)
             self.assertNotIn("Deprecation notice", claude_text1)
 
@@ -160,9 +161,9 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 "AGENTS.md must mandate proactive askme use",
             )
             self.assertIn(
-                "The user must not have to invoke `/askme`",
+                "The user must not have to invoke `/aw-askme`",
                 agents_text,
-                "AGENTS.md must state the user need not invoke /askme",
+                "AGENTS.md must state the user need not invoke /aw-askme",
             )
             self.assertIn(
                 "Preserve explicit user instructions and existing authorization",
@@ -187,12 +188,12 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 "Installed askme workflow body must contain commands, never answers rule",
             )
             self.assertIn(
-                "`/askme` is the mandatory shared procedure whenever you ask the human a substantive project question",
+                "`/aw-askme` is the mandatory shared procedure whenever you ask the human a substantive project question",
                 askme_words1,
                 "Installed askme workflow body must state mandatory proactive use",
             )
             self.assertIn(
-                "even when the user did not invoke `/askme`",
+                "even when the user did not invoke `/aw-askme`",
                 askme_words1,
                 "Installed askme workflow body must apply without explicit user invocation",
             )
@@ -248,10 +249,10 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                     )
 
             self.assertNotIn(
-                "Warning: .opencode/commands/askme.md has manual modifications", out2
+                "Warning: .opencode/commands/aw-askme.md has manual modifications", out2
             )
             self.assertNotIn(
-                "Warning: .claude/commands/askme.md has manual modifications", out2
+                "Warning: .claude/commands/aw-askme.md has manual modifications", out2
             )
             self.assertNotIn("has manual modifications", out2)
 
@@ -354,17 +355,19 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 "`.aw/system/workflows/askme/askme.md` is the mandatory shared procedure whenever you ask the human a substantive project question",
                 upgraded_agents,
             )
-            self.assertIn("The user must not have to invoke `/askme`", upgraded_agents)
+            self.assertIn(
+                "The user must not have to invoke `/aw-askme`", upgraded_agents
+            )
             self.assertIn(
                 "Preserve explicit user instructions and existing authorization",
                 upgraded_agents,
             )
             self.assertIn(
-                "`/askme` is the mandatory shared procedure whenever you ask the human a substantive project question",
+                "`/aw-askme` is the mandatory shared procedure whenever you ask the human a substantive project question",
                 upgraded_askme_words,
             )
             self.assertIn(
-                "even when the user did not invoke `/askme`",
+                "even when the user did not invoke `/aw-askme`",
                 upgraded_askme_words,
             )
             self.assertIn(
@@ -434,7 +437,7 @@ class AskmeCommandDeliveryTests(unittest.TestCase):
                 installed_words,
             )
             self.assertIn(
-                "list the three ways to point `/askme` at a subject",
+                "list the three ways to point `/aw-askme` at a subject",
                 installed_words,
             )
 
