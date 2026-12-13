@@ -397,14 +397,55 @@ def _existing_plan_ids(target_path: Path) -> set:
     return ids
 
 
-def _refuse_scaffold(msg: str, ctx=None) -> int:
+def _refuse_scaffold(msg: str, ctx=None, command: str = "ipd scaffold") -> int:
     from agent_workflows.renderers import emit_usage_refusal
 
     if ctx is not None and (ctx.is_agent or ctx.is_json):
         sys.stderr.write(f"error: {msg}\n")
-        return emit_usage_refusal("ipd scaffold", msg, "aw ipd scaffold --help", ctx)
+        return emit_usage_refusal(command, msg, f"aw {command} --help", ctx)
     print(f"error: {msg}")
     return 2
+
+
+def _next_free_child_order(repo_root: Path, set_name: str) -> int:
+    """Return the smallest child Order (>= 1) not already used by a plan in ``set_name``.
+
+    Scans every plan in the Set across all disposition directories through the metadata cache, so
+    a quick plan created without ``--order`` never duplicates an Order (spec `96kuv-bif43` 7.1).
+    """
+    from agent_workflows import artifact_meta as _meta
+
+    used: set = set()
+    ctx = _meta.legacy_context(repo_root)
+    with _meta.scan_once(), _meta.ephemeral_if_uninitialized():
+        res = _meta.query(
+            type="ipd",
+            set_id=set_name,
+            match_legacy_raw_set=True,
+            include_invalid=True,
+            project_context=ctx,
+        )
+    for st in res.rows:
+        if isinstance(st.order_nn, int) and st.order_nn >= 1:
+            used.add(st.order_nn)
+    order = 1
+    while order in used:
+        order += 1
+    return order
+
+
+def _quick_admission_message(violations: Any) -> str:
+    """One refusal message naming every violated Section 3.2 rule and its offending path."""
+    parts: List[str] = []
+    for v in violations:
+        part = f"rule {v.rule} ({v.rule_name}): {v.message}"
+        if v.path is not None and v.path != "":
+            part += f" [path: {v.path}]"
+        parts.append(part)
+    return (
+        "quick pipeline admission refused (spec 96kuv-bif43 Section 3.2); no file written: "
+        + "; ".join(parts)
+    )
 
 
 class _ScaffoldOverwriteRefusal(Exception):
@@ -427,6 +468,7 @@ def _setid_length_guard(
     ctx=None,
     own_id: Optional[str] = None,
     forbidden_ids: Optional[Any] = None,
+    command: str = "ipd scaffold",
 ) -> int:
     """Apply the shared setid mnemonic and length guard, printing its error/warning. 0 to proceed, 2 to refuse.
 
@@ -453,7 +495,7 @@ def _setid_length_guard(
         forbidden_ids=forbidden_ids,
     )
     if err:
-        return _refuse_scaffold(err, ctx)
+        return _refuse_scaffold(err, ctx, command)
     if warn:
         if ctx is not None and (ctx.is_agent or ctx.is_json):
             print(f"note: {warn}", file=sys.stderr)
@@ -462,7 +504,19 @@ def _setid_length_guard(
     return 0
 
 
-def run_scaffold(args: argparse.Namespace) -> int:
+def run_quick(args: argparse.Namespace) -> int:
+    """`aw ipd quick`: create a quick-pipeline child plan (spec `96kuv-bif43` Section 7.1).
+
+    Delegates to :func:`run_scaffold` so `aw ipd quick` and `aw ipd scaffold --quick` share one
+    implementation; only the command attribution (machine output, refusal records, actor) differs.
+    """
+    if getattr(args, "plan_role", None) is None and getattr(args, "kind", None) is None:
+        args.plan_role = S.KIND_CHILD
+    args.quick = True
+    return run_scaffold(args, command="ipd quick")
+
+
+def run_scaffold(args: argparse.Namespace, *, command: str = "ipd scaffold") -> int:
     from agent_workflows import artifact_meta as _meta
     from agent_workflows import lane_containment as _lc
     from agent_workflows import plans_refs as _refs
@@ -475,22 +529,67 @@ def run_scaffold(args: argparse.Namespace) -> int:
     )
 
     ctx = select_output(args)
+    verb = f"aw {command}"
+    quick = bool(getattr(args, "quick", False)) or command == "ipd quick"
+
+    def _refuse(msg: str) -> int:
+        return _refuse_scaffold(msg, ctx, command)
+
+    def _note(msg: str) -> None:
+        if ctx.is_agent or ctx.is_json:
+            print(msg, file=sys.stderr)
+        else:
+            print(msg)
+
     repo_root = _ctx.resolve_verb_repo_root(getattr(args, "dir", None))
     kind = getattr(args, "plan_role", None)
     if kind is None:
         kind = getattr(args, "kind", None)
+    if kind is None and quick:
+        kind = S.KIND_CHILD
     if kind not in S.KINDS:
-        return _refuse_scaffold("--plan-role must be child or orchestrator", ctx)
+        return _refuse("--plan-role must be child or orchestrator")
     title = getattr(args, "title", None)
     target = getattr(args, "path", None)
     if not title:
-        return _refuse_scaffold("--title is required", ctx)
+        return _refuse("--title is required")
     set_name = getattr(args, "set", None)
     order = getattr(args, "order", None)
     if set_name is None or set_name == "":
-        return _refuse_scaffold("--set is required", ctx)
-    if order is None:
-        return _refuse_scaffold("--order is required", ctx)
+        return _refuse("--set is required")
+    if order is None and not quick:
+        return _refuse("--order is required")
+
+    if quick:
+        # Spec 96kuv-bif43 Section 3.2 / 7.1: every creation-decidable admission rule is checked HERE,
+        # before scope canonicalization, id allocation, or any write, and a violation refuses rather
+        # than falling back to a standard plan.
+        if kind != S.KIND_CHILD:
+            return _refuse(
+                "quick pipeline admission refused (spec 96kuv-bif43 Section 3.2 rule 1, "
+                "orchestrator exclusion): a quick plan must be a child plan; no file written"
+            )
+        if getattr(args, "attended", None) is not None:
+            return _refuse(
+                "quick pipeline admission refused (spec 96kuv-bif43 Section 3.2 rule 3, attended "
+                "execution required): --attended cannot be combined with the quick pipeline; "
+                "no file written"
+            )
+        if getattr(args, "main_checkout", None) is not None:
+            return _refuse(
+                "quick pipeline admission refused (spec 96kuv-bif43 Section 3.2 rule 3, attended "
+                "execution required): --main-checkout cannot be combined with the quick pipeline; "
+                "no file written"
+            )
+        from agent_workflows import config as _config
+        from agent_workflows import quick_pipeline as _qp
+
+        admission = _qp.evaluate_creation_admission(
+            getattr(args, "scope_paths", None),
+            _config.quickpipe_excluded_paths(repo_root),
+        )
+        if not admission.admitted:
+            return _refuse(_quick_admission_message(admission.violations))
 
     explicit_plan_id: Optional[str] = None
     if target:
@@ -503,23 +602,20 @@ def run_scaffold(args: argparse.Namespace) -> int:
     if raw_from_backlog is not None:
         raw_fb_str = str(raw_from_backlog)
         if S.source_link_is_absent(raw_fb_str):
-            return _refuse_scaffold(
+            return _refuse(
                 f"--from-backlog requires one or more valid backlog IDs (got {raw_fb_str!r})",
-                ctx,
             )
         norm_tokens: List[str] = []
         for seg in raw_fb_str.split(","):
             cleaned_seg = seg.strip(" \t")
             if not cleaned_seg:
-                return _refuse_scaffold(
+                return _refuse(
                     f"--from-backlog contains an empty segment: {raw_fb_str!r}",
-                    ctx,
                 )
             norm = _core.normalize_artifact_id_lookup(cleaned_seg)
             if norm is None:
-                return _refuse_scaffold(
+                return _refuse(
                     f"--from-backlog contains a malformed backlog ID {cleaned_seg!r}",
-                    ctx,
                 )
             norm_tokens.append(norm)
         fb_cls = S.classify_from_backlog(", ".join(norm_tokens))
@@ -534,9 +630,8 @@ def run_scaffold(args: argparse.Namespace) -> int:
                     f"malformed token(s): {', '.join(repr(t) for t in fb_cls.malformed_tokens)}"
                 )
             detail = "; ".join(detail_parts) or f"got {raw_fb_str!r}"
-            return _refuse_scaffold(
+            return _refuse(
                 f"--from-backlog must be one or more unique valid backlog IDs ({detail})",
-                ctx,
             )
         fb_ids = fb_cls.ids
         from_backlog = ", ".join(fb_ids)
@@ -546,20 +641,24 @@ def run_scaffold(args: argparse.Namespace) -> int:
     rc = _setid_length_guard(
         set_name,
         repo_root=repo_root,
-        verb="aw ipd scaffold",
+        verb=verb,
         ctx=ctx,
         own_id=explicit_plan_id,
         forbidden_ids=set(fb_ids) if fb_ids else None,
+        command=command,
     )
     if rc != 0:
         return rc
+    if order is None:
+        # Quick mode only (the non-quick path refused above): the lowest free child Order in the Set.
+        order = _next_free_child_order(repo_root, set_name)
     if kind == S.KIND_ORCHESTRATOR and order != 0:
-        return _refuse_scaffold("orchestrator Order must be 0", ctx)
+        return _refuse("orchestrator Order must be 0")
     if kind == S.KIND_CHILD and order < 1:
-        return _refuse_scaffold("child Order must be >= 1", ctx)
+        return _refuse("child Order must be >= 1")
     author = getattr(args, "author", None) or os.environ.get("AW_IPD_AUTHOR")
     if not author:
-        return _refuse_scaffold("--author is required (or set AW_IPD_AUTHOR)", ctx)
+        return _refuse("--author is required (or set AW_IPD_AUTHOR)")
     # OQ-02, as the maintainer ruled it: NORMALIZE the author, AND SAY SO. A silent rewrite would
     # mean the string the caller typed is not the string recorded, which is a small surprise of its
     # own; one line removes it without refusing an otherwise harmless call. Deliberately NOT styled
@@ -592,8 +691,8 @@ def run_scaffold(args: argparse.Namespace) -> int:
         for bid in fb_ids:
             _item = _backlog.find_item(repo_root, bid)
             if _item is None:
-                return _refuse_scaffold(
-                    f"--from-backlog {bid}: no backlog item has that id", ctx
+                return _refuse(
+                    f"--from-backlog {bid}: no backlog item has that id",
                 )
             resolved_items.append((bid, _item))
 
@@ -613,10 +712,9 @@ def run_scaffold(args: argparse.Namespace) -> int:
                 conflict_desc = ", ".join(
                     f"{bid}={it.kind}" for bid, it in resolved_items if it.kind
                 )
-                return _refuse_scaffold(
+                return _refuse(
                     f"--from-backlog items carry conflicting work kinds ({conflict_desc}); "
                     "pass --work-kind explicitly",
-                    ctx,
                 )
 
         gated_items = [
@@ -628,11 +726,10 @@ def run_scaffold(args: argparse.Namespace) -> int:
             first_bid, first_gate = gated_items[0]
             for other_bid, other_gate in gated_items[1:]:
                 if not _ce._same_release(repo_root, first_gate, other_gate):
-                    return _refuse_scaffold(
+                    return _refuse(
                         f"--from-backlog items carry conflicting release gates "
                         f"({first_bid}={first_gate}, {other_bid}={other_gate}); "
                         "resolve the release gate conflict before scaffolding",
-                        ctx,
                     )
             blocks_release = first_gate
     missing = [
@@ -647,17 +744,40 @@ def run_scaffold(args: argparse.Namespace) -> int:
             where = f"backlog item {from_backlog} does not carry it; pass it explicitly"
         else:
             where = "pass it, or pass --from-backlog <id6> to inherit both from the backlog item"
-        return _refuse_scaffold(f"{' and '.join(missing)} required ({where})", ctx)
+        return _refuse(f"{' and '.join(missing)} required ({where})")
     from agent_workflows import backlog as _bk_vocab
 
     if priority not in _bk_vocab.PRIORITIES:
-        return _refuse_scaffold(
-            f"priority must be one of {sorted(_bk_vocab.PRIORITIES)}: {priority!r}", ctx
+        return _refuse(
+            f"priority must be one of {sorted(_bk_vocab.PRIORITIES)}: {priority!r}",
         )
     if work_kind not in _bk_vocab.KINDS:
-        return _refuse_scaffold(
-            f"work kind must be one of {sorted(_bk_vocab.KINDS)}: {work_kind!r}", ctx
+        return _refuse(
+            f"work kind must be one of {sorted(_bk_vocab.KINDS)}: {work_kind!r}",
         )
+    # Spec 96kuv-bif43 R-11 / Section 6.2: an explicit --blocks-release wins (`-` files the plan
+    # ungated) and an explicit release reference must resolve, exactly as `aw backlog new` refuses an
+    # unresolvable one. In quick mode the default comes ONLY from `backlog.decide_gate_default`, the
+    # single authority shared with backlog creation, so no plan-local copy of the decision exists.
+    raw_blocks_release = getattr(args, "blocks_release", None)
+    explicit_blocks_release: Optional[str] = None
+    if raw_blocks_release is not None:
+        explicit_blocks_release = str(raw_blocks_release).strip()
+        if not explicit_blocks_release:
+            return _refuse(
+                "--blocks-release requires a release id6, 'next', or '-' to file ungated"
+            )
+        if explicit_blocks_release == "-":
+            blocks_release = None
+        else:
+            from agent_workflows import releases as _releases
+
+            if _releases.resolve_release(repo_root, explicit_blocks_release) is None:
+                return _refuse(
+                    f"--blocks-release {explicit_blocks_release!r} does not resolve to a "
+                    "release record"
+                )
+            blocks_release = explicit_blocks_release
     # Validate raw --summary before stripping and before allocation so trailing newlines,
     # control characters, or overlong values exit 2 with nothing minted or written (D-3).
     raw_summary = getattr(args, "summary", None)
@@ -667,10 +787,10 @@ def run_scaffold(args: argparse.Namespace) -> int:
 
         raw_summary_str = str(raw_summary)
         summary_err = _att.refuse_unsafe_descriptive(
-            "aw ipd scaffold", "--summary", raw_summary_str, bound_length=True
+            verb, "--summary", raw_summary_str, bound_length=True
         )
         if summary_err:
-            return _refuse_scaffold(summary_err, ctx)
+            return _refuse(summary_err)
         stripped_summary = raw_summary_str.strip()
         if stripped_summary:
             short_description = stripped_summary
@@ -682,7 +802,7 @@ def run_scaffold(args: argparse.Namespace) -> int:
     if raw_scope_paths is not None:
         parsed_scope, scope_err = S.canonical_scope_paths(raw_scope_paths)
         if scope_err is not None or parsed_scope is None:
-            return _refuse_scaffold(f"--scope-paths: {scope_err}", ctx)
+            return _refuse(f"--scope-paths: {scope_err}")
         scope_paths_field = parsed_scope
 
     raw_attended = getattr(args, "attended", None)
@@ -690,9 +810,8 @@ def run_scaffold(args: argparse.Namespace) -> int:
     if raw_attended is not None:
         norm_att = str(raw_attended).strip().lower()
         if norm_att != S.ATTENDED_REQUIRED:
-            return _refuse_scaffold(
+            return _refuse(
                 f"--attended must be '{S.ATTENDED_REQUIRED}' (got {raw_attended!r})",
-                ctx,
             )
         attended_value = S.ATTENDED_REQUIRED
 
@@ -702,23 +821,21 @@ def run_scaffold(args: argparse.Namespace) -> int:
         from agent_workflows import attention_contract as _att
 
         mc_safe_err = _att.refuse_unsafe_descriptive(
-            "aw ipd scaffold",
+            verb,
             "--main-checkout",
             str(raw_main_checkout),
             bound_length=True,
         )
         if mc_safe_err:
-            return _refuse_scaffold(mc_safe_err, ctx)
+            return _refuse(mc_safe_err)
         norm_mc = str(raw_main_checkout).strip().lower()
         if norm_mc != S.MAIN_CHECKOUT_REQUIRED:
-            return _refuse_scaffold(
+            return _refuse(
                 f"--main-checkout must be '{S.MAIN_CHECKOUT_REQUIRED}' (got {raw_main_checkout!r})",
-                ctx,
             )
         if attended_value != S.ATTENDED_REQUIRED:
-            return _refuse_scaffold(
+            return _refuse(
                 f"--main-checkout {S.MAIN_CHECKOUT_REQUIRED} requires --attended {S.ATTENDED_REQUIRED}",
-                ctx,
             )
         main_checkout_value = S.MAIN_CHECKOUT_REQUIRED
 
@@ -728,17 +845,31 @@ def run_scaffold(args: argparse.Namespace) -> int:
         from agent_workflows import attention_contract as _att
 
         li_safe_err = _att.refuse_unsafe_descriptive(
-            "aw ipd scaffold",
+            verb,
             "--local-inputs",
             str(raw_local_inputs),
             bound_length=False,
         )
         if li_safe_err:
-            return _refuse_scaffold(li_safe_err, ctx)
+            return _refuse(li_safe_err)
         parsed_li, li_err = S.parse_local_inputs(str(raw_local_inputs))
         if li_err is not None:
-            return _refuse_scaffold(f"--local-inputs: {li_err}", ctx)
+            return _refuse(f"--local-inputs: {li_err}")
         local_inputs_value = parsed_li
+
+    if quick:
+        # Decided after every input validation so a refused call prints no gate notice.
+        gate_default, gate_notice = _bk_vocab.decide_gate_default(
+            repo_root,
+            kind=work_kind,
+            status="draft",
+            explicit_blocks_release=explicit_blocks_release,
+            existing_blocks_release=blocks_release,
+        )
+        if gate_default is not None:
+            blocks_release = gate_default
+        if gate_notice:
+            _note(f"note: {gate_notice}")
 
     when = date.today().strftime("%Y-%m-%d")
     # History records record UTC per spec 45xew-rij49 Section 4.2b (reusing artifact_core.utc_history_date,
@@ -761,6 +892,8 @@ def run_scaffold(args: argparse.Namespace) -> int:
         "author": author,
         "highest_e_allocated": "01",
     }
+    if quick:
+        fields["pipeline"] = S.PIPELINE_QUICK
     if from_backlog:
         fields["from_backlog"] = from_backlog
     if blocks_release:
@@ -777,7 +910,7 @@ def run_scaffold(args: argparse.Namespace) -> int:
     def _emit_overwrite_refusal(target_str: str) -> int:
         if ctx.is_agent or ctx.is_json:
             res = CommandResult(
-                command="ipd scaffold",
+                command=command,
                 status="findings",
                 exit_code=1,
                 summary=f"refusing to overwrite existing path (pass --overwrite): {target_str}",
@@ -791,7 +924,7 @@ def run_scaffold(args: argparse.Namespace) -> int:
     def _emit_write_failed(exc: Exception) -> int:
         if ctx.is_agent or ctx.is_json:
             res = CommandResult(
-                command="ipd scaffold",
+                command=command,
                 status="cannot-run",
                 exit_code=2,
                 summary=f"scaffold write failed: {exc}",
@@ -854,9 +987,8 @@ def run_scaffold(args: argparse.Namespace) -> int:
             if rel_dest is None:
                 # Post-cutover (spec 4.3) a plan is its `meta/<id6>.jsonl` log, which lives under the
                 # records root; a file outside it would have no log.
-                return _refuse_scaffold(
+                return _refuse(
                     f"--path must be under the records root ({records_root}); got {path}",
-                    ctx,
                 )
             plan_id = explicit_plan_id
             skeleton_body = build_skeleton(
@@ -883,30 +1015,28 @@ def run_scaffold(args: argparse.Namespace) -> int:
                     destination=rel_dest,
                     dry_run=not apply,
                     project_context=meta_ctx,
-                    actor={"tool": "aw ipd scaffold"},
+                    actor={"tool": verb},
                     message="created.",
                     overwrite=overwrite,
                 )
                 text = str(preview["text"])
             except ValueError as exc:
-                return _refuse_scaffold(str(exc), ctx)
+                return _refuse(str(exc))
             except Exception as exc:
                 return _emit_write_failed(exc)
         else:
             if not legacy_name:
-                return _refuse_scaffold(
+                return _refuse(
                     "--path must follow clustering grammar "
                     "YYYYMMDD-<setid>-NN-<id6>-<slug>.ipd.md (pass --legacy-name to override)",
-                    ctx,
                 )
             # Branch (2): explicit non-clustered --path --legacy-name.
             if path.exists() and not overwrite:
                 return _emit_overwrite_refusal(target)
             meta_ctx, records_root, rel_dest = _resolve_meta_ctx_and_rel(path)
             if rel_dest is None:
-                return _refuse_scaffold(
+                return _refuse(
                     f"--path must be under the records root ({records_root}); got {path}",
-                    ctx,
                 )
             alloc_root = (
                 repo_root if getattr(args, "dir", None) else _core.repo_root_of(path)
@@ -937,7 +1067,7 @@ def run_scaffold(args: argparse.Namespace) -> int:
                     destination=legacy_rel_dest,
                     dry_run=not apply,
                     project_context=meta_ctx,
-                    actor={"tool": "aw ipd scaffold"},
+                    actor={"tool": verb},
                     message="created.",
                     overwrite=overwrite,
                 )
@@ -954,15 +1084,15 @@ def run_scaffold(args: argparse.Namespace) -> int:
             except _core.ArtifactIdAllocationError as exc:
                 return _emit_write_failed(exc)
             except ValueError as exc:
-                return _refuse_scaffold(str(exc), ctx)
+                return _refuse(str(exc))
             except Exception as exc:
                 return _emit_write_failed(exc)
     else:
         # Branch (3): omitted --path (default clustered path into pending/).
         explicit_dir = getattr(args, "dir", None)
         if explicit_dir is None and _ctx.find_project_root() is None:
-            msg = _ctx.no_project_message("ipd scaffold", repo_root, explicit=False)
-            return _refuse_scaffold(msg, ctx)
+            msg = _ctx.no_project_message(command, repo_root, explicit=False)
+            return _refuse(msg)
         staged_records = _lc.companion_staged_records_root(repo_root)
         records_base = (
             staged_records
@@ -1019,7 +1149,7 @@ def run_scaffold(args: argparse.Namespace) -> int:
                 destination=rel_dest,
                 dry_run=not apply,
                 project_context=meta_ctx,
-                actor={"tool": "aw ipd scaffold"},
+                actor={"tool": verb},
                 message="created.",
                 overwrite=overwrite,
             )
@@ -1037,11 +1167,11 @@ def run_scaffold(args: argparse.Namespace) -> int:
         except _ScaffoldOverwriteRefusal as exc:
             return _emit_overwrite_refusal(exc.target)
         except _ScaffoldContainmentRefusal as exc:
-            return _refuse_scaffold(str(exc), ctx)
+            return _refuse(str(exc))
         except _core.ArtifactIdAllocationError as exc:
             return _emit_write_failed(exc)
         except ValueError as exc:
-            return _refuse_scaffold(str(exc), ctx)
+            return _refuse(str(exc))
         except Exception as exc:
             return _emit_write_failed(exc)
 
@@ -1051,7 +1181,7 @@ def run_scaffold(args: argparse.Namespace) -> int:
     if not apply:
         if ctx.is_agent or ctx.is_json:
             res = CommandResult(
-                command="ipd scaffold",
+                command=command,
                 status="clean",
                 exit_code=0,
                 summary=f"would write {target} ({text.count(chr(10))} lines)",
@@ -1067,7 +1197,7 @@ def run_scaffold(args: argparse.Namespace) -> int:
 
     if ctx.is_agent or ctx.is_json:
         res = CommandResult(
-            command="ipd scaffold",
+            command=command,
             status="clean",
             exit_code=0,
             summary=f"wrote {target}",
