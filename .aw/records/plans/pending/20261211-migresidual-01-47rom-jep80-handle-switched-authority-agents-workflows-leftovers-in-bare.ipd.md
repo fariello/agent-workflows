@@ -20,37 +20,37 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Bare `aw migrate` switched-authority leftover handling
 
-- [ ] E-01 Update `agent_workflows/cli.py::_run_migrate_bare` so repositories with switched layout authority, zero remaining legacy record trees in `.agents/`, and non-empty leftover files in `.agents/workflows/` skip `Step 1: layout`, emit an explicit cleanup warning pointing to `aw migrate layout cleanup`, and continue to pending metadata migrations (or `nothing to migrate`), while genuine pre-switch split-brain repositories and switched repositories with remaining legacy record trees still trigger `Step 1: layout`.
+- [x] E-01 Update `agent_workflows/cli.py::_run_migrate_bare` so repositories with switched layout authority, zero remaining legacy record trees in `.agents/`, and non-empty leftover files in `.agents/workflows/` skip `Step 1: layout`, emit an explicit cleanup warning pointing to `aw migrate layout cleanup`, and continue to pending metadata migrations (or `nothing to migrate`), while genuine pre-switch split-brain repositories and switched repositories with remaining legacy record trees still trigger `Step 1: layout`.
   - Depends on: none
   - Expected outcome: In `agent_workflows/cli.py::_run_migrate_bare`, compute `split_brain = engine.detect_split_brain_layout(repo_path)` and `authority_switched = _m0001_discover._layout_authority_switched(repo_path)`, set `switched_workflow_leftovers = (not has_legacy_agents) and split_brain and authority_switched`, and set `layout_pending = has_legacy_agents or (split_brain and not authority_switched)`. Do not modify `agent_workflows/engine.py::detect_split_brain_layout`. When `switched_workflow_leftovers` is `True`, define one concise warning string (free of em or en dashes and without the text `Step 1: layout (pending)`) stating that layout authority has switched to `.aw/`, no legacy record trees remain, `Step 1: layout` is skipped, non-empty leftover files remain under `.agents/workflows/`, and the operator should run `aw migrate layout cleanup` (or remove stale files under `.agents/workflows/` manually once no longer needed). Build the reusable agent diagnostic `Diagnostic(location=".agents/workflows", rule="migrate.layout-leftovers", detail=warning_msg, severity="warning", fix="aw migrate layout cleanup")`. Surface that warning across all three output modes, accounting for `CommandResult.to_agent_record` emitting only `next_actions[0].command` in compact `"next"` and stripping diagnostic `detail`/`fix` unless `--verbose` is set:
     1. When `not layout_pending and not pending_meta`: human mode prints `term.status("warn", warning_msg)` before `term.status("ok", "nothing to migrate")` and exits `0`; JavaScript Object Notation (`--json`) mode includes `"warnings": [warning_msg]` and `"next": ["aw migrate layout cleanup"]` on the `nothing_to_migrate` object and exits `0`; `--agent` JSON Lines (JSONL) mode attaches the warning `Diagnostic` and `next_actions=[NextAction(command="aw migrate layout cleanup")]` on the `CommandResult` (so compact `"next"` is `"aw migrate layout cleanup"` and `findings_by_severity["warning"] == 1`) and exits `0`.
     2. When `not layout_pending` and `pending_meta` is non-empty: human mode prints `term.status("warn", warning_msg)` after the `DRY RUN` banner (when `human_dry_run` is `True`) and before the metadata step; `--json` mode omits any `"step": "layout"` record and attaches `"warnings": [warning_msg]` and `"next": ["aw migrate layout cleanup"]` on emitted metadata step JSON records (both on success and on metadata refusal); `--agent` mode omits any `"step": "layout"` item, attaches the warning `Diagnostic` on the final `CommandResult` (both on success and on metadata refusal), and orders `next_actions` as `[NextAction(command="aw migrate layout cleanup"), NextAction(command="aw status")]` on `--apply` success (so compact `"next"` is `"aw migrate layout cleanup"`) and `[NextAction(command="aw migrate"), NextAction(command="aw migrate layout cleanup")]` on `--dry-run` and metadata refusal (preserving `"aw migrate"` as primary compact `"next"` while surfacing `rule="migrate.layout-leftovers"` and `findings_by_severity["warning"] == 1` in compact mode and full `detail`/`fix` under `--verbose`).
     3. When `authority_switched` is `False` (including corrupt, non-dict, or `authority: "legacy"` switch receipts, because `_layout_authority_switched` fails closed to `False`) and `split_brain` is `True`, or when `has_legacy_agents` is `True`, `layout_pending` remains `True` and `Step 1: layout` executes as before.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: `m0001` dry-run journal persistence notices
 
-- [ ] E-02 Update the human dry-run notices in `agent_workflows/cli.py::_print_metadata_migration_report` and `agent_workflows/cli.py::_run_migrate_bare` (and pass `repo_path=repo_path` from `_run_migrate_metadata` and `_run_migrate_bare`) so CLI output accurately distinguishes zero modified tracked files from the intentionally persisted gitignored `m0001` dry-run journal and removed temporary `scratch/` directory.
+- [x] E-02 Update the human dry-run notices in `agent_workflows/cli.py::_print_metadata_migration_report` and `agent_workflows/cli.py::_run_migrate_bare` (and pass `repo_path=repo_path` from `_run_migrate_metadata` and `_run_migrate_bare`) so CLI output accurately distinguishes zero modified tracked files from the intentionally persisted gitignored `m0001` dry-run journal and removed temporary `scratch/` directory.
   - Depends on: E-01
   - Expected outcome: Keep `tools/migrations/m0001_metadata_v2.py::run` retaining `<state_durable>/migrations/m0001/journal.json` and deleting `scratch/` on dry run (per implemented specification `45xew-rij49` Section 5.2 steps 0 and 3). Apply three focused changes in `agent_workflows/cli.py`:
     1. Update `_print_metadata_migration_report` to accept an optional keyword argument `repo_path: Optional[Path] = None` (defaulting to `None` for caller compatibility). Compute `journal_display` by resolving both `Path(raw_journal).resolve()` and `repo_path.resolve()` when both are present and taking `.relative_to(...).as_posix()` (typically `.aw/state/durable/migrations/m0001/journal.json`); on `OSError`, `ValueError`, missing `journal_path`, or `repo_path is None`, fall back to the literal `"<state_durable>/migrations/m0001/journal.json"` so an absolute user home path is never emitted.
     2. When `apply_mode` is `False` in `_print_metadata_migration_report`, emit `"Dry run only; zero tracked files were modified (gitignored dry-run journal persisted at <journal_display> for ID and description reuse; temporary scratch/ removed). Re-run without --dry-run to execute."` (preserving the `"Dry run only"` prefix required by existing tests). Pass `repo_path=repo_path` at both `_print_metadata_migration_report` call sites (`_run_migrate_metadata` and `_run_migrate_bare`).
     3. In `_run_migrate_bare`, update the opening human dry-run banner to `"DRY RUN: previewing pending migration steps; zero tracked files will be modified."` (keeping `"DRY RUN"` and omitting the word `"metadata"` so step-ordering assertions hold). Update the closing human dry-run notice to `"DRY RUN complete: zero tracked files were modified (gitignored m0001 dry-run journal persisted for ID and description reuse; temporary scratch/ removed). Re-run without --dry-run to apply."` when `any(m.number == 1 for m in pending_meta)`, or `"DRY RUN complete: zero tracked files were modified. Re-run without --dry-run to apply."` otherwise.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Migration reference documentation sync
 
-- [ ] E-03 Update `docs/migrate.md` (following `.aw/system/workflows/technical-writing/technical-writing.md` with no em or en dashes) to document bare `aw migrate` handling of switched-authority `.agents/workflows/` leftovers and `m0001` dry-run `journal.json` persistence and `scratch/` cleanup.
+- [x] E-03 Update `docs/migrate.md` (following `.aw/system/workflows/technical-writing/technical-writing.md` with no em or en dashes) to document bare `aw migrate` handling of switched-authority `.agents/workflows/` leftovers and `m0001` dry-run `journal.json` persistence and `scratch/` cleanup.
   - Depends on: E-01, E-02
   - Expected outcome: In `docs/migrate.md`:
     1. Under `` ## Bare `aw migrate` ``: clarify that `--dry-run` modifies zero tracked repository files (while a pending `m0001` metadata step persists its gitignored journal under `<state_durable>/migrations/m0001/` and deletes temporary `scratch/` on exit); under Execution order and stopping rules step 1, state that genuine pre-switch split-brain layouts or remaining legacy `.agents/` record trees run `Step 1: layout`, whereas a switched-authority repository with zero remaining legacy record trees and leftover `.agents/workflows/` files skips `Step 1: layout`, emits a warning pointing to `aw migrate layout cleanup`, and proceeds to pending metadata migrations.
     2. Under `` ## Metadata migration (`aw migrate metadata`) ``: add a clear subsection or paragraph under `### Default execution mode and integrated layout stage` documenting that `--dry-run` modifies zero tracked files (ensuring `.aw/state/` is ignored through `.aw/.gitignore` or `.git/info/exclude`), deletes the temporary `<state_durable>/migrations/m0001/scratch/` directory on exit, and intentionally retains the gitignored `<state_durable>/migrations/m0001/journal.json` alongside `descriptions.jsonl` so minted artifact identifiers and cached descriptions stay stable across repeated dry runs and the subsequent apply run.
     3. Proofread the edited sections against `.aw/system/workflows/technical-writing/technical-writing.md` and confirm zero em dashes or en dashes appear in the updated prose.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Behavioral regression tests
 
-- [ ] E-04 Add and update behavioral regression tests in `tests/test_migrate_cli.py` and `tests/test_m0001_layout_stage.py` using real temporary Git repositories (no source-code inspection or code-pinning) covering switched-authority `.agents/workflows/` leftovers, genuine pre-switch split-brain preservation, and the `m0001` dry-run `journal.json` persistence and notice contract.
+- [x] E-04 Add and update behavioral regression tests in `tests/test_migrate_cli.py` and `tests/test_m0001_layout_stage.py` using real temporary Git repositories (no source-code inspection or code-pinning) covering switched-authority `.agents/workflows/` leftovers, genuine pre-switch split-brain preservation, and the `m0001` dry-run `journal.json` persistence and notice contract.
   - Depends on: E-01, E-02
   - Expected outcome:
     1. In `tests/test_migrate_cli.py`, add behavioral tests covering:
@@ -59,14 +59,14 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
        - Genuine pre-switch split-brain repository (`.aw/system/` and non-empty `.agents/workflows/index.md` without a valid switched receipt or completed transaction) and switched-authority repository with a remaining legacy record under `.agents/plans/pending/`: both still trigger `Step 1: layout` under `aw migrate --dry-run` (human and `--json`) and `engine.detect_split_brain_layout(repo)` remains `True`.
        - Dry-run `journal.json` contract under `aw migrate metadata --dry-run` and `aw migrate --dry-run`: zero tracked files change (`git status --porcelain == ""` and `_tree_sha256` unchanged; note `_tree_sha256` ignores `.aw/state/`, so assert directly on disk that `scratch/` is absent and gitignored `.aw/state/durable/migrations/m0001/journal.json` exists with `status == "dry_run"`), and human CLI output reports `"zero tracked files were modified"` and notes the persisted gitignored dry-run journal (with no absolute home path) and removed `scratch/` (updating the two `57bad-cow21` assertions currently in `test_bare_migrate_dry_run_interactive_never_prompts_and_prints_notices` and `test_bare_migrate_dry_run_aw_only_human_mode_prints_banner_and_notice` from `"zero files were modified"` to `"zero tracked files were modified"` plus the journal notice check).
     2. In `tests/test_m0001_layout_stage.py`, extend or add a behavioral test confirming that `aw migrate metadata --dry-run` deletes `scratch/` on exit while persisting gitignored `journal.json` so a subsequent `m0001_metadata_v2.run(..., apply=True)` reuses identical `minted_ids` and leaves zero untracked files in `git status --porcelain`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 5: Full validation and path-scoped commit
 
-- [ ] E-05 Run targeted migration and split-brain tests, the full repository test suite, repository conformance checks (`aw check`, `aw check meta`, `aw attention --check`), and leak check (`aw sanitize --agent`), verify `git diff --stat` against declared `scope_paths`, and commit path-scoped via `aw commit 47rom-jep80`.
+- [x] E-05 Run targeted migration and split-brain tests, the full repository test suite, repository conformance checks (`aw check`, `aw check meta`, `aw attention --check`), and leak check (`aw sanitize --agent`), verify `git diff --stat` against declared `scope_paths`, and commit path-scoped via `aw commit 47rom-jep80`.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: Targeted migration suites (`tests/test_migrate_cli.py`, `tests/test_m0001_layout_stage.py`, `tests/test_layout_migration.py`, `tests/test_m0001_any_repo.py`, `tests/test_m0001_review_conversion.py`, `tests/test_doctor.py`, `tests/test_installer.py`), bare `python3 -m pytest`, `aw check`, `aw check meta`, `aw attention --check`, and `aw sanitize --agent` all exit `0` with zero failures or findings. `git diff --stat` matches the four declared `scope_paths`, and all changes are committed via `aw commit 47rom-jep80 -- <paths>`.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -168,30 +168,73 @@ No open questions. Both design choices noted in backlog item `23qut-kox42` are r
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste pytest output from `python3 -m pytest tests/test_migrate_cli.py tests/test_doctor.py tests/test_installer.py` showing the new switched-authority `.agents/workflows/` leftover tests (both with pending `m0001` and with `metadata_schema: 2`, across human, `--json`, `--agent`, and `--agent --verbose` modes), genuine pre-switch split-brain preservation tests, and switched-authority remaining-record tests all pass, plus a captured CLI output snippet from the test demonstrating that bare `aw migrate --dry-run` skips `Step 1: layout`, emits the `aw migrate layout cleanup` warning (and `migrate.layout-leftovers` diagnostic under `--agent`), and preserves `engine.detect_split_brain_layout(repo) is True` (via `agent_workflows/cli.py::_run_migrate_bare`, created by `E-01` and exercised by `E-04`).
   - Observed evidence:
-  - Result: pending
+    python3 -m pytest tests/test_migrate_cli.py tests/test_doctor.py tests/test_installer.py
+    71 passed in 4.43s
+    python3 -m pytest -o addopts="" -v tests/test_migrate_cli.py -k "switched or pre_switch or journal"
+    tests/test_migrate_cli.py::test_bare_migrate_switched_leftovers_human_apply_skips_layout PASSED
+    tests/test_migrate_cli.py::test_bare_migrate_pre_switch_split_brain_and_remaining_records_still_run_layout PASSED
+    tests/test_migrate_cli.py::test_bare_migrate_switched_leftovers_at_schema_2_reports_nothing_with_warning PASSED
+    tests/test_migrate_cli.py::test_bare_migrate_switched_leftovers_with_pending_m0001_skips_layout_all_modes PASSED
+    Captured CLI output (switched receipt, .aw/system/, .agents/workflows/index.md, pending m0001), `aw migrate --dry-run`:
+    INFO     DRY RUN: previewing pending migration steps; zero tracked files will be modified.
+    WARN     Layout authority has switched to .aw/ and no legacy record trees remain, so the layout step is skipped. Leftover files remain under .agents/workflows/; run 'aw migrate layout cleanup' (or remove stale files under .agents/workflows/ manually once they are no longer needed).
+    Step: metadata (0001 metadata-v2, pending)
+    `aw migrate --dry-run --agent` final record:
+    {"schema":"aw.agent/v1","kind":"result","cmd":"migrate","outcome":"preview","exit":0,"verified":true,"complete":true,"applied":false,"findings":1,"findings_by_severity":{"error":0,"warning":1,"info":0},"diagnostics":[{"location":".agents/workflows","rule":"migrate.layout-leftovers"}],"next":"aw migrate"}
+    `--agent --verbose` diagnostic carries "severity":"warning","fix":"aw migrate layout cleanup". The tests assert engine.detect_split_brain_layout(repo) is True before and after; no "step": "layout" record is emitted.
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste pytest output from `python3 -m pytest tests/test_migrate_cli.py tests/test_m0001_layout_stage.py tests/test_m0001_any_repo.py tests/test_m0001_review_conversion.py` showing all dry-run notice and journal-persistence tests pass, plus captured human stdout snippets from `aw migrate metadata --dry-run` and `aw migrate --dry-run` demonstrating the `"zero tracked files were modified"` notice, the persisted gitignored dry-run journal mention (with no absolute home path), the `"temporary scratch/ removed"` mention, clean `git status --porcelain`, absent `scratch/`, and persisted `journal.json` with stable `minted_ids` on apply (via `agent_workflows/cli.py::_print_metadata_migration_report` and `_run_migrate_bare`, created by `E-02` and exercised by `E-04`).
   - Observed evidence:
-  - Result: pending
+    python3 -m pytest tests/test_migrate_cli.py tests/test_m0001_layout_stage.py tests/test_m0001_any_repo.py tests/test_m0001_review_conversion.py
+    50 passed in 6.71s
+    tests/test_migrate_cli.py::test_m0001_dry_run_keeps_tracked_tree_persists_journal_and_reports_it PASSED
+    tests/test_migrate_cli.py::test_print_metadata_report_falls_back_when_journal_outside_repo PASSED
+    tests/test_m0001_layout_stage.py::test_m0001_cli_dry_run_removes_scratch_keeps_journal_and_apply_reuses_ids PASSED
+    Captured human stdout (`aw migrate --dry-run`, includes the metadata report footer that `aw migrate metadata --dry-run` also prints):
+    INFO     Dry run only; zero tracked files were modified (gitignored dry-run journal persisted at .aw/state/durable/migrations/m0001/journal.json for ID and description reuse; temporary scratch/ removed). Re-run without --dry-run to execute.
+    INFO     DRY RUN complete: zero tracked files were modified (gitignored m0001 dry-run journal persisted for ID and description reuse; temporary scratch/ removed). Re-run without --dry-run to apply.
+    The tests assert git status --porcelain == "", scratch/ absent, journal.json status == "dry_run", no tmp_path or home path in output, and applied["minted_ids"] == dry-run minted_ids.
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste `git diff docs/migrate.md` confirming that switched-authority `.agents/workflows/` leftover handling, zero modified tracked files on dry run, temporary `scratch/` removal, and gitignored `journal.json` retention alongside `descriptions.jsonl` are documented clearly, and paste the output of a check confirming zero em dashes (U+2014) or en dashes (U+2013) in `docs/migrate.md`.
   - Observed evidence:
-  - Result: pending
+    git diff docs/migrate.md (commit 14ad69ad6): bare `aw migrate` overview now says --dry-run modifies no tracked files and that m0001 keeps its gitignored journal and deletes scratch/; execution-order step 1 documents that a switched-authority repo with zero legacy record trees and leftover .agents/workflows/ files skips `Step 1: layout`, warns with `aw migrate layout cleanup` (`warnings`/`next` in --json, rule migrate.layout-leftovers in --agent); --dry-run flag row updated; new `#### Dry-run state` subsection under `### Default execution mode and integrated layout stage` documents .aw/state/ ignore via .aw/.gitignore or .git/info/exclude, scratch/ deletion, and journal.json retention next to descriptions.jsonl for stable IDs and descriptions.
+    Dash check: python3 -c "t=open('docs/migrate.md',encoding='utf-8').read();print('em', t.count('\u2014'), 'en', t.count('\u2013'))"
+    em 0 en 0
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Paste the full pytest pass summary from `python3 -m pytest tests/test_migrate_cli.py tests/test_m0001_layout_stage.py tests/test_layout_migration.py` showing every new and updated behavioral test passes with zero failures and zero source-inspection assertions.
   - Observed evidence:
-  - Result: pending
+    python3 -m pytest tests/test_migrate_cli.py tests/test_m0001_layout_stage.py tests/test_layout_migration.py
+    94 passed in 5.96s
+    New tests drive cli.main in real tmp git repos and assert on stdout, exit codes, JSON records, git status and on-disk state; none read source code.
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Paste actual command outputs and exit codes for `aw test 47rom-jep80 -- python3 -m pytest` (bare full suite pass summary), `aw check`, `aw check meta`, `aw attention --check`, `aw sanitize --agent`, `git diff --stat` matching all four declared `scope_paths`, and the `aw commit 47rom-jep80` commit hash.
   - Observed evidence:
-  - Result: pending
+    aw test 47rom-jep80 -- python3 -m pytest
+    aw test: recorded evidence for 47rom-jep80 (exit 0, PASS) bound to tree dab74fb94515
+    aw suite: 4724 passed, 1 skipped, 11 warnings in 118.95s (0:01:58)
+    aw check: errors 0 warnings 0 info 51 (rc=0)
+    aw check meta: 0 metadata drift findings across 4030 record(s) (rc=0)
+    aw attention --check: rc=0
+    aw sanitize --agent: {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12169,"findings":0,...} (rc=0)
+    git diff --stat:
+     agent_workflows/cli.py           | 164 +++++++++++++++-----
+     docs/migrate.md                  |  10 +-
+     tests/test_m0001_layout_stage.py |  48 ++++++
+     tests/test_migrate_cli.py        | 312 ++++++++++++++++++++++++++++++++++++++-
+     4 files changed, 490 insertions(+), 44 deletions(-)
+    aw commit: committed 4 path(s): 14ad69ad6e8067a5d621533667d11ccdd4065de7
+  - Result: pass
 
 
 ## Approval and execution gate
