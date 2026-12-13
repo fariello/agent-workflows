@@ -321,3 +321,33 @@ The recovery tree's `aw check meta` reported `0 metadata drift findings across 4
 Backlog `35reg-roq41` describes a false contract-change result in the no-go clearing path after metadata migration. Plan `99dob-kab27` covers the related review-staleness advisory but explicitly excludes this path. `aw graduation 35reg-roq41` found no linked plan. An unattended OpenCode planning run was launched for the backlog item with instructions not to approve plans or bypass gates, and to account for any real dependency on `99dob-kab27`. The result and release-gate handoff remain to be verified.
 
 The separate proposed retirement of `69xaf-fov13` remains uncommitted in `.aw/worktrees/oc-2680-records6`. Specification `96kuv-bif43` records the maintainer's decision not to impose the proposed approval flag, but the proposed retirement leaves three sibling carrier references, the orchestrator child table, and the spec graduation coverage unresolved. `aw check` in that worktree reported those five errors, plus a scope-drift error for the active `85suh-gof99` correction. Do not integrate the retirement until the five record relationships are resolved without claiming declined work was completed.
+
+## Installer planning and command-renaming execution
+
+Planning run `run-20261213T034603Z-1425123` initially reported a missing outcome. It continued through a correction and landed on `main` in `a8eb0f1ba`. Backlog `44tub-rit17` is now `graduated`, not fixed. Plan `71pew-xoq57` is `to-review`, links to that backlog item, carries its next-release gate, and has no item dependency. `aw ipd lint` reports it conforming. Review was launched with no approval or push authority; its outcome remains pending. The plan treats unrecorded files in generated or named retired skill packages as framework-owned. The review must examine that boundary against preservation of user-owned content and the clean-delta install path.
+
+Execution run `run-20261213T034540Z-1422551` independently verified plan `99yeq-guw46` and integrated it in `d3048bf89`. The plan is now `executed`. Its source backlog `50gov-zib19` remains graduated because its other carriers are not complete. The verifier recorded the following results, not a new run by this drain agent:
+
+```text
+python3 -m pytest <21 plan test modules> tests/test_agents_section_records.py -m "" -p no:cacheprovider
+817 passed in 66.94s, rc=0
+aw suite
+4872 passed, 1 skipped, 11 warnings in 93.10s, rc=0
+python3 -m mypy agent_workflows
+Success: no issues found in 243 source files, rc=0
+```
+
+The execution also filed two next-release bugs: `82tad-xar27` for two thorough-tier tests that invoke the removed `aw reviews record` command, and `53vav-jun20` for installer messages that still name `/setup-repo`. Neither has a linked plan yet. The verifier says the two test failures also occurred before `99yeq-guw46`. An independent run on the combined revision confirmed:
+
+```text
+python3 -m pytest -o addopts="" tests/test_ipd_scope_cli.py
+FAILED tests/test_ipd_scope_cli.py::test_lint_blocks_todo_scope_placeholder_at_to_review_and_reviewed
+FAILED tests/test_ipd_scope_cli.py::test_scope_verbs_and_early_m106_gate_end_to_end
+2 failed, 3 passed in 1.86s
+```
+
+Both failures report `invalid choice: 'reviews'`. The combined thorough suite has not been demonstrated passing. A planning run for `82tad-xar27` was launched with instructions to preserve the tests' behavior and the release gate, and not to edit approved plans or specifications without authorization. Its outcome remains pending.
+
+Correction attempt 2 for `85suh-gof99` has exited and left three unmerged commits. Its submission reports that two required timing bounds were missed. Running `aw ipd lint` on that lane at `pre-transition` returned `IPD-S404` for V-02 and V-03, both not `pass`. Preserve both `85suh-gof99` lanes; do not finalize or integrate the incomplete attempt as executed. Its proposed timing follow-up `39vof-dem47` remains only on that lane.
+
+At this snapshot, `aw check --agent` exited 1 on scope drift for pending plan `85suh-gof99`; `aw check meta` reported `0 metadata drift findings across 4042 record(s)`. `aw attention --check --agent` exited 1 on the superseded `31dov-jij72` lane and the two stranded `85suh-gof99` lanes. The former holds an uncollected submission. The orphaned workers for `27nik-res48`, `35reg-roq41`, and `66ben-dap73` were still live even though `aw lanes list` called their lanes removable. Preserve those lanes until the workers exit. No push was authorized.
