@@ -1,6 +1,6 @@
 ---
 id: 27nik-res48
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/27nik-res48.jsonl; use `aw show 27nik-res48`; agents read .aw/AGENT_QUICKSTART.md -->
 
