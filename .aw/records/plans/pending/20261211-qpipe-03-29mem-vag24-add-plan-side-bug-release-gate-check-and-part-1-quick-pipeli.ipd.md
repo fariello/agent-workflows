@@ -85,6 +85,7 @@ flowchart TD
 
 - Registering `Pipeline`, `quickpipe.excluded_paths`, `quick_pipeline.py`, `IPD-M114`, and `aw ipd quick`: completed by prerequisite children `90bof-xow27` (Order 01) and `39zuj-qah75` (Order 02).
   - Carrier: 90bof-xow27, 39zuj-qah75
+  - Carrier-Evidence: .aw/records/plans/executed/20261211-qpipe-01-90bof-xow27-register-pipeline-metadata-quickpipe-excluded-paths-config-a.ipd.md
 - Mechanical `--by-human` enforcement on `aw ipd set approved` (spec `96kuv-bif43` OQ-03): assigned to sibling child `69xaf-fov13` (Order 04).
   - Carrier: 69xaf-fov13
 - Part 2 runner auto-approval integration, its `docs/artifact-lifecycles.md` Part 2 update, and Part 2 simulation tests: assigned to sibling children `21wid-qam78` (Order 05) and `47rut-naz27` (Order 06).

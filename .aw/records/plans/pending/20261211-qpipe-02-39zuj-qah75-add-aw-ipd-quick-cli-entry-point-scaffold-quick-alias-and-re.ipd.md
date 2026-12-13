@@ -96,6 +96,7 @@ flowchart TD
 
 - Registering `Pipeline` in `ipd_schema`, `quickpipe.excluded_paths` in `config.py`, `quick_pipeline.py`, and `IPD-M114` lint warnings: completed by prerequisite child `90bof-xow27` (Order 01).
   - Carrier: 90bof-xow27
+  - Carrier-Evidence: .aw/records/plans/executed/20261211-qpipe-01-90bof-xow27-register-pipeline-metadata-quickpipe-excluded-paths-config-a.ipd.md
 - Plan-side `check.live-plan-bug-ungated` release-gate check and Part 1 documentation updates: assigned to sibling child `29mem-vag24` (Order 03).
   - Carrier: 29mem-vag24
 - Mechanical `--by-human` enforcement on `aw ipd set approved` (spec `96kuv-bif43` OQ-03): assigned to sibling child `69xaf-fov13` (Order 04).
