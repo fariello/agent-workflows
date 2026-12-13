@@ -732,3 +732,51 @@ def test_installer_backups_excluded_from_map_stage_one_and_scratch_while_agents_
     scratch_def = tmp_path / "scratch_defensive"
     mgr.project_stage_one_to_scratch(synthetic_plan, scratch_def, backfill_ids=False)
     assert not list((scratch_def / ".aw" / "state").rglob("*AGENTS.md.bak*"))
+
+
+# --------------------------------------------------------------------------------------
+# IPD 47rom-jep80 E-04 (V-02 / V-04): dry run removes scratch/, keeps gitignored journal.json
+# --------------------------------------------------------------------------------------
+
+
+def test_m0001_cli_dry_run_removes_scratch_keeps_journal_and_apply_reuses_ids(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`aw migrate metadata --dry-run` deletes scratch/, keeps gitignored journal.json, and apply reuses its minted IDs."""
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+    monkeypatch.setenv("AW_HOME", str(aw_home))
+
+    dest = tmp_path / "legacy_agents_journal"
+    dest.mkdir()
+    repo = migration_corpus.legacy_agents_layout(dest)
+    jdir = repo / ".aw" / "state" / "durable" / "migrations" / "m0001"
+    before = _tree_sha256(repo)
+
+    rc, out, err = _run_cli_inproc(
+        repo, ["migrate", "metadata", "--dry-run"], aw_home=aw_home
+    )
+    assert rc == 0, err or out
+    assert "zero tracked files were modified" in out
+    assert ".aw/state/durable/migrations/m0001/journal.json" in out
+    assert "temporary scratch/ removed" in out
+    assert str(tmp_path) not in out
+    assert _tree_sha256(repo) == before
+    assert _git(repo, "status", "--porcelain").stdout.strip() == ""
+    assert not (jdir / "scratch").exists()
+    journal = json.loads((jdir / "journal.json").read_text(encoding="utf-8"))
+    assert journal["status"] == "dry_run"
+    dry_minted = dict(journal["minted_ids"])
+    assert dry_minted
+    check_ignore = subprocess.run(
+        ["git", "-C", str(repo), "check-ignore", "-q", str(jdir / "journal.json")],
+        env=_clean_git_env(),
+    )
+    assert check_ignore.returncode == 0
+
+    applied = m0001_metadata_v2.run(
+        repo, apply=True, describer=_stub_describer, commit=True
+    )
+    assert applied["status"] == "applied"
+    assert applied["minted_ids"] == dry_minted
+    assert _git(repo, "status", "--porcelain").stdout.strip() == ""

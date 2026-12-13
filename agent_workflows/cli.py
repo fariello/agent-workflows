@@ -26075,7 +26075,11 @@ def _sanitize_migrate_text(text: str, repo_path: Path) -> str:
 
 
 def _print_metadata_migration_report(
-    term: Term, report: Dict[str, Any], *, apply_mode: bool
+    term: Term,
+    report: Dict[str, Any],
+    *,
+    apply_mode: bool,
+    repo_path: Optional[Path] = None,
 ) -> None:
     """Render a human-readable summary for a single metadata migration report."""
     mig_id = report.get("migration_id", "m0001")
@@ -26239,9 +26243,23 @@ def _print_metadata_migration_report(
             f"Applied {len(report.get('applied_files') or [])} file operation(s){commit_note}.",
         )
     else:
+        journal_display = "<state_durable>/migrations/m0001/journal.json"
+        raw_journal = report.get("journal_path")
+        if raw_journal and repo_path is not None:
+            try:
+                journal_display = (
+                    Path(raw_journal)
+                    .resolve()
+                    .relative_to(Path(repo_path).resolve())
+                    .as_posix()
+                )
+            except (OSError, ValueError):
+                journal_display = "<state_durable>/migrations/m0001/journal.json"
         term.status(
             "info",
-            "Dry run only; no files changed. Re-run without --dry-run to execute.",
+            "Dry run only; zero tracked files were modified (gitignored dry-run journal "
+            f"persisted at {journal_display} for ID and description reuse; temporary "
+            "scratch/ removed). Re-run without --dry-run to execute.",
         )
 
 
@@ -26546,7 +26564,9 @@ def _run_migrate_metadata(
         )
         return get_renderer(ctx).emit(res, ctx)
 
-    _print_metadata_migration_report(term, report, apply_mode=apply_mode)
+    _print_metadata_migration_report(
+        term, report, apply_mode=apply_mode, repo_path=repo_path
+    )
     return 0
 
 
@@ -27016,20 +27036,56 @@ def _run_migrate_bare(
     has_legacy_agents, _ = _m0001_discover._compute_layout_stage_needed(
         repo_path, records_root
     )
-    layout_pending = has_legacy_agents or engine.detect_split_brain_layout(repo_path)
+    split_brain = engine.detect_split_brain_layout(repo_path)
+    authority_switched = bool(_m0001_discover._layout_authority_switched(repo_path))
+    # After layout authority has switched to `.aw/`, leftover `.agents/workflows/` files are
+    # cleanup residue rather than a pending layout migration (agrees with
+    # `m0001_discover._compute_layout_stage_needed`).
+    switched_workflow_leftovers = (
+        (not has_legacy_agents) and split_brain and authority_switched
+    )
+    layout_pending = has_legacy_agents or (split_brain and not authority_switched)
     pending_meta = _chain.pending_migrations(repo_path)
+
+    cleanup_cmd = "aw migrate layout cleanup"
+    leftover_warning: Optional[str] = None
+    leftover_diags: List[Any] = []
+    if switched_workflow_leftovers:
+        leftover_warning = (
+            "Layout authority has switched to .aw/ and no legacy record trees remain, "
+            "so the layout step is skipped. Leftover files remain under .agents/workflows/; "
+            f"run '{cleanup_cmd}' (or remove stale files under .agents/workflows/ manually "
+            "once they are no longer needed)."
+        )
+        leftover_diags = [
+            Diagnostic(
+                location=".agents/workflows",
+                rule="migrate.layout-leftovers",
+                detail=leftover_warning,
+                severity="warning",
+                fix=cleanup_cmd,
+            )
+        ]
+
+    def _with_leftover_fields(record: Dict[str, Any]) -> Dict[str, Any]:
+        if leftover_warning is not None:
+            record["warnings"] = [leftover_warning]
+            record["next"] = [cleanup_cmd]
+        return record
 
     if not layout_pending and not pending_meta:
         if ctx.is_json:
             print(
                 json.dumps(
-                    {
-                        "step": None,
-                        "pending": False,
-                        "status": "nothing_to_migrate",
-                        "message": "nothing to migrate",
-                        "applied": False,
-                    }
+                    _with_leftover_fields(
+                        {
+                            "step": None,
+                            "pending": False,
+                            "status": "nothing_to_migrate",
+                            "message": "nothing to migrate",
+                            "applied": False,
+                        }
+                    )
                 )
             )
             return 0
@@ -27039,13 +27095,18 @@ def _run_migrate_bare(
                 status="clean",
                 exit_code=0,
                 summary="nothing to migrate",
-                next_actions=[],
+                diagnostics=list(leftover_diags),
+                next_actions=(
+                    [NextAction(command=cleanup_cmd)] if leftover_warning else []
+                ),
                 verified=True,
                 complete=True,
                 applied=False,
                 repo_root=repo_path,
             )
             return get_renderer(ctx).emit(res, ctx)
+        if leftover_warning is not None:
+            term.status("warn", leftover_warning)
         term.status("ok", "nothing to migrate")
         return 0
 
@@ -27063,6 +27124,9 @@ def _run_migrate_bare(
         step_label: str, msg: str, next_cmd: str = "aw migrate"
     ) -> int:
         safe_msg = _sanitize_migrate_text(msg, repo_path)
+        err_next = [NextAction(command=next_cmd)]
+        if leftover_warning is not None:
+            err_next.append(NextAction(command=cleanup_cmd))
         res = CommandResult(
             command="migrate",
             status="fail",
@@ -27074,9 +27138,10 @@ def _run_migrate_bare(
                     rule=f"migrate.{step_label}",
                     detail=safe_msg,
                     severity="error",
-                )
+                ),
+                *leftover_diags,
             ],
-            next_actions=[NextAction(command=next_cmd)],
+            next_actions=err_next,
             verified=True,
             complete=True,
             applied=False,
@@ -27088,8 +27153,10 @@ def _run_migrate_bare(
     if human_dry_run:
         term.status(
             "info",
-            "DRY RUN: previewing pending migration steps; zero files will be modified.",
+            "DRY RUN: previewing pending migration steps; zero tracked files will be modified.",
         )
+    if leftover_warning is not None and not ctx.is_json and not ctx.is_agent:
+        term.status("warn", leftover_warning)
 
     # Step 1: layout
     if layout_pending:
@@ -27254,14 +27321,16 @@ def _run_migrate_bare(
         except (_lm.PreflightGateError, _lm.MigrationError) as exc:
             if ctx.is_json:
                 _emit_step_json(
-                    {
-                        "step": step_label,
-                        "migration": f"{mig.number:04d} {mig.name}",
-                        "pending": True,
-                        "applied": False,
-                        "status": "refused",
-                        "error": str(exc),
-                    }
+                    _with_leftover_fields(
+                        {
+                            "step": step_label,
+                            "migration": f"{mig.number:04d} {mig.name}",
+                            "pending": True,
+                            "applied": False,
+                            "status": "refused",
+                            "error": str(exc),
+                        }
+                    )
                 )
                 return 1
             if ctx.is_agent:
@@ -27286,14 +27355,16 @@ def _run_migrate_bare(
 
         if ctx.is_json:
             _emit_step_json(
-                {
-                    "step": step_label,
-                    "migration": f"{mig.number:04d} {mig.name}",
-                    "pending": True,
-                    "applied": apply_mode,
-                    "status": report.get("status"),
-                    "report": report,
-                }
+                _with_leftover_fields(
+                    {
+                        "step": step_label,
+                        "migration": f"{mig.number:04d} {mig.name}",
+                        "pending": True,
+                        "applied": apply_mode,
+                        "status": report.get("status"),
+                        "report": report,
+                    }
+                )
             )
         elif ctx.is_agent:
             sidecar_info = report.get("sidecar") or {}
@@ -27311,17 +27382,24 @@ def _run_migrate_bare(
             )
         else:
             term.heading(f"Step: metadata ({mig.number:04d} {mig.name}, pending)")
-            _print_metadata_migration_report(term, report, apply_mode=apply_mode)
+            _print_metadata_migration_report(
+                term, report, apply_mode=apply_mode, repo_path=repo_path
+            )
 
     if ctx.is_agent:
+        final_next = [NextAction(command="aw status" if apply_mode else "aw migrate")]
+        if leftover_warning is not None:
+            if apply_mode:
+                final_next.insert(0, NextAction(command=cleanup_cmd))
+            else:
+                final_next.append(NextAction(command=cleanup_cmd))
         res = CommandResult(
             command="migrate",
             status="ok" if apply_mode else "preview",
             exit_code=0,
             summary=f"migrate {'applied' if apply_mode else 'dry-run preview'}: {', '.join(step_names)}",
-            next_actions=[
-                NextAction(command="aw status" if apply_mode else "aw migrate")
-            ],
+            diagnostics=list(leftover_diags),
+            next_actions=final_next,
             verified=True,
             complete=True,
             applied=apply_mode,
@@ -27330,10 +27408,18 @@ def _run_migrate_bare(
         return get_renderer(ctx).emit(res, ctx)
 
     if human_dry_run:
-        term.status(
-            "info",
-            "DRY RUN complete: zero files were modified. Re-run without --dry-run to apply.",
-        )
+        if any(m.number == 1 for m in pending_meta):
+            term.status(
+                "info",
+                "DRY RUN complete: zero tracked files were modified (gitignored m0001 "
+                "dry-run journal persisted for ID and description reuse; temporary "
+                "scratch/ removed). Re-run without --dry-run to apply.",
+            )
+        else:
+            term.status(
+                "info",
+                "DRY RUN complete: zero tracked files were modified. Re-run without --dry-run to apply.",
+            )
 
     return 0
 

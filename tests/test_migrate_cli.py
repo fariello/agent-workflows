@@ -600,7 +600,9 @@ def test_bare_migrate_dry_run_interactive_never_prompts_and_prints_notices(
     assert before == after
     assert _git(repo, "status", "--porcelain").stdout.strip() == ""
     assert "DRY RUN" in out
-    assert "zero files were modified" in out.lower()
+    assert "zero tracked files were modified" in out.lower()
+    assert "gitignored m0001 dry-run journal persisted" in out
+    assert "temporary scratch/ removed" in out
     assert "Dry run only" in out
     assert "Also rename migrated records" not in out
     assert "Select backend" not in out
@@ -634,7 +636,9 @@ def test_bare_migrate_dry_run_aw_only_human_mode_prints_banner_and_notice(
     assert rc == 0, err or out
     assert before == after
     assert "DRY RUN" in out
-    assert "zero files were modified" in out.lower()
+    assert "zero tracked files were modified" in out.lower()
+    assert "gitignored m0001 dry-run journal persisted" in out
+    assert "temporary scratch/ removed" in out
     assert "Step 1: layout" not in out
     assert "metadata" in out
 
@@ -814,3 +818,307 @@ def test_migrate_metadata_agrees_with_pending_migrations_across_output_modes(
     assert res["status"] == "applied"
     assert res["resumed"] is True
     assert resumed_calls == [clean_repo]
+
+
+# --------------------------------------------------------------------------------------
+# IPD 47rom-jep80 E-01 / E-02 (V-01 / V-02 / V-04): switched-authority `.agents/workflows/`
+# leftovers in bare `aw migrate` and m0001 dry-run journal persistence notices
+# --------------------------------------------------------------------------------------
+
+_CLEANUP_CMD = "aw migrate layout cleanup"
+_LEFTOVER_RULE = "migrate.layout-leftovers"
+_M0001_JOURNAL = Path(".aw/state/durable/migrations/m0001/journal.json")
+
+
+def _write_switch_receipt(repo: Path, authority: str = "switched") -> None:
+    receipt = repo / ".aw" / "state" / "durable" / "migrations" / "switch_receipt.json"
+    receipt.parent.mkdir(parents=True, exist_ok=True)
+    receipt.write_text(
+        json.dumps({"transaction_id": "tx-switched", "authority": authority}) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _seed_switched_leftover_repo(repo: Path, *, stamped_v2: bool) -> None:
+    """`.aw/` repo whose layout authority switched, with non-empty `.agents/workflows/` leftovers."""
+    if stamped_v2:
+        _init_git_repo(repo)
+        (repo / ".aw" / "config").mkdir(parents=True, exist_ok=True)
+        (repo / ".aw" / ".gitignore").write_text("/state/\n", encoding="utf-8")
+        chain.write_metadata_schema(repo, 2)
+    else:
+        _seed_legacy_aw_repo(repo, with_sidecar=False)
+    (repo / ".aw" / "system").mkdir(parents=True, exist_ok=True)
+    (repo / ".aw" / "system" / "README.md").write_text("# system\n", encoding="utf-8")
+    (repo / ".agents" / "workflows").mkdir(parents=True, exist_ok=True)
+    (repo / ".agents" / "workflows" / "index.md").write_text(
+        "# leftover workflows index\n", encoding="utf-8"
+    )
+    _commit_all(repo, "seed switched-authority repo with .agents/workflows leftovers")
+    _write_switch_receipt(repo)
+
+
+def _json_lines(out: str) -> list:
+    return [json.loads(line) for line in out.strip().splitlines() if line.strip()]
+
+
+def test_bare_migrate_switched_leftovers_with_pending_m0001_skips_layout_all_modes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Switched authority + `.agents/workflows/` leftovers + pending m0001: layout skipped, cleanup warning in every mode."""
+    from agent_workflows import engine
+
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+    repo = tmp_path / "repo"
+    _seed_switched_leftover_repo(repo, stamped_v2=False)
+    monkeypatch.setattr(chain, "CURRENT_METADATA_SCHEMA", 2)
+    assert engine.detect_split_brain_layout(repo) is True
+    before = _tree_sha256(repo)
+
+    # Human dry run.
+    rc, out, err = _run_cli_inproc(repo, ["migrate", "--dry-run"], aw_home=aw_home)
+    assert rc == 0, err or out
+    assert "Step 1: layout" not in out
+    assert _CLEANUP_CMD in out
+    assert ".agents/workflows/" in out
+    assert "Step: metadata (0001" in out
+    assert out.index("DRY RUN") < out.index(_CLEANUP_CMD) < out.index("Step: metadata")
+    assert "zero tracked files were modified" in out.lower()
+
+    # --json dry run: no layout record, warning and next on the metadata record.
+    rc, out, err = _run_cli_inproc(
+        repo, ["migrate", "--dry-run", "--json"], aw_home=aw_home
+    )
+    assert rc == 0, err or out
+    records = _json_lines(out)
+    assert [r["step"] for r in records] == ["metadata"]
+    assert records[0]["next"] == [_CLEANUP_CMD]
+    assert len(records[0]["warnings"]) == 1
+    assert _CLEANUP_CMD in records[0]["warnings"][0]
+
+    # --agent compact dry run.
+    rc, out, err = _run_cli_inproc(
+        repo, ["migrate", "--dry-run", "--agent"], aw_home=aw_home
+    )
+    assert rc == 0, err or out
+    recs = _json_lines(out)
+    assert all(r.get("step") != "layout" for r in recs)
+    final = recs[-1]
+    assert final["outcome"] == "preview"
+    assert final["next"] == "aw migrate"
+    assert final["findings_by_severity"]["warning"] == 1
+    assert [d["rule"] for d in final["diagnostics"]] == [_LEFTOVER_RULE]
+    assert "detail" not in final["diagnostics"][0]
+
+    # --agent --verbose dry run carries detail and fix.
+    rc, out, err = _run_cli_inproc(
+        repo, ["migrate", "--dry-run", "--agent", "--verbose"], aw_home=aw_home
+    )
+    assert rc == 0, err or out
+    diag = _json_lines(out)[-1]["diagnostics"][0]
+    assert diag["rule"] == _LEFTOVER_RULE
+    assert diag["fix"] == _CLEANUP_CMD
+    assert diag["severity"] == "warning"
+    assert ".agents/workflows/" in diag["detail"]
+
+    assert _tree_sha256(repo) == before
+    assert _git(repo, "status", "--porcelain").stdout.strip() == ""
+    assert engine.detect_split_brain_layout(repo) is True
+
+    # --agent apply: metadata runs, layout skipped, cleanup is the primary next action.
+    rc, out, err = _run_cli_inproc(repo, ["migrate", "--agent"], aw_home=aw_home)
+    assert rc == 0, err or out
+    recs = _json_lines(out)
+    assert [r.get("step") for r in recs[:-1]] == ["metadata"]
+    final = recs[-1]
+    assert final["outcome"] == "ok"
+    assert final["applied"] is True
+    assert final["next"] == _CLEANUP_CMD
+    assert final["findings_by_severity"]["warning"] == 1
+    assert [d["rule"] for d in final["diagnostics"]] == [_LEFTOVER_RULE]
+    journal = json.loads((repo / _M0001_JOURNAL).read_text(encoding="utf-8"))
+    assert journal["status"] == "applied"
+    assert (repo / ".agents" / "workflows" / "index.md").is_file()
+    assert engine.detect_split_brain_layout(repo) is True
+
+
+def test_bare_migrate_switched_leftovers_human_apply_skips_layout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Human-mode bare `aw migrate` apply skips layout, warns, and runs the metadata step."""
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+    repo = tmp_path / "repo"
+    _seed_switched_leftover_repo(repo, stamped_v2=False)
+    monkeypatch.setattr(chain, "CURRENT_METADATA_SCHEMA", 2)
+
+    rc, out, err = _run_cli_inproc(repo, ["migrate"], aw_home=aw_home)
+    assert rc == 0, err or out
+    assert "Step 1: layout" not in out
+    assert _CLEANUP_CMD in out
+    assert "Step: metadata (0001" in out
+    journal = json.loads((repo / _M0001_JOURNAL).read_text(encoding="utf-8"))
+    assert journal["status"] == "applied"
+
+
+def test_bare_migrate_switched_leftovers_at_schema_2_reports_nothing_with_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Switched leftovers with no pending metadata: `nothing to migrate` plus the cleanup warning in every mode."""
+    from agent_workflows import engine
+
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+    repo = tmp_path / "repo"
+    _seed_switched_leftover_repo(repo, stamped_v2=True)
+    monkeypatch.setattr(chain, "CURRENT_METADATA_SCHEMA", 2)
+    assert chain.pending_migrations(repo) == []
+    assert engine.detect_split_brain_layout(repo) is True
+    before = _tree_sha256(repo)
+
+    for argv in (["migrate", "--dry-run"], ["migrate"]):
+        rc, out, err = _run_cli_inproc(repo, argv, aw_home=aw_home)
+        assert rc == 0, err or out
+        assert "nothing to migrate" in out.lower()
+        assert _CLEANUP_CMD in out
+        assert "Step 1: layout" not in out
+        assert out.index(_CLEANUP_CMD) < out.lower().index("nothing to migrate")
+
+        rc, out, err = _run_cli_inproc(repo, [*argv, "--json"], aw_home=aw_home)
+        assert rc == 0, err or out
+        records = _json_lines(out)
+        assert len(records) == 1
+        assert records[0]["status"] == "nothing_to_migrate"
+        assert records[0]["next"] == [_CLEANUP_CMD]
+        assert _CLEANUP_CMD in records[0]["warnings"][0]
+
+        rc, out, err = _run_cli_inproc(repo, [*argv, "--agent"], aw_home=aw_home)
+        assert rc == 0, err or out
+        final = _json_lines(out)[-1]
+        assert final["outcome"] == "clean"
+        assert final["next"] == _CLEANUP_CMD
+        assert final["findings_by_severity"]["warning"] == 1
+        assert [d["rule"] for d in final["diagnostics"]] == [_LEFTOVER_RULE]
+
+        rc, out, err = _run_cli_inproc(
+            repo, [*argv, "--agent", "--verbose"], aw_home=aw_home
+        )
+        assert rc == 0, err or out
+        diag = _json_lines(out)[-1]["diagnostics"][0]
+        assert diag["fix"] == _CLEANUP_CMD
+        assert ".agents/workflows/" in diag["detail"]
+
+    assert _tree_sha256(repo) == before
+    assert _git(repo, "status", "--porcelain").stdout.strip() == ""
+    assert not (
+        repo / ".aw" / "state" / "durable" / "migrations" / "retention_manifest.json"
+    ).exists()
+
+
+def test_bare_migrate_pre_switch_split_brain_and_remaining_records_still_run_layout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Pre-switch split-brain (including fail-closed receipts) and switched repos with legacy records still run layout."""
+    from agent_workflows import engine
+
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+    monkeypatch.setattr(chain, "CURRENT_METADATA_SCHEMA", 2)
+
+    def _assert_layout_runs(repo: Path) -> None:
+        assert engine.detect_split_brain_layout(repo) is True
+        rc, out, err = _run_cli_inproc(repo, ["migrate", "--dry-run"], aw_home=aw_home)
+        assert rc == 0, err or out
+        assert "Step 1: layout" in out
+        assert _CLEANUP_CMD not in out
+        rc, out, err = _run_cli_inproc(
+            repo, ["migrate", "--dry-run", "--json"], aw_home=aw_home
+        )
+        assert rc == 0, err or out
+        records = _json_lines(out)
+        assert records[0]["step"] == "layout"
+        assert all("warnings" not in r for r in records)
+        assert engine.detect_split_brain_layout(repo) is True
+
+    # Genuine pre-switch split brain: no receipt at all.
+    pre_switch = tmp_path / "pre_switch"
+    _seed_switched_leftover_repo(pre_switch, stamped_v2=False)
+    (
+        pre_switch / ".aw" / "state" / "durable" / "migrations" / "switch_receipt.json"
+    ).unlink()
+    _assert_layout_runs(pre_switch)
+
+    # A receipt that still names legacy authority fails closed to "not switched".
+    _write_switch_receipt(pre_switch, authority="legacy")
+    _assert_layout_runs(pre_switch)
+
+    # Switched authority but a legacy record tree still remains under `.agents/`.
+    remaining = tmp_path / "remaining"
+    _seed_switched_leftover_repo(remaining, stamped_v2=False)
+    plan_dir = remaining / ".agents" / "plans" / "pending"
+    plan_dir.mkdir(parents=True, exist_ok=True)
+    (plan_dir / "20261102-demo-02-cd5678-remaining.md").write_text(
+        "# IPD: Remaining legacy plan\n\n- Id: cd5678\n- Status: approved\n",
+        encoding="utf-8",
+    )
+    _commit_all(remaining, "add remaining legacy record")
+    _assert_layout_runs(remaining)
+
+
+def test_m0001_dry_run_keeps_tracked_tree_persists_journal_and_reports_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`aw migrate metadata --dry-run` and `aw migrate --dry-run` modify zero tracked files, keep journal.json, remove scratch/."""
+    aw_home = tmp_path / "aw_home"
+    aw_home.mkdir()
+    repo = tmp_path / "repo"
+    _seed_legacy_aw_repo(repo, with_sidecar=False)
+    monkeypatch.setattr(chain, "CURRENT_METADATA_SCHEMA", 2)
+    journal_dir = repo / ".aw" / "state" / "durable" / "migrations" / "m0001"
+    before = _tree_sha256(repo)
+
+    for argv in (["migrate", "metadata", "--dry-run"], ["migrate", "--dry-run"]):
+        rc, out, err = _run_cli_inproc(repo, argv, aw_home=aw_home)
+        assert rc == 0, err or out
+        assert _git(repo, "status", "--porcelain").stdout.strip() == ""
+        assert _tree_sha256(repo) == before
+        assert not (journal_dir / "scratch").exists()
+        journal = json.loads((journal_dir / "journal.json").read_text(encoding="utf-8"))
+        assert journal["status"] == "dry_run"
+        assert "Dry run only" in out
+        assert "zero tracked files were modified" in out.lower()
+        assert (
+            "gitignored dry-run journal persisted at "
+            ".aw/state/durable/migrations/m0001/journal.json" in out
+        )
+        assert "temporary scratch/ removed" in out
+        assert str(aw_home) not in out
+        assert str(tmp_path) not in out
+        assert "no files changed" not in out
+
+    # Bare `aw migrate --dry-run` closing notice names the m0001 journal.
+    assert "DRY RUN complete: zero tracked files were modified" in out
+    assert "gitignored m0001 dry-run journal persisted" in out
+
+
+def test_print_metadata_report_falls_back_when_journal_outside_repo(
+    tmp_path: Path,
+) -> None:
+    """A journal path outside the repo (or no repo_path) renders the `<state_durable>` placeholder, never an absolute path."""
+    outside = tmp_path / "elsewhere" / "journal.json"
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for kwargs in ({"repo_path": repo}, {}):
+        stream = io.StringIO()
+        term = cli.Term(color=False, stream=stream)
+        cli._print_metadata_migration_report(
+            term,
+            {"status": "dry_run", "journal_path": str(outside)},
+            apply_mode=False,
+            **kwargs,
+        )
+        text = stream.getvalue()
+        assert "<state_durable>/migrations/m0001/journal.json" in text
+        assert str(tmp_path) not in text
+        assert "zero tracked files were modified" in text
