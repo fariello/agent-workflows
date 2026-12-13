@@ -43,5 +43,16 @@
   "metadata_schema": 2,
   "artifact_ids": {
     "issuance_mode": "id10"
+  },
+  "quickpipe": {
+    "excluded_paths": [
+      "agent_workflows/leak_sanitizer.py",
+      "agent_workflows/local_leaks.py",
+      "agent_workflows/git_commit_helper.py",
+      "agent_workflows/commit_lock.py",
+      "agent_workflows/lane_containment.py",
+      "agent_workflows/egress_policy.py",
+      "agent_workflows/host_sandbox_profile.py"
+    ]
   }
 }

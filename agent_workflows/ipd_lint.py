@@ -89,6 +89,9 @@ C_READINESS_UNATTESTED = (
     "IPD-M107"  # `- Readiness:` present with no review verdict behind it (rdattest)
 )
 C_READINESS_REQUIRED = "IPD-M113"  # `- Readiness:` required at reviewed / ready-to-execute status (rdyreq 75zux-dap64)
+# qpipe `90bof-xow27` E-04: a `Pipeline: quick` plan that no longer meets a quick-pipeline admission rule
+# (spec `96kuv-bif43` Section 3.2). ADVISORY-ONLY: the plan falls back to the standard pipeline.
+C_QUICK_PIPELINE_FALLBACK = "IPD-M114"
 C_GATE_HAND_ROLLED_MOVE = (
     "IPD-M108"  # gate prescribes hand-rolled terminal lifecycle move (66kib-qek79)
 )
@@ -525,6 +528,7 @@ _STATE_FIELD_TO_META: Tuple[Tuple[str, str], ...] = (
     ("local_inputs", S.META_LOCAL_INPUTS),
     ("review_depth", S.META_REVIEW_DEPTH),
     ("short_description", S.META_SHORT_DESCRIPTION),
+    ("pipeline", S.META_PIPELINE),
 )
 
 _COMPACT_DATE_RE = re.compile(r"^(\d{4})(\d{2})(\d{2})$")
@@ -3443,6 +3447,7 @@ def lint_text(
     path: Optional[Path] = None,
     state: Optional[Any] = None,
     _history_loader: Optional[Any] = None,
+    excluded_paths: Sequence[str] = (),
 ) -> LintResult:
     """Lint IPD source text. Pure: no I/O. Returns a LintResult (disposition + diagnostics).
 
@@ -3452,7 +3457,8 @@ def lint_text(
     ``doc.open_questions`` rather than re-parsing the plan). ``state`` carries an
     ``artifact_meta.State`` from ``artifact_meta.read``, ``artifact_meta.read_at``, or
     ``artifact_meta.read_text``; when omitted, ``artifact_meta.read_text(text, record_type="ipd")``
-    supplies it so string callers stay unchanged.
+    supplies it so string callers stay unchanged. ``excluded_paths`` is the already-loaded
+    ``quickpipe.excluded_paths`` list consulted by the ``IPD-M114`` quick-pipeline advisory.
     """
     state_from_read_text = False
     if state is None:
@@ -3553,7 +3559,47 @@ def lint_text(
         doc, text, include_pre_cutover=citation_anchors, state=state, path=path
     )
     advisories += check_prose_dashes(text)
+    advisories += check_quick_pipeline_fallback(
+        doc, text, state=state, excluded_paths=excluded_paths
+    )
     return LintResult(disposition, diags, advisories)
+
+
+def check_quick_pipeline_fallback(
+    doc: ParsedDoc,
+    text: str,
+    *,
+    state: Optional[Any] = None,
+    excluded_paths: Sequence[str] = (),
+) -> List[Diagnostic]:
+    """``IPD-M114``: one advisory per quick-pipeline admission rule a ``Pipeline: quick`` plan breaks.
+
+    qpipe `90bof-xow27` E-04 (spec `96kuv-bif43` R-05, R-06). A plan admitted to the quick pipeline
+    at creation can be edited afterwards; the edit is legal for a standard plan, so it must never
+    fail lint. The finding is ADVISORY-ONLY: it tells the author the plan will take the standard
+    pipeline, and every standard rule (for example ``IPD-Q501``) still applies unchanged.
+    """
+    if str(doc.meta_fields.get(S.META_PIPELINE, "")).strip() != S.PIPELINE_QUICK:
+        return []
+    from agent_workflows import quick_pipeline as _qp
+
+    result = _qp.evaluate_plan_admission(
+        text,
+        state=state,
+        excluded_paths=excluded_paths,
+        open_questions=doc.open_questions,
+        doc=doc,
+    )
+    return [
+        Diagnostic(
+            0,
+            0,
+            C_QUICK_PIPELINE_FALLBACK,
+            f"Pipeline: quick fails admission rule {v.rule} ({v.rule_name}): {v.message}; "
+            "this plan will take the standard pipeline",
+        )
+        for v in result.violations
+    ]
 
 
 # agentadhere Phase 1 (IPD 80raw-xed61 E-03; catalog invariant I-12): the same draft-ready nudge the
@@ -3813,6 +3859,16 @@ def _lint_file_impl(
         except Exception:
             pass
 
+    # qpipe `90bof-xow27` E-04: load the guarded-path list only for a `Pipeline: quick` plan, so a
+    # standard plan pays no config read. The reader never raises; a malformed shape warns to stderr.
+    quick_excluded: Tuple[str, ...] = ()
+    if oq_repo_root is not None and (
+        str(doc.meta_fields.get(S.META_PIPELINE, "")).strip() == S.PIPELINE_QUICK
+    ):
+        from agent_workflows import config as _config
+
+        quick_excluded = _config.quickpipe_excluded_paths(oq_repo_root)
+
     _history_cache: Dict[str, Optional[List[Dict[str, Any]]]] = {}
 
     def _load_tracked_history() -> Optional[List[Dict[str, Any]]]:
@@ -3841,6 +3897,7 @@ def _lint_file_impl(
         path=path,
         state=tracked_state,
         _history_loader=_load_tracked_history if tracked_state is not None else None,
+        excluded_paths=quick_excluded,
     )
     # ipddeps 75zec-yag10 (spec 2.9-2.11): RESOLUTION-level Item-Dependencies checks (dangling / ambiguous
     # / cycle) need the repo, so they run HERE (lint_file has the path -> repo_root) via the ONE
@@ -4452,7 +4509,7 @@ BOUNDARY_TEXT = (
 # reaches `diagnostics`), and the `--agent`/`--json` paths already emit every advisory unconditionally
 # with `severity: "info"`, so they need no change and must not gain one.
 _ALWAYS_VISIBLE_ADVISORY_CODES = frozenset(
-    (C_CITATION_ANCHOR, C_PROSE_DASH, C_FOLLOWABLE)
+    (C_CITATION_ANCHOR, C_PROSE_DASH, C_FOLLOWABLE, C_QUICK_PIPELINE_FALLBACK)
 )
 
 

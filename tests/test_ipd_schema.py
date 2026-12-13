@@ -462,6 +462,12 @@ class MetadataFieldVocabularyTests(unittest.TestCase):
             False,
             "OPTIONAL short description (spec 45xew-rij49 4.2, IPD 74nuq-siq95); written by `aw ipd scaffold --summary` and `aw describe`",
         ),
+        (
+            "Pipeline",
+            "META_PIPELINE",
+            False,
+            "OPTIONAL pipeline selector (`standard | quick`; spec 96kuv-bif43 R-06, IPD 90bof-xow27); absent reads as `standard`, so requiring it would mass-fail every existing plan",
+        ),
     )
 
     def test_every_recognized_field_has_the_requiredness_the_schema_promises(self):

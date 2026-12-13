@@ -2303,6 +2303,120 @@ def read_lifecycle_automation_policy(
 
 
 # --------------------------------------------------------------------------------------
+# qpipe Order 01 (90bof-xow27) E-02: quick-pipeline guarded paths (spec 96kuv-bif43 Section 3.2 rule 5).
+#
+# Recorded in `.aw/config/project.json` as `{"quickpipe": {"excluded_paths": [...]}}`. A plan whose
+# `scope_paths` names one of these paths may not take the quick pipeline. An entry ending in `/` is a
+# directory prefix; any other entry matches that exact path only. Package default: empty.
+#
+# Deliberately NOT registered in `CONFIG_SCHEMA`, for the same reason as `release_gate_work_kinds`:
+# `project_schema.parse_portable_policy` preserves the key in `unknown_fields` and round-trips it.
+# Posture: a missing file or key returns `()` silently; a malformed shape warns and returns `()`
+# (or drops the malformed item). It never raises.
+# --------------------------------------------------------------------------------------
+
+QUICKPIPE_CONFIG_KEY = "quickpipe"
+QUICKPIPE_EXCLUDED_PATHS_KEY = "excluded_paths"
+
+
+def normalize_repo_relative_path(raw: str, *, keep_trailing_slash: bool = False) -> str:
+    """Normalize ``raw`` to a repo-relative POSIX path, or return ``""`` when nothing remains.
+
+    Converts ``\\`` to ``/``, strips leading ``./``, and collapses redundant ``/`` and ``.``
+    segments with ``posixpath.normpath``. When ``keep_trailing_slash`` is True, a trailing ``/`` on
+    the input is preserved so a directory-prefix entry stays a prefix. Pure.
+    """
+    import posixpath as _pp
+
+    s = str(raw).strip().replace("\\", "/")
+    if not s:
+        return ""
+    trailing = keep_trailing_slash and s.endswith("/")
+    while s.startswith("./"):
+        s = s[2:]
+    if not s:
+        return ""
+    norm = _pp.normpath(s)
+    if norm.startswith("//"):
+        norm = "/" + norm.lstrip("/")
+    if norm in (".", ""):
+        return ""
+    if trailing and not norm.endswith("/"):
+        norm += "/"
+    return norm
+
+
+def quickpipe_excluded_paths(
+    repo_root: "os.PathLike[str] | str",
+    *,
+    warn: Any = None,
+) -> Tuple[str, ...]:
+    """Return the normalized ``quickpipe.excluded_paths`` entries from `.aw/config/project.json`.
+
+    Returns ``()`` when the file, the ``quickpipe`` key, or ``excluded_paths`` is absent. A
+    malformed shape (``quickpipe`` not an object, ``excluded_paths`` not a list) warns via ``warn``
+    (default ``sys.stderr``) and returns ``()``; a non-string or empty item is dropped (non-string
+    items warn). Entries are normalized by :func:`normalize_repo_relative_path` with a trailing
+    ``/`` kept, and de-duplicated in first-seen order. Never raises.
+    """
+    import sys as _sys
+
+    def _emit(message: str) -> None:
+        if warn is None:
+            print(message, file=_sys.stderr)
+        else:
+            warn(message)
+
+    from agent_workflows.project_context import project_config_dir
+
+    project_file = project_config_dir(repo_root) / "project.json"
+    try:
+        data = json.loads(project_file.read_text(encoding="utf-8"))
+    except OSError:
+        return ()
+    except ValueError:
+        _emit(
+            f"WARNING: {project_file} is not valid JSON; "
+            f"{QUICKPIPE_CONFIG_KEY}.{QUICKPIPE_EXCLUDED_PATHS_KEY} reads as empty."
+        )
+        return ()
+    if not isinstance(data, dict) or QUICKPIPE_CONFIG_KEY not in data:
+        return ()
+    section = data.get(QUICKPIPE_CONFIG_KEY)
+    if section is None:
+        return ()
+    if not isinstance(section, dict):
+        _emit(
+            f"WARNING: {QUICKPIPE_CONFIG_KEY} in {project_file} is {section!r}, which is not an "
+            f"object. Using empty {QUICKPIPE_EXCLUDED_PATHS_KEY} instead."
+        )
+        return ()
+    if QUICKPIPE_EXCLUDED_PATHS_KEY not in section:
+        return ()
+    raw = section.get(QUICKPIPE_EXCLUDED_PATHS_KEY)
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        _emit(
+            f"WARNING: {QUICKPIPE_CONFIG_KEY}.{QUICKPIPE_EXCLUDED_PATHS_KEY} in {project_file} is "
+            f"{raw!r}, which is not a list. Using empty {QUICKPIPE_EXCLUDED_PATHS_KEY} instead."
+        )
+        return ()
+    out: List[str] = []
+    for item in raw:
+        if not isinstance(item, str):
+            _emit(
+                f"WARNING: {QUICKPIPE_CONFIG_KEY}.{QUICKPIPE_EXCLUDED_PATHS_KEY} in {project_file} "
+                f"contains non-string entry {item!r}. Dropping it."
+            )
+            continue
+        norm = normalize_repo_relative_path(item, keep_trailing_slash=True)
+        if norm and norm not in out:
+            out.append(norm)
+    return tuple(out)
+
+
+# --------------------------------------------------------------------------------------
 # retrytier Order 01 (16yut-dam79) E-01/E-02: the ONE repository-policy retry budget.
 #
 # Spec 76hik-sih74 5.5 declares a THREE-TIER precedence for the correction budget - CLI over

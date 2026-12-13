@@ -526,6 +526,13 @@ REVIEW_DEPTH_VALUES: FrozenSet[str] = frozenset(
 # (replacing the quoted legacy `- Short-Description:` bullet). Recognized but OPTIONAL so plans
 # without one stay valid.
 META_SHORT_DESCRIPTION = "Short-Description"
+# `pipeline` (`standard | quick`; spec 96kuv-bif43 R-06, Set qpipe, IPD 90bof-xow27). Matches the
+# `pipeline` closed enum in `artifact_meta.REGISTRY`. Recognized but OPTIONAL: absent reads as
+# `standard`, so existing plans stay valid. A PRESENT value outside the enum is an IPD-M104 error.
+META_PIPELINE = "Pipeline"
+PIPELINE_STANDARD = "standard"
+PIPELINE_QUICK = "quick"
+PIPELINE_VALUES: FrozenSet[str] = frozenset((PIPELINE_STANDARD, PIPELINE_QUICK))
 
 # The full set of recognized field names (unknown fields are errors for new IPDs).
 META_RECOGNIZED: FrozenSet[str] = frozenset(
@@ -553,6 +560,7 @@ META_RECOGNIZED: FrozenSet[str] = frozenset(
         META_LOCAL_INPUTS,
         META_REVIEW_DEPTH,
         META_SHORT_DESCRIPTION,
+        META_PIPELINE,
     )
 )
 
@@ -799,6 +807,19 @@ def validate_metadata(
                 META_REVIEW_DEPTH,
                 "unrecognized review-depth value (expected one of "
                 + ", ".join(sorted(REVIEW_DEPTH_VALUES))
+                + ")",
+            )
+        )
+
+    # Pipeline (qpipe 90bof-xow27; spec 96kuv-bif43 R-06): OPTIONAL, so absence is silent and reads as
+    # `standard`; a PRESENT value outside the closed enum is an IPD-M104 error, never a silent default.
+    pipeline = fields.get(META_PIPELINE)
+    if pipeline is not None and pipeline.strip() not in PIPELINE_VALUES:
+        errors.append(
+            MetaError(
+                META_PIPELINE,
+                "unrecognized pipeline value (expected one of "
+                + ", ".join(sorted(PIPELINE_VALUES))
                 + ")",
             )
         )
