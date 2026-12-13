@@ -3,3 +3,6 @@
 {"actor":{"tool":"aw set"},"append":2,"at":"2026-12-13T08:30:21.973394+00:00","message":"added Scope-Paths .aw/system/workflows/plan-review/README.md","op":"note","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-13T08:30:31.807549+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":4,"v":1}
 {"actor":{"tool":"aw set"},"append":4,"at":"2026-12-13T08:30:31.807549+00:00","message":"set Item-Dependencies to none","op":"note","seq":5,"v":1}
+{"actor":{"tool":"aw ipd sync"},"append":6,"at":"2026-12-13T08:31:02.215951+00:00","fields":{"highest_e_allocated":"05"},"op":"set","seq":6,"v":1}
+{"actor":{"tool":"aw set"},"append":7,"at":"2026-12-13T08:32:25.234536+00:00","fields":{"item_dependencies":"none"},"op":"set","seq":7,"v":1}
+{"actor":{"tool":"aw set"},"append":7,"at":"2026-12-13T08:32:25.234536+00:00","message":"set Item-Dependencies to none","op":"note","seq":8,"v":1}
