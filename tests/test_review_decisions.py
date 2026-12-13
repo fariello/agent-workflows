@@ -474,28 +474,28 @@ class ReviewsDecisionsVerbTests(unittest.TestCase):
             rc, out = self._run(repo.root, selector="zzzzzz")
             self.assertEqual(rc, 2)
 
-    def test_retired_reviews_decisions_exits_2_while_reviews_record_stays_registered(
-        self,
-    ):
-        """15vom-fum68 E-03: `aw reviews decisions` is retired (exit 2) while `aw reviews record` stays intact."""
+    def test_top_level_reviews_is_retired_while_meta_log_review_is_registered(self):
+        """15vom-fum68 E-03 / 66kos-fij26 E-04: every top-level `aw reviews` spelling exits 2, and the
+        review-event writer it used to host is reachable as `aw meta log-review`."""
         from contextlib import redirect_stderr
         from agent_workflows import cli
 
-        out_buf = io.StringIO()
-        err_buf = io.StringIO()
-        with redirect_stdout(out_buf), redirect_stderr(err_buf):
-            try:
-                rc = cli.main(["reviews", "decisions"])
-            except SystemExit as exc:
-                rc = int(exc.code) if isinstance(exc.code, int) else 2
-        self.assertEqual(rc, 2)
-        self.assertIn("invalid choice: 'decisions'", err_buf.getvalue())
+        for argv in (["reviews"], ["reviews", "decisions"], ["reviews", "record"]):
+            out_buf = io.StringIO()
+            err_buf = io.StringIO()
+            with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                try:
+                    rc = cli.main(argv)
+                except SystemExit as exc:
+                    rc = int(exc.code) if isinstance(exc.code, int) else 2
+            self.assertEqual(rc, 2, argv)
+            self.assertIn("invalid choice: 'reviews'", err_buf.getvalue(), argv)
 
         out_help = io.StringIO()
         err_help = io.StringIO()
         with redirect_stdout(out_help), redirect_stderr(err_help):
             try:
-                rc_help = cli.main(["reviews", "record", "--help"])
+                rc_help = cli.main(["meta", "log-review", "--help"])
             except SystemExit as exc:
                 rc_help = int(exc.code) if isinstance(exc.code, int) else 0
         self.assertEqual(rc_help, 0)

@@ -1,4 +1,7 @@
-"""Behavioral tests for the dormant `aw reviews record` and `aw walkthrough new` commands (IPD `76wad-sax64`).
+"""Behavioral tests for the dormant `aw meta log-review` and `aw walkthrough new` commands (IPD `76wad-sax64`).
+
+`aw meta log-review` is the review-event writer formerly spelled `aw reviews record`; plan
+`66kos-fij26` moved it under `aw meta` and retired the top-level `aw reviews` command.
 
 Spec `45xew-rij49` 4.1a (typed review events), 4.2 (review payload, SHORT DESCRIPTION) and 4.6 (a
 walkthrough needs a log). Each migrated fixture is a real `git init` repository under `tmp_path`
@@ -118,11 +121,11 @@ def _snapshot(root: Path) -> Dict[str, bytes]:
 
 
 def _record_argv(repo: Path, *extra: str, subject: str = _PLAN_ID) -> List[str]:
-    return ["reviews", "record", subject, *extra, "--dir", str(repo)]
+    return ["meta", "log-review", subject, *extra, "--dir", str(repo)]
 
 
 # --------------------------------------------------------------------------------------------------
-# aw reviews record
+# aw meta log-review
 # --------------------------------------------------------------------------------------------------
 
 
@@ -148,6 +151,7 @@ def test_reviews_record_appends_one_gate_event_with_readiness(migrated, capsys):
     )
     assert rc == 0
     assert rec["kind"] == "result" and rec["outcome"] == "ok" and rec["exit"] == 0
+    assert rec["cmd"] == "meta log-review"
     assert rec["applied"] is True
     after = _events(migrated, _PLAN_ID)
     assert after[: len(before)] == before
@@ -160,7 +164,7 @@ def test_reviews_record_appends_one_gate_event_with_readiness(migrated, capsys):
     assert ev["readiness"] == "go-pending-approval"
     assert ev["review_depth"] == "standard"
     assert ev["reviewer"] == "host/model"
-    assert ev["actor"] == {"tool": "aw reviews record"}
+    assert ev["actor"] == {"tool": "aw meta log-review"}
     state = meta.read(_PLAN_ID, project_context=meta_cli.meta_context(migrated))
     assert state.fields["readiness"] == "go-pending-approval"
     assert state.fields["review_depth"] == "standard"
@@ -195,21 +199,24 @@ def test_reviews_record_refinement_rounds_append_in_seq_order(migrated, capsys):
     [
         (
             ["--kind", "refinement", "--verdict", _REFINE, "--readiness", "go"],
-            "reviews-record.readiness-on-refinement",
+            "meta-log-review.readiness-on-refinement",
         ),
-        (["--kind", "gate", "--verdict", _REFINE], "reviews-record.verdict-vocabulary"),
+        (
+            ["--kind", "gate", "--verdict", _REFINE],
+            "meta-log-review.verdict-vocabulary",
+        ),
         (
             ["--kind", "refinement", "--verdict", "APPROVE"],
-            "reviews-record.verdict-vocabulary",
+            "meta-log-review.verdict-vocabulary",
         ),
-        (["--kind", "gate", "--verdict", "LGTM"], "reviews-record.verdict-vocabulary"),
+        (["--kind", "gate", "--verdict", "LGTM"], "meta-log-review.verdict-vocabulary"),
         (
             ["--kind", "gate", "--verdict", "APPROVE", "--readiness", "maybe"],
-            "reviews-record.readiness-vocabulary",
+            "meta-log-review.readiness-vocabulary",
         ),
         (
             ["--kind", "gate", "--verdict", "APPROVE", "--review-depth", "deep"],
-            "reviews-record.review-depth-vocabulary",
+            "meta-log-review.review-depth-vocabulary",
         ),
     ],
     ids=[
@@ -250,7 +257,7 @@ def test_reviews_record_refuses_readiness_for_a_spec_subject(migrated, capsys):
         ),
     )
     assert rc == 2
-    assert _rules(rec) == ["reviews-record.readiness-not-plan"]
+    assert _rules(rec) == ["meta-log-review.readiness-not-plan"]
     assert _events(migrated, _SPEC_ID) == before
 
 
@@ -262,7 +269,7 @@ def test_reviews_record_refuses_a_duplicate_round(migrated, capsys):
     before = _events(migrated, _PLAN_ID)
     rc, rec = _agent(capsys, argv)
     assert rc == 2
-    assert _rules(rec) == ["reviews-record.duplicate-round"]
+    assert _rules(rec) == ["meta-log-review.duplicate-round"]
     assert _events(migrated, _PLAN_ID) == before
     # A second review FILE (distinct review_ref) may carry its own round 1.
     rc, _ = _agent(
@@ -288,7 +295,7 @@ def test_reviews_record_refuses_a_subject_without_a_log(migrated, capsys):
         ),
     )
     assert rc == 2
-    assert _rules(rec) == ["reviews-record.no-log"]
+    assert _rules(rec) == ["meta-log-review.no-log"]
     assert _snapshot(migrated) == before
 
 
@@ -314,6 +321,7 @@ def test_reviews_record_refuses_schema_one_under_agent(tmp_path, monkeypatch, ca
         _record_argv(repo, "--round", "1", "--kind", "gate", "--verdict", "APPROVE"),
     )
     assert rc == 2 and rec["outcome"] == "cannot-run"
+    assert rec["cmd"] == "meta log-review"
     assert _rules(rec) == ["metadata-schema-unmigrated"]
     assert rec["next"] == "aw migrate metadata"
     assert _snapshot(repo) == before
@@ -325,7 +333,47 @@ def test_reviews_record_human_success_line(migrated, capsys):
     )
     out = capsys.readouterr().out
     assert rc == 0
-    assert out.startswith("aw reviews record: recorded review round 1 (gate): APPROVE")
+    assert out.startswith("aw meta log-review: recorded review round 1 (gate): APPROVE")
+
+
+@pytest.mark.parametrize(
+    "argv", [["reviews"], ["reviews", "record", _PLAN_ID]], ids=["bare", "record"]
+)
+def test_reviews_record_top_level_reviews_is_retired(migrated, capsys, argv):
+    before = _snapshot(migrated)
+    if len(argv) > 1:
+        argv = argv + [
+            "--round",
+            "1",
+            "--kind",
+            "gate",
+            "--verdict",
+            "APPROVE",
+            "--dir",
+            str(migrated),
+        ]
+    with pytest.raises(SystemExit) as exc:
+        cli.main(argv)
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "invalid choice: 'reviews'" in err
+    assert _snapshot(migrated) == before
+
+
+def test_reviews_record_top_level_help_lists_review_but_not_reviews(capsys):
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["--help"])
+    assert exc.value.code == 0
+    out = capsys.readouterr().out
+    # A subcommand row starts at exactly four spaces; wrapped help text is indented further.
+    commands = {
+        line.split()[0]
+        for line in out.splitlines()
+        if line.startswith("    ") and len(line) > 4 and not line[4].isspace()
+    }
+    assert "review" in commands
+    assert "reviews" not in commands
+    assert "meta" in commands
 
 
 # --------------------------------------------------------------------------------------------------

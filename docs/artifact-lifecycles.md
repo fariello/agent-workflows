@@ -99,7 +99,7 @@ aw ipd lint --phase author <plan>   # check the structure
 - A new plan lands in `plans/pending/` with status `to-review`. Use `draft` only for a stub you mean
   to finish later.
 - Do NOT hand-edit `.aw/records/meta/<id6>.jsonl` or try to write `readiness`, `review_depth`,
-  `coverage`, or `approval` directly. Those attestations are written only by `aw reviews record`,
+  `coverage`, or `approval` directly. Those attestations are written only by `aw meta log-review`,
   `aw ipd coverage`, and `aw ipd set approved <id6> --by-human`; generic `set` attempts are refused.
 
 ### Statuses
@@ -162,7 +162,7 @@ while the plan still reads `approved`.
 1. **Review** (`to-review` -> `reviewed`). Run `/plan-review`. It writes a
    typed review record to `.aw/records/reviews/` (see section 7), records the gate review round
    (including `readiness`: `go`, `go-pending-approval`, or `no-go`, and `review_depth`) in the plan's
-   metadata log with `aw reviews record`, and moves the plan to `reviewed` with
+   metadata log with `aw meta log-review`, and moves the plan to `reviewed` with
    `aw ipd set reviewed <id6>`. A gating finding left unfixed must be raised as a `- Blocking: yes`
    open question in the plan body.
 2. **Approve** (`reviewed` -> `approved`). A human runs, or tells an agent to run,
@@ -269,7 +269,7 @@ stateDiagram-v2
 
 | Move | Who | What is required |
 |---|---|---|
-| `-> reviewed` | reviewer | At least one gate `review` event in `.aw/records/meta/<spec-id6>.jsonl` (recorded by `aw reviews record`) backed by a conforming review file in `.aw/records/reviews/` whose front matter names `subject: <spec-id6>` and `subject_type: spec`. Refinement reviews alone do not satisfy this gate. |
+| `-> reviewed` | reviewer | At least one gate `review` event in `.aw/records/meta/<spec-id6>.jsonl` (recorded by `aw meta log-review`) backed by a conforming review file in `.aw/records/reviews/` whose front matter names `subject: <spec-id6>` and `subject_type: spec`. Refinement reviews alone do not satisfy this gate. |
 | `-> approved` | human | `--by-human`. It is also refused over a negative review verdict or an unresolved blocking open question. |
 | `-> implementing` | executor | Nothing extra. Record which Set is doing the work with `--graduated-to <setid>`. |
 | `-> implemented` | executor | `--evidence <path>` that resolves to a real artifact, such as the executed plan. An agent may not set this without evidence. |
@@ -557,7 +557,7 @@ Reviews have no lifecycle and no metadata log of their own (spec `45xew-rij49` 4
 file carries YAML front matter (`subject`, `subject_type`, and optional `ref`) plus the `aw-managed`
 review banner, and stays where it is when its subject moves. `/plan-review` and `/spec-review`
 create or append `## Round <N>` sections and record each round as an `op: review` event in the
-subject's log (`.aw/records/meta/<subject>.jsonl`) via `aw reviews record` (delivered by Order 13 /
+subject's log (`.aw/records/meta/<subject>.jsonl`) via `aw meta log-review` (delivered by Order 13 /
 `45mih-hop53`). Only the last round's findings count toward gates.
 
 - **Severity:** `low`, `medium`, `high`, `blocker`.
@@ -592,7 +592,7 @@ These use the `none` stage (`·`) wherever a lifecycle column appears.
 | Research | `aw research new ... --apply`, `aw adopt` | `aw research promote`, `aw archive` | `aw check research`, `aw check meta` |
 | Prompt | `aw prompts new ... --apply` | `aw prompts set <status> <sel>` (or `aw set prompts <status> <sel>`) | `aw check prompts`, `aw check meta` |
 | Release | `aw releases new ... --apply` | `aw set releases <status> <id6>` | `aw check releases`, `aw check meta` |
-| Review | `/plan-review`, `/spec-review`, `aw reviews record` | (none) | `aw check`, `aw check meta` |
+| Review | `/plan-review`, `/spec-review`, `aw meta log-review` | (none) | `aw check`, `aw check meta` |
 | Walkthrough | `aw walkthrough new ...` | (none) | `aw check meta` |
 
 To see everything that needs attention across all trees, run `aw attention`. Add `--all` to include

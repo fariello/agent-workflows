@@ -478,17 +478,6 @@ _DESCRIPTIONS = {
         "Bless a research model token in .aw/config/research-models.toml so it is recognized. "
         "Dry-run by default; pass --apply to write."
     ),
-    "reviews": (
-        "Tooling for the typed plan-review records under .aw/records/reviews. 'reviews record' "
-        "appends one review round to the subject's metadata log; it is available after the "
-        "metadata migration (`aw migrate metadata`) and refuses, writing nothing, before it. "
-        "To audit self-resolved review decisions, use 'aw show review-decisions'."
-    ),
-    "reviews record": (
-        "Append one review event (round, kind, verdict, optional readiness and review depth) to "
-        "the reviewed plan's or spec's metadata log. Available after `aw migrate metadata`; "
-        "before it, refuses and writes nothing."
-    ),
     "walkthrough": (
         "Create tracked walkthroughs together with their metadata log. Available after the "
         "metadata migration (`aw migrate metadata`); before it, every subcommand refuses and "
@@ -895,9 +884,17 @@ _DESCRIPTIONS = {
         "precedence tier, and unsafe or leak-flagged text with exit 2."
     ),
     "meta": (
-        "Inspect and repair artifact metadata logs and in-file mirrors. Subcommands: "
-        "`aw meta repair <id6> [--apply] [--confirm]` previews and applies mirror, move, "
-        "journal, and confirmed diverged-tail repairs."
+        "Inspect and repair artifact metadata logs and in-file mirrors, and log review rounds. "
+        "Subcommands: `aw meta repair <id6> [--apply] [--confirm]` previews and applies mirror, "
+        "move, journal, and confirmed diverged-tail repairs; `aw meta log-review <id6> --round N "
+        "--kind gate|refinement --verdict V` appends one review event to the reviewed plan's or "
+        "spec's metadata log."
+    ),
+    "meta log-review": (
+        "Append one review event (round, kind, verdict, optional readiness and review depth) to "
+        "the reviewed plan's or spec's metadata log. Available after `aw migrate metadata`; "
+        "before it, refuses and writes nothing. To audit self-resolved review decisions, use "
+        "'aw show review-decisions'."
     ),
     "check-local-leaks": (
         "Detect (and, with --fix, rewrite) identifying info that must not appear in a public "
@@ -5575,110 +5572,6 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         ),
     )
     p_research_roster_rm.add_argument("name", help="Roster name to delete.")
-
-    # revgate Order 04 (68sif-zek41 E-04) / metastore 76wad-sax64 / cliverbs Order 02 (`15vom-fum68`):
-    # Read-only decision auditing moved to `aw show review-decisions`; top-level `aw reviews` stays
-    # solely for `aw reviews record` until backlog `28jiz-mif11`.
-    p_reviews = sub.add_parser(
-        "reviews",
-        parents=[common],
-        help="Typed plan-review record tooling ('reviews record' logs a round; see 'aw show review-decisions' for decision auditing).",
-        formatter_class=_AlphaHelpFormatter,
-        epilog=(
-            "EXAMPLES\n"
-            "  aw reviews record ab12cd --round 1 --kind gate --verdict APPROVE\n"
-            "                                       # record a round (after aw migrate metadata)\n"
-            "  aw show review-decisions             # audit self-resolved review decisions\n"
-            "  aw show review-decisions --irreversible\n"
-            "                                       # only decisions that cannot be undone\n"
-            "\n"
-            "SAFETY & DEFAULTS\n"
-            "  'reviews record' appends one review event to the subject's metadata log; it is\n"
-            "  available only after `aw migrate metadata` and refuses, writing nothing, before.\n"
-            "\n"
-            "OUTPUT & EXITS\n"
-            "  'reviews record': exit 0 recorded, 2 refused/cannot-run.\n"
-            "  Agent mode: --agent emits aw.agent/v1 JSONL.\n"
-        ),
-    )
-    reviews_sub = p_reviews.add_subparsers(dest="reviews_command")
-    # metastore 76wad-sax64 E-02 (spec 45xew-rij49 4.1a): the one writer in the namespace. Dormant until the
-    # metadata cutover: it refuses while metadata_schema is below 2 and writes nothing.
-    p_reviews_record = reviews_sub.add_parser(
-        "record",
-        parents=[common],
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        help="Record one review round as a review event in the subject's metadata log (after `aw migrate metadata`).",
-        epilog=(
-            "EXAMPLES\n"
-            "  aw reviews record ab12cd --round 1 --kind gate --verdict 'APPROVE WITH REVISIONS APPLIED' \\\n"
-            "      --readiness go-pending-approval --review-depth standard\n"
-            "  aw reviews record ab12cd --round 2 --kind refinement \\\n"
-            "      --verdict 'REVIEWED - MATERIAL CHANGES APPLIED'\n"
-            "\n"
-            "SAFETY & DEFAULTS\n"
-            "  Writes immediately (one appended event); there is no preview. Before the metadata\n"
-            "  cutover it refuses and names `aw migrate metadata`. --readiness is refused on a\n"
-            "  refinement round and on a spec subject; a verdict outside its kind's vocabulary is\n"
-            "  refused; a round already recorded for the same review file is refused.\n"
-            "\n"
-            "OUTPUT & EXITS\n"
-            "  Exit codes: 0 recorded, 2 refused/cannot-run (nothing written).\n"
-            "  Agent mode: --agent emits aw.agent/v1 JSONL.\n"
-        ),
-    )
-    p_reviews_record.add_argument(
-        "subject",
-        help="The id6 of the reviewed plan or spec (its log receives the event).",
-    )
-    p_reviews_record.add_argument(
-        "--round",
-        type=int,
-        required=True,
-        help="The review round number, matching the review file's '## Round <n>' heading.",
-    )
-    p_reviews_record.add_argument(
-        "--kind",
-        required=True,
-        choices=("gate", "refinement"),
-        help="gate (decides readiness) or refinement (improves the artifact, no readiness).",
-    )
-    p_reviews_record.add_argument(
-        "--verdict",
-        required=True,
-        help="The round's verdict, from the vocabulary of its --kind.",
-    )
-    p_reviews_record.add_argument(
-        "--readiness",
-        default=None,
-        help="Gate reviews of plans only: go, go-pending-approval, or no-go.",
-    )
-    p_reviews_record.add_argument(
-        "--review-depth",
-        dest="review_depth",
-        default=None,
-        help="The review depth tier: simple, standard, complex, or orchestrator.",
-    )
-    p_reviews_record.add_argument(
-        "--reviewer",
-        default=None,
-        help="Who reviewed (for example a host/model label).",
-    )
-    p_reviews_record.add_argument(
-        "--review-ref",
-        dest="review_ref",
-        default=None,
-        help="The review file's stable ref when the subject has more than one review file (spec 4.1a K4).",
-    )
-    p_reviews_record.add_argument(
-        "--findings-summary",
-        dest="findings_summary",
-        default=None,
-        help="Optional one-line summary of the round's findings.",
-    )
-    p_reviews_record.add_argument(
-        "--dir", default=None, help="Repo root (default: current directory)."
-    )
 
     # metastore 76wad-sax64 E-03 (spec 45xew-rij49 4.2 SHORT DESCRIPTION, 4.6): the tooled way to create a
     # walkthrough together with its metadata log. Dormant until the metadata cutover.
@@ -11175,7 +11068,17 @@ EXAMPLES
         "meta",
         parents=[common],
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        help="Inspect and repair artifact metadata logs and in-file mirrors.",
+        help="Inspect and repair artifact metadata logs and mirrors, and log review rounds.",
+        epilog=(
+            "EXAMPLES\n"
+            "  aw meta repair ab12cd                # preview repairs (writes nothing)\n"
+            "  aw meta log-review ab12cd --round 1 --kind gate --verdict APPROVE\n"
+            "                                       # append one review event (after aw migrate metadata)\n"
+            "\n"
+            "SUBCOMMANDS\n"
+            "  repair      preview or apply mirror, move, journal, and diverged-tail repairs\n"
+            "  log-review  append one review round as a review event to a plan's or spec's log\n"
+        ),
     )
     meta_sub = p_meta.add_subparsers(dest="meta_command")
     p_meta_repair = meta_sub.add_parser(
@@ -11213,6 +11116,86 @@ EXAMPLES
         "--dir",
         default=None,
         help="Repo root (default: current directory).",
+    )
+
+    # metastore 76wad-sax64 E-02 (spec 45xew-rij49 4.1a) / renamerevie `66kos-fij26`: the review-event
+    # writer, relocated from the retired top-level `aw reviews record`. Dormant until the metadata
+    # cutover: it refuses while metadata_schema is below 2 and writes nothing.
+    p_meta_log_review = meta_sub.add_parser(
+        "log-review",
+        parents=[common],
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        help="Append one review round as a review event to the subject's metadata log (after `aw migrate metadata`).",
+        epilog=(
+            "EXAMPLES\n"
+            "  aw meta log-review ab12cd --round 1 --kind gate --verdict 'APPROVE WITH REVISIONS APPLIED' \\\n"
+            "      --readiness go-pending-approval --review-depth standard\n"
+            "  aw meta log-review ab12cd --round 2 --kind refinement \\\n"
+            "      --verdict 'REVIEWED - MATERIAL CHANGES APPLIED'\n"
+            "\n"
+            "SAFETY & DEFAULTS\n"
+            "  Writes immediately (one appended event); there is no preview. Before the metadata\n"
+            "  cutover it refuses and names `aw migrate metadata`. --readiness is refused on a\n"
+            "  refinement round and on a spec subject; a verdict outside its kind's vocabulary is\n"
+            "  refused; a round already recorded for the same review file is refused.\n"
+            "  To repair a log or its mirrors instead, use `aw meta repair`.\n"
+            "\n"
+            "OUTPUT & EXITS\n"
+            "  Exit codes: 0 recorded, 2 refused/cannot-run (nothing written).\n"
+            "  Agent mode: --agent emits aw.agent/v1 JSONL.\n"
+        ),
+    )
+    p_meta_log_review.add_argument(
+        "subject",
+        help="The id6 of the reviewed plan or spec (its log receives the event).",
+    )
+    p_meta_log_review.add_argument(
+        "--round",
+        type=int,
+        required=True,
+        help="The review round number, matching the review file's '## Round <n>' heading.",
+    )
+    p_meta_log_review.add_argument(
+        "--kind",
+        required=True,
+        choices=("gate", "refinement"),
+        help="gate (decides readiness) or refinement (improves the artifact, no readiness).",
+    )
+    p_meta_log_review.add_argument(
+        "--verdict",
+        required=True,
+        help="The round's verdict, from the vocabulary of its --kind.",
+    )
+    p_meta_log_review.add_argument(
+        "--readiness",
+        default=None,
+        help="Gate reviews of plans only: go, go-pending-approval, or no-go.",
+    )
+    p_meta_log_review.add_argument(
+        "--review-depth",
+        dest="review_depth",
+        default=None,
+        help="The review depth tier: simple, standard, complex, or orchestrator.",
+    )
+    p_meta_log_review.add_argument(
+        "--reviewer",
+        default=None,
+        help="Who reviewed (for example a host/model label).",
+    )
+    p_meta_log_review.add_argument(
+        "--review-ref",
+        dest="review_ref",
+        default=None,
+        help="The review file's stable ref when the subject has more than one review file (spec 4.1a K4).",
+    )
+    p_meta_log_review.add_argument(
+        "--findings-summary",
+        dest="findings_summary",
+        default=None,
+        help="Optional one-line summary of the round's findings.",
+    )
+    p_meta_log_review.add_argument(
+        "--dir", default=None, help="Repo root (default: current directory)."
     )
 
     p_oq = sub.add_parser(
@@ -30341,15 +30324,6 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
                 )
             return rr_run.run_roster_command(args, term=term)
         return _show_family_help(parser, "research", "aw research find", term, context)
-    if args.command == "reviews":
-        reviews_cmd = getattr(args, "reviews_command", None)
-        if reviews_cmd == "record":
-            from agent_workflows import reviews as _reviews
-
-            return _reviews.run_record(args)
-        return _show_family_help(
-            parser, "reviews", "aw reviews record --help", term, context
-        )
     if args.command == "walkthrough":
         if getattr(args, "walkthrough_command", None) == "new":
             return _run_walkthrough_new(args, term, context=context)
@@ -30496,7 +30470,11 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
         meta_cmd = getattr(args, "meta_command", None)
         if meta_cmd == "repair":
             return _run_meta_repair(args, term, context=context)
-        return _show_family_help(parser, "meta", "aw meta repair --help", term, context)
+        if meta_cmd == "log-review":
+            from agent_workflows import reviews as _reviews
+
+            return _reviews.run_record(args)
+        return _show_family_help(parser, "meta", "aw meta --help", term, context)
     if args.command == "oq":
         oq_cmd = getattr(args, "oq_command", None)
         if oq_cmd == "add":
