@@ -14,7 +14,7 @@ Running log for the repository-wide drain pass.
 - Start: 2026-12-13 UTC. Baseline: `09ce37400` on `main`.
 - Status: in-progress. Slice: all work.
 - Operational prompts: enabled. Research prompts: triage only; no roster supplied.
-- Last selected unit: `90bof-xow27`, the approved quick-pipeline admission plan.
+- Last selected unit: `66kos-fij26`, the approved review-event command relocation plan.
 - Active peer runs at baseline: none. Unpushed baseline: eight commits.
 - Scope restriction: do not modify the unidentified example application records.
 
@@ -52,6 +52,10 @@ The three reviewed specifications await human approval. The pending prompt query
 | 2026-12-13 02:19 | `10naf-vim64` | Approved specification | approved | Completion and contract need reconciliation | Reviewed all six acceptance criteria, the executed `reslife` plans, the later AC-5 plan, and the metadata cutover contract. | approved | Not established | `47vik-tuy16`, `62yig-vex62`, `45xew-rij49` | AC-5 has executed behavioral coverage, but AC-3 still requires a research `INDEX.json`, which the later metadata specification forbids. The core suite also remains red on its time budget. Do not transition or duplicate implementation without resolving the contract and validation. |
 | 2026-12-13 02:21 | `90bof-xow27` / `qpipe` | Approved plan | approved | relevant and actionable | Checked its implementing specification, reviewed scope and approval history, then launched isolated execution with independent validation. | Running | Pending | `run-20261213T022118Z-2862330` | This is Part 1 admission logic. The separate Part 2 plans still require decisions recorded in the parked reviews. |
 | 2026-12-13 02:22 | `26yaj-mek30` / `revsteps2` | Plan review | to-review | blocked by prerequisite | Inspected the plan and prepared a review. The runner refused because its prerequisite `79rov-coh11` is not executed. | to-review | Not applicable | `aw oc run 26yaj-mek30 --action review --unattended --prepare-only` | Resolve the prerequisite's parked review and human question first. |
+| 2026-12-13 02:23 | `18pup-fuc99` / `awfed` | Plan review | to-review | relevant and actionable | Prepared and launched an isolated review of the federation orchestrator. | Running | Pending | `run-20261213T022337Z-2941558` | The parked review of child `43rup-tad23` remains a separate unresolved product decision. |
+| 2026-12-13 02:24 | `66kos-fij26` / `renamerevie` | Approved plan | approved | relevant and actionable | Checked the approved plan, command scope, history, and runner preparation; launched isolated execution with independent validation. | Running | Pending | `run-20261213T022008Z-2843226` and `run-20261213T022419Z-2954715` were prepare-only. | The plan relocates the review-event writer; check its test evidence and integration before claiming completion. |
+| 2026-12-13 02:24 | `70qiz-veg50` / `awfed` | Plan review | to-review | blocked by prerequisite | Prepared a review; the runner refused because `43rup-tad23` is not executed. | to-review | Not applicable | `aw oc run 70qiz-veg50 --action review --unattended --prepare-only` | Resolve the prerequisite's parked review and product decision first. |
+| 2026-12-13 02:24 | `47rut-naz27` / `qpipe` | Plan review | to-review | blocked by prerequisite | Prepared a review; the runner refused because `21wid-qam78` is not executed. | to-review | Not applicable | `aw oc run 47rut-naz27 --action review --unattended --prepare-only` | Resolve the prerequisite's parked review and approval-scope decision first. |
 
 ## Worktree, Stranded-Lane, and Missed Auto-Closeout Audit
 
