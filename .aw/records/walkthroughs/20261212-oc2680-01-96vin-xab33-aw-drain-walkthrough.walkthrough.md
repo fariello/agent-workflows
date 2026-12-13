@@ -14,7 +14,7 @@ Running log for the repository-wide drain pass.
 - Start: 2026-12-13 UTC. Baseline: `09ce37400` on `main`.
 - Status: in-progress. Slice: all work.
 - Operational prompts: enabled. Research prompts: triage only; no roster supplied.
-- Last selected unit: plan the installer skill-pruning fix and execute the slash-command dispatch update.
+- Last selected unit: audit documentation plan 80dew-xag29 and its follow-up backlog item.
 - Active peer runs at baseline: none. Unpushed baseline: eight commits.
 - Scope restriction: do not modify the unidentified example application records.
 
@@ -292,3 +292,18 @@ The maintainer's recorded decision in specification `96kuv-bif43` declines the m
 At `ab3f83ecb`, `aw check --agent` exited 0 with zero errors and 51 informational findings. `aw attention --check --agent` exited 1 with the superseded `31dov-jij72` lane and two stranded `85suh-gof99` lanes. The `85suh-gof99` correction worker remained live, and `31dov-jij72` still held an uncollected submission. `aw lanes prune` also proposed removing the timed-out `66ben-dap73` lane even though its worker remained live. Preserve all four lanes; the prune preview is not sufficient proof of safe cleanup.
 
 No push was authorized. At this snapshot `main` was 75 commits ahead of `origin/main`. The combined revision has not passed the required final checks or bare core test gate.
+
+## Documentation plan closeout and validation gap
+
+The runner merged documentation plan `80dew-xag29` in `c34035abb` after reporting independent verification. Backlog `97wom-fic25` described two broken readiness test files and asked the documentation plan to recheck three documentation files. Commit `cd6ad1e0a` updated the test files, and the executed documentation plan records the documentation checks. On `c34035abb`, an independent targeted run produced:
+
+```text
+python3 -m pytest -o addopts="" tests/test_docs_check.py tests/test_orch_readiness_companion_membership.py tests/test_review_orch_readiness_companion.py
+============================== 29 passed in 4.47s ==============================
+```
+
+Backlog `97wom-fic25` is closed with that evidence. Its parent backlog `28jiz-mif11` remains graduated: the orchestrator `66bot-sod24` and specification-alignment child `62gaz-ver17` are not executed. The latter declares specification edits and must not run unattended without the required acknowledgement.
+
+The documentation plan's V-04 requires repository-wide `aw attention --check` to exit 0. Its own evidence and the independent verification record both say that check exited 1 on three lane findings, but V-04 was marked pass and the plan was finalized. A fresh check on `c34035abb` also exited 1 on those lanes. Release-blocking backlog `41yat-gen18` records this separate occurrence and calls for investigation alongside `66ben-dap73`. The cause is unknown. Neither executed plan was altered.
+
+At this snapshot, the workers for `27nik-res48`, `39dam-gud72`, `66ben-dap73`, and correction attempt `85suh-gof99` were still alive after their drivers exited. Preserve their lanes and their submissions. Four other drivers remained active: `42nik-xuq14`, `73gon-zom99`, `99yeq-guw46`, and `44tub-rit17`. `main` was 80 commits ahead of `origin/main`; no push was authorized.

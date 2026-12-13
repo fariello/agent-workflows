@@ -1,6 +1,6 @@
 ---
 id: 97wom-fic25
-status: open
+status: done
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/97wom-fic25.jsonl; use `aw show 97wom-fic25`; agents read .aw/AGENT_QUICKSTART.md -->
 
