@@ -84,7 +84,7 @@ flowchart LR
 ## Deferred / out of scope (with reason)
 
 - Updating `.aw/system/workflows/`: assigned to sibling child `60feb-gig31` (Order 02).
-  - Carrier: 60feb-gig31
+  - Carrier-Evidence: .aw/records/plans/executed/20261210-renamerevie-02-60feb-gig31-update-plan-review-and-spec-review-workflow-prompts-for-relo.ipd.md
 - Updating `docs/`, `.aw/records/*/README.md`, and `CHANGELOG.md`: assigned to sibling child `80dew-xag29` (Order 04).
   - Carrier: 80dew-xag29
 - Updating implemented specs and remaining test fixture `actor.tool` strings: assigned to sibling child `62gaz-ver17` (Order 05).

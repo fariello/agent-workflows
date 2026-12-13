@@ -132,4 +132,4 @@ For each eligible plan, execute the following steps in order. When recording fin
      - Read and apply `steps/r7-cross-plan.md` across the entire Set.
 5. Read and apply `steps/s5-questions.md` to resolve open questions, convert any disguised prose-only human preconditions (`IPD-Q502`) into `- Blocking: yes` `OQ-*` items (or `attended: required` strictly for live keyboard/terminal/desktop interaction), and escalate unfixed gating findings.
 6. Read and apply `steps/s6-rereview.md` to decide if an additional pass is needed (looping at most twice).
-7. Read and apply `steps/s7-finalize.md` to record the review round (`aw reviews record`), status (`aw ipd set reviewed`), commit, and final report.
+7. Read and apply `steps/s7-finalize.md` to record the review round (`aw meta log-review`), status (`aw ipd set reviewed`), commit, and final report.

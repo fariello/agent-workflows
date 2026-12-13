@@ -29,7 +29,7 @@ If `IPD-S407` violations are reported:
    (`rows: N -> M`) so repair by deletion is distinguishable from relocation.
 4. **Honest exhaustion (R6):** If the 2-attempt budget is exhausted with violations unresolved, the
    plan remains at status `to-review`, the findings are recorded in the review round, and no gate
-   `review` event is recorded via `aw reviews record`. Do NOT record `readiness` at all in this path
+   `review` event is recorded via `aw meta log-review`. Do NOT record `readiness` at all in this path
    (not `no-go` and not a pass); absence of a gate review event is the correct state, it is silent,
    and it makes downstream gates fail closed (`aw check meta` and `IPD-M107` refuse unattested
    readiness).
@@ -43,7 +43,7 @@ Beside `review-finalize`, for any plan whose `plan_role` (inspected with `aw sho
 If coverage findings are reported:
 1. **Bounded repair loop:** Resolve each quoted finding by assigning it by id6 to a child in the `## Child IPDs` table or by adding a child plan and its row (never by deleting the checklist), up to an attempt budget of 2.
 2. **Attempt logging:** Log every attempt into the current `## Round <n>` of the typed review record (`.aw/records/reviews/<...>.review.md`, append-only per round; not as a note in the plan's metadata log), recording the attempt number, what `aw ipd coverage` reported, and what changed.
-3. **Honest exhaustion (R6):** If the 2-attempt budget is exhausted with findings unresolved, the plan remains at status `to-review`, the findings are recorded in the review round, and no gate `review` event is recorded via `aw reviews record`. Do NOT record `readiness` at all in this path (not `no-go` and not a pass); absence of a gate review event is the correct state, it is silent, and it makes downstream gates fail closed.
+3. **Honest exhaustion (R6):** If the 2-attempt budget is exhausted with findings unresolved, the plan remains at status `to-review`, the findings are recorded in the review round, and no gate `review` event is recorded via `aw meta log-review`. Do NOT record `readiness` at all in this path (not `no-go` and not a pass); absence of a gate review event is the correct state, it is silent, and it makes downstream gates fail closed.
 
 `aw ipd set reviewed` refuses an orchestrator with unresolved coverage findings (Order 05), so the reviewer resolves the findings before setting the status.
 
