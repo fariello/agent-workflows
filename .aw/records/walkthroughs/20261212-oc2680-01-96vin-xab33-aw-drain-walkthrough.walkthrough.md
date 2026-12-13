@@ -35,6 +35,8 @@ At 2026-12-13 03:24 UTC, `aw ipd board` reported 46 pending plans: 30 approved a
 
 At 03:29 UTC, the same five drivers and three orphaned workers remained live. The attention view still reported three lane violations. `aw lanes prune` previewed `31dov-jij72`, but its first attempt has an uncollected submission. Collection would overwrite the shared outcome from its verified second attempt, so the lane remains preserved. No research roster was configured.
 
+At 03:31 UTC, the same five drivers and three orphaned workers remained live. The pending operational-prompt query returned no matches. The inbox directory contained no raw drops; the earlier drop is no longer present. The attention view remained invalid, so its reported 69 ready, 28 active, 6 blocked, 3,727 done, and 166 parked items are not a trusted queue.
+
 ## Unit Ledger Table
 
 | Timestamp UTC | ID / Set | Type | Initial status | Relevance verdict | Actions taken | Final status | Auto-closeout OK? | Commits / run IDs | Notes |
@@ -85,6 +87,8 @@ At 03:29 UTC, the same five drivers and three orphaned workers remained live. Th
 | 2026-12-13 03:19 | `73gon-zom99` / `lifepol` | Approved plan | approved | relevant and actionable | Confirmed prerequisite `31dov-jij72` executed, prepared the execution, and launched the isolated runner with independent validation. | launching | Pending | `run-20261213T031859Z-633962` was prepare-only. | Do not claim execution or integration until the run finishes. |
 | 2026-12-13 03:24 | `76yeh-wib20` / `artifact-ids` | Approved specification | approved | Existing implementation; completion not established | Ran identifier, mnemonic Set ID, and migration tests on the audit worktree at `1b0e63681`. | approved | Not established | `12cub-gaj65`, `79soz-mad25` | The targeted tests passed, but this does not independently verify every specification requirement or authorize an implemented transition. |
 | 2026-12-13 03:24 | `27nik-res48`, `39dam-gud72`, `85suh-gof99` | Interrupted lanes | open or approved | Workers still live | Checked the orphaned worker processes and lane inventory. The first `85suh-gof99` attempt remains rejected by independent verification. | Preserved | Not established | `run-20261213T021119Z-2751183`, `run-20261213T021121Z-2751307`, `run-20261213T021208Z-2752739` | The drivers are no longer live, but their workers can still write. Do not reconcile, rerun, integrate, or prune these lanes while those workers remain live. |
+| 2026-12-13 03:31 | `69xaf-fov13` / `qpipe` | Plan | to-review | Decision recorded; retirement is separate | Confirmed the maintainer declined mechanical `--by-human` enforcement in both this plan and specification `96kuv-bif43`. The plan says the maintainer retires it if declined. Its sibling `39zuj-qah75` is running. | to-review | Not applicable | `aw show 69xaf-fov13`; `aw show 96kuv-bif43` | Do not infer authorization for the separate retirement or modify the active Set. |
+| 2026-12-13 03:31 | `88sug-qox37`, `15but-vix35` / `testeff2` | Approved plans | approved | Relevant; timing-sensitive validation deferred | Both plans require before-and-after wall-clock evidence. Five drivers and three orphaned workers were live during the assessment. | approved | Not applicable | `aw show 88sug-qox37`; `aw show 15but-vix35` | Run their measurements when concurrent work no longer makes the comparison unreliable. `57nig-ven20` depends on both and `92naf-nop94`. |
 
 ## Worktree, Stranded-Lane, and Missed Auto-Closeout Audit
 
@@ -159,6 +163,18 @@ This targeted result does not replace the bare core gate or prove every acceptan
 At 2026-12-13 03:24 UTC, `aw check meta` reported `0 metadata drift findings across 4033 record(s)`, and `aw sanitize --agent` reported `outcome: clean`, exit 0, and 0 findings. `aw check --agent` exited 1 with two scope-drift errors, for the live `88net-zih61` run and the interrupted `85suh-gof99` correction. `aw attention --check` exited 1 with the three preserved-lane findings described above. These are not final clean checks.
 
 At 03:29 UTC, `aw check meta` again reported `0 metadata drift findings across 4033 record(s)` and `aw sanitize --agent` reported `outcome: clean`, exit 0, and 0 findings. `aw check --agent` exited 1 with one scope-drift error for the live `77pim-zab17` run. `aw attention --check` exited 1 with the same three lane findings. These checks do not establish a clean final state.
+
+At 03:31 UTC, `aw check meta` reported `0 metadata drift findings across 4033 record(s)`, and `aw sanitize --agent` reported `outcome: clean`, exit 0, and 0 findings. `aw check --agent` exited 1 with one scope-drift error for the still-running `77pim-zab17`. `aw attention --check` exited 1 with the same three lane findings. No final combined test-suite pass is established.
+
+The five research prompts below have no candidate reports in their respective research Sets and no roster was supplied. Replace `<roster>` with an authorized saved roster before running a command; none was launched by this drain:
+
+```text
+aw research run 63jom-haq87 --roster <roster> --commit
+aw research run 99hob-wam11 --roster <roster> --commit
+aw research run 89sos-kep88 --roster <roster> --commit
+aw research run 98puk-xeq16 --roster <roster> --commit
+aw research run 17rof-zuj41 --roster <roster> --commit
+```
 
 The independent verifier for `75buc-tex18` reported this suite result from its isolated lane, not a bare core-budget gate on the combined main tip:
 
