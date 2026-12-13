@@ -14,7 +14,7 @@ Running log for the repository-wide drain pass.
 - Start: 2026-12-13 UTC. Baseline: `09ce37400` on `main`.
 - Status: in-progress. Slice: all work.
 - Operational prompts: enabled. Research prompts: triage only; no roster supplied.
-- Last selected unit: planning `42nik-xuq14`, the post-migration review warning defect.
+- Last selected unit: executing `39zuj-qah75`, the quick-pipeline authoring command.
 - Active peer runs at baseline: none. Unpushed baseline: eight commits.
 - Scope restriction: do not modify the unidentified example application records.
 
@@ -69,6 +69,9 @@ The three reviewed specifications await human approval. The pending prompt query
 | 2026-12-13 03:01 | `42nik-xuq14` / `metastale` | New bug | open | relevant | Two synthetic repositories reported a false substantive-edit warning after a successful metadata migration. Created a release-blocking backlog item and research record. | open | Not applicable | `91kig-nuy66` | The cause is not isolated. The fix must preserve committed approval baselines and detect later edits. |
 | 2026-12-13 03:03 | `90bof-xow27` / `qpipe` | Approved plan | approved | relevant and actionable | The runner independently verified and integrated the first quick-pipeline child. It cited that child as evidence in the five sibling plans that defer its work. | executed | The associated specification `96kuv-bif43` remains implementing; six linked plans are not terminal. | `run-20261213T022118Z-2862330`; integration `7c02966ac` | The final run status was executed, despite an intermediate `fail-gate` projection. The verifier's `aw suite` output appears below; a bare core-budget pass on combined main is not established. |
 | 2026-12-13 03:04 | `42nik-xuq14` / `metastale` | Backlog planning | open | relevant and actionable | Confirmed no linked plan and launched isolated planning without approving the result. | Running | Pending | `run-20261213T030311Z-74010` | Inspect the resulting plan, release-gate inheritance, and conformance before claiming graduation. |
+| 2026-12-13 03:05 | `39zuj-qah75` / `qpipe` | Approved plan | approved | relevant and actionable | Confirmed prerequisite `90bof-xow27` was executed and launched isolated execution with independent validation. | Running | Pending | `run-20261213T030520Z-131719` | Do not start dependent work until this run finishes. |
+| 2026-12-13 03:07 | `32wub-tic83` / `hostprompt` | Plan review | to-review | blocked by prerequisite and specification-edit acknowledgement | Checked the declared dependency and plan scope. | to-review | Not applicable | `23qup-qot76` | The prerequisite has an unresolved parked review. This plan also declares an approved-specification edit, which requires explicit acknowledgement for an unattended run. |
+| 2026-12-13 03:07 | `97wom-fic25` / `renamerevie` | Follow-up backlog | open | related work in flight | The executing agent for `66kos-fij26` filed the item after fixing additional callers. Its summary asks sibling `80dew-xag29` to re-verify documentation changes. | open | Not established | `66kos-fij26`, `80dew-xag29` | Do not close or create overlapping work while the related Set is active. Inspect the sibling's result and the fixed callers after the Set finishes. |
 
 ## Worktree, Stranded-Lane, and Missed Auto-Closeout Audit
 
@@ -97,6 +100,7 @@ The `23qup-qot76` patch applied in isolation but `aw check` returned three error
 | Research specification drift | Specification `10naf-vim64` | AC-3 still requires `research/INDEX.json`; implemented metadata specification `45xew-rij49` AC-9 requires all such generated indexes to be deleted. Executed plan `62yig-vex62` removed the research index writers. | The research contract should describe the post-cutover storage and its verifiable provenance query without contradicting the later metadata contract. | Contract mismatch | Preserve both records and do not assert literal AC-3 compliance. A reviewed specification amendment is needed. |
 | Legacy metadata fallback | Metadata migration specification `45xew-rij49` | Section 5.2 places legacy readers only in the migration module, while `artifact_meta.history_records` and `read_text` remain reachable from the review-staleness index when a plan has no usable log. | Reconcile supported runtime behavior and the post-cutover contract without discarding historical approval evidence. | Contract mismatch; clean-migration reachability not established | Preserve the parked `agmp4c` evidence. A stamped but inconsistent fixture reaches the fallback through two commands; see the qualification below. |
 | Post-migration review warning | Review-staleness advisory | Two successfully migrated synthetic plans reported a substantive edit immediately after migration, including a plan with no content change between review and approval. | Preserve the committed human approval baseline across migration and report later substantive edits. | Bug; release-blocking | Backlog `42nik-xuq14` and finding `91kig-nuy66`. The experiment does not isolate the cause or establish the result for all migrated plans. |
+| Scope drift during execution | `aw check` | A check on `main` reported one `check.scope-drift` error for `60feb-gig31` while its execution and verification were still in flight. | The runner must reconcile declared scope or refuse finalization. | Unresolved while the runner is active | Leave the lane untouched. Recheck the final run and `aw check` after the runner finishes. |
 
 The false `lane-absent` report occurs because the recovery classifier accepts canonical `aw/lane/` branches and previously reconstructed a different branch when given an `aw/parked/` branch. A fail-closed diagnostic committed on the drain branch as `3b07b0722` reports the recorded branch's existence without integrating it. It does not implement parked-review integration or bypass ownership, review, or test gates. After adding a nested-branch case, `python3 -m pytest -o addopts='' tests/test_runner_shared.py::ReintegrationVerbTests` reported:
 
@@ -139,6 +143,8 @@ aw suite: 4808 passed, 1 skipped, 11 warnings in 158.50s, exit 0
 ```
 
 These are the verifier's recorded outputs, not a bare core-budget result on the combined main tip. Its contemporaneous `aw attention --check` reported the separate stranded `31dov-jij72` lane.
+
+At `bf01b65ad`, `aw check` exited 1 with one scope-drift error for the live `60feb-gig31` run and 51 informational findings. Earlier at the same tip, `aw attention --check` reported a valid view with 3,996 items and zero violations, and `aw check meta` reported zero metadata drift findings across 4,033 records. These checks do not establish a final clean combined state.
 
 On the clean records worktree at `680c3e09f`, `aw check` exited 0 with 0 errors, 0 warnings, and 52 informational findings; `aw check meta` reported 0 drift findings across 4,030 records; `aw attention --check` reported a valid view with 3,993 items and 0 violations; and `aw sanitize --agent` returned `outcome: clean`, exit 0, and 0 findings. These checks do not validate the diagnostic commit or a later combined main tip.
 
@@ -200,3 +206,4 @@ aw research run 17rof-zuj41 --roster <roster> --commit
 | 2026-12-13 02:41 | 23 commits, `origin/main..1366eff45` | No push authorized. Seven other runs remain active, and the interrupted lifecycle-policy child process is still alive. | not-authorized |
 | 2026-12-13 02:57 | 38 commits, `origin/main..074ea2fea` | No push authorized. Seven runs are active; lifecycle-policy recovery has just been launched. | not-authorized |
 | 2026-12-13 03:04 | 44 commits, `origin/main..d8ccfad68` | No push authorized. Eight runs are active. Final combined-code validation remains outstanding. | not-authorized |
+| 2026-12-13 03:07 | 45 commits, `origin/main..bf01b65ad` | No push authorized. Nine runs are active. `aw check` reports the live scope-drift finding above; final combined-code validation remains outstanding. | not-authorized |
