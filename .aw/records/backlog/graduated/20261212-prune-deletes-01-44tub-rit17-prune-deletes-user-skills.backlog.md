@@ -1,6 +1,6 @@
 ---
 id: 44tub-rit17
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/44tub-rit17.jsonl; use `aw show 44tub-rit17`; agents read .aw/AGENT_QUICKSTART.md -->
 
