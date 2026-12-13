@@ -14,7 +14,7 @@ Running log for the repository-wide drain pass.
 - Start: 2026-12-13 UTC. Baseline: `09ce37400` on `main`.
 - Status: in-progress. Slice: all work.
 - Operational prompts: enabled. Research prompts: triage only; no roster supplied.
-- Last selected unit: `77pim-zab17`, the approved slash-command generator plan.
+- Last selected unit: `60feb-gig31`, the approved workflow update for the relocated review-event command.
 - Active peer runs at baseline: none. Unpushed baseline: eight commits.
 - Scope restriction: do not modify the unidentified example application records.
 
@@ -61,7 +61,10 @@ The three reviewed specifications await human approval. The pending prompt query
 | 2026-12-13 02:44 | `76yeh-wib20` / `artifact-ids` | Approved specification | approved | Existing implementation; human closeout | `aw graduation` lists 14 executed plans and three superseded plans. The final child `79soz-mad25` records cross-Set and mixed-format verification. An earlier audit left the specification for human closeout. | approved | Not revalidated in this pass | `12cub-gaj65`, `79soz-mad25`; `aw show 76yeh-wib20 --history` | Do not author duplicate plans from status alone or set the specification to implemented. |
 | 2026-12-13 02:44 | `72zaw-gop28` / `kirorunner` | Approved specification | approved | Existing implementation; human closeout | `aw graduation` lists five executed plans. An earlier audit left the specification for human closeout. | approved | Not revalidated in this pass | `12vif-had28`; `aw show 72zaw-gop28 --history` | The separate active investigation `39dam-gud72` concerns a review-session failure; it does not establish completion of every specification criterion. |
 | 2026-12-13 02:45 | `77pim-zab17` / `awnamespace` | Approved plan | approved | relevant and actionable | Inspected the plan, approval history, source backlog, and maintainer's syntax ruling. Prepared and launched isolated execution with independent validation. | Running | Pending | `run-20261213T024601Z-3651864`; `run-20261213T024345Z-3573740` was prepare-only. | Verify the execution run's validation, integration, and closeout before claiming completion. The rest of the Set remains dependent on this child. |
-| 2026-12-13 02:47 | `75buc-tex18` / `installgit` | Approved plan | approved | Integration not established | The verifier recorded `verified`, but the run state recorded `fail-gate`. The plan remains pending on main, and the lane contains two unmerged commits. The driver process is still alive. | approved; lane preserved | Not established | `run-20261213T021827Z-2832396`; `312a2156a`, `320b3abdd` | The run summary says results were merged despite the failed gate and unmerged lane. The gate failure's cause is not yet established. Do not touch the lane while the driver remains live. |
+| 2026-12-13 02:52 | `75buc-tex18` / `installgit` | Approved plan | approved | relevant and actionable | The driver verified the installer fix, integrated it to main, and closed its source backlog. An earlier intermediate status showed `fail-gate` while the driver was still running; its final status is `executed`. | executed | Backlog `86xok-kab66` closed done. | `run-20261213T021827Z-2832396`; integration `aade56742` | The verifier recorded the suite output below. This does not establish that bare pytest meets the core time budget. |
+| 2026-12-13 02:52 | `66kos-fij26` / `renamerevie` | Approved plan | approved | relevant and actionable | The driver verified the review-event command relocation and integrated it to main. It recorded justified scope additions and a follow-up item for the original plan's missing callers. | executed | Backlog `28jiz-mif11` remains graduated; five sibling carriers are not yet terminal. | `run-20261213T022437Z-2955617`; integration `8616f7c69`; `97wom-fic25` | The next child updates workflow instructions to invoke the new command. |
+| 2026-12-13 02:53 | `60feb-gig31` / `renamerevie` | Approved plan | approved | relevant and actionable | Confirmed the prerequisite `66kos-fij26` executed, prepared the queue, and launched the isolated runner with independent validation. | Launch in progress | Pending | `run-20261213T025239Z-3924882` was prepare-only. | The live run must finish validation and integration before this child can be called executed. |
+| 2026-12-13 02:53 | `31dov-jij72` / `lifepol` | Interrupted plan | approved | interrupted; child process still live | The orphaned child committed `d603408b5` in its lane. The worktree was clean at the snapshot, but the child was still live. `aw attention` reported a stranded lane. | approved; lane preserved | Not established | `run-20261213T020152Z-2678284`; `d603408b5` | Do not integrate, repair, or remove the lane while the child can still write. The attention view's stranded-lane diagnostic remains unresolved. |
 
 ## Worktree, Stranded-Lane, and Missed Auto-Closeout Audit
 
@@ -74,7 +77,8 @@ The three reviewed specifications await human approval. The pending prompt query
 | `47rom-jep80` / `23qut-kox42` | Completed runner closeout | Executed plan on main and its source backlog done | Plan is in `executed/`, backlog is in `done/`, and `aw graduation 23qut-kox42` lists the executed plan as its only linked carrier. | No manual closeout required. | Runner reported independent verification and integration; its worktree is no longer listed. |
 | `i1gsan` | Historical parked review | Do not discard unrecovered work | The later review and executed plan landed on main, but the parked branch also created `agmp4c`, a legacy-format backlog item absent from main. Its concern was not found in the later review. | Preserved branch and its unmerged backlog item; do not apply the old branch over executed history. | The fallback is reachable by commands in a stamped but inconsistent fixture, as described below. Assess the supported historical-blob and missing-log cases against spec `45xew-rij49` before removing it or adopting the old item. |
 | `drain/oc-2680-records` | Temporary records worktree | Clean up after this drain's records are integrated | Its walkthrough update landed in `6b7861a6f`; the worktree was clean and its branch was an ancestor of `main`. | Removed the worktree after verification. The merged branch remains. | None. |
-| `75buc-tex18` | Runner execution | Integrate and close only after all gates pass | Verifier says `verified`; run state says `fail-gate`, while its summary says all results merged. The plan is still pending on main and the lane commits are unmerged. The driver process is still live. | Preserve the lane and inspect the final driver result before recovery. | Conflicting run summary; cause of the failed gate is not yet established. |
+| `75buc-tex18` / `86xok-kab66` | Completed runner closeout | Executed plan on main and its source backlog done | Both are terminal on main. An intermediate view showed `fail-gate` before the active driver completed integration. | No manual recovery required. | The transient status is not evidence of a final integration failure. |
+| `66kos-fij26` / `28jiz-mif11` | Completed runner closeout | Executed child on main; source backlog remains active until its other carriers finish | Child is executed and five sibling carriers remain approved. | No manual closeout required. | The runner recorded the out-of-scope test and documentation edits needed to preserve the merge gate. |
 
 The `23qup-qot76` patch applied in isolation but `aw check` returned three errors, including a blocking open question and dependent-plan findings. It was reversed. The other three review patches did not apply cleanly. Their branches remain intact. The questions ask the maintainer to choose the transport-only exit contract (`23qup-qot76`), citation syntax for proposed targets (`79rov-coh11`), whether to require human attestation for plan approval (`69xaf-fov13`), and the scope of quick-pipeline auto-approval (`21wid-qam78`).
 
@@ -111,6 +115,13 @@ Host 1-minute load average: 10.99 on 12 CPUs
 ```
 
 The updated code still needs a successful bare core gate before integration. A broad Ruff invocation found 820 findings in the two existing files, and Black was unavailable. Those optional checks were not repository gate passes.
+
+The independent verifier for `75buc-tex18` reported this suite result from its isolated lane, not a bare core-budget gate on the combined main tip:
+
+```text
+4726 passed, 1 skipped, 11 warnings in 202.43s (0:03:22)
+EXIT=0
+```
 
 On the clean records worktree at `680c3e09f`, `aw check` exited 0 with 0 errors, 0 warnings, and 52 informational findings; `aw check meta` reported 0 drift findings across 4,030 records; `aw attention --check` reported a valid view with 3,993 items and 0 violations; and `aw sanitize --agent` returned `outcome: clean`, exit 0, and 0 findings. These checks do not validate the diagnostic commit or a later combined main tip.
 
