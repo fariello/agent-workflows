@@ -19,6 +19,12 @@ Covers `72zaw-gop28` R-06 strictly through observable behavior and outcomes (GUI
    `agent_workflows.runners.oc` and `agent_workflows.runners.agy`, `agent_workflows.runner_shared`
    imports cleanly and executes `run_queue_core` for a third-host binding without loading either
    driver.
+
+Tier split (IPD `85suh-gof99`): the fail-closed binding, attribution, label-classification,
+cross-host resume, and driver-delegation invariants carry a per-test `@pytest.mark.core`. The
+multi-item third-host queue run, the review-sweep queue run, and the fresh-subprocess
+independence check stay in the thorough tier (`make test-all`, `aw suite --thorough`, or an
+explicit-path run of this file). No test was deleted.
 """
 
 from __future__ import annotations
@@ -39,8 +45,7 @@ import pytest
 from agent_workflows import runner_shared
 from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder
-
-pytestmark = pytest.mark.core
+from tests.support import clone_template_git_repo
 
 
 def _clean_env() -> dict[str, str]:
@@ -93,13 +98,7 @@ def _registered_third_host(
 
 
 def _init_git_repo(repo_root: Path) -> None:
-    repo_root.mkdir(parents=True, exist_ok=True)
-    for cmd in (
-        ["git", "init", "-q"],
-        ["git", "config", "user.email", "test@example.invalid"],
-        ["git", "config", "user.name", "Test User"],
-    ):
-        subprocess.run(cmd, cwd=repo_root, check=True, capture_output=True)
+    clone_template_git_repo(repo_root, with_commit=False)
 
 
 def _add_approved_plan(
@@ -181,6 +180,7 @@ def _dummy_followup(
 class TestHostQueueBindingFailClosed:
     """(1) HostQueueBinding and core entry points fail closed on missing or invalid fields."""
 
+    @pytest.mark.core
     @pytest.mark.parametrize(
         "missing_field",
         [
@@ -207,6 +207,7 @@ class TestHostQueueBindingFailClosed:
         with pytest.raises(TypeError):
             runner_shared.HostQueueBinding(**kwargs)
 
+    @pytest.mark.core
     def test_invalid_field_values_fail_closed_and_instances_are_frozen(self) -> None:
         labels = _make_acme_host_labels()
         base: dict[str, Any] = {
@@ -251,6 +252,7 @@ class TestHostQueueBindingFailClosed:
         with pytest.raises(FrozenInstanceError):
             req.session_id = "ses-2"  # type: ignore[misc]
 
+    @pytest.mark.core
     def test_core_entry_points_reject_missing_or_wrong_binding(
         self, tmp_path: Path
     ) -> None:
@@ -571,6 +573,7 @@ class TestThirdHostQueueAndTurnDispatch:
             assert "opencode" not in out.lower()
             assert "antigravity" not in out.lower()
 
+    @pytest.mark.core
     def test_third_host_attribution_across_escalation_probe_unclosed_and_carrier(
         self, tmp_path: Path
     ) -> None:
@@ -857,6 +860,7 @@ class TestThirdHostQueueAndTurnDispatch:
             assert "aw oc run" not in scaffold_argv[author_idx]
             assert "aw agy run" not in scaffold_argv[author_idx]
 
+    @pytest.mark.core
     def test_third_host_unregistered_state_still_never_misclassifies_as_oc_or_agy(
         self, tmp_path: Path
     ) -> None:
@@ -878,6 +882,7 @@ class TestThirdHostQueueAndTurnDispatch:
 class TestCrossHostResumeSessionClearing:
     """(3) Cross-host resume clears incompatible sessions between a third host and OC/AGY."""
 
+    @pytest.mark.core
     @pytest.mark.parametrize(
         "from_host,from_id,to_host,to_labels_factory",
         [
@@ -1049,6 +1054,7 @@ class TestCrossHostResumeSessionClearing:
 class TestExistingDriversRunQueueDelegation:
     """(4) runners.oc.run_queue and runners.agy.run_queue delegate to run_queue_core."""
 
+    @pytest.mark.core
     @pytest.mark.parametrize(
         "driver_mod,expected_labels,expected_key,expected_driver_label,expected_runner_label",
         [

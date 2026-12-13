@@ -32,10 +32,7 @@ from __future__ import annotations
 
 import collections
 import json
-import os
 import shutil
-import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -44,6 +41,7 @@ from agent_workflows import attention_contract, check_engine as ce, ipd_lint
 
 import pytest
 from tests.record_builder import RecordBuilder
+from tests.support import run_cli_inproc
 
 pytestmark = pytest.mark.core
 
@@ -1158,18 +1156,11 @@ class CollisionTests(unittest.TestCase):
             self.assertNotIn(external.as_posix(), detail)
 
     def test_identity_slot_cli_json_and_agent_verbose_emit_normalized_paths(self):
-        """Kept separate: drives subprocess `aw check all --json` and `--agent --verbose` to verify normalized `detail` on both CLI surfaces (IPD 40jox-wok93)."""
+        """Kept separate: drives `aw check all --json` and `--agent --verbose` (in-process via `run_cli_inproc`) to verify normalized `detail` on both CLI surfaces (IPD 40jox-wok93)."""
         root = self._identity_slot_normalization_tree()
         root_markers = {str(root), str(root.resolve())}
         repo_root = Path(__file__).resolve().parents[1]
-        env = dict(os.environ)
-        existing_pythonpath = env.get("PYTHONPATH", "")
-        env["PYTHONPATH"] = (
-            f"{repo_root}{os.pathsep}{existing_pythonpath}"
-            if existing_pythonpath
-            else str(repo_root)
-        )
-        env["AW_NO_REEXEC"] = "1"
+        cli_env = {"AW_NO_REEXEC": "1"}
 
         expected_substrings = {
             f"{PLANS}/20260101-demo-02-abc123-mismatch.ipd.md": (
@@ -1203,22 +1194,10 @@ class CollisionTests(unittest.TestCase):
                     self.assertNotIn(marker, detail, f"{surface} ({loc}): {detail!r}")
 
         # 1. --json surface: diagnostics and data.policy_findings
-        json_proc = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "agent_workflows.cli",
-                "check",
-                "all",
-                "--json",
-                "--dir",
-                str(root),
-            ],
-            cwd=str(repo_root),
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
+        json_proc = run_cli_inproc(
+            ["check", "all", "--json", "--dir", str(root)],
+            cwd=repo_root,
+            env_overrides=cli_env,
         )
         self.assertEqual(
             json_proc.returncode,
@@ -1233,23 +1212,10 @@ class CollisionTests(unittest.TestCase):
         )
 
         # 2. --agent --verbose surface: diagnostics
-        agent_proc = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "agent_workflows.cli",
-                "check",
-                "all",
-                "--agent",
-                "--verbose",
-                "--dir",
-                str(root),
-            ],
-            cwd=str(repo_root),
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
+        agent_proc = run_cli_inproc(
+            ["check", "all", "--agent", "--verbose", "--dir", str(root)],
+            cwd=repo_root,
+            env_overrides=cli_env,
         )
         self.assertEqual(
             agent_proc.returncode,

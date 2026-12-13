@@ -4,6 +4,12 @@ Covers spec `72zaw-gop28` R-01 through R-06 and AC-02 through AC-04 strictly via
 observable behavior and outcomes (`GUIDING_PRINCIPLES.md` P16; zero source-text or AST pins,
 zero live or paid host calls per maintainer ruling `12vif-had28` `OQ-03`), driving the
 reusable offline fixture `tests/fake_kiro_cli.py` from child `34qek-kuy17`.
+
+Tier split (IPD `85suh-gof99`): fast host-label, qualification-refusal, lifecycle-argv,
+session-containment, redaction, parser, and resume-validation invariants carry a per-test
+`@pytest.mark.core`. Multi-turn fake-CLI queue runs (two-lane end to end, terminal failures and
+recovery, and the heavier refusal and redaction matrices) stay in the thorough tier
+(`make test-all`, `aw suite --thorough`, or an explicit-path run of this file). No test was deleted.
 """
 
 from __future__ import annotations
@@ -32,20 +38,13 @@ from tests.fake_kiro_cli import (
     v3_qualified_scenario,
 )
 from tests.record_builder import RecordBuilder
-
-pytestmark = pytest.mark.core
+from tests.support import clone_template_git_repo
 
 TEST_API_KEY = "kiro-test-secret-92tab-hes52-redaction-sentinel"
 
 
 def _init_git_repo(repo_root: Path) -> None:
-    repo_root.mkdir(parents=True, exist_ok=True)
-    for cmd in (
-        ["git", "init", "-q", "-b", "main"],
-        ["git", "config", "user.email", "test@example.invalid"],
-        ["git", "config", "user.name", "Test User"],
-    ):
-        subprocess.run(cmd, cwd=repo_root, check=True, capture_output=True)
+    clone_template_git_repo(repo_root, with_commit=False, branch="main")
     (repo_root / ".gitignore").write_text(
         ".aw/state/\n.aw/runs/\n.aw/worktrees/\n", encoding="utf-8"
     )
@@ -265,6 +264,7 @@ def _start_args(
 class TestKiroQualificationAdmissionAndLabels:
     """(1) Fail-closed V3 qualification admission before run creation and local HostLabels."""
 
+    @pytest.mark.core
     def test_kiro_host_labels_local_and_runner_shared_stays_two_host(self) -> None:
         assert kiro_runner.KIRO_HOST_LABELS.id == "kiro_runipd"
         assert kiro_runner.KIRO_HOST_LABELS.command == "aw kiro run"
@@ -337,6 +337,7 @@ class TestKiroQualificationAdmissionAndLabels:
         assert rc == 2
         assert not runs_root.exists() or not list(runs_root.iterdir())
 
+    @pytest.mark.core
     def test_driver_begin_driver_finalize_and_set_plan_approved_use_pinned_module_argv(
         self, tmp_path: Path
     ) -> None:
@@ -1104,6 +1105,7 @@ class TestKiroTerminalFailuresAndRecovery:
 class TestKiroContainmentSessionSecurityAndRedaction:
     """(4) Cross-worktree session refusal, verifier policy, secret redaction, KIRO_HOME auth, and sandbox refusals."""
 
+    @pytest.mark.core
     def test_cross_worktree_resume_id_refused_before_launch(
         self, tmp_path: Path, qualified_v3_registry_path: Path
     ) -> None:
@@ -1163,6 +1165,7 @@ class TestKiroContainmentSessionSecurityAndRedaction:
         ]
         assert chat_invs == []
 
+    @pytest.mark.core
     def test_verifier_refuses_inherited_session_and_excludes_mutating_tools(
         self, tmp_path: Path, qualified_v3_registry_path: Path
     ) -> None:
@@ -1558,6 +1561,7 @@ class TestKiroContainmentSessionSecurityAndRedaction:
         )
         assert preserved_wt and Path(preserved_wt).is_dir()
 
+    @pytest.mark.core
     def test_parser_subcommands_stop_and_interruption_helpers(
         self, tmp_path: Path, qualified_v3_registry_path: Path
     ) -> None:
@@ -1617,6 +1621,7 @@ class TestKiroContainmentSessionSecurityAndRedaction:
         assert requeued == ["kir407"]
         assert st["queue"][0]["status"] == "queued"
 
+    @pytest.mark.core
     def test_main_prompt_refuses_bare_continue_fail_closed(
         self, tmp_path: Path, qualified_v3_registry_path: Path
     ) -> None:
@@ -1659,6 +1664,7 @@ class TestKiroContainmentSessionSecurityAndRedaction:
             if len(inv["argv"]) > 1 and inv["argv"][1] == "chat"
         ] == []
 
+    @pytest.mark.core
     def test_handle_audit_command_refuses_unqualified_kiro_before_creating_run_or_worktree(
         self, tmp_path: Path
     ) -> None:
@@ -1683,6 +1689,7 @@ class TestKiroContainmentSessionSecurityAndRedaction:
         assert not runs_root.exists() or not list(runs_root.iterdir())
         assert not worktrees_dir.exists() or not list(worktrees_dir.iterdir())
 
+    @pytest.mark.core
     def test_secondary_boundary_redaction_scrubs_non_kiro_secret_patterns(
         self, tmp_path: Path, qualified_v3_registry_path: Path
     ) -> None:
@@ -1751,6 +1758,7 @@ class TestKiroContainmentSessionSecurityAndRedaction:
         assert stderr_log.is_file()
         assert "[REDACTED]" in stderr_log.read_text(encoding="utf-8")
 
+    @pytest.mark.core
     def test_validate_resume_worktree_checks_attempt_worktree_and_invalidated_session(
         self, tmp_path: Path, qualified_v3_registry_path: Path
     ) -> None:

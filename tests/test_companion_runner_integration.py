@@ -133,14 +133,12 @@ def _provision_companion_repos(
     """Provision real target + companion repositories configured as public-target-private-companion."""
     target = td_path / "target_repo"
     companion = td_path / "companion_repo"
-    init_repo(target)
+    support.clone_template_git_repo(target, with_commit=False)
     (target / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
-    support.git(target, "add", "app.py")
-    support.git(target, "commit", "-m", "initial target commit")
 
     companion.mkdir(parents=True, exist_ok=True)
     if init_companion_git:
-        init_repo(companion)
+        support.clone_template_git_repo(companion, with_commit=False)
 
     env = _make_env(td_path)
     (target / ".aw" / "config").mkdir(parents=True, exist_ok=True)
@@ -176,7 +174,7 @@ def _provision_companion_repos(
     (target / ".aw" / ".gitignore").write_text(
         "/config/local.json\n/state/\n/records/\n", encoding="utf-8"
     )
-    stage_paths = [".aw/.gitignore"]
+    stage_paths = ["app.py", ".aw/.gitignore"]
     if commit_project_json:
         stage_paths.append(".aw/config/project.json")
     subprocess.run(
@@ -186,7 +184,14 @@ def _provision_companion_repos(
         check=True,
     )
     subprocess.run(
-        ["git", "-C", str(target), "commit", "-m", "commit companion target config"],
+        [
+            "git",
+            "-C",
+            str(target),
+            "commit",
+            "-m",
+            "initial target commit with companion target config",
+        ],
         env=env,
         capture_output=True,
         check=True,
@@ -1696,9 +1701,13 @@ class CompanionRecordRoutingAndMergeGuardTests(unittest.TestCase):
                 )
 
 
-@pytest.mark.core
 class TestCompanionRunnerBugFixes(unittest.TestCase):
-    """Behavioral tests for IPD 75yov-gej68 E-03 & E-04 companion fixes."""
+    """Behavioral tests for IPD 75yov-gej68 E-03 & E-04 companion fixes.
+
+    Tier split (IPD 85suh-gof99): the two fast behavioral invariants carry a per-test
+    ``@pytest.mark.core``; the multi-worktree subprocess integration tests stay in the thorough
+    tier (``make test-all``, ``aw suite --thorough``, or an explicit-path run). No test was deleted.
+    """
 
     def test_backlog_close_isolated_non_gated_and_non_isolated_companion(self) -> None:
         from agent_workflows import artifact_meta
@@ -2098,6 +2107,7 @@ class TestCompanionRunnerBugFixes(unittest.TestCase):
                 ).stdout.strip()
                 self.assertEqual(target_head_after, target_head_before)
 
+    @pytest.mark.core
     def test_read_zero_work_evidence_preserves_bool_dirty_without_type_error(
         self,
     ) -> None:
@@ -2141,6 +2151,7 @@ class TestCompanionRunnerBugFixes(unittest.TestCase):
                 )
                 self.assertGreaterEqual(int(lane_info.get("dirty_count") or 0), 1)
 
+    @pytest.mark.core
     def test_review_findings_discovers_staged_companion_reviews_and_unblocks_spec_set_reviewed(
         self,
     ) -> None:

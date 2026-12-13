@@ -1,9 +1,14 @@
 """Behavioral tests for ``tools/fixture_codemod.py`` (IPDs ``96joc-von20`` and ``93rer-tuc90``).
 
-Drives ``tools/fixture_codemod.py`` as a subprocess on copies of fixture modules
-inside temporary git repositories initialized with ``tests/support.py``
-``init_repo``, asserting on exit codes, stdout/stderr, JSON reports, and
-rewritten or untouched file contents.
+Drives ``tools/fixture_codemod.py`` on copies of fixture modules inside temporary git
+repositories cloned with ``tests/support.py`` ``clone_template_git_repo``, asserting on exit
+codes, stdout/stderr, JSON reports, and rewritten or untouched file contents. Most runs call
+``fixture_codemod.main`` in-process; one rewrite test keeps the subprocess CLI boundary.
+
+Tier split (IPD ``85suh-gof99``): fast in-process rewrite, dry-run, refusal, and mirror
+invariants carry a per-test ``@pytest.mark.core``. The ``--apply`` equivalence tests that
+spawn nested ``pytest`` runs stay in the thorough tier (``make test-all``, ``aw suite
+--thorough``, or an explicit-path run of this file). No test was deleted.
 """
 
 from __future__ import annotations
@@ -11,6 +16,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -24,8 +30,6 @@ from tests import support
 from tests.record_builder import RecordBuilder, assert_field
 from tools import fixture_codemod
 
-pytestmark = pytest.mark.core
-
 CODEMOD_PATH = Path(__file__).resolve().parent.parent / "tools" / "fixture_codemod.py"
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures" / "fixture_codemod"
 
@@ -33,8 +37,8 @@ FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures" / "fixture_codemod"
 def _stage_fixture_in_temp_repo(
     base: Path, fixture_name: str, dest_name: str
 ) -> tuple[Path, Path]:
-    """Initialize a temporary git repository and copy one fixture into ``tests/``."""
-    repo = support.init_repo(base / "repo")
+    """Clone a temporary git repository and copy one fixture into ``tests/``."""
+    repo = support.clone_template_git_repo(base / "repo", with_commit=False)
     tests_dir = repo / "tests"
     tests_dir.mkdir(parents=True, exist_ok=True)
     target = tests_dir / dest_name
@@ -43,18 +47,51 @@ def _stage_fixture_in_temp_repo(
 
 
 def _run_codemod(
-    repo: Path, *args: str
+    repo: Path, *args: str, subprocess_boundary: bool = False
 ) -> tuple[subprocess.CompletedProcess[str], dict[str, Any] | None]:
-    """Run ``tools/fixture_codemod.py`` via ``sys.executable`` inside ``repo``."""
-    proc = subprocess.run(
-        [sys.executable, str(CODEMOD_PATH), *args],
-        cwd=str(repo),
-        env=support.pinned_env(),
-        capture_output=True,
-        text=True,
-        stdin=subprocess.DEVNULL,
-        check=False,
-    )
+    """Run ``tools/fixture_codemod.py`` inside ``repo``.
+
+    By default this calls ``fixture_codemod.main`` in-process with ``repo`` as the working
+    directory (the tool resolves relative paths against ``Path.cwd()``), capturing stdout and
+    stderr and mapping ``SystemExit`` to a return code. ``subprocess_boundary=True`` spawns the
+    real command line via ``sys.executable`` instead.
+    """
+    if subprocess_boundary:
+        proc = subprocess.run(
+            [sys.executable, str(CODEMOD_PATH), *args],
+            cwd=str(repo),
+            env=support.pinned_env(),
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            check=False,
+        )
+    else:
+        old_cwd = os.getcwd()
+        out = io.StringIO()
+        err = io.StringIO()
+        code: Any = None
+        try:
+            os.chdir(repo)
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                try:
+                    code = fixture_codemod.main(list(args))
+                except SystemExit as exc:
+                    code = exc.code
+        finally:
+            os.chdir(old_cwd)
+        if code is None:
+            returncode = 0
+        elif isinstance(code, int):
+            returncode = code
+        else:
+            returncode = 1
+        proc = subprocess.CompletedProcess(
+            args=[str(CODEMOD_PATH), *args],
+            returncode=returncode,
+            stdout=out.getvalue(),
+            stderr=err.getvalue(),
+        )
     parsed: dict[str, Any] | None = None
     if "--format" in args:
         idx = args.index("--format")
@@ -79,7 +116,15 @@ class FixtureCodemodRewriteTests(unittest.TestCase):
             )
             rel_target = target.relative_to(repo).as_posix()
 
-            proc, report = _run_codemod(repo, "--apply", "--format", "json", rel_target)
+            # The one subprocess CLI smoke test: drive the real command line end to end.
+            proc, report = _run_codemod(
+                repo,
+                "--apply",
+                "--format",
+                "json",
+                rel_target,
+                subprocess_boundary=True,
+            )
 
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(proc.stderr, "")
@@ -199,6 +244,7 @@ class FixtureCodemodRewriteTests(unittest.TestCase):
 class FixtureCodemodDryRunAndIdempotenceTests(unittest.TestCase):
     """E-08: cases (e) --dry-run writes nothing, (f) second --apply changes nothing."""
 
+    @pytest.mark.core
     def test_case_e_dry_run_writes_nothing(self) -> None:
         """Case (e): --dry-run plans the rewrite and leaves the repository untouched."""
         with tempfile.TemporaryDirectory() as td:
@@ -328,6 +374,7 @@ class FixtureCodemodRefusalTests(unittest.TestCase):
             self.assertEqual(apply_site["disposition"], expected_disposition)
             self.assertEqual(target.read_bytes(), before_bytes)
 
+    @pytest.mark.core
     def test_refuse_dynamic_construction(self) -> None:
         """E-11: dynamic-construction (hand) leaves the module byte-identical."""
         self._assert_static_refusal(
@@ -337,6 +384,7 @@ class FixtureCodemodRefusalTests(unittest.TestCase):
             "hand",
         )
 
+    @pytest.mark.core
     def test_refuse_unsupported_shape(self) -> None:
         """E-11: unsupported-shape (hand) leaves the module byte-identical."""
         self._assert_static_refusal(
@@ -346,6 +394,7 @@ class FixtureCodemodRefusalTests(unittest.TestCase):
             "hand",
         )
 
+    @pytest.mark.core
     def test_refuse_legacy_format_subject(self) -> None:
         """E-11: legacy-format subject (legacy-kept) leaves the module byte-identical."""
         self._assert_static_refusal(
@@ -355,6 +404,7 @@ class FixtureCodemodRefusalTests(unittest.TestCase):
             "legacy-kept",
         )
 
+    @pytest.mark.core
     def test_refuse_displayed_output_assertion(self) -> None:
         """E-12: displayed-output assertion (legacy-kept) leaves the module byte-identical."""
         self._assert_static_refusal(
@@ -364,6 +414,7 @@ class FixtureCodemodRefusalTests(unittest.TestCase):
             "legacy-kept",
         )
 
+    @pytest.mark.core
     def test_refuse_setter_byte_assertion(self) -> None:
         """E-12: setter-byte assertion (legacy-kept) leaves the module byte-identical."""
         self._assert_static_refusal(
@@ -373,6 +424,7 @@ class FixtureCodemodRefusalTests(unittest.TestCase):
             "legacy-kept",
         )
 
+    @pytest.mark.core
     def test_refuse_body_prose(self) -> None:
         """E-12: body prose (legacy-kept) leaves the module byte-identical."""
         self._assert_static_refusal(
@@ -386,6 +438,7 @@ class FixtureCodemodRefusalTests(unittest.TestCase):
 class FixtureCodemodIpdConcernScopeTests(unittest.TestCase):
     """72qoh-duz54 E-02: preserve IPD Concern and Scope bullets via raw_fields in-process."""
 
+    @pytest.mark.core
     def test_ipd_concern_and_scope_dry_run_and_rendered_sections(self) -> None:
         """Dry-run maps IPD Concern/Scope to raw_fields and RecordBuilder renders body sections."""
         with tempfile.TemporaryDirectory() as td:
@@ -515,6 +568,7 @@ class FixtureCodemodBacklogPromptH1TitleTests(unittest.TestCase):
         assert isinstance(rendered, str)
         return rendered
 
+    @pytest.mark.core
     def test_backlog_h1_variants_map_to_summary_and_persist_in_log(self) -> None:
         """E-05(a): Backlog H1 prefixes map to summary and persist to meta/<id6>.jsonl."""
         source = (
@@ -546,6 +600,7 @@ class FixtureCodemodBacklogPromptH1TitleTests(unittest.TestCase):
                 )
                 assert_field(record_path, "summary", title)
 
+    @pytest.mark.core
     def test_backlog_explicit_summary_and_titleless_headings(self) -> None:
         """E-05(b)-(c): explicit - Summary: wins over H1; titleless headings leave summary unset."""
         source = (
@@ -572,6 +627,7 @@ class FixtureCodemodBacklogPromptH1TitleTests(unittest.TestCase):
             self.assertEqual(site.rewrite_class, "standard")
             self.assertNotIn("summary", site.kwargs)
 
+    @pytest.mark.core
     def test_path_inferred_arbitrary_h1_on_backlog_and_prompt(self) -> None:
         """E-05(d): path-inferred backlog and prompt H1 headings map title and preserve prompt H1."""
         source = (
@@ -601,6 +657,7 @@ class FixtureCodemodBacklogPromptH1TitleTests(unittest.TestCase):
         self.assertNotIn("# Prompt:", rendered_prompt)
         self.assertNotIn("Prompt body.", rendered_prompt)
 
+    @pytest.mark.core
     def test_prompt_h1_without_and_with_body_precedence_titleless_and_comment(
         self,
     ) -> None:
@@ -679,6 +736,7 @@ class FixtureCodemodBacklogPromptH1TitleTests(unittest.TestCase):
         self.assertEqual(rendered_comment.count("# Comment Dialect Heading"), 1)
         self.assertIn("Body stays intact.", rendered_comment)
 
+    @pytest.mark.core
     def test_fstring_mixed_bare_placeholder_and_unsupported_conversion(self) -> None:
         """E-05(i)-(k): mixed f-strings, bare non-str placeholders, and unsupported conversion."""
         source = (
@@ -764,6 +822,7 @@ class FixtureCodemodBodyKwargAndAnnAssignTests(unittest.TestCase):
             probe.write_text(source, encoding="utf-8")
             return fixture_codemod.analyze_module(probe)
 
+    @pytest.mark.core
     def test_case_a_body_kwarg_full_record_literals_rewrite(self) -> None:
         """Full record literals passed via body= rewrite across H1, YAML, prompt, and review shapes."""
         source = (
@@ -824,6 +883,7 @@ class FixtureCodemodBodyKwargAndAnnAssignTests(unittest.TestCase):
         self.assertIn("body=RecordBuilder().review(", rewritten)
         self.assertIn("raw_fields={'Status': 'frobnicated'}", rewritten)
 
+    @pytest.mark.core
     def test_case_b_body_kwarg_unmappable_full_records_refuse_as_hand(self) -> None:
         """Heading-less full records and unknown-field IPDs via body= refuse as unsupported-shape (hand)."""
         source = (
@@ -841,6 +901,7 @@ class FixtureCodemodBodyKwargAndAnnAssignTests(unittest.TestCase):
             self.assertEqual(site.reason, "unsupported-shape", site)
             self.assertEqual(site.disposition, "hand", site)
 
+    @pytest.mark.core
     def test_case_c_open_questions_and_body_prose_remain_legacy_kept(self) -> None:
         """open_questions= and non-record body= fragments stay classified as body prose (legacy-kept)."""
         source = (
@@ -864,6 +925,7 @@ class FixtureCodemodBodyKwargAndAnnAssignTests(unittest.TestCase):
             self.assertEqual(site.reason, "body prose", site)
             self.assertEqual(site.disposition, "legacy-kept", site)
 
+    @pytest.mark.core
     def test_case_d_annassign_record_builder_calls_are_skipped(self) -> None:
         """RecordBuilder variables bound via AnnAssign are skipped even with F-01 literals inside."""
         source = (
@@ -880,6 +942,7 @@ class FixtureCodemodBodyKwargAndAnnAssignTests(unittest.TestCase):
         self.assertEqual(result.totals()["sites"], 0)
         self.assertEqual(result.sites, [])
 
+    @pytest.mark.core
     def test_dry_run_cli_json_on_body_kwarg_fixture(self) -> None:
         """In-process main(--dry-run --format json) classifies body_kwarg_full_record.py.txt cleanly."""
         with tempfile.TemporaryDirectory() as td:
@@ -928,6 +991,7 @@ class FixtureCodemodMirrorAndLegacyRecordTests(unittest.TestCase):
             report = json.loads(buf.getvalue())
             return rc, report, before_bytes, after_bytes
 
+    @pytest.mark.core
     def test_two_key_and_one_key_yaml_mirrors_ignored_under_dry_run(self) -> None:
         """Two-key and one-key log-format YAML mirrors produce zero sites under --dry-run."""
         source = (
@@ -967,6 +1031,7 @@ class FixtureCodemodMirrorAndLegacyRecordTests(unittest.TestCase):
         self.assertEqual(totals["rewrites"], 0)
         self.assertEqual(totals["refusals"], 0)
 
+    @pytest.mark.core
     def test_genuine_legacy_research_yaml_fixtures_still_plan_research_rewrites(
         self,
     ) -> None:
@@ -1006,6 +1071,7 @@ class FixtureCodemodMirrorAndLegacyRecordTests(unittest.TestCase):
             self.assertEqual(site["record_type"], "research", site)
             self.assertEqual(site["method"], "research", site)
 
+    @pytest.mark.core
     def test_legacy_record_functions_refuse_as_legacy_format_subject(self) -> None:
         """Functions naming legacy_record or legacy_records refuse as legacy-format subject (legacy-kept)."""
         source = (
@@ -1027,6 +1093,7 @@ class FixtureCodemodMirrorAndLegacyRecordTests(unittest.TestCase):
         self.assertEqual(totals["by_reason"]["legacy-format subject"], 2)
         self.assertEqual(totals["by_disposition"]["legacy-kept"], 2)
 
+    @pytest.mark.core
     def test_combined_meta_repair_cli_fixture_shape_under_dry_run(self) -> None:
         """Combined test_meta_repair_cli.py shape yields 1 legacy-format subject refusal and 0 rewrites."""
         source = (

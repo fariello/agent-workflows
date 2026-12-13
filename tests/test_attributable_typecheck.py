@@ -26,11 +26,12 @@ from pathlib import Path
 import pytest
 
 from agent_workflows import render_stream, runner_shared, typecheck_gate, worktree_lease
+from tests.support import clone_template_git_repo
 
-# Core marks are per test. The bare core tier carries the two load-bearing behaviors (a lane from a
-# red main is not refused; an unattended run on a red main refuses), the two cheap gate branches, and
-# the flag surface. The rest each spend real mypy runs and live in the thorough tier, so the core
-# wall-time budget is not spent on them.
+# Core marks are per test. The bare core tier carries one load-bearing real-mypy behavior (an
+# unattended run on a red main refuses), the two cheap gate branches, and the flag surface. The rest,
+# including the two-run lane test (a lane from a red main is not refused), each spend real mypy runs
+# and live in the thorough tier, so the core wall-time budget is not spent on them (IPD 85suh-gof99).
 
 CLEAN = "def f(x: int) -> int:\n    return x\n"
 # A no-redef error: the exact class of error that stranded the run.
@@ -45,18 +46,71 @@ def _git(repo: Path, *args: str) -> str:
     ).stdout.strip()
 
 
+def _mypy_seed_cache(config: pytest.Config) -> Path | None:
+    """A warm mypy cache (stdlib stubs already analyzed), persisted in pytest's cache directory.
+
+    A cold mypy run here spends most of its time on typeshed `builtins`, not on the tiny fixture
+    package. Each fixture repo's gate cache (`<git-common-dir>/aw-mypy-cache`) starts as a COPY of
+    this seed, so the code under test still runs real mypy through its own default cache path, and
+    mypy re-checks every fixture module because their paths and contents are new. Built once per
+    mypy and Python version; None (cold runs, same results) when pytest's cache is unavailable.
+    """
+    import os
+    import shutil
+
+    cache = getattr(config, "cache", None)
+    if cache is None:
+        return None
+    try:
+        import mypy.version
+    except ImportError:
+        return None
+    parent = Path(cache.mkdir("aw-attributable-typecheck"))
+    seed = parent / (
+        f"mypy-{mypy.version.__version__}-py{sys.version_info[0]}.{sys.version_info[1]}"
+    )
+    if seed.is_dir():
+        return seed
+    build = Path(tempfile.mkdtemp(prefix="seed-", dir=parent))
+    try:
+        tree = build / "tree"
+        (tree / "agent_workflows").mkdir(parents=True)
+        (tree / "pyproject.toml").write_text(
+            "[tool.mypy]\nignore_missing_imports = true\n", encoding="utf-8"
+        )
+        (tree / "agent_workflows" / "__init__.py").write_text("", encoding="utf-8")
+        (tree / "agent_workflows" / "a.py").write_text(CLEAN, encoding="utf-8")
+        run = typecheck_gate.run_mypy(tree, cache_dir=build / "cache")
+        if run.ok and (build / "cache").is_dir():
+            try:
+                os.rename(build / "cache", seed)
+            except OSError:
+                pass  # A concurrent worker published it first.
+    finally:
+        shutil.rmtree(build, ignore_errors=True)
+    return seed if seed.is_dir() else None
+
+
 class _RepoCase(unittest.TestCase):
     """A throwaway repo whose `agent_workflows` package mypy can check in well under a second."""
 
+    _mypy_seed: Path | None = None
+
+    @pytest.fixture(autouse=True)
+    def _bind_mypy_seed(self, request: pytest.FixtureRequest) -> None:
+        self._mypy_seed = _mypy_seed_cache(request.config)
+
     def setUp(self) -> None:
+        import shutil
+
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
         self.repo = self.root / "repo"
-        self.repo.mkdir()
-        _git(self.repo, "init", "-q", "-b", "main")
-        _git(self.repo, "config", "user.email", "t@example.invalid")
-        _git(self.repo, "config", "user.name", "t")
-        _git(self.repo, "config", "commit.gpgsign", "false")
+        clone_template_git_repo(self.repo, with_commit=False, branch="main")
+        if self._mypy_seed is not None:
+            gate_cache = typecheck_gate.mypy_cache_dir(self.repo)
+            if gate_cache is not None:
+                shutil.copytree(self._mypy_seed, gate_cache)
         (self.repo / "pyproject.toml").write_text(
             "[tool.mypy]\nignore_missing_imports = true\n", encoding="utf-8"
         )
@@ -128,7 +182,6 @@ class CompareTreesTests(_RepoCase):
 
 
 class LaneIntegrationTypecheckTests(_RepoCase):
-    @pytest.mark.core
     def test_lane_branched_from_a_red_main_is_NOT_refused_for_mains_error(self) -> None:
         self.write("b.py", INHERITED)
         self.commit("hand commit breaks main")
