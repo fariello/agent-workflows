@@ -33,6 +33,8 @@ The three reviewed specifications await human approval. The pending prompt query
 
 At 2026-12-13 03:24 UTC, `aw ipd board` reported 46 pending plans: 30 approved and 16 to-review. Five driver runs were active: `77pim-zab17`, `42nik-xuq14`, `39zuj-qah75`, `88net-zih61`, and `73gon-zom99`. Three orphaned OpenCode workers also remained alive for the interrupted `27nik-res48`, `39dam-gud72`, and `85suh-gof99` attempts. The attention view was invalid because it reported one superseded lane and two stranded lanes. These counts do not establish a runnable queue.
 
+At 03:29 UTC, the same five drivers and three orphaned workers remained live. The attention view still reported three lane violations. `aw lanes prune` previewed `31dov-jij72`, but its first attempt has an uncollected submission. Collection would overwrite the shared outcome from its verified second attempt, so the lane remains preserved. No research roster was configured.
+
 ## Unit Ledger Table
 
 | Timestamp UTC | ID / Set | Type | Initial status | Relevance verdict | Actions taken | Final status | Auto-closeout OK? | Commits / run IDs | Notes |
@@ -101,6 +103,7 @@ At 2026-12-13 03:24 UTC, `aw ipd board` reported 46 pending plans: 30 approved a
 | `90bof-xow27` / `96kuv-bif43` | Completed runner closeout | Executed child on main; retain the implementing specification until its remaining work is complete | The plan is executed and integrated. Six linked plans remain approved or awaiting review. | No manual closeout. | The final run result supersedes the transient `fail-gate` status. |
 | `60feb-gig31` / `28jiz-mif11` | Completed runner closeout | Executed child on main; retain backlog until remaining carriers finish | Child is executed and four linked plans remain approved. | No manual closeout. | Independent verification fixed the installer template-hash omission; the run recorded a scope reason. |
 | `85suh-gof99` | Interrupted correction | Preserve rejected and partial work until independent verification succeeds | The first lane contains one unmerged commit. The correction lane has uncommitted changes and its worker is alive even though the driver exited. | Preserve both lanes and leave the run unreconciled while its worker can write. | `aw attention --check` reports the first lane as stranded; the verifier explicitly rejected its first attempt. |
+| `31dov-jij72` attempt 1 | Uncollected submission | Preserve both attempts' evidence | `collect_lane_submissions` copies an outcome to the same run-level path for every attempt. Attempt 2's verified outcome already occupies that path. | Do not collect attempt 1 over it or prune the lane. | A safe attempt-specific collection or other verified preservation is needed before cleanup. |
 
 The `23qup-qot76` patch applied in isolation but `aw check` returned three errors, including a blocking open question and dependent-plan findings. It was reversed. The other three review patches did not apply cleanly. Their branches remain intact. The questions ask the maintainer to choose the transport-only exit contract (`23qup-qot76`), citation syntax for proposed targets (`79rov-coh11`), whether to require human attestation for plan approval (`69xaf-fov13`), and the scope of quick-pipeline auto-approval (`21wid-qam78`).
 
@@ -154,6 +157,8 @@ WARNING: 2 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
 This targeted result does not replace the bare core gate or prove every acceptance criterion of `76yeh-wib20`.
 
 At 2026-12-13 03:24 UTC, `aw check meta` reported `0 metadata drift findings across 4033 record(s)`, and `aw sanitize --agent` reported `outcome: clean`, exit 0, and 0 findings. `aw check --agent` exited 1 with two scope-drift errors, for the live `88net-zih61` run and the interrupted `85suh-gof99` correction. `aw attention --check` exited 1 with the three preserved-lane findings described above. These are not final clean checks.
+
+At 03:29 UTC, `aw check meta` again reported `0 metadata drift findings across 4033 record(s)` and `aw sanitize --agent` reported `outcome: clean`, exit 0, and 0 findings. `aw check --agent` exited 1 with one scope-drift error for the live `77pim-zab17` run. `aw attention --check` exited 1 with the same three lane findings. These checks do not establish a clean final state.
 
 The independent verifier for `75buc-tex18` reported this suite result from its isolated lane, not a bare core-budget gate on the combined main tip:
 
@@ -238,3 +243,4 @@ aw research run 17rof-zuj41 --roster <roster> --commit
 | 2026-12-13 03:14 | 52 commits, `origin/main..a05617481` | No push authorized. `aw attention --check` reports the preserved `85suh-gof99` lane; `aw check` reports its scope drift. Final combined-code validation remains outstanding. | not-authorized |
 | 2026-12-13 03:18 | 57 commits, `origin/main..7a60b29df` | No push authorized. `aw attention --check` reports the preserved `85suh-gof99` stranded lane and `31dov-jij72` superseded lane. Final combined-code validation remains outstanding. | not-authorized |
 | 2026-12-13 03:24 | 59 commits, `origin/main..1b0e63681` | No push authorized. Five drivers and three orphaned workers remain live. The repository and attention checks report findings. | not-authorized |
+| 2026-12-13 03:29 | 60 commits, `origin/main..ced4f605e` | No push authorized. Five drivers and three orphaned workers remain live. Final validation remains outstanding. | not-authorized |
