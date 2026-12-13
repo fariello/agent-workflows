@@ -1,0 +1,64 @@
+---
+id: 96vin-xab33
+---
+<!-- aw-managed: metadata lives in .aw/records/meta/96vin-xab33.jsonl; use `aw show 96vin-xab33`; agents read .aw/AGENT_QUICKSTART.md -->
+# Walkthrough: aw drain walkthrough
+
+Running log for the repository-wide drain pass.
+
+## Run Metadata
+
+- Agent tag: `oc-2680`.
+- Repository: `agent-workflows`.
+- `aw` version at baseline: `1.3.0rc2.dev16906+g09ce37400`.
+- Start: 2026-12-13 UTC. Baseline: `09ce37400` on `main`.
+- Status: in-progress. Slice: all work.
+- Operational prompts: enabled. Research prompts: triage only; no roster supplied.
+- Last selected unit: `31dov-jij72`, the first lifecycle policy implementation plan.
+- Active peer runs at baseline: none. Unpushed baseline: eight commits.
+- Scope restriction: do not modify the unidentified example application records.
+
+## Queue Progress Snapshots
+
+At baseline, `aw attention --order-by depth --format json` reported a valid view:
+
+| Tree | Status counts |
+| --- | --- |
+| Specifications | 3 implementing, 4 approved, 3 reviewed, 1 deferred, 34 implemented, 1 parked, 8 superseded |
+| Backlog | 3 open, 10 graduated, 5 blocked, 1,394 done, 18 parked |
+| Plans | 36 approved, 16 to-review, 2,180 executed, 17 not-executed, 56 superseded |
+| Prompts | 0 pending, 20 executed, 6 reusable, 5 superseded |
+
+The three reviewed specifications await human approval. The pending prompt query found no operational or research prompts. The initial worktree inventory contained two unregistered worktrees and seven parked branches. One raw inbox drop awaits a human adoption decision. Further per-item triage is required; these counts do not establish that every remaining item is actionable.
+
+## Unit Ledger Table
+
+| Timestamp UTC | ID / Set | Type | Initial status | Relevance verdict | Actions taken | Final status | Auto-closeout OK? | Commits / run IDs | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-13 01:59 | `43rup-tad23` | Parked plan review | awaiting human in previous run | blocked on a product decision | Inspected the parked review, attempted the integrator, and tested its patch in isolation. Reversed only the patch applied by this drain after repository checks failed. | Preserved on parked branch | Not applicable | `a2e942759`, `run-20261211T205821Z-109546` | The review asks the maintainer to choose the default peer integration ref and whether fetching is offered. Applying its blocking question causes four repository check errors in the parent and dependents. No decision was guessed. |
+| 2026-12-13 02:00 | `31dov-jij72` / `lifepol` | Approved plan | approved | relevant and actionable | Inspected the plan and its approval history; prepared the queue and launched the isolated OpenCode execution with independent validation. | Running | Pending | `run-20261213T020020Z-2676428` was prepare-only; `run-20261213T020152Z-2678284` is executing. | The plan implements the core lifecycle automation policy. No automatic approval was authorized. |
+
+## Worktree, Stranded-Lane, and Missed Auto-Closeout Audit
+
+| ID / Branch | Type | Expected state | Observed state | Resolution | aw defect / repro notes |
+| --- | --- | --- | --- | --- | --- |
+| `backlog/triage-three-defects` | Unregistered worktree | Preserve unowned work | Contains untracked backlog files and metadata. | Preserved. | None established. |
+| `fix/question-box-style` | Unregistered worktree | Do not disturb a potentially active peer | Clean and its branch has no commits beyond `main`; ownership is not established. | Preserved pending ownership confirmation. | None established. |
+| `aw/parked/run-20261211T205821Z-109546/43rup-tad23` | Parked review | Recover useful reviewed changes without losing the human question | Branch exists and carries `a2e942759`; applying it makes `aw check` fail with four errors because of the unresolved blocking question. | Preserved branch; no changes integrated. | `aw oc integrate 43rup-tad23 --run-id run-20261211T205821Z-109546` returned `lane-absent` and claimed no branch exists, although `git branch --list` shows it. Exit 1. |
+| `2rijnq` | Historical parked review | Do not duplicate completed work | Legacy selector no longer resolves; `aw graduation 76yeh-wib20` lists executed replacement `81qep-vug20` for the same Order 12. | Preserved branch; further comparison needed before declaring it superseded. | None established. |
+| `i1gsan` | Historical parked review | Do not discard unrecovered work | Legacy selector no longer resolves; prior run reports the review landed. | Preserved branch; verify the current artifact and branch changes before retiring it. | None established. |
+
+The other parked reviews for `23qup-qot76`, `79rov-coh11`, `69xaf-fov13`, and `21wid-qam78` remain unintegrated and report outstanding human questions. Their changes have not yet been evaluated for safe integration.
+
+## Defects and Improvement Notes
+
+| Entry | Scope | Observed behavior | Expected behavior | Severity | Disposition |
+| --- | --- | --- | --- | --- | --- |
+| False `lane-absent` | `aw oc integrate` | The command named an existing parked branch but reported it absent. | Discover the recorded existing branch or report the actual reason it cannot be integrated. | Unclassified | Preserve branch and record exact reproduction above; investigate before attempting a fix. |
+| Core suite budget | Repository test gate | An earlier baseline run reported `4717 passed, 1 skipped, 11 warnings in 81.82s` and exited 1 for exceeding the configured budget. | The core gate must finish within its budget. | Existing tracked work | `90kuc-tit99` is graduated; do not claim the suite passed as a gate. |
+
+## Push Checkpoints
+
+| Timestamp UTC | Commit count and range | Pre-push checks | Result |
+| --- | --- | --- | --- |
+| 2026-12-13 01:57 | 8 commits, `origin/main..09ce37400` | No push checks requested. | not-authorized |
