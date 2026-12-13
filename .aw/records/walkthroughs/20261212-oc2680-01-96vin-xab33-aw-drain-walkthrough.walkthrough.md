@@ -389,3 +389,15 @@ At `7a1c139a0`, the attention view reports `valid: false` with three lane findin
 Five drivers were active: execution of `73gon-zom99` and `33neb-cev11`, review of `71pew-xoq57`, and planning of `82tad-xar27` and `53vav-jun20`. The orphaned workers for `27nik-res48`, `35reg-roq41`, and `66ben-dap73` also remained alive. Their work must not be duplicated or pruned. The `39dam-gud72` lane is clean, and its two plan commits have identical file contents on main, but the original branch is not an ancestor of main. Preserve the branch and lane until the interrupted run's retention is dispositioned.
 
 No push was authorized. At `7a1c139a0`, main was 102 commits ahead of `origin/main`. Final combined-code validation, unresolved plan gates, and the failed attention and scope checks prevent marking this walkthrough complete.
+
+## Scope-test planning handoff
+
+Planning run `run-20261213T042652Z-2224177` landed on `main` in integration commit `00877edf5`. Backlog `82tad-xar27` is graduated, not fixed. Plan `83xaf-kiw37` is `to-review`, identifies the backlog as its source, inherits the next-release gate, and has no item dependencies. `aw ipd lint` exited 0 with two non-blocking prose advisories. The plan preserves the two tests and proposes a separate stale-command search instead of changing approved plan `62gaz-ver17`.
+
+The planning run initially reported a missing outcome and performed a correction before it integrated. Its final status is completed. A review of `83xaf-kiw37` was launched as `run-20261213T043617Z-2278617`, without authority to approve a plan or change a specification. The review must check whether the proposed search covers the backlog's requested sweep and whether the evidence it demands is achievable. Its result was not available at this snapshot.
+
+At `00877edf5`, `aw check --agent` exited 1 on scope drift for `85suh-gof99`, and `aw attention --check --agent` exited 1 on the two stranded `85suh-gof99` lanes and the superseded `31dov-jij72` lane. `aw check meta` reported `0 metadata drift findings across 4043 record(s)`. The three orphaned workers for `27nik-res48`, `35reg-roq41`, and `66ben-dap73` were still alive. The prune preview proposed removing two of those workers' lanes and the lane with an uncollected submission; none was removed.
+
+The existing `artifact-ids` and `kirorunner` plans remain executed, but their approved specifications `76yeh-wib20` and `72zaw-gop28` have not been fully revalidated in this pass. The research specification `10naf-vim64` still conflicts with the later metadata specification over the generated research index. Do not claim any of the three specifications complete on the strength of status or linked-plan counts alone.
+
+At this snapshot, `main` was 108 commits ahead of `origin/main`. No push was authorized. Final combined validation and the listed lane and contract issues remain unresolved; this walkthrough remains in progress.
