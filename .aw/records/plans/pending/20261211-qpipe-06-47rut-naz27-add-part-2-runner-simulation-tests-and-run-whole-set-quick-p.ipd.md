@@ -63,6 +63,7 @@ flowchart LR
 
 - Production code for Part 1 (`ipd_schema`, `config`, `quick_pipeline`, `ipd_lint`, `ipd_authoring`, `cli`, `command_surface`, `check_engine`) and Part 2 (`runner_shared`): owned by prerequisite children `90bof-xow27`, `39zuj-qah75`, `29mem-vag24`, and `21wid-qam78`.
   - Carrier: 90bof-xow27, 39zuj-qah75, 29mem-vag24, 21wid-qam78
+  - Carrier-Evidence: .aw/records/plans/executed/20261211-qpipe-01-90bof-xow27-register-pipeline-metadata-quickpipe-excluded-paths-config-a.ipd.md
 - Mechanical `--by-human` enforcement on `aw ipd set approved`: owned by sibling child `69xaf-fov13` (Order 04).
   - Carrier: 69xaf-fov13
 - Transitioning specification `96kuv-bif43` to `implemented`: human-only transition with executed-Set evidence (`96neb-muh63` Section 6.4).
