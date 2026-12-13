@@ -42,8 +42,9 @@ The three reviewed specifications await human approval. The pending prompt query
 | 2026-12-13 | `27nik-res48` | Backlog | open | relevant; not yet planned | Confirmed that the existing split validation can accept replacements that omit an original obligation. `aw graduation` found no linked plan. | open | Not applicable | `78vew-rik42` | A plan must define the coverage judgment and its failure policy; the existing policy plan `54rus-hug83` does not cover this comparison. |
 | 2026-12-13 | `89xag-dey90` | Backlog | open | relevant; not yet planned | Inspected the recovery investigation and checked for linked plans. | open | Not applicable | `78vew-rik42` | Design general rejected-review recovery separately from the automatic-split defect. |
 | 2026-12-13 | `39dam-gud72` | Backlog | open | relevant; investigation not yet planned | Checked the recorded Kiro session failure and searched for linked plans. The original comparison logs are not tracked. | open | Not applicable | none | The cause remains unknown. Reproduction and planning remain open; no external cause was assumed. |
-| 2026-12-13 02:08 | `27nik-res48` | Backlog planning | open | relevant and actionable | Launched an unattended planning run; instructed it not to approve artifacts and to coordinate with `54rus-hug83`. | Running | Pending | `run-20261213T020825Z-2742909` | The resulting plans and release-gate handoff still require inspection. |
-| 2026-12-13 02:09 | `39dam-gud72` | Backlog planning | open | relevant and actionable | Reproduced a session failure with the offline fake Kiro host, then launched planning with the finding and its limits. | Running | Pending | Planning process 2744229 | This does not establish the cause of the unavailable live comparison run. |
+| 2026-12-13 02:08 | `27nik-res48` | Backlog planning | open | relevant and actionable | The Antigravity runner rejected its configured model and produced no plan. Retried with OpenCode without authorizing approval. | Open; retry running | Pending | Failed `run-20261213T020825Z-2742909`; retry `run-20261213T021119Z-2751183` | Inspect the retry's plans and release-gate handoff before claiming graduation. |
+| 2026-12-13 02:09 | `39dam-gud72` | Backlog planning | open | relevant and actionable | Reproduced a session failure with the offline fake Kiro host. The Antigravity runner rejected its configured model; retried planning with OpenCode. | Open; retry running | Pending | Failed `run-20261213T020902Z-2744229`; retry `run-20261213T021121Z-2751307` | The fake-host result does not establish the cause of the unavailable live comparison run. |
+| 2026-12-13 02:12 | `85suh-gof99` / `corebudget` | Approved plan | approved | relevant and actionable | Launched an isolated OpenCode run to reduce the core suite's wall time without weakening tests. | Running | Pending | `run-20261213T021208Z-2752739` | Inspect validation and integration before claiming completion. |
 
 ## Worktree, Stranded-Lane, and Missed Auto-Closeout Audit
 
@@ -64,7 +65,7 @@ The `23qup-qot76` patch applied in isolation but `aw check` returned three error
 | False `lane-absent` | `aw oc integrate` | The command named an existing parked branch but reported it absent. | Discover the recorded existing branch or report the actual reason it cannot be integrated. | Unclassified | Preserve branch and record exact reproduction above; investigate before attempting a fix. |
 | Core suite budget | Repository test gate | An earlier baseline run reported `4717 passed, 1 skipped, 11 warnings in 81.82s` and exited 1 for exceeding the configured budget. | The core gate must finish within its budget. | Existing tracked work | `90kuc-tit99` is graduated; do not claim the suite passed as a gate. |
 
-The false `lane-absent` report occurs because the recovery classifier accepts canonical `aw/lane/` branches and previously reconstructed a different branch when given an `aw/parked/` branch. An uncommitted fail-closed diagnostic reports the recorded branch's existence without integrating it. It does not implement parked-review integration or bypass ownership, review, or test gates. After adding a nested-branch case, `python3 -m pytest -o addopts='' tests/test_runner_shared.py::ReintegrationVerbTests` reported:
+The false `lane-absent` report occurs because the recovery classifier accepts canonical `aw/lane/` branches and previously reconstructed a different branch when given an `aw/parked/` branch. A fail-closed diagnostic committed on the drain branch as `3b07b0722` reports the recorded branch's existence without integrating it. It does not implement parked-review integration or bypass ownership, review, or test gates. After adding a nested-branch case, `python3 -m pytest -o addopts='' tests/test_runner_shared.py::ReintegrationVerbTests` reported:
 
 ```text
 collected 9 items
@@ -77,6 +78,14 @@ The core run preceding the nested-branch case ended with exit 1 because it excee
 ```text
 Core tier wall time: 112.20s exceeded budget of 30.00s.
 4719 passed, 1 skipped, 11 warnings in 112.19s (0:01:52)
+```
+
+The bare core run on commit `3b07b0722`, including the nested-branch case, also exited 1 for exceeding the budget. It reported:
+
+```text
+Core tier wall time: 97.91s exceeded budget of 30.00s.
+Host 1-minute load average: 10.99 on 12 CPUs
+4720 passed, 1 skipped, 11 warnings in 97.91s (0:01:37)
 ```
 
 The updated code still needs a successful bare core gate before integration. A broad Ruff invocation found 820 findings in the two existing files, and Black was unavailable. Those optional checks were not repository gate passes.
@@ -93,7 +102,7 @@ second review error: Unknown session kiro-ses-0001
 session reused: True
 ```
 
-`runner_shared` shares the review session across the sweep, but `kiro._lane_kiro_paths` selects a different isolated `KIRO_HOME` for each item. The fake host stores sessions in `KIRO_HOME`, so this explains the offline reproduction. The original live logs are unavailable and the location used by that live host has not been established. The observed mismatch is evidence for planning, not proof of the original failure's cause.
+`runner_shared` shares the review session across the sweep, but `kiro._lane_kiro_paths` selects a different isolated `KIRO_HOME` for each item. The fake host stores sessions in `KIRO_HOME`, so this explains the offline reproduction. The original live logs are unavailable and the location used by that live host has not been established. Finding `73pac-tuf15` records the evidence and its limits. The observed mismatch is evidence for planning, not proof of the original failure's cause.
 
 Five unrun research prompts remain without a configured roster or explicit research authorization. Their ready-to-run commands, once a roster is chosen, are:
 
