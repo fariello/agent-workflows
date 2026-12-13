@@ -781,7 +781,7 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
     # `backlog note`, so `mutation_gate="none"`. Each refuses with exit 2, writing nothing, while
     # `metadata_schema` is below 2 and on any refused payload; there is no finding, hence no exit 1.
     CommandDeclaration(
-        command="reviews record",
+        command="meta log-review",
         command_class="mutation",
         human_recipe="text",
         agent_record_kind="result",

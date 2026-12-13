@@ -8,6 +8,9 @@ Five operator surfaces live here, each answered through the public `artifact_met
 - `aw check meta`: check every 4.6 metadata mirror and drift rule against cached state.
 - `aw meta repair <id6>`: preview and apply mirror, move, journal, and diverged-tail repairs.
 
+The sibling `aw meta log-review <id6>` subcommand, which appends one review event to a metadata log,
+is implemented in `agent_workflows/reviews.py::run_record`, not here.
+
 This module holds no metadata parser of its own. All record and mirror parsing goes through
 `artifact_meta`, `artifact_naming`, `research_contract`, and `record_placement`.
 

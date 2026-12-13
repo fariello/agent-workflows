@@ -138,8 +138,8 @@ def _mark_orc_reviewed_via_cli(repo_dir: Path) -> None:
     """Record a passing gate review and transition orc001 to reviewed via the CLI."""
     rc_review = cli.main(
         [
-            "reviews",
-            "record",
+            "meta",
+            "log-review",
             "orc001",
             "--round",
             "1",

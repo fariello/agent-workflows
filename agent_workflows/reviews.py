@@ -8,15 +8,15 @@ discovers it only by reading the code it produced. Order 01 (`57mir-sis78`) gave
 itself" becomes a durable, queryable fact instead of a line in a transcript nobody re-reads.
 
 WHY A SEPARATE MODULE. `cli.py` owns registration and dispatch only, matching the owner-verb shape
-`specs`/`backlog`/`research` already use: a module with `run_*` entry points that `cli.py` calls. This
-verb is the FIRST inhabitant of the `reviews` CLI namespace, which did not exist before it.
+`specs`/`backlog`/`research` already use: a module with `run_*` entry points that `cli.py` calls.
+`run_decisions` serves `aw show review-decisions`, and `run_record` serves `aw meta log-review`.
 
 READ-ONLY EXCEPT FOR ONE DORMANT WRITER. `run_decisions` writes, moves, or mutates nothing. Parsing
 is delegated to `review_findings` (pure, never raises) and discovery to the record-path authority via
 `review_findings.review_dirs`, so this module holds no `.aw/records/reviews` path literal of its own
 and cannot disagree with the writer about where reviews live.
 
-`run_record` (metastore `76wad-sax64`, spec `45xew-rij49` 4.1a) is the one writer: it appends ONE `op: review`
+`run_record` (metastore `76wad-sax64`, spec `45xew-rij49` 4.1a; `aw meta log-review`) is the one writer: it appends ONE `op: review`
 event to the SUBJECT's `meta/<id6>.jsonl` log, which is where a review round lives after the
 metadata cutover (a review file has no log of its own). It is DORMANT before the cutover: while the
 repository's `metadata_schema` stamp is below 2 it refuses and writes nothing, so `main` keeps one
@@ -500,7 +500,7 @@ def run_decisions(args) -> int:
 
 
 # --------------------------------------------------------------------------------------------------
-# `aw reviews record` (metastore `76wad-sax64` E-02; spec `45xew-rij49` 4.1a, 4.2 review payload)
+# `aw meta log-review` (metastore `76wad-sax64` E-02; spec `45xew-rij49` 4.1a, 4.2 review payload)
 # --------------------------------------------------------------------------------------------------
 
 #: The schema stamp from which a review round is an event in the subject's log (spec 5.3).
@@ -574,7 +574,7 @@ def build_review_event(
 
     if not isinstance(round_number, int) or round_number < 1:
         raise ReviewEventRefused(
-            "reviews-record.bad-round",
+            "meta-log-review.bad-round",
             "--round must be a positive integer, got {0!r}".format(round_number),
         )
     if review_kind == "gate":
@@ -583,13 +583,13 @@ def build_review_event(
         vocab = _meta.REFINEMENT_VERDICTS
     else:
         raise ReviewEventRefused(
-            "reviews-record.bad-kind",
+            "meta-log-review.bad-kind",
             "--kind must be 'gate' or 'refinement'', got {0!r}".format(review_kind),
         )
     verdict_tok = (verdict or "").strip()
     if verdict_tok not in vocab:
         raise ReviewEventRefused(
-            "reviews-record.verdict-vocabulary",
+            "meta-log-review.verdict-vocabulary",
             "--verdict {0!r} is not a {1} verdict; expected one of: {2}".format(
                 verdict_tok, review_kind, "; ".join(vocab)
             ),
@@ -604,18 +604,18 @@ def build_review_event(
         tok = readiness.strip()
         if review_kind == "refinement":
             raise ReviewEventRefused(
-                "reviews-record.readiness-on-refinement",
+                "meta-log-review.readiness-on-refinement",
                 "--readiness is refused on a refinement round: only a gate review sets readiness",
             )
         if subject_type != "ipd":
             raise ReviewEventRefused(
-                "reviews-record.readiness-not-plan",
+                "meta-log-review.readiness-not-plan",
                 "--readiness is refused for a {0} subject: readiness is recorded only by a gate "
                 "review of a plan".format(subject_type),
             )
         if tok not in _schema.READINESS_VALUES:
             raise ReviewEventRefused(
-                "reviews-record.readiness-vocabulary",
+                "meta-log-review.readiness-vocabulary",
                 "--readiness {0!r} is not recognized; expected one of: {1}".format(
                     tok, ", ".join(sorted(_schema.READINESS_VALUES))
                 ),
@@ -625,7 +625,7 @@ def build_review_event(
         tok = review_depth.strip()
         if tok not in _schema.REVIEW_DEPTH_VALUES:
             raise ReviewEventRefused(
-                "reviews-record.review-depth-vocabulary",
+                "meta-log-review.review-depth-vocabulary",
                 "--review-depth {0!r} is not recognized; expected one of: {1}".format(
                     tok, ", ".join(sorted(_schema.REVIEW_DEPTH_VALUES))
                 ),
@@ -641,7 +641,7 @@ def build_review_event(
         sval = str(val).strip()
         if not sval:
             raise ReviewEventRefused(
-                "reviews-record.empty-value",
+                "meta-log-review.empty-value",
                 "--{0} must not be empty".format(key.replace("_", "-")),
             )
         event[key] = sval
@@ -702,13 +702,13 @@ def record_review(
         NextAction,
     )
 
-    verb = "aw reviews record"
+    verb = "aw meta log-review"
 
     def _refuse(
-        rule: str, message: str, next_cmd: str = "aw reviews record --help"
+        rule: str, message: str, next_cmd: str = "aw meta log-review --help"
     ) -> Any:
         return CommandResult(
-            command="reviews record",
+            command="meta log-review",
             status="cannot-run",
             exit_code=2,
             summary=message,
@@ -737,7 +737,7 @@ def record_review(
     tok = _core.normalize_artifact_id_lookup(raw_subject)
     if tok is None:
         return _refuse(
-            "reviews-record.invalid-id6",
+            "meta-log-review.invalid-id6",
             "{0}: invalid subject id6 {1!r}: expected a canonical artifact ID (for example 43bim-tox82) or a legacy 6-character lowercase base36 id6".format(
                 verb, raw_subject.strip(" \t")
             ),
@@ -760,7 +760,7 @@ def record_review(
     log_path = ctx.records_root / log_rel
     if not log_path.is_file():
         return _refuse(
-            "reviews-record.no-log",
+            "meta-log-review.no-log",
             "{0}: {1} has no metadata log ({2}); a review is recorded in its subject's log".format(
                 verb, tok, log_rel
             ),
@@ -770,13 +770,13 @@ def record_review(
         subject_type, recorded_rounds = _scan_subject_log(log_path)
     except (OSError, ValueError) as exc:
         return _refuse(
-            "reviews-record.unreadable-log",
+            "meta-log-review.unreadable-log",
             "{0}: cannot read {1}: {2}".format(verb, log_rel, exc),
             "aw meta repair {0}".format(tok),
         )
     if subject_type not in _REVIEW_SUBJECT_TYPES:
         return _refuse(
-            "reviews-record.subject-type",
+            "meta-log-review.subject-type",
             "{0}: {1} is a {2}; a review subject must be a plan or a spec".format(
                 verb, tok, subject_type
             ),
@@ -798,7 +798,7 @@ def record_review(
     binding = (event.get("review_ref"), event["round"])
     if binding in recorded_rounds:
         return _refuse(
-            "reviews-record.duplicate-round",
+            "meta-log-review.duplicate-round",
             "{0}: round {1} is already recorded for {2}{3}; each round has exactly one review "
             "event".format(
                 verb,
@@ -813,17 +813,17 @@ def record_review(
             tok,
             [event],
             project_context=ctx,
-            actor={"tool": "aw reviews record"},
+            actor={"tool": "aw meta log-review"},
         )
     except (ValueError, RuntimeError) as exc:
         return _refuse(
-            "reviews-record.writer-refused",
+            "meta-log-review.writer-refused",
             "{0}: refused by the metadata writer: {1}".format(verb, exc),
         )
     if not isinstance(res, dict) or not res.get("committed"):
         err = res.get("error") if isinstance(res, dict) else res
         return _refuse(
-            "reviews-record.writer-refused",
+            "meta-log-review.writer-refused",
             "{0}: nothing was written: {1}".format(verb, err),
         )
     detail = "review round {0} ({1}): {2}".format(
@@ -836,7 +836,7 @@ def record_review(
     if warning:
         summary += "; {0}".format(warning)
     return CommandResult(
-        command="reviews record",
+        command="meta log-review",
         status="ok",
         exit_code=0,
         summary=summary,
@@ -864,7 +864,7 @@ def record_review(
 
 
 def run_record(args) -> int:
-    """`aw reviews record <subject-id6> --round N --kind gate|refinement --verdict V ...`."""
+    """`aw meta log-review <subject-id6> --round N --kind gate|refinement --verdict V ...`."""
     from agent_workflows.project_context import resolve_verb_repo_root
     from agent_workflows.renderers import get_renderer
     from agent_workflows.result_types import select_output
@@ -890,5 +890,5 @@ def run_record(args) -> int:
         for na in res.next_actions:
             sys.stderr.write("  next: {0}\n".format(na.command))
         return res.exit_code
-    sys.stdout.write("aw reviews record: {0}\n".format(res.summary))
+    sys.stdout.write("aw meta log-review: {0}\n".format(res.summary))
     return 0
