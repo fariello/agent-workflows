@@ -348,6 +348,18 @@ FAILED tests/test_ipd_scope_cli.py::test_scope_verbs_and_early_m106_gate_end_to_
 
 Both failures report `invalid choice: 'reviews'`. The combined thorough suite has not been demonstrated passing. A planning run for `82tad-xar27` was launched with instructions to preserve the tests' behavior and the release gate, and not to edit approved plans or specifications without authorization. Its outcome remains pending.
 
+## Subsequent queue snapshot
+
+At 2026-12-13 04:29 UTC, the planning run for release-blocking installer-message bug `53vav-jun20` was active as `run-20261213T042757Z-2228464`. The review of installer-pruning plan `71pew-xoq57`, the planning run for `82tad-xar27`, and the execution of lifecycle policy plan `73gon-zom99` were also active. None of their results was established at this snapshot.
+
+The preceding slash-command plan `99yeq-guw46` is executed, satisfying the recorded prerequisite for approved documentation and regeneration plan `33neb-cev11`. Its execution was launched with independent verification and instructions to preserve user-owned skill files, the unidentified example-application records, and all validation gates. Its result remains pending.
+
+The workers for `27nik-res48`, `35reg-roq41`, and `66ben-dap73` remained alive after their drivers exited. `aw lanes prune` still proposed removing all three worktrees. The preview also proposed removing `31dov-jij72`, whose first attempt's outcome cannot be collected normally without overwriting the later attempt's outcome. Preserve those lanes. The interrupted `39dam-gud72` planning lane contains no lane submission under `.aw/state/lane-submissions`; its resulting plan and metadata were already carried into main. Its branch itself is not an ancestor of main, so retain it pending a safe cleanup disposition.
+
+The older `oc-2680-drain` worktree contains an uncommitted walkthrough diff based on an earlier revision. The substantive updates in that diff are already present in this walkthrough on main, including the Kiro finding, diagnostic commit, and timing evidence. Do not apply the older file over this later log. The worktree also contains the unvalidated diagnostic commit and duplicate untracked research files; preserve them.
+
+At the snapshot, `aw check meta` reported `0 metadata drift findings across 4042 record(s)`. `aw attention --check --agent` exited 1 with two stranded `85suh-gof99` lanes and an informational superseded `31dov-jij72` lane. `aw research find --position unrun` listed the five prompts above; `aw find prompts --status pending` found no matching operational prompts. No roster was supplied and no push was authorized.
+
 Correction attempt 2 for `85suh-gof99` has exited and left three unmerged commits. Its submission reports that two required timing bounds were missed. Running `aw ipd lint` on that lane at `pre-transition` returned `IPD-S404` for V-02 and V-03, both not `pass`. Preserve both `85suh-gof99` lanes; do not finalize or integrate the incomplete attempt as executed. Its proposed timing follow-up `39vof-dem47` remains only on that lane.
 
 At this snapshot, `aw check --agent` exited 1 on scope drift for pending plan `85suh-gof99`; `aw check meta` reported `0 metadata drift findings across 4042 record(s)`. `aw attention --check --agent` exited 1 on the superseded `31dov-jij72` lane and the two stranded `85suh-gof99` lanes. The former holds an uncollected submission. The orphaned workers for `27nik-res48`, `35reg-roq41`, and `66ben-dap73` were still live even though `aw lanes list` called their lanes removable. Preserve those lanes until the workers exit. No push was authorized.
