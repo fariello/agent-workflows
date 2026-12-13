@@ -311,8 +311,8 @@ def test_install_update_refreshes_agents_pointer_and_review_workflow_routing() -
             in updated_agents
         ), "Updated AGENTS.md must carry mandatory proactive askme routing"
         assert (
-            "The user must not have to invoke `/askme`" in updated_agents
-        ), "Updated AGENTS.md must state the user need not invoke /askme"
+            "The user must not have to invoke `/aw-askme`" in updated_agents
+        ), "Updated AGENTS.md must state the user need not invoke /aw-askme"
         assert (
             "`../askme/askme.md`" in updated_spec_review
         ), "Updated spec-review/spec-review.md must route through ../askme/askme.md"

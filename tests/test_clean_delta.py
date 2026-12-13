@@ -378,7 +378,7 @@ class PortableReferenceTests(_CleanDeltaFixture):
 class AdapterPurityTests(unittest.TestCase):
     """Was `test_e03`: an adapter POINTS at a workflow; it never carries a copy of one."""
 
-    SHIM = Path(".opencode/commands/scaffold.md")
+    SHIM = Path(".opencode/commands/aw-scaffold.md")
 
     def test_a_pointer_carrying_an_ownership_marker_is_pure(self):
         self.assertTrue(
@@ -630,7 +630,7 @@ class LegacyConversionTests(_CleanDeltaFixture):
 
         shim_dir = Path(self.target_repo) / ".opencode" / "commands"
         shim_dir.mkdir(parents=True, exist_ok=True)
-        ours = shim_dir / "scaffold.md"
+        ours = shim_dir / "aw-scaffold.md"
         ours.write_text(
             "<!-- aw:pointer -->\nRun via .agents/workflows/scaffold/scaffold.md\n",
             encoding="utf-8",
@@ -640,7 +640,7 @@ class LegacyConversionTests(_CleanDeltaFixture):
 
         result = convert_legacy_adapters(self.target_repo, aw_home=self.aw_home)
 
-        self.assertIn(".opencode/commands/scaffold.md", result["converted"])
+        self.assertIn(".opencode/commands/aw-scaffold.md", result["converted"])
         self.assertIn(
             ".aw/system/workflows/scaffold/scaffold.md",
             ours.read_text(encoding="utf-8"),
@@ -824,14 +824,16 @@ class DriftAndBlockRepairTests(_CleanDeltaFixture):
     def test_drift_detected_and_only_drifted_adapter_rewritten(self):
         m = self.manifest()
         repair_adapters(self.target_repo, manifest=m)
-        drifted_file = Path(self.target_repo) / ".opencode" / "commands" / "verify.md"
+        drifted_file = (
+            Path(self.target_repo) / ".opencode" / "commands" / "aw-verify.md"
+        )
         drifted_file.write_text("user rewrote this\n", encoding="utf-8")
 
         drift = detect_adapter_drift(self.target_repo, m)
-        self.assertEqual(drift["drifted"], [".opencode/commands/verify.md"])
+        self.assertEqual(drift["drifted"], [".opencode/commands/aw-verify.md"])
 
         repaired = repair_adapters(self.target_repo, manifest=m)
-        self.assertEqual(repaired, [".opencode/commands/verify.md"])
+        self.assertEqual(repaired, [".opencode/commands/aw-verify.md"])
         self.assertIn("<!-- aw:managed -->", drifted_file.read_text(encoding="utf-8"))
 
     def test_managed_block_repair_and_uninstall_pruning(self):

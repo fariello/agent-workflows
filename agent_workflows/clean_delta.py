@@ -281,13 +281,13 @@ def build_default_adapter_manifest(
 
     # OpenCode shims
     opencode_paths = [
-        ".opencode/commands/scaffold.md",
-        ".opencode/commands/setup-repo.md",
-        ".opencode/commands/verify.md",
-        ".opencode/commands/whatnext.md",
+        ".opencode/commands/aw-scaffold.md",
+        ".opencode/commands/aw-setup-repo.md",
+        ".opencode/commands/aw-verify.md",
+        ".opencode/commands/aw-whatnext.md",
     ]
     for p in opencode_paths:
-        cmd_name = Path(p).stem
+        cmd_name = Path(p).stem.removeprefix("aw-")
         content = f"<!-- aw:managed -->\n<!-- aw:pointer -->\nRun {cmd_name} via .aw/system/workflows/{cmd_name}/{cmd_name}.md\n"
         entries[p] = AdapterManifestEntry(
             host="opencode",
@@ -302,12 +302,12 @@ def build_default_adapter_manifest(
 
     # Claude shims
     claude_paths = [
-        ".claude/commands/scaffold.md",
-        ".claude/commands/setup-repo.md",
-        ".claude/commands/verify.md",
+        ".claude/commands/aw-scaffold.md",
+        ".claude/commands/aw-setup-repo.md",
+        ".claude/commands/aw-verify.md",
     ]
     for p in claude_paths:
-        cmd_name = Path(p).stem
+        cmd_name = Path(p).stem.removeprefix("aw-")
         content = f"<!-- aw:managed -->\n<!-- aw:pointer -->\nRun {cmd_name} via .aw/system/workflows/{cmd_name}/{cmd_name}.md\n"
         entries[p] = AdapterManifestEntry(
             host="claude",

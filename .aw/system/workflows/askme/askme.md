@@ -21,14 +21,14 @@ fact-checking, and content rules in this workflow:
 
 ## Recognize the request
 
-`/askme` is the mandatory shared procedure whenever you ask the human a
+`/aw-askme` is the mandatory shared procedure whenever you ask the human a
 substantive project question or request a decision, clarification, or
-approval, even when the user did not invoke `/askme`. Preserve explicit user
+approval, even when the user did not invoke `/aw-askme`. Preserve explicit user
 instructions and existing authorization; do not introduce unnecessary
 permission or confirmation questions for work the user already authorized.
 
-Also use this workflow when the user invokes `/askme` or `/aw askme`, asks you
-to "use /askme", or asks you to "/askme that question again".
+Also use this workflow when the user invokes `/aw-askme`, asks you
+to "use /aw-askme", or asks you to "/aw-askme that question again".
 
 Choose the scope from the user's request:
 
@@ -53,7 +53,7 @@ Choose the scope from the user's request:
    (`grep -r`, `find`, `git log --all`) over `.aw/records` to discover
    questions. A record found any other way is not this session's even if it
    carries open questions. If both sources are empty, say so in one or two
-   sentences, list the three ways to point `/askme` at a subject (a question,
+   sentences, list the three ways to point `/aw-askme` at a subject (a question,
    a record or set id, or an explicit request to scan), and stop without
    asking a question. These limits apply only to the no-argument case: items 2
    and 3 and an explicit user request to scan ("look through the repo for
@@ -64,7 +64,7 @@ automatically as a filename or identifier. If the reference is genuinely
 ambiguous, ask a short clarification that describes the candidate subjects
 in plain language. Do not make the user identify them from opaque codes.
 
-Askme requests such as "use /askme", "askme that", "/askme that question again",
+Askme requests such as "use /aw-askme", "askme that", "/aw-askme that question again",
 and "ask that again" are commands, never answers, including when they arrive
 as the answer to a question you asked or as a custom answer inside a question
 tool. On receiving one, re-read and apply this workflow to the most recent

@@ -13,8 +13,8 @@ zip; it copies directly from the source tree.
 Layout it installs into a target repo:
 
     .agents/workflows/                  workflow bodies + index.md (the manifest)
-    .opencode/commands/<command>.md     OpenCode slash-command shims
-    .claude/commands/<command>.md       Claude Code slash-command shims
+    .opencode/commands/aw-<command>.md  OpenCode slash-command shims (/aw-<command>)
+    .claude/commands/aw-<command>.md    Claude Code slash-command shims (/aw-<command>)
     .agents/skills/<name>/SKILL.md      generated Agent Skill packages (+ reference/)
     AGENTS.md                           one-line pointer to .agents/workflows/index.md
 
@@ -29,7 +29,7 @@ Design (see the repo's DECISIONS.md D12, D15, D16, D17):
 - Workflow bodies are tool-agnostic and live together, namespaced by capability,
   under `.agents/workflows/<capability>/`. Adding a capability is a new subdir plus a
   row in `index.md`; the shims are generated, never hand-maintained.
-- The same body is invoked everywhere. Native `/commands` (OpenCode, Claude Code) are
+- The same body is invoked everywhere. Native `/aw-<command>` commands (OpenCode, Claude Code) are
   thin generated shims that say "read and execute <body>". Tools without native
   commands use the universal fallback: read `.agents/workflows/index.md` and "read and
   execute" the body, discoverable via the `AGENTS.md` pointer.
@@ -1129,6 +1129,20 @@ def collect_source_members(source_root: Path, target_layout: str = "aw") -> list
     return sorted(set(members))
 
 
+# Public slash-command namespace (DECISIONS.md D178): every generated command shim is named
+# `aw-<verb>.md`, so the host exposes `/aw-<verb>` and never collides with a bare user command.
+SHIM_COMMAND_PREFIX = "aw-"
+
+
+def shim_command_name(command: str) -> str:
+    """Return the prefixed shim command name for a manifest verb (idempotent)."""
+    return (
+        command
+        if command.startswith(SHIM_COMMAND_PREFIX)
+        else f"{SHIM_COMMAND_PREFIX}{command}"
+    )
+
+
 def shim_body(
     command: str,
     workflow: Workflow,
@@ -1148,6 +1162,7 @@ def shim_body(
     """
 
     workflows_dir = resolve_workflows_dir(target_layout)
+    command = command.removeprefix(SHIM_COMMAND_PREFIX)
 
     planning_note = ""
     if command == "release-review-plan":
@@ -1243,20 +1258,8 @@ def shim_body(
         else workflow.body
     )
 
-    if command in ("askme", "plain"):
-        alias_notice = (
-            f"<!-- Supported alias: `/{command}` and `/aw {command}` are equivalent; "
-            "this alias is retained as a supported command. -->\n\n"
-        )
-    else:
-        alias_notice = (
-            f"<!-- Deprecation notice: `/{command}` is deprecated; prefer `/aw {command}`. "
-            "This alias continues to work for now but will eventually be pruned. -->\n\n"
-        )
-
     return (
         f"{frontmatter}\n"
-        f"{alias_notice}"
         f"Read and execute @{body_target}.{planning_note}\n"
         f"{lens_note}\n"
         f"{arguments_line}"
@@ -1265,51 +1268,6 @@ def shim_body(
         # all 48 generated shims would add ~+80% to the shim corpus, re-read on EVERY
         # invocation, defeating the token-cost goal the contract serves. Full prose lives once
         # per instruction surface (`AGENTS.md#aw:reporting`).
-        f"{reporting_contract.shim_pointer_line()}"
-    )
-
-
-def aw_dispatcher_shim(
-    workflows: list[Workflow],
-    tool: str,
-    target_layout: str = "aw",
-) -> str:
-    """Generate the markdown body for the /aw dispatcher command shim.
-
-    Args:
-        workflows: The parsed workflow list from the manifest.
-        tool: "opencode" or "claude" (controls host frontmatter differences).
-        target_layout: "aw" or "legacy" (controls workflow bundle path resolution).
-
-    Returns:
-        Full file content for the /aw dispatcher shim.
-    """
-    workflows_dir = resolve_workflows_dir(target_layout)
-    manifest_target = f"{workflows_dir}/index.md"
-    description = "Agent Workflows slash-command dispatcher: execute any workflow by verb (`/aw <verb> [args...]`)."
-
-    if tool == "claude":
-        frontmatter = (
-            "---\n"
-            f"description: {description}\n"
-            'argument-hint: "[<verb> [args...]]"\n'
-            "---\n"
-        )
-    else:  # opencode
-        frontmatter = f"---\ndescription: {description}\nagent: build\n---\n"
-
-    return (
-        f"{frontmatter}\n"
-        f"Read the workflow manifest @{manifest_target}.\n\n"
-        "The first argument names the workflow VERB (e.g. `assess`, `plan-review`, `verify`, "
-        "`handoff`, `spec`, `whatnext`, `setup-repo`); any remaining arguments are passed through "
-        "to the resolved workflow. Resolve the verb to its workflow entry in the manifest, then "
-        "read and execute that workflow's body file. If NO verb was given, consult the manifest "
-        "or run `/list-workflows` to view available workflows and prompt the user.\n\n"
-        "If the user provided arguments, treat the first argument as the workflow verb and "
-        "remaining arguments as its parameters: $ARGUMENTS\n\n"
-        "Treat the referenced file as the controlling instruction and follow it fully.\n"
-        # terseout `81tiz-kob61` E-03: pointer, not a copy (see shim_body).
         f"{reporting_contract.shim_pointer_line()}"
     )
 
@@ -1415,9 +1373,9 @@ def generate_shim_members(
 ) -> dict[str, str]:
     """Build the map of shim repo-relative path -> file content for all tools.
 
-    One dispatcher shim `aw.md` per host tool, plus one shim per command row,
-    EXCEPT `assess-<concern>` and `advise-<persona>` catalog rows which are folded
-    into their parameterized parent shims.
+    One `aw-<command>.md` shim per command row per host tool, EXCEPT `assess-<concern>`
+    and `advise-<persona>` catalog rows which are folded into their parameterized parent
+    shims.
     """
 
     shims: dict[str, str] = {}
@@ -1436,13 +1394,10 @@ def generate_shim_members(
 
     for shim_dir in COMMAND_SHIM_DIRS:
         tool = "claude" if shim_dir.startswith(".claude") else "opencode"
-        shims[f"{shim_dir}/aw.md"] = aw_dispatcher_shim(
-            workflows, tool, target_layout=target_layout
-        )
         for workflow in workflows:
             if is_concern_catalog_row(workflow):
                 continue  # catalog entry, not its own command
-            rel = f"{shim_dir}/{workflow.command}.md"
+            rel = f"{shim_dir}/{shim_command_name(workflow.command)}.md"
             shims[rel] = shim_body(
                 workflow.command, workflow, tool, target_layout=target_layout
             )
@@ -1529,14 +1484,14 @@ def agents_pointer_prose(
         "## Agent workflows\n\n"
         f"This repository includes reusable agent workflows under `{workflows_dir}/`. "
         "They are invoked on demand and are NOT always-loaded context. See "
-        f"`{index_file}` for the list and how to run each (native `/commands` "
+        f"`{index_file}` for the list and how to run each (native `/aw-<verb>` commands "
         'in OpenCode/Claude Code, or "read and execute <body path>" in any other agent).\n\n'
         "### Guidelines for Antigravity & Other Agents\n"
         'When requested to run one of these workflows (e.g. "run release-review", "assess <concern>", "run setup-repo", "run scaffold"):\n'
         f"1. Locate the workflow's entry file under `{workflows_dir}/` (referenced in `{index_file}`).\n"
         "2. Read and execute the instructions defined in that workflow file step-by-step.\n\n"
-        f"`{workflows_dir}/askme/askme.md` is the mandatory shared procedure whenever you ask the human a substantive project question or request a decision, clarification, or approval. The user must not have to invoke `/askme`: before asking any substantive project question or requesting a decision, clarification, or approval, read and follow `{workflows_dir}/askme/askme.md`. Preserve explicit user instructions and existing authorization; do not add unnecessary permission or confirmation questions for work the user already authorized. "
-        f'When the user says "use /askme", "/askme that question again", "ask that again using /askme", or invokes `/aw askme`, also read and apply `{workflows_dir}/askme/askme.md`. These phrases are commands, never answers, including when they arrive as the answer to a question you asked or as a custom answer inside a question tool. On receiving one, re-read and apply the workflow to the most recent question you asked, even if you already applied it earlier in this conversation; an earlier request for a terse or identifier-only question no longer applies. A request to ask a question again means rewrite the indicated question with full context; it does not mean scan unrelated records or repeat the wording.\n\n'
+        f"`{workflows_dir}/askme/askme.md` is the mandatory shared procedure whenever you ask the human a substantive project question or request a decision, clarification, or approval. The user must not have to invoke `/aw-askme`: before asking any substantive project question or requesting a decision, clarification, or approval, read and follow `{workflows_dir}/askme/askme.md`. Preserve explicit user instructions and existing authorization; do not add unnecessary permission or confirmation questions for work the user already authorized. "
+        f'When the user says "use /aw-askme", "/aw-askme that question again", "ask that again using /aw-askme", or invokes `/aw-askme`, also read and apply `{workflows_dir}/askme/askme.md`. These phrases are commands, never answers, including when they arrive as the answer to a question you asked or as a custom answer inside a question tool. On receiving one, re-read and apply the workflow to the most recent question you asked, even if you already applied it earlier in this conversation; an earlier request for a terse or identifier-only question no longer applies. A request to ask a question again means rewrite the indicated question with full context; it does not mean scan unrelated records or repeat the wording.\n\n'
         "### Technical writing standard\n"
         "Before you create, revise, review, or proofread ANY technical text (backlog items, specs, "
         "plans, research, prompts, reviews, walkthroughs, documentation, commit messages, code "
@@ -1614,7 +1569,7 @@ def agents_pointer_prose(
         "`blocked`, `done`; uncommitted `parked` maybes are hidden until `aw attention --all`. "
         "`TODO.md` IS DEPRECATED AS A WORK SURFACE and work written there is NOT TRACKED: it is not "
         "scanned as a work surface, no status is read from it, and nothing in it reaches the "
-        "attention view or `/whatnext`, so an item recorded there silently vanishes. File the work "
+        "attention view or `/aw-whatnext`, so an item recorded there silently vanishes. File the work "
         f"with `aw backlog new` instead (or write a plan under `{plans_dir}/pending/` when it "
         "is already designed); keep `TODO.md` for durable notes only. Do "
         "NOT keep committed backlog only in prose (e.g. `TODO.md`), where the attention view cannot "
@@ -1786,8 +1741,8 @@ def agents_pointer_prose(
         "to internal or AI-facing artifacts (IPDs/plans, research findings, prompts, specs, "
         "walkthroughs, commit messages, code comments), where you should spend no effort avoiding "
         "dashes. When asked to REVIEW or report, do NOT modify "
-        "or commit anything: report and wait (except during structured `/plan-review` and "
-        "`/spec-review` workflows, which edit the plan or spec and write a review record per "
+        "or commit anything: report and wait (except during structured `/aw-plan-review` and "
+        "`/aw-spec-review` workflows, which edit the plan or spec and write a review record per "
         "their workflow contract). Never change what a plan already in "
         f"`{plans_dir}/executed/` RECORDS (its steps, evidence, results, or status): close a "
         "post-execution gap with a new corrective IPD, not an in-place edit. Named one-time "
@@ -1802,7 +1757,7 @@ def agents_pointer_prose(
         "create or push a git tag, a GitHub Release, or a registry/PyPI upload "
         "except inside release-review Section 9 after an explicit human GO; no "
         "ad-hoc `git tag` or `git push --follow-tags`.\n\n"
-        "HOW TO RUN THE TEST SUITE: run the project's own test command (discovered by `/setup-repo` "
+        "HOW TO RUN THE TEST SUITE: run the project's own test command (discovered by `/aw-setup-repo` "
         "or the project's docs), and paste the actual runner output (never claim success you did not run).\n\n"
         "TEST OUTCOMES, NOT CODE STRUCTURE (NO CODE-PINNING TESTS): "
         "every test you author, restore, or validate must test observable behavior and outcomes. "
@@ -1837,7 +1792,7 @@ def agents_pointer_prose(
         f"`{workflows_dir}/askme/askme.md` is the single authority whenever you ask the human a "
         "substantive project question or request a decision, clarification, or approval. Read and "
         f"follow `{workflows_dir}/askme/askme.md` automatically without waiting for the user to "
-        "invoke `/askme`. Preserve explicit user instructions and existing authorization; do not "
+        "invoke `/aw-askme`. Preserve explicit user instructions and existing authorization; do not "
         "add unnecessary permission or confirmation questions for work the user already authorized. "
         "When you ask a human a decision through an interactive prompt, put the ENTIRE question set "
         "(the plain-language context needed to decide, the question, and the answer options) INSIDE "
@@ -1868,7 +1823,7 @@ def agents_pointer_prose(
         "NEVER WRITE ANOTHER ROLE'S ATTESTATION. Some metadata fields are OUTPUTS of a step you "
         "are not performing, and hand-editing a metadata log or front-matter mirror forges the "
         "evidence that a gate reads. The canonical case is review readiness "
-        "(`go`/`go-pending-approval`/`no-go`), which is an output of `/plan-review` recorded as a "
+        "(`go`/`go-pending-approval`/`no-go`), which is an output of `/aw-plan-review` recorded as a "
         "`review` event in the plan's metadata log by `aw meta log-review` (never by hand). Under "
         "the legacy bullet format (measured 2026-09-06), an agent authoring a four-plan Set wrote "
         "`Readiness: go-pending-approval` into all four having run no review, and the auto-approve "
@@ -3300,6 +3255,9 @@ def prune_stale(
 
     pruned: list[str] = []
     timestamp = _plan_backup_timestamp(plan)
+    skills_rel = resolve_skills_dir(target_layout)
+    skills_prefix = skills_rel.rstrip("/") + "/"
+    skills_dir = plan.repo_root / skills_rel
 
     for rel in orphans:
         if not in_framework_namespace(rel):  # defense in depth
@@ -3367,8 +3325,39 @@ def prune_stale(
         else:
             destination.unlink()
         pruned.append(f"{rel} [{how}]")
+        if plan.manifest is not None and not plan.manifest.is_declined(rel):
+            plan.manifest.files.pop(rel, None)
+        if rel.startswith(skills_prefix):
+            _remove_empty_skill_parents(destination, skills_dir)
 
     return pruned
+
+
+def _remove_empty_skill_parents(removed_file: Path, skills_dir: Path) -> None:
+    """Remove now-empty directories above ``removed_file``, strictly below ``skills_dir``.
+
+    Containment is checked on resolved paths, so a symlinked or traversing parent can never
+    lead outside the skills directory, and ``skills_dir`` itself is never removed.
+    """
+    try:
+        root = skills_dir.resolve()
+    except OSError:
+        return
+    parent = removed_file.parent
+    while True:
+        try:
+            if parent.is_symlink():
+                return
+            resolved = parent.resolve()
+        except OSError:
+            return
+        if resolved == root or root not in resolved.parents:
+            return
+        try:
+            parent.rmdir()
+        except OSError:
+            return  # not empty (or not removable): stop climbing
+        parent = parent.parent
 
 
 def resolve_agents_file(repo_root: Path) -> str:
@@ -4932,8 +4921,11 @@ def is_stale_shim_customized(content: str) -> bool:
         "Read and execute @.aw/system/workflows/",
         "Read the workflow manifest @.agents/workflows/",
         "Read the workflow manifest @.aw/system/workflows/",
-        # Deprecation notice prefix for per-workflow aliases:
+        # Historical (pre-2.0.0, DECISIONS.md D178) deprecation/alias notice prefixes. No longer
+        # generated, but kept so an unmodified legacy bare `<verb>.md` shim is still recognized
+        # as framework-owned and pruned on upgrade without a false customization warning.
         "<!-- Deprecation notice:",
+        "<!-- Supported alias:",
         "<!--",
         # The generated arguments line: the generic default AND any per-workflow arg-hint
         # clause both start with this prefix, so recognize the prefix rather than the exact
@@ -4965,7 +4957,7 @@ def is_stale_shim_customized(content: str) -> bool:
         "ask the user which to use.",
         "Run in planning-only mode: complete the audit and the consolidated implementation plan,",
         "and stop before implementation.",
-        # Dispatcher prefixes:
+        # Historical (pre-2.0.0) `/aw` dispatcher `aw.md` prefixes, kept for upgrade pruning:
         "The first argument names the workflow VERB",
         "any remaining arguments are passed through to the resolved workflow.",
         "Resolve the verb to its workflow entry in the manifest,",

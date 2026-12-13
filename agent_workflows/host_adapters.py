@@ -286,6 +286,13 @@ def _render_trigger_description(workflow: Workflow) -> str:
     affirmative and a negative clause is what lets a host router decide use vs non-use.
     """
     desc = workflow.description.strip().rstrip(".")
+    if not engine.is_concern_catalog_row(workflow):
+        return (
+            f"Use when the user invokes /{engine.shim_command_name(workflow.command)} "
+            f"or asks to {workflow.command} "
+            f"({desc}). "
+            f"Do not use for unrelated requests or when no {workflow.command} action was requested."
+        )
     return (
         f"Use when the user asks to {workflow.command} "
         f"({desc}). "
@@ -445,115 +452,6 @@ def guard_skill_package_collision(
         raise AdapterGenerationError(
             f"Skill package name collision: package '{candidate.name}' is already defined"
         )
-
-
-def build_aw_router_skill_package(
-    workflows: Sequence[Workflow],
-    skill_dir: str = SHARED_SKILLS_DIR,
-    target_layout: str = "aw",
-    existing_packages: Optional[Sequence[SkillPackage]] = None,
-) -> SkillPackage:
-    """Build the unified ``aw`` router Agent Skill package.
-
-    The router package is rooted at ``.agents/skills/aw/`` and provides the `/aw`
-    slash-command dispatcher for all workflow verbs.
-    """
-    from agent_workflows import workflow_profile
-
-    name = "aw"
-    compile_shape = {
-        "manifest": {"id": name},
-        "evidence": {
-            "requirements": [{"id": w.command, "evidence": [w.body]} for w in workflows]
-        },
-    }
-    semantic_digest = workflow_profile.semantic_digest(compile_shape)
-
-    trigger_description = (
-        "Use when the user invokes the aw slash command or asks to run any repository workflow. "
-        "Do not use for unrelated requests or when no workflow action was requested."
-    )
-
-    workflows_dir = engine.resolve_workflows_dir(target_layout)
-    manifest_target = f"{workflows_dir}/index.md"
-    explicit_invocation = f"read and execute {manifest_target}"
-
-    resources: List[SkillResource] = [
-        SkillResource(
-            relative_path="reference/canonical-body.md",
-            kind="reference",
-            content=(
-                f"# Canonical manifest pointer\n\n"
-                f"The authoritative workflow manifest for `aw` is @{manifest_target}.\n"
-                f"This skill package never duplicates that content; it points at it.\n"
-            ),
-        ),
-    ]
-
-    non_catalog = [w for w in workflows if not engine.is_concern_catalog_row(w)]
-    verb_lines = [f"- `{w.command}`" for w in non_catalog]
-
-    frontmatter = (
-        "---\n"
-        f"name: {name}\n"
-        f"description: {trigger_description}\n"
-        f"semantic-digest: {semantic_digest}\n"
-        "---\n"
-    )
-
-    lines = [
-        frontmatter,
-        f"# Skill: {name}",
-        "",
-        "This skill is a discovery/dispatch router only. The authoritative workflow "
-        "semantics, state machine, and evidence contract live in the canonical source and "
-        "runtime, NOT in this file.",
-        "",
-        "## Canonical behavior",
-        "",
-        f"Read the workflow manifest @{manifest_target}.",
-        "",
-        "The first argument names the workflow VERB (e.g. `assess`, `plan-review`, `verify`, "
-        "`handoff`, `spec`, `whatnext`, `setup-repo`); any remaining arguments are passed through "
-        "to the resolved workflow. Resolve the verb to its workflow entry in the manifest, then "
-        "read and execute that workflow's body file. If NO verb was given, consult the manifest "
-        "or list available workflows below to prompt the user.",
-        "",
-        f"- Canonical semantic digest: `{semantic_digest}`",
-        "",
-        "## Explicit invocation (works even if this skill is disabled)",
-        "",
-        f"    {explicit_invocation}",
-        "",
-        "## Available verbs",
-        "",
-    ]
-    lines.extend(verb_lines)
-    lines.append("")
-
-    if resources:
-        lines.append("## Package resources")
-        lines.append("")
-        for r in resources:
-            lines.append(f"- `{r.relative_path}` ({r.kind})")
-        lines.append("")
-
-    main_content = "\n".join(lines)
-
-    package = SkillPackage(
-        name=name,
-        skill_dir=skill_dir,
-        trigger_description=trigger_description,
-        semantic_digest=semantic_digest,
-        explicit_invocation=explicit_invocation,
-        main_file_content=main_content,
-        resources=resources,
-    )
-
-    if existing_packages is not None:
-        guard_skill_package_collision(existing_packages, package)
-
-    return package
 
 
 def validate_skill_package(package: SkillPackage) -> List[str]:
@@ -816,14 +714,7 @@ def generate_adapter_bundle(
         build_skill_package(w, skill_dir=skill_dir, target_layout=target_layout)
         for w in workflows
     ]
-    skill_packages.append(
-        build_aw_router_skill_package(
-            workflows,
-            skill_dir=skill_dir,
-            target_layout=target_layout,
-            existing_packages=skill_packages,
-        )
-    )
+    guard_skill_package_collision(skill_packages)
 
     versions = versions or {}
     adapters: Dict[str, HostAdapter] = {}
@@ -932,7 +823,6 @@ __all__ = [
     "AdapterBundle",
     "AdapterGenerationError",
     "build_skill_package",
-    "build_aw_router_skill_package",
     "guard_skill_package_collision",
     "validate_skill_package",
     "check_authority_not_inlined",

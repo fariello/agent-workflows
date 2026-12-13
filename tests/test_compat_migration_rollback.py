@@ -194,8 +194,9 @@ class SurfaceGoldenTests(unittest.TestCase):
         shims = engine.generate_shim_members(
             self.workflows, self.source_root, target_layout="aw"
         )
-        opencode_aw = shims[".opencode/commands/aw.md"]
-        self.assertIn("$ARGUMENTS", opencode_aw)
+        self.assertNotIn(".opencode/commands/aw.md", shims)
+        opencode_plan_review = shims[".opencode/commands/aw-plan-review.md"]
+        self.assertIn("$ARGUMENTS", opencode_plan_review)
 
     def test_surface_opencode_commands_preserved(self):
         row = self._row("opencode-commands")

@@ -6,7 +6,7 @@ the semantics cannot drift between hosts:
   * the installed ``aw:reporting`` managed section in ``AGENTS.md`` (and the existing
     ``CLAUDE.md``/``GEMINI.md`` mirrors), rendered by ``engine.agents_managed_sections``;
   * a one-line POINTER in every generated OpenCode/Claude command shim
-    (``engine.shim_body`` / ``engine.aw_dispatcher_shim``);
+    (``engine.shim_body``);
   * the execution and verifier prompts of both IPD drivers (``oc_runipd``, ``agy_runipd``).
 
 Delivery decisions this module encodes (do not "simplify" them back):
@@ -19,7 +19,7 @@ Delivery decisions this module encodes (do not "simplify" them back):
   * FULL PROSE in driver prompts (E-04). A fresh runner worker must not depend on ambient
     host behavior, which is why the drivers already embed their other critical safeguards.
   * NOTHING appended to the review-turn prompt (E-05). ``build_review_prompt`` returns
-    exactly ``/plan-review <path>`` and is handed to the host as ONE argv element, so any
+    exactly ``/aw-plan-review <path>`` and is handed to the host as ONE argv element, so any
     appended prose would be absorbed as ``$ARGUMENTS`` path arguments. The review turn
     inherits the contract from the shim pointer plus ``AGENTS.md``.
 

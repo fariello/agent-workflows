@@ -258,10 +258,13 @@ class ManifestParsingTests(unittest.TestCase):
         )
         self.assertFalse(any("/assess-security.md" in k for k in shims))
         self.assertFalse(any("/advise-skeptic.md" in k for k in shims))
-        self.assertTrue(any(k.endswith("/assess.md") for k in shims))
-        self.assertTrue(any(k.endswith("/advise.md") for k in shims))
+        self.assertFalse(any("/aw-assess-security.md" in k for k in shims))
+        self.assertTrue(any(k.endswith("/aw-assess.md") for k in shims))
+        self.assertTrue(any(k.endswith("/aw-advise.md") for k in shims))
+        self.assertFalse(any(k.endswith("/assess.md") for k in shims))
+        self.assertFalse(any(k.endswith("/aw.md") for k in shims))
         self.assertTrue(
-            any(k.endswith("/assess-all.md") for k in shims),
+            any(k.endswith("/aw-assess-all.md") for k in shims),
             "assess-all is a real command despite the assess- prefix and must get its own shim",
         )
 
@@ -655,12 +658,16 @@ class InstallerEndToEndTests(unittest.TestCase):
         self.assertFalse((self.repo / ".agents/workflows").exists())
         # A single parameterized assess shim, and no per-concern shims.
         oc = self._shims(".opencode/commands")
-        self.assertIn("assess.md", oc)
-        self.assertIn("advise.md", oc)
-        self.assertNotIn("assess-security.md", oc)
-        self.assertNotIn("advise-skeptic.md", oc)
+        self.assertIn("aw-assess.md", oc)
+        self.assertIn("aw-advise.md", oc)
+        self.assertNotIn("aw-assess-security.md", oc)
+        self.assertNotIn("aw-advise-skeptic.md", oc)
+        # Only `/aw-<verb>` shims: no `/aw` dispatcher and no bare `<verb>.md` alias.
+        self.assertNotIn("aw.md", oc)
+        self.assertNotIn("assess.md", oc)
+        self.assertTrue(all(n == "README.md" or n.startswith("aw-") for n in oc), oc)
         # Verify generated shim references .aw/system/workflows/
-        assess_content = (self.repo / ".opencode/commands/assess.md").read_text(
+        assess_content = (self.repo / ".opencode/commands/aw-assess.md").read_text(
             encoding="utf-8"
         )
         self.assertIn("@.aw/system/workflows/assess/assess.md", assess_content)
@@ -700,7 +707,7 @@ class InstallerEndToEndTests(unittest.TestCase):
             (self.repo / ".agents/workflows/index.md").exists(),
             "dry-run wrote files",
         )
-        self.assertFalse((self.repo / ".opencode/commands/assess.md").exists())
+        self.assertFalse((self.repo / ".opencode/commands/aw-assess.md").exists())
 
     def test_prune_removes_legacy_assess_shims(self):
         """Kept separate: pruning is a REMOVAL claim, the inverse of preservation; see --no-prune below."""
@@ -860,11 +867,11 @@ class InstallerEndToEndTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("ignored by .gitignore", proc.stderr)
         # Shims are still written to disk (they work locally).
-        self.assertTrue((self.repo / ".opencode/commands/assess.md").is_file())
+        self.assertTrue((self.repo / ".opencode/commands/aw-assess.md").is_file())
         # But .opencode is not staged; .claude and .aw are.
         staged = git(self.repo, "diff", "--cached", "--name-only").stdout
         self.assertNotIn(".opencode/", staged)
-        self.assertIn(".claude/commands/assess.md", staged)
+        self.assertIn(".claude/commands/aw-assess.md", staged)
         self.assertIn(".aw/system/workflows/index.md", staged)
 
     def test_readme_templates_are_created_on_a_fresh_install(self):
@@ -1140,11 +1147,11 @@ class InstallPreservationTests(unittest.TestCase):
         (
             "a hand-customized shim, default (non-interactive) install",
             {
-                ".opencode/commands/assess.md": "---\ndescription: My custom assessment\n---\n"
+                ".opencode/commands/aw-assess.md": "---\ndescription: My custom assessment\n---\n"
                 "Custom instructions here."
             },
             (),
-            ".opencode/commands/assess.md",
+            ".opencode/commands/aw-assess.md",
             "---\ndescription: My custom assessment\n---\nCustom instructions here.",
             False,
             "THE CORE NO-CLOBBER PROPERTY: a file the user edited is preserved BYTE-FOR-BYTE when the "
@@ -1155,11 +1162,11 @@ class InstallPreservationTests(unittest.TestCase):
         (
             "the same customized shim, but the user passed --yes",
             {
-                ".opencode/commands/assess.md": "---\ndescription: My custom assessment\n---\n"
+                ".opencode/commands/aw-assess.md": "---\ndescription: My custom assessment\n---\n"
                 "Custom instructions here."
             },
             ("--yes",),
-            ".opencode/commands/assess.md",
+            ".opencode/commands/aw-assess.md",
             None,  # content must CHANGE; the exact replacement is the generated shim
             True,
             "THE DELIBERATE EXCEPTION, and what stops this table being vacuous: `--yes` is the user "
@@ -1489,7 +1496,7 @@ class OverwritePromptTests(unittest.TestCase):
             target = self.base / f"prompt-{index}"
             target.mkdir()
             run_installer(target)
-            shim = target / ".opencode/commands/assess.md"
+            shim = target / ".opencode/commands/aw-assess.md"
             shim.write_text(self.CUSTOM, encoding="utf-8")
 
             buf = io.StringIO()
@@ -2824,7 +2831,7 @@ class UninstallApplyTests(unittest.TestCase):
             (
                 "default uninstall, one edited shim",
                 {},
-                {".opencode/commands/advise.md": ("MY EDIT\n", True)},
+                {".opencode/commands/aw-advise.md": ("MY EDIT\n", True)},
                 "THE CORE NO-CLOBBER PROPERTY of uninstall: a file the user edited is PRESERVED, with "
                 "its exact bytes. Uninstall is the operation with the least user attention on it, so "
                 "the safe default matters more here than anywhere: the user is walking away and will "
@@ -2833,7 +2840,7 @@ class UninstallApplyTests(unittest.TestCase):
             (
                 "--force, one edited shim",
                 {"force": True},
-                {".opencode/commands/advise.md": ("MY EDIT\n", False)},
+                {".opencode/commands/aw-advise.md": ("MY EDIT\n", False)},
                 "THE DELIBERATE EXCEPTION: `--force` is the user asking for a clean sweep, so the "
                 "edited file goes. Without this row an uninstall that removed NOTHING would satisfy "
                 "every preservation row here",
@@ -2842,8 +2849,8 @@ class UninstallApplyTests(unittest.TestCase):
                 "a per-file decider choosing remove for one and keep for another",
                 {"drift_decider": lambda rel: "remove" if "advise" in rel else "keep"},
                 {
-                    ".opencode/commands/advise.md": ("EDIT A\n", False),
-                    ".opencode/commands/verify.md": ("EDIT B\n", True),
+                    ".opencode/commands/aw-advise.md": ("EDIT A\n", False),
+                    ".opencode/commands/aw-verify.md": ("EDIT B\n", True),
                 },
                 "TWO FILES IN ONE ROW on purpose: the decider is consulted PER FILE, so a callback "
                 "that ignored its argument and applied one answer to everything would pass any "
@@ -2966,18 +2973,18 @@ class UninstallApplyTests(unittest.TestCase):
         repo = init_repo(self.base / "classify")
         INS.install_into_repo(repo, self.source, yes=True, no_color=True)
         # Edit one shim (drift), delete another (missing), leave the rest (remove).
-        edited = repo / ".opencode/commands/advise.md"
+        edited = repo / ".opencode/commands/aw-advise.md"
         edited.write_text("MY EDIT\n", encoding="utf-8")
-        missing = repo / ".claude/commands/verify.md"
+        missing = repo / ".claude/commands/aw-verify.md"
         if missing.is_file():
             missing.unlink()
         plan = INS.plan_uninstall(repo)
         self.assertTrue(plan.has_manifest)
-        self.assertIn(".opencode/commands/advise.md", plan.drifted)
-        self.assertIn(".claude/commands/verify.md", plan.missing)
+        self.assertIn(".opencode/commands/aw-advise.md", plan.drifted)
+        self.assertIn(".claude/commands/aw-verify.md", plan.missing)
         self.assertTrue(len(plan.remove) > 0)
         self.assertNotIn(
-            ".opencode/commands/advise.md",
+            ".opencode/commands/aw-advise.md",
             plan.remove,
             "a drifted file must never also be a removal candidate",
         )
@@ -3127,7 +3134,7 @@ class ManifestInstallFlowTests(unittest.TestCase):
         raw = json.loads(manifest.read_text(encoding="utf-8"))
         self.assertIn("files", raw)
         self.assertIn("managed_sections", raw)  # reserved for IPD 02
-        advise = raw["files"].get(".opencode/commands/advise.md")
+        advise = raw["files"].get(".opencode/commands/aw-advise.md")
         self.assertIsNotNone(advise, "advise shim should be recorded in the manifest")
         self.assertTrue(advise["sha256"])
         self.assertEqual(advise.get("host"), "opencode")
@@ -3157,12 +3164,14 @@ class ManifestInstallFlowTests(unittest.TestCase):
 
         repo = init_repo(self.base / "declined")
         INS.install_into_repo(repo, self.source, yes=True, no_color=True)
-        shim = repo / ".opencode/commands/advise.md"
+        shim = repo / ".opencode/commands/aw-advise.md"
         self.assertTrue(shim.is_file())
         shim.unlink()
 
         man = M.load(self._manifest_path(repo))
-        man.mark_declined(".opencode/commands/advise.md", kind="shim", host="opencode")
+        man.mark_declined(
+            ".opencode/commands/aw-advise.md", kind="shim", host="opencode"
+        )
         M.save(man, self._manifest_path(repo))
 
         INS.install_into_repo(repo, self.source, yes=True, no_color=True)
@@ -3308,7 +3317,7 @@ class ManifestDriftDecisionTests(unittest.TestCase):
         )
 
     def test_every_manifest_regime_decides_drift_correctly(self):
-        rel = ".opencode/commands/advise.md"
+        rel = ".opencode/commands/aw-advise.md"
         wrong = []
         for case, regime, recorded, on_disk, expected, modified, why in self.DECISIONS:
             if regime == "recorded":
@@ -6207,10 +6216,10 @@ class AwGitignoreSystemUnignoreTests(unittest.TestCase):
             )
             self.assertTrue((workflows_dir / "plan-review" / "steps").is_dir())
             self.assertTrue(
-                (repo / ".claude" / "commands" / "plan-review.md").is_file()
+                (repo / ".claude" / "commands" / "aw-plan-review.md").is_file()
             )
             self.assertTrue(
-                (repo / ".opencode" / "commands" / "plan-review.md").is_file()
+                (repo / ".opencode" / "commands" / "aw-plan-review.md").is_file()
             )
             self.assertTrue(
                 (repo / ".agents" / "skills" / "plan-review" / "SKILL.md").is_file()
@@ -6237,16 +6246,12 @@ class AwGitignoreSystemUnignoreTests(unittest.TestCase):
                 prl_paths, [], f"unexpected plan-review-long paths: {prl_paths}"
             )
 
-            # Zero plan-review-long rows in installed index.md, aw router skill, or manifest.
+            # Zero plan-review-long rows in installed index.md or manifest, and no `aw` router skill.
             installed_index = (workflows_dir / "index.md").read_text(encoding="utf-8")
             self.assertIn("| plan-review |", installed_index)
             self.assertNotIn("plan-review-long", installed_index)
 
-            aw_skill = (repo / ".agents" / "skills" / "aw" / "SKILL.md").read_text(
-                encoding="utf-8"
-            )
-            self.assertIn("`plan-review`", aw_skill)
-            self.assertNotIn("plan-review-long", aw_skill)
+            self.assertFalse((repo / ".agents" / "skills" / "aw").exists())
 
             mf = M.load(M.resolve_manifest_path(repo))
             prl_manifest = [k for k in mf.files if "plan-review-long" in k]
@@ -6419,6 +6424,221 @@ class AwGitignoreSystemUnignoreTests(unittest.TestCase):
                 text=True,
             ).stdout
             self.assertEqual(porcelain, "", porcelain)
+
+
+class LegacyAwNamespaceUpgradePruneTests(unittest.TestCase):
+    """Upgrading a pre-2.0.0 install moves to `/aw-<verb>` shims and prunes the legacy surface.
+
+    DECISIONS.md D178: the public slash-command syntax is `/aw-<verb>` only. The retired `/aw`
+    dispatcher (`aw.md`), the bare `<verb>.md` aliases (with their deprecation or supported-alias
+    notices), and the `.agents/skills/aw/` router package must be removed on upgrade, silently when
+    unmodified, while user-owned commands and user-modified legacy shims survive with a warning.
+    The fixtures are the exact bytes a pre-2.0.0 install generated.
+    """
+
+    LEGACY_DISPATCHER_OC = (
+        "---\n"
+        "description: Agent Workflows slash-command dispatcher: execute any workflow by verb "
+        "(`/aw <verb> [args...]`).\n"
+        "agent: build\n"
+        "---\n\n"
+        "Read the workflow manifest @.aw/system/workflows/index.md.\n\n"
+        "The first argument names the workflow VERB (e.g. `assess`, `plan-review`, `verify`, "
+        "`handoff`, `spec`, `whatnext`, `setup-repo`); any remaining arguments are passed through "
+        "to the resolved workflow. Resolve the verb to its workflow entry in the manifest, then "
+        "read and execute that workflow's body file. If NO verb was given, consult the manifest "
+        "or run `/list-workflows` to view available workflows and prompt the user.\n\n"
+        "If the user provided arguments, treat the first argument as the workflow verb and "
+        "remaining arguments as its parameters: $ARGUMENTS\n\n"
+        "Treat the referenced file as the controlling instruction and follow it fully.\n"
+        "Reporting: follow `AGENTS.md#aw:reporting` (concise prose; required reports still in "
+        "full).\n"
+    )
+    LEGACY_DISPATCHER_CL = LEGACY_DISPATCHER_OC.replace(
+        "agent: build\n", 'argument-hint: "[verb] [args...]"\n'
+    )
+    LEGACY_PLAN_REVIEW = (
+        "---\n"
+        "description: Pre-execution plan reviewer.\n"
+        "agent: build\n"
+        "---\n\n"
+        "<!-- Deprecation notice: `/plan-review` is deprecated; prefer `/aw plan-review`. This "
+        "alias continues to work for now but will eventually be pruned. -->\n\n"
+        "Read and execute @.aw/system/workflows/plan-review/plan-review.md.\n\n"
+        "If the user provided arguments, treat them as the target path(s) and/or flags for this "
+        "workflow: $ARGUMENTS\n\n"
+        "Treat the referenced file as the controlling instruction and follow it fully.\n"
+        "Reporting: follow `AGENTS.md#aw:reporting` (concise prose; required reports still in "
+        "full).\n"
+    )
+    LEGACY_ASKME_CL = (
+        "---\n"
+        "description: Ask one decision question at a time.\n"
+        'argument-hint: "[question]"\n'
+        "---\n\n"
+        "<!-- Supported alias: `/askme` and `/aw askme` are equivalent; this alias is retained as "
+        "a supported command. -->\n\n"
+        "Read and execute @.aw/system/workflows/askme/askme.md.\n\n"
+        "If the user provided arguments, question: $ARGUMENTS\n\n"
+        "Treat the referenced file as the controlling instruction and follow it fully.\n"
+        "Reporting: follow `AGENTS.md#aw:reporting` (concise prose; required reports still in "
+        "full).\n"
+    )
+    LEGACY_PLAIN_OC = (
+        "---\n"
+        "description: Rewrite your previous message.\n"
+        "agent: build\n"
+        "---\n\n"
+        "<!-- Supported alias: `/plain` and `/aw plain` are equivalent; this alias is retained as "
+        "a supported command. -->\n\n"
+        "Read and execute @.aw/system/workflows/plain/plain.md.\n\n"
+        "If the user provided arguments, treat them as which part to rewrite: $ARGUMENTS\n\n"
+        "Treat the referenced file as the controlling instruction and follow it fully.\n"
+        "Reporting: follow `AGENTS.md#aw:reporting` (concise prose; required reports still in "
+        "full).\n"
+    )
+    LEGACY_VERIFY_EDITED = (
+        "---\n"
+        "description: Verify.\n"
+        "agent: build\n"
+        "---\n\n"
+        "<!-- Deprecation notice: `/verify` is deprecated; prefer `/aw verify`. This alias "
+        "continues to work for now but will eventually be pruned. -->\n\n"
+        "Read and execute @.aw/system/workflows/verify/verify.md.\n\n"
+        "Treat the referenced file as the controlling instruction and follow it fully.\n"
+        "Also run my team's extra lint before reporting.\n"
+    )
+    CUSTOM_USER = "---\ndescription: My own command\n---\nDo my own thing.\n"
+    ROUTER_SKILL = (
+        "---\nname: aw\ndescription: Use when the user invokes the aw slash command.\n---\n\n"
+        "Read the workflow manifest @.aw/system/workflows/index.md.\n"
+    )
+    ROUTER_REFERENCE = "# canonical body of the aw router\n"
+
+    #: Framework-owned legacy files that an upgrade must remove silently.
+    PRUNED = {
+        ".opencode/commands/aw.md": LEGACY_DISPATCHER_OC,
+        ".claude/commands/aw.md": LEGACY_DISPATCHER_CL,
+        ".opencode/commands/plan-review.md": LEGACY_PLAN_REVIEW,
+        ".claude/commands/askme.md": LEGACY_ASKME_CL,
+        ".opencode/commands/plain.md": LEGACY_PLAIN_OC,
+        ".agents/skills/aw/SKILL.md": ROUTER_SKILL,
+        ".agents/skills/aw/reference/canonical-body.md": ROUTER_REFERENCE,
+    }
+    #: User-owned files that an upgrade must leave byte-for-byte intact.
+    PRESERVED = {
+        ".opencode/commands/custom-user.md": CUSTOM_USER,
+        ".opencode/commands/verify.md": LEGACY_VERIFY_EDITED,
+    }
+    #: The subset recorded in the ownership manifest, as a pre-2.0.0 install would have recorded
+    #: them; the rest exercise the no-manifest-record path.
+    RECORDED = (
+        ".opencode/commands/aw.md",
+        ".claude/commands/aw.md",
+        ".opencode/commands/plan-review.md",
+        ".agents/skills/aw/SKILL.md",
+        ".agents/skills/aw/reference/canonical-body.md",
+    )
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _install(self, repo: Path, *, yes: bool) -> tuple[dict, str]:
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            result = INS.install_into_repo(
+                repo, SOURCE_WORKFLOWS, yes=yes, no_color=True
+            )
+        return result, buf.getvalue()
+
+    def _snapshot(self, repo: Path) -> dict[str, bytes]:
+        return {
+            p.relative_to(repo).as_posix(): p.read_bytes()
+            for p in repo.rglob("*")
+            if p.is_file() and p.relative_to(repo).parts[0] != ".git"
+        }
+
+    def _seed_legacy(self, repo: Path) -> None:
+        self._install(repo, yes=True)
+        for rel, content in {**self.PRUNED, **self.PRESERVED}.items():
+            path = repo / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+        mf_path = M.resolve_manifest_path(repo)
+        mf = M.load(mf_path)
+        for rel in self.RECORDED:
+            kind = "skill" if rel.startswith(".agents/skills/") else "shim"
+            mf.record(rel, self.PRUNED[rel], kind=kind)
+        M.save(mf, mf_path)
+
+    def _check_upgrade(self, repo: Path, *, expect_git: bool) -> None:
+        self._seed_legacy(repo)
+        result, output = self._install(repo, yes=False)
+        self.assertEqual(result["use_git"], expect_git)
+
+        workflows = INS.parse_manifest(SOURCE_WORKFLOWS)
+        non_catalog = [w for w in workflows if not INS.is_concern_catalog_row(w)]
+        self.assertTrue(non_catalog)
+        for shim_dir in (".opencode/commands", ".claude/commands"):
+            for w in non_catalog:
+                shim = repo / shim_dir / f"aw-{w.command}.md"
+                self.assertTrue(shim.is_file(), shim)
+                text = shim.read_text(encoding="utf-8")
+                self.assertNotIn("Deprecation notice", text)
+                self.assertNotIn("Supported alias", text)
+
+        for rel in self.PRUNED:
+            self.assertFalse((repo / rel).exists(), f"legacy {rel} was not pruned")
+            self.assertTrue(
+                any(p.startswith(rel + " [") for p in result["pruned"]),
+                f"{rel} missing from the pruned report: {result['pruned']}",
+            )
+            self.assertNotIn(f"Warning: {rel} has manual modifications", output)
+        self.assertFalse((repo / ".agents/skills/aw").exists())
+        self.assertTrue((repo / ".agents/skills").is_dir())
+
+        mf = M.load(M.resolve_manifest_path(repo))
+        self.assertEqual([rel for rel in self.PRUNED if rel in mf.files], [])
+
+        for rel, content in self.PRESERVED.items():
+            self.assertEqual(
+                (repo / rel).read_text(encoding="utf-8"), content, f"{rel} was changed"
+            )
+        self.assertIn(
+            "Warning: .opencode/commands/verify.md has manual modifications", output
+        )
+
+        before = self._snapshot(repo)
+        second, second_output = self._install(repo, yes=False)
+        self.assertEqual(
+            self._snapshot(repo), before, "second upgrade run changed files"
+        )
+        self.assertEqual(second["pruned"], [])
+        self.assertFalse(
+            [s for s in second.get("skipped", []) if "[preserved]" in s],
+            second.get("skipped"),
+        )
+        self.assertFalse(
+            [
+                i
+                for i in second.get("installed", [])
+                if i.startswith((".opencode/", ".claude/", ".agents/"))
+            ],
+            second.get("installed"),
+        )
+        self.assertNotIn("Warning: .opencode/commands/aw", second_output)
+
+    def test_git_repo_upgrade_prunes_legacy_surface(self):
+        self._check_upgrade(init_repo(self.base / "git-target"), expect_git=True)
+
+    def test_non_git_repo_upgrade_prunes_legacy_surface(self):
+        repo = self.base / "plain-target"
+        repo.mkdir()
+        self._check_upgrade(repo, expect_git=False)
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@ def test_plain_shim_points_at_its_body_and_is_supported(tool: str, layout: str) 
     shim = engine.shim_body("plain", wf, tool, target_layout=layout)
     assert engine.validate_shim_grammar(shim, tool)
     assert "plain/plain.md" in shim
-    assert "Supported alias" in shim and "Deprecation notice" not in shim
+    assert "Supported alias" not in shim and "Deprecation notice" not in shim
     assert shim.endswith(reporting_contract.shim_pointer_line())
 
 
@@ -42,7 +42,9 @@ def test_installer_delivers_plain_and_the_repair_rule() -> None:
         repo = init_repo(Path(td) / "target")
         with redirect_stdout(io.StringIO()):
             engine.install_into_repo(repo, SOURCE_WORKFLOWS, yes=True, no_color=True)
-        for path in (".opencode/commands/plain.md", ".claude/commands/plain.md"):
+        for path in (".opencode/commands/aw-plain.md", ".claude/commands/aw-plain.md"):
             assert (repo / path).is_file(), path
+        for path in (".opencode/commands/plain.md", ".claude/commands/plain.md"):
+            assert not (repo / path).exists(), path
         agents = (repo / "AGENTS.md").read_text(encoding="utf-8")
         assert reporting_contract.contract_text() in agents

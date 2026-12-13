@@ -267,29 +267,77 @@ _OC_ARGS = (
 )
 
 
+# Historical (pre-2.0.0, DECISIONS.md D178) generated shims that upgrade pruning must still
+# recognize as framework-owned: the retired `/aw` dispatcher `aw.md` and a bare `<verb>.md`
+# shim carrying the retired deprecation notice.
+_LEGACY_AW_DISPATCHER = (
+    "---\n"
+    "description: Agent Workflows slash-command dispatcher: execute any workflow by verb "
+    "(`/aw <verb> [args...]`).\n"
+    "agent: build\n"
+    "---\n\n"
+    "Read the workflow manifest @.aw/system/workflows/index.md.\n\n"
+    "The first argument names the workflow VERB (e.g. `assess`, `plan-review`, `verify`, "
+    "`handoff`, `spec`, `whatnext`, `setup-repo`); any remaining arguments are passed through "
+    "to the resolved workflow. Resolve the verb to its workflow entry in the manifest, then "
+    "read and execute that workflow's body file. If NO verb was given, consult the manifest "
+    "or run `/list-workflows` to view available workflows and prompt the user.\n\n"
+    "If the user provided arguments, treat the first argument as the workflow verb and "
+    "remaining arguments as its parameters: $ARGUMENTS\n\n"
+    "Treat the referenced file as the controlling instruction and follow it fully.\n"
+)
+_LEGACY_DEPRECATED_BARE = (
+    "---\n"
+    "description: Verify the repo\n"
+    "agent: build\n"
+    "---\n\n"
+    "<!-- Deprecation notice: `/verify` is deprecated; prefer `/aw verify`. "
+    "This alias continues to work for now but will eventually be pruned. -->\n\n"
+    "Read and execute @.aw/system/workflows/verify/verify.md.\n\n"
+    "Treat the referenced file as the controlling instruction and follow it fully.\n"
+)
+_LEGACY_SUPPORTED_ALIAS_BARE = (
+    "---\n"
+    "description: Ask one question\n"
+    'argument-hint: "[question]"\n'
+    "---\n\n"
+    "<!-- Supported alias: `/askme` and `/aw askme` are equivalent; "
+    "this alias is retained as a supported command. -->\n\n"
+    "Read and execute @.aw/system/workflows/askme/askme.md.\n\n"
+    "If the user provided arguments, question: $ARGUMENTS\n\n"
+    "Treat the referenced file as the controlling instruction and follow it fully.\n"
+)
+
+
+def _generated_verify_shim(tool: str) -> str:
+    workflows = engine.parse_manifest(SOURCE_WORKFLOWS)
+    verify = next(w for w in workflows if w.command == "verify")
+    return engine.shim_body("verify", verify, tool, target_layout="aw")
+
+
 def test_validate_shim_grammar_positive() -> None:
-    """Positive cases: controls, dispatchers across tools/layouts, and generated alias shims."""
+    """Positive cases: controls and every generated `aw-<verb>.md` shim across tools/layouts."""
     assert engine.validate_shim_grammar(_OC, "opencode") is True
     assert engine.validate_shim_grammar(_CL, "claude") is True
     assert engine.validate_shim_grammar(_CL_HINT, "claude") is True
     assert engine.validate_shim_grammar(_OC_ARGS, "opencode") is True
+    assert engine.validate_shim_grammar(_LEGACY_AW_DISPATCHER, "opencode") is True
 
     workflows = engine.parse_manifest(SOURCE_WORKFLOWS)
-    for tool in ("opencode", "claude"):
-        for layout in ("aw", "legacy"):
-            dispatcher = engine.aw_dispatcher_shim(
-                workflows, tool, target_layout=layout
-            )
-            assert engine.validate_shim_grammar(dispatcher, tool) is True
-
-    shims = engine.generate_shim_members(
-        workflows, SOURCE_WORKFLOWS, target_layout="aw"
-    )
-    non_readme_shims = {k: v for k, v in shims.items() if not k.endswith("README.md")}
-    assert len(non_readme_shims) > 0
-    for rel, content in non_readme_shims.items():
-        tool = "claude" if rel.startswith(".claude") else "opencode"
-        assert engine.validate_shim_grammar(content, tool) is True, f"Failed for {rel}"
+    for layout in ("aw", "legacy"):
+        shims = engine.generate_shim_members(
+            workflows, SOURCE_WORKFLOWS, target_layout=layout
+        )
+        non_readme_shims = {
+            k: v for k, v in shims.items() if not k.endswith("README.md")
+        }
+        assert len(non_readme_shims) > 0
+        for rel, content in non_readme_shims.items():
+            assert Path(rel).name.startswith("aw-"), rel
+            tool = "claude" if rel.startswith(".claude") else "opencode"
+            assert (
+                engine.validate_shim_grammar(content, tool) is True
+            ), f"Failed for {rel}"
 
 
 @pytest.mark.parametrize(
@@ -367,14 +415,23 @@ def test_validate_shim_grammar_negative(case_name: str, text: str, tool: str) ->
 def test_is_shim_customized_predicates() -> None:
     """is_shim_customized and is_stale_shim_customized correctly identify standard vs modified."""
     workflows = engine.parse_manifest(SOURCE_WORKFLOWS)
-    oc_disp = engine.aw_dispatcher_shim(workflows, "opencode", target_layout="aw")
-    cl_disp = engine.aw_dispatcher_shim(workflows, "claude", target_layout="aw")
+    oc_disp = _generated_verify_shim("opencode")
+    cl_disp = _generated_verify_shim("claude")
 
-    # Dispatchers are standard
+    # Generated shims are standard
     assert engine.is_shim_customized(oc_disp) is False
     assert engine.is_stale_shim_customized(oc_disp) is False
     assert engine.is_shim_customized(cl_disp) is False
     assert engine.is_stale_shim_customized(cl_disp) is False
+
+    # Historical pre-2.0.0 generated shims stay framework-owned so upgrade pruning is silent
+    for legacy in (
+        _LEGACY_AW_DISPATCHER,
+        _LEGACY_DEPRECATED_BARE,
+        _LEGACY_SUPPORTED_ALIAS_BARE,
+    ):
+        assert engine.is_stale_shim_customized(legacy) is False
+        assert engine.is_stale_shim_customized(legacy + "\nmy own extra line\n") is True
 
     # Generated alias shims are standard
     shims = engine.generate_shim_members(
@@ -407,8 +464,7 @@ def test_is_shim_customized_predicates() -> None:
 
 def test_is_shim_customized_vs_expected() -> None:
     """is_shim_customized_vs_expected ignores description changes but flags body changes."""
-    workflows = engine.parse_manifest(SOURCE_WORKFLOWS)
-    oc_disp = engine.aw_dispatcher_shim(workflows, "opencode", target_layout="aw")
+    oc_disp = _generated_verify_shim("opencode")
 
     assert engine.is_shim_customized_vs_expected(oc_disp, oc_disp) is False
 
@@ -421,12 +477,11 @@ def test_is_shim_customized_vs_expected() -> None:
 
 def test_shim_is_user_modified_three_regimes(tmp_path: Path) -> None:
     """_shim_is_user_modified across no-manifest, recorded-hash, and unrecorded manifest regimes."""
-    workflows = engine.parse_manifest(SOURCE_WORKFLOWS)
-    cl_disp = engine.aw_dispatcher_shim(workflows, "claude", target_layout="aw")
+    cl_disp = _generated_verify_shim("claude")
     foreign_text = (
         "---\ndescription: foreign\n---\nForeign instruction without target ref\n"
     )
-    rel = ".claude/commands/aw.md"
+    rel = ".claude/commands/aw-verify.md"
 
     # Regime 1: NO MANIFEST -> structural fallback
     plan_none = engine.InstallPlan(
