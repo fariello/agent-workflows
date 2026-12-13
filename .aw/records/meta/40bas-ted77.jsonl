@@ -2,3 +2,7 @@
 {"actor":{"tool":"aw ipd sync"},"append":2,"at":"2026-12-13T05:23:31.619211+00:00","fields":{"highest_e_allocated":"04"},"op":"set","seq":2,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-13T05:25:13.156448+00:00","fields":{"item_dependencies":"executed:80wip-kot49"},"op":"set","seq":3,"v":1}
 {"actor":{"tool":"aw set"},"append":3,"at":"2026-12-13T05:25:13.156448+00:00","message":"set Item-Dependencies to executed:80wip-kot49","op":"note","seq":4,"v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-13T05:26:02.777935+00:00","from":"draft","message":"status set to to-review","op":"transition","seq":5,"to":"to-review","v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-13T05:26:02.777935+00:00","fields":{"blocks_release":"next"},"op":"set","seq":6,"v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-13T05:26:02.777935+00:00","fields":{"from_backlog":"27nik-res48"},"op":"set","seq":7,"v":1}
+{"actor":{"tool":"aw set"},"append":5,"at":"2026-12-13T05:26:02.777935+00:00","fields":{"scope_paths":[".aw/records/specs/implementing/20261017-revsteps-01-34var-nim29-plan-review-redesign.spec.md","CHANGELOG.md",".aw/records/meta/34var-nim29.jsonl"]},"op":"set","seq":8,"v":1}
