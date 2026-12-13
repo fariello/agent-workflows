@@ -14,7 +14,7 @@ Running log for the repository-wide drain pass.
 - Start: 2026-12-13 UTC. Baseline: `09ce37400` on `main`.
 - Status: in-progress. Slice: all work.
 - Operational prompts: enabled. Research prompts: triage only; no roster supplied.
-- Last selected unit: `31dov-jij72`, the first lifecycle policy implementation plan.
+- Last selected unit: `47rom-jep80`, the approved migration residuals plan.
 - Active peer runs at baseline: none. Unpushed baseline: eight commits.
 - Scope restriction: do not modify the unidentified example application records.
 
@@ -45,6 +45,9 @@ The three reviewed specifications await human approval. The pending prompt query
 | 2026-12-13 02:08 | `27nik-res48` | Backlog planning | open | relevant and actionable | The Antigravity runner rejected its configured model and produced no plan. Retried with OpenCode without authorizing approval. | Open; retry running | Pending | Failed `run-20261213T020825Z-2742909`; retry `run-20261213T021119Z-2751183` | Inspect the retry's plans and release-gate handoff before claiming graduation. |
 | 2026-12-13 02:09 | `39dam-gud72` | Backlog planning | open | relevant and actionable | Reproduced a session failure with the offline fake Kiro host. The Antigravity runner rejected its configured model; retried planning with OpenCode. | Open; retry running | Pending | Failed `run-20261213T020902Z-2744229`; retry `run-20261213T021121Z-2751307` | The fake-host result does not establish the cause of the unavailable live comparison run. |
 | 2026-12-13 02:12 | `85suh-gof99` / `corebudget` | Approved plan | approved | relevant and actionable | Launched an isolated OpenCode run to reduce the core suite's wall time without weakening tests. | Running | Pending | `run-20261213T021208Z-2752739` | Inspect validation and integration before claiming completion. |
+| 2026-12-13 02:16 | `47rom-jep80` / `migresidual` | Approved plan | approved | relevant and actionable | Launched an isolated OpenCode execution with independent validation. | Running | Pending | `run-20261213T021640Z-2823266` | This plan addresses bare migration and dry-run journal notices. Inspect validation and integration before claiming completion. |
+| 2026-12-13 02:17 | `89xag-dey90` / `revrecover` | Backlog | open | relevant; peer-occupied Set | Confirmed no linked plan exists and checked the backlog outcome. The active split-coverage planning run uses the same Set. | open | Not applicable | `run-20261213T021119Z-2751183` | Wait until the active Set run finishes before planning general rejected-review recovery. |
+| 2026-12-13 02:17 | `76hik-sih74` | Approved specification | approved | Living contract | Checked its history and linked work. The maintainer's 2026-10-25 ruling keeps it approved and tracks unbuilt pieces separately. | approved | Not applicable | `aw show 76hik-sih74 --history`; `aw graduation 76hik-sih74` | Do not close or duplicate the entire specification on the strength of completed linked plans. |
 
 ## Worktree, Stranded-Lane, and Missed Auto-Closeout Audit
 
@@ -53,8 +56,9 @@ The three reviewed specifications await human approval. The pending prompt query
 | `backlog/triage-three-defects` | Unregistered worktree | Preserve unowned work | Contains untracked backlog files and metadata. | Preserved. | None established. |
 | `fix/question-box-style` | Unregistered worktree | Do not disturb a potentially active peer | Clean and its branch has no commits beyond `main`; ownership is not established. | Preserved pending ownership confirmation. | None established. |
 | `aw/parked/run-20261211T205821Z-109546/43rup-tad23` | Parked review | Recover useful reviewed changes without losing the human question | Branch exists and carries `a2e942759`; applying it makes `aw check` fail with four errors because of the unresolved blocking question. | Preserved branch; no changes integrated. | `aw oc integrate 43rup-tad23 --run-id run-20261211T205821Z-109546` returned `lane-absent` and claimed no branch exists, although `git branch --list` shows it. Exit 1. |
-| `2rijnq` | Historical parked review | Do not duplicate completed work | Legacy selector no longer resolves; `aw graduation 76yeh-wib20` lists executed replacement `81qep-vug20` for the same Order 12. | Preserved branch; further comparison needed before declaring it superseded. | None established. |
-| `i1gsan` | Historical parked review | Do not discard unrecovered work | Legacy selector no longer resolves; prior run reports the review landed. | Preserved branch; verify the current artifact and branch changes before retiring it. | None established. |
+| `2rijnq` | Historical parked review | Do not duplicate completed work | The parked review's three changed files match the corresponding files in main's review commit `8f67bf711`. The later ID migration names the executed plan `81qep-vug20`. | Preserved branch; the review changes were already landed before ID migration. | None established. |
+| `i1gsan` | Historical parked review | Do not discard unrecovered work | The later review and executed plan landed on main, but the parked branch also created `agmp4c`, a legacy-format backlog item absent from main. Its concern was not found in the later review. | Preserved branch and its unmerged backlog item; do not apply the old branch over executed history. | The concern alleges a conflict between metadata cutover specification `45xew-rij49` and surviving legacy readers. Current code still includes readers; whether their use violates the contract needs a separate current-code assessment. |
+| `drain/oc-2680-records` | Temporary records worktree | Clean up after this drain's records are integrated | Clean at main commit `680c3e09f` before this walkthrough update. | Retain until this update is committed and integrated; remove only after verifying it is merged and clean. | None. |
 
 The `23qup-qot76` patch applied in isolation but `aw check` returned three errors, including a blocking open question and dependent-plan findings. It was reversed. The other three review patches did not apply cleanly. Their branches remain intact. The questions ask the maintainer to choose the transport-only exit contract (`23qup-qot76`), citation syntax for proposed targets (`79rov-coh11`), whether to require human attestation for plan approval (`69xaf-fov13`), and the scope of quick-pipeline auto-approval (`21wid-qam78`).
 
@@ -90,6 +94,8 @@ Host 1-minute load average: 10.99 on 12 CPUs
 
 The updated code still needs a successful bare core gate before integration. A broad Ruff invocation found 820 findings in the two existing files, and Black was unavailable. Those optional checks were not repository gate passes.
 
+On the clean records worktree at `680c3e09f`, `aw check` exited 0 with 0 errors, 0 warnings, and 52 informational findings; `aw check meta` reported 0 drift findings across 4,030 records; `aw attention --check` reported a valid view with 3,993 items and 0 violations; and `aw sanitize --agent` returned `outcome: clean`, exit 0, and 0 findings. These checks do not validate the diagnostic commit or a later combined main tip.
+
 The research lifecycle specification `10naf-vim64` requires the whole suite to be green. A targeted run of its research and attention tests returned `202 passed in 18.96s`, but the core gate above failed and not every acceptance criterion has been independently checked. The specification remains approved; no duplicate plan or completion claim was made.
 
 For Kiro backlog item `39dam-gud72`, an offline experiment used a qualified fake host and two review items in the same temporary Git worktree. The first turn created a session. The second attempted to resume it:
@@ -119,3 +125,4 @@ aw research run 17rof-zuj41 --roster <roster> --commit
 | Timestamp UTC | Commit count and range | Pre-push checks | Result |
 | --- | --- | --- | --- |
 | 2026-12-13 01:57 | 8 commits, `origin/main..09ce37400` | No push checks requested. | not-authorized |
+| 2026-12-13 02:17 | 12 commits, `origin/main..680c3e09f` | No push authorized. Final combined-code validation remains outstanding. | not-authorized |
