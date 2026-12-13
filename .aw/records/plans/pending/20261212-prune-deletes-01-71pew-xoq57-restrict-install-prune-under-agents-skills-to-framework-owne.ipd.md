@@ -116,12 +116,18 @@ erDiagram
     PRUNE_STALE ||--o{ SKILL_FILE : "removes only framework-owned orphans"
 ```
 
+### Behavior this plan deliberately leaves unchanged
+
+These are not deferred work. Each describes existing behavior that stays as it is, with the reason.
+
+1. A user skill package whose name later collides with a new framework workflow name. `engine.write_file` would overwrite that `SKILL.md` (with a backup). That is the write path, not the prune path that backlog `44tub-rit17` reports, and no such collision exists today.
+2. An unrecorded user file placed inside a package directory the framework generates (for example `.agents/skills/verify/my-notes.md`) is still pruned, with a backup. Backlog `44tub-rit17` names "files inside a package directory the framework generates" as framework-owned, and this plan does not change the backlog item's requirements.
+3. The uninstall path (`engine.uninstall_repo`). It is manifest-driven, and its pre-manifest fallback does not sweep `.agents/skills/`, so it does not have this defect.
+
 ## Deferred / out of scope (with reason)
 
-- A user skill package whose name later collides with a new framework workflow name. `engine.write_file` would overwrite that `SKILL.md` (with a backup). That is the write path, not the prune path that backlog `44tub-rit17` reports, and no such collision exists today.
-- An unrecorded user file placed inside a package directory the framework generates (for example `.agents/skills/verify/my-notes.md`) is still pruned, with a backup. Backlog `44tub-rit17` names "files inside a package directory the framework generates" as framework-owned, and this plan does not change the backlog item's requirements.
 - This repository's own `.agents/skills/` tree and `.aw/system/managed-sections.json`. In-flight plan `99yeq-guw46` (Set `awnamespace`, Order 02, `approved`) owns those paths in its E-04. This plan does not edit them and does not run `aw install .` in this repository, so it does not alter that plan's lane.
-- The uninstall path (`engine.uninstall_repo`). It is manifest-driven, and its pre-manifest fallback does not sweep `.agents/skills/`, so it does not have this defect.
+  - Carrier: 99yeq-guw46
 
 ## Scope check
 
