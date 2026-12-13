@@ -1,6 +1,7 @@
 ---
 subject: 37juk-joh93
 subject_type: ipd
+ref: .aw/records/reviews/20261212-splitcov-00-37juk-joh93-coordinate-set-splitcov-so-an-automatic-split-cannot-retire.review.md
 ---
 <!-- aw-managed: review metadata lives in .aw/records/meta/37juk-joh93.jsonl; use `aw show 37juk-joh93`; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 37juk-joh93
