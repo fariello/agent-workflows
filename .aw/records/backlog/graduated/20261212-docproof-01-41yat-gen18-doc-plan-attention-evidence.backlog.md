@@ -1,6 +1,6 @@
 ---
 id: 41yat-gen18
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/41yat-gen18.jsonl; use `aw show 41yat-gen18`; agents read .aw/AGENT_QUICKSTART.md -->
 
