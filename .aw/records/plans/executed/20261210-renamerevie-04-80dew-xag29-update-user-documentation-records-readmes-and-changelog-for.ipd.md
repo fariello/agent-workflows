@@ -1,6 +1,6 @@
 ---
 id: 80dew-xag29
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/80dew-xag29.jsonl; use `aw show 80dew-xag29`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Update user documentation, records READMEs, and CHANGELOG for relocated review-event writer
