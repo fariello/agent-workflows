@@ -1,6 +1,6 @@
 ---
 id: 31dov-jij72
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/31dov-jij72.jsonl; use `aw show 31dov-jij72`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add stdlib-cheap lifecycle automation policy predicate, config reader, and transition inventory
