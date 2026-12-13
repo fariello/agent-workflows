@@ -11119,7 +11119,7 @@ EXAMPLES
     )
 
     # metastore 76wad-sax64 E-02 (spec 45xew-rij49 4.1a) / renamerevie `66kos-fij26`: the review-event
-    # writer, relocated from the retired top-level `aw reviews record`. Dormant until the metadata
+    # writer, relocated from the retired top-level review-recording verb. Dormant until the metadata
     # cutover: it refuses while metadata_schema is below 2 and writes nothing.
     p_meta_log_review = meta_sub.add_parser(
         "log-review",
