@@ -1,6 +1,6 @@
 ---
 id: 83xaf-kiw37
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/83xaf-kiw37.jsonl; use `aw show 83xaf-kiw37`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Switch ipd scope CLI tests from removed aw reviews record to aw meta log-review
@@ -26,9 +26,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 2: Verify and commit
 
-- [ ] E-02 Run the validation commands listed in `V-02`. Then commit only `tests/test_ipd_scope_cli.py` and this plan with `aw commit 83xaf-kiw37 -- tests/test_ipd_scope_cli.py <this plan path>`.
+- [ ] E-02 Run the validation commands listed in `V-02`. Then commit only `tests/test_ipd_scope_cli.py` and this plan with `aw commit 83xaf-kiw37 -- tests/test_ipd_scope_cli.py .aw/records/plans/pending/20261212-ipd-scope-cli-01-83xaf-kiw37-switch-ipd-scope-cli-tests-from-removed-aw-reviews-record-to.ipd.md`.
   - Depends on: E-01
-  - Expected outcome: All 5 tests in `tests/test_ipd_scope_cli.py` pass when run explicitly. No `tests/` file calls the removed command. The removed command is still refused. One path-scoped commit lands in the lane worktree.
+  - Expected outcome: The explicit run of `tests/test_ipd_scope_cli.py` reports no failures, errors, or skips, so both repointed review-recording tests pass. No Python file under `agent_workflows/`, `tests/`, `tools/`, or `conftest.py` calls the removed command, except the two tests that assert its refusal. The removed command is still refused with exit 2. One path-scoped commit lands in the lane worktree.
   - Execution state: pending
 
 ## Project conventions discovered (Step 0)
@@ -41,7 +41,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 | ID | Finding | Evidence |
 |---|---|---|
-| F-01 | Both tests fail on the current branch tip (`e808dc601`) with `agent-workflows: error: argument <command>: invalid choice: 'reviews'`. | Observed during authoring: `python3 -m pytest -o addopts="" -q -p no:cacheprovider tests/test_ipd_scope_cli.py` printed `FAILED tests/test_ipd_scope_cli.py::test_scope_verbs_and_early_m106_gate_end_to_end`, `FAILED tests/test_ipd_scope_cli.py::test_lint_blocks_todo_scope_placeholder_at_to_review_and_reviewed`, and `2 failed, 3 passed in 1.93s`. |
+| F-01 | Both tests failed at the authoring tip (`e808dc601`, an ancestor of the reviewed tip `00877edf5`) with `agent-workflows: error: argument <command>: invalid choice: 'reviews'`. | Observed during authoring: `python3 -m pytest -o addopts="" -q -p no:cacheprovider tests/test_ipd_scope_cli.py` printed `FAILED tests/test_ipd_scope_cli.py::test_scope_verbs_and_early_m106_gate_end_to_end`, `FAILED tests/test_ipd_scope_cli.py::test_lint_blocks_todo_scope_placeholder_at_to_review_and_reviewed`, and `2 failed, 3 passed in 1.93s`. |
 | F-02 | The cause is commit `cd6ad1e0a` ("renamerevie 66kos-fij26: relocate review-event writer to aw meta log-review, remove top-level aw reviews"). `tests/test_ipd_scope_cli.py` was last changed earlier, in `e855ac76b`, and still calls the old command. | `git log --oneline -1 cd6ad1e0a`; `git log -1 -- tests/test_ipd_scope_cli.py`. |
 | F-03 | `aw meta log-review` accepts the same options the tests pass (`subject`, `--round`, `--kind`, `--verdict`, `--readiness`, `--review-depth`, `--reviewer`). | `python3 -m agent_workflows meta log-review --help`. |
 | F-04 | The two-token swap fixes both tests. A trial edit made during authoring and then reverted produced `5 passed in 2.78s`. | Authoring trial; the file was restored from a backup afterwards and `git status --short` showed no change to it. |
@@ -56,7 +56,7 @@ The two plans change disjoint files. Neither depends on the other, so either may
 erDiagram
     BACKLOG_82tad_xar27 ||--|| PLAN_83xaf_kiw37 : "graduates to"
     PLAN_83xaf_kiw37 ||--|| TEST_IPD_SCOPE_CLI : "edits tests/test_ipd_scope_cli.py"
-    PLAN_62gaz_ver17 ||--o{ OTHER_TEST_FIXTURES : "edits three other test files"
+    PLAN_62gaz_ver17 ||--o{ OTHER_TEST_FIXTURES : "edits four specs and three other test files"
     COMMIT_cd6ad1e0a ||--o{ TEST_IPD_SCOPE_CLI : "removed the command it calls"
 ```
 
@@ -74,18 +74,19 @@ erDiagram
 - Over-scope: none. The only work file is `tests/test_ipd_scope_cli.py`.
 - Not done here, by design (no remaining obligation): this plan does not edit approved plan `62gaz-ver17` to add `tests/test_ipd_scope_cli.py` to that plan's sweep, as the backlog item's parenthetical suggests. The operator instructions for this graduation forbid editing an approved plan without authorization. This plan performs that sweep itself: V-02 searches all of `tests/` for the multi-line argv form. See `OQ-01`.
 - Non-goal: changing any production code or specification. The command removal in `cd6ad1e0a` is intended behavior, and only the stale test calls are wrong.
-- Under-scope: none. F-05 shows that no other `tests/` file calls the removed command, and V-02 re-checks this at execution time.
+- Under-scope: none. F-05 shows that no other `tests/` file calls the removed command, and V-02 re-checks this at execution time across `agent_workflows/`, `tests/`, `tools/`, and `conftest.py`.
+- Owned elsewhere: the single-line string references to `aw reviews record` that remain in `tests/` (the synthetic `actor.tool` fixture values and comments) are not command calls. Approved plan `62gaz-ver17` owns them (its E-04 and E-05). This plan does not edit them.
 
 ## Required tests / validation
 
-- `python3 -m pytest -o addopts="" -p no:cacheprovider tests/test_ipd_scope_cli.py -m ""` must report `5 passed` with no failures.
-- `python3 -m pytest tests/test_review_decisions.py tests/test_reviews_record_walkthrough_new.py -m ""` must pass. This confirms that `aw reviews` is still refused with exit 2.
-- The multi-line sweep in V-02 must print no matches.
-- Run the bare routine gate `python3 -m pytest` and paste its summary line.
+- `python3 -m pytest -o addopts="" -p no:cacheprovider -v tests/test_ipd_scope_cli.py -m ""` must report no failures, errors, or skips, and must show both repointed tests as `PASSED`.
+- `python3 -m pytest tests/test_review_decisions.py tests/test_reviews_record_walkthrough_new.py -m ""` must pass. This confirms that `aw reviews` and `aw reviews record` are still refused with exit 2.
+- The call-site sweep in V-02 must list only the two refusal-test files.
+- Run the bare routine gate `python3 -m pytest` and paste its summary line, which must show no failures or errors.
 
 ## Spec / documentation sync
 
-N/A. The change edits test call sites only. No specification or user documentation describes these tests, and `aw meta log-review` is already documented by `66kos-fij26` and `62gaz-ver17`.
+N/A. The change edits test call sites only. No specification or user documentation describes these tests. Executed plan `66kos-fij26` added `aw meta log-review` and its CLI help, and executed plan `80dew-xag29` documented it in `CHANGELOG.md` and the records READMEs. Approved plan `62gaz-ver17` adds it to the specifications when it executes; this plan does not depend on that.
 
 ## Open questions
 
@@ -93,8 +94,8 @@ N/A. The change edits test call sites only. No specification or user documentati
 
 - Blocking: no
 - Status: resolved
-- Owner: maintainer
-- Resolution or deferral rationale: The backlog item suggests adding this file to the `62gaz-ver17` sweep. The operator instructions for this graduation forbid editing an approved plan without authorization, so this plan does not edit `62gaz-ver17`. Execution does not depend on it: the two plans touch disjoint files, and this plan's V-02 performs the sweep for the multi-line argv form that `62gaz-ver17` misses, so no obligation remains open. If the maintainer later wants `62gaz-ver17` amended, they re-open it for review. That is a separate act and does not block this plan.
+- Owner: plan author
+- Resolution or deferral rationale: The plan author decided this from the graduation run's operator instructions, not from a maintainer answer. The backlog item suggests adding this file to the `62gaz-ver17` sweep. The operator instructions for this graduation forbid editing an approved plan without authorization, so this plan does not edit `62gaz-ver17`. Execution does not depend on it: the two plans touch disjoint files, and this plan's V-02 performs the sweep for the multi-line argv form that `62gaz-ver17` misses, so no obligation remains open. If the maintainer later wants `62gaz-ver17` amended, they re-open it for review. That is a separate act and does not block this plan.
 
 ## Validation and cross-check (verify before reporting done)
 
@@ -107,11 +108,11 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 
 - [ ] V-02 validates E-02
   - Required evidence: Pasted output of each of the following:
-    1. `python3 -m pytest -o addopts="" -p no:cacheprovider tests/test_ipd_scope_cli.py -m ""` reporting `5 passed`, with both `test_scope_verbs_and_early_m106_gate_end_to_end` and `test_lint_blocks_todo_scope_placeholder_at_to_review_and_reviewed` passing.
-    2. `python3 -m pytest tests/test_review_decisions.py tests/test_reviews_record_walkthrough_new.py -m ""` passing, which shows the removed `aw reviews` command still exits 2.
-    3. `grep -rPzl --include='*.py' '"reviews",\s*\n\s*"record",' tests/` printing no file names (before E-01 it prints `tests/test_ipd_scope_cli.py`), plus `git grep -n -E '"reviews", *"record"' -- tests/` printing only the intentional refusal cases in `tests/test_review_decisions.py` and `tests/test_reviews_record_walkthrough_new.py`.
-    4. The `N passed` summary line of bare `python3 -m pytest`.
-    5. The `aw commit 83xaf-kiw37 -- ...` output and `git show --stat HEAD` listing only `tests/test_ipd_scope_cli.py` and this plan.
+    1. `python3 -m pytest -o addopts="" -p no:cacheprovider -v tests/test_ipd_scope_cli.py -m ""` reporting no failures, errors, or skips. The output must show as `PASSED` the test that records a gate review with `aw meta log-review` and then moves the plan to `reviewed` and `approved` (pointer: `test_scope_verbs_and_early_m106_gate_end_to_end`), and the test that records a gate review and then sees `aw ipd set approved` refuse a placeholder `scope_paths` value (pointer: `test_lint_blocks_todo_scope_placeholder_at_to_review_and_reviewed`). The test names are pointers only; re-derive them from the file at execution time.
+    2. `python3 -m pytest tests/test_review_decisions.py tests/test_reviews_record_walkthrough_new.py -m ""` passing with no failures. These files assert that `aw reviews` and `aw reviews record` exit 2 and that `aw meta log-review` is registered (pointers: `test_top_level_reviews_is_retired_while_meta_log_review_is_registered`, `test_reviews_record_top_level_reviews_is_retired`).
+    3. `grep -rPzl --include='*.py' "[\"']reviews[\"'],\s*[\"']record[\"']" agent_workflows/ tests/ tools/ conftest.py` listing exactly `tests/test_review_decisions.py` and `tests/test_reviews_record_walkthrough_new.py`. The pattern matches single or double quotes and argv tokens on the same line or on separate lines. Before E-01 it also lists `tests/test_ipd_scope_cli.py`.
+    4. The summary line of bare `python3 -m pytest`, showing no failures or errors.
+    5. The `aw commit 83xaf-kiw37 -- ...` output and `git show --stat HEAD` listing only `tests/test_ipd_scope_cli.py`, this plan file, and at most this plan's own metadata log `.aw/records/meta/83xaf-kiw37.jsonl`.
   - Observed evidence:
   - Result: pending
 
