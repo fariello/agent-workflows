@@ -6013,6 +6013,10 @@ def print_summary(
                 print(format_output_item(item, term))
     else:
         print("Pruned: disabled by --no-prune")
+        if pruned:
+            print("Removed (legacy per-lane .gitignore):")
+            for item in pruned:
+                print(format_output_item(item, term))
     print()
     for path, status in agents_status.items():
         print(f"{path}: {status}")
@@ -8706,6 +8710,7 @@ def create_setup_artifacts(
     backup: bool = True,
     installed: list[str] | None = None,
     skipped: list[str] | None = None,
+    pruned: list[str] | None = None,
 ) -> list[str]:
     """Create the deterministic setup artifacts in a target repo (no-clobber, idempotent).
 
@@ -8757,6 +8762,17 @@ def create_setup_artifacts(
         for rel, _content in files:
             if not _records_member_destination(repo_root, rel).exists():
                 created.append(rel + " [dry-run]")
+        # 75buc-tex18: preview the legacy per-lane `.gitignore` removals a real run would make.
+        dry_removed: list[str] = []
+        migrate_local_lanes_to_untracked(
+            repo_root, dirs, removed=dry_removed, dry_run=True
+        )
+        for stale_rel in dry_removed:
+            how = (
+                "git rm" if (use_git and git_is_tracked(repo_root, stale_rel)) else "rm"
+            )
+            if pruned is not None:
+                pruned.append(f"{stale_rel} [{how}, dry-run]")
         return created
 
     comms_readme = f"{dirs['comms']}/README.md"
@@ -8815,7 +8831,24 @@ def create_setup_artifacts(
     # awuntrackedfix Order 01 (PR-002): rename any existing `local/` lane to `untracked/` FIRST, so a
     # populated lane is cleanly renamed/merged BEFORE we mkdir the empty `untracked/<sub>` dirs (which
     # would otherwise strand nested files under the old `local/`).
-    migrate_local_lanes_to_untracked(repo_root, dirs)
+    removed_gitignores: list[str] = []
+    migrate_local_lanes_to_untracked(repo_root, dirs, removed=removed_gitignores)
+    # 75buc-tex18: a removed per-lane `.gitignore` that git tracks must be staged as a deletion and
+    # reported through `pruned`, so the installer sync commit includes it and the tree is not left
+    # dirty. `git ls-files --error-unmatch` reads the index, so it still reports the file as tracked
+    # after the unlink above, until the deletion is staged here.
+    for stale_rel in removed_gitignores:
+        tracked = use_git and git_is_tracked(repo_root, stale_rel)
+        if tracked:
+            git_run(
+                repo_root,
+                ["rm", "--cached", "--quiet", "--ignore-unmatch", "--", stale_rel],
+            )
+            how = "git rm"
+        else:
+            how = "rm"
+        if pruned is not None:
+            pruned.append(f"{stale_rel} [{how}]")
     # Materialize the gitignored `untracked/` quarantine lanes so they are discoverable (D94): side
     # effect only (uncommittable, not `--undo`-recorded - a user may write into them).
     (
@@ -9194,13 +9227,25 @@ def _lane_bases(repo_root: Path, dirs: dict) -> list[Path]:
     return out
 
 
-def migrate_local_lanes_to_untracked(repo_root: Path, dirs: dict) -> list[str]:
+def migrate_local_lanes_to_untracked(
+    repo_root: Path,
+    dirs: dict,
+    *,
+    removed: list[str] | None = None,
+    dry_run: bool = False,
+) -> list[str]:
     """awuntracked Order 01 + awuntrackedfix Order 01/02: rename the prompts/comms `local/` quarantine
     lane to `untracked/` in EVERY layout present (canonical `.aw/records/` AND legacy `.agents/`),
     preserving contents (recursive merge, PR-002), and ensure nested `.agents/{prompts,comms}/.gitignore`
     ignores `untracked/` only when `resolve_target_layout(repo_root) == "legacy"` (canonical `.aw/`
     repositories rely on `.aw/.gitignore` and the root untracked-safety block). Idempotent. Returns
-    the list of renamed lane paths (repo-relative)."""
+    the list of renamed lane paths (repo-relative).
+
+    A stale per-lane `.aw/records/*/.gitignore` is removed whether or not the `untracked/` lane exists
+    yet (a fresh clone carries the tracked file but no ignored lane on disk). When `removed` is given,
+    each such removal is appended to it as a repo-relative POSIX path, so the caller can stage, commit,
+    and report it. With `dry_run=True` nothing on disk changes: renames, unlinks, and `.gitignore`
+    writes are skipped, but `removed` and the return value still describe what a real run would do."""
     repo_root = Path(repo_root)
     renamed: list[str] = []
     want_aw_gitignore = False
@@ -9208,11 +9253,13 @@ def migrate_local_lanes_to_untracked(repo_root: Path, dirs: dict) -> list[str]:
     for base in _lane_bases(repo_root, dirs or {}):
         old = base / "local"
         new = base / "untracked"
-        if old.is_dir():
-            if not new.exists():
-                old.rename(new)
-            else:
-                _merge_tree(old, new)  # recursive, non-clobbering (PR-002)
+        old_is_dir = old.is_dir()
+        if old_is_dir:
+            if not dry_run:
+                if not new.exists():
+                    old.rename(new)
+                else:
+                    _merge_tree(old, new)  # recursive, non-clobbering (PR-002)
             try:
                 renamed.append(new.relative_to(repo_root).as_posix())
             except ValueError:
@@ -9222,12 +9269,13 @@ def migrate_local_lanes_to_untracked(repo_root: Path, dirs: dict) -> list[str]:
                     )
                 except ValueError:
                     renamed.append(new.as_posix())
-        if not new.is_dir():
-            continue
         # awgitignore Order 01: a canonical `.aw/` lane is ignored by the ONE framework-owned
         # `.aw/.gitignore` (records/*/untracked/); drop any stale per-lane file. A legacy shared
         # `.agents/` lane keeps its nested `.gitignore` only on legacy-layout repositories.
         # External companion and AW_HOME records trees never receive nested per-lane .gitignore files.
+        # The stale-file check runs BEFORE the lane-presence check (75buc-tex18): a fresh clone has the
+        # tracked per-lane file but not yet the ignored `untracked/` lane.
+        lane_present = new.is_dir() or (dry_run and old_is_dir)
         try:
             rel = base.relative_to(repo_root).as_posix()
             in_repo = True
@@ -9239,17 +9287,25 @@ def migrate_local_lanes_to_untracked(repo_root: Path, dirs: dict) -> list[str]:
                 rel = base.as_posix()
                 in_repo = False
         if in_repo and rel.startswith(".aw/records/"):
-            want_aw_gitignore = True
             stale = base / ".gitignore"
-            if stale.is_file():
-                stale.unlink()
+            has_stale = stale.is_file()
+            if lane_present or has_stale:
+                want_aw_gitignore = True
+            if has_stale:
+                stale_rel = f"{rel}/.gitignore"
+                if not dry_run:
+                    stale.unlink()
+                if removed is not None and stale_rel not in removed:
+                    removed.append(stale_rel)
         elif (
-            in_repo
+            lane_present
+            and in_repo
             and not is_canonical_aw
             and (rel == ".agents" or rel.startswith(".agents/"))
         ):
-            _ensure_untracked_gitignore(base)
-    if want_aw_gitignore and not _is_clean_delta_install(repo_root):
+            if not dry_run:
+                _ensure_untracked_gitignore(base)
+    if want_aw_gitignore and not dry_run and not _is_clean_delta_install(repo_root):
         _ensure_aw_gitignore(repo_root)
     return renamed
 
@@ -9478,6 +9534,7 @@ def _install_into_repo_impl(
             plan=plan,
             installed=installed,
             skipped=skipped,
+            pruned=pruned,
         )
         if (
             not clean
