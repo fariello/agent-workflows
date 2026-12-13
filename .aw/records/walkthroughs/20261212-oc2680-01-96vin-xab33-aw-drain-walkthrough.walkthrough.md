@@ -14,7 +14,7 @@ Running log for the repository-wide drain pass.
 - Start: 2026-12-13 UTC. Baseline: `09ce37400` on `main`.
 - Status: in-progress. Slice: all work.
 - Operational prompts: enabled. Research prompts: triage only; no roster supplied.
-- Last selected unit: revalidate the artifact-identifier tests and refresh the running and interrupted lanes.
+- Last selected unit: execute the review-command documentation update and refresh the running and interrupted lanes.
 - Active peer runs at baseline: none. Unpushed baseline: eight commits.
 - Scope restriction: do not modify the unidentified example application records.
 
@@ -89,6 +89,8 @@ At 03:31 UTC, the same five drivers and three orphaned workers remained live. Th
 | 2026-12-13 03:24 | `27nik-res48`, `39dam-gud72`, `85suh-gof99` | Interrupted lanes | open or approved | Workers still live | Checked the orphaned worker processes and lane inventory. The first `85suh-gof99` attempt remains rejected by independent verification. | Preserved | Not established | `run-20261213T021119Z-2751183`, `run-20261213T021121Z-2751307`, `run-20261213T021208Z-2752739` | The drivers are no longer live, but their workers can still write. Do not reconcile, rerun, integrate, or prune these lanes while those workers remain live. |
 | 2026-12-13 03:31 | `69xaf-fov13` / `qpipe` | Plan | to-review | Decision recorded; retirement is separate | Confirmed the maintainer declined mechanical `--by-human` enforcement in both this plan and specification `96kuv-bif43`. The plan says the maintainer retires it if declined. Its sibling `39zuj-qah75` is running. | to-review | Not applicable | `aw show 69xaf-fov13`; `aw show 96kuv-bif43` | Do not infer authorization for the separate retirement or modify the active Set. |
 | 2026-12-13 03:31 | `88sug-qox37`, `15but-vix35` / `testeff2` | Approved plans | approved | Relevant; timing-sensitive validation deferred | Both plans require before-and-after wall-clock evidence. Five drivers and three orphaned workers were live during the assessment. | approved | Not applicable | `aw show 88sug-qox37`; `aw show 15but-vix35` | Run their measurements when concurrent work no longer makes the comparison unreliable. `57nig-ven20` depends on both and `92naf-nop94`. |
+| 2026-12-13 03:35 | `88net-zih61` / `renamerevie` | Approved plan | approved | Completed | The runner independently verified the review-command updates and merged them to main. | executed | Source backlog `28jiz-mif11` remains graduated while two child plans and the orchestrator remain pending. | `run-20261213T031747Z-601900`; integration `77f2cb17c` | The verifier recorded a clean `aw suite` result below. Its record also reports three unrelated attention findings; do not treat that as a clean attention check. |
+| 2026-12-13 03:35 | `80dew-xag29` / `renamerevie` | Approved plan | approved | Relevant and actionable | Confirmed the prerequisite `66kos-fij26` is executed and six old review-command references remain in records READMEs. Prepared and launched isolated execution with independent validation. | Running | Pending | `run-20261213T033531Z-1179233`; `run-20261213T033505Z-1161892` was prepare-only. | Recheck the documentation edits against backlog `97wom-fic25`. Do not claim execution or integration before the driver finishes. |
 
 ## Worktree, Stranded-Lane, and Missed Auto-Closeout Audit
 
@@ -183,6 +185,16 @@ The independent verifier for `75buc-tex18` reported this suite result from its i
 EXIT=0
 ```
 
+The independent verifier for `88net-zih61` recorded these results on its isolated lane:
+
+```text
+python3 -m pytest tests/test_agents_section_records.py tests/test_installer.py tests/test_cutover_log_defects_unmarked_h1.py: 17 passed in 4.11s, exit 0
+python3 -m mypy agent_workflows/engine.py agent_workflows/ipd_schema.py agent_workflows/check_engine.py: Success: no issues found in 3 source files, exit 0
+aw suite: 4827 passed, 1 skipped, 11 warnings in 159.73s (0:02:39), exit 0
+```
+
+The verifier's JSON lists `aw attention --check` as exit 0 while reporting three findings. The independent attention checks in this drain exited 1 with those findings. The suite result is not a bare core-budget pass on the combined main tip.
+
 The independent verifier for `90bof-xow27` recorded these results on its isolated lane:
 
 ```text
@@ -260,3 +272,4 @@ aw research run 17rof-zuj41 --roster <roster> --commit
 | 2026-12-13 03:18 | 57 commits, `origin/main..7a60b29df` | No push authorized. `aw attention --check` reports the preserved `85suh-gof99` stranded lane and `31dov-jij72` superseded lane. Final combined-code validation remains outstanding. | not-authorized |
 | 2026-12-13 03:24 | 59 commits, `origin/main..1b0e63681` | No push authorized. Five drivers and three orphaned workers remain live. The repository and attention checks report findings. | not-authorized |
 | 2026-12-13 03:29 | 60 commits, `origin/main..ced4f605e` | No push authorized. Five drivers and three orphaned workers remain live. Final validation remains outstanding. | not-authorized |
+| 2026-12-13 03:35 | 65 commits, `origin/main..77f2cb17c` | No push authorized. Five drivers and three orphaned workers remain live. The attention check reports three lane findings; final validation remains outstanding. | not-authorized |
