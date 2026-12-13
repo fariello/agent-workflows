@@ -22,13 +22,13 @@ flowchart TD
 
 ## Bare `aw migrate`
 
-Bare `aw migrate` runs all pending layout and metadata migrations in order. It executes by default; pass `--dry-run` to preview without modifying any files. `--apply` is accepted as a compatibility alias.
+Bare `aw migrate` runs all pending layout and metadata migrations in order. It executes by default; pass `--dry-run` to preview without modifying any tracked repository files. `--apply` is accepted as a compatibility alias. A dry run that includes the `m0001` metadata step still writes its gitignored migration journal under `<state_durable>/migrations/m0001/` and deletes its temporary `scratch/` directory on exit (see [Dry-run state](#dry-run-state)).
 
 When no layout migration and no metadata migration are pending, `aw migrate` prints `nothing to migrate` and exits `0`.
 
 Execution order and stopping rules:
 
-1. **Layout step first**: If the repository has a legacy `.agents/` record tree or a split-brain layout (both `.agents/` and `.aw/`), `aw migrate` runs the layout step first.
+1. **Layout step first**: If the repository has a legacy `.agents/` record tree, or a split-brain layout (both `.aw/system/` and non-empty `.agents/workflows/` files) before layout authority has switched to `.aw/`, `aw migrate` runs `Step 1: layout` first. After a layout migration switches authority to `.aw/` (for example with `--leftovers defer` or `--leftovers keep`), files can remain under `.agents/workflows/`. When no legacy record trees remain under `.agents/`, `aw migrate` skips `Step 1: layout`, prints a warning that points to `aw migrate layout cleanup`, and continues to pending metadata migrations (or reports `nothing to migrate`). With `--json`, the warning is in the `warnings` and `next` fields. With `--agent`, it is a warning diagnostic with rule `migrate.layout-leftovers`. Run `aw migrate layout cleanup` to remove the leftovers that the layout migration recorded, and remove any other stale files under `.agents/workflows/` by hand once you no longer need them.
 2. **Uncommitted-layout stop**: When applying, if the layout step leaves uncommitted moves under the records root, `aw migrate` stops after the layout step, exits `1`, and does not start the metadata step. Commit the moved files (or run `aw migrate --commit`) before continuing.
 3. **Metadata step next**: After layout is clean (or skipped), `aw migrate` runs each pending metadata migration in chain order.
 
@@ -36,7 +36,7 @@ Supported flags on bare `aw migrate`:
 
 | Flag | Behavior |
 | --- | --- |
-| `--dry-run` | Preview pending layout and metadata steps without modifying any files. |
+| `--dry-run` | Preview pending layout and metadata steps without modifying any tracked files. The `m0001` metadata step keeps its gitignored journal and removes its temporary `scratch/` directory. |
 | `--apply` | Compatibility alias. Bare `aw migrate` executes by default. |
 | `--commit` | Commit layout changes (path-scoped, no push). Required to commit non-interactively. |
 | `--no-commit` | Do not offer to commit layout changes. |
@@ -102,6 +102,10 @@ You can also attach a companion repository during install or preset relocation w
 `aw migrate metadata` executes by default. Pass `--dry-run` to preview without modifying tracked files; `--apply` is accepted as a compatibility alias.
 
 When a legacy `.agents/` record tree still exists, `aw migrate metadata` runs the layout migration stage automatically inside the same transaction journal. If the metadata stage fails, the rollback restores both the metadata edits and the layout moves together. By contrast, bare `aw migrate` runs `aw migrate layout` as a separate first step and stops if layout moves remain uncommitted in the records root.
+
+#### Dry-run state
+
+A `--dry-run` modifies zero tracked files. Before it writes any state, it makes sure `.aw/state/` is ignored, through `.aw/.gitignore` or `.git/info/exclude`. It builds its preview in the temporary directory `<state_durable>/migrations/m0001/scratch/` and deletes that directory on exit. It intentionally keeps the gitignored migration journal `<state_durable>/migrations/m0001/journal.json` (typically `.aw/state/durable/migrations/m0001/journal.json`) next to `descriptions.jsonl`. The journal records the artifact identifiers that the dry run minted and the descriptions that it cached. Later dry runs and the apply run reuse them, so identifiers and descriptions stay the same from preview to apply. `git status` stays clean after a dry run.
 
 ### Step-1 preflight gates
 
