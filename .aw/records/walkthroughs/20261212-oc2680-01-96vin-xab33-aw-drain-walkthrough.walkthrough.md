@@ -37,6 +37,11 @@ The three reviewed specifications await human approval. The pending prompt query
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-13 01:59 | `43rup-tad23` | Parked plan review | awaiting human in previous run | blocked on a product decision | Inspected the parked review, attempted the integrator, and tested its patch in isolation. Reversed only the patch applied by this drain after repository checks failed. | Preserved on parked branch | Not applicable | `a2e942759`, `run-20261211T205821Z-109546` | The review asks the maintainer to choose the default peer integration ref and whether fetching is offered. Applying its blocking question causes four repository check errors in the parent and dependents. No decision was guessed. |
 | 2026-12-13 02:00 | `31dov-jij72` / `lifepol` | Approved plan | approved | relevant and actionable | Inspected the plan and its approval history; prepared the queue and launched the isolated OpenCode execution with independent validation. | Running | Pending | `run-20261213T020020Z-2676428` was prepare-only; `run-20261213T020152Z-2678284` is executing. | The plan implements the core lifecycle automation policy. No automatic approval was authorized. |
+| 2026-12-13 | `10naf-vim64` / `reslife` | Approved specification | approved | Completion not yet verified | `aw graduation` reports no linked plans, but Set `reslife` has four executed plans that cite this specification. Checked the body-aware pipeline derivation and the triage classifier in current code. | approved | Not established | `56nej-dos78`, `50nec-bun25`, `14saq-zuf57`, `80tig-rad41` | Do not author duplicate plans solely because the provenance link is absent. Verify all acceptance criteria and the suite before closeout. |
+| 2026-12-13 | `99rup-tof18` | Plan review | to-review | Needs spec-edit acknowledgement | The prepare-only review refused because the plan declares an amendment to implemented specification `73wub-pof77`. | to-review | Not applicable | none | The runner requires explicit acknowledgement before unattended handling of the declared specification edit. No acknowledgement or approval was inferred. |
+| 2026-12-13 | `27nik-res48` | Backlog | open | relevant; not yet planned | Confirmed that the existing split validation can accept replacements that omit an original obligation. `aw graduation` found no linked plan. | open | Not applicable | `78vew-rik42` | A plan must define the coverage judgment and its failure policy; the existing policy plan `54rus-hug83` does not cover this comparison. |
+| 2026-12-13 | `89xag-dey90` | Backlog | open | relevant; not yet planned | Inspected the recovery investigation and checked for linked plans. | open | Not applicable | `78vew-rik42` | Design general rejected-review recovery separately from the automatic-split defect. |
+| 2026-12-13 | `39dam-gud72` | Backlog | open | relevant; investigation not yet planned | Checked the recorded Kiro session failure and searched for linked plans. The original comparison logs are not tracked. | open | Not applicable | none | The cause remains unknown. Reproduction and planning remain open; no external cause was assumed. |
 
 ## Worktree, Stranded-Lane, and Missed Auto-Closeout Audit
 
@@ -48,7 +53,7 @@ The three reviewed specifications await human approval. The pending prompt query
 | `2rijnq` | Historical parked review | Do not duplicate completed work | Legacy selector no longer resolves; `aw graduation 76yeh-wib20` lists executed replacement `81qep-vug20` for the same Order 12. | Preserved branch; further comparison needed before declaring it superseded. | None established. |
 | `i1gsan` | Historical parked review | Do not discard unrecovered work | Legacy selector no longer resolves; prior run reports the review landed. | Preserved branch; verify the current artifact and branch changes before retiring it. | None established. |
 
-The other parked reviews for `23qup-qot76`, `79rov-coh11`, `69xaf-fov13`, and `21wid-qam78` remain unintegrated and report outstanding human questions. Their changes have not yet been evaluated for safe integration.
+The `23qup-qot76` patch applied in isolation but `aw check` returned three errors, including a blocking open question and dependent-plan findings. It was reversed. The other three review patches did not apply cleanly. Their branches remain intact. The questions ask the maintainer to choose the transport-only exit contract (`23qup-qot76`), citation syntax for proposed targets (`79rov-coh11`), whether to require human attestation for plan approval (`69xaf-fov13`), and the scope of quick-pipeline auto-approval (`21wid-qam78`).
 
 ## Defects and Improvement Notes
 
@@ -56,6 +61,35 @@ The other parked reviews for `23qup-qot76`, `79rov-coh11`, `69xaf-fov13`, and `2
 | --- | --- | --- | --- | --- | --- |
 | False `lane-absent` | `aw oc integrate` | The command named an existing parked branch but reported it absent. | Discover the recorded existing branch or report the actual reason it cannot be integrated. | Unclassified | Preserve branch and record exact reproduction above; investigate before attempting a fix. |
 | Core suite budget | Repository test gate | An earlier baseline run reported `4717 passed, 1 skipped, 11 warnings in 81.82s` and exited 1 for exceeding the configured budget. | The core gate must finish within its budget. | Existing tracked work | `90kuc-tit99` is graduated; do not claim the suite passed as a gate. |
+
+The false `lane-absent` report occurs because the recovery classifier accepts canonical `aw/lane/` branches and previously reconstructed a different branch when given an `aw/parked/` branch. An uncommitted fail-closed diagnostic reports the recorded branch's existence without integrating it. It does not implement parked-review integration or bypass ownership, review, or test gates. After adding a nested-branch case, `python3 -m pytest -o addopts='' tests/test_runner_shared.py::ReintegrationVerbTests` reported:
+
+```text
+collected 9 items
+tests/test_runner_shared.py .........                                    [100%]
+============================== 9 passed in 2.14s ===============================
+```
+
+The core run preceding the nested-branch case ended with exit 1 because it exceeded the budget, although its tests had no assertion failures:
+
+```text
+Core tier wall time: 112.20s exceeded budget of 30.00s.
+4719 passed, 1 skipped, 11 warnings in 112.19s (0:01:52)
+```
+
+The updated code still needs a successful bare core gate before integration. A broad Ruff invocation found 820 findings in the two existing files, and Black was unavailable. Those optional checks were not repository gate passes.
+
+The research lifecycle specification `10naf-vim64` requires the whole suite to be green. A targeted run of its research and attention tests returned `202 passed in 18.96s`, but the core gate above failed and not every acceptance criterion has been independently checked. The specification remains approved; no duplicate plan or completion claim was made.
+
+Five unrun research prompts remain without a configured roster or explicit research authorization. Their ready-to-run commands, once a roster is chosen, are:
+
+```text
+aw research run 63jom-haq87 --roster <roster> --commit
+aw research run 99hob-wam11 --roster <roster> --commit
+aw research run 89sos-kep88 --roster <roster> --commit
+aw research run 98puk-xeq16 --roster <roster> --commit
+aw research run 17rof-zuj41 --roster <roster> --commit
+```
 
 ## Push Checkpoints
 
