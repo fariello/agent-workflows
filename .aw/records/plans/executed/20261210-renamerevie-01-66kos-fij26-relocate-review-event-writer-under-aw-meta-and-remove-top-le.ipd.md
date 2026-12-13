@@ -1,6 +1,6 @@
 ---
 id: 66kos-fij26
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/66kos-fij26.jsonl; use `aw show 66kos-fij26`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Relocate review-event writer under aw meta and remove top-level aw reviews
