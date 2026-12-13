@@ -14,7 +14,7 @@ Running log for the repository-wide drain pass.
 - Start: 2026-12-13 UTC. Baseline: `09ce37400` on `main`.
 - Status: in-progress. Slice: all work.
 - Operational prompts: enabled. Research prompts: triage only; no roster supplied.
-- Last selected unit: executing `39zuj-qah75`, the quick-pipeline authoring command.
+- Last selected unit: revalidate the artifact-identifier tests and refresh the running and interrupted lanes.
 - Active peer runs at baseline: none. Unpushed baseline: eight commits.
 - Scope restriction: do not modify the unidentified example application records.
 
@@ -30,6 +30,8 @@ At baseline, `aw attention --order-by depth --format json` reported a valid view
 | Prompts | 0 pending, 20 executed, 6 reusable, 5 superseded |
 
 The three reviewed specifications await human approval. The pending prompt query found no operational or research prompts. The initial worktree inventory contained two unregistered worktrees and seven parked branches. One raw inbox drop awaits a human adoption decision. Further per-item triage is required; these counts do not establish that every remaining item is actionable.
+
+At 2026-12-13 03:24 UTC, `aw ipd board` reported 46 pending plans: 30 approved and 16 to-review. Five driver runs were active: `77pim-zab17`, `42nik-xuq14`, `39zuj-qah75`, `88net-zih61`, and `73gon-zom99`. Three orphaned OpenCode workers also remained alive for the interrupted `27nik-res48`, `39dam-gud72`, and `85suh-gof99` attempts. The attention view was invalid because it reported one superseded lane and two stranded lanes. These counts do not establish a runnable queue.
 
 ## Unit Ledger Table
 
@@ -79,6 +81,8 @@ The three reviewed specifications await human approval. The pending prompt query
 | 2026-12-13 03:17 | `31dov-jij72` / `lifepol` | Recovery of approved plan | approved | completed | The runner independently verified the recovered work, resolved a merge conflict, and integrated the plan. | executed | The specification `96neb-muh63` has five linked plans still approved. | `run-20261213T020152Z-2678284`; integration `7a60b29df` | The original lane's code and tests match main except for additional quick-pipeline configuration in main. The lane cleanup refused because attempt 1 has an uncollected submission. |
 | 2026-12-13 03:16 | `88net-zih61` / `renamerevie` | Approved plan | approved | relevant and actionable | Prepared the execution and launched the isolated runner with independent validation. | launching | Pending | `run-20261213T031620Z-548025` was prepare-only. | Do not claim execution or integration until the run finishes. |
 | 2026-12-13 03:19 | `73gon-zom99` / `lifepol` | Approved plan | approved | relevant and actionable | Confirmed prerequisite `31dov-jij72` executed, prepared the execution, and launched the isolated runner with independent validation. | launching | Pending | `run-20261213T031859Z-633962` was prepare-only. | Do not claim execution or integration until the run finishes. |
+| 2026-12-13 03:24 | `76yeh-wib20` / `artifact-ids` | Approved specification | approved | Existing implementation; completion not established | Ran identifier, mnemonic Set ID, and migration tests on the audit worktree at `1b0e63681`. | approved | Not established | `12cub-gaj65`, `79soz-mad25` | The targeted tests passed, but this does not independently verify every specification requirement or authorize an implemented transition. |
+| 2026-12-13 03:24 | `27nik-res48`, `39dam-gud72`, `85suh-gof99` | Interrupted lanes | open or approved | Workers still live | Checked the orphaned worker processes and lane inventory. The first `85suh-gof99` attempt remains rejected by independent verification. | Preserved | Not established | `run-20261213T021119Z-2751183`, `run-20261213T021121Z-2751307`, `run-20261213T021208Z-2752739` | The drivers are no longer live, but their workers can still write. Do not reconcile, rerun, integrate, or prune these lanes while those workers remain live. |
 
 ## Worktree, Stranded-Lane, and Missed Auto-Closeout Audit
 
@@ -136,6 +140,20 @@ Host 1-minute load average: 10.99 on 12 CPUs
 ```
 
 The updated code still needs a successful bare core gate before integration. A broad Ruff invocation found 820 findings in the two existing files, and Black was unavailable. Those optional checks were not repository gate passes.
+
+On the audit worktree at `1b0e63681`, the targeted identifier and migration test run reported:
+
+```text
+python3 -m pytest tests/test_artifact_id*.py tests/test_mnemonic_setids.py tests/test_migrate_cli.py tests/test_migrations_chain.py
+WARNING: 2 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+    2.62s  tests/test_artifact_id_transition.py::test_end_to_end_mixed_format_rehearsal
+    2.09s  tests/test_migrate_cli.py::test_bare_migrate_pre_switch_split_brain_and_remaining_records_still_run_layout
+550 passed in 21.02s
+```
+
+This targeted result does not replace the bare core gate or prove every acceptance criterion of `76yeh-wib20`.
+
+At 2026-12-13 03:24 UTC, `aw check meta` reported `0 metadata drift findings across 4033 record(s)`, and `aw sanitize --agent` reported `outcome: clean`, exit 0, and 0 findings. `aw check --agent` exited 1 with two scope-drift errors, for the live `88net-zih61` run and the interrupted `85suh-gof99` correction. `aw attention --check` exited 1 with the three preserved-lane findings described above. These are not final clean checks.
 
 The independent verifier for `75buc-tex18` reported this suite result from its isolated lane, not a bare core-budget gate on the combined main tip:
 
@@ -219,3 +237,4 @@ aw research run 17rof-zuj41 --roster <roster> --commit
 | 2026-12-13 03:07 | 45 commits, `origin/main..bf01b65ad` | No push authorized. Nine runs are active. `aw check` reports the live scope-drift finding above; final combined-code validation remains outstanding. | not-authorized |
 | 2026-12-13 03:14 | 52 commits, `origin/main..a05617481` | No push authorized. `aw attention --check` reports the preserved `85suh-gof99` lane; `aw check` reports its scope drift. Final combined-code validation remains outstanding. | not-authorized |
 | 2026-12-13 03:18 | 57 commits, `origin/main..7a60b29df` | No push authorized. `aw attention --check` reports the preserved `85suh-gof99` stranded lane and `31dov-jij72` superseded lane. Final combined-code validation remains outstanding. | not-authorized |
+| 2026-12-13 03:24 | 59 commits, `origin/main..1b0e63681` | No push authorized. Five drivers and three orphaned workers remain live. The repository and attention checks report findings. | not-authorized |
