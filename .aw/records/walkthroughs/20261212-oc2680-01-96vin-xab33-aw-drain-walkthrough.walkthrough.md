@@ -14,7 +14,7 @@ Running log for the repository-wide drain pass.
 - Start: 2026-12-13 UTC. Baseline: `09ce37400` on `main`.
 - Status: in-progress. Slice: all work.
 - Operational prompts: enabled. Research prompts: triage only; no roster supplied.
-- Last selected unit: `60feb-gig31`, the approved workflow update for the relocated review-event command.
+- Last selected unit: recovery of `31dov-jij72`, the lifecycle automation policy plan.
 - Active peer runs at baseline: none. Unpushed baseline: eight commits.
 - Scope restriction: do not modify the unidentified example application records.
 
@@ -65,6 +65,7 @@ The three reviewed specifications await human approval. The pending prompt query
 | 2026-12-13 02:52 | `66kos-fij26` / `renamerevie` | Approved plan | approved | relevant and actionable | The driver verified the review-event command relocation and integrated it to main. It recorded justified scope additions and a follow-up item for the original plan's missing callers. | executed | Backlog `28jiz-mif11` remains graduated; five sibling carriers are not yet terminal. | `run-20261213T022437Z-2955617`; integration `8616f7c69`; `97wom-fic25` | The next child updates workflow instructions to invoke the new command. |
 | 2026-12-13 02:53 | `60feb-gig31` / `renamerevie` | Approved plan | approved | relevant and actionable | Confirmed the prerequisite `66kos-fij26` executed, prepared the queue, and launched the isolated runner with independent validation. | Running | Pending | `run-20261213T025239Z-3924882` was prepare-only; `run-20261213T025317Z-3928480` is executing. | The live run must finish validation and integration before this child can be called executed. |
 | 2026-12-13 02:53 | `31dov-jij72` / `lifepol` | Interrupted plan | approved | interrupted; child process still live | The orphaned child committed `d603408b5` in its lane. The worktree was clean at the snapshot, but the child was still live. `aw attention` reported a stranded lane. | approved; lane preserved | Not established | `run-20261213T020152Z-2678284`; `d603408b5` | Do not integrate, repair, or remove the lane while the child can still write. The attention view's stranded-lane diagnostic remains unresolved. |
+| 2026-12-13 02:57 | `31dov-jij72` / `lifepol` | Interrupted plan | approved | relevant; recovery in progress | The orphaned child exited, leaving two commits and a clean worktree. The pre-transition plan lint conforms. The integrator refused because the plan was not finalized on the lane. Reconciled the abandoned run as interrupted and launched recovery with independent validation. | Recovery launched | Pending | `run-20261213T020152Z-2678284`; lane tip `37c590af2` | Preserve the original lane. Do not claim execution, independent verification, or integration until the recovery run reports them. |
 
 ## Worktree, Stranded-Lane, and Missed Auto-Closeout Audit
 
@@ -79,6 +80,7 @@ The three reviewed specifications await human approval. The pending prompt query
 | `drain/oc-2680-records` | Temporary records worktree | Clean up after this drain's records are integrated | Its walkthrough update landed in `6b7861a6f`; the worktree was clean and its branch was an ancestor of `main`. | Removed the worktree after verification. The merged branch remains. | None. |
 | `75buc-tex18` / `86xok-kab66` | Completed runner closeout | Executed plan on main and its source backlog done | Both are terminal on main. An intermediate view showed `fail-gate` before the active driver completed integration. | No manual recovery required. | The transient status is not evidence of a final integration failure. |
 | `66kos-fij26` / `28jiz-mif11` | Completed runner closeout | Executed child on main; source backlog remains active until its other carriers finish | Child is executed and five sibling carriers remain approved. | No manual closeout required. | The runner recorded the out-of-scope test and documentation edits needed to preserve the merge gate. |
+| `31dov-jij72` | Stranded execution lane | Recover only after the worker exits and the runner validates and finalizes the work | The worker exited; the lane contains two commits and no uncommitted changes. `aw oc integrate` refused with `plan-not-finalized-on-lane`. | Repaired the abandoned run record to `interrupted` and launched its retry. The lane remains preserved. | The refusal correctly distinguishes a lint-conforming pending plan from a finalized, verified lane. |
 
 The `23qup-qot76` patch applied in isolation but `aw check` returned three errors, including a blocking open question and dependent-plan findings. It was reversed. The other three review patches did not apply cleanly. Their branches remain intact. The questions ask the maintainer to choose the transport-only exit contract (`23qup-qot76`), citation syntax for proposed targets (`79rov-coh11`), whether to require human attestation for plan approval (`69xaf-fov13`), and the scope of quick-pipeline auto-approval (`21wid-qam78`).
 
@@ -179,3 +181,4 @@ aw research run 17rof-zuj41 --roster <roster> --commit
 | 2026-12-13 02:22 | 14 commits, `origin/main..8cc8ab794` | No push authorized. Seven isolated runs remain active. | not-authorized |
 | 2026-12-13 02:26 | 16 commits, `origin/main..0fa0955de` | No push authorized. Nine isolated runs remain active. The core suite has not passed its wall-time gate. | not-authorized |
 | 2026-12-13 02:41 | 23 commits, `origin/main..1366eff45` | No push authorized. Seven other runs remain active, and the interrupted lifecycle-policy child process is still alive. | not-authorized |
+| 2026-12-13 02:57 | 38 commits, `origin/main..074ea2fea` | No push authorized. Seven runs are active; lifecycle-policy recovery has just been launched. | not-authorized |
