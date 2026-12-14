@@ -1,6 +1,6 @@
 ---
 id: 89xag-dey90
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/89xag-dey90.jsonl; use `aw show 89xag-dey90`; agents read .aw/AGENT_QUICKSTART.md -->
 
