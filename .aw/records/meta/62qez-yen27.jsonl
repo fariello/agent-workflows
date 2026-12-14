@@ -11,3 +11,5 @@
 {"actor":{"tool":"aw set"},"append":10,"at":"2026-12-14T01:53:54.756002+00:00","message":"Declare the replacement release-blocking bug required by the user decision","op":"note","seq":11,"v":1}
 {"actor":{"tool":"aw set"},"append":12,"at":"2026-12-14T01:58:43.248753+00:00","from":"reviewed","message":"demoted reviewed -> to-review: re-review requested via oc review","op":"transition","seq":12,"to":"to-review","v":1}
 {"actor":{"tool":"aw set"},"append":12,"at":"2026-12-14T01:58:43.248753+00:00","fields":["readiness"],"op":"unset","seq":13,"v":1}
+{"actor":{"tool":"aw meta log-review"},"append":14,"at":"2026-12-14T02:06:59.575062+00:00","findings_summary":"PR-001 fixed by resolved OQ-02; PR-012..PR-015 fixed","op":"review","readiness":"go-pending-approval","review_depth":"standard","review_kind":"gate","reviewer":"opencode/claude-opus-5.5","round":2,"seq":14,"v":1,"verdict":"APPROVE WITH REVISIONS APPLIED"}
+{"actor":{"tool":"aw set"},"append":15,"at":"2026-12-14T02:07:02.897449+00:00","from":"to-review","message":"APPROVE WITH REVISIONS APPLIED; PR-001, PR-012..PR-015 fixed; OQ-02 user decision preserved","op":"transition","seq":15,"to":"reviewed","v":1}

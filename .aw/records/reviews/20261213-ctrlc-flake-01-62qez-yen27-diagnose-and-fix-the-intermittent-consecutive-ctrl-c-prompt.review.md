@@ -111,3 +111,84 @@ AW-TIER: standard
 | D-2 | Merge the 5 E-02 (d) suite runs with the 5 V-05 runs to halve the load? | No. Keep both sets and serialize them under the load rules. | Run V-05 only; or reduce each set to 3 runs. | E-02 (d) measures the E-01 revision before any fix; V-05 measures the final tree. Merging would remove the before-and-after comparison. The load rules bound the peer impact. | yes |
 | D-3 | What is the carrier of `OQ-02`? | `93xif-jut10`. | File a new backlog item. | The question decides whether that item may close; it stays `graduated` while the open blocking question stops execution. | yes |
 | D-4 | Busy-loop load in E-02 (b)? | 1 loop per CPU, `nice -n 19`, `timeout 120`, `trap` cleanup. | Keep 2 loops per CPU for 300 s. | F-02 already measured 12 of 12 passing with 36 loops; heavier load adds peer impact without new evidence. Lowest priority keeps peers' work first. | yes |
+
+## Round 2
+
+### Proofreading
+
+#### Changes
+
+| Location | Old text summary | New text summary | Reason |
+| --- | --- | --- | --- |
+| `E-02` conclusion | Three outcomes, "reproduced" not defined | "Reproduced" means a failure in parts (a) to (d); a part (e) failure is induced by the injected delay and never counts | `PR-013` |
+| `E-03` | Branch B "if `OQ-02` permits"; branch C (no change, blocked) | Branch B covers "not reproduced" because `OQ-02` selects it; branch C removed; "In both branches" | `OQ-02` is resolved; `PR-012` |
+| `E-04`, `E-05`, `V-03` to `V-05` | Branch C clauses | Removed; "both branches" | `PR-012` |
+| `E-06`, `V-06` | "not reproduced" undefined; no scope-path check | Uses the E-02 outcomes; new file path must match the declared backlog glob | `PR-013`, `PR-014` |
+| `## Proposed changes`, diagram | `OQ-02` decision node with a branch C exit | "No" edge goes to branch B with the `OQ-02` label; E-06 node names the new bug | Diagram matches text (requirement 12d); `PR-012` |
+| `## Scope check` | "Branch C records that nothing was changed" | E-06 keeps the release gated when nothing was reproduced | `PR-012` |
+| `OQ-02` | Rationale began "Open."; option 2 named branch C; "moderate" strength | Starts "Resolved 2026-12-13 ... (option 3)"; option 2 described without the removed branch name; "medium"; notes where the plan applies the answer | `PR-015` |
+| Gate | "or branch C" leaves items blocked | "or a part of E-02 recorded as 'not run: host busy'" | `PR-012` |
+
+#### Issues
+
+(none)
+
+### Step T
+
+1. Yes, conditionally. Branch A may change runner modules used by every `aw oc run` and `aw agy run` turn. No spec is amended.
+2. No. No security-guard module is touched.
+3. No. Six E-items in three task groups.
+4. Yes. `scope_paths` has 11 entries, including the new backlog glob (`aw show 62qez-yen27`, seq 10).
+5. Medium. A wrong runner change affects live Ctrl-C handling, and a wrong closure would ship a known bug without a gate.
+- Selected tier: `standard`.
+
+AW-TIER: standard
+
+### Step R1
+
+- Checked: the round 2 delta (commits `f5f14e56f`, `38deb865a`): `OQ-02` resolution text, new `E-06` and `V-06`, scope check, gate, diagram. Round 1 citations to code were not re-derived; the delta adds no new code citation.
+- `aw backlog new --help`: `--summary`, `--priority`, `--work-kind`, `--blocks-release`, `--set`, `--slug`, `--body`, `--apply` exist. A dry run of the E-06 command (no `--apply`) proposed `.aw/records/backlog/open/20261213-ctrlc-flake-01-<id6>-unexplained-injection-failure.backlog.md` with `status: open`, which matches the declared glob `.aw/records/backlog/open/*-ctrlc-flake-*-unexplained-injection-failure.backlog.md`. Nothing was written.
+- `next` resolves to the single `planned` release `60zop-sep21` (`.aw/records/releases/20260820-aw200-01-60zop-sep21-2-0-0.release.md`, `status: planned`).
+- `aw show 93xif-jut10 --history`: create event carries `blocks_release=next` and `work_kind=bug`, so the `V-06` demand for these fields in `aw show <new-bug-id6> --history` is satisfiable.
+
+### Step R2
+
+- Checked: E/V bijection E-01 to E-06 and V-01 to V-06; `item_dependencies: none`; scope fence covers the new backlog item and its metadata log; gate execution contract (honesty rule, `aw commit`, never push, runner-owned begin and finalize).
+- The resolved `OQ-02` answer was not carried through: branch B was still conditional on "the answer to `OQ-02` permits a mitigation" and branch C stayed live, so an executor could read the answer as a "no" path and leave the plan unfinalized, against the user's decision (`PR-012`).
+- E-06 keys on "not reproduced", but E-02 (e) deliberately induces a failure with an injected delay. Without a definition, an executor could record a part (e) failure as "reproduced: test-harness bound" and skip the replacement bug (`PR-013`).
+- Lint: `aw ipd lint --phase author --agent` before edits: `outcome: clean`, exit 0, 4 info. `aw ipd lint --phase review-finalize --agent` after edits: `outcome: clean`, exit 0, 4 info (`IPD-Z603` twice, `IPD-C802` twice).
+
+### Step R3
+
+- Checked (full form): no identity, authorization, secret, or outbound call. The new backlog body cites only id6 values. Round 1 load and redaction controls are unchanged.
+
+### Step R4
+
+- Checked: honest claims, release gate continuity, branch reachability. With branch B applied after "not reproduced", the old item closes through the handoff rule and the new `bug` item carries `blocks_release: next`, which satisfies the AGENTS.md rule that every live bug gates the next release. Goal, E-03, E-04, gate, and `OQ-02` all still call the change a mitigation, not a fix.
+- Spec sync unchanged and truthful.
+
+### Step S5
+
+- Checked: `OQ-01` resolved (unchanged). `OQ-02` resolved by the user on 2026-12-13 (option 3, no reason given). The decision is preserved verbatim and applied in E-03 branch B and E-06. No question was asked again.
+- Stale-finding return path: `PR-001` was escalated as `OQ-02` (`- Finding: PR-001`). `OQ-02` is now resolved, so `PR-001` is marked fixed below.
+
+### Step S6
+
+- Checked: no `E-*` or `V-*` item added or removed in this round; `scope_paths` and `item_dependencies` unchanged. A sweep for "branch C", "Branch C", "branches A and B", and "permits a mitigation" found no remaining hit. One pass is sufficient.
+
+### Findings
+
+| ID | Severity | Scope | Area | Evidence | Finding | Remediation Risk | Decision | Resolution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PR-001 | HIGH | IN-SCOPE | Honest claims, release gate | Plan `OQ-02` "Resolved 2026-12-13 by the user via /askme (option 3)"; plan `E-06` | Round 1 escalated the closure decision as `OQ-02`. The user answered on 2026-12-13: apply branch B as a mitigation and file a new release-blocking bug before finalization. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Answer recorded in `OQ-02` and applied in E-03 branch B, E-06, and V-06. |
+| PR-012 | MEDIUM | IN-SCOPE | Stale wording after a resolved decision | Plan E-03 (old text "it is \"not reproduced\" and the answer to `OQ-02` permits a mitigation"; "(C) ... does not permit a mitigation"); E-04, E-05, V-03 to V-05, diagram, gate | Branch C and the conditional branch B remained after `OQ-02` was resolved, so the plan still offered a path that contradicts the user's decision. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Branch C removed; branch B covers "not reproduced" by the `OQ-02` answer; every dependent item, the diagram, the scope check, and the gate swept. |
+| PR-013 | MEDIUM | IN-SCOPE | Decision preservation | Plan E-02 (e) "run the `[oc]` case with `FAKE_START_DELAY` set to 3, 6, and 11"; F-04 "With 11 s: failed"; E-06 (old text "If E-02 reproduces the original failure, do not create this new bug") | Part (e) is expected to fail by construction. Without a definition of "reproduced", that failure could be read as a reproduction, and E-06 would skip the bug the user required. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | E-02 defines "reproduced" as a failure in parts (a) to (d) only; E-06 and V-06 use that definition. |
+| PR-014 | LOW | IN-SCOPE | Scope fence | Metadata `scope_paths` `.aw/records/backlog/open/*-ctrlc-flake-*-unexplained-injection-failure.backlog.md`; E-06 command | E-06 and V-06 did not check that the created file matches the declared glob. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | E-06 confirms the match; V-06 demands the path. |
+| PR-015 | LOW | IN-SCOPE | Proofreading | Plan `OQ-02` (old text "Resolution or deferral rationale: Open."; "moderate strength") | The resolved question's rationale began "Open.", and the strength word was outside the vocabulary. | C:Low; U:Low; S:Low; F:Low; Overall:Low | FIXED | Rationale starts with the resolution; strength "medium"; the user's answer kept verbatim. |
+
+### Decisions
+
+| ID | Question | Chosen | Alternatives considered | Basis | Reversible |
+| --- | --- | --- | --- | --- | --- |
+| D-1 | Does a failure induced in E-02 part (e) count as "reproduced"? | No. Only parts (a) to (d) can reproduce the recorded failure. | Count part (e) failures as "reproduced: test-harness bound". | Plan F-04 "it does not show that it caused the recorded failure"; the recorded failure (F-01) ran with no injected delay; `OQ-02` answer requires a new bug while the cause is unexplained. | yes |
+| D-2 | Keep branch C as a dormant path? | Remove it. | Keep it, unreachable, for a future reversal of `OQ-02`. | `OQ-02` resolution (option 3) and the operator instruction to preserve that decision; a dormant contradicting branch invites misreading. | yes |
