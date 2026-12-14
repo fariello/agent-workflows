@@ -1,6 +1,7 @@
 ---
 subject: 70xoh-mug42
 subject_type: ipd
+ref: .aw/records/reviews/20261213-idproof-01-70xoh-mug42-record-live-aw-check-evidence-and-the-finalization-path-for.review.md
 ---
 <!-- aw-managed: review metadata lives in .aw/records/meta/70xoh-mug42.jsonl; use `aw show 70xoh-mug42`; agents read .aw/AGENT_QUICKSTART.md -->
 # Review findings: ipd 70xoh-mug42
