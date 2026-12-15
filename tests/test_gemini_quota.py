@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import datetime
-import io
 import json
-import urllib.error
+import subprocess
 from pathlib import Path
 from typing import Any
 
 import pytest
-from typing_extensions import Self
 
 from agent_workflows import gemini_quota
 
@@ -77,20 +75,6 @@ def _sample_payload(
             "current_usage": {"cache_read_input_tokens": 80_000},
         }
     return payload
-
-
-class _FakeHTTPResponse:
-    def __init__(self, body: dict[str, Any]) -> None:
-        self._raw = json.dumps(body).encode("utf-8")
-
-    def read(self) -> bytes:
-        return self._raw
-
-    def __enter__(self) -> Self:
-        return self
-
-    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
-        return None
 
 
 def _isolate_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
@@ -618,216 +602,93 @@ def test_agy_quota_file_env_override(
     assert "override_quota.json" in out
 
 
-def test_refresh_quota_primary_token_host_fallback_and_token_non_exposure(
+def test_live_refresh_uses_agy_and_records_quota(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     home = _isolate_home(monkeypatch, tmp_path)
     now_ts = 1_764_250_000.0
     monkeypatch.setattr(gemini_quota.time, "time", lambda: now_ts)
+    token = home / ".gemini" / "antigravity-cli" / "antigravity-oauth-token"
+    token.parent.mkdir(parents=True)
+    token.write_text('{"token":{"access_token":"secret"}}', encoding="utf-8")
 
-    secret_token = "ya29.super-secret-access-token-do-not-expose"
-    tok_file = home / ".gemini" / "antigravity-cli" / "antigravity-oauth-token"
-    tok_file.parent.mkdir(parents=True, exist_ok=True)
-    future_expiry = (
-        datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)
-    ).isoformat()
-    tok_file.write_text(
-        json.dumps(
-            {
-                "token": {
-                    "access_token": secret_token,
-                    "refresh_token": "rt-secret",
-                    "expiry": future_expiry,
+    def fake_run(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        assert args == ["agy", "usage", "--output-format", "json"]
+        assert kwargs["timeout"] > 0
+        return subprocess.CompletedProcess(
+            args,
+            0,
+            json.dumps(
+                {
+                    "status": "SUCCESS",
+                    "command": {
+                        "data": {
+                            "groups": [
+                                {
+                                    "buckets": [
+                                        {
+                                            "id": "gemini-5h",
+                                            "remaining_fraction": 0.75,
+                                            "reset_time": _iso_from_ts(now_ts + 10800),
+                                        },
+                                        {"id": "3p-5h", "remaining_fraction": 1.0},
+                                    ]
+                                }
+                            ]
+                        }
+                    },
                 }
-            }
-        ),
-        encoding="utf-8",
-    )
-
-    seen_urls: list[str] = []
-    seen_headers: list[dict[str, str]] = []
-
-    def _fake_urlopen(req: Any, timeout: float | None = None) -> _FakeHTTPResponse:
-        assert timeout is not None and timeout > 0
-        url = req.full_url
-        seen_urls.append(url)
-        seen_headers.append(dict(req.header_items()))
-        if "daily-cloudcode-pa.googleapis.com" in url:
-            raise urllib.error.HTTPError(
-                url, 503, "Service Unavailable", hdrs=None, fp=io.BytesIO(b"")
-            )  # type: ignore[arg-type]
-        assert "cloudcode-pa.googleapis.com" in url
-        return _FakeHTTPResponse(
-            {
-                "groups": [
-                    {
-                        "buckets": [
-                            {
-                                "bucketId": "gemini-5h",
-                                "remainingFraction": 0.75,
-                                "resetTime": _iso_from_ts(now_ts + 3 * 3600),
-                            },
-                            {
-                                "bucketId": "3p-5h",
-                                "remainingFraction": 1.0,
-                                "resetTime": "1970-01-01T00:00:00Z",
-                            },
-                        ]
-                    }
-                ]
-            }
+            ),
+            "",
         )
 
-    monkeypatch.setattr(gemini_quota.urllib.request, "urlopen", _fake_urlopen)
-
-    rc = gemini_quota.main(["--json", "--max-staleness", "0"])
-    assert rc == 0
-    captured = capsys.readouterr()
-    assert len(seen_urls) == 2
-    assert (
-        seen_urls[0]
-        == "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary"
-    )
-    assert (
-        seen_urls[1]
-        == "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary"
-    )
-    assert seen_headers[0]["Authorization"] == f"Bearer {secret_token}"
-
-    data = json.loads(captured.out)
-    assert data["quota"]["gemini-5h"]["remaining_fraction"] == pytest.approx(0.75)
-    assert data["quota"]["gemini-5h"]["reset_in_seconds"] == 3 * 3600
-    assert data["quota"]["3p-5h"]["remaining_fraction"] == pytest.approx(1.0)
-
-    # Token must never leak into stdout, stderr, cache JSON, or history JSON
-    assert secret_token not in captured.out
-    assert secret_token not in captured.err
-    assert "rt-secret" not in captured.out
-    assert "rt-secret" not in captured.err
-    cache_text = (home / ".gemini" / "antigravity-cli" / "last_quota.json").read_text(
-        encoding="utf-8"
-    )
-    hist_text = (home / ".gemini" / "antigravity-cli" / "quota_history.json").read_text(
-        encoding="utf-8"
-    )
-    assert secret_token not in cache_text
-    assert secret_token not in hist_text
+    monkeypatch.setattr(gemini_quota.subprocess, "run", fake_run)
+    assert gemini_quota.main(["--json", "--max-staleness", "0"]) == 0
+    out = capsys.readouterr()
+    data = json.loads(out.out)
+    assert data["quota"]["gemini-5h"]["remaining_fraction"] == 0.75
+    assert data["quota"]["gemini-5h"]["reset_in_seconds"] == 10800
+    assert data["quota"]["3p-5h"]["reset_time"] == ""
+    assert json.loads(token.read_text())["token"]["access_token"] == "secret"
+    cache = home / ".gemini" / "antigravity-cli" / "last_quota.json"
+    history = home / ".gemini" / "antigravity-cli" / "quota_history.json"
+    assert "secret" not in out.out + out.err + cache.read_text() + history.read_text()
 
 
-def test_expired_token_falls_back_to_cache_or_exits_nonzero(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("failure", ["missing", "timeout", "exit", "invalid", "empty"])
+def test_agy_failure_uses_stale_cache_or_exits(
+    failure: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     home = _isolate_home(monkeypatch, tmp_path)
     now_ts = 1_764_250_000.0
     monkeypatch.setattr(gemini_quota.time, "time", lambda: now_ts)
 
-    tok_file = home / ".gemini" / "antigravity-cli" / "antigravity-oauth-token"
-    tok_file.parent.mkdir(parents=True, exist_ok=True)
-    past_expiry = (
-        datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=2)
-    ).isoformat()
-    tok_file.write_text(
-        json.dumps(
-            {
-                "token": {
-                    "access_token": "expired-tok-123",
-                    "refresh_token": "rt-456",
-                    "expiry": past_expiry,
-                }
-            }
-        ),
-        encoding="utf-8",
-    )
-
-    def _never_open(*args: Any, **kwargs: Any) -> Any:
-        raise AssertionError(
-            "HTTP must not be called when token is expired and client env vars are unset"
+    def fake_run(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        if failure == "missing":
+            raise FileNotFoundError(2, "not found")
+        if failure == "timeout":
+            raise subprocess.TimeoutExpired(args, 25)
+        if failure == "exit":
+            return subprocess.CompletedProcess(args, 1, "", "failure")
+        if failure == "invalid":
+            return subprocess.CompletedProcess(args, 0, "{invalid", "")
+        return subprocess.CompletedProcess(
+            args, 0, '{"status":"SUCCESS","command":{"data":{"groups":[]}}}', ""
         )
 
-    monkeypatch.setattr(gemini_quota.urllib.request, "urlopen", _never_open)
-
-    # Without cache -> exit 1 with actionable message and zero token leakage
-    rc_no_cache = gemini_quota.main(["--max-staleness", "0"])
-    assert rc_no_cache == 1
-    err_no_cache = capsys.readouterr().err
-    assert "token expired; run agy to renew it" in err_no_cache
-    assert "expired-tok-123" not in err_no_cache
-    assert "rt-456" not in err_no_cache
-
-    # With stale cache -> warn on stderr and render cache (exit 0)
+    monkeypatch.setattr(gemini_quota.subprocess, "run", fake_run)
+    assert gemini_quota.main(["--max-staleness", "0"]) == 1
+    assert "agy usage" in capsys.readouterr().err
     cache_file = home / ".gemini" / "antigravity-cli" / "last_quota.json"
-    cache_file.write_text(json.dumps(_sample_payload(now_ts - 600.0)), encoding="utf-8")
-    rc_with_cache = gemini_quota.main(["--no-color", "--max-staleness", "60"])
-    assert rc_with_cache == 0
+    cache_file.parent.mkdir(parents=True, exist_ok=True)
+    cache_file.write_text(json.dumps(_sample_payload(now_ts - 600)), encoding="utf-8")
+    assert gemini_quota.main(["--no-color", "--max-staleness", "60"]) == 0
     captured = capsys.readouterr()
-    assert "token expired; run agy to renew it" in captured.err
+    assert "agy usage" in captured.err
     assert "Antigravity Quota & Credit Status" in captured.out
-    assert "expired-tok-123" not in captured.out
-    assert "expired-tok-123" not in captured.err
-
-
-def test_env_gated_oauth_refresh_via_opencode_accounts_fallback(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    home = _isolate_home(monkeypatch, tmp_path)
-    now_ts = 1_764_250_000.0
-    monkeypatch.setattr(gemini_quota.time, "time", lambda: now_ts)
-
-    # Only fallback OpenCode accounts file exists
-    acc_file = home / ".config" / "opencode" / "antigravity-accounts.json"
-    acc_file.parent.mkdir(parents=True, exist_ok=True)
-    acc_file.write_text(
-        json.dumps({"accounts": [{"refreshToken": "opencode-rt-secret"}]}),
-        encoding="utf-8",
-    )
-
-    monkeypatch.setenv("AW_GEMINI_QUOTA_CLIENT_ID", "test-client-id")
-    monkeypatch.setenv("AW_GEMINI_QUOTA_CLIENT_SECRET", "test-client-secret")
-
-    calls: list[str] = []
-
-    def _fake_urlopen(req: Any, timeout: float | None = None) -> _FakeHTTPResponse:
-        calls.append(req.full_url)
-        if req.full_url == "https://oauth2.googleapis.com/token":
-            body = req.data.decode("utf-8")
-            assert "refresh_token=opencode-rt-secret" in body
-            assert "client_id=test-client-id" in body
-            assert "client_secret=test-client-secret" in body
-            return _FakeHTTPResponse(
-                {"access_token": "fresh-access-tok", "expires_in": 3600}
-            )
-        assert req.header_items()
-        assert dict(req.header_items())["Authorization"] == "Bearer fresh-access-tok"
-        return _FakeHTTPResponse(
-            {
-                "groups": [
-                    {
-                        "buckets": [
-                            {
-                                "bucketId": "gemini-5h",
-                                "remainingFraction": 0.88,
-                                "resetTime": _iso_from_ts(now_ts + 4 * 3600),
-                            }
-                        ]
-                    }
-                ]
-            }
-        )
-
-    monkeypatch.setattr(gemini_quota.urllib.request, "urlopen", _fake_urlopen)
-
-    rc = gemini_quota.main(["--json", "--max-staleness", "0"])
-    assert rc == 0
-    captured = capsys.readouterr()
-    assert calls == [
-        "https://oauth2.googleapis.com/token",
-        "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary",
-    ]
-    data = json.loads(captured.out)
-    assert data["quota"]["gemini-5h"]["remaining_fraction"] == pytest.approx(0.88)
-    assert "fresh-access-tok" not in captured.out
-    assert "opencode-rt-secret" not in captured.out
-    assert "test-client-secret" not in captured.out
 
 
 def test_history_pruning_6h_window_and_720_sample_cap(

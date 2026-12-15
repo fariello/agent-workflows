@@ -9,12 +9,10 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -54,16 +52,6 @@ BRAILLE_DOTS = (
     (0x40, 0x80),
 )
 
-ANTIGRAVITY_API_HOSTS: tuple[str, ...] = (
-    "daily-cloudcode-pa.googleapis.com",
-    "cloudcode-pa.googleapis.com",
-)
-ANTIGRAVITY_USER_AGENT = (
-    "antigravity/hub/2.24.0 (aidev_client; os_type=darwin; arch=arm64; cl=1000335682)"
-)
-OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token"
-TOKEN_EXPIRED_MESSAGE = "token expired; run agy to renew it"
-
 
 def _resolve_default_cache_paths() -> tuple[Path, ...]:
     """Return default cache paths, honoring both Path.home() changes and module overrides."""
@@ -79,15 +67,6 @@ def _resolve_history_path() -> Path:
     return Path.home() / ".gemini" / "antigravity-cli" / "quota_history.json"
 
 
-def _resolve_token_paths() -> tuple[Path, Path]:
-    """Return primary and fallback OAuth token file paths under the active home directory."""
-    home = Path.home()
-    return (
-        home / ".gemini" / "antigravity-cli" / "antigravity-oauth-token",
-        home / ".config" / "opencode" / "antigravity-accounts.json",
-    )
-
-
 def sanitize_text(value: Any) -> str:
     """Strip ANSI escape sequences and control characters from untrusted payload strings."""
     if value is None:
@@ -96,14 +75,6 @@ def sanitize_text(value: Any) -> str:
     text = _ANSI_RE.sub("", text)
     text = _CONTROL_RE.sub(" ", text)
     return " ".join(text.split())
-
-
-def _validate_https_url(url: str) -> str:
-    """Validate that url uses https:// with a non-empty host before performing HTTP I/O."""
-    parsed = urllib.parse.urlparse(url)
-    if parsed.scheme != "https" or not parsed.netloc:
-        raise ValueError(f"Refusing non-HTTPS URL: {url!r}")
-    return url
 
 
 def supports_color(no_color_flag: bool = False, force_color_flag: bool = False) -> bool:
@@ -488,247 +459,80 @@ def _default_session_metadata() -> dict[str, Any]:
     return meta
 
 
-def _parse_iso_expiry(expiry_str: Any) -> datetime.datetime | None:
-    """Parse an ISO-8601 expiry timestamp into a timezone-aware UTC datetime."""
-    if not isinstance(expiry_str, str) or not expiry_str.strip():
-        return None
-    try:
-        dt = datetime.datetime.fromisoformat(expiry_str.strip().replace("Z", "+00:00"))
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=datetime.timezone.utc)
-        return dt.astimezone(datetime.timezone.utc)
-    except (ValueError, TypeError, OverflowError):
-        return None
-
-
-def _refresh_oauth_access_token(
-    refresh_token: str,
-    client_id: str,
-    client_secret: str,
-) -> tuple[str | None, int | None]:
-    """Exchange a refresh token for a fresh access token via Google OAuth2 over HTTPS."""
-    url = _validate_https_url(OAUTH_TOKEN_URL)
-    data = urllib.parse.urlencode(
-        {
-            "grant_type": "refresh_token",
-            "refresh_token": refresh_token,
-            "client_id": client_id,
-            "client_secret": client_secret,
-        }
-    ).encode("utf-8")
-    req = urllib.request.Request(url, data=data, method="POST")
-    with urllib.request.urlopen(req, timeout=8.0) as resp:
-        refreshed = json.loads(resp.read().decode("utf-8"))
-    if not isinstance(refreshed, dict):
-        return None, None
-    new_access = refreshed.get("access_token")
-    if not isinstance(new_access, str) or not new_access:
-        return None, None
-    try:
-        expires_in = int(refreshed.get("expires_in", 3600))
-    except (ValueError, TypeError):
-        expires_in = 3600
-    return new_access, expires_in
-
-
-def _get_valid_access_token_with_reason() -> tuple[str | None, str | None]:
-    """Obtain a valid Google OAuth access token, refreshing only when client env vars are set."""
-    client_id = os.environ.get("AW_GEMINI_QUOTA_CLIENT_ID", "").strip()
-    client_secret = os.environ.get("AW_GEMINI_QUOTA_CLIENT_SECRET", "").strip()
-    can_refresh = bool(client_id and client_secret)
-
-    expired_seen = False
-    refresh_failed = False
-
-    for tok_path in _resolve_token_paths():
-        if not tok_path.is_file():
-            continue
-        raw: Any = None
-        with contextlib.suppress(OSError, ValueError, TypeError):
-            raw = json.loads(tok_path.read_text(encoding="utf-8"))
-        if not isinstance(raw, dict):
-            continue
-
-        if "token" in raw:
-            tok = raw.get("token")
-            if not isinstance(tok, dict):
-                continue
-            access = tok.get("access_token")
-            refresh = tok.get("refresh_token")
-            exp_dt = _parse_iso_expiry(tok.get("expiry"))
-            now_utc = datetime.datetime.now(datetime.timezone.utc)
-            is_expired = True
-            if exp_dt is not None and (exp_dt - now_utc).total_seconds() > 60:
-                is_expired = False
-
-            if not is_expired and isinstance(access, str) and access:
-                return access, None
-
-            if (
-                isinstance(access, str)
-                and access
-                or isinstance(refresh, str)
-                and refresh
-            ):
-                expired_seen = True
-
-            if isinstance(refresh, str) and refresh and can_refresh:
-                try:
-                    new_access, expires_in = _refresh_oauth_access_token(
-                        refresh, client_id, client_secret
-                    )
-                    if new_access:
-                        ttl = expires_in if expires_in is not None else 3600
-                        tok["access_token"] = new_access
-                        tok["expiry"] = (
-                            now_utc + datetime.timedelta(seconds=ttl)
-                        ).isoformat()
-                        raw["token"] = tok
-                        atomic_write_json(tok_path, raw)
-                        return new_access, None
-                except (
-                    urllib.error.URLError,
-                    TimeoutError,
-                    OSError,
-                    ValueError,
-                    TypeError,
-                ):
-                    refresh_failed = True
-                    continue
-        elif "accounts" in raw:
-            accs = raw.get("accounts")
-            if isinstance(accs, list) and accs and isinstance(accs[0], dict):
-                refresh = accs[0].get("refreshToken")
-                if isinstance(refresh, str) and refresh:
-                    expired_seen = True
-                    if can_refresh:
-                        try:
-                            new_access, _ = _refresh_oauth_access_token(
-                                refresh, client_id, client_secret
-                            )
-                            if new_access:
-                                return new_access, None
-                        except (
-                            urllib.error.URLError,
-                            TimeoutError,
-                            OSError,
-                            ValueError,
-                            TypeError,
-                        ):
-                            refresh_failed = True
-                            continue
-
-    if expired_seen and not can_refresh:
-        return None, TOKEN_EXPIRED_MESSAGE
-    if refresh_failed:
-        return None, TOKEN_EXPIRED_MESSAGE
-    return None, "No valid Google OAuth token available for direct API call"
-
-
-def get_valid_access_token() -> str | None:
-    """Return a valid Google OAuth access token or None if unavailable/expired."""
-    token, _ = _get_valid_access_token_with_reason()
-    return token
-
-
-def refresh_quota_via_api(
-    base_payload: dict[str, Any] | None = None,
-    write_caches: bool = True,
-) -> tuple[dict[str, Any] | None, str | None]:
-    """Query live quota directly from Cloud Code v1internal:retrieveUserQuotaSummary API."""
-    access_token, token_err = _get_valid_access_token_with_reason()
-    if not access_token:
-        return (
-            None,
-            token_err or "No valid Google OAuth token available for direct API call",
-        )
-
-    headers = {
-        "Authorization": f"Bearer {access_token}",
-        "Content-Type": "application/json",
-        "User-Agent": ANTIGRAVITY_USER_AGENT,
-    }
-    body = json.dumps({"project": "aicode-consumers"}).encode("utf-8")
-    last_err: str | None = None
-
-    for host in ANTIGRAVITY_API_HOSTS:
-        url = _validate_https_url(f"https://{host}/v1internal:retrieveUserQuotaSummary")
-        try:
-            req = urllib.request.Request(url, data=body, headers=headers, method="POST")
-            with urllib.request.urlopen(req, timeout=6.0) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                if not isinstance(data, dict):
-                    last_err = f"{host} returned invalid JSON payload"
-                    continue
-                groups = data.get("groups") or []
-                now_ts = time.time()
-                new_quota: dict[str, dict[str, Any]] = {}
-                for group in groups:
-                    if not isinstance(group, dict):
-                        continue
-                    for bucket in group.get("buckets") or []:
-                        if not isinstance(bucket, dict):
-                            continue
-                        raw_bid = bucket.get("bucketId")
-                        if not isinstance(raw_bid, str) or not raw_bid.strip():
-                            continue
-                        bid = sanitize_text(raw_bid)
-                        if not bid:
-                            continue
-                        entry: dict[str, Any] = {
-                            "remaining_fraction": float(
-                                bucket.get("remainingFraction", 0.0)
-                            ),
-                            "reset_time": sanitize_text(bucket.get("resetTime") or ""),
-                        }
-                        entry["reset_in_seconds"] = compute_reset_in_seconds(
-                            entry, now_ts
-                        )
-                        new_quota[bid] = entry
-
-                if new_quota:
-                    merged: dict[str, Any] = (
-                        dict(base_payload)
-                        if isinstance(base_payload, dict)
-                        else _default_session_metadata()
-                    )
-                    merged["quota"] = new_quota
-                    merged["quota_updated_at"] = now_ts
-                    if write_caches:
-                        if (
-                            "AGY_QUOTA_FILE" in os.environ
-                            and os.environ["AGY_QUOTA_FILE"].strip()
-                        ):
-                            targets: tuple[Path, ...] = (
-                                Path(os.environ["AGY_QUOTA_FILE"]),
-                            )
-                        else:
-                            targets = _resolve_default_cache_paths()
-                        for cache_path in targets:
-                            atomic_write_json(cache_path, merged)
-                        record_history_sample(now_ts, new_quota, persist=True)
-                    return merged, None
-                last_err = f"{host} returned no quota buckets"
-        except urllib.error.HTTPError as exc:
-            last_err = f"{host} HTTP {exc.code}"
-        except (
-            urllib.error.URLError,
-            TimeoutError,
-            OSError,
-            ValueError,
-            TypeError,
-        ) as exc:
-            last_err = f"{host} error: {type(exc).__name__}"
-
-    return None, last_err or "Direct Cloud Code quota API failed"
-
-
 def refresh_quota(
     base_payload: dict[str, Any] | None = None,
     write_caches: bool = True,
 ) -> tuple[dict[str, Any] | None, str | None]:
-    """Refresh quota directly via the Cloud Code API without invoking external binaries."""
-    return refresh_quota_via_api(base_payload=base_payload, write_caches=write_caches)
+    """Get quota through the official Antigravity CLI."""
+    try:
+        proc = subprocess.run(
+            ["agy", "usage", "--output-format", "json"],
+            capture_output=True,
+            text=True,
+            timeout=25.0,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return None, "agy usage timed out"
+    except OSError as exc:
+        return None, f"agy usage could not start: {exc.strerror or type(exc).__name__}"
+    if proc.returncode:
+        return None, f"agy usage failed (exit {proc.returncode})"
+    try:
+        result = json.loads(proc.stdout)
+        if not isinstance(result, dict) or result.get("status") != "SUCCESS":
+            return None, "agy usage did not succeed"
+        command = result.get("command")
+        data = command.get("data") if isinstance(command, dict) else None
+        groups = data.get("groups") if isinstance(data, dict) else None
+        if not isinstance(groups, list):
+            return None, "agy usage returned invalid quota groups"
+        now_ts = time.time()
+        quota: dict[str, dict[str, Any]] = {}
+        for group in groups:
+            if not isinstance(group, dict) or not isinstance(
+                group.get("buckets"), list
+            ):
+                continue
+            for bucket in group["buckets"]:
+                if not isinstance(bucket, dict) or not isinstance(
+                    bucket.get("id"), str
+                ):
+                    continue
+                bid = sanitize_text(bucket["id"])
+                fraction = bucket.get("remaining_fraction")
+                if (
+                    not bid
+                    or isinstance(fraction, bool)
+                    or not isinstance(fraction, (int, float))
+                ):
+                    continue
+                if not 0 <= fraction <= 1:
+                    continue
+                entry: dict[str, Any] = {
+                    "remaining_fraction": float(fraction),
+                    "reset_time": sanitize_text(bucket.get("reset_time") or ""),
+                }
+                entry["reset_in_seconds"] = compute_reset_in_seconds(entry, now_ts)
+                quota[bid] = entry
+        if not quota:
+            return None, "agy usage returned no valid quota buckets"
+    except (ValueError, TypeError):
+        return None, "agy usage returned invalid JSON"
+    merged = (
+        dict(base_payload)
+        if isinstance(base_payload, dict)
+        else _default_session_metadata()
+    )
+    merged["quota"] = quota
+    merged["quota_updated_at"] = now_ts
+    if write_caches:
+        override = os.environ.get("AGY_QUOTA_FILE", "").strip()
+        targets = (Path(override),) if override else _resolve_default_cache_paths()
+        for cache_path in targets:
+            atomic_write_json(cache_path, merged)
+        record_history_sample(now_ts, quota, persist=True)
+    return merged, None
 
 
 def load_history_samples(now_ts: float | None = None) -> list[dict[str, Any]]:
@@ -797,7 +601,7 @@ def obtain_quota_payload(
     custom_path: str | None,
     max_staleness: float,
 ) -> tuple[dict[str, Any] | None, Path | None, float | None, str | None]:
-    """Return quota payload, refreshing via Cloud Code API when older than max_staleness seconds."""
+    """Return quota payload, refreshing through agy when the cache is stale."""
     payload, path, updated_ts = load_quota_payload(custom_path)
     if custom_path or max_staleness < 0:
         return payload, path, updated_ts, None
@@ -2234,7 +2038,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=60.0,
         metavar="SECS",
         help=(
-            "Refresh live quota from the Cloud Code API if cached data has not updated for at least "
+            "Refresh live quota through agy if cached data has not updated for at least "
             "SECS seconds (default: 60; 0 forces refresh; negative disables live refresh)"
         ),
     )
