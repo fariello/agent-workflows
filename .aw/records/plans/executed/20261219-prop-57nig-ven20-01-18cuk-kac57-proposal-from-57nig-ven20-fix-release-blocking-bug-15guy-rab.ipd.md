@@ -1,6 +1,6 @@
 ---
 id: 18cuk-kac57
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/18cuk-kac57.jsonl; use `aw show 18cuk-kac57`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Proposal from 57nig-ven20: Fix wheel console_scripts expectation after aw-model-compare
