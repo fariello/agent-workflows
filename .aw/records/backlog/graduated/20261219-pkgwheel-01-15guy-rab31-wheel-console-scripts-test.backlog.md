@@ -1,6 +1,6 @@
 ---
 id: 15guy-rab31
-status: open
+status: graduated
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/15guy-rab31.jsonl; use `aw show 15guy-rab31`; agents read .aw/AGENT_QUICKSTART.md -->
 
