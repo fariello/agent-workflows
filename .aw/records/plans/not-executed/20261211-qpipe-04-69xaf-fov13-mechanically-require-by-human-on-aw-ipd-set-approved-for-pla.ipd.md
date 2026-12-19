@@ -1,6 +1,6 @@
 ---
 id: 69xaf-fov13
-status: reviewed
+status: not-executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/69xaf-fov13.jsonl; use `aw show 69xaf-fov13`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Mechanically require --by-human on aw ipd set approved for plans (spec 96kuv-bif43 OQ-03)
