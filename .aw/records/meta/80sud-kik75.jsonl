@@ -14,3 +14,4 @@
 {"actor":{"tool":"aw set"},"append":14,"at":"2026-12-11T15:55:10.043313+00:00","from":"to-review","message":"APPROVE WITH REVISIONS APPLIED; PR-001, PR-002, PR-003","op":"transition","seq":14,"to":"reviewed","v":1}
 {"actor":{"tool":"aw set"},"append":15,"at":"2026-12-12T02:36:17.916244+00:00","from":"reviewed","message":"status set to approved","op":"transition","seq":15,"to":"approved","v":1}
 {"actor":{"tool":"aw set"},"append":15,"at":"2026-12-12T02:36:17.916244+00:00","fields":{"approval":"2026-12-12, recorded via aw ipd set: status set to approved"},"op":"set","seq":16,"v":1}
+{"actor":{"tool":"aw set"},"append":17,"at":"2026-12-19T12:25:21.359820+00:00","message":"child 69xaf-fov13 retired not-executed: Retired not-executed: spec 96kuv-bif43 OQ-03 declined by maintainer on 2026-12-12; round-1 review REJECT - NEEDS REPLAN (PR-001) confirmed optional child should retire not-executed.","op":"note","seq":17,"v":1}
