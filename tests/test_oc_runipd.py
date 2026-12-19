@@ -36,7 +36,7 @@ from agent_workflows import runner_shared
 from agent_workflows import runner_stop
 from agent_workflows import orchestrate_isolation
 from tests import support
-from tests.support import REPO_ROOT, clone_template_git_repo
+from tests.support import REPO_ROOT, clone_template_git_repo, run_cli_inproc
 from tests.record_builder import RecordBuilder, assert_field
 
 # Scrub AW_CONFIG_DIR so unittest without conftest does not leak ambient agent config
@@ -48,6 +48,43 @@ os.environ.pop("AW_CONFIG_DIR", None)
 # See DECISION 11-43suy-vin96-D1.
 _DRIVER_CMD = [sys.executable, "-m", "agent_workflows.runners.oc"]
 _DRIVER_ENV = {**os.environ, "PYTHONPATH": str(REPO_ROOT)}
+_DRIVER_INPROC_ENV = {**_DRIVER_ENV, "AW_NO_DRIVER_RESTART": "1"}
+
+_BASE_DRIVER_REPO_TEMPLATE: Path | None = None
+
+
+def _clone_base_driver_repo(dest: Path) -> Path:
+    """Clone a worker-cached repository with `.gitignore` and `README` already committed."""
+    global _BASE_DRIVER_REPO_TEMPLATE
+    if (
+        _BASE_DRIVER_REPO_TEMPLATE is None
+        or not (_BASE_DRIVER_REPO_TEMPLATE / ".git").is_dir()
+    ):
+        tmp_root = Path(tempfile.mkdtemp(prefix="aw-oc-base-driver-"))
+        atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+        tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False)
+        (tpl / ".gitignore").write_text(
+            ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
+        )
+        (tpl / "README").write_text("test\n", encoding="utf-8")
+        c_env = support.clean_git_env()
+        subprocess.run(
+            ["git", "add", ".gitignore", "README"], cwd=tpl, env=c_env, check=True
+        )
+        subprocess.run(
+            ["git", "commit", "-qm", "initial"], cwd=tpl, env=c_env, check=True
+        )
+        _BASE_DRIVER_REPO_TEMPLATE = tpl
+
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        _BASE_DRIVER_REPO_TEMPLATE,
+        dest,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
+    )
+    return dest
 
 
 def _make_run_dir(root: Path, queue: list) -> Path:
@@ -142,13 +179,7 @@ class DriverTests(unittest.TestCase):
     def test_atomic_state_and_set_session_continuity(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            repo = clone_template_git_repo(root / "repo", with_commit=False)
-            (repo / ".gitignore").write_text(
-                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-            )
-            (repo / "README").write_text("test\n", encoding="utf-8")
-            subprocess.run(["git", "add", ".gitignore", "README"], cwd=repo, check=True)
-            subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+            repo = _clone_base_driver_repo(root / "repo")
             for order, id6 in enumerate(("aaaaaa", "bbbbbb"), start=1):
                 _write_conforming_plan(
                     repo,
@@ -208,9 +239,10 @@ class DriverTests(unittest.TestCase):
                     """
                 ),
             )
-            result = subprocess.run(
+            result = run_cli_inproc(
                 [
-                    *_DRIVER_CMD,
+                    "oc",
+                    "run",
                     "start",
                     "demo",
                     "--no-self-finalize",
@@ -224,10 +256,7 @@ class DriverTests(unittest.TestCase):
                     os.fspath(fake),
                 ],
                 cwd=repo,
-                env=_DRIVER_ENV,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                env=_DRIVER_INPROC_ENV,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             run_id = next(
@@ -260,13 +289,7 @@ class ReviewPlanRoutingTests(unittest.TestCase):
     def test_to_review_plans_invoke_plan_review_and_share_session(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            repo = clone_template_git_repo(root / "repo", with_commit=False)
-            (repo / ".gitignore").write_text(
-                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-            )
-            (repo / "README").write_text("test\n", encoding="utf-8")
-            subprocess.run(["git", "add", ".gitignore", "README"], cwd=repo, check=True)
-            subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+            repo = _clone_base_driver_repo(root / "repo")
 
             _write_conforming_plan(
                 repo,
@@ -350,9 +373,10 @@ class ReviewPlanRoutingTests(unittest.TestCase):
 
             ses_test_val = "ses" + "_" + "initialsession"
             # Run with direct selectors (id6 and filename) and explicit --session
-            result = subprocess.run(
+            result = run_cli_inproc(
                 [
-                    *_DRIVER_CMD,
+                    "oc",
+                    "runipd",
                     "start",
                     "rev001",
                     os.fspath(p2),
@@ -364,10 +388,7 @@ class ReviewPlanRoutingTests(unittest.TestCase):
                     os.fspath(fake),
                 ],
                 cwd=repo,
-                env=_DRIVER_ENV,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                env=_DRIVER_INPROC_ENV,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -455,9 +476,10 @@ class SelectorResolutionTests(unittest.TestCase):
             subprocess.run(["git", "commit", "-qm", "plan"], cwd=repo, check=True)
 
             # Invoking runipd.py without explicit 'start' subcommand
-            result = subprocess.run(
+            result = run_cli_inproc(
                 [
-                    *_DRIVER_CMD,
+                    "oc",
+                    "runipd",
                     "--repo",
                     os.fspath(repo),
                     "--prepare-only",
@@ -465,9 +487,6 @@ class SelectorResolutionTests(unittest.TestCase):
                 ],
                 cwd=repo,
                 env=_DRIVER_ENV,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("Run ID:", result.stdout)
@@ -1718,13 +1737,7 @@ class StallWatchdogTests(unittest.TestCase):
     def test_stall_watchdog_terminates_silent_child_and_marks_interrupted(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            repo = clone_template_git_repo(root / "repo", with_commit=False)
-            (repo / ".gitignore").write_text(
-                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-            )
-            (repo / "README").write_text("test\n", encoding="utf-8")
-            subprocess.run(["git", "add", ".gitignore", "README"], cwd=repo, check=True)
-            subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+            repo = _clone_base_driver_repo(root / "repo")
 
             _write_conforming_plan(repo, id6="stall1", slug="test", when="2026-08-24")
             subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
@@ -1802,13 +1815,7 @@ class StallWatchdogTests(unittest.TestCase):
     def test_stall_watchdog_does_not_trip_on_active_child(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            repo = clone_template_git_repo(root / "repo", with_commit=False)
-            (repo / ".gitignore").write_text(
-                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-            )
-            (repo / "README").write_text("test\n", encoding="utf-8")
-            subprocess.run(["git", "add", ".gitignore", "README"], cwd=repo, check=True)
-            subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+            repo = _clone_base_driver_repo(root / "repo")
 
             _write_conforming_plan(repo, id6="activ1", slug="test", when="2026-08-24")
             subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
@@ -2078,13 +2085,7 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
     def test_full_auto_reviews_approves_and_executes_plan(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            repo = clone_template_git_repo(root / "repo", with_commit=False)
-            (repo / ".gitignore").write_text(
-                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-            )
-            (repo / "README").write_text("test\n", encoding="utf-8")
-            subprocess.run(["git", "add", ".gitignore", "README"], cwd=repo, check=True)
-            subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+            repo = _clone_base_driver_repo(root / "repo")
 
             _write_conforming_plan(
                 repo,
@@ -2135,9 +2136,10 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
             ]
             fake = support.make_fake_executable(fake, "\n".join(fake_lines) + "\n")
 
-            result = subprocess.run(
+            result = run_cli_inproc(
                 [
-                    *_DRIVER_CMD,
+                    "oc",
+                    "runipd",
                     "start",
                     "all",
                     "--no-self-finalize",
@@ -2148,10 +2150,7 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
                     os.fspath(fake),
                 ],
                 cwd=repo,
-                env=_DRIVER_ENV,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                env=_DRIVER_INPROC_ENV,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -2193,13 +2192,7 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
     def test_without_full_auto_stops_at_reviewed(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            repo = clone_template_git_repo(root / "repo", with_commit=False)
-            (repo / ".gitignore").write_text(
-                ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-            )
-            (repo / "README").write_text("test\n", encoding="utf-8")
-            subprocess.run(["git", "add", ".gitignore", "README"], cwd=repo, check=True)
-            subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+            repo = _clone_base_driver_repo(root / "repo")
 
             _write_conforming_plan(
                 repo,
@@ -2259,9 +2252,10 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
                 ),
             )
 
-            result = subprocess.run(
+            result = run_cli_inproc(
                 [
-                    *_DRIVER_CMD,
+                    "oc",
+                    "runipd",
                     "start",
                     "all",
                     "--repo",
@@ -2271,10 +2265,7 @@ class AllSelectorAndFullAutoTests(unittest.TestCase):
                     os.fspath(fake),
                 ],
                 cwd=repo,
-                env=_DRIVER_ENV,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                env=_DRIVER_INPROC_ENV,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -5026,53 +5017,76 @@ class TestIsolatedTurnPromptPointsAtTheLane(unittest.TestCase):
 # --------------------------------------------------------------------------------------------------
 
 
+_STATUS_REPO_TEMPLATES: dict[tuple[tuple[str, str], ...], Path] = {}
+
+
 def _repo_with_statuses(root: Path, statuses: dict) -> Path:
     """A git repo holding one conforming plan per (id6 -> status) entry. No commit needed to read."""
-    repo = clone_template_git_repo(root / "repo", with_commit=False)
-    (repo / ".gitignore").write_text(
-        ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-    )
-    pending = repo / ".aw" / "records" / "plans" / "pending"
-    pending.mkdir(parents=True, exist_ok=True)
-    for order, (id6, status) in enumerate(statuses.items(), start=1):
-        if status == "approved":
-            approval = "2026-08-28, recorded via aw ipd set: status set to approved"
-            readiness = "go-pending-approval"
-            history = [
-                "- 2026-08-28 approved (aw set): status set to approved",
-                "- 2026-08-28 /plan-review (test): APPROVE",
-                "- 2026-08-28 draft (test): created.",
-            ]
-        elif status == "reviewed":
-            # The `--full-auto` danger path needs an APPROVING readiness attested by a review record
-            # in the plan's own history so `is_plan_review_approved` WOULD clear this fixture if the
-            # action gate did not refuse first (rdattest 92muw-hih25).
-            approval = None
-            readiness = "go"
-            history = [
-                "- 2026-08-28 reviewed (test): /plan-review: APPROVE; no defects.",
-                "- 2026-08-28 /plan-review (test): APPROVE",
-                "- 2026-08-28 draft (test): created.",
-            ]
-        else:
-            approval = None
-            readiness = "go-pending-approval"
-            history = [
-                "- 2026-08-28 /plan-review (test): APPROVE",
-                "- 2026-08-28 draft (test): created.",
-            ]
-        _write_conforming_plan(
-            repo,
-            id6=id6,
-            slug="demo",
-            order=order,
-            status=status,
-            approval=approval,
-            readiness=readiness,
-            history=history,
+    key = tuple((str(k), str(v)) for k, v in statuses.items())
+    cached = _STATUS_REPO_TEMPLATES.get(key)
+    if cached is None or not (cached / ".git").is_dir():
+        tmp_root = Path(tempfile.mkdtemp(prefix="aw-oc-statuses-"))
+        atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+        tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False)
+        (tpl / ".gitignore").write_text(
+            ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
         )
-    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-    subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+        pending = tpl / ".aw" / "records" / "plans" / "pending"
+        pending.mkdir(parents=True, exist_ok=True)
+        for order, (id6, status) in enumerate(statuses.items(), start=1):
+            if status == "approved":
+                approval = "2026-08-28, recorded via aw ipd set: status set to approved"
+                readiness = "go-pending-approval"
+                history = [
+                    "- 2026-08-28 approved (aw set): status set to approved",
+                    "- 2026-08-28 /plan-review (test): APPROVE",
+                    "- 2026-08-28 draft (test): created.",
+                ]
+            elif status == "reviewed":
+                # The `--full-auto` danger path needs an APPROVING readiness attested by a review record
+                # in the plan's own history so `is_plan_review_approved` WOULD clear this fixture if the
+                # action gate did not refuse first (rdattest 92muw-hih25).
+                approval = None
+                readiness = "go"
+                history = [
+                    "- 2026-08-28 reviewed (test): /plan-review: APPROVE; no defects.",
+                    "- 2026-08-28 /plan-review (test): APPROVE",
+                    "- 2026-08-28 draft (test): created.",
+                ]
+            else:
+                approval = None
+                readiness = "go-pending-approval"
+                history = [
+                    "- 2026-08-28 /plan-review (test): APPROVE",
+                    "- 2026-08-28 draft (test): created.",
+                ]
+            _write_conforming_plan(
+                tpl,
+                id6=id6,
+                slug="demo",
+                order=order,
+                status=status,
+                approval=approval,
+                readiness=readiness,
+                history=history,
+            )
+        c_env = support.clean_git_env()
+        subprocess.run(["git", "add", "-A"], cwd=tpl, env=c_env, check=True)
+        subprocess.run(
+            ["git", "commit", "-qm", "initial"], cwd=tpl, env=c_env, check=True
+        )
+        _STATUS_REPO_TEMPLATES[key] = tpl
+        cached = tpl
+
+    repo = root / "repo"
+    repo.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        cached,
+        repo,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
+    )
     return repo
 
 
@@ -5290,11 +5304,8 @@ class HostReviewAliasExpansionTests(unittest.TestCase):
                 ("run-ALIAS", ["oc", "review"]),
                 ("run-CANON", ["oc", "runipd", "reviews", "--action", "review"]),
             ):
-                res = subprocess.run(
+                res = run_cli_inproc(
                     [
-                        sys.executable,
-                        "-m",
-                        "agent_workflows",
                         *argv,
                         "--repo",
                         os.fspath(repo),
@@ -5304,8 +5315,6 @@ class HostReviewAliasExpansionTests(unittest.TestCase):
                     ],
                     cwd=repo,
                     env=_DRIVER_ENV,
-                    capture_output=True,
-                    text=True,
                 )
                 self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
@@ -5774,11 +5783,8 @@ class ActionLegalityTests(unittest.TestCase):
                 Path(td),
                 {"appr01": "approved", "revw01": "reviewed", "torv01": "to-review"},
             )
-            res = subprocess.run(
+            res = run_cli_inproc(
                 [
-                    sys.executable,
-                    "-m",
-                    "agent_workflows",
                     "oc",
                     "review",
                     id6,
@@ -5789,8 +5795,6 @@ class ActionLegalityTests(unittest.TestCase):
                 ],
                 cwd=repo,
                 env=_DRIVER_ENV,
-                capture_output=True,
-                text=True,
             )
             plan_path = next(
                 (repo / ".aw" / "records" / "plans" / "pending").glob(f"*{id6}*.ipd.md")
@@ -5869,11 +5873,8 @@ class EmptyReviewSweepExitsZeroTests(unittest.TestCase):
     def test_end_to_end_empty_sweep_cli(self):
         with tempfile.TemporaryDirectory() as td:
             repo = _repo_with_statuses(Path(td), {"appr01": "approved"})
-            res = subprocess.run(
+            res = run_cli_inproc(
                 [
-                    sys.executable,
-                    "-m",
-                    "agent_workflows",
                     "oc",
                     "review",
                     "--repo",
@@ -5882,18 +5883,13 @@ class EmptyReviewSweepExitsZeroTests(unittest.TestCase):
                 ],
                 cwd=repo,
                 env=_DRIVER_ENV,
-                capture_output=True,
-                text=True,
             )
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
             self.assertIn("Nothing awaiting review", res.stdout)
             self.assertFalse((repo / ".aw" / "records" / "runs").is_dir())
 
-            res_bad = subprocess.run(
+            res_bad = run_cli_inproc(
                 [
-                    sys.executable,
-                    "-m",
-                    "agent_workflows",
                     "oc",
                     "review",
                     "zzzz99",
@@ -5903,8 +5899,6 @@ class EmptyReviewSweepExitsZeroTests(unittest.TestCase):
                 ],
                 cwd=repo,
                 env=_DRIVER_ENV,
-                capture_output=True,
-                text=True,
             )
             self.assertEqual(res_bad.returncode, 2, res_bad.stdout + res_bad.stderr)
 
@@ -6192,12 +6186,10 @@ class LaunchProfileResolutionTests(unittest.TestCase):
                 **_DRIVER_ENV,
                 **_profile_store(root, {"schema_version": 1, "profiles": {}}),
             }
-            res = subprocess.run(
-                _DRIVER_CMD + ["as", "nope", "prof01", "--repo", os.fspath(repo)],
+            res = run_cli_inproc(
+                ["oc", "runipd", "as", "nope", "prof01", "--repo", os.fspath(repo)],
                 cwd=repo,
                 env=env,
-                capture_output=True,
-                text=True,
             )
             self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
             self.assertIn("no runner profile named 'nope'", res.stdout + res.stderr)
@@ -6217,14 +6209,18 @@ class LaunchProfileDurableStateTests(unittest.TestCase):
         repo = root / "repo"
         _init_repo_with_conforming_plan(repo, "prof02")
         env = {**_DRIVER_ENV, **_profile_store(root, store_doc)}
-        res = subprocess.run(
-            _DRIVER_CMD
-            + extra_argv
-            + ["prof02", "--repo", os.fspath(repo), "--prepare-only"],
+        res = run_cli_inproc(
+            [
+                "oc",
+                "runipd",
+                *extra_argv,
+                "prof02",
+                "--repo",
+                os.fspath(repo),
+                "--prepare-only",
+            ],
             cwd=repo,
             env=env,
-            capture_output=True,
-            text=True,
         )
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         runs = sorted((repo / ".aw" / "records" / "runs").glob("run-*"))
@@ -6412,9 +6408,10 @@ class LaunchProfileFrozenTurnArgvTests(unittest.TestCase):
                 },
             }
             env = {**_DRIVER_ENV, **_profile_store(root, store)}
-            res = subprocess.run(
-                _DRIVER_CMD
-                + [
+            res = run_cli_inproc(
+                [
+                    "oc",
+                    "runipd",
                     "as",
                     "gem",
                     "prof04",
@@ -6424,8 +6421,6 @@ class LaunchProfileFrozenTurnArgvTests(unittest.TestCase):
                 ],
                 cwd=repo,
                 env=env,
-                capture_output=True,
-                text=True,
             )
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
             run_dir = sorted((repo / ".aw" / "records" / "runs").glob("run-*"))[0]
@@ -6446,13 +6441,18 @@ class LaunchProfileFrozenTurnArgvTests(unittest.TestCase):
                     (root / "xdg" / "agent-workflows" / "runner-profiles.json").unlink()
                 else:
                     _profile_store(root, mutation)
-                res = subprocess.run(
-                    _DRIVER_CMD
-                    + ["status", run_dir.name, "--repo", os.fspath(repo), "--json"],
+                res = run_cli_inproc(
+                    [
+                        "oc",
+                        "runipd",
+                        "status",
+                        run_dir.name,
+                        "--repo",
+                        os.fspath(repo),
+                        "--json",
+                    ],
                     cwd=repo,
                     env=env,
-                    capture_output=True,
-                    text=True,
                 )
                 self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
                 state = json.loads(res.stdout)
@@ -6472,9 +6472,10 @@ class LaunchProfileFrozenTurnArgvTests(unittest.TestCase):
                 **_DRIVER_ENV,
                 **_profile_store(root, {"schema_version": 1, "profiles": {}}),
             }
-            res = subprocess.run(
-                _DRIVER_CMD
-                + [
+            res = run_cli_inproc(
+                [
+                    "oc",
+                    "runipd",
                     "prof05",
                     "--repo",
                     os.fspath(repo),
@@ -6484,8 +6485,6 @@ class LaunchProfileFrozenTurnArgvTests(unittest.TestCase):
                 ],
                 cwd=repo,
                 env=env,
-                capture_output=True,
-                text=True,
             )
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
             run_dir = sorted((repo / ".aw" / "records" / "runs").glob("run-*"))[0]
@@ -6511,12 +6510,10 @@ class LaunchProfileFrozenTurnArgvTests(unittest.TestCase):
             _init_repo_with_conforming_plan(repo, "prof06")
             (root / "xdg").mkdir()
             env = {**_DRIVER_ENV, "XDG_CONFIG_HOME": str(root / "xdg")}
-            res = subprocess.run(
-                _DRIVER_CMD + ["prof06", "--repo", os.fspath(repo), "--prepare-only"],
+            res = run_cli_inproc(
+                ["oc", "runipd", "prof06", "--repo", os.fspath(repo), "--prepare-only"],
                 cwd=repo,
                 env=env,
-                capture_output=True,
-                text=True,
             )
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
             run_dir = sorted((repo / ".aw" / "records" / "runs").glob("run-*"))[0]
@@ -6578,14 +6575,18 @@ class VerifierLaunchFreezeTests(unittest.TestCase):
             env = {**_DRIVER_ENV, "XDG_CONFIG_HOME": str(root / "xdg")}
         else:
             env = {**_DRIVER_ENV, **_profile_store(root, store_doc)}
-        res = subprocess.run(
-            _DRIVER_CMD
-            + extra_argv
-            + ["vprof1", "--repo", os.fspath(repo), "--prepare-only"],
+        res = run_cli_inproc(
+            [
+                "oc",
+                "runipd",
+                *extra_argv,
+                "vprof1",
+                "--repo",
+                os.fspath(repo),
+                "--prepare-only",
+            ],
             cwd=repo,
             env=env,
-            capture_output=True,
-            text=True,
         )
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self._stdout = res.stdout
@@ -6686,9 +6687,10 @@ class VerifierLaunchFreezeTests(unittest.TestCase):
                 else []
             )
             env = {**_DRIVER_ENV, **_profile_store(root, _VERIFY_ROUTING_STORE)}
-            res = subprocess.run(
-                _DRIVER_CMD
-                + [
+            res = run_cli_inproc(
+                [
+                    "oc",
+                    "runipd",
                     "as",
                     "cheap",
                     "vprof2",
@@ -6700,8 +6702,6 @@ class VerifierLaunchFreezeTests(unittest.TestCase):
                 ],
                 cwd=repo,
                 env=env,
-                capture_output=True,
-                text=True,
             )
             text = res.stdout + res.stderr
             self.assertEqual(res.returncode, 2, text)
@@ -6729,9 +6729,10 @@ class VerifierLaunchFreezeTests(unittest.TestCase):
             frozen = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
             self.assertEqual(frozen["options"]["verify_model"], "vendor/opus-9")
 
-            res = subprocess.run(
-                _DRIVER_CMD
-                + [
+            res = run_cli_inproc(
+                [
+                    "oc",
+                    "runipd",
                     "resume",
                     run_dir.name,
                     "--repo",
@@ -6741,8 +6742,6 @@ class VerifierLaunchFreezeTests(unittest.TestCase):
                 ],
                 cwd=self._repo,
                 env=self._env,
-                capture_output=True,
-                text=True,
             )
             self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
             self.assertIn("frozen", res.stdout + res.stderr)

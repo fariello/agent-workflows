@@ -27,7 +27,12 @@ import pytest
 
 from agent_workflows import artifact_meta
 from tests.record_builder import RecordBuilder, assert_field
-from tests.support import REPO_ROOT, make_fake_executable
+from tests.support import (
+    REPO_ROOT,
+    clean_git_env,
+    clone_template_git_repo,
+    make_fake_executable,
+)
 
 pytestmark = pytest.mark.slow
 
@@ -275,14 +280,7 @@ def _get_runfresh_base_template() -> Path:
 
     tmp_root = Path(tempfile.mkdtemp(prefix="aw_runfresh_tpl_"))
     atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
-    tpl = tmp_root / "repo"
-    tpl.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tpl, check=True)
-    subprocess.run(
-        ["git", "config", "user.email", "tester@example.com"], cwd=tpl, check=True
-    )
-    subprocess.run(["git", "config", "user.name", "Tester"], cwd=tpl, check=True)
-    subprocess.run(["git", "config", "commit.gpgsign", "false"], cwd=tpl, check=True)
+    tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False, branch="main")
     (tpl / ".gitignore").write_text(
         ".aw/records/runs/\n.aw/state/\n.aw/worktrees/\n__pycache__/\n*.pyc\n",
         encoding="utf-8",
@@ -292,9 +290,13 @@ def _get_runfresh_base_template() -> Path:
         tpl / "agent_workflows",
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
     )
-    subprocess.run(["git", "add", "-A"], cwd=tpl, check=True)
+    c_env = clean_git_env()
+    subprocess.run(["git", "add", "-A"], cwd=tpl, env=c_env, check=True)
     subprocess.run(
-        ["git", "commit", "-qm", "base toolkit snapshot"], cwd=tpl, check=True
+        ["git", "commit", "-qm", "base toolkit snapshot"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
     )
     _RUNFRESH_BASE_TEMPLATE = tpl
     return tpl

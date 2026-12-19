@@ -8,11 +8,14 @@ this checkout's cache or working tree.
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -21,8 +24,13 @@ from unittest import mock
 import pytest
 
 from agent_workflows import platform_lock, runner_shared, suite_cache
-
-REPO_ROOT = Path(__file__).resolve().parent.parent
+from tests.support import (
+    REPO_ROOT,
+    RunResult,
+    clean_git_env,
+    clone_template_git_repo,
+    run_cli_inproc,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -52,38 +60,83 @@ def _fixture_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     return env
 
 
-def _init_fixture_repo(path: Path, *, test_body: str | None = None) -> Path:
-    from tests.repo_template import copy_template_repo
+_DEFAULT_TEST_SAMPLE_BODY = (
+    "from pathlib import Path\n\n"
+    "def test_ok():\n"
+    "    Path('ran.ignored').write_text('1', encoding='utf-8')\n"
+    "    assert 1 + 1 == 2\n"
+)
 
-    copy_template_repo(path)
-    (path / ".gitignore").write_text(
+_SUITE_FIXTURE_BASE_TEMPLATE: Path | None = None
+
+
+def _get_suite_fixture_base_template() -> Path:
+    """Build one per-worker committed base fixture repo on `clone_template_git_repo`."""
+    global _SUITE_FIXTURE_BASE_TEMPLATE
+    if (
+        _SUITE_FIXTURE_BASE_TEMPLATE is not None
+        and (_SUITE_FIXTURE_BASE_TEMPLATE / ".git").is_dir()
+    ):
+        return _SUITE_FIXTURE_BASE_TEMPLATE
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-suite-fixture-tpl-"))
+    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False)
+    (tpl / ".gitignore").write_text(
         "*.ignored\n.pytest_cache/\n__pycache__/\n",
         encoding="utf-8",
     )
-    (path / "pytest.ini").write_text(
+    (tpl / "pytest.ini").write_text(
         "[pytest]\naddopts = -q\ntestpaths = tests\n",
         encoding="utf-8",
     )
-    tests_dir = path / "tests"
+    tests_dir = tpl / "tests"
     tests_dir.mkdir(parents=True, exist_ok=True)
-    body = (
-        test_body
-        if test_body is not None
-        else (
-            "from pathlib import Path\n\n"
-            "def test_ok():\n"
-            "    Path('ran.ignored').write_text('1', encoding='utf-8')\n"
-            "    assert 1 + 1 == 2\n"
-        )
+    (tests_dir / "test_sample.py").write_text(
+        _DEFAULT_TEST_SAMPLE_BODY, encoding="utf-8"
     )
-    (tests_dir / "test_sample.py").write_text(body, encoding="utf-8")
-    subprocess.run(["git", "add", "-A"], cwd=path, check=True, capture_output=True)
+    c_env = clean_git_env()
+    subprocess.run(
+        ["git", "add", "-A"], cwd=tpl, env=c_env, check=True, capture_output=True
+    )
     subprocess.run(
         ["git", "commit", "-qm", "initial fixture"],
-        cwd=path,
+        cwd=tpl,
+        env=c_env,
         check=True,
         capture_output=True,
     )
+    _SUITE_FIXTURE_BASE_TEMPLATE = tpl
+    return tpl
+
+
+def _init_fixture_repo(path: Path, *, test_body: str | None = None) -> Path:
+    tpl = _get_suite_fixture_base_template()
+    path.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        path,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("maintenance.lock", "gc.pid", "auto-gc.pid"),
+    )
+    if test_body is not None:
+        (path / "tests" / "test_sample.py").write_text(test_body, encoding="utf-8")
+        c_env = clean_git_env()
+        subprocess.run(
+            ["git", "add", "tests/test_sample.py"],
+            cwd=path,
+            env=c_env,
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            ["git", "commit", "-qm", "custom fixture test"],
+            cwd=path,
+            env=c_env,
+            check=True,
+            capture_output=True,
+        )
     return path
 
 
@@ -104,16 +157,8 @@ def _run_aw_suite(
     repo: Path,
     *args: str,
     extra_env: dict[str, str] | None = None,
-) -> subprocess.CompletedProcess[str]:
-    cmd = [sys.executable, "-m", "agent_workflows", "suite", *args]
-    return subprocess.run(
-        cmd,
-        cwd=repo,
-        env=_fixture_env(extra_env),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+) -> RunResult:
+    return run_cli_inproc(["suite", *args], cwd=repo, env=_fixture_env(extra_env))
 
 
 def test_suite_key_stability_sensitivity_and_zero_side_effects(tmp_path: Path) -> None:
@@ -341,6 +386,7 @@ def test_reproducible_failure_stored_and_not_served_to_seam(tmp_path: Path) -> N
     # Seam call (`serve_failures=False`) refuses to serve cached failure and runs again
     seam_res = suite_cache.run_full_suite(
         repo,
+        argv=[sys.executable, "-m", "pytest", "-n", "0"],
         serve_failures=False,
         env=_fixture_env(),
     )
@@ -391,7 +437,11 @@ def test_collection_error_and_corrupt_or_expired_records(tmp_path: Path) -> None
     os.utime(expired_path, (old_ts, old_ts))
 
     assert suite_cache.read_cached_record(repo, key.digest) is None
-    run_res = suite_cache.run_full_suite(repo, env=env)
+    run_res = suite_cache.run_full_suite(
+        repo,
+        argv=[sys.executable, "-m", "pytest", "-n", "0"],
+        env=env,
+    )
     assert run_res.passed is True
     assert run_res.cached is False
     assert not expired_path.exists(), "Expired >14d record must be pruned on write"
@@ -479,7 +529,13 @@ def test_runner_seams_cache_hit_miss_and_failure_rerun(tmp_path: Path) -> None:
         text=True,
     ).stdout.strip()
 
-    with mock.patch.dict(os.environ, _fixture_env(), clear=False):
+    orig_suite_argv = list(runner_shared.SUITE_CHECK_ARGV)
+    fast_suite_argv = (sys.executable, "-m", "pytest", "-n", "0")
+
+    with (
+        mock.patch.dict(os.environ, _fixture_env(), clear=False),
+        mock.patch.object(runner_shared, "SUITE_CHECK_ARGV", fast_suite_argv),
+    ):
         # 1. Seam 1 (`run_suite_check`): first call is a miss (`cached=False`), second is a hit (`cached=True`)
         sc_miss = runner_shared.run_suite_check(repo, "run-seamtest01")
         assert sc_miss.passing is True
@@ -497,7 +553,7 @@ def test_runner_seams_cache_hit_miss_and_failure_rerun(tmp_path: Path) -> None:
             id6="31pef-puk64",
             attempt=1,
             base_commit=base_commit,
-            argv=list(runner_shared.SUITE_CHECK_ARGV),
+            argv=orig_suite_argv,
             extract_failures=runner_shared.extract_suite_failures,
             parse_summary=runner_shared.parse_suite_summary,
         )
@@ -560,6 +616,7 @@ def test_runner_seams_cache_hit_miss_and_failure_rerun(tmp_path: Path) -> None:
         # Populate a confirmed FAILURE record in the cache
         adv_fail = suite_cache.run_full_suite(
             repo,
+            argv=[sys.executable, "-m", "pytest", "-n", "0"],
             use_cache=True,
             serve_failures=True,
             stream=False,
@@ -568,6 +625,7 @@ def test_runner_seams_cache_hit_miss_and_failure_rerun(tmp_path: Path) -> None:
         assert adv_fail.cached is False
         adv_fail_hit = suite_cache.run_full_suite(
             repo,
+            argv=[sys.executable, "-m", "pytest", "-n", "0"],
             use_cache=True,
             serve_failures=True,
             stream=False,
@@ -587,7 +645,7 @@ def test_runner_seams_cache_hit_miss_and_failure_rerun(tmp_path: Path) -> None:
             id6="31pef-puk64",
             attempt=2,
             base_commit=fail_commit,
-            argv=list(runner_shared.SUITE_CHECK_ARGV),
+            argv=orig_suite_argv,
             extract_failures=runner_shared.extract_suite_failures,
             parse_summary=runner_shared.parse_suite_summary,
         )
