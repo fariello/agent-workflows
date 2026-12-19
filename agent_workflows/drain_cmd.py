@@ -128,7 +128,7 @@ def render_drain_prompt(
     lines.extend(
         [
             f"- `allow_approve`: `{'true' if allow_approve else 'false'}` "
-            "(never approve plans or specs unless `true`)",
+            "(clean reviewed IPDs that passed every lifecycle gate without skipping approve and execute automatically; reviewed specs and gated approvals require `true`)",
             f"- `allow_push`: `{'true' if allow_push else 'false'}` "
             "(never run `git push` unless `true`)",
         ]

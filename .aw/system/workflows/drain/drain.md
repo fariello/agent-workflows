@@ -1,6 +1,6 @@
 # Drain (autonomous repository queue drainer)
 
-Treat this file as the controlling instruction for an autonomous repository drain pass on the current Git repository managed with `agent-workflows` (`aw`). Drain all actionable, unclaimed work across the repository's `aw` lifecycle: stranded lanes and stale worktrees, specifications (specs), backlog items, Implementation Plan Documents (IPDs) and Sets, pending operational prompts, and pending research prompts (when enabled or configured with a research roster). Process work one unit or one Set at a time in dependency order until no actionable unclaimed work remains. Coordinate safely with concurrent agents and runners active in this repository, verify whether each item is still relevant or should be retired, use the `aw` toolset end-to-end, audit missed automatic closeouts, respect every repository-specific safety and confirmation gate, and record all actions in a per-agent durable running markdown walkthrough log.
+Treat this file as the controlling instruction for an autonomous repository drain pass on the current Git repository managed with `agent-workflows` (`aw`). Drain all actionable, unclaimed work across the repository's `aw` lifecycle: stranded lanes and stale worktrees, specifications (specs), backlog items, Implementation Plan Documents (IPDs) and Sets, pending operational prompts, and pending research prompts (when enabled or configured with a research roster). Process work one unit or one Set at a time in dependency order until no actionable unclaimed work remains. Automatically approve and execute reviewed IPDs that completed every required lifecycle check without skipping and require no human decision; close out completed backlog items and specs with cited evidence rather than leaving closeout busywork behind. Coordinate safely with concurrent agents and runners active in this repository, verify whether each item is still relevant or should be retired, use the `aw` toolset end-to-end, audit missed automatic closeouts, respect every repository-specific safety and confirmation gate, and record all actions in a per-agent durable running markdown walkthrough log. In interactive sessions, after draining everything that can proceed autonomously, ask remaining human decisions one at a time via `/aw-askme` and resume draining newly unblocked work.
 
 ## Read first (discover this repository's rules before editing anything)
 
@@ -15,16 +15,16 @@ Trust the current repository's files over this workflow whenever they are more s
 
 Continue iterating until all three conditions hold:
 
-1. `aw attention --order-by depth` and `aw find prompts --status pending` report zero actionable unclaimed `ready` or `active` specs, backlog items, pending IPDs, pending operational prompts, authorized pending research prompts, or recoverable stranded lanes, **or** every remaining non-terminal item falls into one of these categories:
+1. `aw attention --order-by depth` and `aw find prompts --status pending` report zero actionable unclaimed `ready` or `active` specs, backlog items, pending IPDs, pending operational prompts, authorized pending research prompts, or recoverable stranded lanes, **or** every remaining non-terminal item falls into one of these categories (and in an interactive session, remaining human decisions have been walked through via Step 9 `/aw-askme` and any resulting newly unblocked work has been drained):
    - actively `running` or `queued` in a live peer run shown by `aw runs --active` (record as `in-flight-peer`; do not touch);
-   - awaiting explicit human-only approval (for example setting `approved` with `--by-human` on a spec or plan when the operator did not explicitly authorize approving it in this session; record as `awaiting-human-approval`);
+   - awaiting genuinely required human approval: a `reviewed` spec requiring human `--by-human` sign-off (when `--allow-approve` was not granted for specs in this session), or a reviewed IPD that did **not** pass all gates cleanly (for example `no-go` or `REJECT` verdict, unresolved blocking open questions, human-owned scope/policy/public-contract/abandonment decisions, or skipped lifecycle steps; record as `awaiting-human-approval`);
    - marked `Attended: required` or gated by a repository confirmation rule in `AGENTS.md` (such as paid API spending, external publishing or deployment, or mutating sibling repositories or gitignored primary-checkout directories; record as `needs-attended-or-confirm`; do not run unattended);
    - an actionable pending research prompt when no research roster or participants were supplied and the operator did not explicitly authorize running research prompts in this session (record as `needs-research-roster-or-confirm` with the exact ready-to-run `aw research run` command); or
    - genuinely blocked on an external or human decision that repository evidence cannot resolve (recorded as `blocked` or `deferred` with a typed gate, or logged with the exact decision needed).
 2. Stale merged lanes and completed temporary worktrees are cleaned up (`aw lanes list` and `git worktree list` show no orphaned merged worktrees from finished runs), without disturbing any active peer run or deleting unrecovered unmerged work.
 3. All final checks pass (`aw check`, `aw check meta`, `aw attention --check`, `aw check-local-leaks` when available, and the repository's own test suite whenever code or tests changed), and your per-agent running log is marked `complete` and committed to `main`. Never run `git push` unless the operator explicitly authorized pushing in this session's invocation.
 
-Do not stop early merely because one item fails, blocks on a human decision, awaits human approval, requires an attended session, lacks a research roster, is claimed by a peer, or reveals an `aw` defect. Record the block, skip peer-owned or gated units, and continue to the next unblocked unclaimed unit.
+Do not stop early merely because one item fails, blocks on a human decision, awaits human approval, requires an attended session, lacks a research roster, is claimed by a peer, or reveals an `aw` defect. Record the block, skip peer-owned or gated units, and continue to the next unblocked unclaimed unit. In an interactive session, drain all autonomous work first, then enter Step 9 (`/aw-askme`) to resolve remaining human decisions and resume the drain loop.
 
 ## Process overview
 
@@ -34,7 +34,10 @@ flowchart TD
     B --> C["Peer-safe triage of stranded lanes and stale worktrees"]
     C --> D["Snapshot aw runs --active, worktrees, aw attention, and pending prompts"]
     D --> E{"Any unclaimed actionable unit?"}
-    E -->|No| Z["Final cleanup, checks, finalize per-agent log, and report"]
+    E -->|No| Q{"Interactive session with remaining human decisions?"}
+    Q -->|Yes| R["Step 9: Ask one decision at a time via /aw-askme and record answers"]
+    R --> C
+    Q -->|No| Z["Step 10: Final cleanup, checks, finalize per-agent log, and report"]
     E -->|Yes| F["Select lowest-depth unclaimed unit; skip peer and gated items"]
     F --> G{"Relevance assessment"}
     G -->|Already done in code| H["Close with cited evidence and run closeout audit"]
@@ -135,7 +138,7 @@ Assign exactly one verdict and act on it:
      - Backlog item: `aw backlog set done <id> --evidence "<commit/plan/test evidence>" -m "Already implemented: <summary>"`
      - Pending plan: `aw ipd set superseded <id> -m "<superseded by commit/plan>"` or `aw ipd set not-executed <id> -m "Already implemented in <commit/plan>"`
      - Pending prompt (operational or research): `aw prompt set executed <id> -m "Already executed/answered in <commit/research id>"` or `aw prompt set superseded <id> -m "Superseded by <citation>"`
-     - Spec: if all requirements are implemented and verified with evidence, record the evidence via `aw specs note <id> "<evidence>"` (and transition to `implemented` via `aw specs set implemented <id> --evidence "<citations>"` only when repository policy permits agents to set `implemented`; otherwise log it as ready for human closeout).
+     - Spec: if all linked implementing plans are `executed` and verified with cited evidence (and no unresolved deferred IDs or open requirements remain), close out the spec deterministically through `aw specs set implementing <id>` (linking `--graduated-to <set>` first if legacy executed plans lack `From-Spec`) and `aw specs set implemented <id> --evidence <executed-ipd-path> --yes` rather than leaving closeout busywork for the human. Only defer closeout to the human if a required gate or policy check refuses the transition.
    - Log the finding in your running log's Audit table and proceed to Step 5.
 2. **Obsolete, superseded, or no longer relevant.**
    - Confirm from code, decision logs, and git history that the target subsystem or question was removed, redesigned, or superseded, and that no peer run is actively working on it.
@@ -174,10 +177,13 @@ Use the `aw` toolset directly so the toolkit runs its full pipeline on every uni
    - If `aw plan` fails or leaves incomplete plans (`draft`, `TODO` placeholders, `item_dependencies: "unresolved"`, missing `E-*`/`V-*` bijection, or uncovered orchestrator work), inspect the run (`aw runs show <run-id>`), log any `aw` defect, repair the plan in an isolated worktree so it is review-ready, and re-verify `aw ipd lint`, `aw ipd coverage`, and `aw check`.
 5. **Pending plan in `draft`.**
    - Finish authoring the plan in an isolated worktree so it satisfies `aw ipd lint`, `aw ipd coverage`, and `aw check`, resolve `Item-Dependencies`, then transition it to `to-review` (`aw ipd set to-review <id>`). Retire abandoned drafts under Step 3.
-6. **Pending plan at `to-review`.**
-   - Run `aw review <id|setid>`.
-   - If `aw review` returns `no-go` or surfaces technical gaps, resolve factual questions from repository evidence, revise the plan in an isolated worktree, and re-review (`aw review <id> --yes` when re-reviewing).
-   - Respect repository approval rules: never forge human approval on a plan if the repository requires human approval and the operator did not explicitly authorize approving plans in this session.
+6. **Pending plan at `to-review` or `reviewed`.**
+   - For `to-review`: run `aw review <id|setid>`. If `aw review` returns `no-go` or surfaces technical gaps, resolve factual questions from repository evidence, revise the plan in an isolated worktree, and re-review (`aw review <id> --yes` when re-reviewing).
+   - For `reviewed` (including a plan that just finished `aw review`): evaluate whether human approval is truly needed. **Approve and proceed automatically** (as if with `--full-auto`, using `aw approve <id>` / `aw ipd set approved <id>` or the repository's configured auto-approval transition, then moving straight to Step 4.7) when **all** of these checks hold:
+     1. Every lifecycle step completed without skipping (author lint conforming, resolved `Item-Dependencies`, and `aw ipd coverage` recorded and ready for any orchestrator).
+     2. Review completed with a passing verdict (`APPROVE` or `APPROVE WITH REVISIONS APPLIED`) and passing readiness (`go` or `go-pending-approval`).
+     3. Zero unresolved blocking open questions (`- Blocking: yes`), zero human-owned scope, policy, public-contract, or abandonment decisions, not marked `Attended: required`, and triggering no repository confirmation gate (paid API spend, external publish, sibling-repo edits).
+   - Stop and record as `awaiting-human-approval` (and queue for Step 9 `/aw-askme` in interactive sessions) **only** when one of those checks fails or a human decision is genuinely required. Never forge `--by-human` approval on a `reviewed` spec without explicit authorization (`allow_approve: true` or human answer in Step 9).
 7. **Approved plan or Set (`approved`).**
    - Run `aw exec <id|setid> --full-auto` (or the repository's configured runner command).
    - Let the runner manage dependency sorting, isolated worktrees, merge-and-revalidate gates, and orchestrator retirement. Do not manually duplicate runner ordering or worktree plumbing when `aw exec` handles it.
@@ -204,8 +210,8 @@ For units you executed (or closed with zero active peer runs), audit all five cl
 
 1. **Child IPDs**: Confirm every executed plan moved to `.aw/records/plans/executed/` and passes `aw check meta`.
 2. **Set orchestrators**: Confirm that once every child IPD in a Set reaches a terminal status (`executed`, `superseded`, or `not-executed`), the Set orchestrator retired automatically to `.aw/records/plans/executed/`. If retirement was refused, read the exact refusal in `aw runs show <run-id>`. If the orchestrator genuinely carried uncovered work, author a child IPD to perform it; never delete parent checklist items to bypass coverage.
-3. **Parent backlog items (`from_backlog` / `graduated_to`)**: Confirm that once all plans associated with a backlog item are terminal (with required work `executed`), the backlog item transitioned automatically to `.aw/records/backlog/done/`.
-4. **Associated specs (`from_spec`)**: Confirm that when all implementing plans for a spec are `executed`, the spec's status and cited evidence accurately reflect completion (or note it for human sign-off if repository policy restricts `implemented` transitions).
+3. **Parent backlog items (`from_backlog` / `graduated_to`)**: Confirm that once all plans associated with a backlog item are terminal (with required work `executed`), the backlog item transitioned automatically to `.aw/records/backlog/done/`. Close any completed backlog item that did not auto-close rather than leaving closeout busywork for the human.
+4. **Associated specs (`from_spec` / `graduated_to`)**: Confirm that when all implementing plans for a spec are `executed` and verified with cited evidence (and no unresolved deferred IDs or open requirements remain), the spec advances cleanly to `implemented` (`aw specs set implementing <id>` -> `aw specs set implemented <id> --evidence <executed-ipd-path> --yes`). Close completed specs during the audit instead of leaving them at `approved` or `implementing`, logging an `aw` defect whenever deterministic auto-closeout did not happen on its own.
 5. **Executed prompts**: Confirm every prompt run to completion moved to `.aw/records/prompts/executed/` and passes `aw check meta`.
 
 Whenever any backlog item, orchestrator, prompt, or spec should have closed automatically (with zero active peer runs touching it) but remained `open`, `graduated`, or `pending`:
@@ -254,9 +260,22 @@ Never run `git push`, create git tags, or publish releases without explicit auth
 - **Immutable executed history**: Never alter the recorded steps, evidence, results, or status of a plan already in `.aw/records/plans/executed/`. Fix post-execution gaps with a corrective plan.
 - **Prose and leak hygiene**: Use repository-relative paths (no absolute local paths and no `file://` URIs). Write no em dashes or en dashes in user-facing technical prose. Run `aw check-local-leaks` before committing walkthroughs or public documentation when available.
 
-## Step 9: Final verification and closing report
+## Step 9: Interactive decision phase (`/aw-askme`) and resume loop
 
-When no unclaimed actionable specs, backlog items, pending plans, pending operational prompts, authorized research prompts, or recoverable stranded lanes remain:
+Run this step only after Steps 1 through 8 have drained every unclaimed, unblocked unit that could proceed without human input:
+
+1. **Non-interactive / unattended runs (`aw drain` headless or no human present):** Skip interactive questioning. Never block waiting on stdin. Proceed directly to Step 10 with every remaining human decision, open question, and gated approval documented clearly in the walkthrough log and closing report.
+2. **Interactive sessions (live agent with a human operator present):**
+   - If zero items remain blocked on human decisions, open questions, or truly-needed approvals (such as `reviewed` specs, `awaiting-human` runner questions, blocked plan open questions, stranded-lane target amendments, or confirmation-gated items), proceed directly to Step 10.
+   - Otherwise, read and follow `.aw/system/workflows/askme/askme.md` (`/aw-askme`) strictly:
+     1. Order remaining human decisions by unblock leverage (items that unblock stranded lanes, waiting Sets, or release blockers first).
+     2. Ask **one** decision question at a time in plain, jargon-free language with verified repository facts, concrete options, and a recommendation.
+     3. Wait for the operator's answer and record the decision durably right away (`aw runs answer <run-id>`, open-question resolution in the plan or spec, `aw specs set approved <id> --by-human`, `aw approve <id>`, or typed gate update) before asking the next question.
+     4. Once the human's answers unblock actionable work (or after finishing the current batch of decisions), **resume the drain loop at Step 1 / Step 2** to execute the newly unblocked work, then repeat until no actionable or answerable work remains.
+
+## Step 10: Final verification and closing report
+
+When no unclaimed actionable specs, backlog items, pending plans, pending operational prompts, authorized research prompts, recoverable stranded lanes, or (in interactive sessions) answerable human decisions remain:
 
 1. Run one final Step 1 pass to confirm no temporary worktrees or merged lanes you created remain behind.
 2. Run final validation from a clean isolated worktree: `aw check`, `aw check meta`, `aw attention --check`, `aw check-local-leaks` (when available), and the repository's test suite (whenever code or tests were modified).

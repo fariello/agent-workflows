@@ -10811,7 +10811,8 @@ EXAMPLES
   aw drain --research-roster default                 # also run pending research prompts via aw research run
 
 SAFETY & DEFAULTS
-  Never approves specs/plans unless --allow-approve is passed; never pushes unless --allow-push is passed.
+  Clean reviewed IPDs that pass every lifecycle check without skipping approve and execute automatically.
+  Never approves reviewed specs or gated approvals unless --allow-approve is passed; never pushes unless --allow-push is passed.
   Pending research prompts are triaged only unless --research-roster, --research-with, or --include-research is passed.
 """,
     )
@@ -10876,7 +10877,7 @@ SAFETY & DEFAULTS
         "--allow-approve",
         dest="allow_approve",
         action="store_true",
-        help="Explicitly authorize approving reviewed specs or plans in this drain session (default: off).",
+        help="Explicitly authorize approving reviewed specs or gated approvals in this drain session (clean reviewed IPDs proceed automatically; default: off).",
     )
     p_drain.add_argument(
         "--allow-push",
