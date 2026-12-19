@@ -130,7 +130,14 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
        0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
        4705 passed, 1 skipped, 10 warnings in 65.26s (0:01:05)
        ```
-    3. Commit evidence: recorded after running `aw commit 18cuk-kac57`.
+    3. `aw commit 18cuk-kac57 -m "test(packaging): include aw-model-compare in wheel console_scripts expectation (18cuk-kac57)" -- tests/test_packaging_distribution.py .aw/records/plans/pending/20261219-prop-57nig-ven20-01-18cuk-kac57-proposal-from-57nig-ven20-fix-release-blocking-bug-15guy-rab.ipd.md` and `git show --stat HEAD`:
+       ```text
+       aw commit: committed 2 path(s): f52490d9390a58b06063e16763bcd996f698c2a9
+       commit f52490d9390a58b06063e16763bcd996f698c2a9 (HEAD -> aw/lane/18cuk-kac57)
+       ...ven20-fix-release-blocking-bug-15guy-rab.ipd.md | 68 +++++++++++++++++++---
+       tests/test_packaging_distribution.py               |  1 +
+       2 files changed, 60 insertions(+), 9 deletions(-)
+       ```
   - Result: pass
 
 
