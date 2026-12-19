@@ -17,7 +17,9 @@ import tempfile
 from pathlib import Path
 import pytest
 
-pytestmark = pytest.mark.core
+# Core marks are applied per test: the three core selection and budget-enforcement smoke
+# checks stay in `core`, while nested-pytest edge-case and `suite_cache.run_full_suite`
+# slot-contention matrix tests remain in the thorough tier.
 
 CONFTEST_HOOKS = """
 import os
@@ -153,6 +155,7 @@ def _clean_env(**overrides: str) -> dict[str, str]:
     return env
 
 
+@pytest.mark.core
 def test_bare_run_selects_core_only(temp_project: Path) -> None:
     res = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-o", "addopts="],
@@ -192,6 +195,7 @@ def test_thorough_env_runs_all(temp_project: Path) -> None:
     assert "deselected" not in res.stdout
 
 
+@pytest.mark.core
 def test_budget_exceeded_enforced_fails(temp_project: Path) -> None:
     env = _clean_env(
         AW_CORE_BUDGET_SECONDS="0.01",
@@ -211,6 +215,7 @@ def test_budget_exceeded_enforced_fails(temp_project: Path) -> None:
     assert "test_core_one" in combined
 
 
+@pytest.mark.core
 def test_budget_exceeded_enforce_zero_warns(temp_project: Path) -> None:
     env = _clean_env(
         AW_CORE_BUDGET_SECONDS="0.01",

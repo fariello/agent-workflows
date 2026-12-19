@@ -35,7 +35,9 @@ from tests import support
 from tests.record_builder import RecordBuilder
 from tests.repo_template import copy_template_repo
 
-pytestmark = pytest.mark.core
+# Core marks are applied per test: fast viewer, watch, dashboard, analytics, and audit
+# invariants stay in `core`, while multi-host worktree integration matrices remain in
+# the thorough tier.
 
 _HOST_SPECS: dict[str, tuple[Any, str]] = {
     "oc": (oc_runipd, "run_opencode"),
@@ -468,6 +470,7 @@ def _make_fake_host_turn(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_run_viewer_verified_split_badge_and_column(tmp_path: Path) -> None:
     """run_viewer renders [verified-split] badge and non-failure split verification column."""
     repo, orig_plan, _ = _init_split_repo(tmp_path, include_dependent=False)
@@ -509,6 +512,7 @@ def test_run_viewer_verified_split_badge_and_column(tmp_path: Path) -> None:
     assert "verified-split" not in run_viewer._FAILED_FILTER_STATUSES
 
 
+@pytest.mark.core
 def test_runs_watch_verified_split_counted_as_success(tmp_path: Path) -> None:
     """runs_watch counts verified-split in _SUCCESS_STATUSES and not _FAIL_STATUSES."""
     assert "verified-split" in runs_watch._SUCCESS_STATUSES
@@ -534,6 +538,7 @@ def test_runs_watch_verified_split_counted_as_success(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_run_dashboard_verified_split_end_state_and_outcome() -> None:
     """run_dashboard classifies verified-split as ok end-state and success outcome."""
     assert "verified-split" in run_dashboard._ITEM_OK
@@ -546,6 +551,7 @@ def test_run_dashboard_verified_split_end_state_and_outcome() -> None:
     assert run_dashboard._outcome("verified-split", "execute", None) == "success"
 
 
+@pytest.mark.core
 def test_run_analytics_verified_split_terminal_ok_and_dispatched(
     tmp_path: Path,
 ) -> None:
@@ -620,6 +626,7 @@ def test_run_analytics_verified_split_terminal_ok_and_dispatched(
     assert ipd_facts[0].quality_flags == ("ok",)
 
 
+@pytest.mark.core
 def test_artifact_audit_verified_split_pending_resolved_and_retired(
     tmp_path: Path,
 ) -> None:

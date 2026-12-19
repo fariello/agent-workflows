@@ -45,10 +45,15 @@ from agent_workflows.runners import (
 )
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
+# Core marks are applied per test: single-host freeze-time refusal, circuit-breaker,
+# item-local refusal, and clean pass-through invariants stay in `core`, while full
+# multi-host (`agy`/`oc`/`kiro`) and isolated-worktree matrices remain in thorough.
 
 ALL_HOSTS = ("agy", "oc", "kiro")
 AGY_OC_HOSTS = ("agy", "oc")
+ALL_HOSTS_CORE_AGY = (pytest.param("agy", marks=pytest.mark.core), "oc", "kiro")
+ALL_HOSTS_CORE_OC = ("agy", pytest.param("oc", marks=pytest.mark.core), "kiro")
+AGY_OC_CORE_AGY = (pytest.param("agy", marks=pytest.mark.core), "oc")
 
 
 def _host_module(host: str) -> Any:
@@ -459,7 +464,7 @@ def _read_events(run_dir: Path) -> list[dict[str, Any]]:
 # =============================================================================
 
 
-@pytest.mark.parametrize("host", ALL_HOSTS)
+@pytest.mark.parametrize("host", ALL_HOSTS_CORE_AGY)
 def test_freeze_time_refusal_87hum_dez85_backlog_set(tmp_path: Path, host: str) -> None:
     """3 open ungated bugs + 3 clean features refuse upfront with zero durable state."""
     repo = _make_repo(tmp_path / f"repo-{host}", with_planned_release=True)
@@ -708,7 +713,7 @@ def test_freeze_time_refusal_execute_ipd_uncarried_obligation(
     assert run_dir.is_dir()
 
 
-@pytest.mark.parametrize("host", ALL_HOSTS)
+@pytest.mark.parametrize("host", ALL_HOSTS_CORE_AGY)
 def test_freeze_time_refusal_quarantined_ipd_execute(tmp_path: Path, host: str) -> None:
     """Pending quarantined IPD queued for execute refuses upfront at freeze time."""
     repo = _make_repo(tmp_path / f"quar-{host}")
@@ -778,7 +783,7 @@ def test_freeze_time_refusal_foreign_merge_head(tmp_path: Path, host: str) -> No
 # =============================================================================
 
 
-@pytest.mark.parametrize("host", ALL_HOSTS)
+@pytest.mark.parametrize("host", ALL_HOSTS_CORE_AGY)
 def test_circuit_breaker_backlog_queue_zero_turns_and_worktrees(
     tmp_path: Path, host: str
 ) -> None:
@@ -1107,7 +1112,7 @@ def test_item_local_refusal_skips_bad_item_and_runs_clean_item(
     assert expected_rule in item_events[0]["rules"]
 
 
-@pytest.mark.parametrize("host", ALL_HOSTS)
+@pytest.mark.parametrize("host", ALL_HOSTS_CORE_OC)
 def test_item_local_refusal_dirty_orchestrator_refused_before_dispatch(
     tmp_path: Path, host: str
 ) -> None:
@@ -1259,7 +1264,7 @@ def test_category_c_clean_open_feature_passes_and_reaches_launcher(
     assert launched == ["ftr301"]
 
 
-@pytest.mark.parametrize("host", AGY_OC_HOSTS)
+@pytest.mark.parametrize("host", AGY_OC_CORE_AGY)
 def test_category_c_clean_gated_bug_passes_initialize_run(
     tmp_path: Path, host: str
 ) -> None:

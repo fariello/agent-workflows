@@ -45,8 +45,11 @@ from agent_workflows import (
 from agent_workflows.runners import agy as agy_runner
 from agent_workflows.runners import oc as oc_runner
 from tests.record_builder import RecordBuilder
+from tests.support import clone_template_git_repo
 
-pytestmark = pytest.mark.core
+# Core marks are applied per test: fast scaffold, parser, production-check, and split
+# invariants stay in `core`, while heavy status-set batch and multi-host runner-close
+# integration tests remain in the thorough tier.
 
 ID_A = "47ruj-zec73"
 ID_A_COMPACT = "47RUJZEC73"
@@ -88,13 +91,11 @@ def _init_repo(tmp_path: Path, name: str = "repo") -> Path:
         ".aw/state",
     ):
         (repo / rel).mkdir(parents=True, exist_ok=True)
+    clone_template_git_repo(repo, with_commit=False, branch="main")
     (repo / ".aw" / "config" / "project.json").write_text(
         json.dumps({"metadata_schema": 2}), encoding="utf-8"
     )
     (repo / "README.md").write_text("# Test Repo\n", encoding="utf-8")
-    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
-    _git(repo, "config", "user.email", "test@example.com")
-    _git(repo, "config", "user.name", "Test User")
     _git(repo, "add", ".aw/config/project.json", "README.md")
     _git(repo, "commit", "-q", "-m", "initial")
     return repo
@@ -249,6 +250,7 @@ def _add_plan(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 class TestMultiFromBacklogScaffold:
     def test_scaffold_inherits_priority_kind_release_and_normalizes_compact_id10(
         self, tmp_path: Path
@@ -707,6 +709,7 @@ class TestMultiFromBacklogStatusSet:
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 class TestMultiFromBacklogProductionChecksAndSplit:
     def test_production_checks_membership_and_malformed_rejection(
         self, tmp_path: Path

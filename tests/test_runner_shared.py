@@ -56,7 +56,9 @@ from tests.repo_template import copy_template_repo
 # Scrub AW_CONFIG_DIR so unittest without conftest does not leak ambient agent config
 os.environ.pop("AW_CONFIG_DIR", None)
 
-pytestmark = pytest.mark.core
+# Core marks are applied per class/method: fast in-process contract and policy classes
+# plus fast representative subsystem checks stay in `core`, while > 0.5s multi-subprocess
+# git-worktree integration tests remain in the thorough tier.
 
 BOTH = ("oc_runipd", "agy_runipd")
 _MODULES = {
@@ -100,6 +102,7 @@ HOST_LABELS = {"oc_runipd": "aw oc run", "agy_runipd": "aw agy run"}
 #   `tests/test_resolve_plan_path_typed.py` (`ResolvePlanPathTypedTests`).
 
 
+@pytest.mark.core
 class WrapperTests(unittest.TestCase):
     """The wrapped symbols: original signature kept, callable at original name."""
 
@@ -113,6 +116,7 @@ class WrapperTests(unittest.TestCase):
                     )
 
 
+@pytest.mark.core
 class CrossHostSuccessBarEqualityTests(unittest.TestCase):
     """`runnoop` Order 01 (`49bah-vox50`) E-04: the two success bars may not diverge between the hosts.
 
@@ -171,6 +175,7 @@ class CrossHostSuccessBarEqualityTests(unittest.TestCase):
         self.assertEqual(agy_runipd.NEEDS_INPUT_TOKEN, runner_shared.NEEDS_INPUT_TOKEN)
 
 
+@pytest.mark.core
 class DriverErrorUnificationTests(unittest.TestCase):
     """`DriverError` unification and exception hierarchy across runners."""
 
@@ -206,6 +211,7 @@ class DriverErrorUnificationTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class CrossHostReadIdReExportTests(unittest.TestCase):
     """51fif-tog19 / 38suy-hoj73 E-03: both hosts expose `_read_id` bound to permissive `artifact_meta.read_loose_id`."""
 
@@ -226,6 +232,7 @@ class CrossHostReadIdReExportTests(unittest.TestCase):
                 self.assertEqual(host_fn(tab_separated), "abc123")
 
 
+@pytest.mark.core
 class RunagyShimReadIdReExportTests(unittest.TestCase):
     """96suh-god93 / 29zam-dik85 E-04: tools/ipdrunner/runagy.py re-exports agy_runipd._read_id."""
 
@@ -241,6 +248,7 @@ class RunagyShimReadIdReExportTests(unittest.TestCase):
         self.assertEqual(shim._read_id("-\tId: abc123"), "abc123")
 
 
+@pytest.mark.core
 class BehaviorThroughWrapperTests(unittest.TestCase):
     """The behavior half the injected symbols' fingerprint exemption is backed by."""
 
@@ -315,6 +323,7 @@ class BehaviorThroughWrapperTests(unittest.TestCase):
                     _MODULES[runner].validate_manifest({"schema_version": 999})
 
 
+@pytest.mark.core
 class DiscoverPlansRecordTypeTests(unittest.TestCase):
     """The record types are now the SAME, deliberately."""
 
@@ -344,6 +353,7 @@ class DiscoverPlansRecordTypeTests(unittest.TestCase):
                     self.assertEqual(record.kind, "child")
 
 
+@pytest.mark.core
 class PrintStatusRenderingTests(unittest.TestCase):
     """`print_status` is the one host-naming-only symbol: prove BOTH hosts render as before."""
 
@@ -830,6 +840,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
                 self.assertEqual(overlap(repo, ["unrelated.txt"]), [])
                 self.assertEqual(overlap(repo, []), [])
 
+    @pytest.mark.core
     def test_dirty_tree_overlap_delegates_to_single_porcelain_parser(self):
         """specfin7ck-01 (30yew-qir17) E-03: prove dirty_tree_overlap delegates to lane_containment's parser.
 
@@ -1840,6 +1851,7 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class LifecycleDuplicatePlacementCauseTests(unittest.TestCase):
     """lifecycledup-02 (`52net-qaq67`) E-02/E-03: cause constant, verdict, classifier, and predicate tests."""
 
@@ -1907,6 +1919,7 @@ class LifecycleDuplicatePlacementCauseTests(unittest.TestCase):
         self.assertIn("more than one lifecycle location", dec.reason)
 
 
+@pytest.mark.core
 class CanonicalRunsRootTests(unittest.TestCase):
     """Canonical run-root and analytics namespace tests (runanalytics Order 01, `83xuk-zow83`).
 
@@ -2124,6 +2137,7 @@ class CanonicalRunsRootTests(unittest.TestCase):
             self.assertFalse(runner_shared.analytics_root(repo).exists())
 
 
+@pytest.mark.core
 class SharedVerificationResolutionTests(unittest.TestCase):
     """`hostdefault-02` (`56hip-xaj94`) E-01: the ONE host-neutral verification resolution."""
 
@@ -2438,6 +2452,7 @@ class VerificationChainFrozenStateTests(unittest.TestCase):
         self.assertNotIn("launch_profile", self.frozen("agy_runipd", [], None))
 
 
+@pytest.mark.core
 class AgyVerificationFlagSurfaceTests(unittest.TestCase):
     """`hostdefault-02` (`56hip-xaj94`) E-02: the tri-state spelling, and the two silent-bypass traps."""
 
@@ -2547,6 +2562,7 @@ class AgyVerificationFlagSurfaceTests(unittest.TestCase):
                     )
 
 
+@pytest.mark.core
 class VerificationDestAsymmetryPerHostTests(unittest.TestCase):
     """Pin the per-host verification flag contract and its operator-visible consequences.
 
@@ -2915,6 +2931,7 @@ class IntegrationDeferralLadderTests(unittest.TestCase):
 
     # ---- rung 1: defer, re-attempt, and the budget ------------------------------------------------
 
+    @pytest.mark.core
     def test_decide_integration_deferral_semantics_and_limits(self):
         decision = self.decide()
         self.assertTrue(decision.deferred)
@@ -2954,6 +2971,7 @@ class IntegrationDeferralLadderTests(unittest.TestCase):
         self.assertFalse(runner_shared.classify_integration_refusal("something-new"))
         self.assertFalse(self.decide(integ_kind="something-new").deferred)
 
+    @pytest.mark.core
     def test_merge_conflict_terminal_and_budget_independence(self):
         decision = self.decide(
             integ_kind=runner_shared.INTEGRATION_REFUSAL_CONFLICT, attempts_used=1
@@ -2990,6 +3008,7 @@ class IntegrationDeferralLadderTests(unittest.TestCase):
 
     # ---- the 2026-09-21 rename, and its back-compatibility guarantee (`22yeh-vuq95`) ------------------
 
+    @pytest.mark.core
     def test_the_status_vocabulary_and_legacy_aliases(self):
         self.assertEqual(runner_shared.INTEGRATION_DEFERRED_STATUS, "merge-retry")
         self.assertEqual(runner_shared.INTEGRATION_BLOCKED_STATUS, "fail-merge")
@@ -3114,6 +3133,7 @@ class IntegrationDeferralLadderTests(unittest.TestCase):
         )
         return outcome, slept
 
+    @pytest.mark.core
     def test_poll_ladder_bounds_and_dirt_clearing(self):
         # Bound I: wall time bound
         outcome, slept = self.poll(
@@ -3165,6 +3185,7 @@ class IntegrationDeferralLadderTests(unittest.TestCase):
         self.assertEqual(outcome_explicit.polls, 2)
         self.assertEqual(len(slept_explicit), 2)
 
+    @pytest.mark.core
     def test_main_last_activity_is_the_NEWER_of_head_time_and_dirty_mtime(self):
         import subprocess
 
@@ -3187,6 +3208,7 @@ class IntegrationDeferralLadderTests(unittest.TestCase):
             assert age is not None
             self.assertLess(age, 120.0)
 
+    @pytest.mark.core
     def test_reattempt_deferred_integrations_poll_includes_rename_source(self):
         """Poll checks both rename destination and rename source so dirty orig does not report dirt-cleared."""
         import subprocess
@@ -3288,6 +3310,7 @@ class IntegrationDeferralLadderTests(unittest.TestCase):
 
     # ---- rung 3: the ask, which must never hang ---------------------------------------------------
 
+    @pytest.mark.core
     def test_interactive_ask_behavior_and_prompt_predicate(self):
         import argparse
 
@@ -3338,6 +3361,7 @@ class IntegrationDeferralLadderTests(unittest.TestCase):
 
     # ---- OQ-03: resolution, dependencies, and cascade ---------------------------------------------
 
+    @pytest.mark.core
     def test_exhausted_deferrals_resolution(self):
         events: list = []
         saved: list = []
@@ -3378,6 +3402,7 @@ class IntegrationDeferralLadderTests(unittest.TestCase):
             [],
         )
 
+    @pytest.mark.core
     def test_deferred_item_dependency_cascade_and_reconcile(self):
         with tempfile.TemporaryDirectory() as repo_td:
             state = {
@@ -3716,6 +3741,7 @@ class StrandedLanePredicateTests(unittest.TestCase):
             self.assertEqual(rec["lane_state"], runner_shared.LANE_LANDED)
             self.assertFalse(rec["needs_attention"])
 
+    @pytest.mark.core
     def test_records_and_worktree_display(self):
         import subprocess
 
@@ -3906,6 +3932,7 @@ class SupersededLaneTests(unittest.TestCase):
                 "would let an unreadable record silence a real stranding",
             )
 
+    @pytest.mark.core
     def test_the_predicate_is_three_valued(self):
         """`lane_plan_is_terminal` must distinguish no/yes/unknown, since the caller keys on `is True`."""
         with tempfile.TemporaryDirectory() as d:
@@ -4030,6 +4057,7 @@ class ContentLandedReadingTests(unittest.TestCase):
                 True,
             )
 
+    @pytest.mark.core
     def test_a_genuinely_ABSENT_commit_reads_False(self):
         with tempfile.TemporaryDirectory() as d:
             root = pathlib.Path(d)
@@ -4312,6 +4340,7 @@ class OneRowPerLaneTests(unittest.TestCase):
             self.assertEqual(recs[0]["run_count"], 2)
 
 
+@pytest.mark.core
 class LaneWorktreeDisplayExistenceTests(unittest.TestCase):
     """E-05: a row must not assert a directory that is gone, and must still name one that is there."""
 
@@ -4904,6 +4933,7 @@ class ReintegrationVerbTests(unittest.TestCase):
             self.assertEqual(outcome_err.code, runner_shared.REINTEGRATE_ERROR)
             self.assertIn("git exploded", outcome_err.reason)
 
+    @pytest.mark.core
     def test_a_merge_conflict_item_is_ALSO_re_attemptable(self):
         """OQ-01: both statuses, because main has moved and only the gate can say if it still conflicts.
 
@@ -5092,6 +5122,7 @@ class ResumeIntegrationPassTests(unittest.TestCase):
             self.assertEqual(records[0]["code"], runner_shared.REINTEGRATE_ERROR)
             self.assertEqual(item["status"], "merge-needs-human")
 
+    @pytest.mark.core
     def test_items_that_genuinely_need_a_turn_are_NOT_captured(self):
         """E-04 narrows the flag's reach; it does not redefine it.
 
@@ -5273,6 +5304,7 @@ class MeasuredIncidentsAreSurvivedTests(unittest.TestCase):
                 )
 
 
+@pytest.mark.core
 class PathSelectorKindTests(unittest.TestCase):
     """Regression test for preserving kind in expand_selectors (53yaj-bem32 E-10 / BUG-15)."""
 
@@ -5307,6 +5339,7 @@ class PathSelectorKindTests(unittest.TestCase):
                     )
 
 
+@pytest.mark.core
 class SharedColorDecisionTests(unittest.TestCase):
     """`should_color` is a sanctioned DELEGATION to `term.should_color` (IPD `54xir-miz64` E-02).
 
@@ -5369,6 +5402,7 @@ class SharedColorDecisionTests(unittest.TestCase):
         self.assertTrue(runner_shared.should_color(self._TTYStream()))
 
 
+@pytest.mark.core
 class GateAnswerVocabularyTests(unittest.TestCase):
     """The closed vocabulary an agent answers a refused integration with."""
 
@@ -5439,6 +5473,7 @@ class GateAnswerVocabularyTests(unittest.TestCase):
         self.assertFalse(runner_shared.validate_gate_answer(Hostile()).usable)
 
 
+@pytest.mark.core
 class FollowGeneratedRemovedTests(unittest.TestCase):
     def test_follow_generated_flag_removed_from_shared_tables(self):
         self.assertNotIn("--follow-generated", runner_shared.RUN_POLICY_FLAGS_BY_FLAG)
@@ -5466,6 +5501,7 @@ class FollowGeneratedRemovedTests(unittest.TestCase):
         self.assertNotIn("--follow-generated", content)
 
 
+@pytest.mark.core
 class LegacySpecEditsStateTests(unittest.TestCase):
     """specrpt (56juk-sub85) E-07: legacy on-disk spec_edits_reconciliation state renders correctly.
 
@@ -5575,6 +5611,7 @@ class LegacySpecEditsStateTests(unittest.TestCase):
             self.assertEqual(buf.getvalue(), "")
 
 
+@pytest.mark.core
 class FullAutoDurableHistoryPinTests(unittest.TestCase):
     """Exercise the approval command each host emits for full-auto review."""
 
@@ -5626,6 +5663,7 @@ class FullAutoDurableHistoryPinTests(unittest.TestCase):
                 )
 
 
+@pytest.mark.core
 class OutputModeFlagsGuardTests(unittest.TestCase):
     """Guard the already-landed output-mode-flags lift (30miz-yez83 / 10nok-fek70).
 
@@ -5904,6 +5942,7 @@ class DanglingCommitSearchTests(unittest.TestCase):
             return 0
         return sum(1 for p in lf_path.rglob("*") if p.is_file())
 
+    @pytest.mark.core
     def test_01_deleted_branch_commit_found_by_needle(self):
         """(1) A commit on a deleted branch is found by subject needle with sha, subject and date."""
         helper = self._get_helper()
@@ -6073,6 +6112,7 @@ class DanglingCommitSearchTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class HostCommandRemedyGuardTests(unittest.TestCase):
     """Guard against doubled verbs and malformed subcommands in host remedies.
 
@@ -6288,6 +6328,7 @@ class HostCommandRemedyGuardTests(unittest.TestCase):
             )
 
 
+@pytest.mark.core
 class SessionIdPrecedenceTests(unittest.TestCase):
     """Behavioral guard for decision 06-74gon-boh52-D1 (ses_ preference over earlier conversation_id)."""
 
@@ -6341,6 +6382,7 @@ class SessionIdPrecedenceTests(unittest.TestCase):
                     self.assertEqual(fn(log_path), "conv-FIRST")
 
 
+@pytest.mark.core
 class LoadStateValidationTests(unittest.TestCase):
     """Behavioral tests for runner_shared.load_state error handling and validation."""
 
@@ -6483,7 +6525,6 @@ class ReviewSequenceIncompleteStatusRestoreTests(unittest.TestCase):
                 )
 
 
-@pytest.mark.core
 class SelectorQueueFilterTests(unittest.TestCase):
     """45qob-cuk24 E-01 / V-01: runner_shared queue-filter seam narrows expanded selection and freezes selector_filter."""
 
@@ -6638,6 +6679,7 @@ class SelectorQueueFilterTests(unittest.TestCase):
                 state["options"].get("selector_filter"), {"dates": ["2026"]}
             )
 
+    @pytest.mark.core
     def test_empty_filter_results_and_bad_expression(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = self._make_repo(pathlib.Path(tmp))

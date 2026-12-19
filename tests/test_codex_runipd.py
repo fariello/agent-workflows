@@ -33,8 +33,12 @@ from tests.fake_codex_cli import (
     install_fake_codex_cli,
 )
 from tests.record_builder import RecordBuilder
+from tests.support import clone_template_git_repo
 
-pytestmark = pytest.mark.core
+# Core marks are applied per test: fast host-label, parser, profile, event-rendering,
+# capability/hardened-profile refusal, and redaction invariants stay in `core`, while
+# multi-lane fake-codex end-to-end, fault-mode matrices, and stall-timeout tests remain
+# in the thorough tier.
 
 
 def _synthetic_openai_key(tag: str) -> str:
@@ -48,13 +52,7 @@ def _synthetic_codex_token(tag: str) -> str:
 
 
 def _init_git_repo(repo_root: Path) -> None:
-    repo_root.mkdir(parents=True, exist_ok=True)
-    for cmd in (
-        ["git", "init", "-q", "-b", "main"],
-        ["git", "config", "user.email", "test@example.invalid"],
-        ["git", "config", "user.name", "Test User"],
-    ):
-        subprocess.run(cmd, cwd=repo_root, check=True, capture_output=True)
+    clone_template_git_repo(repo_root, with_commit=False, branch="main")
     (repo_root / ".gitignore").write_text(
         ".aw/state/\n.aw/runs/\n.aw/worktrees/\n", encoding="utf-8"
     )
@@ -253,6 +251,7 @@ def _temp_codex_registry_entry() -> Iterator[None]:
             runner_profiles.RUNNER_REGISTRY.pop("codex", None)
 
 
+@pytest.mark.core
 class TestCodexHostLabelsParserAndProfileResolution:
     """(1) Local CODEX_HOST_LABELS, CLI parity, driver_begin/finalize, and profile resolution."""
 
@@ -918,6 +917,7 @@ class TestCodexTerminalFailuresStreamingModelObservationAndPromptBounding:
         )
         assert remaining_after_err == []
 
+    @pytest.mark.core
     def test_render_codex_event_streams_tools_text_usage_and_ignores_nontool(
         self,
     ) -> None:
@@ -1523,6 +1523,7 @@ class TestCodexContainmentSandboxingSessionIsolationAndRedaction:
             )
         assert len(install.read_invocations()) == 1
 
+    @pytest.mark.core
     def test_hardened_execution_profile_refusals_and_enforcement(
         self, tmp_path: Path
     ) -> None:
@@ -1629,6 +1630,7 @@ class TestCodexContainmentSandboxingSessionIsolationAndRedaction:
         assert wrapped != base_argv
         assert any("aw-landlock-bootstrap.py" in tok for tok in wrapped)
 
+    @pytest.mark.core
     def test_openai_api_key_and_codex_access_token_redacted_everywhere(
         self, tmp_path: Path
     ) -> None:

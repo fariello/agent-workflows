@@ -34,8 +34,11 @@ from agent_workflows import cli, question_inbox
 from agent_workflows.notify import registry
 from tests.fake_telegram import run_fake_telegram
 from tests.record_builder import RecordBuilder
+from tests.support import RunResult, run_cli_inproc
 
-pytestmark = pytest.mark.core
+# Core marks are applied per test: fast in-process checks for every `aw notify` leaf
+# stay in `core`, while `pty.fork` interactive setup and `SIGTERM` listener subprocess
+# tests remain in the thorough tier.
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -43,6 +46,22 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # -----------------------------------------------------------------------------
 # Helpers
 # -----------------------------------------------------------------------------
+
+
+def _run_cli_inproc(
+    argv: list[str],
+    *,
+    env: dict[str, str],
+    stdin_data: str | None = None,
+    cwd: Path | None = None,
+) -> RunResult:
+    """Run `aw notify ...` in-process with pinned environment and captured I/O."""
+    return run_cli_inproc(
+        ["notify", *argv],
+        cwd=cwd or REPO_ROOT,
+        env=env,
+        input=stdin_data,
+    )
 
 
 def _run_cli_subprocess(
@@ -195,7 +214,11 @@ class _LoopbackWebhookServer:
 
         self._server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
         self.port = self._server.server_port
-        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._thread = threading.Thread(
+            target=self._server.serve_forever,
+            kwargs={"poll_interval": 0.01},
+            daemon=True,
+        )
         self._thread.start()
 
     def stop(self) -> None:
@@ -214,6 +237,7 @@ class _LoopbackWebhookServer:
 # -----------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_setup_telegram_refuses_non_tty(tmp_path: Path) -> None:
     """setup telegram refuses non-interactive execution with exit 2 and writes no file (E-01, A54)."""
     aw_home = tmp_path / "aw_home"
@@ -222,14 +246,14 @@ def test_setup_telegram_refuses_non_tty(tmp_path: Path) -> None:
     env["AW_HOME"] = str(aw_home)
     env["PYTHONPATH"] = str(REPO_ROOT)
 
-    # 1. Non-interactive stdin (DEVNULL)
-    res = _run_cli_subprocess(["setup", "telegram"], env=env, stdin_data=None)
+    # 1. Non-interactive stdin (StringIO / non-TTY)
+    res = _run_cli_inproc(["setup", "telegram"], env=env, stdin_data=None)
     assert res.returncode == 2
     assert "interactive terminal" in res.stderr
     assert not (aw_home / "notify.json").exists()
 
     # 2. Refuses --agent flag
-    res_agent = _run_cli_subprocess(
+    res_agent = _run_cli_inproc(
         ["setup", "telegram", "--agent"], env=env, stdin_data=None
     )
     assert res_agent.returncode == 2
@@ -486,6 +510,7 @@ def test_setup_telegram_interactive_success(tmp_path: Path) -> None:
         assert data["telegram"]["mode"] == "terse"
 
 
+@pytest.mark.core
 def test_setup_webhook_aw_and_text(tmp_path: Path) -> None:
     """setup webhook sends test notification and saves config for aw and text formats (E-05, V-05)."""
     aw_home = tmp_path / "aw_home"
@@ -500,7 +525,7 @@ def test_setup_webhook_aw_and_text(tmp_path: Path) -> None:
 
         # 1. format: aw
         url_aw = f"{server.base_url}/secret/path/aw"
-        res_aw = _run_cli_subprocess(
+        res_aw = _run_cli_inproc(
             ["setup", "webhook", "--url", url_aw, "--format", "aw"], env=env
         )
         assert res_aw.returncode == 0
@@ -513,7 +538,7 @@ def test_setup_webhook_aw_and_text(tmp_path: Path) -> None:
 
         # 2. format: text
         url_text = f"{server.base_url}/secret/path/text"
-        res_text = _run_cli_subprocess(
+        res_text = _run_cli_inproc(
             ["setup", "webhook", "--url", url_text, "--format", "text"], env=env
         )
         assert res_text.returncode == 0
@@ -526,6 +551,7 @@ def test_setup_webhook_aw_and_text(tmp_path: Path) -> None:
         server.stop()
 
 
+@pytest.mark.core
 def test_setup_webhook_ntfy_and_stdin(tmp_path: Path) -> None:
     """setup webhook supports ntfy format and --url-stdin with path redaction (E-05, V-05)."""
     aw_home = tmp_path / "aw_home"
@@ -540,7 +566,7 @@ def test_setup_webhook_ntfy_and_stdin(tmp_path: Path) -> None:
 
         # 1. format: ntfy
         url_ntfy = f"{server.base_url}/secret/path/ntfy"
-        res_ntfy = _run_cli_subprocess(
+        res_ntfy = _run_cli_inproc(
             ["setup", "webhook", "--url", url_ntfy, "--format", "ntfy"], env=env
         )
         assert res_ntfy.returncode == 0
@@ -553,7 +579,7 @@ def test_setup_webhook_ntfy_and_stdin(tmp_path: Path) -> None:
 
         # 2. --url-stdin reads URL without echo
         url_stdin = f"{server.base_url}/secret/path/stdin"
-        res_stdin = _run_cli_subprocess(
+        res_stdin = _run_cli_inproc(
             ["setup", "webhook", "--url-stdin", "--format", "aw"],
             env=env,
             stdin_data=f"{url_stdin}\n",
@@ -574,6 +600,7 @@ def test_setup_webhook_ntfy_and_stdin(tmp_path: Path) -> None:
         server.stop()
 
 
+@pytest.mark.core
 def test_setup_webhook_500_failure(tmp_path: Path) -> None:
     """setup webhook exits 1 and writes nothing when endpoint returns HTTP 500 (E-05, V-05)."""
     aw_home = tmp_path / "aw_home"
@@ -587,7 +614,7 @@ def test_setup_webhook_500_failure(tmp_path: Path) -> None:
         env["PYTHONPATH"] = str(REPO_ROOT)
 
         url_fail = f"{server.base_url}/secret/fail/500"
-        res = _run_cli_subprocess(["setup", "webhook", "--url", url_fail], env=env)
+        res = _run_cli_inproc(["setup", "webhook", "--url", url_fail], env=env)
         assert res.returncode == 1
         assert "Webhook test failed" in res.stderr
         assert not (aw_home / "notify.json").exists()
@@ -597,6 +624,7 @@ def test_setup_webhook_500_failure(tmp_path: Path) -> None:
         server.stop()
 
 
+@pytest.mark.core
 def test_setup_command_lifecycle(tmp_path: Path) -> None:
     """setup command runs test execution and saves config only on success (E-05)."""
     aw_home = tmp_path / "aw_home"
@@ -615,7 +643,7 @@ def test_setup_command_lifecycle(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    res_ok = _run_cli_subprocess(
+    res_ok = _run_cli_inproc(
         ["setup", "command", "--", sys.executable, str(script_ok), "--flag"],
         env=env,
     )
@@ -634,7 +662,7 @@ def test_setup_command_lifecycle(tmp_path: Path) -> None:
     script_fail = tmp_path / "dummy_fail.py"
     script_fail.write_text("import sys\nsys.exit(1)\n", encoding="utf-8")
 
-    res_fail = _run_cli_subprocess(
+    res_fail = _run_cli_inproc(
         ["setup", "command", "--", sys.executable, str(script_fail)],
         env=env,
     )
@@ -642,6 +670,7 @@ def test_setup_command_lifecycle(tmp_path: Path) -> None:
     assert "Command hook test failed" in res_fail.stderr
 
 
+@pytest.mark.core
 def test_status_unconfigured(tmp_path: Path) -> None:
     """status displays setup hints when unconfigured, and safe agent output (E-02, V-02)."""
     aw_home = tmp_path / "aw_home"
@@ -650,12 +679,12 @@ def test_status_unconfigured(tmp_path: Path) -> None:
     env["AW_HOME"] = str(aw_home)
     env["PYTHONPATH"] = str(REPO_ROOT)
 
-    res_unconf = _run_cli_subprocess(["status"], env=env)
+    res_unconf = _run_cli_inproc(["status"], env=env)
     assert res_unconf.returncode == 0
     assert "No notification channels configured." in res_unconf.stdout
     assert "aw notify setup telegram" in res_unconf.stdout
 
-    res_unconf_agent = _run_cli_subprocess(["status", "--agent"], env=env)
+    res_unconf_agent = _run_cli_inproc(["status", "--agent"], env=env)
     assert res_unconf_agent.returncode == 0
     rec = json.loads(res_unconf_agent.stdout)
     assert rec["schema"] == "aw.agent/v1"
@@ -663,6 +692,7 @@ def test_status_unconfigured(tmp_path: Path) -> None:
     assert rec["exit"] == 0
 
 
+@pytest.mark.core
 def test_status_configured(tmp_path: Path) -> None:
     """status displays channel details when configured without leaking tokens or paths (E-02, V-02)."""
     aw_home = tmp_path / "aw_home"
@@ -693,7 +723,7 @@ def test_status_configured(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    res_conf = _run_cli_subprocess(["status"], env=env)
+    res_conf = _run_cli_inproc(["status"], env=env)
     assert res_conf.returncode == 0
     assert "Channel: telegram" in res_conf.stdout
     assert "Channel: webhook" in res_conf.stdout
@@ -701,7 +731,7 @@ def test_status_configured(tmp_path: Path) -> None:
     assert "987654321" not in res_conf.stdout
     assert "/secret/path/token123" not in res_conf.stdout
 
-    res_agent = _run_cli_subprocess(["status", "--agent"], env=env)
+    res_agent = _run_cli_inproc(["status", "--agent"], env=env)
     assert res_agent.returncode == 0
     agent_out = res_agent.stdout
     assert "secret_token_value_xyz" not in agent_out
@@ -712,7 +742,7 @@ def test_status_configured(tmp_path: Path) -> None:
     assert rec["cmd"] == "notify status"
     assert rec["exit"] == 0
 
-    res_json = _run_cli_subprocess(["status", "--json"], env=env)
+    res_json = _run_cli_inproc(["status", "--json"], env=env)
     assert res_json.returncode == 0
     json_out = res_json.stdout
     assert "secret_token_value_xyz" not in json_out
@@ -724,6 +754,7 @@ def test_status_configured(tmp_path: Path) -> None:
     assert "webhook" in jdata["channels"]
 
 
+@pytest.mark.core
 def test_disable_and_env_protection(tmp_path: Path) -> None:
     """disable disables user channels, rejects unknown channels, and protects env overrides (E-02)."""
     aw_home = tmp_path / "aw_home"
@@ -748,23 +779,24 @@ def test_disable_and_env_protection(tmp_path: Path) -> None:
     env["PYTHONPATH"] = str(REPO_ROOT)
 
     # 1. Disable existing telegram channel
-    res = _run_cli_subprocess(["disable", "telegram"], env=env)
+    res = _run_cli_inproc(["disable", "telegram"], env=env)
     assert res.returncode == 0
     cfg = json.loads(cfg_file.read_text(encoding="utf-8"))
     assert cfg["telegram"]["enabled"] is False
 
     # 2. Disable unknown channel exits 1 (E-02)
-    res_unk = _run_cli_subprocess(["disable", "foobar"], env=env)
+    res_unk = _run_cli_inproc(["disable", "foobar"], env=env)
     assert res_unk.returncode == 1
     assert "Unknown channel" in res_unk.stderr
 
     # 3. Disable channel configured via env
     env["AW_NOTIFY_WEBHOOK_URL"] = "https://example.com/webhook"
-    res_env = _run_cli_subprocess(["disable", "webhook"], env=env)
+    res_env = _run_cli_inproc(["disable", "webhook"], env=env)
     assert res_env.returncode == 1
     assert "AW_NOTIFY_WEBHOOK_URL" in res_env.stderr
 
 
+@pytest.mark.core
 def test_notify_test_webhook_success(tmp_path: Path) -> None:
     """test sends verification notifications to working webhook (E-02, V-02)."""
     aw_home = tmp_path / "aw_home"
@@ -791,13 +823,14 @@ def test_notify_test_webhook_success(tmp_path: Path) -> None:
             ),
             encoding="utf-8",
         )
-        res_ok = _run_cli_subprocess(["test", "webhook"], env=env)
+        res_ok = _run_cli_inproc(["test", "webhook"], env=env)
         assert res_ok.returncode == 0
         assert "Webhook test delivered" in res_ok.stdout
     finally:
         server_ok.stop()
 
 
+@pytest.mark.core
 def test_notify_test_webhook_failure(tmp_path: Path) -> None:
     """test exits 1 when webhook test fails (E-02, V-02)."""
     aw_home = tmp_path / "aw_home"
@@ -824,7 +857,7 @@ def test_notify_test_webhook_failure(tmp_path: Path) -> None:
             ),
             encoding="utf-8",
         )
-        res_fail = _run_cli_subprocess(["test", "webhook"], env=env)
+        res_fail = _run_cli_inproc(["test", "webhook"], env=env)
         assert res_fail.returncode == 1
         assert "Webhook test failed" in res_fail.stderr
     finally:
@@ -991,6 +1024,7 @@ def test_listen_lifecycle_and_answering(
                 proc1.communicate()
 
 
+@pytest.mark.core
 def test_docs_notifications_command_lines_parse() -> None:
     """Every 'aw notify ...' command line in docs/notifications.md parses under real CLI parser (E-03, E-04)."""
     doc_path = REPO_ROOT / "docs" / "notifications.md"

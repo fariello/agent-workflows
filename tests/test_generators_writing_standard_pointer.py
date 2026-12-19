@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.support import coordinator_role, git, init_repo, run_cli
+from tests.support import clone_template_git_repo, coordinator_role, run_cli_inproc
 
 pytestmark = pytest.mark.core
 
@@ -41,10 +41,7 @@ def _assert_pointer_before_history(text: str, label: str) -> None:
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     """Create a temporary git repository with standard records directories."""
-    r = init_repo(tmp_path / "repo")
-    (r / "README.md").write_text("initial\n", encoding="utf-8")
-    git(r, "add", "README.md")
-    git(r, "commit", "-m", "initial")
+    r = clone_template_git_repo(tmp_path / "repo")
     (r / ".aw" / "records" / "plans" / "pending").mkdir(parents=True)
     (r / ".aw" / "records" / "specs" / "draft").mkdir(parents=True)
     (r / ".aw" / "records" / "specs" / "to-review").mkdir(parents=True)
@@ -55,7 +52,7 @@ def repo(tmp_path: Path) -> Path:
 
 def test_ipd_scaffold_child_writing_standard_pointer(repo: Path) -> None:
     """Assert child plan scaffold emits the writing standard pointer and retains it through to-review."""
-    res = run_cli(
+    res = run_cli_inproc(
         "ipd",
         "scaffold",
         "--dir",
@@ -86,11 +83,11 @@ def test_ipd_scaffold_child_writing_standard_pointer(repo: Path) -> None:
         child_file.read_text(encoding="utf-8"), "scaffolded child plan"
     )
 
-    lint = run_cli("ipd", "lint", str(child_file), "--phase", "author", cwd=repo)
+    lint = run_cli_inproc("ipd", "lint", str(child_file), "--phase", "author", cwd=repo)
     assert lint.returncode == 0, f"ipd lint author failed: {lint.stdout}\n{lint.stderr}"
 
     with coordinator_role():
-        trans = run_cli(
+        trans = run_cli_inproc(
             "ipd",
             "set",
             "to-review",
@@ -115,7 +112,7 @@ def test_ipd_scaffold_child_writing_standard_pointer(repo: Path) -> None:
 
 def test_ipd_scaffold_orchestrator_writing_standard_pointer(repo: Path) -> None:
     """Assert orchestrator plan scaffold emits the writing standard pointer and lints conforming."""
-    res = run_cli(
+    res = run_cli_inproc(
         "ipd",
         "scaffold",
         "--dir",
@@ -148,13 +145,13 @@ def test_ipd_scaffold_orchestrator_writing_standard_pointer(repo: Path) -> None:
         orch_file.read_text(encoding="utf-8"), "scaffolded orchestrator plan"
     )
 
-    lint = run_cli("ipd", "lint", str(orch_file), "--phase", "author", cwd=repo)
+    lint = run_cli_inproc("ipd", "lint", str(orch_file), "--phase", "author", cwd=repo)
     assert lint.returncode == 0, f"ipd lint author failed: {lint.stdout}\n{lint.stderr}"
 
 
 def test_specs_new_writing_standard_pointer(repo: Path) -> None:
     """Assert specs new emits the writing standard pointer and retains it through to-review."""
-    res = run_cli(
+    res = run_cli_inproc(
         "specs",
         "new",
         "--dir",
@@ -169,11 +166,11 @@ def test_specs_new_writing_standard_pointer(repo: Path) -> None:
     spec_file = next((repo / ".aw" / "records" / "specs").rglob("*.spec.md"))
     _assert_pointer_before_history(spec_file.read_text(encoding="utf-8"), "new spec")
 
-    chk = run_cli("specs", "check", "--dir", str(repo), cwd=repo)
+    chk = run_cli_inproc("specs", "check", "--dir", str(repo), cwd=repo)
     assert chk.returncode == 0, f"specs check failed: {chk.stdout}\n{chk.stderr}"
 
     with coordinator_role():
-        trans = run_cli(
+        trans = run_cli_inproc(
             "specs",
             "set",
             str(spec_file),
@@ -197,7 +194,7 @@ def test_specs_new_writing_standard_pointer(repo: Path) -> None:
 
 def test_backlog_new_writing_standard_pointer(repo: Path) -> None:
     """Assert backlog new emits the writing standard pointer and retains it through parked."""
-    res = run_cli(
+    res = run_cli_inproc(
         "backlog",
         "new",
         "--dir",
@@ -220,11 +217,11 @@ def test_backlog_new_writing_standard_pointer(repo: Path) -> None:
         backlog_file.read_text(encoding="utf-8"), "new backlog item"
     )
 
-    chk = run_cli("backlog", "check", "--dir", str(repo), cwd=repo)
+    chk = run_cli_inproc("backlog", "check", "--dir", str(repo), cwd=repo)
     assert chk.returncode == 0, f"backlog check failed: {chk.stdout}\n{chk.stderr}"
 
     with coordinator_role():
-        trans = run_cli(
+        trans = run_cli_inproc(
             "backlog",
             "set",
             str(backlog_file),
