@@ -47,6 +47,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - `tests/test_ipd_scope_cli.py` failures (`test_scope_verbs_and_early_m106_gate_end_to_end` and `test_lint_blocks_todo_scope_placeholder_at_to_review_and_reviewed`, which call removed `aw reviews record`): already owned by reviewed plan `83xaf-kiw37` (graduating backlog bug `82tad-xar27`), awaiting human approval. Kept separate to avoid duplicate work across plans.
   - Carrier: 83xaf-kiw37
+  - Carrier-Evidence: .aw/records/plans/executed/20261212-ipd-scope-cli-01-83xaf-kiw37-switch-ipd-scope-cli-tests-from-removed-aw-reviews-record-to.ipd.md
 - Stale three-script prose comments in the `tests/test_packaging_distribution.py` module docstring (item 5) and `pyproject.toml` above `[project.scripts]`: left unchanged to keep `E-01` strictly scoped to the `expected` dictionary and avoid widening `scope_paths` to `pyproject.toml`.
   - Carrier-Declined: Cosmetic comment staleness with no behavioral or test impact; kept out of this minimal release-unblocking fix.
 
