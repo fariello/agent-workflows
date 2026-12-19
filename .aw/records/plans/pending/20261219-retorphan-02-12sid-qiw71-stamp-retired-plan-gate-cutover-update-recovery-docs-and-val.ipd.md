@@ -1,6 +1,6 @@
 ---
 id: 12sid-qiw71
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/12sid-qiw71.jsonl; use `aw show 12sid-qiw71`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stamp retired-plan gate cutover, update recovery docs, and validate Set retorphan
@@ -28,13 +28,13 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-02 Update `.aw/system/workflows/plan-review/rejected-plan-recovery.md` (created by prerequisite plan `50zuw-hom86`) per `.aw/system/workflows/technical-writing/technical-writing.md`, using no em or en dashes.
   1. Before editing, run `aw show 99xak-miq88`, `aw show 37juk-joh93`, and `aw show 99rup-tof18` so every Implemented versus Proposed label in the file reflects live repository status.
-  2. In Section 1 ("Scope and labels"), remove backlog `93cak-vah64` from the list of open proposed carriers because its behaviors are now implemented.
+  2. In Section 1 ("Scope and labels"), remove backlog `93cak-vah64` from the list of open proposed carriers because its behaviors are now implemented (keeping any still-unexecuted carriers from `37juk-joh93` or `99rup-tof18`, or stating that no open proposed carriers remain if all have reached `executed`), and keep the **Implemented** definition aligned with Section 8 (every Implemented claim names the demonstrating test in `tests/test_rejected_review_recovery.py`, and may additionally cite supplementary unit coverage in `tests/test_retired_plan_orphan_checks.py`).
   3. In Section 7 ("Replacement checklist"), add `aw ipd set <status> <repl> --supersedes <orig>` to the replacement commands, stating that it records `supersedes` and inherits `blocks_release` from `<orig>` unless `--blocks-release` is passed explicitly, and noting `--blocks-release -` when explicitly de-gating a superseded plan with no replacement gate.
-  4. In Section 8 ("Retiring a plan that carries a gate or dependents"), change the third bullet from **Proposed, carrier `93cak-vah64`** to **Implemented**, documenting both checks and naming the behavioral tests in `tests/test_rejected_review_recovery.py` and `tests/test_retired_plan_orphan_checks.py` that demonstrate them:
+  4. In Section 8 ("Retiring a plan that carries a gate or dependents"), change the third bullet from **Proposed, carrier `93cak-vah64`** to **Implemented**, naming the exact test function names implemented in `tests/test_rejected_review_recovery.py` by `E-03` (plus supplementary coverage in `tests/test_retired_plan_orphan_checks.py`) that demonstrate both checks:
      - `check.superseded-plan-release-gate-dropped` (in `aw check release-gates` and `aw check all`, gated by `cutovers.retired_plan_gate`) flags a superseded gate-only plan whose `blocks_release` has no live or executed successor via `supersedes` or `split_from`;
      - `check.ipd-dependency-retired-target` (in `aw check plans`, `aw check all`, `aw ipd lint`, runner preflight, and the pre-commit dependency hook) flags a live plan carrying an `executed:<retired id6>` edge to a `superseded` or `not-executed` plan before any run.
   - Depends on: E-01
-  - Expected outcome: `.aw/system/workflows/plan-review/rejected-plan-recovery.md` moves both `93cak-vah64` behaviors from Proposed to Implemented, names the passing tests, documents `--supersedes`, keeps the ten-section order and Mermaid diagram intact, and contains zero em or en dashes.
+  - Expected outcome: `.aw/system/workflows/plan-review/rejected-plan-recovery.md` moves both `93cak-vah64` behaviors from Proposed to Implemented, names the exact `tests/test_rejected_review_recovery.py` tests written in `E-03`, documents `--supersedes`, keeps the ten-section order and Mermaid diagram intact, and contains zero em or en dashes.
   - Execution state: pending
 
 - [ ] E-03 Update `tests/test_rejected_review_recovery.py` (created by prerequisite plan `50zuw-hom86`) to assert the implemented orphan-check behavior instead of the superseded known-gap characterization.
@@ -50,7 +50,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ### Task group 3: Lifecycle docs, changelog, and whole-Set validation
 
 - [ ] E-04 Update `docs/artifact-lifecycles.md` and `CHANGELOG.md` per `.aw/system/workflows/technical-writing/technical-writing.md`, using no em or en dashes.
-  1. In `docs/artifact-lifecycles.md`, under Plan Lifecycle Step 6 ("Retire"), add one concise paragraph documenting that operators replacing a plan by hand link the replacement with `aw ipd set <status> <replacement-id6> --supersedes <original-id6>` (which inherits `blocks_release` unless overridden), and that `aw check` flags both a superseded gate-only plan without a live or executed successor (`check.superseded-plan-release-gate-dropped`) and any live plan with an `executed:` edge to a `superseded` or `not-executed` plan (`check.ipd-dependency-retired-target`).
+  1. In `docs/artifact-lifecycles.md`, under `## 1. Plans (Implementation Plan Documents, .ipd.md)` -> `### Each step in detail` -> Step 6 ("Retire"), add one concise paragraph documenting that operators replacing a plan by hand link the replacement with `aw ipd set <status> <replacement-id6> --supersedes <original-id6>` (which inherits `blocks_release` unless overridden), and that `aw check` flags both a superseded gate-only plan without a live or executed successor (`check.superseded-plan-release-gate-dropped`) and any live plan with an `executed:` edge to a `superseded` or `not-executed` plan (`check.ipd-dependency-retired-target`).
   2. In `CHANGELOG.md` under `## 2.0.0 (pending) - AW project layout, storage backends, install wizard, and operational state`, add one `- Added:` bullet naming `--supersedes` (with `blocks_release` inheritance), `check.superseded-plan-release-gate-dropped`, `check.ipd-dependency-retired-target`, `cutovers.retired_plan_gate`, and backlog `93cak-vah64`. If the `50zuw-hom86` changelog bullet states that those cases remain open under `93cak-vah64`, leave that historical bullet intact or cross-reference the new bullet without removing `50zuw-hom86`'s entry.
   - Depends on: E-02
   - Expected outcome: Both `docs/artifact-lifecycles.md` and `CHANGELOG.md` accurately describe the implemented behavior and contain zero em or en dashes on any added or edited line.
@@ -58,9 +58,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-05 Run whole-Set validation against every backlog `93cak-vah64` Acceptance criterion and commit path-scoped with `aw commit 12sid-qiw71 -- <paths>`.
   1. Run `aw show 99xak-miq88` and `aw show 50zuw-hom86` to confirm both prerequisites reached `executed`.
-  2. Run `python3 -m pytest -o addopts="" -v tests/test_retired_plan_orphan_checks.py tests/test_rejected_review_recovery.py` and `python3 -m pytest -o addopts="" -q -n auto tests/test_check_engine_release_gate.py tests/test_ipd_dependency_check.py tests/test_ipd_dependency_hook.py tests/test_severity_tier_contract.py tests/test_check_engine_spec_criteria.py tests/test_workflow_bodies_writing_standard.py tests/test_install_config_trailing_newline.py`.
+  2. Run `python3 -m pytest -o addopts="" -v tests/test_retired_plan_orphan_checks.py tests/test_rejected_review_recovery.py` and `python3 -m pytest -o addopts="" -q -n auto tests/test_check_engine_release_gate.py tests/test_ipd_dependency_check.py tests/test_ipd_dependency_statement_gate.py tests/test_severity_tier_contract.py tests/test_check_engine_spec_criteria.py tests/test_workflow_bodies_writing_standard.py tests/test_install_config_trailing_newline.py`.
   3. Run bare `python3 -m pytest`, `aw check release-gates --agent`, `aw check all --agent`, and `aw sanitize --agent`.
-  4. Verify zero em or en dashes in `.aw/system/workflows/plan-review/rejected-plan-recovery.md` and in the `git diff` of `docs/artifact-lifecycles.md` and `CHANGELOG.md`.
+  4. Verify zero em or en dashes in `.aw/system/workflows/plan-review/rejected-plan-recovery.md` and on added lines of `git diff -U0 -- docs/artifact-lifecycles.md CHANGELOG.md`.
   5. Verify `git diff --cached --name-only` is clean of unrelated paths, then commit only the declared `scope_paths` plus this plan via `aw commit 12sid-qiw71 -- <paths>`.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: Every targeted and full-suite test passes with 0 failures; every backlog `93cak-vah64` Acceptance item maps to passing behavioral evidence; `aw check release-gates --agent` and `aw check all --agent` report zero findings for either new rule; `aw sanitize --agent` reports `outcome: clean`; one path-scoped commit lands in the lane worktree.
@@ -75,30 +75,30 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ## Findings
 
-All rows were measured on 2026-12-19 at HEAD `4a2c2bdcc` in this repository.
+All rows were measured on 2026-12-19 at authoring base `4a2c2bdcc` (ancestor of reviewed `HEAD` `1371c414d`, unchanged on all scope files) in this repository.
 
 | Id | Evidence | Finding |
 |---|---|---|
 | F-01 | `aw show 50zuw-hom86 --history` | Plan `50zuw-hom86` is currently `reviewed` in `plans/pending/`. Its E-01 creates `.aw/system/workflows/plan-review/rejected-plan-recovery.md` and its E-04 creates `tests/test_rejected_review_recovery.py` with `test_known_gap_gate_only_plan_leaves_release_blockers`. |
 | F-02 | `.aw/config/project.json` | Currently stamps eight cutover keys (`spec_id6`, `dependency_schema`, `carrier_obligations`, `prompt_id6`, `walkthrough_id6`, `setid_length`, `release_gate_at_rest`, `graduation_ready`). Adding `"retired_plan_gate": "2026-12-19"` grandfathers all 12 historical `20260831`..`20261125` gate-only superseded plans while enforcing the rule on all new supersessions. |
-| F-03 | `docs/artifact-lifecycles.md` ("Plan Lifecycle", Step 6 "Retire") | Currently documents `aw ipd set superseded` and `aw ipd set not-executed` without mentioning `--supersedes` or the two retired-plan orphan checks. |
+| F-03 | `docs/artifact-lifecycles.md#Each step in detail` (under `## 1. Plans (Implementation Plan Documents, .ipd.md)`, Step 6 "Retire") | Currently documents `aw ipd set superseded` and `aw ipd set not-executed` without mentioning `--supersedes` or the two retired-plan orphan checks. |
 
 ## Proposed changes (ordered, validatable)
 
 1. `E-01`: Stamp `"retired_plan_gate": "2026-12-19"` in `.aw/config/project.json` and confirm zero findings from either new rule on this repository.
 2. `E-02`: Update `.aw/system/workflows/plan-review/rejected-plan-recovery.md` Sections 1, 7, and 8 to document `--supersedes` and move both `93cak-vah64` behaviors from Proposed to Implemented.
 3. `E-03`: Update `tests/test_rejected_review_recovery.py` to stamp `retired_plan_gate` in its fixture and verify both implemented checks.
-4. `E-04`: Update `docs/artifact-lifecycles.md` Step 6 ("Retire") and add the `CHANGELOG.md` `- Added:` bullet.
+4. `E-04`: Update `docs/artifact-lifecycles.md` (`### Each step in detail`, Step 6 "Retire") and add the `CHANGELOG.md` `- Added:` bullet.
 5. `E-05`: Run whole-Set validation, verify every backlog `93cak-vah64` Acceptance item against passing tests and updated docs, and commit path-scoped.
 
 ```mermaid
 flowchart LR
-    C1["99xak-miq88 executed<br/>(--supersedes + two checks)"] --> C2["12sid-qiw71<br/>E-01 stamp cutover"]
-    P50["50zuw-hom86 executed<br/>(recovery procedure + tests)"] --> C2
+    C1["99xak-miq88 executed (--supersedes + two checks)"] --> C2["12sid-qiw71 E-01 stamp cutover"]
+    P50["50zuw-hom86 executed (recovery procedure + tests)"] --> C2
     C2 --> E2["E-02 update rejected-plan-recovery.md"]
     E2 --> E3["E-03 update test_rejected_review_recovery.py"]
     E2 --> E4["E-04 update artifact-lifecycles.md + CHANGELOG.md"]
-    E3 --> E5["E-05 whole-Set validation & commit"]
+    E3 --> E5["E-05 whole-Set validation and commit"]
     E4 --> E5
 ```
 
@@ -118,12 +118,12 @@ flowchart LR
 ## Required tests / validation
 
 - `python3 -m pytest -o addopts="" -v tests/test_retired_plan_orphan_checks.py tests/test_rejected_review_recovery.py` (`V-03`, `V-05`, with `pytest-randomly` enabled).
-- `python3 -m pytest -o addopts="" -q -n auto tests/test_check_engine_release_gate.py tests/test_ipd_dependency_check.py tests/test_ipd_dependency_hook.py tests/test_severity_tier_contract.py tests/test_check_engine_spec_criteria.py tests/test_workflow_bodies_writing_standard.py tests/test_install_config_trailing_newline.py` (`V-05`).
+- `python3 -m pytest -o addopts="" -q -n auto tests/test_check_engine_release_gate.py tests/test_ipd_dependency_check.py tests/test_ipd_dependency_statement_gate.py tests/test_severity_tier_contract.py tests/test_check_engine_spec_criteria.py tests/test_workflow_bodies_writing_standard.py tests/test_install_config_trailing_newline.py` (`V-05`).
 - Bare `python3 -m pytest`, `aw check release-gates --agent`, `aw check all --agent`, and `aw sanitize --agent` (`V-01`, `V-05`).
 
 ## Spec / documentation sync
 
-- Updates `.aw/system/workflows/plan-review/rejected-plan-recovery.md` (Sections 1, 7, and 8), `docs/artifact-lifecycles.md` (Plan Lifecycle Step 6 "Retire"), and `CHANGELOG.md` (`2.0.0 (pending)`).
+- Updates `.aw/system/workflows/plan-review/rejected-plan-recovery.md` (Sections 1, 7, and 8), `docs/artifact-lifecycles.md#Each step in detail` (under `## 1. Plans (Implementation Plan Documents, .ipd.md)`, Step 6 "Retire"), and `CHANGELOG.md` (`2.0.0 (pending)`).
 - Specs: none. Backlog `93cak-vah64` introduces no specification amendment (`34var-nim29` Section 10 governs only the automatic split, owned by Set `splitcov`).
 
 ## Open questions
@@ -145,12 +145,12 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: Paste the full `python3 -m pytest -o addopts="" -v tests/test_rejected_review_recovery.py` output (with `pytest-randomly` seed visible) showing 0 failures, 0 errors, and 0 skips, including the updated gate-only supersession test (`check.superseded-plan-release-gate-dropped` then cleared via `--supersedes`) and the live dependent retired-target test (`check.ipd-dependency-retired-target` then cleared via `aw ipd dependencies set`). Code path: `tests/test_rejected_review_recovery.py` driving `agent_workflows.cli.main` via `tests.support.run_cli_inproc`.
+  - Required evidence: Paste the full `python3 -m pytest -o addopts="" -v tests/test_rejected_review_recovery.py` output (with `pytest-randomly` seed visible) showing 0 failures, 0 errors, and 0 skips, including the updated gate-only supersession test (`check.superseded-plan-release-gate-dropped` then cleared via `--supersedes`) and the live dependent retired-target test (`check.ipd-dependency-retired-target` then cleared via `aw ipd dependencies set`), and confirming that every test function name cited in `.aw/system/workflows/plan-review/rejected-plan-recovery.md` Section 8 appears as `PASSED`. Code path: `tests/test_rejected_review_recovery.py` driving `agent_workflows.cli.main` via `tests.support.run_cli_inproc`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: Paste `git diff -- docs/artifact-lifecycles.md CHANGELOG.md` showing the Retire paragraph and the `- Added:` bullet naming `93cak-vah64`, `--supersedes`, `check.superseded-plan-release-gate-dropped`, and `check.ipd-dependency-retired-target`, plus confirmation that neither diff introduces any em or en dash (`\u2013` or `\u2014`).
+  - Required evidence: Paste `git diff -- docs/artifact-lifecycles.md CHANGELOG.md` showing the Retire paragraph and the `- Added:` bullet naming `93cak-vah64`, `--supersedes`, `check.superseded-plan-release-gate-dropped`, and `check.ipd-dependency-retired-target`, plus `git diff -U0 -- docs/artifact-lifecycles.md CHANGELOG.md | grep -E '^\+' | grep -c -P '[\x{2013}\x{2014}]'` printing `0` (`grep -c` exits 1 on zero matches).
   - Observed evidence:
   - Result: pending
 
