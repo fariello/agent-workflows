@@ -1,6 +1,6 @@
 ---
 id: 26zef-nib52
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/26zef-nib52.jsonl; use `aw show 26zef-nib52`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Fix correctness, isolation, and signal-handling bugs in aw-model-compare
