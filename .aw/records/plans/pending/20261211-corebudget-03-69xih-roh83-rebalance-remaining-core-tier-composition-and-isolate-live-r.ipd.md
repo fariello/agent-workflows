@@ -81,6 +81,7 @@ flowchart TD
   - Carrier: 85suh-gof99
 - Speedup and rebalancing of the eight heaviest subprocess CLI and runner suites: owned by prerequisite Order 02 (`59daw-jif56`).
   - Carrier: 59daw-jif56
+  - Carrier-Evidence: .aw/records/plans/executed/20261211-corebudget-02-59daw-jif56-speed-up-and-rebalance-top-subprocess-heavy-cli-and-runner-c.ipd.md
 - Aligning `AGENTS.md`, `CONTRIBUTING.md`, `docs/cli-human-guide.md`, pruning `tests/slow_allowlist.txt`, and running final whole-Set verification (`make test-all`, 3x bare `python3 -m pytest`, `aw check`, `aw attention`, `aw sanitize`): owned by Order 04 (`47fes-tid84`).
   - Carrier: 47fes-tid84
 

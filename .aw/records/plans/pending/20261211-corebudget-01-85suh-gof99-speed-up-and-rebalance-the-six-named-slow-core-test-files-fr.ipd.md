@@ -83,6 +83,7 @@ flowchart TD
 
 - Top subprocess-heavy CLI and runner core suites outside the six files named in `90kuc-tit99` (`tests/test_notify_cli.py`, `tests/test_runner_verified_split.py`, `tests/test_runner_preflight_fail_gates.py`, `tests/test_runner_shared.py`, `tests/test_codex_runipd.py`, `tests/test_core_tier_selection.py`, `tests/test_multi_from_backlog_cli_and_runner.py`, `tests/test_generators_writing_standard_pointer.py`): owned by sibling Order 02 (`59daw-jif56`).
   - Carrier: 59daw-jif56
+  - Carrier-Evidence: .aw/records/plans/executed/20261211-corebudget-02-59daw-jif56-speed-up-and-rebalance-top-subprocess-heavy-cli-and-runner-c.ipd.md
 - Whole-core composition rebalancing under `tests.tools.core_measure` and `tests.tools.leaf_probe` gates to reach under 25s warm wall time: owned by sibling Order 03 (`69xih-roh83`).
   - Carrier: 69xih-roh83
 - Documentation alignment (`AGENTS.md`, `CONTRIBUTING.md`, `docs/cli-human-guide.md`), pruning newly fast or thorough-moved entries in `tests/slow_allowlist.txt`, and whole-Set bare `python3 -m pytest` verification under the 30.00s budget: owned by sibling Order 04 (`47fes-tid84`).
