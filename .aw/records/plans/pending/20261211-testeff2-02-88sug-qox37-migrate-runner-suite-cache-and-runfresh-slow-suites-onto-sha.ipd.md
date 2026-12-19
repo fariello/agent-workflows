@@ -80,8 +80,8 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- Migrating the remaining 7 top-10 slow test files from backlog `82tac-foz42`: owned by sibling plans `92naf-nop94` (Order 01), `15but-vix35` (Order 03), and `57nig-ven20` (Order 04).
-  - Carrier: 92naf-nop94
+- Migrating the remaining 7 top-10 slow test files from backlog `82tac-foz42`: owned by sibling plans `92naf-nop94` (Order 01, executed), `15but-vix35` (Order 03), and `57nig-ven20` (Order 04).
+  - Carrier: 82tac-foz42
 - Eliminating `os.execv` subprocesses in `tests/test_runfresh_end_to_end.py`: impossible in-process because `os.execv` replaces the running interpreter process and `test_e01_pre_run_linter_drift` verifies fresh Python import of a mutated fixture package.
   - Carrier-Declined: genuine process-boundary tests that must run as subprocesses to preserve defect detection.
 - Pruning `tests/slow_allowlist.txt` and whole-Set `make test-all` timing verification: owned by Order 04 (`57nig-ven20`).

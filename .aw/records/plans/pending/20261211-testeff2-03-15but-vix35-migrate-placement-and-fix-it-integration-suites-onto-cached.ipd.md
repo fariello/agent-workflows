@@ -81,8 +81,8 @@ flowchart TD
 
 ## Deferred / out of scope (with reason)
 
-- Migrating the remaining 6 top-10 slow test files from backlog `82tac-foz42`: owned by sibling plans `92naf-nop94` (Order 01), `88sug-qox37` (Order 02), and `57nig-ven20` (Order 04).
-  - Carrier: 92naf-nop94
+- Migrating the remaining 6 top-10 slow test files from backlog `82tac-foz42`: owned by sibling plans `92naf-nop94` (Order 01, executed), `88sug-qox37` (Order 02), and `57nig-ven20` (Order 04).
+  - Carrier: 82tac-foz42
 - Reducing dual-host (`oc` and `agy`) parity loops or fault-point matrices inside these four suites: out of scope because every host and fault-point branch tests distinct production recovery paths and backlog `82tac-foz42` explicitly requires zero reduction in defect detection.
   - Carrier-Declined: removing host-parity or fault-point coverage would weaken defect detection.
 - Pruning `tests/slow_allowlist.txt` and whole-Set `make test-all` timing verification: owned by Order 04 (`57nig-ven20`).
