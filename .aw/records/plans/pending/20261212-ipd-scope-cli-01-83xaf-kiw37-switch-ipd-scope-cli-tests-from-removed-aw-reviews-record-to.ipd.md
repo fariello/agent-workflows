@@ -1,6 +1,6 @@
 ---
 id: 83xaf-kiw37
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/83xaf-kiw37.jsonl; use `aw show 83xaf-kiw37`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Switch ipd scope CLI tests from removed aw reviews record to aw meta log-review
