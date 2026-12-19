@@ -1,6 +1,6 @@
 ---
 id: 37jip-mej96
-status: approved
+status: implementing
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/37jip-mej96.jsonl; use `aw show 37jip-mej96`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Multi-participant spec and research synthesis (aw synth)
