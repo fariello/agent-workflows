@@ -5,9 +5,11 @@ Backlog 99het-sut27, IPD 99sak-diy81.
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import pathlib
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -18,7 +20,6 @@ from unittest import mock
 from agent_workflows import render_stream, runner_shared
 from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
-from tests.repo_template import copy_template_repo
 from tests.record_builder import RecordBuilder
 
 BOTH = ("oc_runipd", "agy_runipd")
@@ -72,7 +73,7 @@ class TestFrozenFixItCaps(unittest.TestCase):
         import argparse
 
         with tempfile.TemporaryDirectory() as td:
-            repo = copy_template_repo(pathlib.Path(td))
+            repo = support.clone_template_git_repo(pathlib.Path(td), with_commit=False)
             cfg_dir = repo / ".aw" / "config"
             cfg_dir.mkdir(parents=True, exist_ok=True)
             (cfg_dir / "project.json").write_text(
@@ -101,8 +102,21 @@ class TestFrozenFixItCaps(unittest.TestCase):
                 readiness="go-pending-approval",
                 disposition="pending",
             )
-            subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-            subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+            c_env = support.clean_git_env()
+            subprocess.run(
+                ["git", "add", "-A"],
+                cwd=repo,
+                env=c_env,
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "commit", "-qm", "initial"],
+                cwd=repo,
+                env=c_env,
+                check=True,
+                capture_output=True,
+            )
 
             args = argparse.Namespace(
                 repo=str(repo),
@@ -689,6 +703,58 @@ class TestPerformGateAnswerCap(unittest.TestCase):
             self.assertEqual(rerun_calls, 0)
 
 
+_GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
+    "maintenance.lock", "gc.pid", "auto-gc.pid"
+)
+_CAPS_FIXTURE_TEMPLATES: dict[
+    tuple[str, str, tuple[tuple[str, str], ...]], tuple[pathlib.Path, tuple[str, ...]]
+] = {}
+
+
+def _get_caps_fixture_template(
+    id6: str,
+    setid: str,
+    extra_plans: tuple[tuple[str, str], ...] = (),
+) -> tuple[pathlib.Path, tuple[str, ...]]:
+    """Build one per-worker committed base fixture repo keyed by (id6, setid, extra_plans)."""
+    key = (id6, setid, extra_plans)
+    cached = _CAPS_FIXTURE_TEMPLATES.get(key)
+    if cached is not None and (cached[0] / ".git").is_dir():
+        return cached
+
+    tmp_root = pathlib.Path(tempfile.mkdtemp(prefix=f"aw-caps-tpl-{id6}-"))
+    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    tpl = support.clone_template_git_repo(tmp_root / "repo", with_commit=False)
+    (tpl / ".gitignore").write_text(
+        ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
+    )
+    (tpl / "base.txt").write_text("base\n", encoding="utf-8")
+
+    plan_rels: list[str] = []
+    first_plan = TestEndToEndGlobalCaps._create_caps_plan(tpl, id6, setid)
+    plan_rels.append(str(first_plan.relative_to(tpl)))
+    for extra_id6, extra_setid in extra_plans:
+        extra_plan = TestEndToEndGlobalCaps._create_caps_plan(
+            tpl, extra_id6, extra_setid
+        )
+        plan_rels.append(str(extra_plan.relative_to(tpl)))
+
+    c_env = support.clean_git_env()
+    subprocess.run(
+        ["git", "add", "-A"], cwd=tpl, env=c_env, check=True, capture_output=True
+    )
+    subprocess.run(
+        ["git", "commit", "-qm", "initial"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    entry = (tpl, tuple(plan_rels))
+    _CAPS_FIXTURE_TEMPLATES[key] = entry
+    return entry
+
+
 class TestEndToEndGlobalCaps(unittest.TestCase):
     """End-to-end tests driving execute_item across BOTH hosts (oc_runipd and agy_runipd) (E-10 / V-07)."""
 
@@ -764,16 +830,11 @@ class TestEndToEndGlobalCaps(unittest.TestCase):
         retry_budget: int = 2,
         fix_it_caps: dict | None = None,
         setid: str = "demo",
+        extra_plans: tuple[tuple[str, str], ...] = (),
     ) -> tuple[pathlib.Path, pathlib.Path, dict, dict]:
-        repo = copy_template_repo(pathlib.Path(td) / "repo")
-        (repo / ".gitignore").write_text(
-            ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-        )
-        (repo / "base.txt").write_text("base\n", encoding="utf-8")
-
-        plan = self._create_caps_plan(repo, id6, setid)
-        subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-        subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+        tpl, plan_rels = _get_caps_fixture_template(id6, setid, extra_plans)
+        repo = pathlib.Path(td) / "repo"
+        shutil.copytree(tpl, repo, symlinks=True, ignore=_GIT_TRANSIENT_IGNORE)
 
         run_dir = repo / ".aw" / "records" / "runs" / "run-test"
         (run_dir / "outcomes").mkdir(parents=True, exist_ok=True)
@@ -785,9 +846,23 @@ class TestEndToEndGlobalCaps(unittest.TestCase):
             "id6": id6,
             "setid": setid,
             "status": "queued",
-            "configured_file": str(plan.relative_to(repo)),
+            "configured_file": plan_rels[0],
             "action": "execute",
         }
+        queue = [item]
+        for pos, ((extra_id6, extra_setid), extra_rel) in enumerate(
+            zip(extra_plans, plan_rels[1:]), start=2
+        ):
+            queue.append(
+                {
+                    "position": pos,
+                    "id6": extra_id6,
+                    "setid": extra_setid,
+                    "status": "queued",
+                    "configured_file": extra_rel,
+                    "action": "execute",
+                }
+            )
         options: dict[str, Any] = {
             "opencode": "/bin/true",
             "agy": "/bin/true",
@@ -807,7 +882,7 @@ class TestEndToEndGlobalCaps(unittest.TestCase):
             "updated_at": "2026-08-28T00:00:00+00:00",
             "selectors": [setid],
             "repo": str(repo),
-            "queue": [item],
+            "queue": queue,
             "set_sessions": {},
             "session_id": None,
             "options": options,
@@ -998,6 +1073,7 @@ class TestEndToEndGlobalCaps(unittest.TestCase):
                     id6="art001",
                     retry_budget=2,
                     setid="demoset",
+                    extra_plans=(("art002", "demoset"),),
                     fix_it_caps={
                         "per_set_floor": 1,
                         "per_set_per_member": 0,
@@ -1006,8 +1082,7 @@ class TestEndToEndGlobalCaps(unittest.TestCase):
                         "per_run_per_artifact": 10,
                     },
                 )
-                item2 = self._add_plan_item(repo, "art002", "demoset", position=2)
-                state["queue"].append(item2)
+                item2 = state["queue"][1]
 
                 hooks_dir = repo / ".git" / "hooks"
                 hooks_dir.mkdir(parents=True, exist_ok=True)
@@ -1125,6 +1200,7 @@ class TestEndToEndGlobalCaps(unittest.TestCase):
                     id6="art001",
                     retry_budget=2,
                     setid="setA",
+                    extra_plans=(("art002", "setB"),),
                     fix_it_caps={
                         "per_set_floor": 1,
                         "per_set_per_member": 0,
@@ -1133,8 +1209,7 @@ class TestEndToEndGlobalCaps(unittest.TestCase):
                         "per_artifact": 20,
                     },
                 )
-                item2 = self._add_plan_item(repo, "art002", "setB", position=2)
-                state["queue"].append(item2)
+                item2 = state["queue"][1]
 
                 hooks_dir = repo / ".git" / "hooks"
                 hooks_dir.mkdir(parents=True, exist_ok=True)

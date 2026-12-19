@@ -120,7 +120,7 @@ def get_installed_template_repo(preset: str = "private-target") -> tuple[Path, s
 
     import os
     from agent_workflows.placement_switch import _canonical_path, _derive_project_id
-    from tests.conformance_matrix import run_cli_inproc
+    from tests.support import run_cli_inproc
 
     tmp_root = Path(tempfile.mkdtemp(prefix=f"aw_installed_tpl_{preset}_"))
     atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
@@ -241,7 +241,7 @@ def _get_installed_world_template(
 
     import os
     from agent_workflows.placement_switch import _canonical_path, _derive_project_id
-    from tests.conformance_matrix import run_cli_inproc
+    from tests.support import run_cli_inproc
 
     tmp_root = Path(tempfile.mkdtemp(prefix=f"aw_world_tpl_{preset}_"))
     atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)

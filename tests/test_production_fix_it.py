@@ -19,9 +19,11 @@ Validates all 12 cases of E-10 and the report test of E-11 across both hosts (oc
 
 from __future__ import annotations
 
+import atexit
 import contextlib
 import io
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -35,6 +37,7 @@ from agent_workflows import (
     runner_stop,
 )
 from agent_workflows.migrations import chain as _chain
+from tests import support
 from tests.record_builder import RecordBuilder
 from tests.test_production_correction_turn import (
     _HOSTS,
@@ -42,22 +45,58 @@ from tests.test_production_correction_turn import (
     _patch_host_agent,
 )
 
+_GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
+    "maintenance.lock", "gc.pid", "auto-gc.pid"
+)
+_PRODUCTION_FIX_IT_BASE_TEMPLATE: Path | None = None
 
-def _make_test_repo(path: Path) -> Path:
-    from tests.repo_template import copy_template_repo
 
-    copy_template_repo(path)
-    _chain.write_metadata_schema(path, 2)
-    (path / "README.md").write_text("# Test Repo\n", encoding="utf-8")
-    (path / ".gitignore").write_text(
+def _get_production_fix_it_base_template() -> Path:
+    """Build one per-worker committed base fixture repo on clone_template_git_repo."""
+    global _PRODUCTION_FIX_IT_BASE_TEMPLATE
+    if (
+        _PRODUCTION_FIX_IT_BASE_TEMPLATE is not None
+        and (_PRODUCTION_FIX_IT_BASE_TEMPLATE / ".git").is_dir()
+    ):
+        return _PRODUCTION_FIX_IT_BASE_TEMPLATE
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-prod-fix-it-tpl-"))
+    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    tpl = support.clone_template_git_repo(tmp_root / "repo", with_commit=False)
+    _chain.write_metadata_schema(tpl, 2)
+    (tpl / "README.md").write_text("# Test Repo\n", encoding="utf-8")
+    (tpl / ".gitignore").write_text(
         ".aw/records/runs/\n.aw/worktrees/\n.aw/state/\n", encoding="utf-8"
     )
+    c_env = support.clean_git_env()
     subprocess.run(
         ["git", "add", "README.md", ".gitignore", ".aw/config/project.json"],
-        cwd=path,
+        cwd=tpl,
+        env=c_env,
         check=True,
+        capture_output=True,
     )
-    subprocess.run(["git", "commit", "-qm", "initial commit"], cwd=path, check=True)
+    subprocess.run(
+        ["git", "commit", "-qm", "initial commit"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    _PRODUCTION_FIX_IT_BASE_TEMPLATE = tpl
+    return tpl
+
+
+def _make_test_repo(path: Path) -> Path:
+    tpl = _get_production_fix_it_base_template()
+    path.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        path,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=_GIT_TRANSIENT_IGNORE,
+    )
     return path
 
 

@@ -14,8 +14,10 @@ Validates E-01 through E-05 and V-01 through V-05:
 
 from __future__ import annotations
 
+import atexit
 import json
 import pathlib
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -24,7 +26,6 @@ from unittest import mock
 from agent_workflows import runner_shared, spec_citations
 from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests import support
-from tests.repo_template import copy_template_repo
 from tests.record_builder import RecordBuilder
 from tests.test_oc_runipd import _write_conforming_plan
 
@@ -41,6 +42,82 @@ _SPEC_BODY = (
     "## 2. Details\n\n"
     "Line content for details.\n"
 )
+
+
+_GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
+    "maintenance.lock", "gc.pid", "auto-gc.pid"
+)
+_MERGE_GATE_FIXTURE_TEMPLATES: dict[str, tuple[pathlib.Path, int, str]] = {}
+
+
+def _get_merge_gate_fixture_template(id6: str) -> tuple[pathlib.Path, int, str]:
+    """Build one per-worker committed base fixture repo keyed by id6."""
+    cached = _MERGE_GATE_FIXTURE_TEMPLATES.get(id6)
+    if cached is not None and (cached[0] / ".git").is_dir():
+        return cached
+
+    tmp_root = pathlib.Path(tempfile.mkdtemp(prefix=f"aw-merge-gate-tpl-{id6}-"))
+    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    tpl = support.clone_template_git_repo(tmp_root / "repo", with_commit=False)
+    (tpl / ".gitignore").write_text(
+        ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
+    )
+    (tpl / "base.txt").write_text("base\n", encoding="utf-8")
+
+    # Create a spec in .aw/records/specs/approved/
+    spec_path = RecordBuilder(tpl).spec(
+        id6="demo01",
+        set="demo01",
+        order=1,
+        when="2026-01-01",
+        slug="test",
+        title="Test Spec",
+        status="approved",
+        disposition="approved",
+        body=_SPEC_BODY,
+    )
+    assert isinstance(spec_path, pathlib.Path)
+    intro_line = next(
+        idx
+        for idx, line in enumerate(
+            spec_path.read_text(encoding="utf-8").splitlines(), 1
+        )
+        if "Line content for intro." in line
+    )
+
+    # Create a python file citing the intro line of demo01 under agent_workflows/
+    src_dir = tpl / "agent_workflows"
+    src_dir.mkdir(parents=True, exist_ok=True)
+    foo_path = src_dir / "foo.py"
+    foo_path.write_text(
+        f"# spec demo01 Section 1 :{intro_line}\ndef foo():\n    pass\n",
+        encoding="utf-8",
+    )
+
+    plan = _write_conforming_plan(
+        tpl,
+        id6=id6,
+        scope_paths=(
+            "agent_workflows/foo.py, agent_workflows/bar.py, "
+            "agent_workflows/stale_base.py, "
+            ".aw/records/specs/approved/20260101-demo01-01-demo01-test.spec.md"
+        ),
+    )
+    plan_rel = str(plan.relative_to(tpl))
+    c_env = support.clean_git_env()
+    subprocess.run(
+        ["git", "add", "-A"], cwd=tpl, env=c_env, check=True, capture_output=True
+    )
+    subprocess.run(
+        ["git", "commit", "-qm", "initial"],
+        cwd=tpl,
+        env=c_env,
+        check=True,
+        capture_output=True,
+    )
+    entry = (tpl, intro_line, plan_rel)
+    _MERGE_GATE_FIXTURE_TEMPLATES[id6] = entry
+    return entry
 
 
 class MergeGateSpecAnchorsTests(unittest.TestCase):
@@ -64,53 +141,10 @@ class MergeGateSpecAnchorsTests(unittest.TestCase):
     def _setup_fixture(
         self, td: str, id6: str = "spc001", retry_budget: int = 2
     ) -> tuple[pathlib.Path, pathlib.Path, dict, dict]:
-        repo = copy_template_repo(pathlib.Path(td) / "repo")
-        (repo / ".gitignore").write_text(
-            ".aw/state/\n.aw/worktrees/\n.aw/records/runs/\n", encoding="utf-8"
-        )
-        (repo / "base.txt").write_text("base\n", encoding="utf-8")
-
-        # Create a spec in .aw/records/specs/approved/
-        spec_path = RecordBuilder(repo).spec(
-            id6="demo01",
-            set="demo01",
-            order=1,
-            when="2026-01-01",
-            slug="test",
-            title="Test Spec",
-            status="approved",
-            disposition="approved",
-            body=_SPEC_BODY,
-        )
-        assert isinstance(spec_path, pathlib.Path)
-        intro_line = next(
-            idx
-            for idx, line in enumerate(
-                spec_path.read_text(encoding="utf-8").splitlines(), 1
-            )
-            if "Line content for intro." in line
-        )
-
-        # Create a python file citing the intro line of demo01 under agent_workflows/
-        src_dir = repo / "agent_workflows"
-        src_dir.mkdir(parents=True, exist_ok=True)
-        foo_path = src_dir / "foo.py"
-        foo_path.write_text(
-            f"# spec demo01 Section 1 :{intro_line}\ndef foo():\n    pass\n",
-            encoding="utf-8",
-        )
-
-        plan = _write_conforming_plan(
-            repo,
-            id6=id6,
-            scope_paths=(
-                "agent_workflows/foo.py, agent_workflows/bar.py, "
-                "agent_workflows/stale_base.py, "
-                ".aw/records/specs/approved/20260101-demo01-01-demo01-test.spec.md"
-            ),
-        )
-        subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-        subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+        tpl, intro_line, plan_rel = _get_merge_gate_fixture_template(id6)
+        repo = pathlib.Path(td) / "repo"
+        shutil.copytree(tpl, repo, symlinks=True, ignore=_GIT_TRANSIENT_IGNORE)
+        plan = repo / plan_rel
 
         run_dir = repo / ".aw" / "records" / "runs" / "run-test"
         (run_dir / "outcomes").mkdir(parents=True, exist_ok=True)

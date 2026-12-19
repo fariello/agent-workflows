@@ -11,8 +11,10 @@ Comprehensive test coverage for companion placement switches:
 
 from __future__ import annotations
 
+import atexit
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -154,24 +156,23 @@ class _Scratch:
         return _rev_count(cwd, self.env)
 
     def init_repo(self, path: Path) -> None:
-        from tests.repo_template import copy_template_repo
+        from tests.support import clone_template_git_repo
 
-        copy_template_repo(path)
-        self.git(path, "commit", "-q", "--allow-empty", "-m", "init")
+        clone_template_git_repo(path, with_commit=True)
 
     def install(self, preset: str, companion: Optional[Path] = None) -> None:
-        from tests.conformance_matrix import run_cli_inproc
         from tests.repo_template import (
             copy_installed_companion_world,
             copy_installed_local_only_world,
             copy_installed_template_repo,
         )
+        from tests.support import run_cli_inproc
 
         if preset == PRIV:
             copy_installed_template_repo(self.repo, preset=PRIV)
             return
-        if preset == LOCAL:
-            copy_installed_local_only_world(self.repo, self.aw_home, preset=LOCAL)
+        if preset in (LOCAL, CLEAN):
+            copy_installed_local_only_world(self.repo, self.aw_home, preset=preset)
             return
         if preset == COMP:
             self.companion = companion or (self.root / "comp")
@@ -214,13 +215,13 @@ class _Scratch:
         pid = self.derive_project_id()
         return self.aw_home / "projects" / pid / "config" / "project.json"
 
-    def customize_project_json(self, preset: str) -> None:
+    def customize_project_json(self, preset: str, *, commit: bool = True) -> None:
         proj_p = self.project_json_path(preset)
         data = json.loads(proj_p.read_text(encoding="utf-8"))
         data.setdefault("cutovers", {})["spec_id6"] = "2020-01-01"
         data["setids"] = {"warn_length": 10}
         proj_p.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        if preset in (PRIV, COMP):
+        if commit and preset in (PRIV, COMP):
             self.git(self.repo, "add", "--", str(proj_p))
             self.git(self.repo, "commit", "-q", "-m", "customize project.json")
 
@@ -233,16 +234,89 @@ class _Scratch:
         pid = self.derive_project_id()
         return self.aw_home / "projects" / pid / "records"
 
-    def add_user_record(self, preset: str) -> Path:
+    def add_user_record(self, preset: str, *, commit: bool = True) -> Path:
         rec = self.records_root(preset) / RECORD_REL
         rec.parent.mkdir(parents=True, exist_ok=True)
         rec.write_text("# Backlog item x\n", encoding="utf-8")
-        if preset == COMP:
-            self.commit_companion("add user record")
-        elif preset == PRIV:
-            self.git(self.repo, "add", "--", str(rec))
-            self.git(self.repo, "commit", "-q", "-m", "add user record")
+        if commit:
+            if preset == COMP:
+                self.commit_companion("add user record")
+            elif preset == PRIV:
+                self.git(self.repo, "add", "--", str(rec))
+                self.git(self.repo, "commit", "-q", "-m", "add user record")
         return rec
+
+    def setup_seeded_priv(self, *, with_runs: bool = True) -> None:
+        """Clone a worker-cached customized private-target repo and rebind project_id."""
+        from tests.repo_template import _GIT_TRANSIENT_IGNORE, _rebind_text_file
+
+        tpl_repo, tpl_pid = _get_seeded_priv_template()
+        dest_repo = self.repo.resolve()
+        dest_repo.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(
+            tpl_repo,
+            dest_repo,
+            symlinks=True,
+            ignore=_GIT_TRANSIENT_IGNORE,
+        )
+        new_pid = _derive_project_id(_canonical_path(dest_repo))
+        repls = [
+            (str(tpl_repo.resolve()), str(dest_repo)),
+            (_canonical_path(tpl_repo), _canonical_path(dest_repo)),
+            (tpl_pid, new_pid),
+        ]
+        for rel in (
+            Path(".aw/config/local.json"),
+            Path(".aw/state/durable/install.json"),
+            Path(".aw/state/durable/history/installs.jsonl"),
+        ):
+            _rebind_text_file(dest_repo / rel, repls)
+        if with_runs:
+            self.add_runs_file(PRIV)
+
+    def setup_seeded_comp(
+        self, companion: Optional[Path] = None, *, with_runs: bool = True
+    ) -> None:
+        """Clone a worker-cached customized companion world, rebind ids/paths, and commit companion once."""
+        from tests.repo_template import _GIT_TRANSIENT_IGNORE, _rebind_text_file
+
+        tpl_repo, tpl_comp, tpl_pid = _get_seeded_comp_template()
+        self.companion = companion or (self.root / "comp")
+        dest_repo = self.repo.resolve()
+        dest_comp = self.companion.resolve()
+        dest_repo.parent.mkdir(parents=True, exist_ok=True)
+        dest_comp.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(
+            tpl_repo,
+            dest_repo,
+            symlinks=True,
+            ignore=_GIT_TRANSIENT_IGNORE,
+        )
+        shutil.copytree(
+            tpl_comp,
+            dest_comp,
+            symlinks=True,
+            ignore=_GIT_TRANSIENT_IGNORE,
+        )
+        new_pid = _derive_project_id(_canonical_path(dest_repo))
+        repls = [
+            (str(tpl_comp.resolve()), str(dest_comp)),
+            (_canonical_path(tpl_comp), _canonical_path(dest_comp)),
+            (str(tpl_repo.resolve()), str(dest_repo)),
+            (_canonical_path(tpl_repo), _canonical_path(dest_repo)),
+            (tpl_pid, new_pid),
+        ]
+        for rel in (
+            Path(".aw/config/local.json"),
+            Path(".aw/state/durable/companion_attachment.json"),
+            Path(".aw/state/durable/install.json"),
+            Path(".aw/state/durable/history/installs.jsonl"),
+        ):
+            _rebind_text_file(dest_repo / rel, repls)
+        _rebind_text_file(dest_comp / ".aw" / "companion_identity.json", repls)
+        self.commit_companion("seed companion")
+        if with_runs:
+            self.add_runs_file(COMP)
 
     def add_runs_file(self, preset: str) -> Path:
         runs_f = self.records_root(preset) / RUNS_REL
@@ -265,6 +339,57 @@ class _Scratch:
         )
 
 
+_SEEDED_PRIV_TEMPLATE: Optional[tuple[Path, str]] = None
+_SEEDED_COMP_TEMPLATE: Optional[tuple[Path, Path, str]] = None
+
+
+def _get_seeded_priv_template() -> tuple[Path, str]:
+    """Build one per-worker customized private-target repo with one combined setup commit."""
+    global _SEEDED_PRIV_TEMPLATE
+    if _SEEDED_PRIV_TEMPLATE is not None and _SEEDED_PRIV_TEMPLATE[0].is_dir():
+        return _SEEDED_PRIV_TEMPLATE
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-placement-priv-seed-"))
+    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    seed = _Scratch(tmp_root)
+    seed.install(PRIV)
+    seed.customize_project_json(PRIV, commit=False)
+    rec = seed.add_user_record(PRIV, commit=False)
+    seed.git(seed.repo, "add", "--", str(seed.project_json_path(PRIV)), str(rec))
+    seed.git(
+        seed.repo, "commit", "-q", "-m", "customize project.json and add user record"
+    )
+    tpl_pid = _derive_project_id(_canonical_path(seed.repo))
+    _SEEDED_PRIV_TEMPLATE = (seed.repo, tpl_pid)
+    return _SEEDED_PRIV_TEMPLATE
+
+
+def _get_seeded_comp_template() -> tuple[Path, Path, str]:
+    """Build one per-worker customized companion world (target committed, companion uncommitted)."""
+    global _SEEDED_COMP_TEMPLATE
+    if (
+        _SEEDED_COMP_TEMPLATE is not None
+        and _SEEDED_COMP_TEMPLATE[0].is_dir()
+        and _SEEDED_COMP_TEMPLATE[1].is_dir()
+    ):
+        return _SEEDED_COMP_TEMPLATE
+
+    tmp_root = Path(tempfile.mkdtemp(prefix="aw-placement-comp-seed-"))
+    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    seed = _Scratch(tmp_root)
+    seed.install(COMP)
+    assert seed.companion is not None
+    seed.customize_project_json(COMP)
+    seed.add_user_record(COMP, commit=False)
+    comp_gi = seed.companion / ".gitignore"
+    gi_content = comp_gi.read_text(encoding="utf-8") if comp_gi.exists() else ""
+    if "records/runs/" not in gi_content:
+        comp_gi.write_text(gi_content + "\nrecords/runs/\n", encoding="utf-8")
+    tpl_pid = _derive_project_id(_canonical_path(seed.repo))
+    _SEEDED_COMP_TEMPLATE = (seed.repo, seed.companion, tpl_pid)
+    return _SEEDED_COMP_TEMPLATE
+
+
 class TestPlacementSwitchCompanionExecute(unittest.TestCase):
     """Behavioral tests for companion placement switch execution, resume, and rollback."""
 
@@ -272,9 +397,7 @@ class TestPlacementSwitchCompanionExecute(unittest.TestCase):
         """Case (0): default execute_placement_switch for pair (a) completes without extra opt-in."""
         with tempfile.TemporaryDirectory() as td:
             s = _Scratch(Path(td))
-            s.install(PRIV)
-            s.customize_project_json(PRIV)
-            s.add_user_record(PRIV)
+            s.setup_seeded_priv(with_runs=False)
             comp = s.root / "comp"
             pol = s.policy(COMP, companion_dir=comp)
 
@@ -288,10 +411,7 @@ class TestPlacementSwitchCompanionExecute(unittest.TestCase):
         """Case (1)(a): private-target -> companion with nonexistent companion path."""
         with tempfile.TemporaryDirectory() as td:
             s = _Scratch(Path(td))
-            s.install(PRIV)
-            s.customize_project_json(PRIV)
-            s.add_user_record(PRIV)
-            s.add_runs_file(PRIV)
+            s.setup_seeded_priv(with_runs=True)
             comp = s.root / "comp"
             self.assertFalse(comp.exists())
             pol = s.policy(COMP, companion_dir=comp)
@@ -392,17 +512,8 @@ class TestPlacementSwitchCompanionExecute(unittest.TestCase):
         """Case (1)(b): companion -> private-target."""
         with tempfile.TemporaryDirectory() as td:
             s = _Scratch(Path(td))
-            s.install(COMP)
-            s.commit_companion()
-            s.customize_project_json(COMP)
-            s.add_user_record(COMP)
-            # Ensure companion .gitignore ignores records/runs/ so writing state.json leaves working tree clean
-            comp_gi = s.companion / ".gitignore"
-            gi_content = comp_gi.read_text(encoding="utf-8") if comp_gi.exists() else ""
-            if "records/runs/" not in gi_content:
-                comp_gi.write_text(gi_content + "\nrecords/runs/\n", encoding="utf-8")
-                s.commit_companion("ignore runs in companion")
-            s.add_runs_file(COMP)
+            s.setup_seeded_comp(with_runs=True)
+            assert s.companion is not None
 
             rev_target_before = s.rev_count(s.repo)
             rev_comp_before = s.rev_count(s.companion)
@@ -481,16 +592,8 @@ class TestPlacementSwitchCompanionExecute(unittest.TestCase):
         """Case (1)(c): companion -> local-only."""
         with tempfile.TemporaryDirectory() as td:
             s = _Scratch(Path(td))
-            s.install(COMP)
-            s.commit_companion()
-            s.customize_project_json(COMP)
-            s.add_user_record(COMP)
-            comp_gi = s.companion / ".gitignore"
-            gi_content = comp_gi.read_text(encoding="utf-8") if comp_gi.exists() else ""
-            if "records/runs/" not in gi_content:
-                comp_gi.write_text(gi_content + "\nrecords/runs/\n", encoding="utf-8")
-                s.commit_companion("ignore runs in companion")
-            s.add_runs_file(COMP)
+            s.setup_seeded_comp(with_runs=True)
+            assert s.companion is not None
 
             rev_target_before = s.rev_count(s.repo)
             rev_comp_before = s.rev_count(s.companion)
@@ -658,10 +761,7 @@ class TestPlacementSwitchCompanionExecute(unittest.TestCase):
         for fp in fault_points:
             with tempfile.TemporaryDirectory() as td:
                 s = _Scratch(Path(td))
-                s.install(PRIV)
-                s.customize_project_json(PRIV)
-                s.add_user_record(PRIV)
-                s.add_runs_file(PRIV)
+                s.setup_seeded_priv(with_runs=True)
                 comp = s.root / "comp"
                 pol = s.policy(COMP, companion_dir=comp)
 
@@ -714,20 +814,8 @@ class TestPlacementSwitchCompanionExecute(unittest.TestCase):
         for fp in fault_points:
             with tempfile.TemporaryDirectory() as td:
                 s = _Scratch(Path(td))
-                s.install(COMP)
-                s.commit_companion()
-                s.customize_project_json(COMP)
-                s.add_user_record(COMP)
-                comp_gi = s.companion / ".gitignore"
-                gi_content = (
-                    comp_gi.read_text(encoding="utf-8") if comp_gi.exists() else ""
-                )
-                if "records/runs/" not in gi_content:
-                    comp_gi.write_text(
-                        gi_content + "\nrecords/runs/\n", encoding="utf-8"
-                    )
-                    s.commit_companion("ignore runs in companion")
-                s.add_runs_file(COMP)
+                s.setup_seeded_comp(with_runs=True)
+                assert s.companion is not None
 
                 pid = s.derive_project_id()
                 pol = s.policy(LOCAL)
@@ -780,10 +868,7 @@ class TestPlacementSwitchCompanionExecute(unittest.TestCase):
         for fp in fault_points:
             with tempfile.TemporaryDirectory() as td:
                 s = _Scratch(Path(td))
-                s.install(PRIV)
-                s.customize_project_json(PRIV)
-                s.add_user_record(PRIV)
-                s.add_runs_file(PRIV)
+                s.setup_seeded_priv(with_runs=True)
                 comp = s.root / "comp"
                 pol = s.policy(COMP, companion_dir=comp)
 
@@ -874,9 +959,7 @@ class TestPlacementSwitchCompanionExecute(unittest.TestCase):
         """Case (4): blocker companion-dirty refuses cleanly with nothing written."""
         with tempfile.TemporaryDirectory() as td:
             s = _Scratch(Path(td))
-            s.install(PRIV)
-            s.customize_project_json(PRIV)
-            s.add_user_record(PRIV)
+            s.setup_seeded_priv(with_runs=False)
 
             comp = s.root / "comp"
             s.init_repo(comp)
@@ -943,8 +1026,8 @@ class TestPlacementSwitchCoreBugFixes(unittest.TestCase):
             with tempfile.TemporaryDirectory() as td:
                 s = _Scratch(Path(td))
                 s.install(COMP)
-                s.commit_companion("commit initial companion")
-                s.add_user_record(COMP)
+                s.add_user_record(COMP, commit=False)
+                s.commit_companion("commit initial companion and record")
                 assert s.companion is not None
                 ident_p = s.companion / ".aw" / "companion_identity.json"
                 att_p = (
