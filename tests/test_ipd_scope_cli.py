@@ -266,8 +266,8 @@ def test_scope_verbs_and_early_m106_gate_end_to_end(tmp_path: Path) -> None:
     rc, out, err = _run_aw(
         repo,
         [
-            "reviews",
-            "record",
+            "meta",
+            "log-review",
             id6,
             "--round",
             "1",
@@ -424,8 +424,8 @@ def test_lint_blocks_todo_scope_placeholder_at_to_review_and_reviewed(
     rc, out, err = _run_aw(
         repo,
         [
-            "reviews",
-            "record",
+            "meta",
+            "log-review",
             id6,
             "--round",
             "1",

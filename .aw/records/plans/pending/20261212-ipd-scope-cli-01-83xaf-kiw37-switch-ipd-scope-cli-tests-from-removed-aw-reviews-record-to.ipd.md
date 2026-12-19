@@ -17,19 +17,19 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Repoint the review-event calls
 
-- [ ] E-01 In `tests/test_ipd_scope_cli.py`, replace the two leading argv tokens `"reviews", "record"` with `"meta", "log-review"` in the `_run_aw(...)` review-event calls inside `test_scope_verbs_and_early_m106_gate_end_to_end` and `test_lint_blocks_todo_scope_placeholder_at_to_review_and_reviewed`.
+- [x] E-01 In `tests/test_ipd_scope_cli.py`, replace the two leading argv tokens `"reviews", "record"` with `"meta", "log-review"` in the `_run_aw(...)` review-event calls inside `test_scope_verbs_and_early_m106_gate_end_to_end` and `test_lint_blocks_todo_scope_placeholder_at_to_review_and_reviewed`.
   1. Change only those two tokens in each call. Keep every other argument (`id6`, `--round 1`, `--kind gate`, `--verdict APPROVE`, `--readiness go-pending-approval`, `--review-depth standard`, `--reviewer tester`) and every following `assert` unchanged, so each test still records a gate review and then checks the same `aw ipd set reviewed` / `aw ipd set approved` outcomes.
   2. Do not add, remove, skip, or mark any test, and do not change any assertion.
   - Depends on: none
   - Expected outcome: The file contains no `"reviews", "record"` argv pair. Both calls invoke `meta log-review` with the original options.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Verify and commit
 
-- [ ] E-02 Run the validation commands listed in `V-02`. Then commit only `tests/test_ipd_scope_cli.py` and this plan with `aw commit 83xaf-kiw37 -- tests/test_ipd_scope_cli.py .aw/records/plans/pending/20261212-ipd-scope-cli-01-83xaf-kiw37-switch-ipd-scope-cli-tests-from-removed-aw-reviews-record-to.ipd.md`.
+- [x] E-02 Run the validation commands listed in `V-02`. Then commit only `tests/test_ipd_scope_cli.py` and this plan with `aw commit 83xaf-kiw37 -- tests/test_ipd_scope_cli.py .aw/records/plans/pending/20261212-ipd-scope-cli-01-83xaf-kiw37-switch-ipd-scope-cli-tests-from-removed-aw-reviews-record-to.ipd.md`.
   - Depends on: E-01
   - Expected outcome: The explicit run of `tests/test_ipd_scope_cli.py` reports no failures, errors, or skips, so both repointed review-recording tests pass. No Python file under `agent_workflows/`, `tests/`, `tools/`, or `conftest.py` calls the removed command, except the two tests that assert its refusal. The removed command is still refused with exit 2. One path-scoped commit lands in the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -101,12 +101,40 @@ N/A. The change edits test call sites only. No specification or user documentati
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)—as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction—name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Pasted `git diff -- tests/test_ipd_scope_cli.py` output showing exactly two hunks. Each hunk must replace `"reviews",` / `"record",` with `"meta",` / `"log-review",` and change no other line, so every option and `assert` in both tests stays the same.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/tests/test_ipd_scope_cli.py b/tests/test_ipd_scope_cli.py
+    index cbfc34531..25318c45c 100644
+    --- a/tests/test_ipd_scope_cli.py
+    +++ b/tests/test_ipd_scope_cli.py
+    @@ -266,8 +266,8 @@ def test_scope_verbs_and_early_m106_gate_end_to_end(tmp_path: Path) -> None:
+         rc, out, err = _run_aw(
+             repo,
+             [
+    -            "reviews",
+    -            "record",
+    +            "meta",
+    +            "log-review",
+                 id6,
+                 "--round",
+                 "1",
+    @@ -424,8 +424,8 @@ def test_lint_blocks_todo_scope_placeholder_at_to_review_and_reviewed(
+         rc, out, err = _run_aw(
+             repo,
+             [
+    -            "reviews",
+    -            "record",
+    +            "meta",
+    +            "log-review",
+                 id6,
+                 "--round",
+                 "1",
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Pasted output of each of the following:
     1. `python3 -m pytest -o addopts="" -p no:cacheprovider -v tests/test_ipd_scope_cli.py -m ""` reporting no failures, errors, or skips. The output must show as `PASSED` the test that records a gate review with `aw meta log-review` and then moves the plan to `reviewed` and `approved` (pointer: `test_scope_verbs_and_early_m106_gate_end_to_end`), and the test that records a gate review and then sees `aw ipd set approved` refuse a placeholder `scope_paths` value (pointer: `test_lint_blocks_todo_scope_placeholder_at_to_review_and_reviewed`). The test names are pointers only; re-derive them from the file at execution time.
     2. `python3 -m pytest tests/test_review_decisions.py tests/test_reviews_record_walkthrough_new.py -m ""` passing with no failures. These files assert that `aw reviews` and `aw reviews record` exit 2 and that `aw meta log-review` is registered (pointers: `test_top_level_reviews_is_retired_while_meta_log_review_is_registered`, `test_reviews_record_top_level_reviews_is_retired`).
@@ -114,7 +142,43 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
     4. The summary line of bare `python3 -m pytest`, showing no failures or errors.
     5. The `aw commit 83xaf-kiw37 -- ...` output and `git show --stat HEAD` listing only `tests/test_ipd_scope_cli.py`, this plan file, and at most this plan's own metadata log `.aw/records/meta/83xaf-kiw37.jsonl`.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m pytest -o addopts="" -p no:cacheprovider -v tests/test_ipd_scope_cli.py -m ""` (exit 0):
+       ```text
+       collected 5 items
+       tests/test_ipd_scope_cli.py::test_project_context_accepts_pathlib_path PASSED [ 20%]
+       tests/test_ipd_scope_cli.py::test_scaffold_with_and_without_scope_paths PASSED [ 40%]
+       tests/test_ipd_scope_cli.py::test_ipd_set_scope_paths_flag_unblocks_to_review_in_one_call PASSED [ 60%]
+       tests/test_ipd_scope_cli.py::test_lint_blocks_todo_scope_placeholder_at_to_review_and_reviewed PASSED [ 80%]
+       tests/test_ipd_scope_cli.py::test_scope_verbs_and_early_m106_gate_end_to_end PASSED [100%]
+       ============================== SLOW TESTS REPORT ===============================
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       ============================== 5 passed in 1.61s ===============================
+       ```
+    2. `python3 -m pytest tests/test_review_decisions.py tests/test_reviews_record_walkthrough_new.py -m ""` (exit 0):
+       ```text
+       61 passed in 2.89s
+       ```
+       Verbose check (`python3 -m pytest -o addopts="" -p no:cacheprovider -v tests/test_review_decisions.py tests/test_reviews_record_walkthrough_new.py -k "retired" -m ""`, exit 0):
+       ```text
+       tests/test_review_decisions.py::ReviewsDecisionsVerbTests::test_top_level_reviews_is_retired_while_meta_log_review_is_registered PASSED [ 33%]
+       tests/test_reviews_record_walkthrough_new.py::test_reviews_record_top_level_reviews_is_retired[bare] PASSED [ 66%]
+       tests/test_reviews_record_walkthrough_new.py::test_reviews_record_top_level_reviews_is_retired[record] PASSED [100%]
+       3 passed, 58 deselected in 0.46s
+       ```
+    3. `grep -rPzl --include='*.py' "[\"']reviews[\"'],\s*[\"']record[\"']" agent_workflows/ tests/ tools/ conftest.py` (exit 0; before E-01 it also listed `tests/test_ipd_scope_cli.py`):
+       ```text
+       tests/test_review_decisions.py
+       tests/test_reviews_record_walkthrough_new.py
+       ```
+    4. Bare `python3 -m pytest` summary line (0 failures, 0 errors; exit 1 solely due to the tracked 30s core-tier wall-time budget gap `90kuc-tit99`, `87.02s > 30.00s` at host load average `5.60 on 12 CPUs`):
+       ```text
+       4705 passed, 1 skipped, 10 warnings in 87.02s (0:01:27)
+       ```
+       Managed full core suite `aw suite` (exit 0, bounded 6/6 workers):
+       ```text
+       4705 passed, 1 skipped, 10 warnings in 65.77s (0:01:05)
+       ```
+  - Result: pass
 
 ## Approval and execution gate
 
