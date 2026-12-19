@@ -109,6 +109,7 @@ flowchart TD
 - Metadata store schema amendment (`45xew-rij49` and `artifact_meta.py`) for synth-specific fields is assigned to sibling child `32wis-suh39` (Order 03).
   - Carrier: 32wis-suh39
 - Changing `awclia` records or implementing the non-blocking `OQ-19` cancelled-Set rule is out of scope for this plan; `R-97` is implemented as specified and any moving Set is reported verbatim.
+  - Carrier-Declined: Explicitly excluded from release 1 by approved specification 37jip-mej96 Section 10.4 (OQ-19 is non-blocking; R-97 is implemented as specified without mutating existing research records).
 
 ## Scope check
 

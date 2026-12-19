@@ -75,7 +75,7 @@ flowchart LR
 
 ## Deferred / out of scope (with reason)
 
-- Filing post-approval deferred backlog items (Codex/Claude Code ACE adapters, `OQ-17` `example-ids` fence handling, `OQ-7` `--detach`) is outside this implementation Set and belongs to follow-up backlog triage once `37jip-mej96` is implemented.
+- None.
 
 ## Scope check
 

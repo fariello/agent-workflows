@@ -166,8 +166,10 @@ flowchart TD
 ## Deferred / out of scope (with reason)
 
 - Codex and Claude Code ACE dispatch adapters, `--synthesizers` multi-synthesizer selection (`R-45`, explicitly refused with `deferred-feature` in child `28quq-num96`), token/cost caps (`max_tokens`, `max_cost`), `--detach` background runs (`OQ-7`), `example-ids` citation-checker exemption (`OQ-17`), and cancelled-Set pipeline removal (`OQ-19`) are explicitly deferred outside release 1 by specification `37jip-mej96` Sections 1.6 and 10.4.
-- Antigravity enforced sandbox isolation is tracked separately by backlog `80waj-nam76`.
+  - Carrier-Declined: Explicitly excluded from release 1 by approved specification 37jip-mej96 Sections 1.6 and 10.4 (post-release-1 deferrals; no release-1 carrier required).
+- Antigravity enforced sandbox isolation (`80waj-nam76`) was measured outside this Set and completed in backlog `80waj-nam76`.
   - Carrier: 80waj-nam76
+  - Carrier-Evidence: .aw/records/backlog/done/20261106-specflow-01-80waj-nam76-measure-agy-sandbox.backlog.md
 
 ## Scope check
 

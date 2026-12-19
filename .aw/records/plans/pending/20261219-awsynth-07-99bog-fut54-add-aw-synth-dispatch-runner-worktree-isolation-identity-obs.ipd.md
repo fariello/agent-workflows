@@ -106,8 +106,9 @@ stateDiagram-v2
 
 - Codex and Claude Code dispatch adapters are deferred past release 1 (`37jip-mej96` Section 1.6); external execution uses `--prepare-only` plus `import --returns` (sibling child `18piz-mus56`).
   - Carrier: 18piz-mus56
-- Measuring `agy --sandbox` enforcement is tracked separately by backlog `80waj-nam76`.
+- Measuring `agy --sandbox` enforcement was completed separately in backlog `80waj-nam76`.
   - Carrier: 80waj-nam76
+  - Carrier-Evidence: .aw/records/backlog/done/20261106-specflow-01-80waj-nam76-measure-agy-sandbox.backlog.md
 
 ## Scope check
 
