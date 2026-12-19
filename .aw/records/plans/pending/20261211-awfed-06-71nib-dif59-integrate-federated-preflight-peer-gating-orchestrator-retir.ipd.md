@@ -114,7 +114,7 @@ Runner flag documentation (`--allow-unavailable-peers`), shell completions (`age
 
 ## Open questions
 
-No independent open questions; default peer integration ref behavior and any optional `--fetch-peers` flag follow the maintainer's resolution of `OQ-01` recorded in Order 01 (`43rup-tad23`).
+No independent open questions. Per the 2026-12-19 maintainer resolution of `OQ-01` in Order 01 (`43rup-tad23`): use the refined remote-first ref rule (`federation.ref` > `origin/HEAD` -> `origin/main` with no silent local fallback when a remote exists > zero-remote local `refs/heads/main`/`master` fallback), keep all runner federation paths strictly read-only with no `--fetch-peers` flag in v1, and include a read-only local-ahead hint when a remote-tracking ref is behind local `main`/`master`. No reason was given.
 
 ## Validation and cross-check (verify before reporting done)
 

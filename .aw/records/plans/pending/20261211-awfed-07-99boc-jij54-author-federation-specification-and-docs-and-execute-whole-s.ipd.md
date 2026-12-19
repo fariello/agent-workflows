@@ -103,7 +103,7 @@ This plan directly performs the specification and documentation sync for Set `aw
 
 ## Open questions
 
-No independent open questions; acceptance steps 2 and 12 follow the maintainer's resolution of `OQ-01` recorded in Order 01 (`43rup-tad23`).
+No independent open questions. Per the 2026-12-19 maintainer resolution of `OQ-01` in Order 01 (`43rup-tad23`): document and verify the refined remote-first ref rule (`federation.ref` > `origin/HEAD` -> `origin/main` with no silent local fallback when a remote exists > zero-remote local `refs/heads/main`/`master` fallback) and strictly read-only v1 federation (no `--fetch-peers` flag; acceptance step 2 tests a peer with a bare `origin` remote and acceptance step 12 tests a zero-remote local-only peer). No reason was given.
 
 ## Validation and cross-check (verify before reporting done)
 
