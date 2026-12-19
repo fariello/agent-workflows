@@ -32,10 +32,12 @@ Honest boundary on host-global state:
 from __future__ import annotations
 
 import argparse
+import codecs
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -48,7 +50,7 @@ import sys
 import tempfile
 import threading
 import time
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, TextIO, Tuple
 
 from agent_workflows import runner_profiles
 
@@ -78,7 +80,15 @@ LABEL_SUPPORTED_SUBCOMMANDS: frozenset = frozenset(
 
 #: Flags owned by `aw-model-compare` per model; passing them after `--` is refused fail-closed.
 CONFLICTING_RUNNER_FLAGS: frozenset = frozenset(
-    ("--model", "--variant", "--effort", "--as")
+    (
+        "--model",
+        "--variant",
+        "--effort",
+        "--as",
+        "--agent",
+        "--oc-agent",
+        "--kiro-agent",
+    )
 )
 
 #: Known runner names and aliases (used to detect accidental `aw <host>` prefixes after `--`).
@@ -186,6 +196,7 @@ class ModelOutcome:
     has_changes_diff: bool = False
     has_changes_bundle: bool = False
     has_dirty_diff: bool = False
+    dirty_untracked_files: List[str] = field(default_factory=list)
     parked_branches: List[str] = field(default_factory=list)
     clone_kept: Optional[str] = None
     error: Optional[str] = None
@@ -208,6 +219,7 @@ class ModelOutcome:
             "has_changes_diff": self.has_changes_diff,
             "has_changes_bundle": self.has_changes_bundle,
             "has_dirty_diff": self.has_dirty_diff,
+            "dirty_untracked_files": list(self.dirty_untracked_files),
             "parked_branches": list(self.parked_branches),
             "clone_kept": self.clone_kept,
             "error": self.error,
@@ -287,7 +299,7 @@ def safe_rmtree(path: Path) -> None:
             shutil.rmtree(path, onerror=_rmtree_onerror)
 
 
-def _atomic_write_json(path: Path, payload: Mapping[str, Any]) -> None:
+def _atomic_write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(
         dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp"
@@ -376,20 +388,55 @@ def resolve_compare_root(source_repo: Path, out_arg: Optional[str] = None) -> Pa
     return (source_repo / DEFAULT_COMPARISONS_SUBPATH).resolve()
 
 
+def allocate_compare_dir(compare_root: Path, base_id: str) -> Tuple[str, Path]:
+    """Atomically reserve and create a collision-free comparison directory under `compare_root`."""
+    if compare_root.exists() and not compare_root.is_dir():
+        raise CompareError(
+            f"Comparison root exists and is not a directory: {compare_root}"
+        )
+    for suffix in range(1, 100):
+        candidate_id = base_id if suffix == 1 else f"{base_id}-{suffix}"
+        candidate = compare_root / candidate_id
+        try:
+            candidate.mkdir(parents=True, exist_ok=False)
+            return candidate_id, candidate
+        except FileExistsError:
+            continue
+    raise CompareError(
+        f"Could not allocate a free comparison directory under {compare_root} "
+        f"for base ID {base_id!r} after 99 attempts."
+    )
+
+
+def _preview_compare_dir(compare_root: Path, base_id: str) -> Tuple[str, Path]:
+    """Compute a read-only preview comparison ID and path without creating directories."""
+    for suffix in range(1, 100):
+        candidate_id = base_id if suffix == 1 else f"{base_id}-{suffix}"
+        candidate = compare_root / candidate_id
+        if not candidate.exists():
+            return candidate_id, candidate
+    raise CompareError(
+        f"Could not find a free comparison directory under {compare_root} "
+        f"for base ID {base_id!r} after 99 attempts."
+    )
+
+
 def check_records_backend_safe(source_repo: Path) -> str:
     """Verify the target repository does not point records outside the repository tree.
 
     Repositories using `companion` or `home` records backends resolve `state_root()` outside
     the cloned repository, so running a driver in a clone would write into live shared records.
-    Fail closed on non-`repository` backends.
+    Fail closed on non-`repository` backends and on any project-context resolution error.
     """
     from agent_workflows.project_context import resolve_project_context
 
     try:
         ctx = resolve_project_context(target_repo=str(source_repo))
-    except Exception:
-        # Non-aw repositories or repositories without project.json keep runs inside the clone.
-        return "repository"
+    except Exception as exc:
+        raise CompareError(
+            f"Refusing to run because project context could not be resolved safely for "
+            f"{source_repo}: {exc}"
+        ) from exc
     backend = str(getattr(ctx, "records_backend", "repository") or "repository")
     if backend != "repository":
         raise CompareError(
@@ -822,6 +869,7 @@ def build_model_command(
     required by `expand_host_review_argv`.
     """
     args = list(runner_args)
+    subcmd = args[0]
     injected: List[str] = ["--model", spec.model]
     if spec.level:
         if spec.host == "oc":
@@ -829,9 +877,31 @@ def build_model_command(
         else:
             injected.extend(["--effort", spec.level])
     if spec.agent:
-        injected.extend(["--agent", spec.agent])
+        if subcmd == "prompt":
+            if spec.host == "oc":
+                injected.extend(["--oc-agent", spec.agent])
+            elif spec.host == "kiro":
+                injected.extend(["--kiro-agent", spec.agent])
+            else:
+                raise CompareError(
+                    f"Runner host {spec.host!r} does not accept an agent flag on 'prompt' "
+                    f"(model spec {spec.alias!r} sets agent={spec.agent!r})."
+                )
+        elif subcmd in LABEL_SUPPORTED_SUBCOMMANDS:
+            runner_spec = runner_profiles.RUNNER_REGISTRY.get(spec.host)
+            if runner_spec is not None and runner_spec.supports_agent:
+                injected.extend(["--agent", spec.agent])
+            else:
+                raise CompareError(
+                    f"Runner host {spec.host!r} does not support --agent on {subcmd!r} "
+                    f"(model spec {spec.alias!r} sets agent={spec.agent!r})."
+                )
+        else:
+            raise CompareError(
+                f"Runner subcommand {subcmd!r} does not accept an agent flag "
+                f"(model spec {spec.alias!r} sets agent={spec.agent!r})."
+            )
 
-    subcmd = args[0]
     has_label = any(
         tok == "--label" or tok.startswith("--label=")
         for tok in (args[: args.index("--")] if "--" in args else args)
@@ -871,7 +941,15 @@ def _list_z_paths(proc: subprocess.CompletedProcess[bytes]) -> List[str]:
     ]
 
 
-def _is_excluded_untracked(rel_path: str) -> bool:
+def _is_path_under(path: Path, root: Path) -> bool:
+    try:
+        path.relative_to(root)
+        return True
+    except ValueError:
+        return False
+
+
+def _is_excluded_untracked(rel_path: str, extra_prefixes: Sequence[str] = ()) -> bool:
     norm = rel_path.replace("\\", "/")
     if (
         norm == ".git"
@@ -880,7 +958,7 @@ def _is_excluded_untracked(rel_path: str) -> bool:
         or norm.endswith("/.git")
     ):
         return True
-    for prefix in _UNTRACKED_EXCLUDED_PREFIXES:
+    for prefix in (*_UNTRACKED_EXCLUDED_PREFIXES, *extra_prefixes):
         if norm == prefix.rstrip("/") or norm.startswith(prefix):
             return True
     return False
@@ -893,6 +971,7 @@ def create_point_in_time_snapshot(
     rev: Optional[str] = None,
     with_uncommitted: bool = False,
     with_untracked: bool = False,
+    exclude_roots: Sequence[Path] = (),
 ) -> SnapshotInfo:
     """Create a bare snapshot repository at `snapshot_git` without mutating `source_repo`.
 
@@ -900,14 +979,15 @@ def create_point_in_time_snapshot(
     `snapshot_git` using a temporary index file so `source_repo`'s working tree, index, and
     `.git/objects` are never written to.
     """
+    source_repo_resolved = source_repo.resolve()
     head_sha = _git(
-        "rev-parse", "--verify", "HEAD^{commit}", cwd=source_repo
+        "rev-parse", "--verify", "HEAD^{commit}", cwd=source_repo_resolved
     ).stdout.strip()
-    source_branch = _source_branch_name(source_repo)
+    source_branch = _source_branch_name(source_repo_resolved)
 
     if rev:
         target_sha = _git(
-            "rev-parse", "--verify", f"{rev}^{{commit}}", cwd=source_repo
+            "rev-parse", "--verify", f"{rev}^{{commit}}", cwd=source_repo_resolved
         ).stdout.strip()
         if (with_uncommitted or with_untracked) and target_sha != head_sha:
             raise CompareError(
@@ -917,6 +997,19 @@ def create_point_in_time_snapshot(
     else:
         target_sha = head_sha
 
+    excluded_resolved_roots: List[Path] = []
+    excluded_rel_prefixes: List[str] = []
+    for raw_root in exclude_roots:
+        resolved_root = Path(raw_root).expanduser().resolve()
+        excluded_resolved_roots.append(resolved_root)
+        try:
+            rel_root = resolved_root.relative_to(source_repo_resolved)
+            rel_str = rel_root.as_posix().strip("/")
+            if rel_str and rel_str != ".":
+                excluded_rel_prefixes.append(f"{rel_str}/")
+        except ValueError:
+            pass
+
     snapshot_git.parent.mkdir(parents=True, exist_ok=True)
     safe_rmtree(snapshot_git)
     _git(
@@ -925,10 +1018,34 @@ def create_point_in_time_snapshot(
         "--no-local",
         "--no-tags",
         "--",
-        str(source_repo),
+        str(source_repo_resolved),
         str(snapshot_git),
     )
-    _git("--git-dir", str(snapshot_git), "cat-file", "-e", f"{target_sha}^{{commit}}")
+    has_target = _git(
+        "--git-dir",
+        str(snapshot_git),
+        "cat-file",
+        "-e",
+        f"{target_sha}^{{commit}}",
+        check=False,
+    )
+    if has_target.returncode != 0:
+        _git(
+            "--git-dir",
+            str(snapshot_git),
+            "fetch",
+            "--no-tags",
+            "--",
+            str(source_repo_resolved),
+            target_sha,
+        )
+        _git(
+            "--git-dir",
+            str(snapshot_git),
+            "cat-file",
+            "-e",
+            f"{target_sha}^{{commit}}",
+        )
 
     snapshot_sha = target_sha
     dirty_paths: List[str] = []
@@ -936,10 +1053,17 @@ def create_point_in_time_snapshot(
 
     if with_uncommitted or with_untracked:
         # Collect tracked changes (staged + unstaged) relative to HEAD.
-        diff_tracked = _git_bytes("diff", "--name-only", "-z", "HEAD", cwd=source_repo)
+        diff_tracked = _git_bytes(
+            "diff", "--name-only", "-z", "HEAD", cwd=source_repo_resolved
+        )
         dirty_paths = sorted(set(_list_z_paths(diff_tracked)))
         staged_added = _git_bytes(
-            "diff", "--cached", "--name-only", "--diff-filter=A", "-z", cwd=source_repo
+            "diff",
+            "--cached",
+            "--name-only",
+            "--diff-filter=A",
+            "-z",
+            cwd=source_repo_resolved,
         )
         staged_added_paths = sorted(set(_list_z_paths(staged_added)))
         for p in staged_added_paths:
@@ -949,15 +1073,40 @@ def create_point_in_time_snapshot(
 
         if with_untracked:
             untracked_proc = _git_bytes(
-                "ls-files", "--others", "--exclude-standard", "-z", cwd=source_repo
+                "ls-files",
+                "--others",
+                "--exclude-standard",
+                "-z",
+                cwd=source_repo_resolved,
             )
             for rel in sorted(set(_list_z_paths(untracked_proc))):
-                if _is_excluded_untracked(rel):
+                if _is_excluded_untracked(rel, excluded_rel_prefixes):
                     continue
-                full = source_repo / rel
+                full = source_repo_resolved / rel
                 # Skip nested git repositories / directories to avoid gitlink surprises.
                 if full.is_dir() and not full.is_symlink():
                     continue
+                if excluded_resolved_roots:
+                    try:
+                        parent_resolved = full.parent.resolve()
+                    except (OSError, RuntimeError):
+                        parent_resolved = None
+                    try:
+                        full_resolved = full.resolve(strict=False)
+                    except (OSError, RuntimeError):
+                        full_resolved = None
+                    if any(
+                        (
+                            parent_resolved is not None
+                            and _is_path_under(parent_resolved, excl_root)
+                        )
+                        or (
+                            full_resolved is not None
+                            and _is_path_under(full_resolved, excl_root)
+                        )
+                        for excl_root in excluded_resolved_roots
+                    ):
+                        continue
                 if full.exists() or full.is_symlink():
                     untracked_paths.append(rel)
 
@@ -972,7 +1121,7 @@ def create_point_in_time_snapshot(
             snap_env = {
                 **os.environ,
                 "GIT_DIR": str(snapshot_git),
-                "GIT_WORK_TREE": str(source_repo),
+                "GIT_WORK_TREE": str(source_repo_resolved),
                 "GIT_INDEX_FILE": str(tmp_index),
                 "GIT_AUTHOR_NAME": _SNAPSHOT_AUTHOR_NAME,
                 "GIT_AUTHOR_EMAIL": _SNAPSHOT_AUTHOR_EMAIL,
@@ -981,25 +1130,28 @@ def create_point_in_time_snapshot(
                 "GIT_COMMITTER_EMAIL": _SNAPSHOT_AUTHOR_EMAIL,
                 "GIT_COMMITTER_DATE": _SNAPSHOT_TIMESTAMP,
             }
-            _git("read-tree", target_sha, cwd=source_repo, env=snap_env)
+            _git("read-tree", target_sha, cwd=source_repo_resolved, env=snap_env)
             # Update modified/deleted tracked files from the working tree into snapshot_git.
-            _git("add", "-u", "--", ".", cwd=source_repo, env=snap_env)
+            _git("add", "-u", "--", ".", cwd=source_repo_resolved, env=snap_env)
 
             # Add staged-new tracked files and requested untracked files in bounded chunks.
             extra_to_add = [
                 p
                 for p in sorted(set([*staged_added_paths, *untracked_paths]))
-                if (source_repo / p).exists() or (source_repo / p).is_symlink()
+                if (source_repo_resolved / p).exists()
+                or (source_repo_resolved / p).is_symlink()
             ]
             chunk_size = 200
             for idx in range(0, len(extra_to_add), chunk_size):
                 chunk = extra_to_add[idx : idx + chunk_size]
-                _git("add", "-f", "--", *chunk, cwd=source_repo, env=snap_env)
+                _git("add", "-f", "--", *chunk, cwd=source_repo_resolved, env=snap_env)
 
             head_tree = _git(
                 "--git-dir", str(snapshot_git), "rev-parse", f"{target_sha}^{{tree}}"
             ).stdout.strip()
-            new_tree = _git("write-tree", cwd=source_repo, env=snap_env).stdout.strip()
+            new_tree = _git(
+                "write-tree", cwd=source_repo_resolved, env=snap_env
+            ).stdout.strip()
             if new_tree != head_tree:
                 snapshot_sha = _git(
                     "commit-tree",
@@ -1008,7 +1160,7 @@ def create_point_in_time_snapshot(
                     target_sha,
                     "-m",
                     "aw-model-compare: point-in-time working-tree snapshot",
-                    cwd=source_repo,
+                    cwd=source_repo_resolved,
                     env=snap_env,
                 ).stdout.strip()
         finally:
@@ -1022,7 +1174,7 @@ def create_point_in_time_snapshot(
         snapshot_sha,
     )
     return SnapshotInfo(
-        source_repo=source_repo,
+        source_repo=source_repo_resolved,
         source_branch=source_branch,
         head_sha=target_sha,
         snapshot_sha=snapshot_sha,
@@ -1102,13 +1254,31 @@ def _discover_clone_run_dirs(clone_dir: Path) -> List[Path]:
     return found
 
 
+def _write_outcome_result(model_out_dir: Path, outcome: ModelOutcome) -> None:
+    """Write `result.json` and converge `outcome.saved_bytes` to exact `dir_size_bytes(model_out_dir)`."""
+    model_out_dir.mkdir(parents=True, exist_ok=True)
+    result_path = model_out_dir / "result.json"
+    base_bytes = dir_size_bytes(model_out_dir)
+    if not result_path.exists():
+        initial_json = json.dumps(outcome.to_dict(), indent=2, sort_keys=False) + "\n"
+        outcome.saved_bytes = base_bytes + len(initial_json.encode("utf-8"))
+    else:
+        outcome.saved_bytes = base_bytes
+    for _ in range(3):
+        _atomic_write_json(result_path, outcome.to_dict())
+        actual_bytes = dir_size_bytes(model_out_dir)
+        if actual_bytes == outcome.saved_bytes:
+            return
+        outcome.saved_bytes = actual_bytes
+
+
 def harvest_model_artifacts(
     clone_dir: Path,
     model_out_dir: Path,
     snapshot_sha: str,
     outcome: ModelOutcome,
 ) -> None:
-    """Copy run directories, diffs, bundles, and parked branches from `clone_dir` into `model_out_dir`."""
+    """Copy run directories, diffs, bundles, dirty untracked files, and parked branches from `clone_dir`."""
     model_out_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Harvest run-* directories.
@@ -1165,7 +1335,70 @@ def harvest_model_artifacts(
             (model_out_dir / "dirty.diff").write_bytes(dirty_proc.stdout)
             outcome.has_dirty_diff = True
 
-        # 4. Harvest any aw/parked/* branch diffs.
+        # 3b. Harvest uncommitted untracked non-ignored files safely (no external symlink exfiltration).
+        untracked_proc = _git_bytes(
+            "ls-files",
+            "--others",
+            "--exclude-standard",
+            "-z",
+            cwd=clone_dir,
+            check=False,
+        )
+        if untracked_proc.returncode == 0:
+            clone_resolved = clone_dir.resolve()
+            dirty_untracked_root = (model_out_dir / "dirty-untracked").resolve()
+            harvested_untracked: List[str] = []
+            for rel in sorted(set(_list_z_paths(untracked_proc))):
+                if _is_excluded_untracked(rel):
+                    continue
+                rel_path = Path(rel)
+                if (
+                    not rel_path.parts
+                    or rel_path.is_absolute()
+                    or ".." in rel_path.parts
+                ):
+                    continue
+                src = clone_dir / rel
+                if src.is_dir() and not src.is_symlink():
+                    continue
+                if not (src.exists() or src.is_symlink()):
+                    continue
+                if src.is_symlink():
+                    try:
+                        target_resolved = src.resolve(strict=False)
+                    except (OSError, RuntimeError):
+                        continue
+                    if not _is_path_under(target_resolved, clone_resolved):
+                        continue
+                else:
+                    try:
+                        src_resolved = src.resolve()
+                    except (OSError, RuntimeError):
+                        continue
+                    if not _is_path_under(src_resolved, clone_resolved):
+                        continue
+                dest = dirty_untracked_root / rel_path
+                try:
+                    dest_resolved = dest.resolve(strict=False)
+                except (OSError, RuntimeError):
+                    continue
+                if not _is_path_under(dest_resolved, dirty_untracked_root):
+                    continue
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                if src.is_symlink():
+                    if dest.exists() or dest.is_symlink():
+                        dest.unlink()
+                    os.symlink(os.readlink(src), dest)
+                else:
+                    shutil.copy2(src, dest, follow_symlinks=False)
+                harvested_untracked.append(rel)
+            if harvested_untracked:
+                outcome.dirty_untracked_files = harvested_untracked
+                _atomic_write_json(
+                    model_out_dir / "dirty-untracked.json", harvested_untracked
+                )
+
+        # 4. Harvest any aw/parked/* branch diffs with collision-free patch names.
         parked_proc = _git(
             "for-each-ref",
             "--format=%(refname:short)",
@@ -1179,18 +1412,24 @@ def harvest_model_artifacts(
             ]
             if branches:
                 parked_dir = model_out_dir / "parked"
-                parked_dir.mkdir(parents=True, exist_ok=True)
+                used_names: set[str] = set()
                 for branch in branches:
                     outcome.parked_branches.append(branch)
                     bdiff = _git_bytes(
                         "diff", f"{snapshot_sha}..{branch}", cwd=clone_dir, check=False
                     )
                     if bdiff.returncode == 0 and bdiff.stdout:
-                        patch_name = f"{slugify(branch)}.diff"
+                        parked_dir.mkdir(parents=True, exist_ok=True)
+                        base = slugify(branch)
+                        patch_name = f"{base}.diff"
+                        suffix = 2
+                        while patch_name in used_names:
+                            patch_name = f"{base}-{suffix}.diff"
+                            suffix += 1
+                        used_names.add(patch_name)
                         (parked_dir / patch_name).write_bytes(bdiff.stdout)
 
-    outcome.saved_bytes = dir_size_bytes(model_out_dir)
-    _atomic_write_json(model_out_dir / "result.json", outcome.to_dict())
+    _write_outcome_result(model_out_dir, outcome)
 
 
 def cleanup_clone_and_worktrees(clone_dir: Path, work_boundary: Path) -> None:
@@ -1251,6 +1490,9 @@ def _run_model_subprocess(
     Returns ``(exit_code, was_interrupted)``.
     """
     log_path.parent.mkdir(parents=True, exist_ok=True)
+    rc: Optional[int] = None
+    interrupted = False
+
     with open(log_path, "wb") as log_fh:
         proc = subprocess.Popen(
             list(command),
@@ -1260,25 +1502,56 @@ def _run_model_subprocess(
             start_new_session=True,
         )
         assert proc.stdout is not None
-        interrupted = False
+        term_lock = threading.Lock()
+        signaled = False
+        done_event = threading.Event()
 
-        def _watch_stop() -> None:
-            nonlocal interrupted
-            while proc.poll() is None:
-                if stop_event.wait(timeout=0.2):
+        stdout_buffer = (
+            getattr(sys.stdout, "buffer", None) if stream_to_console else None
+        )
+        text_decoder = (
+            codecs.getincrementaldecoder("utf-8")("replace")
+            if (stream_to_console and stdout_buffer is None)
+            else None
+        )
+
+        def _terminate_child() -> int:
+            nonlocal interrupted, signaled, rc
+            with term_lock:
+                interrupted = True
+                if not signaled:
+                    signaled = True
                     if proc.poll() is None:
-                        interrupted = True
                         try:
                             os.killpg(proc.pid, signal.SIGINT)
                         except OSError:
-                            proc.terminate()
+                            try:
+                                proc.terminate()
+                            except OSError:
+                                pass
                         try:
-                            proc.wait(timeout=5.0)
-                        except subprocess.TimeoutExpired:
+                            rc = proc.wait(timeout=5.0)
+                        except (subprocess.TimeoutExpired, KeyboardInterrupt):
                             try:
                                 os.killpg(proc.pid, signal.SIGKILL)
                             except OSError:
-                                proc.kill()
+                                try:
+                                    proc.kill()
+                                except OSError:
+                                    pass
+                            rc = proc.wait()
+                    else:
+                        rc = proc.returncode
+                elif rc is None:
+                    rc = proc.wait()
+                assert rc is not None
+                return rc
+
+        def _watch_stop() -> None:
+            while not done_event.is_set() and proc.poll() is None:
+                if stop_event.wait(timeout=0.2):
+                    if not done_event.is_set() and proc.poll() is None:
+                        _terminate_child()
                     return
 
         watcher = threading.Thread(target=_watch_stop, daemon=True)
@@ -1291,30 +1564,47 @@ def _run_model_subprocess(
                 log_fh.write(chunk)
                 log_fh.flush()
                 if stream_to_console:
-                    sys.stdout.buffer.write(chunk)
-                    sys.stdout.buffer.flush()
-            rc = proc.wait()
+                    if stdout_buffer is not None:
+                        stdout_buffer.write(chunk)
+                        stdout_buffer.flush()
+                    elif text_decoder is not None:
+                        decoded = text_decoder.decode(chunk, final=False)
+                        if decoded:
+                            sys.stdout.write(decoded)
+                            sys.stdout.flush()
+            if text_decoder is not None:
+                tail = text_decoder.decode(b"", final=True)
+                if tail:
+                    sys.stdout.write(tail)
+                    sys.stdout.flush()
+            with term_lock:
+                if rc is None:
+                    rc = proc.wait()
         except KeyboardInterrupt:
-            interrupted = True
             stop_event.set()
-            try:
-                os.killpg(proc.pid, signal.SIGINT)
-            except OSError:
-                proc.terminate()
-            try:
-                rc = proc.wait(timeout=5.0)
-            except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except OSError:
-                    proc.kill()
-                rc = proc.wait()
+            if text_decoder is not None:
+                tail = text_decoder.decode(b"", final=True)
+                if tail:
+                    sys.stdout.write(tail)
+                    sys.stdout.flush()
+            rc = _terminate_child()
         finally:
-            watcher.join(timeout=1.0)
+            done_event.set()
+            try:
+                proc.stdout.close()
+            except OSError:
+                pass
+            watcher.join(timeout=6.0)
+            if rc is None:
+                with term_lock:
+                    if rc is None:
+                        polled = proc.poll()
+                        rc = polled if polled is not None else proc.wait()
 
+    final_rc = rc if rc is not None else 1
     if interrupted:
-        return (130 if rc >= 0 else 128 - rc), True
-    return (rc if rc >= 0 else 128 - rc), False
+        return (130 if final_rc >= 0 else 128 - final_rc), True
+    return (final_rc if final_rc >= 0 else 128 - final_rc), False
 
 
 def render_summary_markdown(
@@ -1392,7 +1682,9 @@ def _execute_one_model(
     keep_failed_clones: bool,
     stop_event: threading.Event,
     print_lock: threading.Lock,
+    progress_stream: Optional[TextIO] = None,
 ) -> ModelOutcome:
+    out_stream = progress_stream if progress_stream is not None else sys.stdout
     started_at = _utc_iso()
     t0 = time.monotonic()
     model_out_dir = models_out_root / spec.slug
@@ -1410,14 +1702,14 @@ def _execute_one_model(
             finished_at=now,
             duration_seconds=0.0,
         )
-        model_out_dir.mkdir(parents=True, exist_ok=True)
-        _atomic_write_json(model_out_dir / "result.json", outcome.to_dict())
+        _write_outcome_result(model_out_dir, outcome)
         return outcome
 
     with print_lock:
         level_note = f", {spec.level}" if spec.level else ""
         print(
             f"[{index}/{total}] START {spec.alias} ({spec.host}: {spec.model}{level_note})",
+            file=out_stream,
             flush=True,
         )
 
@@ -1460,22 +1752,19 @@ def _execute_one_model(
                     clone_dir, model_out_dir, snapshot.snapshot_sha, outcome
                 )
             else:
-                model_out_dir.mkdir(parents=True, exist_ok=True)
-                outcome.saved_bytes = dir_size_bytes(model_out_dir)
-                _atomic_write_json(model_out_dir / "result.json", outcome.to_dict())
+                _write_outcome_result(model_out_dir, outcome)
         except Exception as harvest_exc:
             outcome.error = (
                 f"{outcome.error}; harvest failed: {harvest_exc}"
                 if outcome.error
                 else f"harvest failed: {harvest_exc}"
             )
-            model_out_dir.mkdir(parents=True, exist_ok=True)
-            _atomic_write_json(model_out_dir / "result.json", outcome.to_dict())
+            _write_outcome_result(model_out_dir, outcome)
 
         should_keep = keep_clones or (keep_failed_clones and outcome.status != "ok")
         if should_keep and clone_dir.exists():
             outcome.clone_kept = str(clone_dir)
-            _atomic_write_json(model_out_dir / "result.json", outcome.to_dict())
+            _write_outcome_result(model_out_dir, outcome)
         elif model_work_dir.exists():
             cleanup_clone_and_worktrees(clone_dir, work_dir)
 
@@ -1486,6 +1775,7 @@ def _execute_one_model(
             f"(exit={outcome.exit_code}, {outcome.duration_seconds:.1f}s, "
             f"runs={len(outcome.run_ids)}, commits={len(outcome.commit_shas)}, "
             f"saved={human_bytes(outcome.saved_bytes)}){err_suffix}",
+            file=out_stream,
             flush=True,
         )
     return outcome
@@ -1544,6 +1834,27 @@ def _parse_created_at(marker_data: Mapping[str, Any]) -> Optional[datetime]:
         return None
 
 
+def _validate_older_than_days(older_than_days: Optional[float]) -> Optional[timedelta]:
+    if older_than_days is None:
+        return None
+    if (
+        isinstance(older_than_days, bool)
+        or not math.isfinite(older_than_days)
+        or older_than_days < 0
+    ):
+        raise CompareError(
+            f"--older-than must be a finite non-negative number of days, got {older_than_days!r}."
+        )
+    try:
+        delta = timedelta(days=older_than_days)
+        _ = _utc_now() - delta
+    except (OverflowError, ValueError) as exc:
+        raise CompareError(
+            f"--older-than value {older_than_days!r} is out of supported range: {exc}"
+        ) from exc
+    return delta
+
+
 def _resolve_clean_targets(
     compare_root: Path,
     targets: Sequence[str],
@@ -1551,8 +1862,9 @@ def _resolve_clean_targets(
     clean_all: bool,
     older_than_days: Optional[float],
 ) -> List[Tuple[Path, Dict[str, Any]]]:
+    delta = _validate_older_than_days(older_than_days)
     if targets:
-        selected: List[Tuple[Path, Dict[str, Any]]] = []
+        bundles: List[Tuple[Path, Dict[str, Any]]] = []
         seen: set[Path] = set()
         for raw in targets:
             candidate = Path(raw).expanduser()
@@ -1566,12 +1878,12 @@ def _resolve_clean_targets(
             data = read_bundle_marker(candidate)
             if candidate not in seen:
                 seen.add(candidate)
-                selected.append((candidate, data))
-        return selected
+                bundles.append((candidate, data))
+    else:
+        bundles = discover_bundles(compare_root)
 
-    bundles = discover_bundles(compare_root)
-    if older_than_days is not None:
-        cutoff = _utc_now() - timedelta(days=older_than_days)
+    if delta is not None:
+        cutoff = _utc_now() - delta
         filtered: List[Tuple[Path, Dict[str, Any]]] = []
         for bdir, data in bundles:
             created = _parse_created_at(data)
@@ -1613,6 +1925,21 @@ def cmd_run(args: argparse.Namespace) -> int:
     if args.exclude_untracked:
         with_untracked = False
 
+    head_sha = _git(
+        "rev-parse", "--verify", "HEAD^{commit}", cwd=source_repo
+    ).stdout.strip()
+    if args.rev:
+        baseline_sha = _git(
+            "rev-parse", "--verify", f"{args.rev}^{{commit}}", cwd=source_repo
+        ).stdout.strip()
+        if (with_uncommitted or with_untracked) and baseline_sha != head_sha:
+            raise CompareError(
+                f"Cannot combine --rev {args.rev!r} (resolves to {baseline_sha[:12]}, not HEAD {head_sha[:12]}) "
+                "with --with-uncommitted or --with-untracked."
+            )
+    else:
+        baseline_sha = head_sha
+
     compare_root = resolve_compare_root(source_repo, args.out)
     created_dt = _utc_now()
     created_at = _utc_iso(created_dt)
@@ -1621,34 +1948,23 @@ def cmd_run(args: argparse.Namespace) -> int:
         if args.label
         else slugify(runner_args[0])
     )
-    compare_id = f"compare-{_utc_stamp(created_dt)}-{label_slug}"
-    compare_dir = compare_root / compare_id
-    if compare_dir.exists():
-        for suffix in range(2, 100):
-            candidate = compare_root / f"{compare_id}-{suffix}"
-            if not candidate.exists():
-                compare_id = candidate.name
-                compare_dir = candidate
-                break
-
-    run_label = args.label or compare_id
-    commands_by_slug = {
-        spec.slug: build_model_command(
-            spec, runner_args, aw_bin=aw_bin, label=run_label
-        )
-        for spec in specs
-    }
+    base_compare_id = f"compare-{_utc_stamp(created_dt)}-{label_slug}"
 
     if args.dry_run:
-        head_sha = _git(
-            "rev-parse", "--verify", f"{args.rev or 'HEAD'}^{{commit}}", cwd=source_repo
-        ).stdout.strip()
+        compare_id, compare_dir = _preview_compare_dir(compare_root, base_compare_id)
+        run_label = args.label or compare_id
+        commands_by_slug = {
+            spec.slug: build_model_command(
+                spec, runner_args, aw_bin=aw_bin, label=run_label
+            )
+            for spec in specs
+        }
         preview = {
             "dry_run": True,
             "compare_id": compare_id,
             "compare_dir": str(compare_dir),
             "source_repo": str(source_repo),
-            "baseline_sha": head_sha,
+            "baseline_sha": baseline_sha,
             "with_uncommitted": with_uncommitted,
             "with_untracked": with_untracked,
             "jobs": jobs,
@@ -1662,7 +1978,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         else:
             print(f"Dry run: {compare_id}")
             print(f"Source repo: {source_repo}")
-            print(f"Baseline: {head_sha}")
+            print(f"Baseline: {baseline_sha}")
             print(
                 f"Snapshot mode: uncommitted={with_uncommitted}, untracked={with_untracked}, jobs={jobs}"
             )
@@ -1672,86 +1988,105 @@ def cmd_run(args: argparse.Namespace) -> int:
                 print(f"  - {spec.alias}: {shlex.join(commands_by_slug[spec.slug])}")
         return 0
 
-    compare_dir.mkdir(parents=True, exist_ok=True)
-    work_dir = compare_dir / WORK_DIR_NAME
-    models_out_root = compare_dir / MODELS_DIR_NAME
-    snapshot_git = work_dir / "snapshot.git"
-
-    # Write the safety marker BEFORE creating any scratch clones so even an early SIGKILL
-    # leaves a marker-valid bundle that `aw-model-compare clean --work-only` can reclaim.
-    marker_payload: Dict[str, Any] = {
-        "schema_version": SCHEMA_VERSION,
-        "tool": "aw-model-compare",
-        "compare_id": compare_id,
-        "created_at": created_at,
-        "finished_at": None,
-        "status": "running",
-        "source_repo": str(source_repo),
-        "runner_args": runner_args,
-        "label": run_label,
-        "jobs": jobs,
-        "snapshot": None,
-        "models": [s.to_dict() for s in specs],
-        "outcomes": [],
-    }
-    _atomic_write_json(compare_dir / MARKER_NAME, marker_payload)
-
-    snapshot = create_point_in_time_snapshot(
-        source_repo,
-        snapshot_git,
-        rev=args.rev,
-        with_uncommitted=with_uncommitted,
-        with_untracked=with_untracked,
-    )
-    marker_payload["snapshot"] = snapshot.to_dict()
-    _atomic_write_json(compare_dir / MARKER_NAME, marker_payload)
-
-    print(f"Comparison: {compare_id}", flush=True)
-    print(f"Output dir: {compare_dir}", flush=True)
-    print(f"Baseline:   {snapshot.head_sha}", flush=True)
-    if snapshot.has_synthetic_commit:
-        print(
-            f"Snapshot:   {snapshot.snapshot_sha} "
-            f"(dirty={len(snapshot.captured_dirty_paths)}, "
-            f"untracked={len(snapshot.captured_untracked_paths)})",
-            flush=True,
-        )
-    print(f"Models:     {len(specs)} (jobs={jobs})", flush=True)
+    # Validate per-model commands before creating any output directories.
+    preview_label = args.label or base_compare_id
+    for spec in specs:
+        build_model_command(spec, runner_args, aw_bin=aw_bin, label=preview_label)
 
     stop_event = threading.Event()
-    print_lock = threading.Lock()
-    outcomes_by_index: Dict[int, ModelOutcome] = {}
-    interrupted = False
+    install_sigterm = threading.current_thread() is threading.main_thread() and hasattr(
+        signal, "SIGTERM"
+    )
+    prev_sigterm: Any = None
+    sigterm_received = False
+    in_cleanup = False
+
+    def _handle_sigterm(_signum: int, _frame: Any) -> None:
+        nonlocal sigterm_received
+        already_stopping = stop_event.is_set()
+        stop_event.set()
+        if not sigterm_received and not already_stopping and not in_cleanup:
+            sigterm_received = True
+            raise KeyboardInterrupt
+
+    if install_sigterm:
+        prev_sigterm = signal.signal(signal.SIGTERM, _handle_sigterm)
 
     try:
-        if jobs == 1:
-            for idx, spec in enumerate(specs, start=1):
-                outcome = _execute_one_model(
-                    index=idx,
-                    total=len(specs),
-                    spec=spec,
-                    command=commands_by_slug[spec.slug],
-                    snapshot=snapshot,
-                    snapshot_git=snapshot_git,
-                    work_dir=work_dir,
-                    models_out_root=models_out_root,
-                    stream_to_console=not args.quiet_stream,
-                    keep_clones=bool(args.keep_clones),
-                    keep_failed_clones=bool(args.keep_failed_clones),
-                    stop_event=stop_event,
-                    print_lock=print_lock,
+        compare_id, compare_dir = allocate_compare_dir(compare_root, base_compare_id)
+        work_dir = compare_dir / WORK_DIR_NAME
+        models_out_root = compare_dir / MODELS_DIR_NAME
+        snapshot_git = work_dir / "snapshot.git"
+
+        # Write the safety marker BEFORE creating any scratch clones so even an early SIGKILL
+        # leaves a marker-valid bundle that `aw-model-compare clean --work-only` can reclaim.
+        # Any pre-run failure or interrupt before snapshotting completes removes .work/ and
+        # the unstarted compare_dir so no orphaned `status: "running"` bundle remains.
+        try:
+            run_label = args.label or compare_id
+            commands_by_slug = {
+                spec.slug: build_model_command(
+                    spec, runner_args, aw_bin=aw_bin, label=run_label
                 )
-                outcomes_by_index[idx] = outcome
-                if outcome.status == "interrupted":
-                    interrupted = True
-                    stop_event.set()
-                    break
-        else:
-            with ThreadPoolExecutor(max_workers=jobs) as pool:
-                future_to_idx: Dict[Future[ModelOutcome], int] = {}
+                for spec in specs
+            }
+            marker_payload: Dict[str, Any] = {
+                "schema_version": SCHEMA_VERSION,
+                "tool": "aw-model-compare",
+                "compare_id": compare_id,
+                "created_at": created_at,
+                "finished_at": None,
+                "status": "running",
+                "source_repo": str(source_repo),
+                "runner_args": runner_args,
+                "label": run_label,
+                "jobs": jobs,
+                "snapshot": None,
+                "models": [s.to_dict() for s in specs],
+                "outcomes": [],
+            }
+            _atomic_write_json(compare_dir / MARKER_NAME, marker_payload)
+
+            snapshot = create_point_in_time_snapshot(
+                source_repo,
+                snapshot_git,
+                rev=args.rev,
+                with_uncommitted=with_uncommitted,
+                with_untracked=with_untracked,
+                exclude_roots=[compare_dir],
+            )
+            marker_payload["snapshot"] = snapshot.to_dict()
+            _atomic_write_json(compare_dir / MARKER_NAME, marker_payload)
+        except BaseException:
+            in_cleanup = True
+            safe_rmtree(work_dir)
+            safe_rmtree(compare_dir)
+            raise
+
+        progress_stream: TextIO = sys.stderr if args.json else sys.stdout
+        print(f"Comparison: {compare_id}", file=progress_stream, flush=True)
+        print(f"Output dir: {compare_dir}", file=progress_stream, flush=True)
+        print(f"Baseline:   {snapshot.head_sha}", file=progress_stream, flush=True)
+        if snapshot.has_synthetic_commit:
+            print(
+                f"Snapshot:   {snapshot.snapshot_sha} "
+                f"(dirty={len(snapshot.captured_dirty_paths)}, "
+                f"untracked={len(snapshot.captured_untracked_paths)})",
+                file=progress_stream,
+                flush=True,
+            )
+        print(
+            f"Models:     {len(specs)} (jobs={jobs})", file=progress_stream, flush=True
+        )
+
+        print_lock = threading.Lock()
+        outcomes_by_index: Dict[int, ModelOutcome] = {}
+        interrupted = False
+
+        try:
+            if jobs == 1:
                 for idx, spec in enumerate(specs, start=1):
-                    fut = pool.submit(
-                        _execute_one_model,
+                    outcome = _execute_one_model(
                         index=idx,
                         total=len(specs),
                         spec=spec,
@@ -1760,97 +2095,128 @@ def cmd_run(args: argparse.Namespace) -> int:
                         snapshot_git=snapshot_git,
                         work_dir=work_dir,
                         models_out_root=models_out_root,
-                        stream_to_console=False,
+                        stream_to_console=(not args.quiet_stream) and (not args.json),
                         keep_clones=bool(args.keep_clones),
                         keep_failed_clones=bool(args.keep_failed_clones),
                         stop_event=stop_event,
                         print_lock=print_lock,
+                        progress_stream=progress_stream,
                     )
-                    future_to_idx[fut] = idx
-                pending = set(future_to_idx.keys())
-                try:
-                    while pending:
-                        done, pending = wait(
-                            pending, timeout=0.5, return_when=FIRST_COMPLETED
+                    outcomes_by_index[idx] = outcome
+                    if outcome.status == "interrupted":
+                        interrupted = True
+                        stop_event.set()
+                        break
+            else:
+                with ThreadPoolExecutor(max_workers=jobs) as pool:
+                    future_to_idx: Dict[Future[ModelOutcome], int] = {}
+                    for idx, spec in enumerate(specs, start=1):
+                        fut = pool.submit(
+                            _execute_one_model,
+                            index=idx,
+                            total=len(specs),
+                            spec=spec,
+                            command=commands_by_slug[spec.slug],
+                            snapshot=snapshot,
+                            snapshot_git=snapshot_git,
+                            work_dir=work_dir,
+                            models_out_root=models_out_root,
+                            stream_to_console=False,
+                            keep_clones=bool(args.keep_clones),
+                            keep_failed_clones=bool(args.keep_failed_clones),
+                            stop_event=stop_event,
+                            print_lock=print_lock,
+                            progress_stream=progress_stream,
                         )
-                        for fut in done:
+                        future_to_idx[fut] = idx
+                    pending = set(future_to_idx.keys())
+                    try:
+                        while pending:
+                            done, pending = wait(
+                                pending, timeout=0.5, return_when=FIRST_COMPLETED
+                            )
+                            for fut in done:
+                                idx = future_to_idx[fut]
+                                outcomes_by_index[idx] = fut.result()
+                    except KeyboardInterrupt:
+                        interrupted = True
+                        stop_event.set()
+                        for fut in list(pending):
                             idx = future_to_idx[fut]
                             outcomes_by_index[idx] = fut.result()
-                except KeyboardInterrupt:
-                    interrupted = True
-                    stop_event.set()
-                    for fut in list(pending):
-                        idx = future_to_idx[fut]
-                        outcomes_by_index[idx] = fut.result()
-    except KeyboardInterrupt:
-        interrupted = True
-        stop_event.set()
-    finally:
-        # Remove snapshot.git always; remove .work/ if no clones were kept.
-        safe_rmtree(snapshot_git)
-        if work_dir.exists():
-            remaining = list(work_dir.iterdir())
-            if not remaining:
-                safe_rmtree(work_dir)
+        except KeyboardInterrupt:
+            interrupted = True
+            stop_event.set()
+        finally:
+            in_cleanup = True
+            # Remove snapshot.git always; remove .work/ if no clones were kept.
+            safe_rmtree(snapshot_git)
+            if work_dir.exists():
+                remaining = list(work_dir.iterdir())
+                if not remaining:
+                    safe_rmtree(work_dir)
 
-    # Ensure every model has a recorded outcome even if interrupted early.
-    ordered_outcomes: List[ModelOutcome] = []
-    now_iso = _utc_iso()
-    for idx, spec in enumerate(specs, start=1):
-        if idx in outcomes_by_index:
-            ordered_outcomes.append(outcomes_by_index[idx])
-        else:
-            ordered_outcomes.append(
-                ModelOutcome(
-                    spec=spec,
-                    command=commands_by_slug[spec.slug],
-                    status="cancelled",
-                    exit_code=130,
-                    started_at=now_iso,
-                    finished_at=now_iso,
-                    duration_seconds=0.0,
+        # Ensure every model has a recorded outcome even if interrupted early.
+        ordered_outcomes: List[ModelOutcome] = []
+        now_iso = _utc_iso()
+        for idx, spec in enumerate(specs, start=1):
+            if idx in outcomes_by_index:
+                ordered_outcomes.append(outcomes_by_index[idx])
+            else:
+                ordered_outcomes.append(
+                    ModelOutcome(
+                        spec=spec,
+                        command=commands_by_slug[spec.slug],
+                        status="cancelled",
+                        exit_code=130,
+                        started_at=now_iso,
+                        finished_at=now_iso,
+                        duration_seconds=0.0,
+                    )
                 )
-            )
 
-    summary_md = render_summary_markdown(
-        compare_id=compare_id,
-        created_at=created_at,
-        snapshot=snapshot,
-        runner_args=runner_args,
-        outcomes=ordered_outcomes,
-        compare_dir=compare_dir,
-    )
-    (compare_dir / "summary.md").write_text(summary_md, encoding="utf-8")
-
-    ok_count = sum(1 for item in ordered_outcomes if item.status == "ok")
-    if interrupted:
-        overall_status = "interrupted"
-    elif ok_count == len(ordered_outcomes):
-        overall_status = "ok"
-    elif ok_count > 0:
-        overall_status = "partial"
-    else:
-        overall_status = "failed"
-
-    marker_payload["finished_at"] = _utc_iso()
-    marker_payload["status"] = overall_status
-    marker_payload["outcomes"] = [item.to_dict() for item in ordered_outcomes]
-    marker_payload["total_saved_bytes"] = dir_size_bytes(compare_dir)
-    _atomic_write_json(compare_dir / MARKER_NAME, marker_payload)
-
-    if args.json:
-        print(json.dumps(marker_payload, indent=2))
-    else:
-        print(
-            f"\nFinished {compare_id}: {overall_status} "
-            f"({ok_count}/{len(ordered_outcomes)} ok, total {human_bytes(marker_payload['total_saved_bytes'])})",
-            flush=True,
+        summary_md = render_summary_markdown(
+            compare_id=compare_id,
+            created_at=created_at,
+            snapshot=snapshot,
+            runner_args=runner_args,
+            outcomes=ordered_outcomes,
+            compare_dir=compare_dir,
         )
-        print(f"Summary: {compare_dir / 'summary.md'}", flush=True)
+        (compare_dir / "summary.md").write_text(summary_md, encoding="utf-8")
 
-    if interrupted:
-        return 130
-    return 0 if ok_count == len(ordered_outcomes) else 1
+        ok_count = sum(1 for item in ordered_outcomes if item.status == "ok")
+        if interrupted:
+            overall_status = "interrupted"
+        elif ok_count == len(ordered_outcomes):
+            overall_status = "ok"
+        elif ok_count > 0:
+            overall_status = "partial"
+        else:
+            overall_status = "failed"
+
+        marker_payload["finished_at"] = _utc_iso()
+        marker_payload["status"] = overall_status
+        marker_payload["outcomes"] = [item.to_dict() for item in ordered_outcomes]
+        marker_payload["total_saved_bytes"] = dir_size_bytes(compare_dir)
+        _atomic_write_json(compare_dir / MARKER_NAME, marker_payload)
+
+        if args.json:
+            print(json.dumps(marker_payload, indent=2))
+        else:
+            print(
+                f"\nFinished {compare_id}: {overall_status} "
+                f"({ok_count}/{len(ordered_outcomes)} ok, total {human_bytes(marker_payload['total_saved_bytes'])})",
+                flush=True,
+            )
+            print(f"Summary: {compare_dir / 'summary.md'}", flush=True)
+
+        if interrupted:
+            return 130
+        return 0 if ok_count == len(ordered_outcomes) else 1
+    finally:
+        if install_sigterm:
+            signal.signal(signal.SIGTERM, prev_sigterm)
 
 
 def cmd_list(args: argparse.Namespace) -> int:
@@ -1933,6 +2299,8 @@ def cmd_clean(args: argparse.Namespace) -> int:
             "Specify comparison target IDs/paths or one of --work-only, --strip-sessions, "
             "--all, or --older-than <days>."
         )
+
+    _validate_older_than_days(args.older_than)
 
     selected = _resolve_clean_targets(
         compare_root,

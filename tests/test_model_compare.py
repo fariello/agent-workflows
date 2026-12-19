@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import io
 import json
+import os
 from pathlib import Path
+import signal
 import stat
 import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
+import time
 import unittest
+from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 
 from agent_workflows import model_compare as mc
@@ -798,6 +804,848 @@ class TestModelCompareEndToEnd(unittest.TestCase):
             )
             self.assertEqual(obs["base_txt"], "wt-edited\n")
             self.assertEqual(obs["extra_txt"], "wt-untracked\n")
+
+
+class TestModelCompareBugRegressions(unittest.TestCase):
+    """Behavioral regression tests for findings B-01 through B-10."""
+
+    def test_b01_out_inside_non_ignored_repo_subdir_excluded_from_snapshot(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            _init_repo(repo)
+            (repo / "keep-me.txt").write_text("ordinary-untracked\n", encoding="utf-8")
+            # Symlinked repo path to verify symlink resolution of source_repo and exclude_roots.
+            repo_link = root / "repo-link"
+            os.symlink(repo, repo_link)
+            non_ignored_out = repo_link / "my-comparisons"
+            fake_aw = _write_fake_aw(root / "fake-aw")
+
+            rc, _, stderr = _run_cli(
+                [
+                    "run",
+                    "--repo",
+                    str(repo_link),
+                    "--out",
+                    str(non_ignored_out),
+                    "--aw-bin",
+                    str(fake_aw),
+                    "--quiet-stream",
+                    "--with-untracked",
+                    "-m",
+                    "m=agy:hel@high",
+                    "--",
+                    "review",
+                    "23qup-qot76",
+                ]
+            )
+            self.assertEqual(rc, 0, msg=stderr)
+            bundle = next((repo / "my-comparisons").iterdir())
+            marker = json.loads((bundle / mc.MARKER_NAME).read_text(encoding="utf-8"))
+            captured = marker["snapshot"]["captured_untracked_paths"]
+            self.assertIn("keep-me.txt", captured)
+            self.assertEqual(
+                [p for p in captured if p.startswith("my-comparisons/")],
+                [],
+            )
+
+    def test_b02_check_records_backend_safe_fails_closed_on_bad_config(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            _init_repo(repo)
+            cfg = repo / ".aw" / "config" / "project.json"
+            fake_aw = _write_fake_aw(root / "fake-aw")
+
+            # Unsupported schema_version with companion backend must fail closed.
+            cfg.write_text(
+                json.dumps({"schema_version": 99, "records_backend": "companion"}),
+                encoding="utf-8",
+            )
+            with self.assertRaises(mc.CompareError):
+                mc.check_records_backend_safe(repo)
+            rc, _, stderr = _run_cli(
+                [
+                    "run",
+                    "--repo",
+                    str(repo),
+                    "--out",
+                    str(root / "out"),
+                    "--aw-bin",
+                    str(fake_aw),
+                    "-m",
+                    "agy:hel@high",
+                    "--",
+                    "review",
+                    "23qup-qot76",
+                ]
+            )
+            self.assertEqual(rc, 2)
+            self.assertIn("project context", stderr.lower())
+
+            # Malformed JSON config must also fail closed.
+            cfg.write_text("{not valid json", encoding="utf-8")
+            with self.assertRaises(mc.CompareError):
+                mc.check_records_backend_safe(repo)
+
+    def test_b03_host_aware_agent_flags_and_conflicting_runner_flags(self) -> None:
+        oc_spec = mc.ModelSpec(
+            alias="oc-a", host="oc", model="org/m1", level="high", agent="build"
+        )
+        kiro_spec = mc.ModelSpec(
+            alias="kiro-a", host="kiro", model="glm-5", level="medium", agent="dev"
+        )
+        agy_spec = mc.ModelSpec(
+            alias="agy-a", host="agy", model="helium", level="high", agent="build"
+        )
+        codex_spec = mc.ModelSpec(
+            alias="codex-a", host="codex", model="gpt-5.4", level="low", agent="build"
+        )
+
+        # prompt subcommand: --oc-agent for oc, --kiro-agent for kiro, CompareError for agy/codex.
+        self.assertEqual(
+            mc.build_model_command(oc_spec, ["prompt", "hi"], aw_bin="aw", label="lbl"),
+            [
+                "aw",
+                "oc",
+                "prompt",
+                "hi",
+                "--model",
+                "org/m1",
+                "--variant",
+                "high",
+                "--oc-agent",
+                "build",
+            ],
+        )
+        self.assertEqual(
+            mc.build_model_command(
+                kiro_spec, ["prompt", "--", "-text"], aw_bin="aw", label="lbl"
+            ),
+            [
+                "aw",
+                "kiro",
+                "prompt",
+                "--model",
+                "glm-5",
+                "--effort",
+                "medium",
+                "--kiro-agent",
+                "dev",
+                "--",
+                "-text",
+            ],
+        )
+        with self.assertRaises(mc.CompareError):
+            mc.build_model_command(agy_spec, ["prompt", "hi"], aw_bin="aw")
+        with self.assertRaises(mc.CompareError):
+            mc.build_model_command(codex_spec, ["prompt", "hi"], aw_bin="aw")
+
+        # Queue-driver subcommands: --agent only when host supports_agent.
+        for subcmd in ("run", "runipd", "review"):
+            oc_cmd = mc.build_model_command(oc_spec, [subcmd, "all"], aw_bin="aw")
+            self.assertIn("--agent", oc_cmd)
+            self.assertEqual(oc_cmd[oc_cmd.index("--agent") + 1], "build")
+            kiro_cmd = mc.build_model_command(kiro_spec, [subcmd, "all"], aw_bin="aw")
+            self.assertIn("--agent", kiro_cmd)
+            self.assertEqual(kiro_cmd[kiro_cmd.index("--agent") + 1], "dev")
+            with self.assertRaises(mc.CompareError):
+                mc.build_model_command(agy_spec, [subcmd, "all"], aw_bin="aw")
+            with self.assertRaises(mc.CompareError):
+                mc.build_model_command(codex_spec, [subcmd, "all"], aw_bin="aw")
+
+        # Unsupported subcommands fail closed when spec.agent is set.
+        for unsupported in ("resume", "status", "integrate", "report"):
+            with self.assertRaises(mc.CompareError):
+                mc.build_model_command(oc_spec, [unsupported, "run-1"], aw_bin="aw")
+
+        # validate_runner_args rejects --agent, --oc-agent, and --kiro-agent before `--`.
+        for bad_args in (
+            ["run", "all", "--agent", "build"],
+            ["review", "23qup-qot76", "--agent=build"],
+            ["prompt", "--oc-agent", "build", "hi"],
+            ["prompt", "--oc-agent=build", "hi"],
+            ["prompt", "--kiro-agent", "dev", "hi"],
+            ["prompt", "--kiro-agent=dev", "hi"],
+        ):
+            with self.assertRaises(mc.CompareError):
+                mc.validate_runner_args(bad_args)
+
+        # Flags after inner `--` are literal payload, not runner flags.
+        self.assertEqual(
+            mc.validate_runner_args(["prompt", "--", "--agent", "literal"]),
+            ["prompt", "--", "--agent", "literal"],
+        )
+
+    def test_b04_run_json_stdout_is_strictly_valid_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            _init_repo(repo)
+            fake_aw = _write_fake_aw(root / "fake-aw")
+            out_root = root / "comparisons"
+
+            # Omit --quiet-stream intentionally: --json must suppress console streaming on stdout.
+            rc, stdout, stderr = _run_cli(
+                [
+                    "run",
+                    "--repo",
+                    str(repo),
+                    "--out",
+                    str(out_root),
+                    "--aw-bin",
+                    str(fake_aw),
+                    "--json",
+                    "-m",
+                    "m1=agy:hel@high",
+                    "--",
+                    "review",
+                    "23qup-qot76",
+                ]
+            )
+            self.assertEqual(rc, 0, msg=f"stderr={stderr}\nstdout={stdout}")
+            parsed = json.loads(stdout)
+            self.assertEqual(parsed["status"], "ok")
+            self.assertEqual(len(parsed["outcomes"]), 1)
+            self.assertIn("Comparison:", stderr)
+            self.assertIn("[1/1] OK", stderr)
+
+    def test_b05_non_branch_tagged_rev_snapshots_and_runs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            _init_repo(repo)
+            _git(repo, "checkout", "-b", "temp-tag-branch")
+            (repo / "base.txt").write_text(
+                "from-tagged-only-commit\n", encoding="utf-8"
+            )
+            _git(repo, "add", "base.txt")
+            _git(repo, "commit", "-m", "tagged commit")
+            tagged_sha = _git(repo, "rev-parse", "HEAD")
+            _git(repo, "tag", "v0.1")
+            _git(repo, "checkout", "main")
+            _git(repo, "branch", "-D", "temp-tag-branch")
+
+            fake_aw = _write_fake_aw(root / "fake-aw")
+            out_root = root / "comparisons"
+            rc, _, stderr = _run_cli(
+                [
+                    "run",
+                    "--repo",
+                    str(repo),
+                    "--out",
+                    str(out_root),
+                    "--aw-bin",
+                    str(fake_aw),
+                    "--quiet-stream",
+                    "--rev",
+                    "v0.1",
+                    "-m",
+                    "m=agy:hel@high",
+                    "--",
+                    "review",
+                    "23qup-qot76",
+                ]
+            )
+            self.assertEqual(rc, 0, msg=stderr)
+            bundle = next(out_root.iterdir())
+            marker = json.loads((bundle / mc.MARKER_NAME).read_text(encoding="utf-8"))
+            self.assertEqual(marker["snapshot"]["head_sha"], tagged_sha)
+            obs = json.loads(
+                next(
+                    (bundle / "models" / "m" / "runs").glob("run-*/state.json")
+                ).read_text(encoding="utf-8")
+            )
+            self.assertEqual(obs["base_txt"], "from-tagged-only-commit\n")
+
+    def test_b06_allocate_compare_dir_atomic_exhaustion_and_label_sync(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            alloc_root = root / "alloc"
+
+            # Concurrent allocation yields distinct directories with no collisions.
+            results: list[str] = []
+            lock = threading.Lock()
+
+            def _worker() -> None:
+                cid, cdir = mc.allocate_compare_dir(alloc_root, "cmp")
+                self.assertTrue(cdir.is_dir())
+                with lock:
+                    results.append(cid)
+
+            threads = [threading.Thread(target=_worker) for _ in range(10)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+            self.assertEqual(len(set(results)), 10)
+
+            # Fill remaining slots through 99, then verify 100th raises CompareError.
+            while len(results) < 99:
+                cid, _ = mc.allocate_compare_dir(alloc_root, "cmp")
+                results.append(cid)
+            self.assertEqual(len(set(results)), 99)
+            with self.assertRaises(mc.CompareError):
+                mc.allocate_compare_dir(alloc_root, "cmp")
+
+            # Collision-suffixed run passes the allocated compare_id as --label.
+            repo = root / "repo"
+            _init_repo(repo)
+            fake_aw = _write_fake_aw(root / "fake-aw")
+            out_root = root / "comparisons"
+            fixed_dt = datetime(2026, 12, 18, 12, 0, 0, tzinfo=timezone.utc)
+            base_id = "compare-20261218T120000Z-review"
+
+            # Dry run creates nothing even when base_id doesn't exist yet.
+            with mock.patch.object(mc, "_utc_now", return_value=fixed_dt):
+                rc, _, stderr = _run_cli(
+                    [
+                        "run",
+                        "--repo",
+                        str(repo),
+                        "--out",
+                        str(out_root),
+                        "--aw-bin",
+                        str(fake_aw),
+                        "--dry-run",
+                        "-m",
+                        "m=agy:hel@high",
+                        "--",
+                        "review",
+                        "23qup-qot76",
+                    ]
+                )
+            self.assertEqual(rc, 0, msg=stderr)
+            self.assertFalse(out_root.exists())
+
+            # Pre-create base_id so the real run allocates base_id-2.
+            (out_root / base_id).mkdir(parents=True)
+            with mock.patch.object(mc, "_utc_now", return_value=fixed_dt):
+                rc, _, stderr = _run_cli(
+                    [
+                        "run",
+                        "--repo",
+                        str(repo),
+                        "--out",
+                        str(out_root),
+                        "--aw-bin",
+                        str(fake_aw),
+                        "--quiet-stream",
+                        "-m",
+                        "m=agy:hel@high",
+                        "--",
+                        "review",
+                        "23qup-qot76",
+                    ]
+                )
+            self.assertEqual(rc, 0, msg=stderr)
+            allocated_id = f"{base_id}-2"
+            allocated_bundle = out_root / allocated_id
+            self.assertTrue(allocated_bundle.is_dir())
+            obs = json.loads(
+                next(
+                    (allocated_bundle / "models" / "m" / "runs").glob(
+                        "run-*/state.json"
+                    )
+                ).read_text(encoding="utf-8")
+            )
+            self.assertIn("--label", obs["argv"])
+            self.assertEqual(
+                obs["argv"][obs["argv"].index("--label") + 1], allocated_id
+            )
+
+    def test_b07_rev_validation_before_dry_run_and_snapshot_failure_cleanup(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            first_sha = _init_repo(repo)
+            (repo / "second.txt").write_text("2\n", encoding="utf-8")
+            _git(repo, "add", "second.txt")
+            _git(repo, "commit", "-m", "second")
+            fake_aw = _write_fake_aw(root / "fake-aw")
+            out_root = root / "comparisons"
+
+            # Invalid --rev fails in --dry-run without creating out_root.
+            rc, _, _ = _run_cli(
+                [
+                    "run",
+                    "--repo",
+                    str(repo),
+                    "--out",
+                    str(out_root),
+                    "--aw-bin",
+                    str(fake_aw),
+                    "--dry-run",
+                    "--rev",
+                    "no-such-revision",
+                    "-m",
+                    "m=agy:hel@high",
+                    "--",
+                    "review",
+                    "23qup-qot76",
+                ]
+            )
+            self.assertEqual(rc, 2)
+            self.assertFalse(out_root.exists())
+
+            # --rev <old> --with-uncommitted fails in --dry-run AND real run with no orphan dirs.
+            for extra in (["--dry-run"], []):
+                rc, _, stderr = _run_cli(
+                    [
+                        "run",
+                        "--repo",
+                        str(repo),
+                        "--out",
+                        str(out_root),
+                        "--aw-bin",
+                        str(fake_aw),
+                        *extra,
+                        "--rev",
+                        first_sha,
+                        "--with-uncommitted",
+                        "-m",
+                        "m=agy:hel@high",
+                        "--",
+                        "review",
+                        "23qup-qot76",
+                    ]
+                )
+                self.assertEqual(rc, 2, msg=stderr)
+                self.assertFalse(out_root.exists())
+
+            # Snapshot failure during real run removes .work/ and unstarted compare_dir.
+            def _boom(
+                _source_repo: Path, snapshot_git: Path, **_kwargs: object
+            ) -> mc.SnapshotInfo:
+                snapshot_git.mkdir(parents=True, exist_ok=True)
+                (snapshot_git / "partial").write_text("x", encoding="utf-8")
+                raise mc.CompareError("simulated snapshot failure")
+
+            with mock.patch.object(
+                mc, "create_point_in_time_snapshot", side_effect=_boom
+            ):
+                rc, _, stderr = _run_cli(
+                    [
+                        "run",
+                        "--repo",
+                        str(repo),
+                        "--out",
+                        str(out_root),
+                        "--aw-bin",
+                        str(fake_aw),
+                        "-m",
+                        "m=agy:hel@high",
+                        "--",
+                        "review",
+                        "23qup-qot76",
+                    ]
+                )
+            self.assertEqual(rc, 2)
+            self.assertIn("simulated snapshot failure", stderr)
+            remaining = list(out_root.iterdir()) if out_root.exists() else []
+            self.assertEqual(remaining, [])
+
+    def test_b08_clean_older_than_explicit_targets_and_validation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            _init_repo(repo)
+            fake_aw = _write_fake_aw(root / "fake-aw")
+            out_root = root / "comparisons"
+
+            rc, _, stderr = _run_cli(
+                [
+                    "run",
+                    "--repo",
+                    str(repo),
+                    "--out",
+                    str(out_root),
+                    "--aw-bin",
+                    str(fake_aw),
+                    "--quiet-stream",
+                    "-m",
+                    "m=agy:hel@high",
+                    "--",
+                    "review",
+                    "23qup-qot76",
+                ]
+            )
+            self.assertEqual(rc, 0, msg=stderr)
+            bundle = next(out_root.iterdir())
+
+            # Explicit target younger than --older-than 999 selects 0 items.
+            rc, out, stderr = _run_cli(
+                [
+                    "clean",
+                    bundle.name,
+                    "--out",
+                    str(out_root),
+                    "--older-than",
+                    "999",
+                    "--json",
+                ]
+            )
+            self.assertEqual(rc, 0, msg=stderr)
+            payload = json.loads(out)
+            self.assertEqual(payload["action_count"], 0)
+            self.assertTrue(bundle.is_dir())
+
+            # Backdated explicit target older than cutoff IS selected and removed.
+            marker_path = bundle / mc.MARKER_NAME
+            marker_data = json.loads(marker_path.read_text(encoding="utf-8"))
+            old_ts = (datetime.now(timezone.utc) - timedelta(days=30)).strftime(
+                "%Y-%m-%dT%H:%M:%SZ"
+            )
+            marker_data["created_at"] = old_ts
+            marker_path.write_text(json.dumps(marker_data, indent=2), encoding="utf-8")
+
+            rc, out, stderr = _run_cli(
+                [
+                    "clean",
+                    bundle.name,
+                    "--out",
+                    str(out_root),
+                    "--older-than",
+                    "14",
+                    "--apply",
+                    "--json",
+                ]
+            )
+            self.assertEqual(rc, 0, msg=stderr)
+            self.assertEqual(json.loads(out)["action_count"], 1)
+            self.assertFalse(bundle.exists())
+
+            # Reject negative, nan, inf, -inf, and timedelta/date-overflowing values.
+            for bad in ("-1", "nan", "inf", "-inf", "1e20", "10000000"):
+                rc, _, stderr = _run_cli(
+                    ["clean", "--out", str(out_root), f"--older-than={bad}"]
+                )
+                self.assertEqual(rc, 2, msg=f"expected exit 2 for --older-than={bad}")
+                self.assertIn("--older-than", stderr)
+
+            rc, _, stderr = _run_cli(
+                ["clean", "--out", str(out_root), "--older-than", "-1"]
+            )
+            self.assertEqual(rc, 2)
+            self.assertIn("--older-than", stderr)
+
+            with self.assertRaises(mc.CompareError):
+                mc._resolve_clean_targets(
+                    out_root, [], clean_all=False, older_than_days=-0.5
+                )
+
+    def test_b09_streaming_stringio_fallback_preserves_split_utf8(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            _init_repo(repo)
+            out_root = root / "comparisons"
+
+            # Fake aw that emits a 4-byte UTF-8 character straddling the 4096-byte chunk boundary.
+            utf8_aw = root / "utf8-aw"
+            utf8_aw.write_text(
+                textwrap.dedent(
+                    f"""\
+                    #!{sys.executable}
+                    import sys
+                    payload = (b"a" * 4094) + "🚀".encode("utf-8") + b"-done\\n"
+                    sys.stdout.buffer.write(payload)
+                    sys.stdout.buffer.flush()
+                    """
+                ),
+                encoding="utf-8",
+            )
+            utf8_aw.chmod(utf8_aw.stat().st_mode | stat.S_IXUSR)
+
+            # _run_cli redirects sys.stdout to io.StringIO (no .buffer); omit --quiet-stream.
+            rc, stdout, stderr = _run_cli(
+                [
+                    "run",
+                    "--repo",
+                    str(repo),
+                    "--out",
+                    str(out_root),
+                    "--aw-bin",
+                    str(utf8_aw),
+                    "-m",
+                    "m=agy:hel@high",
+                    "--",
+                    "review",
+                    "23qup-qot76",
+                ]
+            )
+            self.assertEqual(rc, 0, msg=stderr)
+            self.assertIn("🚀-done", stdout)
+            bundle = next(out_root.iterdir())
+            console_text = (bundle / "models" / "m" / "console.log").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("🚀-done", console_text)
+
+    @unittest.skipUnless(hasattr(signal, "SIGTERM"), "SIGTERM required")
+    def test_b09_sigterm_terminates_child_and_cleans_work_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            _init_repo(repo)
+            out_root = root / "comparisons"
+            pid_file = root / "child.pid"
+
+            slow_aw = root / "slow-aw"
+            slow_aw.write_text(
+                textwrap.dedent(
+                    f"""\
+                    #!{sys.executable}
+                    import os
+                    from pathlib import Path
+                    import subprocess
+                    import time
+
+                    cwd = Path.cwd()
+                    wt = cwd / ".aw" / "worktrees" / "sigterm-lane"
+                    wt.parent.mkdir(parents=True, exist_ok=True)
+                    subprocess.run(
+                        ["git", "worktree", "add", "-b", "sigterm-lane", str(wt), "HEAD"],
+                        cwd=cwd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    )
+                    Path({str(pid_file)!r}).write_text(str(os.getpid()), encoding="utf-8")
+                    time.sleep(30)
+                    """
+                ),
+                encoding="utf-8",
+            )
+            slow_aw.chmod(slow_aw.stat().st_mode | stat.S_IXUSR)
+
+            proc = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "agent_workflows.model_compare",
+                    "run",
+                    "--repo",
+                    str(repo),
+                    "--out",
+                    str(out_root),
+                    "--aw-bin",
+                    str(slow_aw),
+                    "--quiet-stream",
+                    "-m",
+                    "m=agy:hel@high",
+                    "--",
+                    "review",
+                    "23qup-qot76",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            try:
+                deadline = time.monotonic() + 10.0
+                while not pid_file.exists() and time.monotonic() < deadline:
+                    if proc.poll() is not None:
+                        break
+                    time.sleep(0.05)
+                if not pid_file.exists():
+                    err_text = (
+                        proc.stderr.read()
+                        if (proc.stderr is not None and proc.poll() is not None)
+                        else ""
+                    )
+                    self.fail(
+                        f"child did not start; rc={proc.poll()} stderr={err_text}"
+                    )
+                child_pid = int(pid_file.read_text(encoding="utf-8").strip())
+                proc.send_signal(signal.SIGTERM)
+                stdout, stderr = proc.communicate(timeout=15)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait(timeout=5)
+
+            self.assertEqual(
+                proc.returncode, 130, msg=f"stderr={stderr}\nstdout={stdout}"
+            )
+            # Child process must have been terminated.
+            with self.assertRaises(ProcessLookupError):
+                os.kill(child_pid, 0)
+
+            bundle = next(out_root.iterdir())
+            self.assertFalse((bundle / mc.WORK_DIR_NAME).exists())
+            marker = json.loads((bundle / mc.MARKER_NAME).read_text(encoding="utf-8"))
+            self.assertEqual(marker["status"], "interrupted")
+
+    def test_b10_dirty_untracked_symlink_safety_parked_dedup_and_saved_bytes(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            _init_repo(repo)
+            out_root = root / "comparisons"
+
+            secret_file = root / "outside-secret.txt"
+            secret_file.write_text("TOP-SECRET-OUTSIDE\n", encoding="utf-8")
+            secret_dir = root / "outside-dir"
+            secret_dir.mkdir()
+            (secret_dir / "nested.txt").write_text("SECRET-DIR\n", encoding="utf-8")
+
+            crash_aw = root / "crash-aw"
+            crash_aw.write_text(
+                textwrap.dedent(
+                    f"""\
+                    #!{sys.executable}
+                    import os
+                    from pathlib import Path
+                    import subprocess
+                    import sys
+
+                    cwd = Path.cwd()
+                    # Create two long parked branches sharing a >64-char prefix, plus literal -2 collision.
+                    prefix = "aw/parked/" + ("long-shared-prefix-" * 4)
+                    parked_names = [
+                        prefix + "alpha",
+                        prefix + "beta",
+                        "aw/parked/item",
+                        "aw/parked/item-2",
+                        "aw/parked/item!",
+                    ]
+                    for idx, bname in enumerate(parked_names):
+                        subprocess.run(
+                            ["git", "checkout", "-b", bname, "comparison"],
+                            cwd=cwd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                        )
+                        fname = f"parked_{{idx}}.txt"
+                        (cwd / fname).write_text(f"branch {{bname}}\\n", encoding="utf-8")
+                        subprocess.run(["git", "add", fname], cwd=cwd, check=True)
+                        subprocess.run(
+                            ["git", "-c", "user.name=T", "-c", "user.email=t@e.invalid", "commit", "-m", f"p{{idx}}"],
+                            cwd=cwd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                        )
+                    subprocess.run(
+                        ["git", "checkout", "comparison"],
+                        cwd=cwd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    )
+
+                    # Create untracked files: one real file, one internal symlink, two external symlinks.
+                    notes = cwd / "crash_notes" / "partial.txt"
+                    notes.parent.mkdir(parents=True, exist_ok=True)
+                    notes.write_text("untracked crash output\\n", encoding="utf-8")
+                    os.symlink("base.txt", cwd / "internal_link")
+                    os.symlink({str(secret_file)!r}, cwd / "escape_link")
+                    os.symlink({str(secret_dir)!r}, cwd / "escape_dir")
+                    sys.exit(4)
+                    """
+                ),
+                encoding="utf-8",
+            )
+            crash_aw.chmod(crash_aw.stat().st_mode | stat.S_IXUSR)
+
+            rc, _, stderr = _run_cli(
+                [
+                    "run",
+                    "--repo",
+                    str(repo),
+                    "--out",
+                    str(out_root),
+                    "--aw-bin",
+                    str(crash_aw),
+                    "--quiet-stream",
+                    "--keep-failed-clones",
+                    "-m",
+                    "m=agy:hel@high",
+                    "--",
+                    "run",
+                    "12bab-cac34",
+                ]
+            )
+            self.assertEqual(rc, 1, msg=stderr)
+            bundle = next(out_root.iterdir())
+            mdir = bundle / "models" / "m"
+            res = json.loads((mdir / "result.json").read_text(encoding="utf-8"))
+
+            # has_dirty_diff remains strictly for tracked dirty.diff.
+            self.assertFalse(res["has_dirty_diff"])
+            self.assertFalse((mdir / "dirty.diff").exists())
+
+            # Dirty untracked harvesting + symlink non-exfiltration.
+            self.assertIn("crash_notes/partial.txt", res["dirty_untracked_files"])
+            self.assertIn("internal_link", res["dirty_untracked_files"])
+            self.assertNotIn("escape_link", res["dirty_untracked_files"])
+            self.assertNotIn("escape_dir", res["dirty_untracked_files"])
+            dirty_manifest = json.loads(
+                (mdir / "dirty-untracked.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(dirty_manifest, res["dirty_untracked_files"])
+            self.assertEqual(
+                (mdir / "dirty-untracked" / "crash_notes" / "partial.txt").read_text(
+                    encoding="utf-8"
+                ),
+                "untracked crash output\n",
+            )
+            self.assertTrue((mdir / "dirty-untracked" / "internal_link").is_symlink())
+            self.assertFalse((mdir / "dirty-untracked" / "escape_link").exists())
+            self.assertFalse((mdir / "dirty-untracked" / "escape_link").is_symlink())
+            self.assertFalse((mdir / "dirty-untracked" / "escape_dir").exists())
+            self.assertFalse((mdir / "dirty-untracked" / "escape_dir").is_symlink())
+
+            # All 5 parked branches produce 5 distinct .diff files without overwriting.
+            parked_diffs = sorted((mdir / "parked").glob("*.diff"))
+            self.assertEqual(len(parked_diffs), 5)
+            combined_parked = "\n".join(
+                p.read_text(encoding="utf-8") for p in parked_diffs
+            )
+            self.assertIn("alpha", combined_parked)
+            self.assertIn("beta", combined_parked)
+            self.assertIn("parked_2.txt", combined_parked)
+            self.assertIn("parked_3.txt", combined_parked)
+            self.assertIn("parked_4.txt", combined_parked)
+
+            # saved_bytes matches exact dir_size_bytes(model_out_dir) even after clone_kept update.
+            self.assertGreater(res["saved_bytes"], 0)
+            self.assertEqual(res["saved_bytes"], mc.dir_size_bytes(mdir))
+            self.assertIsNotNone(res["clone_kept"])
+
+            # Missing clone_dir write path (cancelled / failed before clone creation) also matches exact saved_bytes.
+            missing_out = root / "missing-clone-out"
+            dummy_spec = mc.ModelSpec(
+                alias="m-miss", host="agy", model="hel", slug="m-miss"
+            )
+            dummy_snap = mc.SnapshotInfo(
+                source_repo=repo,
+                source_branch="main",
+                head_sha="0" * 40,
+                snapshot_sha="0" * 40,
+                with_uncommitted=False,
+                with_untracked=False,
+            )
+            stopped = threading.Event()
+            stopped.set()
+            mc._execute_one_model(
+                index=1,
+                total=1,
+                spec=dummy_spec,
+                command=["aw", "agy", "review", "23qup-qot76"],
+                snapshot=dummy_snap,
+                snapshot_git=root / "no-snap.git",
+                work_dir=root / "no-work",
+                models_out_root=missing_out,
+                stream_to_console=False,
+                keep_clones=False,
+                keep_failed_clones=False,
+                stop_event=stopped,
+                print_lock=threading.Lock(),
+                progress_stream=io.StringIO(),
+            )
+            miss_dir = missing_out / "m-miss"
+            miss_res = json.loads(
+                (miss_dir / "result.json").read_text(encoding="utf-8")
+            )
+            self.assertGreater(miss_res["saved_bytes"], 0)
+            self.assertEqual(miss_res["saved_bytes"], mc.dir_size_bytes(miss_dir))
 
 
 if __name__ == "__main__":

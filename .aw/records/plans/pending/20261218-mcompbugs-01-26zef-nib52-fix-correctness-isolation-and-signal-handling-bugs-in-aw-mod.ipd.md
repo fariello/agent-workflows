@@ -15,28 +15,28 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Snapshot isolation and pre-flight integrity
 
-- [ ] E-01 Harden `agent_workflows/model_compare.py::check_records_backend_safe`, `agent_workflows/model_compare.py::create_point_in_time_snapshot`, and `agent_workflows/model_compare.py::cmd_run` pre-flight snapshot handling (fixes B-01, B-02, B-05, B-07).
+- [x] E-01 Harden `agent_workflows/model_compare.py::check_records_backend_safe`, `agent_workflows/model_compare.py::create_point_in_time_snapshot`, and `agent_workflows/model_compare.py::cmd_run` pre-flight snapshot handling (fixes B-01, B-02, B-05, B-07).
   - Depends on: none
   - Expected outcome:
     1. `agent_workflows/model_compare.py::check_records_backend_safe` fails closed by raising `agent_workflows/model_compare.py::CompareError` whenever `agent_workflows/project_context.py::resolve_project_context` raises any configuration, schema, security, or I/O error (`ValueError`, `ProjectContextError`, `ConflictingConfigurationError`, `PathSecurityError`, `OSError`, or any other `Exception`). Remove the bare `except Exception: return "repository"` fallback.
     2. `agent_workflows/model_compare.py::create_point_in_time_snapshot` accepts an optional `exclude_roots: Sequence[Path] = ()` parameter, and `agent_workflows/model_compare.py::cmd_run` passes `[compare_dir]`. Resolve both `source_repo` and each root in `exclude_roots` before deriving repo-relative exclusion prefixes, and skip every untracked path inside any resolved excluded root so `--out` inside a non-ignored subdirectory of `source_repo` cannot be captured into the snapshot commit (even through symlinked paths).
     3. When `target_sha` is absent from `snapshot_git` after `git clone --bare --no-local --no-tags` (for example `--rev <tag>` pointing to a commit not reachable from any local branch), `agent_workflows/model_compare.py::create_point_in_time_snapshot` runs `git --git-dir <snapshot_git> fetch --no-tags -- <source_repo> <target_sha>` before verifying `cat-file -e <target_sha>^{commit}`.
     4. `agent_workflows/model_compare.py::cmd_run` resolves `--rev` (via `git rev-parse --verify <rev>^{commit}`) and rejects `--rev` resolving to a commit other than `HEAD` whenever `--with-uncommitted` or `--with-untracked` is set. Perform both checks before the `--dry-run` return and before `compare_dir` allocation. Wrap the initial marker write through `create_point_in_time_snapshot` completion in `try...except BaseException:` so any pre-run failure or interrupt deletes `.work/` and removes the unstarted `compare_dir` before re-raising, never leaving an orphaned `status: "running"` directory.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Atomic bundle allocation and machine-readable JSON output
 
-- [ ] E-02 Make bundle allocation atomic and keep `aw-model-compare run --json` stdout strictly valid JSON (fixes B-04, B-06).
+- [x] E-02 Make bundle allocation atomic and keep `aw-model-compare run --json` stdout strictly valid JSON (fixes B-04, B-06).
   - Depends on: E-01
   - Expected outcome:
     1. Extract a new helper `agent_workflows/model_compare.py::allocate_compare_dir(compare_root: Path, base_id: str) -> Tuple[str, Path]` (proposed symbol) that reserves `compare_dir` atomically via `mkdir(parents=True, exist_ok=False)` across suffix 1 (bare `base_id`) through 99 (`f"{base_id}-{suffix}"`) and raises `agent_workflows/model_compare.py::CompareError` if all 99 candidates exist (matching `agent_workflows/runner_shared.py::mint_run_dir`).
     2. In `agent_workflows/model_compare.py::cmd_run`, keep `--dry-run` read-only (compute the preview `compare_id` and `compare_dir` without creating `compare_root` or `compare_dir`). Call `allocate_compare_dir` only on non-dry-run execution after pre-flight validation, and construct `run_label` and `commands_by_slug` using the allocated `compare_id` so `--label` never carries a stale colliding ID.
     3. When `args.json` is set in `agent_workflows/model_compare.py::cmd_run`, force `stream_to_console=False` and route human progress lines (`Comparison:`, `[i/N] START`, `[i/N] OK`) in `cmd_run` and `agent_workflows/model_compare.py::_execute_one_model` to `sys.stderr` (or suppress them) so `stdout` contains only the single JSON object emitted by `json.dumps(marker_payload, indent=2)`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Host-aware runner flags and conflict checks
 
-- [ ] E-03 Fix per-host `prompt` agent flag mapping and expand conflicting runner flag checks in `agent_workflows/model_compare.py::validate_runner_args` and `agent_workflows/model_compare.py::build_model_command` (fixes B-03).
+- [x] E-03 Fix per-host `prompt` agent flag mapping and expand conflicting runner flag checks in `agent_workflows/model_compare.py::validate_runner_args` and `agent_workflows/model_compare.py::build_model_command` (fixes B-03).
   - Depends on: none
   - Expected outcome:
     1. Add `--agent`, `--oc-agent`, and `--kiro-agent` to `agent_workflows/model_compare.py::CONFLICTING_RUNNER_FLAGS` so `agent_workflows/model_compare.py::validate_runner_args` rejects them fail-closed as its error message already states.
@@ -44,11 +44,11 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
        - When `subcmd == "prompt"`: emit `--oc-agent <agent>` for `oc`, emit `--kiro-agent <agent>` for `kiro`, and raise `agent_workflows/model_compare.py::CompareError` fail-closed for `agy` or `codex` (which accept no agent flag on `prompt`).
        - When `subcmd` is in `agent_workflows/model_compare.py::LABEL_SUPPORTED_SUBCOMMANDS` (`run`, `runipd`, `runagy`, `review`): emit `--agent <agent>` only when `agent_workflows/runner_profiles.py::RUNNER_REGISTRY[spec.host].supports_agent` is true, and raise `CompareError` fail-closed otherwise.
        - When `subcmd` is any other subcommand (such as `resume`, `integrate`, `status`, or `report`): raise `CompareError` fail-closed when `spec.agent` is set.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 4: Subprocess streaming, signal safety, and harvesting integrity
 
-- [ ] E-04 Fix console streaming fallback, `SIGINT` and `SIGTERM` lifecycle safety, and complete crash and parked-branch artifact harvesting in `agent_workflows/model_compare.py::_run_model_subprocess`, `agent_workflows/model_compare.py::cmd_run`, `agent_workflows/model_compare.py::_execute_one_model`, and `agent_workflows/model_compare.py::harvest_model_artifacts` (fixes B-09, B-10).
+- [x] E-04 Fix console streaming fallback, `SIGINT` and `SIGTERM` lifecycle safety, and complete crash and parked-branch artifact harvesting in `agent_workflows/model_compare.py::_run_model_subprocess`, `agent_workflows/model_compare.py::cmd_run`, `agent_workflows/model_compare.py::_execute_one_model`, and `agent_workflows/model_compare.py::harvest_model_artifacts` (fixes B-09, B-10).
   - Depends on: E-01, E-02
   - Expected outcome:
     1. In `agent_workflows/model_compare.py::_run_model_subprocess`, write streamed bytes to `sys.stdout.buffer` when `sys.stdout` exposes a `.buffer` attribute. When `sys.stdout` has no `.buffer` attribute (for example `io.StringIO`), decode streamed chunks through an incremental UTF-8 decoder (`codecs.getincrementaldecoder("utf-8")("replace")`), write decoded text to `sys.stdout`, and flush `decoder.decode(b"", final=True)` at EOF so multi-byte UTF-8 characters split across 4096-byte reads are preserved.
@@ -58,18 +58,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
        - (a) Collect uncommitted untracked non-ignored files in `clone_dir` via `git ls-files --others --exclude-standard -z`, filtering with `agent_workflows/model_compare.py::_is_excluded_untracked` and skipping directories (`is_dir() and not is_symlink()`). When any remain, record their relative paths on `agent_workflows/model_compare.py::ModelOutcome` as `dirty_untracked_files: List[str]` (serialized in `result.json`, keeping `has_dirty_diff` strictly for `dirty.diff`), write the path list to `dirty-untracked.json`, and copy each file under `dirty-untracked/` while enforcing path containment inside `dirty-untracked/` and refusing to dereference symlinks that point outside `clone_dir` (copy symlinks with `follow_symlinks=False` or skip external symlinks).
        - (b) Assign collision-free filenames under `parked/` using a `used_names` set (`f"{base}.diff"`, then `f"{base}-2.diff"`, `f"{base}-3.diff"`, ...) so parked branch names that collide after 64-character `slugify` truncation (or end with a literal `-2`) never overwrite each other.
        - (c) Write `result.json` through a bounded fixed-point helper (up to 3 writes) that updates `outcome.saved_bytes = dir_size_bytes(model_out_dir)` after writing `result.json` until `outcome.saved_bytes` equals `dir_size_bytes(model_out_dir)` across all `result.json` write paths (normal harvest, missing `clone_dir`, and `clone_kept` updates).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 5: `clean` filter validation, regression tests, and docs sync
 
-- [ ] E-05 Fix `clean --older-than` validation and target intersection in `agent_workflows/model_compare.py::cmd_clean` and `agent_workflows/model_compare.py::_resolve_clean_targets`, add behavioral regression tests covering B-01 through B-10 in `tests/test_model_compare.py`, and update `tools/README.md` (fixes B-08 and locks B-01 through B-10).
+- [x] E-05 Fix `clean --older-than` validation and target intersection in `agent_workflows/model_compare.py::cmd_clean` and `agent_workflows/model_compare.py::_resolve_clean_targets`, add behavioral regression tests covering B-01 through B-10 in `tests/test_model_compare.py`, and update `tools/README.md` (fixes B-08 and locks B-01 through B-10).
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome:
     1. Validate `older_than` in both `agent_workflows/model_compare.py::cmd_clean` and `agent_workflows/model_compare.py::_resolve_clean_targets`: reject negative, `NaN`, infinite, or `timedelta`-overflowing values (catching `OverflowError` or checking range) with `agent_workflows/model_compare.py::CompareError` (exit 2).
     2. Apply the `older_than_days` cutoff inside `agent_workflows/model_compare.py::_resolve_clean_targets` even when explicit `targets` are supplied, so `aw-model-compare clean <id> --older-than 14` never deletes a bundle younger than 14 days.
     3. Add dedicated behavioral regression tests in `tests/test_model_compare.py` reproducing and verifying findings B-01 through B-10, including: `--out` inside a non-ignored repo subdir with `--with-untracked`, `check_records_backend_safe` fail-closed error handling, non-branch tagged `--rev` snapshots, `--rev` validation before `--dry-run` and cleanup on snapshot failure, atomic `allocate_compare_dir` exhaustion at 99 and `--dry-run` no-write preservation, strictly JSON `run --json` stdout, per-host `prompt` and `run`/`review` and unsupported-subcommand agent flag mapping and `CONFLICTING_RUNNER_FLAGS`, `io.StringIO` fallback streaming with multi-byte UTF-8, `SIGTERM` child termination and `.work/` cleanup, `dirty-untracked/` harvesting and symlink non-exfiltration, parked-branch collision deduplication, exact `saved_bytes` parity in `result.json`, and `clean <target> --older-than` intersection plus negative/`nan`/`inf`/overflow rejection (behavioral tests only; no `inspect`, `ast`, or regex source-pinning tests).
     4. Update `tools/README.md` under `## \`aw-model-compare\` (side-by-side model comparison harness)` (`### Saved Layout and Safety Boundaries`) to document `dirty-untracked.json`, `dirty-untracked/`, `SIGTERM` cleanup, and `--older-than` filtering with explicit targets.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Process Flow (Hardened Snapshot and Run Lifecycle)
 
@@ -147,30 +147,113 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass after all `E-01` through `E-05` items (including the regression tests added in `E-05`) are performed. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands `pass`.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste verbatim pytest output from `tests/test_model_compare.py` (showing command, executed test cases, and pass summary; redact any local absolute home paths) proving: (a) `--out` inside a non-ignored repo subdir with `--with-untracked` captures 0 files from `compare_dir`, (b) `check_records_backend_safe` raises `CompareError` on `schema_version: 99` or conflicting config, (c) `--rev <tag>` on a non-branch commit snapshots and runs cleanly, and (d) invalid `--rev` or `--rev <old> --with-uncommitted` fails with exit 2 in both `--dry-run` and real `run` without leaving a `status: "running"` bundle or `.work/` directory behind.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_model_compare.py
+    platform linux -- Python 3.14.6, pytest-8.2.2, pluggy-1.6.0 -- <venv>/bin/python3
+    Using --randomly-seed=1162252693
+    collected 22 items
+    tests/test_model_compare.py::TestModelCompareBugRegressions::test_b05_non_branch_tagged_rev_snapshots_and_runs PASSED [ 54%]
+    tests/test_model_compare.py::TestModelCompareBugRegressions::test_b07_rev_validation_before_dry_run_and_snapshot_failure_cleanup PASSED [ 77%]
+    tests/test_model_compare.py::TestModelCompareBugRegressions::test_b02_check_records_backend_safe_fails_closed_on_bad_config PASSED [ 81%]
+    tests/test_model_compare.py::TestModelCompareBugRegressions::test_b01_out_inside_non_ignored_repo_subdir_excluded_from_snapshot PASSED [100%]
+    22 passed in 7.53s
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste verbatim pytest output from `tests/test_model_compare.py` proving: (a) `allocate_compare_dir` creates distinct directories atomically and raises `CompareError` when suffixes 1..99 exist, (b) `--dry-run` creates no `compare_root` or `compare_dir` and a collision-suffixed run passes the allocated `compare_id` as `--label`, and (c) `aw-model-compare run --json` produces `stdout` that parses cleanly with `json.loads()` with zero non-JSON preamble.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_model_compare.py
+    platform linux -- Python 3.14.6, pytest-8.2.2, pluggy-1.6.0 -- <venv>/bin/python3
+    Using --randomly-seed=1162252693
+    collected 22 items
+    tests/test_model_compare.py::TestModelCompareEndToEnd::test_dry_run_prints_plan_without_writing PASSED [ 18%]
+    tests/test_model_compare.py::TestModelCompareBugRegressions::test_b06_allocate_compare_dir_atomic_exhaustion_and_label_sync PASSED [ 59%]
+    tests/test_model_compare.py::TestModelCompareBugRegressions::test_b04_run_json_stdout_is_strictly_valid_json PASSED [ 68%]
+    22 passed in 7.53s
+    ```
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste verbatim pytest output from `tests/test_model_compare.py` proving: (a) `build_model_command` emits `--oc-agent` for `oc prompt`, `--kiro-agent` for `kiro prompt`, `--agent` for `oc`/`kiro` queue-driver subcommands (`run`, `runipd`, `review`), and raises `CompareError` when `spec.agent` is supplied for `agy` or `codex` or for unsupported subcommands (such as `resume`), and (b) `validate_runner_args` rejects `--agent`, `--oc-agent`, and `--kiro-agent`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_model_compare.py
+    platform linux -- Python 3.14.6, pytest-8.2.2, pluggy-1.6.0 -- <venv>/bin/python3
+    Using --randomly-seed=1162252693
+    collected 22 items
+    tests/test_model_compare.py::TestModelSpecAndCommandBuilding::test_inline_specs_and_host_flag_mapping PASSED [ 45%]
+    tests/test_model_compare.py::TestModelSpecAndCommandBuilding::test_refuses_conflicting_flags_and_host_prefixes PASSED [ 50%]
+    tests/test_model_compare.py::TestModelCompareBugRegressions::test_b03_host_aware_agent_flags_and_conflicting_runner_flags PASSED [ 63%]
+    22 passed in 7.53s
+    ```
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Paste verbatim pytest output from `tests/test_model_compare.py` proving: (a) serial run without `--quiet-stream` succeeds when `sys.stdout` is an `io.StringIO` (no `.buffer`) including multi-byte UTF-8 across chunk boundaries, (b) `SIGTERM` sent to a running `aw-model-compare run` subprocess terminates its child process and leaves zero `.work/` clones or worktrees behind, (c) a failed run creating an untracked file harvests it into `dirty-untracked/` with `dirty-untracked.json` and `dirty_untracked_files` in `result.json` while refusing to copy the target of a symlink escaping `clone_dir`, (d) two parked branches sharing a 64-char prefix produce two distinct `.diff` files under `parked/`, and (e) `result.json` reports non-zero `saved_bytes` matching `dir_size_bytes(model_out_dir)`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_model_compare.py
+    platform linux -- Python 3.14.6, pytest-8.2.2, pluggy-1.6.0 -- <venv>/bin/python3
+    Using --randomly-seed=1162252693
+    collected 22 items
+    tests/test_model_compare.py::TestModelCompareBugRegressions::test_b09_streaming_stringio_fallback_preserves_split_utf8 PASSED [ 72%]
+    tests/test_model_compare.py::TestModelCompareBugRegressions::test_b10_dirty_untracked_symlink_safety_parked_dedup_and_saved_bytes PASSED [ 90%]
+    tests/test_model_compare.py::TestModelCompareBugRegressions::test_b09_sigterm_terminates_child_and_cleans_work_dir PASSED [ 95%]
+    22 passed in 7.53s
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Paste verbatim command output of: (a) `python3 -m pytest tests/test_model_compare.py` (showing tests for `clean <target> --older-than 999` selecting 0 items and `--older-than -1`, `nan`, `inf`, and overflow values exiting 2, with 0 failures), (b) `git diff -- tools/README.md` showing the documented `dirty-untracked.json`, `dirty-untracked/`, `SIGTERM`, and `--older-than` updates, (c) `python3 -m mypy agent_workflows` with 0 issues, and (d) bare `python3 -m pytest` with 0 test failures.
   - Observed evidence:
-  - Result: pending
+    ```text
+    $ python3 -m pytest -o addopts="" -v tests/test_model_compare.py
+    tests/test_model_compare.py::TestModelCompareBugRegressions::test_b08_clean_older_than_explicit_targets_and_validation PASSED [ 86%]
+    22 passed in 7.53s
+
+    $ python3 -m pytest tests/test_model_compare.py
+    ......................                                                   [100%]
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    22 passed in 3.61s
+
+    $ git diff -- tools/README.md
+    diff --git a/tools/README.md b/tools/README.md
+    index a5511aa1a..7d29d2a03 100644
+    --- a/tools/README.md
+    +++ b/tools/README.md
+    @@ -570,8 +570,9 @@ aw-model-compare clean --all --older-than 14 --apply
+     ### Saved Layout and Safety Boundaries
+
+     - Comparisons are saved under `.aw/workflow-artifacts/model-comparisons/<compare-id>/` by default (overridable via `--out` or `AW_MODEL_COMPARE_ROOT`). `.aw/.gitignore` already ignores `/workflow-artifacts/`.
+    -- Each comparison directory contains `.aw-model-compare.json` (safety marker and manifest), `summary.md`, and `models/<slug>/` with `result.json`, `console.log`, `runs/run-*/` (directly inspectable via `aw runs <path>`), `changes.diff`, `changes.bundle`, optional `dirty.diff`, and optional `parked/` patches.
+    -- The source repository, its index, and its git object store are never modified. Working-tree snapshots (`--with-uncommitted`, `--with-untracked`) build a synthetic commit inside the temporary bare snapshot only.
+    -- Every disposable clone has all git remotes removed and `url.*.pushInsteadOf` poisoned before execution. Repositories with non-`repository` `records_backend` (such as `companion` or `home`) are refused fail-closed.
+    -- `aw-model-compare clean` refuses to delete any directory that does not contain a valid `.aw-model-compare.json` marker file.
+    +- Each comparison directory contains `.aw-model-compare.json` (safety marker and manifest), `summary.md`, and `models/<slug>/` with `result.json`, `console.log`, `runs/run-*/` (directly inspectable via `aw runs <path>`), `changes.diff`, `changes.bundle`, optional `dirty.diff`, optional `dirty-untracked.json` and `dirty-untracked/` (untracked non-ignored files created before a crash or failure, copied with path containment and without dereferencing symlinks that escape the clone), and optional `parked/` patches (with collision-free names).
+    +- The source repository, its index, and its git object store are never modified. Working-tree snapshots (`--with-uncommitted`, `--with-untracked`) build a synthetic commit inside the temporary bare snapshot only and exclude the active comparison output directory. If snapshot creation fails or is interrupted before model execution begins, `.work/` and the unstarted comparison directory are removed automatically.
+    +- During main-thread execution, `SIGTERM` stops active child process groups, harvests partial model artifacts, and removes temporary clones and worktrees cleanly before exiting with status 130.
+    +- Every disposable clone has all git remotes removed and `url.*.pushInsteadOf` poisoned before execution. Repositories with non-`repository` `records_backend` (such as `companion` or `home`) or invalid project configuration are refused fail-closed.
+    +- `aw-model-compare clean` refuses to delete any directory that does not contain a valid `.aw-model-compare.json` marker file. When `--older-than <days>` is supplied, the age cutoff applies to both explicit targets and discovered bundles; negative, non-finite, or out-of-range values exit with status 2.
+     - Host CLIs (`opencode`, `agy`, `kiro-cli`, `codex`) also write session history into their own user-home stores outside the repository; `aw-model-compare` never modifies those global stores.
+
+    $ python3 -m mypy agent_workflows
+    agent_workflows/cli.py:1371: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    agent_workflows/cli.py:1473: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    agent_workflows/cli.py:1496: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    agent_workflows/cli.py:1502: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    agent_workflows/cli.py:1543: note: By default the bodies of untyped functions are not checked, consider using --check-untyped-defs  [annotation-unchecked]
+    Success: no issues found in 244 source files
+
+    $ aw suite
+    4875 passed, 1 skipped, 11 warnings in 104.50s (0:01:44)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
