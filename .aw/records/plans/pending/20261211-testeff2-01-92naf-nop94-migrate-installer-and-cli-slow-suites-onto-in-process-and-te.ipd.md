@@ -17,34 +17,34 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Shared in-process installer helper
 
-- [ ] E-01 Add `tests/support.py::run_installer_inproc(repo: Path, *extra: str, cwd: Path | str | None = None, env: dict[str, str] | None = None, env_overrides: dict[str, str] | None = None, input: str | None = None) -> RunResult` beside `tests/support.py::run_cli_inproc`. Call `agent_workflows/engine.py::main(["--repo", str(repo), *extra])` in-process while saving and restoring `os.getcwd()`, `os.environ`, `sys.argv`, and `sys.stdin` in a `finally` block. Capture `stdout` and `stderr` via `io.StringIO`, feed `io.StringIO("" if input is None else input)` as `sys.stdin` (matching `subprocess.DEVNULL` when `input` is `None`), and catch `SystemExit` by mapping `None` to `0`, `int` to that integer, and any non-integer message to return code `1` while writing `f"{code}\n"` to captured `stderr`. Also add an opt-in `preserve_stdin: bool = False` keyword parameter to `tests/support.py::run_cli_inproc` (default `False` so existing callers keep `io.StringIO("")` isolation; when `True` and `input is None`, leave the caller's patched `sys.stdin` intact while still restoring `sys.stdin` in `finally`). Add a behavioral unit test class `tests/test_installer.py::RunInstallerInprocTests` verifying return codes, captured `stdout`/`stderr`, `SystemExit` integer and string handling, `input` forwarding, `run_cli_inproc(..., preserve_stdin=True)`, and unconditional process-state restoration after exceptions.
+- [x] E-01 Add `tests/support.py::run_installer_inproc(repo: Path, *extra: str, cwd: Path | str | None = None, env: dict[str, str] | None = None, env_overrides: dict[str, str] | None = None, input: str | None = None) -> RunResult` beside `tests/support.py::run_cli_inproc`. Call `agent_workflows/engine.py::main(["--repo", str(repo), *extra])` in-process while saving and restoring `os.getcwd()`, `os.environ`, `sys.argv`, and `sys.stdin` in a `finally` block. Capture `stdout` and `stderr` via `io.StringIO`, feed `io.StringIO("" if input is None else input)` as `sys.stdin` (matching `subprocess.DEVNULL` when `input` is `None`), and catch `SystemExit` by mapping `None` to `0`, `int` to that integer, and any non-integer message to return code `1` while writing `f"{code}\n"` to captured `stderr`. Also add an opt-in `preserve_stdin: bool = False` keyword parameter to `tests/support.py::run_cli_inproc` (default `False` so existing callers keep `io.StringIO("")` isolation; when `True` and `input is None`, leave the caller's patched `sys.stdin` intact while still restoring `sys.stdin` in `finally`). Add a behavioral unit test class `tests/test_installer.py::RunInstallerInprocTests` verifying return codes, captured `stdout`/`stderr`, `SystemExit` integer and string handling, `input` forwarding, `run_cli_inproc(..., preserve_stdin=True)`, and unconditional process-state restoration after exceptions.
   - Depends on: none
   - Expected outcome: `tests/support.py::run_installer_inproc` returns a `tests/support.py::RunResult` matching `tests/support.py::run_installer` for non-shim invocations (including non-integer `SystemExit` stderr output), `tests/support.py::run_cli_inproc` supports `preserve_stdin=True` without changing default behavior, and both helpers restore process state unconditionally.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Migrate `tests/test_installer.py` and `tests/test_cli.py`
 
-- [ ] E-02 Migrate eligible `tests/support.py::run_installer` calls in `tests/test_installer.py` (across `InstallerEndToEndTests`, `InstallPreservationTests`, `OverwritePromptTests`, `RecordsRootReadmeResolvableReferenceTests`, `RecordsRootReadmeRepairBehavioralTests`, and `AwGitignoreSystemUnignoreTests`; 48 call sites measured at authoring) onto `tests/support.py::run_installer_inproc`. Keep `tests/test_installer.py::InstallerEndToEndTests.test_fresh_install` calling `tests/support.py::run_installer` as a real subprocess so the deprecated `install-workflows.py` root script shim boundary remains verified.
+- [x] E-02 Migrate eligible `tests/support.py::run_installer` calls in `tests/test_installer.py` (across `InstallerEndToEndTests`, `InstallPreservationTests`, `OverwritePromptTests`, `RecordsRootReadmeResolvableReferenceTests`, `RecordsRootReadmeRepairBehavioralTests`, and `AwGitignoreSystemUnignoreTests`; 48 call sites measured at authoring) onto `tests/support.py::run_installer_inproc`. Keep `tests/test_installer.py::InstallerEndToEndTests.test_fresh_install` calling `tests/support.py::run_installer` as a real subprocess so the deprecated `install-workflows.py` root script shim boundary remains verified.
   - Depends on: E-01
   - Expected outcome: All eligible non-shim `run_installer` calls in `tests/test_installer.py` execute in-process via `tests/support.py::run_installer_inproc` with identical behavioral assertions, while `tests/test_installer.py::InstallerEndToEndTests.test_fresh_install` retains the real subprocess shim boundary check.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Eliminate the raw `git init` and `git config` spawn loop in `tests/test_installer.py::InstallerEndToEndTests.test_ignored_and_companion_preset_project_json_not_staged` by replacing `git(sub_repo, "init", "-q")` and its two `git config` calls with `tests/support.py::clone_template_git_repo(..., with_commit=False)`. Preserve the post-install `git commit` idempotence steps in `tests/test_installer.py::InstallerEndToEndTests.test_tool_scripts_are_executable_and_staged` and `tests/test_installer.py::InstallerEndToEndTests.test_minimal_project_json_without_git_policies_staged_and_idempotent`. Reduce repeated full-install setup overhead in `DeepCleanupTests`, `UninstallApplyTests`, `UninstallCompletenessTests`, and `RecordsRootReadmeRepairBehavioralTests` by reusing `tests/repo_template.py::copy_installed_template_repo` where tests are compatible with an `aw install --preset private-target` committed tree, or a worker-cached `agent_workflows/engine.py::install_into_repo` (staged or committed) template helper in `tests/test_installer.py` where tests depend on exact `install_into_repo` staging, uncommitted state, or `plan.all_recoverable` semantics.
+- [x] E-03 Eliminate the raw `git init` and `git config` spawn loop in `tests/test_installer.py::InstallerEndToEndTests.test_ignored_and_companion_preset_project_json_not_staged` by replacing `git(sub_repo, "init", "-q")` and its two `git config` calls with `tests/support.py::clone_template_git_repo(..., with_commit=False)`. Preserve the post-install `git commit` idempotence steps in `tests/test_installer.py::InstallerEndToEndTests.test_tool_scripts_are_executable_and_staged` and `tests/test_installer.py::InstallerEndToEndTests.test_minimal_project_json_without_git_policies_staged_and_idempotent`. Reduce repeated full-install setup overhead in `DeepCleanupTests`, `UninstallApplyTests`, `UninstallCompletenessTests`, and `RecordsRootReadmeRepairBehavioralTests` by reusing `tests/repo_template.py::copy_installed_template_repo` where tests are compatible with an `aw install --preset private-target` committed tree, or a worker-cached `agent_workflows/engine.py::install_into_repo` (staged or committed) template helper in `tests/test_installer.py` where tests depend on exact `install_into_repo` staging, uncommitted state, or `plan.all_recoverable` semantics.
   - Depends on: E-02
   - Expected outcome: `tests/test_installer.py` passes all tests with zero raw `git init` spawns, fewer redundant full installs, untouched host `.git/config`, preserved staging and recoverability assertions, and a measurable net wall-time reduction.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 In `tests/test_cli.py`, switch `CliTestBase._repo` and direct `init_repo` calls onto `tests/support.py::clone_template_git_repo(..., with_commit=False)`. Route `tests/test_cli.py::_run` through `tests/support.py::run_cli_inproc(argv, cwd=os.getcwd(), env=dict(os.environ), preserve_stdin=True)` so `os.chdir`, `NO_COLOR`/`XDG_CONFIG_HOME`, and mocked `sys.stdin` tests keep exact behavioral semantics. Lift `_installed_repo` onto `CliTestBase` using `tests/repo_template.py::copy_installed_template_repo(..., preset="private-target")` and reuse it for pre-installed fixture setup in `InstallDiagnosticsTests`, `ListStatusTests`, and `InstallAtomicWizardTests` where fresh-install creation is not under test (exact methods listed in `## Proposed changes` item 3).
+- [x] E-04 In `tests/test_cli.py`, switch `CliTestBase._repo` and direct `init_repo` calls onto `tests/support.py::clone_template_git_repo(..., with_commit=False)`. Route `tests/test_cli.py::_run` through `tests/support.py::run_cli_inproc(argv, cwd=os.getcwd(), env=dict(os.environ), preserve_stdin=True)` so `os.chdir`, `NO_COLOR`/`XDG_CONFIG_HOME`, and mocked `sys.stdin` tests keep exact behavioral semantics. Lift `_installed_repo` onto `CliTestBase` using `tests/repo_template.py::copy_installed_template_repo(..., preset="private-target")` and reuse it for pre-installed fixture setup in `InstallDiagnosticsTests`, `ListStatusTests`, and `InstallAtomicWizardTests` where fresh-install creation is not under test (exact methods listed in `## Proposed changes` item 3).
   - Depends on: E-01
   - Expected outcome: `tests/test_cli.py` passes all collected tests (66 measured at authoring; re-derived at execution) with 0 failures, identical behavioral assertions, and a measurable net wall-time reduction.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Defect-detection verification
 
-- [ ] E-05 Commit the completed `E-01` through `E-04` changes first via `aw commit 92naf-nop94 -- tests/support.py tests/test_installer.py tests/test_cli.py` (required because `tools/mutation_probe.py::probe` creates its isolated worktree from committed `HEAD`). Then run `tools/mutation_probe.py` against one representative production function exercised by `tests/test_installer.py` (`agent_workflows/engine.py::install_into_repo` or `agent_workflows/engine.py::uninstall_repo`) and one representative production function exercised by `tests/test_cli.py` (`agent_workflows/cli.py::_run_uninstall` or `agent_workflows/cli.py::_run_install`), plus `python3 -m mypy agent_workflows`.
+- [x] E-05 Commit the completed `E-01` through `E-04` changes first via `aw commit 92naf-nop94 -- tests/support.py tests/test_installer.py tests/test_cli.py` (required because `tools/mutation_probe.py::probe` creates its isolated worktree from committed `HEAD`). Then run `tools/mutation_probe.py` against one representative production function exercised by `tests/test_installer.py` (`agent_workflows/engine.py::install_into_repo` or `agent_workflows/engine.py::uninstall_repo`) and one representative production function exercised by `tests/test_cli.py` (`agent_workflows/cli.py::_run_uninstall` or `agent_workflows/cli.py::_run_install`), plus `python3 -m mypy agent_workflows`.
   - Depends on: E-03, E-04
   - Expected outcome: Both `tools/mutation_probe.py` runs probe the post-migration committed `HEAD` (`head` matches `git rev-parse HEAD`) and report `verdict: "killed"` with `baseline_failing: 0`, and `python3 -m mypy agent_workflows` reports 0 issues.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -113,30 +113,102 @@ No open questions. Backlog `82tac-foz42` and executed Set `testeff` (`49sem-geh9
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `python3 -m pytest -m "" tests/test_installer.py -k RunInstallerInprocTests` output showing all tests pass with 0 failures, confirming `tests/support.py::run_installer_inproc` matches `run_installer` return codes and output (including non-integer `SystemExit` stderr capture), forwards `input`, supports `run_cli_inproc(..., preserve_stdin=True)`, and restores `os.getcwd()`, `os.environ`, `sys.argv`, and `sys.stdin` on normal exit and exceptions.
   - Observed evidence:
-  - Result: pending
+    Command: `python3 -m pytest -m "" tests/test_installer.py -k RunInstallerInprocTests`
+    Output:
+    ```text
+    .....                                                                    [100%]
+    NOTE: 157 tests were deselected by -m/-k and did not run (no marker filter was active; deselected by -k/--deselect)
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    5 passed in 1.95s
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste `python3 -m pytest -m "" tests/test_installer.py -k "InstallerEndToEndTests or InstallPreservationTests or OverwritePromptTests or RecordsRootReadme or AwGitignoreSystemUnignoreTests"` output showing 0 failures, plus the re-derived count of remaining `run_installer(` vs `run_installer_inproc(` call sites in `tests/test_installer.py` confirming that only the retained root-shim subprocess smoke test (`InstallerEndToEndTests.test_fresh_install`) still calls `run_installer(` and all eligible installer calls execute in-process.
   - Observed evidence:
-  - Result: pending
+    Command: `python3 -m pytest -m "" tests/test_installer.py -k "InstallerEndToEndTests or InstallPreservationTests or OverwritePromptTests or RecordsRootReadme or AwGitignoreSystemUnignoreTests"`
+    Output:
+    ```text
+    ...................................................                      [100%]
+    NOTE: 111 tests were deselected by -m/-k and did not run (no marker filter was active; deselected by -k/--deselect)
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    51 passed in 8.60s
+    ```
+    AST call-site count in `tests/test_installer.py`:
+    ```text
+    run_installer call sites (1): lines [725]
+    run_installer_inproc call sites (51): lines [755, 761, 772, 786, 796, 803, 808, 813, 816, 827, 833, 839, 846, 851, 935, 956, 992, 1024, 1047, 1057, 1067, 1075, 1085, 1104, 1115, 1135, 1142, 1161, 1173, 1318, 1340, 1565, 5813, 5831, 6048, 6067, 6093, 6109, 6124, 6211, 6258, 6714, 6721, 6727, 6738, 6743, 6751, 6767, 6768, 6805, 6834]
+    ```
+    Line 725 is `InstallerEndToEndTests.test_fresh_install` (the retained deprecated root-shim subprocess smoke test).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste before and after `python3 -m pytest -m "" tests/test_installer.py` pass counts and wall-clock timings showing 0 failures, no lost tests (re-derived pass count equals or exceeds baseline due to `RunInstallerInprocTests`), and measurable net wall-time reduction, plus confirmation that zero raw `git init` spawns remain in `tests/test_installer.py` and host `.git/config` is untouched.
   - Observed evidence:
-  - Result: pending
+    Before (`python3 -m pytest -m "" tests/test_installer.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    157 passed in 24.53s
+    ```
+    After (`python3 -m pytest -m "" tests/test_installer.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    162 passed in 18.98s
+    ```
+    Net wall-time reduction: 24.53s to 18.98s (-5.55s, -22.6%) with +5 new behavioral tests (`RunInstallerInprocTests`), 0 failures.
+    Raw `git init` check in `tests/test_installer.py`:
+    ```text
+    raw git init call sites (0): lines []
+    ```
+    Local git config (`git config --local --list`) verified byte-identical before and after runs (`core.repositoryformatversion=0`, `core.filemode=true`, `core.bare=false`, `core.logallrefupdates=true`, `core.autocrlf=false`, `branch.main.*`, `diff.renames=true`, `commit.gpgsign=false`, `remote.origin.*`).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Paste before and after `python3 -m pytest -m "" tests/test_cli.py` pass counts and wall-clock timings showing 0 failures, identical re-derived pass counts before and after migration (66 at authoring; re-derive at execution), and measurable net wall-time reduction.
   - Observed evidence:
-  - Result: pending
+    Before (`python3 -m pytest -m "" tests/test_cli.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    WARNING: 1 test(s) exceeded 2s and are not listed in tests/slow_allowlist.txt:
+        9.66s  tests/test_cli.py::ListStatusTests::test_status_shows_environment_readout
+    66 passed in 13.41s
+    ```
+    After (`python3 -m pytest -m "" tests/test_cli.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    66 passed in 9.81s
+    ```
+    Net wall-time reduction: 13.41s to 9.81s (-3.60s, -26.8%), identical 66/66 pass count, 0 failures.
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Paste `git rev-parse HEAD` for the post-migration commit plus actual `python3 tools/mutation_probe.py <target> --op <op> --format json -- -m "" <test_file>` JSON outputs for both `agent_workflows/engine.py` (tested by `tests/test_installer.py`) and `agent_workflows/cli.py` (tested by `tests/test_cli.py`) showing `"head"` equal to that commit SHA, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`, plus `python3 -m mypy agent_workflows` reporting 0 issues.
   - Observed evidence:
-  - Result: pending
+    Post-migration commit (`git rev-parse HEAD`):
+    ```text
+    7f192b4e57e573a6691231814c22962495a1f7dc
+    ```
+    Command: `python3 tools/mutation_probe.py agent_workflows/engine.py::uninstall_repo --op return-none --format json -- -n auto -m "" tests/test_installer.py`
+    ```json
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "7f192b4e57e573a6691231814c22962495a1f7dc", "mutant_failing": 9, "newly_failing": ["tests.test_installer.InstallerEndToEndTests::test_native_agent_files_mirroring", "tests.test_installer.UninstallApplyTests::test_changed_out_collects_paths_and_sections_preserved", "tests.test_installer.UninstallApplyTests::test_every_consent_mode_disposes_of_a_drifted_file_correctly", "tests.test_installer.UninstallApplyTests::test_pre_manifest_fallback_removes_namespace", "tests.test_installer.UninstallApplyTests::test_uninstall_removes_framework_and_manifest_while_keeping_user_files", "tests.test_installer.UninstallCompletenessTests::test_deep_cleanup_records_keep_preserves_records_and_removes_other", "tests.test_installer.UninstallCompletenessTests::test_deep_cleanup_records_remove_leaves_no_aw_directory", "tests.test_installer.UninstallCompletenessTests::test_uninstall_removes_config_state_gitignore_and_setup_marker", "tests.test_installer.UntrackedGitignoreInstallTests::test_the_users_gitignore_is_managed_without_being_clobbered"], "newly_failing_total": 9, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_installer.py"], "target": "agent_workflows/engine.py::uninstall_repo", "verdict": "killed", "wall_s": 131.54}
+    ```
+    Command: `python3 tools/mutation_probe.py agent_workflows/cli.py::_run_uninstall --op return-none --format json -- -n auto -m "" tests/test_cli.py`
+    ```json
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "7f192b4e57e573a6691231814c22962495a1f7dc", "mutant_failing": 11, "newly_failing": ["tests.test_cli.InstallAtomicWizardTests::test_deep_cleanup_announcement_file_vs_dir_label", "tests.test_cli.InstallAtomicWizardTests::test_interactive_deep_cleanup_records_remove_fully_cleans_aw", "tests.test_cli.InstallAtomicWizardTests::test_interactive_deep_cleanup_separate_records_prompt_keep_records", "tests.test_cli.InstallAtomicWizardTests::test_uninstall_partial_footprint_detected_and_removed", "tests.test_cli.UninstallTests::test_uninstall_deep_removes_scaffolding", "tests.test_cli.UninstallTests::test_uninstall_dry_run_changes_nothing", "tests.test_cli.UninstallTests::test_uninstall_force_removes_edited_shim", "tests.test_cli.UninstallTests::test_uninstall_not_installed_warns", "tests.test_cli.UninstallTests::test_uninstall_removes_config_entry", "tests.test_cli.UninstallTests::test_uninstall_removes_framework_keeps_user_content", "tests.test_cli.UninstallTests::test_uninstall_yes_removes_manifest_and_leaves_scaffolding"], "newly_failing_total": 11, "operator": "return-none", "reason": null, "selection": ["-n", "auto", "-m", "", "tests/test_cli.py"], "target": "agent_workflows/cli.py::_run_uninstall", "verdict": "killed", "wall_s": 90.87}
+    ```
+    Command: `python3 -m mypy agent_workflows`
+    ```text
+    Success: no issues found in 244 source files
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
