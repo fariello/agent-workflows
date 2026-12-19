@@ -674,6 +674,7 @@ def run_cli_inproc(
     env: dict[str, str] | None = None,
     env_overrides: dict[str, str] | None = None,
     input: str | None = None,
+    preserve_stdin: bool = False,
     force_color: bool = False,
     no_color: bool = False,
     ascii_only: bool = False,
@@ -686,6 +687,8 @@ def run_cli_inproc(
     (``run_cli_inproc("cmd", ...)``, matching :func:`run_cli`). Saves and restores
     ``os.getcwd()``, ``os.environ``, ``sys.argv``, and ``sys.stdin`` in a ``finally`` block,
     redirects stdout/stderr to ``io.StringIO``, and maps ``SystemExit`` to an integer return code.
+    When ``preserve_stdin`` is True and ``input`` is None, leaves the caller's ``sys.stdin`` intact
+    during the call while still restoring ``sys.stdin`` in ``finally``.
     """
     from agent_workflows import cli
 
@@ -716,7 +719,10 @@ def run_cli_inproc(
 
         os.chdir(effective_cwd)
         sys.argv = ["agent_workflows", *cli_args]
-        sys.stdin = io.StringIO("" if input is None else input)
+        if input is not None:
+            sys.stdin = io.StringIO(input)
+        elif not preserve_stdin:
+            sys.stdin = io.StringIO("")
 
         out = io.StringIO()
         err = io.StringIO()
@@ -738,6 +744,78 @@ def run_cli_inproc(
         err_str = err.getvalue().replace("\r\n", "\n")
         return RunResult(
             argv=list(cli_args), returncode=returncode, stdout=out_str, stderr=err_str
+        )
+    finally:
+        sys.stdin = old_stdin
+        try:
+            os.chdir(old_cwd)
+        except Exception:
+            pass
+        os.environ.clear()
+        os.environ.update(old_env)
+        sys.argv = old_argv
+
+
+def run_installer_inproc(
+    repo: Path,
+    *extra: str,
+    cwd: Path | str | None = None,
+    env: dict[str, str] | None = None,
+    env_overrides: dict[str, str] | None = None,
+    input: str | None = None,
+) -> RunResult:
+    """Execute ``agent_workflows.engine.main(["--repo", str(repo), *extra])`` in-process.
+
+    Saves and restores ``os.getcwd()``, ``os.environ``, ``sys.argv``, and ``sys.stdin`` in a
+    ``finally`` block, captures stdout and stderr via ``io.StringIO``, feeds
+    ``io.StringIO("" if input is None else input)`` to ``sys.stdin`` (matching
+    ``subprocess.DEVNULL`` when ``input`` is None), and maps ``SystemExit`` to a subprocess-like
+    return code (writing non-integer exit messages to captured stderr).
+    """
+    from agent_workflows import engine
+
+    installer_args = ["--repo", str(repo), *(str(a) for a in extra)]
+
+    old_cwd = os.getcwd()
+    old_env = dict(os.environ)
+    old_argv = list(sys.argv)
+    old_stdin = sys.stdin
+
+    effective_cwd = str(REPO_ROOT) if cwd is None else str(cwd)
+    try:
+        pinned = _pinned_env(env=env, env_overrides=env_overrides)
+        os.environ.clear()
+        os.environ.update(pinned)
+
+        os.chdir(effective_cwd)
+        sys.argv = [str(INSTALLER), *installer_args]
+        sys.stdin = io.StringIO("" if input is None else input)
+
+        out = io.StringIO()
+        err = io.StringIO()
+        code: int | Any | None = None
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = engine.main(list(installer_args))
+            except SystemExit as exc:
+                code = exc.code
+                if code is not None and not isinstance(code, int):
+                    err.write(f"{code}\n")
+
+        if code is None:
+            returncode = 0
+        elif isinstance(code, int):
+            returncode = int(code)
+        else:
+            returncode = 1
+
+        out_str = out.getvalue().replace("\r\n", "\n")
+        err_str = err.getvalue().replace("\r\n", "\n")
+        return RunResult(
+            argv=list(installer_args),
+            returncode=returncode,
+            stdout=out_str,
+            stderr=err_str,
         )
     finally:
         sys.stdin = old_stdin

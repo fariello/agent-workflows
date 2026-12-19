@@ -21,7 +21,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from tests.support import init_repo
+from tests.support import clone_template_git_repo, run_cli_inproc
 from agent_workflows import cli, config as CFG
 from tests.record_builder import RecordBuilder
 
@@ -33,12 +33,12 @@ _ANSI = re.compile(r"\033\[[0-9;]*m")
 
 
 def _run(argv):
-    """Run the CLI capturing stdout; return (exit_code, stdout)."""
+    """Run the CLI in-process via support.run_cli_inproc; return (exit_code, stdout)."""
 
-    buf = io.StringIO()
-    with redirect_stdout(buf):
-        code = cli.main(argv)
-    return code, buf.getvalue()
+    res = run_cli_inproc(
+        argv, cwd=os.getcwd(), env=dict(os.environ), preserve_stdin=True
+    )
+    return res.returncode, res.stdout
 
 
 class CliTestBase(unittest.TestCase):
@@ -63,7 +63,14 @@ class CliTestBase(unittest.TestCase):
         self._tmp.cleanup()
 
     def _repo(self, name):
-        return init_repo(self.base / name)
+        return clone_template_git_repo(self.base / name, with_commit=False)
+
+    def _installed_repo(self, name: str) -> Path:
+        from tests.repo_template import copy_installed_template_repo
+
+        repo = self.base / name
+        copy_installed_template_repo(repo, preset="private-target")
+        return repo
 
 
 class InstallVerbTests(CliTestBase):
@@ -208,8 +215,7 @@ class InstallDiagnosticsTests(CliTestBase):
         self.assertTrue((repo / ".aw/system/VERSION").is_file())
 
     def test_no_change_reinstall_says_already_current(self):
-        repo = self._repo("solo")
-        _run(["install", str(repo), "--yes"])  # first install
+        repo = self._installed_repo("solo")
         code, out = _run(["install", str(repo), "--yes"])  # second: nothing to change
         self.assertEqual(code, 0, out)
         self.assertIn("already current", out)
@@ -242,8 +248,7 @@ class ListStatusTests(CliTestBase):
         self.assertIn("Config", out)
 
     def test_list_shows_states(self):
-        repo = self._repo("r")
-        _run(["install", str(repo), "--yes"])
+        repo = self._installed_repo("r")
         cfg = CFG.default_config()
         CFG.set_repo_setting(cfg, "installed", [str(repo)])
         CFG.save(cfg)
@@ -301,7 +306,7 @@ class SetupTests(CliTestBase):
     def test_setup_skips_submodule(self):
         # A submodule under the root must not be installed into.
         _ = self._repo("app")
-        lib = init_repo(self.base / "lib")
+        lib = clone_template_git_repo(self.base / "lib", with_commit=False)
         (self.base / ".gitmodules").write_text(
             '[submodule "lib"]\n\tpath = lib\n\turl = https://example/lib.git\n',
             encoding="utf-8",
@@ -313,13 +318,6 @@ class SetupTests(CliTestBase):
 
 
 class UninstallTests(CliTestBase):
-    def _installed_repo(self, name: str) -> Path:
-        from tests.repo_template import copy_installed_template_repo
-
-        repo = self.base / name
-        copy_installed_template_repo(repo, preset="private-target")
-        return repo
-
     def test_uninstall_removes_framework_keeps_user_content(self):
         repo = self._installed_repo("r")
         (repo / "my_code.py").write_text("print('mine')\n", encoding="utf-8")
@@ -470,7 +468,7 @@ class PlanNamesVerbTests(CliTestBase):
     """aw check plans names checks (exit 1 on nonconforming); awcmdsurf Order 05 renamed the old plan-names verb."""
 
     def _plans_repo(self, plan_name):
-        repo = init_repo(self.base / "pn")
+        repo = clone_template_git_repo(self.base / "pn", with_commit=False)
         pending = repo / ".agents" / "plans" / "pending"
         pending.mkdir(parents=True, exist_ok=True)
         (pending / plan_name).write_text(
@@ -655,7 +653,7 @@ class AlphabeticalHelpTests(unittest.TestCase):
             self.assertEqual(gcmds, sorted(gcmds), f"{grp} not sorted: {gcmds}")
 
         with tempfile.TemporaryDirectory() as d:
-            repo = init_repo(Path(d) / "r")
+            repo = clone_template_git_repo(Path(d) / "r", with_commit=False)
             buf = io.StringIO()
             with redirect_stdout(buf):
                 code = cli.main(["path", "system", "--repo", str(repo), "--agent"])
@@ -883,8 +881,7 @@ class InstallAtomicWizardTests(CliTestBase):
         """E-03, E-05, V-03, V-05: separate records prompt offered; keep records preserves records and cleans scaffolding."""
         from unittest.mock import patch
 
-        repo = self._repo("interact_keep")
-        _run(["install", str(repo), "--yes"])
+        repo = self._installed_repo("interact_keep")
         self.assertTrue((repo / ".aw/records/plans").exists())
         self.assertTrue((repo / ".gitleaksignore").is_file())
 
@@ -914,8 +911,7 @@ class InstallAtomicWizardTests(CliTestBase):
         """E-03, E-04, V-03, V-04: interactive remove records deletes .aw/ tree completely."""
         from unittest.mock import patch
 
-        repo = self._repo("interact_remove")
-        _run(["install", str(repo), "--yes"])
+        repo = self._installed_repo("interact_remove")
         self.assertTrue((repo / ".aw/records/plans").exists())
 
         # Inputs:
@@ -937,8 +933,7 @@ class InstallAtomicWizardTests(CliTestBase):
 
     def test_deep_cleanup_announcement_file_vs_dir_label(self):
         """E-05, V-05: file roots do not have trailing slash; dir roots do."""
-        repo = self._repo("label_check")
-        _run(["install", str(repo), "--yes"])
+        repo = self._installed_repo("label_check")
         code, out = _run(["uninstall", str(repo), "--dry-run"])
         self.assertEqual(code, 0, out)
         self.assertNotIn(".gitleaksignore/", out)

@@ -46,7 +46,18 @@ from pathlib import Path
 from unittest import mock
 
 from tests.repo_template import directory_content_digest
-from tests.support import REPO_ROOT, git, init_repo, run_installer, SOURCE_WORKFLOWS
+from tests.support import (
+    REPO_ROOT,
+    RunResult,
+    SOURCE_WORKFLOWS,
+    clean_git_env,
+    clone_template_git_repo,
+    git,
+    init_repo,
+    run_cli_inproc,
+    run_installer,
+    run_installer_inproc,
+)
 
 # The install engine now lives in the agent_workflows package (IPD-2). Import it directly
 # for the unit tests; the root install-workflows.py is a thin deprecated shim exercised by
@@ -60,6 +71,67 @@ from agent_workflows.term import Term
 # Heavy subprocess/install suite; excluded from the fast default run (see pyproject addopts
 # `-m "not slow and not livecorpus"`, deselecting `slow` and `livecorpus`). Run with `make test-all`.
 pytestmark = pytest.mark.slow
+
+_INSTALLED_ENGINE_TEMPLATES: dict[bool, Path] = {}
+_GIT_TRANSIENT_IGNORE = shutil.ignore_patterns(
+    "maintenance.lock", "gc.pid", "auto-gc.pid"
+)
+
+
+def _get_installed_engine_template(*, committed: bool) -> Path:
+    """Return a worker-cached repository installed with ``engine.install_into_repo``.
+
+    Creates one clean git repository template per ``committed`` mode per worker process
+    and deletes it at process exit via ``atexit``. Cloning this template preserves exact
+    ``install_into_repo`` staging, uncommitted state, and ``plan.all_recoverable``
+    behavior without repeating full installs.
+    """
+    cached = _INSTALLED_ENGINE_TEMPLATES.get(committed)
+    if cached is not None and cached.is_dir():
+        return cached
+
+    import atexit
+
+    tmp_root = Path(
+        tempfile.mkdtemp(
+            prefix=f"aw-engine-tpl-{'committed' if committed else 'staged'}-"
+        )
+    )
+    atexit.register(shutil.rmtree, str(tmp_root), ignore_errors=True)
+    tpl = clone_template_git_repo(tmp_root / "repo", with_commit=False)
+    with redirect_stdout(io.StringIO()):
+        INS.install_into_repo(tpl, SOURCE_WORKFLOWS, yes=True, no_color=True)
+    if committed:
+        c_env = clean_git_env()
+        add_proc = git(tpl, "add", "-A", env=c_env)
+        if add_proc.returncode != 0:
+            raise RuntimeError(
+                f"git add failed at {tpl} (exit {add_proc.returncode}): "
+                f"{add_proc.stderr.strip()}"
+            )
+        commit_proc = git(tpl, "commit", "-q", "-m", "install", env=c_env)
+        if commit_proc.returncode != 0:
+            raise RuntimeError(
+                f"git commit failed at {tpl} (exit {commit_proc.returncode}): "
+                f"{commit_proc.stderr.strip()}"
+            )
+    _INSTALLED_ENGINE_TEMPLATES[committed] = tpl
+    return tpl
+
+
+def _copy_installed_engine_repo(dest: Path, *, committed: bool = False) -> Path:
+    """Clone the worker-cached ``install_into_repo`` template into ``dest``."""
+    tpl = _get_installed_engine_template(committed=committed)
+    dest_path = Path(dest)
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        tpl,
+        dest_path,
+        symlinks=True,
+        dirs_exist_ok=True,
+        ignore=_GIT_TRANSIENT_IGNORE,
+    )
+    return dest_path
 
 
 class ManifestParsingTests(unittest.TestCase):
@@ -680,13 +752,13 @@ class InstallerEndToEndTests(unittest.TestCase):
 
     def test_idempotent_rerun(self):
         """Kept separate: a before/after PAIR over the whole file set; the two halves are one claim."""
-        run_installer(self.repo)
+        run_installer_inproc(self.repo)
         before = sorted(
             p.relative_to(self.repo).as_posix()
             for p in self.repo.rglob("*")
             if p.is_file()
         )
-        proc = run_installer(self.repo)
+        proc = run_installer_inproc(self.repo)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         after = sorted(
             p.relative_to(self.repo).as_posix()
@@ -696,8 +768,8 @@ class InstallerEndToEndTests(unittest.TestCase):
         self.assertEqual(before, after, "re-run changed the set of files")
 
     def test_dry_run_makes_no_changes(self):
-        """Kept separate: the only `--dry-run` subprocess, and the claim is a pure ABSENCE sweep."""
-        proc = run_installer(self.repo, "--dry-run")
+        """Kept separate: the only `--dry-run` installer call, and the claim is a pure ABSENCE sweep."""
+        proc = run_installer_inproc(self.repo, "--dry-run")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertFalse(
             (self.repo / ".aw/system/workflows/index.md").exists(),
@@ -711,7 +783,7 @@ class InstallerEndToEndTests(unittest.TestCase):
 
     def test_prune_removes_legacy_assess_shims(self):
         """Kept separate: pruning is a REMOVAL claim, the inverse of preservation; see --no-prune below."""
-        run_installer(self.repo)
+        run_installer_inproc(self.repo)
         # Simulate an older install that had per-concern shims.
         legacy = self.repo / ".opencode/commands/assess-security.md"
         legacy.write_text(
@@ -721,27 +793,27 @@ class InstallerEndToEndTests(unittest.TestCase):
         legacy2.write_text(
             "Read and execute @.agents/workflows/assess-prose\n", encoding="utf-8"
         )
-        proc = run_installer(self.repo)
+        proc = run_installer_inproc(self.repo)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertFalse(legacy.exists(), "stale assess-security shim not pruned")
         self.assertFalse(legacy2.exists(), "stale assess-prose shim not pruned")
 
     def test_no_prune_keeps_stale(self):
         """Kept separate: `--no-prune` is the FLAG that inverts the test above, so they are a pair."""
-        run_installer(self.repo)
+        run_installer_inproc(self.repo)
         legacy = self.repo / ".opencode/commands/assess-security.md"
         legacy.write_text(
             "Read and execute @.agents/workflows/assess-security\n", encoding="utf-8"
         )
-        run_installer(self.repo, "--no-prune")
+        run_installer_inproc(self.repo, "--no-prune")
         self.assertTrue(legacy.exists(), "--no-prune should not remove stale files")
 
     def test_shim_readme_is_not_pruned(self):
         """Kept separate: the README is the documented EXCEPTION to pruning, not another prune case."""
-        run_installer(self.repo)
+        run_installer_inproc(self.repo)
         shim_readme = self.repo / ".opencode/commands/README.md"
         self.assertTrue(shim_readme.is_file())
-        proc = run_installer(self.repo)
+        proc = run_installer_inproc(self.repo)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertTrue(shim_readme.is_file(), "Shim README was pruned!")
 
@@ -752,31 +824,31 @@ class InstallerEndToEndTests(unittest.TestCase):
         (legacy_dir / "README.md").write_text("legacy runbook\n", encoding="utf-8")
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-q", "-m", "legacy layout")
-        proc = run_installer(self.repo)
+        proc = run_installer_inproc(self.repo)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertTrue((self.repo / ".aw/system/workflows/index.md").is_file())
 
     def test_version_flag(self):
-        """Kept separate: asserts the subprocess's STDOUT, not filesystem state."""
-        proc = run_installer(self.repo, "--version")
+        """Kept separate: asserts the installer's STDOUT, not filesystem state."""
+        proc = run_installer_inproc(self.repo, "--version")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(proc.stdout.strip(), INS.read_version(SOURCE_WORKFLOWS))
 
     def test_diff_mode(self):
         """Kept separate: `--diff` asserts stdout content AND that nothing was written."""
-        proc = run_installer(self.repo, "--diff")
+        proc = run_installer_inproc(self.repo, "--diff")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("+", proc.stdout)
         self.assertFalse((self.repo / ".aw/system/workflows").exists())
 
     def test_tool_scripts_are_executable_and_staged(self):
         """Kept separate: asserts the git INDEX (mode bits in `ls-files -s`) and carries an os.name guard."""
-        run_installer(self.repo)
+        run_installer_inproc(self.repo)
         tool = self.repo / ".aw/system/workflows/assess/tools/scan_secrets.py"
         # The re-run-leaves-nothing-unstaged idempotency guarantee holds on every OS.
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-q", "-m", "init")
-        proc = run_installer(self.repo)
+        proc = run_installer_inproc(self.repo)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         leftover = git(self.repo, "status", "--porcelain").stdout.strip()
         self.assertEqual(leftover, "", f"re-run left files unstaged:\n{leftover}")
@@ -839,11 +911,9 @@ class InstallerEndToEndTests(unittest.TestCase):
             ),
         )
         for label, payload, expect_staged in cases:
-            sub_repo = self.repo.parent / f"policy_staging_{label}"
-            sub_repo.mkdir()
-            git(sub_repo, "init", "-q")
-            git(sub_repo, "config", "user.name", "Test")
-            git(sub_repo, "config", "user.email", "test@example.com")
+            sub_repo = clone_template_git_repo(
+                self.repo.parent / f"policy_staging_{label}", with_commit=False
+            )
             proj_file = sub_repo / ".aw" / "config" / "project.json"
             proj_file.parent.mkdir(parents=True)
             proj_file.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -862,7 +932,7 @@ class InstallerEndToEndTests(unittest.TestCase):
         (self.repo / ".gitignore").write_text(".opencode/\n", encoding="utf-8")
         git(self.repo, "add", ".gitignore")
         git(self.repo, "commit", "-q", "-m", "ignore opencode")
-        proc = run_installer(self.repo)
+        proc = run_installer_inproc(self.repo)
         # Install completes despite the gitignored shim dir.
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("ignored by .gitignore", proc.stderr)
@@ -883,7 +953,7 @@ class InstallerEndToEndTests(unittest.TestCase):
         surviving a re-run) is a row in `InstallPreservationTests`, where every row also asserts the
         exit code.
         """
-        proc = run_installer(self.repo)
+        proc = run_installer_inproc(self.repo)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         missing = [
             p.relative_to(self.repo).as_posix()
@@ -919,7 +989,7 @@ class InstallerEndToEndTests(unittest.TestCase):
         directory existing at all, so asserting only on the README would let a bare `mkdir` regress
         silently.
         """
-        proc = run_installer(self.repo)
+        proc = run_installer_inproc(self.repo)
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
         self.assertFalse(
@@ -943,7 +1013,7 @@ class InstallerEndToEndTests(unittest.TestCase):
         )
 
     def test_installer_summary_names_no_repo_root_run_scratch_path(self):
-        """Kept separate: a regex sweep over the subprocess's OUTPUT, not over the filesystem.
+        """Kept separate: a regex sweep over the installer's OUTPUT, not over the filesystem.
 
         wfartifacts Order 01 (64wov-kiz41) E-02: no installer output describes the retired path.
         `check_gitignore` used to print "workflow-artifacts/ is ignored (correct...)" or "...is not
@@ -951,7 +1021,7 @@ class InstallerEndToEndTests(unittest.TestCase):
         repo-root path, and the advisory's "will be tracked in git" was backwards for a tree that
         carries absolute home paths and session detail (D92).
         """
-        proc = run_installer(self.repo)
+        proc = run_installer_inproc(self.repo)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         out = proc.stdout + proc.stderr
 
@@ -974,7 +1044,7 @@ class InstallerEndToEndTests(unittest.TestCase):
 
     def test_rollback_undo(self):
         """Kept separate: a four-step stateful sequence (install, edit, reinstall, edit, undo)."""
-        proc = run_installer(self.repo)
+        proc = run_installer_inproc(self.repo)
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
         target_file = self.repo / ".aw/system/workflows/index.md"
@@ -984,7 +1054,7 @@ class InstallerEndToEndTests(unittest.TestCase):
         target_file.write_text("MODIFIED CONTENT", encoding="utf-8")
 
         # 2) Run installer again to trigger an overwrite and backup
-        proc2 = run_installer(self.repo)
+        proc2 = run_installer_inproc(self.repo)
         self.assertEqual(proc2.returncode, 0, proc2.stderr)
 
         # Verify it got overwritten back to original content
@@ -994,7 +1064,7 @@ class InstallerEndToEndTests(unittest.TestCase):
         target_file.write_text("MODIFIED CONTENT SECOND TIME", encoding="utf-8")
 
         # Run rollback
-        proc_undo = run_installer(self.repo, "--undo")
+        proc_undo = run_installer_inproc(self.repo, "--undo")
         self.assertEqual(proc_undo.returncode, 0, proc_undo.stderr)
 
         # Verify it got rolled back to the backup state ("MODIFIED CONTENT" from before the second install!)
@@ -1002,7 +1072,7 @@ class InstallerEndToEndTests(unittest.TestCase):
 
     def test_backup_auto_pruning(self):
         """Kept separate: the subject is a COUNT of backup directories after a retention sweep."""
-        proc = run_installer(self.repo)
+        proc = run_installer_inproc(self.repo)
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
         backups_dir = self.repo / ".agent-workflows-installer-backups"
@@ -1012,7 +1082,7 @@ class InstallerEndToEndTests(unittest.TestCase):
         for i in range(7):
             (backups_dir / f"20260709-12000{i}").mkdir(parents=True, exist_ok=True)
 
-        proc2 = run_installer(self.repo, "--yes")
+        proc2 = run_installer_inproc(self.repo, "--yes")
         self.assertEqual(proc2.returncode, 0, proc2.stderr)
 
         self.assertTrue(backups_dir.is_dir())
@@ -1031,7 +1101,7 @@ class InstallerEndToEndTests(unittest.TestCase):
         code and the no-clobber content check, which this sequence does not.
         """
         # 1. By default, absent CLAUDE.md/GEMINI.md are NOT created.
-        proc = run_installer(self.repo)
+        proc = run_installer_inproc(self.repo)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertFalse((self.repo / "CLAUDE.md").exists())
         self.assertFalse((self.repo / "GEMINI.md").exists())
@@ -1042,7 +1112,7 @@ class InstallerEndToEndTests(unittest.TestCase):
         claude_file.write_text("User CLAUDE content\n", encoding="utf-8")
         gemini_file.write_text("User GEMINI content\n", encoding="utf-8")
 
-        proc2 = run_installer(self.repo)
+        proc2 = run_installer_inproc(self.repo)
         self.assertEqual(proc2.returncode, 0, proc2.stderr)
 
         claude_txt = claude_file.read_text(encoding="utf-8")
@@ -1062,14 +1132,14 @@ class InstallerEndToEndTests(unittest.TestCase):
 
         # 3. Dry-run does not write to them.
         claude_file.write_text("User CLAUDE content\n", encoding="utf-8")
-        proc3 = run_installer(self.repo, "--dry-run")
+        proc3 = run_installer_inproc(self.repo, "--dry-run")
         self.assertEqual(proc3.returncode, 0, proc3.stderr)
         self.assertEqual(
             claude_file.read_text(encoding="utf-8"), "User CLAUDE content\n"
         )
 
         # 4. Re-running is idempotent.
-        run_installer(self.repo)
+        run_installer_inproc(self.repo)
         txt_after = claude_file.read_text(encoding="utf-8")
         self.assertEqual(txt_after.count("<!-- aw:block -->"), 1)
 
@@ -1088,7 +1158,7 @@ class InstallerEndToEndTests(unittest.TestCase):
         # the installer refreshes it in place (non-destructive), preserving the user's prose.
         # This is stronger than the legacy append-duplicate behavior.
         claude_file.write_text("User prose\n<!-- aw:block -->\n", encoding="utf-8")
-        run_installer(self.repo)
+        run_installer_inproc(self.repo)
         txt = claude_file.read_text(encoding="utf-8")
         self.assertIn("User prose", txt)
         self.assertEqual(txt.count("<!-- aw:block -->"), 1)
@@ -1100,7 +1170,7 @@ class InstallerEndToEndTests(unittest.TestCase):
             "<!-- aw:block -->\ny\n<!-- /aw:block -->\n",
             encoding="utf-8",
         )
-        run_installer(self.repo)
+        run_installer_inproc(self.repo)
         gtxt = gemini_file.read_text(encoding="utf-8")
         self.assertIn("User prose", gtxt)
         self.assertEqual(
@@ -1245,7 +1315,7 @@ class InstallPreservationTests(unittest.TestCase):
         wrong = []
         exception_row_broken = 0
         template_repo = init_repo(self.base / "preserve-template")
-        first = run_installer(template_repo)
+        first = run_installer_inproc(template_repo)
         self.assertEqual(
             first.returncode, 0, f"the SETUP install failed: {first.stderr}"
         )
@@ -1267,7 +1337,7 @@ class InstallPreservationTests(unittest.TestCase):
                 else None
             )
 
-            proc = run_installer(repo, *flags)
+            proc = run_installer_inproc(repo, *flags)
             if proc.returncode != 0:
                 problems.append(
                     f"the installer EXITED {proc.returncode}, not 0. A run that protects a file by "
@@ -1490,12 +1560,15 @@ class OverwritePromptTests(unittest.TestCase):
     def test_every_prompt_answer_has_the_right_effect_and_exit_code(self):
         wrong = []
         consent_row_broken = 0
+        template_target = self.base / "prompt-template"
+        template_target.mkdir()
+        first = run_installer_inproc(template_target)
+        self.assertEqual(first.returncode, 0, first.stderr)
         for index, (case, side_effect, code, survives, needles, why) in enumerate(
             self.ANSWERS
         ):
             target = self.base / f"prompt-{index}"
-            target.mkdir()
-            run_installer(target)
+            shutil.copytree(template_target, target, symlinks=True)
             shim = target / ".opencode/commands/aw-assess.md"
             shim.write_text(self.CUSTOM, encoding="utf-8")
 
@@ -2706,10 +2779,8 @@ class DeepCleanupTests(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def _install_commit(self, repo):
-        INS.install_into_repo(repo, self.source, yes=True, no_color=True)
-        git(repo, "add", "-A")
-        git(repo, "commit", "-m", "install")
+    def _installed_committed_repo(self, name: str) -> Path:
+        return _copy_installed_engine_repo(self.base / name, committed=True)
 
     def test_plan_counts_and_all_recoverable_when_committed(self):
         """Everything committed means nothing is at risk, so the warning stays SOFT.
@@ -2717,8 +2788,7 @@ class DeepCleanupTests(unittest.TestCase):
         The product answered the at-risk classification for untracked regenerable files via
         `_DEEP_CLEANUP_REGENERABLE` in `engine.plan_deep_cleanup` (plan `58zev-fuh36`, backlog `57yib-wib31`).
         """
-        repo = init_repo(self.base / "r")
-        self._install_commit(repo)
+        repo = self._installed_committed_repo("r")
         # Add a user IPD under plans and commit it (recoverable).
         (repo / ".aw/records/plans/pending/my.md").write_text(
             "mine\n", encoding="utf-8"
@@ -2733,8 +2803,7 @@ class DeepCleanupTests(unittest.TestCase):
         )
 
     def test_deep_cleanup_containment_and_at_risk_detection(self):
-        repo = init_repo(self.base / "a")
-        self._install_commit(repo)
+        repo = self._installed_committed_repo("a")
         (repo / ".aw/records/research/scratch.md").write_text("x\n", encoding="utf-8")
         plan = INS.plan_deep_cleanup(repo)
         self.assertIn(".aw/records/research/scratch.md", plan.at_risk)
@@ -2752,8 +2821,7 @@ class DeepCleanupTests(unittest.TestCase):
 
     def test_workflows_litter_deep_vs_standard_uninstall(self):
         # 1. Plain uninstall must not touch litter
-        repo_std = init_repo(self.base / "std_uninst")
-        self._install_commit(repo_std)
+        repo_std = self._installed_committed_repo("std_uninst")
         litter_std = (
             repo_std / ".agents" / "workflows" / "foo" / "__pycache__" / "x.pyc"
         )
@@ -2770,8 +2838,7 @@ class DeepCleanupTests(unittest.TestCase):
         self.assertTrue(tools_std.is_dir(), "normal uninstall must NOT prune tools dir")
 
         # 2. Deep cleanup removes litter
-        repo_deep = init_repo(self.base / "litter_repo")
-        self._install_commit(repo_deep)
+        repo_deep = self._installed_committed_repo("litter_repo")
         litter_deep = (
             repo_deep / ".agents" / "workflows" / "foo" / "__pycache__" / "x.pyc"
         )
@@ -2860,8 +2927,9 @@ class UninstallApplyTests(unittest.TestCase):
         )
         wrong = []
         exception_broken = 0
-        template_repo = init_repo(self.base / "drift-template")
-        INS.install_into_repo(template_repo, self.source, yes=True, no_color=True)
+        template_repo = _copy_installed_engine_repo(
+            self.base / "drift-template", committed=False
+        )
         digest_before = directory_content_digest(template_repo)
 
         for index, (case, kwargs, shims, why) in enumerate(cases):
@@ -2932,9 +3000,8 @@ class UninstallApplyTests(unittest.TestCase):
         sweep. Not a row: the subject is the whole target tree rather than one file under a consent
         mode.
         """
-        repo = init_repo(self.base / "u")
+        repo = _copy_installed_engine_repo(self.base / "u", committed=False)
         (repo / "my_code.py").write_text("print('hi')\n", encoding="utf-8")
-        INS.install_into_repo(repo, self.source, yes=True, no_color=True)
         manifest = repo / ".aw/system/managed-sections.json"
         self.assertTrue((repo / ".aw/system/workflows").is_dir())
         self.assertTrue(manifest.is_file())
@@ -2949,8 +3016,7 @@ class UninstallApplyTests(unittest.TestCase):
 
     def test_changed_out_collects_paths_and_sections_preserved(self):
         """Kept separate: the subject is the reported `changed_out` list plus AGENTS.md's survival."""
-        repo = init_repo(self.base / "c")
-        INS.install_into_repo(repo, self.source, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(self.base / "c", committed=False)
         changed: list[str] = []
         INS.uninstall_repo(repo, use_git=True, changed_out=changed)
         # Manifest + AGENTS pointer are among the changed paths.
@@ -2962,16 +3028,14 @@ class UninstallApplyTests(unittest.TestCase):
 
     def test_pre_manifest_fallback_removes_namespace(self):
         """Kept separate: materially different setup (the manifest is DELETED to simulate an old repo)."""
-        repo = init_repo(self.base / "pre")
-        INS.install_into_repo(repo, self.source, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(self.base / "pre", committed=False)
         (repo / ".aw/system/managed-sections.json").unlink()
         INS.uninstall_repo(repo, use_git=True)
         self.assertFalse((repo / ".aw/system/workflows").is_dir())
 
     def test_plan_uninstall_classifies_remove_drifted_and_missing(self):
         """Kept separate: asserts the PLAN's three-way partition, not what an uninstall did."""
-        repo = init_repo(self.base / "classify")
-        INS.install_into_repo(repo, self.source, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(self.base / "classify", committed=False)
         # Edit one shim (drift), delete another (missing), leave the rest (remove).
         edited = repo / ".opencode/commands/aw-advise.md"
         edited.write_text("MY EDIT\n", encoding="utf-8")
@@ -2991,8 +3055,7 @@ class UninstallApplyTests(unittest.TestCase):
 
     def test_section_entries_are_never_file_removal_candidates(self):
         """Kept separate: U8 is an ABSENCE claim across all three partitions at once."""
-        repo = init_repo(self.base / "u8")
-        INS.install_into_repo(repo, self.source, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(self.base / "u8", committed=False)
         plan = INS.plan_uninstall(repo)
         allpaths = set(plan.remove) | set(plan.drifted) | set(plan.missing)
         # AGENTS.md / .gitignore carry only SECTION entries; treating them as file-removal candidates
@@ -5245,8 +5308,9 @@ class UninstallCompletenessTests(unittest.TestCase):
 
     def test_uninstall_removes_config_state_gitignore_and_setup_marker(self):
         """E-01, E-02, V-01, V-02: base uninstall removes config/state/.gitignore/setup-marker."""
-        repo = init_repo(self.base / "uninstall_complete")
-        INS.install_into_repo(repo, self.source, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(
+            self.base / "uninstall_complete", committed=False
+        )
         # Add config/project.json (tracked), config/local.json (untracked), state files, and marker
         cfg_dir = repo / ".aw" / "config"
         cfg_dir.mkdir(parents=True, exist_ok=True)
@@ -5298,8 +5362,9 @@ class UninstallCompletenessTests(unittest.TestCase):
         install-emitted layout artifacts (.aw/system/layout.json and .aw/system/layout.schema.json)
         in step 4 so .aw/system/ and .aw/ are completely pruned when records are removed.
         """
-        repo = init_repo(self.base / "deep_clean_remove")
-        INS.install_into_repo(repo, self.source, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(
+            self.base / "deep_clean_remove", committed=False
+        )
         INS.write_setup_marker(repo)
 
         # Plant untracked user record to test unlink + directory pruning
@@ -5323,8 +5388,9 @@ class UninstallCompletenessTests(unittest.TestCase):
 
     def test_deep_cleanup_records_keep_preserves_records_and_removes_other(self):
         """E-03, E-04, V-03, V-04: the PAIRED inverse: records KEEP preserves .aw/records/ exactly."""
-        repo = init_repo(self.base / "deep_clean_keep")
-        INS.install_into_repo(repo, self.source, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(
+            self.base / "deep_clean_keep", committed=False
+        )
         INS.write_setup_marker(repo)
 
         # Plant a user record
@@ -5353,8 +5419,9 @@ class UninstallCompletenessTests(unittest.TestCase):
 
     def test_deep_cleanup_plan_partitions_records_and_other(self):
         """E-03, V-03: the partition is a true BIJECTION, which is a set-algebra claim."""
-        repo = init_repo(self.base / "plan_partition")
-        INS.install_into_repo(repo, self.source, yes=True, no_color=True)
+        repo = _copy_installed_engine_repo(
+            self.base / "plan_partition", committed=False
+        )
 
         plan = INS.plan_deep_cleanup(repo)
         self.assertTrue(len(plan.records_files) > 0)
@@ -5743,7 +5810,7 @@ class RecordsRootReadmeResolvableReferenceTests(unittest.TestCase):
     def test_records_root_readme_references_resolve_aw(self):
         """Assert every path-shaped reference in .aw/records/README.md resolves for the aw layout."""
         repo = init_repo(self.base / "aw")
-        proc = run_installer(repo)
+        proc = run_installer_inproc(repo)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         readme_path = repo / ".aw" / "records" / "README.md"
         self.assertTrue(
@@ -5761,7 +5828,7 @@ class RecordsRootReadmeResolvableReferenceTests(unittest.TestCase):
         repo = init_repo(self.base / "legacy")
         # Legacy trigger: pre-existing .agents/workflows with no .aw/system (resolve_target_layout)
         (repo / ".agents" / "workflows").mkdir(parents=True, exist_ok=True)
-        proc = run_installer(repo)
+        proc = run_installer_inproc(repo)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         readme_path = repo / ".agents" / "README.md"
         self.assertTrue(
@@ -5969,9 +6036,7 @@ class RecordsRootReadmeRepairBehavioralTests(unittest.TestCase):
 
     def test_case_1_retired_v1_replaced_with_current_template(self):
         """Case 1: Retired v1 (heading '# .agents/') is replaced with shipped template."""
-        repo = init_repo(self.base / "c1")
-        proc1 = run_installer(repo)
-        self.assertEqual(proc1.returncode, 0, proc1.stderr)
+        repo = _copy_installed_engine_repo(self.base / "c1", committed=False)
         readme = repo / ".aw" / "records" / "README.md"
         shipped_template = (
             repo / ".aw" / "system" / "workflows" / "templates" / "agents-README.md"
@@ -5980,7 +6045,7 @@ class RecordsRootReadmeRepairBehavioralTests(unittest.TestCase):
         # Plant retired v1 content over .aw/records/README.md
         readme.write_text(_RETIRED_V1_TEXT, encoding="utf-8")
 
-        proc2 = run_installer(repo)
+        proc2 = run_installer_inproc(repo)
         self.assertEqual(proc2.returncode, 0, proc2.stderr)
 
         # File is repaired: content equals the shipped template
@@ -5990,9 +6055,7 @@ class RecordsRootReadmeRepairBehavioralTests(unittest.TestCase):
 
     def test_case_2_retired_v2_replaced_and_backed_up(self):
         """Case 2: Retired v2 (heading '# .aw/records/') is replaced and backed up."""
-        repo = init_repo(self.base / "c2")
-        proc1 = run_installer(repo)
-        self.assertEqual(proc1.returncode, 0, proc1.stderr)
+        repo = _copy_installed_engine_repo(self.base / "c2", committed=False)
         readme = repo / ".aw" / "records" / "README.md"
         shipped_template = (
             repo / ".aw" / "system" / "workflows" / "templates" / "agents-README.md"
@@ -6001,7 +6064,7 @@ class RecordsRootReadmeRepairBehavioralTests(unittest.TestCase):
         # Plant retired v2 content over .aw/records/README.md
         readme.write_text(_RETIRED_V2_TEXT, encoding="utf-8")
 
-        proc2 = run_installer(repo)
+        proc2 = run_installer_inproc(repo)
         self.assertEqual(proc2.returncode, 0, proc2.stderr)
 
         # File is repaired: content equals the shipped template
@@ -6023,13 +6086,11 @@ class RecordsRootReadmeRepairBehavioralTests(unittest.TestCase):
 
     def test_case_3_current_template_untouched(self):
         """Case 3: Current template is left untouched without repair line."""
-        repo = init_repo(self.base / "c3")
-        proc1 = run_installer(repo)
-        self.assertEqual(proc1.returncode, 0, proc1.stderr)
+        repo = _copy_installed_engine_repo(self.base / "c3", committed=False)
         readme = repo / ".aw" / "records" / "README.md"
         content_before = readme.read_text(encoding="utf-8")
 
-        proc2 = run_installer(repo)
+        proc2 = run_installer_inproc(repo)
         self.assertEqual(proc2.returncode, 0, proc2.stderr)
 
         self.assertEqual(readme.read_text(encoding="utf-8"), content_before)
@@ -6037,9 +6098,7 @@ class RecordsRootReadmeRepairBehavioralTests(unittest.TestCase):
 
     def test_case_4_hand_written_readme_preserved_byte_identical(self):
         """Case 4: Hand-written user README is byte-identical afterwards (no-clobber preserved)."""
-        repo = init_repo(self.base / "c4")
-        proc1 = run_installer(repo)
-        self.assertEqual(proc1.returncode, 0, proc1.stderr)
+        repo = _copy_installed_engine_repo(self.base / "c4", committed=False)
         readme = repo / ".aw" / "records" / "README.md"
 
         custom_bytes = (
@@ -6047,16 +6106,14 @@ class RecordsRootReadmeRepairBehavioralTests(unittest.TestCase):
         )
         readme.write_bytes(custom_bytes)
 
-        proc2 = run_installer(repo)
+        proc2 = run_installer_inproc(repo)
         self.assertEqual(proc2.returncode, 0, proc2.stderr)
 
         self.assertEqual(readme.read_bytes(), custom_bytes)
 
     def test_case_5_retired_text_with_user_line_appended_preserved(self):
         """Case 5: Retired text with user line appended is byte-identical afterwards."""
-        repo = init_repo(self.base / "c5")
-        proc1 = run_installer(repo)
-        self.assertEqual(proc1.returncode, 0, proc1.stderr)
+        repo = _copy_installed_engine_repo(self.base / "c5", committed=False)
         readme = repo / ".aw" / "records" / "README.md"
 
         custom_bytes = (
@@ -6064,7 +6121,7 @@ class RecordsRootReadmeRepairBehavioralTests(unittest.TestCase):
         ).encode("utf-8")
         readme.write_bytes(custom_bytes)
 
-        proc2 = run_installer(repo)
+        proc2 = run_installer_inproc(repo)
         self.assertEqual(proc2.returncode, 0, proc2.stderr)
 
         self.assertEqual(readme.read_bytes(), custom_bytes)
@@ -6151,7 +6208,7 @@ class AwGitignoreSystemUnignoreTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             repo = init_repo(Path(d) / "retired_plans_readme")
-            proc1 = run_installer(repo)
+            proc1 = run_installer_inproc(repo)
             self.assertEqual(proc1.returncode, 0, proc1.stderr)
 
             plans_readme = repo / ".aw" / "records" / "plans" / "README.md"
@@ -6198,7 +6255,7 @@ class AwGitignoreSystemUnignoreTests(unittest.TestCase):
                 custom_prompts = b"# Custom user prompts readme\nDo not overwrite.\n"
                 prompts_readme.write_bytes(custom_prompts)
 
-                proc2 = run_installer(repo)
+                proc2 = run_installer_inproc(repo)
                 self.assertEqual(proc2.returncode, 0, proc2.stderr)
                 self.assertEqual(plans_readme.read_bytes(), cur_bytes)
                 self.assertEqual(prompts_readme.read_bytes(), custom_prompts)
@@ -6639,6 +6696,195 @@ class LegacyAwNamespaceUpgradePruneTests(unittest.TestCase):
         repo = self.base / "plain-target"
         repo.mkdir()
         self._check_upgrade(repo, expect_git=False)
+
+
+class RunInstallerInprocTests(unittest.TestCase):
+    """Behavioral tests for support.run_installer_inproc and run_cli_inproc(preserve_stdin=...)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_version_dry_run_and_missing_repo_return_codes_and_output(self):
+        repo = clone_template_git_repo(self.base / "repo", with_commit=False)
+
+        res_ver = run_installer_inproc(repo, "--version")
+        self.assertIsInstance(res_ver, RunResult)
+        self.assertEqual(res_ver.returncode, 0, res_ver.stderr)
+        self.assertEqual(res_ver.stdout.strip(), INS.read_version(SOURCE_WORKFLOWS))
+        self.assertEqual(res_ver.stderr, "")
+        self.assertEqual(res_ver.argv, ["--repo", str(repo), "--version"])
+
+        res_dry = run_installer_inproc(repo, "--dry-run")
+        self.assertEqual(res_dry.returncode, 0, res_dry.stderr)
+        self.assertIn("dry-run", res_dry.stdout.lower())
+        self.assertFalse((repo / ".aw" / "system" / "workflows").exists())
+
+        missing = self.base / "does-not-exist"
+        res_missing = run_installer_inproc(missing)
+        self.assertEqual(res_missing.returncode, 1)
+        self.assertTrue(
+            res_missing.stdout or res_missing.stderr,
+            "missing target repo must emit diagnostic output",
+        )
+
+    def test_system_exit_none_integer_and_string_handling(self):
+        repo = self.base / "sys_exit_repo"
+
+        with mock.patch("agent_workflows.engine.main", side_effect=SystemExit(None)):
+            res_none = run_installer_inproc(repo)
+        self.assertEqual(res_none.returncode, 0)
+        self.assertEqual(res_none.stderr, "")
+
+        with mock.patch("agent_workflows.engine.main", side_effect=SystemExit(7)):
+            res_int = run_installer_inproc(repo)
+        self.assertEqual(res_int.returncode, 7)
+        self.assertEqual(res_int.stderr, "")
+
+        with mock.patch(
+            "agent_workflows.engine.main",
+            side_effect=SystemExit("fatal installer conflict"),
+        ):
+            res_str = run_installer_inproc(repo)
+        self.assertEqual(res_str.returncode, 1)
+        self.assertEqual(res_str.stderr, "fatal installer conflict\n")
+
+    def test_input_forwarding_and_captured_stdout_stderr(self):
+        import sys
+
+        repo = self.base / "stdin_repo"
+
+        def fake_main(argv):
+            data = sys.stdin.read()
+            print(f"IN={data!r} ARGV={argv}")
+            print("ERR_LINE", file=sys.stderr)
+            return 0
+
+        with mock.patch("agent_workflows.engine.main", side_effect=fake_main):
+            res_default = run_installer_inproc(repo, "--yes")
+            res_fed = run_installer_inproc(repo, "--yes", input="yes\nsecond\n")
+
+        self.assertEqual(res_default.returncode, 0)
+        self.assertIn("IN=''", res_default.stdout)
+        self.assertEqual(res_default.stderr, "ERR_LINE\n")
+
+        self.assertEqual(res_fed.returncode, 0)
+        self.assertIn("IN='yes\\nsecond\\n'", res_fed.stdout)
+        self.assertEqual(res_fed.stderr, "ERR_LINE\n")
+
+    def test_process_state_applied_and_restored_after_normal_exit_and_exception(self):
+        import sys
+
+        repo = self.base / "state_repo"
+        repo.mkdir()
+        work_dir = self.base / "other_cwd"
+        work_dir.mkdir()
+
+        orig_cwd = os.getcwd()
+        orig_env = dict(os.environ)
+        orig_argv = list(sys.argv)
+        orig_stdin = sys.stdin
+
+        observed: dict[str, object] = {}
+
+        def mutating_main(argv):
+            observed["cwd"] = Path(os.getcwd()).resolve()
+            observed["marker"] = os.environ.get("AW_INPROC_TEST_MARKER")
+            observed["sys_argv"] = list(sys.argv)
+            observed["stdin_text"] = sys.stdin.read()
+            os.chdir(repo)
+            os.environ["AW_INPROC_LEAK"] = "leaked"
+            sys.argv.append("--leaked")
+            sys.stdin = io.StringIO("mutated")
+            return 0
+
+        with mock.patch("agent_workflows.engine.main", side_effect=mutating_main):
+            res = run_installer_inproc(
+                repo,
+                "--no-color",
+                cwd=work_dir,
+                env_overrides={"AW_INPROC_TEST_MARKER": "expected"},
+                input="payload",
+            )
+
+        self.assertEqual(res.returncode, 0)
+        self.assertEqual(observed["cwd"], work_dir.resolve())
+        self.assertEqual(observed["marker"], "expected")
+        self.assertEqual(observed["sys_argv"][1:], ["--repo", str(repo), "--no-color"])
+        self.assertEqual(observed["stdin_text"], "payload")
+        self.assertEqual(os.getcwd(), orig_cwd)
+        self.assertEqual(dict(os.environ), orig_env)
+        self.assertEqual(list(sys.argv), orig_argv)
+        self.assertIs(sys.stdin, orig_stdin)
+
+        def exploding_main(argv):
+            os.chdir(repo)
+            os.environ["AW_INPROC_LEAK"] = "leaked-on-error"
+            sys.argv.append("--leaked-on-error")
+            sys.stdin = io.StringIO("mutated-on-error")
+            raise RuntimeError("boom")
+
+        with mock.patch("agent_workflows.engine.main", side_effect=exploding_main):
+            with self.assertRaisesRegex(RuntimeError, "boom"):
+                run_installer_inproc(
+                    repo,
+                    cwd=work_dir,
+                    env_overrides={"AW_INPROC_TEST_MARKER": "err"},
+                )
+
+        self.assertEqual(os.getcwd(), orig_cwd)
+        self.assertEqual(dict(os.environ), orig_env)
+        self.assertEqual(list(sys.argv), orig_argv)
+        self.assertIs(sys.stdin, orig_stdin)
+
+    def test_run_cli_inproc_preserve_stdin_opt_in_and_default_isolation(self):
+        import sys
+
+        class _FakeTTY(io.StringIO):
+            def isatty(self) -> bool:
+                return True
+
+        seen: list[tuple[bool, bool, str]] = []
+
+        def fake_cli_main(argv):
+            seen.append(
+                (sys.stdin is custom_stdin, sys.stdin.isatty(), sys.stdin.read())
+            )
+            sys.stdin = io.StringIO("clobbered-inside")
+            if "--boom" in argv:
+                raise RuntimeError("cli boom")
+            return 0
+
+        custom_stdin = _FakeTTY("caller-input\n")
+        with mock.patch("sys.stdin", custom_stdin):
+            with mock.patch("agent_workflows.cli.main", side_effect=fake_cli_main):
+                # Default preserve_stdin=False isolates sys.stdin with an empty StringIO.
+                res_default = run_cli_inproc(["status"])
+                self.assertEqual(res_default.returncode, 0)
+                self.assertIs(sys.stdin, custom_stdin)
+                self.assertEqual(seen[-1], (False, False, ""))
+
+                # Opt-in preserve_stdin=True with input=None keeps the caller's patched sys.stdin.
+                res_preserved = run_cli_inproc(["status"], preserve_stdin=True)
+                self.assertEqual(res_preserved.returncode, 0)
+                self.assertIs(sys.stdin, custom_stdin)
+                self.assertEqual(seen[-1], (True, True, "caller-input\n"))
+
+                # Explicit input overrides preserve_stdin=True while still restoring sys.stdin.
+                res_explicit = run_cli_inproc(
+                    ["status"], input="override\n", preserve_stdin=True
+                )
+                self.assertEqual(res_explicit.returncode, 0)
+                self.assertIs(sys.stdin, custom_stdin)
+                self.assertEqual(seen[-1], (False, False, "override\n"))
+
+                # Process state restores even when cli.main raises.
+                with self.assertRaisesRegex(RuntimeError, "cli boom"):
+                    run_cli_inproc(["--boom"], preserve_stdin=True)
+                self.assertIs(sys.stdin, custom_stdin)
 
 
 if __name__ == "__main__":
