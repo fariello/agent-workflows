@@ -194,8 +194,8 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 
 ## Approval and execution gate
 
-- Size assessment: complex
-- Cohesion rationale: Single tightly-coupled Stage 2 feature (spec `34var-nim29` Section 15 Order 03, `AC-13`): one new resolver module plus its three thin integration hooks, one spec paragraph amendment, and behavioral tests, already scoped as Order 01 under approved Set `revsteps2` orchestrator `86pac-diy28`.
+- Size assessment: standard
+- Cohesion rationale: not required
 
 Human review and explicit approval (`aw ipd set approved 79rov-coh11 --by-human --message ...`) are required before execution.
 
