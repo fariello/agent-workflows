@@ -17,34 +17,34 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Placement switch cached world and helper migration
 
-- [ ] E-01 In `tests/repo_template.py` and `tests/test_placement_switch_companion_execute.py`, switch `_Scratch.init_repo` from `copy_template_repo` plus `git commit --allow-empty` onto `tests/support.py::clone_template_git_repo(path, with_commit=True)`. Switch `run_cli_inproc` imports in both files from `tests.conformance_matrix` to `tests.support.run_cli_inproc`. Route `CLEAN` (`completely-clean-target`) in `_Scratch.install` through `tests/repo_template.py::copy_installed_local_only_world(self.repo, self.aw_home, preset=CLEAN)` (which already supports `preset="completely-clean-target"`). Reduce repeated per-fault-point setup commits across the fault-point loops (`test_case_2_resume_all_fault_points_*` and `test_case_3_rollback_pre_sources_removed_*`) by combining `customize_project_json` + `add_user_record` commits or cloning from a per-method seeded base snapshot with rebound `project_id` and paths. Preserve `tests/repo_template.py::get_template_repo`'s local `user.name = "Test User"` contract tested by `tests/test_repo_template.py`.
+- [x] E-01 In `tests/repo_template.py` and `tests/test_placement_switch_companion_execute.py`, switch `_Scratch.init_repo` from `copy_template_repo` plus `git commit --allow-empty` onto `tests/support.py::clone_template_git_repo(path, with_commit=True)`. Switch `run_cli_inproc` imports in both files from `tests.conformance_matrix` to `tests.support.run_cli_inproc`. Route `CLEAN` (`completely-clean-target`) in `_Scratch.install` through `tests/repo_template.py::copy_installed_local_only_world(self.repo, self.aw_home, preset=CLEAN)` (which already supports `preset="completely-clean-target"`). Reduce repeated per-fault-point setup commits across the fault-point loops (`test_case_2_resume_all_fault_points_*` and `test_case_3_rollback_pre_sources_removed_*`) by combining `customize_project_json` + `add_user_record` commits or cloning from a per-method seeded base snapshot with rebound `project_id` and paths. Preserve `tests/repo_template.py::get_template_repo`'s local `user.name = "Test User"` contract tested by `tests/test_repo_template.py`.
   - Depends on: none
   - Expected outcome: `tests/test_placement_switch_companion_execute.py` eliminates per-test empty-commit spawns and redundant fault-point setup commits, routes `CLEAN` through cached world cloning, switches `run_cli_inproc` imports to `tests/support.py`, preserves all placement-switch assertions (17 tests measured at authoring; re-derived at execution), and keeps `tests/test_repo_template.py` passing.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Worker-cached base git fixtures in dual-host fix-it and merge-gate suites
 
-- [ ] E-02 In `tests/test_fix_it_global_caps.py`, migrate `test_initialize_run_core_freezes_fix_it_caps` from `tests/repo_template.py::copy_template_repo` onto `tests/support.py::clone_template_git_repo(..., with_commit=False)`, and migrate `TestEndToEndGlobalCaps._setup_driver_fixture` onto a per-worker cached committed base repository keyed by `(id6, setid)` built on `tests/support.py::clone_template_git_repo` (including `.gitignore`, `base.txt`, and the initial `_create_caps_plan` commit so dual-host `oc`/`agy` subTests copy the committed repo with zero per-subTest setup commits).
+- [x] E-02 In `tests/test_fix_it_global_caps.py`, migrate `test_initialize_run_core_freezes_fix_it_caps` from `tests/repo_template.py::copy_template_repo` onto `tests/support.py::clone_template_git_repo(..., with_commit=False)`, and migrate `TestEndToEndGlobalCaps._setup_driver_fixture` onto a per-worker cached committed base repository keyed by `(id6, setid)` built on `tests/support.py::clone_template_git_repo` (including `.gitignore`, `base.txt`, and the initial `_create_caps_plan` commit so dual-host `oc`/`agy` subTests copy the committed repo with zero per-subTest setup commits).
   - Depends on: none
   - Expected outcome: `tests/test_fix_it_global_caps.py` passes all collected tests (27 measured at authoring; re-derived at execution) with 0 failures, untouched host `.git/config`, and fewer setup git subprocesses per subTest.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 In `tests/test_merge_gate_spec_anchors.py`, migrate `MergeGateSpecAnchorsTests._setup_fixture` from `tests/repo_template.py::copy_template_repo` plus per-subTest spec, `agent_workflows/foo.py`, plan, `git add`, and `git commit` setup onto a per-worker cached `(template_dir, intro_line)` committed base fixture keyed by `id6` and built on `tests/support.py::clone_template_git_repo` (reusing the cached base repository across all dual-host subTests while preserving isolated temp directories, `self._intro_line`, clean `git status`, and distinct `run_dir` state per subTest).
+- [x] E-03 In `tests/test_merge_gate_spec_anchors.py`, migrate `MergeGateSpecAnchorsTests._setup_fixture` from `tests/repo_template.py::copy_template_repo` plus per-subTest spec, `agent_workflows/foo.py`, plan, `git add`, and `git commit` setup onto a per-worker cached `(template_dir, intro_line)` committed base fixture keyed by `id6` and built on `tests/support.py::clone_template_git_repo` (reusing the cached base repository across all dual-host subTests while preserving isolated temp directories, `self._intro_line`, clean `git status`, and distinct `run_dir` state per subTest).
   - Depends on: none
   - Expected outcome: `tests/test_merge_gate_spec_anchors.py` passes all collected tests (7 measured at authoring; re-derived at execution, covering both `oc_runipd` and `agy_runipd` subTests) with 0 failures, identical behavioral assertions, and zero per-subTest setup commits.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-04 In `tests/test_production_fix_it.py`, migrate `_make_test_repo` from `tests/repo_template.py::copy_template_repo` plus `_chain.write_metadata_schema`, `README.md`, `.gitignore`, `git add`, and `git commit` onto a per-worker cached committed base fixture built on `tests/support.py::clone_template_git_repo` (eliminating redundant base `git add` and `git commit` spawns across all 15 `_make_test_repo` call sites and dual-host loops while keeping every test's plan setup and assertions identical).
+- [x] E-04 In `tests/test_production_fix_it.py`, migrate `_make_test_repo` from `tests/repo_template.py::copy_template_repo` plus `_chain.write_metadata_schema`, `README.md`, `.gitignore`, `git add`, and `git commit` onto a per-worker cached committed base fixture built on `tests/support.py::clone_template_git_repo` (eliminating redundant base `git add` and `git commit` spawns across all 15 `_make_test_repo` call sites and dual-host loops while keeping every test's plan setup and assertions identical).
   - Depends on: none
   - Expected outcome: `tests/test_production_fix_it.py` passes all collected tests (13 measured at authoring; re-derived at execution, across both `oc` and `agy` hosts) with 0 failures, fewer git setup subprocesses, and a measurable net wall-time reduction.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Defect-detection verification
 
-- [ ] E-05 Commit the completed `E-01` through `E-04` changes first via `aw commit 15but-vix35 -- <declared scope_paths>` (required because `tools/mutation_probe.py::probe` creates its isolated worktree from committed `HEAD`; exact paths in `## Proposed changes` item 5). Then run `tools/mutation_probe.py` against one representative production function per migrated suite: `agent_workflows/placement_switch.py::execute_placement_switch`, `agent_workflows/runner_shared.py::fix_it_cap_decision`, `agent_workflows/spec_citations.py::new_stale_anchors`, and `agent_workflows/runner_shared.py::production_set_retry_decision`, plus `python3 -m mypy agent_workflows`.
+- [x] E-05 Commit the completed `E-01` through `E-04` changes first via `aw commit 15but-vix35 -- <declared scope_paths>` (required because `tools/mutation_probe.py::probe` creates its isolated worktree from committed `HEAD`; exact paths in `## Proposed changes` item 5). Then run `tools/mutation_probe.py` against one representative production function per migrated suite: `agent_workflows/placement_switch.py::execute_placement_switch`, `agent_workflows/runner_shared.py::fix_it_cap_decision`, `agent_workflows/spec_citations.py::new_stale_anchors`, and `agent_workflows/runner_shared.py::production_set_retry_decision`, plus `python3 -m mypy agent_workflows`.
   - Depends on: E-01, E-02, E-03, E-04
   - Expected outcome: All four `tools/mutation_probe.py` runs probe the post-migration committed `HEAD` (`head` matches `git rev-parse HEAD`) and report `verdict: "killed"` with `baseline_failing: 0`, and `python3 -m mypy agent_workflows` reports 0 issues.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -112,30 +112,130 @@ No open questions. Backlog `82tac-foz42` and executed Set `testeff` (`49sem-geh9
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition)-as distinct from items demanding a diff, a file's content, or a test result, which are reachable by construction-name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste before and after `python3 -m pytest -m "" tests/test_placement_switch_companion_execute.py` pass counts and wall-clock timings plus `python3 -m pytest tests/test_repo_template.py` output showing 0 failures, matching re-derived pass counts (17 placement-switch and 4 template tests at authoring; re-derive at execution), untouched host `.git/config`, and net wall-time reduction, confirming `_Scratch.init_repo` uses `clone_template_git_repo(..., with_commit=True)`, `_Scratch.install` routes `CLEAN` via `copy_installed_local_only_world`, and `run_cli_inproc` imports point to `tests/support.py`.
   - Observed evidence:
-  - Result: pending
+    Before (`python3 -m pytest -m "" tests/test_placement_switch_companion_execute.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    17 passed in 18.37s
+    ```
+    After (`python3 -m pytest -m "" tests/test_placement_switch_companion_execute.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    17 passed in 17.06s
+    ```
+    Before (`python3 -m pytest tests/test_repo_template.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    4 passed in 1.91s
+    ```
+    After (`python3 -m pytest tests/test_repo_template.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    4 passed in 1.64s
+    ```
+    Net wall-time reduction: `tests/test_placement_switch_companion_execute.py` 18.37s to 17.06s (-1.31s, -7.1%), identical 17/17 pass count; `tests/test_repo_template.py` 1.91s to 1.64s (-0.27s), identical 4/4 pass count, 0 failures.
+    Helper import and `CLEAN` routing verification:
+    ```text
+    tests/repo_template.py:123:    from tests.support import run_cli_inproc
+    tests/repo_template.py:244:    from tests.support import run_cli_inproc
+    tests/test_placement_switch_companion_execute.py:159:        from tests.support import clone_template_git_repo
+    tests/test_placement_switch_companion_execute.py:161:        clone_template_git_repo(path, with_commit=True)
+    tests/test_placement_switch_companion_execute.py:166:            copy_installed_local_only_world,
+    tests/test_placement_switch_companion_execute.py:169:        from tests.support import run_cli_inproc
+    tests/test_placement_switch_companion_execute.py:175:            copy_installed_local_only_world(self.repo, self.aw_home, preset=preset)
+    CLEAN install via cached world OK: local.json repo .aw exists: False
+    ```
+    Local git config (`git config --local --list`) verified byte-identical before and after runs (`diff -u` exit 0: `GIT_CONFIG_IDENTICAL`).
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste before and after `python3 -m pytest -m "" tests/test_fix_it_global_caps.py` pass counts and wall-clock timings showing 0 failures, identical re-derived pass counts before and after migration (27 at authoring; re-derive at execution), untouched host `.git/config`, and measurable net wall-time reduction.
   - Observed evidence:
-  - Result: pending
+    Before (`python3 -m pytest -m "" tests/test_fix_it_global_caps.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    27 passed in 10.20s
+    ```
+    After (`python3 -m pytest -m "" tests/test_fix_it_global_caps.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    27 passed in 10.00s
+    ```
+    Net wall-time reduction: 10.20s to 10.00s (-0.20s; cumulative test call time 30.35s vs 33.61s authoring baseline, -3.26s), identical 27/27 pass count, 0 failures. Local git config (`git config --local --list`) verified byte-identical before and after runs (`GIT_CONFIG_IDENTICAL`).
+  - Result: pass
 
-- [ ] V-03 validates E-03
+- [x] V-03 validates E-03
   - Required evidence: Paste before and after `python3 -m pytest -m "" tests/test_merge_gate_spec_anchors.py` pass counts and wall-clock timings showing 0 failures, identical re-derived pass counts before and after migration (7 at authoring; re-derive at execution), untouched host `.git/config`, and measurable net wall-time reduction.
   - Observed evidence:
-  - Result: pending
+    Before (`python3 -m pytest -m "" tests/test_merge_gate_spec_anchors.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    7 passed in 7.65s
+    ```
+    After (`python3 -m pytest -m "" tests/test_merge_gate_spec_anchors.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    7 passed in 7.55s
+    ```
+    Net wall-time reduction: 7.65s to 7.55s (-0.10s; cumulative test call time 28.33s vs 30.81s authoring baseline, -2.48s), identical 7/7 pass count across both hosts (`oc_runipd` and `agy_runipd`), 0 failures. Local git config (`git config --local --list`) verified byte-identical before and after runs (`GIT_CONFIG_IDENTICAL`).
+  - Result: pass
 
-- [ ] V-04 validates E-04
+- [x] V-04 validates E-04
   - Required evidence: Paste before and after `python3 -m pytest -m "" tests/test_production_fix_it.py` pass counts and wall-clock timings showing 0 failures, identical re-derived pass counts before and after migration (13 at authoring; re-derive at execution), untouched host `.git/config`, and measurable net wall-time reduction.
   - Observed evidence:
-  - Result: pending
+    Before (`python3 -m pytest -m "" tests/test_production_fix_it.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    13 passed in 7.66s
+    ```
+    After (`python3 -m pytest -m "" tests/test_production_fix_it.py`):
+    ```text
+    ============================== SLOW TESTS REPORT ===============================
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    13 passed in 7.34s
+    ```
+    Net wall-time reduction: 7.66s to 7.34s (-0.32s, -4.2%), identical 13/13 pass count across both hosts (`oc` and `agy`), 0 failures. Local git config (`git config --local --list`) verified byte-identical before and after runs (`GIT_CONFIG_IDENTICAL`).
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: Paste `git rev-parse HEAD` for the post-migration commit plus actual `python3 tools/mutation_probe.py <target> --op <op> --format json -- -m "" <test_file>` JSON outputs for all four targets (`agent_workflows/placement_switch.py::execute_placement_switch`, `agent_workflows/runner_shared.py::fix_it_cap_decision`, `agent_workflows/spec_citations.py::new_stale_anchors`, and `agent_workflows/runner_shared.py::production_set_retry_decision`) showing `"head"` equal to that commit SHA, `"baseline_failing": 0`, `"verdict": "killed"`, and `"newly_failing_total" > 0`, plus `python3 -m mypy agent_workflows` reporting 0 issues.
   - Observed evidence:
-  - Result: pending
+    Post-migration commit (`git rev-parse HEAD`):
+    ```text
+    5324945eb93653ced5f52dec0c2ee8cb37236e36
+    ```
+    Command: `python3 tools/mutation_probe.py agent_workflows/placement_switch.py::execute_placement_switch --op return-none --format json -- -m "" tests/test_placement_switch_companion_execute.py`
+    ```json
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "5324945eb93653ced5f52dec0c2ee8cb37236e36", "mutant_failing": 14, "newly_failing": ["tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_0_default_execute_pair_a_completes", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_1_happy_path_pair_a", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_1_happy_path_pair_b", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_1_happy_path_pair_c", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_1_happy_path_pair_d", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_2_resume_all_fault_points_pair_a", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_2_resume_all_fault_points_pair_c", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_3_rollback_pre_sources_removed_pair_a", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_3_rollback_pre_sources_removed_pair_d", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_4_blocker_companion_dirty_refuses", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCompanionExecute::test_case_5_conflicting_companion_identity_refuses_preflight", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCoreBugFixes::test_detach_and_attach_rollback_preserves_preexisting_identity_and_attachment", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCoreBugFixes::test_in_place_attach_leftovers_detected_for_repository_and_home_sources", "tests.test_placement_switch_companion_execute.TestPlacementSwitchCoreBugFixes::test_tracked_symlink_targeting_outside_repo_migrates_intact"], "newly_failing_total": 14, "operator": "return-none", "reason": null, "selection": ["-m", "", "tests/test_placement_switch_companion_execute.py"], "target": "agent_workflows/placement_switch.py::execute_placement_switch", "verdict": "killed", "wall_s": 88.5}
+    ```
+    Command: `python3 tools/mutation_probe.py agent_workflows/runner_shared.py::fix_it_cap_decision --op return-none --format json -- -m "" tests/test_fix_it_global_caps.py`
+    ```json
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "5324945eb93653ced5f52dec0c2ee8cb37236e36", "mutant_failing": 16, "newly_failing": ["tests.test_fix_it_global_caps.TestEndToEndGlobalCaps::test_case_a2_integration_loop_merge_conflict_cap_0", "tests.test_fix_it_global_caps.TestEndToEndGlobalCaps::test_case_a_per_artifact_cap_stops_needs_human_exit_3", "tests.test_fix_it_global_caps.TestEndToEndGlobalCaps::test_case_b_per_set_cap_stops_second_item", "tests.test_fix_it_global_caps.TestEndToEndGlobalCaps::test_case_c_per_run_cap_stops_second_item", "tests.test_fix_it_global_caps.TestEndToEndGlobalCaps::test_case_d_defaults_with_one_fix_it_executes_no_cap_report_section", "tests.test_fix_it_global_caps.TestFixItCapDecision::test_cap_decision_cap_0", "tests.test_fix_it_global_caps.TestFixItCapDecision::test_cap_decision_not_reached", "tests.test_fix_it_global_caps.TestFixItCapDecision::test_cap_decision_per_artifact", "tests.test_fix_it_global_caps.TestFixItCapDecision::test_cap_decision_per_run", "tests.test_fix_it_global_caps.TestFixItCapDecision::test_cap_decision_per_set", "tests.test_fix_it_global_caps.TestSixDecidersCapIntegration::test_finalize_retry_decision", "tests.test_fix_it_global_caps.TestSixDecidersCapIntegration::test_production_set_retry_decision", "tests.test_fix_it_global_caps.TestSixDecidersCapIntegration::test_review_orchestrator_retry_decision", "tests.test_fix_it_global_caps.TestSixDecidersCapIntegration::test_turn_retry_decision", "tests.test_fix_it_global_caps.TestSixDecidersCapIntegration::test_verification_retry_decision", "tests.test_fix_it_global_caps.TestSixDecidersCapIntegration::test_zero_work_retry_decision"], "newly_failing_total": 16, "operator": "return-none", "reason": null, "selection": ["-m", "", "tests/test_fix_it_global_caps.py"], "target": "agent_workflows/runner_shared.py::fix_it_cap_decision", "verdict": "killed", "wall_s": 387.84}
+    ```
+    Command: `python3 tools/mutation_probe.py agent_workflows/spec_citations.py::new_stale_anchors --op return-none --format json -- -m "" tests/test_merge_gate_spec_anchors.py`
+    ```json
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "5324945eb93653ced5f52dec0c2ee8cb37236e36", "mutant_failing": 7, "newly_failing": ["tests.test_merge_gate_spec_anchors.MergeGateSpecAnchorsTests::test_case_a_and_b_lane_edits_spec_held_then_fixed_and_merged", "tests.test_merge_gate_spec_anchors.MergeGateSpecAnchorsTests::test_case_c_lane_adds_new_stale_pointer_held", "tests.test_merge_gate_spec_anchors.MergeGateSpecAnchorsTests::test_case_d_stale_pointer_already_on_base_merged", "tests.test_merge_gate_spec_anchors.MergeGateSpecAnchorsTests::test_case_e_lane_only_moves_lines_in_non_spec_file_merged", "tests.test_merge_gate_spec_anchors.MergeGateSpecAnchorsTests::test_case_f_detector_raises_merged_with_unknown_event", "tests.test_merge_gate_spec_anchors.MergeGateSpecAnchorsTests::test_case_g_budget_exhausted_fail_merge", "tests.test_merge_gate_spec_anchors.MergeGateSpecAnchorsTests::test_case_h_direct_call_short_circuit"], "newly_failing_total": 7, "operator": "return-none", "reason": null, "selection": ["-m", "", "tests/test_merge_gate_spec_anchors.py"], "target": "agent_workflows/spec_citations.py::new_stale_anchors", "verdict": "killed", "wall_s": 261.38}
+    ```
+    Command: `python3 tools/mutation_probe.py agent_workflows/runner_shared.py::production_set_retry_decision --op return-none --format json -- -m "" tests/test_production_fix_it.py`
+    ```json
+    {"baseline_failing": 0, "checkout_status_changed": [], "extra_tests_overwrote": [], "flaky": [], "head": "5324945eb93653ced5f52dec0c2ee8cb37236e36", "mutant_failing": 4, "newly_failing": ["tests.test_production_fix_it.TestProductionFixIt::test_e10_03_spec_production_nonzero_exit_then_success", "tests.test_production_fix_it.TestProductionFixIt::test_e10_07_set_finding_refusal_exit_0_turn_retry_skipped", "tests.test_production_fix_it.TestProductionFixIt::test_e10_11_stall_inside_set_correction_turn", "tests.test_production_fix_it.TestProductionFixIt::test_e10_12_shared_tree_fix_it_committed_new_output"], "newly_failing_total": 4, "operator": "return-none", "reason": null, "selection": ["-m", "", "tests/test_production_fix_it.py"], "target": "agent_workflows/runner_shared.py::production_set_retry_decision", "verdict": "killed", "wall_s": 196.77}
+    ```
+    Command: `python3 -m mypy agent_workflows`
+    ```text
+    Success: no issues found in 244 source files
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
