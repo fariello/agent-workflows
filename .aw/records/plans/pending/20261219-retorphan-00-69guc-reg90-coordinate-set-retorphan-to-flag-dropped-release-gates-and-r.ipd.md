@@ -1,6 +1,6 @@
 ---
 id: 69guc-reg90
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/69guc-reg90.jsonl; use `aw show 69guc-reg90`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set retorphan to flag dropped release gates and retired dependency targets
@@ -19,7 +19,7 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 - [ ] E-01 CONFIRM 99xak-miq88 REACHED executed
   - Depends on: none
-  - Expected outcome: Child `99xak-miq88` adds `RULE_IPD_DEP_RETIRED_TARGET` (`check.ipd-dependency-retired-target`, `error`, `I-08`) across `agent_workflows/ipd_schema.py`, `agent_workflows/check_engine.py`, and `agent_workflows/hooks/ipd_dependency_statement_gate.py`; adds `--supersedes` with validation and `blocks_release` inheritance in `agent_workflows/cli.py`, `agent_workflows/status_set.py`, and `agent_workflows/check_engine.py::known_plan_ids`; registers `retired_plan_gate` in `agent_workflows/config.py::KNOWN_FEATURE_CUTOVERS` and adds `check_retired_plan_release_gates` (`check.superseded-plan-release-gate-dropped`, `error`, `I-07`, in `RELEASE_GATE_RULES`) in `agent_workflows/check_engine.py`; updates `tests/test_check_engine_release_gate.py`; and adds passing behavioral tests in `tests/test_retired_plan_orphan_checks.py`.
+  - Expected outcome: Child `99xak-miq88` adds `RULE_IPD_DEP_RETIRED_TARGET` (`check.ipd-dependency-retired-target`, `error`, `I-08`) across `agent_workflows/ipd_schema.py`, `agent_workflows/check_engine.py`, `agent_workflows/ipd_lint.py`, and `agent_workflows/hooks/ipd_dependency_statement_gate.py`; adds `--supersedes` with atomic pre-flight validation and `blocks_release` inheritance in `agent_workflows/cli.py`, `agent_workflows/status_set.py`, and `agent_workflows/check_engine.py::known_plan_ids`; registers `retired_plan_gate` in `agent_workflows/config.py::KNOWN_FEATURE_CUTOVERS` and adds `check_retired_plan_release_gates` (`check.superseded-plan-release-gate-dropped`, `error`, `I-07`, in `RELEASE_GATE_RULES`) in `agent_workflows/check_engine.py`; updates `tests/test_check_engine_release_gate.py`; and adds passing behavioral tests in `tests/test_retired_plan_orphan_checks.py`.
   - Execution state: pending
 
 - [ ] E-02 CONFIRM 12sid-qiw71 REACHED executed
@@ -36,9 +36,9 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ```mermaid
 flowchart LR
-    B["Backlog 93cak-vah64<br/>(retired-plan orphan checks)"] --> C1["01 99xak-miq88<br/>(--supersedes + two error checks + tests)"]
-    C1 --> C2["02 12sid-qiw71<br/>(cutover, recovery docs, tests, whole-Set validation)"]
-    P50["External prerequisite 50zuw-hom86<br/>(rejected-plan-recovery.md + tests)"] --> C2
+    B["Backlog 93cak-vah64 (retired-plan orphan checks)"] --> C1["01 99xak-miq88 (--supersedes + two error checks + tests)"]
+    C1 --> C2["02 12sid-qiw71 (cutover, recovery docs, tests, whole-Set validation)"]
+    P50["External prerequisite 50zuw-hom86 (rejected-plan-recovery.md + tests)"] --> C2
 ```
 
 ## Completion criteria (the whole Set is done only when)
@@ -66,7 +66,7 @@ flowchart LR
 
 ## Required tests / validation
 
-This orchestrator runs no tests directly. Child `99xak-miq88` runs its targeted unit/integration suites, `mypy`, bare `python3 -m pytest`, `aw check all --agent`, and `aw sanitize --agent`. Child `12sid-qiw71` runs whole-Set validation across `tests/test_retired_plan_orphan_checks.py`, `tests/test_rejected_review_recovery.py`, `tests/test_check_engine_release_gate.py`, `tests/test_ipd_dependency_check.py`, `tests/test_ipd_dependency_hook.py`, `tests/test_severity_tier_contract.py`, `tests/test_check_engine_spec_criteria.py`, `tests/test_workflow_bodies_writing_standard.py`, `tests/test_install_config_trailing_newline.py`, bare `python3 -m pytest`, `aw check release-gates --agent`, `aw check all --agent`, and `aw sanitize --agent`, and maps all three backlog `93cak-vah64` Acceptance items to passing evidence. `V-01` and `V-02` confirm each child reached `executed`.
+This orchestrator runs no tests directly. Child `99xak-miq88` runs its targeted unit/integration suites, `mypy`, bare `python3 -m pytest`, `aw check all --agent`, and `aw sanitize --agent`. Child `12sid-qiw71` runs whole-Set validation across `tests/test_retired_plan_orphan_checks.py`, `tests/test_rejected_review_recovery.py`, `tests/test_check_engine_release_gate.py`, `tests/test_ipd_dependency_check.py`, `tests/test_ipd_dependency_statement_gate.py`, `tests/test_severity_tier_contract.py`, `tests/test_check_engine_spec_criteria.py`, `tests/test_workflow_bodies_writing_standard.py`, `tests/test_install_config_trailing_newline.py`, bare `python3 -m pytest`, `aw check release-gates --agent`, `aw check all --agent`, and `aw sanitize --agent`, and maps all three backlog `93cak-vah64` Acceptance items to passing evidence. `V-01` and `V-02` confirm each child reached `executed`.
 
 ## Open questions
 
@@ -91,4 +91,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: orchestration only.
 
-Execute only after human approval (`status: approved` in `aw show 69guc-reg90`) or an authorized automated clear (`status: auto-approved`) and after `aw ipd coverage 69guc-reg90` records that every parent obligation is child-covered. Open questions: none open on this orchestrator. Scope fence (declared `scope_paths`, inspect with `aw show 69guc-reg90`): `.aw/records/plans/pending/20261219-retorphan-00-69guc-reg90-coordinate-set-retorphan-to-flag-dropped-release-gates-and-r.ipd.md` (this plan file only; the children own every code, test, config, and documentation edit). Paste actual command output for every `V-*` item; never claim that an unrun check passed. Commit only this plan's changed files through `aw commit 69guc-reg90 -- <paths>`; never push without an explicit human instruction. Lifecycle transition: under `aw oc run` or `aw agy run`, the runner retires this orchestrator to `executed` once every child is terminal on disk, so no agent turn moves it. When the Set is executed by hand, after every child is `executed`, every `V-*` reads `pass`, and `aw ipd lint --phase pre-transition` conforms, run `aw ipd finalize 69guc-reg90 --actor <agent/model> --message "<summary>" --apply`; never hand-run `git mv` to `executed/`.
+Execute only after human approval (`status: approved` in `aw show 69guc-reg90`) or an authorized automated clear (`status: auto-approved`) and after `aw ipd coverage 69guc-reg90` records that every parent obligation is child-covered. Open questions: none open on this orchestrator. Scope fence (declared `scope_paths`, inspect with `aw show 69guc-reg90`): `.aw/records/plans/pending/20261219-retorphan-00-69guc-reg90-coordinate-set-retorphan-to-flag-dropped-release-gates-and-r.ipd.md` (this plan file only; the children own every code, test, config, and documentation edit). Paste actual command output for every `V-*` item; never claim that an unrun check passed. Commit only this plan's changed files through `aw commit 69guc-reg90 -- <paths>`; never push without an explicit human instruction. Lifecycle transition: under any shared runner (`aw oc run`, `aw agy run`, `aw codex run`, or `aw kiro run`), the runner retires this orchestrator to `executed` once every child is terminal on disk, so no agent turn moves it. When the Set is executed by hand, after every child is `executed`, every `V-*` reads `pass`, and `aw ipd lint --phase pre-transition` conforms, run `aw ipd finalize 69guc-reg90 --actor <agent/model> --message "<summary>" --apply`; never hand-run `git mv` to `executed/`.
