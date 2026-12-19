@@ -1,6 +1,6 @@
 ---
 id: 79rov-coh11
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/79rov-coh11.jsonl; use `aw show 79rov-coh11`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Implement citation resolver, review and begin integration, and spec 41tav-mey84 Section 10.2 amendment
@@ -17,34 +17,34 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Citation resolver and CLI surface
 
-- [ ] E-01 Create `agent_workflows/citation_resolver.py` implementing durable citation extraction and current-commit resolution for `34var-nim29 G5` (Section 11.1 and Section 11.2, MD-5, MD-10, MD-18). Parse all five forms: Python symbols (`path::Name`, `path::Class.method`, `path::outer.inner`, `path::CONSTANT`) resolved via Python `ast`, non-Python symbol paths via text search reported explicitly as a search match rather than a resolved symbol, Markdown headings (`path#Heading text`), quoted text (`` `path` "text" `` with `\"` and `\\` escapes only, requiring a unique single-line match), record identifiers (`<id6>`, `<id6> R-3`, `E-04`, `D153`), and generated files cited through their generator `path::Symbol`. Treat trailing line numbers as hints, ignore fenced code blocks, pasted tracebacks, and diagnostic lines, exempt proposed targets marked per `OQ-01`, and classify every citation as `ok`, `not-found`, `ambiguous`, `file-missing`, or `moved-to <path>`.
+- [ ] E-01 Create `agent_workflows/citation_resolver.py` implementing durable citation extraction and current-commit resolution for `34var-nim29 G5` (Section 11.1 and Section 11.2, MD-5, MD-10, MD-18). Parse all five forms: Python symbols (`path::Name`, `path::Class.method`, `path::outer.inner`, `path::CONSTANT`) resolved via Python `ast` (degrading cleanly to `not-found` on `SyntaxError`); non-Python symbol paths via text search reported explicitly as `match_kind="search-match"` rather than a resolved symbol; Markdown headings (`path#Heading text`) matching exact ATX heading text outside fenced code blocks; quoted text (`` `path` "text" `` with single-pass unescaping of `\"` and `\\` only, rejecting multi-line strings and requiring a unique single-line match); record identifiers (`<id6>` and `<id6> <item>` resolved via `agent_workflows/artifact_meta.py::resolve` / `query` under `ephemeral_if_uninitialized()`, same-plan leaves such as `E-04`/`V-04`, and `D<N>` decision identifiers resolved against `DECISIONS.md`); and generated files cited through their generator `path::Symbol`. Enforce repository-root path containment (rejecting absolute paths and `..` escapes as `file-missing` without reading outside `repo_root`), guard binary/unreadable files, use argv-only `git log --follow --diff-filter=R --name-status --format= -- <rel_path>` for rename checks, treat trailing line numbers as hints, ignore fenced code blocks, pasted tracebacks, and diagnostic lines, exempt proposed targets marked with the resolved `OQ-01` syntax (trailing `(proposed)` immediately after the citation, case-insensitive, separated by whitespace and tolerant of trailing sentence punctuation, e.g. `` `src/new.py::parse` (proposed) ``, recording `status="ok"`, `match_kind="proposed"`), and classify every citation as `ok`, `not-found`, `ambiguous`, `file-missing`, or `moved-to <path>`.
   - Depends on: none
-  - Expected outcome: `agent_workflows/citation_resolver.py` provides pure parsing and repository resolution functions returning typed per-citation results with stable status values (`ok`, `not-found`, `ambiguous`, `file-missing`, `moved-to`), never raising an unhandled error on missing or binary files.
+  - Expected outcome: `agent_workflows/citation_resolver.py` provides pure parsing and repository resolution functions returning typed per-citation results with stable status values (`ok`, `not-found`, `ambiguous`, `file-missing`, `moved-to`), enforcing repo-root containment and never raising an unhandled error on missing, binary, or syntactically invalid files.
   - Execution state: pending
 
-- [ ] E-02 Wire the advisory citation resolver into `agent_workflows/check_engine.py`, `agent_workflows/cli.py`, and `agent_workflows/command_surface.py` as `aw check citations [PATH...]` for `34var-nim29 G5` (Section 11.2, MD-10). Support human, `--json`, and `--agent` output modes, defaulting to active pending plans when no path is supplied, and return exit code `0` for advisory citation findings (exit `2` only on invocation or cannot-run failure).
+- [ ] E-02 Wire the advisory citation resolver into `agent_workflows/check_engine.py`, `agent_workflows/cli.py`, and `agent_workflows/command_surface.py` as `aw check citations [PATH...]` for `34var-nim29 G5` (Section 11.2, MD-10). Register rule `check.citation-unresolved` in `agent_workflows/check_engine.py::RULE_REGISTRY` strictly with severity `"info"` (never `"warning"`, because `agent_workflows/artifact_core.py::drift_exit_code` and `agent_workflows/cli.py::_run_check` treat `"warning"` as exit `1` and exempt only `"info"`). Handle `raw_type == "citations"` in `agent_workflows/cli.py::_run_check` using `args.selector` as the optional `[PATH...]` list (following the `check.source-offset-stale` advisory pattern), defaulting to active pending plans under `.aw/records/plans/pending/` when no path is supplied, supporting human, `--json`, and `--agent` output modes through `_emit_bounded_agent_record`, returning exit code `0` for advisory citation findings (exit `2` only on non-surveyable root or missing/unreadable explicit CLI path arguments), and updating the `aw check --help` epilog and `agent_workflows/command_surface.py` declaration note.
   - Depends on: E-01
-  - Expected outcome: `aw check citations <path>` resolves citations against the current checkout, reports non-`ok` statuses with location and detail, and never returns a blocking exit code (`1`) for citation problems.
+  - Expected outcome: `aw check citations <path>` resolves citations against the current checkout, emits `info`-severity `check.citation-unresolved` diagnostics with location and detail, and never returns a blocking exit code (`1`) for citation problems.
   - Execution state: pending
 
 ### Task group 2: Review, execution-start, and specification integration
 
-- [ ] E-03 Integrate the citation resolver into the steps-mode review pre-pass and check R1 for `34var-nim29 R1` (Section 4.1 item 3, Section 6 row R1, Section 11.2). In `agent_workflows/runner_shared.py::run_review_sequence`, run the resolver during the pre-pass and include its report in Prompt 1 facts (`facts_md`). In `agent_workflows/review_sequence.py`, add R1 postcondition enforcement that re-runs the resolver after check R1 and fails the postcondition (triggering one re-ask in the same session) when previously reported citation problems remain neither fixed in the plan nor recorded as findings in the review record. Update `.aw/system/workflows/plan-review/steps/r1-references.md` to remove the Stage 1 caveat and instruct the agent to consume the pre-pass resolver report.
+- [ ] E-03 Integrate the citation resolver into the steps-mode review pre-pass and check R1 for `34var-nim29 R1` (Section 4.1 item 3, Section 6 row R1, Section 11.2, MD-10). In `agent_workflows/runner_shared.py::run_review_sequence`, run the resolver during the pre-pass and append its rendered report to Prompt 1 `facts_md` (and include it when R1 runs). In `agent_workflows/review_sequence.py`, add a dedicated R1 citation helper (for example `check_R1_citations`) that re-runs the resolver after any prompt group containing `R1` (both in the Prompt 1 path for orchestrators/targeted reviews and in the main `while k <= len(groups)` loop) and identifies non-`ok` citations that remain neither fixed in the plan nor recorded by target/path in the current round's `### Findings` table or `### Step R1` subsection. When unaddressed citation problems exist, `run_review_sequence` triggers at most one re-ask in the same session naming them; if problems still remain after that single re-ask, `run_review_sequence` MUST NOT call `_fail_incomplete` or block the review (MD-10), instead recording the remaining advisory items and continuing the review sequence. Update `.aw/system/workflows/plan-review/steps/r1-references.md` to remove the Stage 1 caveat and instruct the agent to consume the pre-pass resolver report.
   - Depends on: E-01
-  - Expected outcome: A steps-mode review delivers the pre-pass citation report to Prompt 1, re-runs the resolver after R1, hands remaining unaddressed citation problems back once, and leaves the review unblocked when every reported item is fixed or recorded.
+  - Expected outcome: A steps-mode review delivers the pre-pass citation report to Prompt 1, re-runs the resolver after R1 (including orchestrator Prompt 1), hands remaining unaddressed citation problems back once, passes when every reported item is fixed or recorded, and continues non-blockingly if problems persist after the single re-ask.
   - Execution state: pending
 
-- [ ] E-04 Integrate the citation resolver into `aw ipd begin` and execution prompt construction for `34var-nim29 G5` (Section 11.2, MD-10). In `agent_workflows/ipd_lifecycle.py::begin` and `_run_begin_impl`, run the citation resolver on the target plan at execution start, attach the advisory summary to the `BeginResult` and human/JSON/agent output without altering the exit code, and render non-`ok` citation findings into the execution turn prompt built by `agent_workflows/runner_shared.py::build_prompt` so the executing agent can fix or work around drifted citations at execution start.
+- [ ] E-04 Integrate the citation resolver into `aw ipd begin` and execution prompt construction for `34var-nim29 G5` (Section 11.2, MD-10). In `agent_workflows/ipd_lifecycle.py::BeginResult`, append an optional default-valued `citation_advisories: Tuple[str, ...] = ()` field so existing 4- and 5-argument callers stay compatible. In `agent_workflows/ipd_lifecycle.py::begin` and `agent_workflows/ipd_lifecycle.py::_run_begin_impl`, run the citation resolver on the target plan at execution start (catching resolver errors safely so `begin` never fails closed on citation resolution), attach advisory `info` diagnostics and summary data to `BeginResult` and human/JSON/agent output without altering exit code `0`. In `agent_workflows/runner_shared.py::build_prompt`, resolve against `lane_root` when isolated (else `Path(state["repo"])` when set, else `plan_path.parent`), catch resolver errors safely, and when non-`ok` citations exist append a `## Citation Check Report (advisory)` block using strictly repo/lane-relative paths (never absolute out-of-lane paths, preserving lane containment).
   - Depends on: E-01
-  - Expected outcome: `aw ipd begin` reports citation problems as advisory diagnostics with exit code `0` on an otherwise valid plan, and `runner_shared.build_prompt` includes the citation report block whenever non-`ok` citations exist.
+  - Expected outcome: `aw ipd begin` reports citation problems as `info` advisory diagnostics with exit code `0` on an otherwise valid plan, and `agent_workflows/runner_shared.py::build_prompt` includes the lane-safe `## Citation Check Report (advisory)` block whenever non-`ok` citations exist.
   - Execution state: pending
 
-- [ ] E-05 Amend `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md` Section 10.2 for `34var-nim29 G5` (Section 11.3 and Section 17.2). State explicitly that: (a) line numbers are hints in every technical artifact, never authority; (b) `IPD-C801` stays advisory-only; (c) existing citations are not rewritten; and (d) the `aw check citations` resolver specified in `34var-nim29` Section 11.2 is the existence check for durable citations.
+- [ ] E-05 Amend `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md` Section 10.2 for `34var-nim29 G5` (Section 11.3 and Section 17.2). State explicitly that: (a) line numbers are hints in every technical artifact, never authority; (b) `IPD-C801` stays advisory-only; (c) existing citations are not rewritten; and (d) the `aw check citations` resolver specified in `34var-nim29` Section 11.2 is the existence check for durable citations. Record the amendment in `.aw/records/meta/41tav-mey84.jsonl` with `aw specs note .aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md --message "Section 10.2 amended (79rov-coh11 E-05, spec 34var-nim29 Section 11.3): line numbers are hints in every technical artifact, IPD-C801 stays advisory, existing citations are not rewritten, and aw check citations is the existence check."`.
   - Depends on: E-02
-  - Expected outcome: Section 10.2 of spec `41tav-mey84` contains all four amendment clauses from spec `34var-nim29` Section 11.3 and cites `aw check citations`.
+  - Expected outcome: Section 10.2 of spec `41tav-mey84` contains all four amendment clauses from spec `34var-nim29` Section 11.3 and cites `aw check citations`, `.aw/records/meta/41tav-mey84.jsonl` carries the `note` event citing `79rov-coh11`, and `aw specs check` exits `0`.
   - Execution state: pending
 
-- [ ] E-06 Add behavioral unit and scripted-host tests in `tests/test_citation_resolver.py`, `tests/test_review_sequence.py`, and `tests/test_review_sequence_runner.py` exercising all five citation forms, `moved-to` detection, non-Python search-match reporting, proposed-target exemption, non-blocking CLI exit code, R1 pre-pass and re-ask loop, and `aw ipd begin` plus execution prompt rendering.
+- [ ] E-06 Add behavioral unit and scripted-host tests in `tests/test_citation_resolver.py`, `tests/test_review_sequence.py`, and `tests/test_review_sequence_runner.py` exercising all five citation forms, `moved-to` detection, non-Python search-match reporting, `(proposed)` target exemption, path-traversal/binary-file safety, non-blocking CLI exit code and `info` rule severity, R1 pre-pass, single re-ask, and non-blocking continuation after persistent post-re-ask citation findings, and `aw ipd begin` plus lane-relative execution prompt rendering.
   - Depends on: E-01, E-02, E-03, E-04, E-05
   - Expected outcome: All targeted test files and the full repository test suite pass with no regressions.
   - Execution state: pending
@@ -54,8 +54,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 - **Metadata storage format (spec `34var-nim29` Section 12)**: This plan targets the shipped `45xew-rij49` append-only event-log format (`.aw/records/meta/<id6>.jsonl` read through `agent_workflows/artifact_meta.py`, with two-key `id`/`status` YAML front-matter mirrors). Record-id citations resolve through `artifact_meta.resolve` and `artifact_meta.query` rather than hand-scanning front-matter bullets.
 - **Advisory citation form check (`IPD-C801`)**: `agent_workflows/ipd_lint.py::check_citation_anchors` already enforces the date-gated, advisory-only form check on bare `file:line` offsets; the new resolver complements it with an advisory existence check and must not replace or promote `IPD-C801`.
 - **Existing spec-line anchor detector**: `agent_workflows/spec_citations.py` checks stale spec line-anchor comments in Python source files; `agent_workflows/citation_resolver.py` is a separate module checking durable anchors inside Markdown technical artifacts against the current repository tree.
-- **Steps-mode review runner**: `agent_workflows/runner_shared.py::run_review_sequence` computes pre-pass `facts_md` using `review_tier.tier_facts` and dispatches postconditions through `agent_workflows/review_sequence.py`.
-- **Execution start and prompts**: `agent_workflows/ipd_lifecycle.py::begin` and `_run_begin_impl` own `aw ipd begin`; `agent_workflows/runner_shared.py::build_prompt` builds the single host-neutral execution turn prompt for both OpenCode and Antigravity.
+- **Steps-mode review runner**: `agent_workflows/runner_shared.py::run_review_sequence` computes pre-pass `facts_md` using `agent_workflows/review_tier.py::tier_facts` and dispatches postconditions through `agent_workflows/review_sequence.py`.
+- **Execution start and prompts**: `agent_workflows/ipd_lifecycle.py::begin` and `agent_workflows/ipd_lifecycle.py::_run_begin_impl` own `aw ipd begin`; `agent_workflows/runner_shared.py::build_prompt` builds the single host-neutral execution turn prompt for both OpenCode and Antigravity (using `lane_root` when isolated, else `Path(state["repo"])`).
 - **Behavioral tests only**: Tests must execute the resolver, CLI, and scripted review/begin flows on real fixture files and assert observable outputs and exit codes; never inspect source code via `ast`, `inspect`, or regex.
 
 ## Findings
@@ -75,8 +75,8 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 ```mermaid
 flowchart TD
     Plan["Plan or technical artifact"] --> Extract["Extract citations (ignore fences, tracebacks, diagnostics)"]
-    Extract --> Proposed{"Marked proposed per OQ-01?"}
-    Proposed -->|Yes| Skip["Exempt (not reported as not-found)"]
+    Extract --> Proposed{"Trailing (proposed) marker (OQ-01)?"}
+    Proposed -->|Yes| Skip["Exempt: status=ok, match_kind=proposed"]
     Proposed -->|No| Form{"Citation form"}
     Form -->|Python path::Symbol| AstCheck["Resolve via Python ast"]
     Form -->|Non-Python path::Symbol| TextSearch["Text search (report as search match)"]
@@ -92,7 +92,8 @@ flowchart TD
     PrePass --> RerunR1["Re-run resolver after Check R1"]
     RerunR1 --> R1Gate{"Remaining unaddressed problems?"}
     R1Gate -->|Yes: 1st fail| ReAskR1["Re-ask once in session"]
-    R1Gate -->|No| ContinueRev["Continue review sequence (non-blocking)"]
+    ReAskR1 --> ContinueRev["Continue review sequence (non-blocking, MD-10)"]
+    R1Gate -->|No| ContinueRev
     Status --> Begin["aw ipd begin (exit 0 advisory)"]
     Begin --> ExecPrompt["runner_shared.build_prompt execution prompt block"]
 ```
@@ -103,20 +104,22 @@ flowchart TD
    - Define frozen dataclasses `CitationEntry(source_path, line, raw, kind, target_path, anchor, line_hint, proposed)` and `CitationResult(entry, status, detail, resolved_path, match_kind)` where `status` is one of `ok`, `not-found`, `ambiguous`, `file-missing`, `moved-to`, and `match_kind` distinguishes `symbol` (Python AST), `search-match` (non-Python text fallback), `heading`, `quoted-text`, `record`, or `proposed`.
    - Extract citations outside fenced code blocks (` ``` ` / ` ~~~ `), indented traceback lines (`File "...", line ...`), and diagnostic output lines (`path:NNN:IPD-...` or `path:NNN: error:`).
    - Support trailing line-number hints (for example `agent_workflows/cli.py::main:120` or `` `agent_workflows/cli.py` "def main" (line 120) ``) without treating the line number as an existence failure when the durable anchor resolves.
-   - For quoted text `` `path` "text" ``, unescape only `\"` and `\\` (MD-18); reject multi-line strings; report `ok` on exactly one match, `ambiguous` on two or more matches, and `not-found` on zero matches.
-   - For `file-missing`, check git rename history (`git log --follow --diff-filter=R` or current symbol location scan across tracked files) to report `moved-to <new-path>` when the file or symbol relocated.
-   - Provide `resolve_file(repo_root, path)` and `render_citation_report(results)` producing a compact Markdown summary suitable for `facts_md` and execution prompts.
+   - Recognize the resolved `OQ-01` proposed-target syntax: trailing `(proposed)` immediately after the citation (case-insensitive, separated by whitespace, tolerant of trailing sentence punctuation such as `,`, `.`, `;`, or `)`), emitting `status="ok"` and `match_kind="proposed"`.
+   - For quoted text `` `path` "text" ``, unescape only `\"` and `\\` in a single left-to-right pass (MD-18); reject multi-line strings; report `ok` on exactly one match, `ambiguous` on two or more matches, and `not-found` on zero matches.
+   - Enforce repo-root containment for all file targets (rejecting absolute paths and `..` escapes as `file-missing`), guard binary/unreadable files and Python `SyntaxError`, resolve record IDs through `agent_workflows/artifact_meta.py` under `ephemeral_if_uninitialized()` (with same-plan `E-*`/`V-*` leaves and `D<N>` entries in `DECISIONS.md`), and for `file-missing` check rename history via argv-only `git log --follow --diff-filter=R --name-status --format= -- <rel_path>` (or current symbol scan across tracked files) to report `moved-to <new-path>`.
+   - Provide `resolve_file(repo_root, path)` and `render_citation_report(results)` producing a compact Markdown summary with repo-relative paths suitable for `facts_md` and execution prompts.
 2. **`agent_workflows/check_engine.py`, `agent_workflows/cli.py`, `agent_workflows/command_surface.py`**:
-   - Add `aw check citations [PATH...]` as a non-blocking advisory sub-target. Non-`ok` findings emit `info`/`warning` diagnostics with rule `check.citation-unresolved` and exit code `0` (MD-10, AC-13).
+   - Register `check.citation-unresolved` in `agent_workflows/check_engine.py::RULE_REGISTRY` with severity `"info"` (never `"warning"`, so `drift_exit_code` and `_run_check` keep exit code `0`, per MD-10 and `34var-nim29 AC-13`).
+   - Handle `raw_type == "citations"` in `agent_workflows/cli.py::_run_check` using `args.selector` as `[PATH...]`, emitting `CommandResult` with `status="clean"` (0 findings) or `status="conforms"` (advisory findings) and `exit_code=0` through `_emit_bounded_agent_record` (exit `2` only on non-surveyable root or missing/unreadable explicit CLI paths), and update `aw check --help` and `agent_workflows/command_surface.py`.
 3. **`agent_workflows/runner_shared.py`, `agent_workflows/review_sequence.py`, `.aw/system/workflows/plan-review/steps/r1-references.md`**:
-   - In `run_review_sequence`, run `citation_resolver.resolve_file(target_root, plan_file)` during the pre-pass and append the rendered report to `facts_md`.
-   - After any prompt group containing `R1`, re-run `citation_resolver.resolve_file(target_root, plan_file)`. A non-`ok` result counts as addressed if it disappeared from the plan or its target appears in the current round's `### Findings` table or `### Step R1` subsection. Unaddressed problems fail the R1 postcondition once, triggering one re-ask in the same session.
-   - Remove the Stage 1 placeholder sentence from `r1-references.md` and direct check R1 to inspect the pre-pass citation report first.
+   - In `agent_workflows/runner_shared.py::run_review_sequence`, run `citation_resolver.resolve_file(target_root, plan_file)` during the pre-pass and append the rendered report to `facts_md`.
+   - After any prompt group containing `R1` (including orchestrator Prompt 1 and main-loop R1 steps), call `review_sequence.check_R1_citations(...)` to re-run `citation_resolver.resolve_file(target_root, plan_file)`. A non-`ok` result counts as addressed if it disappeared from the plan or its target appears in the current round's `### Findings` table or `### Step R1` subsection. Unaddressed problems trigger at most one re-ask in the same session; if problems persist after that single re-ask, record them as advisory and continue the review without calling `_fail_incomplete` (MD-10).
+   - Remove the Stage 1 placeholder sentence from `.aw/system/workflows/plan-review/steps/r1-references.md` and direct check R1 to inspect the pre-pass citation report first.
 4. **`agent_workflows/ipd_lifecycle.py` and `agent_workflows/runner_shared.py::build_prompt`**:
-   - In `ipd_lifecycle.begin`, compute `citation_results` on the plan (catching resolver I/O errors safely as advisory notes so `begin` never fails closed on citation resolution) and include non-`ok` entries in `BeginResult` and `_run_begin_impl` output.
-   - In `runner_shared.build_prompt`, call `citation_resolver.resolve_file(repo_root, plan_path)` and, when non-`ok` entries exist, append a `## Citation Check Report (advisory)` block listing each unresolved, ambiguous, missing, or moved citation.
-5. **`.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md`**:
-   - Append a dated amendment paragraph to Section 10.2 incorporating all four clauses of `34var-nim29` Section 11.3.
+   - Append `citation_advisories: Tuple[str, ...] = ()` to `agent_workflows/ipd_lifecycle.py::BeginResult`. In `agent_workflows/ipd_lifecycle.py::begin`, compute citation advisories on the plan (catching resolver I/O errors safely so `begin` never fails closed) and emit non-`ok` entries as `info` diagnostics and data in `agent_workflows/ipd_lifecycle.py::_run_begin_impl` while keeping exit code `0`.
+   - In `agent_workflows/runner_shared.py::build_prompt`, resolve against `lane_root` when isolated (else `Path(state["repo"])` when set, else `plan_path.parent`), catch resolver errors safely, and when non-`ok` entries exist append a `## Citation Check Report (advisory)` block using strictly repo/lane-relative paths.
+5. **`.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md` and `.aw/records/meta/41tav-mey84.jsonl`**:
+   - Append a dated amendment paragraph to Section 10.2 incorporating all four clauses of `34var-nim29` Section 11.3, and record the amendment via `aw specs note`.
 
 ## Deferred / out of scope (with reason)
 
@@ -129,8 +132,8 @@ flowchart TD
 
 ## Scope check
 
-- Over-scope: none. Every file in `- Scope-Paths:` directly implements the resolver, its CLI/review/begin/prompt hooks, the Section 10.2 spec amendment, or its behavioral tests.
-- Under-scope: none. All five Section 11.1 citation forms, all five Section 11.2 statuses, R1 pre-pass and re-run re-ask, `aw ipd begin` and execution prompt reporting, and the Section 10.2 amendment are covered.
+- Over-scope: none. Every file in `scope_paths` (`aw show 79rov-coh11`) directly implements the resolver, its CLI/review/begin/prompt hooks, the Section 10.2 spec amendment and its metadata-log note, or its behavioral tests.
+- Under-scope: none. All five Section 11.1 citation forms, all five Section 11.2 statuses, R1 pre-pass and non-blocking single re-ask, `aw ipd begin` and lane-safe execution prompt reporting, and the Section 10.2 amendment with `aw specs note` are covered.
 
 ## Required tests / validation
 
@@ -141,7 +144,7 @@ flowchart TD
 
 ## Spec / documentation sync
 
-- Updates `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md` Section 10.2 per `34var-nim29` Section 11.3 and Section 17.2 (`E-05`).
+- Updates `.aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md` Section 10.2 and records the amendment in `.aw/records/meta/41tav-mey84.jsonl` via `aw specs note` per `34var-nim29` Section 11.3 and Section 17.2 (`E-05`).
 - Updates `.aw/system/workflows/plan-review/steps/r1-references.md` to integrate the live resolver (`E-03`).
 - Records README and `AGENTS.md` pointers to the resolver are owned by Set `revsteps2` Order 05 (`26yaj-mek30`), which depends on this plan.
 
@@ -160,38 +163,46 @@ flowchart TD
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste `python3 -m pytest tests/test_citation_resolver.py` output naming fixtures proving `34var-nim29 AC-13`: renamed Python symbol reports `not-found`, duplicated quoted string reports `ambiguous`, `` `path` "text" `` with escaped `\"` and `\\` resolves `ok`, trailing line number is treated as a hint, moved file reports `moved-to <path>`, non-Python symbol reports `search-match`, proposed-target citation is exempted per resolved `OQ-01`, and fenced/traceback lines are ignored.
+  - Required evidence: paste `python3 -m pytest tests/test_citation_resolver.py` output naming fixtures proving `34var-nim29 AC-13`: renamed Python symbol reports `not-found`, duplicated quoted string reports `ambiguous`, `` `path` "text" `` with escaped `\"` and `\\` resolves `ok`, trailing line number is treated as a hint, moved file reports `moved-to <path>`, non-Python symbol reports `search-match`, trailing `(proposed)` citation is exempted (`status="ok"`, `match_kind="proposed"`) per resolved `OQ-01`, `..`/absolute path traversal is rejected as `file-missing`, binary or syntactically invalid files do not crash, and fenced/traceback lines are ignored.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste `aw check citations <fixture>` output in human and `--json` modes showing non-`ok` findings (`not-found`, `ambiguous`) alongside shell exit code `0`, confirming `34var-nim29 AC-13` that citation problems never change an exit code to blocking. Code path: `agent_workflows/cli.py` dispatching `check citations` to `agent_workflows/citation_resolver.py` (created by E-01 and E-02).
+  - Required evidence: paste `aw check citations <fixture>` output in human, `--json`, and `--agent` modes showing `info`-severity `check.citation-unresolved` findings (`not-found`, `ambiguous`) alongside shell exit code `0`, plus a registry assertion showing `check_engine.rule_spec("check.citation-unresolved").severity == "info"`, confirming `34var-nim29 AC-13` that citation problems never change an exit code to blocking. Code path: `agent_workflows/cli.py::_run_check` dispatching `citations` to `agent_workflows/citation_resolver.py` (created by E-01 and E-02).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-03 validates E-03
-  - Required evidence: paste `python3 -m pytest tests/test_review_sequence.py tests/test_review_sequence_runner.py` output showing scripted-host review runs where: (a) Prompt 1 receives the pre-pass citation report in `facts_md`; (b) leaving a reported citation unaddressed after R1 triggers exactly one re-ask in the same session; and (c) fixing or recording the finding lets R1 pass. Code path: `agent_workflows/runner_shared.py::run_review_sequence` and `agent_workflows/review_sequence.py` (wired by E-03).
+  - Required evidence: paste `python3 -m pytest tests/test_review_sequence.py tests/test_review_sequence_runner.py` output showing scripted-host review runs where: (a) Prompt 1 receives the pre-pass citation report in `facts_md`; (b) leaving a reported citation unaddressed after R1 triggers exactly one re-ask in the same session; (c) fixing or recording the finding lets R1 pass; and (d) leaving a citation unaddressed even after the single re-ask allows the review sequence to continue non-blockingly (`34var-nim29` MD-10) without calling `_fail_incomplete`. Code path: `agent_workflows/runner_shared.py::run_review_sequence` and `agent_workflows/review_sequence.py` (wired by E-03).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-04 validates E-04
-  - Required evidence: paste `python3 -m pytest tests/test_citation_resolver.py` output showing `aw ipd begin` exiting `0` with advisory citation output on a plan containing a drifted citation and `runner_shared.build_prompt` containing the `Citation Check Report (advisory)` block with that finding. Code path: `agent_workflows/ipd_lifecycle.py::begin` and `agent_workflows/runner_shared.py::build_prompt` (wired by E-04).
+  - Required evidence: paste `python3 -m pytest tests/test_citation_resolver.py` output showing `aw ipd begin` exiting `0` with `info` advisory citation output on a plan containing a drifted citation and `agent_workflows/runner_shared.py::build_prompt` containing the `## Citation Check Report (advisory)` block with that finding using strictly lane/repo-relative paths (zero absolute out-of-lane paths under `lane_root`). Code path: `agent_workflows/ipd_lifecycle.py::begin`, `agent_workflows/ipd_lifecycle.py::_run_begin_impl`, and `agent_workflows/runner_shared.py::build_prompt` (wired by E-04).
   - Observed evidence:
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: paste `git diff .aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md` showing all four Section 11.3 amendment clauses in Section 10.2 (line numbers as hints in every technical artifact, `IPD-C801` advisory, existing citations not rewritten, pointer to `aw check citations`).
+  - Required evidence: paste `git diff .aw/records/specs/implemented/20260802-ipdstructlint-01-41tav-mey84-ipd-structure-and-linting.spec.md` showing all four Section 11.3 amendment clauses in Section 10.2 (line numbers as hints in every technical artifact, `IPD-C801` advisory, existing citations not rewritten, pointer to `aw check citations`), the tail of `aw show 41tav-mey84 --history` showing the `note` event citing `79rov-coh11`, and `aw specs check` exiting `0`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-06 validates E-06
-  - Required evidence: paste passing outputs from `python3 -m pytest tests/test_citation_resolver.py tests/test_review_sequence.py tests/test_review_sequence_runner.py` (naming each unit test for `agent_workflows/citation_resolver.py`, `aw check citations`, R1 pre-pass/re-ask, and `aw ipd begin` / `build_prompt`) plus the pass summary of bare `python3 -m pytest` and `aw check all`.
+  - Required evidence: paste passing outputs from `python3 -m pytest tests/test_citation_resolver.py tests/test_review_sequence.py tests/test_review_sequence_runner.py` (naming each unit test for `agent_workflows/citation_resolver.py`, `aw check citations`, R1 pre-pass/re-ask/non-blocking continuation, and `aw ipd begin` / `build_prompt`) plus the pass summary of bare `python3 -m pytest` and `aw check all`.
   - Observed evidence:
   - Result: pending
 
 ## Approval and execution gate
 
-- Size assessment: standard
-- Cohesion rationale: not required
+- Size assessment: complex
+- Cohesion rationale: Single tightly-coupled Stage 2 feature (spec `34var-nim29` Section 15 Order 03, `AC-13`): one new resolver module plus its three thin integration hooks, one spec paragraph amendment, and behavioral tests, already scoped as Order 01 under approved Set `revsteps2` orchestrator `86pac-diy28`.
 
-Execute only after explicit human approval (`Status: approved`) and after `OQ-01` has been resolved by the maintainer. EXECUTION CONTRACT: every `E-*` and `V-*` item must be performed and validated with real pasted command output before finalization. Commit all changes inside an isolated worktree using `aw commit 79rov-coh11 -- <paths>` (never raw `git commit`, never push). At completion, run `aw ipd lint --phase pre-transition` and `aw ipd finalize 79rov-coh11 --actor <agent/model> --message "<summary>" --apply` (unless the runner owns finalization for the turn).
+Human review and explicit approval (`aw ipd set approved 79rov-coh11 --by-human --message ...`) are required before execution.
+
+Execution contract:
+- Open questions: `OQ-01` resolved by the maintainer on 2026-12-12 (trailing `(proposed)` suffix); none open.
+- Prerequisites: `executed:17wuj-buc76`, `executed:53kuj-pem47`, and `executed:87poz-yew40` (all executed); `agent_workflows/cli.py::_run_check`, `agent_workflows/check_engine.py::RULE_REGISTRY`, `agent_workflows/runner_shared.py::run_review_sequence`, `agent_workflows/runner_shared.py::build_prompt`, `agent_workflows/review_sequence.py::check_steps`, `agent_workflows/ipd_lifecycle.py::BeginResult`, `agent_workflows/ipd_lifecycle.py::begin`, and `agent_workflows/ipd_lifecycle.py::_run_begin_impl` exist at review time. If any is missing at execution time, record the dependent item as `blocked` with the missing symbol named.
+- Scope fence: declared `scope_paths` (see `aw show 79rov-coh11`) cover the resolver, CLI/review/begin integration modules, `r1-references.md`, spec `41tav-mey84` and `.aw/records/meta/41tav-mey84.jsonl`, and the three test files. Justify any out-of-scope edit at finalize with `--scope-reason`; acknowledge any unmodified declared path with `--scope-ack`.
+- Honesty rule: paste actual observed command output for every `V-*` item; never claim tests or checks passed without running them after the final edit.
+- Commit and push: commit only your own modified paths inside an isolated worktree through `aw commit 79rov-coh11 -- <paths>` (never raw `git commit`, never `git add -A`, and never push without explicit human instruction).
+- Lifecycle transition: finalize once every `E-*` item is `performed`, every `V-*` item has pasted passing evidence, and `aw ipd lint --phase pre-transition` conforms. Under a runner (`AW_EXECUTION_ROLE=worker`) the runner owns `aw ipd finalize`; in a standalone session run `aw ipd finalize 79rov-coh11 --actor <agent/model> --message "<summary>" --apply`. Never hand-run `git mv` to `executed/`.
