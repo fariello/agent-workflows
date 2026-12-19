@@ -730,7 +730,7 @@ can still repair by hand is never written over.
 
 ### Key capabilities
 
-- **Multi-harness discovery**: Probes installed CLI tools on PATH. Detects Antigravity (`agy`), Codex (`codex`), Claude Code (`claude`), and Kiro (`kiro-cli`), mapping available models to their respective OpenCode providers (`google`, `openai`, `uri`, `kiro`).
+- **Multi-harness discovery**: Probes installed CLI tools on PATH (`agy`, `codex`, `claude`, and `kiro-cli`) and maps discovered models to their OpenCode providers (`openai`, `kiro`, and, when explicitly opted in, `google`). Google/Antigravity models from `agy` or similar Antigravity harnesses are omitted by default; pass `--include-google-models` to add them to `opencode.json`.
 - **Configuration population**: Populates missing model definitions with appropriate context limits and human-readable names. Existing models and custom user configurations are never overwritten.
 - **Default model configuration**: Displays current default model (`model`) and small model (`small_model`) after model updates complete. On interactive terminals, offers prompts to list (`l`), search (`/<query>` or `s`), pick by number (`#`) or identifier, or cancel (`c`, `q`, blank Enter, Ctrl+C/EOF) at any time without changing defaults; also supports non-interactive flags (`--default-model` and `--small-model`).
 - **Atomic updates**: Changes are previewed with `--dry-run` or written atomically with a pre-write timestamped `.bak` backup file.
@@ -738,12 +738,15 @@ can still repair by hand is never written over.
 ### Examples
 
 ```bash
-# Preview discovered models and pricing changes without writing
+# Preview discovered models and pricing changes without writing (omits Google/Antigravity models)
 aw oc update-models --dry-run
 
 # Apply discovered models and prompt for default model selection
 aw oc update-models
 
+# Explicitly include Google/Antigravity models from agy
+aw oc update-models --include-google-models
+
 # Update models and set default model non-interactively
-aw oc update-models --default-model google/antigravity-gemini-4-carbon-medium --small-model uri/its_direct/pt1-qwen3-32b-us --no-interactive
+aw oc update-models --include-google-models --default-model google/antigravity-gemini-4-carbon-medium --small-model uri/its_direct/pt1-qwen3-32b-us --no-interactive
 ```

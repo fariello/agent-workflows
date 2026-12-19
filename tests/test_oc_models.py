@@ -18,6 +18,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import List, Optional
+from unittest import mock
 
 from agent_workflows import oc_models
 
@@ -854,7 +855,9 @@ class MultiHarnessModelDiscoveryTests(unittest.TestCase):
             self.assertIsNone(harnesses[h_name].executable)
             self.assertEqual(harnesses[h_name].models, ())
 
-    def test_reconcile_harness_models_v1_and_v2(self):
+    def test_reconcile_harness_models_omits_google_by_default_and_adds_with_opt_in(
+        self,
+    ):
         discovered = {
             "agy": oc_models.DiscoveredHarness(
                 name="agy",
@@ -869,6 +872,13 @@ class MultiHarnessModelDiscoveryTests(unittest.TestCase):
                     }
                 },
             ),
+            "antigravity-alt": oc_models.DiscoveredHarness(
+                name="antigravity-alt",
+                executable="/bin/antigravity-alt",
+                installed=True,
+                models=("gemini-4-neon-high",),
+                target_provider="google",
+            ),
             "codex": oc_models.DiscoveredHarness(
                 name="codex",
                 executable="/bin/codex",
@@ -878,14 +888,42 @@ class MultiHarnessModelDiscoveryTests(unittest.TestCase):
             ),
         }
 
-        # 1. OpenCode v1 schema ('provider')
+        # 1. Default (include_google_models=False): omits google/antigravity harnesses
+        # even when google provider is absent or already present; still adds codex.
+        cfg_no_google = {
+            "provider": {"openai": {"npm": "@ai-sdk/openai", "models": {}}}
+        }
+        added_default = oc_models.reconcile_harness_models(cfg_no_google, discovered)
+        self.assertNotIn("google", cfg_no_google["provider"])
+        self.assertNotIn("google", added_default)
+        self.assertIn("gpt-6.1-sol", cfg_no_google["provider"]["openai"]["models"])
+        self.assertIn("openai", added_default)
+
+        cfg_existing_google = {
+            "provider": {
+                "google": {"npm": "@ai-sdk/google", "models": {}},
+                "openai": {"npm": "@ai-sdk/openai", "models": {}},
+            }
+        }
+        added_existing = oc_models.reconcile_harness_models(
+            cfg_existing_google, discovered
+        )
+        self.assertEqual(cfg_existing_google["provider"]["google"]["models"], {})
+        self.assertNotIn("google", added_existing)
+        self.assertIn(
+            "gpt-6.1-sol", cfg_existing_google["provider"]["openai"]["models"]
+        )
+
+        # 2. Opt-in (include_google_models=True), OpenCode v1 schema ('provider')
         cfg_v1 = {
             "provider": {
                 "google": {"npm": "@ai-sdk/google", "models": {}},
                 "openai": {"npm": "@ai-sdk/openai", "models": {}},
             }
         }
-        added_v1 = oc_models.reconcile_harness_models(cfg_v1, discovered)
+        added_v1 = oc_models.reconcile_harness_models(
+            cfg_v1, discovered, include_google_models=True
+        )
         self.assertIn(
             "antigravity-gemini-4-carbon-medium",
             cfg_v1["provider"]["google"]["models"],
@@ -894,20 +932,30 @@ class MultiHarnessModelDiscoveryTests(unittest.TestCase):
             "antigravity-claude-opus-5-5-high",
             cfg_v1["provider"]["google"]["models"],
         )
+        self.assertIn(
+            "antigravity-gemini-4-neon-high",
+            cfg_v1["provider"]["google"]["models"],
+        )
         self.assertIn("gpt-6.1-sol", cfg_v1["provider"]["openai"]["models"])
         self.assertIn("google", added_v1)
         self.assertIn("openai", added_v1)
 
-        # 2. OpenCode v2 schema ('providers')
+        # 3. Opt-in (include_google_models=True), OpenCode v2 schema ('providers')
         cfg_v2 = {
             "providers": {
                 "google": {"package": "@opencode-ai/ai/providers/google", "models": {}},
                 "openai": {"package": "@opencode-ai/ai/providers/openai", "models": {}},
             }
         }
-        added_v2 = oc_models.reconcile_harness_models(cfg_v2, discovered)
+        added_v2 = oc_models.reconcile_harness_models(
+            cfg_v2, discovered, include_google_models=True
+        )
         self.assertIn(
             "antigravity-gemini-4-carbon-medium",
+            cfg_v2["providers"]["google"]["models"],
+        )
+        self.assertIn(
+            "antigravity-gemini-4-neon-high",
             cfg_v2["providers"]["google"]["models"],
         )
         self.assertIn("gpt-6.1-sol", cfg_v2["providers"]["openai"]["models"])
@@ -936,7 +984,9 @@ class MultiHarnessModelDiscoveryTests(unittest.TestCase):
                 }
             }
         }
-        added = oc_models.reconcile_harness_models(cfg, discovered)
+        added = oc_models.reconcile_harness_models(
+            cfg, discovered, include_google_models=True
+        )
         self.assertEqual(added, {})
         entry = cfg["provider"]["google"]["models"][
             "antigravity-gemini-4-carbon-medium"
@@ -1024,7 +1074,7 @@ class MultiHarnessModelDiscoveryTests(unittest.TestCase):
             )
             self.assertEqual(written["small_model"], "uri/its_direct/pt1-qwen3-32b-us")
 
-    def test_multiharness_run_dry_run_and_apply(self):
+    def test_multiharness_run_omits_google_by_default_and_includes_with_flag(self):
         with TemporaryDirectory() as td:
             cfg = Path(td) / "opencode.json"
             cfg.write_text(_config(), encoding="utf-8")
@@ -1034,20 +1084,48 @@ class MultiHarnessModelDiscoveryTests(unittest.TestCase):
                     return "/bin/mock-agy"
                 return None
 
+            runner_calls: List[List[str]] = []
+
             def fake_runner(argv, **kw):
+                runner_calls.append(list(argv))
                 out = "gemini-4-carbon-medium   Gemini 4 Carbon (Medium)\n"
                 return _Proc(stdout=out, returncode=0)
 
-            # 1. Dry run shows discovered harness and adds preview without writing
-            buf_dry = io.StringIO()
-            with redirect_stdout(buf_dry):
+            # 1. Default run omits Google/Antigravity models and does not query `agy models`
+            buf_default = io.StringIO()
+            with redirect_stdout(buf_default):
                 rc = oc_models.run(
-                    ["--config", str(cfg), "--dry-run", "--no-interactive"],
+                    ["--config", str(cfg), "--no-interactive"],
                     which_fn=fake_which,
                     runner=fake_runner,
                     fetch=lambda u, k: None,
                 )
             self.assertEqual(rc, 0)
+            self.assertEqual(runner_calls, [])
+            self.assertIn("discovered harnesses:", buf_default.getvalue())
+            self.assertIn("--include-google-models", buf_default.getvalue())
+            self.assertNotIn("google: 1 model(s) added", buf_default.getvalue())
+            self.assertNotIn("wrote:", buf_default.getvalue())
+            unchanged = json.loads(cfg.read_text(encoding="utf-8"))
+            self.assertNotIn("google", unchanged.get("provider", {}))
+
+            # 2. Dry run with --include-google-models previews without writing
+            buf_dry = io.StringIO()
+            with redirect_stdout(buf_dry):
+                rc = oc_models.run(
+                    [
+                        "--config",
+                        str(cfg),
+                        "--dry-run",
+                        "--no-interactive",
+                        "--include-google-models",
+                    ],
+                    which_fn=fake_which,
+                    runner=fake_runner,
+                    fetch=lambda u, k: None,
+                )
+            self.assertEqual(rc, 0)
+            self.assertEqual(len(runner_calls), 1)
             self.assertIn("discovered harnesses:", buf_dry.getvalue())
             self.assertIn("agy: installed (/bin/mock-agy)", buf_dry.getvalue())
             self.assertIn(
@@ -1055,12 +1133,19 @@ class MultiHarnessModelDiscoveryTests(unittest.TestCase):
                 buf_dry.getvalue(),
             )
             self.assertIn("preview only", buf_dry.getvalue())
+            still_unchanged = json.loads(cfg.read_text(encoding="utf-8"))
+            self.assertNotIn("google", still_unchanged.get("provider", {}))
 
-            # 2. Real run writes the new models
+            # 3. Real run with --include-google-models writes the new models
             buf_apply = io.StringIO()
             with redirect_stdout(buf_apply):
                 rc = oc_models.run(
-                    ["--config", str(cfg), "--no-interactive"],
+                    [
+                        "--config",
+                        str(cfg),
+                        "--no-interactive",
+                        "--include-google-models",
+                    ],
                     which_fn=fake_which,
                     runner=fake_runner,
                     fetch=lambda u, k: None,
@@ -1072,6 +1157,33 @@ class MultiHarnessModelDiscoveryTests(unittest.TestCase):
                 "antigravity-gemini-4-carbon-medium",
                 written["provider"]["google"]["models"],
             )
+
+    def test_cli_oc_update_models_forwards_include_google_models_flag(self):
+        from agent_workflows import cli
+
+        captured: List[List[str]] = []
+
+        def fake_run(argv=None, context=None):
+            captured.append(list(argv or []))
+            return 0
+
+        with mock.patch.object(oc_models, "run", side_effect=fake_run):
+            rc_default = cli.main(
+                ["oc", "update-models", "--dry-run", "--no-interactive"]
+            )
+            rc_opt_in = cli.main(
+                [
+                    "oc",
+                    "update-models",
+                    "--dry-run",
+                    "--no-interactive",
+                    "--include-google-models",
+                ]
+            )
+        self.assertEqual(rc_default, 0)
+        self.assertEqual(rc_opt_in, 0)
+        self.assertNotIn("--include-google-models", captured[0])
+        self.assertIn("--include-google-models", captured[1])
 
     def test_interactive_prompts_after_model_updates_with_list_search_select(self):
         with TemporaryDirectory() as td:
@@ -1113,7 +1225,7 @@ class MultiHarnessModelDiscoveryTests(unittest.TestCase):
 
             with redirect_stdout(buf):
                 rc = oc_models.run(
-                    ["--config", str(cfg)],
+                    ["--config", str(cfg), "--include-google-models"],
                     input_fn=fake_ask,
                     which_fn=fake_which,
                     runner=fake_runner,
@@ -1163,7 +1275,7 @@ class MultiHarnessModelDiscoveryTests(unittest.TestCase):
             buf = io.StringIO()
             with redirect_stdout(buf):
                 rc = oc_models.run(
-                    ["--config", str(cfg)],
+                    ["--config", str(cfg), "--include-google-models"],
                     input_fn=lambda _: prompts.pop(0),
                     which_fn=fake_which,
                     runner=fake_runner,

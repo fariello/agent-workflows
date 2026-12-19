@@ -183,9 +183,17 @@ def _derive_model_title(model_id: str) -> str:
 # --- Multi-harness discovery probes (E-01) -------------------------------------------
 
 
+def _is_google_harness(harness: DiscoveredHarness) -> bool:
+    """Return True if a harness targets Google or represents an Antigravity CLI."""
+    name = (harness.name or "").strip().lower()
+    target = (harness.target_provider or "").strip().lower()
+    return target == "google" or name in ("agy", "antigravity") or "antigravity" in name
+
+
 def _probe_agy(
     which_fn: Callable[[str], Optional[str]],
     runner: Callable[..., Any],
+    include_google_models: bool = True,
 ) -> DiscoveredHarness:
     binary = which_fn("agy")
     if not binary:
@@ -196,6 +204,15 @@ def _probe_agy(
             models=(),
             target_provider="google",
             notes="agy CLI not found on PATH",
+        )
+    if not include_google_models:
+        return DiscoveredHarness(
+            name="agy",
+            executable=binary,
+            installed=True,
+            models=(),
+            target_provider="google",
+            notes="skipped (pass --include-google-models to include Google/Antigravity models)",
         )
     try:
         proc = runner(
@@ -454,11 +471,14 @@ def probe_installed_harnesses(
     runner: Optional[Callable[..., Any]] = None,
     homedir: Optional[Path] = None,
     env: Optional[Mapping[str, str]] = None,
+    include_google_models: bool = True,
 ) -> Dict[str, DiscoveredHarness]:
     """Probe host system for installed AI agent CLIs (agy, codex, claude, kiro).
 
     Under pytest (`PYTEST_CURRENT_TEST`), defaults to returning absent binaries when
     which_fn is not injected, ensuring zero accidental external processes in tests.
+    When `include_google_models` is False, `agy` is checked for presence on PATH but
+    `agy models` is not queried.
     """
     environ = os.environ if env is None else env
     if (
@@ -480,7 +500,7 @@ def probe_installed_harnesses(
     )
 
     return {
-        "agy": _probe_agy(which, run),
+        "agy": _probe_agy(which, run, include_google_models=include_google_models),
         "codex": _probe_codex(which, home),
         "claude": _probe_claude(which, home),
         "kiro": _probe_kiro(which, run),
@@ -494,11 +514,14 @@ def reconcile_harness_models(
     config: Dict[str, Any],
     discovered: Dict[str, DiscoveredHarness],
     prefer_v2: bool = False,
+    include_google_models: bool = False,
 ) -> Dict[str, List[str]]:
     """Populate missing model definitions from discovered harnesses into opencode.json.
 
     Supports OpenCode v1 ('provider' with 'npm') and v2 ('providers' with 'package').
     Preserves all existing model entries and user customizations without overwriting.
+    Google/Antigravity harnesses (`agy` and any harness targeting provider `google` or
+    named for Antigravity) are skipped unless `include_google_models=True`.
     Returns mapping of provider_name -> list of newly added model IDs.
     """
     cont_keys = _provider_container_keys(config)
@@ -513,34 +536,46 @@ def reconcile_harness_models(
     providers = config[primary_key]
     added: Dict[str, List[str]] = {}
 
-    # 1. Antigravity -> google provider
-    agy = discovered.get("agy")
-    if agy and agy.installed and agy.models:
-        if "google" not in providers:
-            providers["google"] = {
-                ("package" if primary_key == "providers" else "npm"): (
-                    "@opencode-ai/ai/providers/google"
-                    if primary_key == "providers"
-                    else "@ai-sdk/google"
-                ),
-                "name": "Google Gemini",
-                "models": {},
-            }
-        g_spec = providers["google"]
-        if not isinstance(g_spec.get("models"), dict):
-            g_spec["models"] = {}
-        g_models = g_spec["models"]
-        for raw_id in agy.models:
-            key = (
-                raw_id if raw_id.startswith("antigravity-") else f"antigravity-{raw_id}"
-            )
-            if key not in g_models:
-                det = (agy.model_details or {}).get(raw_id, {})
-                g_models[key] = {
-                    "name": det.get("name") or _derive_model_title(raw_id),
-                    "limit": det.get("limit") or {"context": 1048576, "output": 65536},
+    # 1. Antigravity / Google-targeted harnesses -> google provider (opt-in only)
+    if include_google_models:
+        google_harnesses = [
+            harness
+            for harness in discovered.values()
+            if harness
+            and harness.installed
+            and harness.models
+            and _is_google_harness(harness)
+        ]
+        if google_harnesses:
+            if "google" not in providers:
+                providers["google"] = {
+                    ("package" if primary_key == "providers" else "npm"): (
+                        "@opencode-ai/ai/providers/google"
+                        if primary_key == "providers"
+                        else "@ai-sdk/google"
+                    ),
+                    "name": "Google Gemini",
+                    "models": {},
                 }
-                added.setdefault("google", []).append(key)
+            g_spec = providers["google"]
+            if not isinstance(g_spec.get("models"), dict):
+                g_spec["models"] = {}
+            g_models = g_spec["models"]
+            for harness in google_harnesses:
+                for raw_id in harness.models:
+                    key = (
+                        raw_id
+                        if raw_id.startswith("antigravity-")
+                        else f"antigravity-{raw_id}"
+                    )
+                    if key not in g_models:
+                        det = (harness.model_details or {}).get(raw_id, {})
+                        g_models[key] = {
+                            "name": det.get("name") or _derive_model_title(raw_id),
+                            "limit": det.get("limit")
+                            or {"context": 1048576, "output": 65536},
+                        }
+                        added.setdefault("google", []).append(key)
 
     # 2. Codex -> openai provider
     codex = discovered.get("codex")
@@ -1486,10 +1521,11 @@ def build_parser(prog: str = "aw oc update-models") -> argparse.ArgumentParser:
             "your own OpenCode config. Writes changes by default; pass --dry-run to preview. "
             "Pricing is read from a provider's LiteLLM endpoints (/model/info, /model_group/info) "
             "and converted to $ per million tokens; providers without a pricing endpoint (plain "
-            "OpenAI, Google) are reported as skipped and left untouched. Rewrites the file with "
-            "normalized JSON formatting: the existing indent width is detected and reused, but "
-            "byte-for-byte formatting is not preserved. Credentials are sent over https only and "
-            "are never printed."
+            "OpenAI, Google) are reported as skipped and left untouched. Google/Antigravity "
+            "models from agy or similar Antigravity harnesses are omitted by default; pass "
+            "--include-google-models to add them. Rewrites the file with normalized JSON "
+            "formatting: the existing indent width is detected and reused, but byte-for-byte "
+            "formatting is not preserved. Credentials are sent over https only and are never printed."
         ),
     )
     parser.add_argument(
@@ -1515,6 +1551,11 @@ def build_parser(prog: str = "aw oc update-models") -> argparse.ArgumentParser:
         "--allow-insecure",
         action="store_true",
         help="Permit a non-https baseURL, and only for a loopback host.",
+    )
+    parser.add_argument(
+        "--include-google-models",
+        action="store_true",
+        help="Include Google/Antigravity models discovered from agy or similar Antigravity harnesses (omitted by default).",
     )
     parser.add_argument(
         "--default-model",
@@ -1825,11 +1866,21 @@ def run(
     config = json.loads(original)
 
     # 1. Multi-harness probe and model reconciliation
+    include_google = bool(args.include_google_models)
     harnesses = probe_installed_harnesses(
-        which_fn=which_fn, runner=runner, homedir=homedir, env=env
+        which_fn=which_fn,
+        runner=runner,
+        homedir=homedir,
+        env=env,
+        include_google_models=include_google,
     )
     prefer_v2 = is_v2()
-    harness_added = reconcile_harness_models(config, harnesses, prefer_v2=prefer_v2)
+    harness_added = reconcile_harness_models(
+        config,
+        harnesses,
+        prefer_v2=prefer_v2,
+        include_google_models=include_google,
+    )
 
     # 2. OpenAI-compatible LiteLLM pricing sync
     providers = discover_providers(config)

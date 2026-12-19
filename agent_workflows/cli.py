@@ -7999,9 +7999,11 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "own OpenCode config. Writes changes by default; pass --dry-run to preview. Pricing is "
             "read from a provider's LiteLLM endpoints (/model/info, /model_group/info) and converted to $ "
             "per million tokens; providers without a pricing endpoint (plain OpenAI, Google) are "
-            "reported as skipped and left untouched. Rewrites the file with normalized JSON "
-            "formatting: the existing indent width is detected and reused, but byte-for-byte "
-            "formatting is not preserved. Credentials are sent over https only and are never printed."
+            "reported as skipped and left untouched. Google/Antigravity models from agy or similar "
+            "Antigravity harnesses are omitted by default; pass --include-google-models to add them. "
+            "Rewrites the file with normalized JSON formatting: the existing indent width is detected "
+            "and reused, but byte-for-byte formatting is not preserved. Credentials are sent over https "
+            "only and are never printed."
         ),
     )
     p_oc_models.add_argument(
@@ -8027,6 +8029,11 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         "--allow-insecure",
         action="store_true",
         help="Permit a non-https baseURL, and only for a loopback host.",
+    )
+    p_oc_models.add_argument(
+        "--include-google-models",
+        action="store_true",
+        help="Include Google/Antigravity models discovered from agy or similar Antigravity harnesses (omitted by default).",
     )
     p_oc_models.add_argument(
         "--default-model",
@@ -29917,6 +29924,7 @@ def _dispatch(argv: Optional[Sequence[str]]) -> int:
                 "dry_run",
                 "no_backup",
                 "allow_insecure",
+                "include_google_models",
             ):
                 if getattr(args, flag, False):
                     forwarded.append("--" + flag.replace("_", "-"))
