@@ -178,6 +178,14 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
        ```text
        4705 passed, 1 skipped, 10 warnings in 65.77s (0:01:05)
        ```
+    5. `aw commit 83xaf-kiw37 -m "test(ipd-scope-cli): repoint review-event calls to aw meta log-review (83xaf-kiw37)" -- tests/test_ipd_scope_cli.py .aw/records/plans/pending/20261212-ipd-scope-cli-01-83xaf-kiw37-switch-ipd-scope-cli-tests-from-removed-aw-reviews-record-to.ipd.md` and `git show --stat HEAD`:
+       ```text
+       aw commit: committed 2 path(s): 9fba57900e594be65e1967091a6c90bc8d7f2fa3
+       commit 9fba57900e594be65e1967091a6c90bc8d7f2fa3 (HEAD -> aw/lane/83xaf-kiw37)
+       ...-tests-from-removed-aw-reviews-record-to.ipd.md | 82 +++++++++++++++++++---
+       tests/test_ipd_scope_cli.py                        |  8 +--
+       2 files changed, 77 insertions(+), 13 deletions(-)
+       ```
   - Result: pass
 
 ## Approval and execution gate
