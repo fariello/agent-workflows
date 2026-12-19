@@ -123,6 +123,9 @@ flowchart LR
 
 None open on this plan. Child `31dov-jij72` (Order 01) owns `OQ-01` (default fail-closed transition set beyond Section 6.4) and `OQ-02` (resolved config key and `--policy-allow` / `--policy-deny` flag names); this plan depends on `executed:31dov-jij72` and consumes the shipped predicate and vocabulary directly.
 
+- **Q-V05 (run `run-20261213T031914Z-638259`, `aw/lane/73gon-zom99_attempt2`):** How should V-05 treat bare `python3 -m pytest` exiting 1 solely on the 30s core-tier wall-time budget under load with 0 test failures, `aw attention --check` exiting 1 solely on other plans' preserved lanes, and the 1-line out-of-scope `agent_workflows/artifact_meta.py` (`SUPPORTED_OVERRIDES`) edit plus carrier backlog `69beq-wuc39`?
+  - **RESOLVED 2026-12-19 by the user via /askme:** Amend V-05 to accept 0 test failures on bare `python3 -m pytest` (ignoring load-induced core-tier wall-time budget exit 1 while Set `corebudget` / `90kuc-tit99` is in progress), zero findings attributable to `73gon-zom99` in `aw attention --check`, and `--scope-reason` reconciliation at finalize for `agent_workflows/artifact_meta.py` and carrier backlog `69beq-wuc39`, then recover, re-verify, and finalize `73gon-zom99`. No reason was given.
+
 ## Validation and cross-check (verify before reporting done)
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
@@ -148,7 +151,7 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
   - Result: pending
 
 - [ ] V-05 validates E-05
-  - Required evidence: paste outputs and exit codes from `python3 -m mypy agent_workflows/status_set.py agent_workflows/ipd_lifecycle.py agent_workflows/check_engine.py agent_workflows/cli.py agent_workflows/command_surface.py` (exit 0), bare `python3 -m pytest` (0 failures), `aw attention --check` (exit 0), `aw sanitize --agent` (clean), and `git show --stat HEAD` confirming only declared `scope_paths` (plus this plan) were committed via `aw commit 73gon-zom99 -- <paths>`.
+  - Required evidence: paste outputs and exit codes from `python3 -m mypy agent_workflows/status_set.py agent_workflows/ipd_lifecycle.py agent_workflows/check_engine.py agent_workflows/cli.py agent_workflows/command_surface.py agent_workflows/artifact_meta.py` (exit 0), bare `python3 -m pytest` (0 test failures; per 2026-12-19 maintainer decision `Q-V05`, a load-induced 30s core-tier wall-time budget exit 1 with 0 test failures does not block V-05 while Set `corebudget` / `90kuc-tit99` is in progress), `aw attention --check` (zero findings attributable to `73gon-zom99`; unrelated preserved lanes do not block V-05), `aw sanitize --agent` (clean), and `git show --stat HEAD` confirming only declared `scope_paths` (plus this plan, and `--scope-reason`-justified `agent_workflows/artifact_meta.py` and carrier backlog `69beq-wuc39` at finalize) were committed via `aw commit 73gon-zom99 -- <paths>`.
   - Observed evidence:
   - Result: pending
 
