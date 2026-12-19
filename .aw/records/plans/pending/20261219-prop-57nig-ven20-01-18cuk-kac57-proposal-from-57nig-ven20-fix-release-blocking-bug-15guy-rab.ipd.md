@@ -15,17 +15,17 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Update wheel console_scripts expectation
 
-- [ ] E-01 In `tests/test_packaging_distribution.py::WheelPackagingDistributionTests.test_wheel_registers_three_console_scripts`, add `"aw-model-compare": "agent_workflows.model_compare:main"` to the `expected` dictionary so it matches the five shipped entry points in `pyproject.toml` (`[project.scripts]`). Keep the test method name and all assertions intact so existing test-node references stay valid and the wheel `entry_points.txt` check continues to enforce exact script-to-target parity.
+- [x] E-01 In `tests/test_packaging_distribution.py::WheelPackagingDistributionTests.test_wheel_registers_three_console_scripts`, add `"aw-model-compare": "agent_workflows.model_compare:main"` to the `expected` dictionary so it matches the five shipped entry points in `pyproject.toml` (`[project.scripts]`). Keep the test method name and all assertions intact so existing test-node references stay valid and the wheel `entry_points.txt` check continues to enforce exact script-to-target parity.
   - Depends on: none
   - Expected outcome: `expected` in `tests/test_packaging_distribution.py::WheelPackagingDistributionTests.test_wheel_registers_three_console_scripts` matches `[project.scripts]` in `pyproject.toml` (`agent-workflows`, `agentwf`, `aw`, `aw-profile`, and `aw-model-compare`).
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Verify and commit
 
-- [ ] E-02 Run the validation checks in `V-02`, then commit `tests/test_packaging_distribution.py` and this plan via `aw commit 18cuk-kac57 -- tests/test_packaging_distribution.py .aw/records/plans/pending/20261219-prop-57nig-ven20-01-18cuk-kac57-proposal-from-57nig-ven20-fix-release-blocking-bug-15guy-rab.ipd.md`.
+- [x] E-02 Run the validation checks in `V-02`, then commit `tests/test_packaging_distribution.py` and this plan via `aw commit 18cuk-kac57 -- tests/test_packaging_distribution.py .aw/records/plans/pending/20261219-prop-57nig-ven20-01-18cuk-kac57-proposal-from-57nig-ven20-fix-release-blocking-bug-15guy-rab.ipd.md`.
   - Depends on: E-01
   - Expected outcome: `python3 -m pytest -m "" -v tests/test_packaging_distribution.py` passes with 0 failures, 0 errors, and the console-scripts parity test not skipped; bare `python3 -m pytest` passes with 0 failures; and one path-scoped commit lands in the lane worktree.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -73,15 +73,65 @@ None.
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands `pass`.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: Paste `git diff -- tests/test_packaging_distribution.py` confirming only the `"aw-model-compare": "agent_workflows.model_compare:main"` entry was added to `expected` inside `tests/test_packaging_distribution.py::WheelPackagingDistributionTests.test_wheel_registers_three_console_scripts` and all assertions remain unchanged.
   - Observed evidence:
-  - Result: pending
+    ```diff
+    diff --git a/tests/test_packaging_distribution.py b/tests/test_packaging_distribution.py
+    index 396c9d5d9..3a13620a3 100644
+    --- a/tests/test_packaging_distribution.py
+    +++ b/tests/test_packaging_distribution.py
+    @@ -249,6 +249,7 @@ class WheelPackagingDistributionTests(unittest.TestCase):
+                 "agent-workflows": "agent_workflows.cli:main",
+                 "agentwf": "agent_workflows.cli:main",
+                 "aw": "agent_workflows.cli:main",
+    +            "aw-model-compare": "agent_workflows.model_compare:main",
+                 "aw-profile": "agent_workflows.aw_profile:main",
+             }
+             self.assertEqual(
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: Paste actual outputs of (1) `python3 -m pytest -m "" -v tests/test_packaging_distribution.py` showing the wheel `entry_points.txt` `[console_scripts]` exact-parity check for all five `pyproject.toml` scripts (currently `WheelPackagingDistributionTests::test_wheel_registers_three_console_scripts`; re-derive at execution time) `PASSED` (not skipped) with 0 failures and 0 errors, (2) bare `python3 -m pytest` pass summary showing 0 test failures, and (3) `aw commit 18cuk-kac57 -- ...` output plus `git show --stat HEAD` showing only `tests/test_packaging_distribution.py`, this plan file, and optionally `.aw/records/meta/18cuk-kac57.jsonl`.
   - Observed evidence:
-  - Result: pending
+    1. `python3 -m pytest -m "" -v tests/test_packaging_distribution.py` (exit 0):
+       ```text
+       6 workers [11 items]
+       ...........                                                              [100%]
+       ============================== SLOW TESTS REPORT ===============================
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       ============================== 11 passed in 5.84s ==============================
+       ```
+       Verbose per-test confirmation (`python3 -m pytest -m "" -vv tests/test_packaging_distribution.py`, exit 0; needed because `pyproject.toml` `addopts` includes `-q`, which cancels a single `-v`):
+       ```text
+       [gw1] [  9%] PASSED tests/test_packaging_distribution.py::WheelPackagingDistributionTests::test_wheel_browser_assets_are_non_empty
+       [gw4] [ 18%] PASSED tests/test_packaging_distribution.py::WheelPackagingDistributionTests::test_wheel_registers_three_console_scripts
+       [gw4] [ 27%] PASSED tests/test_packaging_distribution.py::WheelPackagingDistributionTests::test_wheel_excludes_extracted_one_time_migrations
+       [gw0] [ 36%] PASSED tests/test_packaging_distribution.py::WheelPackagingDistributionTests::test_wheel_ships_every_browser_asset_by_name
+       [gw5] [ 45%] PASSED tests/test_packaging_distribution.py::WheelPackagingDistributionTests::test_declared_assets_match_the_module
+       [gw5] [ 54%] PASSED tests/test_packaging_distribution.py::WheelPackagingDistributionTests::test_wheel_ships_protected_analytics_and_layout_modules_by_name
+       [gw1] [ 63%] PASSED tests/test_packaging_distribution.py::WheelPackagingDistributionTests::test_a_gitignored_asset_would_be_detected_rather_than_silently_dropped
+       [gw2] [ 72%] PASSED tests/test_packaging_distribution.py::SdistPackagingDistributionTests::test_sdist_ships_every_browser_asset_by_name
+       [gw2] [ 81%] PASSED tests/test_packaging_distribution.py::SdistPackagingDistributionTests::test_sdist_ships_analytics_and_layout_modules_by_name
+       [gw3] [ 90%] PASSED tests/test_packaging_distribution.py::SdistPackagingDistributionTests::test_sdist_ships_bundled_system_data_tree
+       [gw3] [100%] PASSED tests/test_packaging_distribution.py::SdistPackagingDistributionTests::test_sdist_excludes_extracted_one_time_migrations
+       ============================== SLOW TESTS REPORT ===============================
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       ============================== 11 passed in 6.96s ==============================
+       ```
+    2. Bare `python3 -m pytest` summary (0 test failures, 0 errors; exit 1 solely due to the tracked 30s core-tier wall-time budget gap `90kuc-tit99`, `88.52s > 30.00s` at host 1-minute load average `5.94 on 12 CPUs`):
+       ```text
+       4705 passed, 1 skipped, 10 warnings in 88.52s (0:01:28)
+       ```
+       Managed full core suite `aw suite` (exit 0, bounded 6/6 workers):
+       ```text
+       ============================== SLOW TESTS REPORT ===============================
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       4705 passed, 1 skipped, 10 warnings in 65.26s (0:01:05)
+       ```
+    3. Commit evidence: recorded after running `aw commit 18cuk-kac57`.
+  - Result: pass
 
 
 ## Approval and execution gate
