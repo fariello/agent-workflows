@@ -1,6 +1,6 @@
 ---
 id: 47rut-naz27
-status: to-review
+status: reviewed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/47rut-naz27.jsonl; use `aw show 47rut-naz27`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add Part 2 runner simulation tests and run whole-Set quick-pipeline verification
@@ -9,7 +9,7 @@ status: to-review
 
 ## Goal
 
-Deliver end-to-end Part 2 runner simulation tests in `tests/test_quick_pipeline_simulation.py` verifying review-to-execution ledger separation, isolated worktree execution, `standard`-tier fallback preservation, and `lifecycle_policy` gating, and run whole-Set validation across all shipped quick-pipeline suites for approved specification `96kuv-bif43`.
+Deliver end-to-end Part 2 runner simulation tests in `tests/test_quick_pipeline_simulation.py` verifying review-to-execution ledger separation, isolated worktree execution, `standard`-tier fallback preservation, the resolved 2026-12-12 `OQ-05` Option (a) opt-in rule, and `lifecycle_policy` gating, and run whole-Set validation across all shipped quick-pipeline suites for approved specification `96kuv-bif43`.
 
 ## Detailed Implementation Checklist (TODO)
 
@@ -17,18 +17,18 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: End-to-end runner simulation and whole-Set verification
 
-- [ ] E-01 Create end-to-end runner simulation tests in `tests/test_quick_pipeline_simulation.py` driving a scratch git repository with stubbed host turns through the real `runner_shared` queue, state ledger, and worktree lifecycle (`96kuv-bif43 R-08`, `96kuv-bif43 R-09`, `96kuv-bif43 R-10`).
+- [ ] E-01 Create end-to-end runner simulation tests in `tests/test_quick_pipeline_simulation.py` driving a scratch git repository with stubbed host turns (zero live LLM spawns) through the real `runner_shared` queue, state ledger, and worktree lifecycle (`96kuv-bif43 R-08`, `96kuv-bif43 R-09`, `96kuv-bif43 R-10`).
   1. Simulate a quick plan created via `aw ipd quick` whose review turn records `review_depth: standard` and approving readiness: assert the plan stops at `reviewed` for normal approval (or standard `--full-auto`), and assert its `review_depth`, event-log workflow history, and review record are unchanged by any quick-pipeline code.
-  2. Simulate the Part 2 auto-approval matrix under the `OQ-05` rule chosen in `21wid-qam78`: assert that a qualifying `simple` quick plan with approving readiness transitions to `auto-approved` and emits `ipd-auto-approved` in `events.jsonl`; assert that the same plan with `readiness: no-go`, with `review_depth: standard`, without `pipeline: quick`, edited after creation to fail a Section 3.2 rule (for example 3 `E-*` items or an excluded path), or under a `.aw/config/project.json` `lifecycle_policy` denying `ipd:reviewed->auto-approved` is NOT auto-approved and remains `reviewed`.
-  3. Simulate a contiguous review-then-execute run on a qualifying `simple` quick plan: assert the run ledger (`state.json` `attempts`) records two distinct attempts (review attempt followed by execution attempt), the execution attempt runs in its own isolated lane worktree (`isolate_worktree`, distinct from the main checkout), and the finalized plan keeps its `.ipd.md` file, event-log workflow history, review record, and `E-*`/`V-*` evidence intact.
+  2. Simulate the Part 2 auto-approval matrix under the resolved 2026-12-12 `OQ-05` Option (a) rule implemented in `21wid-qam78` (`quickpipe.auto_approve_without_full_auto: true` in `.aw/config/project.json` without `--full-auto`, while keeping `--full-auto` unchanged): assert that a qualifying `simple` quick plan with approving readiness and opt-in enabled transitions to `auto-approved` (never `approved`, attributed to `quick-pipeline` rather than `--full-auto`) and emits `ipd-auto-approved` in `events.jsonl`; assert that the same plan when `quickpipe.auto_approve_without_full_auto` is absent or `false` (without `--full-auto`), with `readiness: no-go`, with `review_depth: standard`, without `pipeline: quick`, edited after creation to fail a Section 3.2 rule (for example 3 `E-*` items, an excluded path, or an unresolved `format: v2` metadata-log blocking open question), or under a `.aw/config/project.json` `lifecycle_policy` denying `ipd:reviewed->auto-approved` is NOT auto-approved and remains `reviewed` (and on `lifecycle_policy` denial logs `ipd-auto-approve-refused` and does not re-dispatch `action: execute`).
+  3. Simulate a contiguous review-then-execute run (without `--full-auto`, opt-in enabled) on a qualifying `simple` quick plan: assert the run ledger (`state.json` `attempts`) records two distinct attempts (review attempt followed by execution attempt), the execution attempt runs in its own isolated lane worktree (`isolate_worktree`, distinct from the main checkout), and the finalized plan keeps its `.ipd.md` file, event-log workflow history, review record, and `E-*`/`V-*` evidence intact.
   - Depends on: none
-  - Expected outcome: End-to-end runner simulation tests verify fallback preservation, every Part 2 auto-approval and refusal branch, separate review/execution ledger attempts, isolated lane worktree execution, and full artifact retention (`96kuv-bif43 R-08`, `96kuv-bif43 R-09`, `96kuv-bif43 R-10`).
+  - Expected outcome: End-to-end runner simulation tests verify fallback preservation, every Part 2 opt-in, auto-approval, and refusal branch (including `format: v2` blocking open questions and `lifecycle_policy` denial), separate review/execution ledger attempts, isolated lane worktree execution, and full artifact retention (`96kuv-bif43 R-08`, `96kuv-bif43 R-09`, `96kuv-bif43 R-10`).
   - Execution state: pending
 
 - [ ] E-02 Run whole-Set validation across all Part 1 and Part 2 quick-pipeline test suites, static type checks, repository health checks, and commit path-scoped via `aw commit 47rut-naz27 -- <paths>` (`96kuv-bif43 R-01`, `96kuv-bif43 R-10`).
-  1. Run `python3 -m pytest -v tests/test_quick_pipeline_admission.py tests/test_ipd_quick_cli.py tests/test_plan_bug_release_gate.py tests/test_quick_pipeline_runner.py tests/test_quick_pipeline_simulation.py` (plus `tests/test_ipd_set_approved_by_human.py` if sibling `69xaf-fov13` reached `executed`).
+  1. Run `python3 -m pytest -v tests/test_quick_pipeline_admission.py tests/test_ipd_quick_cli.py tests/test_plan_bug_release_gate.py tests/test_quick_pipeline_runner.py tests/test_quick_pipeline_simulation.py` (plus `tests/test_ipd_set_approved_by_human.py` only if optional sibling `69xaf-fov13` was reopened and reached `executed`).
   2. Run `python3 -m mypy agent_workflows`, bare `python3 -m pytest`, `aw check release-gates`, `aw attention --check`, and `aw sanitize --agent`.
-  3. Confirm every child plan in Set `qpipe` executed strictly through the approved-plan lifecycle (`96kuv-bif43 R-01`) and commit `tests/test_quick_pipeline_simulation.py` (plus this plan) via `aw commit 47rut-naz27 -- <paths>`.
+  3. Confirm every executed child plan in Set `qpipe` (`90bof-xow27`, `39zuj-qah75`, `29mem-vag24`, `21wid-qam78`) executed strictly through the approved-plan lifecycle (`96kuv-bif43 R-01`; optional sibling `69xaf-fov13` was declined per the 2026-12-12 `OQ-03` decision and is retired `not-executed`), and commit `tests/test_quick_pipeline_simulation.py` (plus this plan) via `aw commit 47rut-naz27 -- <paths>`.
   - Depends on: E-01
   - Expected outcome: Combined Set `qpipe` tests, full mypy, bare full pytest, `aw check release-gates`, `aw attention --check`, and `aw sanitize --agent` pass with zero failures, and a clean path-scoped commit lands (`96kuv-bif43 R-01`, `96kuv-bif43 R-10`).
   - Execution state: pending
@@ -61,10 +61,10 @@ flowchart LR
 
 ## Deferred / out of scope (with reason)
 
-- Production code for Part 1 (`ipd_schema`, `config`, `quick_pipeline`, `ipd_lint`, `ipd_authoring`, `cli`, `command_surface`, `check_engine`) and Part 2 (`runner_shared`): owned by prerequisite children `90bof-xow27`, `39zuj-qah75`, `29mem-vag24`, and `21wid-qam78`.
+- Production code for Part 1 (`ipd_schema`, `config`, `quick_pipeline`, `ipd_lint`, `ipd_authoring`, `cli`, `command_surface`, `check_engine`) and Part 2 (`config`, `quick_pipeline`, `runner_shared`): owned by prerequisite children `90bof-xow27`, `39zuj-qah75`, `29mem-vag24`, and `21wid-qam78`.
   - Carrier: 90bof-xow27, 39zuj-qah75, 29mem-vag24, 21wid-qam78
   - Carrier-Evidence: .aw/records/plans/executed/20261211-qpipe-01-90bof-xow27-register-pipeline-metadata-quickpipe-excluded-paths-config-a.ipd.md
-- Mechanical `--by-human` enforcement on `aw ipd set approved`: owned by sibling child `69xaf-fov13` (Order 04).
+- Mechanical `--by-human` enforcement on `aw ipd set approved` (declined by the maintainer on 2026-12-12 under `96kuv-bif43` `OQ-03`): owned by sibling child `69xaf-fov13` (Order 04).
   - Carrier: 69xaf-fov13
 - Transitioning specification `96kuv-bif43` to `implemented`: human-only transition with executed-Set evidence (`96neb-muh63` Section 6.4).
   - Carrier-Declined: maintainer-only transition outside automated plan execution.
@@ -85,19 +85,19 @@ flowchart LR
 
 ## Open questions
 
-No independent open questions on this plan. Prerequisite child `21wid-qam78` (Order 05) carries `OQ-01` for spec `96kuv-bif43` `OQ-05`; this plan executes only after `21wid-qam78` executes (and if the maintainer declines Part 2 under `OQ-05` option (d), both `21wid-qam78` and this plan are retired to `not-executed`).
+No open questions on this plan. Prerequisite child `21wid-qam78` (Order 05) carries `OQ-01` for spec `96kuv-bif43` `OQ-05`, which the maintainer resolved on 2026-12-12 (`e3ebb605d`) selecting Option (a) (off-by-default repository opt-in governed by `lifecycle_policy`, keeping existing `--full-auto` behavior unchanged).
 
 ## Validation and cross-check (verify before reporting done)
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
 - [ ] V-01 validates E-01
-  - Required evidence: paste full verbose pytest output from `python3 -m pytest -v tests/test_quick_pipeline_simulation.py` showing 0 failures across: (a) `standard`-tier quick plan stopping at `reviewed` with unchanged `review_depth`, workflow history, and review record (`96kuv-bif43 AC-04`), (b) Part 2 auto-approval matrix covering qualifying `simple` plan, `no-go`, `standard` tier, non-quick plan, post-creation Section 3.2 violation, and `96neb-muh63` `lifecycle_policy` denial (`96kuv-bif43 AC-06`), and (c) contiguous run ledger (`state.json` attempts and worktree path) proving review and execution are separate attempts with execution in its own isolated lane worktree (`96kuv-bif43 AC-07`). Code path: `tests/test_quick_pipeline_simulation.py` (added by E-01) driving `agent_workflows/runner_shared.py` and `agent_workflows/quick_pipeline.py`.
+  - Required evidence: paste full verbose pytest output from `python3 -m pytest -v tests/test_quick_pipeline_simulation.py` showing 0 failures across: (a) `standard`-tier quick plan stopping at `reviewed` with unchanged `review_depth`, workflow history, and review record (`96kuv-bif43 AC-04`), (b) Part 2 auto-approval matrix under resolved `OQ-05` Option (a) covering qualifying `simple` plan with opt-in enabled (`auto-approved`, attributed to `quick-pipeline`, never `approved`), opt-in absent/false without `--full-auto`, `no-go`, `standard` tier, non-quick plan, post-creation Section 3.2 violation (including a `format: v2` metadata-log blocking open question), and `96neb-muh63` `lifecycle_policy` denial (`ipd-auto-approve-refused`, no re-dispatch) (`96kuv-bif43 AC-06`), and (c) contiguous run ledger (`state.json` attempts and worktree path) proving review and execution are separate attempts with execution in its own isolated lane worktree (`96kuv-bif43 AC-07`). Code path: `tests/test_quick_pipeline_simulation.py` (added by E-01) driving `agent_workflows/runner_shared.py`, `agent_workflows/quick_pipeline.py`, and `agent_workflows/config.py`.
   - Observed evidence:
   - Result: pending
 
 - [ ] V-02 validates E-02
-  - Required evidence: paste outputs and exit codes from the combined Set `qpipe` pytest run (`tests/test_quick_pipeline_admission.py`, `tests/test_ipd_quick_cli.py`, `tests/test_plan_bug_release_gate.py`, `tests/test_quick_pipeline_runner.py`, `tests/test_quick_pipeline_simulation.py`, plus `tests/test_ipd_set_approved_by_human.py` if `69xaf-fov13` executed), `python3 -m mypy agent_workflows` (exit 0), bare `python3 -m pytest` (0 failures), `aw check release-gates` (exit 0), `aw attention --check` (exit 0), `aw sanitize --agent` (clean), and `git show --stat HEAD` confirming only declared `Scope-Paths` (plus this plan) were committed via `aw commit 47rut-naz27 -- <paths>`.
+  - Required evidence: paste outputs and exit codes from the combined Set `qpipe` pytest run (`tests/test_quick_pipeline_admission.py`, `tests/test_ipd_quick_cli.py`, `tests/test_plan_bug_release_gate.py`, `tests/test_quick_pipeline_runner.py`, `tests/test_quick_pipeline_simulation.py`, plus `tests/test_ipd_set_approved_by_human.py` only if `69xaf-fov13` was reopened and executed), `python3 -m mypy agent_workflows` (exit 0), bare `python3 -m pytest` (0 failures), `aw check release-gates` (exit 0), `aw attention --check` (exit 0), `aw sanitize --agent` (clean), and `git show --stat HEAD` confirming only declared `scope_paths` (plus this plan) were committed via `aw commit 47rut-naz27 -- <paths>`.
   - Observed evidence:
   - Result: pending
 
@@ -106,4 +106,4 @@ Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` 
 - Size assessment: standard
 - Cohesion rationale: not required
 
-Execute only after human approval (`Status: approved`) or authorized automated clear (`Status: auto-approved`) and after prerequisite children `29mem-vag24` (Order 03) and `21wid-qam78` (Order 05) reach `executed`. Before beginning work, run `aw ipd begin 47rut-naz27 --actor <agent/model>` to freeze scope and base HEAD. Scope fence (declared `scope_paths` in `.aw/records/meta/47rut-naz27.jsonl`, inspected with `aw show 47rut-naz27`): `tests/test_quick_pipeline_simulation.py` (plus this plan); justify any required edit outside declared `scope_paths` with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: paste actual command output for every verification claimed in `V-01` and `V-02`; never claim tests pass without running them. Commit only scoped changes with `aw commit 47rut-naz27 -- <paths>`; never push. Finalize only through `aw ipd finalize 47rut-naz27 --actor <agent/model> --message "<summary>" --apply` after every `E-*` is `performed` and every `V-*` is `pass` (never use a raw `git mv` to `executed/`).
+Execute only after human approval (`Status: approved`) or authorized automated clear (`Status: auto-approved`) and after prerequisite children `29mem-vag24` (Order 03) and `21wid-qam78` (Order 05) reach `executed`. Open questions: none open on this plan (`OQ-05` resolved 2026-12-12 selecting Option (a)). Scope fence (declared `scope_paths` in `.aw/records/meta/47rut-naz27.jsonl`, inspected with `aw show 47rut-naz27`): `tests/test_quick_pipeline_simulation.py` (plus this plan); justify any required edit outside declared `scope_paths` with `--scope-reason` at finalize, and acknowledge any declared path left unmodified with `--scope-ack`. Honesty rule: paste actual command output for every verification claimed in `V-01` and `V-02`; never claim tests pass without running them. Commit only scoped changes with `aw commit 47rut-naz27 -- <paths>`; never push. Lifecycle ownership: under a managed runner lane, the runner owns `aw ipd begin` before execution and `aw ipd finalize` after execution (worker-role processes must not invoke `begin` or `finalize`, per `C-8`); outside a managed runner lane, run `aw ipd begin 47rut-naz27 --actor <agent/model>` before editing and finalize only through `aw ipd finalize 47rut-naz27 --actor <agent/model> --message "<summary>" --apply` after every `E-*` is `performed` and every `V-*` is `pass` (never use a raw `git mv` to `executed/`).
