@@ -538,3 +538,40 @@ The equivalence proof in `--apply` mode is always enabled and cannot be turned o
 3. If the sorted outcome list matches the baseline, keep the rewrites and record identical `before_hash` and `after_hash` values.
 4. If the sorted outcome list differs, restore the original file bytes and bisect the planned rewrites by halving. Keep only subsets that preserve the exact baseline outcome list, isolate each breaking site, revert it, and classify it as `not-equivalent` (`hand`).
 5. Fail closed: if an unexpected error or interruption occurs, or if a final verification pass does not match the baseline, restore the original file bytes so no unproved edit remains on disk.
+
+## `aw-model-compare` (side-by-side model comparison harness)
+
+`aw-model-compare` (`agent_workflows/model_compare.py`) runs one host-neutral `agent-workflows` runner command across multiple models against an identical point-in-time snapshot of a repository, saves each model's run directories and compact git diffs, and removes all temporary clones and git worktrees when done.
+
+### Usage
+
+```bash
+# Compare saved aw profiles and inline host:model[@level] specs on a review command:
+aw-model-compare run -m opus gem agy:gemini-helium-high@high -- review 23qup-qot76 32wub-tic83
+
+# Run models from a JSON or line-based models file in parallel (-j 3), including uncommitted tracked edits:
+aw-model-compare run --models-file models.json -j 3 --with-uncommitted -- run 12bab-cac34
+
+# Include non-ignored untracked files in the point-in-time snapshot:
+aw-model-compare run -m opus agy:gemini-helium-high@high --with-untracked -- review 23qup-qot76
+
+# Preview the snapshot plan and per-model commands without launching any model:
+aw-model-compare run -m opus gem --dry-run -- review 23qup-qot76
+
+# List saved comparisons and disk sizes:
+aw-model-compare list
+
+# Preview and run marker-gated cleanup (requires --apply or -y to delete):
+aw-model-compare clean --work-only --apply
+aw-model-compare clean --strip-sessions --apply
+aw-model-compare clean --all --older-than 14 --apply
+```
+
+### Saved Layout and Safety Boundaries
+
+- Comparisons are saved under `.aw/workflow-artifacts/model-comparisons/<compare-id>/` by default (overridable via `--out` or `AW_MODEL_COMPARE_ROOT`). `.aw/.gitignore` already ignores `/workflow-artifacts/`.
+- Each comparison directory contains `.aw-model-compare.json` (safety marker and manifest), `summary.md`, and `models/<slug>/` with `result.json`, `console.log`, `runs/run-*/` (directly inspectable via `aw runs <path>`), `changes.diff`, `changes.bundle`, optional `dirty.diff`, and optional `parked/` patches.
+- The source repository, its index, and its git object store are never modified. Working-tree snapshots (`--with-uncommitted`, `--with-untracked`) build a synthetic commit inside the temporary bare snapshot only.
+- Every disposable clone has all git remotes removed and `url.*.pushInsteadOf` poisoned before execution. Repositories with non-`repository` `records_backend` (such as `companion` or `home`) are refused fail-closed.
+- `aw-model-compare clean` refuses to delete any directory that does not contain a valid `.aw-model-compare.json` marker file.
+- Host CLIs (`opencode`, `agy`, `kiro-cli`, `codex`) also write session history into their own user-home stores outside the repository; `aw-model-compare` never modifies those global stores.
