@@ -1,6 +1,6 @@
 ---
 id: 76yeh-wib20
-status: approved
+status: implemented
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/76yeh-wib20.jsonl; use `aw show 76yeh-wib20`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Human-scannable artifact identifiers and mnemonic set IDs

@@ -1,6 +1,6 @@
 ---
 id: 10naf-vim64
-status: approved
+status: implemented
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/10naf-vim64.jsonl; use `aw show 10naf-vim64`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: research lifecycle reliability (make research state, outcome, and provenance tool-owned and verifiable)
