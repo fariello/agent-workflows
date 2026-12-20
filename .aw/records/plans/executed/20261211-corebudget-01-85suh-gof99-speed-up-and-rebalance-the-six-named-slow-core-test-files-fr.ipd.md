@@ -1,6 +1,6 @@
 ---
 id: 85suh-gof99
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/85suh-gof99.jsonl; use `aw show 85suh-gof99`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Speed up and rebalance the six named slow core test files from backlog 90kuc-tit99
