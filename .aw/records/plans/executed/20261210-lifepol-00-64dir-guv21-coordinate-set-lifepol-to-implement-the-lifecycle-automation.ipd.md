@@ -1,6 +1,6 @@
 ---
 id: 64dir-guv21
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/64dir-guv21.jsonl; use `aw show 64dir-guv21`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set lifepol to implement the lifecycle automation policy (spec 96neb-muh63)
@@ -17,6 +17,9 @@ Child `54rus-hug83` migrates all remaining automated lifecycle advances and ship
 Child `70suw-bas52` synchronizes user documentation and runs whole-Set validation across all 14 acceptance criteria.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
