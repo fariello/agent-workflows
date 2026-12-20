@@ -496,3 +496,42 @@ tests/test_work_begin_plan_path_outside_root.py::TestWorkBeginPlanPathOutsideRoo
 tests/test_work_begin_plan_path_outside_root.py::TestWorkBeginPlanPathOutsideRoot::test_plan_path_outside_root_local_only	Integration boundary validation under multi-process environment
 tests/test_xdist_auto_workers.py::XdistAutoWorkersTests::test_pytest_runs_without_xdist_plugin	Nested pytest subprocess verifying optional xdist hook under -p no:xdist
 tests/test_xdist_auto_workers.py::XdistAutoWorkersTests::test_pytest_runs_without_xdist_when_ambient_pytest_addopts_has_xdist_flags	Nested pytest subprocess verifying optional xdist hook under -p no:xdist
+
+# Added during 57nig-ven20 make test-all on combined HEAD (observed >2s under load)
+tests/test_agent_record_guard.py::HonestyBoundSubprocessTests::test_attention_agent_with_home_path_refuses	Observed >2s under make test-all on combined HEAD
+tests/test_agent_record_guard.py::HonestyBoundSubprocessTests::test_attention_json_with_home_path_refuses	Observed >2s under make test-all on combined HEAD
+tests/test_agent_record_guard.py::HonestyBoundSubprocessTests::test_runs_agent_with_home_path_refuses	Observed >2s under make test-all on combined HEAD
+tests/test_agent_surface_conformance.py::test_mutation_exemption_registry_contract	Observed >2s under make test-all on combined HEAD
+tests/test_agent_user_config_containment.py::test_read_and_format_discarded_user_config_helpers	Observed >2s under make test-all on combined HEAD
+tests/test_attention.py::AttentionTableFormattingAndSortingTests::test_table_formatting_and_sorting	Observed >2s under make test-all on combined HEAD
+tests/test_attention.py::ExecValidAndDepsColumnsTests::test_active_runs_map_and_run_status_filtering	Observed >2s under make test-all on combined HEAD
+tests/test_backlog_metadata_duplicate_and_gate_summary.py::BacklogMetadataDuplicateAndGateSummaryTests::test_live_tree_regression_floor	Observed >2s under make test-all on combined HEAD
+tests/test_broken_pipe_exit.py::TestBrokenPipeExit::test_find_all_closed_pipe	Observed >2s under make test-all on combined HEAD
+tests/test_broken_pipe_exit.py::TestBrokenPipeExit::test_find_plans_agent_closed_pipe	Observed >2s under make test-all on combined HEAD
+tests/test_broken_pipe_exit.py::TestBrokenPipeExit::test_find_plans_closed_pipe	Observed >2s under make test-all on combined HEAD
+tests/test_broken_pipe_exit.py::TestBrokenPipeExit::test_find_plans_json_control_closed_pipe	Observed >2s under make test-all on combined HEAD
+tests/test_broken_pipe_exit.py::TestBrokenPipeExit::test_find_plans_paths_closed_pipe	Observed >2s under make test-all on combined HEAD
+tests/test_broken_pipe_exit.py::TestBrokenPipeExit::test_ipd_board_closed_pipe	Observed >2s under make test-all on combined HEAD
+tests/test_broken_pipe_exit.py::TestBrokenPipeExit::test_search_plans_paths_shutdown_flush_closed_pipe	Observed >2s under make test-all on combined HEAD
+tests/test_conformance_matrix_structure.py::AliasEquivalenceTests::test_alias_agent_output_is_byte_equivalent[spec check-specs check]	Observed >2s under make test-all on combined HEAD
+tests/test_family_root_agent_conformance.py::test_family_root_agent_conformance[ipd]	Observed >2s under make test-all on combined HEAD
+tests/test_family_root_agent_conformance.py::test_family_root_agent_conformance[releases]	Observed >2s under make test-all on combined HEAD
+tests/test_family_root_agent_conformance.py::test_family_root_agent_conformance[runs]	Observed >2s under make test-all on combined HEAD
+tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_e05_spec_5_5_checker_rejects_stale_owner	Observed >2s under make test-all on combined HEAD
+tests/test_fixfirst_end_to_end.py::TestFixFirstEndToEnd::test_e05_spec_5_5_table_owner_ids_resolve	Observed >2s under make test-all on combined HEAD
+tests/test_history_order.py::DerivationIsUnchangedTests::test_whole_tree_derivation_is_unchanged	Observed >2s under make test-all on combined HEAD
+tests/test_ipd_dependency_check.py::FromSpecDanglingRuleTests::test_current_repo_has_no_from_spec_findings	Observed >2s under make test-all on combined HEAD
+tests/test_ipd_dependency_check.py::GrandfatheringTests::test_current_repo_not_mass_failed	Observed >2s under make test-all on combined HEAD
+tests/test_ipd_lint.py::PostTransitionExecutedHistoryTests::test_real_executed_plan_at_post_transition	Observed >2s under make test-all on combined HEAD
+tests/test_oc_runipd.py::DriverTests::test_selector_deduplication_supports_interleaved_set_resume	Observed >2s under make test-all on combined HEAD
+tests/test_oc_runipd.py::SelectorErrorTests::test_unresolved_selector_identifies_missing_file_or_id6	Observed >2s under make test-all on combined HEAD
+tests/test_orchestrator_probe_payload.py::TestProbePayloadLiveCorpus::test_corpus_group_b_sensitivity_and_insensitivity	Observed >2s under make test-all on combined HEAD
+tests/test_orchestrator_probe_payload.py::TestProbePayloadLiveCorpus::test_corpus_group_c_identity_and_disjointness	Observed >2s under make test-all on combined HEAD
+tests/test_orchestrator_shape_composed.py::TestSetBaselineAndCriterion4::test_parent_d1u4sy_rows_conform_and_coexist_with_cross_child_dependencies	Observed >2s under make test-all on combined HEAD
+tests/test_review_record_classifier.py::TestLivePendingCorpus::test_no_pending_plan_has_verdict_class_refusal	Observed >2s under make test-all on combined HEAD
+tests/test_run_viewer.py::RunsRepairHelpTests::test_runs_repair_cli_help_and_execution	Observed >2s under make test-all on combined HEAD
+tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests::test_agy_run_queue_full_auto_retires_reviewed_orchestrator_without_execute_turn	Observed >2s under make test-all on combined HEAD
+tests/test_runner_fullauto_and_sweep_fixes.py::FullAutoOrchestratorRoutingTests::test_oc_run_queue_full_auto_retires_reviewed_orchestrator_without_execute_turn	Observed >2s under make test-all on combined HEAD
+tests/test_spec_review_attestation.py::GrandfatheringAndCheckerTests::test_every_real_spec_in_this_repository_still_conforms	Observed >2s under make test-all on combined HEAD
+tests/test_specs_releases_unsafe_field.py::TestSpecsReleasesUnsafeField::test_non_regression_live_committed_release	Observed >2s under make test-all on combined HEAD
+tests/test_usage_refusal_agent_record.py::test_flag_after_double_dash_forwarding	Observed >2s under make test-all on combined HEAD
