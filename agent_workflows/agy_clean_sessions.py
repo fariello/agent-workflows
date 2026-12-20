@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
 
-from agent_workflows import agy_sessions
+from agent_workflows import agent_schema, agy_sessions
 
 
 DEFAULT_OLDER_THAN = "4h"
@@ -613,32 +613,11 @@ def _prune_brain_dirs(
     return removed, reclaimed, errors
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="aw agy clean-sessions",
-        description=(
-            "Delete old Antigravity (agy) conversation sessions created by aw runners "
-            "and workflows. Previews matched sessions by default; pass --apply or --yes "
-            "to delete them."
-        ),
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""EXAMPLES:
-  # Preview aw-generated sessions older than 4 hours (default):
-  aw agy clean-sessions
-
-  # Delete aw-generated sessions older than 4 hours:
-  aw agy clean-sessions --apply
-
-  # Delete aw-generated sessions AND automated probe/test sessions older than 2 hours:
-  aw agy clean-sessions --older-than 2h --include-probes --apply
-
-  # Also prune orphaned ~/.gemini/antigravity-cli/brain/<id>/ directories:
-  aw agy clean-sessions --older-than 4h --prune-orphaned-brain --apply
-
-  # Preview with a custom regex pattern and JSON output:
-  aw agy clean-sessions --pattern "my-temp-batch" --json
-""",
-    )
+def add_arguments(
+    parser: argparse.ArgumentParser,
+    *,
+    include_common: bool = True,
+) -> argparse.ArgumentParser:
     parser.add_argument(
         "--older-than",
         default=DEFAULT_OLDER_THAN,
@@ -706,35 +685,114 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_CHUNK_SIZE,
         help=f"Maximum conversation IDs passed per agy clean invocation (default: {DEFAULT_CHUNK_SIZE}).",
     )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="Emit machine-readable JSON output.",
-    )
+    if include_common:
+        parser.add_argument(
+            "--json",
+            action="store_true",
+            help="Emit machine-readable JSON output.",
+        )
+        parser.add_argument(
+            "--agent",
+            action="store_true",
+            help="Emit a schema-valid aw.agent/v1 JSONL record.",
+        )
+        parser.add_argument(
+            "--fields",
+            default=None,
+            help="Comma-separated field projection for --agent output.",
+        )
+        parser.add_argument(
+            "--verbose",
+            action="store_true",
+            help="Include matched conversation details in --agent output.",
+        )
     return parser
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="aw agy clean-sessions",
+        description=(
+            "Delete old Antigravity (agy) conversation sessions created by aw runners "
+            "and workflows. Previews matched sessions by default; pass --apply or --yes "
+            "to delete them."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""EXAMPLES:
+  # Preview aw-generated sessions older than 4 hours (default):
+  aw agy clean-sessions
+
+  # Delete aw-generated sessions older than 4 hours:
+  aw agy clean-sessions --apply
+
+  # Delete aw-generated sessions AND automated probe/test sessions older than 2 hours:
+  aw agy clean-sessions --older-than 2h --include-probes --apply
+
+  # Also prune orphaned ~/.gemini/antigravity-cli/brain/<id>/ directories:
+  aw agy clean-sessions --older-than 4h --prune-orphaned-brain --apply
+
+  # Preview with a custom regex pattern and JSON output:
+  aw agy clean-sessions --pattern "my-temp-batch" --json
+""",
+    )
+    return add_arguments(parser, include_common=True)
 
 
 def parse_args(argv: Iterable[str] | None = None) -> argparse.Namespace:
     return build_parser().parse_args(list(argv) if argv is not None else None)
 
 
-def main(argv: Iterable[str] | None = None) -> int:
-    args = parse_args(argv)
+def _parse_fields_arg(raw_fields: str | None) -> list[str] | None:
+    if not raw_fields:
+        return None
+    parts = [p.strip() for p in str(raw_fields).split(",") if p.strip()]
+    return parts or None
+
+
+def _emit_agent_error(msg: str, exit_code: int, fields_arg: str | None) -> int:
+    rec: dict[str, object] = {
+        "schema": agent_schema.SCHEMA_VERSION,
+        "kind": "error",
+        "cmd": "agy clean-sessions",
+        "outcome": "error",
+        "exit": exit_code,
+        "verified": False,
+        "complete": False,
+        "error": agent_schema.redact_home_paths(msg),
+        "next": None,
+    }
+    projected = agent_schema.filter_record_fields(rec, _parse_fields_arg(fields_arg))
+    sys.stdout.write(agent_schema.render_guarded_jsonl_record(projected))
+    return exit_code
+
+
+def run_from_args(args: argparse.Namespace) -> int:
+    agent_mode = bool(getattr(args, "agent", False))
+    fields_arg = getattr(args, "fields", None)
+    verbose_mode = bool(getattr(args, "verbose", False))
 
     try:
         older_than = parse_duration(args.older_than)
     except ValueError as exc:
+        if agent_mode:
+            return _emit_agent_error(str(exc), 2, fields_arg)
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
     if args.chunk_size <= 0:
-        print("error: --chunk-size must be a positive integer", file=sys.stderr)
+        msg = "--chunk-size must be a positive integer"
+        if agent_mode:
+            return _emit_agent_error(msg, 2, fields_arg)
+        print(f"error: {msg}", file=sys.stderr)
         return 2
 
     try:
         custom_regexes = [re.compile(p) for p in (args.pattern or [])]
     except re.error as exc:
-        print(f"error: invalid --pattern regex: {exc}", file=sys.stderr)
+        msg = f"invalid --pattern regex: {exc}"
+        if agent_mode:
+            return _emit_agent_error(msg, 2, fields_arg)
+        print(f"error: {msg}", file=sys.stderr)
         return 2
 
     aw_regexes = (
@@ -763,6 +821,8 @@ def main(argv: Iterable[str] | None = None) -> int:
 
     rows, list_err = _list_agy_conversations(agy_bin)
     if list_err is not None:
+        if agent_mode:
+            return _emit_agent_error(list_err, 2, fields_arg)
         print(f"error: {list_err}", file=sys.stderr)
         return 2
 
@@ -885,6 +945,54 @@ def main(argv: Iterable[str] | None = None) -> int:
         "errors": errors,
     }
 
+    if agent_mode:
+        exit_code = 1 if errors else 0
+        has_work = bool(matched or orphan_candidates)
+        outcome = (
+            "error"
+            if errors
+            else (
+                "preview"
+                if (dry_run and has_work)
+                else ("ok" if (deleted_conversations or deleted_orphans) else "clean")
+            )
+        )
+        next_cmd = "aw agy clean-sessions --apply" if (dry_run and has_work) else None
+        rec: dict[str, object] = {
+            "schema": agent_schema.SCHEMA_VERSION,
+            "kind": "result",
+            "cmd": "agy clean-sessions",
+            "outcome": outcome,
+            "exit": exit_code,
+            "verified": True,
+            "complete": True,
+            "preview": dry_run,
+            "applied": not dry_run,
+            "evidence": ["agy-conversations-list"],
+            "next": next_cmd,
+            "dry_run": dry_run,
+            "older_than": args.older_than,
+            "total_conversations": len(rows),
+            "matched_count": len(matched),
+            "matched_bytes": matched_bytes,
+            "deleted_conversations": deleted_conversations,
+            "orphaned_brain_matched_count": len(orphan_candidates),
+            "deleted_orphaned_brain": deleted_orphans,
+            "orphaned_brain_unpruned_count": quick_orphan_count,
+        }
+        if verbose_mode:
+            rec["matched_conversations"] = agent_schema.redact_home_paths(
+                payload["matched_conversations"]
+            )
+            rec["skipped_by_reason"] = skipped_by_reason
+        if errors:
+            rec["errors"] = [agent_schema.redact_home_paths(e) for e in errors]
+        projected = agent_schema.filter_record_fields(
+            rec, _parse_fields_arg(fields_arg)
+        )
+        sys.stdout.write(agent_schema.render_guarded_jsonl_record(projected))
+        return exit_code
+
     if args.json:
         print(json.dumps(payload, indent=2))
         return 1 if errors else 0
@@ -953,6 +1061,11 @@ def main(argv: Iterable[str] | None = None) -> int:
         print(f"error: {err}", file=sys.stderr)
 
     return 1 if errors else 0
+
+
+def main(argv: Iterable[str] | None = None) -> int:
+    args = parse_args(argv)
+    return run_from_args(args)
 
 
 if __name__ == "__main__":

@@ -450,12 +450,6 @@ def _attach_delegated_subtrees(
             ).build_parser(),
         ),
         (
-            ("agy", "clean-sessions"),
-            lambda: __import__(
-                "agent_workflows.agy_clean_sessions", fromlist=["build_parser"]
-            ).build_parser(),
-        ),
-        (
             ("agy", "view"),
             lambda: __import__(
                 "agent_workflows.agy_view", fromlist=["build_parser"]
