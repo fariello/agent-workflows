@@ -545,3 +545,8 @@ tests/test_turn_fix_it.py::TestTurnFixIt::test_04_turn_limit_expiry	Observed >2s
 tests/test_turn_fix_it.py::TestTurnFixIt::test_05_missing_host_binary_exhausts_and_continues_next_item	Observed >2s under make test-all on combined HEAD
 tests/test_turn_fix_it.py::TestTurnFixIt::test_06_budget_0_no_fix_it_turn	Observed >2s under make test-all on combined HEAD
 tests/test_turn_fix_it.py::TestTurnFixIt::test_10_correction_turn_reuses_lane_but_starts_a_fresh_session_by_default	Observed >2s under make test-all on combined HEAD
+tests/test_runner_startup_timings.py::RunnerHostStartupTimingPersistenceTests::test_both_hosts_record_start_question_and_first_execution_in_state_and_events	Observed >2s under make test-all on combined HEAD
+tests/test_runner_startup_timings.py::RunnerHostStartupTimingPersistenceTests::test_prepare_only_records_partial_timings_without_first_execution_and_resume_preserves_start	Observed >2s under make test-all on combined HEAD
+tests/test_oc_runipd.py::DriverTests::test_atomic_state_and_set_session_continuity	Observed >2s under make test-all on combined HEAD
+tests/test_runner_verified_split.py::test_authorized_verified_split_lands_tears_down_and_cascades_dependent[oc]	Observed >2s under make test-all on combined HEAD
+tests/test_runner_verified_split.py::test_authorized_verified_split_lands_tears_down_and_cascades_dependent[agy]	Observed >2s under make test-all on combined HEAD
