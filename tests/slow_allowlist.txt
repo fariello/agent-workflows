@@ -550,3 +550,5 @@ tests/test_runner_startup_timings.py::RunnerHostStartupTimingPersistenceTests::t
 tests/test_oc_runipd.py::DriverTests::test_atomic_state_and_set_session_continuity	Observed >2s under make test-all on combined HEAD
 tests/test_runner_verified_split.py::test_authorized_verified_split_lands_tears_down_and_cascades_dependent[oc]	Observed >2s under make test-all on combined HEAD
 tests/test_runner_verified_split.py::test_authorized_verified_split_lands_tears_down_and_cascades_dependent[agy]	Observed >2s under make test-all on combined HEAD
+tests/test_implementing_spec_replan.py::TestImplementingSpecReplan::test_case_4_end_to_end_refusal	Observed >2s under make test-all on combined HEAD
+tests/test_agy_runipd_cli.py::ToolIdentityFailsItemTests::test_tool_identity_fails_only_the_item	Observed >2s under make test-all on combined HEAD
