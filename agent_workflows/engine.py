@@ -4774,6 +4774,7 @@ RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
             "c058d413909b73ad76acfd56e44c97f5673245139c0150404d686f4712724a90",
             "c2be26b23b15f0958994190cb53b30cdea7b01a6bdf946d04d1f5e22aeec06d4",
             "ccb9d71d451f9cc3732c7362ae85191d0a3f72b849ddc6c335dbdb64fa7ffced",
+            "dabefcd2d36e8ba1a0ab77aa09a7b80a2a519c7b5ed5f298b0652be93e32dfa5",
             "dee3e0fc02898b4793b13652a59830737563734087caf3dc10853fcd4af1aebb",
             "df25c76e701af6211b9d141f46f81ceb9de78e392fb65fd7e9caa3a7f163230f",
             "f9133a5acca6db348904db38f315ff8522a90307da58cfab0514c5f4e8002af7",
@@ -4782,6 +4783,7 @@ RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
     "plans_pending": frozenset(
         {
             "cfb522997535c18dd2b58f6d9545e7e708f573711f1ed4e399e61717ce1a3530",
+            "eb324c37317efa2d611b6c85d614515341059adf9f22653d99df5cbb6c584158",
         }
     ),
     "plans_not_executed": frozenset(
@@ -4821,6 +4823,7 @@ RETIRED_SCAFFOLD_README_HASHES: dict[str, frozenset[str]] = {
             "34e298fe8784c09d76cfa37a9c7586c74682048c69f91fc7210b491602e5ac03",
             "355a1113d05b355a8dd196f639996c21add6aac67d2a62647def4c6d799d437d",
             "3dd0d766f8fcda72fffec9eb9a49afdefd5c369f6eb849bb10030c7ccfaa82fa",
+            "8179dcf16ff92e9e35b7e7a11257d791c783e4e794af8160138ec73c2f036236",
             "84eff6046c4a1e5947ac57de0479bc9e8e56a7b26f6ed6e84494c8e081d11bf2",
             "888125ad359ec437b6344070ecd87a8f6328e353520e870acdacfeb54c76b3bb",
             "f138648f1973fa216da0385d12238bbc3700cfa148544aa3a00a3559ed4b32b5",
