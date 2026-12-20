@@ -1,6 +1,6 @@
 ---
 id: 47fes-tid84
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/47fes-tid84.jsonl; use `aw show 47fes-tid84`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Align core-tier authoring and aw suite budget documentation and run whole-Set verification
