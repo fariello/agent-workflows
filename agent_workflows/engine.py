@@ -413,7 +413,7 @@ def _member_source_bytes(
     `make version-file` rewrites in lockstep with VERSION. Copying it verbatim left the installed
     stamps at the last baked value while VERSION held the resolved one, so
     `release_readiness.gate_artifact_manifest` reported a false "version stamp mismatch" in every
-    repo installed from a dev checkout, and `/list-workflows` read a version that misdescribed the
+    repo installed from a dev checkout, and `/aw-list-workflows` read a version that misdescribed the
     install. So both stamps are rewritten to the same resolved value; every other byte is kept.
     """
 
@@ -1143,6 +1143,9 @@ def shim_command_name(command: str) -> str:
     )
 
 
+_SETUP_REPO_COMMAND = "/" + shim_command_name("setup-repo")
+
+
 def shim_body(
     command: str,
     workflow: Workflow,
@@ -1343,7 +1346,7 @@ def validate_shim_grammar(text: str, tool: str) -> bool:
 # command, not commands in their own right. `assess-<concern>` rows catalog the assess
 # lenses; `advise-<persona>` rows catalog the advise personas. Each family collapses to a
 # single parameterized shim (`assess`, `advise`); the catalog rows are the source of truth
-# for the picker and for `/list-workflows`, but generate no shim of their own.
+# for the picker and for `/aw-list-workflows`, but generate no shim of their own.
 CATALOG_ROW_PREFIXES: tuple[str, ...] = ("assess-", "advise-")
 
 # Real commands that happen to share a catalog prefix and must STILL get their own shim
@@ -1356,7 +1359,7 @@ def is_concern_catalog_row(workflow: Workflow) -> bool:
     """Whether a manifest row is a catalog entry (assess concern / advise persona).
 
     Catalog rows are the source of truth for a parameterized command's set (the assess
-    lenses, the advise personas) and feed its picker and `/list-workflows`. They do NOT
+    lenses, the advise personas) and feed its picker and `/aw-list-workflows`. They do NOT
     each generate their own shim; the single parameterized row (`assess`, `advise`) does.
     Commands in CATALOG_PREFIX_EXCEPTIONS are standalone workflows despite the prefix.
     """
@@ -1364,6 +1367,25 @@ def is_concern_catalog_row(workflow: Workflow) -> bool:
     if workflow.command in CATALOG_PREFIX_EXCEPTIONS:
         return False
     return workflow.command.startswith(CATALOG_ROW_PREFIXES)
+
+
+def install_summary_command(workflow: Workflow) -> str:
+    """Return the installed slash-command invocation to print for a manifest row.
+
+    Catalog rows (assess concerns and advise personas) generate no shim of their own, so
+    they are formatted as their parameterized parent command followed by the argument
+    (for example ``/aw-assess security`` or ``/aw-advise skeptic``). Every other row is
+    formatted as its prefixed standalone command (for example ``/aw-setup-repo`` or
+    ``/aw-assess-all``).
+    """
+
+    if is_concern_catalog_row(workflow):
+        for prefix in CATALOG_ROW_PREFIXES:
+            if workflow.command.startswith(prefix):
+                family = prefix.rstrip("-")
+                name = workflow.command[len(prefix) :]
+                return "/" + shim_command_name(family) + " " + name
+    return "/" + shim_command_name(workflow.command)
 
 
 def generate_shim_members(
@@ -4052,7 +4074,7 @@ def _report_misplaced_run_records(repo_root: Path) -> list[str]:
     wfartifacts Order 05 (72muy-qag88) E-04, decision D-02. THE OBSERVED CASE: told about the retired
     repo-root directory, a repo agent moved run records into `.aw/records/reviews/untracked/`. That
     is a TRACKED typed tree's path with an `untracked/` lane bolted on, not the run-scratch home,
-    and `records/reviews/` holds typed `.review.md` artifacts written by `/plan-review`.
+    and `records/reviews/` holds typed `.review.md` artifacts written by `/aw-plan-review`.
 
     WHY THIS REPORTS RATHER THAN MIGRATING, which is the substantive judgement: `records/*/untracked/`
     is a legitimate, documented, box-local quarantine lane for MANY record types (prompts WIP, comms
@@ -6036,7 +6058,7 @@ def print_summary(
     print()
     print("Workflows available:")
     for workflow in workflows:
-        print(f"  - /{workflow.command}  ->  {workflow.body}")
+        print(f"  - {install_summary_command(workflow)}  ->  {workflow.body}")
     print()
     layout = resolve_target_layout(plan.repo_root)
     workflows_dir = resolve_workflows_dir(layout)
@@ -6059,7 +6081,8 @@ def print_summary(
             )
         else:
             print("NEXT STEP - set up this repo for best practices and security:")
-        print("  - OpenCode or Claude Code: run  /setup-repo")
+        setup_command = "/" + shim_command_name(setup.command)
+        print(f"  - OpenCode or Claude Code: run  {setup_command}")
         print("  - Cursor / Codex / Antigravity / VS Code agents / any other agent:")
         print(f"    tell the agent:  Read and execute {setup.body}")
         print(
@@ -7038,7 +7061,7 @@ def uninstall_repo(
 # Deterministic setup artifacts (IPD-2 Batch E / Goal 8). These are the fixed-template,
 # always-the-same scaffolding the CLI creates on install so a repo is useful out of the
 # box. The STACK-TAILORED / judgment parts (.gitignore, stack CI, the lifecycle contract
-# prose) stay with the LLM /setup-repo workflow. Artifacts are created NO-CLOBBER: an
+# prose) stay with the LLM /aw-setup-repo workflow. Artifacts are created NO-CLOBBER: an
 # existing target file is never overwritten (R-2); the AGENTS pointer is handled
 # separately by update_agents_pointer.
 # --------------------------------------------------------------------------------------
@@ -7331,14 +7354,14 @@ system/layout.schema.json
 
 # setupmarker Order 01: the per-repo, per-machine, gitignored "run setup here" reminder that replaces
 # the old operational-action ledger. `aw install` writes it (on EVERY install/update, so a framework
-# update re-raises the conformance reminder); the `/setup-repo` WORKFLOW clears it on a successful
+# update re-raises the conformance reminder); the `/aw-setup-repo` WORKFLOW clears it on a successful
 # terminal pass (setup-repo.md "Clear the setup reminder"), or the user deletes it to dismiss;
 # `attention.setup_needed` DERIVES the pending state from its presence (read-only).
 # NOTE: `aw setup` does NOT clear this marker and is NOT the command to run here. `aw setup` is the
 # MACHINE-WIDE first-run wizard (it discovers every repo under the configured search roots and offers
-# to install into all of them); the per-repo conformance pass this marker asks for is `/setup-repo`.
+# to install into all of them); the per-repo conformance pass this marker asks for is `/aw-setup-repo`.
 SETUP_MARKER_PATH = ".aw/setup-repo-needed.md"
-_SETUP_MARKER_TEMPLATE = """\
+_SETUP_MARKER_TEMPLATE = f"""\
 # agent-workflows: setup not yet run in this repo
 
 This file is a REMINDER, not configuration. agent-workflows (`aw`) was installed
@@ -7347,8 +7370,8 @@ in this repo since.
 
 ## What to do
 
-- Run the `/setup-repo` workflow in this repo (in an agent that supports slash
-  commands, `/setup-repo`; in any other agent, "read and execute
+- Run the `{_SETUP_REPO_COMMAND}` workflow in this repo (in an agent that supports slash
+  commands, `{_SETUP_REPO_COMMAND}`; in any other agent, "read and execute
   `.aw/system/workflows/setup-repo/setup-repo.md`"). It is a guided, idempotent
   conformance pass: it asks before each change, and on a re-run it reports what is
   already conformant and only offers the gaps. It removes this file when it
@@ -7677,7 +7700,7 @@ def create_local_leaks_backstop(
 
     This is a SEPARATE, opt-in writer (leak-sanitizer Set Order 3): it is NEVER called by the
     default ``create_setup_artifacts`` path, so the backstop cannot be installed without an
-    explicit ``install_ci``/``install_hook`` request (which ``/setup-repo`` gates behind a
+    explicit ``install_ci``/``install_hook`` request (which ``/aw-setup-repo`` gates behind a
     per-artifact interactive ask). No-clobber, dry-run aware, and returns lists suitable for
     undo recording. Returns ``{"created": [...], "skipped": [...], "notes": [...]}``.
     """
@@ -8719,7 +8742,7 @@ def create_setup_artifacts(
     idempotent). Repairs known-stale comms README on upgrade with backup.
 
     NOTE: the AGENTS pointer is created by update_agents_pointer during install; the
-    stack-tailored .gitignore/CI stay with the LLM /setup-repo workflow. The nested
+    stack-tailored .gitignore/CI stay with the LLM /aw-setup-repo workflow. The nested
     `.agents/comms/.gitignore` is a created DELIVERABLE, not a modification of the target ROOT
     .gitignore, so it respects the firm "installer does not touch root .gitignore" rule.
     """
@@ -9904,7 +9927,7 @@ def run(args: argparse.Namespace) -> int:
         if artifacts and not result.get("clean_delta", False):
             print()
             print(
-                "Setup artifacts created (staged; run /setup-repo for stack-tailored setup):"
+                f"Setup artifacts created (staged; run {_SETUP_REPO_COMMAND} for stack-tailored setup):"
             )
             for item in artifacts:
                 print(f"  - {item}")
