@@ -1,6 +1,6 @@
 ---
 id: 62gaz-ver17
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/62gaz-ver17.jsonl; use `aw show 62gaz-ver17`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Align implemented specs, clean test fixtures, and run whole-Set validation for renamerevie
