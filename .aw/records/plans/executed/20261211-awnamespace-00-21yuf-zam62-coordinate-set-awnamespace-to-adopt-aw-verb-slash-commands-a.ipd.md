@@ -1,6 +1,6 @@
 ---
 id: 21yuf-zam62
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/21yuf-zam62.jsonl; use `aw show 21yuf-zam62`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set awnamespace to adopt /aw-<verb> slash commands and remove /aw
@@ -15,6 +15,9 @@ Child `99yeq-guw46` switches runner prompt dispatch (`agent_workflows/runner_sha
 Child `33neb-cev11` updates the workflow manifest, workflow bodies/READMEs/lenses/templates (plus `tests/test_spec_review_attestation.py`), and all active repository documentation and directory READMEs, resynchronizes generated shims, skills, and `.aw/system/managed-sections.json`, and executes whole-Set validation.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
