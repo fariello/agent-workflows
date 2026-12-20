@@ -1798,6 +1798,35 @@ def _configure_migrate_layout_parser(p_migrate: argparse.ArgumentParser) -> None
     _add_commit_flags(p_migrate)
 
 
+def _add_policy_override_flags(parser: argparse.ArgumentParser) -> None:
+    """lifepol `73gon-zom99` E-01: the directional lifecycle-policy overrides (spec `96neb-muh63` 5.3).
+
+    Accepts a `<type>:<old>-><new>` transition key or a POLICY condition id (C-1, C-2, C-3, C-5, C-6,
+    C-7). Invariant names are refused by `lifecycle_policy.evaluate_transition`, never honored.
+    """
+    parser.add_argument(
+        "--policy-allow",
+        dest="policy_allow",
+        action="append",
+        default=None,
+        metavar="KEY",
+        help="Loosen the lifecycle automation policy for this call: KEY is a transition key such as "
+        "'ipd:reviewed->auto-approved' or a policy condition id such as C-1. Repeatable. Recorded in "
+        "history only when it opened a closed rule. Contract-closed transitions and invariants accept "
+        "no override.",
+    )
+    parser.add_argument(
+        "--policy-deny",
+        dest="policy_deny",
+        action="append",
+        default=None,
+        metavar="KEY",
+        help="Tighten the lifecycle automation policy for this call: refuse the transition when KEY "
+        "(a transition key or policy condition id) matches, for any caller. Repeatable. Beats "
+        "--policy-allow on the same rule.",
+    )
+
+
 def _add_without_receipt_flags(parser: argparse.ArgumentParser) -> None:
     """legacyfin `60vux-heg35` E-05: the reasoned no-receipt bypass, shared by every finalize route.
 
@@ -3115,6 +3144,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "disposition directories as required."
         ),
     )
+    _add_policy_override_flags(p_ipd_set)
     p_ipd_set.add_argument("args", nargs="+", help="<status> <selector...>")
     p_ipd_set.add_argument(
         "--dir", default=None, help="Repo root (default: current directory)."
@@ -3594,6 +3624,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "(gate/scope), 2 = cannot run."
         ),
     )
+    _add_policy_override_flags(p_ipd_finalize)
     p_ipd_finalize.add_argument(
         "plan", help="Plan selector (id6, setid, stem, path, or substring)."
     )
@@ -7081,6 +7112,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "match, and statuses are valid before applying changes."
         ),
     )
+    _add_policy_override_flags(p_set)
     p_set.add_argument("args", nargs="+", help="[type] <status> <selector...>")
     p_set.add_argument(
         "--dir", default=None, help="Repo root (default: current directory)."
@@ -7348,6 +7380,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         help="Approve (or re-affirm) plans and specs by id6, setid, or selector flags.",
         description=_DESCRIPTIONS["approve"],
     )
+    _add_policy_override_flags(p_approve)
     p_approve.add_argument(
         "targets",
         nargs="*",
@@ -9719,6 +9752,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
         description="Transition a backlog item's status (moving it between open/graduated/blocked/parked/done) and append history.",
         help="Transition a backlog item's status + append history (e.g. 'aw backlog set done <id6|setid|fname>...').",
     )
+    _add_policy_override_flags(p_backlog_set)
     p_backlog_set.add_argument(
         "args", nargs="+", help="<status> <selector...> (or <path> with --status)."
     )
@@ -10188,6 +10222,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "and append workflow history. Enforces transition authority and validation rules."
         ),
     )
+    _add_policy_override_flags(p_specs_set)
     p_specs_set.add_argument(
         "args", nargs="+", help="<status> <selector...> (or <path> with --status)."
     )
@@ -10617,6 +10652,7 @@ def _build_parser_impl(_only_cmd: Optional[str] = None) -> argparse.ArgumentPars
             "Syntax: 'aw prompts set <status> <selector...>'."
         ),
     )
+    _add_policy_override_flags(p_prompts_set)
     p_prompts_set.add_argument("args", nargs="+", help="<status> <selector...>")
     p_prompts_set.add_argument(
         "--dir", default=None, help="Repo root (default: current directory)."

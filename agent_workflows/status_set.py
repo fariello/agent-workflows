@@ -22,6 +22,7 @@ from collections.abc import Mapping, Sequence
 import contextlib
 import dataclasses
 import json
+import re
 import shlex
 import subprocess
 import sys
@@ -1341,6 +1342,227 @@ def plan_scope_paths_problems(
     return list(errors)
 
 
+#: lifepol `73gon-zom99` E-02: actor shapes the shipped automation records (spec `96neb-muh63` 8.3).
+#: A prefix match on `aw <host> run`, plus the split, prompt-run and full-auto markers.
+_AUTOMATED_ACTOR_PREFIX_RE = re.compile(r"^aw [a-z][a-z0-9-]* run\b")
+_AUTOMATED_ACTOR_MARKERS: tuple[str, ...] = (
+    "--full-auto",
+    "review-split",
+    "aw prompt run",
+)
+
+
+def policy_caller_is_automated(
+    actor: str | None,
+    *,
+    by_human: bool,
+    target_status: str,
+    env: Mapping[str, str] | None = None,
+) -> bool:
+    """Whether a status-setter caller counts as AUTOMATED for the lifecycle policy (spec `96neb-muh63` 2).
+
+    lifepol `73gon-zom99` decision D1. A managed worker lane (`AW_EXECUTION_ROLE=worker`) is automated
+    regardless of flags, because the role is a runtime fact and not self-asserted text, so a worker
+    passing `--by-human` meets the Section 5.4 invariant instead of being believed. Otherwise an explicit
+    `--by-human` is a human caller, and a caller without it is automated only when it targets the
+    automated sibling status `auto-approved` or records an automated driver actor shape. A bare
+    `aw set` caller without `--by-human` stays a human caller, which is the shipped default the suite
+    and the documented human workflow depend on.
+    """
+    import os as _os
+
+    from agent_workflows import ipd_lifecycle as _life
+
+    if _life.worker_role_active(_os.environ if env is None else env):
+        return True
+    if by_human:
+        return False
+    if (target_status or "").strip().lower() == "auto-approved":
+        return True
+    text = (actor or "").strip()
+    if not text:
+        return False
+    if text == "full-auto" or _AUTOMATED_ACTOR_PREFIX_RE.match(text):
+        return True
+    return any(marker in text for marker in _AUTOMATED_ACTOR_MARKERS)
+
+
+def _policy_override_from_args(args: argparse.Namespace | None) -> Any:
+    from agent_workflows import lifecycle_policy as _lp
+
+    allow = tuple(
+        str(t) for t in (getattr(args, "policy_allow", None) or ()) if str(t).strip()
+    )
+    deny = tuple(
+        str(t) for t in (getattr(args, "policy_deny", None) or ()) if str(t).strip()
+    )
+    return _lp.PolicyOverride(allow=allow, deny=deny)
+
+
+def _policy_blocking_questions(
+    rec: ArtifactRecord, repo_root: Path, norm_status: str, args: argparse.Namespace
+) -> tuple[str, ...]:
+    """C-1 input (decision D3): blocking open-question ids, only where the shipped gate evaluates them.
+
+    `plan_readiness.approval_refusals` already refuses a gated approval over a blocking question
+    unless `--allow-open-questions` waives it, so this list feeds the predicate only when that waiver
+    was passed AND `--policy-deny C-1` asks to tighten it again. Everywhere else it is empty, which
+    keeps every shipped transition unchanged under the default policy (spec `96neb-muh63` Criterion 2).
+    """
+    if not _policy_gated_target(rec, norm_status):
+        return ()
+    deny = {str(t).strip().upper() for t in (getattr(args, "policy_deny", None) or ())}
+    if not getattr(args, "allow_open_questions", False) or "C-1" not in deny:
+        return ()
+    from agent_workflows import plan_readiness as _readiness
+
+    items = _readiness.unresolved_blocking_questions(
+        repo_root, rec.path, rec.raw_text or ""
+    )
+    return tuple(qid for qid, _title in items)
+
+
+def _policy_gated_target(rec: ArtifactRecord, norm_status: str) -> bool:
+    """The approval targets where the shipped readiness gate evaluates C-1/C-2/C-3 (decision D3)."""
+    return (
+        rec.record_type == "plans" and norm_status in _ipd_schema.READY_TO_EXECUTE
+    ) or (rec.record_type == "specs" and norm_status == "approved")
+
+
+def _policy_nonblocking_questions(
+    rec: ArtifactRecord, repo_root: Path, norm_status: str
+) -> tuple[str, ...]:
+    """C-2 input: unresolved NON-blocking open-question ids, on the gated approval targets only."""
+    if not _policy_gated_target(rec, norm_status):
+        return ()
+    from agent_workflows import open_questions as _oq
+
+    out: list[str] = []
+    for oq in _oq.unified_open_questions(repo_root, rec.path, rec.raw_text or ""):
+        blocking = str(oq.get("Blocking") or "").strip().lower()
+        status = str(oq.get("Status") or "").strip().lower()
+        if blocking == "no" and status != "resolved":
+            out.append(str(oq.get("id") or "OQ").strip() or "OQ")
+    return tuple(out)
+
+
+def _policy_review_findings(
+    rec: ArtifactRecord, repo_root: Path, norm_status: str
+) -> tuple[bool, int]:
+    """C-3 inputs ``(floor_hit, below_count)`` for the gated approval targets, else ``(False, 0)``.
+
+    The floor is `review_findings.subject_gating_blocks`, the predicate `approval_refusals` already
+    refuses on, so the setter and the policy agree about which findings gate. The policy half counts
+    the current round's unfixed findings whose severity is BELOW `config.findings_gate_threshold`.
+    """
+    if not _policy_gated_target(rec, norm_status) or not rec.id6:
+        return False, 0
+    from agent_workflows import config as _cfg
+    from agent_workflows import review_findings as _rf
+
+    # An unreadable review tree is a DISABLED input, never a refusal of its own, matching
+    # `plan_readiness.approval_refusals` ("a crashing gate is a disabled gate").
+    try:
+        floor = bool(_rf.subject_gating_blocks(repo_root, rec.id6))
+    except Exception:  # noqa: BLE001
+        floor = False
+    below = 0
+    try:
+        threshold = _cfg.findings_gate_threshold(repo_root)
+        for path in _rf.subject_review_records(repo_root, rec.id6):
+            doc = _rf.parse_review_file(path)
+            for finding in doc.unresolved_findings():
+                if finding.severity_known and not _rf.is_gating(
+                    finding.severity, threshold
+                ):
+                    below += 1
+    except Exception:  # noqa: BLE001
+        below = 0
+    return floor, below
+
+
+def evaluate_status_policy(
+    rec: ArtifactRecord,
+    target_status: str,
+    args: argparse.Namespace,
+    repo_root: Path | None = None,
+    *,
+    env: Mapping[str, str] | None = None,
+) -> Any:
+    """The lifecycle-policy verdict for one setter transition, or None when the policy does not apply.
+
+    lifepol `73gon-zom99` E-02 (spec `96neb-muh63` 7.1, 7.3). The single call every setter spelling
+    (`aw set`, `aw approve`, `aw ipd set`, `aw specs set`, `aw backlog set`, `aw prompts set`) reaches
+    through `validate_transition_allowed` and `_prepare_status_change`. Returns None for a same-status
+    note, a record type the policy vocabulary does not cover (research, releases, other), and a plan
+    `->executed`, which `aw ipd finalize` evaluates itself so the verdict is computed once.
+    """
+    from agent_workflows import attention_contract as _ac
+    from agent_workflows import config as _cfg
+    from agent_workflows import lifecycle_policy as _lp
+
+    kind = _ac.canonical_artifact_type(rec.record_type)
+    if kind not in ("ipd", "spec", "backlog", "prompt"):
+        return None
+    norm_status = normalize_target_status(target_status, rec.record_type)
+    old_status = (
+        normalize_target_status((rec.status or "draft"), rec.record_type)
+        .strip()
+        .lower()
+    )
+    if old_status == norm_status.strip().lower():
+        return None
+    if rec.record_type == "plans" and norm_status == "executed":
+        return None
+    eff_root = repo_root if repo_root is not None else _repo_root_of(rec.path)
+    actor = getattr(args, "actor", None) or "aw set"
+    by_human = bool(getattr(args, "by_human", False))
+    automated = policy_caller_is_automated(
+        actor, by_human=by_human, target_status=norm_status, env=env
+    )
+    review_cache: list[tuple[bool, int]] = []
+
+    def _review_inputs() -> tuple[bool, int]:
+        if not review_cache:
+            review_cache.append(_policy_review_findings(rec, eff_root, norm_status))
+        return review_cache[0]
+
+    state = _lp.ConditionState(
+        is_automated=automated,
+        by_human=by_human,
+        has_approval_field=(
+            rec.record_type == "plans" and norm_status == "approved" and by_human
+        ),
+        blocking_open_questions=lambda: _policy_blocking_questions(
+            rec, eff_root, norm_status, args
+        ),
+        nonblocking_open_questions=lambda: _policy_nonblocking_questions(
+            rec, eff_root, norm_status
+        ),
+        review_findings_at_or_above_threshold=lambda: _review_inputs()[0],
+        review_findings_below_threshold=lambda: _review_inputs()[1],
+    )
+    return _lp.evaluate_transition(
+        kind,
+        old_status,
+        norm_status,
+        state,
+        lambda: _cfg.read_lifecycle_automation_policy(eff_root),
+        _policy_override_from_args(args),
+        actor=actor,
+    )
+
+
+def format_policy_refusal(verdict: Any) -> str:
+    """Operator-facing text for a REFUSE verdict: the closure kind first, then the remedy if any."""
+    kind = getattr(verdict, "closure_kind", None) or "refused"
+    text = f"lifecycle policy refused ({kind}): {getattr(verdict, 'reason', '')}"
+    remedy = getattr(verdict, "remedy_flag", None)
+    if remedy:
+        text += f". To open it for this call, pass {remedy} (recorded in history)."
+    return text
+
+
 def validate_transition_allowed(
     rec: ArtifactRecord,
     target_status: str,
@@ -1734,6 +1956,14 @@ def validate_transition_allowed(
         _actor_problem = _ac.actor_refusal(str(_passed_actor))
         if _actor_problem is not None:
             return False, _actor_problem
+
+    # lifepol `73gon-zom99` E-02: THE LIFECYCLE AUTOMATION POLICY (spec `96neb-muh63` 6.1-6.4, 7.1, 7.3).
+    # Consulted LAST, after every shipped gate above has had its say, so an existing refusal keeps its
+    # own wording and the policy only adds closures. Refused here, in the shared pre-flight, so a batch
+    # containing one refused record writes none of them.
+    _verdict = evaluate_status_policy(rec, target_status, args, repo_root)
+    if _verdict is not None and not _verdict.permitted:
+        return False, format_policy_refusal(_verdict)
 
     return True, None
 
@@ -2402,6 +2632,38 @@ def _prepare_status_change(
         else:
             message = f"{default_message} (override: {_sentinel_override})"
 
+    # lifepol `73gon-zom99` E-02 step 3: the policy verdict, re-evaluated here as the fail-closed
+    # backstop for a direct caller that skips `validate_transition_allowed`, and the source of the
+    # attestation. Only an EFFECTIVE loosening override is recorded (spec `96neb-muh63` 5.3, 6.2): it is
+    # folded into the actor string, as `--allow-open-questions` is, into the event's structured
+    # `overrides` list as the `policy-allow` token, and into the transition message, which names the
+    # opened key or condition. A tightening override is never recorded.
+    _policy_verdict = evaluate_status_policy(rec, target_status, args, repo_root)
+    _policy_tokens: tuple[str, ...] = ()
+    if _policy_verdict is not None:
+        if not _policy_verdict.permitted:
+            raise ValueError(format_policy_refusal(_policy_verdict))
+        _policy_tokens = tuple(
+            getattr(_policy_verdict, "effective_overrides", ()) or ()
+        )
+        for _tok in _policy_tokens:
+            _suffix = f", --policy-allow {_tok}"
+            if _suffix not in actor:
+                actor = f"{actor}{_suffix}"
+            _note = f"[lifecycle policy override: --policy-allow {_tok}]"
+            if _note not in message:
+                message = f"{message} {_note}"
+    else:
+        # `aw ipd finalize` and the orchestrator rollup evaluate the policy themselves and already
+        # put the note in the message; they pass the effective tokens here only for `overrides`.
+        _policy_tokens = tuple(
+            str(t)
+            for t in (getattr(args, "lifecycle_policy_effective_overrides", None) or ())
+            if str(t).strip()
+        )
+    if _policy_tokens and "policy-allow" not in event_overrides:
+        event_overrides.append("policy-allow")
+
     text = (
         rec.path.read_text(encoding="utf-8")
         if rec.path.is_file()
@@ -2771,6 +3033,8 @@ def _prepare_status_change(
                 prior_priority=current_state.get("priority"),
                 lane_carrier_ref=effective_lane_carrier_ref,
                 lane_carrier_path=effective_lane_carrier_path,
+                policy_override=_policy_override_from_args(args),
+                actor=raw_actor,
             )
         if verdict and verdict.legitimate and verdict.path == "SATISFIED":
             accepted_evidence = getattr(args, "evidence", None) or _effective(
@@ -3149,6 +3413,10 @@ _RETRY_FLAG_ALLOWLIST: tuple[tuple[str, str, bool], ...] = (
     ("force", "--force", False),
     ("accept_stale", "--accept-stale", False),
     ("allow_open_questions", "--allow-open-questions", False),
+    # lifepol `73gon-zom99` E-02 step 4: repeatable, so `_retry_command` emits one flag per value. A
+    # retry that dropped a tightening `--policy-deny` would silently loosen the suggested command.
+    ("policy_allow", "--policy-allow", True),
+    ("policy_deny", "--policy-deny", True),
     ("allow_unreviewed", "--allow-unreviewed", False),
     ("no_commit", "--no-commit", False),
     ("commit", "--commit", False),
@@ -3228,7 +3496,12 @@ def _retry_command(
             if dest == "actor" and not _verb_accepts_actor:
                 continue
             val = getattr(args, dest, None)
-            if is_value:
+            if is_value and isinstance(val, (list, tuple)):
+                for item in val:
+                    if item is not None and str(item).strip():
+                        tokens.append(flag)
+                        tokens.append(shlex.quote(str(item)))
+            elif is_value:
                 if val is not None and str(val).strip():
                     tokens.append(flag)
                     tokens.append(shlex.quote(str(val)))
@@ -3357,6 +3630,8 @@ def _delegate_plan_executed_to_finalize(
             take_over=getattr(args, "take_over", None),
             without_receipt=getattr(args, "without_receipt", None),
             base=getattr(args, "base", None),
+            policy_allow=getattr(args, "policy_allow", None),
+            policy_deny=getattr(args, "policy_deny", None),
         )
         _notice = _life.receiptless_notice(result.evidence or {})
         if ctx.is_agent or ctx.is_json:
@@ -5064,6 +5339,8 @@ def run_set_command(
                 prior_priority=prior_prio,
                 lane_carrier_ref=lane_carrier_ref,
                 lane_carrier_path=lane_carrier_path,
+                policy_override=_policy_override_from_args(args),
+                actor=getattr(args, "actor", None),
             )
 
             prefix = (

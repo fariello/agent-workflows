@@ -839,6 +839,8 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="auth_floor",
         empty_error_renderer="renderer_boundary",
         legacy_flags=(
+            "--policy-allow",
+            "--policy-deny",
             "--message",
             "--by-human",
             "--accept-stale",
@@ -911,6 +913,8 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="auth_floor",
         empty_error_renderer="renderer_boundary",
         legacy_flags=(
+            "--policy-allow",
+            "--policy-deny",
             "--by-human",
             "--message",
             "--accept-stale",
@@ -1310,6 +1314,8 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="dry_run_default",
         empty_error_renderer="renderer_boundary",
         legacy_flags=(
+            "--policy-allow",
+            "--policy-deny",
             "--actor",
             "--message",
             "--apply",
@@ -1340,6 +1346,8 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="auth_floor",
         empty_error_renderer="renderer_boundary",
         legacy_flags=(
+            "--policy-allow",
+            "--policy-deny",
             "--message",
             "--by-human",
             "--accept-stale",
@@ -2023,6 +2031,8 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="auth_floor",
         empty_error_renderer="renderer_boundary",
         legacy_flags=(
+            "--policy-allow",
+            "--policy-deny",
             "--status",
             "--message",
             "--gate-kind",
@@ -2094,6 +2104,8 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="auth_floor",
         empty_error_renderer="renderer_boundary",
         legacy_flags=(
+            "--policy-allow",
+            "--policy-deny",
             "--status",
             "--message",
             "--gate-kind",
@@ -2216,6 +2228,8 @@ COMMAND_INVENTORY: Tuple[CommandDeclaration, ...] = (
         mutation_gate="auth_floor",
         empty_error_renderer="renderer_boundary",
         legacy_flags=(
+            "--policy-allow",
+            "--policy-deny",
             "--message",
             "--by-human",
             "--dry-run",

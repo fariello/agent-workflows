@@ -129,6 +129,7 @@ SUPPORTED_OVERRIDES: FrozenSet[str] = frozenset(
         "allow-terminal-reopen",
         "allow-unreviewed",
         "allow-unresolvable-release-sentinel",
+        "policy-allow",
     )
 )
 

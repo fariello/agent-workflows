@@ -225,6 +225,17 @@ RULE_REGISTRY: Dict[str, RuleSpec] = {
     "check.setid-length-warn": RuleSpec(
         "warning", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-17"
     ),
+    # lifepol `73gon-zom99` E-04 (spec `96neb-muh63` 6.1, Criterion 9): a malformed
+    # `lifecycle_automation_policy` makes every setter refuse with `config-error`, so `aw check`
+    # surfaces the cause once per sweep rather than leaving it to be discovered transition by transition.
+    "check.lifecycle-policy-config-invalid": RuleSpec(
+        "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+    ),
+    # lifepol `73gon-zom99` E-04: a WARNED Blocks-Release transition (->parked, priority demotion) that
+    # the lifecycle policy closes (C-6 policy half) is refused with this id.
+    "check.lifecycle-policy-closed": RuleSpec(
+        "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, ""
+    ),
     "check.setid-length-error": RuleSpec(
         "error", ASSURANCE_REPOSITORY, DET_DETERMINISTIC, "I-17"
     ),
@@ -2832,6 +2843,30 @@ def _filename_setid(name: str) -> Optional[str]:
     if not m or _HHMM_RE.match(m.group("set")):
         return None
     return m.group("set")
+
+
+LIFECYCLE_POLICY_CONFIG_INVALID_RULE = "check.lifecycle-policy-config-invalid"
+
+
+def check_lifecycle_automation_policy_config(repo_root: Path) -> List[_core.Drift]:
+    """One error per reason the configured `lifecycle_automation_policy` cannot be honored (lifepol `73gon-zom99` E-04).
+
+    Delegates to `config.read_lifecycle_automation_policy`, the same reader every setter consults, so
+    `aw check` and the setters cannot disagree about whether the policy is valid. An absent key, or a
+    valid one, yields no findings.
+    """
+    from agent_workflows import config as _cfg
+
+    result = _cfg.read_lifecycle_automation_policy(repo_root)
+    source = result.source or ".aw/config/project.json"
+    return [
+        _core.Drift(
+            f"{source}: {err.location}",
+            LIFECYCLE_POLICY_CONFIG_INVALID_RULE,
+            f"{err.code}: {err.message}",
+        )
+        for err in result.errors
+    ]
 
 
 def check_setid_length(
@@ -6458,6 +6493,12 @@ def check_types(
             )
         except Exception:
             pass
+        # lifepol `73gon-zom99` E-04: the repository-wide lifecycle automation policy config is read once
+        # per full sweep. Its own try/except, matching its neighbours.
+        try:
+            drift.extend(check_lifecycle_automation_policy_config(repo_root))
+        except Exception:
+            pass
         # detrun 22qur-peh16: a dangling From-Spec link is the SPEC-side twin of the From-Backlog scan
         # directly above, so it rides the same once-per-full-sweep seam. Its own try/except (rather
         # than sharing the one above) so a failure in either scan cannot suppress the other.
@@ -8499,6 +8540,8 @@ def evaluate_blocking_close(
     lane_carrier_path: Optional[str] = None,
     lane_carrier_override: Optional[tuple[str, str]] = None,
     carrier_index: Optional[Dict[str, List[Tuple[Path, Optional[str]]]]] = None,
+    policy_override: Optional[Any] = None,
+    actor: Optional[str] = None,
 ) -> CloseVerdict:
     """The shared close-legitimacy predicate for a release-gated backlog item (bklggrad 67tam-vom76).
 
@@ -8515,6 +8558,12 @@ def evaluate_blocking_close(
       -> parked : WARN (allowed): the gate is hidden from the active view; hint to de-gate.
       priority-demote of a blocker (prior_priority outranks the new one): WARN (allowed).
       everything else: ok (unchecked).
+
+    lifepol `73gon-zom99` E-04 (spec `96neb-muh63` 4.1 C-6): the two WARNED branches consult
+    `lifecycle_policy.evaluate_transition` with C-6 present, so a repository policy (or a
+    `--policy-deny C-6` in `policy_override`) that closes them upgrades the warning to an error. The
+    `->done` branch is the C-6 INVARIANT half and is never relaxed by policy. `policy_override` and
+    `actor` are optional, so every existing caller keeps its verdict under the default policy.
     """
     from agent_workflows import artifact_meta as _meta
 
@@ -8714,7 +8763,7 @@ def evaluate_blocking_close(
         )
 
     if target_status == "parked" and blocks_release:
-        return CloseVerdict(
+        warned = CloseVerdict(
             True,
             "warn",
             (
@@ -8723,6 +8772,9 @@ def evaluate_blocking_close(
             ),
             (),
             None,
+        )
+        return _policy_upgrade_warned_close(
+            repo_root, st, target_status, warned, policy_override, actor
         )
 
     if (
@@ -8734,7 +8786,7 @@ def evaluate_blocking_close(
         pr = _PRIORITY_RANK.get((prior_priority or "").lower())
         nr = _PRIORITY_RANK.get((new_priority or "").lower())
         if pr is not None and nr is not None and nr < pr:
-            return CloseVerdict(
+            warned = CloseVerdict(
                 True,
                 "warn",
                 (
@@ -8744,8 +8796,67 @@ def evaluate_blocking_close(
                 (),
                 None,
             )
+            return _policy_upgrade_warned_close(
+                repo_root, st, target_status, warned, policy_override, actor
+            )
 
     return CloseVerdict(True, "ok", "unchecked transition", (), None)
+
+
+#: lifepol `73gon-zom99` E-04: the rule id a policy-upgraded warned close refuses with.
+LIFECYCLE_POLICY_CLOSE_RULE = "check.lifecycle-policy-closed"
+
+
+def _policy_upgrade_warned_close(
+    repo_root: Path,
+    state: Any,
+    target_status: str,
+    warned: CloseVerdict,
+    policy_override: Optional[Any],
+    actor: Optional[str],
+) -> CloseVerdict:
+    """Return ``warned``, or an error verdict when the lifecycle policy closes this C-6 transition.
+
+    The automated-vs-human split is the setter's (`status_set.policy_caller_is_automated`), so `aw
+    check`, the pre-commit hook and the setter cannot disagree about who the caller is. A caller that
+    passes no actor is classified from the environment alone. Never raises: a predicate failure is
+    already a REFUSE verdict, and an import failure keeps the shipped warning.
+    """
+    try:
+        from agent_workflows import config as _cfg
+        from agent_workflows import lifecycle_policy as _lp
+        from agent_workflows import status_set as _ss
+    except Exception:  # noqa: BLE001
+        return warned
+    old_status = str(getattr(state, "status", None) or "open").strip().lower()
+    eff_actor = actor or "aw backlog"
+    automated = _ss.policy_caller_is_automated(
+        eff_actor, by_human=False, target_status=target_status
+    )
+    verdict = _lp.evaluate_transition(
+        "backlog",
+        old_status,
+        target_status,
+        _lp.ConditionState(is_automated=automated, release_blocker_warned=True),
+        lambda: _cfg.read_lifecycle_automation_policy(repo_root),
+        policy_override,
+        actor=eff_actor,
+    )
+    if verdict.permitted:
+        return warned
+    fixes: Tuple[str, ...] = (
+        (f"pass {verdict.remedy_flag} to open it for this call",)
+        if verdict.remedy_flag
+        else ()
+    )
+    return CloseVerdict(
+        False,
+        "error",
+        f"{warned.reason}; the lifecycle policy refuses it ({verdict.closure_kind}): {verdict.reason}",
+        fixes,
+        None,
+        LIFECYCLE_POLICY_CLOSE_RULE,
+    )
 
 
 _BACKLOG_DONE_RE = _re.compile(r"(?:^|/)backlog/done/[^/]+\.md$")

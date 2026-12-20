@@ -3089,6 +3089,11 @@ def _build_finalize_transition_inputs(
         actor, default_tool="aw ipd finalize", run_id=run_id
     )
     ns = argparse.Namespace(actor=actor, message=message, by_human=False, run_id=run_id)
+    # The effective loosening overrides from the lifecycle policy gate, so the transition event
+    # carries the structured `policy-allow` token; the message already carries the note.
+    ns.lifecycle_policy_effective_overrides = list(
+        (evidence.get("lifecycle_policy") or {}).get("effective_overrides") or ()
+    )
     return ns, extra_events
 
 
@@ -6272,6 +6277,10 @@ ROLLUP_SHARED_GATES: Tuple[str, ...] = (
     # `post-transition` lint on the committed plan, INCLUDING the terminal attribution rule
     # (`_check_terminal_attribution`), which is what forces the honest history entry of E-04.
     "post-transition-lint",
+    # The lifecycle automation policy (lifepol `73gon-zom99` E-03, spec `96neb-muh63` 3.6, 7.3): both
+    # paths call `_terminal_policy_verdict` before any mutation, so a repository that closes C-7
+    # (an automated terminal write) closes the rollup exactly as it closes `finalize`.
+    "lifecycle-policy",
 )
 
 #: The gates the rollup DELIBERATELY does not perform, each with the reason. A gate may appear here
@@ -6316,6 +6325,9 @@ ROLLUP_REFUSED_WORKER_ROLE = "worker-role"
 ROLLUP_REFUSED_PLAN_HELD = "plan-held-by-live-run"
 ROLLUP_REFUSED_UNOWNED_EDIT = "unowned-edit-to-plan"
 ROLLUP_REFUSED_NONCONFORMING_ROWS = "nonconforming-orchestrator-rows"
+#: lifepol `73gon-zom99` E-03: the lifecycle automation policy refused the terminal write (spec
+#: `96neb-muh63` 4.1 C-7, 6.1). Shared by `finalize` and the rollup so both report one vocabulary.
+ROLLUP_REFUSED_POLICY = "lifecycle-policy-refused"
 
 #: The single canonical sentence stating that an orchestrator's items were superseded by retirement.
 #: Reused by rollup_history_message and written into the retired plan body (IPD 69mah-cuq26 E-03).
@@ -6454,6 +6466,66 @@ def _assert_rollup_touched_only_owned_paths(
     )
 
 
+def _terminal_policy_verdict(
+    repo_root: Path,
+    plan_path: Path,
+    actor: str,
+    *,
+    policy_allow: Optional[Sequence[str]] = None,
+    policy_deny: Optional[Sequence[str]] = None,
+    scope_reason_answered: bool = False,
+    env: Optional[Mapping[str, str]] = None,
+) -> Any:
+    """The lifecycle-policy verdict for an `ipd:<current>->executed` terminal write (lifepol `73gon-zom99` E-03).
+
+    One helper for BOTH terminal paths (`finalize` and `retire_orchestrator`), so the rollup cannot
+    drift from the main path (spec `96neb-muh63` 7.3). C-7 is present whenever the caller is automated,
+    and C-5 is present when an automated caller is ANSWERING a scope-reason demand. The C-4, C-5 demand,
+    C-8 and C-9 invariants stay where they are enforced today, untouched. Never raises: the predicate
+    turns its own failures into a REFUSE verdict.
+    """
+    from agent_workflows import config as _cfg
+    from agent_workflows import lifecycle_policy as _lp
+    from agent_workflows import status_set as _ss
+
+    current = "approved"
+    try:
+        rec = _ss.read_artifact_record(plan_path, repo_root, default_type="plans")
+        if rec is not None and rec.status:
+            current = _ss.normalize_target_status(rec.status, "plans").strip().lower()
+    except Exception:  # noqa: BLE001
+        pass
+    automated = _ss.policy_caller_is_automated(
+        actor,
+        by_human=False,
+        target_status="executed",
+        env=os.environ if env is None else env,
+    )
+    return _lp.evaluate_transition(
+        "ipd",
+        current,
+        "executed",
+        _lp.ConditionState(
+            is_automated=automated,
+            automated_scope_reason=bool(automated and scope_reason_answered),
+        ),
+        lambda: _cfg.read_lifecycle_automation_policy(repo_root),
+        _lp.PolicyOverride(
+            allow=tuple(str(t) for t in (policy_allow or ()) if str(t).strip()),
+            deny=tuple(str(t) for t in (policy_deny or ()) if str(t).strip()),
+        ),
+        actor=actor,
+    )
+
+
+def _policy_attestation_note(verdict: Any) -> str:
+    """The message suffix recording each EFFECTIVE loosening override (decision D2); empty otherwise."""
+    return " ".join(
+        f"[lifecycle policy override: --policy-allow {tok}]"
+        for tok in (getattr(verdict, "effective_overrides", ()) or ())
+    )
+
+
 def retire_orchestrator(
     repo_root: Path,
     plan_path: Path,
@@ -6467,6 +6539,8 @@ def retire_orchestrator(
     fault_injection: Optional[str] = None,
     env: Optional[Mapping[str, str]] = None,
     take_over: Optional[str] = None,
+    policy_allow: Optional[Sequence[str]] = None,
+    policy_deny: Optional[Sequence[str]] = None,
 ) -> FinalizeResult:
     """RETIRE an Order-0 orchestrator as a runner rollup step (spec `95mon-hep29` R-4/R-5/R-6).
 
@@ -6737,6 +6811,34 @@ def retire_orchestrator(
     if take_over_data is not None:
         overridden_id = take_over_data["overridden_run_id"] or "<unknown>"
         message = f"{message}; override: live holder run '{overridden_id}' overridden: {take_over_data['reason']}"
+
+    # --- GATE: the lifecycle automation policy (lifepol `73gon-zom99` E-03), before any mutation and
+    # in the dry run too, so a closed C-7 is reported by the preview rather than discovered at apply.
+    policy_verdict = _terminal_policy_verdict(
+        repo_root,
+        plan_path,
+        actor,
+        policy_allow=policy_allow,
+        policy_deny=policy_deny,
+        env=env,
+    )
+    evidence["lifecycle_policy"] = {
+        "verdict": policy_verdict.verdict,
+        "closure_kind": policy_verdict.closure_kind,
+        "reason": policy_verdict.reason,
+        "effective_overrides": list(policy_verdict.effective_overrides),
+    }
+    if not policy_verdict.permitted:
+        return FinalizeResult(
+            EXIT_FINDINGS,
+            None,
+            f"REFUSED: {_ss.format_policy_refusal(policy_verdict)}",
+            evidence,
+            (ROLLUP_REFUSED_POLICY,),
+        )
+    policy_note = _policy_attestation_note(policy_verdict)
+    if policy_note:
+        message = f"{message} {policy_note}"
     evidence["history_message"] = message
     evidence["shared_gates"] = list(ROLLUP_SHARED_GATES)
     evidence["omitted_gates"] = dict(ROLLUP_OMITTED_GATES)
@@ -6813,6 +6915,8 @@ def finalize(
     take_over: Optional[str] = None,
     without_receipt: Optional[str] = None,
     base: Optional[str] = None,
+    policy_allow: Optional[Sequence[str]] = None,
+    policy_deny: Optional[Sequence[str]] = None,
 ) -> FinalizeResult:
     """The atomic terminal transaction for one IPD (precheck + two-way reconciliation + transition).
 
@@ -7056,6 +7160,40 @@ def finalize(
             evidence,
             tuple(findings_list),
         )
+
+    # --- GATE: the lifecycle automation policy (lifepol `73gon-zom99` E-03, spec `96neb-muh63` 3.3,
+    # 4.1 C-5/C-7). AFTER reconciliation, because C-5 is whether an automated caller is answering a
+    # scope-reason demand; BEFORE the preview return and any journal write, so a refusal is side-effect
+    # free and a dry run reports it.
+    policy_verdict = _terminal_policy_verdict(
+        repo_root,
+        plan_path,
+        actor,
+        policy_allow=policy_allow,
+        policy_deny=policy_deny,
+        scope_reason_answered=bool(reconcile.reasons),
+        env=env,
+    )
+    evidence["lifecycle_policy"] = {
+        "verdict": policy_verdict.verdict,
+        "closure_kind": policy_verdict.closure_kind,
+        "reason": policy_verdict.reason,
+        "effective_overrides": list(policy_verdict.effective_overrides),
+    }
+    if not policy_verdict.permitted:
+        return FinalizeResult(
+            EXIT_FINDINGS,
+            None,
+            f"finalize refused: {_ss.format_policy_refusal(policy_verdict)} (plan left unmoved).",
+            evidence,
+            (ROLLUP_REFUSED_POLICY,),
+        )
+    # The override is recorded ONCE, here, in the caller's message, which the composer then fits to
+    # the history cap. `status_set` skips the policy for a plan `->executed`, so it cannot append it
+    # again (no double suffix).
+    policy_note = _policy_attestation_note(policy_verdict)
+    if policy_note:
+        message = f"{message} {policy_note}"
 
     if not apply:
         return FinalizeResult(
@@ -8239,6 +8377,8 @@ def _run_finalize_impl(args) -> int:
         take_over=getattr(args, "take_over", None),
         without_receipt=getattr(args, "without_receipt", None),
         base=getattr(args, "base", None),
+        policy_allow=getattr(args, "policy_allow", None),
+        policy_deny=getattr(args, "policy_deny", None),
     )
 
     notice = receiptless_notice(result.evidence or {})
