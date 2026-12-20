@@ -1,6 +1,6 @@
 ---
 id: 96neb-muh63
-status: implementing
+status: implemented
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/96neb-muh63.jsonl; use `aw show 96neb-muh63`; agents read .aw/AGENT_QUICKSTART.md -->
 # Spec: Lifecycle automation policy: one configurable per-(type, transition) permission surface
