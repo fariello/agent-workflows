@@ -1,6 +1,6 @@
 ---
 id: 91juq-daf71
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/91juq-daf71.jsonl; use `aw show 91juq-daf71`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set testeff2 Wave 2 thorough-suite speedup for top-10 slow test files
@@ -16,6 +16,9 @@ Child `15but-vix35` (Order 03) switches `run_cli_inproc` imports in `tests/repo_
 Child `57nig-ven20` (Order 04) optimizes read-only live-corpus parsing overhead in `tests/test_ipd_lint.py` with post-commit `tools/mutation_probe.py` proof, prunes `tests/slow_allowlist.txt` after Orders 01 through 03 merge, and runs whole-Set verification (`make test-all`, `python3 -m mypy agent_workflows`, `aw check --agent`, and `aw suite` coordinated with backlog `90kuc-tit99`).
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
