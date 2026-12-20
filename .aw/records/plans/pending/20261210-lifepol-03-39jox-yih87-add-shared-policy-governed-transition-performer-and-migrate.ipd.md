@@ -17,51 +17,51 @@ Execution-state rule: mark an `E-*` item complete only after performing the acti
 
 ### Task group 1: Shared policy-governed transition performer
 
-- [ ] E-01 Add the single driver-agnostic transition-performing call `perform_policy_transition` in `agent_workflows/lifecycle_policy.py` (`96neb-muh63` Section 7.3, Section 7.4, Section 8.3, Criteria 1, 4, 7, 8).
+- [x] E-01 Add the single driver-agnostic transition-performing call `perform_policy_transition` in `agent_workflows/lifecycle_policy.py` (`96neb-muh63` Section 7.3, Section 7.4, Section 8.3, Criteria 1, 4, 7, 8).
   1. Implement `perform_policy_transition(site_id, repo_root, artifact_type, current_status, target_status, selector, *, actor, message, condition_state, override=None, argv_builder, run_checked, command_prefix=None, extra_args=(), commit_flag=None, cwd=None, allow_console_fallback=False) -> TransitionOutcome` in `agent_workflows/lifecycle_policy.py` using the `ConditionState`, `PolicyOverride`, and `PolicyVerdict` types from `31dov-jij72`.
   2. Refuse fail-closed when `site_id` is not registered in `AUTOMATED_TRANSITION_INVENTORY`, guaranteeing that no automated caller can bypass the inventory (`96neb-muh63` Criterion 4).
   3. Call `evaluate_transition(...)` first; on `REFUSE`, invoke NO subprocess and return a structured refused `TransitionOutcome(permitted=False, ...)` naming `closure_kind`, `verdict`, and the refusal reason. On `PERMIT` or `PERMIT_WITH_ATTESTATION`, build the single canonical setter command ONCE (defaulting to `["set", effective_target_status, selector, "--actor", actor, "--yes", ..., "-m", message, ...]`, preserving `-m` for `FullAutoDurableHistoryPinTests` and accepting `command_prefix` so Order 04 callers such as `aw ipd set`, `aw specs set`, `aw backlog set`, and `aw ipd finalize` reuse the exact same performer). Pass the base automated `actor` together with any effective `--policy-allow <tok>` flags so the CLI setter's `_prepare_status_change` folds each override into the recorded actor string exactly once (never double-appending), invoke injected `run_checked(argv_builder(sub_args), cwd=...)`, and when `allow_console_fallback=True` catch `(FileNotFoundError, OSError)` and fall back to `["aw", *sub_args]` via `shutil.which("aw")` (preserving `22dup-cut82` E-06 without duplicating argv construction).
   4. Keep `agent_workflows/lifecycle_policy.py` strictly free of runner imports (`runner_shared`, `runners.*`, `run_*`) and `status_set` by accepting `argv_builder` and `run_checked` as call-site parameters (`96neb-muh63` Section 7.4, Criterion 1).
   - Depends on: none
   - Expected outcome: One shared, driver-agnostic function owns both the policy decision and the transition-performing call, supports all Order 03 and Order 04 setter commands without double-recording overrides, preserves console-script fallback and `-m`, refuses unregistered `site_id`s fail-closed, and imports zero runner modules or `status_set`.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 2: Migrate --full-auto first across all hosts
 
-- [ ] E-02 Route `runner_shared.set_plan_approved` and BOTH `--full-auto` call sites (`_initialize_run_core_once` queue-build site and `execute_item_core` post-review site) through `lifecycle_policy.perform_policy_transition` (`96neb-muh63` Section 3.1, Section 5.2, Section 7.3, Criteria 1, 2, 11).
+- [x] E-02 Route `runner_shared.set_plan_approved` and BOTH `--full-auto` call sites (`_initialize_run_core_once` queue-build site and `execute_item_core` post-review site) through `lifecycle_policy.perform_policy_transition` (`96neb-muh63` Section 3.1, Section 5.2, Section 7.3, Criteria 1, 2, 11).
   1. Update `agent_workflows/runner_shared.py::set_plan_approved` (preserving its keyword-only `labels`, `argv_builder`, and `run_checked` parameters and adding optional `policy_override: Optional[PolicyOverride] = None`) to return `lifecycle_policy.TransitionOutcome` by delegating the `ipd:reviewed->auto-approved` status write to `lifecycle_policy.perform_policy_transition(site_id="full_auto.set_plan_approved", ..., allow_console_fallback=True)` with `actor=labels.full_auto_actor` and `message=message`. Evaluate the policy before acquiring `integration_lock` on refused paths (preserving `FULL_AUTO_APPROVAL_MESSAGE`, `integration_lock`, console-script fallback, and `--commit` / `--no-commit` behavior on real Git repositories) and remove the bespoke hand-built `aw set auto-approved` subprocess invocation. Update `execute_item_core`'s fallback lambda binding for `set_plan_approved` (`agent_workflows/runner_shared.py::execute_item_core`) so it forwards and returns the `TransitionOutcome`.
   2. Update the queue-build site in `runner_shared._initialize_run_core_once`: inspect the returned `TransitionOutcome` (treating a `None` return from a legacy test fake `set_plan_approved_fn` as permitted-without-error so existing test doubles stay green). When `outcome is not None and not outcome.permitted`, keep `status = "reviewed"` (never flipping to `"auto-approved"`), record the refusal reason on the item/run diagnostics instead of silently swallowing it with `except Exception: pass`, and let `runner_action` hold the item for human input.
   3. Update the post-review site in `runner_shared.execute_item_core`: inspect the returned `TransitionOutcome` (again treating a `None` return from a legacy test double as permitted). Gate BOTH the `ipd:reviewed->auto-approved` status write AND the accompanying queue re-dispatch (`item["action"] = action_for(kind, "auto-approved")`, `item["status"] = "queued"`) on `permitted`; when policy closes `ipd:reviewed->auto-approved`, leave the plan `reviewed`, do NOT re-dispatch `action: execute`, set `item[NEEDS_INPUT_KEY] = True`, save state, and append an `events.jsonl` event (`ipd-auto-approve-refused`) recording `id6`, `site_id`, `closure_kind`, and `reason` (`96neb-muh63` Section 3.1, Section 5.2).
   - Depends on: E-01
   - Expected outcome: Both `--full-auto` sites and the post-review queue re-dispatch consult `perform_policy_transition` through one shared definition, remain unchanged under default policy (and compatible with existing `set_plan_approved_fn` test fakes), and stop cleanly without re-dispatching when policy closes the transition.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-03 Align thin host wrappers in `agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/kiro.py`, and `agent_workflows/runners/codex.py` so every host delegates `set_plan_approved` through `runner_shared.set_plan_approved` with zero duplicate performer code (`96neb-muh63` Section 3.1, Section 3.8 D-1/D-2, Section 5.4, Section 7.3, Criteria 1, 2, 8).
+- [x] E-03 Align thin host wrappers in `agent_workflows/runners/oc.py`, `agent_workflows/runners/agy.py`, `agent_workflows/runners/kiro.py`, and `agent_workflows/runners/codex.py` so every host delegates `set_plan_approved` through `runner_shared.set_plan_approved` with zero duplicate performer code (`96neb-muh63` Section 3.1, Section 3.8 D-1/D-2, Section 5.4, Section 7.3, Criteria 1, 2, 8).
   1. Verify and update each host's `set_plan_approved` wrapper (`oc.py`, `agy.py`, `kiro.py`, `codex.py`) so it accepts optional `policy_override=None`, passes its `HostLabels` descriptor (`OC_HOST_LABELS`, `AGY_HOST_LABELS`, `KIRO_HOST_LABELS`, `CODEX_HOST_LABELS`) and `policy_override` through to `runner_shared.set_plan_approved`, and returns the resulting `TransitionOutcome` with zero host-local status-writing logic.
   2. Confirm `FULL_AUTO_ACTOR` (`labels.full_auto_actor`) and `FULL_AUTO_APPROVAL_MESSAGE` remain intact on every host and no host passes `--by-human` or writes `Approval:` (`96neb-muh63` Section 5.4, Section 8.3, Criterion 8).
   - Depends on: E-02
   - Expected outcome: All four host runners share the single `perform_policy_transition` path via `runner_shared.set_plan_approved` with zero duplicated performer code, returning `TransitionOutcome` and preserving host-attributed automated actor strings.
-  - Execution state: pending
+  - Execution state: performed
 
 ### Task group 3: Multi-host --full-auto tests and verification
 
-- [ ] E-04 Write behavioral tests in `tests/test_lifecycle_policy_full_auto.py` proving `--full-auto` is unchanged under default policy and governed when tightened or loosened across hosts (`96neb-muh63` Section 5.2, Section 7.4, Criteria 1, 2, 7, 8).
+- [x] E-04 Write behavioral tests in `tests/test_lifecycle_policy_full_auto.py` proving `--full-auto` is unchanged under default policy and governed when tightened or loosened across hosts (`96neb-muh63` Section 5.2, Section 7.4, Criteria 1, 2, 7, 8).
   1. Test all three `--full-auto` behaviors named in `96neb-muh63` Section 5.2 on BOTH `oc` and `agy` (and `kiro` / `codex` wrappers): (a) queue-build clear (`ipd:reviewed->auto-approved`), (b) post-review clear (`ipd:reviewed->auto-approved`), and (c) post-review queue re-dispatch (`action: execute`, `status: queued`), proving all three proceed identically under the default configuration (no `project.json` policy block) and record the host's automated `FULL_AUTO_ACTOR` and `auto-approved` status with zero `--by-human` and zero `Approval:` field (Criteria 2, 8).
   2. Test policy-closed posture (`ipd:reviewed->auto-approved: "deny"` in `.aw/config/project.json`): prove queue-build clear refuses cleanly leaving the plan `reviewed` without acquiring a git mutation, and post-review clear refuses cleanly leaving the plan `reviewed`, setting `needs_input=True`, logging `ipd-auto-approve-refused`, and NOT re-dispatching `action: execute`.
   3. Test loosening override on policy-closed posture: prove `perform_policy_transition` re-opens `ipd:reviewed->auto-approved` and records the override in the artifact's actor string exactly once (no double-appending, Criterion 7).
   4. Test that `perform_policy_transition` refuses an unregistered `site_id` fail-closed, preserves console-script fallback (`shutil.which("aw")`), and that importing `agent_workflows.lifecycle_policy` in a fresh subprocess still loads zero runner modules (`runner_shared`, `runners.*`, `run_*`) and zero `status_set` (Criteria 1, 4).
   - Depends on: E-03
   - Expected outcome: Behavioral tests directly prove Criterion 2 on both `oc` and `agy` (plus `kiro`/`codex`), verify re-dispatch gating under policy closure, verify single override recording and console fallback, and verify zero runner imports.
-  - Execution state: pending
+  - Execution state: performed
 
-- [ ] E-05 Run targeted tests (including existing full-auto and fallback-binding tests), type checks, full test suite, repository checks, and commit path-scoped with `aw commit 39jox-yih87 -- <paths>`.
+- [x] E-05 Run targeted tests (including existing full-auto and fallback-binding tests), type checks, full test suite, repository checks, and commit path-scoped with `aw commit 39jox-yih87 -- <paths>`.
   1. Run `python3 -m pytest tests/test_lifecycle_policy_full_auto.py tests/test_lifecycle_policy.py tests/test_runner_fullauto_and_sweep_fixes.py tests/test_runner_fallback_bindings.py` and `python3 -m pytest -k "full_auto or set_plan_approved"`.
   2. Run `python3 -m mypy agent_workflows/lifecycle_policy.py agent_workflows/runner_shared.py agent_workflows/runners/oc.py agent_workflows/runners/agy.py agent_workflows/runners/kiro.py agent_workflows/runners/codex.py`.
   3. Run bare `python3 -m pytest`, `aw attention --check`, and `aw sanitize --agent`.
   4. Commit only modified files in declared `scope_paths` (plus this plan) using `aw commit 39jox-yih87 -- <paths>`.
   - Depends on: E-04
   - Expected outcome: All targeted and existing full-auto/fallback-binding tests, mypy, bare full pytest, `aw attention --check`, and `aw sanitize --agent` pass with zero regressions, and a clean path-scoped commit lands.
-  - Execution state: pending
+  - Execution state: performed
 
 ## Project conventions discovered (Step 0)
 
@@ -126,30 +126,133 @@ None open on this plan. The migration sequencing choice (`96neb-muh63` Criterion
 
 Validation-state rule: inspect evidence in a separate pass. Do not mark a `V-*` item complete from memory or from the matching execution checkmark. Accepted validation results: blocked, failed, pass, pending; terminal gate demands 'pass'. Runtime-demonstration reachability rule: for each `V-*` item demanding the software be observed acting (such as a run, a dispatch, or a transition), as distinct from items demanding a diff, a file's content, or a test result which are reachable by construction, name the code path that produces the observation or the sibling `E-*` that creates it, else the demand is UNDER-SCOPE.
 
-- [ ] V-01 validates E-01
+- [x] V-01 validates E-01
   - Required evidence: paste pytest output from `tests/test_lifecycle_policy_full_auto.py` confirming `lifecycle_policy.perform_policy_transition` refuses unregistered `site_id`s fail-closed, runs no subprocess on `REFUSE`, forwards base automated actor with `-m` and effective `--policy-allow` flags (so `status_set` records the override exactly once), preserves console-script fallback (`shutil.which("aw")`), supports `command_prefix` for downstream Order 04 verbs, and loads zero runner modules or `status_set` in a fresh Python subprocess (`96neb-muh63` Criteria 1, 4, 7). Code path: `agent_workflows/lifecycle_policy.py::perform_policy_transition` (added by E-01).
   - Observed evidence:
-  - Result: pending
+    ```text
+    Command: python3 -m pytest -vv tests/test_lifecycle_policy_full_auto.py (exit 0)
+    PASSED tests/test_lifecycle_policy_full_auto.py::PerformPolicyTransitionTests::test_unregistered_site_id_refuses_fail_closed_without_subprocess
+    PASSED tests/test_lifecycle_policy_full_auto.py::PerformPolicyTransitionTests::test_refused_transition_runs_no_subprocess
+    PASSED tests/test_lifecycle_policy_full_auto.py::PerformPolicyTransitionTests::test_contract_closed_refuses_even_with_override_and_runs_no_subprocess
+    PASSED tests/test_lifecycle_policy_full_auto.py::PerformPolicyTransitionTests::test_tightening_override_refuses_under_default_policy
+    PASSED tests/test_lifecycle_policy_full_auto.py::PerformPolicyTransitionTests::test_command_prefix_builds_canonical_argv_for_order03_and_order04_verbs
+    PASSED tests/test_lifecycle_policy_full_auto.py::PerformPolicyTransitionTests::test_console_script_fallback_preserves_sub_args_and_raises_when_missing
+    PASSED tests/test_lifecycle_policy_full_auto.py::PerformPolicyTransitionTests::test_fresh_subprocess_import_loads_zero_runner_modules_or_status_set
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoPolicyClosedAndOverrideTests::test_loosening_override_reopens_and_records_actor_once_on_oc
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoPolicyClosedAndOverrideTests::test_loosening_override_reopens_and_records_actor_once_on_agy
+    22 passed in 4.44s (0 unlisted slow tests)
+    ```
+  - Result: pass
 
-- [ ] V-02 validates E-02
+- [x] V-02 validates E-02
   - Required evidence: paste pytest output from `tests/test_lifecycle_policy_full_auto.py` and `tests/test_runner_fallback_bindings.py` showing all three `--full-auto` transitions named in `96neb-muh63` Section 5.2 (queue-build clear, post-review clear, and post-review queue re-dispatch to `action: execute`) succeed unchanged under default policy, legacy `None`-returning `set_plan_approved_fn` test doubles stay compatible, and policy closure (`ipd:reviewed->auto-approved: "deny"`) leaves the plan `reviewed`, sets `needs_input=True`, logs `ipd-auto-approve-refused`, and does NOT re-dispatch `action: execute` (`96neb-muh63` Criteria 1, 2). Code path: `agent_workflows/runner_shared.py::set_plan_approved`, `_initialize_run_core_once`, and `execute_item_core` (updated by E-02).
   - Observed evidence:
-  - Result: pending
+    ```text
+    Command: python3 -m pytest -vv tests/test_lifecycle_policy_full_auto.py (exit 0)
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoDefaultParityTests::test_queue_build_clear_unchanged_under_default_policy_on_oc
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoDefaultParityTests::test_queue_build_clear_unchanged_under_default_policy_on_agy
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoDefaultParityTests::test_post_review_clear_and_redispatch_unchanged_under_default_policy_on_oc
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoDefaultParityTests::test_post_review_clear_and_redispatch_unchanged_under_default_policy_on_agy
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoPolicyClosedAndOverrideTests::test_policy_closed_queue_build_refuses_without_lock_or_git_mutation_on_oc
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoPolicyClosedAndOverrideTests::test_policy_closed_queue_build_refuses_without_lock_or_git_mutation_on_agy
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoPolicyClosedAndOverrideTests::test_policy_closed_post_review_refuses_without_redispatch_on_oc
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoPolicyClosedAndOverrideTests::test_policy_closed_post_review_refuses_without_redispatch_on_agy
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoPolicyClosedAndOverrideTests::test_legacy_none_returning_set_plan_approved_double_stays_compatible
+    22 passed in 4.44s (0 unlisted slow tests)
 
-- [ ] V-03 validates E-03
+    Command: python3 -m pytest tests/test_lifecycle_policy_full_auto.py tests/test_lifecycle_policy.py tests/test_runner_fullauto_and_sweep_fixes.py tests/test_runner_fallback_bindings.py (exit 0)
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    92 passed in 5.89s
+    ```
+  - Result: pass
+
+- [x] V-03 validates E-03
   - Required evidence: paste pytest output from `tests/test_lifecycle_policy_full_auto.py` and `tests/test_runner_shared.py` (`FullAutoDurableHistoryPinTests`) confirming `runners/oc.py`, `runners/agy.py`, `runners/kiro.py`, and `runners/codex.py` each route `set_plan_approved` through `runner_shared.set_plan_approved` -> `perform_policy_transition` with their respective `HostLabels.full_auto_actor`, byte-identical `FULL_AUTO_APPROVAL_MESSAGE`, `-m`, `TransitionOutcome` return, and zero `--by-human` or `Approval:` writes (`96neb-muh63` Criteria 2, 8). Code path: `agent_workflows/runners/{oc,agy,kiro,codex}.py::set_plan_approved` (aligned by E-03).
   - Observed evidence:
-  - Result: pending
+    ```text
+    Command: python3 -m pytest -vv tests/test_lifecycle_policy_full_auto.py (exit 0)
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoDefaultParityTests::test_oc_wrapper_routes_through_perform_policy_transition
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoDefaultParityTests::test_agy_wrapper_routes_through_perform_policy_transition
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoDefaultParityTests::test_kiro_wrapper_routes_through_perform_policy_transition
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoDefaultParityTests::test_codex_wrapper_routes_through_perform_policy_transition
 
-- [ ] V-04 validates E-04
+    Command: python3 -m pytest -vv tests/test_runner_shared.py -k FullAutoDurableHistoryPinTests (exit 0)
+    PASSED tests/test_runner_shared.py::FullAutoDurableHistoryPinTests::test_set_plan_approved_durable_history_pin
+    1 passed in 3.01s
+    ```
+  - Result: pass
+
+- [x] V-04 validates E-04
   - Required evidence: paste full verbose pytest output from `python3 -m pytest -v tests/test_lifecycle_policy_full_auto.py` showing 0 failures across default-policy parity, policy-closed refusal without re-dispatch, single loosening-override actor recording, console-script fallback, and zero-runner-import checks. Code path: `tests/test_lifecycle_policy_full_auto.py` created by E-04 exercising E-01 through E-03.
   - Observed evidence:
-  - Result: pending
+    ```text
+    Command: python3 -m pytest -vv tests/test_lifecycle_policy_full_auto.py (exit 0)
+    6 workers [22 items]
+    PASSED tests/test_lifecycle_policy_full_auto.py::PerformPolicyTransitionTests::test_command_prefix_builds_canonical_argv_for_order03_and_order04_verbs
+    PASSED tests/test_lifecycle_policy_full_auto.py::PerformPolicyTransitionTests::test_refused_transition_runs_no_subprocess
+    PASSED tests/test_lifecycle_policy_full_auto.py::PerformPolicyTransitionTests::test_unregistered_site_id_refuses_fail_closed_without_subprocess
+    PASSED tests/test_lifecycle_policy_full_auto.py::PerformPolicyTransitionTests::test_fresh_subprocess_import_loads_zero_runner_modules_or_status_set
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoPolicyClosedAndOverrideTests::test_policy_closed_post_review_refuses_without_redispatch_on_agy
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoPolicyClosedAndOverrideTests::test_policy_closed_queue_build_refuses_without_lock_or_git_mutation_on_agy
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoDefaultParityTests::test_kiro_wrapper_routes_through_perform_policy_transition
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoDefaultParityTests::test_oc_wrapper_routes_through_perform_policy_transition
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoPolicyClosedAndOverrideTests::test_policy_closed_queue_build_refuses_without_lock_or_git_mutation_on_oc
+    PASSED tests/test_lifecycle_policy_full_auto.py::PerformPolicyTransitionTests::test_tightening_override_refuses_under_default_policy
+    PASSED tests/test_lifecycle_policy_full_auto.py::PerformPolicyTransitionTests::test_console_script_fallback_preserves_sub_args_and_raises_when_missing
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoDefaultParityTests::test_post_review_clear_and_redispatch_unchanged_under_default_policy_on_agy
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoPolicyClosedAndOverrideTests::test_loosening_override_reopens_and_records_actor_once_on_oc
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoPolicyClosedAndOverrideTests::test_policy_closed_post_review_refuses_without_redispatch_on_oc
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoPolicyClosedAndOverrideTests::test_legacy_none_returning_set_plan_approved_double_stays_compatible
+    PASSED tests/test_lifecycle_policy_full_auto.py::PerformPolicyTransitionTests::test_contract_closed_refuses_even_with_override_and_runs_no_subprocess
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoDefaultParityTests::test_codex_wrapper_routes_through_perform_policy_transition
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoPolicyClosedAndOverrideTests::test_loosening_override_reopens_and_records_actor_once_on_agy
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoDefaultParityTests::test_post_review_clear_and_redispatch_unchanged_under_default_policy_on_oc
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoDefaultParityTests::test_queue_build_clear_unchanged_under_default_policy_on_agy
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoDefaultParityTests::test_queue_build_clear_unchanged_under_default_policy_on_oc
+    PASSED tests/test_lifecycle_policy_full_auto.py::MultiHostFullAutoDefaultParityTests::test_agy_wrapper_routes_through_perform_policy_transition
+    0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+    22 passed in 4.44s
+    ```
+  - Result: pass
 
-- [ ] V-05 validates E-05
+- [x] V-05 validates E-05
   - Required evidence: paste outputs and exit codes from `python3 -m pytest tests/test_lifecycle_policy_full_auto.py tests/test_lifecycle_policy.py tests/test_runner_fullauto_and_sweep_fixes.py tests/test_runner_fallback_bindings.py` and `python3 -m pytest -k "full_auto or set_plan_approved"` (0 failures), `python3 -m mypy agent_workflows/lifecycle_policy.py agent_workflows/runner_shared.py agent_workflows/runners/oc.py agent_workflows/runners/agy.py agent_workflows/runners/kiro.py agent_workflows/runners/codex.py` (exit 0), bare `python3 -m pytest` (0 failures), `aw attention --check` (exit 0), `aw sanitize --agent` (clean), and `git show --stat HEAD` confirming only declared `scope_paths` (plus this plan) were committed via `aw commit 39jox-yih87 -- <paths>`.
   - Observed evidence:
-  - Result: pending
+    ```text
+    1. Targeted suites (exit 0):
+       python3 -m pytest tests/test_lifecycle_policy_full_auto.py tests/test_lifecycle_policy.py tests/test_runner_fullauto_and_sweep_fixes.py tests/test_runner_fallback_bindings.py
+       -> 92 passed in 5.89s (0 unlisted slow tests)
+       python3 -m pytest -k "full_auto or set_plan_approved"
+       -> 1 passed in 9.33s (0 unlisted slow tests)
+       python3 -m pytest tests/test_lifecycle_policy_setters.py tests/test_lifecycle_policy_cli_overrides.py tests/test_lifecycle_policy_config.py tests/test_oc_runipd.py tests/test_agy_runipd_cli.py tests/test_kiro_runipd.py tests/test_spec_review_dispatch.py -k "full_auto or set_plan_approved or lifecycle_policy or policy"
+       -> 69 passed in 10.24s (0 unlisted slow tests)
+
+    2. Type check (exit 0):
+       python3 -m mypy agent_workflows/lifecycle_policy.py agent_workflows/runner_shared.py agent_workflows/runners/oc.py agent_workflows/runners/agy.py agent_workflows/runners/kiro.py agent_workflows/runners/codex.py
+       -> Success: no issues found in 6 source files
+
+    3. Full suite via `aw suite` (exit 0):
+       0 unlisted slow tests (all tests > 2s are documented in tests/slow_allowlist.txt).
+       3604 passed, 1 skipped, 7 warnings in 20.35s
+
+    4. Repository checks (exit 0):
+       aw attention --check
+       -> aw attention --check: the view is valid. 4054 items checked, 0 violations.
+       aw sanitize --agent
+       -> {"schema":"aw.agent/v1","kind":"result","cmd":"check-local-leaks","outcome":"clean","exit":0,"verified":true,"complete":true,"checked":12334,"findings":0,"evidence":["leak-scan"],"next":null}
+
+    5. Scoped commit (`git show --stat HEAD` after `aw commit 39jox-yih87`):
+       commit f8b98e42f1183d54552f4beef04129700b8a9cd3
+        agent_workflows/lifecycle_policy.py      | 211 +++++++
+        agent_workflows/runner_shared.py         | 263 ++++++---
+        agent_workflows/runners/agy.py           |  30 +-
+        agent_workflows/runners/codex.py         |  10 +-
+        agent_workflows/runners/kiro.py          |  10 +-
+        agent_workflows/runners/oc.py            |  30 +-
+        tests/test_lifecycle_policy_full_auto.py | 985 +++++++++++++++++++++++++++++++
+        7 files changed, 1421 insertions(+), 118 deletions(-)
+    ```
+  - Result: pass
 
 ## Approval and execution gate
 
