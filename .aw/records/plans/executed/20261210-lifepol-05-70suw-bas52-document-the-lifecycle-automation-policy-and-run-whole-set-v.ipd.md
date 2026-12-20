@@ -1,6 +1,6 @@
 ---
 id: 70suw-bas52
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/70suw-bas52.jsonl; use `aw show 70suw-bas52`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Document the lifecycle automation policy and run whole-Set validation for spec 96neb-muh63
