@@ -155,6 +155,16 @@ make test-serial   # i.e. python3 -m unittest discover -s tests -t .
 
 Because `unittest` does not load `conftest.py`, it loses that runner's role scrub and `PYTHONPATH` pin, which is why the serial runner is for the isolation-debugging purpose already stated here and tests spawn the CLI only through `tests/support.run_cli`.
 
+### Core-tier marker authoring
+
+Assign module-level `pytestmark = pytest.mark.core` only to fast, in-process pure-unit test modules. For heavy suites that spawn subprocesses, allocate a pseudo-terminal (PTY), exercise multi-host runners, or create git worktrees, apply per-test `@pytest.mark.core` only to 1 to 3 fast behavioral invariants (matching `tests/test_attributable_typecheck.py`) so the remaining heavy tests stay in the thorough tier. Do not place blanket module-level `pytestmark = pytest.mark.core` on heavy integration files. When you add or adjust `core` markers, verify with `python3 -m tests.tools.core_measure` and `python3 -m pytest -p tests.tools.leaf_probe` that every thorough-covered `agent_workflows/` module keeps non-zero core coverage, every declared `aw` command leaf stays driven, and bare `python3 -m pytest` finishes under the 30.00s wall-time budget.
+
+### Wall-time budget enforcement (`aw suite` vs. bare `python3 -m pytest`)
+
+`aw suite` and runner merge gates default `AW_CORE_BUDGET_ENFORCE=0` in `agent_workflows/suite_cache.py::build_suite_child_env` so host load never rejects a correct tree. Under `aw suite`, a core-tier overrun prints a warning and exits 0 when all tests pass, unless the caller explicitly sets `AW_CORE_BUDGET_ENFORCE=1`.
+
+Bare `python3 -m pytest` and `make test` enforce `conftest.py`'s 30.00s core-tier wall-time budget on unloaded hosts with 12 or more CPUs, exiting 1 if wall time exceeds 30.00s. Enforcement demotes to a warning when the host has fewer than 12 CPUs, when the 1-minute load average exceeds the CPU count (printed in the budget banner), or when `AW_CORE_BUDGET_ENFORCE=0` is set. In plan validation (`V-*`) items, specify bare `python3 -m pytest` when you require correctness plus 30.00s budget enforcement, or specify `aw suite` when you require a load-immune cached correctness gate.
+
 ### Test tier measurement tooling
 
 To audit test tier coverage across `agent_workflows/` modules:
