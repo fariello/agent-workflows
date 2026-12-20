@@ -1,6 +1,6 @@
 ---
 id: 71dum-mag86
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/71dum-mag86.jsonl; use `aw show 71dum-mag86`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set corebudget to close the core-tier 30s wall-time budget gap
@@ -17,6 +17,9 @@ Child `69xih-roh83` (Order 03) isolates remaining live-repository corpus scans i
 Child `47fes-tid84` (Order 04) updates `AGENTS.md` (repo-local section only), `CONTRIBUTING.md`, and `docs/cli-human-guide.md` to align core-tier authoring rules and `aw suite` vs. bare `python3 -m pytest` budget enforcement, reconciles `tests/slow_allowlist.txt`, and executes whole-Set verification on combined HEAD.
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
