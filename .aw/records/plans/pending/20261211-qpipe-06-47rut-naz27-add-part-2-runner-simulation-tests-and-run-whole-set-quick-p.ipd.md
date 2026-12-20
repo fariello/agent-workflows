@@ -1,6 +1,6 @@
 ---
 id: 47rut-naz27
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/47rut-naz27.jsonl; use `aw show 47rut-naz27`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add Part 2 runner simulation tests and run whole-Set quick-pipeline verification

@@ -1,6 +1,6 @@
 ---
 id: 70xoh-mug42
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/70xoh-mug42.jsonl; use `aw show 70xoh-mug42`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Record live aw check evidence and the finalization path for executed plan 79soz-mad25 V-04

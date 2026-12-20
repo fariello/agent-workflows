@@ -1,6 +1,6 @@
 ---
 id: 37goj-key25
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/37goj-key25.jsonl; use `aw show 37goj-key25`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Record the repository-wide attention check for executed plan 80dew-xag29 and establish how its V-04 was finalized as pass

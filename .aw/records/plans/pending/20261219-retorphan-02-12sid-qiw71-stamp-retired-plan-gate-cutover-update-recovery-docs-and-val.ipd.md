@@ -1,6 +1,6 @@
 ---
 id: 12sid-qiw71
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/12sid-qiw71.jsonl; use `aw show 12sid-qiw71`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Stamp retired-plan gate cutover, update recovery docs, and validate Set retorphan

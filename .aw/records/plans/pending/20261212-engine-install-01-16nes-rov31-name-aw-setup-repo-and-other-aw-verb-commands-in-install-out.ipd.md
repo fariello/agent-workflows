@@ -1,6 +1,6 @@
 ---
 id: 16nes-rov31
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/16nes-rov31.jsonl; use `aw show 16nes-rov31`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Name /aw-setup-repo and other /aw-<verb> commands in install output and the setup reminder

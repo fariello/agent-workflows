@@ -1,6 +1,6 @@
 ---
 id: 23qup-qot76
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/23qup-qot76.jsonl; use `aw show 23qup-qot76`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Enforce distinct transport-only exit code and unverified contract on aw host prompt

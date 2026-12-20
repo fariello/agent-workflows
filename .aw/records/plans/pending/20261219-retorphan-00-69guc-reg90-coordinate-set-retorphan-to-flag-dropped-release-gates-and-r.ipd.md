@@ -1,6 +1,6 @@
 ---
 id: 69guc-reg90
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/69guc-reg90.jsonl; use `aw show 69guc-reg90`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set retorphan to flag dropped release gates and retired dependency targets

@@ -1,6 +1,6 @@
 ---
 id: 60tay-niz17
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/60tay-niz17.jsonl; use `aw show 60tay-niz17`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Map every original plan obligation to the replacement Set before an automatic split

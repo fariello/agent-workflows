@@ -1,6 +1,6 @@
 ---
 id: 26yaj-mek30
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/26yaj-mek30.jsonl; use `aw show 26yaj-mek30`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Add read-tree-README pointers to records READMEs and AGENTS.md managed block

@@ -1,6 +1,6 @@
 ---
 id: 37juk-joh93
-status: reviewed
+status: approved
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/37juk-joh93.jsonl; use `aw show 37juk-joh93`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate Set splitcov so an automatic split cannot retire a plan whose obligations the replacement Set dropped
