@@ -24,7 +24,6 @@ from agent_workflows.hooks import executed_transition_gate, meta_log_append_gate
 from tests import support
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
 
 _AT = "2026-11-09T12:00:00Z"
 _PENDING = "plans/pending/20261109-demo-01-{id6}-sample.ipd.md"
@@ -232,6 +231,7 @@ def test_check_engine_terminal_append_violation_is_reported(tmp_path, monkeypatc
     assert rc == 1 and [m.split(": ", 1)[1] for m in msgs] == [drift[0].detail]
 
 
+@pytest.mark.core
 def test_check_engine_rules_are_registered_errors():
     """Both rule ids are registered, so their severity is a decision and not the default."""
     for rule in ("check.meta-mirror-drift", "check.meta-log-append"):

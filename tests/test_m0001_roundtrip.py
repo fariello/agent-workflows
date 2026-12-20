@@ -27,8 +27,6 @@ from tools.migrations import (
 )
 from tests import support
 
-pytestmark = pytest.mark.core
-
 
 _DEFAULT_GITIGNORE = (
     "/state/\n"

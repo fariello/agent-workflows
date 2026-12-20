@@ -22,8 +22,6 @@ from agent_workflows import (
 from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 _DEFAULT_PLAN_BODY = (
     "## Goal\n\nPin runner behavior.\n\n"
@@ -210,6 +208,7 @@ def _make_repo(tmp_path: Path) -> Path:
     return repo
 
 
+@pytest.mark.core
 def test_parse_plan_file_both_hosts_fields(tmp_path: Path) -> None:
     """Pins runner_shared/oc_runipd/agy_runipd.parse_plan_file fields and fallbacks."""
     assert oc_runipd.parse_plan_file is runner_shared.parse_plan_file
@@ -302,6 +301,7 @@ def test_parse_plan_file_both_hosts_fields(tmp_path: Path) -> None:
         assert host._read_kind(quoted_only) is None
 
 
+@pytest.mark.core
 def test_hold_attended_plan_pins_attended_field(tmp_path: Path) -> None:
     """Pins Attended metadata handling at queue build via hold_attended_plan."""
     repo = _make_repo(tmp_path)
@@ -346,6 +346,7 @@ def test_hold_attended_plan_pins_attended_field(tmp_path: Path) -> None:
     assert normal_entry["status"] == "queued"
 
 
+@pytest.mark.core
 def test_discover_plans_returns_all_plan_records(tmp_path: Path) -> None:
     """Pins runner_shared.discover_plans across pending/ and executed/ while ignoring the README."""
     repo = _make_repo(tmp_path)
@@ -381,6 +382,7 @@ def test_discover_plans_returns_all_plan_records(tmp_path: Path) -> None:
     assert discovered["dp0002"].dependencies == ["executed:dp0001"]
 
 
+@pytest.mark.core
 def test_discover_specs_returns_spec_records_and_skips_idless(tmp_path: Path) -> None:
     """Pins runner_shared.discover_specs returning id6 -> SpecRecord and skipping id-less files."""
     repo = _make_repo(tmp_path)
@@ -493,6 +495,7 @@ def test_edge_satisfied_executed_exists_and_state(tmp_path: Path) -> None:
     assert ok_state_miss is False
 
 
+@pytest.mark.core
 def test_resolve_backlog_item_finds_by_declared_id(tmp_path: Path) -> None:
     """Pins runner_shared.resolve_backlog_item finding items by declared id even when filename differs."""
     repo = _make_repo(tmp_path)
@@ -529,6 +532,7 @@ def test_resolve_backlog_item_finds_by_declared_id(tmp_path: Path) -> None:
     assert runner_shared.resolve_backlog_item(repo, "no9999") is None
 
 
+@pytest.mark.core
 def test_backlog_item_paths_for_id_returns_sorted_paths(tmp_path: Path) -> None:
     """Pins runner_shared.backlog_item_paths_for_id returning sorted repo-relative paths."""
     repo = _make_repo(tmp_path)
@@ -563,6 +567,7 @@ def test_backlog_item_paths_for_id_returns_sorted_paths(tmp_path: Path) -> None:
     assert runner_shared.backlog_item_paths_for_id(repo, "no9999") == []
 
 
+@pytest.mark.core
 def test_read_set_membership_returns_orchestrator_and_children(tmp_path: Path) -> None:
     """Pins runner_shared.read_set_membership reading orchestrator and children across pending/ and executed/."""
     repo = _make_repo(tmp_path)
@@ -650,6 +655,7 @@ def test_expand_selectors_id6_set_and_status(tmp_path: Path) -> None:
         assert host.expand_selectors(manifest, ["all"], repo) == ["ex0001", "ex0002"]
 
 
+@pytest.mark.core
 def test_plan_bucket_identifies_lifecycle_directory(tmp_path: Path) -> None:
     """Pins runner_shared.plan_bucket across lifecycle directory segments."""
     for seg in (
@@ -927,6 +933,7 @@ def test_is_plan_review_approved_refuses_missing_and_unattested_readiness(
     assert plan_readiness.is_plan_review_approved(p_bad) is False
 
 
+@pytest.mark.core
 def test_plan_audit_target_reads_executed_plan_setid(tmp_path: Path) -> None:
     """Pins runner_shared.plan_audit_target resolving an executed plan and its setid."""
     repo = _make_repo(tmp_path)
@@ -947,6 +954,7 @@ def test_plan_audit_target_reads_executed_plan_setid(tmp_path: Path) -> None:
     assert target.plan_path.resolve() == p_exec.resolve()
 
 
+@pytest.mark.core
 def test_parse_plan_file_hits_artifact_meta_cache_on_initialized_repo(
     tmp_path: Path,
 ) -> None:

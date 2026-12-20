@@ -248,7 +248,6 @@ class RunagyShimReadIdReExportTests(unittest.TestCase):
         self.assertEqual(shim._read_id("-\tId: abc123"), "abc123")
 
 
-@pytest.mark.core
 class BehaviorThroughWrapperTests(unittest.TestCase):
     """The behavior half the injected symbols' fingerprint exemption is backed by."""
 
@@ -276,6 +275,7 @@ class BehaviorThroughWrapperTests(unittest.TestCase):
                 self.assertNotEqual(out_pin, "MISSING")
                 self.assertEqual(out_pin, oc_runipd.runner_package_root())
 
+    @pytest.mark.core
     def test_save_state_writes_state_and_calls_each_runners_own_write_report(self):
         import tempfile
 
@@ -295,6 +295,7 @@ class BehaviorThroughWrapperTests(unittest.TestCase):
                         "the injected `write_report` did not run",
                     )
 
+    @pytest.mark.core
     def test_validate_manifest_accepts_valid_and_rejects_invalid(self):
         valid = {
             "schema_version": 1,
@@ -840,7 +841,6 @@ class LaneIntegrationBehaviorTests(unittest.TestCase):
                 self.assertEqual(overlap(repo, ["unrelated.txt"]), [])
                 self.assertEqual(overlap(repo, []), [])
 
-    @pytest.mark.core
     def test_dirty_tree_overlap_delegates_to_single_porcelain_parser(self):
         """specfin7ck-01 (30yew-qir17) E-03: prove dirty_tree_overlap delegates to lane_containment's parser.
 
@@ -2562,7 +2562,6 @@ class AgyVerificationFlagSurfaceTests(unittest.TestCase):
                     )
 
 
-@pytest.mark.core
 class VerificationDestAsymmetryPerHostTests(unittest.TestCase):
     """Pin the per-host verification flag contract and its operator-visible consequences.
 
@@ -2597,6 +2596,7 @@ class VerificationDestAsymmetryPerHostTests(unittest.TestCase):
                 return action.choices
         self.fail("No _SubParsersAction found on parser")
 
+    @pytest.mark.core
     def test_verification_dest_table_per_host_and_subcommand(self):
         """Pin the 24 (host, subcommand, spelling) cells across start and resume.
 
@@ -2678,6 +2678,7 @@ class VerificationDestAsymmetryPerHostTests(unittest.TestCase):
 
                 self.assertEqual(actual_dests, expected_dest_map, msg)
 
+    @pytest.mark.core
     def test_verify_and_audit_flags_exit_2_on_agy_start_and_parse_on_oc_start(self):
         """Pin operator consequence 1: --verify and --audit exit 2 on agy start, parse on oc start."""
         for flag in ("--verify", "--audit"):
@@ -2700,6 +2701,7 @@ class VerificationDestAsymmetryPerHostTests(unittest.TestCase):
                     f"oc start must accept {flag} as an alias of validate=True",
                 )
 
+    @pytest.mark.core
     def test_contradictory_pair_handling_refused_on_both_hosts(self):
         """Pin operator consequence 2: contradictory verification flags refused on both hosts (69dax-mus36)."""
         # agy start: --no-verify --validate retains shipped wording (E-05 ordering)
@@ -2791,6 +2793,7 @@ class VerificationDestAsymmetryPerHostTests(unittest.TestCase):
                 args_agree = agy_parser.parse_args(["start", "demo", *flags])
                 self.assertIs(agy_runipd.verification_flag_tristate(args_agree), False)
 
+    @pytest.mark.core
     def test_subcommands_other_than_start_and_resume_declare_no_verification_flags(
         self,
     ):
@@ -2884,6 +2887,7 @@ class VerificationDestAsymmetryPerHostTests(unittest.TestCase):
                         "refused resume must leave state.json byte-identical, including options.full_auto",
                     )
 
+    @pytest.mark.core
     def test_resume_subcommand_verification_flag_handling_per_host(self):
         """Pin operator consequence 3: agy resume rejects all verification flags (exit 2), oc resume accepts them."""
         for flag in self.VERIFICATION_SPELLINGS:
@@ -3741,7 +3745,6 @@ class StrandedLanePredicateTests(unittest.TestCase):
             self.assertEqual(rec["lane_state"], runner_shared.LANE_LANDED)
             self.assertFalse(rec["needs_attention"])
 
-    @pytest.mark.core
     def test_records_and_worktree_display(self):
         import subprocess
 
@@ -3932,7 +3935,6 @@ class SupersededLaneTests(unittest.TestCase):
                 "would let an unreadable record silence a real stranding",
             )
 
-    @pytest.mark.core
     def test_the_predicate_is_three_valued(self):
         """`lane_plan_is_terminal` must distinguish no/yes/unknown, since the caller keys on `is True`."""
         with tempfile.TemporaryDirectory() as d:
@@ -4933,7 +4935,6 @@ class ReintegrationVerbTests(unittest.TestCase):
             self.assertEqual(outcome_err.code, runner_shared.REINTEGRATE_ERROR)
             self.assertIn("git exploded", outcome_err.reason)
 
-    @pytest.mark.core
     def test_a_merge_conflict_item_is_ALSO_re_attemptable(self):
         """OQ-01: both statuses, because main has moved and only the gate can say if it still conflicts.
 
@@ -6679,7 +6680,6 @@ class SelectorQueueFilterTests(unittest.TestCase):
                 state["options"].get("selector_filter"), {"dates": ["2026"]}
             )
 
-    @pytest.mark.core
     def test_empty_filter_results_and_bad_expression(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = self._make_repo(pathlib.Path(tmp))

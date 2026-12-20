@@ -251,10 +251,10 @@ def _temp_codex_registry_entry() -> Iterator[None]:
             runner_profiles.RUNNER_REGISTRY.pop("codex", None)
 
 
-@pytest.mark.core
 class TestCodexHostLabelsParserAndProfileResolution:
     """(1) Local CODEX_HOST_LABELS, CLI parity, driver_begin/finalize, and profile resolution."""
 
+    @pytest.mark.core
     def test_codex_host_labels_defines_all_11_required_fields_locally(self) -> None:
         labels = codex_runner.CODEX_HOST_LABELS
         assert isinstance(labels, runner_shared.HostLabels)
@@ -276,6 +276,7 @@ class TestCodexHostLabelsParserAndProfileResolution:
         assert runner_shared.CODEX_HOST_LABELS is labels
         assert runner_shared.host_labels_for_driver_id("codex_runipd") is labels
 
+    @pytest.mark.core
     def test_parser_subcommands_flags_and_host_queue_binding_parity(
         self, tmp_path: Path
     ) -> None:
@@ -508,6 +509,7 @@ class TestCodexHostLabelsParserAndProfileResolution:
             assert "verify-effort=medium" in rendered
             assert "verify-profile=auditor" in rendered
 
+    @pytest.mark.core
     def test_driver_begin_and_driver_finalize_use_pinned_module_argv(
         self, tmp_path: Path
     ) -> None:
@@ -1630,7 +1632,6 @@ class TestCodexContainmentSandboxingSessionIsolationAndRedaction:
         assert wrapped != base_argv
         assert any("aw-landlock-bootstrap.py" in tok for tok in wrapped)
 
-    @pytest.mark.core
     def test_openai_api_key_and_codex_access_token_redacted_everywhere(
         self, tmp_path: Path
     ) -> None:

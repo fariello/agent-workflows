@@ -29,8 +29,6 @@ import pytest
 
 from agent_workflows import agent_schema, cli, run_dispatch, runner_profiles as rp
 
-pytestmark = pytest.mark.core
-
 
 _OC_FLASH = "google/gemini-3.7-flash"
 _OC_SONNET = "anthropic/claude-sonnet-4-5"
@@ -134,6 +132,7 @@ class _IsolatedStoreTestCase(unittest.TestCase):
 # ==================================================================================================
 
 
+@pytest.mark.core
 class TestPerStateSchemaAndMutators(_IsolatedStoreTestCase):
     def test_state_bindings_round_trip_and_plan_alias_normalizes_to_graduate(
         self,
@@ -293,6 +292,7 @@ class TestPerStateSchemaAndMutators(_IsolatedStoreTestCase):
 # ==================================================================================================
 
 
+@pytest.mark.core
 class TestResolveForStatePrecedence(_IsolatedStoreTestCase):
     def test_tier1_explicit_as_profile_and_host_agreement_and_disagreement(
         self,
@@ -556,6 +556,7 @@ class TestResolveForStatePrecedence(_IsolatedStoreTestCase):
 # ==================================================================================================
 
 
+@pytest.mark.core
 class TestDispatchForState(_IsolatedStoreTestCase):
     def test_routes_oc_and_agy_without_duplicating_model_or_variant(self) -> None:
         cfg = self._seed_two_host_profiles()
@@ -696,6 +697,7 @@ class TestDispatchForState(_IsolatedStoreTestCase):
 # ==================================================================================================
 
 
+@pytest.mark.core
 class TestHostNeutralProfileCli(_IsolatedStoreTestCase):
     def test_add_show_list_default_default_runner_state_and_remove_cli(self) -> None:
         # 1. Missing --host on `aw profile add` refuses exit 2 with valid aw.agent/v1 record
@@ -947,6 +949,7 @@ class TestHostNeutralProfileCli(_IsolatedStoreTestCase):
         self.assertIsNone(rp.load(self.store_path).default_runner)
 
 
+@pytest.mark.core
 class TestProfileRoleVerbs(_IsolatedStoreTestCase):
     """Behavioral tests for `aw profile set-role`, `clear-role`, list display, and v3 bump."""
 
@@ -1245,6 +1248,7 @@ class TestAgyRealAdapterDispatch(_IsolatedStoreTestCase):
             self.assertNotIn("launch_profile", state2["options"])
 
 
+@pytest.mark.core
 class TestProfileAddRemoveDirectAndDryRunUX(_IsolatedStoreTestCase):
     """Direct flag execution without mandatory --yes, --dry-run preview, and interactive --model."""
 

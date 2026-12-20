@@ -96,10 +96,10 @@ def _create_mini_repo_with_approved_plan(repo_dir: Path, id6: str = "kint01") ->
     return repo_dir
 
 
-@pytest.mark.core
 class KiroRunnerProfilesTests(unittest.TestCase):
     """V-02: Kiro profile schema, effort validation, flat models, HOST_BINARIES guard, and CRUD."""
 
+    @pytest.mark.core
     def test_kiro_registry_spec_and_allowed_keys_contract(self) -> None:
         self.assertIn("kiro", rp.RUNNER_REGISTRY)
         spec = rp.RUNNER_REGISTRY["kiro"]
@@ -120,6 +120,7 @@ class KiroRunnerProfilesTests(unittest.TestCase):
         self.assertEqual(rp.canonical_runner("kiro-cli"), "kiro")
         self.assertEqual(rp.canonical_runner("KIRO"), "kiro")
 
+    @pytest.mark.core
     def test_flat_model_accepted_for_kiro_without_weakening_oc(self) -> None:
         for model_id in ("claude-sonnet-4", "auto", "anthropic/claude-sonnet-4"):
             prof = rp.parse_profile(
@@ -147,6 +148,7 @@ class KiroRunnerProfilesTests(unittest.TestCase):
                 {"runner": "kiro", "model": "claude-sonnet-4; rm -rf /"},
             )
 
+    @pytest.mark.core
     def test_effort_validation_and_cross_host_refusals(self) -> None:
         # Invalid effort tokens refused by FIELD_RE
         for bad_effort in ("", "high; echo pwn", "very high", "$(whoami)", "a/b"):
@@ -194,6 +196,7 @@ class KiroRunnerProfilesTests(unittest.TestCase):
                     )
                 self.assertIn("BY DESIGN", str(ctx.exception))
 
+    @pytest.mark.core
     def test_tier5_host_binaries_excludes_kiro_so_v2_on_path_never_breaks_auto_detection(
         self,
     ) -> None:
@@ -257,6 +260,7 @@ class KiroRunnerProfilesTests(unittest.TestCase):
         self.assertEqual(r_dr.runner, "kiro")
         self.assertTrue(r_dr.validate)
 
+    @pytest.mark.core
     def test_kiro_profile_cli_crud_round_trip(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             env = {**os.environ, "XDG_CONFIG_HOME": td}
@@ -497,10 +501,10 @@ class KiroRunnerProfilesTests(unittest.TestCase):
                 )
 
 
-@pytest.mark.core
 class KiroDispatchCliAndCompletionTests(unittest.TestCase):
     """V-02 / V-03: run_dispatch, aw kiro CLI forwarding, and completion parser delegation."""
 
+    @pytest.mark.core
     def test_run_dispatch_routes_kiro_profiles_and_verbs_without_flag_injection(
         self,
     ) -> None:
@@ -570,6 +574,7 @@ class KiroDispatchCliAndCompletionTests(unittest.TestCase):
                     self.assertEqual(rc_ipd, 0)
                     self.assertEqual(seen[-1], ["kint01", "--prepare-only"])
 
+    @pytest.mark.core
     def test_aw_kiro_cli_preparse_forwarding_all_subcommands(self) -> None:
         seen_main: list[list[str]] = []
         seen_prompt: list[list[str]] = []
@@ -650,7 +655,6 @@ class KiroDispatchCliAndCompletionTests(unittest.TestCase):
             self.assertIn("kiro", host_choices)
 
 
-@pytest.mark.core
 class KiroObservabilityAttributionAndCapabilitiesTests(unittest.TestCase):
     """V-04: KIRO_HOST_LABELS, analytics, viewer, dashboard, monitor, commit trailers, host_cmd."""
 
@@ -682,6 +686,7 @@ class KiroObservabilityAttributionAndCapabilitiesTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
+    @pytest.mark.core
     def test_analytics_viewer_and_dashboard_attribute_kiro_runs(self) -> None:
         self.assertEqual(
             run_analytics_sources.DRIVER_GENERATIONS.get("kiro.py"), "kiro_runipd"
@@ -752,6 +757,7 @@ class KiroObservabilityAttributionAndCapabilitiesTests(unittest.TestCase):
         )
         self.assertEqual(run_dashboard._run_host({"driver": {}}, ["kiro"]), "kiro")
 
+    @pytest.mark.core
     def test_runners_monitor_identifies_kiro_processes_and_journey_host(self) -> None:
         runner_proc = pwatch.Process(
             pid=100,
@@ -814,6 +820,7 @@ class KiroObservabilityAttributionAndCapabilitiesTests(unittest.TestCase):
             )
             self.assertEqual(host_fallback, "kiro")
 
+    @pytest.mark.core
     def test_git_commit_helper_accepts_kiro_runner_trailer_and_keeps_allowlist_closed(
         self,
     ) -> None:

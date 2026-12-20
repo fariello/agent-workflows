@@ -131,7 +131,6 @@ def _seed_review_case(
     return repo, plan_path, run_dir, item
 
 
-@pytest.mark.core
 def test_partial_edit_leaving_to_review_fails_closed(tmp_path: Path) -> None:
     """Exiting 0 after editing a plan while leaving to-review + no Readiness -> fail-gate."""
     repo, _plan, run_dir, item = _seed_review_case(
@@ -152,7 +151,6 @@ def test_partial_edit_leaving_to_review_fails_closed(tmp_path: Path) -> None:
     assert "to-review" in str(refusal.get("reason"))
 
 
-@pytest.mark.core
 def test_reviewed_without_readiness_fails_closed(tmp_path: Path) -> None:
     """Setting Status: reviewed without - Readiness: -> fail-gate."""
     repo, _plan, run_dir, item = _seed_review_case(
@@ -169,7 +167,6 @@ def test_reviewed_without_readiness_fails_closed(tmp_path: Path) -> None:
     assert "readiness present: False" in str(refusal.get("reason"))
 
 
-@pytest.mark.core
 def test_reviewed_with_readiness_but_no_review_record_fails_closed(
     tmp_path: Path,
 ) -> None:
@@ -188,7 +185,6 @@ def test_reviewed_with_readiness_but_no_review_record_fails_closed(
     assert "fg0003" in str(refusal.get("reason"))
 
 
-@pytest.mark.core
 def test_reviewed_with_readiness_and_review_record_succeeds(tmp_path: Path) -> None:
     """Status: reviewed + Readiness + conforming .review.md -> reviewed."""
     repo, _plan, run_dir, item = _seed_review_case(
@@ -203,7 +199,6 @@ def test_reviewed_with_readiness_and_review_record_succeeds(tmp_path: Path) -> N
     assert "refusal" not in item
 
 
-@pytest.mark.core
 def test_promote_reviewed_plan_succeeds_when_readiness_history_and_record_present(
     tmp_path: Path,
 ) -> None:

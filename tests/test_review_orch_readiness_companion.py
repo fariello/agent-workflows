@@ -31,8 +31,6 @@ from tests.test_production_correction_turn import (
     _write_orchestrator_plan,
 )
 
-pytestmark = pytest.mark.core
-
 
 def _seed_companion_plans(
     tmp: Path, companion: Path, *, include_child: bool = True

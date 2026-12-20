@@ -66,6 +66,7 @@ def _item(name: str) -> attention.Item:
     )
 
 
+@pytest.mark.livecorpus
 def test_board_reads_the_same_identity_as_the_library():
     wrong = []
     for name in ALL_NAMES:
@@ -83,6 +84,7 @@ def test_board_reads_the_same_identity_as_the_library():
     assert not wrong, wrong[:5]
 
 
+@pytest.mark.livecorpus
 def test_board_stem_matches_the_library_identity():
     for name in ALL_NAMES:
         lib = N.identity_parts(name)
@@ -90,6 +92,7 @@ def test_board_stem_matches_the_library_identity():
             assert attention._identity_stem(f"x/{name}") == "-".join(lib), name
 
 
+@pytest.mark.livecorpus
 def test_run_viewer_reads_the_same_identity_as_the_library():
     wrong = []
     for name in ALL_NAMES:
@@ -102,6 +105,7 @@ def test_run_viewer_reads_the_same_identity_as_the_library():
     assert not wrong, wrong[:5]
 
 
+@pytest.mark.livecorpus
 def test_plan_id_from_filename_matches_the_library(tmp_path: Path):
     for name in ALL_NAMES:
         lib = N.identity_parts(name)
@@ -110,6 +114,7 @@ def test_plan_id_from_filename_matches_the_library(tmp_path: Path):
         assert ipd_lifecycle._extract_plan_id(p) == (lib[3] if lib else None), name
 
 
+@pytest.mark.livecorpus
 def test_legacy_stem_readers_match_the_library():
     for name in ALL_NAMES:
         want = N.legacy_stem_prefix(name)
@@ -117,6 +122,7 @@ def test_legacy_stem_readers_match_the_library():
         assert plans_refs._old_stem(name) == want, name
 
 
+@pytest.mark.livecorpus
 def test_lint_and_check_judge_plan_names_exactly_as_the_library():
     """`aw ipd lint` / `aw check` load the shipped name tool; it must give the library's answer."""
     npn = check_engine._load_normalizer()
@@ -137,6 +143,7 @@ def test_lint_and_check_judge_plan_names_exactly_as_the_library():
     assert not N.is_plan_name_conformant("20261109-s-1000-abc123-x.ipd.md")
 
 
+@pytest.mark.livecorpus
 def test_parse_name_matches_artifact_naming_parse_legacy_plan_name():
     """`normalize_plan_names.parse_name` delegates to `artifact_naming.parse_legacy_plan_name`
     and returns identical field tuples (wrapped in `Parsed`) across all shapes."""
@@ -179,6 +186,7 @@ def test_parse_name_matches_artifact_naming_parse_legacy_plan_name():
     assert npn.parse_name("not-a-grammar.md") is None
 
 
+@pytest.mark.livecorpus
 def test_every_tracked_record_name_is_valid_under_the_one_strict_grammar():
     """No tracked clustered-looking record carries a name the strict grammar rejects (the 8
     trailing-hyphen names were renamed when the grammar became strict)."""

@@ -47,8 +47,6 @@ from tests.test_migrate_cli import (
     _tree_sha256,
 )
 
-pytestmark = pytest.mark.core
-
 
 def _extract_id_from_meta(repo: Path, before_ids: set[str]) -> str:
     """Return the single newly created artifact ID under `.aw/records/meta/`."""
@@ -321,6 +319,7 @@ def v2_repo(
     return repo, aw_home, meta
 
 
+@pytest.mark.core
 def test_preview_default_reports_token_zero_rewrite_and_preserves_tree(
     v2_repo: Tuple[Path, Path, Dict[str, Any]],
 ) -> None:
@@ -390,6 +389,7 @@ def test_bare_migrate_and_group_level_apply_never_enable_id10(
     assert _tree_sha256(repo) == before_digests
 
 
+@pytest.mark.core
 def test_preflight_refuses_metadata_schema_below_current_and_pending_m0001(
     v2_repo: Tuple[Path, Path, Dict[str, Any]], tmp_path: Path
 ) -> None:
@@ -426,6 +426,7 @@ def test_preflight_refuses_metadata_schema_below_current_and_pending_m0001(
     assert legacy_proj.read_bytes() == legacy_before
 
 
+@pytest.mark.core
 def test_preflight_refuses_legacy_agents_layout(tmp_path: Path) -> None:
     repo = tmp_path / "legacy_agents"
     aw_home = tmp_path / "aw_home"
@@ -450,6 +451,7 @@ def test_preflight_refuses_legacy_agents_layout(tmp_path: Path) -> None:
     assert proj_path.read_bytes() == before_proj
 
 
+@pytest.mark.core
 def test_preflight_refuses_non_object_project_json(
     v2_repo: Tuple[Path, Path, Dict[str, Any]],
 ) -> None:
@@ -468,6 +470,7 @@ def test_preflight_refuses_non_object_project_json(
     assert proj_path.read_bytes() == before_proj
 
 
+@pytest.mark.core
 @pytest.mark.skipif(
     sys.platform.startswith("win") or (hasattr(os, "geteuid") and os.geteuid() == 0),
     reason="POSIX chmod read-only check is ineffective on Windows or as root",
@@ -493,6 +496,7 @@ def test_preflight_refuses_unwritable_project_json(
         proj_path.chmod(orig_mode)
 
 
+@pytest.mark.core
 def test_preflight_refuses_reader_readiness_failure(
     v2_repo: Tuple[Path, Path, Dict[str, Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -524,6 +528,7 @@ def test_preflight_refuses_reader_readiness_failure(
     assert proj_path.read_bytes() == before_proj
 
 
+@pytest.mark.core
 def test_preflight_refuses_linked_worktree(
     v2_repo: Tuple[Path, Path, Dict[str, Any]], tmp_path: Path
 ) -> None:
@@ -559,6 +564,7 @@ def test_preflight_refuses_linked_worktree(
     assert wt_proj.read_bytes() == before_proj
 
 
+@pytest.mark.core
 def test_preflight_refuses_held_integration_lock(
     v2_repo: Tuple[Path, Path, Dict[str, Any]],
 ) -> None:
@@ -644,6 +650,7 @@ def test_apply_requires_preview_token_and_refuses_stale_token(
     assert proj_path.read_bytes() == after_drift_bytes
 
 
+@pytest.mark.core
 def test_apply_refuses_when_allocation_lock_times_out(
     v2_repo: Tuple[Path, Path, Dict[str, Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:

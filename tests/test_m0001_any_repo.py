@@ -223,7 +223,6 @@ def _build_corpus_shape(
     return repo, aw_home
 
 
-@pytest.mark.core
 @pytest.mark.parametrize("shape", CORPUS_SHAPES, ids=CORPUS_SHAPES)
 def test_ac42_corpus_shapes_end_to_end_migration(
     shape: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -617,7 +616,6 @@ def _build_synthetic_sidecar_repo(dest: Path) -> Path:
     return dest
 
 
-@pytest.mark.core
 def test_ac42_schema2_idempotence_sidecar_refusal_and_edge_diagnostics(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

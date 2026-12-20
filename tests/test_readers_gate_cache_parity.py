@@ -27,7 +27,6 @@ import pytest
 from agent_workflows import artifact_meta, backlog, cli, plans
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _HOST_BINARIES = ("opencode", "agy", "claude")

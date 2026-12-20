@@ -1724,7 +1724,6 @@ class RetypeRecoveryTests(_AdoptRepo):
         self.assertEqual(self._adopted_prompts(), [])
 
 
-@pytest.mark.core
 class AllocationLockTests(_AdoptRepo):
     """Cross-worktree allocation lock semantics for ``aw adopt`` (spec 76yeh-wib20 R3.3-R3.5, AC-5)."""
 
@@ -1968,6 +1967,7 @@ class AllocationLockTests(_AdoptRepo):
         finally:
             handle.release()
 
+    @pytest.mark.core
     def test_adopt_pre_lock_refusals_do_not_acquire_lock(self) -> None:
         lock_path = self._alloc_lock_path(self.tmp)
         drop1 = self._drop("prelock-one.md", f"# One\n\n{_LEAK_LINE}\n")

@@ -21,9 +21,8 @@ import pytest
 
 from agent_workflows import lifecycle_fixtures as lf
 
-pytestmark = pytest.mark.core
 
-
+@pytest.mark.core
 class LifecycleFixtureRegistryTests(unittest.TestCase):
     def test_all_eleven_named_fixtures_present(self):
         expected = {
@@ -75,10 +74,12 @@ class LifecycleFixturePassTests(unittest.TestCase):
         o = lf.run_fixture("no-network")
         self.assertTrue(o.passed, o.evidence)
 
+    @pytest.mark.core
     def test_multi_host_discovery_passes(self):
         self.assertTrue(lf.run_fixture("multi-host-discovery").passed)
 
 
+@pytest.mark.core
 class FailBeforeMutationTests(unittest.TestCase):
     """The unsupported / no-credential cases fail BEFORE any mutation."""
 
@@ -127,6 +128,7 @@ class RunAllTests(unittest.TestCase):
             self.assertFalse(by_name[name].mutated, f"{name} mutated before refusal")
 
 
+@pytest.mark.core
 class IsolationTests(unittest.TestCase):
     def test_env_isolated_from_real_home(self):
         # make_isolated_env must never yield a base that is (or contains) the real HOME.
@@ -142,11 +144,13 @@ class IsolationTests(unittest.TestCase):
 
 
 class IsolatedEnvLifecycleTests(unittest.TestCase):
+    @pytest.mark.core
     def test_unknown_fixture_name_is_refused(self):
         with self.assertRaises(ValueError) as ctx:
             lf.run_fixture("no-such-fixture")
         self.assertIn("clean-install", str(ctx.exception))
 
+    @pytest.mark.core
     def test_activate_then_cleanup_restores_prior_aw_home(self):
         prior = os.environ.get("AW_HOME")
 
@@ -181,6 +185,7 @@ class IsolatedEnvLifecycleTests(unittest.TestCase):
         self.assertEqual(len(created_envs), 1)
         self.assertFalse(created_envs[0].base_dir.exists())
 
+    @pytest.mark.core
     def test_a_refusal_that_mutated_the_repo_is_reported_as_mutated(self):
         env = lf.make_isolated_env()
         self.addCleanup(env.cleanup)

@@ -22,8 +22,6 @@ from agent_workflows import (
 )
 from tests.support import coordinator_role
 
-pytestmark = pytest.mark.core
-
 
 def _init_git_repo(root: Path, *, with_release: bool = False) -> Path:
     repo = root / "repo"
@@ -555,6 +553,7 @@ def test_validate_item_and_state_negative_cases(tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.core
 def test_legacy_bullet_format_parity(tmp_path: Path) -> None:
     p = tmp_path / "backlog" / "open" / "20261127-demo-01-leg001-legacy.backlog.md"
     p.parent.mkdir(parents=True, exist_ok=True)

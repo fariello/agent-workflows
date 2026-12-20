@@ -25,8 +25,6 @@ from agent_workflows import (
 from tests import support
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _git(repo: Path, *args: str) -> str:
     proc = subprocess.run(

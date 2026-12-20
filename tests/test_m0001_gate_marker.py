@@ -25,8 +25,6 @@ from tools.migrations import m0001_metadata_v2
 from tests import support
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
@@ -278,6 +276,7 @@ class TestStep5Cleanup:
             path.write_bytes(raw)
         return targets
 
+    @pytest.mark.core
     def test_step_5_idempotent_on_missing_files(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

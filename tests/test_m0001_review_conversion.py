@@ -23,7 +23,6 @@ from agent_workflows.migrations import chain
 from tools.migrations import m0001_convert, m0001_metadata_v2, m0001_verify
 from tests import support
 
-pytestmark = pytest.mark.core
 
 _DEFAULT_GITIGNORE = (
     "/state/\n"
@@ -270,6 +269,7 @@ def test_fields_research_yaml_and_nonleading_prompt_preserved(
     assert post_find_statuses == expected_find_statuses
 
 
+@pytest.mark.core
 def test_fields_walkthrough_and_free_prose_status(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -346,6 +346,7 @@ def test_fields_walkthrough_and_free_prose_status(
     assert "## Workflow history" not in rewritten
 
 
+@pytest.mark.core
 def test_review_event_k4_bindings_own_id6_and_multi_file_subject(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -483,6 +484,7 @@ def test_review_event_k4_bindings_own_id6_and_multi_file_subject(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_roadmap_disposition_one_key_frontmatter_and_sidecar_log(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -552,6 +554,7 @@ def test_roadmap_disposition_one_key_frontmatter_and_sidecar_log(
     assert "no status" in reason
 
 
+@pytest.mark.core
 def test_excluded_comms_data_readmes_and_templates_byte_identical(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -747,6 +750,7 @@ def test_research_status_mirror_drift_bidirectional_and_repair(
     assert rc_final == 0, f"Post-repair check meta failed: {err_final}\n{out_final}"
 
 
+@pytest.mark.core
 def test_review_subject_path_bullet_preserved_without_unknown_field_refusal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -936,6 +940,7 @@ def test_m4apfh_review_headers_dates_historical_ipds_and_dry_run_scratch_cleanup
         assert expected in rev_after
 
 
+@pytest.mark.core
 def test_m4apfh_active_unknown_field_invalid_date_still_refused_and_cleans_scratch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

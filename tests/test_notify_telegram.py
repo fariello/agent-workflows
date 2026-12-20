@@ -47,8 +47,6 @@ from tests.fake_telegram import run_fake_telegram
 from tests.support import coordinator_role
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 # -----------------------------------------------------------------------------
 # Helpers
@@ -209,6 +207,7 @@ def test_token_redaction_and_transport_safety(monkeypatch: pytest.MonkeyPatch) -
     assert "Refusing non-HTTPS" in str(exc_info.value)
 
 
+@pytest.mark.core
 def test_utf16_limit_with_non_bmp_text() -> None:
     """V-01: 5000-character text with non-BMP characters at the cut is truncated to <= 4000 UTF-16 units without splitting surrogate pairs."""
     # Each '😀' (U+1F600) is 2 UTF-16 code units (1 code point, 4 bytes UTF-8)
@@ -567,6 +566,7 @@ def test_inbound_routing_and_replays(
         assert outcome_group == "ignored"
 
 
+@pytest.mark.core
 def test_offset_persistence_and_batch_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -846,6 +846,7 @@ def test_receiver_start_of_run_drain(
         assert ans_data["actor"] == "human"
 
 
+@pytest.mark.core
 def test_no_telegram_starts_no_thread(tmp_path: Path) -> None:
     """V-03: Run without Telegram configured starts no receiver thread and records no receiver event."""
     config.save_user_config({})
@@ -1156,6 +1157,7 @@ def test_end_to_end_scripted_run(
         assert turn_count == 2
 
 
+@pytest.mark.core
 def test_build_outbound_batch_raw_v2_question_dicts(tmp_path: Path) -> None:
     """V-04: notify.core.build_outbound_batch handles raw aw.question/v2 dicts (choice and free_text)."""
     v2_choice = {

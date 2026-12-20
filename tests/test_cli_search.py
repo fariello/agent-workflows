@@ -17,8 +17,6 @@ from agent_workflows import agent_schema, cli
 import pytest
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 class SearchOptionsTests(unittest.TestCase):
     def setUp(self):
@@ -462,6 +460,7 @@ class SearchOptionsTests(unittest.TestCase):
             tmp2.cleanup()
 
 
+@pytest.mark.core
 class SearchDecodeErrorTests(unittest.TestCase):
     """Regression tests for non-UTF-8 decode errors in `aw search` (IPD 69gic-gum68)."""
 

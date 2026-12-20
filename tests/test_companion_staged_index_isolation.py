@@ -6,7 +6,6 @@ import shutil
 import sqlite3
 from pathlib import Path
 
-import pytest
 
 from agent_workflows import (
     artifact_meta,
@@ -25,7 +24,6 @@ from tests.test_production_correction_turn import (
     _write_orchestrator_plan,
 )
 
-pytestmark = pytest.mark.core
 
 _SETID = "idxiso"
 

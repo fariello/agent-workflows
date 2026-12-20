@@ -1223,6 +1223,7 @@ def test_review_staleness_cache_uninitialized_and_readonly_safety(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.livecorpus
 def test_live_repo_warm_batch_queries() -> None:
     repo_root = Path(__file__).resolve().parents[1]
     db_path = repo_root / ".aw" / "state" / "index.db"

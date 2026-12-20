@@ -22,8 +22,6 @@ from agent_workflows import artifact_naming as naming
 from agent_workflows import config as cfg
 from agent_workflows import ipd_lifecycle, project_schema
 
-pytestmark = pytest.mark.core
-
 
 def _rng_for_id10_sequence(ids: list[str]) -> Callable[[str], str]:
     """Build a deterministic ``_rng(alphabet)`` callable that yields the exact ID10 sequence."""
@@ -87,6 +85,7 @@ def _init_git_repo(repo: Path) -> None:
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 class TestE01ArtifactNamingMnemonicHelpers:
     """Validate pure mnemonic set ID rules, derivation, and legacy grandfathering."""
 
@@ -278,6 +277,7 @@ class TestE01ArtifactNamingMnemonicHelpers:
 class TestE02ConfigIssuanceModeAndCutover:
     """Validate project.json artifact_ids.issuance_mode, cutovers, and validate_setid_for_authoring."""
 
+    @pytest.mark.core
     def test_get_artifact_id_issuance_mode_defaults_and_opt_in(
         self, tmp_path: Path
     ) -> None:
@@ -328,6 +328,7 @@ class TestE02ConfigIssuanceModeAndCutover:
         )
         assert warnings == []
 
+    @pytest.mark.core
     @pytest.mark.parametrize(
         "bad_section",
         [
@@ -352,6 +353,7 @@ class TestE02ConfigIssuanceModeAndCutover:
         assert repr(bad_section) in warnings[0]
         assert str(proj) in warnings[0]
 
+    @pytest.mark.core
     @pytest.mark.parametrize(
         "bad_mode",
         [
@@ -380,6 +382,7 @@ class TestE02ConfigIssuanceModeAndCutover:
         assert repr(bad_mode) in warnings[0]
         assert str(proj) in warnings[0]
 
+    @pytest.mark.core
     def test_get_artifact_id_issuance_mode_default_warn_prints_to_stderr(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
@@ -392,6 +395,7 @@ class TestE02ConfigIssuanceModeAndCutover:
         assert "artifact_ids.issuance_mode" in captured.err
         assert "'ID10'" in captured.err
 
+    @pytest.mark.core
     def test_project_schema_round_trips_artifact_ids_and_absent_from_xdg_schema(
         self,
     ) -> None:
@@ -410,6 +414,7 @@ class TestE02ConfigIssuanceModeAndCutover:
         assert "artifact_ids.issuance_mode" not in cfg.CONFIG_SCHEMA
         assert "artifact_ids" not in cfg._ALLOWED_TOP_KEYS
 
+    @pytest.mark.core
     def test_mnemonic_setid_cutover_registration_resolution_and_install_stamping(
         self, tmp_path: Path
     ) -> None:
@@ -507,6 +512,7 @@ class TestE02ConfigIssuanceModeAndCutover:
 class TestE03ArtifactIdAllocator:
     """Validate generate_id10, artifact_allocation_lock, allocate_artifact_id, allocate_and_create."""
 
+    @pytest.mark.core
     def test_generate_id10_format_uniformity_and_injectable_rng(self) -> None:
         # Deterministic injectable RNG produces exact canonical ID10.
         rng = _rng_for_id10_sequence(["43bim-tox82"])
@@ -535,6 +541,7 @@ class TestE03ArtifactIdAllocator:
         with pytest.raises(ValueError):
             core.generate_id10(set(), max_attempts=0)
 
+    @pytest.mark.core
     def test_forced_collision_against_terminal_and_archived_ids_and_exhaustion(
         self, tmp_path: Path
     ) -> None:
@@ -726,6 +733,7 @@ class TestE03ArtifactIdAllocator:
         assert len(set(allocated)) == 2
         assert "43bim-tox82" in allocated
 
+    @pytest.mark.core
     def test_allocate_and_create_retries_collisions_and_propagates_non_collisions(
         self, tmp_path: Path
     ) -> None:

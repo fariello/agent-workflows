@@ -18,8 +18,6 @@ from agent_workflows import agent_schema, cli, command_surface, install_more
 from agent_workflows import term as term_mod
 from agent_workflows.result_types import OutputContext, OutputMode
 
-pytestmark = pytest.mark.core
-
 
 def _run_cli(argv: list[str]) -> tuple[int, str, str]:
     """Invoke cli.main in-process and return (exit_code, stdout, stderr)."""
@@ -78,6 +76,7 @@ def _assert_single_valid_agent_record(stdout: str, expected_exit: int) -> dict:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_resolve_bin_dir_precedence_and_non_directory_refusal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -116,6 +115,7 @@ def test_resolve_bin_dir_precedence_and_non_directory_refusal(
         install_more.resolve_bin_dir(blocker_file)
 
 
+@pytest.mark.core
 def test_is_bin_dir_on_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     bin_dir = tmp_path / "my-bin"
     bin_dir.mkdir()
@@ -130,6 +130,7 @@ def test_is_bin_dir_on_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     assert install_more.is_bin_dir_on_path(bin_dir) is True
 
 
+@pytest.mark.core
 def test_extra_tool_validation_and_launcher_rendering() -> None:
     names = [e.name for e in install_more.MORE_EXTRAS]
     assert "gemini-quota" in names
@@ -259,6 +260,7 @@ def test_interactive_accept_installs_executable_launchers_and_decline_writes_not
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_non_interactive_refusal_yes_install_and_dry_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -288,6 +290,7 @@ def test_non_interactive_refusal_yes_install_and_dry_run(
     assert install_more.has_uninstalled_extras(bin_dir) is False
 
 
+@pytest.mark.core
 @pytest.mark.parametrize(
     "argv",
     [
@@ -316,6 +319,7 @@ def test_invalid_target_and_flag_combinations_exit_2(
     assert not (tmp_path / "unused-bin").exists()
 
 
+@pytest.mark.core
 def test_bin_dir_regular_file_exits_2(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -335,6 +339,7 @@ def test_bin_dir_regular_file_exits_2(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_foreign_collision_force_backup_symlink_and_uninstall(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -406,6 +411,7 @@ def test_foreign_collision_force_backup_symlink_and_uninstall(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_agent_and_json_output_modes_and_home_redaction(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -602,6 +608,7 @@ def test_install_more_tip_after_real_aw_install_and_suppressions(
     assert buf_installed.getvalue() == ""
 
 
+@pytest.mark.core
 def test_install_more_tip_once_for_install_all(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -652,6 +659,7 @@ def test_install_more_tip_once_for_install_all(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_command_surface_install_declares_bin_dir() -> None:
     decl = command_surface.get_declaration("install")
     assert decl is not None

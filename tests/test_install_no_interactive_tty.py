@@ -24,9 +24,8 @@ from tests.test_install_dry_run_noninteractive import (
     _snapshot_tree,
 )
 
-pytestmark = pytest.mark.core
 
-
+@pytest.mark.core
 @pytest.mark.parametrize(
     "extra",
     [
@@ -56,6 +55,7 @@ def test_install_no_interactive_never_prompts_on_simulated_tty(
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 def test_install_without_flag_reaches_policy_checkpoint_on_simulated_tty(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

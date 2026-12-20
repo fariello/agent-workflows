@@ -18,8 +18,6 @@ from tests import support
 import pytest
 from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
-pytestmark = pytest.mark.core
-
 
 def _approval_value(path: Path) -> str | None:
     """The `approval` field the setter wrote, read through the active metadata format."""
@@ -393,6 +391,7 @@ class TestStatusSetCommands(StatusSetTestBase):
             f"Expected approved transition by aw set in log history, got {hist!r}",
         )
 
+    @pytest.mark.core
     def test_set_plan_executed_delegates_and_refuses_ungated(self):
         # ipdgates Order 63mic-roq75: the raw ungated plan->executed move is REMOVED. `aw set executed
         # <plan>` now delegates into the gated `aw ipd finalize`; without an attributed --actor it
@@ -579,6 +578,7 @@ class TestStatusSetCommands(StatusSetTestBase):
         assert_field(dest_spec, "status", "to-review")
         self.assertIn("legacy test message", _history_text(self.repo_root, "sp0002"))
 
+    @pytest.mark.core
     def test_prompt_set(self):
         prompt = self.create_prompt(
             "20260822-testset-01-pr0001-test-prompt.prompt.md",
@@ -724,6 +724,7 @@ class TestStatusSetCommands(StatusSetTestBase):
         )
         assert_field(dest_spec, "status", "reviewed")
 
+    @pytest.mark.core
     def test_mixed_batch_refuses_ALL_when_the_spec_member_is_unattested(self):
         """revsweep `27xuw-yag50`: the attestation composes with the ATOMIC pre-flight, so a batch
         containing one unattested spec sets NOTHING rather than partially applying.
@@ -773,6 +774,7 @@ class TestStatusSetCommands(StatusSetTestBase):
         assert_field(plan1, "status", "to-review")
         assert_field(plan2, "status", "to-review")
 
+    @pytest.mark.core
     def test_type_mismatch_refuses_execution_before_changes(self):
         plan = self.create_plan(
             "20260822-testmismatch-01-pl0008-plan.ipd.md",
@@ -823,6 +825,7 @@ class TestStatusSetCommands(StatusSetTestBase):
         assert_field(plan, "status", "approved")
         assert_field(spec, "status", "draft")
 
+    @pytest.mark.core
     def test_target_not_found_refuses_execution_before_changes(self):
         plan = self.create_plan(
             "20260822-notfound-01-pl0010-plan.ipd.md", "pl0010", "notfound", "draft"
@@ -845,6 +848,7 @@ class TestStatusSetCommands(StatusSetTestBase):
         # First plan MUST NOT be modified
         assert_field(plan, "status", "draft")
 
+    @pytest.mark.core
     def test_invalid_status_for_artifact_type_refuses(self):
         bk = self.create_backlog(
             "20260822-invstat-01-bk0002-item.backlog.md", "bk0002", "invstat", "open"
@@ -937,6 +941,7 @@ class TestStatusSetCommands(StatusSetTestBase):
             f"Expected by_human spec approval event, got {hist_events!r}",
         )
 
+    @pytest.mark.core
     def test_spec_approved_non_interactive_refused(self):
         spec = self.create_spec(
             "20260822-0035-01-interactive-spec.spec.md",
@@ -958,6 +963,7 @@ class TestStatusSetCommands(StatusSetTestBase):
         self.assertEqual(rc, 1)
         assert_field(spec, "status", "reviewed")
 
+    @pytest.mark.core
     def test_dry_run_mode(self):
         plan = self.create_plan(
             "20260822-dryrun-01-pl0011-plan.ipd.md",
@@ -1233,6 +1239,7 @@ class BlocksReleaseSetterTests(StatusSetTestBase):
     """IPD 17rak-qud90: --blocks-release persists for plans AND backlog via the shared path (bug 21piq-naw33),
     and the specs surface is unchanged after the hoist out of the specs-only guard."""
 
+    @pytest.mark.core
     def test_backlog_positional_status_persists_blocks_release_61qk4a(self):
         # 21piq-naw33: `aw backlog set open <id6> --blocks-release next` (positional status form,
         # unchanged status) routes through status_set.apply_status_change; before the E-01 hoist the
@@ -1406,6 +1413,7 @@ class BlocksReleaseSetterTests(StatusSetTestBase):
         self.assertIn("approved", out)
         assert_field(plan, "status", "approved")
 
+    @pytest.mark.core
     def test_status_set_unchanged_idempotent_no_rewrite(self):
         plan = self.create_plan(
             "20260822-fmtset-02-pl0202-p2.ipd.md",
@@ -1658,6 +1666,7 @@ class ApprovalGateTests(StatusSetTestBase):
         )
         return plan
 
+    @pytest.mark.core
     def test_rejected_plan_refuses_and_leaves_the_file_unchanged(self):
         plan = self.create_reviewed_plan("rj0001", "gatea", self.REJECT_RECORD)
         before = plan.read_text(encoding="utf-8")
@@ -1670,6 +1679,7 @@ class ApprovalGateTests(StatusSetTestBase):
         self.assertEqual(plan.read_text(encoding="utf-8"), before)
         assert_no_field(plan, "approval")
 
+    @pytest.mark.core
     def test_refusal_is_not_defeated_by_by_human(self):
         """A human attesting approval cannot overrule the review's own verdict."""
         plan = self.create_reviewed_plan("rj0002", "gateb", self.REJECT_RECORD)
@@ -1688,6 +1698,7 @@ class ApprovalGateTests(StatusSetTestBase):
         self.assertEqual(rc, 1)
         self.assertEqual(plan.read_text(encoding="utf-8"), before)
 
+    @pytest.mark.core
     def test_refusal_is_not_defeated_by_allow_open_questions(self):
         """THE override asymmetry: the flag clears QUESTIONS, never a verdict."""
         plan = self.create_reviewed_plan("rj0003", "gatec", self.REJECT_RECORD)
@@ -1706,6 +1717,7 @@ class ApprovalGateTests(StatusSetTestBase):
         self.assertEqual(rc, 1)
         self.assertEqual(plan.read_text(encoding="utf-8"), before)
 
+    @pytest.mark.core
     def test_auto_approved_is_gated_too(self):
         """`ipd_schema.READY_TO_EXECUTE` holds BOTH tokens, so gating only `approved` leaves the
         automated tier ungated AT THE SETTER (90cig-mux28 D3)."""
@@ -1942,6 +1954,7 @@ class ApprovalGateTests(StatusSetTestBase):
             f"Expected allow-open-questions override in spec log history, got {hist_events!r}",
         )
 
+    @pytest.mark.core
     def test_refusal_message_names_its_cause(self):
         """A refusal that does not say WHY sends the operator hunting; assert the cause is quoted."""
         self.create_reviewed_plan("rj0005", "gatemsg", self.REJECT_RECORD)
@@ -1955,6 +1968,7 @@ class ApprovalGateTests(StatusSetTestBase):
         self.assertIn("REJECT - NEEDS REPLAN", out)
         self.assertIn("NO override", out)
 
+    @pytest.mark.core
     def test_agent_mode_emits_the_invalid_transition_rule(self):
         self.create_reviewed_plan("rj0006", "gatejson", self.REJECT_RECORD)
         buf = io.StringIO()
@@ -2199,6 +2213,7 @@ class SharedSetidCrossTypeResolutionTests(StatusSetTestBase):
 
     # ---------------------------------------------------------------------------------- E-02
 
+    @pytest.mark.core
     def test_scoped_verb_refuses_a_foreign_type_path_and_writes_nothing(self):
         """E-02: the `Type mismatch` refusal is LIVE, and this is the test that pins it.
 
@@ -2255,6 +2270,7 @@ class SharedSetidCrossTypeResolutionTests(StatusSetTestBase):
 
     # ---------------------------------------------------------------------------------- E-03
 
+    @pytest.mark.core
     def test_untyped_setter_reports_candidates_by_type_instead_of_a_foreign_vocabulary(
         self,
     ):
@@ -2331,6 +2347,7 @@ class SharedSetidCrossTypeResolutionTests(StatusSetTestBase):
 
     # ---------------------------------------------------------------------------------- E-04
 
+    @pytest.mark.core
     def test_a_status_valid_for_two_matched_types_refuses_instead_of_writing_both(self):
         """E-04: the multi-type-VALID case, which is the WIDER hole and was silent before.
 
@@ -2560,6 +2577,7 @@ class MatchSelectorNarrowingGuardsTests(StatusSetTestBase):
 
     # ---------------------------------------------------------------------------------- E-04
 
+    @pytest.mark.core
     def test_scoped_foreign_type_id6_returns_no_match(self):
         """E-04: Foreign-type ID6 returns empty under scoped resolution.
 
@@ -2589,6 +2607,7 @@ class MatchSelectorNarrowingGuardsTests(StatusSetTestBase):
             f"scoped ID6 resolution for foreign type must return empty: {[(r.record_type, r.id6) for r in scoped_id6]}",
         )
 
+    @pytest.mark.core
     def test_scoped_setid_companion_isolates_fast_path(self):
         """E-04: Companion SETID assertion isolates the fast-path site.
 
@@ -3133,6 +3152,7 @@ class SameStatusMessageIsRecordedTests(StatusSetTestBase):
         )
 
 
+@pytest.mark.core
 class ResearchStatusSetTests(StatusSetTestBase):
     def test_set_done_refuses_for_research(self):
         report = self.create_research(
@@ -3499,6 +3519,7 @@ class UntooledStatusRemediationTests(unittest.TestCase):
 class SetterRefusalRetryCommandTests(StatusSetTestBase):
     """Behavioral tests pinning that refusal hints echo a runnable command reproducing the caller's request (IPD 45vam-gum67)."""
 
+    @pytest.mark.core
     def test_case_a_confirmation_refusal_echoes_typed_verb_and_flags(self):
         """Case (a): the confirmation refusal from aw ipd set names aw ipd set and carries --actor, --message, --no-commit, --priority."""
         self.create_plan(
@@ -3587,6 +3608,7 @@ class SetterRefusalRetryCommandTests(StatusSetTestBase):
         st = support.git(self.repo_root, "status", "--porcelain")
         self.assertIn(plan.name, st.stdout)
 
+    @pytest.mark.core
     def test_case_c_untyped_set_plans_reviewed_preserves_leading_type_token(self):
         """Case (c): untyped aw set plans reviewed <setid> hint is byte-identical to aw set plans reviewed <setid> --yes."""
         self.create_plan(
@@ -3673,6 +3695,7 @@ class SetterRefusalRetryCommandTests(StatusSetTestBase):
         self.assertIn("maintainer", hist_text)
         self.assertIn("reopen for hotfix", hist_text)
 
+    @pytest.mark.core
     def test_case_e_missing_actor_hint_quoting_balanced_for_mixed_quotes(self):
         """Case (e): missing---actor hint with mixed quotes is parseable by shlex.split into one token (repr() raises)."""
         self.create_plan(
@@ -3713,6 +3736,7 @@ class SetterRefusalRetryCommandTests(StatusSetTestBase):
         msg_idx = tokens.index("--message")
         self.assertEqual(tokens[msg_idx + 1], mixed_msg)
 
+    @pytest.mark.core
     def test_case_f_hand_built_namespace_without_command_falls_back_to_aw_set(self):
         """Case (f): hand-built namespace without command attribute falls back to aw set."""
         self.create_plan(
@@ -4436,6 +4460,7 @@ class SetterRefusalRetryCommandTests(StatusSetTestBase):
 class TestDryRunMachineDisposition(StatusSetTestBase):
     """E-03: Machine dry-run disposition tests asserting on observable payloads."""
 
+    @pytest.mark.core
     def test_dry_run_noop_plan_emits_noop_and_unchanged_detail(self):
         """A no-op dry run on a plan emits kind='noop', (unchanged) detail, and summary count 0."""
         self.create_plan(
@@ -4467,6 +4492,7 @@ class TestDryRunMachineDisposition(StatusSetTestBase):
         self.assertFalse(item["changed"])
         self.assertTrue(item["dry_run"])
 
+    @pytest.mark.core
     def test_dry_run_transition_plan_emits_update(self):
         """A real transition dry run on a plan emits kind='update' and summary count 1."""
         self.create_plan(
@@ -4498,6 +4524,7 @@ class TestDryRunMachineDisposition(StatusSetTestBase):
         self.assertTrue(item["changed"])
         self.assertTrue(item["dry_run"])
 
+    @pytest.mark.core
     def test_dry_run_mixed_selection_counts_and_dispositions(self):
         """Mixed selection reports accurate would-update count and per-artifact kinds."""
         self.create_plan(
@@ -4689,6 +4716,7 @@ class TestDryRunMachineDisposition(StatusSetTestBase):
         self.assertFalse(p_u_upd["changes"][0]["applied"])
         self.assertTrue(p_u_upd["data"]["items"][0]["changed"])
 
+    @pytest.mark.core
     def test_dry_run_agent_schema_conformance(self):
         """Dry-run payload with --agent conforms to aw.agent/v1 schema."""
         self.create_plan(
@@ -5304,6 +5332,7 @@ class RefusalMessagePolishAndGateTests(StatusSetTestBase):
         self.assertIn("findings", data["data"])
         self.assertIn("summary", data)
 
+    @pytest.mark.core
     def test_backward_demotion_without_message_human_output(self):
         self.create_plan(
             "20261004-tstset-01-dem001-test.ipd.md",
@@ -5329,6 +5358,7 @@ class RefusalMessagePolishAndGateTests(StatusSetTestBase):
         self.assertIn("dem001: approved -> to-review", out)
         self.assertIn("aw ipd set to-review dem001 --message", out)
 
+    @pytest.mark.core
     def test_single_plan_approval_refusal_blocking_question_formatting(self):
         plan = self.create_conforming_plan(
             "20261004-tstset-01-sp0001-test.ipd.md",
@@ -5365,6 +5395,7 @@ class RefusalMessagePolishAndGateTests(StatusSetTestBase):
         self.assertIn("OQ-01: What should the default timeout be?", out)
         self.assertIn("  - an unresolved BLOCKING open question remains", out)
 
+    @pytest.mark.core
     def test_terminal_reopen_and_priority_backstop_multiline_output(self):
         # 1. Terminal reopen
         self.create_plan(
@@ -5428,6 +5459,7 @@ class RefusalMessagePolishAndGateTests(StatusSetTestBase):
         )
 
 
+@pytest.mark.core
 class StatusSetScanCoalescingTests(StatusSetTestBase):
     """Behavioral regression tests for inventory and pre-flight scan coalescing."""
 
@@ -5626,6 +5658,7 @@ class TestSetNormalizedSelectors(StatusSetTestBase):
             evs,
         )
 
+    @pytest.mark.core
     def test_set_flags_without_positional_selector_still_fail(self) -> None:
         buf = io.StringIO()
         with patch("sys.stdout", buf), patch("sys.stderr", buf):
@@ -5638,6 +5671,7 @@ class TestSetNormalizedSelectors(StatusSetTestBase):
             buf.getvalue(),
         )
 
+    @pytest.mark.core
     def test_set_refused_bulk_write_retry_command_keeps_selector_flags(self) -> None:
         rb = RecordBuilder(self.repo_root)
         rb.plan(
@@ -5682,6 +5716,7 @@ class TestSetNormalizedSelectors(StatusSetTestBase):
 class RetiredBannerTests(StatusSetTestBase):
     """Behavioral tests for automatic `> RETIRED YYYY-MM-DD: <reason>` banner on `aw ipd set superseded`."""
 
+    @pytest.mark.core
     def test_superseded_with_message_inserts_retired_banner_and_preserves_mirror(
         self,
     ) -> None:
@@ -5735,6 +5770,7 @@ class RetiredBannerTests(StatusSetTestBase):
             len(_re.findall(r"(?m)^> RETIRED \d{4}-\d{2}-\d{2}:", body)), 1
         )
 
+    @pytest.mark.core
     def test_superseded_without_message_falls_back_to_superseded_reason(self) -> None:
         from agent_workflows import artifact_audit
 

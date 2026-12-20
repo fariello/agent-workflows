@@ -16,8 +16,6 @@ from agent_workflows import artifact_naming as naming
 from agent_workflows import cli
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _init_repo(base: Path, *, issuance_mode: str = "id6") -> Path:
     """Create a fast in-process repository fixture with optional issuance_mode config."""
@@ -333,6 +331,7 @@ class TestIpdScaffoldMnemonicAndAllocator:
         st2 = meta.read(legacy_id, project_context=meta.legacy_context(repo))
         assert st2.set_id == "legacy-set"
 
+    @pytest.mark.core
     @pytest.mark.parametrize(
         ("explicit_id", "filename"),
         [
@@ -828,6 +827,7 @@ class TestId6CollisionAvoidance:
 class TestAllocationErrorAndDryRunSafety:
     """ArtifactIdAllocationError handling and lock-free zero-write dry-run safety."""
 
+    @pytest.mark.core
     @pytest.mark.parametrize("mode_flag", [None, "--agent", "--json"])
     def test_allocation_error_exits_2_cleanly_with_zero_files_written(
         self, tmp_path: Path, mode_flag: str | None

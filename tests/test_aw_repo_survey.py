@@ -7,12 +7,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
 
 from tests.support import clean_git_env
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
 
 SCRIPT = Path(__file__).resolve().parent.parent / "tools" / "aw_repo_survey.py"
 

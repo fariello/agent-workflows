@@ -12,8 +12,6 @@ import pytest
 from tests import record_builder, repo_template
 from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
-pytestmark = pytest.mark.core
-
 
 def _fresh_records_repo(base: Path) -> Path:
     """Create a minimal isolated git repository with ``.aw/records/`` directories."""
@@ -257,6 +255,7 @@ class AssertFieldByRecordTypeTests(unittest.TestCase):
             )
 
 
+@pytest.mark.core
 class AssertFieldStrictnessAndEdgeCaseTests(unittest.TestCase):
     """Log-plus-mirror strictness checks, path inference, and refusal guards."""
 

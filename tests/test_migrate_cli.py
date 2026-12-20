@@ -22,9 +22,6 @@ from agent_workflows import cli
 from agent_workflows.migrations import chain
 
 
-pytestmark = pytest.mark.core
-
-
 def _clean_git_env() -> Dict[str, str]:
     from tests.support import clean_git_env
 
@@ -220,6 +217,7 @@ def _seed_legacy_agents_repo(repo: Path) -> None:
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_migrate_help_lists_metadata_and_layout_and_group_flags(
     tmp_path: Path,
 ) -> None:
@@ -288,6 +286,7 @@ def test_migrate_metadata_explicit_leaf_runs_before_cutover(tmp_path: Path) -> N
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_pending_migrations_returns_m0001_when_schema_2_and_legacy_records(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -303,6 +302,7 @@ def test_pending_migrations_returns_m0001_when_schema_2_and_legacy_records(
     assert pending == [chain.MIGRATIONS[0]]
 
 
+@pytest.mark.core
 def test_pending_migrations_returns_empty_when_schema_1(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -317,6 +317,7 @@ def test_pending_migrations_returns_empty_when_schema_1(
     assert chain.pending_migrations(repo) == []
 
 
+@pytest.mark.core
 def test_pending_migrations_returns_empty_when_stamped_2(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -332,6 +333,7 @@ def test_pending_migrations_returns_empty_when_stamped_2(
     assert chain.pending_migrations(repo) == []
 
 
+@pytest.mark.core
 def test_pending_migrations_returns_empty_for_empty_repo(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -454,6 +456,7 @@ def test_bare_migrate_case4_aw_only_legacy_records_lists_only_metadata(
     assert records[0]["applied"] is False
 
 
+@pytest.mark.core
 def test_bare_migrate_case5_migrated_repo_prints_nothing_to_migrate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -471,6 +474,7 @@ def test_bare_migrate_case5_migrated_repo_prints_nothing_to_migrate(
     assert "nothing to migrate" in out.lower()
 
 
+@pytest.mark.core
 def test_bare_migrate_case6_refused_layout_step_does_not_start_metadata(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -496,6 +500,7 @@ def test_bare_migrate_case6_refused_layout_step_does_not_start_metadata(
     ).exists()
 
 
+@pytest.mark.core
 def test_bare_migrate_case7_phase_a_constant_1_aw_only_prints_nothing_to_migrate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -511,6 +516,7 @@ def test_bare_migrate_case7_phase_a_constant_1_aw_only_prints_nothing_to_migrate
     assert "nothing to migrate" in out.lower()
 
 
+@pytest.mark.core
 def test_bare_migrate_ignores_preserved_agents_skills_in_modern_aw_repo(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -549,6 +555,7 @@ def test_bare_migrate_ignores_preserved_agents_skills_in_modern_aw_repo(
     ).exists()
 
 
+@pytest.mark.core
 def test_load_tools_migration_fails_closed_when_tools_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -643,6 +650,7 @@ def test_bare_migrate_dry_run_aw_only_human_mode_prints_banner_and_notice(
     assert "metadata" in out
 
 
+@pytest.mark.core
 def test_migrate_layout_plan_keeps_json_while_preview_renders_human(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1102,6 +1110,7 @@ def test_m0001_dry_run_keeps_tracked_tree_persists_journal_and_reports_it(
     assert "gitignored m0001 dry-run journal persisted" in out
 
 
+@pytest.mark.core
 def test_print_metadata_report_falls_back_when_journal_outside_repo(
     tmp_path: Path,
 ) -> None:

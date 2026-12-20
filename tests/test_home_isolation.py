@@ -79,7 +79,6 @@ def _init_git_repo(repo: Path) -> None:
     subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, check=True)
 
 
-@pytest.mark.core
 class TestUnifiedAwHomeAndCutovers(unittest.TestCase):
     """Behavioral tests for E-01: unified AW_HOME resolution, legacy XDG warning, and cutovers."""
 
@@ -117,6 +116,7 @@ class TestUnifiedAwHomeAndCutovers(unittest.TestCase):
         env.update(extra)
         return env
 
+    @pytest.mark.core
     def test_default_aw_home_ignores_xdg_and_unifies_all_resolvers(self) -> None:
         repo = self.root / "target_repo"
         _init_git_repo(repo)
@@ -141,6 +141,7 @@ class TestUnifiedAwHomeAndCutovers(unittest.TestCase):
         assert match.entry is not None
         self.assertEqual(match.entry.project_id, "demo-123456")
 
+    @pytest.mark.core
     def test_legacy_xdg_projects_emits_bounded_stderr_warning_only(self) -> None:
         legacy_projects = self.xdg_dir / "agent-workflows" / "projects"
         legacy_projects.mkdir(parents=True)
@@ -175,6 +176,7 @@ class TestUnifiedAwHomeAndCutovers(unittest.TestCase):
         self.assertEqual(err2.getvalue(), "")
         self.assertFalse((self.fake_home / ".aw").exists())
 
+    @pytest.mark.core
     def test_aw_home_env_var_expansion_traversal_and_cache_key(self) -> None:
         repo = self.root / "var_repo"
         _init_git_repo(repo)
@@ -643,7 +645,6 @@ class TestHomeModeContextCacheAndGitMv(unittest.TestCase):
             self.assertFalse(sys_root.exists())
 
 
-@pytest.mark.core
 class TestCleanDeltaRecoveryAndDiff(unittest.TestCase):
     """Behavioral tests for 79yok-goh99 E-01: _clean_delta_home_trees non-hijack, partial recovery, external lane migration, and --diff."""
 
@@ -946,7 +947,6 @@ class TestCleanDeltaRecoveryAndDiff(unittest.TestCase):
             self.assertFalse((home_records / "comms" / ".gitignore").exists())
 
 
-@pytest.mark.core
 class TestHomeLocalGitHooksMonitorsAndCleanDelta(unittest.TestCase):
     """Behavioral regression tests for 16kuf-fet40 E-01..E-04 on ~/.aw/ (home) and clean-delta repos."""
 
@@ -1512,7 +1512,6 @@ class TestHomeLocalGitHooksMonitorsAndCleanDelta(unittest.TestCase):
             self.assertIn(".aw/inbox/", err_tr)
 
 
-@pytest.mark.core
 class TestHomeSelfCommitSelectorsAndGitTargetRoot(unittest.TestCase):
     """Fast behavioral tests for IPD 15nar-jad44 on unversioned and local-git ~/.aw/ repos."""
 
@@ -1873,7 +1872,6 @@ class TestHomeSelfCommitSelectorsAndGitTargetRoot(unittest.TestCase):
             )
 
 
-@pytest.mark.core
 class TestHomeBackendIsolatedLanesAndBacklogClose(unittest.TestCase):
     """Behavioral tests for IPD 75yov-gej68 E-04 & E-03: AW_HOME / clean-delta lanes and backlog close."""
 

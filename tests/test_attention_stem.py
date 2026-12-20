@@ -15,8 +15,6 @@ import pytest
 from agent_workflows import attention
 from agent_workflows import term as T
 
-pytestmark = pytest.mark.core
-
 
 def _strip(s):
     return re.sub(r"\033\[[0-9;]*m", "", s)
@@ -27,6 +25,7 @@ def _item(path, tree="backlog"):
 
 
 class AttentionStemTests(unittest.TestCase):
+    @pytest.mark.core
     def test_identity_stem_grammar_and_fallback(self):
         self.assertEqual(
             attention._identity_stem(
@@ -64,6 +63,7 @@ class AttentionStemTests(unittest.TestCase):
             ".aw/records/backlog/open/20260815-demo-01-aaa111-x.backlog.md", out
         )
 
+    @pytest.mark.core
     def test_plain_board_unchanged(self):
         items = [_item(".aw/records/backlog/open/20260815-demo-01-aaa111-x.backlog.md")]
         out = attention.render_board(items, [], show_all=True, term=T.Term(color=False))

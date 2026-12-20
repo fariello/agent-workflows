@@ -38,7 +38,6 @@ from agent_workflows.hooks import (
     meta_log_append_gate,
 )
 
-pytestmark = pytest.mark.core
 
 ID10_PRIMARY = "43bim-tox82"
 ID10_PRIMARY_COMPACT = "43BIMTOX82"
@@ -192,6 +191,7 @@ def _note_event(seq: int = 2, append: int = 2, msg: str = "note") -> dict[str, A
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 class TestArtifactRenameReaders:
     """Dual-format strict validation for artifact_rename read helpers."""
 
@@ -447,6 +447,7 @@ class TestCliFindAndDescribe:
         assert rc == 0
         assert out.endswith(plan_id6.name)
 
+    @pytest.mark.core
     def test_find_db_first_raw_token_newline_does_not_hit_match_id6(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -493,6 +494,7 @@ class TestCliFindAndDescribe:
         _, matches_nl, _, _ = res_nl["plans"]
         assert all(m.kind != "id6" for m in matches_nl)
 
+    @pytest.mark.core
     def test_find_compact_lookup_detects_id_collision(
         self,
         tmp_path: Path,
@@ -880,6 +882,7 @@ class TestPreCommitHooks:
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 class TestDoctorDiagnostics:
     """Dual-format extraction and remediation in doctor.py."""
 
@@ -965,6 +968,7 @@ class TestDoctorDiagnostics:
 class TestProductionChecks:
     """Dual-format helpers and graduation legitimacy in production_checks.py."""
 
+    @pytest.mark.core
     def test_plan_id_from_state_hyphenated_id10_and_legacy_id6(self) -> None:
         id10_path = Path(f"20261204-artifact-ids-01-{ID10_PRIMARY}-slug.ipd.md")
         id6_path = Path(f"20261204-demo-01-{ID6_LEGACY}-slug.ipd.md")

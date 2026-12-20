@@ -21,8 +21,6 @@ from agent_workflows import attention as att
 from agent_workflows import attention_contract as A
 from agent_workflows import selectors as sel
 
-pytestmark = pytest.mark.core
-
 
 def _build_parser(
     *, include_types: bool = True, allow_set_alias: bool = True
@@ -79,6 +77,7 @@ def _commit_at(repo: Path, iso_utc: str, message: str) -> None:
     )
 
 
+@pytest.mark.core
 class SelectorArgBuilderAndNamespaceTests(unittest.TestCase):
     """Covers E-01 / V-01: full 12com-duv52 R-02 spelling matrix, help hiding, allow_set_alias,
     include_types, comma/repeat splitting, is_empty, and attention delegate parity."""
@@ -449,6 +448,7 @@ class SelectorArgBuilderAndNamespaceTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class DateAndTimeExpressionTests(unittest.TestCase):
     """Covers E-02 / V-02 expression grammar: exact, prefix, ranges, comparators with local
     day boundaries, relative windows (d/h/m=minutes), and verbatim-token ValueErrors."""
@@ -633,6 +633,7 @@ class BatchedArtifactTimestampsTests(unittest.TestCase):
     rename chains keeping original created time, dirty tracked files, untracked/non-git
     stat fallback, missing paths omitted, and single-vs-batch consistency."""
 
+    @pytest.mark.core
     def test_git_commits_utime_rename_dirty_untracked_and_missing(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
@@ -728,6 +729,7 @@ class BatchedArtifactTimestampsTests(unittest.TestCase):
             self.assertNotIn(rel_missing, times)
             self.assertNotIn(rel_lane, times)
 
+    @pytest.mark.core
     def test_non_git_directory_uses_stat_fallback(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -784,6 +786,7 @@ class BatchedArtifactTimestampsTests(unittest.TestCase):
                 alone = sel.batched_artifact_timestamps(repo, [check_rel])
                 self.assertEqual(alone[check_rel], batch[check_rel])
 
+    @pytest.mark.core
     def test_companion_records_git_root_maps_back_to_caller_rel_paths(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
@@ -838,6 +841,7 @@ class BatchedArtifactTimestampsTests(unittest.TestCase):
             )
 
 
+@pytest.mark.core
 class FilterRecordsParityAndSemanticsTests(unittest.TestCase):
     """Covers E-03 / V-03: filter_records parity with attention.matches_* and combined
     include/exclude semantics including non-clustered dates and absent timestamps."""
@@ -1504,6 +1508,7 @@ class WholeSetSelectorParityTests(unittest.TestCase):
             ]
         )
 
+    @pytest.mark.core
     def test_exempt_operational_commands_runs_and_runners_unchanged(self) -> None:
         from agent_workflows import cli
 
@@ -1536,6 +1541,7 @@ class WholeSetSelectorParityTests(unittest.TestCase):
 class ApprovedAutoApprovedParityTests(unittest.TestCase):
     """Unit and cross-command CLI parity tests for approved / auto-approved plans (IPD 52peq-maz16)."""
 
+    @pytest.mark.core
     def test_matches_status_and_filter_records_approved_expansion(self) -> None:
         plan_approved = att.Item(
             id="plap01",

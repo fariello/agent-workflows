@@ -27,7 +27,6 @@ from tests.test_ipd_lifecycle_cli import (
     _write_plan,
 )
 
-pytestmark = pytest.mark.core
 
 IN_SCOPE = "agent_workflows/demo.py"
 ACTOR = "opencode/test"
@@ -234,6 +233,7 @@ class NonIsolatedRefusalIsUnchangedTests(_Fixture):
 
 
 class IsolatedBaselineStillFailsClosedTests(_Fixture):
+    @pytest.mark.core
     def test_baseline_ambiguity_helper_reports_unversioned_outside_a_repo(self) -> None:
         # Directly pin the fail-closed vocabulary of the predicate both baselines share, in BOTH
         # modes, so neither can silently start reporting "clean" for a tree git cannot speak for.

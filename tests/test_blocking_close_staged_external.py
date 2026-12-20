@@ -11,7 +11,6 @@ import sqlite3
 import subprocess
 from pathlib import Path
 
-import pytest
 
 from agent_workflows import (
     artifact_meta,
@@ -30,8 +29,6 @@ from tests.test_companion_runner_integration import (
     _patched_env,
     _provision_companion_repos,
 )
-
-pytestmark = pytest.mark.core
 
 
 def _assert_index_db_canonical(

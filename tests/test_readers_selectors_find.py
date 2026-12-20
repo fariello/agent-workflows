@@ -19,8 +19,6 @@ from agent_workflows import agent_schema, artifact_meta, cli, selectors
 from agent_workflows.term import Term
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _run_find(repo: Path, *args: str) -> tuple[int, str, str]:
     out = io.StringIO()
@@ -305,6 +303,7 @@ def test_find_research_and_prompts_rows(tmp_path: Path) -> None:
     assert prompt_items[p2_rel]["status"] == "executed"
 
 
+@pytest.mark.core
 def test_loose_whitespace_and_quoted_example_fixtures(tmp_path: Path) -> None:
     """Pin declared_id6, id6_ownership, and quoted-example bounding on log-format mirrors."""
     quoted = RecordBuilder().plan(

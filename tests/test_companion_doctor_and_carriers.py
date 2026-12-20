@@ -17,7 +17,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import pytest
 
 from agent_workflows import (
     artifact_core,
@@ -2326,7 +2325,6 @@ def _provision_registered_companion_repo(
     return target, companion, env
 
 
-@pytest.mark.core
 class TestCompanionHooksStagedGatesAndRunDiscovery(unittest.TestCase):
     """Behavioral regression tests for 16kuf-fet40 E-01, E-02, and E-03 on companion repos."""
 

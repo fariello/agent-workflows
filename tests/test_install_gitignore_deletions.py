@@ -22,7 +22,6 @@ from agent_workflows import cli, engine
 from tests.repo_template import copy_installed_template_repo
 from tests.support import init_repo
 
-pytestmark = pytest.mark.core
 
 _LANE_GITIGNORES = (".aw/records/prompts/.gitignore", ".aw/records/comms/.gitignore")
 
@@ -243,6 +242,7 @@ def test_rerun_after_migration_makes_no_commit_and_leaves_tree_clean(
         assert f"[removed  ] {rel}" not in out
 
 
+@pytest.mark.core
 def test_migrate_dry_run_reports_without_mutating(tmp_path: Path) -> None:
     repo = _fresh_repo(tmp_path)
     (repo / ".aw/records/prompts/local").mkdir()

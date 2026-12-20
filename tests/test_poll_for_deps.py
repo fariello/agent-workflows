@@ -15,8 +15,6 @@ from agent_workflows import artifact_meta, runner_shared
 from agent_workflows.runners import agy as agy_runipd, oc as oc_runipd
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _init_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "repo"
@@ -219,6 +217,7 @@ def _init_via_core(args: argparse.Namespace, *, poll_sleep_fn=None) -> Path:
     )
 
 
+@pytest.mark.core
 def test_parse_and_resolve_poll_duration_valid_and_invalid() -> None:
     assert runner_shared.parse_poll_duration("30s") == pytest.approx(30.0)
     assert runner_shared.parse_poll_duration("5m") == pytest.approx(300.0)
@@ -236,6 +235,7 @@ def test_parse_and_resolve_poll_duration_valid_and_invalid() -> None:
             runner_shared.resolve_poll_for_deps(bad)
 
 
+@pytest.mark.core
 def test_poll_for_deps_registered_on_both_hosts_and_refused_on_resume() -> None:
     assert "--poll-for-deps" in runner_shared.RUN_POLICY_FLAGS_BY_FLAG
     row = runner_shared.RUN_POLICY_FLAGS_BY_FLAG["--poll-for-deps"]

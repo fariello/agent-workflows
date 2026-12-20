@@ -43,8 +43,6 @@ from agent_workflows import (
 from tests.record_builder import RecordBuilder, assert_field
 from tests.repo_template import copy_template_repo
 
-pytestmark = pytest.mark.core
-
 
 _OC_FLASH = "google/gemini-3.7-flash"
 _OC_SONNET = "anthropic/claude-sonnet-4-5"
@@ -267,6 +265,7 @@ class _VerbTestBase(unittest.TestCase):
 class TestVerbFirstRunnerRouting(_VerbTestBase):
     """Tests for `aw review`/`rev`, `aw exec`, and `aw plan`/`grad`/`graduate`."""
 
+    @pytest.mark.core
     def test_leading_help_exits_0_without_default_runner_or_host_binaries(self) -> None:
         # Empty profile store and neither binary on PATH: leading --help/-h must still exit 0.
         with mock.patch("shutil.which", side_effect=_make_which()):
@@ -961,7 +960,6 @@ class TestAwApprove(_VerbTestBase):
             assert_field(Path(p_b), "status", "approved")
 
 
-@pytest.mark.core
 class TestAwValidate(_VerbTestBase):
     """Behavioral tests for top-level `aw validate` (`19goq-bab41`, backlog `51yuf-boh78`, spec `12com-duv52` R-15)."""
 
@@ -1052,6 +1050,7 @@ class TestAwValidate(_VerbTestBase):
             if p.is_dir() and p.name.startswith("run-")
         )
 
+    @pytest.mark.core
     def test_leading_help_exits_0_without_default_runner_or_host_binaries(self) -> None:
         with mock.patch("shutil.which", side_effect=_make_which()):
             for flag in ("--help", "-h"):

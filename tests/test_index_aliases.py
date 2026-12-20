@@ -16,12 +16,10 @@ from pathlib import Path
 from typing import List, Tuple
 from unittest.mock import patch
 
-import pytest
 
 from agent_workflows import agent_schema, artifact_meta, cli
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
 
 NOTICE_TAIL = "is an alias of `aw index rebuild`; INDEX files are no longer generated"
 

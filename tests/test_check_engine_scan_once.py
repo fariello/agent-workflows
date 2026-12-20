@@ -27,9 +27,6 @@ from agent_workflows.artifact_core import Drift
 from tests.record_builder import RecordBuilder
 
 
-pytestmark = pytest.mark.core
-
-
 def _drift_signature(drifts: list[Drift]) -> set[tuple[str, str, str, str]]:
     """Return a comparable set of observable Drift tuples."""
     return {(d.path, d.rule, d.detail, d.severity) for d in drifts}

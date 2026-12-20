@@ -18,8 +18,6 @@ from agent_workflows import (
     review_findings as rf,
 )
 
-pytestmark = pytest.mark.core
-
 
 def _init_log_repo(tmp_path: Path, *, name: str = "repo") -> Path:
     repo = tmp_path / name
@@ -197,6 +195,7 @@ def _render_mirror_review(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_sqlite_review_projection_preserves_log_rows_and_tracks_parse_ok(
     tmp_path: Path,
 ) -> None:
@@ -379,6 +378,7 @@ def test_review_dangling_and_escalation_checks_on_log_format_plans(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_validate_prompt_content_with_and_without_companion_log(
     tmp_path: Path,
 ) -> None:
@@ -490,6 +490,7 @@ def test_validate_prompt_content_with_and_without_companion_log(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_stale_record_scope_paths_reads_log_scope_paths(tmp_path: Path) -> None:
     repo = _init_log_repo(tmp_path)
 
@@ -524,6 +525,7 @@ def test_stale_record_scope_paths_reads_log_scope_paths(tmp_path: Path) -> None:
     assert all(d.rule == "check.scope-path-target-stale" for d in sweep_drift)
 
 
+@pytest.mark.core
 def test_carrier_ungated_and_find_obligations_carried_by_on_log_format_plans(
     tmp_path: Path,
 ) -> None:

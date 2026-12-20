@@ -25,8 +25,6 @@ from agent_workflows import backlog as B
 import pytest
 from tests.record_builder import RecordBuilder, assert_field, assert_no_field
 
-pytestmark = pytest.mark.core
-
 
 def _args(**kw):
     ns = argparse.Namespace()
@@ -51,6 +49,7 @@ def _new(repo, **kw):
     return rc
 
 
+@pytest.mark.core
 class BacklogMappingTests(unittest.TestCase):
     """(a) _BACKLOG_MAP purity/totality + class_of unknown raises."""
 
@@ -86,6 +85,7 @@ class BacklogVerbTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(B.run_check(_args(dir=str(self.repo), agent=False)), 0)
 
+    @pytest.mark.core
     def test_new_requires_summary(self):
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             rc = B.run_new(
@@ -101,6 +101,7 @@ class BacklogVerbTests(unittest.TestCase):
             )
         self.assertEqual(rc, 2)
 
+    @pytest.mark.core
     def test_new_blocked_requires_gate(self):
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             rc = B.run_new(
@@ -221,6 +222,7 @@ class BacklogVerbTests(unittest.TestCase):
         assert_field(moved, "gate_kind", "artifact")
         assert_field(moved, "gate_ref", "path/to/x.md")
 
+    @pytest.mark.core
     def test_check_fails_closed_on_status_dir_mismatch(self):
         # a file whose Status disagrees with its directory
         RecordBuilder(self.repo).backlog(
@@ -240,6 +242,7 @@ class BacklogVerbTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("status-dir-mismatch", out.getvalue())
 
+    @pytest.mark.core
     def test_check_fails_closed_on_duplicate_id(self):
         RecordBuilder(self.repo).backlog(
             id6="dupdup",
@@ -265,6 +268,7 @@ class BacklogVerbTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("id-duplicate", out.getvalue())
 
+    @pytest.mark.core
     def test_check_duplicate_id_names_distinct_repo_relative_paths(self):
         RecordBuilder(self.repo).backlog(
             id6="dupdup",
@@ -371,6 +375,7 @@ class BacklogVerbTests(unittest.TestCase):
             },
         )
 
+    @pytest.mark.core
     def test_check_rejects_gate_on_non_blocked(self):
         RecordBuilder(self.repo).backlog(
             id6="gategt",
@@ -441,6 +446,7 @@ class BacklogVerbTests(unittest.TestCase):
         self.assertEqual(len(blockers), 1)
         self.assertEqual(blockers[0].path, backlog_items[0].path)
 
+    @pytest.mark.core
     def test_new_blocks_release_unresolvable_fails_closed(self):
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             rc = B.run_new(
@@ -736,6 +742,7 @@ class BacklogNoteVerbTests(unittest.TestCase):
             rc = B.run_note(_args(**base))
         return rc, out.getvalue(), err.getvalue()
 
+    @pytest.mark.core
     def test_note_records_history_without_changing_status_or_moving_the_file(self):
         before = self._events()
         rc, _out, _err = self._note("the reason this matters")
@@ -760,6 +767,7 @@ class BacklogNoteVerbTests(unittest.TestCase):
         self.assertEqual(after[-1]["op"], "note")
         self.assertEqual(after[-1].get("message"), "second reason")
 
+    @pytest.mark.core
     def test_note_refuses_an_empty_message_and_an_unknown_item(self):
         rc, _out, err = self._note("")
         self.assertEqual(rc, 2)
@@ -768,6 +776,7 @@ class BacklogNoteVerbTests(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn("no such item", err)
 
+    @pytest.mark.core
     def test_the_cli_registers_the_verb(self):
         from agent_workflows import cli
 
@@ -788,6 +797,7 @@ class BacklogNoteVerbTests(unittest.TestCase):
         self.assertEqual(after[-1].get("message"), "recorded through the CLI")
 
 
+@pytest.mark.core
 class BacklogDryRunTests(unittest.TestCase):
     """Outcome tests for --dry-run on aw backlog set (IPD 96foh-yep33 E-05)."""
 
@@ -1143,6 +1153,7 @@ class BacklogPreservationTests(unittest.TestCase):
             assert_field(grad, "graduated_to", "bar")
             self.assertIn("KEEP-ME-PROSE", text)
 
+    @pytest.mark.core
     def test_backlog_set_blocks_release_dash_removes_gate_and_preserves_custom_field(
         self,
     ):
@@ -1284,6 +1295,7 @@ class BacklogPreservationTests(unittest.TestCase):
                 "question answered; close-on-answer", trans[0].get("message") or ""
             )
 
+    @pytest.mark.core
     def test_close_on_answer_preserves_pre_history_prose_exactly_once(self):
         """(b) close_on_answer preserves distinctive body paragraphs exactly once."""
         from agent_workflows import set_records
@@ -1316,6 +1328,7 @@ class BacklogPreservationTests(unittest.TestCase):
             self.assertEqual(text.count("PRE_HISTORY_PROSE_PARA_DISTINCTIVE"), 1)
             self.assertEqual(text.count("POST_HISTORY_PROSE_PARA_DISTINCTIVE"), 1)
 
+    @pytest.mark.core
     def test_close_on_answer_does_not_promote_indented_prose_quoted_history_lines(self):
         """(c) indented prose-quoted history-shaped line in body is not promoted into event log."""
         from agent_workflows import set_records

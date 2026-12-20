@@ -45,7 +45,6 @@ from agent_workflows.runners import agy as agy_runner
 from agent_workflows.runners import oc as oc_runner
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -826,6 +825,7 @@ def test_runner_find_report_and_render_discharged_gates_sanitizes_paths(
     assert "/outside/host" not in (ext_run / "events.jsonl").read_text(encoding="utf-8")
 
 
+@pytest.mark.core
 @pytest.mark.parametrize(
     "host_labels",
     [runner_shared.OC_HOST_LABELS, runner_shared.AGY_HOST_LABELS],

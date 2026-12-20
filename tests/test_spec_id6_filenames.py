@@ -25,13 +25,12 @@ from agent_workflows import cli
 import pytest
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _load_npn():
     return ce._load_normalizer()
 
 
+@pytest.mark.core
 class TestIsConformantRequireId6(unittest.TestCase):
     """E-02 / V-02: the additive require_id6 flag on the shared predicate."""
 
@@ -134,11 +133,13 @@ class TestSpecProducer(_RepoTestCase):
         rc, out = self._run(["specs", "check"])
         self.assertEqual(rc, 0, out)
 
+    @pytest.mark.core
     def test_new_requires_title(self):
         rc, out = self._run(["specs", "new", "--slug", "x"])
         self.assertEqual(rc, 2, out)
 
 
+@pytest.mark.core
 class TestCheckGrandfatherCutover(_RepoTestCase):
     """E-03 / V-03: aw check specs grandfathers pre-cutover, enforces post-cutover."""
 
@@ -412,6 +413,7 @@ class TestToId6DatedLegacyNames(_RepoTestCase):
         self.assertIn("--to-id6", out)
         self.assertTrue(src.exists())
 
+    @pytest.mark.core
     def test_slug_only_rename_of_a_dated_name_is_unchanged(self):
         from agent_workflows import artifact_rename as ar
 
@@ -453,6 +455,7 @@ class TestToId6DatedLegacyNames(_RepoTestCase):
         self.assertEqual(state.set_id, "bullet")
 
 
+@pytest.mark.core
 class TestPinnedPermalinksAreNeverRewritten(unittest.TestCase):
     """A permalink pinned to a commit names the file AS IT WAS at that commit, so a rename must neither
     rewrite it (that would point the old commit at a name it never had) nor refuse over it as a stale

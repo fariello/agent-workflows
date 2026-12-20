@@ -13,8 +13,6 @@ from agent_workflows import project_context as proj_ctx
 from tests import support
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _bare_records_repo(base: Path) -> Path:
     """Create a bare temporary git repository with `.aw/records/` and no `.aw/config/`."""
@@ -366,6 +364,7 @@ def test_status_set_and_check_engine_bare_repo_reads_log_fields_and_dates(
     )
 
 
+@pytest.mark.core
 def test_check_engine_history_readers_do_not_create_index_db_in_uninitialized_bare_repo(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -386,6 +385,7 @@ def test_check_engine_history_readers_do_not_create_index_db_in_uninitialized_ba
     assert not (repo / ".aw" / "state" / "index.db").exists()
 
 
+@pytest.mark.core
 def test_git_read_at_context_bare_repo_under_git_aw_home_and_agents_fallback(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -432,6 +432,7 @@ def test_git_read_at_context_bare_repo_under_git_aw_home_and_agents_fallback(
     assert getattr(ctx_agents, "target_repo", None) == str(agents_repo.resolve())
 
 
+@pytest.mark.core
 def test_item_close_date_uses_historical_checkpoint_day_not_migration_at(
     tmp_path: Path,
 ) -> None:

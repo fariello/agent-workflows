@@ -32,7 +32,6 @@ from agent_workflows import (
     status_set,
 )
 
-pytestmark = pytest.mark.core
 
 ID10_PRIMARY = "43bim-tox82"
 ID10_PRIMARY_COMPACT = "43BIMTOX82"
@@ -173,6 +172,7 @@ def _snapshot(root: Path) -> dict[str, bytes]:
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_prompts_existing_id6s_accepts_canonical_id10_and_legacy_id6_rejects_malformed(
     tmp_path: Path,
 ) -> None:
@@ -227,6 +227,7 @@ def test_prompts_existing_id6s_accepts_canonical_id10_and_legacy_id6_rejects_mal
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_prompts_index_scan_normal_and_fallback_branches(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -304,6 +305,7 @@ def test_prompts_index_scan_normal_and_fallback_branches(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_research_cmd_resolved_id6_dual_format_and_strict_fallback(
     tmp_path: Path,
 ) -> None:
@@ -416,6 +418,7 @@ def test_research_cmd_set_outcome_canonicalizes_consumed_by_preview_and_apply(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_research_index_state_to_frontmatter_strict_validation() -> None:
     def _legacy_doc(doc_id: str) -> str:
         return (
@@ -453,6 +456,7 @@ def test_research_index_state_to_frontmatter_strict_validation() -> None:
         assert any(e.field == "id" for e in errs)
 
 
+@pytest.mark.core
 def test_research_index_query_and_run_find_compact_lookup_and_newline_rejection(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

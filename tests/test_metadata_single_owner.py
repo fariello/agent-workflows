@@ -28,7 +28,6 @@ import pytest
 from agent_workflows import artifact_meta, cli, project_context
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
 
 _PLAN_ID = "pln001"
 _BACKLOG_ID = "bkl001"

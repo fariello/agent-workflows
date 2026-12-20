@@ -27,8 +27,6 @@ from agent_workflows import ipd_schema as S
 from agent_workflows.hooks import ipd_dependency_statement_gate as HOOK
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _git(root, *args):
     return subprocess.run(
@@ -83,6 +81,7 @@ class HookRefusalTests(unittest.TestCase):
         self.repo = _mkrepo()
         self.builder = RecordBuilder(self.repo)
 
+    @pytest.mark.core
     def test_refuses_staged_malformed(self):
         import json as _json
 
@@ -188,11 +187,13 @@ class HookRefusalTests(unittest.TestCase):
         rc, msgs = HOOK.check(self.repo)
         self.assertEqual(rc, 0, msgs)
 
+    @pytest.mark.core
     def test_no_op_when_nothing_staged(self):
         rc, msgs = HOOK.check(self.repo)
         self.assertEqual(rc, 0)
         self.assertEqual(msgs, [])
 
+    @pytest.mark.core
     def test_unrelated_commit_passes(self):
         # stage a non-IPD file only
         (self.repo / "src.txt").write_text("hi\n", encoding="utf-8")
@@ -200,6 +201,7 @@ class HookRefusalTests(unittest.TestCase):
         rc, msgs = HOOK.check(self.repo)
         self.assertEqual(rc, 0, msgs)
 
+    @pytest.mark.core
     def test_non_plans_tree_ipd_fixture_ignored(self):
         # A staged .ipd.md test fixture outside any plans tree (e.g. tests/fixtures/review-pilot/plans/)
         # is not a repository plan and must not trigger metadata reads or refusals.
@@ -220,6 +222,7 @@ class HookRefusalTests(unittest.TestCase):
         rc, msgs = HOOK.check(self.repo)
         self.assertEqual((rc, msgs), (0, []))
 
+    @pytest.mark.core
     def test_commit_scoping_untouched_file_not_blocked(self):
         # A dangling IPD is COMMITTED (pre-existing, untouched by the next commit); then an unrelated
         # file is staged. The hook must NOT block on the pre-existing dangling finding.
@@ -363,6 +366,7 @@ class HookRefusalTests(unittest.TestCase):
         rc, msgs = HOOK.check(self.repo)
         self.assertEqual((rc, msgs), (0, []))
 
+    @pytest.mark.core
     def test_main_entry_exit_codes(self):
         # no-op repo -> 0
         self.assertEqual(HOOK.main([]), 0)
@@ -373,6 +377,7 @@ class HookRefusalTests(unittest.TestCase):
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 class InstallWriterTests(unittest.TestCase):
     def setUp(self):
         self.repo = Path(tempfile.mkdtemp(prefix="aw_depgate_inst_"))

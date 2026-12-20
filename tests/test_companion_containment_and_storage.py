@@ -783,7 +783,6 @@ class TestCompanionContainmentAndStorage(unittest.TestCase):
             self.assertNotIn("public-target-private-companion", managed_priv)
 
 
-@pytest.mark.core
 class TestCompanionCoreStorageAndContextFixes(unittest.TestCase):
     """Behavioral tests for E-02, E-03, and E-05 companion fixes."""
 
@@ -825,6 +824,7 @@ class TestCompanionCoreStorageAndContextFixes(unittest.TestCase):
             )
         return repo
 
+    @pytest.mark.core
     def test_companion_dir_security_explicit_local_json_and_worktree(self) -> None:
         repo = self._init_target_with_companion_policy("sec_target")
         nested_inside = repo / "nested_comp"
@@ -873,6 +873,7 @@ class TestCompanionCoreStorageAndContextFixes(unittest.TestCase):
                         aw_home=str(self.aw_home),
                     )
 
+    @pytest.mark.core
     def test_record_owner_root_resolves_relative_companion_record_path(self) -> None:
         comp = self.root / "rel_target.aw"
         repo = self._init_target_with_companion_policy("rel_target", companion_dir=comp)
@@ -1018,6 +1019,7 @@ class TestCompanionCoreStorageAndContextFixes(unittest.TestCase):
             )
             self.assertEqual(home_local["companion_dir"], comp_clean.as_posix())
 
+    @pytest.mark.core
     def test_materialize_companion_storage_gitignore_fresh_and_preexisting(
         self,
     ) -> None:
@@ -1082,6 +1084,7 @@ class TestCompanionCoreStorageAndContextFixes(unittest.TestCase):
         self.assertIn("records/*/untracked/", lines)
         _assert_ignored_by_git(pre_comp)
 
+    @pytest.mark.core
     def test_record_placement_skips_legacy_agents_when_external_placement_stored(
         self,
     ) -> None:
@@ -1129,6 +1132,7 @@ class TestCompanionCoreStorageAndContextFixes(unittest.TestCase):
                 artifact_core.atomic_write(rpath, raw)
                 self.assertEqual(rpath.read_text(encoding="utf-8"), raw)
 
+    @pytest.mark.core
     def test_project_layout_honors_custom_companion_dir_and_preset(self) -> None:
         repo = self.root / "layout_comp_target"
         init_repo(repo)
@@ -1158,7 +1162,6 @@ class TestCompanionCoreStorageAndContextFixes(unittest.TestCase):
             self.assertTrue((repo / ".aw" / "system" / "VERSION").is_file())
 
 
-@pytest.mark.core
 class TestCompanionPolicyInitMigrationAndDiff(unittest.TestCase):
     """Behavioral tests for 79yok-goh99 E-01..E-03 on companion installs, policy tracking, noninteractive init, migration, and --diff."""
 
@@ -1343,6 +1346,7 @@ class TestCompanionPolicyInitMigrationAndDiff(unittest.TestCase):
         self.assertEqual(rc_rel, 1)
         self.assertIn("--companion-dir", out_rel + err_rel)
 
+    @pytest.mark.core
     def test_migrate_local_lanes_external_companion_no_crash_and_no_stray_gitignore(
         self,
     ) -> None:

@@ -23,7 +23,6 @@ import pytest
 from agent_workflows import agent_schema, artifact_meta, cli, meta_cli
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
 
 _ALL_FIND_TYPES = (
     "plans",
@@ -767,6 +766,7 @@ def test_invalid_replacement_reported_not_omitted_or_stale(tmp_path: Path) -> No
 # --------------------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_companion_fixture_find_cache_parity(tmp_path: Path) -> None:
     target = (tmp_path / "target_repo").resolve()
     companion = (tmp_path / "target_repo.aw").resolve()

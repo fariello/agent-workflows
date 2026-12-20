@@ -250,7 +250,6 @@ def _add_plan(
 # --------------------------------------------------------------------------------------
 
 
-@pytest.mark.core
 class TestMultiFromBacklogScaffold:
     def test_scaffold_inherits_priority_kind_release_and_normalizes_compact_id10(
         self, tmp_path: Path
@@ -452,6 +451,7 @@ class TestMultiFromBacklogScaffold:
         ), f"expected success with --work-kind, got {rc_ok}: {out_ok} {err_ok}"
         assert len(list((repo / ".aw/records/plans/pending").glob("*.ipd.md"))) == 1
 
+    @pytest.mark.core
     def test_cli_help_documents_comma_separated_from_backlog_without_em_or_en_dashes(
         self,
     ) -> None:
@@ -709,7 +709,6 @@ class TestMultiFromBacklogStatusSet:
 # --------------------------------------------------------------------------------------
 
 
-@pytest.mark.core
 class TestMultiFromBacklogProductionChecksAndSplit:
     def test_production_checks_membership_and_malformed_rejection(
         self, tmp_path: Path

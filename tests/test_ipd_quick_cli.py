@@ -21,8 +21,6 @@ from agent_workflows import artifact_meta as _meta
 from agent_workflows.migrations import chain as _chain
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 # --------------------------------------------------------------------------------------
 # Fixtures and helpers
@@ -182,6 +180,7 @@ def test_authoring_quick_machine_output_reports_ipd_quick(
     assert first["actor"] == {"tool": "aw ipd quick"}
 
 
+@pytest.mark.core
 def test_authoring_quick_refusal_record_reports_ipd_quick(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     rc, out, err = _quick(root, "--agent", scope="docs/x.spec.md")
@@ -254,6 +253,7 @@ def test_order_explicit_value_is_used(tmp_path: Path) -> None:
     assert _only_plan_fields(root)["order"] == 7
 
 
+@pytest.mark.core
 def test_order_quick_refuses_child_order_zero(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     rc, out, err = _quick(root, "--order", "0")
@@ -267,6 +267,7 @@ def test_order_quick_refuses_child_order_zero(tmp_path: Path) -> None:
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 @pytest.mark.parametrize(
     "extra, needle",
     [
@@ -286,6 +287,7 @@ def test_authoring_scaffold_quick_refuses_non_quick_shapes(
     _assert_nothing_written(root)
 
 
+@pytest.mark.core
 def test_authoring_quick_refuses_missing_scope(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     rc, out, err = _quick(root, scope=None)
@@ -294,6 +296,7 @@ def test_authoring_quick_refuses_missing_scope(tmp_path: Path) -> None:
     _assert_nothing_written(root)
 
 
+@pytest.mark.core
 @pytest.mark.parametrize("missing", ["--priority", "--work-kind"])
 def test_authoring_quick_requires_priority_and_work_kind(
     tmp_path: Path, missing: str
@@ -322,6 +325,7 @@ def test_authoring_quick_requires_priority_and_work_kind(
     _assert_nothing_written(root)
 
 
+@pytest.mark.core
 @pytest.mark.parametrize(
     "omit, needle",
     [("--order", "--order is required"), ("--kind", "--plan-role must be")],
@@ -397,6 +401,7 @@ def test_authoring_non_quick_scaffold_writes_no_pipeline(tmp_path: Path) -> None
 _EXCLUDED = ("agent_workflows/commit_lock.py", "agent_workflows/guarded/")
 
 
+@pytest.mark.core
 @pytest.mark.parametrize(
     "scope, rule, path",
     [
@@ -441,6 +446,7 @@ def test_authoring_quick_admission_refusal(
     _assert_nothing_written(root)
 
 
+@pytest.mark.core
 def test_authoring_quick_admission_reports_every_violation(tmp_path: Path) -> None:
     root = _repo(tmp_path, excluded_paths=_EXCLUDED)
     rc, out, err = _quick(root, scope="x.spec.md,agent_workflows/commit_lock.py,b/*")
@@ -512,6 +518,7 @@ def test_gate_explicit_valid_release_is_written(tmp_path: Path) -> None:
     assert _only_plan_fields(root)["blocks_release"] == "rl1001"
 
 
+@pytest.mark.core
 @pytest.mark.parametrize("verb", [("ipd", "quick"), ("ipd", "scaffold")])
 def test_gate_explicit_unresolved_release_refuses(tmp_path: Path, verb: tuple) -> None:
     root = _repo(tmp_path)

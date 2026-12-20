@@ -13,8 +13,6 @@ from agent_workflows import project_context as proj_ctx
 from tests import support
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _bare_records_repo(base: Path) -> Path:
     """Create a bare temporary git repository with `.aw/records/` and no `.aw/config/`."""

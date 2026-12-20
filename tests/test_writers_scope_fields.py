@@ -24,9 +24,6 @@ from tests import support
 from tests.record_builder import RecordBuilder
 
 
-pytestmark = pytest.mark.core
-
-
 def _base_event(
     op: str,
     *,
@@ -60,6 +57,7 @@ def _setup_repo_layout(
     return repo_root, records_root, state_root
 
 
+@pytest.mark.core
 def test_append_read_and_scope_exceptions_store_repo_relative_paths(
     tmp_path: Path,
 ) -> None:
@@ -153,6 +151,7 @@ def test_append_read_and_scope_exceptions_store_repo_relative_paths(
     ]
 
 
+@pytest.mark.core
 def test_symlink_root_separation_between_records_root_and_repo_root(
     tmp_path: Path,
 ) -> None:
@@ -202,6 +201,7 @@ def test_symlink_root_separation_between_records_root_and_repo_root(
             )
 
 
+@pytest.mark.core
 @pytest.mark.parametrize("field_name", ["out_of_scope_paths", "widened_paths"])
 @pytest.mark.parametrize(
     "bad_value",
@@ -237,6 +237,7 @@ def test_scope_field_input_safety_refusals(
         )
 
 
+@pytest.mark.core
 def test_ev_path_and_fields_path_input_safety_refusals(tmp_path: Path) -> None:
     """(3b) ev['path'] and fields['path'] enforce non-empty, non-'.', newline, and leak refusals."""
     repo_root, records_root, _ = _setup_repo_layout(tmp_path)
@@ -260,6 +261,7 @@ def test_ev_path_and_fields_path_input_safety_refusals(tmp_path: Path) -> None:
             )
 
 
+@pytest.mark.core
 def test_reason_newlines_allowed_and_log_writer_threads_repo_root(
     tmp_path: Path,
 ) -> None:
@@ -341,6 +343,7 @@ def test_reason_newlines_allowed_and_log_writer_threads_repo_root(
     assert hashlib.sha256(log_path.read_bytes()).hexdigest() == log_before
 
 
+@pytest.mark.core
 @pytest.mark.parametrize("records_parent", [".aw", ".agents"])
 def test_nongit_layout_resolves_repo_root_without_collapse_or_climb(
     tmp_path: Path, records_parent: str
@@ -913,6 +916,7 @@ def test_phase_b_retire_orchestrator_rollup_and_log_replay(tmp_path: Path) -> No
     assert log_rows == []
 
 
+@pytest.mark.core
 def test_legacy_loader_scope_exceeded_raw_and_metadata_region_boundary(
     tmp_path: Path,
 ) -> None:
@@ -956,6 +960,7 @@ def test_legacy_loader_scope_exceeded_raw_and_metadata_region_boundary(
     assert row_body["fields"].get("out_of_scope_paths") is None
 
 
+@pytest.mark.core
 def test_owned_scope_field_and_enum_refusals_on_log(
     tmp_path: Path,
 ) -> None:

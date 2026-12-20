@@ -51,7 +51,6 @@ from tests.support import SOURCE_WORKFLOWS as _SWF
 
 import pytest
 
-pytestmark = pytest.mark.core
 
 CHILD_TEMPLATE = _SWF / "assess" / "templates" / "ipd.md"
 # A static, checked-in conforming orchestrator fixture (see tests/fixtures/). Decoupled from
@@ -99,6 +98,7 @@ def _pairs(errors):
     return sorted((e.field, e.message) for e in errors)
 
 
+@pytest.mark.core
 class HeadingOrderTests(unittest.TestCase):
     """The H2 order per KIND, checked against the live template and against the placement rules.
 
@@ -218,6 +218,7 @@ class HeadingOrderTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class MetadataFieldVocabularyTests(unittest.TestCase):
     """The metadata block's CLOSED vocabulary: which field names exist, and which are required.
 
@@ -535,6 +536,7 @@ class MetadataFieldVocabularyTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class MetadataValidationTests(unittest.TestCase):
     """`validate_metadata` on one field map per row, with the disposition DIRECTORY as a column.
 
@@ -952,6 +954,7 @@ class MetadataValidationTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class MetadataBlockParseTests(unittest.TestCase):
     """`artifact_meta.parse_metadata_block`: the LINE-level parse, which is a different subject from validation.
 
@@ -1065,6 +1068,7 @@ class MetadataBlockParseTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class MetadataBlockScanTests(unittest.TestCase):
     """Behavioral tests for `artifact_meta.scan_metadata_block` and parity with `parse_metadata_block`."""
 
@@ -1240,6 +1244,7 @@ class MetadataBlockScanTests(unittest.TestCase):
         self.assertEqual(non_lf_errors, [])
 
 
+@pytest.mark.core
 class IdGrammarTests(unittest.TestCase):
     """The E-*/V-* identifier grammar: what MATCHES in prose, and what parses to a suffix.
 
@@ -1372,6 +1377,7 @@ class IdGrammarTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class WatermarkTests(unittest.TestCase):
     """The allocation watermark: `Highest E allocated` versus the E ids actually present.
 
@@ -1504,6 +1510,7 @@ class WatermarkTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class DependencyGrammarTests(unittest.TestCase):
     """An E item's intra-plan `Depends on:` value: the parse, then the graph over the parsed edges.
 
@@ -1716,6 +1723,7 @@ class DependencyGrammarTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class BijectionTests(unittest.TestCase):
     """The E<->V bijection: every step verifiable, every verification real.
 
@@ -1840,6 +1848,7 @@ class BijectionTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class ExecutionAndValidationStateTests(unittest.TestCase):
     """The per-row state tables: a state, a checkbox, a note or evidence, and whether they agree.
 
@@ -2206,6 +2215,7 @@ class ExecutionAndValidationStateTests(unittest.TestCase):
             )
 
 
+@pytest.mark.core
 class CheckpointTests(unittest.TestCase):
     """Which readiness STATUS each lint checkpoint accepts: the full checkpoint x status matrix.
 
@@ -2349,6 +2359,7 @@ class CheckpointTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class SizeThresholdTests(unittest.TestCase):
     """`size_warning`: an OR over two independent thresholds, asserted at both boundaries.
 
@@ -2471,6 +2482,7 @@ class SizeThresholdTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class OpenQuestionTests(unittest.TestCase):
     """`open_question_error`: the structural consistency of one OQ's four subfields.
 
@@ -2600,6 +2612,7 @@ class OpenQuestionTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class DispositionTests(unittest.TestCase):
     """The lint DISPOSITION vocabulary and which members count as a pass.
 
@@ -2721,6 +2734,7 @@ class DispositionTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class ScopePathsGrammarTests(unittest.TestCase):
     """`parse_scope_paths`: the allowlist grammar that BOUNDS what a plan may change.
 
@@ -3238,6 +3252,7 @@ class DensityHeuristicTests(unittest.TestCase):
         ("an `E-NN:` prefixed citation", "E-01: {0}"),
     )
 
+    @pytest.mark.core
     def test_every_item_gets_the_same_verdict_in_every_input_form(self):
         wrong = []
         positives_missed = 0
@@ -3296,6 +3311,7 @@ class DensityHeuristicTests(unittest.TestCase):
             f"slice the line.\n" + "\n".join(wrong),
         )
 
+    @pytest.mark.core
     def test_a_bare_e_id_with_no_action_text_is_silent(self):
         """Kept separate: the input is a PREFIX with nothing after it, so it has no row's action text.
 
@@ -3405,6 +3421,7 @@ class MainCheckoutAndLocalInputsTests(unittest.TestCase):
             rc = cli.main(argv)
         return rc, out.getvalue(), err.getvalue()
 
+    @pytest.mark.core
     def test_plan_requires_main_checkout_and_validate_metadata_rules(self):
         """Pure schema helpers enforce Main-Checkout value, Attended pairing, and Local-Inputs safety."""
         self.assertTrue(
@@ -3478,6 +3495,7 @@ class MainCheckoutAndLocalInputsTests(unittest.TestCase):
                 f"expected Local-Inputs error for {bad_li!r}, got {errs!r}",
             )
 
+    @pytest.mark.core
     def test_parse_and_validate_local_inputs_path_safety(self):
         """parse_local_inputs normalizes valid entries and rejects all unsafe path shapes."""
         parsed, err = S.parse_local_inputs(

@@ -56,8 +56,6 @@ from agent_workflows import review_findings as rf
 from tests.record_builder import RecordBuilder
 from tests.test_ipd_lint import _CONFORMING_CHILD_BODY
 
-pytestmark = pytest.mark.core
-
 
 def _finding(
     fid: str = "F-01",
@@ -95,6 +93,7 @@ def _decision(
 class TestReviewFindingsReaders:
     """Pins front-matter parsing, subject lookup, gating blocks, and review attestation."""
 
+    @pytest.mark.core
     def test_review_findings_parse_text_reads_front_matter_and_body_rounds(
         self,
     ) -> None:
@@ -130,6 +129,7 @@ class TestReviewFindingsReaders:
         assert doc.current_decisions()[0].id == "D-02"
         assert doc.unresolved_findings() == ()
 
+    @pytest.mark.core
     def test_review_findings_parse_text_reports_missing_and_invalid_front_matter(
         self,
     ) -> None:
@@ -170,6 +170,7 @@ class TestReviewFindingsReaders:
         assert {d.code for d in doc_no_rounds.diagnostics} == {rf.D_NO_ROUNDS}
         assert doc_no_rounds.subject_id == "rf1003"
 
+    @pytest.mark.core
     def test_review_findings_parse_text_handles_pipes_inside_backtick_code_spans(
         self,
     ) -> None:
@@ -297,6 +298,7 @@ class TestReviewFindingsReaders:
         broken_doc = rf.parse_review_text(broken)
         assert [d.code for d in broken_doc.diagnostics] == [rf.D_MALFORMED_ROW]
 
+    @pytest.mark.core
     def test_review_findings_subject_records_and_gating_blocks(
         self, tmp_path: Path
     ) -> None:
@@ -356,6 +358,7 @@ class TestReviewFindingsReaders:
         )
         assert rf.subject_gating_blocks(tmp_path, "pl2001", threshold="high") == ()
 
+    @pytest.mark.core
     def test_review_findings_gating_blocks_malformed_record(
         self, tmp_path: Path
     ) -> None:
@@ -500,6 +503,7 @@ class TestReviewFindingsReaders:
         )
 
 
+@pytest.mark.core
 class TestArtifactAuditReaders:
     """Pins read_declared_status (multi-type + D-1), audit_artifact, and audit_tracked_artifact."""
 
@@ -688,6 +692,7 @@ class TestReviewsModuleAuditReaders:
         assert data["decisions"][0]["id"] == "D-2"
         assert data["decisions"][0]["subject_id"] == "rv1001"
 
+    @pytest.mark.core
     def test_resolve_selector_paths_matches_cached_subject_id_with_distinct_filename_ref(
         self, tmp_path: Path
     ) -> None:
@@ -731,6 +736,7 @@ class TestReviewsModuleAuditReaders:
         assert matched == [ref_rev]
         assert note == ""
 
+    @pytest.mark.core
     def test_resolve_selector_paths_legacy_agents_dir_does_not_leak_other_subjects(
         self, tmp_path: Path
     ) -> None:
@@ -1049,6 +1055,7 @@ _SNAPSHOT_BASE_HISTORY: list[dict[str, object]] = [
 ]
 
 
+@pytest.mark.core
 class TestReviewSequenceReaders:
     """Pins review_sequence metadata reads (structural_diff, check_S5, verdict_outputs, restore_pre_s7_plan, check_S7)."""
 
@@ -1306,6 +1313,7 @@ class TestReviewSequenceReaders:
         assert "One of: (a)" in err_bad_rd
 
 
+@pytest.mark.core
 class TestReviewTierReaders:
     """Pins review_tier.tier_facts metadata reads and TODO exclusion."""
 
@@ -1349,6 +1357,7 @@ class TestReviewTierReaders:
         assert f_headerless["scope_paths"] is None
 
 
+@pytest.mark.core
 class TestReviewRereviewReaders:
     """Pins review_rereview.rereview_triggers and check_limit_s7 metadata reads."""
 
@@ -1482,6 +1491,7 @@ def _make_orch_body(setid: str, child_rows: list[tuple[str, str, str]]) -> str:
 class TestOrchestratorReadinessReaders:
     """Pins orchestrator_readiness.resolve_all_set_memberships, review_readiness, and run_coverage."""
 
+    @pytest.mark.core
     def test_orchestrator_resolve_all_set_memberships_and_skips_idless(
         self, tmp_path: Path
     ) -> None:
@@ -2116,6 +2126,7 @@ class TestProductionChecksReaders:
 class TestWorkCmdReaders:
     """Pins work_cmd metadata readers (_plan_id6, _plan_status, _warn_if_begin_skipped, _plan_scope_paths, _default_commit_message)."""
 
+    @pytest.mark.core
     def test_work_cmd_plan_helpers_and_default_commit_message(self) -> None:
         plan_text = _snapshot_plan(
             id6="wk1001",

@@ -26,8 +26,6 @@ from agent_workflows import research_contract as _rc
 from agent_workflows import research_index as _ri
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 # --------------------------------------------------------------------------------------
 # Shared fixture helpers
@@ -583,6 +581,7 @@ def test_invalidation_on_plan_edit_log_edit_head_advance_and_non_ancestor_reset(
     assert "substantive-edit" in res_after_reset[rel].reasons
 
 
+@pytest.mark.core
 def test_resolve_head_sha_worktree_packed_refs_detached_and_cycles(
     tmp_path: Path,
 ) -> None:
@@ -803,6 +802,7 @@ def test_uninitialized_readonly_corrupt_cache_and_transient_git_failure_safety(
     assert res_healed[rel_ro].reasons == ("answered-blocking-question",)
 
 
+@pytest.mark.core
 def test_unlogged_non_conforming_plan_fallback_and_secondary_cache_hit(
     tmp_path: Path,
 ) -> None:
@@ -1159,6 +1159,7 @@ def test_scoped_pipeline_state_body_metrics_single_doc_miss_fallback(
     assert len(md_reads) == 1 and "prt002" in md_reads[0]
 
 
+@pytest.mark.core
 def test_legacy_pre_cutover_fallback_without_meta_dir(tmp_path: Path) -> None:
     """When .aw/records/meta/ is absent, scoped_pipeline_state delegates to _scan_docs and cited_by_executed_ids uses iter_scan_files."""
     repo = (tmp_path / "legacy_repo").resolve()
@@ -1223,6 +1224,7 @@ def test_legacy_pre_cutover_fallback_without_meta_dir(tmp_path: Path) -> None:
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.livecorpus
 def test_live_repo_warm_zero_subprocess_zero_walk_and_zero_reads() -> None:
     """On the live repository when .aw/state/index.db exists, verify 0 git/walk/read calls on warm queries."""
     repo_root = Path(__file__).resolve().parents[1]

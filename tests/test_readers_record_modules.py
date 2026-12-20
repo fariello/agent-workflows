@@ -38,8 +38,6 @@ from agent_workflows import (
 )
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _write_plan(
     plans_dir: Path,
@@ -226,6 +224,7 @@ def test_plans_index_scan_query_and_drift(tmp_path: Path) -> None:
     assert "name-metadata-mismatch" in rules
 
 
+@pytest.mark.core
 def test_plans_readers_answer_without_index_files_from_log_format_meta(
     tmp_path: Path,
 ) -> None:
@@ -489,6 +488,7 @@ def test_plans_refs_read_side_lookup_and_plan_set_assign(tmp_path: Path) -> None
     )
 
 
+@pytest.mark.core
 def test_plans_ipd_set_plan_inventory_and_gates(tmp_path: Path) -> None:
     """Pin ipd_set_plan.resolve_set inventory, cross-edges, and deferred gates."""
     _repo, plans_dir = _build_plans_repo(tmp_path)
@@ -569,6 +569,7 @@ def test_plans_ipd_set_plan_inventory_and_gates(tmp_path: Path) -> None:
     assert inv.blocked_children == ("set001", "set002")
 
 
+@pytest.mark.core
 def test_plans_completion_active_candidates(tmp_path: Path) -> None:
     """Pin completion.plan_id6_candidates and set_id_candidates active scoping."""
     repo, plans_dir = _build_plans_repo(tmp_path)
@@ -607,6 +608,7 @@ def test_plans_completion_active_candidates(tmp_path: Path) -> None:
     assert sets == {"actset", "reuset"}
 
 
+@pytest.mark.core
 def test_plans_index_bare_tempdir_stays_scoped(tmp_path: Path) -> None:
     """A standalone plans_dir with no `plans` ancestor scopes artifact_meta strictly inside itself."""
     bare = tmp_path / "scratch_dir"
@@ -1221,6 +1223,7 @@ def test_research_readers_answer_without_index_files_from_log_format_meta(
     assert mv.new_path.parent.as_posix().endswith("reference/202601")
 
 
+@pytest.mark.core
 def test_prompts_readers_answer_without_index_files_from_log_format_meta(
     tmp_path: Path,
 ) -> None:
@@ -1280,6 +1283,7 @@ def test_prompts_readers_answer_without_index_files_from_log_format_meta(
     assert e.slug == "log-prompt"
 
 
+@pytest.mark.core
 @pytest.mark.parametrize("expected_position", ["unrun", "partial", "synthesized"])
 def test_research_banner_pipeline_position(
     tmp_path: Path, expected_position: str
@@ -1379,6 +1383,7 @@ def test_research_banner_pipeline_position(
     assert positions.get("bset01") == expected_position
 
 
+@pytest.mark.core
 def test_research_body_preserves_arbitrary_html_comment() -> None:
     """Only a single leading 4.1 aw-managed comment is ignored; arbitrary HTML comments count as body."""
     from agent_workflows import artifact_meta

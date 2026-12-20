@@ -40,7 +40,6 @@ from tests.support import REPO_ROOT, clone_template_git_repo, run_cli_inproc as 
 from tests.test_index_check_agent_records import _create_fixture_repo
 from tests.test_research_index import _write
 
-pytestmark = pytest.mark.core
 
 VERBS = ("plans", "prompts", "research")
 
@@ -204,6 +203,7 @@ class IndexWriteSubprocessTests(unittest.TestCase):
         self.assertFalse((index_dir / "INDEX.json").exists())
         self.assertFalse((index_dir / "INDEX.md").exists())
 
+    @pytest.mark.core
     def test_refusal_research_invalid_frontmatter(self):
         clone_template_git_repo(self.root, with_commit=False)
         _write(
@@ -259,6 +259,7 @@ class IndexWriteSubprocessTests(unittest.TestCase):
     # Unsupported-type regression assertion
     # ----------------------------------------------------------------------------------
 
+    @pytest.mark.core
     def test_unsupported_type_specs(self):
         clone_template_git_repo(self.root, with_commit=False)
         res = run_cli(["index", "specs", "--agent"], cwd=self.root)
@@ -417,6 +418,7 @@ class IndexWriteMissingDirTests(unittest.TestCase):
 
     # (b) PARTIAL TREE: only .aw/records/plans/ created, aw index all --agent. A records root
     # exists, so the alias rebuilds the cache; it creates no records directory and no INDEX file.
+    @pytest.mark.core
     def test_partial_tree_all_rebuilds_without_creating_dirs(self):
         repo = self.temp_dir / "repo_partial"
         repo.mkdir()
@@ -560,6 +562,7 @@ class IndexWriteMissingDirTests(unittest.TestCase):
         self.assertFalse((sub / ".aw").exists(), "sub/.aw was created")
 
     # (e) in-process caller: the rebuild API returns a refusal and prints nothing
+    @pytest.mark.core
     def test_inprocess_rebuild_refusal_is_silent(self):
         repo = self.temp_dir / "repo_quiet"
         repo.mkdir()

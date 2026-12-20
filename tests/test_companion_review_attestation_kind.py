@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-import pytest
 
 from agent_workflows import lane_containment, review_findings, runner_shared
 from tests.record_builder import RecordBuilder
@@ -17,8 +16,6 @@ from tests.test_companion_runner_integration import (
     _transition_staged_record,
     _write_sample_plan,
 )
-
-pytestmark = pytest.mark.core
 
 
 def _write_staged_review(

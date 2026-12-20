@@ -37,8 +37,6 @@ from agent_workflows import (
     set_records,
 )
 
-pytestmark = pytest.mark.core
-
 
 def _init_repo(
     tmp_path: Path,
@@ -1088,6 +1086,7 @@ def test_artifact_rename_r26_preserves_grandfathered_setid_on_non_set_rename_and
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_check_setid_mnemonic_rule_spec_and_fail_open_when_unstamped(
     tmp_path: Path,
 ) -> None:

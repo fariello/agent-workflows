@@ -13,12 +13,9 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any, Optional
 
-import pytest
 
 from agent_workflows import artifact_meta as _meta
 from agent_workflows import cli, research_index as _ridx
-
-pytestmark = pytest.mark.core
 
 
 def _init_repo(tmp_path: Path) -> Path:

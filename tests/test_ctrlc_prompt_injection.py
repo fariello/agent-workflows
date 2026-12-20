@@ -26,7 +26,6 @@ from agent_workflows.runners import oc as oc_runner
 from tests.record_builder import RecordBuilder
 from tests.support import make_fake_executable
 
-pytestmark = pytest.mark.core
 
 _SKIP_WIN32_SIGINT = pytest.mark.skipif(
     sys.platform == "win32",
@@ -357,6 +356,7 @@ def _reset_stop_globals() -> Any:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_agy_safe_checkpoint_and_event_label_support_type_and_event_keys() -> None:
     type_done = json.dumps(
         {
@@ -408,6 +408,7 @@ def test_agy_safe_checkpoint_and_event_label_support_type_and_event_keys() -> No
     assert runner_stop.event_label(event_done) == "step_update:edit_file"
 
 
+@pytest.mark.core
 def test_extract_session_id_from_line_and_active_turn_precedence() -> None:
     ses_id = "ses" + "_" + "primary123"
     ses_other = "ses" + "_" + "subagent999"
@@ -458,6 +459,7 @@ def test_extract_session_id_from_line_and_active_turn_precedence() -> None:
     assert runner_stop.current_active_turn() is None
 
 
+@pytest.mark.core
 def test_ineligible_scope_pre_sid_and_verifier_refusal_in_menu() -> None:
     # 1. No active turn registered
     out = _TtyStringIO()
@@ -509,6 +511,7 @@ def test_ineligible_scope_pre_sid_and_verifier_refusal_in_menu() -> None:
     assert "independent verifier turn" in out_ver.getvalue()
 
 
+@pytest.mark.core
 def test_cancel_blank_and_eof_resume_and_option5_ordering_and_r9_monotonicity(
     tmp_path: Path,
 ) -> None:
@@ -638,6 +641,7 @@ def test_cancel_blank_and_eof_resume_and_option5_ordering_and_r9_monotonicity(
     assert runner_stop.stop_request_path(run_dir).read_bytes() == before_bytes
 
 
+@pytest.mark.core
 @_SKIP_WIN32_SIGINT
 def test_real_reentrant_sigint_during_prompt_entry_returns_to_menu_then_cleans_up(
     tmp_path: Path,
@@ -679,6 +683,7 @@ def test_real_reentrant_sigint_during_prompt_entry_returns_to_menu_then_cleans_u
     assert runner_stop.signal_presses() == 1
 
 
+@pytest.mark.core
 def test_non_tty_and_ci_preserve_sigint_ladder(tmp_path: Path) -> None:
     for env_override in (
         {"AW_NONINTERACTIVE": "1", "AW_FORCE_INTERACTIVE_INTERRUPT": "1"},
@@ -1514,6 +1519,7 @@ def test_review_sequence_step1_injection_resumes_and_continues_steps(
     assert isinstance(rc, int)
 
 
+@pytest.mark.core
 def test_nogo_answer_clearing_injection_resumes_and_evaluates(
     tmp_path: Path,
 ) -> None:
@@ -1622,6 +1628,7 @@ def test_nogo_answer_clearing_injection_resumes_and_evaluates(
     assert item["attempts"][0]["nogo_material_marker"] == "no"
 
 
+@pytest.mark.core
 def test_iter_process_stdout_treats_concurrent_close_valueerror_as_eof() -> None:
     """Concurrent stream.close() during wind-down/stop shutdown must end iteration cleanly."""
     from agent_workflows import runner_shutdown

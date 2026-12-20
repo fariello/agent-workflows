@@ -1257,7 +1257,6 @@ def _add_and_commit_v2_question(
     return log_path
 
 
-@pytest.mark.core
 def test_v2_preflight_collection_precedence_blocking_and_fallback(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1390,7 +1389,6 @@ def test_v2_preflight_collection_precedence_blocking_and_fallback(
     assert fb_by_qid["OQ-03"].format == "legacy"
 
 
-@pytest.mark.core
 def test_v2_preflight_display_grouping_and_choice_number_mapping(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1521,7 +1519,6 @@ def test_v2_preflight_display_grouping_and_choice_number_mapping(
     assert rec2.resolution["answer"] == "audit-v2"
 
 
-@pytest.mark.core
 def test_v2_preflight_record_persistence_mixed_plan_and_guards(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1763,7 +1760,6 @@ def test_v2_preflight_record_persistence_mixed_plan_and_guards(
     assert log_p4.read_bytes() == log_p4_before
 
 
-@pytest.mark.core
 def test_v2_preflight_non_interactive_parks_valid_v2_record(tmp_path: Path) -> None:
     """V-05 (95cah-bic45 AC-05): Non-interactive preflight parks v2 questions as schema-valid aw.question/v2 records pointing at the metadata log."""
     from agent_workflows import question_schema
@@ -1821,7 +1817,6 @@ def test_v2_preflight_non_interactive_parks_valid_v2_record(tmp_path: Path) -> N
     assert "Recommendation (strong)" in ans_md_text
 
 
-@pytest.mark.core
 def test_v2_preflight_partial_answer_then_park_uses_refreshed_log_hash(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

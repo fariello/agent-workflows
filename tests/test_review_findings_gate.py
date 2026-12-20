@@ -59,7 +59,6 @@ import shutil
 import tempfile
 import unittest
 
-import pytest
 from pathlib import Path
 from typing import NamedTuple
 
@@ -289,7 +288,6 @@ def _build(case: _Case) -> tuple[Path, Path, Path | None]:
     return repo, plan, review
 
 
-@pytest.mark.core
 class GateOutcomeTests(unittest.TestCase):
     """`check_review_finding_unescalated`: every input that changes whether the gate FIRES.
 

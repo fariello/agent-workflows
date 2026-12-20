@@ -27,7 +27,6 @@ from agent_workflows import review_findings as rf
 from tests import support
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
 
 DAY = "2030-01-02"
 
@@ -126,6 +125,7 @@ def _write_plan(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_ac15_1_set_readiness_refused_alone_and_paired_with_review(
     tmp_path: Path,
 ) -> None:
@@ -165,6 +165,7 @@ def test_ac15_1_set_readiness_refused_alone_and_paired_with_review(
     assert _sha256(log) == before_log
 
 
+@pytest.mark.core
 def test_ac14a_1_and_2_review_kind_payload_refusals(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     plan = _write_plan(repo, readiness="no-go")
@@ -401,6 +402,7 @@ def test_ac15_3_set_coverage_refused_and_coverage_record_write_round_trips(
     assert (pass_hist[-1].get("actor") or {}).get("tool") == "aw agy run"
 
 
+@pytest.mark.core
 def test_coverage_record_write_restores_bytes_on_refusal_and_isolates_standalone_locks(
     tmp_path: Path,
 ) -> None:

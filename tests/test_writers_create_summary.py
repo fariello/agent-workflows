@@ -30,8 +30,6 @@ from agent_workflows import research_cmd as _research_cmd
 from tools.migrations import m0001_metadata_v2 as _m0001
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _init_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "repo"
@@ -130,6 +128,7 @@ def test_backlog_new_stores_short_description(tmp_path: Path) -> None:
     assert state.fields["summary"] == "Adds a widget."
 
 
+@pytest.mark.core
 def test_backlog_new_refuses_301_char_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     rc, _out, _err = _run_cli(
@@ -151,6 +150,7 @@ def test_backlog_new_refuses_301_char_summary(tmp_path: Path) -> None:
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 def test_backlog_new_refuses_embedded_newline_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     rc, _out, _err = _run_cli(
@@ -172,6 +172,7 @@ def test_backlog_new_refuses_embedded_newline_summary(tmp_path: Path) -> None:
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 def test_backlog_new_refuses_control_char_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     rc, _out, _err = _run_cli(
@@ -327,6 +328,7 @@ def test_specs_new_400_char_summary_omits_short_description(tmp_path: Path) -> N
     assert state.short_description is None
 
 
+@pytest.mark.core
 def test_specs_new_refuses_4301_char_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     rc, _out, _err = _run_cli(
@@ -346,6 +348,7 @@ def test_specs_new_refuses_4301_char_summary(tmp_path: Path) -> None:
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 def test_specs_new_refuses_embedded_newline_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     rc, _out, _err = _run_cli(
@@ -365,6 +368,7 @@ def test_specs_new_refuses_embedded_newline_summary(tmp_path: Path) -> None:
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 def test_specs_new_refuses_control_char_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     rc, _out, _err = _run_cli(
@@ -462,6 +466,7 @@ def test_releases_new_stores_short_description_and_preview_parity(
     assert state.short_description == "Adds a widget."
 
 
+@pytest.mark.core
 def test_releases_new_refuses_301_char_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     rc, _out, _err = _run_cli(
@@ -481,6 +486,7 @@ def test_releases_new_refuses_301_char_summary(tmp_path: Path) -> None:
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 def test_releases_new_refuses_embedded_newline_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     rc, _out, _err = _run_cli(
@@ -500,6 +506,7 @@ def test_releases_new_refuses_embedded_newline_summary(tmp_path: Path) -> None:
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 def test_releases_new_refuses_control_char_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     rc, _out, _err = _run_cli(
@@ -615,6 +622,7 @@ def test_research_new_omitted_summary_omits_short_description(tmp_path: Path) ->
     assert state.short_description is None
 
 
+@pytest.mark.core
 def test_research_new_refuses_301_char_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     rc, out, err = _run_cli(
@@ -636,6 +644,7 @@ def test_research_new_refuses_301_char_summary(tmp_path: Path) -> None:
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 def test_research_new_refuses_embedded_newline_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     rc, out, err = _run_cli(
@@ -657,6 +666,7 @@ def test_research_new_refuses_embedded_newline_summary(tmp_path: Path) -> None:
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 def test_research_new_refuses_control_char_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     rc, out, err = _run_cli(
@@ -678,6 +688,7 @@ def test_research_new_refuses_control_char_summary(tmp_path: Path) -> None:
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 def test_research_new_plan_refuses_unsafe_direct_short_description(
     tmp_path: Path,
 ) -> None:
@@ -800,6 +811,7 @@ def test_adopt_derived_heading_no_summary_omits_short_description(
     assert state.short_description is None
 
 
+@pytest.mark.core
 def test_adopt_refuses_301_char_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     drop = repo / ".aw" / "inbox" / "widget-findings.md"
@@ -821,6 +833,7 @@ def test_adopt_refuses_301_char_summary(tmp_path: Path) -> None:
     assert list((repo / ".aw" / "records" / "research").rglob("*.md")) == []
 
 
+@pytest.mark.core
 def test_adopt_refuses_embedded_newline_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     drop = repo / ".aw" / "inbox" / "widget-findings.md"
@@ -842,6 +855,7 @@ def test_adopt_refuses_embedded_newline_summary(tmp_path: Path) -> None:
     assert list((repo / ".aw" / "records" / "research").rglob("*.md")) == []
 
 
+@pytest.mark.core
 def test_adopt_refuses_control_char_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     drop = repo / ".aw" / "inbox" / "widget-findings.md"
@@ -863,6 +877,7 @@ def test_adopt_refuses_control_char_summary(tmp_path: Path) -> None:
     assert list((repo / ".aw" / "records" / "research").rglob("*.md")) == []
 
 
+@pytest.mark.core
 def test_adopt_allow_leaks_refuses_unsafe_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     drop = repo / ".aw" / "inbox" / "leaky-findings.md"
@@ -1046,6 +1061,7 @@ def test_ipd_scaffold_omitted_and_blank_summary_omits_short_description(
     assert s3.fields.get("short_description") is None
 
 
+@pytest.mark.core
 def test_ipd_scaffold_refuses_301_char_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     rc, _out, _err = _run_cli(
@@ -1055,6 +1071,7 @@ def test_ipd_scaffold_refuses_301_char_summary(tmp_path: Path) -> None:
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 @pytest.mark.parametrize(
     "bad_summary",
     [
@@ -1074,6 +1091,7 @@ def test_ipd_scaffold_refuses_newline_and_trailing_newline_summary(
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 def test_ipd_scaffold_refuses_control_char_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     rc, _out, _err = _run_cli(
@@ -1083,6 +1101,7 @@ def test_ipd_scaffold_refuses_control_char_summary(tmp_path: Path) -> None:
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 def test_ipd_scaffold_help_and_command_surface_include_summary() -> None:
     rc, out, _err = _run_cli(["ipd", "scaffold", "--help"])
     assert rc == 0
@@ -1205,6 +1224,7 @@ def test_prompts_new_omitted_and_blank_summary_omits_short_description(
         assert state.fields.get("short_description") is None
 
 
+@pytest.mark.core
 def test_prompts_new_refuses_301_char_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     rc, _out, _err = _run_cli(
@@ -1224,6 +1244,7 @@ def test_prompts_new_refuses_301_char_summary(tmp_path: Path) -> None:
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 @pytest.mark.parametrize(
     "bad_summary",
     [
@@ -1253,6 +1274,7 @@ def test_prompts_new_refuses_newline_and_trailing_newline_summary(
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 def test_prompts_new_refuses_control_char_summary(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     rc, _out, _err = _run_cli(
@@ -1272,6 +1294,7 @@ def test_prompts_new_refuses_control_char_summary(tmp_path: Path) -> None:
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 @pytest.mark.parametrize(
     "bad_summary",
     [
@@ -1300,6 +1323,7 @@ def test_prompts_new_refuses_html_comment_breakout_and_pipe_delimiter(
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 def test_prompts_new_help_and_command_surface_include_summary() -> None:
     rc, out, _err = _run_cli(["prompts", "new", "--help"])
     assert rc == 0
@@ -1336,6 +1360,7 @@ def test_prompts_new_check_all_agent_clean_for_short_description(
     )
 
 
+@pytest.mark.core
 def test_prompts_load_legacy_artifact_strips_metadata_trailer(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     records_root = repo / ".aw" / "records"
@@ -1520,6 +1545,7 @@ def test_describe_clear_apply_removes_short_description(tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.core
 def test_describe_unknown_id6_exits_2(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     _write_plan_fixture(repo, id6="pl1234", set_id="widget", slug="first")
@@ -1616,6 +1642,7 @@ def test_describe_multi_match_selector_exits_2(tmp_path: Path) -> None:
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 def test_describe_mutually_exclusive_and_missing_action_exit_2(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     _write_plan_fixture(repo, id6="pl1234", set_id="widget", slug="first")
@@ -1639,6 +1666,7 @@ def test_describe_mutually_exclusive_and_missing_action_exit_2(tmp_path: Path) -
     assert _git_status_porcelain(repo) == ""
 
 
+@pytest.mark.core
 @pytest.mark.parametrize(
     "bad_summary",
     [

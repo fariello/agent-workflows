@@ -337,7 +337,6 @@ class TestKiroQualificationAdmissionAndLabels:
         assert rc == 2
         assert not runs_root.exists() or not list(runs_root.iterdir())
 
-    @pytest.mark.core
     def test_driver_begin_driver_finalize_and_set_plan_approved_use_pinned_module_argv(
         self, tmp_path: Path
     ) -> None:
@@ -1165,7 +1164,6 @@ class TestKiroContainmentSessionSecurityAndRedaction:
         ]
         assert chat_invs == []
 
-    @pytest.mark.core
     def test_verifier_refuses_inherited_session_and_excludes_mutating_tools(
         self, tmp_path: Path, qualified_v3_registry_path: Path
     ) -> None:
@@ -1561,7 +1559,6 @@ class TestKiroContainmentSessionSecurityAndRedaction:
         )
         assert preserved_wt and Path(preserved_wt).is_dir()
 
-    @pytest.mark.core
     def test_parser_subcommands_stop_and_interruption_helpers(
         self, tmp_path: Path, qualified_v3_registry_path: Path
     ) -> None:
@@ -1664,7 +1661,6 @@ class TestKiroContainmentSessionSecurityAndRedaction:
             if len(inv["argv"]) > 1 and inv["argv"][1] == "chat"
         ] == []
 
-    @pytest.mark.core
     def test_handle_audit_command_refuses_unqualified_kiro_before_creating_run_or_worktree(
         self, tmp_path: Path
     ) -> None:
@@ -1689,7 +1685,6 @@ class TestKiroContainmentSessionSecurityAndRedaction:
         assert not runs_root.exists() or not list(runs_root.iterdir())
         assert not worktrees_dir.exists() or not list(worktrees_dir.iterdir())
 
-    @pytest.mark.core
     def test_secondary_boundary_redaction_scrubs_non_kiro_secret_patterns(
         self, tmp_path: Path, qualified_v3_registry_path: Path
     ) -> None:

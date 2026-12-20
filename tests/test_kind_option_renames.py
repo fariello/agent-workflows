@@ -17,13 +17,10 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-import pytest
 
 from agent_workflows import artifact_meta as _meta
 from agent_workflows import cli, command_surface
 from agent_workflows.migrations import chain as _chain
-
-pytestmark = pytest.mark.core
 
 
 def _run_cli(argv: list[str]) -> tuple[int, str, str]:

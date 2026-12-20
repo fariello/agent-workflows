@@ -14,10 +14,6 @@ import sys
 import textwrap
 import unittest
 
-import pytest
-
-pytestmark = pytest.mark.core
-
 
 _HOOK_CONFTEST = textwrap.dedent("""
     import os

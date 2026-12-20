@@ -24,7 +24,6 @@ from agent_workflows.hooks import (
 )
 from tests import support
 
-pytestmark = pytest.mark.core
 
 _TEST_ACTOR = {"tool": "antigravity", "model": "gemini"}
 
@@ -924,6 +923,7 @@ def test_migration_marker_hooks_legacy_short_circuit_and_schema2_refusal(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_meta_repair_unmigrated_legacy_repo_returns_structured_exit_2(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

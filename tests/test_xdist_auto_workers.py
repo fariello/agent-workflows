@@ -18,7 +18,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-pytestmark = pytest.mark.core
 
 conftest: Any = None
 
@@ -78,6 +77,7 @@ class XdistAutoWorkersTests(unittest.TestCase):
             timeout=120,
         )
 
+    @pytest.mark.core
     def test_auto_num_workers_defaults_to_half_cpus(self) -> None:
         """On 12 available CPUs, the default uses six workers."""
         config = MagicMock()
@@ -88,6 +88,7 @@ class XdistAutoWorkersTests(unittest.TestCase):
             with patch.object(conftest, "_available_cpus", return_value=12):
                 self.assertEqual(conftest.pytest_xdist_auto_num_workers(config), 6)
 
+    @pytest.mark.core
     def test_auto_num_workers_scaling_and_floors(self) -> None:
         """Verify worker counts: cpus if <= 4, otherwise max(4, cpus // 2)."""
         config = MagicMock()
@@ -118,6 +119,7 @@ class XdistAutoWorkersTests(unittest.TestCase):
                         f"For {cpus} CPUs, expected {expected_workers} workers, got {actual}",
                     )
 
+    @pytest.mark.core
     def test_auto_num_workers_ci_mode(self) -> None:
         """CI uses the same policy: cpus if <= 4, otherwise max(4, cpus // 2)."""
         config = MagicMock()
@@ -142,6 +144,7 @@ class XdistAutoWorkersTests(unittest.TestCase):
                         f"For {cpus} CPUs in CI, expected {expected_workers} workers, got {actual}",
                     )
 
+    @pytest.mark.core
     def test_auto_num_workers_honors_env_override(self) -> None:
         """PYTEST_XDIST_AUTO_NUM_WORKERS explicitly overrides the auto calculation."""
         config = MagicMock()
@@ -149,6 +152,7 @@ class XdistAutoWorkersTests(unittest.TestCase):
             with patch.object(conftest, "_available_cpus", return_value=12):
                 self.assertEqual(conftest.pytest_xdist_auto_num_workers(config), 3)
 
+    @pytest.mark.core
     def test_auto_num_workers_env_override_unbounded(self) -> None:
         """PYTEST_XDIST_AUTO_NUM_WORKERS explicitly overrides auto calculation above cpu count."""
         config = MagicMock()
@@ -156,6 +160,7 @@ class XdistAutoWorkersTests(unittest.TestCase):
             with patch.object(conftest, "_available_cpus", return_value=4):
                 self.assertEqual(conftest.pytest_xdist_auto_num_workers(config), 12)
 
+    @pytest.mark.core
     def test_auto_num_workers_env_override_floors_at_one(self) -> None:
         """PYTEST_XDIST_AUTO_NUM_WORKERS <= 0 is floored at 1."""
         config = MagicMock()
@@ -163,6 +168,7 @@ class XdistAutoWorkersTests(unittest.TestCase):
             with patch.object(conftest, "_available_cpus", return_value=12):
                 self.assertEqual(conftest.pytest_xdist_auto_num_workers(config), 1)
 
+    @pytest.mark.core
     def test_auto_num_workers_invalid_env_falls_back_to_local_policy(self) -> None:
         """Invalid non-integer in PYTEST_XDIST_AUTO_NUM_WORKERS falls back gracefully."""
         config = MagicMock()
@@ -172,6 +178,7 @@ class XdistAutoWorkersTests(unittest.TestCase):
             with patch.object(conftest, "_available_cpus", return_value=12):
                 self.assertEqual(conftest.pytest_xdist_auto_num_workers(config), 6)
 
+    @pytest.mark.core
     def test_available_cpus_returns_positive_integer(self) -> None:
         """_available_cpus returns a sensible positive CPU count on the running system."""
         cpus = conftest._available_cpus()
@@ -203,6 +210,7 @@ class XdistAutoWorkersTests(unittest.TestCase):
         self.assertNotIn("unrecognized arguments", res.stderr)
         self.assertNotIn("unrecognized arguments", res.stdout)
 
+    @pytest.mark.core
     def test_conftest_registers_on_pluginmanager_without_xdist_hookspecs(
         self,
     ) -> None:

@@ -28,8 +28,6 @@ from tools.migrations import m0001_describe
 from tests import migration_corpus as mc
 from tests import support
 
-pytestmark = pytest.mark.core
-
 
 @pytest.fixture(autouse=True)
 def _isolate_aw_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -38,6 +36,7 @@ def _isolate_aw_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AW_HOME", str(aw_home))
 
 
+@pytest.mark.core
 def test_validate_distinct_refusal_reasons(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -72,6 +71,7 @@ def test_validate_distinct_refusal_reasons(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_journal_crash_recovery_discards_partial_trailing_line(tmp_path: Path) -> None:
     jpath = tmp_path / "m0001" / "descriptions.jsonl"
     entry1 = {
@@ -128,6 +128,7 @@ def test_journal_crash_recovery_discards_partial_trailing_line(tmp_path: Path) -
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_env_merges_operator_keys_and_overrides_non_json_loudly(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -164,6 +165,7 @@ def test_env_merges_operator_keys_and_overrides_non_json_loudly(
     assert bad_parsed["agent"]["aw-describe"]["tools"] == {"*": False}
 
 
+@pytest.mark.core
 def test_policy_verification_v1_and_v2_pass_and_refuse(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -317,6 +319,7 @@ def _oc_text_and_finish(
     return "\n".join(json.dumps(ev) for ev in events) + "\n"
 
 
+@pytest.mark.core
 def test_generate_classifies_context_filter_and_could_not_ask(tmp_path: Path) -> None:
     jdir = tmp_path / "journal_dir"
 
@@ -381,6 +384,7 @@ def test_generate_classifies_context_filter_and_could_not_ask(tmp_path: Path) ->
     assert res_empty.status == "could-not-ask"
 
 
+@pytest.mark.core
 def test_generate_spawn_refused_under_pytest_when_runner_is_none(
     tmp_path: Path,
 ) -> None:
@@ -400,6 +404,7 @@ def test_generate_spawn_refused_under_pytest_when_runner_is_none(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_describe_record_regenerate_then_pass_and_quote_strip(
     tmp_path: Path,
 ) -> None:
@@ -456,6 +461,7 @@ def test_describe_record_regenerate_then_pass_and_quote_strip(
     assert persisted["k_quote"]["attempts"] == 1
 
 
+@pytest.mark.core
 def test_describe_record_double_failure_journals_null_and_reuses_on_rerun(
     tmp_path: Path,
 ) -> None:
@@ -1128,6 +1134,7 @@ def test_e07_describe_all_progress_line_every_50_records(
     )
 
 
+@pytest.mark.core
 def test_describe_limit_negative_and_bool_refused(tmp_path: Path) -> None:
     """Describer accepts limit=0 and refuses negative or bool limits; CLI refuses --describe-limit -1."""
     assert m0001_describe.Describer(limit=0).limit == 0
@@ -1155,6 +1162,7 @@ def test_describe_limit_negative_and_bool_refused(tmp_path: Path) -> None:
     assert "non-negative integer" in combined
 
 
+@pytest.mark.core
 def test_describe_all_fails_fast_and_surfaces_fatal_provider_error(
     tmp_path: Path,
 ) -> None:
@@ -1202,6 +1210,7 @@ def test_describe_all_fails_fast_and_surfaces_fatal_provider_error(
     assert "Free usage limit reached" in res.summary_line
 
 
+@pytest.mark.core
 def test_describe_fallback_title_derives_offline_and_allows_apply(
     tmp_path: Path,
 ) -> None:

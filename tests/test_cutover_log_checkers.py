@@ -29,8 +29,6 @@ from agent_workflows.migrations.chain import MetadataSchemaError
 from agent_workflows.term import Term
 from tests import support
 
-pytestmark = pytest.mark.core
-
 
 def _init_repo(tmp_path: Path, *, name: str = "repo", git: bool = True) -> Path:
     repo = tmp_path / name
@@ -173,6 +171,7 @@ def test_specs_new_check_and_transition_refusals(tmp_path: Path) -> None:
     assert specs._deferred_ids_refusal(spec_path, spec_text) is None
 
 
+@pytest.mark.core
 def test_specs_validate_negatives_legacy_parity_and_no_index_db(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path, git=False)
     ctx = meta.legacy_context(repo)
@@ -628,6 +627,7 @@ def test_releases_links_graduated_to_sentinels_and_blockers(tmp_path: Path) -> N
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_parse_cited_spec_ids_and_plan_spec_link_missing_log_format(
     tmp_path: Path,
 ) -> None:

@@ -17,15 +17,12 @@ import tempfile
 import unittest
 from unittest import mock
 
-import pytest
 
 from agent_workflows import runner_shared
 from agent_workflows.runners import oc as oc_runipd
 from tests import support
 from tests.record_builder import RecordBuilder
 from tests.repo_template import copy_template_repo
-
-pytestmark = pytest.mark.core
 
 
 def _build_approved_plan_repo(root: pathlib.Path) -> pathlib.Path:

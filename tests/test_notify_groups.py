@@ -37,7 +37,6 @@ from agent_workflows.notify.telegram import TelegramChannel
 from tests.fake_telegram import run_fake_telegram
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
 
 CAPS = Caps(max_text=100000)
 
@@ -137,6 +136,7 @@ def _sent_rows(run_dir: Path) -> list[dict[str, Any]]:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_build_batch_group_terse_full_and_raiser_cap(tmp_path: Path) -> None:
     groups = question_inbox.group_questions(_records(74))
     assert len(groups) == 1
@@ -168,6 +168,7 @@ def test_build_batch_group_terse_full_and_raiser_cap(tmp_path: Path) -> None:
     assert entry.answer_command == f"aw runs answer {run_id} --group {group.group_id}"
 
 
+@pytest.mark.core
 def test_build_batch_ungrouped_rendering_unchanged(tmp_path: Path) -> None:
     q = OutboundQuestion(question_id="01-abc123-a1-q1", text="Approve?")
     full = build_batch("run-u", [q], mode="full", caps=CAPS, repo=tmp_path)
@@ -191,6 +192,7 @@ def test_build_batch_ungrouped_rendering_unchanged(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_dispatch_checkpoint_groups_and_tracks_members(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -238,6 +240,7 @@ def test_dispatch_checkpoint_groups_and_tracks_members(
     assert "Asked by 4 artifact(s)" in second.message
 
 
+@pytest.mark.core
 def test_dispatch_checkpoint_notifies_question_outside_every_group(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -279,6 +282,7 @@ def test_dispatch_checkpoint_notifies_question_outside_every_group(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_one_acknowledgement_per_answered_group(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -350,6 +354,7 @@ class _VerifiedChannel:
         self.acked.append((ev.event_id, outcome))
 
 
+@pytest.mark.core
 def test_apply_inbound_group_route_answers_all_members(tmp_path: Path) -> None:
     run_dir = tmp_path / "run"
     run_dir.mkdir()
@@ -386,6 +391,7 @@ def test_apply_inbound_group_route_answers_all_members(tmp_path: Path) -> None:
     assert outcome2 == "already"
 
 
+@pytest.mark.core
 def test_apply_inbound_renumbered_split_answers_only_shown_question(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -423,6 +429,7 @@ def test_apply_inbound_renumbered_split_answers_only_shown_question(
     assert q_a not in answered and q_c not in answered
 
 
+@pytest.mark.core
 def test_apply_inbound_route_without_group_unchanged(tmp_path: Path) -> None:
     run_dir = tmp_path / "run"
     run_dir.mkdir()

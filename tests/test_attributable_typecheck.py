@@ -329,7 +329,6 @@ class MainTypecheckGateTests(_RepoCase):
         self.assertTrue(d.applied)
         self.assertEqual(self.events(run_dir)[-1]["errors"], 0)
 
-    @pytest.mark.core
     def test_red_main_unattended_REFUSES_and_records_it(self) -> None:
         self.break_main()
         run_dir, state = self.make_run()
@@ -403,7 +402,6 @@ class MainTypecheckGateTests(_RepoCase):
         self.assertTrue(d.proceed)
         self.assertFalse(d.applied)
 
-    @pytest.mark.core
     def test_an_unavailable_checker_warns_and_proceeds(self) -> None:
         self.break_main()
         run_dir, state = self.make_run()

@@ -23,7 +23,6 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-import pytest
 
 from agent_workflows import ipd_lifecycle, lane_containment, runner_shared
 from agent_workflows.runners import oc as oc_runipd
@@ -1174,7 +1173,6 @@ def _provision_custom_unregistered_companion(
     return target, custom_comp, env
 
 
-@pytest.mark.core
 class TestCompanionMetadataSelectorsAndLocking(unittest.TestCase):
     """Fast behavioral tests for IPD 15nar-jad44 across companion repos and commit containment."""
 
@@ -2163,7 +2161,6 @@ class TestCompanionMetadataSelectorsAndLocking(unittest.TestCase):
                     os.chdir(prev_cwd)
 
 
-@pytest.mark.core
 class TestUntooledExecutedMoveGate(unittest.TestCase):
     """Behavioral tests for E-02: plan_already_finalized receipt check and untooled staged moves."""
 

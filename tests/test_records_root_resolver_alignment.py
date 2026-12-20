@@ -36,8 +36,6 @@ from agent_workflows import (
 )
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _init_git_repo(repo: Path) -> Path:
     """Create a git repository with an initial commit."""
@@ -766,6 +764,7 @@ def test_synthetic_contexts_preserve_logical_roots_records(
     )
 
 
+@pytest.mark.core
 def test_default_meta_context_fallback_without_aw_marker(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -1599,6 +1598,7 @@ def test_consolidated_helpers_bare_repo_alignment_across_aw_home_states(
     assert rsh_st.title == "In-Tree Consolidated Plan"
 
 
+@pytest.mark.core
 def test_runner_shared_uninitialized_bare_repo_without_meta_dir(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

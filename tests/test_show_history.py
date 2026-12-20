@@ -20,7 +20,6 @@ import pytest
 from agent_workflows import artifact_meta, cli, meta_cli
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
 
 PLAN_ID = "hx0001"
 LOG_ID = "lg0001"
@@ -146,6 +145,7 @@ def _write_log_plan(repo: Path, *, shuffle: bool = False) -> Path:
 # ---------------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_meta_cli_show_history_returns_events_in_seq_order(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     _write_log_plan(repo, shuffle=True)
@@ -159,6 +159,7 @@ def test_meta_cli_show_history_returns_events_in_seq_order(tmp_path: Path) -> No
     assert rec["history"][1]["actor"] == {"tool": "aw", "model": "m1"}
 
 
+@pytest.mark.core
 def test_meta_cli_neutralizes_control_characters_in_imported_lines(
     tmp_path: Path,
 ) -> None:
@@ -188,6 +189,7 @@ def test_meta_cli_neutralizes_control_characters_in_imported_lines(
     assert not any("\x07" in m for m in messages)
 
 
+@pytest.mark.core
 def test_meta_cli_invalid_record_exits_2_naming_defect(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     log = _write_log_plan(repo)
@@ -201,6 +203,7 @@ def test_meta_cli_invalid_record_exits_2_naming_defect(tmp_path: Path) -> None:
     assert js.exit_code == 2 and "seq-gap" in js.data["records"][0]["defect"]
 
 
+@pytest.mark.core
 def test_meta_cli_show_json_returns_replayed_state(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     _write_log_plan(repo)
@@ -218,6 +221,7 @@ def test_meta_cli_show_json_returns_replayed_state(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_b_log_events_in_seq_order_when_shuffled_on_disk(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     log = _write_log_plan(repo, shuffle=True)
@@ -278,6 +282,7 @@ def test_c_review_rounds_are_events_of_the_subject(tmp_path: Path) -> None:
     assert "verdict" not in review_events[0]
 
 
+@pytest.mark.core
 def test_d_format_json_round_trips(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     _write_log_plan(repo)
@@ -292,6 +297,7 @@ def test_d_format_json_round_trips(tmp_path: Path) -> None:
     assert rc2 == 0 and len(json.loads(out2)["data"]["records"][0]["history"]) == 4
 
 
+@pytest.mark.core
 def test_e_corrupt_log_exits_2_and_names_defect_never_stale(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     log = _write_log_plan(repo)
@@ -327,6 +333,7 @@ def test_f_missing_cache_gives_same_output_as_warm(tmp_path: Path) -> None:
     assert rc == 0 and corrupt == warm1
 
 
+@pytest.mark.core
 def test_g_staged_log_edit_appears_on_next_call_without_rebuild(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     log = _write_log_plan(repo)
@@ -351,6 +358,7 @@ def test_g_staged_log_edit_appears_on_next_call_without_rebuild(tmp_path: Path) 
     assert "added outside artifact_meta" in after
 
 
+@pytest.mark.core
 def test_unknown_selector_keeps_zero_match_refusal(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     _write_log_plan(repo)
@@ -447,6 +455,7 @@ def test_record_still_shown_after_its_review_file_changes(tmp_path: Path) -> Non
     assert rounds == [1, 2]
 
 
+@pytest.mark.core
 def test_mirror_file_does_not_replace_the_log_state(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     _write_log_plan(repo)

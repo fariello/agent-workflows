@@ -298,7 +298,6 @@ class EvaluatorRuleMatrixTests(unittest.TestCase):
         ),
     )
 
-    @pytest.mark.core
     def test_every_dependency_shape_produces_its_own_rule(self):
         failures = []
         for case, plans, specs, phase, expected in self.CASES:
@@ -856,7 +855,6 @@ class PhasedLintTests(unittest.TestCase):
         ),
     )
 
-    @pytest.mark.core
     def test_lint_file_resolves_the_repo_aware_rules_at_a_blocking_phase(self):
         wrong = []
         positive_rows_broken = 0

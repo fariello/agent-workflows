@@ -20,8 +20,6 @@ from tools.migrations import layout_migration
 from tools.migrations import m0001_discover, m0001_metadata_v2, m0001_preflight
 from tests import migration_corpus, support
 
-pytestmark = pytest.mark.core
-
 
 _DEFAULT_GITIGNORE = (
     "/state/\n/config/local.json\nrecords/history.jsonl\nrecords/plans/INDEX.json\n"

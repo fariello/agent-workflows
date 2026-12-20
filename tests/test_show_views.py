@@ -56,7 +56,6 @@ def _git_commit_all(root: Path, message: str) -> None:
     )
 
 
-@pytest.mark.core
 class TestShowStaleReviewsView(unittest.TestCase):
     """Case (a): `aw show stale-reviews` with `--diff`, normalized selectors, and usage guards."""
 
@@ -196,7 +195,6 @@ class TestShowStaleReviewsView(unittest.TestCase):
             self.assertIn("aw show <id6> --history", err_h)
 
 
-@pytest.mark.core
 class TestShowReviewDecisionsView(unittest.TestCase):
     """Case (b): `aw show review-decisions` with `--irreversible`, selector, normalized selectors, and `--json`/`--agent`."""
 
@@ -339,7 +337,6 @@ class TestShowReviewDecisionsView(unittest.TestCase):
         self.assertEqual(rec["next"], "aw show review-decisions --irreversible")
 
 
-@pytest.mark.core
 class TestShowGraduationView(unittest.TestCase):
     """Case (c): `aw show graduation <id6>` with `--kind`, selector narrowing on reverse+forward, and missing-source exit 2."""
 
@@ -455,7 +452,6 @@ class TestShowGraduationView(unittest.TestCase):
         self.assertEqual(rc_miss, 2)
 
 
-@pytest.mark.core
 class TestShowBoardHistoryRunsArtifactAndFallbacks(unittest.TestCase):
     """Cases (d)-(h): board, durable history parity, isolated runs flags, artifact escape hatch, and refusals."""
 
@@ -672,6 +668,7 @@ class TestShowBoardHistoryRunsArtifactAndFallbacks(unittest.TestCase):
         self.assertIn("BODY_BD0001", out_s_before)
         self.assertNotIn("BODY_BD0002", out_s_before)
 
+    @pytest.mark.core
     def test_h_bare_show_and_invalid_selector_expressions_exit_2(self) -> None:
         # Bare `aw show` exits 2 in human, --agent, and --json modes.
         rc_h, out_h, err_h = _run_cli(["show"])

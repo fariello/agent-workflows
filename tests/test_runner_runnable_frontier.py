@@ -21,7 +21,6 @@ from agent_workflows.runners import (
 from tests import support
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
 
 BOTH_HOSTS = (
     ("oc", oc_runipd, "run_opencode"),
@@ -239,6 +238,7 @@ def _transition_plan_to_executed(repo: Path, plan_path: Path, id6: str) -> Path:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 @pytest.mark.parametrize("host,module", ALL_RUNNER_MODULES)
 def test_skip_unsatisfiable_and_runnable_registered_and_refused_on_resume(
     host: str, module
@@ -278,6 +278,7 @@ def test_skip_unsatisfiable_and_runnable_registered_and_refused_on_resume(
             runner_shared.refuse_frozen_flags_on_resume(res_ns)
 
 
+@pytest.mark.core
 @pytest.mark.parametrize("host,module,_launcher", BOTH_HOSTS)
 @pytest.mark.parametrize("flag", ("--skip-unsatisfiable", "--runnable"))
 def test_skip_unsatisfiable_conflicts_with_poll_for_deps_before_durable_state(

@@ -45,8 +45,6 @@ from agent_workflows.runners import (
 from tests.record_builder import RecordBuilder
 from tests.support import init_repo
 
-pytestmark = pytest.mark.core
-
 
 def _git_commit_all(repo: Path, message: str) -> str:
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
@@ -215,6 +213,7 @@ def _make_conforming_corrective_ipd(
     return p
 
 
+@pytest.mark.core
 class SelectionPolicyAndLifecycleTests(unittest.TestCase):
     """Selection policy helpers, success states, and lifecycle_style mappings."""
 

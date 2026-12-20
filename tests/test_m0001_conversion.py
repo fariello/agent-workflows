@@ -21,7 +21,6 @@ from tools.migrations import layout_migration
 from tools.migrations import m0001_convert, m0001_metadata_v2, m0001_verify
 from tests import support
 
-pytestmark = pytest.mark.core
 
 _DEFAULT_GITIGNORE = (
     "/state/\n"
@@ -83,6 +82,7 @@ def _read_jsonl(path: Path) -> List[Dict[str, Any]]:
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_layout_ac32_sequence_sidecar_scope_exceeded_describer_and_sr903(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -198,6 +198,7 @@ def test_layout_ac32_sequence_sidecar_scope_exceeded_describer_and_sr903(
     assert "short_description" not in events_no_desc[0]["fields"]
 
 
+@pytest.mark.core
 def test_fields_plans_ipd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify every legacy plan/IPD field maps to its 4.2/4.5c log field or body section."""
     repo = _init_repo(tmp_path, monkeypatch, name="fields_ipd")
@@ -341,6 +342,7 @@ def test_fields_plans_ipd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     assert st3.fields["dependency_declaration"] == "absent"
 
 
+@pytest.mark.core
 def test_fields_prompts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify staged prompt comment fields, colon substrings, and body bullets preservation."""
     repo = _init_repo(tmp_path, monkeypatch, name="fields_prompt")
@@ -504,6 +506,7 @@ def test_excluded_comms_data_readmes_non_5_trees_and_six_templates_byte_identica
     )
 
 
+@pytest.mark.core
 def test_invalid_inline_short_description_over_300_chars_raises_migration_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -534,6 +537,7 @@ def test_invalid_inline_short_description_over_300_chars_raises_migration_error(
     assert "300" in err_msg
 
 
+@pytest.mark.core
 def test_unrecognized_ipd_status_token_preserved_not_legacy_unknown(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -565,6 +569,7 @@ def test_unrecognized_ipd_status_token_preserved_not_legacy_unknown(
     assert events[0]["fields"]["status"] != "legacy/unknown"
 
 
+@pytest.mark.core
 def test_nested_spec_candidate_falls_back_to_draft_and_coverage_fingerprint_refreshes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -651,6 +656,7 @@ _QHH6MB_SHAPED_PLAN = (
 )
 
 
+@pytest.mark.core
 def test_split_legacy_status_handles_empty_bare_and_multiline_annotations() -> None:
     """_split_legacy_status splits once on whitespace and preserves multiline continuations."""
     assert m0001_convert._split_legacy_status(None) == (None, None)
@@ -662,6 +668,7 @@ def test_split_legacy_status_handles_empty_bare_and_multiline_annotations() -> N
     assert m0001_convert._split_legacy_status(raw) == ("done", _QHH6MB_STATUS_NOTE)
 
 
+@pytest.mark.core
 def test_verify_round_trip_detects_missing_status_note_after_tampering(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -704,6 +711,7 @@ def test_verify_round_trip_detects_missing_status_note_after_tampering(
     ), rt["errors"]
 
 
+@pytest.mark.core
 def test_m0001_spec_graduated_to_and_from_plan_conversion_and_record_builder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

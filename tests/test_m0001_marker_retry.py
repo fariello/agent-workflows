@@ -19,7 +19,6 @@ from agent_workflows import commit_lock, git_commit_helper
 from tools.migrations import m0001_metadata_v2
 from tests import support
 
-pytestmark = pytest.mark.core
 
 _DEFAULT_GITIGNORE = (
     "/state/\n"
@@ -387,6 +386,7 @@ def test_failed_attempt_2_restores_prior_marker(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_is_path_outside_records_boundary_cases(tmp_path: Path) -> None:
     """Verify path-containment, symlink, traversal, and companion records_root edge cases."""
     repo = tmp_path / "repo"
@@ -578,6 +578,7 @@ def test_commit_isolated_callback_invocation_and_exception_handling(
     assert res_exc.hook_fixed == ("a.txt",)
 
 
+@pytest.mark.core
 def test_offer_commit_forwards_callback_and_preserves_minimal_stub_compat(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

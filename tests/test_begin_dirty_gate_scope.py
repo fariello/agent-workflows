@@ -45,7 +45,6 @@ from tests.test_ipd_lifecycle_cli import (
     _write_plan,
 )
 
-pytestmark = pytest.mark.core
 
 IN_SCOPE = "agent_workflows/demo.py"
 OUT_OF_SCOPE = "unrelated_note.txt"
@@ -141,6 +140,7 @@ class IsolatedBaselineStillFailsClosedTests(_Fixture):
             self.assertEqual(result.exit_code, LC.EXIT_CANNOT_RUN)
             self.assertFalse(LC.receipt_path_for(fresh, "abc123").is_file())
 
+    @pytest.mark.core
     def test_baseline_ambiguity_helper_reports_unversioned_outside_a_repo(self) -> None:
         # Directly pin the fail-closed vocabulary of the predicate both baselines share, in BOTH
         # modes, so neither can silently start reporting "clean" for a tree git cannot speak for.
@@ -155,6 +155,7 @@ class IsolatedBaselineStillFailsClosedTests(_Fixture):
                     f"isolated_baseline={isolated} must fail closed outside a git repo",
                 )
 
+    @pytest.mark.core
     def test_isolated_baseline_does_not_exempt_out_of_scope_or_empty_scope(
         self,
     ) -> None:
@@ -301,6 +302,7 @@ class BaseHeadAlwaysComesFromTheMainTreeTests(_Fixture):
         )
 
 
+@pytest.mark.core
 class RunnerDeclaresTheExecutionBaselineTests(unittest.TestCase):
     """E-02: the driver, which alone knows whether the turn is isolated, declares it."""
 

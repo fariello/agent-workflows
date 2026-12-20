@@ -26,8 +26,6 @@ from agent_workflows import question_schema as qschema
 from agent_workflows import review_findings as rf
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _run_cli(argv: List[str]) -> Tuple[int, str, str]:
     out = io.StringIO()
@@ -439,6 +437,7 @@ def test_unified_adapter_plan_both_formats_and_v2_supersedes_legacy(
     assert q4["Resolution or deferral rationale"] == ""
 
 
+@pytest.mark.core
 def test_unified_adapter_spec_numbered_legacy_fallback_and_v2(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
     spec_body = (
@@ -474,6 +473,7 @@ def test_unified_adapter_spec_numbered_legacy_fallback_and_v2(tmp_path: Path) ->
     assert by_id["OQ-03"]["source_path"] == ".aw/records/meta/sp0101.jsonl"
 
 
+@pytest.mark.core
 def test_unified_adapter_backlog_both_formats_and_no_log_fallback(
     tmp_path: Path,
 ) -> None:
@@ -524,6 +524,7 @@ def test_unified_adapter_backlog_both_formats_and_no_log_fallback(
     assert fixture_res[0]["format"] == "legacy"
 
 
+@pytest.mark.core
 def test_unified_adapter_falls_back_to_history_when_cache_unavailable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1226,6 +1227,7 @@ def test_check_ipd_uncarried_obligation_and_finished_carrier_on_v2(
     assert "check.ipd-uncarried-obligation" in out
 
 
+@pytest.mark.core
 def test_find_obligations_carried_by_finds_v2_carrier_absent_from_md_body(
     tmp_path: Path,
 ) -> None:

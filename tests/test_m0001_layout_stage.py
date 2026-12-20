@@ -28,8 +28,6 @@ from tools.migrations import m0001_discover
 from tools.migrations import m0001_metadata_v2
 from tests import migration_corpus, support
 
-pytestmark = pytest.mark.core
-
 
 def _clean_git_env() -> Dict[str, str]:
     env = dict(os.environ)
@@ -204,6 +202,7 @@ def test_stage1_embedded_apply_backfill_false_and_snapshot_rollback(
         mgr._release_lock()
 
 
+@pytest.mark.core
 def test_stage1_embedded_preserves_configured_companion_backend(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -508,6 +507,7 @@ def test_home_backend_apply_skips_runs_info_exclude_entry(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_discover_switched_authority_non_record_agents_assets_vs_remaining_records(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

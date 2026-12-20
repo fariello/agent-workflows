@@ -20,8 +20,6 @@ import pytest
 from agent_workflows import artifact_meta, check_engine, cli, plans
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _hist_events(history_lines: tuple[str, ...]) -> list[dict[str, object]]:
     import re
@@ -1446,6 +1444,7 @@ class TestCheckEngineReadersOrder29:
         ]
         assert len(id_abs) == 2
 
+    @pytest.mark.core
     def test_identity_declared_values_prompt_headers(self) -> None:
         canonical_prompt = (
             "<!-- aw-prompt: Kind: run-once | Id: pr0001 | Set: mytopic | Order: 01 | "

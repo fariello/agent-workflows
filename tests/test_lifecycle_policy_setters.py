@@ -36,7 +36,6 @@ from tests.test_ipd_lifecycle_cli import (
 from tests.test_orchestrator_retirement import RollupTransitionCase
 from tests.test_status_set import StatusSetTestBase, _history_text
 
-pytestmark = pytest.mark.core
 
 AUTOMATED_ACTOR = "aw oc run model=test"
 
@@ -598,12 +597,14 @@ class RollupConsultsThePolicy(RollupTransitionCase):
         self.assertEqual(event["to"], "executed")
         self.assertEqual(event.get("overrides"), ["policy-allow"])
 
+    @pytest.mark.core
     def test_the_gate_is_declared_shared_and_the_omitted_set_is_unchanged(self) -> None:
         self.assertIn("lifecycle-policy", LC.ROLLUP_SHARED_GATES)
         self.assertNotIn("lifecycle-policy", LC.ROLLUP_OMITTED_GATES)
         self.assertEqual(len(LC.ROLLUP_OMITTED_GATES), 3)
 
 
+@pytest.mark.core
 class BlockingCloseHonorsThePolicy(unittest.TestCase):
     """V-04: the C-6 warned branches upgrade to refusals; `->done` stays fail-closed."""
 
@@ -683,6 +684,7 @@ class CheckReportsMalformedPolicyConfig(unittest.TestCase):
         rc, out = _run(["check", "all", "--agent", "--dir", str(self.root)])
         return rc, json.loads(out.strip().splitlines()[-1])
 
+    @pytest.mark.core
     def test_the_rule_is_registered_as_an_error(self) -> None:
         self.assertEqual(
             check_engine.rule_spec("check.lifecycle-policy-config-invalid").severity,

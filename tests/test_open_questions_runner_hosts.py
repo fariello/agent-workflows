@@ -184,7 +184,6 @@ def _common_run_args(repo: Path, id6: str, **extra: Any) -> argparse.Namespace:
     return argparse.Namespace(**base)
 
 
-@pytest.mark.core
 def test_oc_initialize_run_resolves_v2_preflight_question(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -210,7 +209,6 @@ def test_oc_initialize_run_resolves_v2_preflight_question(
     )
 
 
-@pytest.mark.core
 def test_agy_initialize_run_resolves_v2_preflight_question(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -236,7 +234,6 @@ def test_agy_initialize_run_resolves_v2_preflight_question(
     )
 
 
-@pytest.mark.core
 def test_kiro_initialize_run_resolves_v2_preflight_question(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

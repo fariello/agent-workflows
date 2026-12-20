@@ -50,7 +50,6 @@ from tests.support import CONFORMING_ORCHESTRATOR, REPO_ROOT, SOURCE_DOCS, SOURC
 from tests.support import SOURCE_WORKFLOWS as _SWF
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
 
 CHILD_TEMPLATE = _SWF / "assess" / "templates" / "ipd.md"
 SPEC = next(
@@ -472,6 +471,7 @@ def _executed_child_fixture(
     )
 
 
+@pytest.mark.core
 class ParserExclusionTests(unittest.TestCase):
     """What the parser must NOT see as document structure.
 
@@ -546,6 +546,7 @@ class ParserExclusionTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class StructuralRuleTests(unittest.TestCase):
     """Each named structural rule fires on its own malformed plan, at the AUTHOR phase.
 
@@ -956,6 +957,7 @@ class ReadinessAttestationTests(unittest.TestCase):
         ),
     )
 
+    @pytest.mark.core
     def test_the_rule_fires_only_on_an_unattested_readiness_at_every_phase(self):
         """One table over the attestation rule, replacing five tests.
 
@@ -1034,6 +1036,7 @@ class ReadinessAttestationTests(unittest.TestCase):
             + "\n".join(wrong),
         )
 
+    @pytest.mark.core
     def test_aw_namespaced_review_label_attests_readiness_and_the_refusal_names_it(
         self,
     ):
@@ -1091,6 +1094,7 @@ class ReadinessAttestationTests(unittest.TestCase):
         self.assertEqual(offenders, [], f"unattested Readiness in: {offenders}")
 
 
+@pytest.mark.core
 class AwNamespacedLintHintTests(unittest.TestCase):
     """Set `awnamespace` (D178): lint recovery hints name the `/aw-<verb>` commands."""
 
@@ -1254,6 +1258,7 @@ class ReadinessRequiredTests(unittest.TestCase):
         ),
     )
 
+    @pytest.mark.core
     def test_readiness_required_table(self):
         """Table-driven verification of IPD-M113 across statuses, readiness states, and phases."""
         wrong = []
@@ -1310,6 +1315,7 @@ class ReadinessRequiredTests(unittest.TestCase):
             + "\n".join(wrong),
         )
 
+    @pytest.mark.core
     def test_checkpoint_independence_across_all_checkpoints(self):
         """IPD-M113 is keyed on STATUS and is checkpoint-independent across all 5 checkpoints."""
         for cp in S.CHECKPOINTS:
@@ -1404,6 +1410,7 @@ class ReadinessRequiredTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class IdBijectionTests(unittest.TestCase):
     """What remains after the bijection RULES moved into `StructuralRuleTests`: the id GRAMMAR itself."""
 
@@ -1419,6 +1426,7 @@ class IdBijectionTests(unittest.TestCase):
         self.assertTrue(S.E_ID_STRICT.match("E-100"))
 
 
+@pytest.mark.core
 class CheckpointPhaseTests(unittest.TestCase):
     """What each lifecycle PHASE additionally demands of a plan that is otherwise conforming.
 
@@ -1667,6 +1675,7 @@ class PostTransitionExecutedHistoryTests(unittest.TestCase):
             ],
         )
 
+    @pytest.mark.core
     def test_attribution_fires_only_on_a_generic_terminal_record_past_the_cutoff(self):
         """One table over IPD-S406, replacing six tests (ipdgates Order 63mic-roq75).
 
@@ -1753,6 +1762,7 @@ class PostTransitionExecutedHistoryTests(unittest.TestCase):
         self.assertNotIn(L.C_EXEC_HISTORY, [d.code for d in res.diagnostics])
 
 
+@pytest.mark.core
 class DispositionTests(unittest.TestCase):
     """Which DISPOSITION a plan lands in, given its directory and the phase it is linted at.
 
@@ -1943,6 +1953,7 @@ class DispositionTests(unittest.TestCase):
         self.assertFalse(L.LintResult(S.DISPOSITION_ERROR, []).passing)
 
 
+@pytest.mark.core
 class DiagnosticShapeTests(unittest.TestCase):
     """The rendered diagnostic LINE FORMAT, which editors and CI parse. Not tabulated: one claim."""
 
@@ -1958,6 +1969,7 @@ class DiagnosticShapeTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class ExitCodeTests(unittest.TestCase):
     """The PROCESS EXIT CODE, which is the whole of what a caller outside this process observes.
 
@@ -2097,6 +2109,7 @@ class ExitCodeTests(unittest.TestCase):
         self.assertEqual(self._run(all=True, path=str(root)), 0)
 
 
+@pytest.mark.core
 class AgentOutputTests(unittest.TestCase):
     """The `--agent` JSON envelope for a clean run. Not tabulated: its advisory-bearing counterpart
     lives in `DensityAdvisoryLintTests`, beside the fixture that produces an advisory."""
@@ -2125,6 +2138,7 @@ class AgentOutputTests(unittest.TestCase):
         self.assertEqual(rec["exit"], 0)
 
 
+@pytest.mark.core
 class NameConformityTests(unittest.TestCase):
     """awcheck Order 03: `aw ipd lint` flags a nonconformant plan FILENAME (IPD-N001).
 
@@ -2369,6 +2383,7 @@ class NameConformityTests(unittest.TestCase):
                         self.assertEqual(disp, expected_disp)
 
 
+@pytest.mark.core
 class DensityAdvisoryLintTests(unittest.TestCase):
     """Order 07: Per-E-item density heuristic surfacing in linter (spec Section 8.1)."""
 
@@ -2767,6 +2782,7 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
         ),
     )
 
+    @pytest.mark.core
     def test_the_rule_flags_a_missing_anchor_and_never_the_digits(self):
         """One table over the detector, its exclusions, and its date gate.
 
@@ -2836,6 +2852,7 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
             f"information.\n" + "\n".join(wrong),
         )
 
+    @pytest.mark.core
     def test_the_216rgg_drifted_citations_flag_while_its_compliant_bullet_does_not(
         self,
     ):
@@ -3064,6 +3081,7 @@ class CitationAnchorAdvisoryTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class ScopePathsCheckpointTests(unittest.TestCase):
     """Order 74set-jog30: conditional Scope-Paths enforcement (IPD-M106) in the CHECKPOINT layer.
 
@@ -3280,6 +3298,7 @@ class ScopePathsCheckpointTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class ParenthesizedActorParsesInTheAttributionRegex(unittest.TestCase):
     """Plan 58vog-kom81 E-03/V-03: the actor capture is LAZY, so an actor containing parentheses parses.
 
@@ -3478,6 +3497,7 @@ CORRECTED_CLAUSE = (
 RETIREMENT_CLAUSE = "13. On completion, `git mv` this file to `.aw/records/plans/superseded/` and set `- Status: superseded`."
 
 
+@pytest.mark.core
 class GateContractLintTests(unittest.TestCase):
     """66kib-qek79 E-05 / E-06: deterministic lint refusing hand-rolled terminal lifecycle moves."""
 
@@ -3717,6 +3737,7 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
                     L.run_lint(ns)
             return buf.getvalue()
 
+    @pytest.mark.core
     def test_the_status_column_renders_the_shared_marker_and_color(self):
         out = self._render(_conforming_child_fixture())
         # `to-review` is spec Section 6.1 `review-queued`: `◔`, index 39, not bold. The glyph and the
@@ -3724,6 +3745,7 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
         self.assertIn("\033[38;5;39m\u25d4\033[0m", out, f"glyph missing: {out!r}")
         self.assertIn("\033[38;5;39mto-review\033[0m", out, f"status color: {out!r}")
 
+    @pytest.mark.core
     def test_the_artifact_type_word_carries_no_escape(self):
         out = self._render(_conforming_child_fixture())
         self.assertIn("plan", out)
@@ -3735,6 +3757,7 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
                 f"Section 11 item 5's exemption is for a path SEGMENT, not a bare word: {out!r}",
             )
 
+    @pytest.mark.core
     def test_quarantined_adopts_the_spec_parked_treatment_and_keeps_its_glyph(self):
         out = self._render(self._QUARANTINED)
         self.assertIn(
@@ -3756,6 +3779,7 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
             "disposition column was not converted (criterion A17).",
         )
 
+    @pytest.mark.core
     def test_the_generic_dispositions_are_not_routed_through_the_lifecycle_resolver(
         self,
     ):
@@ -3775,6 +3799,7 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
             "criterion A20's unknown glyph.",
         )
 
+    @pytest.mark.core
     def test_color_off_keeps_glyph_and_word_with_no_ansi(self):
         out = self._render(self._QUARANTINED, force_color=False)
         self.assertNotIn(
@@ -3795,6 +3820,7 @@ class SharedLifecycleRenderingTests(unittest.TestCase):
                     "\033", out, f"criterion A14 violation in --agent: {out!r}"
                 )
 
+    @pytest.mark.core
     def test_quarantined_remains_distinguishable_from_legacy_not_evaluated(self):
         """The property the `parked` color costs and the glyph restores, asserted as a DIFFERENCE."""
         quarantined = self._render(self._QUARANTINED)
@@ -3945,6 +3971,7 @@ class SetidLengthLintTests(unittest.TestCase):
         )
 
 
+@pytest.mark.core
 class TerminalPathStatusLintTests(unittest.TestCase):
     """IPD-M105 reachability in terminal plan directories (plan 76cap-nuy42 E-03)."""
 
@@ -4115,6 +4142,7 @@ class TerminalPathStatusLintTests(unittest.TestCase):
             self.assertEqual(res_clean.diagnostics, [])
 
 
+@pytest.mark.core
 class CitationAnchorsOnDemandTests(unittest.TestCase):
     """Behavioral tests for on-demand citation-anchor lint surface (plan 98net-hur15 E-04).
 
@@ -4703,47 +4731,61 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
                 f"{name}: missing expected needle {needle!r} in {rendered}",
             )
 
+    @pytest.mark.core
     def test_row_a_evidence_continuation_indented_plain(self):
         self._check_row("row_a_indented_plain")
 
+    @pytest.mark.core
     def test_row_a2_evidence_continuation_blank_then_block(self):
         self._check_row("row_a2_blank_then_block")
 
+    @pytest.mark.core
     def test_row_a3_evidence_continuation_indented_fence(self):
         self._check_row("row_a3_indented_fence")
 
+    @pytest.mark.core
     def test_row_a4_evidence_continuation_col0_fence(self):
         self._check_row("row_a4_col0_fence")
 
+    @pytest.mark.core
     def test_row_b_empty_evidence_still_refused(self):
         self._check_row("row_b_empty_evidence_refused")
 
+    @pytest.mark.core
     def test_row_c_pending_with_continuation_refused_at_author(self):
         self._check_row("row_c_pending_with_continuation_refused_at_author")
 
+    @pytest.mark.core
     def test_row_d_execution_note_continuation_satisfies_blocked_state(self):
         self._check_row("row_d_execution_note_continuation_satisfies_blocked_state")
 
+    @pytest.mark.core
     def test_row_e_narrowness_control_execution_state_not_absorbed(self):
         self._check_row("row_e_execution_state_narrowness_control")
 
+    @pytest.mark.core
     def test_row_f_nested_key_colon_bullets_under_observed_evidence(self):
         self._check_row("row_f_nested_key_colon_bullets_under_observed_evidence")
 
+    @pytest.mark.core
     def test_row_g_nested_key_colon_bullet_under_pending_refused_at_author(self):
         self._check_row("row_g_nested_key_colon_bullet_under_pending_refused_at_author")
 
+    @pytest.mark.core
     def test_row_h_tab_indented_nested_bullet_under_observed_evidence(self):
         self._check_row("row_h_tab_indented_nested_bullet_under_observed_evidence")
 
+    @pytest.mark.core
     def test_row_i_nested_key_colon_bullet_under_execution_note(self):
         self._check_row("row_i_nested_key_colon_bullet_under_execution_note")
 
+    @pytest.mark.core
     def test_row_j_empty_evidence_followed_by_shallower_1space_sibling_refused(self):
         self._check_row(
             "row_j_empty_evidence_followed_by_shallower_1space_sibling_refused"
         )
 
+    @pytest.mark.core
     def test_parse_absorbs_nested_subfield_bullets_and_preserves_siblings(self):
         fixture_nested_result = _conforming_child_fixture().replace(
             "- [ ] V-01 validates E-01\n  - Required evidence: the thing is present at path X.\n  - Observed evidence:\n  - Result: pending",
@@ -4781,6 +4823,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
         self.assertNotIn("- Depends on: none", e_fields["Execution note"])
         self.assertEqual(e_fields["Depends on"], "none")
 
+    @pytest.mark.core
     def test_continuation_outcomes_table(self):
         for name, cp, text, expected_disp, expected_needles, reason in self.ROWS:
             with self.subTest(row=name):
@@ -4893,6 +4936,7 @@ class ContinuationSubfieldOutcomeTests(unittest.TestCase):
         self._assert_corpus_shard_neutrality(_corpus_shards(4)[3])
 
 
+@pytest.mark.core
 class DateMetadataLintTests(unittest.TestCase):
     """End-to-end lint assertions for the - Date: metadata field (Set 22poj-xuz56, 57sap-tav20 E-02)."""
 
@@ -4912,6 +4956,7 @@ class DateMetadataLintTests(unittest.TestCase):
         self.assertIn("IPD-M104", codes)
 
 
+@pytest.mark.core
 class CommonMarkFenceParsingTests(unittest.TestCase):
     """Behavioral tests for CommonMark fence character, run-length, and closing-info-string rules (82deg-xup91)."""
 

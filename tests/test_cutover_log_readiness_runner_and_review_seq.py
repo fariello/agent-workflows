@@ -21,8 +21,6 @@ from agent_workflows import (
 )
 from tests import support
 
-pytestmark = pytest.mark.core
-
 
 def _git(repo: Path, *args: str) -> str:
     proc = subprocess.run(
@@ -640,6 +638,7 @@ def test_review_staleness_log_only_scope_paths_and_cache_invalidation(
     )
 
 
+@pytest.mark.core
 def test_review_tier_sequence_and_rereview_log_aware_and_legacy_parity(
     tmp_path: Path,
 ) -> None:

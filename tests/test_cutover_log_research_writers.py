@@ -17,8 +17,6 @@ from agent_workflows import research_index as ri
 from agent_workflows import research_refs as rrefs
 from tests import support
 
-pytestmark = pytest.mark.core
-
 
 def _init_log_repo(tmp_path: Path, *, name: str = "repo", git: bool = True) -> Path:
     repo = tmp_path / name

@@ -12,7 +12,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-import pytest
 
 from agent_workflows import (
     artifact_meta,
@@ -745,7 +744,6 @@ class FullAutoOrchestratorRoutingTests(unittest.TestCase):
             oc_runipd.execute_item(run_dir, state, item, recovery=False)
         return item, run_dir, out_buf.getvalue(), err_buf.getvalue()
 
-    @pytest.mark.core
     def test_execute_item_core_orchestrator_with_kind_routes_to_orchestrate(
         self,
     ) -> None:
@@ -783,7 +781,6 @@ class FullAutoOrchestratorRoutingTests(unittest.TestCase):
             self.assertIn("progressing to orchestrator retirement", stdout)
             self.assertNotIn("progressing to execution", stdout)
 
-    @pytest.mark.core
     def test_execute_item_core_orchestrator_without_kind_falls_back_to_plan_file(
         self,
     ) -> None:
@@ -818,7 +815,6 @@ class FullAutoOrchestratorRoutingTests(unittest.TestCase):
             self.assertIn("progressing to orchestrator retirement", stdout)
             self.assertNotIn("progressing to execution", stdout)
 
-    @pytest.mark.core
     def test_execute_item_core_child_routes_to_execute(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _init_routing_repo(Path(td))
@@ -852,7 +848,6 @@ class FullAutoOrchestratorRoutingTests(unittest.TestCase):
             self.assertIn("progressing to execution", stdout)
             self.assertNotIn("progressing to orchestrator retirement", stdout)
 
-    @pytest.mark.core
     def test_execute_item_core_standard_routes_to_execute(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _init_routing_repo(Path(td))
@@ -885,7 +880,6 @@ class FullAutoOrchestratorRoutingTests(unittest.TestCase):
             self.assertIn("progressing to execution", stdout)
             self.assertNotIn("progressing to orchestrator retirement", stdout)
 
-    @pytest.mark.core
     def test_execute_item_core_orchestrator_action_review_holds_at_auto_approved(
         self,
     ) -> None:
@@ -1031,7 +1025,6 @@ class FullAutoOrchestratorRoutingTests(unittest.TestCase):
             )
             self.assertEqual(final_meta.status, "executed")
 
-    @pytest.mark.core
     def test_oc_run_queue_full_auto_retires_reviewed_orchestrator_without_execute_turn(
         self,
     ) -> None:
@@ -1044,7 +1037,6 @@ class FullAutoOrchestratorRoutingTests(unittest.TestCase):
             set_name="e2eoc1",
         )
 
-    @pytest.mark.core
     def test_agy_run_queue_full_auto_retires_reviewed_orchestrator_without_execute_turn(
         self,
     ) -> None:

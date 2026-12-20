@@ -20,7 +20,6 @@ import yaml
 
 from agent_workflows import agent_schema, artifact_meta as meta, check_engine, engine
 
-pytestmark = pytest.mark.core
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -151,6 +150,7 @@ def _ctx(repo: Path) -> Any:
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_check_staged_valid_append(tmp_path: Path) -> None:
     """Valid whole-line append with consecutive seq and valid append returns []."""
     repo = _init_git_repo(tmp_path)
@@ -169,6 +169,7 @@ def test_check_staged_valid_append(tmp_path: Path) -> None:
     assert reasons == []
 
 
+@pytest.mark.core
 def test_check_staged_rewritten_earlier_line(tmp_path: Path) -> None:
     """Rewriting an earlier HEAD line is refused with a reason naming the log."""
     repo = _init_git_repo(tmp_path)
@@ -190,6 +191,7 @@ def test_check_staged_rewritten_earlier_line(tmp_path: Path) -> None:
     assert any("rewrote" in r.lower() for r in reasons)
 
 
+@pytest.mark.core
 def test_check_staged_deleted_line(tmp_path: Path) -> None:
     """Deleting a HEAD line is refused with a reason naming the log."""
     repo = _init_git_repo(tmp_path)
@@ -207,6 +209,7 @@ def test_check_staged_deleted_line(tmp_path: Path) -> None:
     assert any("deleted" in r.lower() for r in reasons)
 
 
+@pytest.mark.core
 def test_check_staged_invalid_appended_event(tmp_path: Path) -> None:
     """Appending an invalid event (e.g. forbidden generic set of readiness) is refused naming the log."""
     repo = _init_git_repo(tmp_path)
@@ -233,6 +236,7 @@ def test_check_staged_invalid_appended_event(tmp_path: Path) -> None:
     assert any("readiness" in r.lower() for r in reasons)
 
 
+@pytest.mark.core
 def test_check_staged_bad_first_event(tmp_path: Path) -> None:
     """A new staged log whose first event is not create seq 1 or checkpoint seq 0 is refused naming the log."""
     repo = _init_git_repo(tmp_path)
@@ -557,6 +561,7 @@ def test_append_edge_non_lf_ending_and_bad_meta_filename_refused(
     assert ".aw/records/meta/not-an-id6.jsonl" in res.stderr
 
 
+@pytest.mark.core
 def test_engine_optin_meta_log_append_installer(tmp_path: Path) -> None:
     """engine.create_meta_log_append_gate_hook and create_local_leaks_backstop wire meta-log-append-gate opt-in."""
     pc_file = tmp_path / engine.PRE_COMMIT_CONFIG

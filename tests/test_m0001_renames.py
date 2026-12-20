@@ -19,8 +19,6 @@ from tools.migrations import layout_migration
 from tools.migrations import m0001_discover, m0001_metadata_v2, m0001_renames
 from tests import support
 
-pytestmark = pytest.mark.core
-
 
 # m0001: keep-legacy-fixture
 _DEFAULT_GITIGNORE = (
@@ -76,6 +74,7 @@ def _snapshot_hashes(root: Path) -> Dict[str, str]:
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_build_rename_map_mints_reuses_journal_and_honors_logged_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -338,6 +337,7 @@ def test_plan_citation_rewrites_guard_and_gitignored_scratch_root(
     assert plan.location_counts == {"records/plans": 1}
 
 
+@pytest.mark.core
 def test_plan_citation_rewrites_protects_spans_exemptions_fences_and_sums_counts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -672,6 +672,7 @@ def test_m0001_metadata_v2_step3_wiring_dry_run_apply_rollback_and_missing_root(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_keep_legacy_fixture_protects_inline_triple_quoted_and_parenthesized_spans(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -754,6 +755,7 @@ def test_keep_legacy_fixture_protects_inline_triple_quoted_and_parenthesized_spa
     assert f'UNMARKED = "rewrite {new_spec}"\n' in after_text
 
 
+@pytest.mark.core
 def test_keep_legacy_fixture_ignores_string_literals_and_tolerates_malformed_python(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -877,6 +879,7 @@ def test_live_renames_and_installed_text_test_files_remain_byte_identical_under_
     assert scratch_installed.read_bytes() == orig_installed_bytes
 
 
+@pytest.mark.core
 def test_build_rename_map_handles_research_contract_and_legacy_research_facets(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -990,6 +993,7 @@ def test_build_rename_map_handles_research_contract_and_legacy_research_facets(
     assert "20260722-1547-01-not-research.reference.md" in str(exc.value)
 
 
+@pytest.mark.core
 def test_llm_setid_generation_collision_retry_parallel_and_journal_reuse(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1127,6 +1131,7 @@ def test_llm_setid_reads_untracked_config_file_and_sends_openai_payload(
         server.server_close()
 
 
+@pytest.mark.core
 def test_llm_setid_rejects_embedded_id6_and_replaces_prefixed_id6_sets(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1160,6 +1165,7 @@ def test_llm_setid_rejects_embedded_id6_and_replaces_prefixed_id6_sets(
     )
 
 
+@pytest.mark.core
 def test_bare_research_slug_ending_in_canonical_kind_gets_kind_suffix(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1188,6 +1194,7 @@ def test_bare_research_slug_ending_in_canonical_kind_gets_kind_suffix(
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_build_rename_map_dot_slug_and_research_overlapping_roadmap_facet(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1277,6 +1284,7 @@ def test_build_rename_map_dot_slug_and_research_overlapping_roadmap_facet(
     assert len(exc_bad.value.errors) == 2
 
 
+@pytest.mark.core
 def test_parse_order_int_and_annotated_order_across_mapped_and_unmapped_plans(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1480,6 +1488,7 @@ def test_build_rename_map_aggregates_all_refusals_without_llm_or_journal_writes(
     assert llm_calls == []
 
 
+@pytest.mark.core
 def test_cross_type_legacy_prefix_collision_warns_and_preserves_short_handles(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1586,6 +1595,7 @@ def test_cross_type_legacy_prefix_collision_warns_and_preserves_short_handles(
         m0001_renames.plan_citation_rewrites(repo, rmap)
 
 
+@pytest.mark.core
 def test_plan_pair_refusals_emit_actionable_resolution_commands(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

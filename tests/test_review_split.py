@@ -34,8 +34,6 @@ from agent_workflows import (
 )
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _init_git_repo(repo_root: Path) -> None:
     subprocess.run(["git", "init", "-q"], cwd=str(repo_root), check=True)
@@ -427,6 +425,7 @@ class ReviewSplitMatrixTests(unittest.TestCase):
         ),
     )
 
+    @pytest.mark.core
     def test_split_eligibility_matrix(self) -> None:
         failures: list[str] = []
         for (
@@ -555,6 +554,7 @@ class ReviewSplitMatrixTests(unittest.TestCase):
         ),
     )
 
+    @pytest.mark.core
     def test_r6_split_recommendation_detection_matrix(self) -> None:
         failures: list[str] = []
         for (

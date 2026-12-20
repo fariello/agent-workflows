@@ -26,7 +26,6 @@ from agent_workflows import (
 )
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -952,6 +951,7 @@ def test_read_at_commits_rev_mirrors_and_rev_log_states_cache(tmp_path: Path) ->
     assert "cm0002" in log_ids
 
 
+@pytest.mark.core
 def test_evaluate_ipd_dependencies_overlay_states_missing_respects_date_cutover(
     tmp_path: Path,
 ) -> None:

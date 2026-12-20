@@ -43,7 +43,6 @@ import pytest
 from tests.record_builder import RecordBuilder
 from tests.support import run_cli_inproc
 
-pytestmark = pytest.mark.core
 
 NONCONFORMANT = "check.name-nonconformant"
 ID6_COLLISION = "check.id6-collision"
@@ -244,6 +243,7 @@ def _counts(drift):
     )
 
 
+@pytest.mark.core
 class NameGrammarTests(unittest.TestCase):
     """Which filenames `check_names` accepts, per record type and per `legacy` mode.
 
@@ -953,6 +953,7 @@ class CollisionTests(unittest.TestCase):
             f"update here.\n" + "\n".join(wrong),
         )
 
+    @pytest.mark.core
     def test_the_setid_and_id6_rules_trace_to_their_own_invariants(self):
         """Kept separate: the claim is about the RULE REGISTRY, with no repository and no fixture.
 
@@ -964,6 +965,7 @@ class CollisionTests(unittest.TestCase):
         self.assertEqual(ce.rule_spec(ID6_COLLISION).invariant, "I-09")
         self.assertEqual(ce.rule_spec(IDENTITY_SLOT).invariant, "I-09")
 
+    @pytest.mark.core
     def test_the_setid_length_rules_are_registered_under_their_own_invariant(self):
         """setidlen 90noc-joc23 E-03/V-03. The two length rules are I-17, NOT I-16 and NOT I-09.
 
@@ -1011,6 +1013,7 @@ class CollisionTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, root, True)
         return root
 
+    @pytest.mark.core
     def test_identity_slot_details_normalize_paths_across_all_three_branches(self):
         """Kept separate: pins repo-relative POSIX normalization across all three `_check_identity_slots` branches (IPD 40jox-wok93)."""
         root = self._identity_slot_normalization_tree()
@@ -1046,6 +1049,7 @@ class CollisionTests(unittest.TestCase):
             for marker in root_markers:
                 self.assertNotIn(marker, finding.detail)
 
+    @pytest.mark.core
     def test_check_identity_slots_direct_without_repo_root_normalizes_paths(self):
         """Kept separate: exercises direct 1-argument `_check_identity_slots(records)` fallback with `repo_root=None` (IPD 40jox-wok93)."""
         tmp_root = Path(tempfile.gettempdir()).resolve()
@@ -1469,6 +1473,7 @@ class LifecyclePlacementTests(unittest.TestCase):
             falsified_drift = ce.check_types(root, ["all"])
             self.assertNotIn(LIFECYCLE_PLACEMENT, _rules(falsified_drift))
 
+    @pytest.mark.core
     def test_pure_core_filesystem_independence(self):
         """E-01 / V-01: Core runs on synthetic paths without touching disk."""
         records = [
@@ -1490,6 +1495,7 @@ class LifecyclePlacementTests(unittest.TestCase):
         self.assertEqual(len(locs), 2)
         self.assertEqual([loc.bucket for loc in locs], ["executed", "pending"])
 
+    @pytest.mark.core
     def test_pure_core_text_none_stem_only(self):
         """E-01 / V-01: Supplying no text produces stem-keyed answers only (no declared-Id key)."""
         records = [
@@ -1503,6 +1509,7 @@ class LifecyclePlacementTests(unittest.TestCase):
         self.assertEqual(ident.value, "20260101-demo-01-syn002-b.ipd.md")
         self.assertNotIn("declared-id", [k.kind for k in conflicts.keys()])
 
+    @pytest.mark.core
     def test_type_domain_and_flat_tree_skip(self):
         """E-01 / V-01: Domain covers exactly the 4 LIFECYCLE_SUBDIRS types; flat types are skipped."""
         from agent_workflows import lifecycle_dirs as _LD
@@ -1517,6 +1524,7 @@ class LifecyclePlacementTests(unittest.TestCase):
         ]
         self.assertEqual(ce.find_lifecycle_placement_conflicts(flat_records), {})
 
+    @pytest.mark.core
     def test_specs_and_backlog_bucket_vocabularies(self):
         """E-01 / V-01: Bucket vocabularies come from LIFECYCLE_SUBDIRS[type], not plan literals."""
         from agent_workflows import lifecycle_dirs as _LD
@@ -1633,6 +1641,7 @@ class LifecyclePlacementTests(unittest.TestCase):
         self.assertIn("pending", d_r.detail)
         self.assertIn("reusable", d_r.detail)
 
+    @pytest.mark.core
     def test_rule_registry_entry(self):
         """E-02: Rule registry entry asserts error severity and empty invariant."""
         spec = ce.rule_spec(LIFECYCLE_PLACEMENT)
@@ -1680,6 +1689,7 @@ class Id6OutsideMetadataRegionTests(unittest.TestCase):
             )
             self.assertEqual(_rules(self._drift(text)), [], fence)
 
+    @pytest.mark.core
     def test_an_unfenced_misplaced_id_is_still_reported(self):
         text = RecordBuilder().walkthrough(
             id6="prb001",
@@ -1691,6 +1701,7 @@ class Id6OutsideMetadataRegionTests(unittest.TestCase):
         self.assertEqual(_rules(drift), ["check.id6-outside-metadata-region"])
         self.assertIn("other1", drift[0].detail)
 
+    @pytest.mark.core
     def test_an_id_after_a_closed_fence_is_reported(self):
         text = RecordBuilder().walkthrough(
             id6="prb001",
@@ -1770,6 +1781,7 @@ class SetidLengthTests(unittest.TestCase):
                 self._rules(ce.check_setid_length(root)), [SETID_LEN_ERROR]
             )
 
+    @pytest.mark.core
     def test_a_post_cutover_16_char_setid_warns(self):
         with tempfile.TemporaryDirectory() as d:
             root = self._tree(d, files=[self._plan("a" * 16, "2026-09-23")])
@@ -1784,17 +1796,20 @@ class SetidLengthTests(unittest.TestCase):
                 self._rules(ce.check_setid_length(root)), [SETID_LEN_ERROR]
             )
 
+    @pytest.mark.core
     def test_a_conformant_14_char_setid_reports_nothing(self):
         with tempfile.TemporaryDirectory() as d:
             root = self._tree(d, files=[self._plan("a" * 14, "2026-09-23")])
             self.assertEqual(ce.check_setid_length(root), [])
 
+    @pytest.mark.core
     def test_a_pre_cutover_20_char_setid_reports_nothing(self):
         """The grandfathering row. This is what keeps the existing corpus green."""
         with tempfile.TemporaryDirectory() as d:
             root = self._tree(d, files=[self._plan("a" * 20, "2026-08-01")])
             self.assertEqual(ce.check_setid_length(root), [])
 
+    @pytest.mark.core
     def test_an_unstamped_repository_reports_nothing_at_all(self):
         """The documented fail-open tier: absent boundary -> everything grandfathered."""
         with tempfile.TemporaryDirectory() as d:
@@ -1803,6 +1818,7 @@ class SetidLengthTests(unittest.TestCase):
             )
             self.assertEqual(ce.check_setid_length(root), [])
 
+    @pytest.mark.core
     def test_strict_flags_a_pre_cutover_record(self):
         with tempfile.TemporaryDirectory() as d:
             root = self._tree(d, files=[self._plan("a" * 20, "2026-08-01")])
@@ -1850,6 +1866,7 @@ class SetidLengthTests(unittest.TestCase):
                 "the sweep must report the length rule once, not once per type enumerated",
             )
 
+    @pytest.mark.core
     def test_a_per_type_run_does_not_run_the_length_scan(self):
         """Same contract as its `check.setid-collision` neighbour: it is a cross-tree scan."""
         with tempfile.TemporaryDirectory() as d:
@@ -2336,6 +2353,7 @@ class RetiredAndIgnoredScopeTests(unittest.TestCase):
             )
 
 
+@pytest.mark.core
 class DynamicCutoverCheckEngineTests(unittest.TestCase):
     """Plan 84hec-pum54: tests for dynamic cutovers in check_engine."""
 
@@ -2484,6 +2502,7 @@ class CheckIpdLintReachTerminalTreeTests(unittest.TestCase):
             self.assertEqual(check_error_files, {str(post_offender)})
 
 
+@pytest.mark.core
 class CarrierObligationWalkthroughRefusalTests(unittest.TestCase):
     """Walkthrough paths are refused as Carrier-Evidence in evaluate_carrier_obligation (plan 55nuj-zit85 E-03/E-04)."""
 
@@ -2593,6 +2612,7 @@ class CarrierDischargedRemedyTests(unittest.TestCase):
         )
         return root
 
+    @pytest.mark.core
     def test_case_1_done_backlog_carrier_suggests_carrier_evidence_and_warns_declined(
         self,
     ):
@@ -2615,6 +2635,7 @@ class CarrierDischargedRemedyTests(unittest.TestCase):
             self.assertIn("Carrier-Declined", verdict.reason)
             self.assertIn(expected_line, verdict.fixes[0])
 
+    @pytest.mark.core
     def test_case_2_executed_plan_carrier_suggests_carrier_evidence_and_warns_declined(
         self,
     ):
@@ -2637,6 +2658,7 @@ class CarrierDischargedRemedyTests(unittest.TestCase):
             self.assertIn("Carrier-Declined", verdict.reason)
             self.assertIn(expected_line, verdict.fixes[0])
 
+    @pytest.mark.core
     def test_case_3_pasting_suggestion_resolves_for_both_arms(self):
         """Case 3: Pasting the suggestion from case 1 and case 2 resolves legitimate=True, path='SATISFIED'."""
         with tempfile.TemporaryDirectory() as td:
@@ -2685,6 +2707,7 @@ class CarrierDischargedRemedyTests(unittest.TestCase):
             self.assertTrue(res2.legitimate)
             self.assertEqual(res2.path, "SATISFIED")
 
+    @pytest.mark.core
     def test_case_4_superseded_plan_carrier_keeps_generic_remedy(self):
         """Case 4: Carrier: pl0002 (superseded) keeps generic fixes and no Carrier-Evidence suggestion."""
         with tempfile.TemporaryDirectory() as td:
@@ -2703,6 +2726,7 @@ class CarrierDischargedRemedyTests(unittest.TestCase):
             self.assertNotIn("- Carrier-Evidence: ", verdict.reason)
             self.assertNotIn("- Carrier-Evidence: .aw", verdict.fixes[0])
 
+    @pytest.mark.core
     def test_case_5_shared_id6_with_live_and_done_owner_short_circuits_to_handoff(self):
         """Case 5: Carrier: sh0001 (one done, one live) resolves legitimate=True, path='HANDOFF'."""
         with tempfile.TemporaryDirectory() as td:
@@ -2718,6 +2742,7 @@ class CarrierDischargedRemedyTests(unittest.TestCase):
             self.assertTrue(verdict.legitimate)
             self.assertEqual(verdict.path, "HANDOFF")
 
+    @pytest.mark.core
     def test_case_6_evaluate_durable_carrier_end_to_end(self):
         """Case 6: evaluate_durable_carrier carries the suggestion in Drift.detail and Drift.recovery."""
         with tempfile.TemporaryDirectory() as td:
@@ -2811,6 +2836,7 @@ class CarrierDischargedRemedyTests(unittest.TestCase):
             )
             self.assertNotIn(str(comp_records), finished_drifts[0].detail)
 
+    @pytest.mark.core
     def test_case_7_mixed_finished_and_uncarried_carrier_rows_split_into_two_drifts(
         self,
     ):
@@ -3145,6 +3171,7 @@ class CarrierEvidencePlanAndSpecDisposition(unittest.TestCase):
                 v_mis2.reason,
             )
 
+    @pytest.mark.core
     def test_fall_through_live_carrier_accepted(self) -> None:
         """Fall-through (F-08): unshipped Carrier-Evidence with valid - Carrier: returns HANDOFF (legitimate=True)."""
         with tempfile.TemporaryDirectory() as td:
@@ -3207,6 +3234,7 @@ class CarrierEvidencePlanAndSpecDisposition(unittest.TestCase):
                 self.assertTrue(verdict.legitimate)
                 self.assertEqual(verdict.path, "HANDOFF")
 
+    @pytest.mark.core
     def test_fall_through_unknown_carrier_refused(self) -> None:
         """Fall-through (F-08): unshipped Carrier-Evidence with unknown - Carrier: is refused."""
         with tempfile.TemporaryDirectory() as td:
@@ -3516,6 +3544,7 @@ class CarrierEvidencePlanAndSpecDisposition(unittest.TestCase):
                     len(diag.message), attention_contract.MAX_DESCRIPTIVE_LEN
                 )
 
+    @pytest.mark.core
     def test_grandfathering_executed_plan_ignored_by_check_durable_carrier(
         self,
     ) -> None:

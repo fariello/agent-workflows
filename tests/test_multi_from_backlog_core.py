@@ -34,7 +34,6 @@ from agent_workflows import (
 )
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
 
 ID_A = "47ruj-zec73"
 ID_B = "10der-fur58"
@@ -124,6 +123,7 @@ def _conformant_plan_body(title: str) -> str:
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 class TestClassifyFromBacklogSchema:
     @pytest.mark.parametrize(
         "raw",
@@ -231,6 +231,7 @@ class TestClassifyFromBacklogSchema:
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 class TestArtifactMetaMultiFromBacklogLineage:
     def test_string_and_list_project_identical_rows_and_query_every_id(
         self, tmp_path: Path

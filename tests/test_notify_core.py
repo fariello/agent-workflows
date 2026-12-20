@@ -52,14 +52,13 @@ from agent_workflows.notify import (
 )
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 # ==============================================================================
 # Task group 1: Config and policy tests (E-01, V-01)
 # ==============================================================================
 
 
+@pytest.mark.core
 def test_save_user_config_permissions_posix(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -79,6 +78,7 @@ def test_save_user_config_permissions_posix(
     assert loaded == cfg
 
 
+@pytest.mark.core
 def test_load_user_config_tightens_permissions_on_posix(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -100,6 +100,7 @@ def test_load_user_config_tightens_permissions_on_posix(
     assert (cfg_file.stat().st_mode & 0o777) == 0o600
 
 
+@pytest.mark.core
 def test_load_user_config_chmod_failure_fails_closed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -123,6 +124,7 @@ def test_load_user_config_chmod_failure_fails_closed(
     assert loaded == {}
 
 
+@pytest.mark.core
 def test_load_user_config_malformed_json(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -137,6 +139,7 @@ def test_load_user_config_malformed_json(
     assert loaded == {}
 
 
+@pytest.mark.core
 def test_env_overrides_and_malformed_values(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -165,6 +168,7 @@ def test_env_overrides_and_malformed_values(
     )
 
 
+@pytest.mark.core
 def test_env_honors_full_mode_if_set_in_user_config(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -177,6 +181,7 @@ def test_env_honors_full_mode_if_set_in_user_config(
     assert channels["webhook"]["mode"] == "full"
 
 
+@pytest.mark.core
 def test_tracked_secret_warnings_no_echo(tmp_path: Path) -> None:
     """tracked_secret_warnings reports notify keys in .aw/config/*.json without echoing values."""
     cfg_dir = tmp_path / ".aw" / "config"
@@ -204,6 +209,7 @@ def test_tracked_secret_warnings_no_echo(tmp_path: Path) -> None:
     assert "notify_policy" not in full_warnings
 
 
+@pytest.mark.core
 def test_read_notify_policy_and_ceilings(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -252,6 +258,7 @@ def test_read_notify_policy_and_ceilings(
 # ==============================================================================
 
 
+@pytest.mark.core
 def test_sanitize_outbound_all_leak_classes(tmp_path: Path) -> None:
     """sanitize_outbound strips ANSI, rewrites home, redacts absolute paths and fail patterns."""
     home_leak = "/home/" + "testuser" + "/project/module.py"
@@ -275,6 +282,7 @@ def test_sanitize_outbound_all_leak_classes(tmp_path: Path) -> None:
     assert "<redacted>" in sanitized
 
 
+@pytest.mark.core
 def test_sanitize_outbound_truncation_after_redaction(tmp_path: Path) -> None:
     """Truncation happens after redaction, so redacted tokens appear before the trailing ..."""
     text = "Important notice: check /srv/very/long/unmounted/path and continue with remaining details"
@@ -285,6 +293,7 @@ def test_sanitize_outbound_truncation_after_redaction(tmp_path: Path) -> None:
     assert "<path>" in sanitized
 
 
+@pytest.mark.core
 def test_build_batch_terse_and_full(tmp_path: Path) -> None:
     """build_batch in terse mode includes only run id and count; full mode includes questions."""
     q1 = OutboundQuestion(
@@ -346,6 +355,7 @@ print(json.dumps(res))
     assert loaded["artifact_hash"] == "hash01"
 
 
+@pytest.mark.core
 def test_registry_seen_event_deduplication(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -356,6 +366,7 @@ def test_registry_seen_event_deduplication(
     assert seen_event("telegram", "evt-2") is False
 
 
+@pytest.mark.core
 def test_registry_expire(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """expire() drops entries when run_dir is gone or question is no longer open."""
     monkeypatch.setenv("AW_HOME", str(tmp_path))
@@ -387,6 +398,7 @@ def test_registry_expire(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     assert lookup("telegram", "k3") is None
 
 
+@pytest.mark.core
 def test_apply_inbound_duplicate_and_unverified(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -434,6 +446,7 @@ def _make_dummy_plan(repo: Path, id6: str = "47qut-giz22") -> Path:
     return plan
 
 
+@pytest.mark.core
 def test_apply_inbound_verified_writes_answer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -511,6 +524,7 @@ def test_apply_inbound_verified_writes_answer(
 # ==============================================================================
 
 
+@pytest.mark.core
 def test_dispatch_checkpoint_lifecycle(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -618,6 +632,7 @@ def test_dispatch_checkpoint_lifecycle(
     assert len(received_batches) == 2
 
 
+@pytest.mark.core
 def test_dispatch_checkpoint_stale_answer_notice(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -691,6 +706,7 @@ def test_dispatch_checkpoint_stale_answer_notice(
     )
 
 
+@pytest.mark.core
 def test_dispatch_checkpoint_failure_isolation_and_secret_redaction(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -755,6 +771,7 @@ def test_dispatch_checkpoint_failure_isolation_and_secret_redaction(
     assert "https://hooks.example.com" in detail
 
 
+@pytest.mark.core
 def test_dispatch_checkpoint_no_channels_writes_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -826,6 +843,7 @@ class _TestHTTPServer:
             self.server.server_close()
 
 
+@pytest.mark.core
 def test_webhook_channel_formats_against_local_server(tmp_path: Path) -> None:
     """WebhookChannel delivers aw, text, and ntfy formats to local HTTP server."""
     test_srv = _TestHTTPServer(status_code=200)
@@ -876,6 +894,7 @@ def test_webhook_channel_formats_against_local_server(tmp_path: Path) -> None:
         test_srv.stop()
 
 
+@pytest.mark.core
 def test_webhook_non_loopback_http_refused() -> None:
     """Non-loopback http:// URL is refused without sending a request."""
     wh = WebhookChannel({"url": "http://evil.example.com/hook"})

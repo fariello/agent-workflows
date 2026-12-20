@@ -37,8 +37,6 @@ from tests import support
 from tests.support import run_cli_inproc
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _git(repo: Path, *args: str) -> str:
     proc = subprocess.run(
@@ -156,6 +154,7 @@ def _write_direct_create_log(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_mquirg_same_status_approved_update_succeeds(tmp_path: Path) -> None:
     """Same-status `aw ipd set approved --priority high` does not emit `set approval`."""
     repo = _init_log_repo(tmp_path, name="mquirg_same")
@@ -193,6 +192,7 @@ def test_mquirg_same_status_approved_update_succeeds(tmp_path: Path) -> None:
     assert st.fields.get("approval") is None
 
 
+@pytest.mark.core
 def test_mquirg_non_backward_unset_readiness_still_refused(tmp_path: Path) -> None:
     """Non-backward `unset readiness` (standalone, forward, or same-status) remains refused."""
     records_root = tmp_path / "records"
@@ -636,6 +636,7 @@ def test_vmkwi7_dispatch_resume_exception_restarts_once_then_fails_incomplete(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.core
 def test_1aoth6_spec_edit_summary_log_backed_legacy_fallback_and_missing_failsoft(
     tmp_path: Path,
 ) -> None:
@@ -869,6 +870,7 @@ def _init_git_repo_with_quickstarts(
     return repo
 
 
+@pytest.mark.core
 def test_doctor_maps_aw_prompts_pending_to_legacy_with_zero_dangling_refs(
     tmp_path: Path,
 ) -> None:
@@ -894,6 +896,7 @@ def test_doctor_maps_aw_prompts_pending_to_legacy_with_zero_dangling_refs(
     assert dangling == []
 
 
+@pytest.mark.core
 def test_retire_footprint_target_preserves_edited_and_explicitly_preserved_quickstarts(
     tmp_path: Path,
 ) -> None:

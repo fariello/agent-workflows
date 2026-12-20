@@ -30,7 +30,6 @@ from agent_workflows import completion
 from agent_workflows import open_questions as oq
 from agent_workflows import question_schema as qschema
 
-pytestmark = pytest.mark.core
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
@@ -1590,6 +1589,7 @@ def test_oq_check_clean_and_hand_appended_corrupt_log(tmp_path: Path) -> None:
 # --------------------------------------------------------------------------------------
 
 
+@pytest.mark.core
 @pytest.mark.parametrize(
     ("cmd_name", "argv_builder"),
     [

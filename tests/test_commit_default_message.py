@@ -26,7 +26,6 @@ from tests import support
 import pytest
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
 
 _PLAN = RecordBuilder().plan(
     title="Demo work plan",
@@ -146,6 +145,7 @@ class CommitDefaultMessageTest(unittest.TestCase):
         self.assertEqual(rc, 0, f"aw commit failed with output:\n{out}")
         self.assertEqual(self._last_commit_subject(), "custom subject")
 
+    @pytest.mark.core
     def test_case_4_no_plan_without_message_refuses(self):
         """Case (4): --no-plan without -m -> exit 2, names requires -m/--message, HEAD unchanged."""
         (self.root / "src" / "f.py").write_text("print('change 4')\n", encoding="utf-8")
@@ -179,6 +179,7 @@ class CommitDefaultMessageTest(unittest.TestCase):
         expected_subject = f"work(wk0001): {custom_title}"
         self.assertEqual(self._last_commit_subject(), expected_subject)
 
+    @pytest.mark.core
     def test_case_7_unit_level_no_id6_and_non_clustered_returns_plan_rel(self):
         """Case (7): unit-level _default_commit_message on text with no - Id: and non-clustered filename."""
         text_without_id = "# Just some notes\n\nNo id front matter here.\n"

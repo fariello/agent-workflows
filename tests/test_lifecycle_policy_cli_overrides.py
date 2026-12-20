@@ -29,7 +29,6 @@ from tests.test_lifecycle_policy_setters import (
 from tests.test_review_findings_gate import _finding, _review
 from tests.test_status_set import StatusSetTestBase, _history_text
 
-pytestmark = pytest.mark.core
 
 OVERRIDE_NOTE = "[lifecycle policy override: --policy-allow {}]"
 
@@ -85,6 +84,7 @@ class _OverrideCase(StatusSetTestBase):
 class TheFlagsAreOnEveryTransitionVerb(_OverrideCase):
     """V-01 / Criterion 5: both flags on every verb, help free of em/en dashes, no invariant flag."""
 
+    @pytest.mark.core
     def test_help_lists_both_flags_without_dashes_or_invariant_flags(self) -> None:
         for verb in VERBS:
             with self.subTest(verb=verb):
@@ -154,6 +154,7 @@ class LooseningOverridesAreRecordedOnlyWhenEffective(_OverrideCase):
 
 
 class TighteningOverridesBlockAndAreNeverRecorded(_OverrideCase):
+    @pytest.mark.core
     def test_policy_deny_refuses_even_a_human_caller(self) -> None:
         before = self.plan.read_bytes()
         rc, out = _run(
@@ -175,6 +176,7 @@ class TighteningOverridesBlockAndAreNeverRecorded(_OverrideCase):
         self.assertEqual(self.plan.read_bytes(), before)
         self.assertEqual(_transitions(self.repo_root, "lo0001"), [])
 
+    @pytest.mark.core
     def test_policy_deny_beats_policy_allow_on_conflict(self) -> None:
         key = "ipd:reviewed->auto-approved"
         _write_policy(self.repo_root, {"transitions": {key: "deny"}})
@@ -204,6 +206,7 @@ class InvariantsAreNotOnTheOverrideSurface(_OverrideCase):
                     self.assertIn("invalid-override", out)
         self.assertEqual(_status(self.repo_root, "lo0001"), "reviewed")
 
+    @pytest.mark.core
     def test_the_c3_floor_refuses_whatever_policy_allow_says(self) -> None:
         _review(
             self.repo_root, id6="lo0001"
@@ -213,6 +216,7 @@ class InvariantsAreNotOnTheOverrideSurface(_OverrideCase):
         self.assertEqual(_status(self.repo_root, "lo0001"), "reviewed")
 
 
+@pytest.mark.core
 class TheRetryCommandPreservesTheOverrides(_OverrideCase):
     def test_a_confirmation_refusal_retry_keeps_both_flags(self) -> None:
         out = io.StringIO()

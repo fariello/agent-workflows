@@ -10,7 +10,6 @@ import pytest
 
 from tests.support import git, init_repo, run_cli
 
-pytestmark = pytest.mark.core
 
 WORKFLOW_BODIES = [
     "spec/spec.md",

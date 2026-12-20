@@ -24,8 +24,6 @@ from tests.repo_template import copy_template_repo
 from tests.test_host_capability_extension import synthetic_gated_action
 from tests.test_host_capability_wiring import bound_contract_action
 
-pytestmark = pytest.mark.core
-
 
 def _custom_single_token_labels() -> runner_shared.HostLabels:
     return runner_shared.KIRO_HOST_LABELS._replace(
@@ -229,6 +227,7 @@ def _run_preflight_refusal_check(
 # Scenario 1: Direct resolve_cli_host matrix
 
 
+@pytest.mark.core
 @pytest.mark.parametrize(
     ("labels", "host", "expected"),
     [
@@ -254,6 +253,7 @@ def test_resolve_cli_host_shipped_hosts(
     assert runner_shared.resolve_cli_host(labels=labels, host=host) == expected
 
 
+@pytest.mark.core
 def test_resolve_cli_host_custom_single_token_and_fallbacks() -> None:
     custom = _custom_single_token_labels()
     assert runner_shared.resolve_cli_host(labels=custom) == "custom"
@@ -393,6 +393,7 @@ def test_initialize_run_core_resolves_unmocked_state_profile_for_single_token_ho
 # Scenario 4: execute_item_core host-capability preflight refusal for single-token hosts
 
 
+@pytest.mark.core
 @pytest.mark.parametrize(
     ("labels", "expected_noun"),
     [
@@ -416,6 +417,7 @@ def test_execute_item_core_preflight_refusal_uses_cli_noun_for_single_token_host
 # Scenario 5: execute_item_core host-capability preflight refusal for multi-token hosts
 
 
+@pytest.mark.core
 @pytest.mark.parametrize(
     ("labels", "expected_noun"),
     [

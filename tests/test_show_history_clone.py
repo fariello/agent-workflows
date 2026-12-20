@@ -16,11 +16,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
 
 from agent_workflows import artifact_meta
 
-pytestmark = pytest.mark.core
 
 ID6 = "cl0001"
 NAME = f"20261106-clset-01-{ID6}-cloned-plan.ipd.md"

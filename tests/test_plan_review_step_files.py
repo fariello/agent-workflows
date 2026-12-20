@@ -12,7 +12,6 @@ import pytest
 from agent_workflows import engine, manifest, plan_readiness
 from tests.support import git, init_repo, run_cli, run_cli_inproc
 
-pytestmark = pytest.mark.core
 
 ROUTED_ASKME_WORKFLOWS = (
     "spec-review/spec-review.md",
@@ -59,6 +58,7 @@ def installed_repo():
         yield repo
 
 
+@pytest.mark.core
 def test_installed_plan_review_step_files_exist(installed_repo: Path) -> None:
     """Property (a): every step file named in installed plan-review.md exists under plan-review/steps/."""
     workflows_dir = installed_repo / ".aw" / "system" / "workflows"
@@ -82,6 +82,7 @@ def test_installed_plan_review_step_files_exist(installed_repo: Path) -> None:
         ), f"Named step file {step_file} not found at {target_path}"
 
 
+@pytest.mark.core
 def test_installed_tier_and_rereview_markers(installed_repo: Path) -> None:
     """Property (b): steps/t-tier.md ends with AW-TIER: and steps/s6-rereview.md names both AW-REVIEW markers."""
     workflows_dir = installed_repo / ".aw" / "system" / "workflows"
@@ -103,6 +104,7 @@ def test_installed_tier_and_rereview_markers(installed_repo: Path) -> None:
     ), f"AW-REVIEW: DONE marker not found in {s6_rereview}"
 
 
+@pytest.mark.core
 def test_installed_finalize_contains_verdicts(installed_repo: Path) -> None:
     """Property (c): steps/s7-finalize.md contains each token of plan_readiness.VERDICTS."""
     workflows_dir = installed_repo / ".aw" / "system" / "workflows"
@@ -129,6 +131,7 @@ def test_installed_askme_contains_five_level_recommendations(
     assert "very strong" in askme_content, f"'very strong' not found in {askme_file}"
 
 
+@pytest.mark.core
 def test_installed_workflows_route_through_askme_with_resolving_links(
     installed_repo: Path,
 ) -> None:
@@ -162,6 +165,7 @@ def test_installed_workflows_route_through_askme_with_resolving_links(
             ), f"Reference {ref!r} in {rel_path} resolved to {resolved}, expected {expected_askme}"
 
 
+@pytest.mark.core
 def test_installed_review_workflows_drop_batching_and_keep_ownership_rules(
     installed_repo: Path,
 ) -> None:

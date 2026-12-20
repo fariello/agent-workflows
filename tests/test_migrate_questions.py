@@ -29,7 +29,6 @@ from agent_workflows import question_migration as qmig
 from agent_workflows import question_schema as qschema
 from agent_workflows.hooks import meta_log_append_gate
 
-pytestmark = pytest.mark.core
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
@@ -825,6 +824,7 @@ def test_include_terminal_override_meta_log_append_gate_and_scoped_commit(
                 assert qschema.validate_resolution_v2(qrec.resolution).ok
 
 
+@pytest.mark.core
 def test_non_project_dir_and_help_surface(tmp_path: Path) -> None:
     """V-03: non-project dir exits 2 (cannot-run) with no traceback; --help exits 0 with no em/en dashes."""
     empty_dir = (tmp_path / "not_a_project").resolve()

@@ -29,8 +29,6 @@ from agent_workflows.result_types import CommandResult, Diagnostic
 from tests.support import REPO_ROOT, clone_template_git_repo, run_cli_inproc as run_cli
 from tests.record_builder import RecordBuilder
 
-pytestmark = pytest.mark.core
-
 
 def _create_fixture_repo(root: Path, *, mode: str = "missing") -> None:
     """Create a fixture repo with plans, prompts, and research records.
@@ -498,6 +496,7 @@ class IndexCheckSubprocessTests(unittest.TestCase):
                 self.assertEqual(dangling[0].get("location"), "DECISIONS.md:1")
 
 
+@pytest.mark.core
 class CommandResultOutOfBandRelativizationTests(unittest.TestCase):
     def test_command_result_out_of_band_repo_root_relativization(self):
         with tempfile.TemporaryDirectory(prefix="norootmarker_") as td:

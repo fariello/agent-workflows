@@ -15,8 +15,6 @@ from agent_workflows import artifact_meta as meta
 from agent_workflows import artifact_rename, cli, selectors
 from tests import support
 
-pytestmark = pytest.mark.core
-
 
 def _init_log_repo(tmp_path: Path, *, name: str = "repo", git: bool = False) -> Path:
     repo = tmp_path / name
@@ -642,6 +640,7 @@ def test_artifact_rename_to_id6_rolls_back_git_mv_on_create_failure(
     assert list(specs_dir.glob("*.spec.md")) == [legacy_spec]
 
 
+@pytest.mark.core
 def test_artifact_rename_existing_type_id6s_and_read_existing_id6_cover_mirrors(
     tmp_path: Path,
 ) -> None:
