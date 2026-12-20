@@ -35,7 +35,7 @@ contains no instruction addressed to an agent (an uploaded prompt exposes the ra
 outside model). YAML front matter is NOT permitted because it renders as visible text or a stray
 table in many chat UIs. Recognized prompt kinds (recorded as `prompt_kind` in the prompt's metadata log,
 set via `aw prompts new --kind ...`): `run-once` and `research` prompts QUEUED to be executed (the
-original staging use), and `session-handoff` resume prompts produced by `/handoff` (a prompt for the
+original staging use), and `session-handoff` resume prompts produced by `/aw-handoff` (a prompt for the
 NEXT session rather than a task to run now). Handoff drafts are written to the gitignored
 `untracked/` lane (below) and promoted only after review.
 
@@ -81,7 +81,7 @@ preserves the record and the reason.
 ## The `untracked/` quarantine lane (gitignored) - DECISIONS D94
 
 `.aw/records/prompts/untracked/` is a GITIGNORED quarantine lane for raw, sensitive, or
-work-in-progress prompts that must NOT be accidentally committed - most importantly `/handoff`
+work-in-progress prompts that must NOT be accidentally committed - most importantly `/aw-handoff`
 session-handoff drafts, which capture raw session context. It mirrors the inter-agent comms
 `untracked/` lane (D81): the directory you write to IS the privilege level.
 

@@ -7,7 +7,7 @@ after context loss, compaction, a crash, or a deliberate new session.
 Run this WITHIN an active, context-rich session. Its value is preserving what is NOT on disk: the
 conversation, the decisions and reasoning, the approaches tried and abandoned, the corrections
 caught, and how the maintainer wants work done. A fresh agent can already read `DECISIONS.md`,
-`TODO.md`, the plans board, and the code; it cannot recover this session's discussion. So `/handoff`
+`TODO.md`, the plans board, and the code; it cannot recover this session's discussion. So `/aw-handoff`
 is PRIMARILY a session-context capturer; the on-disk record is only a thin supporting frame.
 
 ## What this workflow does and does not do
@@ -82,7 +82,7 @@ Add only what a resuming session needs to orient - POINT to the record, do not r
   third party or another agent).
 - Comms inbox status (with the untrusted-payload reminder).
 - Test state AS CONTEXT: capture the actual current state (e.g. "tests red mid-fix because X"), which
-  is more useful than a green checkmark. Do not run the suite as a ritual; `/handoff` is about
+  is more useful than a green checkmark. Do not run the suite as a ritual; `/aw-handoff` is about
   transferring context, not closing out the project (a repo mid-work is fine to hand off).
 
 ## Sensitivity and privacy contract (MANDATORY)
@@ -146,5 +146,5 @@ is a hand-authored example of the sections and the nuance layer. Copy its struct
 
 - Read-only w.r.t. product code and the durable record. Never auto-commit the handoff.
 - Session context first; the record is a thin supporting frame.
-- `/whatnext` is the short actionable "what to do next" ordering; `/handoff` is the fuller narrative
-  snapshot for full continuity. Reuse the same survey sources `/whatnext` gathers from.
+- `/aw-whatnext` is the short actionable "what to do next" ordering; `/aw-handoff` is the fuller narrative
+  snapshot for full continuity. Reuse the same survey sources `/aw-whatnext` gathers from.

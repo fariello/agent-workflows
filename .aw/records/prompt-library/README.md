@@ -17,4 +17,4 @@ are not updated in lockstep with the workflows. Do not treat them as the current
 | `older-general-qaqc-prompt-library.md` | An older, broader library of copy-paste QA/QC, audit, sync, and release-readiness prompts. | Reference material. Lighter, general-purpose prompts not folded into a specific workflow. |
 
 To run the maintained equivalents instead, see `.agents/workflows/index.md` (the workflow
-manifest) or run `/list-workflows`.
+manifest) or run `/aw-list-workflows`.

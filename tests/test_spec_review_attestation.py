@@ -257,7 +257,7 @@ class WorkflowPackageTests(unittest.TestCase):
             "the README records that the verdict vocabulary is shared, not re-declared",
         ),
         (
-            "/spec-review",
+            "/aw-spec-review",
             "readme",
             "the invocation name; the refusal message tells an agent to run exactly this",
         ),

@@ -178,7 +178,7 @@ run at all:
   verdict token, so it is never read as a fresh review and a reader can audit the
   claim without re-running anything.
 - It re-checks; it does NOT re-review. No finding is re-derived and no plan content
-  is re-critiqued, so a plan needing fresh critique still needs `/plan-review`.
+  is re-critiqued, so a plan needing fresh critique still needs `/aw-plan-review`.
 
 ## Required final report
 Do not issue the final report until the question loop is complete, unless the

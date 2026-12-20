@@ -10,7 +10,7 @@ the broad **fix-in-place** review. Cross-reference them; do not duplicate.
 The concerns are the `assess/lenses/*.md` files, cataloged by the `assess-<concern>`
 manifest rows in `index.md`. This workflow ORCHESTRATES them; it does NOT define concerns.
 Never invent a concern here that is not a lens. Groups are derived from the same catalog
-that `/list-workflows` uses.
+that `/aw-list-workflows` uses.
 
 ## Confirm scope and cost first (do not silently run everything)
 
@@ -52,7 +52,7 @@ Before running anything:
    `.aw/records/plans/pending/`): create it with `aw ipd scaffold` as a single prioritized,
    cross-concern plan, with findings grouped by priority and each tagged with its originating
    concern(s). Transition it to `to-review` with `aw ipd set to-review <id6> --message
-   "/assess-all (<agent/model>): rolled up <concerns>; proposed N changes"`, which updates
+   "/aw-assess-all (<agent/model>): rolled up <concerns>; proposed N changes"`, which updates
    the plan's metadata log and `status` mirror (never hand-edit front matter or add a
    `## Workflow history` section; a single consolidated IPD carries one status transition and
    one log entry, not per-concern sub-entries).
@@ -65,7 +65,7 @@ Before running anything:
 7. **Closing report.** End by presenting the shared closing report
    (`../assess/templates/closing-report.md`): the artifacts CREATED (the one consolidated IPD
    path + the rollup run-record path), or - if every concern was adequate and no consolidated
-   IPD was warranted - that NONE was created and why, plus the next steps (`/plan-review` the
+   IPD was warranted - that NONE was created and why, plus the next steps (`/aw-plan-review` the
    IPD, then approve).
 
 ## Honesty and guardrails

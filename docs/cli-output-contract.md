@@ -601,7 +601,7 @@ artifact's metadata log.
     source, unreconcilable diverged tail, or diverged tail without `--confirm`.
 - **`aw meta log-review <subject-id6> --round <n> --kind gate|refinement --verdict <verdict>`**:
   Appends one schema-2 `op: review` event to the reviewed plan's or spec's metadata log
-  (`.aw/records/meta/<subject-id6>.jsonl`). `/plan-review` and `/spec-review` call it for each
+  (`.aw/records/meta/<subject-id6>.jsonl`). `/aw-plan-review` and `/aw-spec-review` call it for each
   review round. It replaces the removed top-level plural review-record command.
   - **Required flags**: `--round` (the round number, matching the review file's `## Round <n>`
     heading), `--kind` (`gate` decides readiness, `refinement` improves the artifact without
@@ -767,7 +767,7 @@ selector layer and per-state runner profile router:
   (`--action plan`) using the `graduate` state binding (`aw profile set-state graduate <profile>`).
   Requires an explicit open backlog or approved spec selector.
 - `aw validate`: dispatches standalone AI post-execution verification (`--action validate`,
-  running `/verify-execution` on already-executed plans) using the `validate` state binding
+  running `/aw-verify-execution` on already-executed plans) using the `validate` state binding
   (`aw profile set-state validate <profile>`). Accepts executed IPD selectors and normalized
   selector narrowing (such as `-s executed` on a mixed Set), and refuses bare calls, status
   selectors (`all`, `reviews`), and non-executed or non-IPD items with exit 2 before creating a

@@ -8,7 +8,7 @@ accessibility, tests, secrets, etc.) and propose a plan.
 
 The workflows are plain instruction files plus a few small dependency-free Python tools and an installer/CLI, so the
 substance works in **any** agent; tools that support native slash commands (OpenCode,
-Claude Code) also get `/release-review`, `/assess security`, etc. for free.
+Claude Code) also get `/aw-release-review`, `/aw-assess security`, etc. for free.
 
 > **Direction (2.x, in progress).** A major rewrite, update, and upgrade is under way.
 > The goals: broader first-class support across the hosts we use daily (OpenCode, Hermes,
@@ -218,7 +218,7 @@ aw install <repo> --relocate-rollback                   # undo an interrupted sw
 
 | Your tool | How to run it |
 |---|---|
-| **OpenCode** or **Claude Code** | type `/setup-repo` |
+| **OpenCode** or **Claude Code** | type `/aw-setup-repo` |
 | **Codex, Cursor, Antigravity, VS Code Copilot, any other agent** | tell the agent: `Read and execute .aw/system/workflows/setup-repo/setup-repo.md` |
 
 `setup-repo` walks you through best practices (secret scanning, `.gitignore`, CI,
@@ -230,30 +230,30 @@ safe to re-run.
 secrets:
 
 ```text
-/assess secrets                                                                    # OpenCode / Claude Code
+/aw-assess secrets                                                                    # OpenCode / Claude Code
 Read and execute .aw/system/workflows/assess/assess.md for the concern "secrets"    # any other agent
 ```
 
-`/assess` takes the concern as its first argument; add a scope after it, e.g.
-`/assess performance src/` or `/assess compliance-readiness nist-800-171`. Run bare
-`/assess` to list the concerns and be asked which to run.
+`/aw-assess` takes the concern as its first argument; add a scope after it, e.g.
+`/aw-assess performance src/` or `/aw-assess compliance-readiness nist-800-171`. Run bare
+`/aw-assess` to list the concerns and be asked which to run.
 
-New here? Run **`/getting-started`** for a guided, in-agent tour: it detects your repo's
+New here? Run **`/aw-getting-started`** for a guided, in-agent tour: it detects your repo's
 state, asks what you are trying to do, and routes you to the right workflow with the exact
-command for your tool. `/list-workflows` shows the full catalog.
+command for your tool. `/aw-list-workflows` shows the full catalog.
 
 ---
 
 ## What you can run
 
-A family of core workflows spanning onboarding (`/getting-started`), discovery (`/spec`),
-build/review (`/release-review`, `/release-review-plan`, `/plan-review`,
-`/verify`, `/verify-execution`), performance (`/benchmark`), ship (`/release-notes`), operate
-(`/incident`), high-risk change (`/migrate`), setup (`/setup-repo`, `/scaffold`), and discovery
-of the toolkit itself (`/list-workflows`), decisions (`/askme`, which asks or
+A family of core workflows spanning onboarding (`/aw-getting-started`), discovery (`/aw-spec`),
+build/review (`/aw-release-review`, `/aw-release-review-plan`, `/aw-plan-review`,
+`/aw-verify`, `/aw-verify-execution`), performance (`/aw-benchmark`), ship (`/aw-release-notes`), operate
+(`/aw-incident`), high-risk change (`/aw-migrate`), setup (`/aw-setup-repo`, `/aw-scaffold`), and discovery
+of the toolkit itself (`/aw-list-workflows`), decisions (`/aw-askme`, which asks or
 rewrites decision questions with full context and records the answers), plus two
 parameterized commands,
-`/assess <concern>` (single-concern assessments) and `/advise <persona>` (expert interrogation
+`/aw-assess <concern>` (single-concern assessments) and `/aw-advise <persona>` (expert interrogation
 and coaching).
 
 ### CLI output modes (human and agent)
@@ -365,30 +365,30 @@ installer will not clobber your version. See the
 
 | Command | What it does | Changes code? |
 |---|---|---|
-| `/setup-repo` | Guided, idempotent setup and conformance check: security scanning, `.gitignore`, CI, pre-commit, plan lifecycle, hygiene files. | Yes, with per-step confirmation |
-| `/release-review` | Deep, all-concerns pre-release review of the repo; finds and fixes issues, produces an auditable run record and a GO / NO-GO recommendation. | Yes (the fix-in-place review) |
-| `/release-review-plan` | The release review in planning-only mode: audit plus a consolidated implementation plan, stopping before changes. | No |
-| `/plan-review` | Review and improve a proposed implementation plan (IPD) **before** any code is written. | No (edits the plan doc) |
-| `/verify-execution` | Cross-check that an **executed** plan was actually done: read the diff, check each required change, re-run real validation, and emit a corrective plan for any gap. | No (emits a plan; never fixes in place) |
-| `/ipd-lifecycle` | Authoritative gate for **beginning execution** of an approved IPD and its **terminal transition**: runs `aw ipd lint` at pre-execution/pre-transition/post-transition and fails closed. | Executes the approved plan; never approves or tags/releases |
-| `/exec-set` | Autonomous IPD **Set** execution: a thin entry point over the deterministic Set coordinator that runs every approved, runnable child with maximal safe parallelism (isolated worktrees + per-path leases), routes each lane to a configured model role, integrates on the combined HEAD, records decisions/deferred questions, and stops only under the exact two-part rule. `--plan-only` inspects without launching. | Executes the approved plans; never approves, pushes, tags, or releases |
-| `/scaffold` | Guided creation of a new assessment lens, workflow, or command, wired into the manifest. | Framework files only |
-| `/getting-started` | Guided in-agent tour for newcomers: detects your repo/toolkit state, explains the mental model, asks your goal, and routes you to the right workflow. | No (read-only) |
-| `/list-workflows` | Toolkit discovery: lists what this toolkit can do and the installed framework version. | No (read-only) |
-| `/verify` | Proof, not prose: discovers the repo's own test/lint/build/type-check commands, runs approved checks, and captures real exit codes and logs as committed evidence. | Runs repo checks; writes only an evidence record |
-| `/benchmark` | Guided performance benchmarking: captures machine environment (`bench_env.py`), runs benchmark iterations, detects HPC schedulers, and produces shareable results. | Guided; authors `benchmarks/`, writes evidence record |
-| `/advise <persona>` | Interrogate and coach: an expert persona (`skeptic`, `spec-editor`, `architect`, `red-teamer`, `staff-engineer`, `domain-expert`, `naive-user`) examines artifact and coaches improvements. | Interactive; edits planning/prose only with consent |
-| `/spec` | Front of funnel: turns a fuzzy request into a reviewable specification (goals, non-goals, users, testable acceptance criteria, constraints, open questions). | Guided; writes a spec doc |
-| `/incident` | Blameless post-mortem: timeline, impact, systemic contributing factors, and follow-up actions emitted as IPDs. | Guided; writes a post-mortem plus action IPDs |
-| `/release-notes` | Decides the version bump from actual changes and drafts changelog plus human release notes. Never publishes, tags, pushes, or deploys. | Guided; updates changelog/version files |
-| `/migrate` | Plans a high-risk migration (framework/DB/dependency-major/layout): blast radius, invariants, and a staged, reversible plan with per-stage rollback and verify checks. | No (emits a plan) |
-| `/askme` | Asks or rewrites one decision question at a time with plain language and all context needed to answer. Accepts a current question, rewrite instructions, or project records to examine, and records project decisions. | No (records answers in planning docs) |
+| `/aw-setup-repo` | Guided, idempotent setup and conformance check: security scanning, `.gitignore`, CI, pre-commit, plan lifecycle, hygiene files. | Yes, with per-step confirmation |
+| `/aw-release-review` | Deep, all-concerns pre-release review of the repo; finds and fixes issues, produces an auditable run record and a GO / NO-GO recommendation. | Yes (the fix-in-place review) |
+| `/aw-release-review-plan` | The release review in planning-only mode: audit plus a consolidated implementation plan, stopping before changes. | No |
+| `/aw-plan-review` | Review and improve a proposed implementation plan (IPD) **before** any code is written. | No (edits the plan doc) |
+| `/aw-verify-execution` | Cross-check that an **executed** plan was actually done: read the diff, check each required change, re-run real validation, and emit a corrective plan for any gap. | No (emits a plan; never fixes in place) |
+| `/aw-ipd-lifecycle` | Authoritative gate for **beginning execution** of an approved IPD and its **terminal transition**: runs `aw ipd lint` at pre-execution/pre-transition/post-transition and fails closed. | Executes the approved plan; never approves or tags/releases |
+| `/aw-exec-set` | Autonomous IPD **Set** execution: a thin entry point over the deterministic Set coordinator that runs every approved, runnable child with maximal safe parallelism (isolated worktrees + per-path leases), routes each lane to a configured model role, integrates on the combined HEAD, records decisions/deferred questions, and stops only under the exact two-part rule. `--plan-only` inspects without launching. | Executes the approved plans; never approves, pushes, tags, or releases |
+| `/aw-scaffold` | Guided creation of a new assessment lens, workflow, or command, wired into the manifest. | Framework files only |
+| `/aw-getting-started` | Guided in-agent tour for newcomers: detects your repo/toolkit state, explains the mental model, asks your goal, and routes you to the right workflow. | No (read-only) |
+| `/aw-list-workflows` | Toolkit discovery: lists what this toolkit can do and the installed framework version. | No (read-only) |
+| `/aw-verify` | Proof, not prose: discovers the repo's own test/lint/build/type-check commands, runs approved checks, and captures real exit codes and logs as committed evidence. | Runs repo checks; writes only an evidence record |
+| `/aw-benchmark` | Guided performance benchmarking: captures machine environment (`bench_env.py`), runs benchmark iterations, detects HPC schedulers, and produces shareable results. | Guided; authors `benchmarks/`, writes evidence record |
+| `/aw-advise <persona>` | Interrogate and coach: an expert persona (`skeptic`, `spec-editor`, `architect`, `red-teamer`, `staff-engineer`, `domain-expert`, `naive-user`) examines artifact and coaches improvements. | Interactive; edits planning/prose only with consent |
+| `/aw-spec` | Front of funnel: turns a fuzzy request into a reviewable specification (goals, non-goals, users, testable acceptance criteria, constraints, open questions). | Guided; writes a spec doc |
+| `/aw-incident` | Blameless post-mortem: timeline, impact, systemic contributing factors, and follow-up actions emitted as IPDs. | Guided; writes a post-mortem plus action IPDs |
+| `/aw-release-notes` | Decides the version bump from actual changes and drafts changelog plus human release notes. Never publishes, tags, pushes, or deploys. | Guided; updates changelog/version files |
+| `/aw-migrate` | Plans a high-risk migration (framework/DB/dependency-major/layout): blast radius, invariants, and a staged, reversible plan with per-stage rollback and verify checks. | No (emits a plan) |
+| `/aw-askme` | Asks or rewrites one decision question at a time with plain language and all context needed to answer. Accepts a current question, rewrite instructions, or project records to examine, and records project decisions. | No (records answers in planning docs) |
 
-### Assessments (`/assess <concern>`)
+### Assessments (`/aw-assess <concern>`)
 
-`/assess <concern>` assesses **one** concern deeply and writes a dated Implementation
+`/aw-assess <concern>` assesses **one** concern deeply and writes a dated Implementation
 Plan Document (IPD) into `.aw/records/plans/pending/` for your review. It does **not**
-change code and does **not** auto-execute. Run bare `/assess` to list the concerns and
+change code and does **not** auto-execute. Run bare `/aw-assess` to list the concerns and
 be asked which to run.
 
 | Area | Concerns (the `<concern>` value) |
@@ -400,13 +400,13 @@ be asked which to run.
 | Product & design | `functionality` `use-cases` `architecture` `api-design` `data-modeling` `generalization` |
 | Delivery & quality | `testing` `performance` `compatibility` `supply-chain` `guiding-principles` |
 
-Want the whole picture at once? **`/assess-all`** runs the family and synthesizes ONE prioritized,
+Want the whole picture at once? **`/aw-assess-all`** runs the family and synthesizes ONE prioritized,
 de-duplicated, cross-concern plan instead of many separate IPDs.
 
 The intended pipeline:
 
 ```text
-/assess <concern>  ->  IPD in .aw/records/plans/pending/  ->  plan-review (optional)  ->  you approve  ->  execute
+/aw-assess <concern>  ->  IPD in .aw/records/plans/pending/  ->  plan-review (optional)  ->  you approve  ->  execute
 ```
 
 ---

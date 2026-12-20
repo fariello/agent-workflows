@@ -1,5 +1,5 @@
 ---
-description: Interrogate and coach: an expert persona examines the current context or a named artifact (spec/plan/design/decision), asks probing questions, surfaces gaps and assumptions, and coaches the author. `/advise <persona> [artifact]` (e.g. `/advise skeptic`, `/advise spec-editor plan.md`); bare `/advise` lists personas and asks. Interactive; edits planning/prose only with per-change consent; never runs code. The `advise-<persona>` rows below are the persona catalog, not separate commands.
+description: Interrogate and coach: an expert persona examines the current context or a named artifact (spec/plan/design/decision), asks probing questions, surfaces gaps and assumptions, and coaches the author. `/aw-advise <persona> [artifact]` (e.g. `/aw-advise skeptic`, `/aw-advise spec-editor plan.md`); bare `/aw-advise` lists personas and asks. Interactive; edits planning/prose only with per-change consent; never runs code. The `advise-<persona>` rows below are the persona catalog, not separate commands.
 argument-hint: "[treat them as the persona to consult plus an optional artifact, e.g. `skeptic` or `spec-editor plan.md`; bare invocation lists the personas and asks]"
 ---
 

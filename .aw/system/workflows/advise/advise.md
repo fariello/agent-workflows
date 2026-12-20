@@ -2,7 +2,7 @@
 
 Let an expert persona examine the current context or a named artifact (a spec, plan,
 design, or decision), ask probing questions, surface gaps and unstated assumptions, and
-coach the author toward a stronger result. `/advise <persona> [artifact]`.
+coach the author toward a stronger result. `/aw-advise <persona> [artifact]`.
 
 This is a distinct mode from review/assess and from the fix-in-place workflows:
 
@@ -15,7 +15,7 @@ session. Personas live in `advise/personas/*.md`.
 
 ## Selecting the persona
 
-Invoked as `/advise <persona> [artifact]` (or, in agents without native commands, by
+Invoked as `/aw-advise <persona> [artifact]` (or, in agents without native commands, by
 reading and executing this file with a named persona). Resolve the persona:
 
 1. **The first argument is the persona.** Map it to `personas/<persona>.md`,
@@ -25,7 +25,7 @@ reading and executing this file with a named persona). Resolve the persona:
    `requirements`/`spec` -> spec-editor, `stakeholder` -> domain-expert. If not an exact
    name, try these, then a closest-match against `personas/*.md`.
 3. **Unknown persona:** show the closest matches and the full list, and ask. Do not guess.
-4. **No persona given (bare `/advise`):** list the available personas with their one-line
+4. **No persona given (bare `/aw-advise`):** list the available personas with their one-line
    charter and ask which to use. This is the picker. You must read and follow
    `../askme/askme.md` when presenting the persona picker so the choice is self-contained
    and decidable from the prompt alone.

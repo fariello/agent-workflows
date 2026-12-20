@@ -1,5 +1,5 @@
 ---
-description: Assess ONE concern deeply and propose an IPD. `/assess <concern> [scope]` (e.g. `/assess security`, `/assess prose src/`); bare `/assess` lists concerns and asks. The `assess-<concern>` rows below are the concern catalog (they define the lenses), not separate commands.
+description: Assess ONE concern deeply and propose an IPD. `/aw-assess <concern> [scope]` (e.g. `/aw-assess security`, `/aw-assess prose src/`); bare `/aw-assess` lists concerns and asks. The `assess-<concern>` rows below are the concern catalog (they define the lenses), not separate commands.
 agent: build
 ---
 

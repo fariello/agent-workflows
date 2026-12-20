@@ -2,10 +2,10 @@
 
 Pre-approval SPEC reviewer: review a specification at `to-review`, record typed findings and a
 verdict, and advance it to `reviewed` through the setter. The spec-time sibling of `plan-review`.
-Run `/spec-review [path]`, or from any agent: "read and execute
+Run `/aw-spec-review [path]`, or from any agent: "read and execute
 `.aw/system/workflows/spec-review/spec-review.md`".
 
-`spec` PRODUCES a spec, `/advise spec-editor` COACHES one interactively, and this workflow REVIEWS
+`spec` PRODUCES a spec, `/aw-advise spec-editor` COACHES one interactively, and this workflow REVIEWS
 one and produces the attestation the lifecycle now requires. Reviewing is the only one of the three
 that yields a verdict, a record, and a status transition.
 

@@ -2,13 +2,13 @@
 
 Pre-execution plan reviewer: review and improve a proposed Implementation Plan Document
 (IPD) before any code is written, fixing issues in the plan itself. The plan-time sibling
-of `release-review`. Run `/plan-review [path]`, or from any agent: "read and execute
+of `release-review`. Run `/aw-plan-review [path]`, or from any agent: "read and execute
 `.aw/system/workflows/plan-review/plan-review.md`".
 
 ## Pre-change baseline commit
 
 - Baseline commit: `bb094ca8ab37a04dec9f7aa431551d4c70764b86`
-- This is the `/plan-review` that Order 09's pilot uses for the current-review method (read it with `git show bb094ca8ab37a04dec9f7aa431551d4c70764b86:.aw/system/workflows/plan-review/plan-review.md`).
+- This is the `/aw-plan-review` that Order 09's pilot uses for the current-review method (read it with `git show bb094ca8ab37a04dec9f7aa431551d4c70764b86:.aw/system/workflows/plan-review/plan-review.md`).
 
 ## Instruction bytes sent per tier
 

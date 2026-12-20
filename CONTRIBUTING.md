@@ -5,10 +5,10 @@ most is: keep the docs in sync with what the framework actually does.
 
 ## Adding a workflow: the guided way
 
-The fastest path is the `/scaffold` wizard (`.aw/system/workflows/scaffold/scaffold.md`):
+The fastest path is the `/aw-scaffold` wizard (`.aw/system/workflows/scaffold/scaffold.md`):
 it asks what to create (an `assess-*` lens, a standalone workflow, or a command),
 generates it from the existing pattern, wires the manifest, and regenerates the shims.
-The manual checklist below is what `/scaffold` automates: follow it if you prefer to do
+The manual checklist below is what `/aw-scaffold` automates: follow it if you prefer to do
 it by hand.
 
 ## Doc-sync checklist: when you add or rename a workflow
@@ -23,8 +23,8 @@ format). Do not restate those here; follow them, and use this as the step list:
 3. For an `assess-<concern>` concern, add the lens file under
    `.aw/system/workflows/assess/lenses/`; for an `advise-<persona>` persona, add the charter
    under `.aw/system/workflows/advise/personas/`. Add the catalog row and reference the file
-   in the manifest `lens` column. These catalog rows collapse into the single `/assess`
-   and `/advise` commands (they do not each get their own shim).
+   in the manifest `lens` column. These catalog rows collapse into the single `/aw-assess`
+   and `/aw-advise` commands (they do not each get their own shim).
 4. Regenerate the per-tool slash-command shims by running the installer
    (`install-workflows.py`, at the repo root); do not hand-edit the generated shims in
    `.opencode/commands/` or `.claude/commands/`.
@@ -101,7 +101,7 @@ Committed secrets and PII/PHI must never enter this repo, including its git hist
 - **False positives:** add the finding's fingerprint (printed by gitleaks) to the
   `.gitleaksignore` baseline at the repo root. Do not suppress a real secret: rotate
   it at the provider first, then purge it from history (`git filter-repo`/BFG).
-- For a deeper pass, run `/assess secrets`.
+- For a deeper pass, run `/aw-assess secrets`.
 
 ## No local leaks in tracked files (DECISIONS D92, D93)
 
@@ -115,7 +115,7 @@ public repo origin URL. This class of leak is NOT caught by secret scanners (git
   `aw check-local-leaks . --history` (git history, bounded with `--max-commits N`),
   `aw check-local-leaks . --wheel dist/<built>.whl` (the shipped surface). Without the CLI:
   `python3 -m agent_workflows check-local-leaks .`. For an interactive pass that enumerates
-  emails/usernames and asks which are intended-public, run `/assess local-leaks`.
+  emails/usernames and asks which are intended-public, run `/aw-assess local-leaks`.
 - **Fix helper:** `aw sanitize . --fix --dry-run` previews rewriting all three home directory
   classes (POSIX `/home/<user>`, macOS `/Users/<user>`, and Windows `<drive>:\Users\<user>`
   or `<drive>:/Users/<user>`, preserving the drive prefix) to `~` (drop `--dry-run` to apply;
@@ -216,7 +216,7 @@ redaction, clean-repo zero), the check runner (classification, the safety denyli
 `--yes`, honest pass/fail), the env tool, `setup_tools`, the layout migration engine,
 and the plan-filename normalizer. The framework's own
 `verify` workflow discovers and runs them. Test only the mechanical parts, not the
-instruction prose (prose is reviewed by `/assess prose`, not unit-tested).
+instruction prose (prose is reviewed by `/aw-assess prose`, not unit-tested).
 
 ## Static type checking
 
@@ -336,9 +336,9 @@ The console scripts `agent-workflows` / `aw` / `agentwf` all point at
   contains only the package + `_data` tree and NONE of `tests/`, `.aw/workflow-artifacts/`,
   the source `.aw/records/` tree (docs, plans, prompts), or the meta docs, and that the
   unconditional runtime dependency set is pinned to exactly the one allowlisted entry (`filelock`).
-- **CLI vs the LLM `/setup-repo`:** the CLI does the deterministic, multi-repo, host-level
+- **CLI vs the LLM `/aw-setup-repo`:** the CLI does the deterministic, multi-repo, host-level
   work (install/update, config, discovery, fixed setup artifacts); the LLM
-  `/setup-repo` workflow does the stack-tailored, judgment layer. They complement each
-  other, and `aw` points the user at `/setup-repo`.
+  `/aw-setup-repo` workflow does the stack-tailored, judgment layer. They complement each
+  other, and `aw` points the user at `/aw-setup-repo`.
 - **Publishing to PyPI is a separate, credentialed, user-gated step** (`twine upload`); it
   is intentionally NOT part of the normal build/test flow.

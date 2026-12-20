@@ -312,7 +312,7 @@ design. This is intended. It also means a sloppy record blocks a maintainer's sp
 ### Append an optional review note
 `aw meta log-review` and `aw specs set reviewed` already record the review event and status transition in `.aw/records/meta/<id6>.jsonl` (inspected with `aw show <id6> --history`; records carry no `## Workflow history` section). Add an extra note ONLY through the verb:
 
-    aw specs note <id6> --message "/spec-review (<agent/model>): <verdict>; <finding IDs>"
+    aw specs note <id6> --message "/aw-spec-review (<agent/model>): <verdict>; <finding IDs>"
 
 Use the real agent/model name, or `unknown`. The message MUST lead with exactly one verdict from the
 closed list; never pass readiness words in place of a verdict, and never hand-edit the metadata log

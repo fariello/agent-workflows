@@ -103,7 +103,7 @@ A run refuses to merge a review whose plan leaves such a question uncarried
 `aw ipd lint --phase review-finalize` before you finish: it reports the same rule.
 
 ### 3.2 Ask interactively
-Notice: this interactive subsection applies only to an interactive `/plan-review` run. When run by a runner (non-interactive review invocation), questions are recorded in the plan and review record per Section 3.3 instead of prompting interactively.
+Notice: this interactive subsection applies only to an interactive `/aw-plan-review` run. When run by a runner (non-interactive review invocation), questions are recorded in the plan and review record per Section 3.3 instead of prompting interactively.
 
 In an interactive run, you must read and follow `../../askme/askme.md` for every human decision before issuing the final report. Ask one decision at a time, with self-contained context and option consequences inside the prompt. Wait for the human's answer, treat any request for explanation or clarification as a non-decision, and record each definite answer before asking the next question.
 

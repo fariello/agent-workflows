@@ -21,7 +21,7 @@ flowchart LR
     backlog["Backlog item<br/>(backlog/)"] -->|graduate| spec["Spec<br/>(specs/)"]
     backlog -->|graduate| plan
     spec -->|graduate| plan["Plan / IPD<br/>(plans/)"]
-    plan -->|/plan-review| review["Review record<br/>(reviews/)"]
+    plan -->|/aw-plan-review| review["Review record<br/>(reviews/)"]
     review -.->|verdict gates approval| plan
     plan -->|aw ipd finalize| code(("Code on main"))
     code -.->|optional narrative| walk["Walkthrough<br/>(walkthroughs/)"]
@@ -112,7 +112,7 @@ how ready it is.
 |---|---|---|---|---|
 | `draft` | `pending/` | Stub, not ready to review | ready | formative `○` |
 | `to-review` | `pending/` | Complete enough to critique (the default for a new plan) | ready | review-queued `◔` |
-| `reviewed` | `pending/` | `/plan-review` done, revisions applied | ready | authority-queued `◑` |
+| `reviewed` | `pending/` | `/aw-plan-review` done, revisions applied | ready | authority-queued `◑` |
 | `approved` | `pending/` | A human signed off; ready to execute | ready | ready `◕` |
 | `auto-approved` | `pending/` | Cleared by an automated checker, not a human | ready | ready `◕` |
 | `executed` | `executed/` | Implemented, validated, finalized (terminal) | done | done `✓` |
@@ -132,7 +132,7 @@ stateDiagram-v2
         [*] --> to_review: aw ipd scaffold
         [*] --> draft: stub only
         draft --> to_review: authoring complete
-        to_review --> reviewed: /plan-review
+        to_review --> reviewed: /aw-plan-review
         reviewed --> to_review: revise
         reviewed --> approved: human, --by-human
         reviewed --> auto_approved: automated checker
@@ -159,7 +159,7 @@ while the plan still reads `approved`.
 
 ### Each step in detail
 
-1. **Review** (`to-review` -> `reviewed`). Run `/plan-review`. It writes a
+1. **Review** (`to-review` -> `reviewed`). Run `/aw-plan-review`. It writes a
    typed review record to `.aw/records/reviews/` (see section 7), records the gate review round
    (including `readiness`: `go`, `go-pending-approval`, or `no-go`, and `review_depth`) in the plan's
    metadata log with `aw meta log-review`, and moves the plan to `reviewed` with
@@ -170,7 +170,7 @@ while the plan still reads `approved`.
    attestation to `.aw/records/meta/<id6>.jsonl`. It REFUSES when the newest gate review verdict is
    negative (this refusal has no override) or when a blocking open question is unresolved
    (overridable with `--allow-open-questions`, and the override is recorded). `auto-approved` is
-   reserved for automated checkers such as `/verify-execution` or a runner's `--full-auto` mode on a
+   reserved for automated checkers such as `/aw-verify-execution` or a runner's `--full-auto` mode on a
    qualifying plan. An executor must never auto-approve its own work.
 3. **Begin** (`aw ipd begin <plan> --actor <agent/model>`). This runs the `pre-execution` lint
    checkpoint, freezes the plan's requirements and `scope_paths`, and writes a local receipt under
@@ -215,7 +215,7 @@ plan may amend it as long as it declares the spec in `Scope-Paths`.
 aw specs new --title "..." --slug my-topic --apply
 ```
 
-This mints an id6 and writes `specs/draft/YYYYMMDD-<id6>-01-<id6>-<slug>.spec.md`. The `/spec`
+This mints an id6 and writes `specs/draft/YYYYMMDD-<id6>-01-<id6>-<slug>.spec.md`. The `/aw-spec`
 workflow drafts the content. Legacy `YYYYMMDD-HHMM-NN-<slug>` names are still valid; convert one with
 `aw rename specs <legacy> --to-id6`.
 
@@ -292,7 +292,7 @@ spec can be authoritative before it is implemented.
 Home: `.aw/records/backlog/<status>/`. Details: `.aw/records/backlog/README.md`.
 
 The backlog is the lightweight, tracked place for committed and candidate work. `TODO.md` is
-deprecated as a work list: nothing written there reaches `aw attention` or `/whatnext`.
+deprecated as a work list: nothing written there reaches `aw attention` or `/aw-whatnext`.
 
 ### Creating an item
 
@@ -481,7 +481,7 @@ and, when it asks about this toolkit, must include the repository's public URL.
 
 | Bucket | Meaning | Legend stage |
 |---|---|---|
-| `untracked/` (gitignored) | Raw, sensitive, or draft prompts such as `/handoff` drafts; never committed | none `·` |
+| `untracked/` (gitignored) | Raw, sensitive, or draft prompts such as `/aw-handoff` drafts; never committed | none `·` |
 | `pending/` | Queued to run, or being refined | ready `◕` |
 | `executed/` | Run, with results filed (terminal) | done `✓` |
 | `reusable/` | Meant to be re-run (standing) | reusable `↻` |
@@ -555,7 +555,7 @@ Home: `.aw/records/reviews/` (a flat directory). Details: `.aw/records/reviews/R
 
 Reviews have no lifecycle and no metadata log of their own (spec `45xew-rij49` 4.1a). The `.review.md`
 file carries YAML front matter (`subject`, `subject_type`, and optional `ref`) plus the `aw-managed`
-review banner, and stays where it is when its subject moves. `/plan-review` and `/spec-review`
+review banner, and stays where it is when its subject moves. `/aw-plan-review` and `/aw-spec-review`
 create or append `## Round <N>` sections and record each round as an `op: review` event in the
 subject's log (`.aw/records/meta/<subject>.jsonl`) via `aw meta log-review` (delivered by Order 13 /
 `45mih-hop53`). Only the last round's findings count toward gates.
@@ -592,7 +592,7 @@ These use the `none` stage (`·`) wherever a lifecycle column appears.
 | Research | `aw research new ... --apply`, `aw adopt` | `aw research promote`, `aw archive` | `aw check research`, `aw check meta` |
 | Prompt | `aw prompts new ... --apply` | `aw prompts set <status> <sel>` (or `aw set prompts <status> <sel>`) | `aw check prompts`, `aw check meta` |
 | Release | `aw releases new ... --apply` | `aw set releases <status> <id6>` | `aw check releases`, `aw check meta` |
-| Review | `/plan-review`, `/spec-review`, `aw meta log-review` | (none) | `aw check`, `aw check meta` |
+| Review | `/aw-plan-review`, `/aw-spec-review`, `aw meta log-review` | (none) | `aw check`, `aw check meta` |
 | Walkthrough | `aw walkthrough new ...` | (none) | `aw check meta` |
 
 To see everything that needs attention across all trees, run `aw attention`. Add `--all` to include

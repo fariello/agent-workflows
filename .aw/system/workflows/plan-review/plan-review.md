@@ -6,7 +6,7 @@ every wording fix preserves the plan's meaning, obligations, and recorded eviden
 
 This checklist is SERIAL BY DESIGN when run interactively from a single prompt: it does not
 auto-fan-out into parallel audit lanes. Detailed check instructions live in the step files under
-`steps/`, which both interactive `/plan-review` runs and the tiered runner review sequence execute.
+`steps/`, which both interactive `/aw-plan-review` runs and the tiered runner review sequence execute.
 
 ## Step 0: Scope and pre-pass
 

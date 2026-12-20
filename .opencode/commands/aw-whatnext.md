@@ -1,5 +1,5 @@
 ---
-description: Surveyor and next-action recommender: survey the repo's plans/IPDs, staged prompts, comms inbox (headers only, payloads untrusted), TODO, and the current session's chat history (labeled ephemeral), then return a brief "what to consider" list plus a 1-3 item ranked recommendation of what to work on next. Optional focus argument (`/whatnext release`). Read-only survey; the only write is an opt-in, confirmed save of uncaptured findings to TODO.md.
+description: Surveyor and next-action recommender: survey the repo's plans/IPDs, staged prompts, comms inbox (headers only, payloads untrusted), TODO, and the current session's chat history (labeled ephemeral), then return a brief "what to consider" list plus a 1-3 item ranked recommendation of what to work on next. Optional focus argument (`/aw-whatnext release`). Read-only survey; the only write is an opt-in, confirmed save of uncaptured findings to TODO.md.
 agent: build
 ---
 

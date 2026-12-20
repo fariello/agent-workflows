@@ -1,5 +1,773 @@
 {
   "files": {
+    ".agents/skills/advise-architect/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "a9d95e93232fe2b1ac97ea1fdd532ff3e3a344c0f78a1052e59f2fe39a96f14d"
+    },
+    ".agents/skills/advise-architect/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "238c143876c5b8557538962fe84f06828b8075e7501e09add4731f72c706c457"
+    },
+    ".agents/skills/advise-domain-expert/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "528362615182a7a877a24add334e36bcdd9fa328b90190a72de0b46f752352f3"
+    },
+    ".agents/skills/advise-domain-expert/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "ce054d0c40c9c897f90097915ce91158ee6744cbad416475f9940cb96070885b"
+    },
+    ".agents/skills/advise-naive-user/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "6becd4125fde46458d50f2457a809e53a0bb2918bbc695ed37a415978354c376"
+    },
+    ".agents/skills/advise-naive-user/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "acd377260582d0ac0db5842479f0c2c9c339638775b272819136ee29992c58ed"
+    },
+    ".agents/skills/advise-red-teamer/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "9a680ec2577d6190ca3de03c438a282d6390a27572595d40779f2252ea92a395"
+    },
+    ".agents/skills/advise-red-teamer/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "98eacaa4e53af2e75b7a8389d99a5eefd4358b7f526e496a13b9d433c0067ae5"
+    },
+    ".agents/skills/advise-skeptic/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "a7fd5cd825d8e1717cc13740439af5269a1378048b23eb94a6347763f4c2922c"
+    },
+    ".agents/skills/advise-skeptic/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "9e2bf5563e489b634947f23f7dde1560e509036b146ab9fe6e0c386b8f7c60d0"
+    },
+    ".agents/skills/advise-spec-editor/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "c59862846977d4a064b8785b87d3532315fbf2d2907927fd1df4aa2a29b40331"
+    },
+    ".agents/skills/advise-spec-editor/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "75ede36f5b05bb2e3318d9aed6c6b02b8de7ba88acfb675c977a99b0ca1093a0"
+    },
+    ".agents/skills/advise-staff-engineer/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "cdc3baee6826c322eba052b3b58e5624f5cedbb5ebd207dc64dcfa38dbb3b4e2"
+    },
+    ".agents/skills/advise-staff-engineer/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "de238beaffc95e970d66a5fdbe6823937fa75ec49fea594eb1ed8e422df2efc3"
+    },
+    ".agents/skills/advise/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "4f95170f2763320c8180f0aaf7d381af2db1ef7654a39e02f8b8f26efe891940"
+    },
+    ".agents/skills/advise/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "23f2d7d050c40788e0049dc1bdf0bc65b4ffa8c923287734cb22b68c6b888252"
+    },
+    ".agents/skills/askme/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "ec37d056a2834a53f9f665d9ffe627e254565179cdbe1a1a5a09607eb9fccd16"
+    },
+    ".agents/skills/askme/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "3fd9f5a9b410374bcca8796debd02ca7fd811d627458ad8d6c8cf94b8eadacf4"
+    },
+    ".agents/skills/assess-accessibility/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "38f50b70b63fad82ecd51e1180e291805ce0e5c1f84ea2ff01896d5da2068f75"
+    },
+    ".agents/skills/assess-accessibility/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "f4f71c45eb10f80df03cec4f7843fae34e2310b61fe540ddb10428bde0062cbb"
+    },
+    ".agents/skills/assess-all/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "e03cd5216d7156d07118dffa2d6eacbbc28655196b5b726c2aaae6571ff3db53"
+    },
+    ".agents/skills/assess-all/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "507b2990b3dd9dc37155d0fdb6f05bad15032f8fa387753a43f0f8ed248e72b7"
+    },
+    ".agents/skills/assess-api-design/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "b862c8f290978d9e4db2cc9d1e1169fe33b98e06f1227378f8ce8f9f71ba8bcc"
+    },
+    ".agents/skills/assess-api-design/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "ef0733122efa7c9c958c9af477d472389267cd7c0fb35a02e5ea7db0685e615b"
+    },
+    ".agents/skills/assess-architecture/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "066cd77a3f3a9e7dc839126c63a3b950295e11cf3df4ee16a5e6abddc7ae42a1"
+    },
+    ".agents/skills/assess-architecture/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "6579b24b9e68837474b8fc2d373897fc5792e092247dc7a76502541c4a124a4d"
+    },
+    ".agents/skills/assess-bugs/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "b5264c45bd76177fb114f5e9950ca2a33f4db8bd38dea8d9a3c4348f9fbf9b6d"
+    },
+    ".agents/skills/assess-bugs/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "7780544efd1114bacc55dd82eb3b9f9de4ba195502b7fb7d8506c18f1035b354"
+    },
+    ".agents/skills/assess-compatibility/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "d4a956108d2e2cc8372a935137e0dab8be3318cfbe5798fedef2b3efc4154a4b"
+    },
+    ".agents/skills/assess-compatibility/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "41b325164f15c5018d8eb7a2dd20fc1992b1c2f21fbcfa1d4b307bf498382872"
+    },
+    ".agents/skills/assess-compliance-readiness/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "92f69789daf3b179be212665c75f6f4a86d7c471f56739861aefe2b1f3218617"
+    },
+    ".agents/skills/assess-compliance-readiness/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "8f79d66408b288938dfb57d1c799e48804ef02dc20687ea35d1c2daf24c678f4"
+    },
+    ".agents/skills/assess-compliance/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "d198a336c827e843b6d53207b1b570a319324be361b36e290a78028bd5378842"
+    },
+    ".agents/skills/assess-compliance/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "4ba3bb6b843d8042e797dc8569d96df84d8ea246dccda8cea745af9d783ad069"
+    },
+    ".agents/skills/assess-data-exfiltration/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "382e8f5af4508873a7082e44d3e3427a9b51d08a701cee81e23e8a7fa8a156d6"
+    },
+    ".agents/skills/assess-data-exfiltration/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "16234389876682462571e7ca5adb444cdb186d25ba823deb3b52c3fafca19739"
+    },
+    ".agents/skills/assess-data-modeling/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "91764b29a252746db9ae5164d509eded13c81d5c4cfed972d51164409899426a"
+    },
+    ".agents/skills/assess-data-modeling/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "0bd6470e1efbc2c7bc3c8ab2d3d21f344367941ffa34925ffcd7d4cd435ec230"
+    },
+    ".agents/skills/assess-documentation/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "8a8fe86a5367a7791a9272965e8500f541ab5b9d799d584cdbac6168d68dfedd"
+    },
+    ".agents/skills/assess-documentation/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "41bb74440130e530accf5e3fdf858b5b3ff71f9896d7c00de9215bf941773ce9"
+    },
+    ".agents/skills/assess-edge-cases/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "81b1aab211bb1840adbb26dc344caabd9050641f1e1a1739123ac95bbf0f7c80"
+    },
+    ".agents/skills/assess-edge-cases/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "d00e3cf0d4ed1b1e1975e7292def6a5a5d77c8656c412c99fb42514710c5d16f"
+    },
+    ".agents/skills/assess-functionality/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "96b63ed3cbe82d094b0df2ed3166b92fc296fca36b761ce19a1ee39c45c9438c"
+    },
+    ".agents/skills/assess-functionality/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "67d6c6a02cbaefe310bc8b2fb913bedb2d59ff29bb7c23c9c687d5945e40cc1d"
+    },
+    ".agents/skills/assess-generalization/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "ef325d521bf9ebd8ec1538b9517af988407caa43efa4d537c54919d64419562d"
+    },
+    ".agents/skills/assess-generalization/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "9e20e125e3b857d12cae8fae48c642891f1611bba407bafc6ae32616d7c32e6b"
+    },
+    ".agents/skills/assess-guiding-principles/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "87b543cd4b484bef7bd83c26d20f1c06885ad2066664ba7de7025d98d0253e18"
+    },
+    ".agents/skills/assess-guiding-principles/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "788df67888cccd0d1df4eab251c2f3d399eae63cf96ed58e90e741d87fd11138"
+    },
+    ".agents/skills/assess-intrusion-detection/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "3256acd625e8bb7956501c9f1530dcc3d39dbb0922cd1abf7253546fddca6a5a"
+    },
+    ".agents/skills/assess-intrusion-detection/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "41b47fa3ecfdb993d7c15a6d690c385dcb43f6a944b0a01181a4ae1dcdda4f52"
+    },
+    ".agents/skills/assess-local-leaks/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "4d0e88becc29b52670de3ae636bb2c57f062d7f26b28b1f7ad51592b02c0fbd1"
+    },
+    ".agents/skills/assess-local-leaks/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "662eb85bf635f12a9f685db65d58bc06e18e34b12369f1af73bd04003a07e714"
+    },
+    ".agents/skills/assess-logging-audit/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "e2f282c88c825072d3e5a2539e172b223ba5b38b34b0008d95185ca9e0ea680b"
+    },
+    ".agents/skills/assess-logging-audit/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "9b81661c8dc4213e79cbe786750eb8c2604f6c7d56c1da402550189f897f926e"
+    },
+    ".agents/skills/assess-memory-resources/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "e5b28b0412f6d30e86906759b6ae0ca2538f637ab77d2254956571466c92c565"
+    },
+    ".agents/skills/assess-memory-resources/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "29116a8268823a7f7839c74b6fb33e324cdc75461322dce1079fe78d1c285d8c"
+    },
+    ".agents/skills/assess-performance/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "242d11a482bb347d4b4daccd3fe7be315c58fb78bf7df6fdb2c4ec8974b7e1de"
+    },
+    ".agents/skills/assess-performance/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "d2786398d6b244f403603c00210d4e9d91ef93897956969316dbed4fe8149e86"
+    },
+    ".agents/skills/assess-privacy/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "58e10e755c59bccc612ab1f335c5ee16a611610eb4f23e964f4a37e4c6f896e7"
+    },
+    ".agents/skills/assess-privacy/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "a551d4078a24e091568902c7ff1ccdffa033e49b4d55499592802e9d96c2e8e9"
+    },
+    ".agents/skills/assess-prose/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "61a57bc1fa955000e71fcb63f815b548df75f2311dcf07a86e1f5e97df20fe6f"
+    },
+    ".agents/skills/assess-prose/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "74ea2328b7a9a5244b7a96952b85de7e6f4ef750eea9866cdca8ce1f3e9b9531"
+    },
+    ".agents/skills/assess-ransomware-resilience/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "5f019b9b1dc2295cc6308605da7959c8bb1a899c2c84973c07029cc8dfdbd20c"
+    },
+    ".agents/skills/assess-ransomware-resilience/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "f85a3d673a747df4042195d81c9b28699c56742afb3eb9dacc2b0744bb5c9931"
+    },
+    ".agents/skills/assess-reliability/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "3116294b2cbbd694f144f36a3e993a7d72445fb1c71f0263601a75b38dbd3c71"
+    },
+    ".agents/skills/assess-reliability/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "63f0b392b6bcd41d6dca7972f7353dbdf45c03006ac519bdc7d2b21790e37ecc"
+    },
+    ".agents/skills/assess-secrets/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "1f4b7ffbfac1b77b9c75bdcb7b1e02000aa5f3636435ba047e62bc39c31d1206"
+    },
+    ".agents/skills/assess-secrets/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "278cb52a7e79dc2f5085ac12c246c8114ede93f17d9138e87c65b8715f8f72ef"
+    },
+    ".agents/skills/assess-security/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "1820031735e7773eb3b29d027b160afa7314be7d194ac8fbedeecf04ad81316e"
+    },
+    ".agents/skills/assess-security/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "75a7aa91779c71f44f9ee8f1b504c98c8fadbf8cf2291765dedcb89b537229b4"
+    },
+    ".agents/skills/assess-self-documentation/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "e10e8f5cc6ade8293b6c194e2cb3a92d21639696a7ea814e0fa4f007d30547b6"
+    },
+    ".agents/skills/assess-self-documentation/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "da3571de9326e80e86948f2425dd9333c6346d1cf4791f0e20e9f596f7e455ba"
+    },
+    ".agents/skills/assess-supply-chain/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "48df997d9a8ec72ddcfa58ac19c3dd8811ebba538dd8bc5239466a71017f4c3a"
+    },
+    ".agents/skills/assess-supply-chain/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "ac305b760a9ef1129adc0b2ea5f51db0544b6b77ada59d9f019f2079a99bc2e3"
+    },
+    ".agents/skills/assess-testing/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "1ec7a0ea5d2b2ce40c8e79741980da3a22c515ae9f60008dceec3601727ab188"
+    },
+    ".agents/skills/assess-testing/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "e554520ee21981118b5b7c8030a5303e237518ee75a33fee84bc2be7d40dab2d"
+    },
+    ".agents/skills/assess-threat-model/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "f3e93d70f952581f5f79f681ad6b665b5aecacc3f13bb495a12d715266615dca"
+    },
+    ".agents/skills/assess-threat-model/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "966f409f7a8d66714cf2937517ce39746b91abed0654127b50d4691f3b4603e0"
+    },
+    ".agents/skills/assess-ui-ux/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "a532f0d992874a3c440e34b8711efb2eda53a3e6d235b37343332ca63d1bf0fe"
+    },
+    ".agents/skills/assess-ui-ux/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "88c458f22cab5a6c619a01f09a75ca8408d864926611f6ab346b8ac871c94ea9"
+    },
+    ".agents/skills/assess-use-cases/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "25c6c90c6240146ae6a2806cf9bae87993b5a7dc561e4bf048cce5054591c982"
+    },
+    ".agents/skills/assess-use-cases/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "810a305da6c5b3129b5a43962d4d00dc33ecd4736f11b9667ba710c8ac106a58"
+    },
+    ".agents/skills/assess/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "1ad12b53a6619179cfeb06c4f260f6c46580d9214ed66b1c5bf569700460acad"
+    },
+    ".agents/skills/assess/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "960a8f7dbe02b68fcc6aad3c7c8c7799fe12d3235b01cd753c52eadcca1e11d6"
+    },
+    ".agents/skills/benchmark/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "2ed6cbb87d7e7c7812f9099a5a18da90d79c49b4e54ac71165ca263c144dc14b"
+    },
+    ".agents/skills/benchmark/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "9704bf785e13c6354f424c7944e6e4bffe4037ab9756ba4b9047c1379baf68bd"
+    },
+    ".agents/skills/drain/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "974e22769c21c7729ae0830823343347a88937f97f86b42fcda3dc0499fc5245"
+    },
+    ".agents/skills/drain/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "859c062712bd9e5a53fc3fe3c9b47caa241e4e3fe07a50b9c4ad5cc5873b5015"
+    },
+    ".agents/skills/exec-set/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "1f82de55ebe50280bbfa9d74bdae46e6b8597b06486d86167cd054dfbb8faa41"
+    },
+    ".agents/skills/exec-set/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "02f3bbedd2070da600b252ed8b09f5edc6bcb859f4f47bfd24eec83705bf23d4"
+    },
+    ".agents/skills/getting-started/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "6d5ceaa708003b0be930dc00e2f8690510bc118156579f975a68c903b755530b"
+    },
+    ".agents/skills/getting-started/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "bcf3583a58697534721b00d194a21d0dd24e27176e6e0f435241e5054cb988f1"
+    },
+    ".agents/skills/handoff/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "73293f6a9fa68563d850992d23d16e74808c814f9e34c1ae1a0697acae7753c2"
+    },
+    ".agents/skills/handoff/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "d9400c3579e05dafc863ccee2964befe75e2960ebd148c68249e4cc5a40b83d9"
+    },
+    ".agents/skills/incident/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "0797f88b2d001e3c10cfdec77a66dd4fe16d5f966831453e6662824a756ad1dc"
+    },
+    ".agents/skills/incident/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "9d36156dc5c8e97420e8b7f488acac9378c758dc0411b05316a6b479f9f42d27"
+    },
+    ".agents/skills/ipd-lifecycle/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "0db771c6f92b0c69508d770e6e11f5794fe9e69f3c973bc09a79e460698dafd4"
+    },
+    ".agents/skills/ipd-lifecycle/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "a2de300bf226c0aed8421da4986f2cbcdf0612b8330391913e1e6b0907d1b212"
+    },
+    ".agents/skills/list-workflows/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "86202b65ad4e57cd43b5acd9b702644003b0513369a39c12635b1bae46024556"
+    },
+    ".agents/skills/list-workflows/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "e3c2462b7907633ceda8110eec35b134e20a3d342149cfc204f5d31672b75e35"
+    },
+    ".agents/skills/migrate/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "9ee37d0969eeb98f48e02bff89be7fb30f3ad6d767015c130c370528e5cacab2"
+    },
+    ".agents/skills/migrate/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "24fb0d1227007a44bca66a717128f7db8c21d508a2254032db7d0b08af2df94f"
+    },
+    ".agents/skills/plain/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "ab6601c9241b76da71a0a4bdcd2c8810616330bd5e92704f36e36ede217b899a"
+    },
+    ".agents/skills/plain/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "b223cf601fb5f9a2fdada0f8d99acf72d2bc9dacefa6515939ccdfbe7e45a848"
+    },
+    ".agents/skills/plan-review/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "ff3ff56dab5d402f39dd1caa544e0e15f292734b0b20c2cb5314f799378a6905"
+    },
+    ".agents/skills/plan-review/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "630efe95d9fdccd90746162fa426f2a60bfda98efb0629f68179cb08a6505863"
+    },
+    ".agents/skills/release-notes/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "caed134e1524f2e99e8c1f97999132955fd5486e43e04296990e9607f5fbb0f3"
+    },
+    ".agents/skills/release-notes/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "e0289d80dd5bcea61d6ec6bc163fb98120b2f3a88838be266bfeffdacb76b4ac"
+    },
+    ".agents/skills/release-review-plan/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "826ce33644e06272cbc558db68f2f16b95cb43e2c23caf0e630b41cf87ee9418"
+    },
+    ".agents/skills/release-review-plan/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "38403db6808b1a8b046a7a515040d5c96209dc0f639335cd1b896c35f2c58ac4"
+    },
+    ".agents/skills/release-review/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "a7e858e3de6b690f912377526d7f4fe18e4c21bbd586db9f0cb03b8064b42432"
+    },
+    ".agents/skills/release-review/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "9f043a374c3d412d6a6bf0e2cf559475d409c4c5d78bf6a619cdcde753590599"
+    },
+    ".agents/skills/research/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "9e46d128d603e554db9f8d2ae59930a114d430a1c0338b2ec52768336cd1ab0f"
+    },
+    ".agents/skills/research/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "e3dd0f7f21c7de4c07bd166785139f3ad88d420dea8e85c31f47c1d5b3912248"
+    },
+    ".agents/skills/scaffold/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "fdcaa12c28bf50866ba75a4c4dcc7d9bbacc22f1bfb59357c8f1774fe06f4c06"
+    },
+    ".agents/skills/scaffold/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "1a645dc5750ce766047a1eca89af3791e86155d3b351a873090ba39de99d9abb"
+    },
+    ".agents/skills/setup-repo/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "62c88c88d8bf7713d866c5833cc7f321ba7c5ec239fe6fe648884b6f48b0894b"
+    },
+    ".agents/skills/setup-repo/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "42f0380eaf61c915922e7b856dfc13a49bbea59f52fd796c64193f4f74dba156"
+    },
+    ".agents/skills/spec-review/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "49909f40a1d5daf4fad2f00e0ff318acd6709527965db9eeb5268c1e3a2ff004"
+    },
+    ".agents/skills/spec-review/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "111907c08a1991b671fd32c7bebe0fd81e5f343e79f57fc801a4a3d60d840ac2"
+    },
+    ".agents/skills/spec/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "3b0232578c0e2601d792e6e786455c145d92a517f5b061dead5348d3b7bbb98e"
+    },
+    ".agents/skills/spec/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "d0cb15c123cbf16a034bb009470d15639e17e0fc72fdd9b68780fa4f60acf0e1"
+    },
+    ".agents/skills/verify-execution/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "595ed269639365a941c7d246490594a97a206872ab6eb12e47167be8b07928b8"
+    },
+    ".agents/skills/verify-execution/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "5a52d112086008770b49577cb8a25d78ce643cc3f759249caeaec98fb872a9fa"
+    },
+    ".agents/skills/verify/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "135d64e7ba3135765265126108e8f86c98a353d4e75270dddfb0f0f9172ab7bf"
+    },
+    ".agents/skills/verify/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "dbdaf216fce20a2c6dd0bbdbc8f9b550773ff2430c1ac295a76366b04e815aeb"
+    },
+    ".agents/skills/whatnext/SKILL.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "4c6245e3f8c2b51a12c4ee1b3d12f76b80f3c35e5cef416237ff17caf664a76d"
+    },
+    ".agents/skills/whatnext/reference/canonical-body.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "ac9790ab131c63b99b996f1daf828ceb60f729ff85d4640f181dd5178f9a01ee"
+    },
     ".aw/system/VERSION": {
       "host": "",
       "kind": "file",
@@ -16,13 +784,13 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "2dea6cdef8b8c1fdeb124ca4d2a421e0500bf9b3d7056417ae8ec283e3ee2937"
+      "sha256": "4e42f699e008cbf85b2390b24c9478276a29e87d524eca019ef244a1c05f9d1c"
     },
     ".aw/system/workflows/advise/advise.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "0ea68a8058bffc85ff049f1fe281e0581ddcf101d8316405dc307c74b36084fa"
+      "sha256": "e87189cd63f1ea319b2884be9423ac1a839b64baec63cf4670355dfafe6ccf2d"
     },
     ".aw/system/workflows/advise/personas/architect.md": {
       "host": "",
@@ -58,7 +826,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "c7d7ce39792754d5d80267ca333ed20b22e0ced61a242bddead0a4d3bd63f099"
+      "sha256": "32face6668a935c1bdaf753ac72ffd6e6aa327caee248d6f44bdbf3eecd9ec7f"
     },
     ".aw/system/workflows/advise/personas/staff-engineer.md": {
       "host": "",
@@ -66,35 +834,53 @@
       "logical_id": "",
       "sha256": "1c6608a93051e05a927bd9aed5c9a2f3d6709bfff122c8243402ad92c66b6c5a"
     },
+    ".aw/system/workflows/askme/README.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "c516114111726dbb0f8d60c72f9d923eaafa782d542530acc2f5e5fba6409fb4"
+    },
+    ".aw/system/workflows/askme/askme.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "a2639995bbe59116fe58e46a0032d6ddf3006808d74f8cbdf65d6c40b5815433"
+    },
+    ".aw/system/workflows/askme/rationale.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "fc550d5f00bb1aed34ce49a9e12aeea52e906fee89b4031f9d05d250f3a8b911"
+    },
     ".aw/system/workflows/assess-all/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "78c674d07139bf1d6e756c31cfb8ece565e3c70f42a0bd837a10b793660d0acc"
+      "sha256": "f4acc3f2e2e8254d575ac560f3c81d27922ef1bbf6f7fcf4fe1734aea4d992ec"
     },
     ".aw/system/workflows/assess-all/assess-all.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "e540735d02de39c5f14f402ba61610d56d5d1128f5edde0a7fab66a582d6982f"
+      "sha256": "761933e32dffcd7aab6f73b7e76a1325c835bd891eeda8a89c9f35e424a5702f"
     },
     ".aw/system/workflows/assess/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "f094dd3344876e7046f1b2c4a56f174368328dafb4b33ba27b36fa5a7fc716b5"
+      "sha256": "fab051811bd71fdc99ffd1e3a4f333551b5ce81f4c121d6a71efc6ca6e4d91fa"
     },
     ".aw/system/workflows/assess/assess.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "8a77f9399fe6f39308f1d6714d598ee162c7ee4e8969166ea5e7b0d5ee97c8af"
+      "sha256": "c74e4685b535fa31c245430436128517c637d792743d558a33b5dff929928d39"
     },
     ".aw/system/workflows/assess/lenses/accessibility.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "70e20da03b9c0b89219a27b92fe0ec205e53df7e3226972c35609f559aa48f05"
+      "sha256": "16d1c36190deae0b964c24522ccd62f54a6484736d27f3bac515077565f7d2fc"
     },
     ".aw/system/workflows/assess/lenses/api-design.md": {
       "host": "",
@@ -112,7 +898,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "0ce7937ef2c8648a5030ff85387fc3d7f0abb15c20bfc7d10694c6c73177850d"
+      "sha256": "6a80356ddd55617c75ef3035f6c8576391e990f591ee4f492e443b9b77635824"
     },
     ".aw/system/workflows/assess/lenses/compatibility.md": {
       "host": "",
@@ -136,7 +922,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "42feb885f450351e790f694b839c080f4ed5339a1ea812c9ef06a87ae5f8e1e3"
+      "sha256": "b227e227f4b0d593b03bb654814e3748e5bd2d327e738e4f9506ab0965f9144a"
     },
     ".aw/system/workflows/assess/lenses/data-modeling.md": {
       "host": "",
@@ -154,7 +940,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "4d8647b2403ddc2dd732295c279ba68df2e919440914bb00722d07225172d04e"
+      "sha256": "2350d337ac030e93bcbd41156ccc45db0094ac9d09f1ca431df53756c0f28119"
     },
     ".aw/system/workflows/assess/lenses/functionality.md": {
       "host": "",
@@ -178,73 +964,73 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "46a4b870d754da16717d878ca76644fac4a86f2e07f0cfba2ce3f69758fc45d7"
+      "sha256": "8972ff94b9e300d14bc1f15eb0e4a93a59fe0ab0565714d2e66e0b722bda9c66"
     },
     ".aw/system/workflows/assess/lenses/local-leaks.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "a5fed78fab58be7dafbaeecc98392cb3e421a26a0e088b2e56cd220a8f4b2862"
+      "sha256": "6bb32a48c74bd887c61fb5c69c96a1ebc73f46a55155a94f29215ff24419f3a2"
     },
     ".aw/system/workflows/assess/lenses/logging-audit.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "09316554e1b95e963e821f0f6891c39e164e3642a48ae45a21ba8825fbcb7e9d"
+      "sha256": "49b18803d2b67e218b573872e7a6d926789910e16dc06f20f1b50134e163a0bb"
     },
     ".aw/system/workflows/assess/lenses/memory-resources.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "4c2f7c5b82b2f6130fe4c0a10cbd779b6441cf5c2dee88b7c50d404e1fa83ab3"
+      "sha256": "75e2760f1efa8ee1e841e50fc6642979faca7f68e91c295de2425301bb5603bd"
     },
     ".aw/system/workflows/assess/lenses/performance.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "0759720c205d056fd291c7db19d02b4e2d277523ca3de28f31f330fad3f57987"
+      "sha256": "514dfaae5013f6937e1a3782425e4eeb73bae72e31b8b5b016dc2c37acfe891c"
     },
     ".aw/system/workflows/assess/lenses/privacy.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "5598b64fb51a73e2bc47cf9024854022cad78dde41e98aeb2b4baffd88d5f808"
+      "sha256": "1e527e830a5a54778759b733b1a9c3c80a95c478ab1d970a937733353e8e32d3"
     },
     ".aw/system/workflows/assess/lenses/prose.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "123e6ce2ae7941fee00a3b57b7a814d20c6b5763d3f67d2bebb71e920270b215"
+      "sha256": "de22438aa8b10c6fca14f401a70f9e868222ee958b0f7d63958c50ce38e2fdac"
     },
     ".aw/system/workflows/assess/lenses/ransomware-resilience.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "c0bb983838ac1942f29343027b549de30cc6764ae95a178698ea5af8e8ffe210"
+      "sha256": "a5dd55aabf6fe82f1cda6849f1446619555a3bfec6eda06d59c498fbdfcf69e4"
     },
     ".aw/system/workflows/assess/lenses/reliability.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "8bf75ccad4afc2a8940d37f93084902808db4e6db923c3cc51e7f37081a1230d"
+      "sha256": "ee588a22309460cb64cad7ecf2fcbfe5bd918fe6dce6174effd41003200f9397"
     },
     ".aw/system/workflows/assess/lenses/secrets.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "d23bcb62515109f09ae8b59a1c246abac6e237ed941a0206971766c757866a26"
+      "sha256": "eafc33ce2b4936180c2ae9779affb8456b876dfba4c02fc6b9382edfcbd538ac"
     },
     ".aw/system/workflows/assess/lenses/security.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "be5f6deb651603c1c719bdd5b783a596545bca09032bc5b22512579ce5f7f7e4"
+      "sha256": "b142616f82916c0d4ed8e899ae45c21bbac7b15fb703a8850bc32c7a3727b2f4"
     },
     ".aw/system/workflows/assess/lenses/self-documentation.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "4572bdbbe9f0e4dd3293498459f9c29310b0d81875bde81d4ac77464d7856554"
+      "sha256": "8665e1381adbe4e71757ad8d9706e8ee04e38665ffb3b1ca6f66d4610b71531a"
     },
     ".aw/system/workflows/assess/lenses/supply-chain.md": {
       "host": "",
@@ -256,19 +1042,19 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "e8cd417a4921294bf91fdef1a84cda6b48651fadaec5fe8d7fb181e5e27e7994"
+      "sha256": "a226aa61c7bfd465f349f14fa3b201b0363c98b6dcad82221b5c38d5ac8f5cca"
     },
     ".aw/system/workflows/assess/lenses/threat-model.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "671c6e2fc06f15d2e1c73f8f13cfe8d8d5a974b8774a2d6f16ea7404b0ede42c"
+      "sha256": "8dc5c341037bd0db4d8e0f630192741c685375e8d23bbc688095e2cf58e4610a"
     },
     ".aw/system/workflows/assess/lenses/ui-ux.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "72c66acc2224db3e50c3b3b7598c883f66ecb53af2af623f57cf63961992ca21"
+      "sha256": "408408ef7a883278c482381c7094e559843e6671f040beb3893f4ec1d18c37f0"
     },
     ".aw/system/workflows/assess/lenses/use-cases.md": {
       "host": "",
@@ -280,13 +1066,13 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "c86c8b3888dc1954b6adc1752cbf0c20000a044681576f522f7a295e9342c7dc"
+      "sha256": "76546f1251bca1ad3b63a8a0a90239bb3217cb87d98d589a1040a740cb24c7e9"
     },
     ".aw/system/workflows/assess/templates/closing-report.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "11e1c019a518cc6d535afb57cce9c9d3d6db70ed30223785cc60c8f3455f0b69"
+      "sha256": "93c0310fb743d886d486159ba1422ea31bc684210da890495e8f2ddcb5144cc5"
     },
     ".aw/system/workflows/assess/templates/findings.csv": {
       "host": "",
@@ -298,13 +1084,13 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "87df6b2965777c469e862daa421524e0b6b4e25b812c4e0129ed5cd755efcce3"
+      "sha256": "d63d82c62978f0aaa3bd5bc01c021d47c8b5e8248271195239fe6deff7f8798f"
     },
     ".aw/system/workflows/assess/templates/orchestrator-ipd.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "264ae40bc377769680161744a30f8cad8bd897e0f067f7ad096f3c252af6eb03"
+      "sha256": "d6cd3d33ae23beef6a8c9eb7554e2c3592f816aa846ef51bbc604fd60c8135f8"
     },
     ".aw/system/workflows/assess/templates/run-report.md": {
       "host": "",
@@ -316,19 +1102,19 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "f86cf84578e2dbfcf61bd9841ed227b174efbeee8532306f17dda5fd07ffbef6"
+      "sha256": "7b8bf9c88ab9aeadcb123dfa68782fd87cfaca04569e7a704cf782723ebff3dc"
     },
     ".aw/system/workflows/benchmark/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "660c0b00227bf1cd0867635c17654cc5da1850c5ad312ab449e7f47fa7396f4d"
+      "sha256": "c192bd81a452f36c818ea081654a46572e6f6c593218e073c3da5c905b6b0732"
     },
     ".aw/system/workflows/benchmark/benchmark.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "ff665659fb6c3ebe4a68d4a20d061c83867971aa8ac2db54eee170440a67117b"
+      "sha256": "e8c75658436c01e4faab6914e4fb6b7343ec9c2fb7a82f3a424a73fa89fd5c35"
     },
     ".aw/system/workflows/benchmark/tools/bench_env.py": {
       "host": "",
@@ -358,181 +1144,301 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "4d576aca0d4752049eef350fa40a58a16ab9362c40880663d786e047fb9c25c1"
+      "sha256": "23316451293ee4b4e678b73243c689d01128101d91fd2c3520f6adc382857ebd"
+    },
+    ".aw/system/workflows/drain/README.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "e1976d84179bbeffbdc09aa28c46fe29cf20d27d7a8eb06014dc23c00495027f"
+    },
+    ".aw/system/workflows/drain/drain.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "5658453daa5c89a5892ce618563c9632197efd7eb31316e17bb72f4b56c750a0"
+    },
+    ".aw/system/workflows/exec-set/README.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "6488d081314dbf6789c0f5eb4ea41230b6396021cf5bb4cdbaf8dd6b92f99ef1"
+    },
+    ".aw/system/workflows/exec-set/exec-set.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "7e7da9247627fb08ea4faa31536463c9446ee550009ec774a40be99d0059e862"
     },
     ".aw/system/workflows/getting-started/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "d2e7b6ac3668b99ddf91ef71bbe1312c873083fbf80fac8a91114031d938fbd8"
+      "sha256": "d6850c92f1bd0096095731d65656d66b687b7c9209870e4209027c130696647c"
     },
     ".aw/system/workflows/getting-started/getting-started.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "46155c556ad514395c7dc51be0a8f4508d62076cc421823521ba21ec355ce5fe"
+      "sha256": "a51e2da17479c6c840be5da50fcf21410a74a4496e536c8808ae4362c2ef4708"
     },
     ".aw/system/workflows/handoff/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "f16511b0cf582c8b1b948385e4a9caa24ea16dd234d4e406467029f0b5f48c8d"
+      "sha256": "3e95d0d298f4715a05f11ee6622798b9d0c2218c758c5efaa3759e1032dde513"
     },
     ".aw/system/workflows/handoff/handoff.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "117480fb01195e991f1269baf7c1ecc3932c97d3fdead73e5e1737ed7fd0933d"
+      "sha256": "7e839898fe93661dfe873ad3a3916ee27e80441a992c7812768ae5dfe51cca95"
     },
     ".aw/system/workflows/incident/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "6d09bf9b2bb11fb8221dfe013e47093cd21b38920c5bdfcda1518a696e95b84a"
+      "sha256": "7139835b6ca83cf6b6d8d333df4cf074c3df575ab7cce415e69b8644c8599081"
     },
     ".aw/system/workflows/incident/incident.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "a31d3a8b2ed9bf5493f4ff93b61069fb6eff26626047639c9458bca10a8070ba"
+      "sha256": "111ab8957c861041c51657c1acf3032ce3b9bf957016f6b51ddb65efd9d10cd3"
     },
     ".aw/system/workflows/index.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "b092218687bb0994d8f6270bf6c687a09a2ccb40f6c175c3e20c2a71ab2a24db"
+      "sha256": "bf69c0bda3e4674a597d55f0bb5e335515eed4bfe8e1e91d4dd6895ecca27e41"
     },
     ".aw/system/workflows/ipd-lifecycle/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "a4b1d77914840853e08bcfea36b6c16b72f9b93048ffa2c00406fd544f73b6e2"
+      "sha256": "a08d96cc277ef6a2a89ca4164452099a129f4cd81bae6b1f1f2169f9c0f8ba7f"
     },
     ".aw/system/workflows/ipd-lifecycle/ipd-lifecycle.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "42c68a33d04b5ccb5c280154ca0a662c4d40dfc1495df2460f21e016a87b7aec"
+      "sha256": "ad7bd9501f0b7d0da1c8b529e190878d7f64c98f853a01fc64a1f3e537a2eb4e"
     },
     ".aw/system/workflows/list-workflows/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "7d5bf53ab80faf42e3e5bdef4d982e8176f8a3c14740ab01a7ba8b74cd0ab4a6"
+      "sha256": "3bfa691d8e5cf67c6d7eaed85a7fa500be40c6a79b21a761e645cb89c4175b4a"
     },
     ".aw/system/workflows/list-workflows/list-workflows.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "141dcb7a687180c6380759d4e920bf9fb82ea5fbe18e9accc308f6de3e189120"
+      "sha256": "9e2b454721e2aa6d28184dd9fa880ef68c6d0fd6baa403fd0d09d197a82da177"
     },
     ".aw/system/workflows/migrate/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "4ede20583ddf9f0349dfe050405ced749680845aa66a02115901d718a9fb51d8"
+      "sha256": "6edb627e6ede3be08ae0eef496f969268fea45167ec50c3030ed041964cf153c"
     },
     ".aw/system/workflows/migrate/migrate.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "699db55cfd2317fdb34e2a1e6a8923b3bd74839cd34af7eadd9aaa021643b064"
+      "sha256": "bc9da3e80746c11d21faf3f43e3b72af97005da91a04147b83b359b33a890369"
+    },
+    ".aw/system/workflows/plain/plain.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "bfcc2957683e107caa93c665512b1868481c2e3deaef72a9e07eefc4f093603b"
     },
     ".aw/system/workflows/plan-review/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "f237c42d90a796e3ad8d593d2ffeafb753a635b95437afb643ed3eb35b553fe7"
+      "sha256": "a77bb0b8e169af8acf28bb91fb6b7a66ca0288e6dbc7bb1e06a7a07062d22973"
     },
     ".aw/system/workflows/plan-review/plan-review.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "831d855eb845edcfa156dc573ea8844f5500527f547d819c2d423ac176aa5cd8"
+      "sha256": "1c9c7590ad3c7f555f1d537e17fc6be6b725dea4cc7637ecba6c42217e977cfc"
+    },
+    ".aw/system/workflows/plan-review/steps/_findings.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "bbd50a3cc3935a1727c1daf5b9e6655c5fed898e6266c5bcaf6f7ce3738f6c3d"
+    },
+    ".aw/system/workflows/plan-review/steps/_kernel.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "9b6f1dba1651b6eabe83c017b496cb911b2feccd5fc5d7d09bd8e977e9130b30"
+    },
+    ".aw/system/workflows/plan-review/steps/p-proofread.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "c663ecaf88d9e91fafc1f34470bb9ec7f44336f00a434bb40b6aa1a1ac244ec9"
+    },
+    ".aw/system/workflows/plan-review/steps/q-quick-risk.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "c4b95f508bb46b34e9cbe81caf26de6078893cf8bcdbdeae0399fe66dee6b405"
+    },
+    ".aw/system/workflows/plan-review/steps/r1-references.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "03b47e3290cb93a000dd54bae2b4ad27a70233a41b359abd9e953fca6733e9c6"
+    },
+    ".aw/system/workflows/plan-review/steps/r2-executability.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "9e3a2f4118098d56baf82323ddf372890e967e503ee82bb140ec9c967bda7849"
+    },
+    ".aw/system/workflows/plan-review/steps/r3-security.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "5823766332fdb71fa3b10109d1313c98b179548b9057415c38cb996b20cb4a30"
+    },
+    ".aw/system/workflows/plan-review/steps/r4-engineering.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "dcf73272147e046f2bf0ab9b725874cb3f9e7ffba15beeab9d3d9219fba6ebbf"
+    },
+    ".aw/system/workflows/plan-review/steps/r5-personas.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "6db8560e17905a6cfe85d9698ad78c0256afb818e9fa9dc2f74c9bc534e40be8"
+    },
+    ".aw/system/workflows/plan-review/steps/r6-decomposition.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "18a5671d8d6bcad9f1b0a189cb40957fe582a464d814309f1f6164fa7656d10f"
+    },
+    ".aw/system/workflows/plan-review/steps/r7-cross-plan.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "551d0f4c344c46122f171822b90eeb69c174222ccfde55d42eb276844f5a4ebd"
+    },
+    ".aw/system/workflows/plan-review/steps/s5-questions.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "fa7890d2422e5de8a7de22baa381043caed9e33459d75d965b65bdff61f32c20"
+    },
+    ".aw/system/workflows/plan-review/steps/s6-rereview.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "b0eb45b97b05c3db9848dd750e8ac62d2685ea80c1b8f1f99eb332a87d0ffbdb"
+    },
+    ".aw/system/workflows/plan-review/steps/s7-finalize.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "31074d39cdd18a512a542f7e8217fe013d798ecb1d7b03864b51a1ae8f0889f9"
+    },
+    ".aw/system/workflows/plan-review/steps/t-tier.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "47a5e89c3e8154f4bb7baa1fa6bcdd92a2de87c2d553cf4e2213413e9b4c85b5"
     },
     ".aw/system/workflows/release-notes/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "306ba0fb087112e95eef6639bca1710a85bd07a4d1c158132a6366b3b53b08ac"
+      "sha256": "cdf875fa35b889fcfb6bcc4cd02c1b5f83724dbefd723ada181edf2ed4a83f2f"
     },
     ".aw/system/workflows/release-notes/release-notes.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "b8dce70747d7087ae1fd0a01bbfd96fd529b365cf8be118d35f324881aff5ec7"
+      "sha256": "8d1fc6400bbffb56655a25b0426dee150d5960c28c81611c6314c9c503368791"
     },
     ".aw/system/workflows/release-review/00-run-protocol.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "765ce0af8e9818cda97d13c85267d8140f762976d70c7d05b1d0741b04fb19bb"
+      "sha256": "7faacc80ea0c145a97935a12cb8ae5f77a78d954a694f16808f16943eea229ca"
     },
     ".aw/system/workflows/release-review/01-current-state.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "b1e43d3685c73d6619258ccb3007968fe0a0e625ba0d15aa2b41b2593cef888f"
+      "sha256": "3870680ee7e963783277b01e9a7d4263adb585c5e99331a7ccbc1037cfe7d971"
     },
     ".aw/system/workflows/release-review/02-quality-security-edge-cases.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "99f3520ea76579854f215f3fd6e1ce2bd4f68ab9ddc41901db40dd6c172ca083"
+      "sha256": "00dbd04c97dd9ff33dd892d5635202ded6d68e2491993f6f5c415f4fc99d9f4a"
     },
     ".aw/system/workflows/release-review/03-tests-regression.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "ac2af622add5dbd4dd94e32b352474225e7910e104da2e4b0efba41ba298fa68"
+      "sha256": "33474f37ebc787e5ee4e490c230f0539d9324d134d4fa1888922fae6db68e6b7"
     },
     ".aw/system/workflows/release-review/04-docs-specs-examples.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "a34cd0933ef900fe997fa027c3090555ac0b8fdb42c4d669197a651cb305d1cd"
+      "sha256": "675094dbcd6ba9b712d12376a142c362dfec44d141d663f2454c1b1c267f61e0"
     },
     ".aw/system/workflows/release-review/05-feature-usability-maintainability.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "c38fec1620926bd374aa6fc86d8e9ecf9786a10fc77ad7c7ef399a5ce2920054"
+      "sha256": "85f88eb367a663f60542d3c87a0c7490a3431d0ef2eaa3b1947346717345de54"
     },
     ".aw/system/workflows/release-review/06-compatibility-packaging-release.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "e0d193f9cb3c2075bc217e55cc2aab8df94155fe0724901ef58c4cc7b65127f2"
+      "sha256": "4c0a7a6305bdfe8110689f73ed9a34ebad21e23156b773d706abd4e2e51ecb5e"
     },
     ".aw/system/workflows/release-review/07-implementation.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "d297b15338f681242d2880f189b634181422b22f6bbd270a53337006787f7b6b"
+      "sha256": "659f6d367a5c03a3434e25b93b9a7707d5bc0943d6f37c5d1bd6eb35ec9f7f0a"
     },
     ".aw/system/workflows/release-review/08-final-ship-review.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "54926ba12d6caacb49ac620c7710228cbdb58db0bbf3c4e9f0d0a4303a0f2913"
+      "sha256": "8de68ad529e9e23d8ad759bfaf573dd9b3ffc5063e1520333164f8beb18a401c"
     },
     ".aw/system/workflows/release-review/09-release-execution.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "31c69f98c5ceb0092760d1f6d40320b75b9d867475b7a7465520804c0c435d2f"
+      "sha256": "66bbc9fa502dcddc83a5decb565c01537aa9d31936d10fa79a1eb4a2cfc6a39a"
     },
     ".aw/system/workflows/release-review/MANIFEST.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "970455d4099f1c09a84d1442104654e6d74ae65182b00680aab32d1a1653397e"
+      "sha256": "c20f7ed4d74d18b6e7a96b5457a5b3149c557d76258a39bd6daf4123c1f2817b"
     },
     ".aw/system/workflows/release-review/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "f8768c9bb24dc6f13c82fd1ca3f2d955401d958a83b3fb9e797b3190c9bf43da"
+      "sha256": "65ce4503a7cdd9974aed2cc5ee6264d25ac9ed3674c94afaee8677646f1d2359"
     },
     ".aw/system/workflows/release-review/fix-decision-policy.md": {
       "host": "",
@@ -580,7 +1486,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "ca0fca3d54e05764e1a2a9bf2b34753ef546714f53d2db8b5c2dee09d07df17b"
+      "sha256": "de841348b148721433d4086ea4c2cea996cdec5a8dec327546dc81e1c14b361a"
     },
     ".aw/system/workflows/release-review/templates/finding-register.csv": {
       "host": "",
@@ -604,7 +1510,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "2f3e7845623e045da03857bb21540b48cd1132ddd50a87139dc390e6f76e730b"
+      "sha256": "805a39062ed3e60a0e05a516c9f1240541f6a2140b1271cc933d986de880a900"
     },
     ".aw/system/workflows/release-review/templates/persona-review.md": {
       "host": "",
@@ -634,43 +1540,43 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "09943aee01a47a5788950eb0cef25a73cf52bb7217c9fae8d2eea3722d825415"
+      "sha256": "921cbbb71e53047eeb301e121a5bb96905aab6699d0a622ce6025b078b79d023"
     },
     ".aw/system/workflows/research-prompt/research-prompt.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "6dfe1b5c05076079fe88b82d752a7018e2c2f84d74b93ba09a275b11df0b643d"
+      "sha256": "f22988c86cd71f5a8b17746db4e8f536e065d54fffbdc3ac2a5ebe2546cabe9f"
     },
     ".aw/system/workflows/scaffold/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "68ace24bcb17cb6628be171027d43fd7dc32591dc6549f69f2505b9f3409e826"
+      "sha256": "8f5b3d67691dca99ed93478148b5a6ae9e77752537d888532cd73875c8b3e1ae"
     },
     ".aw/system/workflows/scaffold/scaffold.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "07a7d91874259af2559d2a27bfc1fcd33b503c3ad1b81acb47887e237dbbf2c4"
+      "sha256": "1d5901462f5b55b67d7b5455f43e690304768f2163b8168ccdb76f0248c280e6"
     },
     ".aw/system/workflows/setup-repo/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "491ad2b73e6960fea7eda392d55c193f505f2478023a02a4d4964fde4aa4b8f9"
+      "sha256": "8a4a85b5f6dc2c0e4cc8434ec946daa89992631b0cf8cf31996f6948750e4bc4"
     },
     ".aw/system/workflows/setup-repo/setup-repo.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "0662faf7830084d5f85a41d5863efe3e2abf89dfe868a083c946cdb2dbbeb5a6"
+      "sha256": "1181fdc579c47de76da303e89cc84675de014c4634fc0396a6cb55057dc7d2a2"
     },
     ".aw/system/workflows/setup-repo/tools/normalize_plan_names.py": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "901e07baaf9249b638d602eacaf5dec721273e16d820c586ce7dd926a7fc4f88"
+      "sha256": "7eb176b46510a870d74314b6fc8cc5495a938cee456a45f07107a08f53df6ad5"
     },
     ".aw/system/workflows/setup-repo/tools/setup_tools.py": {
       "host": "",
@@ -678,35 +1584,59 @@
       "logical_id": "",
       "sha256": "923f3c73852aa893ba13c6afb25fb52aa696b3f01b1760504b1d261836e31a84"
     },
+    ".aw/system/workflows/spec-review/README.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "490fcb98e275ee07a7d9c8efbadc19d12ae9bbe716321de6d86f6b4116a75a9f"
+    },
+    ".aw/system/workflows/spec-review/spec-review.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "57cc025fc438d059b4bb44c2593713fcc0d133a7d1837929c590c8e3947071d1"
+    },
     ".aw/system/workflows/spec/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "3aebde3841b51f78b507598c1f61eaa1901d60acb8f264ff682efd8999486f20"
+      "sha256": "fa0771736ad68b0fb5b432e5e235feb1ec3f0da1c4851f42d8233d593f9d6e64"
     },
     ".aw/system/workflows/spec/spec.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "51b2991e9fd57d75c5612f35b15dcc7a8530326856d7a6de0e740d2b9363c750"
+      "sha256": "54d10e2385269ade864e83ffc07b8ac17df25fae692918a89c203193847d8818"
+    },
+    ".aw/system/workflows/technical-writing/README.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "9ecf8bfe0e6d914b9220ba84518177ee67d26d17f7a2c789bf944c65e1145eb7"
+    },
+    ".aw/system/workflows/technical-writing/technical-writing.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "e6f109c245c2455e2bf7b73d67103afadefec1384792f124d064d06516145c9b"
     },
     ".aw/system/workflows/templates/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "5031a853d93b03902d4f199ca860706ea0781d73d76a8a5cb076f74a25ef59e4"
+      "sha256": "3b56c738eaccec7a277960922861ca9a6ef09ab4dca3f51b48c8e38558b6b0c2"
     },
     ".aw/system/workflows/templates/agents-README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "d31ab028bcc84f3172a3db9dfd04fd8e3dbb1148765c817d9072cf2ec3d350e5"
+      "sha256": "604b435ea4a0d65ae477dd5a12769f83741536aa43b96f3d512b0f0f6d7f6355"
     },
     ".aw/system/workflows/templates/agents-docs-README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "9f98aa705b9a8070eb389c2a25316be6d1d621d04925156d1a2a38ce1215da73"
+      "sha256": "48def04109042e03412f8b85965a7076a0a2cce263a995624c615c8b19834db4"
     },
     ".aw/system/workflows/templates/agents-docs-prompts-README.md": {
       "host": "",
@@ -718,25 +1648,37 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "2b356d40150f909a65960ad21fee7630d73d2c313d22603fb36a6a595bfef3e9"
+      "sha256": "846c6f18581ea58229135c26379043c9eda92363b2d79f067f04900cef3bb078"
     },
     ".aw/system/workflows/templates/agents-docs-specs-README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "b15c3f096387acba7a9db151e889789d932d99daa31541b5c9226f657688188f"
+      "sha256": "44fe02968cae7e9ddeac600018a85a571f76ae4f16c8c35312effdc257458cc6"
     },
     ".aw/system/workflows/templates/agents-docs-walkthroughs-README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "0083bd3037d4e67933f823cd5d050df5d556e73c5a14c784eb7386c448f21337"
+      "sha256": "19badd151056e38e973d38a32b783e685311c58c1d3a61943b931e768a4a33c8"
+    },
+    ".aw/system/workflows/templates/agents-legacy-README.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "cec5b6766b17ee049872cb401bb05699e1199810bc8240afa27806acbfa91047"
+    },
+    ".aw/system/workflows/templates/aw-inbox-README.md": {
+      "host": "",
+      "kind": "file",
+      "logical_id": "",
+      "sha256": "68bf534bd7302086ce3bb6b250af2652bcd872567b02b104668e971456a8c2c0"
     },
     ".aw/system/workflows/templates/plans-README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "c058d413909b73ad76acfd56e44c97f5673245139c0150404d686f4712724a90"
+      "sha256": "486d357ba85d676b93685f3302576aaa7f461581732a2a48ae54246054d57d36"
     },
     ".aw/system/workflows/templates/plans-executed-README.md": {
       "host": "",
@@ -748,31 +1690,31 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "14b7f4d54275c493a6aa128e432d6e13992fd340a118a63fae29cfd48b30139c"
+      "sha256": "8c1240adba60f5028bc6747b55eb225c32ae245c3d4c9390d7536297783b484f"
     },
     ".aw/system/workflows/templates/plans-pending-README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "cfb522997535c18dd2b58f6d9545e7e708f573711f1ed4e399e61717ce1a3530"
+      "sha256": "59f76d46ecaf1f4e1868501f526e27309854567141ee723a07eed2b8215c83d5"
     },
     ".aw/system/workflows/templates/plans-reusable-README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "0c08d2455e0153576e50b2ca5316da79a92ed119be5206a9fff23581070c8072"
+      "sha256": "95d70466435d8b4d306cb185f48ec72b1aca9e5b06ae29b8b9d8048039705e6f"
     },
     ".aw/system/workflows/templates/plans-superseded-README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "e9f1bf9985522e67c1e0d0b6f9a904374367bf9d3360ab1b19c3250725075624"
+      "sha256": "805105f54aa751ff4fd5240614644c362f930e6a996e11ff8b38e923dffebda4"
     },
     ".aw/system/workflows/templates/prompts-README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "888125ad359ec437b6344070ecd87a8f6328e353520e870acdacfeb54c76b3bb"
+      "sha256": "c047dba1fb35bac3aac7229b22fa395be1504adb1b442e48ef56dd133159ab80"
     },
     ".aw/system/workflows/templates/prompts-executed-README.md": {
       "host": "",
@@ -784,13 +1726,13 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "2bcf328f7a2d83fd56ebb9d5f96b6652c2064b97f50588915f152f096e105db4"
+      "sha256": "b5b448c4e404da673828d901fb39c8f733aaa111db6ffe98392e9ec1da02ab64"
     },
     ".aw/system/workflows/templates/prompts-pending-README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "83ea821a33f451e4cc25c48da074f7502f19354fada02b2f28674ace2a209de3"
+      "sha256": "726b6e4fcbcd2bfbd1add9acbb9c97bbc5de71e533f01301dfab0060ac1840b4"
     },
     ".aw/system/workflows/templates/prompts-reusable-README.md": {
       "host": "",
@@ -802,7 +1744,7 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "d6e57601b5ba18a7e8e67f8cfe24338e1e4526b1ec8932ff3a8417a79368e9e0"
+      "sha256": "c0f3a2ab09eeea41df99380e19bc19876048fdb21ddceb5c9f32b4bd9907e880"
     },
     ".aw/system/workflows/templates/shim-README.md": {
       "host": "",
@@ -814,37 +1756,37 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "7a07617d481973c96bf163442b91f155e2ccce777d86fb4f899195ad25db6e21"
+      "sha256": "c3fc75160a344949ba85b9f145997ba7b5fc1c8abb0d5509c685419c0fae8ece"
     },
     ".aw/system/workflows/verify-execution/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "a63ffb63962954f266f3271d66ab0f833ca965c22614635a6f67ad6cc486ba05"
+      "sha256": "ec1f0109a2dd98e316aa7042c2e331687b50d939773b6e214f487f6671d8b495"
     },
     ".aw/system/workflows/verify-execution/intent-audit.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "1d85ecddfcfdeb9ca020f594396436d8ad17b07452d11bcc04c609103b9a9174"
+      "sha256": "ca72025dae73e16db1c91934ab259061c55d565a26b2365d1863f83aae11b8a6"
     },
     ".aw/system/workflows/verify-execution/rubric.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "b0e10d66adeb5856ae1165434b3a28afe8947f60a1b8e94cb337087bfd52a7d3"
+      "sha256": "d667c6a12a8f65cbdc6fbd83d428477342420b5da50a73ef12de7855c32e5b27"
     },
     ".aw/system/workflows/verify-execution/verify-execution.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "2df1a769135ec961a56b8be1874908788cd770e099968ce697f94b3ac2ae19bb"
+      "sha256": "af81833435ebc4dbea995b6655fb069f546fdf3996e7e8d039f4d485dedfffa4"
     },
     ".aw/system/workflows/verify/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "e2831c33d9dc8cce641b4252e2e518803bafd80c7c6d856e725045771df7368a"
+      "sha256": "a3f06c8544389949638b1d91d2e2b67cf4602d28f931c2e2cab2a948a56afba3"
     },
     ".aw/system/workflows/verify/tools/run_checks.py": {
       "host": "",
@@ -856,19 +1798,19 @@
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "87eff1b71cc097c11b32510cfcb710e957eb95f4cf06be8766dc3089960f6605"
+      "sha256": "f4a9c33ca917a0cdb0d3a90cd59ce52a666fca66d6b3a36c81264159ee044841"
     },
     ".aw/system/workflows/whatnext/README.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "33ae8542b56d2bf79c785ef566eeeaa8c3e546fe23d95ec28bb02f6f98e57054"
+      "sha256": "5f3dee08afcab8393685d02e8ca9dd4673e3ca73d2bb17bdae52a0e9c45819ee"
     },
     ".aw/system/workflows/whatnext/whatnext.md": {
       "host": "",
       "kind": "file",
       "logical_id": "",
-      "sha256": "948752ecc65d74385b19892466410b992351e98e12164f28d26e6eaaea07f0b3"
+      "sha256": "5e40e47db8bdaa3816fa4ddb076176dd159fdcd1fd79738255588fd233c1064d"
     },
     ".claude/commands/README.md": {
       "host": "claude",

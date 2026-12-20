@@ -8,7 +8,7 @@ authority. It exists so a High or Blocker finding left unfixed is a FACT that to
 rather than prose buried in a session transcript or a free-text note.
 
 The record names its subject with an artifact-neutral pair, `subject` plus `subject_type`, so it can
-describe a review of a plan (`ipd`) or of a spec (`spec`). Both `/plan-review` and `/spec-review`
+describe a review of a plan (`ipd`) or of a spec (`spec`). Both `/aw-plan-review` and `/aw-spec-review`
 produce review records here and record each review round as an `op: review` event in the subject's
 metadata log via `aw meta log-review`.
 
@@ -149,7 +149,7 @@ authority. It is tracked deliberately: a decision that survives only in a sessio
 untracked scratch file is not auditable.
 
 Do not confuse it with `agent_workflows/set_records.py`, which is a DIFFERENT and legitimate
-register. That module serves `/exec-set` SET COORDINATION, not plan review, and its untracked
+register. That module serves `/aw-exec-set` SET COORDINATION, not plan review, and its untracked
 projections under `.aw/workflow-artifacts/` are deliberate ("the local authoritative run
 convention"), not a location defect. They already have a tracked counterpart: the same module writes
 a tracked walkthrough to `.aw/records/walkthroughs/`, and `promote_local_checkpoints` promotes an

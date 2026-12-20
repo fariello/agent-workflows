@@ -31,7 +31,7 @@ it, what that led to, and what fixes it. When the cause is not verified, say so 
 mechanism. Open with what happened, not with a verdict.
 
 When the user says "plain version" or "I don't understand", the agent rewrites its previous message
-in full for that reader, without defending or adding to it. The `/plain` command does the same.
+in full for that reader, without defending or adding to it. The `/aw-plain` command does the same.
 
 For routine status reports: lead with the outcome, answer a yes/no question with `Yes.` or `No.`,
 drop preambles, narration, recaps and closing offers, report only material outcomes, changed files,
@@ -95,7 +95,7 @@ never-push rule).
 
 ### The review turn inherits it
 
-A review turn's prompt is exactly `/plan-review <path>` and is handed to the host as a single
+A review turn's prompt is exactly `/aw-plan-review <path>` and is handed to the host as a single
 argument, so anything appended to that string is parsed as additional path arguments. Nothing
 is appended. The review session inherits the contract from the command shim's pointer plus the
 installed `AGENTS.md` section.

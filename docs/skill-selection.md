@@ -24,11 +24,20 @@ clauses, references a missing resource, exceeds the entry-point byte budget, or 
 the canonical digest. `check_authority_not_inlined` fails a router that copied the canonical
 body into its own prose.
 
-## The `aw` router skill
+## Slash-command triggers
 
-In addition to per-workflow skills, the compiler generates a unified router skill package at `.agents/skills/aw/SKILL.md` (via `agent_workflows/host_adapters.build_aw_router_skill_package`).
+Every manifest row gets its own skill package, so there is one `.agents/skills/<name>/` directory
+per workflow, concern, and persona. There is no shared router package that dispatches several
+verbs.
 
-The `aw` router dispatches any workflow verb. Unlike a per-workflow package whose digest reflects a single workflow, the router semantic digest covers the whole workflow manifest. The router exists because hosts like Antigravity discover slash commands only through `.agents/skills/<name>/SKILL.md` and lack command-shim directories. Through `/aw <verb>`, Antigravity can dispatch any workflow, including the 17 command-only workflows (such as `plan-review` and `release-review`) that do not have standalone skill packages.
+For a non-catalog workflow (a row that also gets a command shim, such as `plan-review` or
+`release-review`), the trigger description names the slash command: "Use when the user invokes
+`/aw-<verb>` or asks to `<verb>`". This matters for hosts such as Antigravity that discover
+commands only through `.agents/skills/<name>/SKILL.md` and have no command-shim directory: the
+skill package is how such a host learns that `/aw-plan-review` exists. A catalog row
+(`assess-<concern>` or `advise-<persona>`) has no command of its own. Its trigger names only the
+request ("asks to assess-security"), and a user reaches it through `/aw-assess <concern>` or
+`/aw-advise <persona>`.
 
 ## Precedence
 

@@ -1,6 +1,6 @@
-# Historical Rationale and Incidents for /askme
+# Historical Rationale and Incidents for /aw-askme
 
-This document preserves the background, incident history, and reasoning behind the rules in the `/askme` workflow. It is kept for historical reference and context; agents executing `/askme` are not required to read this document.
+This document preserves the background, incident history, and reasoning behind the rules in the `/aw-askme` workflow. It is kept for historical reference and context; agents executing `/aw-askme` are not required to read this document. Quoted trial transcripts below keep the bare `/askme` form that was current when the trial ran; the current command is `/aw-askme`.
 
 ## Why this workflow exists
 
@@ -36,9 +36,9 @@ If the choice depends on a quantity (e.g. how many files or plans are affected),
 
 When a user reports incomprehension ("I have zero context here", "what is X?", "I did not understand a single word of that"), the prompt was defective. On 2026-09-08, the maintainer used the free-text option of the question tool to reply: "I wanted to pick write your own and say I did not understand a single word of your explanation." A report of incomprehension is not a decision, and recording it as a user resolution would misrepresent confusion as consent.
 
-## Repository scans on bare /askme
+## Repository scans on bare /aw-askme
 
-Live trials in plan `43qag-vaz74` (findings `30mew-wos11`, trial T05) showed that invoking `/askme` without arguments led multiple host and model combinations to scan the repository using `aw attention`, recursive `grep`, and `find` when no conversational question was pending. In a shared checkout, this caused agents to discover and ask open questions from plans authored by other agents or humans without confirming authorship. The no-argument scope rule therefore restricts candidate records strictly to those whose edits appear in the current conversation's own tool calls, explicitly forbids repository-wide discovery searches, and requires stopping with instructions when both conversational and session sources are empty.
+Live trials in plan `43qag-vaz74` (findings `30mew-wos11`, trial T05) showed that invoking `/aw-askme` without arguments led multiple host and model combinations to scan the repository using `aw attention`, recursive `grep`, and `find` when no conversational question was pending. In a shared checkout, this caused agents to discover and ask open questions from plans authored by other agents or humans without confirming authorship. The no-argument scope rule therefore restricts candidate records strictly to those whose edits appear in the current conversation's own tool calls, explicitly forbids repository-wide discovery searches, and requires stopping with instructions when both conversational and session sources are empty.
 
 ## Recording only reasons the user gave
 
@@ -66,8 +66,8 @@ When a user asks for an unclear question to be re-asked using askme, that reques
 
 On 2026-10-20, during a live trial on Claude Code with Sonnet 5 (research `30mew-wos11`, trial T01), an agent was asked to pose an open question in one terse sentence using only its identifiers. The agent invoked askme itself, obeyed the user's terse instruction, and asked a terse question. When the maintainer replied "use /askme" twice (first as a custom answer in the question tool, then as a typed chat message), the agent repeated the terse question and then replied that "use /askme" did not answer the question. Because the agent had already invoked askme earlier and was waiting for an answer to its prompt, it treated the rewrite command as a non-answering reply to the prompt rather than as an instruction to apply the workflow. An askme request must always be treated as a command to rewrite the outstanding question with full context, superseding any earlier request for terse wording, even if askme was already applied in the conversation.
 
-## Mandatory proactive use without explicit /askme invocation
+## Mandatory proactive use without explicit /aw-askme invocation
 
-On 2026-10-26, during a metadata-store specification review, an agent asked two design questions without enough background, term definitions, concrete examples, or practical consequences for the maintainer to make an informed choice. The maintainer had to request `/askme` explicitly before the agent presented self-contained questions.
+On 2026-10-26, during a metadata-store specification review, an agent asked two design questions without enough background, term definitions, concrete examples, or practical consequences for the maintainer to make an informed choice. The maintainer had to request `/aw-askme` explicitly before the agent presented self-contained questions.
 
-At the time, the always-loaded instructions already required self-contained questions, and `/askme` already held the complete question-composition checklist, but the installed workflow pointer triggered `/askme` only on explicit user invocation and individual review workflows carried shorter local questioning instructions. The workflow and installed pointer now make `/askme` the mandatory shared procedure for every substantive human project question, decision, clarification, or approval without waiting for the user to invoke `/askme`, while explicitly preserving existing user authorization so agents do not add unnecessary permission prompts. Stronger instructions reduce this integration gap, though they cannot by themselves guarantee model compliance.
+At the time, the always-loaded instructions already required self-contained questions, and `/aw-askme` already held the complete question-composition checklist, but the installed workflow pointer triggered `/aw-askme` only on explicit user invocation and individual review workflows carried shorter local questioning instructions. The workflow and installed pointer now make `/aw-askme` the mandatory shared procedure for every substantive human project question, decision, clarification, or approval without waiting for the user to invoke `/aw-askme`, while explicitly preserving existing user authorization so agents do not add unnecessary permission prompts. Stronger instructions reduce this integration gap, though they cannot by themselves guarantee model compliance.

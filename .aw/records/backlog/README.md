@@ -1,7 +1,7 @@
 # .aw/records/backlog/
 
 The attention-visible BACKLOG TIER (spec `20260813-85bef-zey38-01`). A lightweight, tracked place for
-COMMITTED and candidate work, so `aw attention` (which feeds `/whatnext`) is not silently blind to
+COMMITTED and candidate work, so `aw attention` (which feeds `/aw-whatnext`) is not silently blind to
 work that used to live only in the free-prose `TODO.md`.
 
 SETID LENGTH IS BOUNDED (catalog invariant I-17, spec `53kus-woy60` N8). A setid of 14 characters or

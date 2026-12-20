@@ -13,7 +13,7 @@ This workflow is a PRODUCER: it drafts a prompt for another AI to execute. It do
 
 ## Division of labor and naming distinction
 
-- **`/aw research` (this producer workflow):** DRAFTS a prompt for another AI to conduct research. Staged under `.aw/records/prompts/pending/`.
+- **`/aw-research` (this producer workflow):** DRAFTS a prompt for another AI to conduct research. Staged under `.aw/records/prompts/pending/`.
 - **`aw research new` / `aw research` (CLI doc verb):** Creates or manages durable research DOCUMENTS filed under `.aw/records/research/` once research results are returned.
 
 ## Memory kernel
@@ -130,6 +130,6 @@ Return your entire answer as a single DOWNLOADABLE markdown file named `<topic>-
 ## Reminders
 
 - Read-only with respect to product code and durable reference records.
-- `/aw research` produces a prompt for another AI; `aw research new` creates a research document once results return.
+- `/aw-research` produces a prompt for another AI; `aw research new` creates a research document once results return.
 - `aw prompts new` mints the staged file; you never hand-name a prompt or hand-write its metadata comment.
 - Never auto-commit the generated prompt.

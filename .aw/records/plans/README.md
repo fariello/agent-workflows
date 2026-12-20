@@ -51,11 +51,11 @@ The DIRECTORY records a plan's disposition (above); the logged `status` (mirrore
 records its lifecycle stage:
 
 - `draft` - a stub or partial; not ready to review or execute.
-- `to-review` - complete enough to critique; ready for `/plan-review` or a human. A normally-drafted
+- `to-review` - complete enough to critique; ready for `/aw-plan-review` or a human. A normally-drafted
   plan is born here; use `draft` only for an explicit "capture now, finish later" stub.
-- `reviewed` - `/plan-review` done and revisions applied; awaiting human sign-off.
+- `reviewed` - `/aw-plan-review` done and revisions applied; awaiting human sign-off.
 - `approved` - a human signed off via `aw ipd set approved <id6> --by-human`; ready to execute.
-- `auto-approved` - ready to execute, cleared by an automated checker (for example `/verify-execution`
+- `auto-approved` - ready to execute, cleared by an automated checker (for example `/aw-verify-execution`
   or a runner's opt-in `--full-auto`) rather than a human; used for low-complexity mechanical
   correctives (D65). NOT human approval, and it never carries a human `approval` attestation; set
   only by an automated checker, never by an executor fast-tracking its own work.
@@ -66,7 +66,7 @@ records its lifecycle stage:
 A plan's structured `readiness` (`go`, `go-pending-approval`, or `no-go`) and `review_depth`
 (`simple`, `standard`, `complex`, or `orchestrator`) are event-owned attestations in
 `.aw/records/meta/<id6>.jsonl`. They are written ONLY by a gate `review` event via
-`aw meta log-review` (during `/plan-review` or `aw ipd recheck-readiness`), replacing the legacy
+`aw meta log-review` (during `/aw-plan-review` or `aw ipd recheck-readiness`), replacing the legacy
 hand-written `- Readiness:` and `- Review-Depth:` bullets and `## Workflow history` review lines. A
 generic `set` of `readiness` or `review_depth` is refused by the writer and loader (spec `45xew-rij49`
 4.2, 4.4).
@@ -74,7 +74,7 @@ generic `set` of `readiness` or `review_depth` is refused by the writer and load
 - `readiness` states what the review concluded; `status` states where the plan is in the lifecycle.
   They are independent, and `readiness: go-pending-approval` is never by itself permission to execute.
 - Absence means no gate review verdict has been recorded (which is expected at `draft` or
-  `to-review`, and after `/plan-review`'s R6 exhaustion path when a review declines to conclude).
+  `to-review`, and after `/aw-plan-review`'s R6 exhaustion path when a review declines to conclude).
   `IPD-M113` requires a valid recorded `readiness` once a plan reaches `reviewed`, `approved`, or
   `auto-approved`.
 - Leaving `approved` clears `approval` in the same append, and stepping backward to `draft` or
@@ -329,7 +329,7 @@ hand to any agent from its path alone:
    more, STOP and report", which was written to prevent a casual "I'll just edit this file" and got
    misread as "abort the execution". That directly contradicts the work done to stop `aw oc run`
    stranding unfinished turns, and it propagated into 224 executed plans because this contract
-   mandated it and `/plan-review` flagged its absence as a finding. The enforcement already exists
+   mandated it and `/aw-plan-review` flagged its absence as a finding. The enforcement already exists
    and is the right layer: `aw ipd finalize` refuses to complete until every out-of-scope edited path
    carries a `--scope-reason` and every declared-but-unmodified path carries a `--scope-ack`. So an
    out-of-scope edit is CAUGHT and must be JUSTIFIED; it is not prevented by stopping mid-run. A plan
@@ -355,5 +355,5 @@ hand to any agent from its path alone:
    `aw ipd set superseded|not-executed <id6> -m "<reason>"` (finalize does not perform retirement).
 
 This restates, at the plan level, the standing `AGENTS.md` execution contract (see the managed block
-in `AGENTS.md` and `CONTRIBUTING.md`); `/plan-review` and `/plan-review-long` verify it is present
-and add it if missing.
+in `AGENTS.md` and `CONTRIBUTING.md`); `/aw-plan-review` verifies it is present
+and adds it if missing.

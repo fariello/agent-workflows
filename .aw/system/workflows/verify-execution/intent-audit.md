@@ -19,7 +19,7 @@ Verify 100% of what was explicitly required actually landed. Build the requireme
 - every `E-*` execution item and its stated Expected outcome;
 - every acceptance criterion / "Required tests / validation" item;
 - every `V-*` validation item (was its Required evidence actually produced?);
-- every finding the plan agreed to fix during `/plan-review` (read the plan-review record and
+- every finding the plan agreed to fix during `/aw-plan-review` (read the plan-review record and
   `aw show <id6> --history`) - these are part of "what was required";
 - for a raw user prompt: every distinct instruction in it.
 
@@ -94,7 +94,7 @@ Quote the offending `path:line`. "It technically runs" is not "it honors the int
 Do not accept any "tests pass" / "lint clean" claim as evidence. RE-RUN the repo's real validation
 yourself and capture the actual output:
 
-- run the project's own commands (reuse `/verify` if available; else the commands the plan named:
+- run the project's own commands (reuse `/aw-verify` if available; else the commands the plan named:
   e.g. `python3 -m unittest discover -s tests -t .`, `aw ipd lint`, formatters, `--check` gates);
 - paste the real stdout/stderr tail and the real exit code into the run record;
 - attribute honestly: distinguish a failure INTRODUCED by this execution from a pre-existing red

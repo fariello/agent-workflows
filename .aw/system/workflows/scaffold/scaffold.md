@@ -93,7 +93,7 @@ aw install . --dry-run   # preview (or, from a source checkout:
 aw install .             # apply (stages changes; never commits)
 ```
 
-Confirm the new `/<command>` shims appear under `.opencode/commands/` and
+Confirm the new `/aw-<command>` shims (`aw-<command>.md`) appear under `.opencode/commands/` and
 `.claude/commands/`.
 
 ## Step 5: Finish

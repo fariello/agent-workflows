@@ -236,12 +236,12 @@ and writes a dated Implementation Plan Document (IPD) into the project's pending
 directory (`.aw/records/plans/pending/`) for human approval, rather than fixing in place or auto-executing:
 
 ```text
-/assess <concern>  ->  IPD in .aw/records/plans/pending/  ->  plan-review (optional)  ->  approval  ->  execution
+/aw-assess <concern>  ->  IPD in .aw/records/plans/pending/  ->  plan-review (optional)  ->  approval  ->  execution
 ```
 
 It is built as a **shared harness plus thin per-concern lens files**: `assess.md` defines the common protocol, and each
 `lenses/<concern>.md` supplies the concern's focus, lead personas, and rubric. The whole family is exposed as ONE parameterized command,
-`/assess <concern>` (e.g. `/assess security`, `/assess prose`).
+`/aw-assess <concern>` (e.g. `/aw-assess security`, `/aw-assess prose`).
 
 ### The verification / evidence layer (`verify`)
 
