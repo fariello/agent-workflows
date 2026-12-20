@@ -1,6 +1,6 @@
 ---
 id: 38fax-dub38
-status: blocked
+status: open
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/38fax-dub38.jsonl; use `aw show 38fax-dub38`; agents read .aw/AGENT_QUICKSTART.md -->
 
