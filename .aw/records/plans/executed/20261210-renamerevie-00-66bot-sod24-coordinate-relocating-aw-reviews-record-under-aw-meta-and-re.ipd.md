@@ -1,6 +1,6 @@
 ---
 id: 66bot-sod24
-status: approved
+status: executed
 ---
 <!-- aw-managed: metadata lives in .aw/records/meta/66bot-sod24.jsonl; use `aw show 66bot-sod24`; agents read .aw/AGENT_QUICKSTART.md -->
 # IPD: Coordinate relocating aw reviews record under aw meta and retiring top-level aw reviews
@@ -12,6 +12,9 @@ status: approved
 Coordinate backlog item `28jiz-mif11` across five child Implementation Plan Documents (IPDs) in Set `renamerevie` before release `60zop-sep21` (2.0.0): (1) relocate the schema-2 review-event writer (`agent_workflows/reviews.py::run_record`, formerly `aw reviews record`) to `aw meta log-review` and remove top-level `aw reviews` (`66kos-fij26`), (2) update `/plan-review`, `/spec-review`, and template workflow prompts (`60feb-gig31`), (3) update `agent_workflows/engine.py`, `AGENTS.md`, `.aw/system/managed-sections.json`, `.aw/AGENT_QUICKSTART.md`, and remaining code comments (`88net-zih61`), (4) update user documentation under `docs/`, records tree READMEs, and `CHANGELOG.md` (`80dew-xag29`), and (5) align implemented specifications (`45xew-rij49`, `37fer-pey79`, `41tav-mey84`, `12com-duv52`), clean remaining test fixtures, and run whole-Set validation (`62gaz-ver17`).
 
 ## Detailed Implementation Checklist (TODO)
+
+
+> Its own E-*/V-* items were NOT performed; the runner superseded them by enforcing the ordering, the isolation and the per-child merge gate.
 
 Execution-state rule: mark an `E-*` item complete only after performing the action. That mark is not validation. Accepted execution states: blocked, failed, pending, performed; terminal gate demands 'performed'.
 
