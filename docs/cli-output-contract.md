@@ -803,3 +803,95 @@ Router and profile parity:
 - The former top-level plural review-record command has been removed (backlog `28jiz-mif11`). The
   review-event writer it hosted now lives at `aw meta log-review`, so singular `aw review` is the only
   top-level review command.
+
+---
+
+## 18. Lifecycle Automation Policy Overrides, Refusals, and Diagnostics
+
+Specification `96neb-muh63` governs automated lifecycle transitions through one shared predicate
+(`agent_workflows/lifecycle_policy.py::evaluate_transition`) consulted by every status setter,
+`aw ipd finalize`, orchestrator rollup retirement, `aw check`, and automated runner transition.
+
+### 18.1 Directional CLI Override Flags
+
+All seven lifecycle transition parsers register repeatable `--policy-allow KEY` and
+`--policy-deny KEY`:
+
+- `aw set`
+- `aw approve`
+- `aw ipd set`
+- `aw specs set` (and alias `aw spec set`)
+- `aw backlog set`
+- `aw prompts set`
+- `aw ipd finalize`
+
+Each `KEY` must be a canonical transition pair key (`<type>:<old>-><new>` or `<type>:*->target`,
+such as `ipd:reviewed->auto-approved` or `backlog:*->done`) or a `96neb-muh63` Section 4.1 POLICY
+condition ID (`C-1`, `C-2`, `C-3`, `C-5`, `C-6`, `C-7`). Zero Section 4.1 INVARIANT keys
+(`C-4`, `C-5-DEMAND`, `C-6-DONE`, `C-8`, `C-9`, `C-10`) are expressible on the CLI; passing an
+invariant key or a malformed token is refused with `invalid-override`.
+
+- **`--policy-allow KEY` (loosening):** Opens a `policy-closed` transition rule or policy condition
+  for that single call. It cannot open a `contract-closed` transition or an invariant. When (and
+  only when) a `--policy-allow` token actually opens a closed rule, it is recorded in the
+  artifact's metadata log (`.aw/records/meta/<id6>.jsonl`, inspected via `aw show <id6> --history`):
+  folded into the `actor` string (`, --policy-allow <KEY>`), noted in the transition message
+  (`[lifecycle policy override: --policy-allow <KEY>]`), and recorded as `"policy-allow"` in the
+  transition event's `overrides` (`event_overrides`) list. An inconsequential `--policy-allow` flag
+  that opened nothing is never recorded in history.
+- **`--policy-deny KEY` (tightening):** Refuses matching transitions or policy conditions for any
+  caller (human or automated). When `--policy-deny` and `--policy-allow` both name the same rule,
+  tightening (`--policy-deny`) wins. Tightening overrides are never recorded in artifact history.
+  Suggested retry commands emitted by `status_set` preserve both `--policy-deny` and
+  `--policy-allow` tokens so retrying a command never silently loosens a caller's posture.
+
+### 18.2 Refusal Categories and Wording
+
+When `evaluate_transition` returns `REFUSE`, lifecycle commands exit `1` without mutating the
+artifact and format the refusal with the closure kind first
+(`lifecycle policy refused (<closure_kind>): <reason>`):
+
+- **`contract-closed`:** An automated actor attempted one of the three contract-closed wildcard
+  transitions (`ipd:*->approved`, `spec:*->approved`, `spec:*->implemented`), or `--policy-allow`
+  named a contract-closed transition. No configuration setting and no CLI override can open it.
+  For `ipd:*->approved`, the refusal notes the honest automated sibling route
+  (`ipd:<old>->auto-approved`).
+- **`policy-closed`:** The transition or condition is closed by `.aw/config/project.json`
+  `lifecycle_automation_policy`, a default-closed rule, a POLICY condition (`C-1`, `C-2`, `C-3`,
+  `C-5`, `C-6`, `C-7`), or a `--policy-deny` override. When closed by policy rather than
+  `--policy-deny`, the refusal includes the actionable remedy
+  `To open it for this call, pass --policy-allow <KEY> (recorded in history).`
+- **`config-error`:** `.aw/config/project.json` exists and is unreadable or invalid JSON, or
+  `lifecycle_automation_policy` contains an unknown subkey (only `"transitions"` and `"conditions"`
+  are allowed), a malformed or illegal transition key, an invalid action outside `"allow"`/`"deny"`,
+  an `"allow"` entry for a contract-closed transition, an unknown condition ID, or any Section 4.1
+  INVARIANT key. Every policy-governed transition fails closed and lists each offending location
+  and error message until the configuration is fixed.
+- **`invariant`:** A Section 4.1 invariant or Section 5.4/8.3 distinguishability rule refused the
+  transition (for example an invalid `C-9` actor, an automated caller passing `--by-human`, writing
+  the human `Approval:` field, or supplying a bare human-looking actor string, an unfixed review
+  finding at or above `review_findings_gate.block_at` under the `C-3` floor, or a `C-6`
+  `Blocks-Release` `->done` refusal). No policy setting or override reaches these refusals.
+- **`invalid-override`:** A `--policy-allow` or `--policy-deny` token was malformed, unknown, or
+  named a Section 4.1 invariant.
+
+### 18.3 `aw check` Diagnostics and Automated Distinguishability
+
+- **`check.lifecycle-policy-config-invalid` (`error` severity):** Registered in
+  `check_engine.RULE_REGISTRY` at `error` severity (exiting `1` on findings). `aw check` delegates
+  to `config.read_lifecycle_automation_policy` (the same reader every setter consults) and emits
+  one diagnostic per configuration error with location `<source>: <location>` and detail
+  `<code>: <message>`. An absent `project.json` file, a file without `lifecycle_automation_policy`,
+  or a valid configuration emits zero findings.
+- **`check.lifecycle-policy-closed` (`error` severity):** Emitted when a warned `Blocks-Release`
+  transition (`->parked` or priority demotion) is closed by the `C-6` policy condition.
+- **Automated distinguishability (`96neb-muh63` Sections 5.4 and 8.3):** Every automated advance
+  remains distinguishable from a human action across every lifecycle verb, and no policy setting or
+  override relaxes this rule:
+  1. Automated IPD approval clears use the sibling `auto-approved` status (never human `approved`,
+     and never carrying the human `Approval:` attestation).
+  2. Every automated transition records a non-empty, parenthesis-free automated `actor` string in
+     `.aw/records/meta/<id6>.jsonl` (never `--by-human`, and never a bare human-looking actor).
+  3. Every effective `--policy-allow` override is recorded in the metadata log `actor` string,
+     transition message, and `overrides` (`event_overrides`) list so every loosening relaxation is
+     auditable via `aw show <id6> --history`.

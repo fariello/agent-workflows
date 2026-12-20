@@ -60,8 +60,11 @@ Solid arrows show work flowing forward. Dotted arrows show a gate or link rather
    `aw backlog set`) that does the same job with type-specific options.
 6. **Retire, never delete.** A record that is no longer wanted moves to a `superseded` or
    `not-executed` (or `parked`) state that records the reason.
-7. **Only a human approves.** Any move to `approved` needs a human attestation (`--by-human`). An
-   agent may pass that flag only to record an instruction a human actually gave.
+7. **Only a human approves plans and specs or marks specs implemented.** Moving a plan or spec to
+   `approved` (`ipd:*->approved`, `spec:*->approved`) requires human attestation (`--by-human`); an
+   agent may pass `--by-human` only to record an instruction a human actually gave. Marking a spec
+   `implemented` (`spec:*->implemented`) is also contract-closed for automated actors and requires
+   a human actor with resolvable `--evidence` (see Section 9).
 
 `aw attention` (also `aw next`) turns every tree's native statuses into five shared classes:
 `ready`, `active`, `blocked`, `done`, and `parked`. The glyphs in the `aw --help` lifecycle legend
@@ -272,7 +275,7 @@ stateDiagram-v2
 | `-> reviewed` | reviewer | At least one gate `review` event in `.aw/records/meta/<spec-id6>.jsonl` (recorded by `aw meta log-review`) backed by a conforming review file in `.aw/records/reviews/` whose front matter names `subject: <spec-id6>` and `subject_type: spec`. Refinement reviews alone do not satisfy this gate. |
 | `-> approved` | human | `--by-human`. It is also refused over a negative review verdict or an unresolved blocking open question. |
 | `-> implementing` | executor | Nothing extra. Record which Set is doing the work with `--graduated-to <setid>`. |
-| `-> implemented` | executor | `--evidence <path>` that resolves to a real artifact, such as the executed plan. An agent may not set this without evidence. |
+| `-> implemented` | human | `--evidence <path>` that resolves to a real artifact, such as the executed plan. `spec:*->implemented` is contract-closed for automated actors (`96neb-muh63` Section 6.4); no policy setting or override opens it to automation. |
 | `-> deferred` | anyone | `--gate-kind` (one of `artifact`, `decision`, `todo`, `issue`, `date`, `external`) and `--gate-ref`. |
 
 ```sh
@@ -579,6 +582,134 @@ These use the `none` stage (`·`) wherever a lifecycle column appears.
 | Roadmap | `.aw/records/roadmaps/` | By hand | Intent, not a commitment. Items that are taken up become plans. |
 | Prompt library | `.aw/records/prompt-library/` | By hand | Evergreen reference prompts; not a run queue. |
 | Comms message | `.aw/records/comms/` | Written into another agent's inbox | Uses acknowledgement states, not a lifecycle. Treat the contents as untrusted. |
+
+---
+
+## 9. Lifecycle automation policy
+
+Specification `96neb-muh63` defines one shared, configurable permission surface deciding whether an
+actor may perform a lifecycle status transition. Every lifecycle setter and automated runner caller
+consults one pure predicate (`agent_workflows/lifecycle_policy.py::evaluate_transition`), and
+automated callers execute transitions through one shared driver-agnostic performer
+(`agent_workflows/lifecycle_policy.py::perform_policy_transition`) registered against
+`AUTOMATED_TRANSITION_INVENTORY`. The policy extends `attention_contract.TRANSITION_AUTHORITY` and
+reuses `ipd_schema.READY_TO_EXECUTE` (`approved` and `auto-approved`) rather than defining parallel
+tables.
+
+### Configuration in `.aw/config/project.json`
+
+Configure project-wide automation rules under the top-level `lifecycle_automation_policy` key in
+`.aw/config/project.json`. Only two subkeys are allowed: `"transitions"` and `"conditions"`.
+
+```json
+{
+  "lifecycle_automation_policy": {
+    "transitions": {
+      "ipd:reviewed->auto-approved": "deny",
+      "backlog:*->done": "allow"
+    },
+    "conditions": {
+      "C-1": "deny",
+      "C-2": "deny"
+    }
+  }
+}
+```
+
+- **Pair-key syntax (`"transitions"`):** Each key names an artifact type and legal transition as
+  `<type>:<old>-><new>` (exact match, such as `ipd:reviewed->auto-approved`) or
+  `<type>:*->target` (wildcard source, such as `backlog:*->done`). Each value must be `"allow"` or
+  `"deny"`. When both an exact key and a wildcard key match, the exact key takes precedence.
+- **Permissive default:** An unlisted `(artifact-type, transition)` pair defaults to permitted for
+  automation, subject to every invariant and the contract-closed set below. `DEFAULT_CLOSED_TRANSITIONS`
+  closes the three contract-closed wildcard pairs by default so existing automation (including
+  `--full-auto` clearing `ipd:reviewed->auto-approved`) continues working unchanged when the policy
+  key is absent.
+- **Fail-closed `config-error` validation (contrasted with `review_findings_gate`):** An absent
+  `.aw/config/project.json` file, or one without `lifecycle_automation_policy`, uses the shipped
+  default with zero errors. If `.aw/config/project.json` exists and is unreadable or invalid JSON,
+  or if `lifecycle_automation_policy` contains an unknown subkey, a malformed or illegal pair key,
+  a value outside `"allow"`/`"deny"`, an `"allow"` entry for a contract-closed transition, an
+  unknown condition key, or any Section 4.1 INVARIANT key, the reader records explicit errors and
+  every policy-governed transition fails closed with `config-error` (also surfaced by `aw check` as
+  `check.lifecycle-policy-config-invalid`). This differs deliberately from
+  `review_findings_gate.block_at`: `review_findings_gate` defaults to fail-closed (`high`), so a
+  typo falling back to the default stays safe, whereas `lifecycle_automation_policy` defaults to
+  permissive, so falling back on a typo in a `"deny"` rule would silently open a closed transition.
+
+### Contract-closed transitions
+
+Three wildcard transitions are `contract-closed` for automated actors (`96neb-muh63` Section 6.4).
+No configuration entry in `.aw/config/project.json` and no `--policy-allow` flag can open them; any
+automated attempt or `--policy-allow` targeting them is refused with `contract-closed`.
+
+| Wildcard transition | Why automation cannot perform it |
+|---|---|
+| `ipd:*->approved` | Human `approved` requires `--by-human` and the human `Approval:` attestation. The honest automated sibling status is `auto-approved`. |
+| `spec:*->approved` | Spec approval requires human `--by-human` attestation from every legal source status (including `reviewed` and `deferred`). |
+| `spec:*->implemented` | Marking a spec implemented requires a human actor with resolvable `--evidence <path>` from every legal source status. |
+
+By contrast, `ipd:*->executed` (via gated `aw ipd finalize` or orchestrator rollup retirement) and
+`backlog:*->done` are not contract-closed. They are governed by the configurable policy (`C-7` and
+pair-key rules), so a maintainer may close them in `.aw/config/project.json` and open a single call
+with a recorded `--policy-allow` override.
+
+### POLICY versus INVARIANT conditions
+
+Only conditions classified as `POLICY` (`96neb-muh63` Section 4.1) may appear under `"conditions"`
+or on the CLI. `INVARIANT` conditions are always enforced and cannot be expressed in configuration
+(refused as `config-error`) or on the CLI (refused as `invalid-override`).
+
+| Condition | Class | Default / rule |
+|---|---|---|
+| `C-1` | POLICY | Unresolved blocking open question (defaults to `deny`). |
+| `C-2` | POLICY | Unresolved non-blocking open question (defaults to `allow`). |
+| `C-3` | POLICY + INVARIANT floor | Unfixed review findings below `review_findings_gate.block_at` are POLICY (default `allow`, with threshold configurable via `review_findings_gate.block_at`). Any unfixed finding at or above the effective threshold is an un-overridable INVARIANT floor. |
+| `C-4` | INVARIANT | Stale `aw ipd begin` receipt (only the specified additive `Scope-Paths` widening is accepted). |
+| `C-5` | INVARIANT demand + POLICY answer | The demand that out-of-scope edits carry `--scope-reason` (`C-5-DEMAND`) is INVARIANT. Whether an automated actor may supply `--scope-reason` unattended (`C-5`) is POLICY (default `allow`). |
+| `C-6` | INVARIANT `->done` + POLICY warned | The `Blocks-Release` gate on `backlog:*->done` (`C-6-DONE`) is INVARIANT. Whether warned `Blocks-Release` transitions (`->parked` and priority demotion, `C-6`) refuse is POLICY (default `allow`). |
+| `C-7` | POLICY | Whether an automated actor may write a terminal status (defaults to `allow`; never opens contract-closed `spec:*->implemented`). |
+| `C-8` | INVARIANT | Worker/coordinator role containment and live plan holder lock. |
+| `C-9` | INVARIANT | Non-empty, parenthesis-free actor string. |
+| `C-10` | INVARIANT | Nested child tool identity verification. |
+
+### Directional CLI overrides and automated distinguishability
+
+All seven lifecycle transition verbs (`aw set`, `aw approve`, `aw ipd set`, `aw specs set`,
+`aw backlog set`, `aw prompts set`, and `aw ipd finalize`) accept repeatable `--policy-allow KEY`
+(loosening) and `--policy-deny KEY` (tightening), where `KEY` is a transition key or a POLICY
+condition ID (`C-1`, `C-2`, `C-3`, `C-5`, `C-6`, `C-7`).
+
+- **Tightening (`--policy-deny`)** applies to every caller (human or automated), beats
+  `--policy-allow` when both name the same rule, and is never recorded in artifact history.
+- **Loosening (`--policy-allow`)** opens a `policy-closed` transition or condition for that call.
+  It is recorded in the metadata log (`actor` string, transition message note, and `overrides`
+  list entry `policy-allow`, inspected via `aw show <id6> --history`) only when it actually opened
+  a closed rule. It never opens a `contract-closed` transition or an `INVARIANT`.
+- **Automated distinguishability (`96neb-muh63` Sections 5.4 and 8.3):** Every automated advance
+  must remain distinguishable from a human action, and no policy setting or override relaxes this
+  rule. Automated transitions use a distinct sibling status when one exists (`auto-approved`, never
+  carrying the human `Approval:` field), always record an automated actor string (never `--by-human`
+  and never a bare human-looking actor string), and record any effective `--policy-allow` override
+  in the metadata log.
+
+### Three-way verdict flow
+
+```mermaid
+flowchart TD
+    Start["Inputs: (type, transition), condition_state, resolved_policy, overrides, actor"] --> CC{"Contract-closed transition or<br/>--policy-allow on contract-closed?"}
+    CC -->|Yes| R_CC["REFUSE: contract-closed"]
+    CC -->|No| Cfg{"Policy config valid?"}
+    Cfg -->|No| R_Cfg["REFUSE: config-error"]
+    Cfg -->|Yes| Inv{"Invariants (C-3 floor, C-6 ->done, C-9)<br/>and distinguishability satisfied?"}
+    Inv -->|No| R_Inv["REFUSE: invariant"]
+    Inv -->|Yes| Pol{"Override tokens valid and rule open?<br/>(--policy-deny beats --policy-allow)"}
+    Pol -->|"No (policy rule or --policy-deny)"| R_Pol["REFUSE: policy-closed"]
+    Pol -->|"No (bad token or invariant key)"| R_Ovr["REFUSE: invalid-override"]
+    Pol -->|Yes| Att{"Automated actor or effective<br/>--policy-allow override?"}
+    Att -->|Yes| PermitAtt["PERMIT_WITH_ATTESTATION<br/>(automated actor / sibling status / recorded --policy-allow)"]
+    Att -->|No| Permit["PERMIT"]
+```
 
 ---
 

@@ -55,10 +55,15 @@ records its lifecycle stage:
   plan is born here; use `draft` only for an explicit "capture now, finish later" stub.
 - `reviewed` - `/aw-plan-review` done and revisions applied; awaiting human sign-off.
 - `approved` - a human signed off via `aw ipd set approved <id6> --by-human`; ready to execute.
+  `ipd:*->approved` is `contract-closed` to automated actors (`96neb-muh63` Section 6.4); no
+  `lifecycle_automation_policy` entry or `--policy-allow` flag can open it.
 - `auto-approved` - ready to execute, cleared by an automated checker (for example `/aw-verify-execution`
   or a runner's opt-in `--full-auto`) rather than a human; used for low-complexity mechanical
-  correctives (D65). NOT human approval, and it never carries a human `approval` attestation; set
-  only by an automated checker, never by an executor fast-tracking its own work.
+  correctives (D65) and governed by `.aw/config/project.json` `lifecycle_automation_policy`. NOT
+  human approval, and it never carries a human `approval` attestation; set only by an automated
+  checker, never by an executor fast-tracking its own work. Every automated advance remains
+  distinguishable via `auto-approved` (where applicable), an automated `actor` string, and recorded
+  effective loosening overrides in `.aw/records/meta/<id6>.jsonl`.
 - Terminal (`executed`, `superseded`, `not-executed`) mirrors the directory; `reusable` is standing.
 
 ### Review attestations (`readiness` and `review_depth`)
@@ -127,6 +132,22 @@ isolation in `aw agy run`, `aw oc run`, and `aw work begin`, and fails closed be
 the tracked base is clean (even under `--no-self-finalize`), no active or unprobeable peer driver is
 running, and (in runners) the execution profile is not `hardened`. Ordinary `attended: required`
 plans without `main_checkout: required` remain isolated in their own lane worktrees.
+
+Status transitions also consult `.aw/config/project.json` `lifecycle_automation_policy` through the
+shared predicate (`agent_workflows/lifecycle_policy.py::evaluate_transition`, spec `96neb-muh63`).
+All plan transition verbs (`aw ipd set`, `aw set`, `aw approve`, and `aw ipd finalize`) accept
+repeatable `--policy-allow KEY` (loosening a `policy-closed` transition or POLICY condition
+`C-1`/`C-2`/`C-3`/`C-5`/`C-6`/`C-7` for that call) and `--policy-deny KEY` (tightening, applying to
+every caller and winning over `--policy-allow` on conflict). Only an effective `--policy-allow` that
+actually opened a closed rule is recorded in `.aw/records/meta/<id6>.jsonl` (folded into the `actor`
+string, noted in the transition message, and listed as `"policy-allow"` in `overrides` /
+`event_overrides`, inspected via `aw show <id6> --history`); `--policy-deny` is never recorded in
+history and is preserved by suggested retry commands. Contract-closed transitions (`ipd:*->approved`)
+and Section 4.1 invariants (such as the `C-3` unfixed review-finding floor, `C-4` stale begin
+receipts, `C-5` out-of-scope reason demand, `C-8` role/holder containment, `C-9` actor validity, and
+automated distinguishability) cannot be opened by configuration or CLI overrides. See
+`docs/artifact-lifecycles.md` Section 9 and `docs/cli-output-contract.md` Section 18 for the full
+policy configuration, refusal wording, and `check.lifecycle-policy-config-invalid` diagnostics.
 
 Status transitions share confirmation and commit semantics across all setter spellings: (1) a
 flagless call writes the log event, updates the front-matter mirror, and relocates the file, then
