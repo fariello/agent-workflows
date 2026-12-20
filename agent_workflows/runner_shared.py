@@ -33670,6 +33670,7 @@ def dispatch_orchestrator_item(
     asker: Any = None,
     runner: Any = None,
     process_backlog_close: Callable[..., Any] | None = None,
+    policy_override: Optional[PolicyOverride] = None,
 ) -> OrchestratorDispatch:
     """PERFORM the retire/reconsider/terminate outcome for one `orchestrate` item. BOTH HOSTS.
 
@@ -33775,16 +33776,60 @@ def dispatch_orchestrator_item(
                     detail=f"retirement re-check refused: {'; '.join(finding_parts)}",
                 )
             else:
-                result = _lifecycle.retire_orchestrator(
-                    repo,
-                    plan_path,
-                    actor,
-                    setid=setid,
-                    run_id=str(state.get("run_id") or "") or None,
-                    children=[m.id6 for m in read_set_membership(repo, setid).children],
-                    eligibility=eligibility,
-                    apply=True,
+                from agent_workflows import config as _cfg
+                from agent_workflows import lifecycle_policy as _lp
+                from agent_workflows import status_set as _ss
+
+                _lp.assert_registered_site("runner.retire_orchestrator")
+                curr_orch_status = "approved"
+                with contextlib.suppress(Exception):
+                    rec = _ss.read_artifact_record(
+                        plan_path, repo, default_type="plans"
+                    )
+                    if rec is not None and rec.status:
+                        curr_orch_status = (
+                            _ss.normalize_target_status(rec.status, "plans")
+                            .strip()
+                            .lower()
+                        )
+                policy_verdict = _lp.evaluate_transition(
+                    "ipd",
+                    curr_orch_status,
+                    "executed",
+                    _lp.ConditionState(is_automated=True),
+                    lambda: _cfg.read_lifecycle_automation_policy(repo),
+                    policy_override,
+                    actor=actor,
                 )
+                if not policy_verdict.permitted:
+                    decision = decision._replace(
+                        outcome=ORCH_DISPATCH_TERMINATE,
+                        reason=ORCH_REASON_FINALIZE_REFUSED,
+                        detail=(
+                            f"retirement transition refused: "
+                            f"{_ss.format_policy_refusal(policy_verdict)} "
+                            f"({_lifecycle.ROLLUP_REFUSED_POLICY})"
+                        ),
+                    )
+                else:
+                    result = _lifecycle.retire_orchestrator(
+                        repo,
+                        plan_path,
+                        actor,
+                        setid=setid,
+                        run_id=str(state.get("run_id") or "") or None,
+                        children=[
+                            m.id6 for m in read_set_membership(repo, setid).children
+                        ],
+                        eligibility=eligibility,
+                        apply=True,
+                        policy_allow=policy_verdict.effective_overrides or None,
+                        policy_deny=(
+                            policy_override.deny
+                            if policy_override is not None and policy_override.deny
+                            else None
+                        ),
+                    )
         if decision.outcome == ORCH_DISPATCH_RETIRE:
             if result is not None and result.exit_code == 0:
                 item["status"] = "executed"
@@ -40892,6 +40937,7 @@ def handle_review_orchestrator_readiness(
     save_state: Callable[[Path, Any], Any],
     append_jsonl: Callable[..., Any],
     spawn_followup: Callable[[FollowupTurnRequest], Any] | None = None,
+    policy_override: Optional[PolicyOverride] = None,
 ) -> ReviewOrchestratorResult:
     """Handle post-review orchestrator readiness verification and bounded corrections (IPD 11wiv-nen26 E-03, 81cop-gid51 E-01)."""
     if exit_code != 0:
@@ -41018,6 +41064,8 @@ def handle_review_orchestrator_readiness(
             # If plan reads reviewed, return it to to-review
             if p_status == "reviewed":
                 from agent_workflows import lane_containment as _lc
+                from agent_workflows import lifecycle_policy as _lp
+                from agent_workflows import status_set as _ss
 
                 is_ext_lane = (
                     tree.resolve() != repo.resolve()
@@ -41029,25 +41077,39 @@ def handle_review_orchestrator_readiness(
                 demote_target = (
                     str(plan_file) if (is_ext_lane or is_ext_repo) else item["id6"]
                 )
-                cmd = pinned_module_argv(
-                    [
-                        "ipd",
-                        "set",
-                        "to-review",
-                        demote_target,
-                        "--message",
-                        findings_summary,
-                        "--yes",
-                        "--no-commit",
-                        "--dir",
-                        str(tree),
-                    ]
-                )
+                demote_actor = driver_actor(state, labels=host_labels)
                 try:
                     from agent_workflows import git_commit_helper as _gch
 
-                    run_checked(cmd, cwd=tree, env_builder=pinned_child_env)
-                    if not is_ext_lane and not is_ext_repo:
+                    demote_outcome = _lp.perform_policy_transition(
+                        "runner.review_orchestrator_demote",
+                        tree,
+                        "ipd",
+                        "reviewed",
+                        "to-review",
+                        demote_target,
+                        actor=demote_actor,
+                        message=findings_summary,
+                        condition_state=_lp.ConditionState(is_automated=True),
+                        override=policy_override,
+                        argv_builder=pinned_module_argv,
+                        run_checked=lambda cmd, cwd=tree: run_checked(
+                            cmd, cwd=cwd, env_builder=pinned_child_env
+                        ),
+                        command_prefix=("ipd", "set"),
+                        commit_flag="--no-commit",
+                        cwd=tree,
+                    )
+                    if not demote_outcome.permitted:
+                        print(
+                            pal(
+                                f"  ! Demotion refused by lifecycle policy: "
+                                f"{_ss.format_policy_refusal(demote_outcome.verdict)}",
+                                "yellow",
+                            ),
+                            file=sys.stderr,
+                        )
+                    elif not is_ext_lane and not is_ext_repo:
                         subprocess.run(
                             ["git", "add", str(plan_file)], cwd=tree, check=True
                         )
@@ -53253,15 +53315,19 @@ def driver_finalize(
     argv_builder: Callable[[Sequence[str]], list[str]],
     run_id: str | None = None,
     evidence_out: dict[str, Any] | None = None,
+    policy_override: Optional[PolicyOverride] = None,
 ) -> tuple[int, str]:
     """Run `aw ipd finalize <id6> --actor --message --apply` after a verified turn.
 
     Computes the two-way scope reconciliation programmatically (`--scope-reason` for out-of-scope
     changed paths, `--scope-ack` for declared-but-unmodified paths) from the plan's Scope-Paths vs the
-    actual changed paths, then invokes the SAME gated finalize surface (no forked path). Never forces
-    the transition (mirrors `finalize_orchestrator`): a refusal returns nonzero and the caller records
-    the child NOT-executed. Returns (exit_code, stderr). When ``evidence_out`` is provided, clears it
-    unconditionally at entry and copies ``payload["data"]["evidence"]`` into it when present.
+    actual changed paths, evaluates the lifecycle automation policy (C-7 automated terminal write and
+    C-5 automated `--scope-reason` answering) through `lifecycle_policy.perform_policy_transition`
+    under site `"runner.driver_finalize"`, and then invokes the SAME gated finalize surface (no forked
+    path). Never forces the transition (mirrors `finalize_orchestrator`): a refusal returns nonzero and
+    the caller records the child NOT-executed and preserves the lane. Returns (exit_code, stderr). When
+    ``evidence_out`` is provided, clears it unconditionally at entry and copies
+    ``payload["data"]["evidence"]`` into it when present.
 
     SHARED SINCE hostdedup Order 01 (`54zay-qid96`) E-02/E-08. `labels` reaches
     `compute_scope_reconciliation`, whose reason and ack strings name the driver INSIDE A PLAN'S
@@ -53279,37 +53345,25 @@ def driver_finalize(
     else:
         reasons, acks, _unjustified = dict(_recon[0]), dict(_recon[1]), _recon[2]
 
-    # lanetruth Order 01 (22dup-cut82): THE primary lane-shadowed site. `repo` here is the LANE
-    # worktree (the caller passes `finalize_repo = Path(work_dir) if (work_dir and wt_handle)
-    # else repo`), and `cwd=str(repo)` below keeps it that way DELIBERATELY, because finalize
-    # must resolve paths against the tree it is finalizing. Only IMPORT resolution is pinned:
-    # without this the lane's own (unreviewed, possibly mid-edit) `agent_workflows` would be the
-    # code performing the transition meant to gate it.
-    def _build_cmd() -> list[str]:
-        built = argv_builder(
-            [
-                "ipd",
-                "finalize",
-                id6,
-                "--actor",
-                actor,
-                "--message",
-                message,
-                "--apply",
-                "--dir",
-                str(repo),
-                "--json",
-            ]
-        )
-        for path, reason in reasons.items():
-            built.extend(["--scope-reason", f"{path}={reason}"])
-        for path, note in acks.items():
-            built.extend(["--scope-ack", f"{path}={note}"])
-        if run_id:
-            built.extend(["--run-id", run_id])
-        return built
-
     from agent_workflows import git_commit_helper as _gch
+    from agent_workflows import lifecycle_policy as _lp
+    from agent_workflows import status_set as _ss
+
+    current_status = "approved"
+    with contextlib.suppress(Exception):
+        rec = _ss.read_artifact_record(plan_path, repo, default_type="plans")
+        if rec is not None and rec.status:
+            current_status = (
+                _ss.normalize_target_status(rec.status, "plans").strip().lower()
+            )
+
+    extra_args: list[str] = ["--apply", "--json"]
+    for path, reason in reasons.items():
+        extra_args.extend(["--scope-reason", f"{path}={reason}"])
+    for path, note in acks.items():
+        extra_args.extend(["--scope-ack", f"{path}={note}"])
+    if run_id:
+        extra_args.extend(["--run-id", run_id])
 
     env = dict(env_builder())
     _gch.export_agent_child_env(
@@ -53319,9 +53373,17 @@ def driver_finalize(
         model=_gch.model_from_actor(actor),
     )
 
-    def _run_once() -> tuple[subprocess.CompletedProcess[str], dict[str, Any] | None]:
+    # lanetruth Order 01 (22dup-cut82): THE primary lane-shadowed site. `repo` here is the LANE
+    # worktree (the caller passes `finalize_repo = Path(work_dir) if (work_dir and wt_handle)
+    # else repo`), and `cwd=str(repo)` below keeps it that way DELIBERATELY, because finalize
+    # must resolve paths against the tree it is finalizing. Only IMPORT resolution is pinned:
+    # without this the lane's own (unreviewed, possibly mid-edit) `agent_workflows` would be the
+    # code performing the transition meant to gate it.
+    def _run_once(
+        cmd_argv: Sequence[str],
+    ) -> tuple[subprocess.CompletedProcess[str], dict[str, Any] | None]:
         proc = subprocess.run(
-            _build_cmd(),
+            list(cmd_argv),
             cwd=str(repo),
             env=env,
             text=True,
@@ -53334,19 +53396,51 @@ def driver_finalize(
         )
         return proc, parse_finalize_payload(proc.stdout)
 
-    result, payload = _run_once()
-    if result.returncode == 1 and payload is not None:
-        missing_acks = _missing_declared_unmodified_ack_paths(payload, acks)
-        if missing_acks:
-            # If the in-process precheck disagreed with the pinned finalize subprocess (for example
-            # due to stale loaded modules or cache state) and omitted `--scope-ack` for
-            # declared-but-unmodified paths, auto-acknowledge ONLY those paths and retry once.
-            # Out-of-scope `--scope-reason` demands are never auto-filled here and still refuse.
-            for p in missing_acks:
-                acks[p] = (
-                    f"declared-but-unmodified (auto-acknowledged by {labels.command})"
-                )
-            result, payload = _run_once()
+    def _exec_finalize(
+        cmd: Sequence[str], *, cwd: Path | str = repo
+    ) -> tuple[subprocess.CompletedProcess[str], dict[str, Any] | None]:
+        del cwd
+        proc, pl = _run_once(cmd)
+        if proc.returncode == 1 and pl is not None:
+            missing_acks = _missing_declared_unmodified_ack_paths(pl, acks)
+            if missing_acks:
+                # If the in-process precheck disagreed with the pinned finalize subprocess (for example
+                # due to stale loaded modules or cache state) and omitted `--scope-ack` for
+                # declared-but-unmodified paths, auto-acknowledge ONLY those paths and retry once.
+                # Out-of-scope `--scope-reason` demands are never auto-filled here and still refuse.
+                retry_cmd = list(cmd)
+                for p in missing_acks:
+                    acks[p] = (
+                        f"declared-but-unmodified (auto-acknowledged by {labels.command})"
+                    )
+                    retry_cmd.extend(["--scope-ack", f"{p}={acks[p]}"])
+                proc, pl = _run_once(retry_cmd)
+        return proc, pl
+
+    outcome = _lp.perform_policy_transition(
+        "runner.driver_finalize",
+        repo,
+        "ipd",
+        current_status,
+        "executed",
+        id6,
+        actor=actor,
+        message=message,
+        condition_state=_lp.ConditionState(
+            is_automated=True,
+            automated_scope_reason=bool(reasons),
+        ),
+        override=policy_override,
+        argv_builder=argv_builder,
+        run_checked=_exec_finalize,
+        command_prefix=("ipd", "finalize"),
+        extra_args=extra_args,
+        cwd=repo,
+    )
+    if not outcome.permitted:
+        return 1, _ss.format_policy_refusal(outcome.verdict)
+
+    result, payload = outcome.result
     if payload is not None:
         if evidence_out is not None and isinstance(payload, Mapping):
             data = payload.get("data")
@@ -55928,19 +56022,26 @@ def review_has_positive_evidence(
 
 
 def _promote_reviewed_plan(
-    tree: Path, item: Mapping[str, Any], text: str | None
+    tree: Path,
+    item: Mapping[str, Any],
+    text: str | None,
+    *,
+    actor: str | None = None,
+    policy_override: Optional[PolicyOverride] = None,
 ) -> str | None:
     """Move a plan a review turn left at `draft`/`to-review` to `reviewed`, or return None.
 
     Only when the plan text carries a RECOGNIZED `- Readiness:` value AND its workflow history holds
     a genuine review record (`plan_readiness.history_has_review_record`), which is the same pairing
     the attestation lint (`IPD-M107`) demands; so the driver records a transition the review already
-    earned and never mints one. Runs the pinned `aw ipd set reviewed ... --no-commit` in ``tree`` so
-    the setter's own gates (orchestrator coverage, open questions) still apply, and the edited file
-    rides in the review's lane commit. Returns `"reviewed"` on success; None on any refusal, leaving
-    the file as it was.
+    earned and never mints one. Routes the pinned `aw ipd set reviewed ... --no-commit` in ``tree``
+    through `lifecycle_policy.perform_policy_transition` (site `"runner.promote_reviewed_plan"`) with
+    a valid parenthesis-free automated actor so both policy and setter gates (orchestrator coverage,
+    open questions) apply, and the edited file rides in the review's lane commit. Returns `"reviewed"`
+    on success; None on any refusal, leaving the file as it was.
     """
     from agent_workflows import lane_containment as _lc
+    from agent_workflows import lifecycle_policy as _lp
     from agent_workflows import plan_readiness as _pr
 
     id6 = str(item.get("id6") or "").strip()
@@ -55970,6 +56071,7 @@ def _promote_reviewed_plan(
 
     has_log_readiness = False
     has_log_review = False
+    current_status = "to-review"
     try:
         from agent_workflows import artifact_meta as _am
 
@@ -55991,6 +56093,9 @@ def _promote_reviewed_plan(
         else:
             ctx = _am.legacy_context(tree)
         st = _am.read(id6, project_context=ctx)
+        raw_st_status = str(getattr(st, "status", None) or "").strip().lower()
+        if raw_st_status in ("draft", "to-review"):
+            current_status = raw_st_status
         if _readiness_from_state(st) is not None:
             has_log_readiness = True
         hist = _am.history(id6, project_context=ctx)
@@ -56015,24 +56120,33 @@ def _promote_reviewed_plan(
         if (staged_root is not None and staged_plan is not None)
         else id6
     )
-    cmd = pinned_module_argv(
-        [
+    eff_actor = (actor or "").strip() or "aw driver run step=promote-reviewed"
+    try:
+        outcome = _lp.perform_policy_transition(
+            "runner.promote_reviewed_plan",
+            tree,
             "ipd",
-            "set",
+            current_status,
             "reviewed",
             set_target,
-            "--message",
-            "status advanced by the runner: the review turn recorded its verdict and Readiness "
-            "but left Status unchanged",
-            "--yes",
-            "--no-commit",
-            "--dir",
-            str(tree),
-        ]
-    )
-    try:
-        run_checked(cmd, cwd=tree, env_builder=pinned_child_env)
+            actor=eff_actor,
+            message=(
+                "status advanced by the runner: the review turn recorded its verdict and Readiness "
+                "but left Status unchanged"
+            ),
+            condition_state=_lp.ConditionState(is_automated=True),
+            override=policy_override,
+            argv_builder=pinned_module_argv,
+            run_checked=lambda cmd, cwd=tree: run_checked(
+                cmd, cwd=cwd, env_builder=pinned_child_env
+            ),
+            command_prefix=("ipd", "set"),
+            commit_flag="--no-commit",
+            cwd=tree,
+        )
     except Exception:
+        return None
+    if not outcome.permitted:
         return None
     try:
         after = (
@@ -57667,6 +57781,7 @@ def _close_already_complete_backlog_item(
         evidence,
         message,
         run_checked=run_checked,
+        actor=driver_actor(state, labels=host_labels),
         **close_kw,
     )
     if rc != 0:
@@ -61094,6 +61209,9 @@ def execute_item_core(
             current_plan_status = plan_rec.status if plan_rec else None
 
             if current_plan_status in ("reviewed", "approved", "auto-approved"):
+                from agent_workflows import lifecycle_policy as _lp
+                from agent_workflows import status_set as _ss
+
                 host_tok = (
                     host_labels.argv_tokens[0] if host_labels.argv_tokens else "oc"
                 )
@@ -61102,22 +61220,28 @@ def execute_item_core(
                     if (staged_demote_path is not None and staged_demote_path.is_file())
                     else item["id6"]
                 )
-                cmd = pinned_module_argv(
-                    [
+                rereview_actor = driver_actor(state, labels=host_labels)
+                try:
+                    rereview_outcome = _lp.perform_policy_transition(
+                        "runner.rereview_demote",
+                        target_tree,
                         "ipd",
-                        "set",
+                        current_plan_status,
                         "to-review",
                         demote_selector,
-                        "--message",
-                        f"re-review requested via {host_tok} review",
-                        "--yes",
-                        "--no-commit",
-                        "--dir",
-                        str(target_tree),
-                    ]
-                )
-                try:
-                    run_checked(cmd, cwd=target_tree)
+                        actor=rereview_actor,
+                        message=f"re-review requested via {host_tok} review",
+                        condition_state=_lp.ConditionState(is_automated=True),
+                        argv_builder=pinned_module_argv,
+                        run_checked=run_checked,
+                        command_prefix=("ipd", "set"),
+                        commit_flag="--no-commit",
+                        cwd=target_tree,
+                    )
+                    if not rereview_outcome.permitted:
+                        raise DriverError(
+                            _ss.format_policy_refusal(rereview_outcome.verdict)
+                        )
                 except Exception as exc:
                     attempt["ended_at"] = utc_now()
                     attempt["disposition"] = "fail-gate"
@@ -65351,41 +65475,51 @@ def execute_item_core(
                     item.get("initial_status") == "implementing"
                 )
 
-                if is_implementing_source:
-                    note_msg = (
-                        f"stage planned by run {run_id_val}: {produced_ids_str}"
-                        if run_id_val
-                        else f"stage planned: {produced_ids_str}"
-                    )
-                    cmd = pinned_module_argv(
-                        [
-                            "specs",
-                            "note",
-                            rel_spec_str,
-                            "--message",
-                            note_msg,
-                        ]
-                    )
-                else:
-                    trans_msg = (
-                        f"produced by run {run_id_val}: {produced_ids_str}"
-                        if run_id_val
-                        else f"produced: {produced_ids_str}"
-                    )
-                    cmd = pinned_module_argv(
-                        [
-                            "specs",
-                            "set",
-                            rel_spec_str,
-                            "--status",
-                            "implementing",
-                            "--message",
-                            trans_msg,
-                            "--no-commit",
-                        ]
-                    )
                 try:
-                    run_checked(cmd, cwd=target_tree)
+                    if is_implementing_source:
+                        note_msg = (
+                            f"stage planned by run {run_id_val}: {produced_ids_str}"
+                            if run_id_val
+                            else f"stage planned: {produced_ids_str}"
+                        )
+                        cmd = pinned_module_argv(
+                            [
+                                "specs",
+                                "note",
+                                rel_spec_str,
+                                "--message",
+                                note_msg,
+                            ]
+                        )
+                        run_checked(cmd, cwd=target_tree)
+                    else:
+                        from agent_workflows import lifecycle_policy as _lp
+
+                        trans_msg = (
+                            f"produced by run {run_id_val}: {produced_ids_str}"
+                            if run_id_val
+                            else f"produced: {produced_ids_str}"
+                        )
+                        spec_outcome = _lp.perform_policy_transition(
+                            "runner.spec_implementing",
+                            target_tree,
+                            "spec",
+                            curr_status or "approved",
+                            "implementing",
+                            rel_spec_str,
+                            actor=driver_actor(state, labels=host_labels),
+                            message=trans_msg,
+                            condition_state=_lp.ConditionState(is_automated=True),
+                            argv_builder=pinned_module_argv,
+                            run_checked=run_checked,
+                            command_prefix=("specs", "set"),
+                            commit_flag="--no-commit",
+                            cwd=target_tree,
+                        )
+                        if not spec_outcome.permitted:
+                            raise DriverError(
+                                _status_set.format_policy_refusal(spec_outcome.verdict)
+                            )
                     spec_trans_commit, _ = commit_spec_transition_output(
                         target_tree,
                         item["id6"],
@@ -66124,26 +66258,48 @@ def execute_item_core(
                         ):
                             set_args = ["--graduated-to", cand_set]
 
-                    # Gated setter call by id6 (F-7) with --no-commit
-                    cmd = pinned_module_argv(
-                        [
-                            "backlog",
-                            "set",
-                            item["id6"],
-                            "--status",
-                            "graduated",
-                            "--message",
-                            trans_msg,
-                            "--no-commit",
-                            *set_args,
-                        ]
-                    )
-                    setter_res = subprocess.run(
-                        cmd,
+                    # Gated setter call by id6 (F-7) with --no-commit via lifecycle_policy
+                    from agent_workflows import lifecycle_policy as _lp
+                    from agent_workflows import status_set as _ss
+
+                    bkl_actor = driver_actor(state, labels=host_labels)
+
+                    def _run_backlog_setter(
+                        cmd_argv: Sequence[str], *, cwd: Path | str = target_tree
+                    ) -> subprocess.CompletedProcess[str]:
+                        return subprocess.run(
+                            list(cmd_argv),
+                            cwd=cwd,
+                            capture_output=True,
+                            text=True,
+                        )
+
+                    grad_outcome = _lp.perform_policy_transition(
+                        "runner.backlog_graduated",
+                        target_tree,
+                        "backlog",
+                        (status_before or "open").strip().lower(),
+                        "graduated",
+                        item["id6"],
+                        actor=bkl_actor,
+                        message=trans_msg,
+                        condition_state=_lp.ConditionState(is_automated=True),
+                        argv_builder=pinned_module_argv,
+                        run_checked=_run_backlog_setter,
+                        command_prefix=("backlog", "set"),
+                        extra_args=set_args,
+                        commit_flag="--no-commit",
                         cwd=target_tree,
-                        capture_output=True,
-                        text=True,
                     )
+                    if not grad_outcome.permitted:
+                        setter_res = subprocess.CompletedProcess(
+                            args=[],
+                            returncode=1,
+                            stdout="",
+                            stderr=_ss.format_policy_refusal(grad_outcome.verdict),
+                        )
+                    else:
+                        setter_res = grad_outcome.result
                     if setter_res.returncode != 0:
                         disposition = "fail-gate"
                         err_detail = (
@@ -66215,32 +66371,41 @@ def execute_item_core(
 
                         if post_findings:
                             first_code = post_findings[0][0]
-                            # Rollback by id6
-                            rollback_cmd = pinned_module_argv(
-                                [
-                                    "backlog",
-                                    "set",
-                                    item["id6"],
-                                    "--status",
-                                    "open",
-                                    "--message",
-                                    f"handoff incomplete: {first_code}",
-                                    "--no-commit",
-                                ]
-                            )
-                            rb_res = subprocess.run(
-                                rollback_cmd,
-                                cwd=target_tree,
-                                capture_output=True,
-                                text=True,
-                            )
-                            commit_backlog_transition_output(
+                            # Rollback by id6 via lifecycle_policy (reversal A-3)
+                            rb_outcome = _lp.perform_policy_transition(
+                                "runner.backlog_rollback_open",
                                 target_tree,
+                                "backlog",
+                                "graduated",
+                                "open",
                                 item["id6"],
-                                status_label="open",
-                                run_id=run_id_val or None,
-                                host_label=host_labels.command,
+                                actor=bkl_actor,
+                                message=f"handoff incomplete: {first_code}",
+                                condition_state=_lp.ConditionState(is_automated=True),
+                                argv_builder=pinned_module_argv,
+                                run_checked=_run_backlog_setter,
+                                command_prefix=("backlog", "set"),
+                                commit_flag="--no-commit",
+                                cwd=target_tree,
                             )
+                            if not rb_outcome.permitted:
+                                rb_res = subprocess.CompletedProcess(
+                                    args=[],
+                                    returncode=1,
+                                    stdout="",
+                                    stderr=_ss.format_policy_refusal(
+                                        rb_outcome.verdict
+                                    ),
+                                )
+                            else:
+                                rb_res = rb_outcome.result
+                                commit_backlog_transition_output(
+                                    target_tree,
+                                    item["id6"],
+                                    status_label="open",
+                                    run_id=run_id_val or None,
+                                    host_label=host_labels.command,
+                                )
                             # Verify item is back under open/
                             check_bkl = resolve_backlog_item(target_tree, item["id6"])
                             in_open = check_bkl and "/open/" in str(check_bkl).replace(
@@ -69279,12 +69444,18 @@ def close_backlog_item(
     lane_carrier_ref: str | None = None,
     lane_carrier_path: str | None = None,
     run_checked: Callable[..., str],
+    actor: str | None = None,
+    policy_override: Optional[PolicyOverride] = None,
 ) -> tuple[int, str]:
     """Close a backlog item `done` through the LIFECYCLE-OWNED setter, never by editing the file.
 
+    Routes the transition through `lifecycle_policy.perform_policy_transition` under site
+    `"runner.close_backlog_item"`, evaluating policy against ``gate_root or repo`` (matching the
+    split-tree `--gate-dir` invariant) with a valid parenthesis-free automated actor.
+
     ``repo`` is the tree the setter operates on: it is where the item file MOVES.
     When ``gate_root`` is passed (via `--gate-dir`), it is the tree the release-gate predicate
-    evaluates against (otherwise falling back to ``repo``).
+    and lifecycle policy evaluate against (otherwise falling back to ``repo``).
 
     THE `--status` SPELLING IS RETAINED FOR RUNNER INTEGRATION (12mer-tig48 D1, superseded in fact by
     17qar-gop87). Both spellings (`aw backlog set <selector> --status done` and `aw backlog set done
@@ -69305,40 +69476,65 @@ def close_backlog_item(
     and the error direction is the permissive one -- a release-gated item could close `done` that
     main's view would refuse.
     """
-    argv = [
-        "backlog",
-        "set",
-        item_id6,
-        "--status",
-        "done",
-    ]
+    from agent_workflows import lifecycle_policy as _lp
+    from agent_workflows import status_set as _ss
+
+    current_status = ""
+    if item_path.is_file():
+        with contextlib.suppress(Exception):
+            rec = _ss.read_artifact_record(item_path, repo, default_type="backlog")
+            if rec is not None and rec.status:
+                current_status = (
+                    _ss.normalize_target_status(rec.status, "backlog").strip().lower()
+                )
+    if not current_status:
+        parent_name = item_path.parent.name.strip().lower()
+        if parent_name in ("open", "blocked", "graduated", "parked", "done"):
+            current_status = parent_name
+        else:
+            current_status = "open"
+
+    eff_actor = (actor or "").strip() or "aw driver run step=backlog-close"
+    extra_args: list[str] = []
     if evidence:
-        argv.extend(["--evidence", str(evidence)])
-    argv.extend(
-        [
-            "--message",
-            message,
-            "--dir",
-            str(repo),
-        ]
-    )
+        extra_args.extend(["--evidence", str(evidence)])
     if gate_root is not None:
-        argv.extend(["--gate-dir", str(gate_root)])
+        extra_args.extend(["--gate-dir", str(gate_root)])
     if lane_carrier_ref is not None:
-        argv.extend(["--lane-carrier-ref", lane_carrier_ref])
+        extra_args.extend(["--lane-carrier-ref", lane_carrier_ref])
     if lane_carrier_path is not None:
-        argv.extend(["--lane-carrier-path", lane_carrier_path])
-    argv.append("--no-commit")
-    cmd = pinned_module_argv(argv)
+        extra_args.extend(["--lane-carrier-path", lane_carrier_path])
+
     # Launched through the SHARED `run_checked` rather than a fresh `subprocess.run`: it already
     # carries the 22dup-cut82 tooling pin AND the ttywedge (93vic-moj70) `stdin=DEVNULL` terminal denial, so this
     # close cannot become the one nested-`aw` site that wedges on a prompt nobody can answer. Its
     # nonzero contract is an exception, which is converted back to the (rc, message) pair the
     # fail-closed caller needs.
     try:
-        return 0, run_checked(cmd, cwd=repo)
+        outcome = _lp.perform_policy_transition(
+            "runner.close_backlog_item",
+            repo,
+            "backlog",
+            current_status,
+            "done",
+            item_id6,
+            actor=eff_actor,
+            message=message,
+            condition_state=_lp.ConditionState(is_automated=True),
+            override=policy_override,
+            argv_builder=pinned_module_argv,
+            run_checked=run_checked,
+            command_prefix=("backlog", "set"),
+            extra_args=extra_args,
+            commit_flag="--no-commit",
+            cwd=repo,
+            policy_root=gate_root or repo,
+        )
     except (DriverError, FileNotFoundError, OSError) as exc:
         return 1, str(exc).strip()
+    if not outcome.permitted:
+        return 1, _ss.format_policy_refusal(outcome.verdict)
+    return 0, str(outcome.result if outcome.result is not None else "")
 
 
 def commit_backlog_close(

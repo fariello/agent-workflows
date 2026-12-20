@@ -501,16 +501,51 @@ def run_prompt_command(
 
     if rc == 0 and tracked is not None and tracked.status == "pending":
         if getattr(args, "mark_executed", False):
+            from agent_workflows import config as _config
+            from agent_workflows import lifecycle_policy as _lifecycle_policy
             from agent_workflows import status_set
+
+            _lifecycle_policy.assert_registered_site("prompt_run.mark_executed")
+            prompt_actor = f"aw prompt run runner={canonical_runner}"
+            policy_override = _lifecycle_policy.PolicyOverride(
+                allow=tuple(
+                    str(t)
+                    for t in (getattr(args, "policy_allow", None) or ())
+                    if str(t).strip()
+                ),
+                deny=tuple(
+                    str(t)
+                    for t in (getattr(args, "policy_deny", None) or ())
+                    if str(t).strip()
+                ),
+            )
+            policy_verdict = _lifecycle_policy.evaluate_transition(
+                "prompt",
+                tracked.status,
+                "executed",
+                _lifecycle_policy.ConditionState(is_automated=True),
+                lambda: _config.read_lifecycle_automation_policy(repo_root),
+                policy_override,
+                actor=prompt_actor,
+            )
+            if not policy_verdict.permitted:
+                term.status(
+                    "fail",
+                    f"aw prompt run: {status_set.format_policy_refusal(policy_verdict)}",
+                )
+                return 1
 
             set_args = argparse.Namespace(
                 args=["executed", str(tracked.path)],
                 dir=str(repo_root),
+                actor=prompt_actor,
                 message=getattr(args, "message", None)
                 or f"executed via aw prompt run ({canonical_runner})",
                 dry_run=False,
                 yes=True,
                 no_commit=True,
+                policy_allow=list(policy_verdict.effective_overrides) or None,
+                policy_deny=list(policy_override.deny) or None,
             )
             set_rc = status_set.run_set_command(
                 ["executed", str(tracked.path)],

@@ -30,7 +30,17 @@ import re
 import shutil
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import (
+    Any,
+    Callable,
+    Iterable,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+)
 
 from agent_workflows import attention_contract as _ac
 from agent_workflows import config as _config
@@ -1051,6 +1061,68 @@ def inventory_site(site_id: str) -> Optional[AutomatedTransitionSite]:
     return None
 
 
+def assert_registered_site(site_id: str) -> AutomatedTransitionSite:
+    """Return the inventory row for ``site_id`` or raise ValueError fail-closed (Criterion 4)."""
+
+    site = inventory_site(site_id) if isinstance(site_id, str) else None
+    if site is None:
+        raise ValueError(
+            f"unregistered automated transition site_id {site_id!r}; every automated caller must "
+            "be listed in AUTOMATED_TRANSITION_INVENTORY (spec 96neb-muh63 Criterion 4)"
+        )
+    return site
+
+
+def validate_inventory_completeness(observed_sites: Iterable[str]) -> Tuple[str, ...]:
+    """Verify ``observed_sites`` against ``AUTOMATED_TRANSITION_INVENTORY`` and ``INVENTORY_EXCLUDED_OPERATIONS``.
+
+    Pure data validation with zero source-file inspection (``GUIDING_PRINCIPLES.md`` P16).
+    Raises ``ValueError`` if either table carries duplicate IDs, if the two tables collide, or if
+    any observed site is missing from both tables. Returns the sorted deduplicated tuple of
+    validated observed sites on success.
+    """
+
+    registered_ids = [s.site_id for s in AUTOMATED_TRANSITION_INVENTORY]
+    excluded_ids = [o.operation_id for o in INVENTORY_EXCLUDED_OPERATIONS]
+    reg_set = set(registered_ids)
+    exc_set = set(excluded_ids)
+
+    problems: List[str] = []
+    if len(reg_set) != len(registered_ids):
+        dups = sorted({sid for sid in registered_ids if registered_ids.count(sid) > 1})
+        problems.append(
+            f"duplicate site_id(s) in AUTOMATED_TRANSITION_INVENTORY: {', '.join(dups)}"
+        )
+    if len(exc_set) != len(excluded_ids):
+        dups = sorted({oid for oid in excluded_ids if excluded_ids.count(oid) > 1})
+        problems.append(
+            f"duplicate operation_id(s) in INVENTORY_EXCLUDED_OPERATIONS: {', '.join(dups)}"
+        )
+    overlap = sorted(reg_set & exc_set)
+    if overlap:
+        problems.append(
+            f"overlapping ID(s) in AUTOMATED_TRANSITION_INVENTORY and INVENTORY_EXCLUDED_OPERATIONS: {', '.join(overlap)}"
+        )
+
+    known = reg_set | exc_set
+    validated: List[str] = []
+    unlisted: List[str] = []
+    for raw in observed_sites:
+        token = raw.strip() if isinstance(raw, str) else ""
+        if not token or token not in known:
+            unlisted.append(repr(raw) if not token else token)
+        else:
+            validated.append(token)
+    if unlisted:
+        problems.append(
+            "unlisted automated site(s) missing from AUTOMATED_TRANSITION_INVENTORY and "
+            f"INVENTORY_EXCLUDED_OPERATIONS: {', '.join(sorted(set(unlisted)))}"
+        )
+    if problems:
+        raise ValueError("; ".join(problems))
+    return tuple(sorted(set(validated)))
+
+
 def _build_transition_sub_args(
     command_prefix: Optional[Sequence[str]],
     effective_target_status: str,
@@ -1263,6 +1335,7 @@ __all__ = [
     "REFUSE",
     "TransitionOutcome",
     "actor_is_human_looking",
+    "assert_registered_site",
     "evaluate_transition",
     "format_transition_key",
     "inventory_site",
@@ -1270,4 +1343,5 @@ __all__ = [
     "matches_transition_key",
     "parse_transition_key",
     "perform_policy_transition",
+    "validate_inventory_completeness",
 ]

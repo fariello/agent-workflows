@@ -837,6 +837,7 @@ def apply_split_graph_and_retire(
     *,
     actor: str | Mapping[str, Any] = "review-split",
     retire_fn: Any = None,
+    policy_override: Any = None,
 ) -> SplitApplyResult:
     """Atomically transfer provenance/gates/dependencies to the new Set and retire the original.
 
@@ -1068,6 +1069,31 @@ def apply_split_graph_and_retire(
             rewritten_dependents.append(dep_id6)
 
         # Step D: Retire the original via `aw ipd set superseded <id6> -m "split into Set <new>"`.
+        # Gate through lifecycle_policy BEFORE both `retire_fn` and `_status_set.run_set_command`
+        # under registered site `"review_split.retire_original"` (spec 96neb-muh63 Section 5.5).
+        from agent_workflows import config as _config
+        from agent_workflows import lifecycle_policy as _lifecycle_policy
+
+        _lifecycle_policy.assert_registered_site("review_split.retire_original")
+        orig_status = (
+            str(getattr(orig_state, "status", None) or "to-review").strip().lower()
+            or "to-review"
+        )
+        retire_verdict = _lifecycle_policy.evaluate_transition(
+            "ipd",
+            orig_status,
+            "superseded",
+            _lifecycle_policy.ConditionState(is_automated=True),
+            lambda: _config.read_lifecycle_automation_policy(root),
+            policy_override,
+            actor=actor_str,
+        )
+        if not retire_verdict.permitted:
+            raise RuntimeError(
+                f"aw ipd set superseded {original_id6} refused by lifecycle policy "
+                f"({retire_verdict.closure_kind}): {retire_verdict.reason}"
+            )
+
         _meta.drop_scan_freshness()
         retire_message = f"split into Set {new_set_id}"
         if retire_fn is not None:
@@ -1083,6 +1109,13 @@ def apply_split_graph_and_retire(
                 json=False,
                 quiet=True,
                 _verb_label="aw ipd set",
+                policy_allow=list(retire_verdict.effective_overrides) or None,
+                policy_deny=(
+                    list(policy_override.deny)
+                    if policy_override is not None
+                    and getattr(policy_override, "deny", None)
+                    else None
+                ),
             )
             retire_rc = _status_set.run_set_command(
                 ["superseded", original_id6],

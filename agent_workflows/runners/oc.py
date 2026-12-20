@@ -1163,10 +1163,17 @@ def _set_children_all_executed(
     return (saw_child and not unfinished), unfinished
 
 
-def finalize_orchestrator(repo: Path, id6: str, message: str) -> bool:
+def finalize_orchestrator(
+    repo: Path,
+    id6: str,
+    message: str,
+    *,
+    policy_override: Any = None,
+) -> bool:
     """Administratively transition an orchestrator to executed via `aw ipd set executed`
-    (no agent turn). Returns True on success, False if the gated transition refused
-    (in which case the caller leaves it for a human). The runner NEVER forces it.
+    (no agent turn). Routes through `lifecycle_policy.perform_policy_transition` under site
+    `"oc.finalize_orchestrator_legacy"`. Returns True on success, False if the policy or gated
+    transition refused (in which case the caller leaves it for a human). The runner NEVER forces it.
 
     NOT ON THE LIVE ROLLUP PATH, and the actor below is why that matters. This function has ZERO
     callers (AST-verified: no call, no attribute reference, no name reference anywhere in the package,
@@ -1180,34 +1187,39 @@ def finalize_orchestrator(repo: Path, id6: str, message: str) -> bool:
     would leave a call site the guard refuses as a trap for whoever next wires it up. Do NOT add
     an `agy` twin; the deleted test forbade it.
     """
+    from agent_workflows import lifecycle_policy as _lp
+
+    current_status = "approved"
+    with contextlib.suppress(Exception):
+        from agent_workflows import status_set as _ss
+
+        plan_p = runner_shared.resolve_plan_path(repo, "", id6)
+        rec = _ss.read_artifact_record(plan_p, repo, default_type="plans")
+        if rec is not None and rec.status:
+            current_status = (
+                _ss.normalize_target_status(rec.status, "plans").strip().lower()
+            )
+
     # lanetruth Order 01 (22dup-cut82): pinned to the runner's OWN tooling, not the cwd's copy.
-    cmd = pinned_module_argv(
-        [
+    # Parenthesis-free `key=value` actor shape (`attention_contract.actor_refusal`).
+    try:
+        outcome = _lp.perform_policy_transition(
+            "oc.finalize_orchestrator_legacy",
+            repo,
             "ipd",
-            "set",
+            current_status,
             "executed",
             id6,
-            "--actor",
-            # Parenthesis-free `key=value`, the shape every writer in the toolkit emits (see
-            # `driver_actor` below and `attention_contract.actor_refusal`).
-            "aw oc run step=orchestrator-rollup",
-            # setterguard `59maw-rop82` E-03: `--yes` matches the sibling `set_plan_approved` above and
-            # STATES THE INTENT of a deliberate unattended transition. This site is a LATENT break,
-            # not an observed one: `run_set_command` now refuses an unconfirmed mutation from every
-            # caller, and this argv is saved TODAY only because a plan->`executed` request is
-            # intercepted by the `aw ipd finalize` delegation which returns BEFORE the confirmation
-            # check is reached. That ordering is incidental rather than a guarantee, so relying on it
-            # would leave a trap for whoever next changes either path.
-            "--yes",
-            "--dir",
-            str(repo),
-            "-m",
-            message,
-        ]
-    )
-    try:
-        run_checked(cmd, cwd=repo)
-        return True
+            actor="aw oc run step=orchestrator-rollup",
+            message=message,
+            condition_state=_lp.ConditionState(is_automated=True),
+            override=policy_override,
+            argv_builder=pinned_module_argv,
+            run_checked=run_checked,
+            command_prefix=("ipd", "set"),
+            cwd=repo,
+        )
+        return outcome.permitted
     except (DriverError, FileNotFoundError, OSError):
         return False
 
